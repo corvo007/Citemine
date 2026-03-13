@@ -1,0 +1,26 @@
+import { rerankCandidates } from "@/Providers/LLM";
+import { getSettings } from "@/Services/Settings";
+import type { CandidateEvidence } from "@/Types/Query";
+
+/** Rerank RRF-fused candidates via vLLM, return top-N */
+export async function rerank(query: string, candidates: CandidateEvidence[]): Promise<CandidateEvidence[]> {
+  const { reranker } = getSettings();
+
+  if (candidates.length === 0) return [];
+
+  // Filter out empty-content candidates (e.g. ANN results with missing DB content)
+  const valid = candidates.filter((c) => c.content.length > 0);
+  if (valid.length === 0) return [];
+
+  // Truncate to stay within reranker context window (~4096 tokens)
+  // CJK: ~1.5 chars/token, Latin: ~4 chars/token → 4000 chars is safe for both
+  const documents = valid.map((c) => c.content.slice(0, 4000));
+  const scores = await rerankCandidates(query, documents, reranker);
+
+  const scored = valid.map((c, i) => ({
+    ...c,
+    rerankScore: scores[i] ?? 0,
+  }));
+
+  return scored.sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0)).slice(0, reranker.topN);
+}
