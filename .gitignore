@@ -40,3 +40,4 @@ __pycache__/
 
 # Benchmark data (local only)
 OHR-Bench/
+realworld/pdf.playwright-mcp/

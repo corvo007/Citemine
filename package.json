@@ -3,30 +3,44 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run --watch src/entry-bun.ts",
+    "dev": "tsx --watch src/Entry.ts",
     "lint": "eslint src/",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write src/",
+    "format:check": "prettier --check src/",
+    "prepare": "git config core.hooksPath .githooks",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
   },
+  "lint-staged": {
+    "src/**/*.ts": "prettier --write"
+  },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@google/genai": "^1.45.0",
     "@hono/node-server": "^1.19.11",
     "@lancedb/lancedb": "^0.26.2",
     "apache-arrow": "^21.1.0",
+    "better-sqlite3": "^12.6.2",
     "drizzle-orm": "^0.45.1",
+    "fflate": "^0.8.2",
     "hono": "^4.12.7",
+    "jsonrepair": "^3.13.3",
     "openai": "^6.27.0",
+    "patchright": "^1.58.2",
+    "tsx": "^4.19.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
-    "@types/bun": "^1.3.10",
+    "@types/node": "^22.15.0",
     "@typescript-eslint/eslint-plugin": "^8.57.0",
     "@typescript-eslint/parser": "^8.57.0",
-    "better-sqlite3": "^12.6.2",
     "drizzle-kit": "^0.31.9",
     "eslint": "^10.0.3",
     "jiti": "^2.6.1",
+    "lint-staged": "^16.3.3",
+    "prettier": "^3.8.1",
     "typescript": "^5.9.3"
   }
 }
