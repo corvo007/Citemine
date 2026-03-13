@@ -1,0 +1,62 @@
+import { withRetry } from "@/Lib/Retry";
+import { writeFile } from "node:fs/promises";
+
+/**
+ * HEAD-check a URL to verify it likely serves a PDF.
+ * Returns true if Content-Type suggests PDF or is ambiguous (octet-stream, missing).
+ * Returns false if Content-Type is clearly HTML/text (saves a full download).
+ * Never throws — returns true on network errors (let the real download handle failures).
+ */
+export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<boolean> {
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "follow",
+    });
+    if (!response.ok) return false;
+    const ct = (response.headers.get("content-type") ?? "").toLowerCase();
+    if (ct.startsWith("text/html") || ct.startsWith("text/plain") || ct.startsWith("application/json")) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true; // Network error on HEAD — let the real download try
+  }
+}
+
+/** Download a PDF from URL to local path using fetch, validates the file is actually a PDF */
+export async function downloadWithFetch(url: string, savePath: string, timeoutMs: number): Promise<void> {
+  return withRetry(
+    async () => {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        throw new Error(`PDF download failed: ${response.status} from ${url}`);
+      }
+      const buffer = await response.arrayBuffer();
+
+      if (buffer.byteLength === 0) {
+        throw new Error(`PDF download empty: ${url}`);
+      }
+      const header = new Uint8Array(buffer, 0, Math.min(5, buffer.byteLength));
+      const magic = String.fromCharCode(...header);
+      if (!magic.startsWith("%PDF")) {
+        throw new Error(`Downloaded file is not a PDF (got "${magic.slice(0, 10)}"): ${url}`);
+      }
+
+      await writeFile(savePath, Buffer.from(buffer));
+    },
+    {
+      label: "PDF download",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => {
+        const msg = err.message;
+        // Don't retry: not-a-PDF, 403 (publisher block), 404
+        return !(msg.includes("is not a PDF") || msg.includes(": 403") || msg.includes(": 404"));
+      },
+    },
+  );
+}
