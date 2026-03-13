@@ -3,120 +3,167 @@ import { sql } from "drizzle-orm";
 
 // --- 检索领域 ---
 
-export const works = sqliteTable("works", {
-  id: text("id").primaryKey(),
-  fileLocation: text("file_location").notNull(),
-  title: text("title"),
-  doi: text("doi"),
-  authors: text("authors"),               // JSON array
-  year: integer("year"),
-  journal: text("journal"),
-  citationCount: integer("citation_count"),
-  sourceQuality: integer("source_quality"),
-  isRetracted: integer("is_retracted").default(0),
-  pdfUrl: text("pdf_url"),
-  contentHash: text("content_hash"),
-  sourceMode: text("source_mode").notNull(), // 'local' | 'online'
-  createdAt: text("created_at").default(sql`(datetime('now'))`),
-}, (table) => [
-  uniqueIndex("idx_works_doi").on(table.doi),
-  uniqueIndex("idx_works_hash").on(table.contentHash),
-  index("idx_works_year").on(table.year),
-  index("idx_works_citations").on(table.citationCount),
-]);
+export const works = sqliteTable(
+  "works",
+  {
+    id: text("id").primaryKey(),
+    fileLocation: text("file_location").notNull(),
+    title: text("title"),
+    doi: text("doi"),
+    authors: text("authors"), // JSON array
+    year: integer("year"),
+    journal: text("journal"),
+    citationCount: integer("citation_count"),
+    sourceQuality: integer("source_quality"),
+    isRetracted: integer("is_retracted").default(0),
+    pdfUrl: text("pdf_url"),
+    contentHash: text("content_hash"),
+    sourceMode: text("source_mode").notNull(), // 'local' | 'online'
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    uniqueIndex("idx_works_doi").on(table.doi),
+    uniqueIndex("idx_works_hash").on(table.contentHash),
+    index("idx_works_year").on(table.year),
+    index("idx_works_citations").on(table.citationCount),
+  ],
+);
 
-export const evidenceObjects = sqliteTable("evidence_objects", {
-  id: text("id").primaryKey(),
-  workId: text("work_id").notNull().references(() => works.id, { onDelete: "cascade" }),
-  objectType: text("object_type").notNull(), // text|table|chart|diagram|image
-  pageNum: integer("page_num"),
-  caption: text("caption"),
-  semanticSummary: text("semantic_summary"),
-  rawPayload: text("raw_payload"),           // JSON
-}, (table) => [
-  index("idx_eo_work").on(table.workId),
-  index("idx_eo_type").on(table.objectType),
-  index("idx_eo_work_page").on(table.workId, table.pageNum),
-]);
+export const evidenceObjects = sqliteTable(
+  "evidence_objects",
+  {
+    id: text("id").primaryKey(),
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    objectType: text("object_type").notNull(), // text|table|chart|diagram|image
+    pageNum: integer("page_num"),
+    caption: text("caption"),
+    semanticSummary: text("semantic_summary"),
+    rawPayload: text("raw_payload"), // JSON
+  },
+  (table) => [
+    index("idx_eo_work").on(table.workId),
+    index("idx_eo_type").on(table.objectType),
+    index("idx_eo_work_page").on(table.workId, table.pageNum),
+  ],
+);
 
-export const retrievalViews = sqliteTable("retrieval_views", {
-  id: text("id").primaryKey(),
-  workId: text("work_id").notNull(),
-  objectId: text("object_id").notNull().references(() => evidenceObjects.id, { onDelete: "cascade" }),
-  objectType: text("object_type"),
-  viewType: text("view_type").notNull(),
-  pageNum: integer("page_num"),
-  content: text("content").notNull(),
-  metadata: text("metadata"),                // JSON
-}, (table) => [
-  index("idx_rv_object").on(table.objectId),
-  index("idx_rv_work").on(table.workId),
-  index("idx_rv_type").on(table.viewType),
-]);
+export const retrievalViews = sqliteTable(
+  "retrieval_views",
+  {
+    id: text("id").primaryKey(),
+    workId: text("work_id").notNull(),
+    objectId: text("object_id")
+      .notNull()
+      .references(() => evidenceObjects.id, { onDelete: "cascade" }),
+    objectType: text("object_type"),
+    viewType: text("view_type").notNull(),
+    pageNum: integer("page_num"),
+    content: text("content").notNull(),
+    metadata: text("metadata"), // JSON
+  },
+  (table) => [
+    index("idx_rv_object").on(table.objectId),
+    index("idx_rv_work").on(table.workId),
+    index("idx_rv_type").on(table.viewType),
+  ],
+);
 
 // --- 查询结果 ---
 
-export const queries = sqliteTable("queries", {
-  id: text("id").primaryKey(),
-  question: text("question").notNull(),
-  searchMode: text("search_mode").notNull(), // local|online|hybrid
-  status: text("status").notNull().default("queued"),
-  answer: text("answer"),
-  rawAnswer: text("raw_answer"),
-  references: text("references"),            // JSON
-  cost: real("cost"),
-  duration: real("duration"),
-  timings: text("timings"),                  // JSON
-  candidateTrace: text("candidate_trace"),   // JSON
-  createdAt: text("created_at").default(sql`(datetime('now'))`),
-  completedAt: text("completed_at"),
-  errorMessage: text("error_message"),
-}, (table) => [
-  index("idx_queries_status").on(table.status),
-  index("idx_queries_created").on(table.createdAt),
-]);
+export const queries = sqliteTable(
+  "queries",
+  {
+    id: text("id").primaryKey(),
+    question: text("question").notNull(),
+    searchMode: text("search_mode").notNull(), // local|online|hybrid
+    status: text("status").notNull().default("queued"),
+    answer: text("answer"),
+    rawAnswer: text("raw_answer"),
+    references: text("references"), // JSON
+    cost: real("cost"),
+    duration: real("duration"),
+    timings: text("timings"), // JSON
+    candidateTrace: text("candidate_trace"), // JSON
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+    completedAt: text("completed_at"),
+    errorMessage: text("error_message"),
+  },
+  (table) => [index("idx_queries_status").on(table.status), index("idx_queries_created").on(table.createdAt)],
+);
 
 export const queryFilters = sqliteTable("query_filters", {
-  queryId: text("query_id").primaryKey().references(() => queries.id, { onDelete: "cascade" }),
+  queryId: text("query_id")
+    .primaryKey()
+    .references(() => queries.id, { onDelete: "cascade" }),
   minYear: integer("min_year"),
   maxYear: integer("max_year"),
   minCitationCount: integer("min_citation_count"),
   minSourceQuality: integer("min_source_quality"),
+  minImpactFactor: real("min_impact_factor"),
+  maxSciQuartile: text("max_sci_quartile"),
+  excludeWarned: integer("exclude_warned").default(0),
   excludeRetracted: integer("exclude_retracted").default(0),
 });
 
-export const contexts = sqliteTable("contexts", {
-  queryId: text("query_id").notNull().references(() => queries.id, { onDelete: "cascade" }),
-  id: text("id").notNull(),
-  summary: text("summary").notNull(),
-  score: integer("score").notNull(),
-  sourceText: text("source_text"),
-  docTitle: text("doc_title"),
-  docAuthors: text("doc_authors"),
-  docYear: integer("doc_year"),
-  docJournal: text("doc_journal"),
-  docDoi: text("doc_doi"),
-  docCitation: text("doc_citation"),
-  docSourceQuality: integer("doc_source_quality"),
-  docCitationCount: integer("doc_citation_count"),
-  docIsRetracted: integer("doc_is_retracted"),
-}, (table) => [
-  primaryKey({ columns: [table.queryId, table.id] }),
-]);
+export const contexts = sqliteTable(
+  "contexts",
+  {
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    summary: text("summary").notNull(),
+    score: integer("score").notNull(),
+    sourceText: text("source_text"),
+    docTitle: text("doc_title"),
+    docAuthors: text("doc_authors"),
+    docYear: integer("doc_year"),
+    docJournal: text("doc_journal"),
+    docDoi: text("doc_doi"),
+    docCitation: text("doc_citation"),
+    docSourceQuality: integer("doc_source_quality"),
+    docCitationCount: integer("doc_citation_count"),
+    docIsRetracted: integer("doc_is_retracted"),
+    fullTextAvailable: integer("full_text_available").notNull().default(1),
+  },
+  (table) => [primaryKey({ columns: [table.queryId, table.id] })],
+);
 
-export const media = sqliteTable("media", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  queryId: text("query_id").notNull(),
-  contextId: text("context_id").notNull(),
-  mediaIndex: integer("media_index").notNull(),
-  mediaType: text("media_type").notNull(),
-  filePath: text("file_path"),
-  tableMarkdown: text("table_markdown"),
-  description: text("description"),
-  pageNum: integer("page_num"),
-}, (table) => [
-  index("idx_media_query").on(table.queryId, table.contextId),
-]);
+export const media = sqliteTable(
+  "media",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    queryId: text("query_id").notNull(),
+    contextId: text("context_id").notNull(),
+    mediaIndex: integer("media_index").notNull(),
+    mediaType: text("media_type").notNull(),
+    filePath: text("file_path"),
+    tableMarkdown: text("table_markdown"),
+    description: text("description"),
+    pageNum: integer("page_num"),
+  },
+  (table) => [index("idx_media_query").on(table.queryId, table.contextId)],
+);
+
+// --- Journal Quality Cache ---
+
+export const journalQualityCache = sqliteTable(
+  "journal_quality_cache",
+  {
+    journalName: text("journal_name").primaryKey(),
+    qualityTier: integer("quality_tier").notNull(), // 1=top, 2=high, 3=medium, 4=low
+    impactFactor: real("impact_factor"),
+    sciQuartile: text("sci_quartile"), // Q1-Q4
+    sciUpZone: text("sci_up_zone"), // 中科院升级版分区 text (e.g. "1区")
+    isWarned: integer("is_warned").default(0), // 中科院预警
+    source: text("source").notNull(), // "easyscholar" | "openalex"
+    rawData: text("raw_data"), // full JSON from provider
+    fetchedAt: text("fetched_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [index("idx_jqc_tier").on(table.qualityTier)],
+);
 
 // --- Settings ---
 

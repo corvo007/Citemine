@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as lancedb from "@lancedb/lancedb";
-import * as schema from "@/db/schema";
+import * as schema from "@/DB/Schema";
 import { mkdirSync, existsSync } from "node:fs";
 
 const DATA_DIR = "data";
@@ -14,7 +14,7 @@ function ensureDataDir(): void {
   }
 }
 
-function createSqliteDb(): Database {
+function createSqliteDb(): InstanceType<typeof Database> {
   ensureDataDir();
   const sqlite = new Database(DB_PATH);
   sqlite.exec("PRAGMA journal_mode = WAL");
