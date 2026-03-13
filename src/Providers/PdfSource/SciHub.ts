@@ -1,0 +1,56 @@
+import { withRetry } from "@/Lib/Retry";
+
+/**
+ * Resolve a DOI to a direct PDF URL via Sci-Hub.
+ *
+ * Fetches the Sci-Hub page for the DOI and extracts the embedded PDF URL
+ * from the <iframe id="pdf"> or <embed> element.
+ */
+export async function getScihubPdfUrl(doi: string, mirror: string): Promise<string | null> {
+  return withRetry(
+    async () => {
+      const pageUrl = `${mirror.replace(/\/+$/, "")}/${encodeURIComponent(doi)}`;
+      const response = await fetch(pageUrl, {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+        redirect: "follow",
+      });
+
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        throw new Error(`Sci-Hub error: ${response.status} ${response.statusText}`);
+      }
+
+      const html = await response.text();
+      return extractPdfUrl(html, mirror);
+    },
+    { label: "Sci-Hub lookup", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
+/** Extract the direct PDF URL from Sci-Hub HTML */
+function extractPdfUrl(html: string, mirror: string): string | null {
+  // Pattern 1: <iframe id="pdf" src="...">
+  const iframeMatch = html.match(/<iframe[^>]+id\s*=\s*["']pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
+  if (iframeMatch?.[1]) return normalizeUrl(iframeMatch[1], mirror);
+
+  // Pattern 2: <embed type="application/pdf" src="...">
+  const embedMatch = html.match(/<embed[^>]+type\s*=\s*["']application\/pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
+  if (embedMatch?.[1]) return normalizeUrl(embedMatch[1], mirror);
+
+  // Pattern 3: <button onclick="location.href='...pdf...'">
+  const buttonMatch = html.match(/location\.href\s*=\s*['"]([^'"]*\.pdf[^'"]*)['"]/i);
+  if (buttonMatch?.[1]) return normalizeUrl(buttonMatch[1], mirror);
+
+  return null;
+}
+
+/** Resolve protocol-relative and relative URLs */
+function normalizeUrl(raw: string, mirror: string): string {
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (raw.startsWith("/")) {
+    const base = new URL(mirror);
+    return `${base.origin}${raw}`;
+  }
+  if (raw.startsWith("http")) return raw;
+  return `${mirror.replace(/\/+$/, "")}/${raw}`;
+}
