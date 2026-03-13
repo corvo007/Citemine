@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { settingsRoute } from "@/routes/settings";
+import { settingsRoute } from "@/Routes/Settings";
+import { papersRoute } from "@/Routes/Papers";
+import { queriesRoute } from "@/Routes/Queries";
+import { mediaRoute } from "@/Routes/Media";
 
 const app = new Hono();
 
@@ -13,6 +16,9 @@ app.onError((err, c) => {
 });
 
 app.route("/api/settings", settingsRoute);
+app.route("/api/papers", papersRoute);
+app.route("/api/queries", queriesRoute);
+app.route("/api/media", mediaRoute);
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 

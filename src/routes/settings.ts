@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getSettings, updateSettings, redactSecrets } from "@/services/settings";
+import { getSettings, updateSettings, redactSecrets } from "@/Services/Settings";
 
 export const settingsRoute = new Hono();
 
