@@ -5,7 +5,7 @@
 ## 项目概况
 
 学术多模态证据搜索引擎。TypeScript 重写阶段（Hono + Drizzle + SQLite + LanceDB）。
-双模式分发：Bun（开发/CLI）+ Electron（桌面分发），业务代码共享。
+运行时：Node.js（tsx）+ Electron（桌面分发），业务代码共享。包管理器：**yarn**。
 
 - 设计文档：`docs/plans/2026-03-12-initial-design-document.md`
 - TS 重写计划：`docs/plans/2026-03-12-typescript-lightweight-rewrite.md`
@@ -15,15 +15,26 @@
 
 ## 当前进展
 
-**阶段：设计完成，准备进入 Phase 1 实施**
+**阶段：Phase 6 完成，流水线优化完成，准备进入 Phase 7**
 
 已完成：
-- 完整设计文档（产品目标、4 层数据模型、SQLite 表结构、检索管线、SSE 协议、部署架构）
-- 技术选型确定（Bun + Hono + Drizzle + SQLite + LanceDB + Electron 双模式）
-- 技术栈交叉验证通过（4 项并行调研，无阻断性问题）
-- 编码原则和约束固化到 CLAUDE.md
+- Phase 1：项目骨架 + DB + Settings API + LanceDB 验证
+- Phase 2：Ingestion 管线（OCR → 投影 → SQLite 写入 → Embedding → LanceDB）
+- Phase 3：Local 检索管线（Query Planning → FTS5 + ANN → RRF 融合 → Reranker）
+- Phase 4：Query 编排 + SSE 流式推送（完整查询生命周期：plan → retrieve → rerank → evidence → answer）
+- Phase 5：Online 搜索（Semantic Scholar + CrossRef + OpenAlex + Unpaywall → PDF 下载 → 自动 ingestion）
+- Phase 6：Answer 生成（三 Provider 原生 SDK：OpenAI/Anthropic/Gemini 流式回答 + evidence 引用）
+- 流水线优化：
+  - 动态并发（stall 检测 + worker 自动增发，3→6 动态扩容）
+  - 异步重叠管线（planning || earlyRetrieval）、批量 embedding、并发 PDF 下载
+  - Metadata fallback：top-5 失败论文的摘要作为 ephemeral evidence 注入（不入库，标注 `[Abstract only]`）
+  - 跨存储一致性检查（SQLite reset 后自动清理 LanceDB 孤儿表）
+  - Reranker 空内容防护
+- 错误处理加固：`withRetry` 指数退避、ANN 降级、FTS 空短语修复
+- 代码组织：services/ 和 providers/ 按功能分子目录（ingestion/query/online、search/download/ocr）
+- 代码格式化：Prettier + lint-staged pre-commit hook
 
-下一步：Phase 1 — 项目骨架 + DB + Settings API（含 LanceDB + Bun 兼容性早期验证）
+下一步：Phase 7 — OHR-Bench 评测框架
 
 ## 编码原则
 
@@ -50,17 +61,25 @@
 - 不写"以防万一"的备选路径
 - 一个功能只有一条执行路径
 
-### 单一职责，文件不超过 300 行
+**澄清：以上原则不与重试和优雅降级冲突。**
+- **重试是允许的**：外部 API 调用（OCR、embedding、reranker、LLM）应使用指数退避重试（`withRetry`），重试耗尽后必须抛出错误
+- **降级是允许的**：例如 ANN 搜索失败时退回 FTS-only，但必须通过 `console.warn` 记录降级事件，不能无声无息地丢弃
+- **关键区分**：禁止的是"偷偷吞掉错误让调用方不知道"，允许的是"在日志可见的前提下提升系统可用性"
+- 重试 + 降级 + 日志可见 = 健壮；静默吞错 + 返回默认值 = 不允许
+
+### 单一职责，文件不超过 600 行
 
 - 一个文件做一件事
-- 单文件超过 300 行必须拆分
+- 单文件超过 600 行必须拆分
 - 无状态逻辑用纯函数 + 模块导出
 - 只有需要管理状态/生命周期的才用 class
 
 ### 单进程优先，最小基础设施
 
+- 运行时：Node.js（开发用 tsx，桌面分发用 Electron），**不使用 Bun**
+- 包管理器：**yarn**（不使用 npm/pnpm）
 - 应用层：SQLite（元数据 + FTS5）+ LanceDB（向量搜索），单进程，零外部数据库
-- 运行时差异隔离在入口文件和 db/client.ts，业务代码不感知 Bun/Electron 差异
+- SQLite 驱动：better-sqlite3（Node.js + Electron 通用）
 - ML 推理通过 API 调用：vLLM (embedding + reranker)、OCR 服务、LLM API
 - TS 应用本身不运行任何模型
 - 不引入 Redis、Postgres、消息队列等额外基础设施
@@ -123,7 +142,7 @@
 
 ### Electron 构建与运行时约束
 
-- SSE 流式：Electron 模式（`@hono/node-server`）有 buffering 问题，必须使用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT` + 手动写 `ServerResponse`。Bun 模式不受影响
+- SSE 流式：`@hono/node-server` 有 buffering 问题，必须使用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT` + 手动写 `ServerResponse`
 - `@hono/node-server >= 1.19.10`（CVE-2026-29087 修复）
 - `better-sqlite3` 在 Electron 中需要 `@electron/rebuild`；LanceDB 不需要（预编译 N-API）
 - `.node` 原生文件必须 `asarUnpack`，不能打包进 ASAR
