@@ -13,7 +13,8 @@ import type { EmbeddingConfig } from "@/Types/Settings";
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 import { eq, and, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { unlinkSync } from "node:fs";
+import { unlinkSync, rmSync } from "node:fs";
+import { basename } from "node:path";
 
 const EMBED_BATCH_SIZE = 64;
 
@@ -341,6 +342,14 @@ export function cleanupFailedWork(workId: string, filePath: string): void {
     unlinkSync(filePath);
   } catch {
     /* file may not exist */
+  }
+
+  // Clean up extracted media directory (OCR images/tables)
+  const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
+  try {
+    rmSync(mediaDir, { recursive: true, force: true });
+  } catch {
+    /* dir may not exist */
   }
 }
 
