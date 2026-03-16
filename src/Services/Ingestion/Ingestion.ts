@@ -232,18 +232,16 @@ export async function batchEmbedChunk(
     }
   }
 
-  // Visual embeddings (one at a time — each needs image loading)
-  const skippedVisualWorkIds = new Set<string>();
+  // Visual embeddings (one at a time — each needs image loading).
+  // Best-effort: failures are silently skipped. Text embeddings are sufficient for retrieval;
+  // visual embedding is additive. This also handles non-VL models gracefully.
   if (visualEmbeddings.length > 0) {
     const { embedVisual } = await import("@/Providers/LLM");
     for (const emb of visualEmbeddings) {
       try {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
-        if (imagePath == null) {
-          skippedVisualWorkIds.add(emb.workId);
-          continue;
-        }
+        if (imagePath == null) continue;
 
         const vector = await embedVisual(emb.text, imagePath, embedding);
         allRecords.push({
@@ -276,11 +274,9 @@ export async function batchEmbedChunk(
               caption: emb.caption,
               sourceMode: emb.sourceMode,
             });
-          } else {
-            skippedVisualWorkIds.add(emb.workId);
           }
         } catch {
-          skippedVisualWorkIds.add(emb.workId);
+          /* visual embedding is best-effort — skip entirely */
         }
       }
     }
@@ -319,14 +315,10 @@ export async function batchEmbedChunk(
     { label: "LanceDB write" },
   );
 
-  // Mark works as embedding-ready after successful LanceDB write.
-  // Exclude works that had skipped visual embeddings — they have incomplete vectors.
-  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))].filter((id) => !skippedVisualWorkIds.has(id));
+  // Mark works as embedding-ready after successful LanceDB write
+  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
   if (embeddedWorkIds.length > 0) {
     db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
-  }
-  if (skippedVisualWorkIds.size > 0) {
-    console.warn(`[Embed] ${skippedVisualWorkIds.size} works left as pending (visual embeddings incomplete)`);
   }
 }
 
