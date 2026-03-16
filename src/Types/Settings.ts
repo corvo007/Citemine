@@ -195,7 +195,7 @@ export const scihubPdfSourceSchema = z.object({
 export const unpaywallPdfSourceSchema = z.object({
   provider: z.literal("unpaywall"),
   enabled: z.boolean().default(true),
-  email: z.string(),
+  email: z.string().min(1),
   timeoutMs: z.number().int().positive().default(10000),
 });
 
