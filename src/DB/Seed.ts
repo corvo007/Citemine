@@ -3,7 +3,7 @@ import { settings, presets, works, retrievalViews, evidenceObjects, libraries } 
 import { loadAndMergePreset } from "@/Lib/PresetLoader";
 import { runtimeSettingsSchema } from "@/Types/Settings";
 import { initActiveLibrary } from "@/Services/Library";
-import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { eq, count } from "drizzle-orm";
 
 const DEFAULT_PRESET = "balanced";
@@ -89,6 +89,14 @@ export async function initializeDatabase(): Promise<void> {
       runtimeSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
       console.warn(`[DB] Settings payload invalid, re-seeding: ${(err as Error).message}`);
+      // Backup corrupt payload for diagnosis before overwriting
+      const backupPath = `data/settings-backup-${Date.now()}.json`;
+      try {
+        writeFileSync(backupPath, existing.payload, "utf-8");
+        console.warn(`[DB] Corrupt payload backed up to ${backupPath}`);
+      } catch {
+        /* backup is best-effort */
+      }
       const preset = loadAndMergePreset(DEFAULT_PRESET);
       db.update(settings)
         .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
