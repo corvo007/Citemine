@@ -107,7 +107,7 @@ export async function executeQuery(
       }
     }
 
-    const plan = await planQuery(question, settings.llm.planner);
+    const plan = await planQuery(question, settings.llm.planner, signal);
     timings["planning"] = Date.now() - t0;
 
     // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -190,7 +190,7 @@ export async function executeQuery(
     });
     progress.step = "reranking";
     const t2 = Date.now();
-    const reranked = await rerank(question, dedupedCandidates, settings.reranker);
+    const reranked = await rerank(question, dedupedCandidates, settings.reranker, signal);
     timings["reranking"] = Date.now() - t2;
 
     // ④ Fuse
@@ -261,7 +261,7 @@ export async function executeQuery(
   } catch (err) {
     if (err instanceof AbortError || (signal != null && signal.aborted)) {
       db.update(queries).set({ status: "cancelled" }).where(eq(queries.id, queryId)).run();
-      progress.status = "error";
+      progress.status = "cancelled";
       return; // don't re-throw — SSE handler will close cleanly
     }
     const message = err instanceof Error ? err.message : "Unknown error";

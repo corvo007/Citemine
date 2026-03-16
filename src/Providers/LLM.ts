@@ -134,13 +134,20 @@ const scoreResponseSchema = z
   .passthrough();
 
 /** Score query-document pairs via vLLM reranker (with retry) */
-export async function rerankCandidates(query: string, documents: string[], config: RerankerConfig): Promise<number[]> {
+export async function rerankCandidates(
+  query: string,
+  documents: string[],
+  config: RerankerConfig,
+  signal?: AbortSignal,
+): Promise<number[]> {
   return withRetry(
     async () => {
+      const fetchSignal =
+        signal != null ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
       const response = await fetch(`${config.baseUrl}/score`, {
         method: "POST",
         headers: authHeaders(config.apiKey),
-        signal: AbortSignal.timeout(30_000),
+        signal: fetchSignal,
         body: JSON.stringify({
           model: config.model,
           text_1: query,
@@ -158,7 +165,7 @@ export async function rerankCandidates(query: string, documents: string[], confi
       }
       return data.data.sort((a, b) => a.index - b.index).map((d) => d.score);
     },
-    { label: "reranker" },
+    { label: "reranker", signal },
   );
 }
 

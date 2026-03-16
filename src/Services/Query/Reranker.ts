@@ -8,6 +8,7 @@ export async function rerank(
   query: string,
   candidates: CandidateEvidence[],
   rerankerConfig?: RerankerConfig,
+  signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   const reranker = rerankerConfig ?? getSettings().reranker;
 
@@ -20,7 +21,7 @@ export async function rerank(
   // Truncate to stay within reranker context window (~4096 tokens)
   // CJK: ~1.5 chars/token, Latin: ~4 chars/token → 4000 chars is safe for both
   const documents = valid.map((c) => c.content.slice(0, reranker.maxInputChars));
-  const scores = await rerankCandidates(query, documents, reranker);
+  const scores = await rerankCandidates(query, documents, reranker, signal);
 
   if (scores.length !== valid.length) {
     throw new Error(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);

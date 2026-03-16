@@ -20,24 +20,31 @@ const llmPlanSchema = z
   .passthrough();
 
 /** Expand a user question into multiple retrieval variants via LLM */
-export async function planQuery(question: string, plannerConfig?: LlmProvider): Promise<QueryPlan> {
+export async function planQuery(
+  question: string,
+  plannerConfig?: LlmProvider,
+  signal?: AbortSignal,
+): Promise<QueryPlan> {
   return withRetry(
     async () => {
       const planner = plannerConfig ?? getSettings().llm.planner;
       const client = new OpenAI({ baseURL: planner.baseUrl, apiKey: planner.apiKey });
 
-      const response = await client.chat.completions.create({
-        model: planner.model,
-        messages: [
-          {
-            role: "system",
-            content: PLANNER_SYSTEM_PROMPT,
-          },
-          { role: "user", content: question },
-        ],
-        response_format: { type: "json_object" },
-        temperature: planner.temperature,
-      });
+      const response = await client.chat.completions.create(
+        {
+          model: planner.model,
+          messages: [
+            {
+              role: "system",
+              content: PLANNER_SYSTEM_PROMPT,
+            },
+            { role: "user", content: question },
+          ],
+          response_format: { type: "json_object" },
+          temperature: planner.temperature,
+        },
+        { signal },
+      );
 
       const content = response.choices[0]?.message?.content;
       if (content === undefined || content === null) {
@@ -53,7 +60,7 @@ export async function planQuery(question: string, plannerConfig?: LlmProvider): 
 
       return validateQueryPlan(question, parsed);
     },
-    { label: "query planning", attempts: 2, baseDelayMs: 1000 },
+    { label: "query planning", attempts: 2, baseDelayMs: 1000, signal },
   );
 }
 

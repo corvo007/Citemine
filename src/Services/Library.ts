@@ -1,16 +1,39 @@
 import { db, getLanceDb } from "@/DB/Client";
 import { libraries, works, queries, evidenceObjects, retrievalViews, contexts, media, queryFilters } from "@/DB/Schema";
-import { getProgress } from "@/Services/Query/QueryExecutor";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { eq, and, inArray } from "drizzle-orm";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
 let activeLibraryId = "default";
 
-/** Read is_active from DB and cache in-process. Called once at end of initializeDatabase(). */
+/**
+ * Read is_active from DB and cache in-process. Called once at end of initializeDatabase().
+ * Repairs inconsistent states: zero-active → activate default; multi-active → keep first, deactivate rest.
+ */
 export function initActiveLibrary(): void {
-  const active = db.select().from(libraries).where(eq(libraries.isActive, 1)).get();
-  activeLibraryId = active?.id ?? "default";
+  const activeRows = db.select().from(libraries).where(eq(libraries.isActive, 1)).all();
+
+  if (activeRows.length === 1) {
+    const row = activeRows[0];
+    if (row != null) activeLibraryId = row.id;
+    return;
+  }
+
+  if (activeRows.length === 0) {
+    // Zero active — activate default
+    console.warn("[Library] No active library found, activating default");
+    db.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, "default")).run();
+    activeLibraryId = "default";
+    return;
+  }
+
+  // Multi-active — keep first, deactivate rest
+  console.warn(`[Library] ${activeRows.length} active libraries found, repairing to single-active`);
+  const first = activeRows[0];
+  const keepId = first != null ? first.id : "default";
+  db.update(libraries).set({ isActive: 0 }).run();
+  db.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, keepId)).run();
+  activeLibraryId = keepId;
 }
 
 /** Get the current active library ID (in-process, no DB hit) */
@@ -56,11 +79,11 @@ export function switchLibrary(id: string) {
       .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, activeLibraryId)))
       .all();
 
-    for (const q of activeQueries) {
-      const progress = getProgress(q.id);
-      if (progress != null && progress.status !== "done" && progress.status !== "error") {
-        throw new Error(`Cannot switch library: query ${q.id} is still active`);
-      }
+    // Any query with active DB status blocks the switch — don't consult progressMap.
+    // A "queued" row may not have a progressMap entry yet (race window between INSERT
+    // and progressMap.set), so checking only the DB status is the safe approach.
+    if (activeQueries.length > 0) {
+      throw new Error(`Cannot switch library: ${activeQueries.length} active query(s) in current library`);
     }
 
     tx.update(libraries).set({ isActive: 0 }).run();

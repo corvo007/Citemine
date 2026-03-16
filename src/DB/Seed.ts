@@ -261,6 +261,12 @@ function migrateActiveLibrary(): void {
     console.log("[DB] Added is_active to libraries");
   }
 
+  // Partial unique index: enforces at most one is_active=1 row at DB level.
+  // SQLite partial indexes use WHERE clause — only rows with is_active=1 enter the index.
+  sqlite.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
+  );
+
   // First-time upgrade: read currentLibrary from settings, set is_active=1
   const anyActive = sqlite.prepare("SELECT 1 FROM libraries WHERE is_active = 1 LIMIT 1").get();
   if (anyActive == null) {
@@ -276,6 +282,14 @@ function migrateActiveLibrary(): void {
         // malformed JSON — fall back to 'default'
       }
     }
+
+    // Verify target library exists; fall back to 'default' if not
+    const targetExists = sqlite.prepare("SELECT 1 FROM libraries WHERE id = ?").get(targetId);
+    if (targetExists == null) {
+      console.warn(`[DB] Active library "${targetId}" not found, falling back to default`);
+      targetId = "default";
+    }
+
     sqlite.prepare("UPDATE libraries SET is_active = 1 WHERE id = ?").run(targetId);
     console.log(`[DB] Set active library: ${targetId}`);
 
