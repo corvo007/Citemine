@@ -19,7 +19,7 @@ import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
-import type { SseWriter } from "@/Lib/SSE";
+import { type SseWriter, SSE_WRITE_ERROR } from "@/Lib/SSE";
 import { eq, count } from "drizzle-orm";
 
 /** In-memory progress tracking */
@@ -236,7 +236,14 @@ export async function executeQuery(
     const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
 
     let fullAnswer = "";
-    for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, signal)) {
+    // Compose client abort signal with a server-side answer timeout (5 min watchdog).
+    // Prevents query from staying in "answering" forever if LLM stream stalls.
+    const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
+    const answerSignal =
+      signal != null
+        ? AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)])
+        : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
+    for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal)) {
       fullAnswer += delta;
       write("answer_delta", { text: delta });
     }
@@ -271,8 +278,12 @@ export async function executeQuery(
     progress.status = "done";
   } catch (err) {
     if (err instanceof AbortError || (signal != null && signal.aborted)) {
-      db.update(queries).set({ status: "cancelled" }).where(eq(queries.id, queryId)).run();
-      progress.status = "cancelled";
+      // Distinguish SSE write failure from user cancellation
+      const isSseError = signal != null && signal.reason === SSE_WRITE_ERROR;
+      const status = isSseError ? "error" : "cancelled";
+      const errorMessage = isSseError ? "SSE connection lost" : undefined;
+      db.update(queries).set({ status, errorMessage }).where(eq(queries.id, queryId)).run();
+      progress.status = status;
       return; // don't re-throw — SSE handler will close cleanly
     }
     const message = err instanceof Error ? err.message : "Unknown error";

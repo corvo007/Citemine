@@ -35,6 +35,7 @@ export interface PipelineConfig {
   maxConcurrency: number;
   stallThresholdMs: number;
   libraryId?: string;
+  signal?: AbortSignal;
 }
 
 /**
@@ -83,6 +84,7 @@ export async function runIngestionPipeline(
         semaphores: { ingest: ocrSem },
         onProgress: item.onProgress,
         libraryId: config?.libraryId,
+        signal: config?.signal,
       };
 
       downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });

@@ -5,6 +5,9 @@ import type { SseEventType } from "@/Types/Query";
 /** Writer function passed to query pipeline — queued internally, no await needed by callers. */
 export type SseWriter = (event: SseEventType, data: unknown) => void;
 
+/** Abort reason set when the SSE write fails (network error, not user cancel) */
+export const SSE_WRITE_ERROR = "sse_write_error";
+
 /**
  * Create an SSE response using Hono's built-in streamSSE helper.
  *
@@ -33,7 +36,7 @@ export function createSseResponse(
         .then(() => stream.writeSSE({ event, data: JSON.stringify(data) }))
         .catch(() => {
           disconnected = true;
-          ac.abort();
+          ac.abort(SSE_WRITE_ERROR);
         });
     };
 

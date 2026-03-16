@@ -280,17 +280,33 @@ export async function batchEmbedChunk(
     }
   }
 
+  // Guard: filter out records whose works were deleted (e.g. library deleted mid-pipeline).
+  // Check SQLite — if the work row is gone, skip LanceDB write for those records.
+  const liveWorkIds = new Set(
+    db
+      .select({ id: works.id })
+      .from(works)
+      .where(inArray(works.id, [...new Set(allRecords.map((r) => r.workId))]))
+      .all()
+      .map((r) => r.id),
+  );
+  const liveRecords = allRecords.filter((r) => liveWorkIds.has(r.workId));
+  if (liveRecords.length === 0) return;
+  if (liveRecords.length < allRecords.length) {
+    console.warn(`[Embed] Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
+  }
+
   await withRetry(
     async () => {
       const lanceDb = await getLanceDb();
       try {
         const table = await lanceDb.openTable("embeddings");
-        await table.add(allRecords.map((r) => ({ ...r })));
+        await table.add(liveRecords.map((r) => ({ ...r })));
       } catch {
         // Table doesn't exist yet — create it
         await lanceDb.createTable(
           "embeddings",
-          allRecords.map((r) => ({ ...r })),
+          liveRecords.map((r) => ({ ...r })),
         );
       }
     },
@@ -298,7 +314,7 @@ export async function batchEmbedChunk(
   );
 
   // Mark works as embedding-ready after successful LanceDB write
-  const embeddedWorkIds = [...new Set(allRecords.map((r) => r.workId))];
+  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
   if (embeddedWorkIds.length > 0) {
     db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
   }
