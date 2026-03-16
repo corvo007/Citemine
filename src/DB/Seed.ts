@@ -1,8 +1,9 @@
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, presets, works, retrievalViews, evidenceObjects, libraries } from "@/DB/Schema";
 import { loadAndMergePreset } from "@/Lib/PresetLoader";
+import { runtimeSettingsSchema } from "@/Types/Settings";
 import { initActiveLibrary } from "@/Services/Library";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { eq, count } from "drizzle-orm";
 
 const DEFAULT_PRESET = "balanced";
@@ -82,6 +83,18 @@ export async function initializeDatabase(): Promise<void> {
       })
       .run();
     console.log(`[DB] Seeded settings from preset: ${DEFAULT_PRESET}`);
+  } else {
+    // Validate existing payload is parseable — re-seed if corrupted/incompatible
+    try {
+      runtimeSettingsSchema.parse(JSON.parse(existing.payload));
+    } catch (err) {
+      console.warn(`[DB] Settings payload invalid, re-seeding: ${(err as Error).message}`);
+      const preset = loadAndMergePreset(DEFAULT_PRESET);
+      db.update(settings)
+        .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
+        .where(eq(settings.id, 1))
+        .run();
+    }
   }
 
   // 3b. Seed presets from files into DB (if presets table is empty)
@@ -126,7 +139,11 @@ export async function initializeDatabase(): Promise<void> {
 
 /** Clean up works stuck in "pending" embedding status from a crashed session */
 function recoverStalePendingWorks(): void {
-  const pendingWorks = db.select({ id: works.id }).from(works).where(eq(works.embeddingStatus, "pending")).all();
+  const pendingWorks = db
+    .select({ id: works.id, fileLocation: works.fileLocation })
+    .from(works)
+    .where(eq(works.embeddingStatus, "pending"))
+    .all();
 
   if (pendingWorks.length === 0) return;
 
@@ -134,6 +151,13 @@ function recoverStalePendingWorks(): void {
     db.delete(retrievalViews).where(eq(retrievalViews.workId, work.id)).run();
     db.delete(evidenceObjects).where(eq(evidenceObjects.workId, work.id)).run();
     db.delete(works).where(eq(works.id, work.id)).run();
+
+    // Clean up the PDF file on disk
+    try {
+      if (existsSync(work.fileLocation)) unlinkSync(work.fileLocation);
+    } catch {
+      /* best-effort */
+    }
   }
 
   console.log(`[DB] Cleaned ${pendingWorks.length} stale pending works (embedding incomplete from last run)`);

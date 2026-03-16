@@ -15,6 +15,7 @@ export async function resolvePdfUrl(
   paper: { pdfUrl: string | null; doi: string | null },
   providers: PdfSourceProviderConfig[],
   validate?: (url: string) => Promise<boolean>,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   const active = providers.filter((p) => p.enabled);
   const tried = new Set<string>();
@@ -38,19 +39,29 @@ export async function resolvePdfUrl(
   // 2. First DOI-based provider (typically Sci-Hub)
   const first = active[0];
   if (paper.doi != null && first != null) {
-    const url = await callPdfSourceProvider(first, paper.doi);
-    const valid = await tryValidated(url, first.provider);
-    if (valid != null) return valid;
+    if (signal != null && signal.aborted) return null;
+    try {
+      const url = await callPdfSourceProvider(first, paper.doi);
+      const valid = await tryValidated(url, first.provider);
+      if (valid != null) return valid;
+    } catch (err) {
+      console.warn(`[PdfSource] ${first.provider} error: ${(err as Error).message}`);
+    }
   }
 
   // 3. Remaining DOI-based providers (typically Unpaywall)
   if (paper.doi != null) {
     for (let i = 1; i < active.length; i++) {
+      if (signal != null && signal.aborted) return null;
       const cfg = active[i];
       if (cfg == null) continue;
-      const url = await callPdfSourceProvider(cfg, paper.doi);
-      const valid = await tryValidated(url, cfg.provider);
-      if (valid != null) return valid;
+      try {
+        const url = await callPdfSourceProvider(cfg, paper.doi);
+        const valid = await tryValidated(url, cfg.provider);
+        if (valid != null) return valid;
+      } catch (err) {
+        console.warn(`[PdfSource] ${cfg.provider} error: ${(err as Error).message}`);
+      }
     }
   }
 

@@ -4,8 +4,14 @@ import type { Browser } from "patchright";
 let browserPromise: Promise<Browser> | null = null;
 
 export function getBrowser(): Promise<Browser> {
-  browserPromise ??= launchBrowser();
-  return browserPromise;
+  if (browserPromise != null) return browserPromise;
+  const p = launchBrowser();
+  browserPromise = p;
+  // Reset on rejection so next call retries instead of returning cached rejected promise
+  p.catch(() => {
+    if (browserPromise === p) browserPromise = null;
+  });
+  return p;
 }
 
 async function launchBrowser(): Promise<Browser> {

@@ -29,11 +29,17 @@ export const db = drizzle(sqlite, { schema });
 // Expose raw SQLite connection (for FTS5 native queries)
 export { sqlite };
 
-// --- LanceDB (lazy connection) ---
+// --- LanceDB (lazy connection, self-healing on failure) ---
 
 let lancePromise: Promise<lancedb.Connection> | null = null;
 
 export function getLanceDb(): Promise<lancedb.Connection> {
-  lancePromise ??= lancedb.connect(LANCE_DIR);
-  return lancePromise;
+  if (lancePromise != null) return lancePromise;
+  const p = lancedb.connect(LANCE_DIR);
+  lancePromise = p;
+  // Reset on rejection so next call retries instead of returning cached rejected promise
+  p.catch(() => {
+    if (lancePromise === p) lancePromise = null;
+  });
+  return p;
 }

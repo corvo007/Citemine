@@ -177,7 +177,7 @@ export async function onlineSearch(
       // Resolve URL (no semaphore) — isolate provider exceptions per paper
       let pdfUrl: string | null;
       try {
-        pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl);
+        pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl, signal);
       } catch (err) {
         console.warn(
           `[Download] PDF source resolve failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
@@ -203,6 +203,7 @@ export async function onlineSearch(
           config.pdfSourceProviders,
           config.downloadProviders,
           savePath,
+          signal,
         );
         if (!downloaded) {
           collectFallback(metadataFallbacks, paper, plan);
@@ -360,10 +361,11 @@ async function tryDownloadPdf(
   pdfSourceProviders: PdfSourceProviderConfig[],
   downloadProviders: DownloadProviderConfig[],
   savePath: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   // Attempt 1: the initially resolved URL
   try {
-    await downloadPdf(initialUrl, savePath, downloadProviders);
+    await downloadPdf(initialUrl, savePath, downloadProviders, signal);
     return true;
   } catch (err) {
     console.warn(`[Download] Primary URL failed: ${(err as Error).message}`);
@@ -371,10 +373,10 @@ async function tryDownloadPdf(
 
   // Attempt 2: if initial was a direct pdfUrl and we have DOI, try DOI-based providers
   if (paper.pdfUrl != null && paper.pdfUrl === initialUrl && paper.doi != null) {
-    const doiUrl = await resolvePdfUrl({ pdfUrl: null, doi: paper.doi }, pdfSourceProviders, headCheckPdfUrl);
+    const doiUrl = await resolvePdfUrl({ pdfUrl: null, doi: paper.doi }, pdfSourceProviders, headCheckPdfUrl, signal);
     if (doiUrl != null && doiUrl !== initialUrl) {
       try {
-        await downloadPdf(doiUrl, savePath, downloadProviders);
+        await downloadPdf(doiUrl, savePath, downloadProviders, signal);
         return true;
       } catch {
         // DOI fallback also failed

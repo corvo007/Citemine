@@ -27,12 +27,14 @@ export function initActiveLibrary(): void {
     return;
   }
 
-  // Multi-active — keep first, deactivate rest
+  // Multi-active — keep first, deactivate rest (single transaction to avoid crash leaving zero-active)
   console.warn(`[Library] ${activeRows.length} active libraries found, repairing to single-active`);
   const first = activeRows[0];
   const keepId = first != null ? first.id : "default";
-  db.update(libraries).set({ isActive: 0 }).run();
-  db.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, keepId)).run();
+  db.transaction((tx) => {
+    tx.update(libraries).set({ isActive: 0 }).run();
+    tx.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, keepId)).run();
+  });
   activeLibraryId = keepId;
 }
 

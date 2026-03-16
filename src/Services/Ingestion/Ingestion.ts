@@ -233,13 +233,17 @@ export async function batchEmbedChunk(
   }
 
   // Visual embeddings (one at a time — each needs image loading)
+  const skippedVisualWorkIds = new Set<string>();
   if (visualEmbeddings.length > 0) {
     const { embedVisual } = await import("@/Providers/LLM");
     for (const emb of visualEmbeddings) {
       try {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
-        if (imagePath == null) continue;
+        if (imagePath == null) {
+          skippedVisualWorkIds.add(emb.workId);
+          continue;
+        }
 
         const vector = await embedVisual(emb.text, imagePath, embedding);
         allRecords.push({
@@ -272,9 +276,11 @@ export async function batchEmbedChunk(
               caption: emb.caption,
               sourceMode: emb.sourceMode,
             });
+          } else {
+            skippedVisualWorkIds.add(emb.workId);
           }
         } catch {
-          /* skip entirely */
+          skippedVisualWorkIds.add(emb.workId);
         }
       }
     }
@@ -313,10 +319,14 @@ export async function batchEmbedChunk(
     { label: "LanceDB write" },
   );
 
-  // Mark works as embedding-ready after successful LanceDB write
-  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
+  // Mark works as embedding-ready after successful LanceDB write.
+  // Exclude works that had skipped visual embeddings — they have incomplete vectors.
+  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))].filter((id) => !skippedVisualWorkIds.has(id));
   if (embeddedWorkIds.length > 0) {
     db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
+  }
+  if (skippedVisualWorkIds.size > 0) {
+    console.warn(`[Embed] ${skippedVisualWorkIds.size} works left as pending (visual embeddings incomplete)`);
   }
 }
 

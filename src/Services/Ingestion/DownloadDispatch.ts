@@ -5,7 +5,12 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
  * Download a PDF using configured providers, trying each in order until one succeeds.
  * Same fallback chain pattern as OCR providers.
  */
-export async function downloadPdf(url: string, savePath: string, providers: DownloadProviderConfig[]): Promise<void> {
+export async function downloadPdf(
+  url: string,
+  savePath: string,
+  providers: DownloadProviderConfig[],
+  signal?: AbortSignal,
+): Promise<void> {
   validateDownloadUrl(url);
   const active = providers.filter((p) => p.enabled);
 
@@ -16,6 +21,7 @@ export async function downloadPdf(url: string, savePath: string, providers: Down
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
+    if (signal != null && signal.aborted) throw new Error("Download aborted");
     try {
       await callDownloadProvider(config, url, savePath);
       if (i > 0) {
@@ -54,7 +60,8 @@ async function callDownloadProvider(config: DownloadProviderConfig, url: string,
   }
 }
 
-/** 404 = not found anywhere; not-a-PDF = content won't change across providers */
+/** Only 404 is truly permanent — the content doesn't exist on any mirror.
+ * "not a PDF" from fetch is often a login/captcha page that browser can handle. */
 function isPermanentFailure(err: Error): boolean {
-  return err.message.includes(": 404") || err.message.includes("is not a PDF");
+  return err.message.includes(": 404");
 }
