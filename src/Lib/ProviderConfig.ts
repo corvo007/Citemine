@@ -1,36 +1,7 @@
-import type {
-  RuntimeSettings,
-  LlmConnection,
-  LlmModel,
-  EmbeddingConfig,
-  RerankerConfig,
-  OcrProviderConfig,
-} from "@/Types/Settings";
+import type { RuntimeSettings, ProviderBody } from "@/Types/Settings";
 
-/** Provider config view — GET/POST /api/settings/providers */
-export interface ProviderConfig {
-  llmConnections: Record<string, LlmConnection>;
-  llmModels: Record<string, LlmModel>;
-  embedding: EmbeddingConfig;
-  reranker: Omit<RerankerConfig, "topN">;
-  ocr: OcrProviderConfig[];
-  search: Record<string, Record<string, unknown>>;
-  pdfSources: Record<string, Record<string, unknown>>;
-}
-
-export function extractProviders(s: RuntimeSettings): ProviderConfig {
-  const search: Record<string, Record<string, unknown>> = {};
-  for (const sp of s.onlineSearch.searchProviders) {
-    const { provider: name, enabled: _, ...rest } = sp;
-    search[name] = rest;
-  }
-
-  const pdfSources: Record<string, Record<string, unknown>> = {};
-  for (const ps of s.onlineSearch.pdfSourceProviders) {
-    const { provider: name, enabled: _, ...rest } = ps;
-    pdfSources[name] = rest;
-  }
-
+/** Extract provider config view from RuntimeSettings (GET /api/settings/providers) */
+export function extractProviders(s: RuntimeSettings): ProviderBody {
   return {
     llmConnections: { ...s.llmConnections },
     llmModels: { ...s.llmModels },
@@ -43,7 +14,8 @@ export function extractProviders(s: RuntimeSettings): ProviderConfig {
       timeoutMs: s.reranker.timeoutMs,
     },
     ocr: s.ocr.providers,
-    search,
-    pdfSources,
+    searchProviders: s.onlineSearch.searchProviders,
+    pdfSourceProviders: s.onlineSearch.pdfSourceProviders,
+    downloadProviders: s.onlineSearch.downloadProviders,
   };
 }

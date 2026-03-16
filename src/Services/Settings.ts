@@ -1,7 +1,13 @@
 import { db } from "@/DB/Client";
 import { settings, presets } from "@/DB/Schema";
-import { runtimeSettingsSchema, presetDataSchema, type RuntimeSettings, type PresetData } from "@/Types/Settings";
-import { extractProviders, type ProviderConfig } from "@/Lib/ProviderConfig";
+import {
+  runtimeSettingsSchema,
+  presetDataSchema,
+  type RuntimeSettings,
+  type PresetData,
+  type ProviderBody,
+} from "@/Types/Settings";
+import { extractProviders } from "@/Lib/ProviderConfig";
 import { reResolveLlmRoles, applyPresetToSettings } from "@/Lib/PresetLoader";
 import { eq, and, sql } from "drizzle-orm";
 
@@ -26,7 +32,8 @@ export function replaceSettings(validated: RuntimeSettings, expectedVersion?: nu
   const current = getSettingsWithVersion();
   const embeddingChanged =
     current.settings.embedding.baseUrl !== validated.embedding.baseUrl ||
-    current.settings.embedding.model !== validated.embedding.model;
+    current.settings.embedding.model !== validated.embedding.model ||
+    current.settings.embedding.dimensions !== validated.embedding.dimensions;
 
   if (expectedVersion != null) {
     const result = db
@@ -57,27 +64,14 @@ export function replaceSettings(validated: RuntimeSettings, expectedVersion?: nu
 
 // ─── Provider operations ───
 
-export function getProviders(): ProviderConfig {
+export function getProviders(): ProviderBody {
   return extractProviders(getSettings());
 }
 
-export function saveProviders(body: ProviderConfig): ProviderConfig {
+export function saveProviders(body: ProviderBody): ProviderBody {
   const { settings: current, version } = getSettingsWithVersion();
 
   const llm = reResolveLlmRoles(current, body.llmConnections, body.llmModels);
-
-  const searchProviders = current.onlineSearch.searchProviders.map((sp) => {
-    const cfg = body.search[sp.provider];
-    if (cfg == null) return sp;
-    const { provider: _p, enabled: _e, ...rest } = cfg as Record<string, unknown>;
-    return { ...sp, ...rest };
-  });
-  const pdfSourceProviders = current.onlineSearch.pdfSourceProviders.map((ps) => {
-    const cfg = body.pdfSources[ps.provider];
-    if (cfg == null) return ps;
-    const { provider: _p, enabled: _e, ...rest } = cfg as Record<string, unknown>;
-    return { ...ps, ...rest };
-  });
 
   const updated = replaceSettings(
     runtimeSettingsSchema.parse({
@@ -88,7 +82,12 @@ export function saveProviders(body: ProviderConfig): ProviderConfig {
       embedding: body.embedding,
       reranker: { ...current.reranker, ...body.reranker },
       ocr: { ...current.ocr, providers: body.ocr },
-      onlineSearch: { ...current.onlineSearch, searchProviders, pdfSourceProviders },
+      onlineSearch: {
+        ...current.onlineSearch,
+        searchProviders: body.searchProviders,
+        pdfSourceProviders: body.pdfSourceProviders,
+        downloadProviders: body.downloadProviders,
+      },
     }),
     version,
   );
@@ -97,18 +96,14 @@ export function saveProviders(body: ProviderConfig): ProviderConfig {
 
 // ─── Global operations ───
 
-export interface GlobalsConfig {
-  retrieval: RuntimeSettings["retrieval"];
-  journalQuality: RuntimeSettings["journalQuality"];
-  ocr: { ocrMode: RuntimeSettings["ocr"]["ocrMode"] };
-}
+import type { GlobalsBody } from "@/Types/Settings";
 
-export function getGlobals(): GlobalsConfig {
+export function getGlobals(): GlobalsBody {
   const s = getSettings();
   return { retrieval: s.retrieval, journalQuality: s.journalQuality, ocr: { ocrMode: s.ocr.ocrMode } };
 }
 
-export function saveGlobals(body: GlobalsConfig): GlobalsConfig {
+export function saveGlobals(body: GlobalsBody): GlobalsBody {
   const { settings: current, version } = getSettingsWithVersion();
   const updated = replaceSettings(
     runtimeSettingsSchema.parse({

@@ -330,15 +330,16 @@ export type ProvidersFile = z.infer<typeof providersFileSchema>;
 
 // --- Route request body schemas (used by Settings routes) ---
 
-/** POST /api/settings/providers body */
+/** POST /api/settings/providers body (= GET response shape, full round-trip) */
 export const providerBodySchema = z.object({
   llmConnections: z.record(z.string(), llmConnectionSchema),
   llmModels: z.record(z.string(), llmModelSchema),
   embedding: embeddingConfigSchema,
   reranker: rerankerConfigSchema.omit({ topN: true }),
   ocr: z.array(ocrProviderSchema),
-  search: z.record(z.string(), z.record(z.string(), z.unknown())),
-  pdfSources: z.record(z.string(), z.record(z.string(), z.unknown())),
+  searchProviders: z.array(searchProviderSchema),
+  pdfSourceProviders: z.array(pdfSourceProviderSchema),
+  downloadProviders: z.array(downloadProviderSchema),
 });
 export type ProviderBody = z.infer<typeof providerBodySchema>;
 
