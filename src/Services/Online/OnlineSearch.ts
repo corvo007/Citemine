@@ -218,13 +218,10 @@ export async function onlineSearch(
         downloadSem.release();
       }
 
-      // OCR + SQLite (ocrSem)
+      // OCR + SQLite (ocrSem — always released via finally)
       try {
         await ocrSem.acquire();
-        if (ingested.length >= TARGET_INGESTED) {
-          ocrSem.release();
-          return;
-        }
+        if (ingested.length >= TARGET_INGESTED) return;
         write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "ocr" } });
 
         const result = await ingestPaperCore(
@@ -245,7 +242,6 @@ export async function onlineSearch(
           libraryId,
         );
         lastProgressTime = Date.now();
-        ocrSem.release();
 
         if (result.isDuplicate) {
           duplicateIds.add(workId);
@@ -268,10 +264,11 @@ export async function onlineSearch(
         console.log(`[Pipeline] Ingested "${paper.title.slice(0, 50)}" [${ingested.length}/${TARGET_INGESTED}]`);
         write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "ingested" } });
       } catch (err) {
-        ocrSem.release();
         lastProgressTime = Date.now();
         collectFallback(metadataFallbacks, paper, plan);
         console.warn(`[Ingest] FAIL "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
+      } finally {
+        ocrSem.release();
       }
     },
     { concurrency: 50, stopOnError: false },
@@ -288,12 +285,20 @@ export async function onlineSearch(
     console.error(`[OnlineSearch] Embed flusher failed: ${(err as Error).message}`);
   }
 
-  // Cleanup failed downloads (skip duplicates — their files belong to the original work)
+  // Cleanup failed downloads (skip duplicates — their files belong to the original work).
+  // When embed flusher failed, only clean works still in "pending" status — works already
+  // marked "ready" by earlier successful embed chunks should be preserved.
   const ingestedSet = new Set(ingested);
   const failedWorkIds: string[] = [];
   for (const { workId } of downloadedFiles) {
-    const shouldClean = embedFailed ? !duplicateIds.has(workId) : !ingestedSet.has(workId) && !duplicateIds.has(workId);
-    if (shouldClean) failedWorkIds.push(workId);
+    if (duplicateIds.has(workId)) continue;
+    if (embedFailed) {
+      // Only clean works that weren't already marked ready by prior successful chunks
+      const work = db.select({ status: works.embeddingStatus }).from(works).where(eq(works.id, workId)).get();
+      if (work != null && work.status !== "ready") failedWorkIds.push(workId);
+    } else if (!ingestedSet.has(workId)) {
+      failedWorkIds.push(workId);
+    }
   }
 
   // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
@@ -306,7 +311,12 @@ export async function onlineSearch(
     if (failedSet.has(workId)) cleanupFailedWork(workId, path);
   }
 
-  if (embedFailed) ingested.length = 0;
+  if (embedFailed) {
+    // Remove only the failed workIds from ingested list; keep works that are already "ready"
+    const surviving = ingested.filter((id) => !failedSet.has(id));
+    ingested.length = 0;
+    ingested.push(...surviving);
+  }
 
   write("status", { step: "downloading", detail: `Ingested ${ingested.length}/${TARGET_INGESTED} papers` });
 

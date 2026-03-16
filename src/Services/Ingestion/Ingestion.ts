@@ -89,6 +89,10 @@ export async function ingestPaperCore(
     const projected = projectRegions(regions);
     timings["projection"] = Date.now() - t;
 
+    if (projected.length === 0) {
+      throw new Error(`OCR produced zero usable regions for ${pdfPath}`);
+    }
+
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
     const pendingEmbeddings: PendingEmbedding[] = [];
     t = Date.now();
