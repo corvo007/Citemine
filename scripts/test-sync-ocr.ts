@@ -1,3 +1,4 @@
+import "dotenv/config";
 /**
  * Test script: PaddleOCR sync API (infer + restructure).
  * Usage: OCR_TOKEN=xxx bun run scripts/test-sync-ocr.ts

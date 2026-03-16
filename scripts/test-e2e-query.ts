@@ -1,276 +1,208 @@
+import "dotenv/config";
 /**
- * End-to-End Query Pipeline Test
+ * End-to-End Pipeline Test — speed, quality, provider health.
  *
- * Tests the full pipeline: planning → retrieval → rerank → evidence → answer
- * across local / online / hybrid modes with various filter combinations.
- *
- * Prerequisites:
- *   - vLLM Embedding (:8080) and Reranker (:8081) running
- *   - LLM API keys configured in settings
- *   - Some papers already ingested in local DB (for local/hybrid tests)
- *
- * Usage: npx tsx scripts/test-e2e-query.ts
+ * Prerequisites: vLLM Embedding (:8080), Reranker (:8081), LLM API key.
+ * Usage: npx tsx scripts/test-e2e-query.ts [online|local|hybrid|all]
  */
 
-import { executeQuery, type SseWriter } from "@/Services/Query/QueryExecutor";
+import { executeQuery } from "@/Services/Query/QueryExecutor";
+import type { SseWriter } from "@/Lib/SSE";
 import { getSettings } from "@/Services/Settings";
-import { preflightCheck } from "@/Services/Preflight";
 import type { QueryFilters, SseEventType } from "@/Types/Query";
 import { sqlite } from "@/DB/Client";
 
-// ── Test infrastructure ──
+// ── Types ──
 
 interface TestResult {
   name: string;
+  question: string;
+  mode: string;
   passed: boolean;
   durationMs: number;
   timings: Record<string, number>;
   evidenceCount: number;
   answerLength: number;
   answerSnippet: string;
+  providerEvents: string[];
   error?: string;
 }
 
-const results: TestResult[] = [];
+// ── Test runner ──
 
 async function runTest(
   name: string,
   question: string,
   searchMode: "local" | "online" | "hybrid",
   filters?: QueryFilters,
-  customPrompt?: string,
-): Promise<void> {
+): Promise<TestResult> {
   const queryId = `test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const start = Date.now();
-
   const events: Array<{ event: SseEventType; data: unknown }> = [];
+  const providerEvents: string[] = [];
+
   const write: SseWriter = (event, data) => {
     events.push({ event, data });
-    // Live progress output
     if (event === "status") {
-      const d = data as { step: string; detail: string; elapsedMs: number };
-      process.stdout.write(`    [${(d.elapsedMs / 1000).toFixed(1)}s] ${d.step}: ${d.detail}\n`);
+      const d = data as { step: string; detail: string | Record<string, unknown>; elapsedMs?: number };
+      const detail = typeof d.detail === "string" ? d.detail : JSON.stringify(d.detail);
+      const t = d.elapsedMs != null ? `[${(d.elapsedMs / 1000).toFixed(1)}s]` : "";
+      process.stdout.write(`    ${t} ${d.step}: ${detail.slice(0, 100)}\n`);
+
+      // Capture provider-related events
+      if (detail.includes("[Search]") || detail.includes("provider") || detail.includes("Stall")
+        || detail.includes("S2 batch") || detail.includes("S2 recommendations")
+        || detail.includes("degradation")) {
+        providerEvents.push(detail);
+      }
     }
   };
 
   try {
-    await executeQuery(queryId, question, searchMode, filters, customPrompt, write);
+    await executeQuery(queryId, question, searchMode, filters, undefined, write);
     const durationMs = Date.now() - start;
 
     const evidenceEvents = events.filter((e) => e.event === "evidence");
     const answerEvent = events.find((e) => e.event === "answer");
-    const answerText = answerEvent !== undefined ? (answerEvent.data as { text: string }).text : "";
+    const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
 
-    // Extract timings from DB
-    const row = sqlite
-      .prepare("SELECT timings FROM queries WHERE id = ?")
-      .get(queryId) as { timings: string | null } | undefined;
-    const timings = row?.timings !== null && row?.timings !== undefined
-      ? (JSON.parse(row.timings) as Record<string, number>)
-      : {};
+    const row = sqlite.prepare("SELECT timings FROM queries WHERE id = ?").get(queryId) as { timings: string | null } | undefined;
+    const timings = row?.timings != null ? (JSON.parse(row.timings) as Record<string, number>) : {};
 
-    results.push({
-      name,
-      passed: true,
-      durationMs,
-      timings,
-      evidenceCount: evidenceEvents.length,
-      answerLength: answerText.length,
-      answerSnippet: answerText.slice(0, 200),
-    });
-
-    console.log(`  ✓ ${name} (${(durationMs / 1000).toFixed(1)}s)`);
-    console.log(`    Evidence: ${evidenceEvents.length} items | Answer: ${answerText.length} chars`);
-    if (Object.keys(timings).length > 0) {
-      const parts = Object.entries(timings)
-        .filter(([k]) => k !== "total")
-        .map(([k, v]) => `${k}=${(v / 1000).toFixed(1)}s`);
-      console.log(`    Timings: ${parts.join(", ")}`);
-    }
-    console.log(`    Snippet: "${answerText.slice(0, 120).replace(/\n/g, " ")}..."`);
+    return {
+      name, question, mode: searchMode, passed: true, durationMs, timings,
+      evidenceCount: evidenceEvents.length, answerLength: answerText.length,
+      answerSnippet: answerText.slice(0, 150).replace(/\n/g, " "),
+      providerEvents,
+    };
   } catch (err) {
-    const durationMs = Date.now() - start;
-    const message = err instanceof Error ? err.message : String(err);
-    results.push({
-      name,
-      passed: false,
-      durationMs,
-      timings: {},
-      evidenceCount: 0,
-      answerLength: 0,
-      answerSnippet: "",
-      error: message,
-    });
-    console.log(`  ✗ ${name} (${(durationMs / 1000).toFixed(1)}s)`);
-    console.log(`    Error: ${message.slice(0, 200)}`);
+    return {
+      name, question, mode: searchMode, passed: false, durationMs: Date.now() - start,
+      timings: {}, evidenceCount: 0, answerLength: 0, answerSnippet: "",
+      providerEvents, error: (err as Error).message,
+    };
   }
-}
-
-// ── Preflight ──
-
-function checkPreflight(): boolean {
-  const settings = getSettings();
-  const modes: Array<"local" | "online" | "hybrid"> = ["local", "online", "hybrid"];
-  const available: string[] = [];
-
-  for (const mode of modes) {
-    try {
-      preflightCheck(settings, mode);
-      available.push(mode);
-    } catch (err) {
-      console.log(`  ⚠ ${mode} mode unavailable: ${(err as Error).message.slice(0, 100)}`);
-    }
-  }
-
-  console.log(`  Available modes: ${available.join(", ") || "NONE"}`);
-
-  // Check local DB
-  const workCount = (sqlite.prepare("SELECT COUNT(*) as c FROM works").get() as { c: number }).c;
-  const chunkCount = (sqlite.prepare("SELECT COUNT(*) as c FROM retrieval_views").get() as { c: number }).c;
-  console.log(`  Local DB: ${workCount} papers, ${chunkCount} chunks`);
-
-  return available.length > 0;
 }
 
 // ── Main ──
 
 async function main(): Promise<void> {
-  console.log("╔══════════════════════════════════════════════════╗");
-  console.log("║  End-to-End Query Pipeline Test                 ║");
-  console.log("╚══════════════════════════════════════════════════╝");
+  const modeFilter = process.argv[2] ?? "all";
 
-  console.log("\n── Preflight ──");
-  if (!checkPreflight()) {
-    console.log("No modes available. Check settings and services.");
-    process.exit(1);
+  console.log("╔══════════════════════════════════════════════════════════════╗");
+  console.log("║  End-to-End Pipeline Test                                   ║");
+  console.log("╚══════════════════════════════════════════════════════════════╝\n");
+
+  // Preflight
+  const settings = getSettings();
+  const workCount = (sqlite.prepare("SELECT COUNT(*) as c FROM works").get() as { c: number }).c;
+  const chunkCount = (sqlite.prepare("SELECT COUNT(*) as c FROM retrieval_views").get() as { c: number }).c;
+  console.log(`DB: ${workCount} papers, ${chunkCount} chunks`);
+  console.log(`Search providers: ${settings.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
+  console.log(`Concurrency: initial=${settings.onlineSearch.initialConcurrency}, max=${settings.onlineSearch.maxConcurrency}`);
+  console.log("");
+
+  const results: TestResult[] = [];
+
+  // ── Online tests (previously poor-performing queries) ──
+  if (modeFilter === "all" || modeFilter === "online") {
+    console.log("═══ Online: Previously poor queries ═══\n");
+
+    console.log("── Q1: Quantum error correction (Q2 had only 1 evidence) ──");
+    results.push(await runTest(
+      "Online: quantum error correction",
+      "What are the latest advances in quantum error correction using surface codes?",
+      "online",
+      { minYear: 2023 },
+    ));
+
+    console.log("\n── Q2: LLM safety alignment (Q9 返回了建筑安全) ──");
+    results.push(await runTest(
+      "Online: LLM安全对齐",
+      "大语言模型安全对齐的主要方法有哪些？包括RLHF、DPO等技术的最新进展",
+      "online",
+      { minYear: 2023 },
+    ));
+
+    console.log("\n── Q3: AlphaFold protein design (Q2 had PDB data entries) ──");
+    results.push(await runTest(
+      "Online: AlphaFold protein design",
+      "How has AlphaFold2 impacted de novo protein design and drug discovery?",
+      "online",
+    ));
   }
 
-  const settings = getSettings();
-  const localOk = (() => { try { preflightCheck(settings, "local"); return true; } catch { return false; } })();
-  const onlineOk = (() => { try { preflightCheck(settings, "online"); return true; } catch { return false; } })();
-  const hybridOk = (() => { try { preflightCheck(settings, "hybrid"); return true; } catch { return false; } })();
+  // ── Hybrid test ──
+  if (modeFilter === "all" || modeFilter === "hybrid") {
+    console.log("\n═══ Hybrid ═══\n");
 
-  // ── Test 1: Local — basic question ──
-  if (localOk) {
-    console.log("\n── Test 1: Local — basic question ──");
-    await runTest(
-      "Local: deep learning survey",
+    console.log("── Q4: RAG for QA ──");
+    results.push(await runTest(
+      "Hybrid: RAG advances",
+      "What are the latest advances in retrieval augmented generation for question answering?",
+      "hybrid",
+      { minYear: 2024 },
+    ));
+  }
+
+  // ── Local tests ──
+  if ((modeFilter === "all" || modeFilter === "local") && workCount > 0) {
+    console.log("\n═══ Local ═══\n");
+
+    console.log("── Q5: Local retrieval ──");
+    results.push(await runTest(
+      "Local: deep learning challenges",
       "What are the main challenges in deep learning?",
       "local",
-    );
-  }
-
-  // ── Test 2: Local — with year filter ──
-  if (localOk) {
-    console.log("\n── Test 2: Local — year filter (2023+) ──");
-    await runTest(
-      "Local: LLM survey (2023+)",
-      "What are the capabilities of large language models?",
-      "local",
-      { minYear: 2023 },
-    );
-  }
-
-  // ── Test 3: Local — with custom prompt (Chinese) ──
-  if (localOk) {
-    console.log("\n── Test 3: Local — custom prompt (Chinese output) ──");
-    await runTest(
-      "Local: AI in healthcare (中文回答)",
-      "What is the role of AI in healthcare?",
-      "local",
-      undefined,
-      "请用中文回答，重点关注临床应用方面的进展。",
-    );
-  }
-
-  // ── Test 4: Local — with quality filter (implied in question) ──
-  if (localOk) {
-    console.log("\n── Test 4: Local — quality filter via planner ──");
-    await runTest(
-      "Local: tabular data (只看顶刊, planner extracted)",
-      "tabular data的基础模型有哪些最新进展，只看顶刊",
-      "local",
-    );
-  }
-
-  // ── Test 5: Online — fresh topic ──
-  if (onlineOk) {
-    console.log("\n── Test 5: Online — fresh topic ──");
-    await runTest(
-      "Online: retrieval augmented generation",
-      "What are the latest advances in retrieval augmented generation for question answering?",
-      "online",
-      { minYear: 2024 },
-    );
-  }
-
-  // ── Test 6: Hybrid — combine local + online ──
-  if (hybridOk) {
-    console.log("\n── Test 6: Hybrid — deep learning applications ──");
-    await runTest(
-      "Hybrid: deep learning in scientific discovery",
-      "How is deep learning being applied to scientific discovery?",
-      "hybrid",
-    );
-  }
-
-  // ── Test 7: Online — with quality filter ──
-  if (onlineOk) {
-    console.log("\n── Test 7: Online — quality filter (tier ≤ 2) ──");
-    await runTest(
-      "Online: transformer architecture (high quality only)",
-      "What are the key innovations in transformer architecture design?",
-      "online",
-      { minSourceQuality: 2, minYear: 2023 },
-    );
+    ));
   }
 
   // ── Summary ──
-  console.log("\n══════════════════════════════════════════════════");
-  console.log("  Summary");
-  console.log("══════════════════════════════════════════════════");
+  console.log("\n╔══════════════════════════════════════════════════════════════╗");
+  console.log("║  Summary                                                     ║");
+  console.log("╚══════════════════════════════════════════════════════════════╝\n");
 
-  const passed = results.filter((r) => r.passed).length;
-  const failed = results.filter((r) => !r.passed).length;
-  console.log(`  Result: ${passed} passed, ${failed} failed\n`);
-
-  // Timing analysis
-  console.log("  ┌─────────────────────────────────────────────────────────────────────────┐");
-  console.log("  │ Test                                  │ Total  │ Plan │ Retr │ Rerank│ LLM │");
-  console.log("  ├─────────────────────────────────────────────────────────────────────────┤");
   for (const r of results) {
-    const name = r.name.slice(0, 38).padEnd(38);
-    const total = r.passed ? `${(r.durationMs / 1000).toFixed(1)}s`.padStart(6) : "FAIL".padStart(6);
-    const plan = r.timings["planning"] !== undefined ? `${(r.timings["planning"] / 1000).toFixed(1)}s`.padStart(5) : "  —  ";
-    const retr = (r.timings["retrieval"] ?? r.timings["retrieval_expanded"] ?? r.timings["online_search"]) !== undefined
-      ? `${(((r.timings["retrieval"] ?? 0) + (r.timings["online_search"] ?? 0) + (r.timings["retrieval_expanded"] ?? 0)) / 1000).toFixed(1)}s`.padStart(5)
-      : "  —  ";
-    const rerank = r.timings["reranking"] !== undefined ? `${(r.timings["reranking"] / 1000).toFixed(1)}s`.padStart(6) : "  —   ";
-    const llm = r.timings["answering"] !== undefined ? `${(r.timings["answering"] / 1000).toFixed(1)}s`.padStart(5) : "  —  ";
-    console.log(`  │ ${name}│${total} │${plan} │${retr} │${rerank}│${llm} │`);
+    const icon = r.passed ? "✅" : "❌";
+    const t = (r.durationMs / 1000).toFixed(1);
+    console.log(`${icon} ${r.name} (${r.mode}) — ${t}s, ${r.evidenceCount} evidence, ${r.answerLength} chars`);
+    if (r.passed && Object.keys(r.timings).length > 0) {
+      const parts = Object.entries(r.timings)
+        .filter(([k]) => k !== "total")
+        .map(([k, v]) => `${k}=${(v / 1000).toFixed(1)}s`);
+      console.log(`   Timings: ${parts.join(", ")}`);
+    }
+    if (r.passed) {
+      console.log(`   Answer: "${r.answerSnippet.slice(0, 100)}..."`);
+    }
+    if (!r.passed) {
+      console.log(`   Error: ${r.error?.slice(0, 150)}`);
+    }
+    console.log("");
   }
-  console.log("  └─────────────────────────────────────────────────────────────────────────┘");
 
   // SLO check
-  console.log("\n  SLO Check:");
-  for (const r of results) {
-    if (!r.passed) continue;
-    const total = r.durationMs / 1000;
-    const isLocal = r.name.startsWith("Local");
-    const slo = isLocal ? 30 : 60;
-    const status = total <= slo ? "✓" : "✗ OVER";
-    console.log(`    ${status} ${r.name}: ${total.toFixed(1)}s (SLO: ≤${slo}s)`);
+  console.log("── SLO Check ──");
+  for (const r of results.filter((r) => r.passed)) {
+    const slo = r.mode === "local" ? 30 : 60;
+    const t = r.durationMs / 1000;
+    const icon = t <= slo ? "✅" : "⚠️ OVER";
+    console.log(`  ${icon} ${r.name}: ${t.toFixed(1)}s (SLO ≤${slo}s)`);
   }
 
-  // Failures
-  if (failed > 0) {
-    console.log("\n  Failures:");
-    for (const r of results.filter((r) => !r.passed)) {
-      console.log(`    ✗ ${r.name}: ${r.error}`);
+  // Provider health (from console logs captured during online tests)
+  const onlineResults = results.filter((r) => r.mode !== "local" && r.providerEvents.length > 0);
+  if (onlineResults.length > 0) {
+    console.log("\n── Provider Events ──");
+    for (const r of onlineResults) {
+      console.log(`  ${r.name}:`);
+      for (const e of r.providerEvents) {
+        console.log(`    ${e.slice(0, 120)}`);
+      }
     }
   }
 
-  console.log("");
+  const failed = results.filter((r) => !r.passed).length;
   process.exit(failed > 0 ? 1 : 0);
 }
 

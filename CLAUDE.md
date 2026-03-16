@@ -42,9 +42,34 @@
 
 - `tsconfig.json` 必须 `strict: true`
 - 禁止 `any`，禁止 `as any`，禁止 `@ts-ignore`
-- 所有数据结构用 `interface` / `type` 定义
+- 所有数据结构用 Zod schema 定义，类型通过 `z.infer<typeof schema>` 推导；禁止手写平行 `interface`
 - 运行时校验用 Zod，数据库类型用 Drizzle 推导
 - ESLint 使用最严格规则集，必须包含 `@typescript-eslint/no-explicit-any: error`
+
+### Zod 是唯一类型来源
+
+以下模式**一律禁止**，发现必须修正：
+
+1. **禁止 `Record<string, unknown>` 代替真实类型**：函数返回值和局部变量必须用 Zod infer 类型（`z.infer<typeof schema>`），不准用 `Record<string, unknown>` 糊弄
+2. **禁止 `as unknown as T` 双重转换**：外部数据（`JSON.parse`、文件读取、DB 查询）必须经 Zod `.parse()` 验证，不准 `as` 强转
+3. **禁止手写 interface 重复 Zod schema**：类型只从 `z.infer<typeof xxxSchema>` 推导，不准手写平行 interface
+4. **禁止 `JSON.parse(...) as T` 无验证**：从 DB / 文件读出的 JSON 必须经 Zod parse，不准裸 `as` 断言
+5. **禁止手动 null 检查代替 schema 约束**：如果 `if (x == null) throw` 可以通过让上游 schema 要求该字段来消除，就消除它
+6. **禁止 Route 里重复定义 schema**：Route 只引用 `Types/` 目录导出的 schema（`Settings.ts`、`Query.ts`、`Retrieval.ts`），不准在 route 文件里重新 `z.object({...})` 同样的字段
+7. **禁止 `as Record<string, unknown>` 绕过类型窄化**：`"apiKey" in p` 之后 TS 已经窄化了类型，不需要再 `as` 转换
+8. **禁止手动对象拼装不过 Zod**：`{ ...conn, model: m.model, ... }` 这种合并必须最终过 `schema.parse()` 验证
+
+正确做法：
+- 定义 Zod schema → `export type T = z.infer<typeof schema>` → 函数签名用 `T`
+- 外部数据入口：`schema.parse(data)` 一次验证，后续代码全程类型安全
+- 对象合并/转换：先 spread，再 `schema.parse()` 验证结果
+- Route 验证：`zValidator("json", importedSchema)` + `c.req.valid("json")`，handler 里零 `as`
+
+LLM JSON 输出的处理原则：
+- LLM 输出不可信，必须走 `jsonrepair` → `JSON.parse` → Zod 两阶段验证
+- 第一阶段：**lenient schema**（所有字段 `.optional()` + `.passthrough()`），安全提取 LLM 实际返回的内容
+- 第二阶段：用业务 schema（如 `queryFiltersSchema.safeParse()`）验证具体字段，缺失则用业务默认值
+- 禁止 `as Record<string, unknown>` 手动拆解 LLM 输出
 
 ### 错误必须冒泡，不准 Silent Failure
 
@@ -102,6 +127,20 @@
 - 编辑后立即清理：删除未使用的 import、变量、死代码
 - 不留注释墓碑（`// removed`、`// deprecated`），删就删干净
 
+### Git 安全纪律
+
+**Why：** 本项目在 Windows（大小写不敏感文件系统）上进行文件名大小写 rename（`src/db/` → `src/DB/`），git 同时跟踪新旧两个路径但磁盘上是同一个文件。`git stash`/`git checkout -- <旧路径>` 会把旧版本内容写入当前文件，覆盖未提交的工作，且无法通过 reflog 恢复（只有 stash 对象可能残留在 git 对象库里）。
+
+**How：**
+1. **做完一批修改并通过 tsc/lint 验证后，立即提交**——不要攒多批未提交的改动，commit 是唯一可靠的恢复点
+2. **禁止在有未提交更改时执行 `git stash`**——Windows 大小写 rename 场景下 stash/pop 会污染 git index，导致新旧路径冲突
+3. **对比历史版本用 `git diff` 或 `git show <ref>:<path>` 输出到临时目录**——绝对不要操作原始仓库的工作区，只读取 git 对象
+4. **禁止 `git checkout`，使用语义明确的新命令**——`git checkout` 同时承担切换分支和恢复文件两个职责，容易误操作。用 `git switch` 切换分支，`git restore` 恢复文件（2019 年 git 2.23 引入）
+5. **禁止对旧路径执行任何写操作**（如 `git restore -s HEAD -- src/db/`）——在大小写不敏感 FS 上旧路径和新路径是同一个物理文件，恢复旧路径 = 覆盖新文件内容
+6. **破坏性命令黑名单**——`git reset --hard`、`git clean -f`、`git rm --cached`（对大小写冲突路径）同样会导致不可逆损失，一律禁止
+7. **git 命令出错后禁止连锁操作**——一个 git 命令造成异常状态后，不要连续跑更多写操作试图修复（越修越坏）。立即停下来，用只读命令（`git status`、`git diff`、`git log`）分析状态，告知用户后再决定下一步
+8. **恢复优先级**——如果已经出事，用 `git reflog` / `git fsck --unreachable` 查找丢失的 commit/stash 对象，用 `git show <hash>:<path>` 只读提取文件内容到临时目录，不要用写操作"修复"
+
 ### 导入与路径
 
 - 必须使用 path alias（`@/`），禁止跨目录的 `../../` 相对路径
@@ -152,6 +191,38 @@
 ## LLM 多 Provider 适配
 
 统一 OpenAI / Anthropic / Gemini 三家 chat completion API。用现有 TS 库或自己写薄适配层，不引入重量级框架。
+
+LLM 配置采用 **connection + model 注册表**：
+- `llmConnections`：连接 ID → `{ provider, baseUrl, apiKey }`
+- `llmModels`：模型 ID → `{ connectionId, model, maxTokens, temperature }`
+- 预设只引用模型 ID，切换预设不丢失连接配置
+
+## 设置架构
+
+三层配置 + DB 运行时：
+
+| 层 | 文件 | 内容 | 何时读取 |
+|---|------|------|---------|
+| 通用设置 | `presets/defaults.json` | retrieval 权重、journalQuality、OCR 模式 | 仅初始化 |
+| Provider 设置 | `presets/providers.json` | 连接 + 模型参数（URL/key/model/maxTokens） | 仅初始化 |
+| 预设 | `presets/balanced.json` 等 | 质量调优（topN/maxResults）+ 角色→模型 ID 映射 | 仅初始化（种入 DB） |
+
+初始化后 DB 是唯一数据源，运行时不读写文件。
+
+### API 设计原则
+
+- **不用 REST 语义**：不用 URL params / PUT / PATCH / DELETE，POST + body 处理一切
+- **前端全权负责编辑**：GET 拿完整对象 → 用户编辑 → POST 完整对象覆盖，后端只做 validate + store
+- **Zod 验证一切**：Route 用 `zValidator("json", schema)` 中间件，handler 里零 `as`、零手动校验
+
+```
+GET  /api/settings              完整配置（只读）
+GET  /api/settings/providers    provider + model 配置
+POST /api/settings/providers    保存 provider（body = 完整对象）
+GET  /api/settings/globals      通用设置
+POST /api/settings/globals      保存通用设置（body = 完整对象）
+POST /api/settings/presets      预设 CRUD（body = { action, name?, data? }）
+```
 
 ## 文档纪律
 

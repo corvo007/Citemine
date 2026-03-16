@@ -1,3 +1,4 @@
+import "dotenv/config";
 /**
  * Test script: call PaddleOCR cloud API with a real PDF and dump the result.
  * Usage: bun run scripts/test-ocr.ts

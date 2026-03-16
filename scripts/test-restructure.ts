@@ -1,3 +1,4 @@
+import "dotenv/config";
 /**
  * Test script: call PaddleOCR restructurePages API with cached JSONL.
  * Usage: bun run scripts/test-restructure.ts
