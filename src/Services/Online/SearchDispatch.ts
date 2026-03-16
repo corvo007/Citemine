@@ -296,7 +296,7 @@ function normalizeArxiv(p: ArxivEntry): NormalizedPaper {
     doi: p.doi ?? null,
     title: p.title ?? "Untitled",
     authors: p.authors ?? [],
-    year: p.published ? parseInt(p.published.substring(0, 4), 10) : null,
+    year: parseYear(p.published),
     citationCount: null,
     isRetracted: false,
     pdfUrl: p.pdfUrl ?? null,
@@ -366,6 +366,20 @@ function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
 /** Normalize title for dedup: lowercase, strip punctuation and whitespace */
 function normalizeTitle(title: string): string {
   return title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** Parse year from various date formats: "2026-02-28", "28 Feb 2026", "2026", etc. */
+function parseYear(dateStr: string | undefined | null): number | null {
+  if (dateStr == null || dateStr.length === 0) return null;
+  // Try ISO format first: "2026-02-28T..."
+  if (/^\d{4}[-/]/.test(dateStr)) {
+    const y = parseInt(dateStr.substring(0, 4), 10);
+    return y >= 1900 && y <= 2100 ? y : null;
+  }
+  // Try finding a 4-digit year anywhere in the string: "28 Feb 2026"
+  const match = dateStr.match(/\b((?:19|20)\d{2})\b/);
+  if (match?.[1] != null) return parseInt(match[1], 10);
+  return null;
 }
 
 /**

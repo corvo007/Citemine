@@ -52,8 +52,13 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
       }
 
       const body = (await response.json()) as EasyScholarResponse;
-      if (body.code !== 200 || body.data === null) {
-        return null;
+
+      // Distinguish "not found" (code 200 + null data) from API errors (code != 200)
+      if (body.code !== 200) {
+        throw new Error(`easyScholar business error: code=${body.code} msg=${body.msg}`);
+      }
+      if (body.data === null) {
+        return null; // Journal not found — legitimate empty result
       }
 
       const raw = body.data.officialRank?.all;

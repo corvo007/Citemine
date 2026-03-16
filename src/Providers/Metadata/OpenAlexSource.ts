@@ -61,6 +61,12 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       const first = data.results[0];
       if (first === undefined) return null;
 
+      // Validate: OpenAlex search is fuzzy — reject if display_name doesn't match input
+      if (!isSimilarJournalName(journalName, first.display_name)) {
+        console.warn(`[OpenAlex] Rejected fuzzy match: "${journalName}" → "${first.display_name}"`);
+        return null;
+      }
+
       return {
         displayName: first.display_name,
         type: first.type,
@@ -72,4 +78,16 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
     },
     { label: `OpenAlex source:${journalName}`, attempts: 2, baseDelayMs: 2000 },
   );
+}
+
+/** Check if two journal names are similar enough (case-insensitive, normalized).
+ * Accepts if one contains the other, or if both normalize to the same string. */
+function isSimilarJournalName(input: string, candidate: string): boolean {
+  const a = input.toLowerCase().trim();
+  const b = candidate.toLowerCase().trim();
+  if (a === b) return true;
+  if (a.includes(b) || b.includes(a)) return true;
+  // Strip common noise: "the", "of", punctuation
+  const norm = (s: string): string => s.replace(/\b(the|of|and|&)\b/gi, "").replace(/[^a-z0-9]/g, "");
+  return norm(a) === norm(b);
 }
