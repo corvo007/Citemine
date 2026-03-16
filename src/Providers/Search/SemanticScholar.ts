@@ -1,40 +1,162 @@
+import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
-import type { S2Paper } from "@/Types/Retrieval";
 
-export type { S2Paper };
+export const s2PaperSchema = z
+  .object({
+    paperId: z.string(),
+    externalIds: z.object({ DOI: z.string().optional() }).nullable(),
+    title: z.string(),
+    authors: z.array(z.object({ name: z.string() }).passthrough()),
+    year: z.number().nullable(),
+    citationCount: z.number().nullable(),
+    isOpenAccess: z.boolean(),
+    openAccessPdf: z.object({ url: z.string() }).nullable(),
+    abstract: z.string().nullable(),
+    journal: z
+      .object({ name: z.string().optional() })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    isRetracted: z.boolean().optional().default(false),
+  })
+  .passthrough();
 
-interface S2SearchResponse {
-  total: number;
-  data: S2Paper[];
-}
+export type S2Paper = z.infer<typeof s2PaperSchema>;
+
+const S2SearchResponseSchema = z
+  .object({
+    total: z.number(),
+    data: z.array(s2PaperSchema),
+  })
+  .passthrough();
 
 const S2_BASE = "https://api.semanticscholar.org/graph/v1";
-const S2_FIELDS =
-  "paperId,externalIds,title,authors,year,citationCount,isOpenAccess,openAccessPdf,abstract,journal,isRetracted";
+const S2_RECS_BASE = "https://api.semanticscholar.org/recommendations/v1";
+const S2_FIELDS = "paperId,externalIds,title,authors,year,citationCount,isOpenAccess,openAccessPdf,abstract,journal";
 
-/** Search Semantic Scholar */
+function s2Headers(apiKey?: string): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (apiKey != null && apiKey.length > 0) h["x-api-key"] = apiKey;
+  return h;
+}
+
+/** Search Semantic Scholar (relevance endpoint — kept as fallback) */
 export async function searchSemanticScholar(query: string, limit: number, apiKey?: string): Promise<S2Paper[]> {
   return withRetry(
     async () => {
-      const headers: Record<string, string> = {};
-      if (apiKey !== undefined && apiKey.length > 0) {
-        headers["x-api-key"] = apiKey;
-      }
-
       const params = new URLSearchParams({
         query,
         limit: String(limit),
         fields: S2_FIELDS,
+        publicationTypes: "JournalArticle,Review,Preprint,Conference",
       });
 
-      const response = await fetch(`${S2_BASE}/paper/search?${params.toString()}`, { headers });
+      const response = await fetch(`${S2_BASE}/paper/search?${params.toString()}`, {
+        headers: s2Headers(apiKey),
+        signal: AbortSignal.timeout(15_000),
+      });
       if (!response.ok) {
-        throw new Error(`Semantic Scholar API error: ${response.status} ${await response.text()}`);
+        throw new Error(`S2 relevance search error: ${response.status} ${await response.text()}`);
       }
 
-      const data = (await response.json()) as S2SearchResponse;
-      return data.data;
+      return S2SearchResponseSchema.parse(await response.json()).data;
     },
-    { label: "Semantic Scholar search", attempts: 2, baseDelayMs: 2000 },
+    { label: "S2 relevance search", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
+// ─── Bulk Search (preferred — supports advanced query syntax + sorting) ───
+
+const S2BulkResponseSchema = z
+  .object({
+    total: z.number(),
+    token: z.string().nullable().optional(),
+    data: z.array(s2PaperSchema),
+  })
+  .passthrough();
+
+/** Bulk search — S2-recommended endpoint, supports sort + advanced query syntax */
+export async function searchS2Bulk(query: string, limit: number, apiKey?: string): Promise<S2Paper[]> {
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({
+        query,
+        fields: S2_FIELDS,
+        publicationTypes: "JournalArticle,Review,Preprint,Conference",
+        sort: "citationCount:desc",
+      });
+
+      const response = await fetch(`${S2_BASE}/paper/search/bulk?${params.toString()}`, {
+        headers: s2Headers(apiKey),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`S2 bulk search error: ${response.status} ${await response.text()}`);
+      }
+
+      return S2BulkResponseSchema.parse(await response.json()).data.slice(0, limit);
+    },
+    { label: "S2 bulk search", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
+// ─── Batch Paper Lookup (by DOI, S2 ID, PMID, ArXiv ID) ───
+
+/** Batch lookup — resolve multiple paper IDs in one request (max 500) */
+export async function batchLookupS2(ids: string[], fields?: string, apiKey?: string): Promise<S2Paper[]> {
+  if (ids.length === 0) return [];
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({ fields: fields ?? S2_FIELDS });
+      const response = await fetch(`${S2_BASE}/paper/batch?${params.toString()}`, {
+        method: "POST",
+        headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: ids.slice(0, 500) }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`S2 batch lookup error: ${response.status} ${await response.text()}`);
+      }
+
+      const raw = z.array(s2PaperSchema.nullable()).parse(await response.json());
+      return raw.filter((p): p is z.infer<typeof s2PaperSchema> => p !== null);
+    },
+    { label: "S2 batch lookup", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
+// ─── Recommendations (multi-seed paper similarity) ───
+
+const S2RecsResponseSchema = z
+  .object({
+    recommendedPapers: z.array(s2PaperSchema),
+  })
+  .passthrough();
+
+/** Get paper recommendations based on seed papers */
+export async function getS2Recommendations(
+  positiveIds: string[],
+  negativeIds: string[] = [],
+  limit: number = 100,
+  apiKey?: string,
+): Promise<S2Paper[]> {
+  if (positiveIds.length === 0) return [];
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({ fields: S2_FIELDS, limit: String(limit) });
+      const response = await fetch(`${S2_RECS_BASE}/papers/?${params.toString()}`, {
+        method: "POST",
+        headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
+        body: JSON.stringify({ positivePaperIds: positiveIds, negativePaperIds: negativeIds }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`S2 recommendations error: ${response.status} ${await response.text()}`);
+      }
+
+      return S2RecsResponseSchema.parse(await response.json()).recommendedPapers;
+    },
+    { label: "S2 recommendations", attempts: 2, baseDelayMs: 2000 },
   );
 }

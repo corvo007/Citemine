@@ -1,25 +1,63 @@
+import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 
-/** Europe PMC result entry (covers both PubMed and preprint sources) */
-export interface EuropePmcResult {
-  id: string;
-  source: string;
-  pmid: string | null;
-  doi: string | null;
-  title: string;
-  authorString: string;
-  journalTitle: string | null;
-  pubYear: string | null;
-  citedByCount: number;
-  abstractText: string | null;
-  isOpenAccess: string;
-  fullTextUrlList: { fullTextUrl: Array<{ url: string; documentStyle: string }> } | null;
-}
+const EuropePmcResultSchema = z
+  .object({
+    id: z.string(),
+    source: z.string(),
+    pmid: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    doi: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    title: z.string(),
+    authorString: z.string(),
+    journalTitle: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    pubYear: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    citedByCount: z.number(),
+    abstractText: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    isOpenAccess: z.string(),
+    fullTextUrlList: z
+      .object({
+        fullTextUrl: z.array(z.object({ url: z.string(), documentStyle: z.string() }).passthrough()),
+      })
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+  })
+  .passthrough();
 
-interface EuropePmcResponse {
-  hitCount: number;
-  resultList?: { result?: EuropePmcResult[] };
-}
+/** Europe PMC result entry (covers both PubMed and preprint sources) */
+export type EuropePmcResult = z.infer<typeof EuropePmcResultSchema>;
+
+const EuropePmcResponseSchema = z
+  .object({
+    hitCount: z.number(),
+    resultList: z
+      .object({
+        result: z.array(EuropePmcResultSchema).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
 
 const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 
@@ -37,7 +75,7 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
   return withRetry(
     async () => {
       const params = new URLSearchParams({
-        query: `${query} AND (SRC:${source})`,
+        query: `${query} AND (SRC:${source}) AND (PUB_TYPE:"Journal Article" OR PUB_TYPE:"Review" OR PUB_TYPE:"Preprint")`,
         format: "json",
         pageSize: String(limit),
         resultType: "core",
@@ -45,13 +83,14 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
 
       const response = await fetch(`${EPMC_BASE}?${params.toString()}`, {
         headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
       });
 
       if (!response.ok) {
         throw new Error(`Europe PMC API error: ${response.status} ${await response.text()}`);
       }
 
-      const data = (await response.json()) as EuropePmcResponse;
+      const data = EuropePmcResponseSchema.parse(await response.json());
       return data.resultList?.result ?? [];
     },
     { label: `Europe PMC search (${source})`, attempts: 2, baseDelayMs: 2000 },

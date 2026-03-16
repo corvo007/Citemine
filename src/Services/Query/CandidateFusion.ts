@@ -1,0 +1,34 @@
+import { effectiveScore } from "@/Lib/Evidence";
+import type { CandidateEvidence } from "@/Types/Query";
+
+const MAX_PER_WORK = 3;
+
+/**
+ * Merge local + online candidates, dedup by objectId (matches ctxId(objectId) citation IDs),
+ * sort by best score, and apply per-work diversity cap.
+ */
+export function fuseCandidates(...lists: CandidateEvidence[][]): CandidateEvidence[] {
+  const map = new Map<string, CandidateEvidence>();
+
+  for (const list of lists) {
+    for (const c of list) {
+      const existing = map.get(c.objectId);
+      if (existing === undefined || effectiveScore(c) > effectiveScore(existing)) {
+        map.set(c.objectId, c);
+      }
+    }
+  }
+
+  const sorted = Array.from(map.values()).sort((a, b) => effectiveScore(b) - effectiveScore(a));
+
+  // Per-work diversity cap: no single paper dominates the evidence list
+  const result: CandidateEvidence[] = [];
+  const workCount = new Map<string, number>();
+  for (const c of sorted) {
+    const count = workCount.get(c.workId) ?? 0;
+    if (count >= MAX_PER_WORK) continue;
+    workCount.set(c.workId, count + 1);
+    result.push(c);
+  }
+  return result;
+}

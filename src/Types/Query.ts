@@ -1,0 +1,143 @@
+import { z } from "zod";
+import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
+
+// --- Enums ---
+
+export const searchModeSchema = z.enum(["local", "online", "hybrid"]);
+export type SearchMode = z.infer<typeof searchModeSchema>;
+
+export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error"]);
+export type QueryStatus = z.infer<typeof queryStatusSchema>;
+
+export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);
+export type RetrievalStrategy = z.infer<typeof retrievalStrategySchema>;
+
+export const sseEventTypeSchema = z.enum(["status", "evidence", "answer_delta", "answer", "error", "done"]);
+export type SseEventType = z.infer<typeof sseEventTypeSchema>;
+
+// --- Query Filters ---
+
+export const sciQuartileSchema = z.enum(["Q1", "Q2", "Q3", "Q4"]);
+
+export const queryFiltersSchema = z.object({
+  minYear: z.number().optional(),
+  maxYear: z.number().optional(),
+  minCitationCount: z.number().optional(),
+  /** Coarse quality tier: 1=top, 2=high, 3=medium, 4=low */
+  minSourceQuality: z.number().optional(),
+  /** Minimum IF — requires easyScholar */
+  minImpactFactor: z.number().optional(),
+  /** Max SCI quartile to include (e.g. "Q2" includes Q1+Q2) — requires easyScholar */
+  maxSciQuartile: sciQuartileSchema.optional(),
+  /** Exclude 中科院预警期刊 — requires easyScholar */
+  excludeWarned: z.boolean().optional(),
+  excludeRetracted: z.boolean().optional(),
+});
+export type QueryFilters = z.infer<typeof queryFiltersSchema>;
+
+// --- Route request body schema (used by Queries route) ---
+
+/** POST /api/queries body */
+export const queryBodySchema = z.object({
+  question: z.string().min(1),
+  searchMode: searchModeSchema.default("local"),
+  filters: queryFiltersSchema.optional(),
+  customPrompt: z.string().optional(),
+});
+export type QueryBody = z.infer<typeof queryBodySchema>;
+
+// --- Query Plan ---
+
+export const queryPlanSchema = z.object({
+  originalQuestion: z.string(),
+  /** Question with filtering instructions stripped (safe for answer LLM) */
+  cleanedQuestion: z.string(),
+  rewrites: z.array(z.string()),
+  keyphrases: z.array(z.string()),
+  keywords: z.array(z.string()),
+  /** Filters extracted from natural language (e.g. "只看顶刊" → minSourceQuality: 1) */
+  suggestedFilters: queryFiltersSchema.optional(),
+});
+export type QueryPlan = z.infer<typeof queryPlanSchema>;
+
+// --- Candidate Evidence ---
+
+export const candidateEvidenceSchema = z.object({
+  viewId: z.string(),
+  objectId: z.string(),
+  workId: z.string(),
+  objectType: objectTypeSchema,
+  viewType: viewTypeSchema,
+  content: z.string(),
+  pageNum: z.number().nullable(),
+  caption: z.string().nullable(),
+  sourceMode: sourceModeSchema,
+  strategy: retrievalStrategySchema,
+  rank: z.number(),
+  rrfScore: z.number(),
+  rerankScore: z.number().nullable(),
+});
+export type CandidateEvidence = z.infer<typeof candidateEvidenceSchema>;
+
+// --- Metadata Fallback ---
+
+export const metadataFallbackSchema = z.object({
+  title: z.string(),
+  abstract: z.string(),
+  authors: z.array(z.string()),
+  year: z.number().nullable(),
+  journal: z.string().nullable(),
+  doi: z.string().nullable(),
+  rank: z.number(),
+  keywordScore: z.number().default(0),
+  qualityTier: z.number().nullable().default(null),
+});
+export type MetadataFallback = z.infer<typeof metadataFallbackSchema>;
+
+// --- Online Search Result ---
+
+export const onlineSearchResultSchema = z.object({
+  ingested: z.array(z.string()),
+  metadataFallbacks: z.array(metadataFallbackSchema),
+});
+export type OnlineSearchResult = z.infer<typeof onlineSearchResultSchema>;
+
+// --- Query Progress ---
+
+export const queryProgressSchema = z.object({
+  queryId: z.string(),
+  status: queryStatusSchema,
+  step: z.string(),
+  startedAt: z.number(),
+  timings: z.record(z.string(), z.number()),
+});
+export type QueryProgress = z.infer<typeof queryProgressSchema>;
+
+// --- SSE Event Payloads ---
+
+export const sseStatusEventSchema = z.object({
+  step: z.string(),
+  detail: z.string(),
+  elapsedMs: z.number(),
+});
+export type SseStatusEvent = z.infer<typeof sseStatusEventSchema>;
+
+export const sseEvidenceEventSchema = z.object({
+  contextId: z.string(),
+  summary: z.string(),
+  score: z.number(),
+  sourceText: z.string().nullable(),
+  docTitle: z.string().nullable(),
+  docAuthors: z.array(z.string()).nullable(),
+  docYear: z.number().nullable(),
+  fullTextAvailable: z.boolean(),
+  media: z.array(
+    z.object({
+      mediaType: z.string(),
+      filePath: z.string().nullable(),
+      tableMarkdown: z.string().nullable(),
+      description: z.string().nullable(),
+    }),
+  ),
+});
+export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;

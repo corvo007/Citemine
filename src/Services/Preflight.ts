@@ -23,6 +23,14 @@ export function preflightCheck(settings: RuntimeSettings, searchMode: "local" | 
     errors.push({ category: "LLM (classifier)", message: "API key not configured" });
   }
 
+  // Embedding + reranker base URLs
+  if (settings.embedding.baseUrl.length === 0) {
+    errors.push({ category: "Embedding", message: "baseUrl not configured" });
+  }
+  if (settings.reranker.baseUrl.length === 0) {
+    errors.push({ category: "Reranker", message: "baseUrl not configured" });
+  }
+
   // Online/hybrid modes need search + download + OCR
   if (searchMode === "online" || searchMode === "hybrid") {
     const enabledSearch = settings.onlineSearch.searchProviders.filter((p) => p.enabled);

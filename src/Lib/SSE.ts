@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { SseEventType } from "@/Types/Query";
 
-/** Writer function passed to query pipeline — fire-and-forget, no await needed by callers. */
+/** Writer function passed to query pipeline — queued internally, no await needed by callers. */
 export type SseWriter = (event: SseEventType, data: unknown) => void;
 
 /**
@@ -10,22 +10,46 @@ export type SseWriter = (event: SseEventType, data: unknown) => void;
  *
  * streamSSE handles chunked flushing correctly on @hono/node-server
  * (and Electron), avoiding the buffering issue with raw ReadableStream.
+ *
+ * Exposes an AbortSignal to the handler so long-running operations
+ * can detect client disconnect and exit early.
  */
-export function createSseResponse(c: Context, handler: (write: SseWriter) => Promise<void>): Response {
+export function createSseResponse(
+  c: Context,
+  handler: (write: SseWriter, signal: AbortSignal) => Promise<void>,
+): Response {
   return streamSSE(c, async (stream) => {
+    let writeQueue: Promise<void> = Promise.resolve();
+    let disconnected = false;
+    const ac = new AbortController();
+    stream.onAbort(() => {
+      disconnected = true;
+      ac.abort();
+    });
+
     const write: SseWriter = (event, data) => {
-      // writeSSE returns a Promise but pipeline callers treat write as sync.
-      // Queue writes — backpressure is handled by the underlying writable stream.
-      void stream.writeSSE({ event, data: JSON.stringify(data) });
+      if (disconnected || ac.signal.aborted) return;
+      writeQueue = writeQueue
+        .then(() => stream.writeSSE({ event, data: JSON.stringify(data) }))
+        .catch(() => {
+          disconnected = true;
+          ac.abort();
+        });
     };
 
     try {
-      await handler(write);
+      await handler(write, ac.signal);
     } catch (err) {
+      if (ac.signal.aborted) return; // client disconnected — don't send error
       const message = err instanceof Error ? err.message : "Unknown error";
       write("error", { message });
     } finally {
-      write("done", {});
+      // Drain the write queue before sending done
+      await writeQueue.catch(() => {});
+      if (!ac.signal.aborted) {
+        write("done", {});
+        await writeQueue.catch(() => {});
+      }
     }
   });
 }

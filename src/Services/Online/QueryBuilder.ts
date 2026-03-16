@@ -48,7 +48,7 @@ export function buildArxivQuery(plan: QueryPlan): string {
  */
 export function buildGoogleScholarQuery(plan: QueryPlan): string {
   const mainPhrase = plan.keyphrases[0];
-  if (!mainPhrase) return plan.originalQuestion;
+  if (mainPhrase == null || mainPhrase.length === 0) return plan.originalQuestion;
   const extra = plan.keywords.slice(0, 4).join(" ");
   return `intitle:"${q(mainPhrase)}" ${extra}`.trim();
 }

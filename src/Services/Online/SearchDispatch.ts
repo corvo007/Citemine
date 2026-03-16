@@ -1,9 +1,10 @@
-import { searchSemanticScholar } from "@/Providers/Search/SemanticScholar";
+import { searchS2Bulk, batchLookupS2 } from "@/Providers/Search/SemanticScholar";
 import { searchCrossRef } from "@/Providers/Search/CrossRef";
 import { searchOpenAlex, invertAbstract } from "@/Providers/Search/OpenAlex";
 import { searchArxiv } from "@/Providers/Search/ArXiv";
 import { searchPubMed } from "@/Providers/Search/PubMed";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
+import { searchCore } from "@/Providers/Search/Core";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import type { EuropePmcResult } from "@/Providers/Search/PubMed";
 import type { ArxivEntry } from "@/Providers/Search/ArXiv";
@@ -23,6 +24,60 @@ export type { NormalizedPaper };
  * Pipeline: search → dedup → quality enrichment → filter → truncate to maxResults.
  * Over-fetches by `overFetchMultiplier` to compensate for quality filtering losses.
  */
+/** Handle for a streaming search — results arrive via onBatch callback */
+export interface SearchStream {
+  /** Promise that resolves when ALL providers are done (or timed out) */
+  done: Promise<void>;
+  /** Number of providers that have returned so far */
+  readonly resolved: number;
+  readonly total: number;
+}
+
+/**
+ * Launch all search providers in parallel. Results stream to `onBatch` as each provider returns.
+ * Caller decides when to proceed — doesn't need to await `done`.
+ *
+ * Dedup and enrichment are NOT done here — caller handles it.
+ */
+export function streamSearchProviders(
+  providers: SearchProviderConfig[],
+  plan: QueryPlan,
+  fetchLimit: number,
+  onBatch: (papers: NormalizedPaper[], providerName: string) => void,
+  onError?: (providerName: string, error: unknown) => void,
+): SearchStream {
+  const active = providers.filter((p) => p.enabled);
+  if (active.length === 0) throw new Error("[Search] No enabled search providers");
+
+  let resolved = 0;
+  const startTime = Date.now();
+
+  const providerPromises = active.map(async (config) => {
+    try {
+      const papers = await searchProvider(config, plan, fetchLimit);
+      onBatch(papers, config.provider);
+      console.log(`[Search] ${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
+    } catch (err) {
+      onError?.(config.provider, err);
+      console.warn(`[Search] ${config.provider} failed: ${err}`);
+    } finally {
+      resolved++;
+    }
+  });
+
+  return {
+    done: Promise.allSettled(providerPromises).then(() => {}),
+    get resolved() {
+      return resolved;
+    },
+    total: active.length,
+  };
+}
+
+/**
+ * Convenience: search all providers and wait for all results (non-streaming).
+ * Used by batch enrichment and other places that need the full result set.
+ */
 export async function searchAcademicDatabases(
   providers: SearchProviderConfig[],
   plan: QueryPlan,
@@ -31,32 +86,47 @@ export async function searchAcademicDatabases(
   filters: QueryFilters | undefined,
   onDegradation?: (msg: string) => void,
 ): Promise<NormalizedPaper[]> {
-  const active = providers.filter((p) => p.enabled);
-
-  if (active.length === 0) {
-    throw new Error("[Search] No enabled search providers");
-  }
-
   const fetchLimit = Math.ceil(maxResults * overFetchMultiplier);
-  const results = await Promise.allSettled(active.map((config) => searchProvider(config, plan, fetchLimit)));
-
   const allPapers: NormalizedPaper[] = [];
-  for (const [i, result] of results.entries()) {
-    if (result.status === "fulfilled") {
-      allPapers.push(...result.value);
-    } else {
-      console.warn(`[Search] ${active[i]?.provider} failed: ${result.reason}`);
-    }
-  }
+
+  const stream = streamSearchProviders(providers, plan, fetchLimit, (papers) => allPapers.push(...papers));
+  await stream.done;
+
+  if (allPapers.length === 0) throw new Error("[Search] All providers failed or returned 0 results");
 
   const unique = deduplicateByDoi(allPapers);
 
+  // Batch-enrich papers missing abstract via S2 batch lookup (only if S2 provider is enabled)
+  const active = providers.filter((p) => p.enabled);
+  const s2Config = active.find((c) => c.provider === "semantic_scholar");
+  const needEnrich = unique.filter((p) => p.abstract == null && p.doi != null);
+  if (s2Config != null && needEnrich.length > 0) {
+    const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
+    const ids = needEnrich.map((p) => `DOI:${p.doi}`);
+    try {
+      const enriched = await batchLookupS2(ids, undefined, s2ApiKey);
+      const enrichMap = new Map(enriched.map((p) => [p.externalIds?.DOI, p]));
+      for (const paper of needEnrich) {
+        if (paper.doi == null) continue;
+        const s2 = enrichMap.get(paper.doi);
+        if (s2 == null) continue;
+        if (s2.abstract != null) paper.abstract = s2.abstract;
+        paper.s2Id ??= s2.paperId;
+        if (paper.pdfUrl == null && s2.openAccessPdf?.url != null) paper.pdfUrl = s2.openAccessPdf.url;
+        if (paper.citationCount == null && s2.citationCount != null) paper.citationCount = s2.citationCount;
+      }
+      console.log(`[Search] S2 batch enriched ${enriched.length}/${needEnrich.length} papers`);
+    } catch (err) {
+      console.warn(`[Search] S2 batch enrichment failed: ${err}`);
+    }
+  }
+
   // Enrich with journal quality data
-  const journalNames = unique.map((p) => p.journal).filter((j): j is string => j !== null);
+  const journalNames = unique.map((p) => p.journal).filter((j): j is string => j != null);
   if (journalNames.length > 0) {
     const qualityMap = await batchLookupJournalQuality(journalNames);
     for (const paper of unique) {
-      if (paper.journal !== null) {
+      if (paper.journal != null) {
         paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
       }
     }
@@ -73,34 +143,31 @@ async function searchProvider(
   plan: QueryPlan,
   limit: number,
 ): Promise<NormalizedPaper[]> {
-  const plain = plan.originalQuestion;
+  const plain = plan.rewrites[0] ?? plan.originalQuestion;
+  const timeout = config.timeoutMs;
 
+  const result = await Promise.race([
+    searchProviderInner(config, plan, plain, limit),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
+    ),
+  ]);
+  return result;
+}
+
+async function searchProviderInner(
+  config: SearchProviderConfig,
+  plan: QueryPlan,
+  plain: string,
+  limit: number,
+): Promise<NormalizedPaper[]> {
   switch (config.provider) {
-    case "semantic_scholar":
-      return (await searchSemanticScholar(plain, limit, config.apiKey)).map((p) => ({
-        doi: p.externalIds?.DOI ?? null,
-        title: p.title,
-        authors: p.authors.map((a) => a.name),
-        year: p.year,
-        citationCount: p.citationCount,
-        isRetracted: p.isRetracted,
-        pdfUrl: p.openAccessPdf?.url ?? null,
-        journal: p.journal?.name ?? null,
-        abstract: p.abstract,
-      }));
+    case "semantic_scholar": {
+      return (await searchS2Bulk(plain, limit, config.apiKey)).map(normalizeS2Paper);
+    }
     case "semantic_scholar_browser": {
       const { searchS2Browser } = await import("@/Providers/Search/SemanticScholarBrowser");
-      return (await searchS2Browser(plain, limit, config.timeoutMs)).map((p) => ({
-        doi: p.externalIds?.DOI ?? null,
-        title: p.title,
-        authors: p.authors.map((a) => a.name),
-        year: p.year,
-        citationCount: p.citationCount,
-        isRetracted: p.isRetracted,
-        pdfUrl: p.openAccessPdf?.url ?? null,
-        journal: p.journal?.name ?? null,
-        abstract: p.abstract,
-      }));
+      return (await searchS2Browser(plain, limit, config.timeoutMs)).map(normalizeS2Paper);
     }
     case "crossref":
       return (await searchCrossRef(plain, limit)).map((p) => ({
@@ -135,6 +202,14 @@ async function searchProvider(
         () => searchArxiv(plain, limit),
         normalizeArxiv,
       );
+    case "arxiv_browser": {
+      const { searchArxivBrowser } = await import("@/Providers/Search/ArXivBrowser");
+      return dualSearch(
+        () => searchArxivBrowser(buildArxivQuery(plan), limit, config.timeoutMs),
+        () => searchArxivBrowser(plain, limit, config.timeoutMs),
+        normalizeArxiv,
+      );
+    }
     case "pubmed":
       return dualSearch(
         () => searchPubMed(buildEuropePmcQuery(plan), limit),
@@ -155,6 +230,22 @@ async function searchProvider(
         normalizeGoogleScholar,
       );
     }
+    case "core":
+      return (await searchCore(plain, limit, config.apiKey)).map((p) => ({
+        doi: p.doi,
+        title: p.title,
+        authors: p.authors.map((a) => a.name),
+        year: p.yearPublished,
+        citationCount: p.citationCount,
+        isRetracted: false,
+        pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
+        journal: p.journals?.[0]?.title ?? null,
+        abstract: p.abstract,
+      }));
+    default: {
+      const _exhaustive: never = config;
+      throw new Error(`Unknown search provider: ${String(_exhaustive)}`);
+    }
   }
 }
 
@@ -174,69 +265,102 @@ async function dualSearch<T>(
   return papers;
 }
 
+// --- S2 normalizer (exported for use by recommendations) ---
+
+import type { S2Paper } from "@/Providers/Search/SemanticScholar";
+
+export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
+  return {
+    doi: p.externalIds?.DOI ?? null,
+    title: p.title,
+    authors: p.authors.map((a) => a.name),
+    year: p.year,
+    citationCount: p.citationCount,
+    isRetracted: p.isRetracted,
+    pdfUrl: p.openAccessPdf?.url ?? null,
+    journal: p.journal?.name ?? null,
+    abstract: p.abstract,
+    s2Id: p.paperId,
+  };
+}
+
 // --- Normalizers ---
 
 function normalizeArxiv(p: ArxivEntry): NormalizedPaper {
   return {
-    doi: p.doi,
-    title: p.title,
-    authors: p.authors,
+    doi: p.doi ?? null,
+    title: p.title ?? "Untitled",
+    authors: p.authors ?? [],
     year: p.published ? parseInt(p.published.substring(0, 4), 10) : null,
     citationCount: null,
     isRetracted: false,
-    pdfUrl: p.pdfUrl,
-    journal: p.journalRef,
-    abstract: p.summary,
+    pdfUrl: p.pdfUrl ?? null,
+    journal: p.journalRef ?? null,
+    abstract: p.summary ?? null,
   };
 }
 
 function normalizeEuropePmc(p: EuropePmcResult): NormalizedPaper {
   const pdfEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "pdf");
   return {
-    doi: p.doi,
-    title: p.title,
-    authors: p.authorString.split(/,\s*/).filter(Boolean),
-    year: p.pubYear ? parseInt(p.pubYear, 10) : null,
-    citationCount: p.citedByCount,
+    doi: p.doi ?? null,
+    title: p.title ?? "Untitled",
+    authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
+    year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
+    citationCount: p.citedByCount ?? null,
     isRetracted: false,
     pdfUrl: pdfEntry?.url ?? null,
-    journal: p.journalTitle,
-    abstract: p.abstractText,
+    journal: p.journalTitle ?? null,
+    abstract: p.abstractText ?? null,
   };
 }
 
 function normalizeGoogleScholar(p: GoogleScholarResult): NormalizedPaper {
   return {
     doi: null,
-    title: p.title,
-    authors: p.authors.split(/,\s*/).filter(Boolean),
-    year: p.year,
-    citationCount: p.citationCount,
+    title: p.title ?? "Untitled",
+    authors: p.authors != null ? p.authors.split(/,\s*/).filter(Boolean) : [],
+    year: p.year ?? null,
+    citationCount: p.citationCount ?? null,
     isRetracted: false,
-    pdfUrl: p.pdfUrl,
-    journal: p.journal,
-    abstract: p.snippet,
+    pdfUrl: p.pdfUrl ?? null,
+    journal: p.journal ?? null,
+    abstract: p.snippet ?? null,
   };
 }
 
 // --- Dedup + filters ---
 
 function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
-  const seen = new Map<string, NormalizedPaper>();
+  const seenDoi = new Map<string, NormalizedPaper>();
+  const seenTitle = new Map<string, NormalizedPaper>();
   const noDoi: NormalizedPaper[] = [];
 
   for (const paper of papers) {
     if (paper.doi !== null) {
-      const existing = seen.get(paper.doi);
+      const existing = seenDoi.get(paper.doi);
       if (existing === undefined || (paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
-        seen.set(paper.doi, paper);
+        seenDoi.set(paper.doi, paper);
       }
     } else {
-      noDoi.push(paper);
+      const normTitle = normalizeTitle(paper.title);
+      if (normTitle.length === 0) {
+        noDoi.push(paper);
+        continue;
+      }
+      const existing = seenTitle.get(normTitle);
+      if (existing === undefined || (paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
+        seenTitle.set(normTitle, paper);
+      }
     }
   }
 
-  return [...seen.values(), ...noDoi];
+  return [...seenDoi.values(), ...seenTitle.values(), ...noDoi];
+}
+
+/** Normalize title for dedup: lowercase, strip punctuation and whitespace */
+function normalizeTitle(title: string): string {
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**

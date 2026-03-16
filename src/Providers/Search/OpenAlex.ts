@@ -1,23 +1,33 @@
+import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 
-/** OpenAlex work result (simplified fields) */
-export interface OpenAlexWork {
-  id: string;
-  doi: string | null;
-  title: string;
-  authorships: Array<{ author: { display_name: string } }>;
-  publication_year: number | null;
-  cited_by_count: number;
-  open_access: { is_oa: boolean; oa_url: string | null };
-  abstract_inverted_index: Record<string, number[]> | null;
-  primary_location: { source: { display_name: string } | null } | null;
-  is_retracted: boolean;
-}
+const OpenAlexWorkSchema = z
+  .object({
+    id: z.string(),
+    doi: z.string().nullable(),
+    title: z.string(),
+    authorships: z.array(z.object({ author: z.object({ display_name: z.string() }).passthrough() }).passthrough()),
+    publication_year: z.number().nullable(),
+    cited_by_count: z.number(),
+    open_access: z.object({ is_oa: z.boolean(), oa_url: z.string().nullable() }).passthrough(),
+    abstract_inverted_index: z.record(z.string(), z.array(z.number())).nullable(),
+    primary_location: z
+      .object({ source: z.object({ display_name: z.string() }).passthrough().nullable() })
+      .passthrough()
+      .nullable(),
+    is_retracted: z.boolean(),
+  })
+  .passthrough();
 
-interface OpenAlexSearchResponse {
-  results: OpenAlexWork[];
-  meta: { count: number };
-}
+/** OpenAlex work result (simplified fields) */
+export type OpenAlexWork = z.infer<typeof OpenAlexWorkSchema>;
+
+const OpenAlexSearchResponseSchema = z
+  .object({
+    results: z.array(OpenAlexWorkSchema),
+    meta: z.object({ count: z.number() }).passthrough(),
+  })
+  .passthrough();
 
 const OA_BASE = "https://api.openalex.org/works";
 
@@ -29,19 +39,22 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
         search: query,
         per_page: String(limit),
         sort: "relevance_score:desc",
+        filter: "type:article|review|preprint",
         select:
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted",
       });
 
+      const email = process.env["CONTACT_EMAIL"] ?? "dev@example.com";
       const response = await fetch(`${OA_BASE}?${params.toString()}`, {
-        headers: { "User-Agent": "paper-qa-ui/1.0 (mailto:dev@example.com)" },
+        headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
+        signal: AbortSignal.timeout(15_000),
       });
 
       if (!response.ok) {
         throw new Error(`OpenAlex API error: ${response.status} ${await response.text()}`);
       }
 
-      const data = (await response.json()) as OpenAlexSearchResponse;
+      const data = OpenAlexSearchResponseSchema.parse(await response.json());
       return data.results;
     },
     { label: "OpenAlex search", attempts: 2, baseDelayMs: 2000 },

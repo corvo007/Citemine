@@ -3,7 +3,10 @@ export const PLANNER_SYSTEM_PROMPT = `You are a search query expansion assistant
 
 ## Task
 
-Given a research question, analyze it and produce a structured query plan for retrieval:
+Given a research question, analyze it and produce a structured query plan for retrieval.
+
+**IMPORTANT**: All output fields (\`rewrites\`, \`keyphrases\`, \`keywords\`) MUST be in English, even if the input is in another language. Translate academic concepts into standard English terminology. Only \`cleanedQuestion\` preserves the user's original language.
+
 1. Strip ALL filtering/quality/source instructions from the question (e.g. '只看顶刊', 'from Nature only', 'recent papers', 'exclude retracted') — keep only the pure research question.
 2. Generate 2-3 semantically different search query rewrites that capture the same research intent.
 3. Extract 3-5 multi-word academic keyphrases for full-text search (e.g. 'attention mechanism', 'protein folding').

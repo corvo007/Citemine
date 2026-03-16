@@ -13,6 +13,7 @@ export async function getScihubPdfUrl(doi: string, mirror: string): Promise<stri
       const response = await fetch(pageUrl, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
         redirect: "follow",
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (response.status === 404) return null;
@@ -31,15 +32,15 @@ export async function getScihubPdfUrl(doi: string, mirror: string): Promise<stri
 function extractPdfUrl(html: string, mirror: string): string | null {
   // Pattern 1: <iframe id="pdf" src="...">
   const iframeMatch = html.match(/<iframe[^>]+id\s*=\s*["']pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
-  if (iframeMatch?.[1]) return normalizeUrl(iframeMatch[1], mirror);
+  if (iframeMatch?.[1] != null) return normalizeUrl(iframeMatch[1], mirror);
 
   // Pattern 2: <embed type="application/pdf" src="...">
   const embedMatch = html.match(/<embed[^>]+type\s*=\s*["']application\/pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
-  if (embedMatch?.[1]) return normalizeUrl(embedMatch[1], mirror);
+  if (embedMatch?.[1] != null) return normalizeUrl(embedMatch[1], mirror);
 
   // Pattern 3: <button onclick="location.href='...pdf...'">
   const buttonMatch = html.match(/location\.href\s*=\s*['"]([^'"]*\.pdf[^'"]*)['"]/i);
-  if (buttonMatch?.[1]) return normalizeUrl(buttonMatch[1], mirror);
+  if (buttonMatch?.[1] != null) return normalizeUrl(buttonMatch[1], mirror);
 
   return null;
 }

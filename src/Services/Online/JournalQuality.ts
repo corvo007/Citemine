@@ -4,6 +4,7 @@ import { lookupEasyScholar, type EasyScholarRank } from "@/Providers/Metadata/Ea
 import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Metadata/OpenAlexSource";
 import { getSettings } from "@/Services/Settings";
 import type { JournalQuality } from "@/Types/Retrieval";
+import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { eq, and, gt } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
@@ -38,49 +39,22 @@ export async function batchLookupJournalQuality(journalNames: string[]): Promise
   const esConfig = getSettings().journalQuality.easyScholar;
   const useEasyScholar = esConfig !== undefined && esConfig.enabled;
 
-  for (const name of uncached) {
-    let quality: JournalQuality | null = null;
-
-    // Try easyScholar first (if configured)
-    if (useEasyScholar) {
-      try {
-        const rank = await lookupEasyScholar(name, esConfig.secretKey);
-        if (rank !== null) {
-          quality = fromEasyScholar(rank);
-          writeCache(name, quality, rank);
-        }
-        await delay(EASYSCHOLAR_DELAY_MS);
-      } catch (err) {
-        console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);
-      }
+  if (useEasyScholar) {
+    // Serial: easyScholar has rate limit (~2 req/sec), fallback to OpenAlex per-journal
+    for (const name of uncached) {
+      result.set(name, await resolveJournalSerial(name, esConfig.secretKey));
     }
-
-    // Fallback to OpenAlex
-    if (quality === null) {
-      try {
-        const stats = await lookupOpenAlexSource(name);
-        if (stats !== null) {
-          quality = fromOpenAlex(stats);
-          writeCache(name, quality, stats);
-        }
-      } catch (err) {
-        console.warn(`[JournalQuality] OpenAlex failed for "${name}": ${(err as Error).message}`);
-      }
+  } else {
+    // Parallel: OpenAlex-only has no strict rate limit
+    const entries = await Promise.all(
+      uncached.map(async (name) => {
+        const quality = await resolveOpenAlexOnly(name);
+        return [name, quality] as const;
+      }),
+    );
+    for (const [name, quality] of entries) {
+      result.set(name, quality);
     }
-
-    // If both failed, assign lowest tier
-    if (quality === null) {
-      quality = {
-        tier: 4,
-        impactFactor: null,
-        sciQuartile: null,
-        sciUpZone: null,
-        isWarned: false,
-        source: "openalex",
-      };
-    }
-
-    result.set(name, quality);
   }
 
   console.log(
@@ -109,7 +83,7 @@ function readCache(journalName: string, ttlDays: number): JournalQuality | null 
     sciQuartile: row.sciQuartile,
     sciUpZone: row.sciUpZone,
     isWarned: row.isWarned === 1,
-    source: row.source as JournalQuality["source"],
+    source: journalQualitySourceSchema.parse(row.source),
   };
 }
 
@@ -145,6 +119,7 @@ function writeCache(journalName: string, quality: JournalQuality, rawData: unkno
 
 /** easyScholar → JournalQuality with precise data */
 function fromEasyScholar(rank: EasyScholarRank): JournalQuality {
+  const { tierThresholds } = getSettings().journalQuality;
   const impactFactor = rank.sciif !== undefined ? parseFloat(rank.sciif) : null;
   const sciQuartile = rank.sci ?? rank.ssci ?? null;
   const sciUpZone = rank.sciUp ?? null;
@@ -153,13 +128,13 @@ function fromEasyScholar(rank: EasyScholarRank): JournalQuality {
   let tier: number;
   if (isWarned) {
     tier = 4;
-  } else if (impactFactor !== null && impactFactor >= 10) {
+  } else if (impactFactor !== null && impactFactor >= tierThresholds.tier1MinIf) {
     tier = 1;
-  } else if (sciQuartile === "Q1" && impactFactor !== null && impactFactor >= 5) {
+  } else if (sciQuartile === "Q1" && impactFactor !== null && impactFactor >= tierThresholds.tier2MinIf) {
     tier = 1;
-  } else if (sciQuartile === "Q1" || (impactFactor !== null && impactFactor >= 5)) {
+  } else if (sciQuartile === "Q1" || (impactFactor !== null && impactFactor >= tierThresholds.tier2MinIf)) {
     tier = 2;
-  } else if (sciQuartile === "Q2" || (impactFactor !== null && impactFactor >= 2)) {
+  } else if (sciQuartile === "Q2" || (impactFactor !== null && impactFactor >= tierThresholds.tier3MinIf)) {
     tier = 3;
   } else {
     tier = 4;
@@ -170,14 +145,15 @@ function fromEasyScholar(rank: EasyScholarRank): JournalQuality {
 
 /** OpenAlex → JournalQuality with coarse tiers only */
 function fromOpenAlex(stats: OpenAlexSourceStats): JournalQuality {
+  const { tierThresholds } = getSettings().journalQuality;
   const citedness = stats.twoYrMeanCitedness;
 
   let tier: number;
-  if (citedness >= 10) {
+  if (citedness >= tierThresholds.tier1MinIf) {
     tier = 1; // top — Nature/Cell level
-  } else if (citedness >= 5) {
+  } else if (citedness >= tierThresholds.tier2MinIf) {
     tier = 2; // high
-  } else if (citedness >= 2) {
+  } else if (citedness >= tierThresholds.tier3MinIf) {
     tier = 3; // medium
   } else {
     tier = 4; // low
@@ -195,4 +171,48 @@ function fromOpenAlex(stats: OpenAlexSourceStats): JournalQuality {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// --- Per-journal resolution helpers ---
+
+const DEFAULT_QUALITY: JournalQuality = {
+  tier: 4,
+  impactFactor: null,
+  sciQuartile: null,
+  sciUpZone: null,
+  isWarned: false,
+  source: "default",
+};
+
+/** Serial resolve: easyScholar first (rate-limited), then OpenAlex fallback */
+async function resolveJournalSerial(name: string, secretKey: string): Promise<JournalQuality> {
+  try {
+    const rank = await lookupEasyScholar(name, secretKey);
+    if (rank !== null) {
+      const quality = fromEasyScholar(rank);
+      writeCache(name, quality, rank);
+      await delay(EASYSCHOLAR_DELAY_MS);
+      return quality;
+    }
+    await delay(EASYSCHOLAR_DELAY_MS);
+  } catch (err) {
+    console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);
+  }
+
+  return resolveOpenAlexOnly(name);
+}
+
+/** OpenAlex-only resolve (no rate limit concern) */
+async function resolveOpenAlexOnly(name: string): Promise<JournalQuality> {
+  try {
+    const stats = await lookupOpenAlexSource(name);
+    if (stats !== null) {
+      const quality = fromOpenAlex(stats);
+      writeCache(name, quality, stats);
+      return quality;
+    }
+  } catch (err) {
+    console.warn(`[JournalQuality] OpenAlex failed for "${name}": ${(err as Error).message}`);
+  }
+  return DEFAULT_QUALITY;
 }

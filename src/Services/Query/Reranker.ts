@@ -14,13 +14,17 @@ export async function rerank(query: string, candidates: CandidateEvidence[]): Pr
 
   // Truncate to stay within reranker context window (~4096 tokens)
   // CJK: ~1.5 chars/token, Latin: ~4 chars/token → 4000 chars is safe for both
-  const documents = valid.map((c) => c.content.slice(0, 4000));
+  const documents = valid.map((c) => c.content.slice(0, reranker.maxInputChars));
   const scores = await rerankCandidates(query, documents, reranker);
+
+  if (scores.length !== valid.length) {
+    throw new Error(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
+  }
 
   const scored = valid.map((c, i) => ({
     ...c,
     rerankScore: scores[i] ?? 0,
   }));
 
-  return scored.sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0)).slice(0, reranker.topN);
+  return scored.sort((a, b) => b.rerankScore - a.rerankScore).slice(0, reranker.topN);
 }

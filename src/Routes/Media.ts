@@ -1,0 +1,68 @@
+import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { db } from "@/DB/Client";
+import { media } from "@/DB/Schema";
+import { eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+import { extname, resolve } from "node:path";
+
+const DATA_ROOT = resolve("data");
+
+const MIME_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
+  ".html": "text/html",
+};
+
+function guessMimeType(filePath: string): string {
+  const ext = extname(filePath).toLowerCase();
+  return MIME_TYPES[ext] ?? "application/octet-stream";
+}
+
+export const mediaRoute = new Hono();
+
+/** GET /api/media/:id — Serve media file or metadata */
+mediaRoute.get(
+  "/:id",
+  describeRoute({
+    tags: ["Media"],
+    summary: "获取媒体文件或元数据",
+    description: "如果记录有 filePath，返回原始文件二进制；否则返回 JSON 元数据",
+    responses: {
+      200: { description: "媒体文件二进制（image/png、text/html 等）或 JSON 元数据" },
+      400: { description: "无效的 media id" },
+      404: { description: "媒体不存在" },
+    },
+  }),
+  async (c) => {
+    const mediaId = parseInt(c.req.param("id"), 10);
+    if (Number.isNaN(mediaId)) {
+      return c.json({ error: "Invalid media id" }, 400);
+    }
+
+    const row = db.select().from(media).where(eq(media.id, mediaId)).get();
+
+    if (row === undefined) {
+      return c.json({ error: "Media not found" }, 404);
+    }
+
+    if (row.filePath !== null) {
+      const absPath = resolve(row.filePath);
+      if (!absPath.startsWith(DATA_ROOT)) {
+        return c.json({ error: "Access denied: path outside data directory" }, 403);
+      }
+      const buffer = await readFile(absPath);
+      const mimeType = row.mediaType === "table" ? "text/html" : guessMimeType(row.filePath);
+      return new Response(buffer, {
+        headers: { "Content-Type": mimeType },
+      });
+    }
+
+    return c.json(row);
+  },
+);

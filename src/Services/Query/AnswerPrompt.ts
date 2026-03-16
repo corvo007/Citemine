@@ -1,5 +1,6 @@
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
+import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Lib/Evidence";
 
 /** Search context passed to prompt builder for empty-result guidance */
 export interface SearchContext {
@@ -80,8 +81,8 @@ export function buildUserPrompt(
   const fullTextBlock = evidence
     .map((e) => {
       idx++;
-      const contextId = `ctx-${e.objectId}`;
-      const score = (e.rerankScore ?? e.rrfScore).toFixed(3);
+      const contextId = ctxId(e.objectId);
+      const score = effectiveScore(e).toFixed(3);
       const header = `[${contextId}] (${e.objectType}, relevance: ${score})`;
       const sourceLine = formatSourceLine(docMeta.get(e.workId));
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
@@ -94,9 +95,9 @@ export function buildUserPrompt(
     fallbackBlock =
       "\n" +
       metadataFallbacks
-        .map((fb) => {
+        .map((fb, i) => {
           idx++;
-          const contextId = `meta-${idx}`;
+          const contextId = metaId(i);
           const citation = [fb.title, fb.journal, fb.year].filter(Boolean).join(", ");
           return (
             `--- Evidence ${idx} [Abstract only — full text unavailable] ---\n` +
@@ -123,8 +124,6 @@ ${fullTextBlock}${fallbackBlock}
 
 Write a comprehensive synthesis that addresses the question and its related search angles. Cite all sources used with their IDs in [brackets].`;
 }
-
-const TIER_LABELS: Record<number, string> = { 1: "top", 2: "high", 3: "medium", 4: "low" };
 
 function formatSourceLine(doc: DocMeta | undefined): string {
   if (doc === undefined) return "";

@@ -1,22 +1,23 @@
 import type { Browser } from "patchright";
 
 /** Singleton browser instance shared across browser-based providers */
-let browserInstance: Browser | null = null;
+let browserPromise: Promise<Browser> | null = null;
 
-export async function getBrowser(): Promise<Browser> {
-  if (browserInstance !== null && browserInstance.isConnected()) {
-    return browserInstance;
-  }
+export function getBrowser(): Promise<Browser> {
+  browserPromise ??= launchBrowser();
+  return browserPromise;
+}
 
+async function launchBrowser(): Promise<Browser> {
   const { chromium } = await import("patchright");
-  browserInstance = await chromium.launch({ headless: true });
-  return browserInstance;
+  return chromium.launch({ headless: true });
 }
 
 /** Shutdown the singleton browser instance (call on process exit) */
 export async function closeBrowser(): Promise<void> {
-  if (browserInstance !== null) {
-    await browserInstance.close();
-    browserInstance = null;
+  if (browserPromise != null) {
+    const browser = await browserPromise;
+    await browser.close();
+    browserPromise = null;
   }
 }

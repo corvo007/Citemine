@@ -1,4 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
+import { z } from "zod";
 
 /** OpenAlex source summary stats */
 export interface OpenAlexSourceStats {
@@ -10,19 +11,27 @@ export interface OpenAlexSourceStats {
   hIndex: number;
 }
 
-interface SourceResponse {
-  results: Array<{
-    display_name: string;
-    type: string;
-    works_count: number;
-    cited_by_count: number;
-    summary_stats: {
-      "2yr_mean_citedness": number;
-      h_index: number;
-      i10_index: number;
-    };
-  }>;
-}
+const sourceResponseSchema = z
+  .object({
+    results: z.array(
+      z
+        .object({
+          display_name: z.string(),
+          type: z.string(),
+          works_count: z.number(),
+          cited_by_count: z.number(),
+          summary_stats: z
+            .object({
+              "2yr_mean_citedness": z.number(),
+              h_index: z.number(),
+              i10_index: z.number(),
+            })
+            .passthrough(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
 
 const OA_SOURCES = "https://api.openalex.org/sources";
 
@@ -40,14 +49,15 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       });
 
       const response = await fetch(`${OA_SOURCES}?${params.toString()}`, {
-        headers: { "User-Agent": "paper-qa-ui/1.0 (mailto:dev@example.com)" },
+        headers: { "User-Agent": "citemine/1.0 (mailto:dev@example.com)" },
+        signal: AbortSignal.timeout(10_000),
       });
 
       if (!response.ok) {
         throw new Error(`OpenAlex Sources API error: ${response.status}`);
       }
 
-      const data = (await response.json()) as SourceResponse;
+      const data = sourceResponseSchema.parse(await response.json());
       const first = data.results[0];
       if (first === undefined) return null;
 

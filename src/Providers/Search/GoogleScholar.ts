@@ -75,8 +75,8 @@ async function extractEntry(entry: Locator): Promise<GoogleScholarResult | null>
   for (let i = 0; i < citeCount; i++) {
     const text = await citeLinks.nth(i).textContent();
     const match = text?.match(/Cited by (\d+)/);
-    if (match) {
-      citationCount = parseInt(match[1]!, 10);
+    if (match?.[1] != null) {
+      citationCount = parseInt(match[1], 10);
       break;
     }
   }
@@ -100,11 +100,14 @@ function parseMetadata(
   let journal: string | null = null;
 
   for (let i = 1; i < parts.length; i++) {
-    const segment = parts[i]!.trim();
-    const yearMatch = segment.match(/\b(19|20)\d{2}\b/);
-    if (yearMatch) {
-      year = parseInt(yearMatch[0]!, 10);
-      const journalPart = segment.replace(yearMatch[0]!, "").replace(/,\s*$/, "").trim();
+    const segment = parts[i];
+    if (segment == null) continue;
+    const trimmed = segment.trim();
+    const yearMatch = trimmed.match(/\b(19|20)\d{2}\b/);
+    const yearStr = yearMatch?.[0];
+    if (yearStr != null) {
+      year = parseInt(yearStr, 10);
+      const journalPart = trimmed.replace(yearStr, "").replace(/,\s*$/, "").trim();
       if (journalPart.length > 0) journal = journalPart;
       break;
     }

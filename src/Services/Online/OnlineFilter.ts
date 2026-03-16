@@ -5,15 +5,14 @@ import type { NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import type { QueryPlan } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
 
-const LLM_SELECT_COUNT = 10;
-
 /** LLM-based relevance ranking with keyword fallback */
 export async function llmFilterPapers(
   papers: NormalizedPaper[],
   plan: QueryPlan,
   llmConfig: LlmProvider,
+  llmSelectCount: number = 10,
 ): Promise<NormalizedPaper[]> {
-  const selectCount = Math.min(LLM_SELECT_COUNT, papers.length);
+  const selectCount = Math.min(llmSelectCount, papers.length);
 
   const paperList = papers
     .map((p, i) => {
@@ -45,7 +44,8 @@ export async function llmFilterPapers(
   }
 
   for (let i = 0; i < papers.length; i++) {
-    if (!selectedSet.has(i + 1)) selected.push(papers[i]!);
+    const paper = papers[i];
+    if (!selectedSet.has(i + 1) && paper != null) selected.push(paper);
   }
   return selected;
 }
@@ -65,22 +65,26 @@ function parseIndices(response: string): number[] | null {
   }
 }
 
-/** Keyword-based fallback when LLM response is unparseable */
-function rankByKeywords(papers: NormalizedPaper[], plan: QueryPlan): NormalizedPaper[] {
+/** Keyword-based scoring — used for late arrivals that bypass LLM filter */
+export function scoreByKeywords(paper: NormalizedPaper, plan: QueryPlan): number {
   const queryTerms = [plan.cleanedQuestion, ...plan.rewrites, ...plan.keyphrases, ...plan.keywords]
     .flatMap((phrase) => phrase.toLowerCase().split(/\s+/))
     .filter((w) => w.length > 3);
 
-  const scored = papers.map((paper) => {
-    const text = `${paper.title} ${paper.abstract ?? ""}`.toLowerCase();
-    let score = 0;
-    for (const term of queryTerms) {
-      if (text.includes(term)) score += 1;
-    }
-    if (paper.pdfUrl !== null) score += 0.5;
-    return { paper, score };
-  });
+  const text = `${paper.title} ${paper.abstract ?? ""}`.toLowerCase();
+  let score = 0;
+  for (const term of queryTerms) {
+    if (text.includes(term)) score += 1;
+  }
+  return score;
+}
 
+/** Keyword-based fallback when LLM response is unparseable */
+function rankByKeywords(papers: NormalizedPaper[], plan: QueryPlan): NormalizedPaper[] {
+  const scored = papers.map((paper) => ({
+    paper,
+    score: scoreByKeywords(paper, plan) + (paper.pdfUrl !== null ? 0.5 : 0),
+  }));
   scored.sort((a, b) => b.score - a.score);
   return scored.map((s) => s.paper);
 }

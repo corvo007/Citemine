@@ -26,7 +26,7 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
         sortOrder: "descending",
       });
 
-      const response = await fetch(`${ARXIV_API}?${params.toString()}`);
+      const response = await fetch(`${ARXIV_API}?${params.toString()}`, { signal: AbortSignal.timeout(15_000) });
       if (!response.ok) {
         throw new Error(`arXiv API error: ${response.status} ${await response.text()}`);
       }
@@ -44,7 +44,8 @@ function parseAtomEntries(xml: string): ArxivEntry[] {
   const blocks = xml.split(/<entry>/);
 
   for (let i = 1; i < blocks.length; i++) {
-    const block = blocks[i]!;
+    const block = blocks[i];
+    if (block === undefined) continue;
     const end = block.indexOf("</entry>");
     if (end === -1) continue;
     const content = block.substring(0, end);
@@ -54,11 +55,12 @@ function parseAtomEntries(xml: string): ArxivEntry[] {
     const summary = extractTag(content, "summary")?.replace(/\s+/g, " ").trim();
     const published = extractTag(content, "published");
 
-    if (!id || !title || !summary || !published) continue;
+    if (id == null || title == null || summary == null || published == null) continue;
 
     const authors: string[] = [];
     for (const m of content.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)) {
-      authors.push(m[1]!.trim());
+      const captured = m[1];
+      if (captured != null) authors.push(captured.trim());
     }
 
     const pdfMatch = content.match(/<link[^>]+title="pdf"[^>]+href="([^"]+)"/);

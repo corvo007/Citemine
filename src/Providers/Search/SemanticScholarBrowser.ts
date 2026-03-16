@@ -1,26 +1,64 @@
+import { z } from "zod";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
 
-/** Internal S2 API response shape (subset of fields we need) */
-interface S2InternalResult {
-  id: string;
-  title: { text: string };
-  structuredAuthors: Array<{ firstName: string; middleNames: string[]; lastName: string }>;
-  year: { text: string } | null;
-  venue: { text: string } | null;
-  journal: { name: string } | null;
-  doiInfo: { doi: string; doiUrl: string } | null;
-  citationStats: { numCitations: number };
-  primaryPaperLink: { url: string; linkType: string } | null;
-  alternatePaperLinks: Array<{ url: string; linkType: string }>;
-  isPdfVisible: boolean;
-  paperAbstract: { text: string } | null;
-  fieldsOfStudy: string[];
-}
+const S2InternalResultSchema = z
+  .object({
+    id: z.string(),
+    title: z.object({ text: z.string() }),
+    structuredAuthors: z.array(
+      z.object({ firstName: z.string(), middleNames: z.array(z.string()), lastName: z.string() }).passthrough(),
+    ),
+    year: z
+      .object({ text: z.string() })
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    venue: z
+      .object({ text: z.string() })
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    journal: z
+      .object({ name: z.string() })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    doiInfo: z
+      .object({ doi: z.string(), doiUrl: z.string() })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    citationStats: z.object({ numCitations: z.number() }).passthrough(),
+    primaryPaperLink: z
+      .object({ url: z.string(), linkType: z.string() })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    alternatePaperLinks: z
+      .array(z.object({ url: z.string(), linkType: z.string() }).passthrough())
+      .optional()
+      .default([]),
+    isPdfVisible: z.boolean(),
+    paperAbstract: z
+      .object({ text: z.string() })
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    fieldsOfStudy: z.array(z.string()).optional().default([]),
+  })
+  .passthrough();
 
-interface S2InternalResponse {
-  totalResults: number;
-  results: S2InternalResult[];
-}
+type S2InternalResult = z.infer<typeof S2InternalResultSchema>;
+
+const S2InternalResponseSchema = z
+  .object({
+    totalResults: z.number(),
+    results: z.array(S2InternalResultSchema),
+  })
+  .passthrough();
 
 /**
  * Search Semantic Scholar via browser (bypasses API rate limits).
@@ -48,7 +86,7 @@ export async function searchS2Browser(query: string, limit: number, timeoutMs: n
     });
 
     const apiResponse = await apiResponsePromise;
-    const data = (await apiResponse.json()) as S2InternalResponse;
+    const data = S2InternalResponseSchema.parse(await apiResponse.json());
 
     return data.results.slice(0, limit).map(mapToS2Paper);
   } finally {

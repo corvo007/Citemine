@@ -1,0 +1,84 @@
+import { z } from "zod";
+import { withRetry } from "@/Lib/Retry";
+
+const CoreWorkSchema = z
+  .object({
+    id: z.number(),
+    title: z.string(),
+    abstract: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    authors: z.array(z.object({ name: z.string() }).passthrough()),
+    doi: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    yearPublished: z
+      .number()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    citationCount: z
+      .number()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    /** Always 404 in practice — do not use for PDF download */
+    downloadUrl: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    /** Institutional repository direct links — primary PDF source */
+    sourceFulltextUrls: z.array(z.string()).optional().default([]),
+    journals: z
+      .array(z.object({ title: z.string().nullable(), identifiers: z.array(z.string()) }).passthrough())
+      .optional()
+      .default([]),
+  })
+  .passthrough();
+
+/** CORE work result (simplified — only fields we need) */
+export type CoreWork = z.infer<typeof CoreWorkSchema>;
+
+const CoreSearchResponseSchema = z
+  .object({
+    totalHits: z.number(),
+    results: z.array(CoreWorkSchema),
+  })
+  .passthrough();
+
+const CORE_BASE = "https://api.core.ac.uk/v3/search/works/";
+
+/** Search CORE (core.ac.uk) — works with or without API key */
+export async function searchCore(query: string, limit: number, apiKey?: string): Promise<CoreWork[]> {
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({
+        q: `(${query}) NOT documentType:(thesis OR dataset OR patent OR presentation OR slides)`,
+        limit: String(limit),
+      });
+
+      const headers: Record<string, string> = {};
+      if (apiKey != null && apiKey.length > 0) {
+        headers["Authorization"] = `Bearer ${apiKey}`;
+      }
+
+      const response = await fetch(`${CORE_BASE}?${params.toString()}`, {
+        headers,
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`CORE API error: ${response.status} ${await response.text()}`);
+      }
+
+      const data = CoreSearchResponseSchema.parse(await response.json());
+      return data.results;
+    },
+    { label: "CORE search", attempts: 2, baseDelayMs: 2000 },
+  );
+}

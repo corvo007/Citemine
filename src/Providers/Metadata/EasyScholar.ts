@@ -46,7 +46,7 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
         publicationName: journalName,
       });
 
-      const response = await fetch(`${EASYSCHOLAR_API}?${params.toString()}`);
+      const response = await fetch(`${EASYSCHOLAR_API}?${params.toString()}`, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) {
         throw new Error(`easyScholar API error: ${response.status}`);
       }
@@ -56,7 +56,20 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
         return null;
       }
 
-      return body.data.officialRank.all as EasyScholarRank;
+      const raw = body.data.officialRank?.all;
+      if (raw == null) return null;
+      const rank: EasyScholarRank = {
+        sciif: raw["sciif"],
+        sciif5: raw["sciif5"],
+        sci: raw["sci"],
+        jci: raw["jci"],
+        sciBase: raw["sciBase"],
+        sciUp: raw["sciUp"],
+        sciUpTop: raw["sciUpTop"],
+        sciwarn: raw["sciwarn"],
+        ssci: raw["ssci"],
+      };
+      return rank;
     },
     { label: `easyScholar:${journalName}`, attempts: 2, baseDelayMs: 1000 },
   );

@@ -2,24 +2,22 @@ import type { CandidateEvidence } from "@/Types/Query";
 
 /**
  * Reciprocal Rank Fusion: score = Σ 1/(K + rank)
- * Merges multiple ranked lists, deduping by objectId with score accumulation.
+ * Merges multiple ranked lists, deduping by viewId with score accumulation.
  */
 export function rrfFuse(candidateLists: CandidateEvidence[][], k: number): CandidateEvidence[] {
   const scoreMap = new Map<string, { candidate: CandidateEvidence; score: number }>();
 
   for (const list of candidateLists) {
     for (const candidate of list) {
-      const key = candidate.objectId;
+      const key = candidate.viewId;
       const rrfIncrement = 1 / (k + candidate.rank);
 
       const existing = scoreMap.get(key);
       if (existing !== undefined) {
         existing.score += rrfIncrement;
-        // Keep the representative with the highest single-strategy score
+        // Keep the representative with the highest single-strategy rank
         if (rrfIncrement > 1 / (k + existing.candidate.rank)) {
-          existing.candidate = { ...candidate, rrfScore: existing.score };
-        } else {
-          existing.candidate = { ...existing.candidate, rrfScore: existing.score };
+          existing.candidate = candidate;
         }
       } else {
         scoreMap.set(key, {

@@ -3,20 +3,40 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { withRetry } from "@/Lib/Retry";
 import type { LlmProvider, EmbeddingConfig, RerankerConfig } from "@/Types/Settings";
+import { z } from "zod";
 
-/** Batch-embed texts, returns number[][] for LanceDB Bun compatibility */
+/**
+ * Batch-embed texts using messages format (same vector space as visual embeddings).
+ * Sends concurrent requests — GPU batches them internally.
+ */
 export async function embedTexts(texts: string[], config: EmbeddingConfig): Promise<number[][]> {
-  const client = new OpenAI({
-    baseURL: config.baseUrl,
-    apiKey: config.apiKey ?? "dummy",
-  });
+  const CONCURRENT = 16; // GPU handles internal batching via continuous batching
+  const results: number[][] = new Array(texts.length);
 
-  const response = await client.embeddings.create({
-    model: config.model,
-    input: texts,
-  });
+  for (let i = 0; i < texts.length; i += CONCURRENT) {
+    const batch = texts.slice(i, i + CONCURRENT);
+    const promises = batch.map(async (text, j) => {
+      const response = await fetch(`${config.baseUrl}/embeddings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(config.timeoutMs),
+        body: JSON.stringify({
+          model: config.model,
+          messages: [{ role: "user", content: [{ type: "text", text }] }],
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(`Embedding error: ${response.status} ${await response.text()}`);
+      }
+      const data = (await response.json()) as { data: Array<{ embedding: number[] }> };
+      const vec = data.data[0]?.embedding;
+      if (vec == null) throw new Error("Embedding returned empty result");
+      results[i + j] = vec;
+    });
+    await Promise.all(promises);
+  }
 
-  return response.data.map((item) => item.embedding);
+  return results;
 }
 
 /** Embed a single text (with retry) */
@@ -31,11 +51,73 @@ export async function embedText(text: string, config: EmbeddingConfig): Promise<
   return vector;
 }
 
+/**
+ * Embed an image+text pair using Qwen3-VL-Embedding multimodal API.
+ * Uses the /v1/embeddings endpoint with chat-style input containing image_url.
+ * Falls back to text-only embedding if the image cannot be loaded.
+ */
+export async function embedVisual(text: string, imagePath: string, config: EmbeddingConfig): Promise<number[]> {
+  return withRetry(
+    async () => {
+      const { readFile } = await import("node:fs/promises");
+      const imageBytes = await readFile(imagePath);
+      const base64 = imageBytes.toString("base64");
+      const ext = imagePath.split(".").pop()?.toLowerCase() ?? "png";
+      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+      const dataUrl = `data:${mime};base64,${base64}`;
+
+      // vLLM Qwen3-VL-Embedding accepts chat-format messages in the embeddings endpoint
+      const response = await fetch(`${config.baseUrl}/embeddings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(config.timeoutMs),
+        body: JSON.stringify({
+          model: config.model,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "image_url", image_url: { url: dataUrl } },
+                { type: "text", text: text.length > 0 ? text : "Describe this figure." },
+              ],
+            },
+          ],
+        }),
+      });
+
+      if (!response.ok) {
+        // Fallback to text-only if multimodal not supported
+        const errText = await response.text();
+        if (response.status === 400 || response.status === 422) {
+          console.warn(`[Embed] Visual embedding not supported, falling back to text: ${errText.slice(0, 100)}`);
+          return (await embedTexts([text.length > 0 ? text : `[Figure] ${imagePath}`], config))[0]!;
+        }
+        throw new Error(`Visual embedding error: ${response.status} ${errText}`);
+      }
+
+      const data = (await response.json()) as { data: Array<{ embedding: number[] }> };
+      const vector = data.data[0]?.embedding;
+      if (vector == null) throw new Error("Visual embedding returned empty result");
+      return vector;
+    },
+    { label: "visual embedding", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
 // --- Reranker (vLLM /v1/score) ---
 
-interface ScoreResponse {
-  data: Array<{ index: number; score: number }>;
-}
+const scoreResponseSchema = z
+  .object({
+    data: z.array(
+      z
+        .object({
+          index: z.number(),
+          score: z.number(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
 
 /** Score query-document pairs via vLLM reranker (with retry) */
 export async function rerankCandidates(query: string, documents: string[], config: RerankerConfig): Promise<number[]> {
@@ -44,6 +126,7 @@ export async function rerankCandidates(query: string, documents: string[], confi
       const response = await fetch(`${config.baseUrl}/score`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
           model: config.model,
           text_1: query,
@@ -55,11 +138,11 @@ export async function rerankCandidates(query: string, documents: string[], confi
         throw new Error(`Reranker API error: ${response.status} ${await response.text()}`);
       }
 
-      const data = (await response.json()) as ScoreResponse;
+      const data = scoreResponseSchema.parse(await response.json());
       if (data.data.length !== documents.length) {
         throw new Error(`Reranker count mismatch: expected ${documents.length}, got ${data.data.length}`);
       }
-      return data.data.map((d) => d.score);
+      return data.data.sort((a, b) => a.index - b.index).map((d) => d.score);
     },
     { label: "reranker" },
   );
@@ -131,7 +214,7 @@ async function* streamAnthropic(
   userMessage: string,
   config: LlmProvider,
 ): AsyncGenerator<string, void, undefined> {
-  const client = new Anthropic({ apiKey: config.apiKey });
+  const client = new Anthropic({ apiKey: config.apiKey, baseURL: config.baseUrl });
 
   const stream = client.messages.stream({
     model: config.model,

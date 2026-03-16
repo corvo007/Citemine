@@ -1,11 +1,15 @@
+import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
-import { retrievalViews, works } from "@/DB/Schema";
+import { retrievalViews, works, journalQualityCache } from "@/DB/Schema";
+import { getCurrentLibraryId } from "@/Services/Library";
+import { assertSafeLibraryId } from "@/Types/Library";
+import { TIER_LABELS } from "@/Lib/Evidence";
 import { rrfFuse } from "@/Lib/RRF";
 import { withRetry } from "@/Lib/Retry";
 import { embedTexts } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
-import type { EmbeddingRecord } from "@/Types/Retrieval";
+import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
 /** Dual-path local retrieval: FTS5 + LanceDB ANN → RRF fusion */
@@ -13,14 +17,16 @@ export async function localRetrieval(
   plan: QueryPlan,
   filters?: QueryFilters,
   onDegradation?: (msg: string) => void,
+  libraryId?: string,
 ): Promise<CandidateEvidence[]> {
   const { retrieval } = getSettings();
   const limit = retrieval.maxCandidates;
+  const resolvedLibId = libraryId ?? getCurrentLibraryId();
 
   // Parallel FTS + ANN. ANN failure degrades to FTS-only (not fatal).
   const [ftsResults, annResults] = await Promise.allSettled([
-    Promise.resolve(ftsSearch(plan.keyphrases, limit)),
-    annSearch([plan.originalQuestion, ...plan.rewrites], limit),
+    Promise.resolve(ftsSearch(plan.keyphrases, limit, resolvedLibId)),
+    annSearch([plan.originalQuestion, ...plan.rewrites], limit, resolvedLibId),
   ]);
 
   const ftsList = ftsResults.status === "fulfilled" ? ftsResults.value : [];
@@ -35,11 +41,12 @@ export async function localRetrieval(
 
   const fused = rrfFuse([ftsList, annList], retrieval.rrfK);
   await fillContent(fused);
+  const withContent = fused.filter((c) => c.content.length > 0);
 
   if (filters !== undefined) {
-    return applyFilters(fused, filters);
+    return applyFiltersWithRelaxation(withContent, filters, onDegradation);
   }
-  return fused;
+  return withContent;
 }
 
 // --- Exported building blocks for overlapped pipeline ---
@@ -48,19 +55,22 @@ export { ftsSearch, annSearch, fillContent, applyFilters, applyFiltersWithRelaxa
 
 // --- FTS5 ---
 
-interface FtsRow {
-  id: string;
-  object_id: string;
-  work_id: string;
-  object_type: string;
-  view_type: string;
-  content: string;
-  page_num: number | null;
-  caption: string | null;
-  source_mode: string;
-}
+const ftsRowSchema = z.object({
+  id: z.string(),
+  object_id: z.string(),
+  work_id: z.string(),
+  object_type: objectTypeSchema,
+  view_type: viewTypeSchema,
+  content: z.string(),
+  page_num: z.number().nullable(),
+  caption: z.string().nullable(),
+  source_mode: sourceModeSchema,
+});
 
-function ftsSearch(phrases: string[], limit: number): CandidateEvidence[] {
+type FtsRow = z.infer<typeof ftsRowSchema>;
+const ftsRowArraySchema = z.array(ftsRowSchema);
+
+function ftsSearch(phrases: string[], limit: number, libraryId: string): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
 
   for (const phrase of phrases) {
@@ -82,10 +92,11 @@ function ftsSearch(phrases: string[], limit: number): CandidateEvidence[] {
         JOIN evidence_objects eo ON eo.id = rv.object_id
         JOIN works w ON w.id = rv.work_id
         WHERE retrieval_views_fts MATCH ?
+          AND w.library_id = ?
         ORDER BY rank
         LIMIT ?
       `);
-      rows = stmt.all(ftsQuery, limit) as FtsRow[];
+      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, libraryId, limit));
     } catch (err) {
       console.warn(`[Retrieval] FTS query failed for "${trimmed}": ${(err as Error).message}`);
       continue;
@@ -96,12 +107,12 @@ function ftsSearch(phrases: string[], limit: number): CandidateEvidence[] {
         viewId: row.id,
         objectId: row.object_id,
         workId: row.work_id,
-        objectType: row.object_type as CandidateEvidence["objectType"],
-        viewType: row.view_type as CandidateEvidence["viewType"],
+        objectType: row.object_type,
+        viewType: row.view_type,
         content: row.content,
         pageNum: row.page_num,
         caption: row.caption,
-        sourceMode: row.source_mode as CandidateEvidence["sourceMode"],
+        sourceMode: row.source_mode,
         strategy: "fts",
         rank: i + 1,
         rrfScore: 0,
@@ -115,7 +126,21 @@ function ftsSearch(phrases: string[], limit: number): CandidateEvidence[] {
 
 // --- ANN (LanceDB) ---
 
-async function annSearch(queryTexts: string[], limit: number): Promise<CandidateEvidence[]> {
+/** Schema for LanceDB search results — validates only the fields we consume, allows extras (e.g. vector) */
+const annResultRowSchema = z.object({
+  id: z.string(),
+  objectId: z.string(),
+  workId: z.string(),
+  objectType: objectTypeSchema,
+  viewType: viewTypeSchema,
+  pageNum: z.number(),
+  caption: z.string(),
+  sourceMode: sourceModeSchema,
+  _distance: z.number(),
+});
+const annResultArraySchema = z.array(annResultRowSchema.passthrough());
+
+async function annSearch(queryTexts: string[], limit: number, libraryId: string): Promise<CandidateEvidence[]> {
   const lanceDb = await getLanceDb();
   const tableNames = await lanceDb.tableNames();
   if (!tableNames.includes("embeddings")) return [];
@@ -130,21 +155,25 @@ async function annSearch(queryTexts: string[], limit: number): Promise<Candidate
   const allResults: CandidateEvidence[] = [];
 
   for (const vector of vectors) {
-    const results = (await table.search(vector).limit(limit).toArray()) as Array<
-      EmbeddingRecord & { _distance: number }
-    >;
+    const results = annResultArraySchema.parse(
+      await table
+        .search(vector)
+        .where(`libraryId = '${assertSafeLibraryId(libraryId)}'`)
+        .limit(limit)
+        .toArray(),
+    );
 
     for (const [i, r] of results.entries()) {
       allResults.push({
         viewId: r.id,
         objectId: r.objectId,
         workId: r.workId,
-        objectType: r.objectType as CandidateEvidence["objectType"],
-        viewType: r.viewType as CandidateEvidence["viewType"],
+        objectType: r.objectType,
+        viewType: r.viewType,
         content: "", // Filled later from SQLite
         pageNum: r.pageNum,
         caption: r.caption,
-        sourceMode: r.sourceMode as CandidateEvidence["sourceMode"],
+        sourceMode: r.sourceMode,
         strategy: "ann",
         rank: i + 1,
         rrfScore: 0,
@@ -172,10 +201,12 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
   const contentMap = new Map(rows.map((r) => [r.id, r.content]));
   for (const c of needFill) {
     const content = contentMap.get(c.viewId);
-    if (content === undefined) {
-      console.warn(`[Retrieval] Missing content for viewId=${c.viewId}`);
+    if (content !== undefined) {
+      c.content = content;
+    } else {
+      console.warn(`[Retrieval] Missing content for viewId=${c.viewId}, candidate will be excluded`);
+      // content stays "" → caller filters out empty-content candidates
     }
-    c.content = content ?? "";
   }
 }
 
@@ -184,8 +215,36 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
 function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
   const workIds = [...new Set(candidates.map((c) => c.workId))];
   const worksData = db.select().from(works).where(inArray(works.id, workIds)).all();
-
   const workMap = new Map(worksData.map((w) => [w.id, w]));
+
+  // Load journal quality data if any journal-quality filter is active
+  const needsJq =
+    filters.minImpactFactor !== undefined || filters.maxSciQuartile !== undefined || filters.excludeWarned === true;
+
+  const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>();
+  if (needsJq) {
+    const journals = [...new Set(worksData.map((w) => w.journal).filter((j): j is string => j != null))];
+    if (journals.length > 0) {
+      const jqRows = db
+        .select({
+          journalName: journalQualityCache.journalName,
+          impactFactor: journalQualityCache.impactFactor,
+          sciQuartile: journalQualityCache.sciQuartile,
+          isWarned: journalQualityCache.isWarned,
+        })
+        .from(journalQualityCache)
+        .where(
+          inArray(
+            journalQualityCache.journalName,
+            journals.map((j) => j.toLowerCase().trim()),
+          ),
+        )
+        .all();
+      for (const row of jqRows) {
+        jqMap.set(row.journalName, row);
+      }
+    }
+  }
 
   return candidates.filter((c) => {
     const work = workMap.get(c.workId);
@@ -203,8 +262,31 @@ function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): C
     )
       return false;
     if (filters.excludeRetracted === true && work.isRetracted === 1) return false;
+
+    // Journal quality filters
+    if (needsJq && work.journal != null) {
+      const jq = jqMap.get(work.journal.toLowerCase().trim());
+      if (jq != null) {
+        if (
+          filters.minImpactFactor !== undefined &&
+          (jq.impactFactor === null || jq.impactFactor < filters.minImpactFactor)
+        )
+          return false;
+        if (filters.maxSciQuartile !== undefined && jq.sciQuartile != null) {
+          if (quartileRank(jq.sciQuartile) > quartileRank(filters.maxSciQuartile)) return false;
+        }
+        if (filters.excludeWarned === true && jq.isWarned === 1) return false;
+      }
+    }
+
     return true;
   });
+}
+
+const QUARTILE_ORDER: Record<string, number> = { Q1: 1, Q2: 2, Q3: 3, Q4: 4 };
+
+function quartileRank(q: string): number {
+  return QUARTILE_ORDER[q] ?? 5; // unknown quartile ranks worst
 }
 
 /**
@@ -220,8 +302,6 @@ function applyFiltersWithRelaxation(
   if (result.length > 0) return result;
 
   if (filters.minSourceQuality === undefined) return result;
-
-  const TIER_LABELS: Record<number, string> = { 1: "top", 2: "high", 3: "medium", 4: "low" };
 
   // Try relaxing minSourceQuality one tier at a time
   for (let tier = filters.minSourceQuality + 1; tier <= 4; tier++) {

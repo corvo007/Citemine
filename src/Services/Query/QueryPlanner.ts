@@ -1,9 +1,22 @@
+import { z } from "zod";
 import OpenAI from "openai";
 import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { PLANNER_SYSTEM_PROMPT } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
+import { queryFiltersSchema } from "@/Types/Query";
+
+/** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
+const llmPlanSchema = z
+  .object({
+    cleanedQuestion: z.string().optional(),
+    rewrites: z.array(z.string()).optional(),
+    keyphrases: z.array(z.string()).optional(),
+    keywords: z.array(z.string()).optional(),
+    suggestedFilters: z.unknown().optional(),
+  })
+  .passthrough();
 
 /** Expand a user question into multiple retrieval variants via LLM */
 export async function planQuery(question: string): Promise<QueryPlan> {
@@ -22,7 +35,7 @@ export async function planQuery(question: string): Promise<QueryPlan> {
           { role: "user", content: question },
         ],
         response_format: { type: "json_object" },
-        temperature: 0.3,
+        temperature: planner.temperature,
       });
 
       const content = response.choices[0]?.message?.content;
@@ -47,51 +60,26 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   if (typeof raw !== "object" || raw === null) {
     throw new Error("Invalid query plan format");
   }
-  const obj = raw as Record<string, unknown>;
 
-  const rewrites = Array.isArray(obj["rewrites"])
-    ? (obj["rewrites"] as string[]).filter((s) => typeof s === "string" && s.length > 0)
-    : [question];
-  const keyphrases = Array.isArray(obj["keyphrases"])
-    ? (obj["keyphrases"] as string[]).filter((s) => typeof s === "string" && s.length > 0)
-    : [question];
-  const keywords = Array.isArray(obj["keywords"])
-    ? (obj["keywords"] as string[]).filter((s) => typeof s === "string" && s.length > 0)
-    : [];
+  const llm = llmPlanSchema.parse(raw);
 
+  const rewrites = llm.rewrites?.filter((s) => s.length > 0) ?? [question];
+  const keyphrases = llm.keyphrases?.filter((s) => s.length > 0) ?? [question];
+  const keywords = llm.keywords?.filter((s) => s.length > 0) ?? [];
   const cleanedQuestion =
-    typeof obj["cleanedQuestion"] === "string" && obj["cleanedQuestion"].length > 0 ? obj["cleanedQuestion"] : question;
+    llm.cleanedQuestion !== undefined && llm.cleanedQuestion.length > 0 ? llm.cleanedQuestion : question;
 
   if (rewrites.length === 0) rewrites.push(question);
   if (keyphrases.length === 0) keyphrases.push(question);
 
-  const suggestedFilters = parseSuggestedFilters(obj["suggestedFilters"]);
+  const filterResult = queryFiltersSchema.safeParse(llm.suggestedFilters);
+  const suggestedFilters = filterResult.success ? emptyToUndefined(filterResult.data) : undefined;
 
   return { originalQuestion: question, cleanedQuestion, rewrites, keyphrases, keywords, suggestedFilters };
 }
 
-function parseSuggestedFilters(raw: unknown): QueryFilters | undefined {
-  if (raw === null || raw === undefined || typeof raw !== "object") return undefined;
-  const obj = raw as Record<string, unknown>;
-  const filters: QueryFilters = {};
-  let hasAny = false;
-
-  if (typeof obj["minYear"] === "number") {
-    filters.minYear = obj["minYear"];
-    hasAny = true;
-  }
-  if (typeof obj["maxYear"] === "number") {
-    filters.maxYear = obj["maxYear"];
-    hasAny = true;
-  }
-  if (typeof obj["minSourceQuality"] === "number" && obj["minSourceQuality"] >= 1 && obj["minSourceQuality"] <= 4) {
-    filters.minSourceQuality = obj["minSourceQuality"];
-    hasAny = true;
-  }
-  if (obj["excludeRetracted"] === true) {
-    filters.excludeRetracted = true;
-    hasAny = true;
-  }
-
-  return hasAny ? filters : undefined;
+/** Return undefined if all fields are undefined (i.e. the object carries no actual filter values) */
+function emptyToUndefined(filters: QueryFilters): QueryFilters | undefined {
+  const hasValue = Object.values(filters).some((v) => v !== undefined);
+  return hasValue ? filters : undefined;
 }
