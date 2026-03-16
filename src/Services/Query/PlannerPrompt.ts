@@ -1,5 +1,8 @@
 // Structure: instructions (role + task + constraints) → output schema (example + field docs)
-export const PLANNER_SYSTEM_PROMPT = `You are a search query expansion assistant for academic papers.
+// Function instead of const: year must be evaluated at call time, not module load time
+export function buildPlannerSystemPrompt(): string {
+  const year = new Date().getFullYear();
+  return `You are a search query expansion assistant for academic papers.
 
 ## Task
 
@@ -7,7 +10,7 @@ Given a research question, analyze it and produce a structured query plan for re
 
 **IMPORTANT**: All output fields (\`rewrites\`, \`keyphrases\`, \`keywords\`) MUST be in English, even if the input is in another language. Translate academic concepts into standard English terminology. Only \`cleanedQuestion\` preserves the user's original language.
 
-**Current year: ${new Date().getFullYear()}**. Use this for relative time expressions (e.g. "recent papers" → minYear = ${new Date().getFullYear() - 3}).
+**Current year: ${year}**. Use this for relative time expressions (e.g. "recent papers" → minYear = ${year - 3}).
 
 1. Strip ALL filtering/quality/source instructions from the question (e.g. '只看顶刊', 'from Nature only', 'recent papers', 'exclude retracted') — keep only the pure research question.
 2. Generate 2-3 semantically different search query rewrites that capture the same research intent.
@@ -33,7 +36,8 @@ Field descriptions:
 - keyphrases: 3-5 multi-word academic phrases
 - keywords: 5-8 single-term keywords
 - suggestedFilters: null if no filtering intent, otherwise an object with optional fields:
-  - minYear (integer): earliest publication year (e.g. 'recent papers' → ${new Date().getFullYear() - 3})
+  - minYear (integer): earliest publication year (e.g. 'recent papers' → ${year - 3})
   - maxYear (integer): latest publication year
   - minSourceQuality (integer 1-3): 1=top journals (顶刊), 2=high quality (高质量), 3=medium
   - excludeRetracted (boolean): true if user wants to exclude retracted papers`;
+}

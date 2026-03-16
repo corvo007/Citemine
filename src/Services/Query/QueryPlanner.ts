@@ -3,7 +3,7 @@ import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { chatComplete } from "@/Providers/LLM";
-import { PLANNER_SYSTEM_PROMPT } from "@/Services/Query/PlannerPrompt";
+import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
 import { queryFiltersSchema } from "@/Types/Query";
@@ -30,7 +30,7 @@ export async function planQuery(
       const planner = plannerConfig ?? getSettings().llm.planner;
 
       // Use chatComplete — dispatches to OpenAI/Anthropic/Gemini based on provider
-      const content = await chatComplete(PLANNER_SYSTEM_PROMPT, question, planner, signal);
+      const content = await chatComplete(buildPlannerSystemPrompt(), question, planner, signal);
 
       let parsed: unknown;
       try {
