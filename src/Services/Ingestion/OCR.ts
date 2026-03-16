@@ -105,20 +105,26 @@ async function fallbackWithSupplement(
       // Check if we need multimodal supplement
       const hasMultimodal = regions.some((r) => r.type === "table" || r.type === "image" || r.type === "chart");
       if (!hasMultimodal && i < active.length - 1) {
-        // Await supplement with timeout — must complete before regions are consumed by projection
+        // Await supplement with timeout — must complete before regions are consumed by projection.
+        // Use a separate array to avoid shared-mutable-state: if timeout wins, supplementMultimodal
+        // may still be running and pushing into its target array. We copy novel items after resolution.
+        const supplementTarget: OcrRegion[] = [];
         const remaining = active.slice(i + 1);
         const SUPPLEMENT_TIMEOUT_MS = 30_000;
         try {
-          await Promise.race([
-            supplementMultimodal(regions, remaining, pdfPath),
-            sleep(SUPPLEMENT_TIMEOUT_MS).then(() => {
-              console.warn(`[OCR] Multimodal supplement timed out after ${SUPPLEMENT_TIMEOUT_MS}ms`);
-              onDegradation?.("OCR: multimodal supplement timed out, proceeding with text-only");
-            }),
+          const timedOut = await Promise.race([
+            supplementMultimodal(supplementTarget, remaining, pdfPath, regions).then(() => false),
+            sleep(SUPPLEMENT_TIMEOUT_MS).then(() => true),
           ]);
+          if (timedOut) {
+            console.warn(`[OCR] Multimodal supplement timed out after ${SUPPLEMENT_TIMEOUT_MS}ms`);
+            onDegradation?.("OCR: multimodal supplement timed out, proceeding with text-only");
+          }
         } catch (err) {
           console.warn(`[OCR] Multimodal supplement failed: ${(err as Error).message}`);
         }
+        // Safely copy whatever was collected before timeout/completion
+        if (supplementTarget.length > 0) regions.push(...supplementTarget);
       }
 
       return regions;
@@ -137,11 +143,12 @@ async function fallbackWithSupplement(
   throw lastError ?? new Error("[OCR] No enabled providers");
 }
 
-/** Background: try providers for multimodal regions and append to existing result */
+/** Try providers for multimodal regions and append novel ones to target array */
 async function supplementMultimodal(
-  regions: OcrRegion[],
+  target: OcrRegion[],
   providers: OcrProviderConfig[],
   pdfPath: string,
+  existingRegions: OcrRegion[],
 ): Promise<void> {
   for (const config of providers) {
     try {
@@ -151,10 +158,10 @@ async function supplementMultimodal(
       );
       if (multimodal.length === 0) continue;
 
-      const seen = new Set(regions.map((r) => `${r.pageNum}:${r.type}`));
+      const seen = new Set(existingRegions.map((r) => `${r.pageNum}:${r.type}`));
       const novel = multimodal.filter((r) => !seen.has(`${r.pageNum}:${r.type}`));
       if (novel.length > 0) {
-        regions.push(...novel);
+        target.push(...novel);
         console.log(`[OCR] Fallback supplement: +${novel.length} multimodal regions from ${config.provider}`);
       }
       return; // one supplement is enough

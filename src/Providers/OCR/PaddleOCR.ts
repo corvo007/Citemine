@@ -194,7 +194,7 @@ async function saveImages(
     if (value.startsWith("http")) {
       await withRetry(
         async () => {
-          const imgResponse = await fetch(value);
+          const imgResponse = await fetch(value, { signal: AbortSignal.timeout(15_000) });
           if (!imgResponse.ok) {
             throw new Error(`[PaddleOCR] Image download failed: ${value} (${imgResponse.status})`);
           }
