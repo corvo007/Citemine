@@ -1,0 +1,14 @@
+{
+  "retrieval": {
+    "ftsWeight": 1.0,
+    "annWeight": 1.0,
+    "rrfK": 60
+  },
+  "journalQuality": {
+    "cacheTtlDays": 30,
+    "tierThresholds": { "tier1MinIf": 10, "tier2MinIf": 5, "tier3MinIf": 2 }
+  },
+  "ocr": {
+    "ocrMode": "race"
+  }
+}

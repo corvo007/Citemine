@@ -1,14 +1,19 @@
+import "dotenv/config";
+import { setupLogging } from "@/Lib/Logger";
 import { serve } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
 import app from "@/App";
 
+setupLogging();
+
 await initializeDatabase();
 
-const PORT = 3000;
+const PORT = Number(process.env["PORT"] ?? 3000);
 
 serve({
   fetch: app.fetch,
   port: PORT,
+  hostname: "127.0.0.1",
 });
 
 console.log(`Server running on http://localhost:${PORT}`);

@@ -1,0 +1,119 @@
+import { db, getLanceDb } from "@/DB/Client";
+import { libraries, works, queries, evidenceObjects, retrievalViews, contexts, media, queryFilters } from "@/DB/Schema";
+import { getSettings, getSettingsWithVersion, replaceSettings } from "@/Services/Settings";
+import { getProgress } from "@/Services/Query/QueryExecutor";
+import { runtimeSettingsSchema } from "@/Types/Settings";
+import { assertSafeLibraryId } from "@/Types/Library";
+import { eq, and, inArray } from "drizzle-orm";
+
+/** Get the current active library ID from settings */
+export function getCurrentLibraryId(): string {
+  return getSettings().currentLibrary;
+}
+
+/** List all libraries ordered by last accessed */
+export function listLibraries() {
+  return db.select().from(libraries).all();
+}
+
+/** Get a single library by ID */
+export function getLibrary(id: string) {
+  const row = db.select().from(libraries).where(eq(libraries.id, id)).get();
+  if (row == null) throw new Error(`Library not found: ${id}`);
+  return row;
+}
+
+/** Create a new library */
+export function createLibrary(id: string, displayName: string, description?: string) {
+  const existing = db.select().from(libraries).where(eq(libraries.id, id)).get();
+  if (existing != null) throw new Error(`Library already exists: ${id}`);
+
+  db.insert(libraries)
+    .values({ id, displayName, description: description ?? null })
+    .run();
+  return getLibrary(id);
+}
+
+/** Switch to a different library */
+export function switchLibrary(id: string) {
+  // Verify library exists
+  getLibrary(id);
+
+  // Check no active queries running (searching or answering)
+  const activeQueries = db
+    .select({ id: queries.id })
+    .from(queries)
+    .where(and(inArray(queries.status, ["searching", "answering"]), eq(queries.libraryId, getCurrentLibraryId())))
+    .all();
+
+  for (const q of activeQueries) {
+    const progress = getProgress(q.id);
+    if (progress != null && progress.status !== "done" && progress.status !== "error") {
+      throw new Error(`Cannot switch library: query ${q.id} is still active`);
+    }
+  }
+
+  // Update currentLibrary in settings
+  const { settings: current, version } = getSettingsWithVersion();
+  replaceSettings(runtimeSettingsSchema.parse({ ...current, currentLibrary: id }), version);
+
+  // Update lastAccessedAt
+  db.update(libraries).set({ lastAccessedAt: new Date().toISOString() }).where(eq(libraries.id, id)).run();
+
+  return getLibrary(id);
+}
+
+/** Delete a library and all its data */
+export async function deleteLibrary(id: string) {
+  if (id === "default") throw new Error("Cannot delete the default library");
+
+  // Verify library exists
+  getLibrary(id);
+
+  // If currently on this library, switch to default first
+  if (getCurrentLibraryId() === id) {
+    switchLibrary("default");
+  }
+
+  // 1. SQLite cascade delete first (source of truth, atomic)
+  db.transaction((tx) => {
+    // Delete queries and cascade (contexts, media, queryFilters)
+    const queryRows = tx.select({ id: queries.id }).from(queries).where(eq(queries.libraryId, id)).all();
+    for (const q of queryRows) {
+      tx.delete(media).where(eq(media.queryId, q.id)).run();
+      tx.delete(contexts).where(eq(contexts.queryId, q.id)).run();
+      tx.delete(queryFilters).where(eq(queryFilters.queryId, q.id)).run();
+    }
+    tx.delete(queries).where(eq(queries.libraryId, id)).run();
+
+    // Delete works and cascade (evidenceObjects, retrievalViews)
+    const workRows = tx.select({ id: works.id }).from(works).where(eq(works.libraryId, id)).all();
+    for (const w of workRows) {
+      tx.delete(retrievalViews).where(eq(retrievalViews.workId, w.id)).run();
+      tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, w.id)).run();
+    }
+    tx.delete(works).where(eq(works.libraryId, id)).run();
+
+    // Delete library record
+    tx.delete(libraries).where(eq(libraries.id, id)).run();
+  });
+
+  // 2. LanceDB cleanup (best-effort — orphan cleaner handles failures on next startup)
+  try {
+    const lanceDb = await getLanceDb();
+    const tableNames = await lanceDb.tableNames();
+    if (tableNames.includes("embeddings")) {
+      const table = await lanceDb.openTable("embeddings");
+      await table.delete(`libraryId = '${assertSafeLibraryId(id)}'`);
+    }
+  } catch (err) {
+    console.warn(`[Library] LanceDB cleanup failed for library ${id}: ${(err as Error).message}`);
+  }
+}
+
+/** Rename a library's display name */
+export function renameLibrary(id: string, displayName: string) {
+  getLibrary(id); // verify exists
+  db.update(libraries).set({ displayName }).where(eq(libraries.id, id)).run();
+  return getLibrary(id);
+}

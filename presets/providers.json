@@ -1,0 +1,56 @@
+{
+  "llmConnections": {
+    "openai_proxy": {
+      "provider": "openai",
+      "baseUrl": "https://api3.wlai.vip/v1",
+      "apiKey": ""
+    }
+  },
+  "llmModels": {
+    "gemini_flash_lite": {
+      "connectionId": "openai_proxy",
+      "model": "gemini-3.1-flash-lite-preview",
+      "maxTokens": 8192,
+      "temperature": 0.3
+    }
+  },
+  "embedding": {
+    "baseUrl": "http://localhost:8080/v1",
+    "model": "Qwen/Qwen3-VL-Embedding-2B",
+    "dimensions": 1024,
+    "maxInputChars": 4000,
+    "timeoutMs": 30000
+  },
+  "reranker": {
+    "baseUrl": "http://localhost:8081/v1",
+    "model": "Qwen/Qwen3-Reranker-0.6B",
+    "maxInputChars": 4000,
+    "timeoutMs": 30000
+  },
+  "ocr": {
+    "providers": [
+      { "provider": "mineru", "modelVersion": "vlm", "apiUrl": "https://mineru.net/api/v4", "timeoutMs": 180000 },
+      { "provider": "paddleocr", "serviceUrl": "https://qftbxcz821fa60n3.aistudio-app.com", "timeoutMs": 30000 }
+    ]
+  },
+  "search": {
+    "semantic_scholar": { "apiKey": "", "timeoutMs": 15000 },
+    "semantic_scholar_browser": { "timeoutMs": 30000 },
+    "crossref": { "timeoutMs": 15000 },
+    "openalex": { "timeoutMs": 15000 },
+    "arxiv": { "timeoutMs": 15000 },
+    "arxiv_browser": { "timeoutMs": 60000 },
+    "pubmed": { "timeoutMs": 15000 },
+    "biorxiv": { "timeoutMs": 15000 },
+    "google_scholar": { "timeoutMs": 30000 },
+    "core": { "apiKey": "", "timeoutMs": 15000 }
+  },
+  "download": {
+    "fetch": { "timeoutMs": 30000 },
+    "browser": { "timeoutMs": 60000 }
+  },
+  "pdfSources": {
+    "scihub": { "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
+    "unpaywall": { "email": "", "timeoutMs": 10000 }
+  }
+}

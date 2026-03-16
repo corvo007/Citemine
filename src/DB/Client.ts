@@ -31,9 +31,9 @@ export { sqlite };
 
 // --- LanceDB (lazy connection) ---
 
-let lanceConnection: lancedb.Connection | null = null;
+let lancePromise: Promise<lancedb.Connection> | null = null;
 
-export async function getLanceDb(): Promise<lancedb.Connection> {
-  lanceConnection ??= await lancedb.connect(LANCE_DIR);
-  return lanceConnection;
+export function getLanceDb(): Promise<lancedb.Connection> {
+  lancePromise ??= lancedb.connect(LANCE_DIR);
+  return lancePromise;
 }

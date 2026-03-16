@@ -1,6 +1,16 @@
 import { sqliteTable, text, integer, real, uniqueIndex, index, primaryKey } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
+// --- Libraries ---
+
+export const libraries = sqliteTable("libraries", {
+  id: text("id").primaryKey(), // slug: 'default', 'quantum-computing'
+  displayName: text("display_name").notNull(),
+  description: text("description"),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+  lastAccessedAt: text("last_accessed_at").default(sql`(datetime('now'))`),
+});
+
 // --- 检索领域 ---
 
 export const works = sqliteTable(
@@ -8,6 +18,10 @@ export const works = sqliteTable(
   {
     id: text("id").primaryKey(),
     fileLocation: text("file_location").notNull(),
+    libraryId: text("library_id")
+      .notNull()
+      .default("default")
+      .references(() => libraries.id),
     title: text("title"),
     doi: text("doi"),
     authors: text("authors"), // JSON array
@@ -18,14 +32,18 @@ export const works = sqliteTable(
     isRetracted: integer("is_retracted").default(0),
     pdfUrl: text("pdf_url"),
     contentHash: text("content_hash"),
-    sourceMode: text("source_mode").notNull(), // 'local' | 'online'
+    sourceMode: text("source_mode").notNull(), // 'local' | 'online' | 'zotero'
+    embeddingStatus: text("embedding_status").notNull().default("ready"), // 'pending' | 'ready' | 'failed'
+    zoteroItemKey: text("zotero_item_key"), // Zotero item key for dedup + future sync
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
-    uniqueIndex("idx_works_doi").on(table.doi),
-    uniqueIndex("idx_works_hash").on(table.contentHash),
+    uniqueIndex("idx_works_doi_library").on(table.doi, table.libraryId),
+    uniqueIndex("idx_works_hash_library").on(table.contentHash, table.libraryId),
     index("idx_works_year").on(table.year),
     index("idx_works_citations").on(table.citationCount),
+    index("idx_works_library").on(table.libraryId),
+    index("idx_works_zotero_key").on(table.zoteroItemKey),
   ],
 );
 
@@ -78,6 +96,10 @@ export const queries = sqliteTable(
     id: text("id").primaryKey(),
     question: text("question").notNull(),
     searchMode: text("search_mode").notNull(), // local|online|hybrid
+    libraryId: text("library_id")
+      .notNull()
+      .default("default")
+      .references(() => libraries.id),
     status: text("status").notNull().default("queued"),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),
@@ -90,7 +112,11 @@ export const queries = sqliteTable(
     completedAt: text("completed_at"),
     errorMessage: text("error_message"),
   },
-  (table) => [index("idx_queries_status").on(table.status), index("idx_queries_created").on(table.createdAt)],
+  (table) => [
+    index("idx_queries_status").on(table.status),
+    index("idx_queries_created").on(table.createdAt),
+    index("idx_queries_library").on(table.libraryId),
+  ],
 );
 
 export const queryFilters = sqliteTable("query_filters", {
@@ -170,6 +196,16 @@ export const journalQualityCache = sqliteTable(
 export const settings = sqliteTable("settings", {
   id: integer("id").primaryKey().default(1),
   payload: text("payload").notNull().default("{}"),
+  version: integer("version").notNull().default(0),
   reindexRequired: integer("reindex_required").default(0),
+  updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+});
+
+// --- Presets ---
+
+export const presets = sqliteTable("presets", {
+  name: text("name").primaryKey(),
+  payload: text("payload").notNull(),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
