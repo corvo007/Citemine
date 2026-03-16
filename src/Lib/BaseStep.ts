@@ -1,0 +1,82 @@
+import type { Semaphore } from "@/Lib/Semaphore";
+
+/** Context passed to every step execution */
+export interface StepContext {
+  paperId: string;
+  libraryId?: string;
+  signal?: AbortSignal;
+  onProgress?: (stepName: string, status: "waiting" | "processing" | "done" | "failed") => void;
+  semaphores?: Record<string, Semaphore>;
+}
+
+/** Result returned by BaseStep.run() */
+export interface StepResult<T> {
+  output: T;
+  status: "success" | "failed";
+  durationMs: number;
+}
+
+/** Thrown when a step detects abort signal */
+export class StepCancelledError extends Error {
+  constructor(public stepName: string) {
+    super(`Step "${stepName}" cancelled`);
+    this.name = "StepCancelledError";
+  }
+}
+
+/**
+ * Base class for pipeline steps.
+ *
+ * Provides unified: semaphore acquire/release, abort checking,
+ * timing, progress emit, and fallback handling.
+ *
+ * Subclasses implement `execute()` and optionally `getSemaphore()` / `getFallback()`.
+ */
+export abstract class BaseStep<TInput, TOutput> {
+  abstract name: string;
+
+  /** Core logic — subclass implements this */
+  protected abstract execute(input: TInput, ctx: StepContext): Promise<TOutput>;
+
+  /** Return a semaphore to limit concurrency for this step, or null for unlimited */
+  protected getSemaphore(ctx: StepContext): Semaphore | null {
+    return ctx.semaphores?.[this.name] ?? null;
+  }
+
+  /** Return a fallback output on error, or undefined to propagate the error */
+  protected getFallback(_input: TInput, _error: Error): TOutput | undefined {
+    return undefined;
+  }
+
+  async run(input: TInput, ctx: StepContext): Promise<StepResult<TOutput>> {
+    const sem = this.getSemaphore(ctx);
+    const start = Date.now();
+
+    try {
+      if (sem != null) {
+        ctx.onProgress?.(this.name, "waiting");
+        await sem.acquire();
+      }
+
+      if (ctx.signal?.aborted) throw new StepCancelledError(this.name);
+
+      ctx.onProgress?.(this.name, "processing");
+      const output = await this.execute(input, ctx);
+      ctx.onProgress?.(this.name, "done");
+
+      return { output, status: "success", durationMs: Date.now() - start };
+    } catch (err) {
+      if (ctx.signal?.aborted) throw new StepCancelledError(this.name);
+
+      const fallback = this.getFallback(input, err as Error);
+      if (fallback !== undefined) {
+        console.warn(`[${this.name}] Fallback: ${(err as Error).message}`);
+        ctx.onProgress?.(this.name, "failed");
+        return { output: fallback, status: "failed", durationMs: Date.now() - start };
+      }
+      throw err;
+    } finally {
+      if (sem != null) sem.release();
+    }
+  }
+}

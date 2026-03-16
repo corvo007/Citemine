@@ -1,17 +1,27 @@
 import { getBrowser, closeBrowser } from "@/Lib/Browser";
+import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 
 export { closeBrowser };
 
 /**
- * Download a PDF via headless browser (for anti-bot protected sites).
- * Uses Patchright — a patched Playwright that bypasses Cloudflare, DataDome, Akamai, etc.
- * Handles both inline PDF responses and download-triggered PDFs.
+ * Download a PDF via headless browser (Patchright — anti-bot stealth).
+ *
+ * Handles three scenarios:
+ *   1. Direct PDF response (Content-Type: application/pdf)
+ *   2. Browser download event (file save triggered by page)
+ *   3. HTML page with embedded PDF link — follows redirects, waits for PDF content
  */
 export async function downloadWithBrowser(url: string, savePath: string, timeoutMs: number): Promise<void> {
+  if (url.length === 0) throw new Error("Empty URL");
+
   const browser = await getBrowser();
-  const context = await browser.newContext({ acceptDownloads: true });
+  const context = await browser.newContext({
+    acceptDownloads: true,
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  });
 
   try {
     const page = await context.newPage();
@@ -20,24 +30,30 @@ export async function downloadWithBrowser(url: string, savePath: string, timeout
     let downloadBuffer: Uint8Array | null = null;
     const downloadDone = new Promise<void>((resolve) => {
       page.on("download", async (dl) => {
-        const tmpPath = await dl.path();
-        if (tmpPath !== null) {
-          downloadBuffer = new Uint8Array(readFileSync(tmpPath));
+        try {
+          const tmpPath = await dl.path();
+          if (tmpPath !== null) {
+            downloadBuffer = new Uint8Array(readFileSync(tmpPath));
+          }
+        } catch {
+          // download canceled or failed — resolve with null buffer
         }
         resolve();
       });
     });
 
-    // Navigate to PDF URL
+    // Navigate
     let response;
     try {
-      response = await page.goto(url, { timeout: timeoutMs, waitUntil: "load" });
-    } catch {
-      // Navigation may abort when download triggers — check download buffer below
+      response = await page.goto(url, { timeout: timeoutMs, waitUntil: "domcontentloaded" });
+    } catch (err) {
+      console.warn(
+        `[BrowserDownload] Navigation error (may be download-triggered): ${err instanceof Error ? err.message : err}`,
+      );
     }
 
-    // Case 1: Direct PDF response (inline)
-    if (response !== null && response !== undefined) {
+    // Case 1: Direct PDF response
+    if (response != null) {
       const ct = response.headers()["content-type"] ?? "";
       if (ct.includes("application/pdf") || ct.includes("application/octet-stream")) {
         const body = await response.body();
@@ -47,10 +63,10 @@ export async function downloadWithBrowser(url: string, savePath: string, timeout
       }
     }
 
-    // Case 2: Download was triggered — wait for it
+    // Case 2: Download triggered by page
     const raceResult = await Promise.race([
       downloadDone.then(() => "download" as const),
-      sleep(timeoutMs).then(() => "timeout" as const),
+      sleep(5000).then(() => "timeout" as const),
     ]);
 
     if (raceResult === "download" && downloadBuffer !== null) {
@@ -59,10 +75,51 @@ export async function downloadWithBrowser(url: string, savePath: string, timeout
       return;
     }
 
+    // Case 3: HTML page — look for PDF iframe or meta-refresh redirect
+    const pdfUrl = await findPdfLinkInPage(page);
+    if (pdfUrl != null) {
+      validateDownloadUrl(pdfUrl); // SSRF check on second-hop URL
+      console.log(`[BrowserDownload] Found embedded PDF link: ${pdfUrl.slice(0, 80)}`);
+      const pdfResponse = await page.goto(pdfUrl, { timeout: timeoutMs, waitUntil: "load" });
+      if (pdfResponse != null) {
+        const body = await pdfResponse.body();
+        validatePdfBuffer(body, url);
+        await writeFile(savePath, body);
+        return;
+      }
+    }
+
     throw new Error(`Browser failed to obtain PDF from ${url}`);
   } finally {
     await context.close();
   }
+}
+
+/** Search the rendered page for PDF links (iframe src, meta redirect, download buttons) */
+async function findPdfLinkInPage(page: import("patchright").Page): Promise<string | null> {
+  return page.evaluate(`(() => {
+    const iframe = document.querySelector('iframe[src*=".pdf"], iframe[src*="pdf"]');
+    if (iframe && iframe.src && iframe.src.length > 0) return iframe.src;
+
+    const meta = document.querySelector('meta[http-equiv="refresh"]');
+    if (meta) {
+      const match = (meta.getAttribute("content") || "").match(/url=(.+)/i);
+      if (match && match[1]) return match[1];
+    }
+
+    const links = document.querySelectorAll('a[href*=".pdf"], a[href*="/pdf/"], a[download]');
+    for (const link of links) {
+      if (link.href && link.href.length > 0) return link.href;
+    }
+
+    const embed = document.querySelector('embed[src*=".pdf"], object[data*=".pdf"]');
+    if (embed) {
+      const src = embed.getAttribute("src") || embed.getAttribute("data");
+      if (src && src.length > 0) return src;
+    }
+
+    return null;
+  })()`) as Promise<string | null>;
 }
 
 function validatePdfBuffer(buffer: Uint8Array, url: string): void {

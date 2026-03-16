@@ -1,54 +1,85 @@
 import type { OcrRegion, ObjectType } from "@/Types/Retrieval";
 import { withRetry } from "@/Lib/Retry";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
+import { z } from "zod";
 
-const MINERU_API = "https://mineru.net/api/v4";
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLL_ATTEMPTS = 60; // 3s * 60 = 3 minutes max wait
 
-// --- MinerU API Types ---
+// --- MinerU API Zod Schemas ---
 
-interface MineruApiResponse<T> {
-  code: number;
-  msg: string;
-  data: T;
-}
+const extractResultSchema = z
+  .object({
+    file_name: z.string(),
+    state: z.enum(["done", "pending", "running", "failed", "converting", "waiting-file"]),
+    full_zip_url: z.string().optional(),
+    err_msg: z.string().optional(),
+  })
+  .passthrough();
 
-interface BatchUploadData {
-  batch_id: string;
-  file_urls: string[];
-}
+type ExtractResult = z.infer<typeof extractResultSchema>;
 
-interface ExtractResult {
-  file_name: string;
-  state: "done" | "pending" | "running" | "failed" | "converting" | "waiting-file";
-  full_zip_url?: string;
-  err_msg?: string;
-}
+const batchUploadDataSchema = z
+  .object({
+    batch_id: z.string(),
+    file_urls: z.array(z.string()),
+  })
+  .passthrough();
 
-interface BatchResultData {
-  batch_id: string;
-  extract_result: ExtractResult[];
-}
+type BatchUploadData = z.infer<typeof batchUploadDataSchema>;
 
-interface ContentListEntry {
-  type: string;
-  text?: string;
-  page_idx: number;
-  bbox?: number[];
-  img_path?: string;
-  sub_type?: string;
-  list_items?: string[];
-}
+const batchUploadResponseSchema = z
+  .object({
+    code: z.number(),
+    msg: z.string(),
+    data: batchUploadDataSchema,
+  })
+  .passthrough();
+
+const batchResultResponseSchema = z
+  .object({
+    code: z.number(),
+    msg: z.string(),
+    data: z
+      .object({
+        batch_id: z.string(),
+        extract_result: z.array(extractResultSchema),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+const contentListEntrySchema = z
+  .object({
+    type: z.string(),
+    text: z.string().optional(),
+    page_idx: z.number(),
+    bbox: z.array(z.number()).optional(),
+    img_path: z.string().optional(),
+    sub_type: z.string().optional(),
+    list_items: z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+type ContentListEntry = z.infer<typeof contentListEntrySchema>;
+
+const contentListSchema = z.array(contentListEntrySchema);
 
 /**
  * Parse a PDF via MinerU cloud API (async: upload → poll → download results).
  * Used as fallback when PaddleOCR fails.
  */
-export async function parsePdfWithMineru(pdfPath: string, token: string, modelVersion: string): Promise<OcrRegion[]> {
+export async function parsePdfWithMineru(
+  pdfPath: string,
+  token: string,
+  modelVersion: string,
+  apiUrl: string = "https://mineru.net/api/v4",
+): Promise<OcrRegion[]> {
   // 1. Request upload URL
-  const { batch_id, file_urls } = await requestUploadUrl(token, pdfPath, modelVersion);
+  const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion);
   const uploadUrl = file_urls[0];
   if (uploadUrl === undefined) {
     throw new Error("[MinerU] No upload URL returned");
@@ -59,25 +90,30 @@ export async function parsePdfWithMineru(pdfPath: string, token: string, modelVe
   console.log(`[MinerU] Uploaded ${pdfPath}, batch_id=${batch_id}`);
 
   // 3. Poll for completion
-  const result = await pollUntilDone(token, batch_id);
+  const result = await pollUntilDone(apiUrl, token, batch_id);
   if (result.full_zip_url === undefined) {
     throw new Error("[MinerU] No zip URL in completed result");
   }
 
-  // 4. Download ZIP and extract content_list.json
-  const contentList = await downloadAndExtractContent(result.full_zip_url);
-  console.log(`[MinerU] Got ${contentList.length} content entries`);
+  // 4. Download ZIP and extract content_list.json + images
+  const { contentList, imageMap } = await downloadAndExtractContent(result.full_zip_url, pdfPath);
+  console.log(`[MinerU] Got ${contentList.length} content entries, ${imageMap.size} images`);
 
   // 5. Convert to OcrRegion[]
-  return convertToRegions(contentList);
+  return convertToRegions(contentList, imageMap);
 }
 
 // --- API Calls ---
 
-async function requestUploadUrl(token: string, pdfPath: string, modelVersion: string): Promise<BatchUploadData> {
-  const fileName = pdfPath.split("/").pop() ?? "document.pdf";
+async function requestUploadUrl(
+  apiUrl: string,
+  token: string,
+  pdfPath: string,
+  modelVersion: string,
+): Promise<BatchUploadData> {
+  const fileName = basename(pdfPath);
 
-  const response = await fetch(`${MINERU_API}/file-urls/batch`, {
+  const response = await fetch(`${apiUrl}/file-urls/batch`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -94,7 +130,7 @@ async function requestUploadUrl(token: string, pdfPath: string, modelVersion: st
     throw new Error(`[MinerU] Upload URL request failed: ${response.status} ${await response.text()}`);
   }
 
-  const data = (await response.json()) as MineruApiResponse<BatchUploadData>;
+  const data = batchUploadResponseSchema.parse(await response.json());
   if (data.code !== 0) {
     throw new Error(`[MinerU] API error: ${data.msg}`);
   }
@@ -116,9 +152,9 @@ async function uploadFile(uploadUrl: string, pdfPath: string): Promise<void> {
   }
 }
 
-async function pollUntilDone(token: string, batchId: string): Promise<ExtractResult> {
+async function pollUntilDone(apiUrl: string, token: string, batchId: string): Promise<ExtractResult> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
-    const response = await fetch(`${MINERU_API}/extract-results/batch/${batchId}`, {
+    const response = await fetch(`${apiUrl}/extract-results/batch/${batchId}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(15_000),
     });
@@ -127,7 +163,7 @@ async function pollUntilDone(token: string, batchId: string): Promise<ExtractRes
       throw new Error(`[MinerU] Poll failed: ${response.status}`);
     }
 
-    const data = (await response.json()) as MineruApiResponse<BatchResultData>;
+    const data = batchResultResponseSchema.parse(await response.json());
     if (data.code !== 0) {
       throw new Error(`[MinerU] Poll API error: ${data.msg}`);
     }
@@ -154,7 +190,12 @@ async function pollUntilDone(token: string, batchId: string): Promise<ExtractRes
 
 // --- ZIP Extraction ---
 
-async function downloadAndExtractContent(zipUrl: string): Promise<ContentListEntry[]> {
+interface ZipExtractResult {
+  contentList: ContentListEntry[];
+  imageMap: Map<string, string>; // ZIP img_path → local file path
+}
+
+async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promise<ZipExtractResult> {
   const zipBuffer = await withRetry(
     async () => {
       const response = await fetch(zipUrl, {
@@ -170,16 +211,34 @@ async function downloadAndExtractContent(zipUrl: string): Promise<ContentListEnt
 
   const files = unzipSync(zipBuffer);
 
-  // Find content_list.json (filename pattern: *_content_list.json)
+  // Extract images from ZIP → data/media/{pdfBasename}/
+  const pdfBase = basename(pdfPath, ".pdf");
+  const mediaDir = `data/media/${pdfBase}`;
+  const imageMap = new Map<string, string>();
+
+  if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
+
+  for (const [name, data] of Object.entries(files)) {
+    if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(name) && data != null && data.length > 0) {
+      const safeName = basename(name);
+      const localPath = join(mediaDir, safeName);
+      await writeFile(localPath, data);
+      // Map the ZIP-internal path to the local path
+      imageMap.set(name, localPath);
+      // Also map just the filename for fuzzy matching
+      imageMap.set(safeName, localPath);
+    }
+  }
+
+  // Find content_list.json
   const contentListKey = Object.keys(files).find((name) => name.endsWith("_content_list.json"));
   if (contentListKey === undefined) {
-    // Fallback: try parsing full.md instead
     const mdKey = Object.keys(files).find((name) => name.endsWith(".md"));
     if (mdKey !== undefined) {
       const mdBytes = files[mdKey];
       if (mdBytes !== undefined) {
         const mdText = new TextDecoder().decode(mdBytes);
-        return markdownToContentList(mdText);
+        return { contentList: markdownToContentList(mdText), imageMap };
       }
     }
     throw new Error("[MinerU] No content_list.json or .md found in ZIP");
@@ -190,7 +249,10 @@ async function downloadAndExtractContent(zipUrl: string): Promise<ContentListEnt
     throw new Error("[MinerU] content_list.json is empty");
   }
 
-  return JSON.parse(new TextDecoder().decode(contentBytes)) as ContentListEntry[];
+  return {
+    contentList: contentListSchema.parse(JSON.parse(new TextDecoder().decode(contentBytes))),
+    imageMap,
+  };
 }
 
 /** Fallback: convert markdown to content list entries */
@@ -226,7 +288,7 @@ function markdownToContentList(md: string): ContentListEntry[] {
 
 // --- OcrRegion Conversion ---
 
-function convertToRegions(entries: ContentListEntry[]): OcrRegion[] {
+function convertToRegions(entries: ContentListEntry[], imageMap: Map<string, string>): OcrRegion[] {
   const regions: OcrRegion[] = [];
   let pendingCaption: string | null = null;
 
@@ -254,12 +316,18 @@ function convertToRegions(entries: ContentListEntry[]): OcrRegion[] {
       pendingCaption = null;
     }
 
+    // Resolve image path from ZIP extraction
+    let imagePath: string | null = null;
+    if (entry.img_path != null) {
+      imagePath = imageMap.get(entry.img_path) ?? imageMap.get(basename(entry.img_path)) ?? null;
+    }
+
     regions.push({
       type: objType,
       pageNum: entry.page_idx,
       content,
       caption,
-      imagePath: null,
+      imagePath,
     });
   }
 

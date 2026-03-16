@@ -1,0 +1,143 @@
+import { z } from "zod";
+
+// --- Enums ---
+
+export const objectTypeSchema = z.enum(["text", "table", "chart", "diagram", "image"]);
+export type ObjectType = z.infer<typeof objectTypeSchema>;
+
+export const viewTypeSchema = z.enum([
+  "lexical_text",
+  "dense_summary",
+  "caption_text",
+  "structure_summary",
+  "table_row",
+  "keywords",
+  "visual_embedding",
+]);
+export type ViewType = z.infer<typeof viewTypeSchema>;
+
+export const sourceModeSchema = z.enum(["local", "online", "zotero"]);
+export type SourceMode = z.infer<typeof sourceModeSchema>;
+
+// --- Journal Quality ---
+
+export const journalQualitySourceSchema = z.enum(["easyscholar", "openalex", "default"]);
+
+export const journalQualitySchema = z.object({
+  /** 1=top, 2=high, 3=medium, 4=low */
+  tier: z.number(),
+  /** JCR Impact Factor (easyScholar only) */
+  impactFactor: z.number().nullable(),
+  /** JCR SCI quartile Q1-Q4 (easyScholar only) */
+  sciQuartile: z.string().nullable(),
+  /** 中科院升级版分区 (easyScholar only) */
+  sciUpZone: z.string().nullable(),
+  /** 中科院预警 (easyScholar only) */
+  isWarned: z.boolean(),
+  /** Data source */
+  source: journalQualitySourceSchema,
+});
+export type JournalQuality = z.infer<typeof journalQualitySchema>;
+
+// --- Normalized paper metadata (cross-provider) ---
+
+export const normalizedPaperSchema = z.object({
+  doi: z.string().nullable(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  year: z.number().nullable(),
+  citationCount: z.number().nullable(),
+  isRetracted: z.boolean(),
+  pdfUrl: z.string().nullable(),
+  journal: z.string().nullable(),
+  abstract: z.string().nullable(),
+  /** Semantic Scholar paper ID — needed for batch lookup and recommendations */
+  s2Id: z.string().optional(),
+  /** Attached after journal quality lookup — not set by search providers */
+  quality: journalQualitySchema.optional(),
+});
+export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
+
+// --- OCR & Ingestion ---
+
+export const ocrRegionSchema = z.object({
+  type: objectTypeSchema,
+  pageNum: z.number(),
+  content: z.string(),
+  caption: z.string().nullable(),
+  imagePath: z.string().nullable(),
+});
+export type OcrRegion = z.infer<typeof ocrRegionSchema>;
+
+export const ingestionInputSchema = z.object({
+  workId: z.string(),
+  pdfPath: z.string(),
+  sourceMode: sourceModeSchema,
+  metadata: z
+    .object({
+      title: z.string().optional(),
+      doi: z.string().optional(),
+      authors: z.array(z.string()).optional(),
+      year: z.number().optional(),
+      journal: z.string().optional(),
+      pdfUrl: z.string().optional(),
+    })
+    .optional(),
+});
+export type IngestionInput = z.infer<typeof ingestionInputSchema>;
+
+export const projectedObjectSchema = z.object({
+  objectType: objectTypeSchema,
+  pageNum: z.number(),
+  caption: z.string().nullable(),
+  semanticSummary: z.string().nullable(),
+  rawPayload: z.string(),
+  views: z.array(
+    z.object({
+      viewType: viewTypeSchema,
+      content: z.string(),
+      metadata: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectedObject = z.infer<typeof projectedObjectSchema>;
+
+export const embeddingRecordSchema = z.object({
+  id: z.string(),
+  vector: z.array(z.number()),
+  objectId: z.string(),
+  workId: z.string(),
+  libraryId: z.string(),
+  viewType: z.string(),
+  objectType: z.string(),
+  pageNum: z.number(),
+  caption: z.string(),
+  sourceMode: z.string(),
+});
+export type EmbeddingRecord = z.infer<typeof embeddingRecordSchema>;
+
+// --- Ingestion pipeline intermediates ---
+
+export const pendingEmbeddingSchema = z.object({
+  viewId: z.string(),
+  objectId: z.string(),
+  workId: z.string(),
+  libraryId: z.string(),
+  sourceMode: z.string(),
+  text: z.string(),
+  viewType: z.string(),
+  objectType: z.string(),
+  pageNum: z.number(),
+  caption: z.string(),
+  metadata: z.string().nullable().optional(),
+});
+export type PendingEmbedding = z.infer<typeof pendingEmbeddingSchema>;
+
+export const ingestCoreResultSchema = z.object({
+  workId: z.string(),
+  isDuplicate: z.boolean(),
+  objectCount: z.number(),
+  pendingEmbeddings: z.array(pendingEmbeddingSchema),
+  timings: z.record(z.string(), z.number()),
+});
+export type IngestCoreResult = z.infer<typeof ingestCoreResultSchema>;

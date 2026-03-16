@@ -1,10 +1,12 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
+import { validateDownloadUrl } from "@/Lib/UrlValidation";
 
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
  * Same fallback chain pattern as OCR providers.
  */
 export async function downloadPdf(url: string, savePath: string, providers: DownloadProviderConfig[]): Promise<void> {
+  validateDownloadUrl(url);
   const active = providers.filter((p) => p.enabled);
 
   if (active.length === 0) {
@@ -44,6 +46,10 @@ async function callDownloadProvider(config: DownloadProviderConfig, url: string,
     case "browser": {
       const { downloadWithBrowser } = await import("@/Providers/Download/BrowserDownload");
       return downloadWithBrowser(url, savePath, config.timeoutMs);
+    }
+    default: {
+      const _exhaustive: never = config;
+      throw new Error(`Unknown provider: ${String(_exhaustive)}`);
     }
   }
 }

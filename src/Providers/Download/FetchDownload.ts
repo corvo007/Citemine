@@ -1,6 +1,17 @@
 import { withRetry } from "@/Lib/Retry";
 import { writeFile } from "node:fs/promises";
 
+/** Hostnames that serve HTML login pages while claiming Content-Type: application/pdf */
+const PDF_URL_BLACKLIST: ReadonlySet<string> = new Set(["link.springer.com"]);
+
+function isPdfUrlBlacklisted(url: string): boolean {
+  try {
+    return PDF_URL_BLACKLIST.has(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * HEAD-check a URL to verify it likely serves a PDF.
  * Returns true if Content-Type suggests PDF or is ambiguous (octet-stream, missing).
@@ -8,6 +19,7 @@ import { writeFile } from "node:fs/promises";
  * Never throws — returns true on network errors (let the real download handle failures).
  */
 export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<boolean> {
+  if (isPdfUrlBlacklisted(url)) return false;
   try {
     const response = await fetch(url, {
       method: "HEAD",
@@ -27,6 +39,7 @@ export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<bo
 
 /** Download a PDF from URL to local path using fetch, validates the file is actually a PDF */
 export async function downloadWithFetch(url: string, savePath: string, timeoutMs: number): Promise<void> {
+  if (isPdfUrlBlacklisted(url)) throw new Error(`Blacklisted PDF host: ${new URL(url).hostname}`);
   return withRetry(
     async () => {
       const response = await fetch(url, {

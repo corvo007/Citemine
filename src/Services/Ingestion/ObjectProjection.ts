@@ -1,0 +1,164 @@
+import type { OcrRegion, ProjectedObject } from "@/Types/Retrieval";
+
+/** Convert OCR regions into ProjectedObjects with RetrievalViews */
+export function projectRegions(regions: OcrRegion[]): ProjectedObject[] {
+  return regions.map(projectSingleRegion);
+}
+
+function projectSingleRegion(region: OcrRegion): ProjectedObject {
+  const views = generateViews(region);
+  return {
+    objectType: region.type,
+    pageNum: region.pageNum,
+    caption: region.caption,
+    semanticSummary: null,
+    rawPayload: JSON.stringify({
+      content: region.content,
+      imagePath: region.imagePath,
+    }),
+    views,
+  };
+}
+
+function generateViews(region: OcrRegion): ProjectedObject["views"] {
+  const views: ProjectedObject["views"] = [];
+
+  // Text content → lexical_text (for FTS5)
+  if (region.content.length > 0) {
+    // For tables: strip HTML tags so FTS5 doesn't index <td>/<tr> as terms
+    const ftsContent = region.type === "table" ? stripHtmlTags(region.content) : region.content;
+    if (ftsContent.length > 0) {
+      views.push({ viewType: "lexical_text", content: ftsContent, metadata: null });
+    }
+  }
+
+  // Caption (if present)
+  if (region.caption !== null && region.caption.length > 0) {
+    views.push({ viewType: "caption_text", content: region.caption, metadata: null });
+  }
+
+  // Table-specific views
+  if (region.type === "table") {
+    views.push(...generateTableViews(region));
+  }
+
+  // Chart/diagram/image: ensure at least 1 view exists for discoverability
+  if (region.type === "chart" || region.type === "diagram" || region.type === "image") {
+    if (region.caption !== null && region.caption.length > 0) {
+      views.push({ viewType: "keywords", content: extractKeywords(region.caption), metadata: null });
+    } else if (views.length === 0) {
+      // No content, no caption — emit placeholder so the region gets embedded and is discoverable
+      views.push({ viewType: "caption_text", content: `[Figure on page ${region.pageNum + 1}]`, metadata: null });
+    }
+
+    // Visual embedding view — will be embedded with image+text multimodal API
+    if (region.imagePath !== null && region.imagePath.length > 0) {
+      views.push({
+        viewType: "visual_embedding",
+        content: region.caption ?? `[Figure on page ${region.pageNum + 1}]`,
+        metadata: JSON.stringify({ imagePath: region.imagePath }),
+      });
+    }
+  }
+
+  return views;
+}
+
+function generateTableViews(region: OcrRegion): ProjectedObject["views"] {
+  const views: ProjectedObject["views"] = [];
+
+  // Structure summary (plain text, stripped of HTML)
+  const prefix = region.caption !== null ? `${region.caption}: ` : "Table: ";
+  const summaryContent = stripHtmlTags(region.content).slice(0, 200);
+  views.push({ viewType: "structure_summary", content: `${prefix}${summaryContent}`, metadata: null });
+
+  // table_row: per-row expansion with header context
+  const rows = parseTableRows(region.content);
+  for (const row of rows) {
+    views.push({ viewType: "table_row", content: row, metadata: null });
+  }
+
+  return views;
+}
+
+/** Parse table content into rows (header prepended to each data row). Handles both HTML and Markdown. */
+function parseTableRows(content: string): string[] {
+  if (content.includes("<table") || content.includes("<tr")) {
+    return parseHtmlTableRows(content);
+  }
+  return parseMarkdownTableRows(content);
+}
+
+/** Parse HTML <table> into "header | row" strings */
+function parseHtmlTableRows(html: string): string[] {
+  // Extract all <tr>...</tr> blocks
+  const trRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+  const rows: string[][] = [];
+  let match;
+  while ((match = trRegex.exec(html)) !== null) {
+    const cellRegex = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
+    const cells: string[] = [];
+    let cellMatch;
+    while ((cellMatch = cellRegex.exec(match[1]!)) !== null) {
+      cells.push(stripHtmlTags(cellMatch[1]!).trim());
+    }
+    if (cells.length > 0) rows.push(cells);
+  }
+
+  if (rows.length <= 1) return [];
+
+  const header = rows[0]!.join(" | ");
+  return rows.slice(1).map((row) => `${header} | ${row.join(" | ")}`);
+}
+
+/** Parse Markdown pipe-table into "header | row" strings */
+function parseMarkdownTableRows(content: string): string[] {
+  const lines = content.split("\n").filter((line) => line.trim().length > 0);
+  if (lines.length <= 1) return [];
+
+  const dataLines = lines.filter((l) => !/^\|[\s-|]+\|$/.test(l.trim()));
+  if (dataLines.length <= 1) return [];
+
+  const header = dataLines[0] ?? "";
+  return dataLines.slice(1).map((row) => `${header} | ${row}`);
+}
+
+/** Strip HTML tags, decode common entities, collapse whitespace */
+function stripHtmlTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#?\w+;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const STOP_WORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "of",
+  "in",
+  "on",
+  "at",
+  "to",
+  "for",
+  "is",
+  "are",
+  "was",
+  "were",
+  "and",
+  "or",
+  "but",
+  "not",
+]);
+
+function extractKeywords(text: string): string {
+  return text
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP_WORDS.has(w.toLowerCase()))
+    .join(" ");
+}

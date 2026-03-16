@@ -1,44 +1,23 @@
 import { db } from "@/DB/Client";
 import { getLanceDb } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/DB/Schema";
+import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { embedTexts } from "@/Providers/LLM";
 import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
-import type { IngestionInput, EmbeddingRecord } from "@/Types/Retrieval";
-import { eq } from "drizzle-orm";
+import type { IngestionInput, EmbeddingRecord, PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
+
+export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
+import { eq, and, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { unlinkSync } from "node:fs";
 
 const EMBED_BATCH_SIZE = 64;
-const MAX_EMBED_CHARS = 6000;
 
 /** Guard concurrent processing of identical content (same PDF via different search results) */
-const activeHashes = new Set<string>();
-
-/** Embedding candidate with paper context (for cross-paper batching) */
-export interface PendingEmbedding {
-  viewId: string;
-  objectId: string;
-  workId: string;
-  sourceMode: string;
-  text: string;
-  viewType: string;
-  objectType: string;
-  pageNum: number;
-  caption: string;
-}
-
-/** Result from core ingestion (without embedding) */
-export interface IngestCoreResult {
-  workId: string;
-  isDuplicate: boolean;
-  objectCount: number;
-  pendingEmbeddings: PendingEmbedding[];
-  timings: Record<string, number>;
-}
+const activeHashes = new Map<string, string>();
 
 /**
  * Full ingestion pipeline: OCR → project → SQLite → embed → LanceDB.
@@ -71,23 +50,31 @@ export async function ingestPaper(input: IngestionInput): Promise<string> {
 export async function ingestPaperCore(
   input: IngestionInput,
   onDegradation?: (msg: string) => void,
+  libraryId?: string,
 ): Promise<IngestCoreResult> {
   const { workId, pdfPath, sourceMode, metadata } = input;
   const timings: Record<string, number> = {};
+  const libId = libraryId ?? getCurrentLibraryId();
 
-  // 1. Content hash dedup
+  // 1. Content hash dedup (within current library)
   let t = Date.now();
   const contentHash = await computeFileHash(pdfPath);
-  const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
+  const existing = db
+    .select()
+    .from(works)
+    .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
+    .get();
   if (existing !== undefined) {
     console.log(`[Ingestion] Duplicate skipped: ${pdfPath} (hash=${contentHash.slice(0, 12)})`);
     return { workId: existing.id, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
   }
-  if (activeHashes.has(contentHash)) {
+  const hashKey = `${libId}:${contentHash}`;
+  const activeWorkId = activeHashes.get(hashKey);
+  if (activeWorkId != null) {
     console.log(`[Ingestion] In-flight duplicate skipped: ${pdfPath}`);
-    return { workId, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    return { workId: activeWorkId, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
   }
-  activeHashes.add(contentHash);
+  activeHashes.set(hashKey, workId);
   timings["hash"] = Date.now() - t;
 
   try {
@@ -101,78 +88,84 @@ export async function ingestPaperCore(
     const projected = projectRegions(regions);
     timings["projection"] = Date.now() - t;
 
-    // 4. SQLite writes (no transaction — eventual consistency, orphans cleaned by caller)
+    // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
     const pendingEmbeddings: PendingEmbedding[] = [];
     t = Date.now();
 
-    db.insert(works)
-      .values({
-        id: workId,
-        fileLocation: pdfPath,
-        sourceMode,
-        contentHash,
-        title: metadata?.title ?? null,
-        doi: metadata?.doi ?? null,
-        authors: metadata?.authors !== undefined ? JSON.stringify(metadata.authors) : null,
-        year: metadata?.year ?? null,
-        journal: metadata?.journal ?? null,
-        pdfUrl: metadata?.pdfUrl ?? null,
-        sourceQuality: lookupCachedTier(metadata?.journal),
-      })
-      .run();
-
-    for (const obj of projected) {
-      const objectId = generateId();
-
-      db.insert(evidenceObjects)
+    db.transaction((tx) => {
+      tx.insert(works)
         .values({
-          id: objectId,
-          workId,
-          objectType: obj.objectType,
-          pageNum: obj.pageNum,
-          caption: obj.caption,
-          semanticSummary: obj.semanticSummary,
-          rawPayload: obj.rawPayload,
+          id: workId,
+          fileLocation: pdfPath,
+          libraryId: libId,
+          sourceMode,
+          contentHash,
+          embeddingStatus: "pending",
+          title: metadata?.title ?? null,
+          doi: metadata?.doi ?? null,
+          authors: metadata?.authors !== undefined ? JSON.stringify(metadata.authors) : null,
+          year: metadata?.year ?? null,
+          journal: metadata?.journal ?? null,
+          pdfUrl: metadata?.pdfUrl ?? null,
+          sourceQuality: lookupCachedTier(metadata?.journal),
         })
         .run();
 
-      for (const view of obj.views) {
-        const viewId = generateId();
+      for (const obj of projected) {
+        const objectId = generateId();
 
-        db.insert(retrievalViews)
+        tx.insert(evidenceObjects)
           .values({
-            id: viewId,
+            id: objectId,
             workId,
-            objectId,
             objectType: obj.objectType,
-            viewType: view.viewType,
             pageNum: obj.pageNum,
-            content: view.content,
-            metadata: view.metadata,
+            caption: obj.caption,
+            semanticSummary: obj.semanticSummary,
+            rawPayload: obj.rawPayload,
           })
           .run();
 
-        if (shouldEmbed(view.viewType)) {
-          pendingEmbeddings.push({
-            viewId,
-            objectId,
-            workId,
-            sourceMode,
-            text: view.content,
-            viewType: view.viewType,
-            objectType: obj.objectType,
-            pageNum: obj.pageNum,
-            caption: obj.caption ?? "",
-          });
+        for (const view of obj.views) {
+          const viewId = generateId();
+
+          tx.insert(retrievalViews)
+            .values({
+              id: viewId,
+              workId,
+              objectId,
+              objectType: obj.objectType,
+              viewType: view.viewType,
+              pageNum: obj.pageNum,
+              content: view.content,
+              metadata: view.metadata,
+            })
+            .run();
+
+          if (shouldEmbed(view.viewType)) {
+            pendingEmbeddings.push({
+              viewId,
+              objectId,
+              workId,
+              libraryId: libId,
+              sourceMode,
+              text: view.content,
+              viewType: view.viewType,
+              objectType: obj.objectType,
+              pageNum: obj.pageNum,
+              caption: obj.caption ?? "",
+              metadata: view.metadata,
+            });
+          }
         }
       }
-    }
+    });
 
     timings["sqlite"] = Date.now() - t;
 
     return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
-    activeHashes.delete(contentHash);
+    activeHashes.delete(`${libId}:${contentHash}`);
   }
 }
 
@@ -181,15 +174,23 @@ export async function ingestPaperCore(
  * Handles candidates from multiple papers (mixed workIds).
  */
 export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<void> {
+  const { embedding } = getSettings();
+  const maxChars = embedding.maxInputChars;
+
+  // Separate visual embeddings from text embeddings
+  const textEmbeddings = embeddings.filter((e) => e.viewType !== "visual_embedding");
+  const visualEmbeddings = embeddings.filter((e) => e.viewType === "visual_embedding");
+
   const expanded: { emb: PendingEmbedding; text: string }[] = [];
-  for (const emb of embeddings) {
-    for (const text of chunkText(emb.text, MAX_EMBED_CHARS)) {
+  for (const emb of textEmbeddings) {
+    for (const text of chunkText(emb.text, maxChars)) {
       expanded.push({ emb, text });
     }
   }
 
   const allRecords: EmbeddingRecord[] = [];
 
+  // Text embeddings (batched)
   for (let i = 0; i < expanded.length; i += EMBED_BATCH_SIZE) {
     const slice = expanded.slice(i, i + EMBED_BATCH_SIZE);
     const vectors = await withRetry(
@@ -216,6 +217,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
         vector,
         objectId: item.emb.objectId,
         workId: item.emb.workId,
+        libraryId: item.emb.libraryId,
         viewType: item.emb.viewType,
         objectType: item.emb.objectType,
         pageNum: item.emb.pageNum,
@@ -225,14 +227,62 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
     }
   }
 
+  // Visual embeddings (one at a time — each needs image loading)
+  if (visualEmbeddings.length > 0) {
+    const { embedVisual } = await import("@/Providers/LLM");
+    for (const emb of visualEmbeddings) {
+      try {
+        const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
+        const imagePath = meta?.imagePath;
+        if (imagePath == null) continue;
+
+        const vector = await embedVisual(emb.text, imagePath, embedding);
+        allRecords.push({
+          id: emb.viewId,
+          vector,
+          objectId: emb.objectId,
+          workId: emb.workId,
+          libraryId: emb.libraryId,
+          viewType: emb.viewType,
+          objectType: emb.objectType,
+          pageNum: emb.pageNum,
+          caption: emb.caption,
+          sourceMode: emb.sourceMode,
+        });
+      } catch (err) {
+        console.warn(`[Embed] Visual embedding failed for ${emb.viewId}: ${(err as Error).message}`);
+        // Fallback: text-only embedding with caption
+        try {
+          const vector = (await embedTexts([emb.text], embedding))[0];
+          if (vector != null) {
+            allRecords.push({
+              id: emb.viewId,
+              vector,
+              objectId: emb.objectId,
+              workId: emb.workId,
+              libraryId: emb.libraryId,
+              viewType: emb.viewType,
+              objectType: emb.objectType,
+              pageNum: emb.pageNum,
+              caption: emb.caption,
+              sourceMode: emb.sourceMode,
+            });
+          }
+        } catch {
+          /* skip entirely */
+        }
+      }
+    }
+  }
+
   await withRetry(
     async () => {
       const lanceDb = await getLanceDb();
-      const tableNames = await lanceDb.tableNames();
-      if (tableNames.includes("embeddings")) {
+      try {
         const table = await lanceDb.openTable("embeddings");
         await table.add(allRecords.map((r) => ({ ...r })));
-      } else {
+      } catch {
+        // Table doesn't exist yet — create it
         await lanceDb.createTable(
           "embeddings",
           allRecords.map((r) => ({ ...r })),
@@ -241,6 +291,12 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
     },
     { label: "LanceDB write" },
   );
+
+  // Mark works as embedding-ready after successful LanceDB write
+  const embeddedWorkIds = [...new Set(allRecords.map((r) => r.workId))];
+  if (embeddedWorkIds.length > 0) {
+    db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
+  }
 }
 
 // --- Internals ---
@@ -266,7 +322,8 @@ function shouldEmbed(viewType: string): boolean {
     viewType === "lexical_text" ||
     viewType === "caption_text" ||
     viewType === "structure_summary" ||
-    viewType === "keywords"
+    viewType === "keywords" ||
+    viewType === "visual_embedding"
   );
 }
 
@@ -284,15 +341,16 @@ function chunkText(text: string, maxChars: number): string[] {
   return chunks;
 }
 
-async function computeFileHash(path: string): Promise<string> {
-  const buffer = await readFile(path);
+async function computeFileHash(filePath: string): Promise<string> {
+  const { createReadStream } = await import("node:fs");
+  const { pipeline } = await import("node:stream/promises");
   const hash = createHash("sha256");
-  hash.update(buffer);
+  await pipeline(createReadStream(filePath), hash);
   return hash.digest("hex");
 }
 
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return crypto.randomUUID();
 }
 
 /** Read quality tier from cache (populated during online search). No API call. */

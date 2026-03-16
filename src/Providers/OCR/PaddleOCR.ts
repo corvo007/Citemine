@@ -1,8 +1,10 @@
 import type { OcrRegion, ObjectType } from "@/Types/Retrieval";
-import type { PagePrunedResult, ParsingBlock, RestructureResponse } from "@/Types/PaddleOCR";
+import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
+import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { basename } from "node:path";
 
 /**
  * Parse a PDF via PaddleOCR sync service.
@@ -55,7 +57,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
     throw new Error(`OCR restructure failed: ${response.status} ${await response.text()}`);
   }
 
-  const data = (await response.json()) as RestructureResponse;
+  const data = restructureResponseSchema.parse(await response.json());
   if (data.errorCode !== 0) {
     throw new Error(`OCR restructure error: ${data.errorMsg}`);
   }
@@ -211,10 +213,6 @@ async function saveImages(
 }
 
 function deriveMediaDir(pdfPath: string): string {
-  const baseName =
-    pdfPath
-      .split("/")
-      .pop()
-      ?.replace(/\.pdf$/i, "") ?? "unknown";
+  const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
   return `data/media/${baseName}`;
 }
