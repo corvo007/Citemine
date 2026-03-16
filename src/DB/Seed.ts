@@ -1,6 +1,7 @@
 import { sqlite, db, getLanceDb } from "@/DB/Client";
-import { settings, presets, works, retrievalViews, libraries } from "@/DB/Schema";
+import { settings, presets, works, retrievalViews, evidenceObjects, libraries } from "@/DB/Schema";
 import { loadAndMergePreset } from "@/Lib/PresetLoader";
+import { initActiveLibrary } from "@/Services/Library";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { eq, count } from "drizzle-orm";
 
@@ -21,6 +22,13 @@ export async function initializeDatabase(): Promise<void> {
 
   // 0e. Embedding status column on works (idempotent)
   migrateEmbeddingStatus();
+
+  // 0f. Active library column (replaces currentLibrary in settings payload)
+  migrateActiveLibrary();
+
+  // 0g. contexts table: object_type + rank columns
+  migrateContextObjectType();
+  migrateContextRank();
 
   // 1. FTS5 virtual table (content-sync mode)
   sqlite.exec(`
@@ -101,13 +109,34 @@ export async function initializeDatabase(): Promise<void> {
     console.log("[DB] Dropped stale LanceDB embeddings table (SQLite was reset)");
   }
 
-  // 4b. Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
+  // 4b. Recover stale "pending" works BEFORE orphan cleanup (so their LanceDB rows get caught)
+  recoverStalePendingWorks();
+
+  // 4c. Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
   if (worksCount > 0 && tableNames.includes("embeddings")) {
     await cleanupOrphanEmbeddings(lanceDb);
     await migrateLanceDbLibraryId(lanceDb);
   }
 
   console.log("[DB] SQLite + LanceDB initialized");
+
+  // Must run after all migrations complete (reads is_active from libraries table)
+  initActiveLibrary();
+}
+
+/** Clean up works stuck in "pending" embedding status from a crashed session */
+function recoverStalePendingWorks(): void {
+  const pendingWorks = db.select({ id: works.id }).from(works).where(eq(works.embeddingStatus, "pending")).all();
+
+  if (pendingWorks.length === 0) return;
+
+  for (const work of pendingWorks) {
+    db.delete(retrievalViews).where(eq(retrievalViews.workId, work.id)).run();
+    db.delete(evidenceObjects).where(eq(evidenceObjects.workId, work.id)).run();
+    db.delete(works).where(eq(works.id, work.id)).run();
+  }
+
+  console.log(`[DB] Cleaned ${pendingWorks.length} stale pending works (embedding incomplete from last run)`);
 }
 
 /** Remove LanceDB embeddings whose viewId no longer exists in SQLite retrieval_views */
@@ -222,6 +251,62 @@ function migrateEmbeddingStatus(): void {
     // Existing works have embeddings → mark as 'ready'
     sqlite.exec("ALTER TABLE works ADD COLUMN embedding_status TEXT NOT NULL DEFAULT 'ready'");
     console.log("[DB] Added embedding_status to works (default='ready')");
+  }
+}
+
+/** Migrate currentLibrary from settings payload → is_active column on libraries */
+function migrateActiveLibrary(): void {
+  if (!columnExists("libraries", "is_active")) {
+    sqlite.exec("ALTER TABLE libraries ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0");
+    console.log("[DB] Added is_active to libraries");
+  }
+
+  // First-time upgrade: read currentLibrary from settings, set is_active=1
+  const anyActive = sqlite.prepare("SELECT 1 FROM libraries WHERE is_active = 1 LIMIT 1").get();
+  if (anyActive == null) {
+    let targetId = "default";
+    const row = db.select({ payload: settings.payload }).from(settings).where(eq(settings.id, 1)).get();
+    if (row != null) {
+      try {
+        const parsed = JSON.parse(row.payload) as { currentLibrary?: string };
+        if (parsed.currentLibrary != null && parsed.currentLibrary.length > 0) {
+          targetId = parsed.currentLibrary;
+        }
+      } catch {
+        // malformed JSON — fall back to 'default'
+      }
+    }
+    sqlite.prepare("UPDATE libraries SET is_active = 1 WHERE id = ?").run(targetId);
+    console.log(`[DB] Set active library: ${targetId}`);
+
+    // Strip currentLibrary from settings payload
+    if (row != null) {
+      try {
+        const parsed = JSON.parse(row.payload) as Record<string, unknown>;
+        delete parsed.currentLibrary;
+        db.update(settings)
+          .set({ payload: JSON.stringify(parsed) })
+          .where(eq(settings.id, 1))
+          .run();
+        console.log("[DB] Removed currentLibrary from settings payload");
+      } catch {
+        // non-critical
+      }
+    }
+  }
+}
+
+function migrateContextObjectType(): void {
+  if (!columnExists("contexts", "object_type")) {
+    sqlite.exec("ALTER TABLE contexts ADD COLUMN object_type TEXT");
+    console.log("[DB] Added object_type to contexts");
+  }
+}
+
+function migrateContextRank(): void {
+  if (!columnExists("contexts", "rank")) {
+    sqlite.exec("ALTER TABLE contexts ADD COLUMN rank INTEGER");
+    console.log("[DB] Added rank to contexts");
   }
 }
 

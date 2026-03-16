@@ -1,10 +1,15 @@
 import { rerankCandidates } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import type { CandidateEvidence } from "@/Types/Query";
+import type { RerankerConfig } from "@/Types/Settings";
 
 /** Rerank RRF-fused candidates via vLLM, return top-N */
-export async function rerank(query: string, candidates: CandidateEvidence[]): Promise<CandidateEvidence[]> {
-  const { reranker } = getSettings();
+export async function rerank(
+  query: string,
+  candidates: CandidateEvidence[],
+  rerankerConfig?: RerankerConfig,
+): Promise<CandidateEvidence[]> {
+  const reranker = rerankerConfig ?? getSettings().reranker;
 
   if (candidates.length === 0) return [];
 

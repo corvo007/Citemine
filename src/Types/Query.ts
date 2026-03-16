@@ -6,7 +6,7 @@ import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retr
 export const searchModeSchema = z.enum(["local", "online", "hybrid"]);
 export type SearchMode = z.infer<typeof searchModeSchema>;
 
-export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error"]);
+export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error", "cancelled"]);
 export type QueryStatus = z.infer<typeof queryStatusSchema>;
 
 export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);
@@ -127,6 +127,7 @@ export const sseEvidenceEventSchema = z.object({
   summary: z.string(),
   score: z.number(),
   sourceText: z.string().nullable(),
+  objectType: z.string().optional(),
   docTitle: z.string().nullable(),
   docAuthors: z.array(z.string()).nullable(),
   docYear: z.number().nullable(),

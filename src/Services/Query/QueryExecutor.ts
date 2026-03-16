@@ -10,7 +10,7 @@ import {
 } from "@/Services/Query/LocalRetrieval";
 import { rrfFuse } from "@/Lib/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates } from "@/Services/Query/CandidateFusion";
+import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
@@ -43,8 +43,11 @@ export async function executeQuery(
   const startedAt = Date.now();
   const timings: Record<string, number> = {};
 
+  // Snapshot settings once — entire pipeline sees the same config
+  const settings = getSettings();
+
   // Preflight: fail fast if required providers are missing/disabled
-  preflightCheck(getSettings(), searchMode);
+  preflightCheck(settings, searchMode);
 
   const progress: QueryProgress = {
     queryId,
@@ -55,8 +58,8 @@ export async function executeQuery(
   };
   progressMap.set(queryId, progress);
 
-  // Persist query record (status=searching)
-  db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "searching" }).run();
+  // Persist query record (status=searching) — row already exists with status "queued" from route
+  db.update(queries).set({ status: "searching" }).where(eq(queries.id, queryId)).run();
 
   if (filters !== undefined) {
     db.insert(queryFilters)
@@ -80,7 +83,7 @@ export async function executeQuery(
     if (signal != null && signal.aborted) throw new AbortError();
     write("status", { step: "planning", detail: "Analyzing question", elapsedMs: elapsed(startedAt) });
     const t0 = Date.now();
-    const { retrieval: retrievalConfig } = getSettings();
+    const { retrieval: retrievalConfig } = settings;
     const limit = retrievalConfig.maxCandidates;
 
     const notifyDegradation = (msg: string): void => {
@@ -91,7 +94,7 @@ export async function executeQuery(
     let earlyAnnPromise: Promise<CandidateEvidence[]> | null = null;
     let earlyFts: CandidateEvidence[] = [];
     if (searchMode !== "online") {
-      earlyAnnPromise = annSearch([question], limit, libraryId).catch((err) => {
+      earlyAnnPromise = annSearch([question], limit, libraryId, settings.embedding, signal).catch((err) => {
         console.warn(`[Retrieval] Early ANN failed: ${(err as Error).message}`);
         notifyDegradation(`Early ANN search failed, using FTS-only results`);
         return [] as CandidateEvidence[];
@@ -104,7 +107,7 @@ export async function executeQuery(
       }
     }
 
-    const plan = await planQuery(question);
+    const plan = await planQuery(question, settings.llm.planner);
     timings["planning"] = Date.now() - t0;
 
     // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -121,7 +124,7 @@ export async function executeQuery(
       const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
       const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
         Promise.resolve(ftsSearch(plan.keyphrases, limit, libraryId)),
-        annSearch(plan.rewrites, limit, libraryId),
+        annSearch(plan.rewrites, limit, libraryId, settings.embedding, signal),
       ]);
 
       const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
@@ -149,28 +152,45 @@ export async function executeQuery(
       write("status", { step: "online_search", detail: "Searching online databases", elapsedMs: elapsed(startedAt) });
       progress.step = "online_search";
       const tOnline = Date.now();
-      const onlineResult = await onlineSearch(plan, mergedFilters, write, libraryId);
+      const onlineResult = await onlineSearch(
+        plan,
+        mergedFilters,
+        write,
+        libraryId,
+        signal,
+        settings.onlineSearch,
+        settings.llm.classifier,
+      );
       metadataFallbacks = onlineResult.metadataFallbacks;
       timings["online_search"] = Date.now() - tOnline;
 
       // Re-retrieve from corpus (includes both previously ingested and newly added papers)
       write("status", { step: "retrieval", detail: "Re-searching expanded library", elapsedMs: elapsed(startedAt) });
       const t1b = Date.now();
-      const expandedCandidates = await localRetrieval(plan, mergedFilters, notifyDegradation, libraryId);
+      const expandedCandidates = await localRetrieval(
+        plan,
+        mergedFilters,
+        notifyDegradation,
+        libraryId,
+        settings.retrieval,
+        settings.embedding,
+        signal,
+      );
       timings["retrieval_expanded"] = Date.now() - t1b;
       localCandidates = expandedCandidates;
     }
 
     // ③ Rerank
     if (signal != null && signal.aborted) throw new AbortError();
+    const dedupedCandidates = bestViewPerObject(localCandidates);
     write("status", {
       step: "reranking",
-      detail: `Reranking ${localCandidates.length} candidates`,
+      detail: `Reranking ${dedupedCandidates.length} candidates`,
       elapsedMs: elapsed(startedAt),
     });
     progress.step = "reranking";
     const t2 = Date.now();
-    const reranked = await rerank(question, localCandidates);
+    const reranked = await rerank(question, dedupedCandidates, settings.reranker);
     timings["reranking"] = Date.now() - t2;
 
     // ④ Fuse
@@ -205,11 +225,14 @@ export async function executeQuery(
     const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
 
     let fullAnswer = "";
-    for await (const delta of streamChat(systemPrompt, userPrompt, getSettings().llm.answer)) {
+    for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, signal)) {
       fullAnswer += delta;
       write("answer_delta", { text: delta });
     }
     timings["answering"] = Date.now() - t3;
+
+    // If stream ended because of abort (not natural completion), don't persist truncated answer
+    if (signal != null && signal.aborted) throw new AbortError();
 
     write("answer", { text: fullAnswer });
     db.update(queries).set({ answer: fullAnswer }).where(eq(queries.id, queryId)).run();
@@ -267,8 +290,8 @@ function mergeFilters(user: QueryFilters | undefined, suggested: QueryFilters | 
     minSourceQuality: min(user.minSourceQuality, suggested.minSourceQuality), // lower tier = stricter
     minImpactFactor: max(user.minImpactFactor, suggested.minImpactFactor),
     maxSciQuartile: stricterQuartile(user.maxSciQuartile, suggested.maxSciQuartile),
-    excludeWarned: user.excludeWarned ?? suggested.excludeWarned,
-    excludeRetracted: user.excludeRetracted ?? suggested.excludeRetracted,
+    excludeWarned: user.excludeWarned === true || suggested.excludeWarned === true,
+    excludeRetracted: user.excludeRetracted === true || suggested.excludeRetracted === true,
   });
 }
 

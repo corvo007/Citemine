@@ -8,6 +8,7 @@ import { queriesRoute } from "@/Routes/Queries";
 import { mediaRoute } from "@/Routes/Media";
 import { librariesRoute } from "@/Routes/Libraries";
 import { zoteroRoute } from "@/Routes/Zotero";
+import { ConcurrentModificationError } from "@/Services/Settings";
 
 const app = new Hono();
 
@@ -20,8 +21,13 @@ app.use(
 
 // Global error handler (the ONE place catch is allowed per CLAUDE.md)
 app.onError((err, c) => {
+  // Safety net: ConcurrentModificationError should be caught by settingsRoute.onError,
+  // but handle it here too in case it escapes (e.g. from preset apply via other routes)
+  if (err instanceof ConcurrentModificationError) {
+    return c.json({ error: "Settings were modified concurrently — please retry", retryable: true }, 409);
+  }
   console.error("[ERROR]", err.message, err.stack);
-  return c.json({ error: err.message }, 500);
+  return c.json({ error: "Internal server error" }, 500);
 });
 
 app.route("/api/settings", settingsRoute);

@@ -377,8 +377,5 @@ export const runtimeSettingsSchema = z.object({
     tierThresholds: { tier1MinIf: 10, tier2MinIf: 5, tier3MinIf: 2 },
   }),
   onlineSearch: onlineSearchConfigSchema,
-
-  // Current active library (persisted in DB, survives restarts)
-  currentLibrary: z.string().default("default"),
 });
 export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>;

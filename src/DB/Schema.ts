@@ -7,6 +7,7 @@ export const libraries = sqliteTable("libraries", {
   id: text("id").primaryKey(), // slug: 'default', 'quantum-computing'
   displayName: text("display_name").notNull(),
   description: text("description"),
+  isActive: integer("is_active").notNull().default(0),
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   lastAccessedAt: text("last_accessed_at").default(sql`(datetime('now'))`),
 });
@@ -153,6 +154,8 @@ export const contexts = sqliteTable(
     docCitationCount: integer("doc_citation_count"),
     docIsRetracted: integer("doc_is_retracted"),
     fullTextAvailable: integer("full_text_available").notNull().default(1),
+    objectType: text("object_type"),
+    rank: integer("rank"),
   },
   (table) => [primaryKey({ columns: [table.queryId, table.id] })],
 );

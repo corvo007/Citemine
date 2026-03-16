@@ -5,6 +5,7 @@ import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { PLANNER_SYSTEM_PROMPT } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
+import type { LlmProvider } from "@/Types/Settings";
 import { queryFiltersSchema } from "@/Types/Query";
 
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
@@ -19,10 +20,10 @@ const llmPlanSchema = z
   .passthrough();
 
 /** Expand a user question into multiple retrieval variants via LLM */
-export async function planQuery(question: string): Promise<QueryPlan> {
+export async function planQuery(question: string, plannerConfig?: LlmProvider): Promise<QueryPlan> {
   return withRetry(
     async () => {
-      const { planner } = getSettings().llm;
+      const planner = plannerConfig ?? getSettings().llm.planner;
       const client = new OpenAI({ baseURL: planner.baseUrl, apiKey: planner.apiKey });
 
       const response = await client.chat.completions.create({

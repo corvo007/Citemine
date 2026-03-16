@@ -1,14 +1,21 @@
 import { db, getLanceDb } from "@/DB/Client";
 import { libraries, works, queries, evidenceObjects, retrievalViews, contexts, media, queryFilters } from "@/DB/Schema";
-import { getSettings, getSettingsWithVersion, replaceSettings } from "@/Services/Settings";
 import { getProgress } from "@/Services/Query/QueryExecutor";
-import { runtimeSettingsSchema } from "@/Types/Settings";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { eq, and, inArray } from "drizzle-orm";
 
-/** Get the current active library ID from settings */
+/** In-process cache — initialized once at startup via initActiveLibrary() */
+let activeLibraryId = "default";
+
+/** Read is_active from DB and cache in-process. Called once at end of initializeDatabase(). */
+export function initActiveLibrary(): void {
+  const active = db.select().from(libraries).where(eq(libraries.isActive, 1)).get();
+  activeLibraryId = active?.id ?? "default";
+}
+
+/** Get the current active library ID (in-process, no DB hit) */
 export function getCurrentLibraryId(): string {
-  return getSettings().currentLibrary;
+  return activeLibraryId;
 }
 
 /** List all libraries ordered by last accessed */
@@ -34,28 +41,34 @@ export function createLibrary(id: string, displayName: string, description?: str
   return getLibrary(id);
 }
 
-/** Switch to a different library */
+/** Switch to a different library (atomic SQLite transaction: check + switch) */
 export function switchLibrary(id: string) {
-  // Verify library exists
+  // Verify library exists (outside transaction — read-only)
   getLibrary(id);
 
-  // Check no active queries running (searching or answering)
-  const activeQueries = db
-    .select({ id: queries.id })
-    .from(queries)
-    .where(and(inArray(queries.status, ["searching", "answering"]), eq(queries.libraryId, getCurrentLibraryId())))
-    .all();
+  // Atomic: check active queries + switch is_active in one transaction.
+  // This prevents the race where a query INSERT (with status "queued"/"searching")
+  // lands between the check and the switch.
+  db.transaction((tx) => {
+    const activeQueries = tx
+      .select({ id: queries.id, status: queries.status })
+      .from(queries)
+      .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, activeLibraryId)))
+      .all();
 
-  for (const q of activeQueries) {
-    const progress = getProgress(q.id);
-    if (progress != null && progress.status !== "done" && progress.status !== "error") {
-      throw new Error(`Cannot switch library: query ${q.id} is still active`);
+    for (const q of activeQueries) {
+      const progress = getProgress(q.id);
+      if (progress != null && progress.status !== "done" && progress.status !== "error") {
+        throw new Error(`Cannot switch library: query ${q.id} is still active`);
+      }
     }
-  }
 
-  // Update currentLibrary in settings
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, currentLibrary: id }), version);
+    tx.update(libraries).set({ isActive: 0 }).run();
+    tx.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, id)).run();
+  });
+
+  // Update in-process cache (after transaction commits successfully)
+  activeLibraryId = id;
 
   // Update lastAccessedAt
   db.update(libraries).set({ lastAccessedAt: new Date().toISOString() }).where(eq(libraries.id, id)).run();
@@ -71,7 +84,7 @@ export async function deleteLibrary(id: string) {
   getLibrary(id);
 
   // If currently on this library, switch to default first
-  if (getCurrentLibraryId() === id) {
+  if (activeLibraryId === id) {
     switchLibrary("default");
   }
 

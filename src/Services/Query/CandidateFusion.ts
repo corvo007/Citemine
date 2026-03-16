@@ -3,6 +3,18 @@ import type { CandidateEvidence } from "@/Types/Query";
 
 const MAX_PER_WORK = 3;
 
+/** Pre-reranker dedup: pick the highest-scoring view per objectId */
+export function bestViewPerObject(candidates: CandidateEvidence[]): CandidateEvidence[] {
+  const best = new Map<string, CandidateEvidence>();
+  for (const c of candidates) {
+    const existing = best.get(c.objectId);
+    if (existing === undefined || effectiveScore(c) > effectiveScore(existing)) {
+      best.set(c.objectId, c);
+    }
+  }
+  return Array.from(best.values());
+}
+
 /**
  * Merge local + online candidates, dedup by objectId (matches ctxId(objectId) citation IDs),
  * sort by best score, and apply per-work diversity cap.

@@ -317,6 +317,43 @@ export function cleanupFailedWork(workId: string, filePath: string): void {
   }
 }
 
+/**
+ * Remove orphan LanceDB vectors for works whose embedding failed partway.
+ * Collects viewIds from SQLite before deletion, then deletes from LanceDB.
+ */
+export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
+  if (workIds.length === 0) return;
+
+  // Collect viewIds BEFORE they're deleted from SQLite
+  const viewIds = db
+    .select({ id: retrievalViews.id })
+    .from(retrievalViews)
+    .where(inArray(retrievalViews.workId, workIds))
+    .all()
+    .map((r) => r.id);
+
+  if (viewIds.length === 0) return;
+
+  try {
+    const lanceDb = await getLanceDb();
+    const tableNames = await lanceDb.tableNames();
+    if (!tableNames.includes("embeddings")) return;
+
+    const table = await lanceDb.openTable("embeddings");
+    const BATCH_SIZE = 500;
+    for (let i = 0; i < viewIds.length; i += BATCH_SIZE) {
+      const safe = viewIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
+      if (safe.length === 0) continue;
+      const inClause = safe.map((id) => `'${id}'`).join(", ");
+      await table.delete(`id IN (${inClause})`);
+    }
+    console.log(`[Ingestion] Cleaned ${viewIds.length} orphan LanceDB vectors for ${workIds.length} failed works`);
+  } catch (err) {
+    // Best-effort — startup orphan cleanup will catch anything we miss
+    console.warn(`[Ingestion] LanceDB orphan cleanup failed: ${(err as Error).message}`);
+  }
+}
+
 function shouldEmbed(viewType: string): boolean {
   return (
     viewType === "lexical_text" ||

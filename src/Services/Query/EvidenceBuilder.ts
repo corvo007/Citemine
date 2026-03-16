@@ -64,7 +64,7 @@ export function persistAndStreamEvidence(
   const mediaInfo = loadMediaInfo(topK);
 
   const insertContexts = sqlite.transaction(() => {
-    for (const candidate of topK) {
+    for (const [rank, candidate] of topK.entries()) {
       const doc = docMeta.get(candidate.workId);
       const score = Math.round(effectiveScore(candidate) * 10000);
 
@@ -75,6 +75,8 @@ export function persistAndStreamEvidence(
           summary: summarize(candidate.content),
           score,
           sourceText: candidate.content,
+          objectType: candidate.objectType,
+          rank,
           docTitle: doc?.title ?? null,
           docAuthors: doc?.authors ?? null,
           docYear: doc?.year ?? null,
@@ -115,6 +117,8 @@ export function persistAndStreamEvidence(
           summary: summarize(fb.abstract),
           score: 0,
           sourceText: fb.abstract,
+          objectType: "text",
+          rank: topK.length + i,
           docTitle: fb.title,
           docAuthors: fb.authors.length > 0 ? JSON.stringify(fb.authors) : null,
           docYear: fb.year,
@@ -147,7 +151,7 @@ export function persistAndStreamEvidence(
       docYear: doc?.year ?? null,
       fullTextAvailable: true,
       media: mi.map((m) => ({
-        type: m.type,
+        mediaType: m.type,
         filePath: m.filePath,
         tableMarkdown: m.tableMarkdown,
         description: m.description,

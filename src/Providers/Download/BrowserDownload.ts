@@ -66,7 +66,7 @@ export async function downloadWithBrowser(url: string, savePath: string, timeout
     // Case 2: Download triggered by page
     const raceResult = await Promise.race([
       downloadDone.then(() => "download" as const),
-      sleep(5000).then(() => "timeout" as const),
+      sleep(timeoutMs).then(() => "timeout" as const),
     ]);
 
     if (raceResult === "download" && downloadBuffer !== null) {

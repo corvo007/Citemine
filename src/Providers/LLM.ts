@@ -5,21 +5,33 @@ import { withRetry } from "@/Lib/Retry";
 import type { LlmProvider, EmbeddingConfig, RerankerConfig } from "@/Types/Settings";
 import { z } from "zod";
 
+/** Build headers with optional Bearer auth for embedding/reranker API calls */
+function authHeaders(apiKey: string | undefined): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (apiKey != null && apiKey.length > 0) h["Authorization"] = `Bearer ${apiKey}`;
+  return h;
+}
+
 /**
  * Batch-embed texts using messages format (same vector space as visual embeddings).
  * Sends concurrent requests — GPU batches them internally.
  */
-export async function embedTexts(texts: string[], config: EmbeddingConfig): Promise<number[][]> {
+export async function embedTexts(texts: string[], config: EmbeddingConfig, signal?: AbortSignal): Promise<number[][]> {
   const CONCURRENT = 16; // GPU handles internal batching via continuous batching
   const results: number[][] = new Array(texts.length);
 
   for (let i = 0; i < texts.length; i += CONCURRENT) {
     const batch = texts.slice(i, i + CONCURRENT);
     const promises = batch.map(async (text, j) => {
+      // Compose caller signal with per-request timeout
+      const fetchSignal =
+        signal != null
+          ? AbortSignal.any([signal, AbortSignal.timeout(config.timeoutMs)])
+          : AbortSignal.timeout(config.timeoutMs);
       const response = await fetch(`${config.baseUrl}/embeddings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(config.timeoutMs),
+        headers: authHeaders(config.apiKey),
+        signal: fetchSignal,
         body: JSON.stringify({
           model: config.model,
           messages: [{ role: "user", content: [{ type: "text", text }] }],
@@ -69,7 +81,7 @@ export async function embedVisual(text: string, imagePath: string, config: Embed
       // vLLM Qwen3-VL-Embedding accepts chat-format messages in the embeddings endpoint
       const response = await fetch(`${config.baseUrl}/embeddings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(config.apiKey),
         signal: AbortSignal.timeout(config.timeoutMs),
         body: JSON.stringify({
           model: config.model,
@@ -90,7 +102,9 @@ export async function embedVisual(text: string, imagePath: string, config: Embed
         const errText = await response.text();
         if (response.status === 400 || response.status === 422) {
           console.warn(`[Embed] Visual embedding not supported, falling back to text: ${errText.slice(0, 100)}`);
-          return (await embedTexts([text.length > 0 ? text : `[Figure] ${imagePath}`], config))[0]!;
+          const fallbackVec = await embedTexts([text.length > 0 ? text : `[Figure] ${imagePath}`], config);
+          if (fallbackVec[0] == null) throw new Error("Fallback text embedding returned empty result");
+          return fallbackVec[0];
         }
         throw new Error(`Visual embedding error: ${response.status} ${errText}`);
       }
@@ -125,7 +139,7 @@ export async function rerankCandidates(query: string, documents: string[], confi
     async () => {
       const response = await fetch(`${config.baseUrl}/score`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(config.apiKey),
         signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
           model: config.model,
@@ -151,9 +165,14 @@ export async function rerankCandidates(query: string, documents: string[], confi
 // --- Non-streaming Chat (collects full response) ---
 
 /** Non-streaming chat completion — collects streamed chunks into a single string */
-export async function chatComplete(systemPrompt: string, userMessage: string, config: LlmProvider): Promise<string> {
+export async function chatComplete(
+  systemPrompt: string,
+  userMessage: string,
+  config: LlmProvider,
+  signal?: AbortSignal,
+): Promise<string> {
   const chunks: string[] = [];
-  for await (const chunk of streamChat(systemPrompt, userMessage, config)) {
+  for await (const chunk of streamChat(systemPrompt, userMessage, config, signal)) {
     chunks.push(chunk);
   }
   return chunks.join("");
@@ -169,16 +188,17 @@ export async function* streamChat(
   systemPrompt: string,
   userMessage: string,
   config: LlmProvider,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
   switch (config.provider) {
     case "anthropic":
-      yield* streamAnthropic(systemPrompt, userMessage, config);
+      yield* streamAnthropic(systemPrompt, userMessage, config, signal);
       break;
     case "gemini":
-      yield* streamGemini(systemPrompt, userMessage, config);
+      yield* streamGemini(systemPrompt, userMessage, config, signal);
       break;
     default:
-      yield* streamOpenAI(systemPrompt, userMessage, config);
+      yield* streamOpenAI(systemPrompt, userMessage, config, signal);
       break;
   }
 }
@@ -187,21 +207,26 @@ async function* streamOpenAI(
   systemPrompt: string,
   userMessage: string,
   config: LlmProvider,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
   const client = new OpenAI({ baseURL: config.baseUrl, apiKey: config.apiKey });
 
-  const stream = await client.chat.completions.create({
-    model: config.model,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage },
-    ],
-    max_tokens: config.maxTokens,
-    temperature: config.temperature,
-    stream: true,
-  });
+  const stream = await client.chat.completions.create(
+    {
+      model: config.model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+      stream: true,
+    },
+    { signal },
+  );
 
   for await (const chunk of stream) {
+    if (signal != null && signal.aborted) return;
     const delta = chunk.choices[0]?.delta?.content;
     if (delta !== undefined && delta !== null) {
       yield delta;
@@ -213,18 +238,23 @@ async function* streamAnthropic(
   systemPrompt: string,
   userMessage: string,
   config: LlmProvider,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
   const client = new Anthropic({ apiKey: config.apiKey, baseURL: config.baseUrl });
 
-  const stream = client.messages.stream({
-    model: config.model,
-    system: systemPrompt,
-    messages: [{ role: "user", content: userMessage }],
-    max_tokens: config.maxTokens,
-    temperature: config.temperature,
-  });
+  const stream = client.messages.stream(
+    {
+      model: config.model,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userMessage }],
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+    },
+    { signal },
+  );
 
   for await (const event of stream) {
+    if (signal != null && signal.aborted) return;
     if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
       yield event.delta.text;
     }
@@ -235,6 +265,7 @@ async function* streamGemini(
   systemPrompt: string,
   userMessage: string,
   config: LlmProvider,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
   const ai = new GoogleGenAI({ apiKey: config.apiKey });
 
@@ -249,6 +280,7 @@ async function* streamGemini(
   });
 
   for await (const chunk of response) {
+    if (signal != null && signal.aborted) return;
     if (chunk.text !== undefined && chunk.text.length > 0) {
       yield chunk.text;
     }

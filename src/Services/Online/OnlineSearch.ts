@@ -8,6 +8,7 @@ import {
   ingestPaperCore,
   batchEmbedChunk,
   cleanupFailedWork,
+  cleanupLanceDbForWorks,
   type PendingEmbedding,
 } from "@/Services/Ingestion/Ingestion";
 import { getSettings } from "@/Services/Settings";
@@ -16,9 +17,14 @@ import { works } from "@/DB/Schema";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
-import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
+import type {
+  PdfSourceProviderConfig,
+  DownloadProviderConfig,
+  OnlineSearchConfig,
+  LlmProvider,
+} from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync, unlinkSync } from "node:fs";
 import { eq, and } from "drizzle-orm";
 
 const METADATA_FALLBACK_MIN = 5;
@@ -35,9 +41,13 @@ export async function onlineSearch(
   _filters: QueryFilters | undefined,
   write: SseWriter,
   libraryId: string,
+  signal?: AbortSignal,
+  onlineConfig?: OnlineSearchConfig,
+  classifierConfig?: LlmProvider,
 ): Promise<OnlineSearchResult> {
   const settings = getSettings();
-  const { onlineSearch: config } = settings;
+  const config = onlineConfig ?? settings.onlineSearch;
+  const classifier = classifierConfig ?? settings.llm.classifier;
   const TARGET_INGESTED = config.targetIngested;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -50,10 +60,16 @@ export async function onlineSearch(
   const ingested: string[] = [];
   const downloadSem = new Semaphore(config.initialConcurrency);
 
+  // Atomic ingestion quota: decremented synchronously at commit point.
+  // Early checks (ingested.length >= TARGET) are best-effort to skip unnecessary work,
+  // but the quota gate ensures we never exceed targetIngested even under 50-concurrency pMap.
+  let ingestQuota = TARGET_INGESTED;
+
   // Paper queue: search results stream in, download pipeline reads out
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
 
   // ① Stream search results into queue
+  if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
   write("status", { step: "online_search", detail: "Searching academic databases" });
   const pushPromises: Promise<boolean>[] = [];
   const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers, providerName) => {
@@ -71,10 +87,10 @@ export async function onlineSearch(
 
   // S2 recommendations on early papers
   const s2Seeds = earlyPapers
-    .filter((p) => p.s2Id != null)
+    .filter((p): p is typeof p & { s2Id: string } => p.s2Id != null)
     .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
     .slice(0, 5)
-    .map((p) => p.s2Id!);
+    .map((p) => p.s2Id);
   if (s2Seeds.length > 0) {
     try {
       const { getS2Recommendations } = await import("@/Providers/Search/SemanticScholar");
@@ -92,10 +108,9 @@ export async function onlineSearch(
   }
 
   // LLM filter on early batch
+  if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
   const ranked =
-    earlyPapers.length > 0
-      ? await llmFilterPapers(earlyPapers, plan, settings.llm.classifier, config.llmSelectCount)
-      : [];
+    earlyPapers.length > 0 ? await llmFilterPapers(earlyPapers, plan, classifier, config.llmSelectCount) : [];
   write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} filtered + late arrivals streaming` });
 
   // ③ Wait for all search to complete, then drain late arrivals
@@ -145,6 +160,7 @@ export async function onlineSearch(
     allCandidates,
     async (paper: NormalizedPaper) => {
       if (ingested.length >= TARGET_INGESTED) return;
+      if (signal != null && signal.aborted) return;
 
       // DOI dedup against DB (within current library)
       if (paper.doi != null) {
@@ -156,8 +172,17 @@ export async function onlineSearch(
         if (existing != null) return;
       }
 
-      // Resolve URL (no semaphore)
-      const pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl);
+      // Resolve URL (no semaphore) — isolate provider exceptions per paper
+      let pdfUrl: string | null;
+      try {
+        pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl);
+      } catch (err) {
+        console.warn(
+          `[Download] PDF source resolve failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
+        );
+        collectFallback(metadataFallbacks, paper, plan);
+        return;
+      }
       if (pdfUrl == null || pdfUrl.length === 0) {
         collectFallback(metadataFallbacks, paper, plan);
         return;
@@ -221,8 +246,18 @@ export async function onlineSearch(
 
         if (result.isDuplicate) {
           duplicateIds.add(workId);
+          try {
+            unlinkSync(savePath);
+          } catch {
+            /* file may not exist */
+          }
           return;
         }
+
+        // Atomic quota gate: synchronous decrement ensures no over-ingestion.
+        // Earlier length checks are best-effort; this is the true commit point.
+        if (ingestQuota <= 0) return;
+        ingestQuota--;
 
         // Push embeddings to shared queue (backpressure)
         await embedQueue.pushBatch(result.pendingEmbeddings);
@@ -241,15 +276,34 @@ export async function onlineSearch(
 
   clearInterval(stallDetector);
   embedQueue.close();
-  await embedDone;
+
+  let embedFailed = false;
+  try {
+    await embedDone;
+  } catch (err) {
+    embedFailed = true;
+    console.error(`[OnlineSearch] Embed flusher failed: ${(err as Error).message}`);
+  }
 
   // Cleanup failed downloads (skip duplicates — their files belong to the original work)
   const ingestedSet = new Set(ingested);
-  for (const { workId, path } of downloadedFiles) {
-    if (!ingestedSet.has(workId) && !duplicateIds.has(workId)) {
-      cleanupFailedWork(workId, path);
-    }
+  const failedWorkIds: string[] = [];
+  for (const { workId } of downloadedFiles) {
+    const shouldClean = embedFailed ? !duplicateIds.has(workId) : !ingestedSet.has(workId) && !duplicateIds.has(workId);
+    if (shouldClean) failedWorkIds.push(workId);
   }
+
+  // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
+  if (embedFailed && failedWorkIds.length > 0) {
+    await cleanupLanceDbForWorks(failedWorkIds);
+  }
+
+  const failedSet = new Set(failedWorkIds);
+  for (const { workId, path } of downloadedFiles) {
+    if (failedSet.has(workId)) cleanupFailedWork(workId, path);
+  }
+
+  if (embedFailed) ingested.length = 0;
 
   write("status", { step: "downloading", detail: `Ingested ${ingested.length}/${TARGET_INGESTED} papers` });
 

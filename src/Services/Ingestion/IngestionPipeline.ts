@@ -1,5 +1,10 @@
 import pMap from "p-map";
-import { batchEmbedChunk, cleanupFailedWork, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
+import {
+  batchEmbedChunk,
+  cleanupFailedWork,
+  cleanupLanceDbForWorks,
+  type PendingEmbedding,
+} from "@/Services/Ingestion/Ingestion";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
@@ -88,6 +93,7 @@ export async function runIngestionPipeline(
             paper: { ...dummyNormalizedPaper, ...item.input.metadata },
             workId: item.input.workId,
             filePath: item.input.pdfPath,
+            sourceMode: item.input.sourceMode,
           },
           ctx,
         );
@@ -113,14 +119,36 @@ export async function runIngestionPipeline(
 
   clearInterval(stallDetector);
   embedQueue.close();
-  await embedDone;
+
+  let embedFailed = false;
+  try {
+    await embedDone;
+  } catch (err) {
+    embedFailed = true;
+    console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
+    for (const r of results) {
+      if (r.status === "ingested") r.status = "failed";
+    }
+  }
 
   // Cleanup failed (skip duplicates — their files may belong to the original work)
   const succeeded = new Set(results.filter((r) => r.status === "ingested").map((r) => r.workId));
   const duplicates = new Set(results.filter((r) => r.status === "duplicate").map((r) => r.workId));
+  const failedWorkIds: string[] = [];
+  for (const { workId } of downloadedFiles) {
+    if (!succeeded.has(workId) && !duplicates.has(workId)) failedWorkIds.push(workId);
+  }
+
+  // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
+  if (embedFailed && failedWorkIds.length > 0) {
+    await cleanupLanceDbForWorks(failedWorkIds);
+  }
+
   for (const { workId, path } of downloadedFiles) {
     if (!succeeded.has(workId) && !duplicates.has(workId)) cleanupFailedWork(workId, path);
   }
+
+  if (embedFailed) throw new Error("Embedding pipeline failed — cleaned up ingested items");
 
   return results;
 }

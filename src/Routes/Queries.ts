@@ -2,13 +2,13 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import { db } from "@/DB/Client";
-import { queries, contexts } from "@/DB/Schema";
+import { queries, contexts, media } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { createSseResponse } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
 import { queryBodySchema } from "@/Types/Query";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, asc } from "drizzle-orm";
 
 const timingsSchema = z.record(z.string(), z.number());
 const jsonArraySchema = z.array(z.unknown());
@@ -53,8 +53,15 @@ queriesRoute.post(
     const queryId = `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const customPrompt = typeof body.customPrompt === "string" ? body.customPrompt.trim() : undefined;
 
+    // Snapshot libraryId and persist query row BEFORE entering the SSE stream.
+    // This closes the race window with switchLibrary: once the row exists with
+    // status "queued", switchLibrary's transaction will see it and block the switch.
+    const libraryId = getCurrentLibraryId();
+    db.insert(queries)
+      .values({ id: queryId, question, searchMode: body.searchMode, libraryId, status: "queued" })
+      .run();
+
     return createSseResponse(c, async (write, signal) => {
-      const libraryId = getCurrentLibraryId();
       await executeQuery(queryId, question, body.searchMode, body.filters, customPrompt, write, libraryId, signal);
     });
   },
@@ -83,7 +90,16 @@ queriesRoute.get(
       return c.json({ error: "Query not found" }, 404);
     }
 
-    const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).all();
+    const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
+
+    // Load media entries for all contexts in this query
+    const mediaRows = db.select().from(media).where(eq(media.queryId, queryId)).all();
+    const mediaByCtx = new Map<string, typeof mediaRows>();
+    for (const m of mediaRows) {
+      const arr = mediaByCtx.get(m.contextId) ?? [];
+      arr.push(m);
+      mediaByCtx.set(m.contextId, arr);
+    }
 
     return c.json({
       ...row,
@@ -93,6 +109,12 @@ queriesRoute.get(
       contexts: ctxRows.map((ctx) => ({
         ...ctx,
         docAuthors: safeParseAuthors(ctx.docAuthors),
+        media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
+          mediaType: m.mediaType,
+          filePath: m.filePath,
+          tableMarkdown: m.tableMarkdown,
+          description: m.description,
+        })),
       })),
     });
   },

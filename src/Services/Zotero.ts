@@ -190,12 +190,14 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
 
   // Update metadata for existing works
   let updated = 0;
+  let updateFailed = 0;
   for (const env of toUpdate) {
     try {
       updateWorkMetadata(env, libId);
       updated++;
     } catch (err) {
       // Intentional batch-continuation: log + count, don't re-throw (other items should still sync)
+      updateFailed++;
       console.warn(`[Zotero Sync] Failed to update ${env.key}: ${(err as Error).message}`);
     }
   }
@@ -215,10 +217,12 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   }
 
   // Only advance sync cursor if no failures (retry failed items next sync)
-  if (failed === 0) {
+  if (failed === 0 && updateFailed === 0) {
     setSyncVersion(libId, newVersion);
   } else {
-    console.warn(`[Zotero Sync] ${failed} failures — cursor NOT advanced (will retry next sync)`);
+    console.warn(
+      `[Zotero Sync] ${failed + updateFailed} failures (${failed} import, ${updateFailed} update) — cursor NOT advanced`,
+    );
   }
 
   const total = academic.length;
@@ -283,11 +287,14 @@ async function importNewItems(
   const results = await runIngestionPipeline(pipelineItems, { libraryId });
 
   // Write back zoteroItemKey for successfully ingested and duplicate works
-  for (const r of results) {
+  // Use index-based access: pipelineItems[i].input.workId is the temp ID in zoteroKeyMap,
+  // while r.workId is the canonical ID (same for ingested, different for duplicates)
+  for (const [i, r] of results.entries()) {
     if (r.status !== "ingested" && r.status !== "duplicate") continue;
-    const zKey = zoteroKeyMap.get(r.workId);
+    const inputWorkId = pipelineItems[i]?.input.workId;
+    if (inputWorkId == null) continue;
+    const zKey = zoteroKeyMap.get(inputWorkId);
     if (zKey == null) continue;
-    // For duplicates, r.workId is the canonical workId (fixed by activeHashes Map)
     db.update(works)
       .set({ zoteroItemKey: zKey })
       .where(and(eq(works.id, r.workId), isNull(works.zoteroItemKey)))

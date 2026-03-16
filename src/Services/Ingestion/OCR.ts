@@ -105,11 +105,20 @@ async function fallbackWithSupplement(
       // Check if we need multimodal supplement
       const hasMultimodal = regions.some((r) => r.type === "table" || r.type === "image" || r.type === "chart");
       if (!hasMultimodal && i < active.length - 1) {
-        // Try next provider in background for multimodal content
+        // Await supplement with timeout — must complete before regions are consumed by projection
         const remaining = active.slice(i + 1);
-        supplementMultimodal(regions, remaining, pdfPath).catch((err) => {
-          console.warn(`[OCR] Background multimodal supplement failed: ${(err as Error).message}`);
-        });
+        const SUPPLEMENT_TIMEOUT_MS = 30_000;
+        try {
+          await Promise.race([
+            supplementMultimodal(regions, remaining, pdfPath),
+            sleep(SUPPLEMENT_TIMEOUT_MS).then(() => {
+              console.warn(`[OCR] Multimodal supplement timed out after ${SUPPLEMENT_TIMEOUT_MS}ms`);
+              onDegradation?.("OCR: multimodal supplement timed out, proceeding with text-only");
+            }),
+          ]);
+        } catch (err) {
+          console.warn(`[OCR] Multimodal supplement failed: ${(err as Error).message}`);
+        }
       }
 
       return regions;

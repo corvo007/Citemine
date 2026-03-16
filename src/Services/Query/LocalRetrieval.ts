@@ -9,6 +9,7 @@ import { withRetry } from "@/Lib/Retry";
 import { embedTexts } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
+import type { EmbeddingConfig, RetrievalConfig } from "@/Types/Settings";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
@@ -18,15 +19,18 @@ export async function localRetrieval(
   filters?: QueryFilters,
   onDegradation?: (msg: string) => void,
   libraryId?: string,
+  retrievalConfig?: RetrievalConfig,
+  embeddingConfig?: EmbeddingConfig,
+  signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
-  const { retrieval } = getSettings();
+  const retrieval = retrievalConfig ?? getSettings().retrieval;
   const limit = retrieval.maxCandidates;
   const resolvedLibId = libraryId ?? getCurrentLibraryId();
 
   // Parallel FTS + ANN. ANN failure degrades to FTS-only (not fatal).
   const [ftsResults, annResults] = await Promise.allSettled([
     Promise.resolve(ftsSearch(plan.keyphrases, limit, resolvedLibId)),
-    annSearch([plan.originalQuestion, ...plan.rewrites], limit, resolvedLibId),
+    annSearch([plan.originalQuestion, ...plan.rewrites], limit, resolvedLibId, embeddingConfig, signal),
   ]);
 
   const ftsList = ftsResults.status === "fulfilled" ? ftsResults.value : [];
@@ -140,7 +144,13 @@ const annResultRowSchema = z.object({
 });
 const annResultArraySchema = z.array(annResultRowSchema.passthrough());
 
-async function annSearch(queryTexts: string[], limit: number, libraryId: string): Promise<CandidateEvidence[]> {
+async function annSearch(
+  queryTexts: string[],
+  limit: number,
+  libraryId: string,
+  embeddingConfig?: EmbeddingConfig,
+  signal?: AbortSignal,
+): Promise<CandidateEvidence[]> {
   const lanceDb = await getLanceDb();
   const tableNames = await lanceDb.tableNames();
   if (!tableNames.includes("embeddings")) return [];
@@ -151,7 +161,10 @@ async function annSearch(queryTexts: string[], limit: number, libraryId: string)
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
 
-  const vectors = await withRetry(() => embedTexts(trimmed, getSettings().embedding), { label: "batch embedding" });
+  const vectors = await withRetry(() => embedTexts(trimmed, embeddingConfig ?? getSettings().embedding, signal), {
+    label: "batch embedding",
+    signal,
+  });
   const allResults: CandidateEvidence[] = [];
 
   for (const vector of vectors) {
