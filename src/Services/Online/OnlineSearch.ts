@@ -80,6 +80,12 @@ export async function onlineSearch(
     for (const p of novel) pushPromises.push(paperQueue.push(p));
   });
 
+  /** Close queue and settle all pending pushes (prevents deadlock on abort/early exit) */
+  const closeQueue = async (): Promise<void> => {
+    paperQueue.close();
+    await Promise.allSettled(pushPromises);
+  };
+
   // ② After short wait, run LLM filter on accumulated papers, then feed them into pipeline first
   await sleep(Math.min(LLM_FILTER_DELAY_MS, 3000));
 
@@ -110,15 +116,18 @@ export async function onlineSearch(
   }
 
   // LLM filter on early batch
-  if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
+  if (signal != null && signal.aborted) {
+    await closeQueue();
+    return { ingested: [], metadataFallbacks: [] };
+  }
   const ranked =
     earlyPapers.length > 0 ? await llmFilterPapers(earlyPapers, plan, classifier, config.llmSelectCount) : [];
   write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} filtered + late arrivals streaming` });
 
   // ③ Wait for all search to complete, then drain late arrivals
   await searchStream.done;
-  await Promise.allSettled(pushPromises); // ensure all queued pushes resolve before closing
-  paperQueue.close();
+  // Close queue FIRST to unblock any push() waiting for space, then settle
+  await closeQueue();
   write("status", {
     step: "online_search",
     detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers`,
@@ -195,6 +204,7 @@ export async function onlineSearch(
       const savePath = `${onlineDir}/${workId}.pdf`;
       try {
         await downloadSem.acquire();
+        if (signal != null && signal.aborted) return;
         if (ingested.length >= TARGET_INGESTED) return;
         write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "downloading" } });
         const downloaded = await tryDownloadPdf(
@@ -221,6 +231,7 @@ export async function onlineSearch(
       // OCR + SQLite (ocrSem — always released via finally)
       try {
         await ocrSem.acquire();
+        if (signal != null && signal.aborted) return;
         if (ingested.length >= TARGET_INGESTED) return;
         write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "ocr" } });
 
