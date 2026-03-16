@@ -11,6 +11,7 @@ import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import type { StepContext } from "@/Lib/BaseStep";
 import type { IngestionInput } from "@/Types/Retrieval";
+import type { EmbeddingConfig } from "@/Types/Settings";
 
 const EMBED_FLUSH_SIZE = 64;
 const STALL_CHECK_MS = 5_000;
@@ -60,7 +61,7 @@ export async function runIngestionPipeline(
 
   const ocrSem = new Semaphore(concurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue);
+  const embedDone = runEmbedFlusher(embedQueue, settings.embedding);
 
   let lastProgressTime = Date.now();
   const downloadedFiles: { workId: string; path: string }[] = [];
@@ -157,13 +158,13 @@ export async function runIngestionPipeline(
 
 // ─── Embed flusher ───
 
-async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<void> {
+async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>, embeddingConfig: EmbeddingConfig): Promise<void> {
   let total = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
     if (batch.length === 0) continue;
     try {
-      await batchEmbedChunk(batch);
+      await batchEmbedChunk(batch, embeddingConfig);
     } catch (err) {
       console.error(`[Pipeline] Embed flusher error, closing queue: ${(err as Error).message}`);
       queue.close();
