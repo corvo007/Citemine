@@ -52,9 +52,14 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
 
   const llm = llmPlanSchema.parse(raw);
 
-  const rewrites = llm.rewrites?.filter((s) => s.length > 0) ?? [question];
-  const keyphrases = llm.keyphrases?.filter((s) => s.length > 0) ?? [question];
-  const keywords = llm.keywords?.filter((s) => s.length > 0) ?? [];
+  // Cap and dedup to prevent LLM outputting excessive items that linearly amplify ANN/FTS cost
+  const MAX_REWRITES = 5;
+  const MAX_KEYPHRASES = 8;
+  const MAX_KEYWORDS = 15;
+
+  const rewrites = dedupStrings(llm.rewrites?.filter((s) => s.length > 0) ?? [question]).slice(0, MAX_REWRITES);
+  const keyphrases = dedupStrings(llm.keyphrases?.filter((s) => s.length > 0) ?? [question]).slice(0, MAX_KEYPHRASES);
+  const keywords = dedupStrings(llm.keywords?.filter((s) => s.length > 0) ?? []).slice(0, MAX_KEYWORDS);
   const cleanedQuestion =
     llm.cleanedQuestion !== undefined && llm.cleanedQuestion.length > 0 ? llm.cleanedQuestion : question;
 
@@ -65,6 +70,16 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const suggestedFilters = filterResult.success ? emptyToUndefined(filterResult.data) : undefined;
 
   return { originalQuestion: question, cleanedQuestion, rewrites, keyphrases, keywords, suggestedFilters };
+}
+
+function dedupStrings(arr: string[]): string[] {
+  const seen = new Set<string>();
+  return arr.filter((s) => {
+    const norm = s.toLowerCase().trim();
+    if (seen.has(norm)) return false;
+    seen.add(norm);
+    return true;
+  });
 }
 
 /** Return undefined if all fields are undefined (i.e. the object carries no actual filter values) */
