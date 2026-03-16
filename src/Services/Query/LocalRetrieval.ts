@@ -43,7 +43,7 @@ export async function localRetrieval(
           return [];
         })();
 
-  const fused = rrfFuse([ftsList, annList], retrieval.rrfK);
+  const fused = rrfFuse([ftsList, annList], retrieval.rrfK, [retrieval.ftsWeight, retrieval.annWeight]);
   await fillContent(fused);
   const withContent = fused.filter((c) => c.content.length > 0);
 

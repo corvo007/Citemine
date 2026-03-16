@@ -143,7 +143,9 @@ export async function rerankCandidates(
   return withRetry(
     async () => {
       const fetchSignal =
-        signal != null ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
+        signal != null
+          ? AbortSignal.any([signal, AbortSignal.timeout(config.timeoutMs)])
+          : AbortSignal.timeout(config.timeoutMs);
       const response = await fetch(`${config.baseUrl}/score`, {
         method: "POST",
         headers: authHeaders(config.apiKey),
@@ -274,7 +276,10 @@ async function* streamGemini(
   config: LlmProvider,
   signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
-  const ai = new GoogleGenAI({ apiKey: config.apiKey });
+  const ai = new GoogleGenAI({
+    apiKey: config.apiKey,
+    httpOptions: { baseUrl: config.baseUrl },
+  });
 
   const response = await ai.models.generateContentStream({
     model: config.model,

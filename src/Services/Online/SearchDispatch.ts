@@ -6,11 +6,12 @@ import { searchPubMed } from "@/Providers/Search/PubMed";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchCore } from "@/Providers/Search/Core";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
+import { getSettings } from "@/Services/Settings";
 import type { EuropePmcResult } from "@/Providers/Search/PubMed";
 import type { ArxivEntry } from "@/Providers/Search/ArXiv";
 import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
 import { buildEuropePmcQuery, buildArxivQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import type { SearchProviderConfig, JournalQualityConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
@@ -85,6 +86,7 @@ export async function searchAcademicDatabases(
   overFetchMultiplier: number,
   filters: QueryFilters | undefined,
   onDegradation?: (msg: string) => void,
+  journalQualityConfig?: JournalQualityConfig,
 ): Promise<NormalizedPaper[]> {
   const fetchLimit = Math.ceil(maxResults * overFetchMultiplier);
   const allPapers: NormalizedPaper[] = [];
@@ -124,7 +126,10 @@ export async function searchAcademicDatabases(
   // Enrich with journal quality data
   const journalNames = unique.map((p) => p.journal).filter((j): j is string => j != null);
   if (journalNames.length > 0) {
-    const qualityMap = await batchLookupJournalQuality(journalNames);
+    const qualityMap = await batchLookupJournalQuality(
+      journalNames,
+      journalQualityConfig ?? getSettings().journalQuality,
+    );
     for (const paper of unique) {
       if (paper.journal != null) {
         paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());

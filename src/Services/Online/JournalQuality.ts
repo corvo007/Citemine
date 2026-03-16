@@ -2,8 +2,8 @@ import { db } from "@/DB/Client";
 import { journalQualityCache } from "@/DB/Schema";
 import { lookupEasyScholar, type EasyScholarRank } from "@/Providers/Metadata/EasyScholar";
 import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Metadata/OpenAlexSource";
-import { getSettings } from "@/Services/Settings";
 import type { JournalQuality } from "@/Types/Retrieval";
+import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { eq, and, gt } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -15,12 +15,15 @@ const EASYSCHOLAR_DELAY_MS = 550; // ~2 req/sec max
  * Cache-first, then easyScholar (if configured) with OpenAlex fallback.
  * Returns a Map keyed by journal name (lowercase).
  */
-export async function batchLookupJournalQuality(journalNames: string[]): Promise<Map<string, JournalQuality>> {
+export async function batchLookupJournalQuality(
+  journalNames: string[],
+  config: JournalQualityConfig,
+): Promise<Map<string, JournalQuality>> {
   const unique = [...new Set(journalNames.map((n) => n.toLowerCase().trim()).filter((n) => n.length > 0))];
   if (unique.length === 0) return new Map();
 
   const result = new Map<string, JournalQuality>();
-  const ttlDays = getSettings().journalQuality.cacheTtlDays;
+  const ttlDays = config.cacheTtlDays;
   const uncached: string[] = [];
 
   // 1. Check cache
@@ -36,19 +39,19 @@ export async function batchLookupJournalQuality(journalNames: string[]): Promise
   if (uncached.length === 0) return result;
 
   // 2. Resolve uncached via APIs
-  const esConfig = getSettings().journalQuality.easyScholar;
+  const esConfig = config.easyScholar;
   const useEasyScholar = esConfig !== undefined && esConfig.enabled;
 
   if (useEasyScholar) {
     // Serial: easyScholar has rate limit (~2 req/sec), fallback to OpenAlex per-journal
     for (const name of uncached) {
-      result.set(name, await resolveJournalSerial(name, esConfig.secretKey));
+      result.set(name, await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds));
     }
   } else {
     // Parallel: OpenAlex-only has no strict rate limit
     const entries = await Promise.all(
       uncached.map(async (name) => {
-        const quality = await resolveOpenAlexOnly(name);
+        const quality = await resolveOpenAlexOnly(name, config.tierThresholds);
         return [name, quality] as const;
       }),
     );
@@ -118,8 +121,10 @@ function writeCache(journalName: string, quality: JournalQuality, rawData: unkno
 // --- Tier computation ---
 
 /** easyScholar → JournalQuality with precise data */
-function fromEasyScholar(rank: EasyScholarRank): JournalQuality {
-  const { tierThresholds } = getSettings().journalQuality;
+function fromEasyScholar(
+  rank: EasyScholarRank,
+  tierThresholds: JournalQualityConfig["tierThresholds"],
+): JournalQuality {
   const impactFactor = rank.sciif !== undefined ? parseFloat(rank.sciif) : null;
   const sciQuartile = rank.sci ?? rank.ssci ?? null;
   const sciUpZone = rank.sciUp ?? null;
@@ -144,8 +149,10 @@ function fromEasyScholar(rank: EasyScholarRank): JournalQuality {
 }
 
 /** OpenAlex → JournalQuality with coarse tiers only */
-function fromOpenAlex(stats: OpenAlexSourceStats): JournalQuality {
-  const { tierThresholds } = getSettings().journalQuality;
+function fromOpenAlex(
+  stats: OpenAlexSourceStats,
+  tierThresholds: JournalQualityConfig["tierThresholds"],
+): JournalQuality {
   const citedness = stats.twoYrMeanCitedness;
 
   let tier: number;
@@ -185,11 +192,15 @@ const DEFAULT_QUALITY: JournalQuality = {
 };
 
 /** Serial resolve: easyScholar first (rate-limited), then OpenAlex fallback */
-async function resolveJournalSerial(name: string, secretKey: string): Promise<JournalQuality> {
+async function resolveJournalSerial(
+  name: string,
+  secretKey: string,
+  tierThresholds: JournalQualityConfig["tierThresholds"],
+): Promise<JournalQuality> {
   try {
     const rank = await lookupEasyScholar(name, secretKey);
     if (rank !== null) {
-      const quality = fromEasyScholar(rank);
+      const quality = fromEasyScholar(rank, tierThresholds);
       writeCache(name, quality, rank);
       await delay(EASYSCHOLAR_DELAY_MS);
       return quality;
@@ -199,15 +210,18 @@ async function resolveJournalSerial(name: string, secretKey: string): Promise<Jo
     console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);
   }
 
-  return resolveOpenAlexOnly(name);
+  return resolveOpenAlexOnly(name, tierThresholds);
 }
 
 /** OpenAlex-only resolve (no rate limit concern) */
-async function resolveOpenAlexOnly(name: string): Promise<JournalQuality> {
+async function resolveOpenAlexOnly(
+  name: string,
+  tierThresholds: JournalQualityConfig["tierThresholds"],
+): Promise<JournalQuality> {
   try {
     const stats = await lookupOpenAlexSource(name);
     if (stats !== null) {
-      const quality = fromOpenAlex(stats);
+      const quality = fromOpenAlex(stats, tierThresholds);
       writeCache(name, quality, stats);
       return quality;
     }

@@ -8,6 +8,7 @@ import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import type { IngestionInput, EmbeddingRecord, PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
+import type { EmbeddingConfig } from "@/Types/Settings";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 import { eq, and, inArray } from "drizzle-orm";
@@ -172,9 +173,13 @@ export async function ingestPaperCore(
 /**
  * Embed a batch of candidates and write to LanceDB.
  * Handles candidates from multiple papers (mixed workIds).
+ * Accepts optional embeddingConfig to use a consistent snapshot across the pipeline.
  */
-export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<void> {
-  const { embedding } = getSettings();
+export async function batchEmbedChunk(
+  embeddings: PendingEmbedding[],
+  embeddingConfig?: EmbeddingConfig,
+): Promise<void> {
+  const embedding = embeddingConfig ?? getSettings().embedding;
   const maxChars = embedding.maxInputChars;
 
   // Separate visual embeddings from text embeddings

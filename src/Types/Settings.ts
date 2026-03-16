@@ -346,6 +346,7 @@ export type ProviderBody = z.infer<typeof providerBodySchema>;
 /** POST /api/settings/globals body */
 export const globalsBodySchema = z.object({
   retrieval: retrievalConfigSchema,
+  reranker: z.object({ topN: z.number().int().positive() }),
   journalQuality: journalQualityConfigSchema,
   ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
 });

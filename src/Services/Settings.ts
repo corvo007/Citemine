@@ -100,7 +100,12 @@ import type { GlobalsBody } from "@/Types/Settings";
 
 export function getGlobals(): GlobalsBody {
   const s = getSettings();
-  return { retrieval: s.retrieval, journalQuality: s.journalQuality, ocr: { ocrMode: s.ocr.ocrMode } };
+  return {
+    retrieval: s.retrieval,
+    reranker: { topN: s.reranker.topN },
+    journalQuality: s.journalQuality,
+    ocr: { ocrMode: s.ocr.ocrMode },
+  };
 }
 
 export function saveGlobals(body: GlobalsBody): GlobalsBody {
@@ -109,6 +114,7 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
     runtimeSettingsSchema.parse({
       ...current,
       retrieval: body.retrieval,
+      reranker: { ...current.reranker, topN: body.reranker.topN },
       journalQuality: body.journalQuality,
       ocr: { ...current.ocr, ocrMode: body.ocr.ocrMode },
     }),
@@ -116,6 +122,7 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
   );
   return {
     retrieval: updated.retrieval,
+    reranker: { topN: updated.reranker.topN },
     journalQuality: updated.journalQuality,
     ocr: { ocrMode: updated.ocr.ocrMode },
   };

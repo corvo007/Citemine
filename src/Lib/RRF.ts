@@ -1,16 +1,18 @@
 import type { CandidateEvidence } from "@/Types/Query";
 
 /**
- * Reciprocal Rank Fusion: score = Σ 1/(K + rank)
+ * Weighted Reciprocal Rank Fusion: score = Σ weight_i / (K + rank)
  * Merges multiple ranked lists, deduping by viewId with score accumulation.
+ * When no weights are provided, all lists are weighted equally (weight=1).
  */
-export function rrfFuse(candidateLists: CandidateEvidence[][], k: number): CandidateEvidence[] {
+export function rrfFuse(candidateLists: CandidateEvidence[][], k: number, weights?: number[]): CandidateEvidence[] {
   const scoreMap = new Map<string, { candidate: CandidateEvidence; score: number }>();
 
-  for (const list of candidateLists) {
+  for (const [listIdx, list] of candidateLists.entries()) {
+    const w = weights != null && weights[listIdx] != null ? weights[listIdx] : 1;
     for (const candidate of list) {
       const key = candidate.viewId;
-      const rrfIncrement = 1 / (k + candidate.rank);
+      const rrfIncrement = w / (k + candidate.rank);
 
       const existing = scoreMap.get(key);
       if (existing !== undefined) {

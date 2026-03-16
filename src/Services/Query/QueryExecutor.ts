@@ -131,15 +131,21 @@ export async function executeQuery(
         annSearch(plan.rewrites, limit, libraryId, settings.embedding, signal),
       ]);
 
+      const { ftsWeight, annWeight } = retrievalConfig;
       const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
-      if (expandedFtsResult.status === "fulfilled") lists.push(expandedFtsResult.value);
+      const weights: number[] = [ftsWeight, annWeight];
+      if (expandedFtsResult.status === "fulfilled") {
+        lists.push(expandedFtsResult.value);
+        weights.push(ftsWeight);
+      }
       if (expandedAnnResult.status === "fulfilled") {
         lists.push(expandedAnnResult.value);
+        weights.push(annWeight);
       } else {
         console.warn(`[Retrieval] Expanded ANN failed: ${expandedAnnResult.reason}`);
       }
 
-      const fused = rrfFuse(lists, retrievalConfig.rrfK);
+      const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
       await fillContent(fused);
       const withContent = fused.filter((c) => c.content.length > 0);
       localCandidates =
@@ -164,6 +170,7 @@ export async function executeQuery(
         signal,
         settings.onlineSearch,
         settings.llm.classifier,
+        settings.embedding,
       );
       metadataFallbacks = onlineResult.metadataFallbacks;
       timings["online_search"] = Date.now() - tOnline;

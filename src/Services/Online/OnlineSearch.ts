@@ -22,6 +22,7 @@ import type {
   DownloadProviderConfig,
   OnlineSearchConfig,
   LlmProvider,
+  EmbeddingConfig,
 } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
 import { mkdirSync, existsSync, unlinkSync } from "node:fs";
@@ -44,10 +45,11 @@ export async function onlineSearch(
   signal?: AbortSignal,
   onlineConfig?: OnlineSearchConfig,
   classifierConfig?: LlmProvider,
+  embeddingConfig?: EmbeddingConfig,
 ): Promise<OnlineSearchResult> {
-  const settings = getSettings();
-  const config = onlineConfig ?? settings.onlineSearch;
-  const classifier = classifierConfig ?? settings.llm.classifier;
+  const config = onlineConfig ?? getSettings().onlineSearch;
+  const classifier = classifierConfig ?? getSettings().llm.classifier;
+  const embeddingCfg = embeddingConfig ?? getSettings().embedding;
   const TARGET_INGESTED = config.targetIngested;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -138,7 +140,7 @@ export async function onlineSearch(
   // ④ Download + Ingest with shared concurrency control
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue);
+  const embedDone = runEmbedFlusher(embedQueue, embeddingCfg);
   const duplicateIds = new Set<string>();
 
   // Stall detector — expands OCR semaphore when all workers are blocked
@@ -332,13 +334,13 @@ function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<s
 
 // ─── Embed flusher (event-driven, shared across all papers) ───
 
-async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<void> {
+async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>, embeddingConfig: EmbeddingConfig): Promise<void> {
   let total = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
     if (batch.length === 0) continue;
     try {
-      await batchEmbedChunk(batch);
+      await batchEmbedChunk(batch, embeddingConfig);
     } catch (err) {
       console.error(`[Pipeline] Embed flusher error, closing queue: ${(err as Error).message}`);
       queue.close();
