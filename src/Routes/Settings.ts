@@ -11,10 +11,8 @@ import {
   applyPreset,
   savePreset,
   deletePreset,
-  redactSecrets,
   NotFoundError,
 } from "@/Services/Settings";
-import { redactProviderSecrets } from "@/Lib/ProviderConfig";
 import { providerBodySchema, globalsBodySchema, presetActionSchema } from "@/Types/Settings";
 
 export const settingsRoute = new Hono();
@@ -25,10 +23,10 @@ settingsRoute.get(
   "/",
   describeRoute({
     tags: ["Settings"],
-    summary: "获取完整设置（敏感字段已脱敏）",
+    summary: "获取完整设置",
     responses: { 200: { description: "完整 RuntimeSettings 对象" } },
   }),
-  (c) => c.json(redactSecrets(getSettings())),
+  (c) => c.json(getSettings()),
 );
 
 // ─── Providers ───
@@ -42,7 +40,7 @@ settingsRoute.get(
       200: { description: "LLM 连接、模型、embedding、reranker、OCR、搜索、PDF 源配置" },
     },
   }),
-  (c) => c.json(redactProviderSecrets(getProviders())),
+  (c) => c.json(getProviders()),
 );
 
 settingsRoute.post(
@@ -51,11 +49,11 @@ settingsRoute.post(
     tags: ["Settings"],
     summary: "保存 Provider 配置（完整覆盖）",
     responses: {
-      200: { description: "保存成功，返回脱敏后的配置" },
+      200: { description: "保存成功，返回配置" },
     },
   }),
   zValidator("json", providerBodySchema),
-  (c) => c.json(redactProviderSecrets(saveProviders(c.req.valid("json")))),
+  (c) => c.json(saveProviders(c.req.valid("json"))),
 );
 
 // ─── Globals ───
@@ -100,7 +98,7 @@ settingsRoute.post(
       case "get":
         return c.json(getPreset(body.name));
       case "apply":
-        return c.json(redactSecrets(applyPreset(body.data)));
+        return c.json(applyPreset(body.data));
       case "save":
         savePreset(body.name, body.data);
         return c.json({ saved: body.name });
