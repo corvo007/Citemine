@@ -1,8 +1,8 @@
 import { z } from "zod";
-import OpenAI from "openai";
 import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
+import { chatComplete } from "@/Providers/LLM";
 import { PLANNER_SYSTEM_PROMPT } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
@@ -28,28 +28,9 @@ export async function planQuery(
   return withRetry(
     async () => {
       const planner = plannerConfig ?? getSettings().llm.planner;
-      const client = new OpenAI({ baseURL: planner.baseUrl, apiKey: planner.apiKey });
 
-      const response = await client.chat.completions.create(
-        {
-          model: planner.model,
-          messages: [
-            {
-              role: "system",
-              content: PLANNER_SYSTEM_PROMPT,
-            },
-            { role: "user", content: question },
-          ],
-          response_format: { type: "json_object" },
-          temperature: planner.temperature,
-        },
-        { signal },
-      );
-
-      const content = response.choices[0]?.message?.content;
-      if (content === undefined || content === null) {
-        throw new Error("LLM returned empty response for query planning");
-      }
+      // Use chatComplete — dispatches to OpenAI/Anthropic/Gemini based on provider
+      const content = await chatComplete(PLANNER_SYSTEM_PROMPT, question, planner, signal);
 
       let parsed: unknown;
       try {

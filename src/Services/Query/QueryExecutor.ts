@@ -43,41 +43,42 @@ export async function executeQuery(
   const startedAt = Date.now();
   const timings: Record<string, number> = {};
 
-  // Snapshot settings once — entire pipeline sees the same config
-  const settings = getSettings();
-
-  // Preflight: fail fast if required providers are missing/disabled
-  preflightCheck(settings, searchMode);
-
+  // progress is initialized outside try so the catch can always update it
   const progress: QueryProgress = {
     queryId,
     status: "searching",
-    step: "planning",
+    step: "init",
     startedAt,
     timings,
   };
   progressMap.set(queryId, progress);
 
-  // Persist query record (status=searching) — row already exists with status "queued" from route
-  db.update(queries).set({ status: "searching" }).where(eq(queries.id, queryId)).run();
-
-  if (filters !== undefined) {
-    db.insert(queryFilters)
-      .values({
-        queryId,
-        minYear: filters.minYear,
-        maxYear: filters.maxYear,
-        minCitationCount: filters.minCitationCount,
-        minSourceQuality: filters.minSourceQuality,
-        minImpactFactor: filters.minImpactFactor,
-        maxSciQuartile: filters.maxSciQuartile,
-        excludeWarned: filters.excludeWarned === true ? 1 : 0,
-        excludeRetracted: filters.excludeRetracted === true ? 1 : 0,
-      })
-      .run();
-  }
-
   try {
+    // Snapshot settings once — entire pipeline sees the same config
+    const settings = getSettings();
+
+    // Preflight: fail fast if required providers are missing/disabled
+    preflightCheck(settings, searchMode);
+
+    // Persist query record (status=searching) — row already exists with status "queued" from route
+    db.update(queries).set({ status: "searching" }).where(eq(queries.id, queryId)).run();
+
+    if (filters !== undefined) {
+      db.insert(queryFilters)
+        .values({
+          queryId,
+          minYear: filters.minYear,
+          maxYear: filters.maxYear,
+          minCitationCount: filters.minCitationCount,
+          minSourceQuality: filters.minSourceQuality,
+          minImpactFactor: filters.minImpactFactor,
+          maxSciQuartile: filters.maxSciQuartile,
+          excludeWarned: filters.excludeWarned === true ? 1 : 0,
+          excludeRetracted: filters.excludeRetracted === true ? 1 : 0,
+        })
+        .run();
+    }
+
     // ① Planning + Early Retrieval (overlapped)
     // Start FTS+ANN with original question immediately while LLM generates rewrites
     if (signal != null && signal.aborted) throw new AbortError();
@@ -95,6 +96,8 @@ export async function executeQuery(
     let earlyFts: CandidateEvidence[] = [];
     if (searchMode !== "online") {
       earlyAnnPromise = annSearch([question], limit, libraryId, settings.embedding, signal).catch((err) => {
+        // Re-throw abort errors — don't mask cancellation as degradation
+        if (signal != null && signal.aborted) throw err;
         console.warn(`[Retrieval] Early ANN failed: ${(err as Error).message}`);
         notifyDegradation(`Early ANN search failed, using FTS-only results`);
         return [] as CandidateEvidence[];
@@ -122,6 +125,7 @@ export async function executeQuery(
       const t1 = Date.now();
 
       const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
+      if (signal != null && signal.aborted) throw new AbortError();
       const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
         Promise.resolve(ftsSearch(plan.keyphrases, limit, libraryId)),
         annSearch(plan.rewrites, limit, libraryId, settings.embedding, signal),

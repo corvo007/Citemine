@@ -283,6 +283,7 @@ async function* streamGemini(
       systemInstruction: systemPrompt,
       maxOutputTokens: config.maxTokens,
       temperature: config.temperature,
+      abortSignal: signal,
     },
   });
 

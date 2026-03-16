@@ -197,7 +197,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       () =>
         embedTexts(
           slice.map((e) => e.text),
-          getSettings().embedding,
+          embedding,
         ),
       { label: `embed batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}` },
     );
