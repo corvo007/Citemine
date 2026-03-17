@@ -1,0 +1,23 @@
+/**
+ * Wiley TDM API: send DOI + token → get 302 redirect to signed CDN URL.
+ * The CDN URL is a direct PDF download link (no auth needed).
+ */
+export async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: number): Promise<string | null> {
+  if (token.length === 0) return null;
+
+  const encodedDoi = encodeURIComponent(doi);
+  const url = `https://api.wiley.com/onlinelibrary/tdm/v1/articles/${encodedDoi}`;
+
+  const response = await fetch(url, {
+    headers: { "Wiley-TDM-Client-Token": token },
+    redirect: "manual",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (response.status === 302) {
+    const location = response.headers.get("location");
+    if (location != null && location.length > 0) return location;
+  }
+
+  return null;
+}

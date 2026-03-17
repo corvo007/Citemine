@@ -1,6 +1,5 @@
 import type { PdfSourceProviderConfig } from "@/Types/Settings";
-import { getScihubPdfUrl } from "@/Providers/PdfSource/SciHub";
-import { getPdfUrl as getUnpaywallPdfUrl } from "@/Providers/PdfSource/Unpaywall";
+import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 
 /**
  * Resolve a paper to a downloadable PDF URL.
@@ -69,39 +68,7 @@ export async function resolvePdfUrl(
 }
 
 async function callPdfSourceProvider(config: PdfSourceProviderConfig, doi: string): Promise<string | null> {
-  switch (config.provider) {
-    case "scihub":
-      return getScihubPdfUrl(doi, config.mirror);
-    case "unpaywall":
-      return getUnpaywallPdfUrl(doi, config.email);
-    case "wiley_tdm":
-      // Wiley TDM returns signed CDN URL — skip HEAD validation (signature may be single-use)
-      return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
-  }
-}
-
-/**
- * Wiley TDM API: send DOI + token → get 302 redirect to signed CDN URL.
- * The CDN URL is a direct PDF download link (no auth needed).
- */
-async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: number): Promise<string | null> {
-  if (token.length === 0) return null;
-
-  const encodedDoi = encodeURIComponent(doi);
-  const url = `https://api.wiley.com/onlinelibrary/tdm/v1/articles/${encodedDoi}`;
-
-  const response = await fetch(url, {
-    headers: { "Wiley-TDM-Client-Token": token },
-    redirect: "manual",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-
-  if (response.status === 302) {
-    const location = response.headers.get("location");
-    if (location != null && location.length > 0) return location;
-  }
-
-  return null;
+  return getPdfSourceProvider(config.provider)(config, doi);
 }
 
 /** Providers returning signed/temporary URLs — HEAD would consume the one-time signature */

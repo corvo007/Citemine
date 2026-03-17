@@ -9,7 +9,12 @@
  * `registerAllProviders()` statically imports every provider and registers it.
  */
 
-import type { SearchProviderConfig, OcrProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
+import type {
+  SearchProviderConfig,
+  OcrProviderConfig,
+  DownloadProviderConfig,
+  PdfSourceProviderConfig,
+} from "@/Types/Settings";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/Providers/FullText/types";
@@ -36,6 +41,9 @@ import { parsePdfWithPaddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { parsePdfWithMineru } from "@/Providers/OCR/Mineru";
 import { extractFromHtml } from "@/Providers/FullText/HtmlExtractor";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
+import { getScihubPdfUrl } from "@/Providers/PdfSource/SciHub";
+import { getPdfUrl as getUnpaywallPdfUrl } from "@/Providers/PdfSource/Unpaywall";
+import { getWileyTdmPdfUrl } from "@/Providers/PdfSource/WileyTdm";
 
 // ── Factory types ──
 
@@ -54,11 +62,14 @@ export type HtmlExtractorFactory = (input: HtmlExtractionInput) => Promise<FullT
 
 export type ApiExtractorFactory = (input: ApiExtractionInput) => Promise<FullTextResult>;
 
+export type PdfSourceProviderFactory = (config: PdfSourceProviderConfig, doi: string) => Promise<string | null>;
+
 // ── Registries ──
 
 const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderFactory>();
 const downloadRegistry = new Map<DownloadProviderConfig["provider"], DownloadProviderFactory>();
 const ocrRegistry = new Map<OcrProviderConfig["provider"], OcrProviderFactory>();
+const pdfSourceRegistry = new Map<PdfSourceProviderConfig["provider"], PdfSourceProviderFactory>();
 
 let htmlExtractor: HtmlExtractorFactory | null = null;
 let apiExtractor: ApiExtractorFactory | null = null;
@@ -75,6 +86,10 @@ export function registerDownload(name: DownloadProviderConfig["provider"], facto
 
 export function registerOcr(name: OcrProviderConfig["provider"], factory: OcrProviderFactory): void {
   ocrRegistry.set(name, factory);
+}
+
+export function registerPdfSource(name: PdfSourceProviderConfig["provider"], factory: PdfSourceProviderFactory): void {
+  pdfSourceRegistry.set(name, factory);
 }
 
 export function registerHtmlExtractor(factory: HtmlExtractorFactory): void {
@@ -105,6 +120,12 @@ export function getOcrProvider(name: OcrProviderConfig["provider"]): OcrProvider
   return factory;
 }
 
+export function getPdfSourceProvider(name: PdfSourceProviderConfig["provider"]): PdfSourceProviderFactory {
+  const factory = pdfSourceRegistry.get(name);
+  if (factory == null) throw new Error(`[ProviderRegistry] PdfSource provider not registered: ${name}`);
+  return factory;
+}
+
 export function getHtmlExtractor(): HtmlExtractorFactory {
   if (htmlExtractor == null) throw new Error("[ProviderRegistry] HTML extractor not registered");
   return htmlExtractor;
@@ -126,6 +147,7 @@ export function registerAllProviders(): void {
   registerDownloadProviders();
   registerOcrProviders();
   registerFullTextExtractors();
+  registerPdfSourceProviders();
 }
 
 // ── Search providers ──
@@ -266,6 +288,25 @@ function registerOcrProviders(): void {
 function registerFullTextExtractors(): void {
   registerHtmlExtractor(extractFromHtml);
   registerApiExtractor(extractFromApi);
+}
+
+// ── PDF source providers ──
+
+function registerPdfSourceProviders(): void {
+  registerPdfSource("scihub", (config, doi) => {
+    if (config.provider !== "scihub") throw new Error("Config mismatch");
+    return getScihubPdfUrl(doi, config.mirror);
+  });
+
+  registerPdfSource("unpaywall", (config, doi) => {
+    if (config.provider !== "unpaywall") throw new Error("Config mismatch");
+    return getUnpaywallPdfUrl(doi, config.email);
+  });
+
+  registerPdfSource("wiley_tdm", (config, doi) => {
+    if (config.provider !== "wiley_tdm") throw new Error("Config mismatch");
+    return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
+  });
 }
 
 // ── Helpers ──
