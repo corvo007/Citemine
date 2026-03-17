@@ -3,107 +3,281 @@ import { settings, presets, works, retrievalViews, evidenceObjects, libraries } 
 import { loadAndMergePreset } from "@/Lib/PresetLoader";
 import { runtimeSettingsSchema } from "@/Types/Settings";
 import { initActiveLibrary } from "@/Services/Library";
-import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { eq, count } from "drizzle-orm";
 
 const DEFAULT_PRESET = "balanced";
 
+/**
+ * Initialize database: create tables, seed settings, ensure cross-store consistency.
+ * No migration logic — internal dev phase, delete DB to rebuild.
+ */
 export async function initializeDatabase(): Promise<void> {
-  // 0. Libraries table + multi-library migration (idempotent)
-  migrateMultiLibrary();
+  // 1. Create all tables from Drizzle schema (idempotent via IF NOT EXISTS)
+  createTables();
 
-  // 0b. Zotero item key column (idempotent)
-  migrateZoteroItemKey();
+  // 2. FTS5 virtual table + sync triggers
+  createFts5();
 
-  // 0c. Zotero sync version column on libraries (idempotent)
-  migrateZoteroSyncVersion();
+  // 3. Seed default library
+  seedDefaultLibrary();
 
-  // 0d. Settings version column for optimistic locking (idempotent)
-  migrateSettingsVersion();
+  // 4. Seed settings from preset (if empty)
+  seedSettings();
 
-  // 0e. Embedding status column on works (idempotent)
-  migrateEmbeddingStatus();
+  // 5. Seed presets from files (if empty)
+  seedPresets();
 
-  // 0f. Active library column (replaces currentLibrary in settings payload)
-  migrateActiveLibrary();
+  // 6. Cross-store consistency (SQLite ↔ LanceDB)
+  await ensureCrossStoreConsistency();
 
-  // 0g. Title fingerprint column for cross-source dedup (idempotent)
-  if (!columnExists("works", "title_fingerprint")) {
-    sqlite.exec("ALTER TABLE works ADD COLUMN title_fingerprint TEXT");
-    sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
-    console.log("[DB] Added title_fingerprint to works");
-  }
+  // 7. Recover stale pending works from crashed sessions
+  recoverStalePendingWorks();
 
-  // 0g. contexts table: object_type + rank columns
-  migrateContextObjectType();
-  migrateContextRank();
+  console.log("[DB] SQLite + LanceDB initialized");
 
-  // 1. FTS5 virtual table (content-sync mode)
+  // 8. Set active library (must run after tables exist)
+  initActiveLibrary();
+}
+
+// ─── Table creation ───
+
+function createTables(): void {
   sqlite.exec(`
-    CREATE VIRTUAL TABLE IF NOT EXISTS retrieval_views_fts USING fts5(
-      content,
-      tokenize='unicode61',
-      content='retrieval_views',
-      content_rowid='rowid'
-    );
+    CREATE TABLE IF NOT EXISTS libraries (
+      id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      description TEXT,
+      is_active INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      last_accessed_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
+  );
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS works (
+      id TEXT PRIMARY KEY,
+      file_location TEXT NOT NULL,
+      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id),
+      title TEXT,
+      doi TEXT,
+      authors TEXT,
+      year INTEGER,
+      journal TEXT,
+      citation_count INTEGER,
+      source_quality INTEGER,
+      is_retracted INTEGER DEFAULT 0,
+      pdf_url TEXT,
+      content_hash TEXT,
+      title_fingerprint TEXT,
+      source_mode TEXT NOT NULL,
+      embedding_status TEXT NOT NULL DEFAULT 'ready',
+      zotero_item_key TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi_library ON works(doi, library_id)");
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash_library ON works(content_hash, library_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_year ON works(year)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_citations ON works(citation_count)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_library ON works(library_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(zotero_item_key)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS evidence_objects (
+      id TEXT PRIMARY KEY,
+      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+      object_type TEXT NOT NULL,
+      page_num INTEGER,
+      caption TEXT,
+      semantic_summary TEXT,
+      raw_payload TEXT
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work ON evidence_objects(work_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_type ON evidence_objects(object_type)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work_page ON evidence_objects(work_id, page_num)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS retrieval_views (
+      id TEXT PRIMARY KEY,
+      work_id TEXT NOT NULL,
+      object_id TEXT NOT NULL REFERENCES evidence_objects(id) ON DELETE CASCADE,
+      object_type TEXT,
+      view_type TEXT NOT NULL,
+      page_num INTEGER,
+      content TEXT NOT NULL,
+      metadata TEXT
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_object ON retrieval_views(object_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work ON retrieval_views(work_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_type ON retrieval_views(view_type)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS queries (
+      id TEXT PRIMARY KEY,
+      question TEXT NOT NULL,
+      search_mode TEXT NOT NULL,
+      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id),
+      status TEXT NOT NULL DEFAULT 'queued',
+      answer TEXT,
+      raw_answer TEXT,
+      "references" TEXT,
+      cost REAL,
+      duration REAL,
+      timings TEXT,
+      candidate_trace TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      completed_at TEXT,
+      error_message TEXT
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_status ON queries(status)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_created ON queries(created_at)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_library ON queries(library_id)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS query_filters (
+      query_id TEXT PRIMARY KEY REFERENCES queries(id) ON DELETE CASCADE,
+      min_year INTEGER,
+      max_year INTEGER,
+      min_citation_count INTEGER,
+      min_source_quality INTEGER,
+      min_impact_factor REAL,
+      max_sci_quartile TEXT,
+      exclude_warned INTEGER DEFAULT 0,
+      exclude_retracted INTEGER DEFAULT 0
+    )
   `);
 
-  // 2. FTS5 sync triggers
   sqlite.exec(`
-    CREATE TRIGGER IF NOT EXISTS rv_fts_insert AFTER INSERT ON retrieval_views BEGIN
-      INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
-    END;
-  `);
-  sqlite.exec(`
-    CREATE TRIGGER IF NOT EXISTS rv_fts_delete AFTER DELETE ON retrieval_views BEGIN
-      INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content)
-        VALUES ('delete', old.rowid, old.content);
-    END;
-  `);
-  sqlite.exec(`
-    CREATE TRIGGER IF NOT EXISTS rv_fts_update AFTER UPDATE ON retrieval_views BEGIN
-      INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content)
-        VALUES ('delete', old.rowid, old.content);
-      INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
-    END;
+    CREATE TABLE IF NOT EXISTS contexts (
+      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      source_text TEXT,
+      doc_title TEXT,
+      doc_authors TEXT,
+      doc_year INTEGER,
+      doc_journal TEXT,
+      doc_doi TEXT,
+      doc_citation TEXT,
+      doc_source_quality INTEGER,
+      doc_citation_count INTEGER,
+      doc_is_retracted INTEGER,
+      full_text_available INTEGER NOT NULL DEFAULT 1,
+      object_type TEXT,
+      rank INTEGER,
+      PRIMARY KEY (query_id, id)
+    )
   `);
 
-  // 2b. Presets table (Drizzle doesn't auto-create for existing DBs)
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS media (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      query_id TEXT NOT NULL,
+      context_id TEXT NOT NULL,
+      media_index INTEGER NOT NULL,
+      media_type TEXT NOT NULL,
+      file_path TEXT,
+      table_markdown TEXT,
+      description TEXT,
+      page_num INTEGER
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_media_query ON media(query_id, context_id)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS journal_quality_cache (
+      journal_name TEXT PRIMARY KEY,
+      quality_tier INTEGER NOT NULL,
+      impact_factor REAL,
+      sci_quartile TEXT,
+      sci_up_zone TEXT,
+      is_warned INTEGER DEFAULT 0,
+      source TEXT NOT NULL,
+      raw_data TEXT,
+      fetched_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_jqc_tier ON journal_quality_cache(quality_tier)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS settings (
+      id INTEGER PRIMARY KEY DEFAULT 1,
+      payload TEXT NOT NULL DEFAULT '{}',
+      version INTEGER NOT NULL DEFAULT 0,
+      reindex_required INTEGER DEFAULT 0,
+      updated_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS presets (
       name TEXT PRIMARY KEY,
       payload TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
-    );
+    )
   `);
+}
 
-  // 3. Default settings (if settings table is empty)
+// ─── FTS5 ───
+
+function createFts5(): void {
+  sqlite.exec(`
+    CREATE VIRTUAL TABLE IF NOT EXISTS retrieval_views_fts USING fts5(
+      content, tokenize='unicode61', content='retrieval_views', content_rowid='rowid'
+    )
+  `);
+  sqlite.exec(`
+    CREATE TRIGGER IF NOT EXISTS rv_fts_insert AFTER INSERT ON retrieval_views BEGIN
+      INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
+    END
+  `);
+  sqlite.exec(`
+    CREATE TRIGGER IF NOT EXISTS rv_fts_delete AFTER DELETE ON retrieval_views BEGIN
+      INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
+    END
+  `);
+  sqlite.exec(`
+    CREATE TRIGGER IF NOT EXISTS rv_fts_update AFTER UPDATE ON retrieval_views BEGIN
+      INSERT INTO retrieval_views_fts(retrieval_views_fts, rowid, content) VALUES ('delete', old.rowid, old.content);
+      INSERT INTO retrieval_views_fts(rowid, content) VALUES (new.rowid, new.content);
+    END
+  `);
+}
+
+// ─── Seeding ───
+
+function seedDefaultLibrary(): void {
+  const existing = db.select().from(libraries).where(eq(libraries.id, "default")).get();
+  if (existing == null) {
+    db.insert(libraries).values({ id: "default", displayName: "Default", isActive: 1 }).run();
+    console.log("[DB] Created default library");
+  }
+}
+
+function seedSettings(): void {
   const existing = db.select().from(settings).where(eq(settings.id, 1)).get();
-  if (existing === undefined) {
+  if (existing == null) {
     const preset = loadAndMergePreset(DEFAULT_PRESET);
     db.insert(settings)
-      .values({
-        id: 1,
-        payload: JSON.stringify(preset),
-        reindexRequired: 0,
-      })
+      .values({ id: 1, payload: JSON.stringify(preset), reindexRequired: 0 })
       .run();
     console.log(`[DB] Seeded settings from preset: ${DEFAULT_PRESET}`);
   } else {
-    // Validate existing payload is parseable — re-seed if corrupted/incompatible
+    // Validate existing payload — re-seed if corrupted
     try {
       runtimeSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
       console.warn(`[DB] Settings payload invalid, re-seeding: ${(err as Error).message}`);
-      // Backup corrupt payload for diagnosis before overwriting
-      const backupPath = `data/settings-backup-${Date.now()}.json`;
-      try {
-        writeFileSync(backupPath, existing.payload, "utf-8");
-        console.warn(`[DB] Corrupt payload backed up to ${backupPath}`);
-      } catch {
-        /* backup is best-effort */
-      }
       const preset = loadAndMergePreset(DEFAULT_PRESET);
       db.update(settings)
         .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
@@ -111,8 +285,9 @@ export async function initializeDatabase(): Promise<void> {
         .run();
     }
   }
+}
 
-  // 3b. Seed presets from files into DB (if presets table is empty)
+function seedPresets(): void {
   const presetCount = db.select({ n: count() }).from(presets).get()?.n ?? 0;
   if (presetCount === 0 && existsSync("presets")) {
     const presetFiles = readdirSync("presets").filter(
@@ -123,33 +298,27 @@ export async function initializeDatabase(): Promise<void> {
       const payload = readFileSync(`presets/${file}`, "utf-8");
       db.insert(presets).values({ name, payload }).run();
     }
-    console.log(`[DB] Seeded ${presetFiles.length} presets`);
+    if (presetFiles.length > 0) console.log(`[DB] Seeded ${presetFiles.length} presets`);
   }
+}
 
-  // 4. Cross-store consistency: if SQLite has no works but LanceDB has embeddings,
-  //    the stores are out of sync (e.g. DB was reset without clearing LanceDB).
+// ─── Cross-store consistency ───
+
+async function ensureCrossStoreConsistency(): Promise<void> {
   const lanceDb = await getLanceDb();
   const worksCount = db.select({ n: count() }).from(works).get()?.n ?? 0;
   const tableNames = await lanceDb.tableNames();
 
+  // If SQLite is empty but LanceDB has data → drop stale embeddings
   if (worksCount === 0 && tableNames.includes("embeddings")) {
     await lanceDb.dropTable("embeddings");
     console.log("[DB] Dropped stale LanceDB embeddings table (SQLite was reset)");
   }
 
-  // 4b. Recover stale "pending" works BEFORE orphan cleanup (so their LanceDB rows get caught)
-  recoverStalePendingWorks();
-
-  // 4c. Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
+  // Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
   if (worksCount > 0 && tableNames.includes("embeddings")) {
     await cleanupOrphanEmbeddings(lanceDb);
-    await migrateLanceDbLibraryId(lanceDb);
   }
-
-  console.log("[DB] SQLite + LanceDB initialized");
-
-  // Must run after all migrations complete (reads is_active from libraries table)
-  initActiveLibrary();
 }
 
 /** Clean up works stuck in "pending" embedding status from a crashed session */
@@ -166,8 +335,6 @@ function recoverStalePendingWorks(): void {
     db.delete(retrievalViews).where(eq(retrievalViews.workId, work.id)).run();
     db.delete(evidenceObjects).where(eq(evidenceObjects.workId, work.id)).run();
     db.delete(works).where(eq(works.id, work.id)).run();
-
-    // Clean up the PDF file on disk
     try {
       if (existsSync(work.fileLocation)) unlinkSync(work.fileLocation);
     } catch {
@@ -175,7 +342,7 @@ function recoverStalePendingWorks(): void {
     }
   }
 
-  console.log(`[DB] Cleaned ${pendingWorks.length} stale pending works (embedding incomplete from last run)`);
+  console.log(`[DB] Cleaned ${pendingWorks.length} stale pending works`);
 }
 
 /** Remove LanceDB embeddings whose viewId no longer exists in SQLite retrieval_views */
@@ -192,10 +359,8 @@ async function cleanupOrphanEmbeddings(lanceDb: Awaited<ReturnType<typeof getLan
   for (const id of lanceIds) {
     if (!sqliteIds.has(id)) orphanIds.push(id);
   }
-
   if (orphanIds.length === 0) return;
 
-  // Delete in batches to avoid overly long filter strings
   const BATCH_SIZE = 500;
   for (let i = 0; i < orphanIds.length; i += BATCH_SIZE) {
     const safe = orphanIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
@@ -207,182 +372,7 @@ async function cleanupOrphanEmbeddings(lanceDb: Awaited<ReturnType<typeof getLan
   console.log(`[DB] Cleaned ${orphanIds.length} orphan embeddings from LanceDB`);
 }
 
-// Allow direct execution: bun run src/db/seed.ts
+// Allow direct execution
 if (import.meta.main) {
   await initializeDatabase();
-}
-
-// ─── Multi-library migration (idempotent) ───
-
-function migrateMultiLibrary(): void {
-  // 1. Create libraries table
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS libraries (
-      id TEXT PRIMARY KEY,
-      display_name TEXT NOT NULL,
-      description TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      last_accessed_at TEXT DEFAULT (datetime('now'))
-    );
-  `);
-
-  // 1b. Add is_active column (must exist before any Drizzle query on libraries)
-  if (!columnExists("libraries", "is_active")) {
-    sqlite.exec("ALTER TABLE libraries ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0");
-    console.log("[DB] Added is_active to libraries");
-  }
-
-  // 2. Insert default library (if not exists)
-  const defaultLib = db.select().from(libraries).where(eq(libraries.id, "default")).get();
-  if (defaultLib == null) {
-    db.insert(libraries).values({ id: "default", displayName: "Default" }).run();
-    console.log("[DB] Created default library");
-  }
-
-  // 3. Add library_id columns (if not exists)
-  if (!columnExists("works", "library_id")) {
-    sqlite.exec(`ALTER TABLE works ADD COLUMN library_id TEXT NOT NULL DEFAULT 'default'`);
-    console.log("[DB] Added library_id to works");
-  }
-  if (!columnExists("queries", "library_id")) {
-    sqlite.exec(`ALTER TABLE queries ADD COLUMN library_id TEXT NOT NULL DEFAULT 'default'`);
-    console.log("[DB] Added library_id to queries");
-  }
-
-  // 4. Create indexes (idempotent via IF NOT EXISTS)
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_works_library ON works(library_id)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_queries_library ON queries(library_id)`);
-
-  // 5. Replace old global unique indexes with compound (doi+library, hash+library)
-  //    SQLite DROP INDEX doesn't support IF EXISTS — use try/catch for idempotency
-  try {
-    sqlite.exec(`DROP INDEX idx_works_doi`);
-  } catch {
-    /* already dropped or never existed */
-  }
-  try {
-    sqlite.exec(`DROP INDEX idx_works_hash`);
-  } catch {
-    /* already dropped or never existed */
-  }
-  sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi_library ON works(doi, library_id)`);
-  sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash_library ON works(content_hash, library_id)`);
-}
-
-function migrateZoteroItemKey(): void {
-  if (!columnExists("works", "zotero_item_key")) {
-    sqlite.exec("ALTER TABLE works ADD COLUMN zotero_item_key TEXT");
-    console.log("[DB] Added zotero_item_key to works");
-  }
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(zotero_item_key)");
-}
-
-function migrateZoteroSyncVersion(): void {
-  if (!columnExists("libraries", "zotero_sync_version")) {
-    sqlite.exec("ALTER TABLE libraries ADD COLUMN zotero_sync_version INTEGER");
-    console.log("[DB] Added zotero_sync_version to libraries");
-  }
-}
-
-function migrateSettingsVersion(): void {
-  if (!columnExists("settings", "version")) {
-    sqlite.exec("ALTER TABLE settings ADD COLUMN version INTEGER NOT NULL DEFAULT 0");
-    console.log("[DB] Added version column to settings");
-  }
-}
-
-function migrateEmbeddingStatus(): void {
-  if (!columnExists("works", "embedding_status")) {
-    // Existing works have embeddings → mark as 'ready'
-    sqlite.exec("ALTER TABLE works ADD COLUMN embedding_status TEXT NOT NULL DEFAULT 'ready'");
-    console.log("[DB] Added embedding_status to works (default='ready')");
-  }
-}
-
-/** Migrate currentLibrary from settings payload → is_active column on libraries */
-function migrateActiveLibrary(): void {
-  // is_active column already added in migrateMultiLibrary step 1b
-
-  // Partial unique index: enforces at most one is_active=1 row at DB level.
-  // SQLite partial indexes use WHERE clause — only rows with is_active=1 enter the index.
-  sqlite.exec(
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
-  );
-
-  // First-time upgrade: read currentLibrary from settings, set is_active=1
-  const anyActive = sqlite.prepare("SELECT 1 FROM libraries WHERE is_active = 1 LIMIT 1").get();
-  if (anyActive == null) {
-    let targetId = "default";
-    const row = db.select({ payload: settings.payload }).from(settings).where(eq(settings.id, 1)).get();
-    if (row != null) {
-      try {
-        const parsed = JSON.parse(row.payload) as { currentLibrary?: string };
-        if (parsed.currentLibrary != null && parsed.currentLibrary.length > 0) {
-          targetId = parsed.currentLibrary;
-        }
-      } catch {
-        // malformed JSON — fall back to 'default'
-      }
-    }
-
-    // Verify target library exists; fall back to 'default' if not
-    const targetExists = sqlite.prepare("SELECT 1 FROM libraries WHERE id = ?").get(targetId);
-    if (targetExists == null) {
-      console.warn(`[DB] Active library "${targetId}" not found, falling back to default`);
-      targetId = "default";
-    }
-
-    sqlite.prepare("UPDATE libraries SET is_active = 1 WHERE id = ?").run(targetId);
-    console.log(`[DB] Set active library: ${targetId}`);
-
-    // Strip currentLibrary from settings payload
-    if (row != null) {
-      try {
-        const parsed = JSON.parse(row.payload) as Record<string, unknown>;
-        delete parsed.currentLibrary;
-        db.update(settings)
-          .set({ payload: JSON.stringify(parsed) })
-          .where(eq(settings.id, 1))
-          .run();
-        console.log("[DB] Removed currentLibrary from settings payload");
-      } catch {
-        // non-critical
-      }
-    }
-  }
-}
-
-function migrateContextObjectType(): void {
-  if (!columnExists("contexts", "object_type")) {
-    sqlite.exec("ALTER TABLE contexts ADD COLUMN object_type TEXT");
-    console.log("[DB] Added object_type to contexts");
-  }
-}
-
-function migrateContextRank(): void {
-  if (!columnExists("contexts", "rank")) {
-    sqlite.exec("ALTER TABLE contexts ADD COLUMN rank INTEGER");
-    console.log("[DB] Added rank to contexts");
-  }
-}
-
-function columnExists(table: string, column: string): boolean {
-  const info = sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
-  return info.some((col) => col.name === column);
-}
-
-/** Backfill libraryId on LanceDB embeddings for existing records */
-async function migrateLanceDbLibraryId(lanceDb: Awaited<ReturnType<typeof getLanceDb>>): Promise<void> {
-  const table = await lanceDb.openTable("embeddings");
-
-  // Check if libraryId field already exists
-  try {
-    await table.query().select(["libraryId"]).limit(1).toArray();
-    return; // Field exists — no migration needed
-  } catch {
-    // Field doesn't exist in schema — add it
-  }
-
-  await table.addColumns([{ name: "libraryId", valueSql: "'default'" }]);
-  console.log("[DB] Added libraryId column to LanceDB embeddings (default='default')");
 }

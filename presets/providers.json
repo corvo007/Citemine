@@ -51,7 +51,7 @@
   },
   "pdfSources": {
     "scihub": { "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
-    "unpaywall": { "email": "", "timeoutMs": 10000 },
+    "unpaywall": { "email": "user@example.com", "timeoutMs": 10000 },
     "wiley_tdm": { "token": "", "timeoutMs": 30000 }
   },
   "fullText": [
