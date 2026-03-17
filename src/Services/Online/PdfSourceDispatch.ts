@@ -75,8 +75,30 @@ async function callPdfSourceProvider(config: PdfSourceProviderConfig, doi: strin
     case "unpaywall":
       return getUnpaywallPdfUrl(doi, config.email);
     case "wiley_tdm":
-      // Wiley TDM returns PDF binary, not a URL — handled by download pipeline
-      // For now, return null to skip (Wiley HTML scraping will be tried via FullText layer)
-      return null;
+      return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
   }
+}
+
+/**
+ * Wiley TDM API: send DOI + token → get 302 redirect to signed CDN URL.
+ * The CDN URL is a direct PDF download link (no auth needed).
+ */
+async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: number): Promise<string | null> {
+  if (token.length === 0) return null;
+
+  const encodedDoi = encodeURIComponent(doi);
+  const url = `https://api.wiley.com/onlinelibrary/tdm/v1/articles/${encodedDoi}`;
+
+  const response = await fetch(url, {
+    headers: { "Wiley-TDM-Client-Token": token },
+    redirect: "manual",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (response.status === 302) {
+    const location = response.headers.get("location");
+    if (location != null && location.length > 0) return location;
+  }
+
+  return null;
 }
