@@ -1,5 +1,6 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
@@ -44,20 +45,7 @@ export async function downloadPdf(
 
 /** Dispatch to the appropriate download provider */
 async function callDownloadProvider(config: DownloadProviderConfig, url: string, savePath: string): Promise<void> {
-  switch (config.provider) {
-    case "fetch": {
-      const { downloadWithFetch } = await import("@/Providers/Download/FetchDownload");
-      return downloadWithFetch(url, savePath, config.timeoutMs);
-    }
-    case "browser": {
-      const { downloadWithBrowser } = await import("@/Providers/Download/BrowserDownload");
-      return downloadWithBrowser(url, savePath, config.timeoutMs);
-    }
-    default: {
-      const _exhaustive: never = config;
-      throw new Error(`Unknown provider: ${String(_exhaustive)}`);
-    }
-  }
+  return getDownloadProvider(config.provider)(url, savePath, config.timeoutMs);
 }
 
 /** Only 404 is truly permanent — the content doesn't exist on any mirror.

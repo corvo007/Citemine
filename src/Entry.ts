@@ -2,11 +2,13 @@ import "dotenv/config";
 import { setupLogging } from "@/Lib/Logger";
 import { serve } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
+import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import app from "@/App";
 
 setupLogging();
 
 await initializeDatabase();
+registerAllProviders();
 
 const PORT = Number(process.env["PORT"] ?? 3000);
 

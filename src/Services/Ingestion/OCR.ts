@@ -1,6 +1,7 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
+import { getOcrProvider } from "@/Lib/ProviderRegistry";
 
 /**
  * Parse a PDF using configured OCR providers.
@@ -83,20 +84,7 @@ async function fallback(
 
 /** Dispatch to the appropriate provider implementation */
 async function callProvider(config: OcrProviderConfig, pdfPath: string): Promise<ContentRegion[]> {
-  switch (config.provider) {
-    case "paddleocr": {
-      const { parsePdfWithPaddleOcr } = await import("@/Providers/OCR/PaddleOCR");
-      return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath);
-    }
-    case "mineru": {
-      const { parsePdfWithMineru } = await import("@/Providers/OCR/Mineru");
-      return parsePdfWithMineru(pdfPath, config.token, config.modelVersion, config.apiUrl);
-    }
-    default: {
-      const _exhaustive: never = config;
-      throw new Error(`Unknown provider: ${String(_exhaustive)}`);
-    }
-  }
+  return getOcrProvider(config.provider)(config, pdfPath);
 }
 
 /** 400 = bad format — won't succeed on any provider */

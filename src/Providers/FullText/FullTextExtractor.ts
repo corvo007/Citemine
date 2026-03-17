@@ -8,6 +8,7 @@ import type { FullTextResult, ExtractedFullText, HtmlStrategy, ApiStrategy } fro
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { getStrategiesForUrl, getStrategiesForDomain } from "./PublisherStrategies";
+import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
 
 /**
  * Try to extract full text from a paper.
@@ -72,8 +73,7 @@ export async function tryExtractFullText(
 }
 
 async function tryExtractFromHtml(url: string, strategy: HtmlStrategy, timeoutMs: number): Promise<FullTextResult> {
-  const { extractFromHtml } = await import("./HtmlExtractor");
-  return extractFromHtml({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs });
+  return getHtmlExtractor()({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs });
 }
 
 /** Rewrite URLs to HTML-friendly versions (e.g., arXiv → ar5iv) */
@@ -90,8 +90,7 @@ async function tryExtractFromApi(
   strategy: ApiStrategy,
   providerConfig: FullTextProviderConfig,
 ): Promise<FullTextResult> {
-  const { extractFromApi } = await import("./ApiExtractor");
-  return extractFromApi({ doi, providerConfig, endpoint: strategy.endpoint, timeoutMs: providerConfig.timeoutMs });
+  return getApiExtractor()({ doi, providerConfig, endpoint: strategy.endpoint, timeoutMs: providerConfig.timeoutMs });
 }
 
 function isValidContent(content: ExtractedFullText): boolean {

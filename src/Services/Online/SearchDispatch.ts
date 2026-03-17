@@ -1,16 +1,7 @@
-import { searchS2Bulk, batchLookupS2 } from "@/Providers/Search/SemanticScholar";
-import { searchCrossRef } from "@/Providers/Search/CrossRef";
-import { searchOpenAlex, invertAbstract } from "@/Providers/Search/OpenAlex";
-import { searchArxiv } from "@/Providers/Search/ArXiv";
-import { searchPubMed } from "@/Providers/Search/PubMed";
-import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
-import { searchCore } from "@/Providers/Search/Core";
+import { batchLookupS2 } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
-import type { EuropePmcResult } from "@/Providers/Search/PubMed";
-import type { ArxivEntry } from "@/Providers/Search/ArXiv";
-import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
-import { buildEuropePmcQuery, buildArxivQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
+import { getSearchProvider } from "@/Lib/ProviderRegistry";
 import type { SearchProviderConfig, JournalQualityConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -166,124 +157,7 @@ async function searchProviderInner(
   plain: string,
   limit: number,
 ): Promise<NormalizedPaper[]> {
-  switch (config.provider) {
-    case "semantic_scholar": {
-      return (await searchS2Bulk(plain, limit, config.apiKey)).map(normalizeS2Paper);
-    }
-    case "semantic_scholar_browser": {
-      const { searchS2Browser } = await import("@/Providers/Search/SemanticScholarBrowser");
-      return (await searchS2Browser(plain, limit, config.timeoutMs)).map(normalizeS2Paper);
-    }
-    case "crossref":
-      return (await searchCrossRef(plain, limit)).map((p) => {
-        const landingPageUrl = `https://doi.org/${p.DOI}`;
-        return {
-          doi: p.DOI,
-          title: p.title?.[0] ?? "Untitled",
-          authors: (p.author ?? []).map((a) => `${a.given ?? ""} ${a.family ?? ""}`.trim()),
-          year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
-          citationCount: p["is-referenced-by-count"],
-          isRetracted: false,
-          pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null,
-          landingPageUrl,
-          publisherDomain: extractDomain(landingPageUrl),
-          journal: p["container-title"]?.[0] ?? null,
-          abstract: p.abstract ?? null,
-        };
-      });
-    case "openalex":
-      return (await searchOpenAlex(plain, limit)).map((p) => {
-        const landingPageUrl = p.doi != null ? `https://doi.org/${p.doi}` : (p.open_access.oa_url ?? null);
-        return {
-          doi: p.doi,
-          title: p.title,
-          authors: p.authorships.map((a) => a.author.display_name),
-          year: p.publication_year,
-          citationCount: p.cited_by_count,
-          isRetracted: p.is_retracted,
-          pdfUrl: p.open_access.oa_url,
-          landingPageUrl,
-          publisherDomain: extractDomain(landingPageUrl),
-          journal: p.primary_location?.source?.display_name ?? null,
-          abstract: invertAbstract(p.abstract_inverted_index),
-        };
-      });
-
-    // --- Dual-search platforms: structured + plain ---
-
-    case "arxiv":
-      return dualSearch(
-        () => searchArxiv(buildArxivQuery(plan), limit),
-        () => searchArxiv(plain, limit),
-        normalizeArxiv,
-      );
-    case "arxiv_browser": {
-      const { searchArxivBrowser } = await import("@/Providers/Search/ArXivBrowser");
-      return dualSearch(
-        () => searchArxivBrowser(buildArxivQuery(plan), limit, config.timeoutMs),
-        () => searchArxivBrowser(plain, limit, config.timeoutMs),
-        normalizeArxiv,
-      );
-    }
-    case "pubmed":
-      return dualSearch(
-        () => searchPubMed(buildEuropePmcQuery(plan), limit),
-        () => searchPubMed(plain, limit),
-        normalizeEuropePmc,
-      );
-    case "biorxiv":
-      return dualSearch(
-        () => searchBioRxiv(buildEuropePmcQuery(plan), limit),
-        () => searchBioRxiv(plain, limit),
-        normalizeEuropePmc,
-      );
-    case "google_scholar": {
-      const { searchGoogleScholar } = await import("@/Providers/Search/GoogleScholar");
-      return dualSearch(
-        () => searchGoogleScholar(buildGoogleScholarQuery(plan), limit, config.timeoutMs),
-        () => searchGoogleScholar(plain, limit, config.timeoutMs),
-        normalizeGoogleScholar,
-      );
-    }
-    case "core":
-      return (await searchCore(plain, limit, config.apiKey)).map((p) => {
-        const doi = p.doi;
-        const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
-        return {
-          doi,
-          title: p.title,
-          authors: p.authors.map((a) => a.name),
-          year: p.yearPublished,
-          citationCount: p.citationCount,
-          isRetracted: false,
-          pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
-          landingPageUrl,
-          publisherDomain: extractDomain(landingPageUrl),
-          journal: p.journals?.[0]?.title ?? null,
-          abstract: p.abstract,
-        };
-      });
-    default: {
-      const _exhaustive: never = config;
-      throw new Error(`Unknown search provider: ${String(_exhaustive)}`);
-    }
-  }
-}
-
-// --- Dual search helper ---
-
-async function dualSearch<T>(
-  structured: () => Promise<T[]>,
-  plain: () => Promise<T[]>,
-  normalize: (item: T) => NormalizedPaper,
-): Promise<NormalizedPaper[]> {
-  const [r1, r2] = await Promise.allSettled([structured(), plain()]);
-  const papers: NormalizedPaper[] = [];
-  if (r1.status === "fulfilled") papers.push(...r1.value.map(normalize));
-  else console.warn(`[Search] Structured query failed: ${r1.reason}`);
-  if (r2.status === "fulfilled") papers.push(...r2.value.map(normalize));
-  else console.warn(`[Search] Plain query failed: ${r2.reason}`);
-  return papers;
+  return getSearchProvider(config.provider)(config, plan, plain, limit);
 }
 
 // --- S2 normalizer (exported for use by recommendations) ---
@@ -306,63 +180,6 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     journal: p.journal?.name ?? null,
     abstract: p.abstract,
     s2Id: p.paperId,
-  };
-}
-
-// --- Normalizers ---
-
-function normalizeArxiv(p: ArxivEntry): NormalizedPaper {
-  const doi = p.doi ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.pdfUrl?.replace("/pdf/", "/abs/") ?? null);
-  return {
-    doi,
-    title: p.title ?? "Untitled",
-    authors: p.authors ?? [],
-    year: parseYear(p.published),
-    citationCount: null,
-    isRetracted: false,
-    pdfUrl: p.pdfUrl ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journalRef ?? null,
-    abstract: p.summary ?? null,
-  };
-}
-
-function normalizeEuropePmc(p: EuropePmcResult): NormalizedPaper {
-  const pdfEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "pdf");
-  const doi = p.doi ?? null;
-  const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
-  return {
-    doi,
-    title: p.title ?? "Untitled",
-    authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
-    year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
-    citationCount: p.citedByCount ?? null,
-    isRetracted: false,
-    pdfUrl: pdfEntry?.url ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journalTitle ?? null,
-    abstract: p.abstractText ?? null,
-  };
-}
-
-function normalizeGoogleScholar(p: GoogleScholarResult): NormalizedPaper {
-  const landingPageUrl = p.url ?? null;
-  return {
-    doi: null,
-    title: p.title ?? "Untitled",
-    authors: p.authors != null ? p.authors.split(/,\s*/).filter(Boolean) : [],
-    year: p.year ?? null,
-    citationCount: p.citationCount ?? null,
-    isRetracted: false,
-    pdfUrl: p.pdfUrl ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journal ?? null,
-    abstract: p.snippet ?? null,
   };
 }
 
@@ -398,20 +215,6 @@ function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
 /** Normalize title for dedup: lowercase, strip punctuation and whitespace */
 function normalizeTitle(title: string): string {
   return title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-/** Parse year from various date formats: "2026-02-28", "28 Feb 2026", "2026", etc. */
-function parseYear(dateStr: string | undefined | null): number | null {
-  if (dateStr == null || dateStr.length === 0) return null;
-  // Try ISO format first: "2026-02-28T..."
-  if (/^\d{4}[-/]/.test(dateStr)) {
-    const y = parseInt(dateStr.substring(0, 4), 10);
-    return y >= 1900 && y <= 2100 ? y : null;
-  }
-  // Try finding a 4-digit year anywhere in the string: "28 Feb 2026"
-  const match = dateStr.match(/\b((?:19|20)\d{2})\b/);
-  if (match?.[1] != null) return parseInt(match[1], 10);
-  return null;
 }
 
 /**
