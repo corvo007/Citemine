@@ -1,4 +1,4 @@
-import type { OcrRegion, ObjectType } from "@/Types/Retrieval";
+import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
@@ -11,7 +11,11 @@ import { basename } from "node:path";
  * Single call to /restructure-pages with base64 PDF → restructured per-page results
  * (infer + cross-page table merge + title leveling in one step).
  */
-export async function parsePdfWithPaddleOcr(serviceUrl: string, token: string, pdfPath: string): Promise<OcrRegion[]> {
+export async function parsePdfWithPaddleOcr(
+  serviceUrl: string,
+  token: string,
+  pdfPath: string,
+): Promise<ContentRegion[]> {
   const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath), {
     label: "OCR restructure",
     attempts: 2,
@@ -68,11 +72,11 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
   }));
 }
 
-// --- Block → OcrRegion Conversion ---
+// --- Block → ContentRegion Conversion ---
 
-async function convertToRegions(pages: PageResult[], pdfPath: string): Promise<OcrRegion[]> {
+async function convertToRegions(pages: PageResult[], pdfPath: string): Promise<ContentRegion[]> {
   const mediaDir = deriveMediaDir(pdfPath);
-  const regions: OcrRegion[] = [];
+  const regions: ContentRegion[] = [];
 
   for (const [pageNum, page] of pages.entries()) {
     const localImages = await saveImages(page.images, mediaDir, pageNum);
@@ -83,14 +87,14 @@ async function convertToRegions(pages: PageResult[], pdfPath: string): Promise<O
   return regions;
 }
 
-/** Convert prunedResult blocks into OcrRegions with caption attachment */
+/** Convert prunedResult blocks into ContentRegions with caption attachment */
 function parseBlocksForPage(
   prunedResult: PagePrunedResult,
   localImages: Map<string, string>,
   pageNum: number,
-): OcrRegion[] {
+): ContentRegion[] {
   const blocks = prunedResult.parsing_res_list;
-  const regions: OcrRegion[] = [];
+  const regions: ContentRegion[] = [];
   let pendingCaption: string | null = null;
 
   for (const block of blocks) {

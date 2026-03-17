@@ -60,14 +60,17 @@ export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
 
 // --- OCR & Ingestion ---
 
-export const ocrRegionSchema = z.object({
+export const contentRegionSchema = z.object({
   type: objectTypeSchema,
   pageNum: z.number(),
   content: z.string(),
   caption: z.string().nullable(),
   imagePath: z.string().nullable(),
 });
-export type OcrRegion = z.infer<typeof ocrRegionSchema>;
+export type ContentRegion = z.infer<typeof contentRegionSchema>;
+
+/** @deprecated Use ContentRegion instead */
+export type OcrRegion = ContentRegion;
 
 export const ingestionInputSchema = z.object({
   workId: z.string(),

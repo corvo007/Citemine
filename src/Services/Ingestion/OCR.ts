@@ -1,4 +1,4 @@
-import type { OcrRegion } from "@/Types/Retrieval";
+import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
 
@@ -10,7 +10,7 @@ import { getSettings } from "@/Services/Settings";
  * Both PaddleOCR and MinerU produce full multimodal output (text + table + image + chart),
  * so no cross-provider merge/supplement is needed.
  */
-export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) => void): Promise<OcrRegion[]> {
+export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) => void): Promise<ContentRegion[]> {
   const { ocr } = getSettings();
   const active = ocr.providers.filter((p) => p.enabled);
 
@@ -29,7 +29,7 @@ async function race(
   active: OcrProviderConfig[],
   pdfPath: string,
   onDegradation?: (msg: string) => void,
-): Promise<OcrRegion[]> {
+): Promise<ContentRegion[]> {
   const promises = active.map(async (config) => {
     const regions = await callProvider(config, pdfPath);
     return { regions, provider: config.provider };
@@ -55,7 +55,7 @@ async function fallback(
   active: OcrProviderConfig[],
   pdfPath: string,
   onDegradation?: (msg: string) => void,
-): Promise<OcrRegion[]> {
+): Promise<ContentRegion[]> {
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
@@ -82,7 +82,7 @@ async function fallback(
 }
 
 /** Dispatch to the appropriate provider implementation */
-async function callProvider(config: OcrProviderConfig, pdfPath: string): Promise<OcrRegion[]> {
+async function callProvider(config: OcrProviderConfig, pdfPath: string): Promise<ContentRegion[]> {
   switch (config.provider) {
     case "paddleocr": {
       const { parsePdfWithPaddleOcr } = await import("@/Providers/OCR/PaddleOCR");

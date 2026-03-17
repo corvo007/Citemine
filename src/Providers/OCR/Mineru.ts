@@ -1,4 +1,4 @@
-import type { OcrRegion, ObjectType } from "@/Types/Retrieval";
+import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import { withRetry } from "@/Lib/Retry";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -77,7 +77,7 @@ export async function parsePdfWithMineru(
   token: string,
   modelVersion: string,
   apiUrl: string = "https://mineru.net/api/v4",
-): Promise<OcrRegion[]> {
+): Promise<ContentRegion[]> {
   // 1. Request upload URL
   const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion);
   const uploadUrl = file_urls[0];
@@ -99,7 +99,7 @@ export async function parsePdfWithMineru(
   const { contentList, imageMap } = await downloadAndExtractContent(result.full_zip_url, pdfPath);
   console.log(`[MinerU] Got ${contentList.length} content entries, ${imageMap.size} images`);
 
-  // 5. Convert to OcrRegion[]
+  // 5. Convert to ContentRegion[]
   return convertToRegions(contentList, imageMap);
 }
 
@@ -286,10 +286,10 @@ function markdownToContentList(md: string): ContentListEntry[] {
   return entries;
 }
 
-// --- OcrRegion Conversion ---
+// --- ContentRegion Conversion ---
 
-function convertToRegions(entries: ContentListEntry[], imageMap: Map<string, string>): OcrRegion[] {
-  const regions: OcrRegion[] = [];
+function convertToRegions(entries: ContentListEntry[], imageMap: Map<string, string>): ContentRegion[] {
+  const regions: ContentRegion[] = [];
   let pendingCaption: string | null = null;
 
   for (const entry of entries) {

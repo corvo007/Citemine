@@ -1,11 +1,11 @@
-import type { OcrRegion, ProjectedObject } from "@/Types/Retrieval";
+import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 
-/** Convert OCR regions into ProjectedObjects with RetrievalViews */
-export function projectRegions(regions: OcrRegion[]): ProjectedObject[] {
+/** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
+export function projectRegions(regions: ContentRegion[]): ProjectedObject[] {
   return regions.map(projectSingleRegion);
 }
 
-function projectSingleRegion(region: OcrRegion): ProjectedObject {
+function projectSingleRegion(region: ContentRegion): ProjectedObject {
   const views = generateViews(region);
   return {
     objectType: region.type,
@@ -20,7 +20,7 @@ function projectSingleRegion(region: OcrRegion): ProjectedObject {
   };
 }
 
-function generateViews(region: OcrRegion): ProjectedObject["views"] {
+function generateViews(region: ContentRegion): ProjectedObject["views"] {
   const views: ProjectedObject["views"] = [];
 
   // Text content → lexical_text (for FTS5)
@@ -64,7 +64,7 @@ function generateViews(region: OcrRegion): ProjectedObject["views"] {
   return views;
 }
 
-function generateTableViews(region: OcrRegion): ProjectedObject["views"] {
+function generateTableViews(region: ContentRegion): ProjectedObject["views"] {
   const views: ProjectedObject["views"] = [];
 
   // Structure summary (plain text, stripped of HTML)
