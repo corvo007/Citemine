@@ -219,6 +219,12 @@ function migrateMultiLibrary(): void {
     );
   `);
 
+  // 1b. Add is_active column (must exist before any Drizzle query on libraries)
+  if (!columnExists("libraries", "is_active")) {
+    sqlite.exec("ALTER TABLE libraries ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0");
+    console.log("[DB] Added is_active to libraries");
+  }
+
   // 2. Insert default library (if not exists)
   const defaultLib = db.select().from(libraries).where(eq(libraries.id, "default")).get();
   if (defaultLib == null) {
@@ -288,10 +294,7 @@ function migrateEmbeddingStatus(): void {
 
 /** Migrate currentLibrary from settings payload → is_active column on libraries */
 function migrateActiveLibrary(): void {
-  if (!columnExists("libraries", "is_active")) {
-    sqlite.exec("ALTER TABLE libraries ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0");
-    console.log("[DB] Added is_active to libraries");
-  }
+  // is_active column already added in migrateMultiLibrary step 1b
 
   // Partial unique index: enforces at most one is_active=1 row at DB level.
   // SQLite partial indexes use WHERE clause — only rows with is_active=1 enter the index.
