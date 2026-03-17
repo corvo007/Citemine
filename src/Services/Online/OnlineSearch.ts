@@ -4,19 +4,11 @@ import { llmFilterPapers, scoreByKeywords } from "@/Services/Online/OnlineFilter
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
-import {
-  ingestPaperCore,
-  ingestFromFullText,
-  computeTitleFingerprint,
-  batchEmbedChunk,
-  cleanupFailedWork,
-  cleanupLanceDbForWorks,
-  type PendingEmbedding,
-} from "@/Services/Ingestion/Ingestion";
+import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
+import { runIngestionPipeline, type PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
+import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { tryExtractFullText } from "@/Providers/FullText";
 import { getSettings } from "@/Services/Settings";
-import { db } from "@/DB/Client";
-import { works } from "@/DB/Schema";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
@@ -25,15 +17,12 @@ import type {
   DownloadProviderConfig,
   OnlineSearchConfig,
   LlmProvider,
-  EmbeddingConfig,
 } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
-import { mkdirSync, existsSync, unlinkSync } from "node:fs";
-import { eq, and } from "drizzle-orm";
+import { mkdirSync, existsSync } from "node:fs";
 
 const METADATA_FALLBACK_MIN = 5;
 const LLM_FILTER_DELAY_MS = 10_000;
-const EMBED_FLUSH_SIZE = 64;
 
 /**
  * Streaming online pipeline:
@@ -48,11 +37,9 @@ export async function onlineSearch(
   signal?: AbortSignal,
   onlineConfig?: OnlineSearchConfig,
   classifierConfig?: LlmProvider,
-  embeddingConfig?: EmbeddingConfig,
 ): Promise<OnlineSearchResult> {
   const config = onlineConfig ?? getSettings().onlineSearch;
   const classifier = classifierConfig ?? getSettings().llm.classifier;
-  const embeddingCfg = embeddingConfig ?? getSettings().embedding;
   const TARGET_INGESTED = config.targetIngested;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -64,11 +51,6 @@ export async function onlineSearch(
   const metadataFallbacks: MetadataFallback[] = [];
   const ingested: string[] = [];
   const downloadSem = new Semaphore(config.initialConcurrency);
-
-  // Atomic ingestion quota: decremented synchronously at commit point.
-  // Early checks (ingested.length >= TARGET) are best-effort to skip unnecessary work,
-  // but the quota gate ensures we never exceed targetIngested even under 50-concurrency pMap.
-  let ingestQuota = TARGET_INGESTED;
 
   // Paper queue: search results stream in, download pipeline reads out
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
@@ -149,114 +131,54 @@ export async function onlineSearch(
   // Freeze candidates: LLM-filtered first, then keyword-filtered late arrivals
   const allCandidates = [...ranked, ...latePassed];
 
-  // ④ Download + Ingest with shared concurrency control
-  const ocrSem = new Semaphore(config.initialConcurrency);
-  const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue, embeddingCfg);
-  const duplicateIds = new Set<string>();
-
-  // Stall detector — expands OCR semaphore when all workers are blocked
-  let lastProgressTime = Date.now();
-  const stallDetector = setInterval(() => {
-    if (ingested.length >= TARGET_INGESTED) return;
-    if (ocrSem.max >= config.maxConcurrency) return;
-    if (Date.now() - lastProgressTime >= config.stallThresholdMs) {
-      ocrSem.max++;
-      ocrSem.release();
-      lastProgressTime = Date.now();
-      console.log(`[Pipeline] Stall → OCR concurrency expanded to ${ocrSem.max}`);
-    }
-  }, 5_000);
-
-  const downloadedFiles: { workId: string; path: string }[] = [];
+  // ④ Download + fulltext extraction → collect pipeline items
+  const pipelineItems: PipelineItem[] = [];
 
   await pMap(
     allCandidates,
     async (paper: NormalizedPaper) => {
-      if (ingested.length >= TARGET_INGESTED) return;
       if (signal != null && signal.aborted) return;
 
       // DB dedup: DOI or title fingerprint (within current library)
-      if (paper.doi != null) {
-        const existing = db
-          .select({ id: works.id })
-          .from(works)
-          .where(and(eq(works.doi, paper.doi), eq(works.libraryId, libraryId)))
-          .get();
-        if (existing != null) return;
-      }
       const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
-      if (fp != null) {
-        const existing = db
-          .select({ id: works.id })
-          .from(works)
-          .where(and(eq(works.titleFingerprint, fp), eq(works.libraryId, libraryId)))
-          .get();
-        if (existing != null) return;
-      }
+      if (findExistingWork(paper.doi ?? null, fp, libraryId) != null) return;
+
+      const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const metadata = {
+        title: paper.title,
+        doi: paper.doi ?? undefined,
+        authors: paper.authors,
+        year: paper.year ?? undefined,
+        journal: paper.journal ?? undefined,
+      };
+      const progress = (_step: string, status: string): void => {
+        write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: status } });
+      };
 
       // ── Full-text extraction (before PDF download) ──
-      const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
       if (config.fullText.enabled) {
         try {
-          write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "fulltext" } });
+          progress("fulltext", "fulltext");
           const fullText = await tryExtractFullText(paper, config.fullText, config.fullTextProviders);
-
           if (fullText != null) {
-            const result = await ingestFromFullText(
-              {
-                workId,
-                content: fullText,
-                sourceMode: "online",
-                metadata: {
-                  title: paper.title,
-                  doi: paper.doi ?? undefined,
-                  authors: paper.authors,
-                  year: paper.year ?? undefined,
-                  journal: paper.journal ?? undefined,
-                  sourceUrl: fullText.sourceUrl,
-                },
-              },
-              libraryId,
-            );
-            lastProgressTime = Date.now();
-
-            if (result.isDuplicate) {
-              duplicateIds.add(workId);
-              return;
-            }
-
-            if (ingestQuota <= 0) return;
-            ingestQuota--;
-            ingested.push(workId);
-            for (const emb of result.pendingEmbeddings) embedQueue.push(emb);
-            write("evidence", { workId, objectCount: result.objectCount, fullTextAvailable: true });
-            console.log(
-              `[Pipeline] FullText ingested: "${paper.title.slice(0, 50)}" (${result.objectCount} objects, ` +
-                Object.entries(result.timings)
-                  .map(([k, v]) => `${k}=${v}ms`)
-                  .join(" ") +
-                ")",
-            );
+            pipelineItems.push({
+              input: { workId, pdfPath: "", sourceMode: "online", metadata },
+              fullText,
+              onProgress: progress,
+            });
             return; // Skip PDF path
           }
         } catch (err) {
           console.warn(`[Pipeline] FullText failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
-          // Fall through to PDF path
         }
       }
 
-      // ── PDF fallback path (existing logic) ──
-
-      // Resolve URL (no semaphore) — isolate provider exceptions per paper
+      // ── PDF fallback: resolve URL + download ──
       let pdfUrl: string | null;
       try {
         pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl, signal);
       } catch (err) {
-        console.warn(
-          `[Download] PDF source resolve failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
-        );
+        console.warn(`[Download] PDF resolve failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
         collectFallback(metadataFallbacks, paper, plan);
         return;
       }
@@ -265,13 +187,11 @@ export async function onlineSearch(
         return;
       }
 
-      // Download (downloadSem)
       const savePath = `${onlineDir}/${workId}.pdf`;
       try {
         await downloadSem.acquire();
         if (signal != null && signal.aborted) return;
-        if (ingested.length >= TARGET_INGESTED) return;
-        write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "downloading" } });
+        progress("downloading", "downloading");
         const downloaded = await tryDownloadPdf(
           paper,
           pdfUrl,
@@ -284,114 +204,41 @@ export async function onlineSearch(
           collectFallback(metadataFallbacks, paper, plan);
           return;
         }
-        downloadedFiles.push({ workId, path: savePath });
+        pipelineItems.push({
+          input: { workId, pdfPath: savePath, sourceMode: "online", metadata: { ...metadata, pdfUrl } },
+          onProgress: progress,
+        });
       } catch (err) {
         collectFallback(metadataFallbacks, paper, plan);
         console.warn(`[Download] FAIL "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
-        return;
       } finally {
         downloadSem.release();
-      }
-
-      // OCR + SQLite (ocrSem — always released via finally)
-      try {
-        await ocrSem.acquire();
-        if (signal != null && signal.aborted) return;
-        if (ingested.length >= TARGET_INGESTED) return;
-        write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "ocr" } });
-
-        const result = await ingestPaperCore(
-          {
-            workId,
-            pdfPath: savePath,
-            sourceMode: "online",
-            metadata: {
-              title: paper.title,
-              doi: paper.doi ?? undefined,
-              authors: paper.authors,
-              year: paper.year ?? undefined,
-              journal: paper.journal ?? undefined,
-              pdfUrl,
-            },
-          },
-          undefined,
-          libraryId,
-        );
-        lastProgressTime = Date.now();
-
-        if (result.isDuplicate) {
-          duplicateIds.add(workId);
-          try {
-            unlinkSync(savePath);
-          } catch {
-            /* file may not exist */
-          }
-          return;
-        }
-
-        // Atomic quota gate: synchronous decrement ensures no over-ingestion.
-        // Earlier length checks are best-effort; this is the true commit point.
-        if (ingestQuota <= 0) return;
-        ingestQuota--;
-
-        // Push embeddings to shared queue (backpressure)
-        await embedQueue.pushBatch(result.pendingEmbeddings);
-        ingested.push(workId);
-        console.log(`[Pipeline] Ingested "${paper.title.slice(0, 50)}" [${ingested.length}/${TARGET_INGESTED}]`);
-        write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "ingested" } });
-      } catch (err) {
-        lastProgressTime = Date.now();
-        collectFallback(metadataFallbacks, paper, plan);
-        console.warn(`[Ingest] FAIL "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
-      } finally {
-        ocrSem.release();
       }
     },
     { concurrency: 50, stopOnError: false },
   );
 
-  clearInterval(stallDetector);
-  embedQueue.close();
+  // ⑤ Ingest pipeline: OCR → SQLite → batched embedding → cleanup
+  const pipelineResults = await runIngestionPipeline(pipelineItems, {
+    concurrency: config.initialConcurrency,
+    maxConcurrency: config.maxConcurrency,
+    stallThresholdMs: config.stallThresholdMs,
+    libraryId,
+    signal,
+    targetIngested: TARGET_INGESTED,
+    onIngested: (workId) => {
+      ingested.push(workId);
+      write("status", { step: "downloading", detail: `Ingested ${ingested.length}/${TARGET_INGESTED}` });
+    },
+  });
 
-  let embedFailed = false;
-  try {
-    await embedDone;
-  } catch (err) {
-    embedFailed = true;
-    console.error(`[OnlineSearch] Embed flusher failed: ${(err as Error).message}`);
-  }
-
-  // Cleanup failed downloads (skip duplicates — their files belong to the original work).
-  // When embed flusher failed, only clean works still in "pending" status — works already
-  // marked "ready" by earlier successful embed chunks should be preserved.
-  const ingestedSet = new Set(ingested);
-  const failedWorkIds: string[] = [];
-  for (const { workId } of downloadedFiles) {
-    if (duplicateIds.has(workId)) continue;
-    if (embedFailed) {
-      // Only clean works that weren't already marked ready by prior successful chunks
-      const work = db.select({ status: works.embeddingStatus }).from(works).where(eq(works.id, workId)).get();
-      if (work != null && work.status !== "ready") failedWorkIds.push(workId);
-    } else if (!ingestedSet.has(workId)) {
-      failedWorkIds.push(workId);
+  // Collect failed papers for metadata fallback (papers that entered pipeline but failed)
+  const failedWorkIds = new Set(pipelineResults.filter((r) => r.status === "failed").map((r) => r.workId));
+  for (const item of pipelineItems) {
+    if (failedWorkIds.has(item.input.workId)) {
+      const paper = allCandidates.find((p) => item.input.metadata?.title === p.title);
+      if (paper != null) collectFallback(metadataFallbacks, paper, plan);
     }
-  }
-
-  // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
-  if (embedFailed && failedWorkIds.length > 0) {
-    await cleanupLanceDbForWorks(failedWorkIds);
-  }
-
-  const failedSet = new Set(failedWorkIds);
-  for (const { workId, path } of downloadedFiles) {
-    if (failedSet.has(workId)) cleanupFailedWork(workId, path);
-  }
-
-  if (embedFailed) {
-    // Remove only the failed workIds from ingested list; keep works that are already "ready"
-    const surviving = ingested.filter((id) => !failedSet.has(id));
-    ingested.length = 0;
-    ingested.push(...surviving);
   }
 
   write("status", { step: "downloading", detail: `Ingested ${ingested.length}/${TARGET_INGESTED} papers` });
@@ -417,25 +264,6 @@ function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<s
     novel.push(p);
   }
   return novel;
-}
-
-// ─── Embed flusher (event-driven, shared across all papers) ───
-
-async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>, embeddingConfig: EmbeddingConfig): Promise<void> {
-  let total = 0;
-  while (!queue.isClosed || queue.length > 0) {
-    const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
-    if (batch.length === 0) continue;
-    try {
-      await batchEmbedChunk(batch, embeddingConfig);
-    } catch (err) {
-      console.error(`[Pipeline] Embed flusher error, closing queue: ${(err as Error).message}`);
-      queue.close();
-      throw err;
-    }
-    total += batch.length;
-  }
-  if (total > 0) console.log(`[Pipeline] Embed complete: ${total} total`);
 }
 
 // ─── Helpers ───

@@ -167,7 +167,6 @@ export async function executeQuery(
         signal,
         settings.onlineSearch,
         settings.llm.classifier,
-        settings.embedding,
       );
       metadataFallbacks = onlineResult.metadataFallbacks;
       ctx.stopTimer("online_search");
