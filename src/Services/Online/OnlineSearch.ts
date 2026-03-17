@@ -7,6 +7,7 @@ import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import {
   ingestPaperCore,
   ingestFromFullText,
+  computeTitleFingerprint,
   batchEmbedChunk,
   cleanupFailedWork,
   cleanupLanceDbForWorks,
@@ -175,12 +176,21 @@ export async function onlineSearch(
       if (ingested.length >= TARGET_INGESTED) return;
       if (signal != null && signal.aborted) return;
 
-      // DOI dedup against DB (within current library)
+      // DB dedup: DOI or title fingerprint (within current library)
       if (paper.doi != null) {
         const existing = db
           .select({ id: works.id })
           .from(works)
           .where(and(eq(works.doi, paper.doi), eq(works.libraryId, libraryId)))
+          .get();
+        if (existing != null) return;
+      }
+      const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
+      if (fp != null) {
+        const existing = db
+          .select({ id: works.id })
+          .from(works)
+          .where(and(eq(works.titleFingerprint, fp), eq(works.libraryId, libraryId)))
           .get();
         if (existing != null) return;
       }
