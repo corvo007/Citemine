@@ -116,6 +116,7 @@ export async function ingestPaperCore(
       year: metadata?.year ?? null,
       journal: metadata?.journal ?? null,
       pdfUrl: metadata?.pdfUrl ?? null,
+      titleFingerprint: computeFingerprint(metadata?.title, metadata?.authors, metadata?.year),
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -150,8 +151,22 @@ export async function ingestFromFullText(
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
 
-  // 1. Content hash from extracted text (not from a file)
+  // 1a. Title+author fingerprint dedup (catches same paper from different sources)
   let t = Date.now();
+  const fingerprint = computeFingerprint(metadata?.title, metadata?.authors, metadata?.year);
+  if (fingerprint != null) {
+    const byFingerprint = db
+      .select()
+      .from(works)
+      .where(and(eq(works.titleFingerprint, fingerprint), eq(works.libraryId, libId)))
+      .get();
+    if (byFingerprint !== undefined) {
+      console.log(`[Ingestion] Duplicate skipped (fingerprint): "${metadata?.title?.slice(0, 40)}"`);
+      return { workId: byFingerprint.id, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    }
+  }
+
+  // 1b. Content hash dedup (exact text match)
   const contentHash = createHash("sha256")
     .update(content.abstract + content.sections.map((s) => s.text).join(""))
     .digest("hex");
@@ -204,6 +219,7 @@ export async function ingestFromFullText(
       year: metadata?.year ?? null,
       journal: metadata?.journal ?? null,
       pdfUrl: null,
+      titleFingerprint: fingerprint,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -443,6 +459,7 @@ function writeProjectedToSqlite(
     year: number | null;
     journal: string | null;
     pdfUrl: string | null;
+    titleFingerprint?: string | null;
   },
 ): PendingEmbedding[] {
   const pendingEmbeddings: PendingEmbedding[] = [];
@@ -462,6 +479,7 @@ function writeProjectedToSqlite(
         year: workRow.year,
         journal: workRow.journal,
         pdfUrl: workRow.pdfUrl,
+        titleFingerprint: workRow.titleFingerprint ?? null,
         sourceQuality: lookupCachedTier(workRow.journal ?? undefined),
       })
       .run();
@@ -551,8 +569,42 @@ async function computeFileHash(filePath: string): Promise<string> {
   return hash.digest("hex");
 }
 
+/**
+ * Compute a title-based fingerprint for cross-source dedup.
+ * Normalizes title (lowercase, strip non-alphanumeric) + year + first author last name.
+ * Returns null if title is missing/empty.
+ */
+export function computeTitleFingerprint(
+  title: string | null | undefined,
+  year: number | null | undefined,
+  authors: string[] | undefined,
+): string | null {
+  if (title == null || title.length === 0) return null;
+  const normTitle = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  if (normTitle.length < 10) return null; // too short to be meaningful
+  const firstAuthor = authors?.[0]?.split(/\s+/).pop()?.toLowerCase() ?? "";
+  const key = `${normTitle}:${year ?? ""}:${firstAuthor}`;
+  return createHash("sha256").update(key).digest("hex").slice(0, 24);
+}
+
 function generateId(): string {
   return crypto.randomUUID();
+}
+
+/** Title + first author + year → stable fingerprint for cross-source dedup */
+function computeFingerprint(
+  title: string | undefined,
+  authors: string[] | undefined,
+  year: number | undefined,
+): string | null {
+  if (title == null || title.length === 0) return null;
+  const norm = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  if (norm.length < 10) return null;
+  const firstAuthor = authors?.[0]?.split(" ").pop()?.toLowerCase() ?? "";
+  return createHash("sha256")
+    .update(`${norm}:${year ?? ""}:${firstAuthor}`)
+    .digest("hex")
+    .slice(0, 24);
 }
 
 /** Read quality tier from cache (populated during online search). No API call. */

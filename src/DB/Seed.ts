@@ -27,6 +27,13 @@ export async function initializeDatabase(): Promise<void> {
   // 0f. Active library column (replaces currentLibrary in settings payload)
   migrateActiveLibrary();
 
+  // 0g. Title fingerprint column for cross-source dedup (idempotent)
+  if (!columnExists("works", "title_fingerprint")) {
+    sqlite.exec("ALTER TABLE works ADD COLUMN title_fingerprint TEXT");
+    sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
+    console.log("[DB] Added title_fingerprint to works");
+  }
+
   // 0g. contexts table: object_type + rank columns
   migrateContextObjectType();
   migrateContextRank();

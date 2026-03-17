@@ -33,6 +33,7 @@ export const works = sqliteTable(
     isRetracted: integer("is_retracted").default(0),
     pdfUrl: text("pdf_url"),
     contentHash: text("content_hash"),
+    titleFingerprint: text("title_fingerprint"), // normalized title+year+author hash for cross-source dedup
     sourceMode: text("source_mode").notNull(), // 'local' | 'online' | 'zotero'
     embeddingStatus: text("embedding_status").notNull().default("ready"), // 'pending' | 'ready' | 'failed'
     zoteroItemKey: text("zotero_item_key"), // Zotero item key for dedup + future sync
@@ -45,6 +46,7 @@ export const works = sqliteTable(
     index("idx_works_citations").on(table.citationCount),
     index("idx_works_library").on(table.libraryId),
     index("idx_works_zotero_key").on(table.zoteroItemKey),
+    index("idx_works_title_fp").on(table.titleFingerprint, table.libraryId),
   ],
 );
 
