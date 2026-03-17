@@ -15,7 +15,7 @@
 
 ## 当前进展
 
-**阶段：Phase 6 完成，流水线优化完成，准备进入 Phase 7**
+**阶段：Phase 6 完成，结构重构完成，准备进入 Phase 8**
 
 已完成：
 - Phase 1：项目骨架 + DB + Settings API + LanceDB 验证
@@ -39,7 +39,7 @@
   - OnlineSearch 管线迁移到 IngestionPipeline（消除 ~150 行重复代码）
   - QueryRepository + IngestionRepository 封装 DB 操作（编排层不再直接 db.*）
 
-下一步：Phase 7 — OHR-Bench 评测框架
+下一步：Phase 8 — Deep Research（Phase 7 OHR-Bench 评测框架搁置，召回效果已满足当前需求，后续需要量化改进时再启动）
 
 ## 编码原则
 
