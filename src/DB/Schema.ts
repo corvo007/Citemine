@@ -159,7 +159,10 @@ export const contexts = sqliteTable(
     objectType: text("object_type"),
     rank: integer("rank"),
   },
-  (table) => [primaryKey({ columns: [table.queryId, table.id] })],
+  (table) => [
+    primaryKey({ columns: [table.queryId, table.id] }),
+    index("idx_contexts_query_rank").on(table.queryId, table.rank),
+  ],
 );
 
 export const media = sqliteTable(

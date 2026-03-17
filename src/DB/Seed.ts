@@ -177,6 +177,7 @@ function createTables(): void {
       PRIMARY KEY (query_id, id)
     )
   `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS media (
