@@ -1,36 +1,40 @@
 /**
- * FullText extraction types - supports HTML scraping and API-based full-text retrieval
+ * FullText extraction types — supports HTML scraping and API-based full-text retrieval.
+ *
+ * API keys are stored in DB (via Settings API fullTextProviders),
+ * NOT in environment variables.
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
+import type { FullTextProviderConfig } from "@/Types/Settings";
+
+// Re-export for convenience
+export type { FullTextProviderConfig } from "@/Types/Settings";
+
+// ── Publisher strategy types (domain → extraction method) ──
 
 /** Strategy type for full-text extraction */
-export type StrategyType = "html" | "api" | "pdf";
+export type StrategyType = "html" | "api";
 
 /** Base strategy interface */
-export interface FullTextStrategy {
+export interface BaseStrategy {
   type: StrategyType;
   priority: number;
 }
 
 /** HTML scraping strategy */
-export interface HtmlStrategy extends FullTextStrategy {
+export interface HtmlStrategy extends BaseStrategy {
   type: "html";
   domainPattern: RegExp;
   selectors: PublisherSelectors;
-  /** Optional custom extraction function name */
-  customExtractor?: string;
 }
 
-/** API-based strategy */
-export interface ApiStrategy extends FullTextStrategy {
+/** API-based strategy — links domain to a provider type */
+export interface ApiStrategy extends BaseStrategy {
   type: "api";
-  provider: "elsevier" | "springer" | "wiley";
+  /** Which fullTextProvider to use */
+  providerType: "elsevier_api" | "springer_api" | "wiley_tdm";
   endpoint: string;
-  /** Environment variable name for API key */
-  apiKeyEnv: string;
-  /** Whether institutional token is required */
-  requiresInsttoken?: boolean;
 }
 
 /** DOM selectors for HTML extraction */
@@ -42,18 +46,13 @@ export interface PublisherSelectors {
   references: string[];
 }
 
+// ── Extraction results ──
+
 /** Extracted full-text content */
 export interface ExtractedFullText {
-  /** Article title */
   title: string;
-  /** Abstract text */
   abstract: string;
-  /** Body sections with headings */
-  sections: Array<{
-    heading: string;
-    text: string;
-  }>;
-  /** Figures with captions and image URLs */
+  sections: Array<{ heading: string; text: string }>;
   figures: Array<{
     id: string;
     caption: string;
@@ -61,53 +60,38 @@ export interface ExtractedFullText {
     downloaded?: boolean;
     localPath?: string;
   }>;
-  /** Reference list */
   references: string[];
-  /** Extraction source */
   source: "html" | "api";
-  /** Source URL (landing page or API endpoint) */
   sourceUrl: string;
 }
 
 /** Result of full-text extraction attempt */
 export type FullTextResult = { success: true; content: ExtractedFullText } | { success: false; error: string };
 
-/** Configuration for full-text extraction */
-export interface FullTextConfig {
-  /** Enable full-text extraction */
-  enabled: boolean;
-  /** Timeout for extraction in ms */
-  timeoutMs: number;
-  /** Maximum figures to download */
-  maxFigures: number;
-  /** Fallback to PDF if full-text extraction fails */
-  fallbackToPdf: boolean;
-  /** Priority order of sources */
-  preferredSources: Array<"api" | "html" | "pdf">;
-}
+// ── Extraction inputs ──
 
 /** Input for extraction from HTML */
 export interface HtmlExtractionInput {
   url: string;
   selectors: PublisherSelectors;
   timeoutMs: number;
-  maxFigures: number;
 }
 
 /** Input for extraction from API */
 export interface ApiExtractionInput {
   doi: string;
-  strategy: ApiStrategy;
+  providerConfig: FullTextProviderConfig;
+  endpoint: string;
   timeoutMs: number;
-  maxFigures: number;
 }
+
+// ── Conversion ──
 
 /** Convert ExtractedFullText to ContentRegion[] for ingestion pipeline */
 export function convertToContentRegions(extracted: ExtractedFullText): ContentRegion[] {
   const regions: ContentRegion[] = [];
   let pageNum = 1;
 
-  // Abstract as first region
   if (extracted.abstract.length > 0) {
     regions.push({
       type: "text",
@@ -118,7 +102,6 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
     });
   }
 
-  // Body sections
   for (const section of extracted.sections) {
     regions.push({
       type: "text",
@@ -129,7 +112,6 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
     });
   }
 
-  // Figures
   for (const figure of extracted.figures) {
     regions.push({
       type: inferFigureType(figure.caption),
@@ -143,12 +125,10 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
   return regions;
 }
 
-/** Infer figure type from caption */
 function inferFigureType(caption: string): ContentRegion["type"] {
   const lower = caption.toLowerCase();
   if (lower.includes("table")) return "table";
   if (lower.includes("chart") || lower.includes("graph")) return "chart";
   if (lower.includes("diagram")) return "diagram";
-  if (lower.includes("fig") || lower.includes("figure")) return "image";
   return "image";
 }

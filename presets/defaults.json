@@ -13,9 +13,6 @@
   },
   "fullText": {
     "enabled": true,
-    "timeoutMs": 30000,
-    "maxFigures": 10,
-    "fallbackToPdf": true,
-    "preferredSources": ["api", "html", "pdf"]
+    "fallbackToPdf": true
   }
 }

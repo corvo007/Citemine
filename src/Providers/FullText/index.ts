@@ -4,7 +4,7 @@
  */
 
 export type {
-  FullTextStrategy,
+  BaseStrategy,
   HtmlStrategy,
   ApiStrategy,
   PublisherSelectors,
@@ -12,7 +12,7 @@ export type {
   FullTextResult,
   HtmlExtractionInput,
   ApiExtractionInput,
-  FullTextConfig,
+  FullTextProviderConfig,
 } from "./types";
 
 export { convertToContentRegions } from "./types";

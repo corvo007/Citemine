@@ -205,15 +205,50 @@ export const pdfSourceProviderSchema = z.discriminatedUnion("provider", [
 ]);
 export type PdfSourceProviderConfig = z.infer<typeof pdfSourceProviderSchema>;
 
-// --- Full-text Extraction ---
-export const fullTextStrategySchema = z.object({
+// --- Full-text Extraction Providers ---
+
+export const elsevierFullTextProviderSchema = z.object({
+  provider: z.literal("elsevier_api"),
+  enabled: z.boolean().default(true),
+  apiKey: z.string().default(""),
+  insttoken: z.string().default(""),
+  timeoutMs: z.number().int().positive().default(30000),
+});
+
+export const springerFullTextProviderSchema = z.object({
+  provider: z.literal("springer_api"),
+  enabled: z.boolean().default(true),
+  apiKey: z.string().default(""),
+  timeoutMs: z.number().int().positive().default(30000),
+});
+
+export const wileyFullTextProviderSchema = z.object({
+  provider: z.literal("wiley_tdm"),
+  enabled: z.boolean().default(true),
+  token: z.string().default(""),
+  timeoutMs: z.number().int().positive().default(30000),
+});
+
+export const htmlScraperFullTextProviderSchema = z.object({
+  provider: z.literal("html_scraper"),
   enabled: z.boolean().default(true),
   timeoutMs: z.number().int().positive().default(30000),
-  maxFigures: z.number().int().positive().default(10),
-  fallbackToPdf: z.boolean().default(true),
-  preferredSources: z.array(z.enum(["api", "html", "pdf"])).default(["api", "html", "pdf"]),
 });
-export type FullTextStrategy = z.infer<typeof fullTextStrategySchema>;
+
+export const fullTextProviderSchema = z.discriminatedUnion("provider", [
+  elsevierFullTextProviderSchema,
+  springerFullTextProviderSchema,
+  wileyFullTextProviderSchema,
+  htmlScraperFullTextProviderSchema,
+]);
+export type FullTextProviderConfig = z.infer<typeof fullTextProviderSchema>;
+
+// --- Full-text Extraction Global Config ---
+export const fullTextGlobalConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  fallbackToPdf: z.boolean().default(true),
+});
+export type FullTextGlobalConfig = z.infer<typeof fullTextGlobalConfigSchema>;
 
 // --- Online Search ---
 export const onlineSearchConfigSchema = z.object({
@@ -230,13 +265,13 @@ export const onlineSearchConfigSchema = z.object({
     .array(downloadProviderSchema)
     .min(1)
     .default([{ provider: "fetch" as const, enabled: true, timeoutMs: 30000 }]),
-  fullTextStrategy: fullTextStrategySchema.default({
-    enabled: true,
-    timeoutMs: 30000,
-    maxFigures: 10,
-    fallbackToPdf: true,
-    preferredSources: ["api", "html", "pdf"],
-  }),
+  fullTextProviders: z.array(fullTextProviderSchema).default([
+    { provider: "elsevier_api" as const, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 },
+    { provider: "springer_api" as const, enabled: true, apiKey: "", timeoutMs: 30000 },
+    { provider: "wiley_tdm" as const, enabled: true, token: "", timeoutMs: 30000 },
+    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000 },
+  ]),
+  fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
 });
 export type OnlineSearchConfig = z.infer<typeof onlineSearchConfigSchema>;
 
@@ -330,7 +365,7 @@ export const defaultsFileSchema = z.object({
   }),
   journalQuality: journalQualityConfigSchema,
   ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
-  fullText: fullTextStrategySchema.optional(),
+  fullText: fullTextGlobalConfigSchema.optional(),
 });
 export type DefaultsFile = z.infer<typeof defaultsFileSchema>;
 
@@ -343,6 +378,7 @@ export const providersFileSchema = z.object({
   search: z.record(z.string(), z.record(z.string(), z.unknown())),
   download: z.record(z.string(), z.object({ timeoutMs: z.number().int().positive() })),
   pdfSources: z.record(z.string(), z.record(z.string(), z.unknown())),
+  fullText: z.array(fullTextProviderSchema).optional(),
 });
 export type ProvidersFile = z.infer<typeof providersFileSchema>;
 
@@ -358,6 +394,7 @@ export const providerBodySchema = z.object({
   searchProviders: z.array(searchProviderSchema),
   pdfSourceProviders: z.array(pdfSourceProviderSchema),
   downloadProviders: z.array(downloadProviderSchema),
+  fullTextProviders: z.array(fullTextProviderSchema),
 });
 export type ProviderBody = z.infer<typeof providerBodySchema>;
 
@@ -367,7 +404,7 @@ export const globalsBodySchema = z.object({
   reranker: z.object({ topN: z.number().int().positive() }),
   journalQuality: journalQualityConfigSchema,
   ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
-  fullText: fullTextStrategySchema.optional(),
+  fullText: fullTextGlobalConfigSchema.optional(),
 });
 export type GlobalsBody = z.infer<typeof globalsBodySchema>;
 

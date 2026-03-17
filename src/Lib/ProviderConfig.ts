@@ -17,5 +17,6 @@ export function extractProviders(s: RuntimeSettings): ProviderBody {
     searchProviders: s.onlineSearch.searchProviders,
     pdfSourceProviders: s.onlineSearch.pdfSourceProviders,
     downloadProviders: s.onlineSearch.downloadProviders,
+    fullTextProviders: s.onlineSearch.fullTextProviders,
   };
 }

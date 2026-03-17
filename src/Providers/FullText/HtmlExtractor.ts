@@ -20,7 +20,7 @@ interface PageData {
 
 /** Extract full text from an HTML page using browser automation */
 export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullTextResult> {
-  const { url, selectors, timeoutMs, maxFigures } = input;
+  const { url, selectors, timeoutMs } = input;
 
   const browser = await getBrowser();
   const context = await browser.newContext({
@@ -44,7 +44,7 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
 
     // String template — avoids closure capture + DOM type errors in Node.js tsc
     const selsJson = JSON.stringify(selectors);
-    const data = (await page.evaluate(`(${EXTRACT_FN})(${selsJson}, ${maxFigures})`)) as PageData;
+    const data = (await page.evaluate(`(${EXTRACT_FN})(${selsJson})`)) as PageData;
     const figures = resolveFigureUrls(data.figureUrls, url);
     const content: ExtractedFullText = {
       title: data.title,
@@ -97,7 +97,7 @@ function resolveFigureUrls(
 }
 /** Browser-side extraction — plain JS string, no closures, no TS types */
 /* eslint-disable max-len */
-const EXTRACT_FN = `function(sels, maxFigs) {
+const EXTRACT_FN = `function(sels) {
   var title = "";
   for (var i = 0; i < sels.title.length; i++) {
     var el = document.querySelector(sels.title[i]);
@@ -136,9 +136,7 @@ const EXTRACT_FN = `function(sels, maxFigs) {
       var cap = (figs[k].querySelector("figcaption, .caption") || {}).textContent || "";
       var id = figs[k].id || ("fig-" + (figureUrls.length + 1));
       figureUrls.push({ id: id, caption: cap.trim().slice(0, 200), imgUrl: src });
-      if (figureUrls.length >= maxFigs) break;
     }
-    if (figureUrls.length >= maxFigs) break;
   }
   var references = [];
   for (var i = 0; i < sels.references.length; i++) {

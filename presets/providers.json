@@ -52,5 +52,11 @@
   "pdfSources": {
     "scihub": { "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
     "unpaywall": { "email": "", "timeoutMs": 10000 }
-  }
+  },
+  "fullText": [
+    { "provider": "elsevier_api", "apiKey": "", "insttoken": "", "timeoutMs": 30000 },
+    { "provider": "springer_api", "apiKey": "", "timeoutMs": 30000 },
+    { "provider": "wiley_tdm", "token": "", "timeoutMs": 30000 },
+    { "provider": "html_scraper", "timeoutMs": 30000 }
+  ]
 }

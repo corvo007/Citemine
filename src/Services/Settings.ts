@@ -87,6 +87,7 @@ export function saveProviders(body: ProviderBody): ProviderBody {
         searchProviders: body.searchProviders,
         pdfSourceProviders: body.pdfSourceProviders,
         downloadProviders: body.downloadProviders,
+        fullTextProviders: body.fullTextProviders,
       },
     }),
     version,
@@ -105,7 +106,7 @@ export function getGlobals(): GlobalsBody {
     reranker: { topN: s.reranker.topN },
     journalQuality: s.journalQuality,
     ocr: { ocrMode: s.ocr.ocrMode },
-    fullText: s.onlineSearch.fullTextStrategy,
+    fullText: s.onlineSearch.fullText,
   };
 }
 
@@ -120,7 +121,7 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
       ocr: { ...current.ocr, ocrMode: body.ocr.ocrMode },
       onlineSearch: {
         ...current.onlineSearch,
-        fullTextStrategy: body.fullText ?? current.onlineSearch.fullTextStrategy,
+        fullText: body.fullText ?? current.onlineSearch.fullText,
       },
     }),
     version,
@@ -130,7 +131,7 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
     reranker: { topN: updated.reranker.topN },
     journalQuality: updated.journalQuality,
     ocr: { ocrMode: updated.ocr.ocrMode },
-    fullText: updated.onlineSearch.fullTextStrategy,
+    fullText: updated.onlineSearch.fullText,
   };
 }
 

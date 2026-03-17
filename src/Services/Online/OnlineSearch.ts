@@ -188,10 +188,10 @@ export async function onlineSearch(
       // ── Full-text extraction (before PDF download) ──
       const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-      if (config.fullTextStrategy.enabled) {
+      if (config.fullText.enabled) {
         try {
           write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "fulltext" } });
-          const fullText = await tryExtractFullText(paper, config.fullTextStrategy);
+          const fullText = await tryExtractFullText(paper, config.fullText, config.fullTextProviders);
 
           if (fullText != null) {
             const result = await ingestFromFullText(
