@@ -1,5 +1,6 @@
 import pMap from "p-map";
-import { streamSearchProviders, type NormalizedPaper } from "@/Services/Online/SearchDispatch";
+import { streamSearchProviders, normalizeS2Paper, type NormalizedPaper } from "@/Services/Online/SearchDispatch";
+import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { llmFilterPapers, scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
@@ -86,8 +87,6 @@ export async function onlineSearch(
     .map((p) => p.s2Id);
   if (s2Seeds.length > 0) {
     try {
-      const { getS2Recommendations } = await import("@/Providers/Search/SemanticScholar");
-      const { normalizeS2Paper } = await import("@/Services/Online/SearchDispatch");
       const s2Config = config.searchProviders.find((p) => p.provider === "semantic_scholar");
       const s2Key = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
       const recs = await getS2Recommendations(s2Seeds, [], 20, s2Key);
