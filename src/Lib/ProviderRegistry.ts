@@ -13,6 +13,29 @@ import type { SearchProviderConfig, OcrProviderConfig, DownloadProviderConfig } 
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/Providers/FullText/types";
+import type { ArxivEntry } from "@/Providers/Search/ArXiv";
+import type { EuropePmcResult } from "@/Providers/Search/PubMed";
+import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
+
+// Provider imports (static — replaces all dynamic imports)
+import { searchS2Bulk } from "@/Providers/Search/SemanticScholar";
+import { searchS2Browser } from "@/Providers/Search/SemanticScholarBrowser";
+import { searchCrossRef } from "@/Providers/Search/CrossRef";
+import { searchOpenAlex, invertAbstract } from "@/Providers/Search/OpenAlex";
+import { searchArxiv } from "@/Providers/Search/ArXiv";
+import { searchArxivBrowser } from "@/Providers/Search/ArXivBrowser";
+import { searchPubMed } from "@/Providers/Search/PubMed";
+import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
+import { searchGoogleScholar } from "@/Providers/Search/GoogleScholar";
+import { searchCore } from "@/Providers/Search/Core";
+import { normalizeS2Paper } from "@/Services/Online/SearchDispatch";
+import { buildArxivQuery, buildEuropePmcQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
+import { downloadWithFetch } from "@/Providers/Download/FetchDownload";
+import { downloadWithBrowser } from "@/Providers/Download/BrowserDownload";
+import { parsePdfWithPaddleOcr } from "@/Providers/OCR/PaddleOCR";
+import { parsePdfWithMineru } from "@/Providers/OCR/Mineru";
+import { extractFromHtml } from "@/Providers/FullText/HtmlExtractor";
+import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 
 // ── Factory types ──
 
@@ -108,25 +131,16 @@ export function registerAllProviders(): void {
 // ── Search providers ──
 
 function registerSearchProviders(): void {
-  // Lazy imports are fine here — this runs once at startup, not per-request.
-  // We import the actual provider functions and the normalizers/query builders
-  // needed to wrap them into the uniform SearchProviderFactory signature.
-
   registerSearch("semantic_scholar", async (_config, _plan, plain, limit) => {
-    const { searchS2Bulk } = await import("@/Providers/Search/SemanticScholar");
-    const { normalizeS2Paper } = await import("@/Services/Online/SearchDispatch");
     const config = narrowSearch(_config, "semantic_scholar");
     return (await searchS2Bulk(plain, limit, config.apiKey)).map(normalizeS2Paper);
   });
 
   registerSearch("semantic_scholar_browser", async (_config, _plan, plain, limit) => {
-    const { searchS2Browser } = await import("@/Providers/Search/SemanticScholarBrowser");
-    const { normalizeS2Paper } = await import("@/Services/Online/SearchDispatch");
     return (await searchS2Browser(plain, limit, _config.timeoutMs)).map(normalizeS2Paper);
   });
 
   registerSearch("crossref", async (_config, _plan, plain, limit) => {
-    const { searchCrossRef } = await import("@/Providers/Search/CrossRef");
     return (await searchCrossRef(plain, limit)).map((p) => {
       const landingPageUrl = `https://doi.org/${p.DOI}`;
       return {
@@ -146,7 +160,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("openalex", async (_config, _plan, plain, limit) => {
-    const { searchOpenAlex, invertAbstract } = await import("@/Providers/Search/OpenAlex");
     return (await searchOpenAlex(plain, limit)).map((p) => {
       const landingPageUrl = p.doi != null ? `https://doi.org/${p.doi}` : (p.open_access.oa_url ?? null);
       return {
@@ -166,8 +179,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("arxiv", async (_config, plan, plain, limit) => {
-    const { searchArxiv } = await import("@/Providers/Search/ArXiv");
-    const { buildArxivQuery } = await import("@/Services/Online/QueryBuilder");
     return dualSearchHelper(
       () => searchArxiv(buildArxivQuery(plan), limit),
       () => searchArxiv(plain, limit),
@@ -176,8 +187,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("arxiv_browser", async (_config, plan, plain, limit) => {
-    const { searchArxivBrowser } = await import("@/Providers/Search/ArXivBrowser");
-    const { buildArxivQuery } = await import("@/Services/Online/QueryBuilder");
     return dualSearchHelper(
       () => searchArxivBrowser(buildArxivQuery(plan), limit, _config.timeoutMs),
       () => searchArxivBrowser(plain, limit, _config.timeoutMs),
@@ -186,8 +195,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("pubmed", async (_config, plan, plain, limit) => {
-    const { searchPubMed } = await import("@/Providers/Search/PubMed");
-    const { buildEuropePmcQuery } = await import("@/Services/Online/QueryBuilder");
     return dualSearchHelper(
       () => searchPubMed(buildEuropePmcQuery(plan), limit),
       () => searchPubMed(plain, limit),
@@ -196,8 +203,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("biorxiv", async (_config, plan, plain, limit) => {
-    const { searchBioRxiv } = await import("@/Providers/Search/BioRxiv");
-    const { buildEuropePmcQuery } = await import("@/Services/Online/QueryBuilder");
     return dualSearchHelper(
       () => searchBioRxiv(buildEuropePmcQuery(plan), limit),
       () => searchBioRxiv(plain, limit),
@@ -206,8 +211,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("google_scholar", async (_config, plan, plain, limit) => {
-    const { searchGoogleScholar } = await import("@/Providers/Search/GoogleScholar");
-    const { buildGoogleScholarQuery } = await import("@/Services/Online/QueryBuilder");
     return dualSearchHelper(
       () => searchGoogleScholar(buildGoogleScholarQuery(plan), limit, _config.timeoutMs),
       () => searchGoogleScholar(plain, limit, _config.timeoutMs),
@@ -216,7 +219,6 @@ function registerSearchProviders(): void {
   });
 
   registerSearch("core", async (_config, _plan, plain, limit) => {
-    const { searchCore } = await import("@/Providers/Search/Core");
     const config = narrowSearch(_config, "core");
     return (await searchCore(plain, limit, config.apiKey)).map((p) => {
       const doi = p.doi;
@@ -241,29 +243,20 @@ function registerSearchProviders(): void {
 // ── Download providers ──
 
 function registerDownloadProviders(): void {
-  registerDownload("fetch", async (url, savePath, timeoutMs) => {
-    const { downloadWithFetch } = await import("@/Providers/Download/FetchDownload");
-    return downloadWithFetch(url, savePath, timeoutMs);
-  });
-
-  registerDownload("browser", async (url, savePath, timeoutMs) => {
-    const { downloadWithBrowser } = await import("@/Providers/Download/BrowserDownload");
-    return downloadWithBrowser(url, savePath, timeoutMs);
-  });
+  registerDownload("fetch", (url, savePath, timeoutMs) => downloadWithFetch(url, savePath, timeoutMs));
+  registerDownload("browser", (url, savePath, timeoutMs) => downloadWithBrowser(url, savePath, timeoutMs));
 }
 
 // ── OCR providers ──
 
 function registerOcrProviders(): void {
-  registerOcr("paddleocr", async (config, pdfPath) => {
+  registerOcr("paddleocr", (config, pdfPath) => {
     const narrow = narrowOcr(config, "paddleocr");
-    const { parsePdfWithPaddleOcr } = await import("@/Providers/OCR/PaddleOCR");
     return parsePdfWithPaddleOcr(narrow.serviceUrl, narrow.token, pdfPath);
   });
 
-  registerOcr("mineru", async (config, pdfPath) => {
+  registerOcr("mineru", (config, pdfPath) => {
     const narrow = narrowOcr(config, "mineru");
-    const { parsePdfWithMineru } = await import("@/Providers/OCR/Mineru");
     return parsePdfWithMineru(pdfPath, narrow.token, narrow.modelVersion, narrow.apiUrl);
   });
 }
@@ -271,15 +264,8 @@ function registerOcrProviders(): void {
 // ── Full-text extractors ──
 
 function registerFullTextExtractors(): void {
-  registerHtmlExtractor(async (input) => {
-    const { extractFromHtml } = await import("@/Providers/FullText/HtmlExtractor");
-    return extractFromHtml(input);
-  });
-
-  registerApiExtractor(async (input) => {
-    const { extractFromApi } = await import("@/Providers/FullText/ApiExtractor");
-    return extractFromApi(input);
-  });
+  registerHtmlExtractor(extractFromHtml);
+  registerApiExtractor(extractFromApi);
 }
 
 // ── Helpers ──
@@ -340,10 +326,6 @@ function parseYear(dateStr: string | undefined | null): number | null {
 }
 
 // ── Normalizers (mirror SearchDispatch, used by factory wrappers) ──
-
-import type { ArxivEntry } from "@/Providers/Search/ArXiv";
-import type { EuropePmcResult } from "@/Providers/Search/PubMed";
-import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
 
 function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
   const doi = p.doi ?? null;
