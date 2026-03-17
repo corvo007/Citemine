@@ -1,17 +1,20 @@
 import pMap from "p-map";
 import {
   batchEmbedChunk,
+  ingestFromFullText,
   cleanupFailedWork,
   cleanupLanceDbForWorks,
   type PendingEmbedding,
 } from "@/Services/Ingestion/Ingestion";
+import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import type { StepContext } from "@/Lib/BaseStep";
-import type { IngestionInput } from "@/Types/Retrieval";
+import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { EmbeddingConfig } from "@/Types/Settings";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
 
 const EMBED_FLUSH_SIZE = 64;
 const STALL_CHECK_MS = 5_000;
@@ -20,6 +23,8 @@ const STALL_CHECK_MS = 5_000;
 export interface PipelineItem {
   input: IngestionInput;
   onProgress?: (step: string, status: string) => void;
+  /** Pre-extracted full text — skip download+OCR if present */
+  fullText?: ExtractedFullText;
 }
 
 /** Result for a single paper */
@@ -37,6 +42,14 @@ export interface PipelineConfig {
   stallThresholdMs: number;
   libraryId?: string;
   signal?: AbortSignal;
+  /** Separate download concurrency (default: same as OCR concurrency) */
+  downloadConcurrency?: number;
+  /** Max successful ingestions before stopping (for online search quota) */
+  targetIngested?: number;
+  /** Callback when a paper is successfully ingested */
+  onIngested?: (workId: string) => void;
+  /** Callback for metadata fallback collection (papers that failed download/ingest) */
+  onMetadataFallback?: (paper: { title: string; abstract: string | null }) => void;
 }
 
 /**
@@ -60,10 +73,12 @@ export async function runIngestionPipeline(
   const stallThresholdMs = config?.stallThresholdMs ?? onlineSearch.stallThresholdMs;
 
   const ocrSem = new Semaphore(concurrency);
+  const downloadSem = config?.downloadConcurrency != null ? new Semaphore(config.downloadConcurrency) : null;
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
   const embedDone = runEmbedFlusher(embedQueue, settings.embedding);
 
   let lastProgressTime = Date.now();
+  let ingestedCount = 0;
   const downloadedFiles: { workId: string; path: string }[] = [];
 
   // Stall detector — expands OCR concurrency when all workers are blocked
@@ -80,40 +95,43 @@ export async function runIngestionPipeline(
   const results = await pMap(
     items,
     async (item): Promise<PipelineResult> => {
-      const ctx: StepContext = {
-        paperId: item.input.workId,
-        semaphores: { ingest: ocrSem },
-        onProgress: item.onProgress,
-        libraryId: config?.libraryId,
-        signal: config?.signal,
-      };
-
-      downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
+      // Quota check: skip remaining items once target reached
+      if (config?.targetIngested != null && ingestedCount >= config.targetIngested) {
+        return { workId: item.input.workId, status: "failed", error: "quota_reached" };
+      }
+      if (config?.signal?.aborted) {
+        return { workId: item.input.workId, status: "failed", error: "aborted" };
+      }
 
       try {
-        const result = await ingestStep.run(
-          {
-            paper: { ...dummyNormalizedPaper, ...item.input.metadata },
-            workId: item.input.workId,
-            filePath: item.input.pdfPath,
-            sourceMode: item.input.sourceMode,
-          },
-          ctx,
-        );
+        const ingestResult = await runSingleItem(item, {
+          ocrSem,
+          downloadSem,
+          embedQueue,
+          libraryId: config?.libraryId,
+          signal: config?.signal,
+        });
         lastProgressTime = Date.now();
 
-        if (result.output.isDuplicate) {
-          return { workId: result.output.workId, status: "duplicate" };
+        if (ingestResult.status === "duplicate") return ingestResult;
+
+        if (ingestResult.status === "ingested") {
+          ingestedCount++;
+          config?.onIngested?.(ingestResult.workId);
         }
 
-        await embedQueue.pushBatch(result.output.pendingEmbeddings);
-        return {
-          workId: result.output.workId,
-          status: "ingested",
-          timings: { ingestMs: result.durationMs },
-        };
+        // Track downloaded files for cleanup
+        if (item.fullText == null) {
+          downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
+        }
+
+        return ingestResult;
       } catch (err) {
         lastProgressTime = Date.now();
+        // Track downloaded files for cleanup even on failure
+        if (item.fullText == null) {
+          downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
+        }
         return { workId: item.input.workId, status: "failed", error: (err as Error).message };
       }
     },
@@ -129,17 +147,22 @@ export async function runIngestionPipeline(
   } catch (err) {
     embedFailed = true;
     console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
-    for (const r of results) {
-      if (r.status === "ingested") r.status = "failed";
-    }
   }
 
   // Cleanup failed (skip duplicates — their files may belong to the original work)
+  // When embed flusher failed, only clean works still in "pending" status —
+  // works already marked "ready" by earlier successful embed chunks should be preserved.
   const succeeded = new Set(results.filter((r) => r.status === "ingested").map((r) => r.workId));
   const duplicates = new Set(results.filter((r) => r.status === "duplicate").map((r) => r.workId));
   const failedWorkIds: string[] = [];
   for (const { workId } of downloadedFiles) {
-    if (!succeeded.has(workId) && !duplicates.has(workId)) failedWorkIds.push(workId);
+    if (duplicates.has(workId)) continue;
+    if (embedFailed) {
+      const status = getWorkEmbeddingStatus(workId);
+      if (status !== "ready") failedWorkIds.push(workId);
+    } else if (!succeeded.has(workId)) {
+      failedWorkIds.push(workId);
+    }
   }
 
   // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
@@ -147,11 +170,17 @@ export async function runIngestionPipeline(
     await cleanupLanceDbForWorks(failedWorkIds);
   }
 
+  const failedSet = new Set(failedWorkIds);
   for (const { workId, path } of downloadedFiles) {
-    if (!succeeded.has(workId) && !duplicates.has(workId)) cleanupFailedWork(workId, path);
+    if (failedSet.has(workId)) cleanupFailedWork(workId, path);
   }
 
-  if (embedFailed) throw new Error("Embedding pipeline failed — cleaned up ingested items");
+  if (embedFailed) {
+    // Mark only non-ready works as failed; works already "ready" survive
+    for (const r of results) {
+      if (r.status === "ingested" && failedSet.has(r.workId)) r.status = "failed";
+    }
+  }
 
   return results;
 }
@@ -175,9 +204,86 @@ async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>, embeddingC
   if (total > 0) console.log(`[Pipeline] Embed complete: ${total} total`);
 }
 
-// ─── Placeholder for IngestStep compatibility ───
+// ─── Single item processor (fulltext vs PDF+OCR branching) ───
 
-import type { NormalizedPaper } from "@/Types/Retrieval";
+interface ItemContext {
+  ocrSem: Semaphore;
+  downloadSem: Semaphore | null;
+  embedQueue: BoundedQueue<PendingEmbedding>;
+  libraryId?: string;
+  signal?: AbortSignal;
+}
+
+async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
+  const { input, fullText } = item;
+
+  if (fullText != null) {
+    return runFullTextPath(input, fullText, ctx);
+  }
+  return runPdfOcrPath(item, ctx);
+}
+
+async function runFullTextPath(
+  input: IngestionInput,
+  fullText: ExtractedFullText,
+  ctx: ItemContext,
+): Promise<PipelineResult> {
+  const t = Date.now();
+  const result = await ingestFromFullText(
+    {
+      workId: input.workId,
+      content: fullText,
+      sourceMode: input.sourceMode,
+      metadata: {
+        title: input.metadata?.title,
+        doi: input.metadata?.doi,
+        authors: input.metadata?.authors,
+        year: input.metadata?.year,
+        journal: input.metadata?.journal,
+        sourceUrl: fullText.sourceUrl,
+      },
+    },
+    ctx.libraryId,
+  );
+
+  if (result.isDuplicate) {
+    return { workId: result.workId, status: "duplicate" };
+  }
+
+  await ctx.embedQueue.pushBatch(result.pendingEmbeddings);
+  return { workId: result.workId, status: "ingested", timings: { ingestMs: Date.now() - t } };
+}
+
+async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
+  const stepCtx: StepContext = {
+    paperId: item.input.workId,
+    semaphores: { ingest: ctx.ocrSem },
+    onProgress: item.onProgress,
+    libraryId: ctx.libraryId,
+    signal: ctx.signal,
+  };
+
+  const result = await ingestStep.run(
+    {
+      paper: { ...dummyNormalizedPaper, ...item.input.metadata },
+      workId: item.input.workId,
+      filePath: item.input.pdfPath,
+      sourceMode: item.input.sourceMode,
+    },
+    stepCtx,
+  );
+
+  if (result.output.isDuplicate) {
+    return { workId: result.output.workId, status: "duplicate" };
+  }
+
+  await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
+  return {
+    workId: result.output.workId,
+    status: "ingested",
+    timings: { ingestMs: result.durationMs },
+  };
+}
 
 const dummyNormalizedPaper: NormalizedPaper = {
   doi: null,
