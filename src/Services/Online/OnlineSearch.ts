@@ -23,7 +23,7 @@ import type { SseWriter } from "@/Lib/SSE";
 import { mkdirSync, existsSync } from "node:fs";
 
 const METADATA_FALLBACK_MIN = 5;
-const LLM_FILTER_DELAY_MS = 10_000;
+const LLM_FILTER_DELAY_MS = 5_000;
 
 /**
  * Streaming online pipeline:
@@ -73,7 +73,7 @@ export async function onlineSearch(
   };
 
   // ② After short wait, run LLM filter on accumulated papers, then feed them into pipeline first
-  await sleep(Math.min(LLM_FILTER_DELAY_MS, 3000));
+  await sleep(LLM_FILTER_DELAY_MS);
 
   // Drain what we have so far for LLM filtering
   const earlyPapers = paperQueue.drain(paperQueue.length);
