@@ -109,6 +109,7 @@ export async function executeQuery(
 
     const plan = await planQuery(question, settings.llm.planner, signal);
     ctx.stopTimer("planning");
+    progress.timings = ctx.getTimings();
 
     // Merge user-specified filters with planner-suggested filters (stricter wins)
     const mergedFilters = mergeFilters(filters, plan.suggestedFilters);
@@ -150,6 +151,7 @@ export async function executeQuery(
           ? applyFiltersWithRelaxation(withContent, mergedFilters, notifyDegradation)
           : withContent;
       ctx.stopTimer("retrieval");
+      progress.timings = ctx.getTimings();
     }
 
     // ②b Online Search — search + download + ingest new papers
@@ -170,6 +172,7 @@ export async function executeQuery(
       );
       metadataFallbacks = onlineResult.metadataFallbacks;
       ctx.stopTimer("online_search");
+      progress.timings = ctx.getTimings();
 
       // Re-retrieve from corpus (includes both previously ingested and newly added papers)
       ctx.updateStep("retrieval", "Re-searching expanded library");
@@ -184,6 +187,7 @@ export async function executeQuery(
         signal,
       );
       ctx.stopTimer("retrieval_expanded");
+      progress.timings = ctx.getTimings();
       localCandidates = expandedCandidates;
     }
 
@@ -195,6 +199,7 @@ export async function executeQuery(
     ctx.startTimer("reranking");
     const reranked = await rerank(question, dedupedCandidates, settings.reranker, signal);
     ctx.stopTimer("reranking");
+    progress.timings = ctx.getTimings();
 
     // ④ Fuse
     const topK = fuseCandidates(reranked);
@@ -240,6 +245,7 @@ export async function executeQuery(
       write("answer_delta", { text: delta });
     }
     ctx.stopTimer("answering");
+    progress.timings = ctx.getTimings();
 
     // If stream ended because of abort (not natural completion), don't persist truncated answer
     ctx.checkAbort();
