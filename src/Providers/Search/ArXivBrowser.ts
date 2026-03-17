@@ -1,5 +1,6 @@
 import type { ArxivEntry } from "@/Providers/Search/ArXiv";
 import type { Locator } from "patchright";
+import { getBrowser } from "@/Lib/Browser";
 
 /**
  * Search arXiv via browser (Patchright) — bypasses export API rate limits.
@@ -11,7 +12,6 @@ import type { Locator } from "patchright";
  * Default page size is 25; sufficient for our use case since dualSearch runs two queries.
  */
 export async function searchArxivBrowser(query: string, limit: number, timeoutMs: number): Promise<ArxivEntry[]> {
-  const { getBrowser } = await import("@/Lib/Browser");
   const browser = await getBrowser();
   const context = await browser.newContext();
 

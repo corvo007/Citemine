@@ -1,4 +1,5 @@
 import type { Locator } from "patchright";
+import { getBrowser } from "@/Lib/Browser";
 
 /** Raw result scraped from Google Scholar DOM */
 export interface GoogleScholarResult {
@@ -25,7 +26,6 @@ export async function searchGoogleScholar(
   limit: number,
   timeoutMs: number,
 ): Promise<GoogleScholarResult[]> {
-  const { getBrowser } = await import("@/Lib/Browser");
   const browser = await getBrowser();
   const context = await browser.newContext();
 

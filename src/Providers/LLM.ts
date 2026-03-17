@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
+import { readFile } from "node:fs/promises";
 import { withRetry } from "@/Lib/Retry";
 import type { LlmProvider, EmbeddingConfig, RerankerConfig } from "@/Types/Settings";
 import { z } from "zod";
@@ -71,7 +72,6 @@ export async function embedText(text: string, config: EmbeddingConfig): Promise<
 export async function embedVisual(text: string, imagePath: string, config: EmbeddingConfig): Promise<number[]> {
   return withRetry(
     async () => {
-      const { readFile } = await import("node:fs/promises");
       const imageBytes = await readFile(imagePath);
       const base64 = imageBytes.toString("base64");
       const ext = imagePath.split(".").pop()?.toLowerCase() ?? "png";

@@ -3,7 +3,7 @@ import { getLanceDb } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
-import { embedTexts } from "@/Providers/LLM";
+import { embedTexts, embedVisual } from "@/Providers/LLM";
 import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
@@ -21,8 +21,9 @@ import { convertToContentRegions } from "@/Providers/FullText/types";
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 import { eq, and, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { unlinkSync, rmSync } from "node:fs";
+import { unlinkSync, rmSync, createReadStream } from "node:fs";
 import { basename } from "node:path";
+import { pipeline } from "node:stream/promises";
 
 const EMBED_BATCH_SIZE = 64;
 
@@ -282,7 +283,6 @@ export async function batchEmbedChunk(
   // Best-effort: failures are silently skipped. Text embeddings are sufficient for retrieval;
   // visual embedding is additive. This also handles non-VL models gracefully.
   if (visualEmbeddings.length > 0) {
-    const { embedVisual } = await import("@/Providers/LLM");
     for (const emb of visualEmbeddings) {
       try {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
@@ -549,8 +549,6 @@ function chunkText(text: string, maxChars: number): string[] {
 }
 
 async function computeFileHash(filePath: string): Promise<string> {
-  const { createReadStream } = await import("node:fs");
-  const { pipeline } = await import("node:stream/promises");
   const hash = createHash("sha256");
   await pipeline(createReadStream(filePath), hash);
   return hash.digest("hex");

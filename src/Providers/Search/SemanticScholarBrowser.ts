@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
+import { getBrowser } from "@/Lib/Browser";
 
 const S2InternalResultSchema = z
   .object({
@@ -66,7 +67,6 @@ const S2InternalResponseSchema = z
  * the internal `/api/1/search` JSON response — no DOM scraping needed.
  */
 export async function searchS2Browser(query: string, limit: number, timeoutMs: number): Promise<S2Paper[]> {
-  const { getBrowser } = await import("@/Lib/Browser");
   const browser = await getBrowser();
   const context = await browser.newContext();
 
