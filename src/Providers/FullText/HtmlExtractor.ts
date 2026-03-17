@@ -39,7 +39,9 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
       if (!passed) return { success: false, error: "Cloudflare challenge not resolved" };
     }
 
-    await page.waitForSelector(selectors.body.join(", "), { timeout: 10000 }).catch(() => {});
+    await page
+      .waitForSelector(selectors.body.join(", "), { timeout: 10000 })
+      .catch(() => console.warn(`[HtmlExtractor] Body selector not found within 10s for ${url.slice(0, 60)}`));
     await scrollForContent(page);
 
     // String template — avoids closure capture + DOM type errors in Node.js tsc

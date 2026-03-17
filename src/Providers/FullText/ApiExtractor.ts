@@ -1,6 +1,10 @@
 /**
  * API-based full-text extraction for major publishers.
  * API keys are read from provider config (DB-backed Settings), NOT from env vars.
+ *
+ * Note: API extractors return abstract + figures only (sections=[]).
+ * Full body text parsing from XML is fragile with regex; for complete content,
+ * the HTML fallback strategy in PublisherStrategies is preferred.
  */
 
 import type { FullTextResult, ApiExtractionInput } from "./types";
@@ -26,9 +30,7 @@ async function extractFromElsevier(
   insttoken: string,
   timeoutMs: number,
 ): Promise<FullTextResult> {
-  if (apiKey.length === 0) {
-    return { success: false, error: "Elsevier API key not configured" };
-  }
+  if (apiKey.length === 0) return { success: false, error: "Elsevier API key not configured" };
 
   try {
     const url = `${endpoint}/doi/${doi}`;
@@ -42,7 +44,6 @@ async function extractFromElsevier(
     const title = xml.match(/<dc:title>([^<]+)/)?.[1] || "";
     const abstract = xml.match(/<dc:description>([^<]+)/)?.[1] || "";
 
-    // Extract figures
     const figures: Array<{ id: string; caption: string; imgUrl: string; downloaded: boolean }> = [];
     const figMatches = xml.match(/<ce:figure[^>]*>/g);
     if (figMatches) {
@@ -75,9 +76,7 @@ async function extractFromSpringer(
   apiKey: string,
   timeoutMs: number,
 ): Promise<FullTextResult> {
-  if (apiKey.length === 0) {
-    return { success: false, error: "Springer API key not configured" };
-  }
+  if (apiKey.length === 0) return { success: false, error: "Springer API key not configured" };
 
   try {
     const url = `${endpoint}?q=doi:${doi}&api_key=${apiKey}`;

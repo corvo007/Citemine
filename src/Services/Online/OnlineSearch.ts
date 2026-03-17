@@ -217,7 +217,8 @@ export async function onlineSearch(
               return;
             }
 
-            if (--ingestQuota < 0) return;
+            if (ingestQuota <= 0) return;
+            ingestQuota--;
             ingested.push(workId);
             for (const emb of result.pendingEmbeddings) embedQueue.push(emb);
             write("evidence", { workId, objectCount: result.objectCount, fullTextAvailable: true });

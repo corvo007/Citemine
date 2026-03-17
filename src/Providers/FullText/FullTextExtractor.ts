@@ -41,17 +41,15 @@ export async function tryExtractFullText(
       let result: FullTextResult | null = null;
 
       if (strategy.type === "api" && paper.doi) {
-        const apiStrategy = strategy as ApiStrategy;
-        const config = providerMap.get(apiStrategy.providerType);
-        if (config == null) continue; // provider not configured or disabled
+        const config = providerMap.get(strategy.providerType);
+        if (config == null) continue;
 
-        result = await tryExtractFromApi(paper.doi, apiStrategy, config);
+        result = await tryExtractFromApi(paper.doi, strategy, config);
       } else if (strategy.type === "html" && paper.landingPageUrl) {
-        const htmlStrategy = strategy as HtmlStrategy;
         const scraperConfig = providerMap.get("html_scraper");
-        if (scraperConfig == null) continue; // HTML scraper disabled
+        if (scraperConfig == null) continue;
 
-        result = await tryExtractFromHtml(paper.landingPageUrl, htmlStrategy, scraperConfig.timeoutMs);
+        result = await tryExtractFromHtml(paper.landingPageUrl, strategy, scraperConfig.timeoutMs);
       }
 
       if (result?.success && isValidContent(result.content)) {

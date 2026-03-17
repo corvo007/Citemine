@@ -103,78 +103,20 @@ export async function ingestPaperCore(
     }
 
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
-    const pendingEmbeddings: PendingEmbedding[] = [];
     t = Date.now();
-
-    db.transaction((tx) => {
-      tx.insert(works)
-        .values({
-          id: workId,
-          fileLocation: pdfPath,
-          libraryId: libId,
-          sourceMode,
-          contentHash,
-          embeddingStatus: "pending",
-          title: metadata?.title ?? null,
-          doi: metadata?.doi ?? null,
-          authors: metadata?.authors !== undefined ? JSON.stringify(metadata.authors) : null,
-          year: metadata?.year ?? null,
-          journal: metadata?.journal ?? null,
-          pdfUrl: metadata?.pdfUrl ?? null,
-          sourceQuality: lookupCachedTier(metadata?.journal),
-        })
-        .run();
-
-      for (const obj of projected) {
-        const objectId = generateId();
-
-        tx.insert(evidenceObjects)
-          .values({
-            id: objectId,
-            workId,
-            objectType: obj.objectType,
-            pageNum: obj.pageNum,
-            caption: obj.caption,
-            semanticSummary: obj.semanticSummary,
-            rawPayload: obj.rawPayload,
-          })
-          .run();
-
-        for (const view of obj.views) {
-          const viewId = generateId();
-
-          tx.insert(retrievalViews)
-            .values({
-              id: viewId,
-              workId,
-              objectId,
-              objectType: obj.objectType,
-              viewType: view.viewType,
-              pageNum: obj.pageNum,
-              content: view.content,
-              metadata: view.metadata,
-            })
-            .run();
-
-          if (shouldEmbed(view.viewType)) {
-            pendingEmbeddings.push({
-              viewId,
-              objectId,
-              workId,
-              libraryId: libId,
-              sourceMode,
-              text: view.content,
-              viewType: view.viewType,
-              objectType: obj.objectType,
-              pageNum: obj.pageNum,
-              caption: obj.caption ?? "",
-              metadata: view.metadata,
-            });
-          }
-        }
-      }
+    const pendingEmbeddings = writeProjectedToSqlite(projected, {
+      id: workId,
+      fileLocation: pdfPath,
+      libraryId: libId,
+      sourceMode,
+      contentHash,
+      title: metadata?.title ?? null,
+      doi: metadata?.doi ?? null,
+      authors: metadata?.authors,
+      year: metadata?.year ?? null,
+      journal: metadata?.journal ?? null,
+      pdfUrl: metadata?.pdfUrl ?? null,
     });
-
     timings["sqlite"] = Date.now() - t;
 
     return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
@@ -249,78 +191,20 @@ export async function ingestFromFullText(
     }
 
     // 4. SQLite writes (transactional)
-    const pendingEmbeddings: PendingEmbedding[] = [];
     t = Date.now();
-
-    db.transaction((tx) => {
-      tx.insert(works)
-        .values({
-          id: workId,
-          fileLocation: metadata?.sourceUrl ?? content.sourceUrl,
-          libraryId: libId,
-          sourceMode,
-          contentHash,
-          embeddingStatus: "pending",
-          title: metadata?.title ?? content.title ?? null,
-          doi: metadata?.doi ?? null,
-          authors: metadata?.authors !== undefined ? JSON.stringify(metadata.authors) : null,
-          year: metadata?.year ?? null,
-          journal: metadata?.journal ?? null,
-          pdfUrl: null,
-          sourceQuality: lookupCachedTier(metadata?.journal),
-        })
-        .run();
-
-      for (const obj of projected) {
-        const objectId = generateId();
-
-        tx.insert(evidenceObjects)
-          .values({
-            id: objectId,
-            workId,
-            objectType: obj.objectType,
-            pageNum: obj.pageNum,
-            caption: obj.caption,
-            semanticSummary: obj.semanticSummary,
-            rawPayload: obj.rawPayload,
-          })
-          .run();
-
-        for (const view of obj.views) {
-          const viewId = generateId();
-
-          tx.insert(retrievalViews)
-            .values({
-              id: viewId,
-              workId,
-              objectId,
-              objectType: obj.objectType,
-              viewType: view.viewType,
-              pageNum: obj.pageNum,
-              content: view.content,
-              metadata: view.metadata,
-            })
-            .run();
-
-          if (shouldEmbed(view.viewType)) {
-            pendingEmbeddings.push({
-              viewId,
-              objectId,
-              workId,
-              libraryId: libId,
-              sourceMode,
-              text: view.content,
-              viewType: view.viewType,
-              objectType: obj.objectType,
-              pageNum: obj.pageNum,
-              caption: obj.caption ?? "",
-              metadata: view.metadata,
-            });
-          }
-        }
-      }
+    const pendingEmbeddings = writeProjectedToSqlite(projected, {
+      id: workId,
+      fileLocation: metadata?.sourceUrl ?? content.sourceUrl,
+      libraryId: libId,
+      sourceMode,
+      contentHash,
+      title: metadata?.title ?? content.title ?? null,
+      doi: metadata?.doi ?? null,
+      authors: metadata?.authors,
+      year: metadata?.year ?? null,
+      journal: metadata?.journal ?? null,
+      pdfUrl: null,
     });
-
     timings["sqlite"] = Date.now() - t;
 
     return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
@@ -542,6 +426,97 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
     // Best-effort — startup orphan cleanup will catch anything we miss
     console.warn(`[Ingestion] LanceDB orphan cleanup failed: ${(err as Error).message}`);
   }
+}
+
+/** Shared SQLite transaction: insert work + objects + views, collect pending embeddings */
+function writeProjectedToSqlite(
+  projected: import("@/Types/Retrieval").ProjectedObject[],
+  workRow: {
+    id: string;
+    fileLocation: string;
+    libraryId: string;
+    sourceMode: SourceMode;
+    contentHash: string;
+    title: string | null;
+    doi: string | null;
+    authors: string[] | undefined;
+    year: number | null;
+    journal: string | null;
+    pdfUrl: string | null;
+  },
+): PendingEmbedding[] {
+  const pendingEmbeddings: PendingEmbedding[] = [];
+
+  db.transaction((tx) => {
+    tx.insert(works)
+      .values({
+        id: workRow.id,
+        fileLocation: workRow.fileLocation,
+        libraryId: workRow.libraryId,
+        sourceMode: workRow.sourceMode,
+        contentHash: workRow.contentHash,
+        embeddingStatus: "pending",
+        title: workRow.title,
+        doi: workRow.doi,
+        authors: workRow.authors !== undefined ? JSON.stringify(workRow.authors) : null,
+        year: workRow.year,
+        journal: workRow.journal,
+        pdfUrl: workRow.pdfUrl,
+        sourceQuality: lookupCachedTier(workRow.journal ?? undefined),
+      })
+      .run();
+
+    for (const obj of projected) {
+      const objectId = generateId();
+
+      tx.insert(evidenceObjects)
+        .values({
+          id: objectId,
+          workId: workRow.id,
+          objectType: obj.objectType,
+          pageNum: obj.pageNum,
+          caption: obj.caption,
+          semanticSummary: obj.semanticSummary,
+          rawPayload: obj.rawPayload,
+        })
+        .run();
+
+      for (const view of obj.views) {
+        const viewId = generateId();
+
+        tx.insert(retrievalViews)
+          .values({
+            id: viewId,
+            workId: workRow.id,
+            objectId,
+            objectType: obj.objectType,
+            viewType: view.viewType,
+            pageNum: obj.pageNum,
+            content: view.content,
+            metadata: view.metadata,
+          })
+          .run();
+
+        if (shouldEmbed(view.viewType)) {
+          pendingEmbeddings.push({
+            viewId,
+            objectId,
+            workId: workRow.id,
+            libraryId: workRow.libraryId,
+            sourceMode: workRow.sourceMode,
+            text: view.content,
+            viewType: view.viewType,
+            objectType: obj.objectType,
+            pageNum: obj.pageNum,
+            caption: obj.caption ?? "",
+            metadata: view.metadata,
+          });
+        }
+      }
+    }
+  });
+
+  return pendingEmbeddings;
 }
 
 function shouldEmbed(viewType: string): boolean {
