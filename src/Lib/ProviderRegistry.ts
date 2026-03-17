@@ -23,7 +23,7 @@ import type { EuropePmcResult } from "@/Providers/Search/PubMed";
 import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
 
 // Provider imports (static — replaces all dynamic imports)
-import { searchS2Bulk } from "@/Providers/Search/SemanticScholar";
+import { searchS2Bulk, type S2Paper } from "@/Providers/Search/SemanticScholar";
 import { searchS2Browser } from "@/Providers/Search/SemanticScholarBrowser";
 import { searchCrossRef } from "@/Providers/Search/CrossRef";
 import { searchOpenAlex, invertAbstract } from "@/Providers/Search/OpenAlex";
@@ -33,7 +33,6 @@ import { searchPubMed } from "@/Providers/Search/PubMed";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchGoogleScholar } from "@/Providers/Search/GoogleScholar";
 import { searchCore } from "@/Providers/Search/Core";
-import { normalizeS2Paper } from "@/Services/Online/SearchDispatch";
 import { buildArxivQuery, buildEuropePmcQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
 import { downloadWithFetch } from "@/Providers/Download/FetchDownload";
 import { downloadWithBrowser } from "@/Providers/Download/BrowserDownload";
@@ -366,7 +365,26 @@ function parseYear(dateStr: string | undefined | null): number | null {
   return null;
 }
 
-// ── Normalizers (mirror SearchDispatch, used by factory wrappers) ──
+// ── Normalizers (private copies, used by factory wrappers) ──
+
+function normalizeS2Paper(p: S2Paper): NormalizedPaper {
+  const doi = p.externalIds?.DOI ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+  return {
+    doi,
+    title: p.title,
+    authors: p.authors.map((a) => a.name),
+    year: p.year,
+    citationCount: p.citationCount,
+    isRetracted: p.isRetracted,
+    pdfUrl: p.openAccessPdf?.url ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journal?.name ?? null,
+    abstract: p.abstract,
+    s2Id: p.paperId,
+  };
+}
 
 function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
   const doi = p.doi ?? null;
