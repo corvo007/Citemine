@@ -29,34 +29,34 @@
   },
   "ocr": {
     "providers": [
-      { "provider": "mineru", "modelVersion": "vlm", "apiUrl": "https://mineru.net/api/v4", "timeoutMs": 180000 },
-      { "provider": "paddleocr", "serviceUrl": "https://qftbxcz821fa60n3.aistudio-app.com", "timeoutMs": 30000 }
+      { "provider": "mineru", "enabled": true, "token": "", "modelVersion": "vlm", "apiUrl": "https://mineru.net/api/v4", "timeoutMs": 180000 },
+      { "provider": "paddleocr", "enabled": true, "serviceUrl": "https://qftbxcz821fa60n3.aistudio-app.com", "token": "", "timeoutMs": 30000 }
     ]
   },
   "search": {
-    "semantic_scholar": { "apiKey": "", "timeoutMs": 15000 },
-    "semantic_scholar_browser": { "timeoutMs": 30000 },
-    "crossref": { "timeoutMs": 15000 },
-    "openalex": { "timeoutMs": 15000 },
-    "arxiv": { "timeoutMs": 15000 },
-    "arxiv_browser": { "timeoutMs": 60000 },
-    "pubmed": { "timeoutMs": 15000 },
-    "biorxiv": { "timeoutMs": 15000 },
-    "google_scholar": { "timeoutMs": 30000 },
-    "core": { "apiKey": "", "timeoutMs": 15000 }
+    "semantic_scholar": { "enabled": true, "apiKey": "", "timeoutMs": 15000 },
+    "semantic_scholar_browser": { "enabled": true, "timeoutMs": 30000 },
+    "crossref": { "enabled": true, "timeoutMs": 15000 },
+    "openalex": { "enabled": true, "timeoutMs": 15000 },
+    "arxiv": { "enabled": true, "timeoutMs": 15000 },
+    "arxiv_browser": { "enabled": true, "timeoutMs": 60000 },
+    "pubmed": { "enabled": true, "timeoutMs": 15000 },
+    "biorxiv": { "enabled": true, "timeoutMs": 15000 },
+    "google_scholar": { "enabled": true, "timeoutMs": 30000 },
+    "core": { "enabled": true, "apiKey": "", "timeoutMs": 15000 }
   },
   "download": {
-    "fetch": { "timeoutMs": 30000 },
-    "browser": { "timeoutMs": 60000 }
+    "fetch": { "enabled": true, "timeoutMs": 30000 },
+    "browser": { "enabled": true, "timeoutMs": 60000 }
   },
   "pdfSources": {
-    "scihub": { "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
-    "unpaywall": { "email": "user@example.com", "timeoutMs": 10000 },
-    "wiley_tdm": { "token": "", "timeoutMs": 30000 }
+    "scihub": { "enabled": true, "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
+    "unpaywall": { "enabled": true, "email": "user@example.com", "timeoutMs": 10000 },
+    "wiley_tdm": { "enabled": true, "token": "", "timeoutMs": 30000 }
   },
   "fullText": [
-    { "provider": "elsevier_api", "apiKey": "", "insttoken": "", "timeoutMs": 30000 },
-    { "provider": "springer_api", "apiKey": "", "timeoutMs": 30000 },
-    { "provider": "html_scraper", "timeoutMs": 30000 }
+    { "provider": "elsevier_api", "enabled": true, "apiKey": "", "insttoken": "", "timeoutMs": 30000 },
+    { "provider": "springer_api", "enabled": true, "apiKey": "", "timeoutMs": 30000 },
+    { "provider": "html_scraper", "enabled": true, "timeoutMs": 30000 }
   ]
 }
