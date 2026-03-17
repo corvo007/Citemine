@@ -42,7 +42,7 @@ export async function resolvePdfUrl(
     if (signal != null && signal.aborted) return null;
     try {
       const url = await callPdfSourceProvider(first, paper.doi);
-      const valid = await tryValidated(url, first.provider);
+      const valid = skipValidation(first) ? url : await tryValidated(url, first.provider);
       if (valid != null) return valid;
     } catch (err) {
       console.warn(`[PdfSource] ${first.provider} error: ${(err as Error).message}`);
@@ -57,7 +57,7 @@ export async function resolvePdfUrl(
       if (cfg == null) continue;
       try {
         const url = await callPdfSourceProvider(cfg, paper.doi);
-        const valid = await tryValidated(url, cfg.provider);
+        const valid = skipValidation(cfg) ? url : await tryValidated(url, cfg.provider);
         if (valid != null) return valid;
       } catch (err) {
         console.warn(`[PdfSource] ${cfg.provider} error: ${(err as Error).message}`);
@@ -75,6 +75,7 @@ async function callPdfSourceProvider(config: PdfSourceProviderConfig, doi: strin
     case "unpaywall":
       return getUnpaywallPdfUrl(doi, config.email);
     case "wiley_tdm":
+      // Wiley TDM returns signed CDN URL — skip HEAD validation (signature may be single-use)
       return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
   }
 }
@@ -101,4 +102,9 @@ async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: number):
   }
 
   return null;
+}
+
+/** Providers returning signed/temporary URLs — HEAD would consume the one-time signature */
+function skipValidation(config: PdfSourceProviderConfig): boolean {
+  return config.provider === "wiley_tdm";
 }
