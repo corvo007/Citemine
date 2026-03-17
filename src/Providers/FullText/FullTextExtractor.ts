@@ -75,7 +75,16 @@ export async function tryExtractFullText(
 
 async function tryExtractFromHtml(url: string, strategy: HtmlStrategy, timeoutMs: number): Promise<FullTextResult> {
   const { extractFromHtml } = await import("./HtmlExtractor");
-  return extractFromHtml({ url, selectors: strategy.selectors, timeoutMs });
+  return extractFromHtml({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs });
+}
+
+/** Rewrite URLs to HTML-friendly versions (e.g., arXiv → ar5iv) */
+function rewriteToHtmlUrl(url: string): string {
+  // arxiv.org/abs/2301.00234 → ar5iv.labs.arxiv.org/html/2301.00234
+  const arxivMatch = url.match(/arxiv\.org\/(?:abs|pdf)\/(\d+\.\d+)/);
+  if (arxivMatch) return `https://ar5iv.labs.arxiv.org/html/${arxivMatch[1]}`;
+
+  return url;
 }
 
 async function tryExtractFromApi(

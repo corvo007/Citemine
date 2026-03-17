@@ -90,18 +90,7 @@ const PUBLISHER_STRATEGIES: Map<string, PublisherStrategy[]> = new Map([
       },
     ],
   ],
-  [
-    "wiley.com",
-    [
-      {
-        type: "api",
-        priority: 1,
-        providerType: "wiley_tdm",
-        endpoint: "https://api.wiley.com/onlinelibrary/tdm/v1/articles",
-      },
-      { type: "html", priority: 2, domainPattern: /wiley\.com/, selectors: wileySelectors },
-    ],
-  ],
+  ["wiley.com", [{ type: "html", priority: 1, domainPattern: /wiley\.com/, selectors: wileySelectors }]],
   ["tandfonline.com", [{ type: "html", priority: 1, domainPattern: /tandfonline\.com/, selectors: taylorSelectors }]],
   ["academic.oup.com", [{ type: "html", priority: 1, domainPattern: /academic\.oup\.com/, selectors: oupSelectors }]],
   [

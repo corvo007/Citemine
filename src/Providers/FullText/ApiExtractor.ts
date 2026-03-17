@@ -14,8 +14,6 @@ export async function extractFromApi(input: ApiExtractionInput): Promise<FullTex
       return extractFromElsevier(doi, endpoint, providerConfig.apiKey, providerConfig.insttoken, timeoutMs);
     case "springer_api":
       return extractFromSpringer(doi, endpoint, providerConfig.apiKey, timeoutMs);
-    case "wiley_tdm":
-      return extractFromWiley(doi, endpoint, providerConfig.token, timeoutMs);
     case "html_scraper":
       return { success: false, error: "html_scraper is not an API provider" };
   }
@@ -106,24 +104,6 @@ async function extractFromSpringer(
       success: true,
       content: { title, abstract, sections: [], figures, references: [], source: "api", sourceUrl: url },
     };
-  } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-async function extractFromWiley(
-  _doi: string,
-  _endpoint: string,
-  token: string,
-  _timeoutMs: number,
-): Promise<FullTextResult> {
-  if (token.length === 0) {
-    return { success: false, error: "Wiley TDM token not configured" };
-  }
-
-  try {
-    // Wiley TDM returns PDF, not XML — skip, use HTML fallback
-    return { success: false, error: "Wiley TDM returns PDF — use HTML extraction" };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }

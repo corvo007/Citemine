@@ -74,9 +74,9 @@ async function callPdfSourceProvider(config: PdfSourceProviderConfig, doi: strin
       return getScihubPdfUrl(doi, config.mirror);
     case "unpaywall":
       return getUnpaywallPdfUrl(doi, config.email);
-    default: {
-      const _exhaustive: never = config;
-      throw new Error(`Unknown provider: ${String(_exhaustive)}`);
-    }
+    case "wiley_tdm":
+      // Wiley TDM returns PDF binary, not a URL — handled by download pipeline
+      // For now, return null to skip (Wiley HTML scraping will be tried via FullText layer)
+      return null;
   }
 }

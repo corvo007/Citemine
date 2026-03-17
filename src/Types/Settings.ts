@@ -199,9 +199,17 @@ export const unpaywallPdfSourceSchema = z.object({
   timeoutMs: z.number().int().positive().default(10000),
 });
 
+export const wileyTdmPdfSourceSchema = z.object({
+  provider: z.literal("wiley_tdm"),
+  enabled: z.boolean().default(true),
+  token: z.string().default(""),
+  timeoutMs: z.number().int().positive().default(30000),
+});
+
 export const pdfSourceProviderSchema = z.discriminatedUnion("provider", [
   scihubPdfSourceSchema,
   unpaywallPdfSourceSchema,
+  wileyTdmPdfSourceSchema,
 ]);
 export type PdfSourceProviderConfig = z.infer<typeof pdfSourceProviderSchema>;
 
@@ -222,13 +230,6 @@ export const springerFullTextProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(30000),
 });
 
-export const wileyFullTextProviderSchema = z.object({
-  provider: z.literal("wiley_tdm"),
-  enabled: z.boolean().default(true),
-  token: z.string().default(""),
-  timeoutMs: z.number().int().positive().default(30000),
-});
-
 export const htmlScraperFullTextProviderSchema = z.object({
   provider: z.literal("html_scraper"),
   enabled: z.boolean().default(true),
@@ -238,7 +239,6 @@ export const htmlScraperFullTextProviderSchema = z.object({
 export const fullTextProviderSchema = z.discriminatedUnion("provider", [
   elsevierFullTextProviderSchema,
   springerFullTextProviderSchema,
-  wileyFullTextProviderSchema,
   htmlScraperFullTextProviderSchema,
 ]);
 export type FullTextProviderConfig = z.infer<typeof fullTextProviderSchema>;
@@ -268,7 +268,6 @@ export const onlineSearchConfigSchema = z.object({
   fullTextProviders: z.array(fullTextProviderSchema).default([
     { provider: "elsevier_api" as const, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 },
     { provider: "springer_api" as const, enabled: true, apiKey: "", timeoutMs: 30000 },
-    { provider: "wiley_tdm" as const, enabled: true, token: "", timeoutMs: 30000 },
     { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000 },
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
