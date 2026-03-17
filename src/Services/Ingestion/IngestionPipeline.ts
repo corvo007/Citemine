@@ -30,7 +30,7 @@ export interface PipelineItem {
 /** Result for a single paper */
 export interface PipelineResult {
   workId: string;
-  status: "ingested" | "duplicate" | "failed";
+  status: "ingested" | "duplicate" | "failed" | "skipped";
   error?: string;
   timings?: { ingestMs: number };
 }
@@ -97,7 +97,7 @@ export async function runIngestionPipeline(
     async (item): Promise<PipelineResult> => {
       // Quota check: skip remaining items once target reached
       if (config?.targetIngested != null && ingestedCount >= config.targetIngested) {
-        return { workId: item.input.workId, status: "failed", error: "quota_reached" };
+        return { workId: item.input.workId, status: "skipped", error: "quota_reached" };
       }
       if (config?.signal?.aborted) {
         return { workId: item.input.workId, status: "failed", error: "aborted" };
