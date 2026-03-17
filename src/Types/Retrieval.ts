@@ -49,6 +49,13 @@ export const normalizedPaperSchema = z.object({
   citationCount: z.number().nullable(),
   isRetracted: z.boolean(),
   pdfUrl: z.string().nullable(),
+
+  // === Full-text extraction support ===
+  /** Publisher landing page URL (for HTML scraping) */
+  landingPageUrl: z.string().nullable().default(null),
+  /** Publisher domain for strategy matching */
+  publisherDomain: z.string().nullable().default(null),
+
   journal: z.string().nullable(),
   abstract: z.string().nullable(),
   /** Semantic Scholar paper ID — needed for batch lookup and recommendations */

@@ -6,11 +6,13 @@ import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import {
   ingestPaperCore,
+  ingestFromFullText,
   batchEmbedChunk,
   cleanupFailedWork,
   cleanupLanceDbForWorks,
   type PendingEmbedding,
 } from "@/Services/Ingestion/Ingestion";
+import { tryExtractFullText } from "@/Providers/FullText";
 import { getSettings } from "@/Services/Settings";
 import { db } from "@/DB/Client";
 import { works } from "@/DB/Schema";
@@ -183,6 +185,59 @@ export async function onlineSearch(
         if (existing != null) return;
       }
 
+      // ── Full-text extraction (before PDF download) ──
+      const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      if (config.fullTextStrategy.enabled) {
+        try {
+          write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: "fulltext" } });
+          const fullText = await tryExtractFullText(paper, config.fullTextStrategy);
+
+          if (fullText != null) {
+            const result = await ingestFromFullText(
+              {
+                workId,
+                content: fullText,
+                sourceMode: "online",
+                metadata: {
+                  title: paper.title,
+                  doi: paper.doi ?? undefined,
+                  authors: paper.authors,
+                  year: paper.year ?? undefined,
+                  journal: paper.journal ?? undefined,
+                  sourceUrl: fullText.sourceUrl,
+                },
+              },
+              libraryId,
+            );
+            lastProgressTime = Date.now();
+
+            if (result.isDuplicate) {
+              duplicateIds.add(workId);
+              return;
+            }
+
+            if (--ingestQuota < 0) return;
+            ingested.push(workId);
+            for (const emb of result.pendingEmbeddings) embedQueue.push(emb);
+            write("evidence", { workId, objectCount: result.objectCount, fullTextAvailable: true });
+            console.log(
+              `[Pipeline] FullText ingested: "${paper.title.slice(0, 50)}" (${result.objectCount} objects, ` +
+                Object.entries(result.timings)
+                  .map(([k, v]) => `${k}=${v}ms`)
+                  .join(" ") +
+                ")",
+            );
+            return; // Skip PDF path
+          }
+        } catch (err) {
+          console.warn(`[Pipeline] FullText failed for "${paper.title.slice(0, 50)}": ${(err as Error).message}`);
+          // Fall through to PDF path
+        }
+      }
+
+      // ── PDF fallback path (existing logic) ──
+
       // Resolve URL (no semaphore) — isolate provider exceptions per paper
       let pdfUrl: string | null;
       try {
@@ -199,8 +254,7 @@ export async function onlineSearch(
         return;
       }
 
-      // Download (downloadSem) — try primary URL, then DOI fallback if primary was a direct pdfUrl
-      const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      // Download (downloadSem)
       const savePath = `${onlineDir}/${workId}.pdf`;
       try {
         await downloadSem.acquire();

@@ -62,6 +62,7 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
       searchProviders,
       pdfSourceProviders,
       downloadProviders,
+      ...(defaults.fullText != null ? { fullTextStrategy: defaults.fullText } : {}),
     },
   });
 }

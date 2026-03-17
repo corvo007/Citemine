@@ -175,29 +175,39 @@ async function searchProviderInner(
       return (await searchS2Browser(plain, limit, config.timeoutMs)).map(normalizeS2Paper);
     }
     case "crossref":
-      return (await searchCrossRef(plain, limit)).map((p) => ({
-        doi: p.DOI,
-        title: p.title?.[0] ?? "Untitled",
-        authors: (p.author ?? []).map((a) => `${a.given ?? ""} ${a.family ?? ""}`.trim()),
-        year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
-        citationCount: p["is-referenced-by-count"],
-        isRetracted: false,
-        pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null,
-        journal: p["container-title"]?.[0] ?? null,
-        abstract: p.abstract ?? null,
-      }));
+      return (await searchCrossRef(plain, limit)).map((p) => {
+        const landingPageUrl = `https://doi.org/${p.DOI}`;
+        return {
+          doi: p.DOI,
+          title: p.title?.[0] ?? "Untitled",
+          authors: (p.author ?? []).map((a) => `${a.given ?? ""} ${a.family ?? ""}`.trim()),
+          year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
+          citationCount: p["is-referenced-by-count"],
+          isRetracted: false,
+          pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null,
+          landingPageUrl,
+          publisherDomain: extractDomain(landingPageUrl),
+          journal: p["container-title"]?.[0] ?? null,
+          abstract: p.abstract ?? null,
+        };
+      });
     case "openalex":
-      return (await searchOpenAlex(plain, limit)).map((p) => ({
-        doi: p.doi,
-        title: p.title,
-        authors: p.authorships.map((a) => a.author.display_name),
-        year: p.publication_year,
-        citationCount: p.cited_by_count,
-        isRetracted: p.is_retracted,
-        pdfUrl: p.open_access.oa_url,
-        journal: p.primary_location?.source?.display_name ?? null,
-        abstract: invertAbstract(p.abstract_inverted_index),
-      }));
+      return (await searchOpenAlex(plain, limit)).map((p) => {
+        const landingPageUrl = p.doi != null ? `https://doi.org/${p.doi}` : (p.open_access.oa_url ?? null);
+        return {
+          doi: p.doi,
+          title: p.title,
+          authors: p.authorships.map((a) => a.author.display_name),
+          year: p.publication_year,
+          citationCount: p.cited_by_count,
+          isRetracted: p.is_retracted,
+          pdfUrl: p.open_access.oa_url,
+          landingPageUrl,
+          publisherDomain: extractDomain(landingPageUrl),
+          journal: p.primary_location?.source?.display_name ?? null,
+          abstract: invertAbstract(p.abstract_inverted_index),
+        };
+      });
 
     // --- Dual-search platforms: structured + plain ---
 
@@ -236,17 +246,23 @@ async function searchProviderInner(
       );
     }
     case "core":
-      return (await searchCore(plain, limit, config.apiKey)).map((p) => ({
-        doi: p.doi,
-        title: p.title,
-        authors: p.authors.map((a) => a.name),
-        year: p.yearPublished,
-        citationCount: p.citationCount,
-        isRetracted: false,
-        pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
-        journal: p.journals?.[0]?.title ?? null,
-        abstract: p.abstract,
-      }));
+      return (await searchCore(plain, limit, config.apiKey)).map((p) => {
+        const doi = p.doi;
+        const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+        return {
+          doi,
+          title: p.title,
+          authors: p.authors.map((a) => a.name),
+          year: p.yearPublished,
+          citationCount: p.citationCount,
+          isRetracted: false,
+          pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
+          landingPageUrl,
+          publisherDomain: extractDomain(landingPageUrl),
+          journal: p.journals?.[0]?.title ?? null,
+          abstract: p.abstract,
+        };
+      });
     default: {
       const _exhaustive: never = config;
       throw new Error(`Unknown search provider: ${String(_exhaustive)}`);
@@ -275,14 +291,18 @@ async function dualSearch<T>(
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
 
 export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
+  const doi = p.externalIds?.DOI ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
   return {
-    doi: p.externalIds?.DOI ?? null,
+    doi,
     title: p.title,
     authors: p.authors.map((a) => a.name),
     year: p.year,
     citationCount: p.citationCount,
     isRetracted: p.isRetracted,
     pdfUrl: p.openAccessPdf?.url ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
     journal: p.journal?.name ?? null,
     abstract: p.abstract,
     s2Id: p.paperId,
@@ -292,14 +312,18 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
 // --- Normalizers ---
 
 function normalizeArxiv(p: ArxivEntry): NormalizedPaper {
+  const doi = p.doi ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.pdfUrl?.replace("/pdf/", "/abs/") ?? null);
   return {
-    doi: p.doi ?? null,
+    doi,
     title: p.title ?? "Untitled",
     authors: p.authors ?? [],
     year: parseYear(p.published),
     citationCount: null,
     isRetracted: false,
     pdfUrl: p.pdfUrl ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalRef ?? null,
     abstract: p.summary ?? null,
   };
@@ -307,20 +331,26 @@ function normalizeArxiv(p: ArxivEntry): NormalizedPaper {
 
 function normalizeEuropePmc(p: EuropePmcResult): NormalizedPaper {
   const pdfEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "pdf");
+  const doi = p.doi ?? null;
+  const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
   return {
-    doi: p.doi ?? null,
+    doi,
     title: p.title ?? "Untitled",
     authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
     isRetracted: false,
     pdfUrl: pdfEntry?.url ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalTitle ?? null,
     abstract: p.abstractText ?? null,
   };
 }
 
 function normalizeGoogleScholar(p: GoogleScholarResult): NormalizedPaper {
+  const landingPageUrl = p.url ?? null;
   return {
     doi: null,
     title: p.title ?? "Untitled",
@@ -329,6 +359,8 @@ function normalizeGoogleScholar(p: GoogleScholarResult): NormalizedPaper {
     citationCount: p.citationCount ?? null,
     isRetracted: false,
     pdfUrl: p.pdfUrl ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
     journal: p.journal ?? null,
     abstract: p.snippet ?? null,
   };
@@ -472,4 +504,16 @@ function applyMetadataFiltersWithRelaxation(
   }
 
   return [];
+}
+
+// --- Helpers ---
+
+/** Extract hostname without www prefix from a URL */
+function extractDomain(url: string | null): string | null {
+  if (url == null) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
 }

@@ -187,6 +187,8 @@ const dummyNormalizedPaper: NormalizedPaper = {
   citationCount: null,
   isRetracted: false,
   pdfUrl: null,
+  landingPageUrl: null,
+  publisherDomain: null,
   journal: null,
   abstract: null,
 };

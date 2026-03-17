@@ -205,6 +205,16 @@ export const pdfSourceProviderSchema = z.discriminatedUnion("provider", [
 ]);
 export type PdfSourceProviderConfig = z.infer<typeof pdfSourceProviderSchema>;
 
+// --- Full-text Extraction ---
+export const fullTextStrategySchema = z.object({
+  enabled: z.boolean().default(true),
+  timeoutMs: z.number().int().positive().default(30000),
+  maxFigures: z.number().int().positive().default(10),
+  fallbackToPdf: z.boolean().default(true),
+  preferredSources: z.array(z.enum(["api", "html", "pdf"])).default(["api", "html", "pdf"]),
+});
+export type FullTextStrategy = z.infer<typeof fullTextStrategySchema>;
+
 // --- Online Search ---
 export const onlineSearchConfigSchema = z.object({
   maxResults: z.number().int().positive().default(20),
@@ -220,6 +230,13 @@ export const onlineSearchConfigSchema = z.object({
     .array(downloadProviderSchema)
     .min(1)
     .default([{ provider: "fetch" as const, enabled: true, timeoutMs: 30000 }]),
+  fullTextStrategy: fullTextStrategySchema.default({
+    enabled: true,
+    timeoutMs: 30000,
+    maxFigures: 10,
+    fallbackToPdf: true,
+    preferredSources: ["api", "html", "pdf"],
+  }),
 });
 export type OnlineSearchConfig = z.infer<typeof onlineSearchConfigSchema>;
 
@@ -313,6 +330,7 @@ export const defaultsFileSchema = z.object({
   }),
   journalQuality: journalQualityConfigSchema,
   ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
+  fullText: fullTextStrategySchema.optional(),
 });
 export type DefaultsFile = z.infer<typeof defaultsFileSchema>;
 
@@ -349,6 +367,7 @@ export const globalsBodySchema = z.object({
   reranker: z.object({ topN: z.number().int().positive() }),
   journalQuality: journalQualityConfigSchema,
   ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
+  fullText: fullTextStrategySchema.optional(),
 });
 export type GlobalsBody = z.infer<typeof globalsBodySchema>;
 

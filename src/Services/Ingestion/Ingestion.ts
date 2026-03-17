@@ -7,8 +7,16 @@ import { embedTexts } from "@/Providers/LLM";
 import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
-import type { IngestionInput, EmbeddingRecord, PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
+import type {
+  IngestionInput,
+  EmbeddingRecord,
+  PendingEmbedding,
+  IngestCoreResult,
+  SourceMode,
+} from "@/Types/Retrieval";
 import type { EmbeddingConfig } from "@/Types/Settings";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
+import { convertToContentRegions } from "@/Providers/FullText/types";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 import { eq, and, inArray } from "drizzle-orm";
@@ -172,6 +180,152 @@ export async function ingestPaperCore(
     return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(`${libId}:${contentHash}`);
+  }
+}
+
+/**
+ * Core ingestion from pre-extracted full text (no PDF/OCR needed).
+ * Converts ExtractedFullText → ContentRegion[] → project → SQLite.
+ * Returns pending embedding candidates for external batching.
+ */
+export async function ingestFromFullText(
+  input: {
+    workId: string;
+    content: ExtractedFullText;
+    sourceMode: SourceMode;
+    metadata?: {
+      title?: string;
+      doi?: string;
+      authors?: string[];
+      year?: number;
+      journal?: string;
+      sourceUrl?: string;
+    };
+  },
+  libraryId?: string,
+): Promise<IngestCoreResult> {
+  const { workId, content, sourceMode, metadata } = input;
+  const timings: Record<string, number> = {};
+  const libId = libraryId ?? getCurrentLibraryId();
+
+  // 1. Content hash from extracted text (not from a file)
+  let t = Date.now();
+  const contentHash = createHash("sha256")
+    .update(content.abstract + content.sections.map((s) => s.text).join(""))
+    .digest("hex");
+
+  const existing = db
+    .select()
+    .from(works)
+    .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
+    .get();
+  if (existing !== undefined) {
+    console.log(`[Ingestion] Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
+    return { workId: existing.id, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+  }
+
+  const hashKey = `${libId}:${contentHash}`;
+  const activeWorkId = activeHashes.get(hashKey);
+  if (activeWorkId != null) {
+    console.log(`[Ingestion] In-flight duplicate skipped (fulltext): ${workId}`);
+    return { workId: activeWorkId, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+  }
+  activeHashes.set(hashKey, workId);
+  timings["hash"] = Date.now() - t;
+
+  try {
+    // 2. Convert ExtractedFullText → ContentRegion[]
+    t = Date.now();
+    const regions = convertToContentRegions(content);
+    timings["convert"] = Date.now() - t;
+
+    // 3. Object projection
+    t = Date.now();
+    const projected = projectRegions(regions);
+    timings["projection"] = Date.now() - t;
+
+    if (projected.length === 0) {
+      throw new Error(`Full-text extraction produced zero usable regions for ${workId}`);
+    }
+
+    // 4. SQLite writes (transactional)
+    const pendingEmbeddings: PendingEmbedding[] = [];
+    t = Date.now();
+
+    db.transaction((tx) => {
+      tx.insert(works)
+        .values({
+          id: workId,
+          fileLocation: metadata?.sourceUrl ?? content.sourceUrl,
+          libraryId: libId,
+          sourceMode,
+          contentHash,
+          embeddingStatus: "pending",
+          title: metadata?.title ?? content.title ?? null,
+          doi: metadata?.doi ?? null,
+          authors: metadata?.authors !== undefined ? JSON.stringify(metadata.authors) : null,
+          year: metadata?.year ?? null,
+          journal: metadata?.journal ?? null,
+          pdfUrl: null,
+          sourceQuality: lookupCachedTier(metadata?.journal),
+        })
+        .run();
+
+      for (const obj of projected) {
+        const objectId = generateId();
+
+        tx.insert(evidenceObjects)
+          .values({
+            id: objectId,
+            workId,
+            objectType: obj.objectType,
+            pageNum: obj.pageNum,
+            caption: obj.caption,
+            semanticSummary: obj.semanticSummary,
+            rawPayload: obj.rawPayload,
+          })
+          .run();
+
+        for (const view of obj.views) {
+          const viewId = generateId();
+
+          tx.insert(retrievalViews)
+            .values({
+              id: viewId,
+              workId,
+              objectId,
+              objectType: obj.objectType,
+              viewType: view.viewType,
+              pageNum: obj.pageNum,
+              content: view.content,
+              metadata: view.metadata,
+            })
+            .run();
+
+          if (shouldEmbed(view.viewType)) {
+            pendingEmbeddings.push({
+              viewId,
+              objectId,
+              workId,
+              libraryId: libId,
+              sourceMode,
+              text: view.content,
+              viewType: view.viewType,
+              objectType: obj.objectType,
+              pageNum: obj.pageNum,
+              caption: obj.caption ?? "",
+              metadata: view.metadata,
+            });
+          }
+        }
+      }
+    });
+
+    timings["sqlite"] = Date.now() - t;
+
+    return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
+  } finally {
+    activeHashes.delete(hashKey);
   }
 }
 

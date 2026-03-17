@@ -1,0 +1,153 @@
+/**
+ * HTML-based full-text extraction using shared browser singleton.
+ *
+ * - Uses getBrowser() singleton, fresh context per extraction
+ * - page.evaluate uses string template (avoids closure serialization + DOM type issues)
+ * - Figure URLs returned for caller to handle saving
+ */
+
+import { getBrowser } from "@/Lib/Browser";
+import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
+
+/** Raw data shape returned from page.evaluate (JSON-serializable) */
+interface PageData {
+  title: string;
+  abstract: string;
+  sections: Array<{ heading: string; text: string }>;
+  figureUrls: Array<{ id: string; caption: string; imgUrl: string }>;
+  references: string[];
+}
+
+/** Extract full text from an HTML page using browser automation */
+export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullTextResult> {
+  const { url, selectors, timeoutMs, maxFigures } = input;
+
+  const browser = await getBrowser();
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    await page.waitForTimeout(2000);
+
+    const title = await page.title();
+    if (isCloudflareChallenge(title)) {
+      const passed = await waitForCloudflare(page, 20000);
+      if (!passed) return { success: false, error: "Cloudflare challenge not resolved" };
+    }
+
+    await page.waitForSelector(selectors.body.join(", "), { timeout: 10000 }).catch(() => {});
+    await scrollForContent(page);
+
+    // String template — avoids closure capture + DOM type errors in Node.js tsc
+    const selsJson = JSON.stringify(selectors);
+    const data = (await page.evaluate(`(${EXTRACT_FN})(${selsJson}, ${maxFigures})`)) as PageData;
+    const figures = resolveFigureUrls(data.figureUrls, url);
+    const content: ExtractedFullText = {
+      title: data.title,
+      abstract: data.abstract,
+      sections: data.sections,
+      figures,
+      references: data.references,
+      source: "html",
+      sourceUrl: url,
+    };
+    return { success: true, content };
+  } finally {
+    await context.close();
+  }
+}
+
+function isCloudflareChallenge(title: string): boolean {
+  return /请稍候|Just a moment|Checking|Attention Required/i.test(title);
+}
+
+async function waitForCloudflare(page: import("patchright").Page, maxWaitMs: number): Promise<boolean> {
+  const interval = 2000;
+  const attempts = Math.floor(maxWaitMs / interval);
+  for (let i = 0; i < attempts; i++) {
+    await page.waitForTimeout(interval);
+    const t = await page.title();
+    if (!isCloudflareChallenge(t)) return true;
+  }
+  return false;
+}
+
+async function scrollForContent(page: import("patchright").Page): Promise<void> {
+  await page.evaluate("window.scrollTo(0, document.body.scrollHeight / 3)");
+  await page.waitForTimeout(1500);
+  await page.evaluate("window.scrollTo(0, document.body.scrollHeight * 2 / 3)");
+  await page.waitForTimeout(1500);
+}
+
+function resolveFigureUrls(
+  figureUrls: Array<{ id: string; caption: string; imgUrl: string }>,
+  baseUrl: string,
+): ExtractedFullText["figures"] {
+  const base = new URL(baseUrl);
+  return figureUrls.map((fig) => {
+    let imgUrl = fig.imgUrl;
+    if (imgUrl.startsWith("//")) imgUrl = "https:" + imgUrl;
+    else if (imgUrl.startsWith("/")) imgUrl = `${base.protocol}//${base.host}${imgUrl}`;
+    return { id: fig.id, caption: fig.caption, imgUrl };
+  });
+}
+/** Browser-side extraction — plain JS string, no closures, no TS types */
+/* eslint-disable max-len */
+const EXTRACT_FN = `function(sels, maxFigs) {
+  var title = "";
+  for (var i = 0; i < sels.title.length; i++) {
+    var el = document.querySelector(sels.title[i]);
+    if (el && el.textContent && el.textContent.trim()) { title = el.textContent.trim(); break; }
+  }
+  var abstract = "";
+  for (var i = 0; i < sels.abstract.length; i++) {
+    var el = document.querySelector(sels.abstract[i]);
+    if (el && el.textContent && el.textContent.trim() && el.textContent.length > 50) { abstract = el.textContent.trim(); break; }
+  }
+  var sections = [];
+  var bodyEl = null;
+  for (var i = 0; i < sels.body.length; i++) {
+    var el = document.querySelector(sels.body[i]);
+    if (el && el.textContent && el.textContent.length > 500) { bodyEl = el; break; }
+  }
+  if (bodyEl) {
+    var hs = bodyEl.querySelectorAll("h2, h3");
+    for (var j = 0; j < hs.length; j++) {
+      var heading = (hs[j].textContent || "").trim();
+      if (heading.length > 3 && heading.length < 200) {
+        var nx = hs[j].nextElementSibling, txt = "";
+        while (nx && !nx.matches("h2, h3")) { if (nx.textContent) txt += nx.textContent + " "; nx = nx.nextElementSibling; }
+        if (txt.length > 100) sections.push({ heading: heading, text: txt.trim().slice(0, 5000) });
+      }
+    }
+  }
+  var figureUrls = [];
+  for (var i = 0; i < sels.figures.length; i++) {
+    var figs = document.querySelectorAll(sels.figures[i]);
+    for (var k = 0; k < figs.length; k++) {
+      var img = figs[k].querySelector("img");
+      if (!img) continue;
+      var src = img.src || img.getAttribute("data-src") || (img.getAttribute("srcset") || "").split(",")[0].trim();
+      if (!src || src.indexOf("logo") >= 0 || src.indexOf("icon") >= 0) continue;
+      var cap = (figs[k].querySelector("figcaption, .caption") || {}).textContent || "";
+      var id = figs[k].id || ("fig-" + (figureUrls.length + 1));
+      figureUrls.push({ id: id, caption: cap.trim().slice(0, 200), imgUrl: src });
+      if (figureUrls.length >= maxFigs) break;
+    }
+    if (figureUrls.length >= maxFigs) break;
+  }
+  var references = [];
+  for (var i = 0; i < sels.references.length; i++) {
+    var refs = document.querySelectorAll(sels.references[i]);
+    if (refs.length > 0) {
+      for (var r = 0; r < refs.length; r++) { var t = (refs[r].textContent || "").trim(); if (t.length > 10) references.push(t); }
+      break;
+    }
+  }
+  return { title: title, abstract: abstract, sections: sections, figureUrls: figureUrls, references: references };
+}`;
+/* eslint-enable max-len */

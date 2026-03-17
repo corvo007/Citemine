@@ -105,6 +105,7 @@ export function getGlobals(): GlobalsBody {
     reranker: { topN: s.reranker.topN },
     journalQuality: s.journalQuality,
     ocr: { ocrMode: s.ocr.ocrMode },
+    fullText: s.onlineSearch.fullTextStrategy,
   };
 }
 
@@ -117,6 +118,10 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
       reranker: { ...current.reranker, topN: body.reranker.topN },
       journalQuality: body.journalQuality,
       ocr: { ...current.ocr, ocrMode: body.ocr.ocrMode },
+      onlineSearch: {
+        ...current.onlineSearch,
+        fullTextStrategy: body.fullText ?? current.onlineSearch.fullTextStrategy,
+      },
     }),
     version,
   );
@@ -125,6 +130,7 @@ export function saveGlobals(body: GlobalsBody): GlobalsBody {
     reranker: { topN: updated.reranker.topN },
     journalQuality: updated.journalQuality,
     ocr: { ocrMode: updated.ocr.ocrMode },
+    fullText: updated.onlineSearch.fullTextStrategy,
   };
 }
 
