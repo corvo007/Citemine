@@ -1,0 +1,74 @@
+import type { RuntimeSettings } from "@/Types/Settings";
+import type { SseWriter } from "@/Lib/SSE";
+
+/** Thrown when the pipeline detects an abort signal. */
+export class AbortError extends Error {
+  constructor() {
+    super("Pipeline aborted");
+    this.name = "AbortError";
+  }
+}
+
+/** Behavior contract for orchestration cross-cutting concerns (SSE, timing, abort). */
+export interface PipelineContext {
+  readonly queryId: string;
+  readonly libraryId: string;
+  readonly settings: Readonly<RuntimeSettings>;
+  readonly signal?: AbortSignal;
+  readonly startedAt: number;
+
+  write: SseWriter;
+  updateStep(step: string, detail: string): void;
+  checkAbort(): void;
+
+  startTimer(name: string): void;
+  stopTimer(name: string): number;
+  getTimings(): Record<string, number>;
+}
+
+/** Create a PipelineContext from minimal options. */
+export function createPipelineContext(opts: {
+  queryId: string;
+  libraryId: string;
+  settings: Readonly<RuntimeSettings>;
+  write: SseWriter;
+  signal?: AbortSignal;
+}): PipelineContext {
+  const startedAt = Date.now();
+  const timings: Record<string, number> = {};
+  const timerStarts: Record<string, number> = {};
+
+  return {
+    queryId: opts.queryId,
+    libraryId: opts.libraryId,
+    settings: opts.settings,
+    signal: opts.signal,
+    startedAt,
+    write: opts.write,
+
+    updateStep(step: string, detail: string) {
+      opts.write("status", { step, detail, elapsedMs: Date.now() - startedAt });
+    },
+
+    checkAbort() {
+      if (opts.signal != null && opts.signal.aborted) throw new AbortError();
+    },
+
+    startTimer(name: string) {
+      timerStarts[name] = Date.now();
+    },
+
+    stopTimer(name: string): number {
+      const start = timerStarts[name];
+      if (start == null) throw new Error(`Timer "${name}" was never started`);
+      const elapsed = Date.now() - start;
+      timings[name] = elapsed;
+      delete timerStarts[name];
+      return elapsed;
+    },
+
+    getTimings() {
+      return { ...timings };
+    },
+  };
+}
