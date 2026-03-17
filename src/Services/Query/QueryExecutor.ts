@@ -1,5 +1,13 @@
-import { db } from "@/DB/Client";
-import { queries, queryFilters, works } from "@/DB/Schema";
+import { AbortError, createPipelineContext } from "@/Lib/PipelineContext";
+import {
+  updateQueryStatus,
+  insertQueryFilters,
+  getLibraryWorkCount,
+  updateQueryAnswer,
+  finalizeQuery,
+  finalizeQueryAbort,
+  setQueryError,
+} from "@/Services/Query/QueryRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import {
   localRetrieval,
@@ -20,7 +28,6 @@ import { preflightCheck } from "@/Services/Preflight";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
 import { type SseWriter, SSE_WRITE_ERROR } from "@/Lib/SSE";
-import { eq, count } from "drizzle-orm";
 
 /** In-memory progress tracking */
 const progressMap = new Map<string, QueryProgress>();
@@ -60,35 +67,25 @@ export async function executeQuery(
     // Preflight: fail fast if required providers are missing/disabled
     preflightCheck(settings, searchMode);
 
+    const ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
+
     // Persist query record (status=searching) — row already exists with status "queued" from route
-    db.update(queries).set({ status: "searching" }).where(eq(queries.id, queryId)).run();
+    updateQueryStatus(queryId, "searching");
 
     if (filters !== undefined) {
-      db.insert(queryFilters)
-        .values({
-          queryId,
-          minYear: filters.minYear,
-          maxYear: filters.maxYear,
-          minCitationCount: filters.minCitationCount,
-          minSourceQuality: filters.minSourceQuality,
-          minImpactFactor: filters.minImpactFactor,
-          maxSciQuartile: filters.maxSciQuartile,
-          excludeWarned: filters.excludeWarned === true ? 1 : 0,
-          excludeRetracted: filters.excludeRetracted === true ? 1 : 0,
-        })
-        .run();
+      insertQueryFilters(queryId, filters);
     }
 
     // ① Planning + Early Retrieval (overlapped)
     // Start FTS+ANN with original question immediately while LLM generates rewrites
-    if (signal != null && signal.aborted) throw new AbortError();
-    write("status", { step: "planning", detail: "Analyzing question", elapsedMs: elapsed(startedAt) });
-    const t0 = Date.now();
+    ctx.checkAbort();
+    ctx.updateStep("planning", "Analyzing question");
+    ctx.startTimer("planning");
     const { retrieval: retrievalConfig } = settings;
     const limit = retrievalConfig.maxCandidates;
 
     const notifyDegradation = (msg: string): void => {
-      write("status", { step: "degradation", detail: msg, elapsedMs: elapsed(startedAt) });
+      ctx.updateStep("degradation", msg);
     };
 
     // Launch early retrieval during planning (local/hybrid only)
@@ -111,7 +108,7 @@ export async function executeQuery(
     }
 
     const plan = await planQuery(question, settings.llm.planner, signal);
-    timings["planning"] = Date.now() - t0;
+    ctx.stopTimer("planning");
 
     // Merge user-specified filters with planner-suggested filters (stricter wins)
     const mergedFilters = mergeFilters(filters, plan.suggestedFilters);
@@ -119,13 +116,13 @@ export async function executeQuery(
     // ② Expanded Retrieval + merge with early results
     let localCandidates: CandidateEvidence[] = [];
     if (searchMode !== "online") {
-      if (signal != null && signal.aborted) throw new AbortError();
-      write("status", { step: "retrieval", detail: "Searching local library", elapsedMs: elapsed(startedAt) });
+      ctx.checkAbort();
+      ctx.updateStep("retrieval", "Searching local library");
       progress.step = "retrieval";
-      const t1 = Date.now();
+      ctx.startTimer("retrieval");
 
       const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
-      if (signal != null && signal.aborted) throw new AbortError();
+      ctx.checkAbort();
       const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
         Promise.resolve(ftsSearch(plan.keyphrases, limit, libraryId)),
         annSearch(plan.rewrites, limit, libraryId, settings.embedding, signal),
@@ -152,16 +149,16 @@ export async function executeQuery(
         mergedFilters !== undefined
           ? applyFiltersWithRelaxation(withContent, mergedFilters, notifyDegradation)
           : withContent;
-      timings["retrieval"] = Date.now() - t1;
+      ctx.stopTimer("retrieval");
     }
 
     // ②b Online Search — search + download + ingest new papers
     let metadataFallbacks: MetadataFallback[] = [];
     if (searchMode === "online" || searchMode === "hybrid") {
-      if (signal != null && signal.aborted) throw new AbortError();
-      write("status", { step: "online_search", detail: "Searching online databases", elapsedMs: elapsed(startedAt) });
+      ctx.checkAbort();
+      ctx.updateStep("online_search", "Searching online databases");
       progress.step = "online_search";
-      const tOnline = Date.now();
+      ctx.startTimer("online_search");
       const onlineResult = await onlineSearch(
         plan,
         mergedFilters,
@@ -173,11 +170,11 @@ export async function executeQuery(
         settings.embedding,
       );
       metadataFallbacks = onlineResult.metadataFallbacks;
-      timings["online_search"] = Date.now() - tOnline;
+      ctx.stopTimer("online_search");
 
       // Re-retrieve from corpus (includes both previously ingested and newly added papers)
-      write("status", { step: "retrieval", detail: "Re-searching expanded library", elapsedMs: elapsed(startedAt) });
-      const t1b = Date.now();
+      ctx.updateStep("retrieval", "Re-searching expanded library");
+      ctx.startTimer("retrieval_expanded");
       const expandedCandidates = await localRetrieval(
         plan,
         mergedFilters,
@@ -187,28 +184,24 @@ export async function executeQuery(
         settings.embedding,
         signal,
       );
-      timings["retrieval_expanded"] = Date.now() - t1b;
+      ctx.stopTimer("retrieval_expanded");
       localCandidates = expandedCandidates;
     }
 
     // ③ Rerank
-    if (signal != null && signal.aborted) throw new AbortError();
+    ctx.checkAbort();
     const dedupedCandidates = bestViewPerObject(localCandidates);
-    write("status", {
-      step: "reranking",
-      detail: `Reranking ${dedupedCandidates.length} candidates`,
-      elapsedMs: elapsed(startedAt),
-    });
+    ctx.updateStep("reranking", `Reranking ${dedupedCandidates.length} candidates`);
     progress.step = "reranking";
-    const t2 = Date.now();
+    ctx.startTimer("reranking");
     const reranked = await rerank(question, dedupedCandidates, settings.reranker, signal);
-    timings["reranking"] = Date.now() - t2;
+    ctx.stopTimer("reranking");
 
     // ④ Fuse
     const topK = fuseCandidates(reranked);
 
     // ⑤ Build evidence + SSE push
-    write("status", { step: "evidence", detail: "Building evidence", elapsedMs: elapsed(startedAt) });
+    ctx.updateStep("evidence", "Building evidence");
     progress.step = "evidence";
 
     const docMeta = loadDocMetadata(topK);
@@ -220,18 +213,18 @@ export async function executeQuery(
     persistAndStreamEvidence(queryId, topK, docMeta, worthyFallbacks, write);
 
     // ⑥ Answer generation (streaming)
-    if (signal != null && signal.aborted) throw new AbortError();
-    write("status", { step: "answering", detail: "Generating answer", elapsedMs: elapsed(startedAt) });
+    ctx.checkAbort();
+    ctx.updateStep("answering", "Generating answer");
     progress.step = "answering";
     progress.status = "answering";
-    db.update(queries).set({ status: "answering" }).where(eq(queries.id, queryId)).run();
+    updateQueryStatus(queryId, "answering");
 
-    const t3 = Date.now();
+    ctx.startTimer("answering");
     const systemPrompt = buildSystemPrompt(customPrompt);
     const searchContext: SearchContext = {
       searchMode,
       filters: mergedFilters,
-      localPaperCount: db.select({ n: count() }).from(works).where(eq(works.libraryId, libraryId)).get()?.n ?? 0,
+      localPaperCount: getLibraryWorkCount(libraryId),
     };
     const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
 
@@ -247,57 +240,43 @@ export async function executeQuery(
       fullAnswer += delta;
       write("answer_delta", { text: delta });
     }
-    timings["answering"] = Date.now() - t3;
+    ctx.stopTimer("answering");
 
     // If stream ended because of abort (not natural completion), don't persist truncated answer
-    if (signal != null && signal.aborted) throw new AbortError();
+    ctx.checkAbort();
 
     write("answer", { text: fullAnswer });
-    db.update(queries).set({ answer: fullAnswer }).where(eq(queries.id, queryId)).run();
+    updateQueryAnswer(queryId, fullAnswer);
 
     // Finalize
-    timings["total"] = Date.now() - startedAt;
-    db.update(queries)
-      .set({
-        status: "done",
-        timings: JSON.stringify(timings),
-        duration: timings["total"] / 1000,
-        candidateTrace: JSON.stringify(
-          topK.map((c) => ({
-            objectId: c.objectId,
-            strategy: c.strategy,
-            rrfScore: c.rrfScore,
-            rerankScore: c.rerankScore,
-          })),
-        ),
-        completedAt: new Date().toISOString(),
-      })
-      .where(eq(queries.id, queryId))
-      .run();
+    const finalTimings = ctx.getTimings();
+    finalTimings["total"] = Date.now() - startedAt;
+    finalizeQuery(queryId, {
+      status: "done",
+      timings: finalTimings,
+      candidateTrace: topK.map((c) => ({
+        objectId: c.objectId,
+        strategy: c.strategy,
+        rrfScore: c.rrfScore,
+        rerankScore: c.rerankScore ?? 0,
+      })),
+    });
+    progress.timings = finalTimings;
 
     progress.status = "done";
   } catch (err) {
     if (err instanceof AbortError || (signal != null && signal.aborted)) {
-      // Distinguish SSE write failure from user cancellation
-      const isSseError = signal != null && signal.reason === SSE_WRITE_ERROR;
-      const status = isSseError ? "error" : "cancelled";
-      const errorMessage = isSseError ? "SSE connection lost" : undefined;
-      db.update(queries).set({ status, errorMessage }).where(eq(queries.id, queryId)).run();
-      progress.status = status;
+      finalizeQueryAbort(queryId, signal);
+      progress.status = signal?.reason === SSE_WRITE_ERROR ? "error" : "cancelled";
       return; // don't re-throw — SSE handler will close cleanly
     }
     const message = err instanceof Error ? err.message : "Unknown error";
-    db.update(queries).set({ status: "error", errorMessage: message }).where(eq(queries.id, queryId)).run();
-
+    setQueryError(queryId, message);
     progress.status = "error";
     throw err; // Let SSE handler send error event
   } finally {
     setTimeout(() => progressMap.delete(queryId), 60_000);
   }
-}
-
-function elapsed(startedAt: number): number {
-  return Date.now() - startedAt;
 }
 
 /** Merge user-specified filters with planner-suggested filters. Stricter value wins. */
@@ -336,11 +315,4 @@ function stricterQuartile(
   if (a === undefined) return b;
   if (b === undefined) return a;
   return a <= b ? a : b; // "Q1" < "Q2" lexically, and stricter
-}
-
-class AbortError extends Error {
-  constructor() {
-    super("Query aborted by client");
-    this.name = "AbortError";
-  }
 }
