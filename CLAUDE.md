@@ -33,6 +33,11 @@
 - 错误处理加固：`withRetry` 指数退避、ANN 降级、FTS 空短语修复
 - 代码组织：services/ 和 providers/ 按功能分子目录（ingestion/query/online、search/download/ocr）
 - 代码格式化：Prettier + lint-staged pre-commit hook
+- 结构重构：
+  - ProviderRegistry 统一 provider 注册（消除 19 处动态 import + 所有 switch/case dispatch）
+  - PipelineContext 抽取编排横切关注点（SSE/timing/abort）
+  - OnlineSearch 管线迁移到 IngestionPipeline（消除 ~150 行重复代码）
+  - QueryRepository + IngestionRepository 封装 DB 操作（编排层不再直接 db.*）
 
 下一步：Phase 7 — OHR-Bench 评测框架
 
@@ -108,6 +113,20 @@ LLM JSON 输出的处理原则：
 - ML 推理通过 API 调用：vLLM (embedding + reranker)、OCR 服务、LLM API
 - TS 应用本身不运行任何模型
 - 不引入 Redis、Postgres、消息队列等额外基础设施
+
+### 依赖方向与 Provider 注册
+
+- **依赖方向**：`Lib/ ← Providers/ ← Services/ ← Routes/`，严禁反向（Lib 不 import Services，Providers 不 import Services）
+- **Provider 注册**：所有 provider（search/download/ocr/fulltext/pdfsource）通过 `Lib/ProviderRegistry.ts` 统一注册和查找。新增 provider 只需：(1) 在 `Providers/` 下创建文件，(2) 在 `ProviderRegistry.registerAllProviders()` 中加 3 行注册代码
+- **禁止 switch/case dispatch**：不在编排层用 switch/case + 动态 import 分发 provider，一律走 registry lookup
+- **禁止动态 import**：除 `Lib/Browser.ts` 内部的 `patchright`（50MB 重依赖懒加载）外，所有 import 必须是顶层静态 import
+- **Provider 逻辑不入侵编排层**：API 调用、协议适配等 provider 逻辑必须在 `Providers/` 目录下的独立文件中，dispatch 文件只做路由
+
+### 编排层职责边界
+
+- **编排层只编排**：`QueryExecutor`、`OnlineSearch` 等编排函数不直接操作 DB（`db.update/insert/select`），通过 `Services/*/Repository.ts` 的 repository 函数操作
+- **横切关注点集中**：SSE 写入、timing、abort 检查通过 `Lib/PipelineContext.ts` 统一管理，不在编排函数中内联
+- **管线不重复**：download+OCR+embed 管线统一在 `IngestionPipeline.ts`，OnlineSearch 通过 `runIngestionPipeline()` 调用，不自建管线
 
 ### 不过度工程
 
