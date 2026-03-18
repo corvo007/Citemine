@@ -68,7 +68,18 @@ export const mineruProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(180000),
 });
 
-export const ocrProviderSchema = z.discriminatedUnion("provider", [paddleOcrProviderSchema, mineruProviderSchema]);
+export const glmOcrProviderSchema = z.object({
+  provider: z.literal("glm_ocr"),
+  enabled: z.boolean().default(true),
+  apiKey: z.string().default(""),
+  timeoutMs: z.number().int().positive().default(60000),
+});
+
+export const ocrProviderSchema = z.discriminatedUnion("provider", [
+  paddleOcrProviderSchema,
+  mineruProviderSchema,
+  glmOcrProviderSchema,
+]);
 export type OcrProviderConfig = z.infer<typeof ocrProviderSchema>;
 
 /** OCR config: all supported providers listed, disabled ones (enabled=false) auto-skipped */

@@ -41,6 +41,36 @@
 
 下一步：Phase 8 — Deep Research（Phase 7 OHR-Bench 评测框架搁置，召回效果已满足当前需求，后续需要量化改进时再启动）
 
+## 计划状态追踪
+
+> 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
+
+### 进行中
+
+| 计划 | 文档 | 状态 |
+|------|------|------|
+| Phase 8 Deep Research | `docs/plans/2026-03-16-phase-8-design-document.md` + `2026-03-16-phase-8-deep-research.md` | 设计完成，待实施 |
+| Content-addressed storage（Phase 8 前置） | `docs/plans/2026-03-16-content-addressed-storage.md` | 设计完成，待实施 |
+| Embedding/Reranker 多 Provider | `docs/superpowers/specs/2026-03-18-embedding-reranker-provider-design.md` | 设计完成，待写实施计划 |
+
+### 搁置
+
+| 计划 | 文档 | 原因 |
+|------|------|------|
+| Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
+| Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后 |
+| API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
+
+### 已完成（仅保留参考文档路径）
+
+- Phase 1-6：`docs/plans/phase-{1..6}-*.md`
+- Pipeline 重构：`docs/plans/2026-03-14-pipeline-refactor.md`
+- 结构重构：`docs/plans/2026-03-17-structural-refactor.md`
+- FullText 提取：`docs/plans/2026-03-17-fulltext-extraction-integration.md`
+- Zotero 导入：`docs/plans/2026-03-14-zotero-integration.md`
+- Multi-library：`docs/plans/2026-03-14-multi-library.md`
+- 代码审计：`docs/plans/2026-03-14-code-audit-report.md`
+
 ## 编码原则
 
 ### 零 Any，严格类型
