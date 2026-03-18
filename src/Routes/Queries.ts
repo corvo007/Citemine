@@ -45,24 +45,28 @@ queriesRoute.post(
   zValidator("json", queryBodySchema),
   async (c) => {
     const body = c.req.valid("json");
-    const question = body.question.trim();
-    if (question.length === 0) {
-      return c.json({ error: "question is required" }, 400);
-    }
 
     const queryId = `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const customPrompt = typeof body.customPrompt === "string" ? body.customPrompt.trim() : undefined;
 
     // Snapshot libraryId and persist query row BEFORE entering the SSE stream.
     // This closes the race window with switchLibrary: once the row exists with
     // status "queued", switchLibrary's transaction will see it and block the switch.
     const libraryId = getCurrentLibraryId();
     db.insert(queries)
-      .values({ id: queryId, question, searchMode: body.searchMode, libraryId, status: "queued" })
+      .values({ id: queryId, question: body.question, searchMode: body.searchMode, libraryId, status: "queued" })
       .run();
 
     return createSseResponse(c, async (write, signal) => {
-      await executeQuery(queryId, question, body.searchMode, body.filters, customPrompt, write, libraryId, signal);
+      await executeQuery(
+        queryId,
+        body.question,
+        body.searchMode,
+        body.filters,
+        body.customPrompt,
+        write,
+        libraryId,
+        signal,
+      );
     });
   },
 );

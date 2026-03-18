@@ -39,10 +39,10 @@ export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 
 /** POST /api/queries body */
 export const queryBodySchema = z.object({
-  question: z.string().min(1),
+  question: z.string().trim().min(1),
   searchMode: searchModeSchema.default("local"),
   filters: queryFiltersSchema.optional(),
-  customPrompt: z.string().optional(),
+  customPrompt: z.string().trim().min(1).optional(),
 });
 export type QueryBody = z.infer<typeof queryBodySchema>;
 

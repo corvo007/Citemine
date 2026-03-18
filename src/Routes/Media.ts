@@ -1,10 +1,15 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, validator as zValidator } from "hono-openapi";
+import { z } from "zod";
 import { db } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
+
+const mediaIdParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
 
 const DATA_ROOT = resolve("data");
 
@@ -39,13 +44,11 @@ mediaRoute.get(
       404: { description: "媒体不存在" },
     },
   }),
+  zValidator("param", mediaIdParamSchema),
   async (c) => {
-    const mediaId = parseInt(c.req.param("id"), 10);
-    if (Number.isNaN(mediaId)) {
-      return c.json({ error: "Invalid media id" }, 400);
-    }
+    const { id } = c.req.valid("param");
 
-    const row = db.select().from(media).where(eq(media.id, mediaId)).get();
+    const row = db.select().from(media).where(eq(media.id, id)).get();
 
     if (row === undefined) {
       return c.json({ error: "Media not found" }, 404);
