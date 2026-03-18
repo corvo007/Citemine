@@ -29,7 +29,7 @@ export async function llmFilterPapers(
   const indices = parseIndices(response);
   if (indices === null) {
     console.warn(`[OnlineSearch] LLM filter unparseable, using keyword fallback`);
-    return rankByKeywords(papers, plan);
+    return rankByKeywords(papers, plan, selectCount);
   }
 
   const selected: NormalizedPaper[] = [];
@@ -43,10 +43,6 @@ export async function llmFilterPapers(
     }
   }
 
-  for (let i = 0; i < papers.length; i++) {
-    const paper = papers[i];
-    if (!selectedSet.has(i + 1) && paper != null) selected.push(paper);
-  }
   return selected;
 }
 
@@ -80,11 +76,11 @@ export function scoreByKeywords(paper: NormalizedPaper, plan: QueryPlan): number
 }
 
 /** Keyword-based fallback when LLM response is unparseable */
-function rankByKeywords(papers: NormalizedPaper[], plan: QueryPlan): NormalizedPaper[] {
+function rankByKeywords(papers: NormalizedPaper[], plan: QueryPlan, limit: number = 10): NormalizedPaper[] {
   const scored = papers.map((paper) => ({
     paper,
     score: scoreByKeywords(paper, plan) + (paper.pdfUrl !== null ? 0.5 : 0),
   }));
   scored.sort((a, b) => b.score - a.score);
-  return scored.map((s) => s.paper);
+  return scored.slice(0, limit).map((s) => s.paper);
 }

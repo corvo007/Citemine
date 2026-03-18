@@ -17,7 +17,6 @@ export class BoundedQueue<T> {
       await new Promise<void>((r) => this.pushWaiters.push(r));
     }
     if (this._closed) {
-      console.warn("[BoundedQueue] push() called on closed queue — item discarded");
       return false;
     }
     this.buf.push(item);

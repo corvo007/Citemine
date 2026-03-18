@@ -23,12 +23,12 @@ import type { SseWriter } from "@/Lib/SSE";
 import { mkdirSync, existsSync } from "node:fs";
 
 const METADATA_FALLBACK_MIN = 5;
-const LLM_FILTER_DELAY_MS = 5_000;
+/** Max time to wait for all search providers before proceeding with what we have */
+const SEARCH_DEADLINE_MS = 10_000;
 
 /**
- * Streaming online pipeline:
- *   Search providers stream results → LLM filter (after short wait) → Download+Ingest pipeline
- *   Late search results merge into the pipeline (bypass LLM filter, go through dedup + download)
+ * Online pipeline:
+ *   All search providers run in parallel (hard deadline) → LLM filter → Download+Ingest pipeline
  */
 export async function onlineSearch(
   plan: QueryPlan,
@@ -53,7 +53,7 @@ export async function onlineSearch(
   const ingested: string[] = [];
   const downloadSem = new Semaphore(config.initialConcurrency);
 
-  // Paper queue: search results stream in, download pipeline reads out
+  // Paper queue: search results stream in
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
 
   // ① Stream search results into queue
@@ -66,21 +66,26 @@ export async function onlineSearch(
     for (const p of novel) pushPromises.push(paperQueue.push(p));
   });
 
-  /** Close queue and settle all pending pushes (prevents deadlock on abort/early exit) */
+  /** Close queue and settle all pending pushes */
   const closeQueue = async (): Promise<void> => {
     paperQueue.close();
     await Promise.allSettled(pushPromises);
   };
 
-  // ② After short wait, run LLM filter on accumulated papers, then feed them into pipeline first
-  await sleep(LLM_FILTER_DELAY_MS);
+  // ② Wait for all providers OR hard deadline — whichever comes first
+  await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
+  await closeQueue();
+  write("status", {
+    step: "online_search",
+    detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers`,
+  });
 
-  // Drain what we have so far for LLM filtering
-  const earlyPapers = paperQueue.drain(paperQueue.length);
-  write("status", { step: "online_search", detail: `LLM filtering ${earlyPapers.length} early results` });
+  // ③ Drain all results, add S2 recommendations, then LLM filter
+  const allPapers = paperQueue.drain(paperQueue.length);
+  write("status", { step: "online_search", detail: `LLM filtering ${allPapers.length} results` });
 
-  // S2 recommendations on early papers
-  const s2Seeds = earlyPapers
+  // S2 recommendations on top-cited papers
+  const s2Seeds = allPapers
     .filter((p): p is typeof p & { s2Id: string } => p.s2Id != null)
     .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
     .slice(0, 5)
@@ -91,7 +96,7 @@ export async function onlineSearch(
       const s2Key = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
       const recs = await getS2Recommendations(s2Seeds, [], 20, s2Key);
       const novel = dedup(recs.map(normalizeS2Paper), seenDoi, seenTitle);
-      earlyPapers.push(...novel);
+      allPapers.push(...novel);
       if (novel.length > 0)
         write("status", { step: "online_search", detail: `+${novel.length} from S2 recommendations` });
     } catch (err) {
@@ -99,42 +104,15 @@ export async function onlineSearch(
     }
   }
 
-  // LLM filter on early batch
-  if (signal != null && signal.aborted) {
-    await closeQueue();
-    return { ingested: [], metadataFallbacks: [] };
-  }
-  const ranked =
-    earlyPapers.length > 0 ? await llmFilterPapers(earlyPapers, plan, classifier, config.llmSelectCount) : [];
-  write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} filtered + late arrivals streaming` });
-
-  // ③ Wait for all search to complete, then drain late arrivals
-  await searchStream.done;
-  // Close queue FIRST to unblock any push() waiting for space, then settle
-  await closeQueue();
-  write("status", {
-    step: "online_search",
-    detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers`,
-  });
-
-  const MIN_KEYWORD_SCORE = 2;
-  const latePapers = paperQueue.drain(paperQueue.length);
-  const latePassed = latePapers.filter((p) => scoreByKeywords(p, plan) >= MIN_KEYWORD_SCORE);
-  if (latePassed.length > 0) {
-    write("status", {
-      step: "downloading",
-      detail: `+${latePassed.length} late papers (${latePapers.length - latePassed.length} filtered)`,
-    });
-  }
-
-  // Freeze candidates: LLM-filtered first, then keyword-filtered late arrivals
-  const allCandidates = [...ranked, ...latePassed];
+  if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
+  const ranked = allPapers.length > 0 ? await llmFilterPapers(allPapers, plan, classifier, config.llmSelectCount) : [];
+  write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} papers selected` });
 
   // ④ Download + fulltext extraction → collect pipeline items
   const pipelineItems: PipelineItem[] = [];
 
   await pMap(
-    allCandidates,
+    ranked,
     async (paper: NormalizedPaper) => {
       if (signal != null && signal.aborted) return;
 
@@ -235,7 +213,7 @@ export async function onlineSearch(
   const failedWorkIds = new Set(pipelineResults.filter((r) => r.status === "failed").map((r) => r.workId));
   for (const item of pipelineItems) {
     if (failedWorkIds.has(item.input.workId)) {
-      const paper = allCandidates.find((p) => item.input.metadata?.title === p.title);
+      const paper = ranked.find((p) => item.input.metadata?.title === p.title);
       if (paper != null) collectFallback(metadataFallbacks, paper, plan);
     }
   }
