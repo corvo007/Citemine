@@ -20,7 +20,7 @@ const S2InternalResultSchema = z
       .optional()
       .transform((v) => v ?? null),
     journal: z
-      .object({ name: z.string() })
+      .object({ name: z.string().optional() })
       .passthrough()
       .nullable()
       .optional()
@@ -110,7 +110,7 @@ function mapToS2Paper(r: S2InternalResult): S2Paper {
     isOpenAccess: r.isPdfVisible,
     openAccessPdf: pdfUrl != null ? { url: pdfUrl } : null,
     abstract: r.paperAbstract?.text ?? null,
-    journal: r.journal != null ? { name: r.journal.name } : null,
+    journal: r.journal?.name != null ? { name: r.journal.name } : null,
     isRetracted: false, // Internal API doesn't expose retraction status
   };
 }

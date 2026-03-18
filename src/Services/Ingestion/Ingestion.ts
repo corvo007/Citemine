@@ -235,7 +235,9 @@ export async function batchEmbedChunk(
 
   const expanded: { emb: PendingEmbedding; text: string }[] = [];
   for (const emb of textEmbeddings) {
+    if (emb.text.trim().length === 0) continue;
     for (const text of chunkText(emb.text, maxChars)) {
+      if (text.trim().length === 0) continue;
       expanded.push({ emb, text });
     }
   }
