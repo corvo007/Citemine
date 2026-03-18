@@ -30,7 +30,8 @@ export async function getPdfUrl(doi: string, email: string): Promise<string | nu
       }
 
       const data = unpaywallResponseSchema.parse(await response.json());
-      return data.best_oa_location?.url_for_pdf ?? data.best_oa_location?.url ?? null;
+      // Only return url_for_pdf — url is typically a landing page (doi.org, publisher HTML)
+      return data.best_oa_location?.url_for_pdf ?? null;
     },
     { label: "Unpaywall lookup", attempts: 2, baseDelayMs: 1000 },
   );

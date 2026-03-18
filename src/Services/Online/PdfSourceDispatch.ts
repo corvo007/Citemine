@@ -71,7 +71,10 @@ async function callPdfSourceProvider(config: PdfSourceProviderConfig, doi: strin
   return getPdfSourceProvider(config.provider)(config, doi);
 }
 
-/** Providers returning signed/temporary URLs — HEAD would consume the one-time signature */
+/** Providers whose URLs should skip HEAD validation:
+ *  - wiley_tdm: signed/temporary URLs, HEAD would consume the one-time signature
+ *  - unpaywall: url_for_pdf is pre-verified by Unpaywall; HEAD fails on Cloudflare-protected sites (MDPI, OUP)
+ */
 function skipValidation(config: PdfSourceProviderConfig): boolean {
-  return config.provider === "wiley_tdm";
+  return config.provider === "wiley_tdm" || config.provider === "unpaywall";
 }

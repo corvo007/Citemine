@@ -411,7 +411,7 @@ function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
 }
 
 function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
-  const pdfEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "pdf");
+  // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
   const doi = p.doi ?? null;
   const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
@@ -422,7 +422,7 @@ function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
     isRetracted: false,
-    pdfUrl: pdfEntry?.url ?? null,
+    pdfUrl: null,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalTitle ?? null,

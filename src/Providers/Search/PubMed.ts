@@ -10,6 +10,11 @@ const EuropePmcResultSchema = z
       .nullable()
       .optional()
       .transform((v) => v ?? null),
+    pmcid: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
     doi: z
       .string()
       .nullable()

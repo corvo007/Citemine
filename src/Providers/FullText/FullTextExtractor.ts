@@ -10,6 +10,27 @@ import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Setti
 import { getStrategiesForUrl, getStrategiesForDomain } from "./PublisherStrategies";
 import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
 
+/** Resolve doi.org URL to actual publisher URL via HEAD redirect */
+async function resolveDoiUrl(url: string | null): Promise<string | null> {
+  if (url == null) return null;
+  try {
+    const hostname = new URL(url).hostname;
+    if (hostname !== "doi.org" && hostname !== "dx.doi.org") return url;
+    const resp = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(5000) });
+    return resp.url !== url ? resp.url : url;
+  } catch {
+    return url;
+  }
+}
+
+function extractDomainFromUrl(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Try to extract full text from a paper.
  * Walks strategies in priority order; for API strategies, finds the matching
@@ -22,11 +43,11 @@ export async function tryExtractFullText(
 ): Promise<ExtractedFullText | null> {
   if (!globalConfig.enabled) return null;
 
-  const strategies = paper.landingPageUrl
-    ? getStrategiesForUrl(paper.landingPageUrl)
-    : paper.publisherDomain
-      ? getStrategiesForDomain(paper.publisherDomain)
-      : [];
+  // Resolve doi.org redirects to actual publisher URL
+  const landingUrl = await resolveDoiUrl(paper.landingPageUrl);
+  const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
+
+  const strategies = landingUrl ? getStrategiesForUrl(landingUrl) : domain ? getStrategiesForDomain(domain) : [];
 
   if (strategies.length === 0) return null;
 
@@ -46,11 +67,11 @@ export async function tryExtractFullText(
         if (config == null) continue;
 
         result = await tryExtractFromApi(paper.doi, strategy, config);
-      } else if (strategy.type === "html" && paper.landingPageUrl) {
+      } else if (strategy.type === "html" && landingUrl != null) {
         const scraperConfig = providerMap.get("html_scraper");
         if (scraperConfig == null) continue;
 
-        result = await tryExtractFromHtml(paper.landingPageUrl, strategy, scraperConfig.timeoutMs);
+        result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs);
       }
 
       if (result?.success && isValidContent(result.content)) {
