@@ -12,6 +12,7 @@ export interface IngestInput {
 
 export interface IngestOutput {
   workId: string;
+  contentHash: string;
   pendingEmbeddings: PendingEmbedding[];
   isDuplicate: boolean;
 }
@@ -42,6 +43,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
 
     return {
       workId: result.workId,
+      contentHash: result.contentHash,
       pendingEmbeddings: result.pendingEmbeddings,
       isDuplicate: result.isDuplicate,
     };

@@ -108,6 +108,16 @@ export async function deleteLibrary(id: string) {
   // Verify library exists
   getLibrary(id);
 
+  // Block deletion if any queries are actively running on this library
+  const activeQueries = db
+    .select({ id: queries.id })
+    .from(queries)
+    .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, id)))
+    .all();
+  if (activeQueries.length > 0) {
+    throw new Error(`Cannot delete library: ${activeQueries.length} active query(s) still running`);
+  }
+
   // If currently on this library, switch to default first
   if (activeLibraryId === id) {
     switchLibrary("default");

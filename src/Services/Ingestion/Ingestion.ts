@@ -18,17 +18,41 @@ import type { EmbeddingConfig } from "@/Types/Settings";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
 
+import {
+  computeFileHash,
+  ensureContentAddressed,
+  getOcrCache,
+  setOcrCache,
+  contentPath,
+} from "@/Services/Ingestion/ContentStore";
+
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, ne, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { unlinkSync, rmSync, createReadStream } from "node:fs";
+import { unlinkSync, rmSync, existsSync } from "node:fs";
 import { basename } from "node:path";
-import { pipeline } from "node:stream/promises";
+import { Semaphore } from "@/Lib/Semaphore";
 
 const EMBED_BATCH_SIZE = 64;
 
 /** Guard concurrent processing of identical content (same PDF via different search results) */
 const activeHashes = new Map<string, string>();
+
+/**
+ * Per-library LanceDB write lock. LanceDB add() is not transactional —
+ * concurrent writes to the same table can corrupt the index.
+ * Different libraries can write in parallel (separate lock per libraryId).
+ */
+const lanceWriteLocks = new Map<string, Semaphore>();
+
+function getLanceWriteLock(libraryId: string): Semaphore {
+  let lock = lanceWriteLocks.get(libraryId);
+  if (lock == null) {
+    lock = new Semaphore(1);
+    lanceWriteLocks.set(libraryId, lock);
+  }
+  return lock;
+}
 
 /**
  * Full ingestion pipeline: OCR → project → SQLite → embed → LanceDB.
@@ -67,31 +91,42 @@ export async function ingestPaperCore(
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
 
-  // 1. Content hash dedup (within current library)
+  // 1. Content hash + content-addressed storage
   let t = Date.now();
   const contentHash = await computeFileHash(pdfPath);
+  const canonicalPath = ensureContentAddressed(pdfPath, contentHash);
+
   const existing = db
     .select()
     .from(works)
     .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
     .get();
   if (existing !== undefined) {
-    console.log(`[Ingestion] Duplicate skipped: ${pdfPath} (hash=${contentHash.slice(0, 12)})`);
-    return { workId: existing.id, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    console.log(`[Ingestion] Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
+    return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
-    console.log(`[Ingestion] In-flight duplicate skipped: ${pdfPath}`);
-    return { workId: activeWorkId, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    console.log(`[Ingestion] In-flight duplicate skipped: ${canonicalPath}`);
+    return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   activeHashes.set(hashKey, workId);
   timings["hash"] = Date.now() - t;
 
   try {
-    // 2. OCR parse
+    // 2. OCR parse (cache-first)
     t = Date.now();
-    const regions = await parsePdf(pdfPath, onDegradation);
+    const cachedRegions = getOcrCache(contentHash);
+    let regions;
+    if (cachedRegions != null) {
+      regions = cachedRegions;
+      console.log(`[Ingestion] OCR cache hit: ${contentHash.slice(0, 12)} (${cachedRegions.length} regions)`);
+    } else {
+      regions = await parsePdf(canonicalPath, onDegradation);
+      setOcrCache(contentHash, regions);
+      console.log(`[Ingestion] OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
+    }
     timings["ocr"] = Date.now() - t;
 
     // 3. Object projection
@@ -107,7 +142,7 @@ export async function ingestPaperCore(
     t = Date.now();
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
       id: workId,
-      fileLocation: pdfPath,
+      fileLocation: canonicalPath,
       libraryId: libId,
       sourceMode,
       contentHash,
@@ -121,7 +156,7 @@ export async function ingestPaperCore(
     });
     timings["sqlite"] = Date.now() - t;
 
-    return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
+    return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(`${libId}:${contentHash}`);
   }
@@ -166,14 +201,14 @@ export async function ingestFromFullText(
     .get();
   if (existing !== undefined) {
     console.log(`[Ingestion] Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
-    return { workId: existing.id, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
 
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
     console.log(`[Ingestion] In-flight duplicate skipped (fulltext): ${workId}`);
-    return { workId: activeWorkId, isDuplicate: true, objectCount: 0, pendingEmbeddings: [], timings };
+    return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   activeHashes.set(hashKey, workId);
   timings["hash"] = Date.now() - t;
@@ -211,7 +246,7 @@ export async function ingestFromFullText(
     });
     timings["sqlite"] = Date.now() - t;
 
-    return { workId, isDuplicate: false, objectCount: projected.length, pendingEmbeddings, timings };
+    return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(hashKey);
   }
@@ -346,27 +381,36 @@ export async function batchEmbedChunk(
     console.warn(`[Embed] Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
   }
 
-  await withRetry(
-    async () => {
-      const lanceDb = await getLanceDb();
-      try {
-        const table = await lanceDb.openTable("embeddings");
-        await table.add(liveRecords.map((r) => ({ ...r })));
-      } catch {
-        // Table doesn't exist yet — create it
-        await lanceDb.createTable(
-          "embeddings",
-          liveRecords.map((r) => ({ ...r })),
-        );
-      }
-    },
-    { label: "LanceDB write" },
-  );
+  // Per-library LanceDB write lock — prevents concurrent index corruption
+  const libraryIds = [...new Set(liveRecords.map((r) => r.libraryId))];
+  const locks = libraryIds.map((lid) => getLanceWriteLock(lid));
+  for (const lock of locks) await lock.acquire();
 
-  // Mark works as embedding-ready after successful LanceDB write
-  const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
-  if (embeddedWorkIds.length > 0) {
-    db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
+  try {
+    await withRetry(
+      async () => {
+        const lanceDb = await getLanceDb();
+        try {
+          const table = await lanceDb.openTable("embeddings");
+          await table.add(liveRecords.map((r) => ({ ...r })));
+        } catch {
+          // Table doesn't exist yet — create it
+          await lanceDb.createTable(
+            "embeddings",
+            liveRecords.map((r) => ({ ...r })),
+          );
+        }
+      },
+      { label: "LanceDB write" },
+    );
+
+    // Mark works as embedding-ready after successful LanceDB write
+    const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
+    if (embeddedWorkIds.length > 0) {
+      db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
+    }
+  } finally {
+    for (const lock of locks) lock.release();
   }
 }
 
@@ -374,18 +418,35 @@ export async function batchEmbedChunk(
 
 /**
  * Remove partial DB records + file for a failed ingestion attempt.
- * Called by the online pipeline to achieve eventual consistency.
+ * Content-addressed files are only deleted if no other work references the same hash.
  */
-export function cleanupFailedWork(workId: string, filePath: string): void {
+export function cleanupFailedWork(workId: string, filePath: string, contentHash?: string): void {
+  // Resolve hash: prefer passed value, fall back to DB lookup
+  const resolvedHash =
+    contentHash ??
+    db.select({ contentHash: works.contentHash }).from(works).where(eq(works.id, workId)).get()?.contentHash;
+
   db.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
   db.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
   db.delete(works).where(eq(works.id, workId)).run();
 
-  try {
-    unlinkSync(filePath);
-  } catch {
-    /* file may not exist */
+  if (resolvedHash != null && !isContentShared(resolvedHash, workId)) {
+    // Content-addressed path — no other work references it, safe to delete
+    const canonical = contentPath(resolvedHash);
+    try {
+      if (existsSync(canonical)) unlinkSync(canonical);
+    } catch (err) {
+      console.warn(`[Ingestion] Failed to delete content file ${canonical}: ${(err as Error).message}`);
+    }
+  } else if (resolvedHash == null) {
+    // Hash unknown (ensureContentAddressed never ran) — use original path
+    try {
+      if (existsSync(filePath)) unlinkSync(filePath);
+    } catch (err) {
+      console.warn(`[Ingestion] Failed to delete source file ${filePath}: ${(err as Error).message}`);
+    }
   }
+  // resolvedHash != null && isContentShared → shared file, don't delete
 
   // Clean up extracted media directory (OCR images/tables)
   const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
@@ -394,6 +455,16 @@ export function cleanupFailedWork(workId: string, filePath: string): void {
   } catch {
     /* dir may not exist */
   }
+}
+
+/** Check if any OTHER work references the same contentHash (cross-library shared file) */
+function isContentShared(contentHash: string, excludeWorkId: string): boolean {
+  const other = db
+    .select({ id: works.id })
+    .from(works)
+    .where(and(eq(works.contentHash, contentHash), ne(works.id, excludeWorkId)))
+    .get();
+  return other != null;
 }
 
 /**
@@ -548,12 +619,6 @@ function chunkText(text: string, maxChars: number): string[] {
     pos = end - OVERLAP;
   }
   return chunks;
-}
-
-async function computeFileHash(filePath: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(filePath), hash);
-  return hash.digest("hex");
 }
 
 /**

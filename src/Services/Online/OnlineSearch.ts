@@ -8,8 +8,12 @@ import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
 import { runIngestionPipeline, type PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
+import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
 import { tryExtractFullText } from "@/Providers/FullText";
 import { getSettings } from "@/Services/Settings";
+import { db } from "@/DB/Client";
+import { works } from "@/DB/Schema";
+import { eq } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
@@ -151,6 +155,29 @@ export async function onlineSearch(
       }
 
       // ── PDF fallback: resolve URL + download ──
+      // Cross-library reuse: if another library already has this PDF, skip download
+      let crossLibPath: string | null = null;
+      if (paper.doi != null) {
+        const crossLib = db
+          .select({ contentHash: works.contentHash })
+          .from(works)
+          .where(eq(works.doi, paper.doi))
+          .get();
+        if (crossLib?.contentHash != null && hasContentFile(crossLib.contentHash)) {
+          crossLibPath = contentPath(crossLib.contentHash);
+          console.log(`[Online] Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`);
+        }
+      }
+
+      if (crossLibPath != null) {
+        // Content-addressed file exists — skip download, go straight to ingestion
+        pipelineItems.push({
+          input: { workId, pdfPath: crossLibPath, sourceMode: "online", metadata },
+          onProgress: progress,
+        });
+        return;
+      }
+
       let pdfUrl: string | null;
       try {
         pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl, signal);

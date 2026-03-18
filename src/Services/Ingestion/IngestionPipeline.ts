@@ -31,6 +31,7 @@ export interface PipelineItem {
 export interface PipelineResult {
   workId: string;
   status: "ingested" | "duplicate" | "failed" | "skipped";
+  contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
 }
@@ -79,7 +80,7 @@ export async function runIngestionPipeline(
 
   let lastProgressTime = Date.now();
   let ingestedCount = 0;
-  const downloadedFiles: { workId: string; path: string }[] = [];
+  const downloadedFiles: { workId: string; path: string; contentHash?: string }[] = [];
 
   // Stall detector — expands OCR concurrency when all workers are blocked
   const stallDetector = setInterval(() => {
@@ -122,7 +123,11 @@ export async function runIngestionPipeline(
 
         // Track downloaded files for cleanup
         if (item.fullText == null) {
-          downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
+          downloadedFiles.push({
+            workId: item.input.workId,
+            path: item.input.pdfPath,
+            contentHash: ingestResult.contentHash,
+          });
         }
 
         return ingestResult;
@@ -171,8 +176,8 @@ export async function runIngestionPipeline(
   }
 
   const failedSet = new Set(failedWorkIds);
-  for (const { workId, path } of downloadedFiles) {
-    if (failedSet.has(workId)) cleanupFailedWork(workId, path);
+  for (const { workId, path, contentHash } of downloadedFiles) {
+    if (failedSet.has(workId)) cleanupFailedWork(workId, path, contentHash);
   }
 
   if (embedFailed) {
@@ -247,11 +252,16 @@ async function runFullTextPath(
   );
 
   if (result.isDuplicate) {
-    return { workId: result.workId, status: "duplicate" };
+    return { workId: result.workId, status: "duplicate", contentHash: result.contentHash };
   }
 
   await ctx.embedQueue.pushBatch(result.pendingEmbeddings);
-  return { workId: result.workId, status: "ingested", timings: { ingestMs: Date.now() - t } };
+  return {
+    workId: result.workId,
+    status: "ingested",
+    contentHash: result.contentHash,
+    timings: { ingestMs: Date.now() - t },
+  };
 }
 
 async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
@@ -274,13 +284,14 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
   );
 
   if (result.output.isDuplicate) {
-    return { workId: result.output.workId, status: "duplicate" };
+    return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
   }
 
   await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
   return {
     workId: result.output.workId,
     status: "ingested",
+    contentHash: result.output.contentHash,
     timings: { ingestMs: result.durationMs },
   };
 }
