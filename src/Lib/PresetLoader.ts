@@ -28,6 +28,7 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   const preset = presetDataSchema.parse(loadJson(`presets/${presetName}.json`));
 
   injectEnvSecrets(providers);
+  warnMissingCredentials(providers);
 
   const llm = resolveAllRoles(preset.llm, providers.llmConnections, providers.llmModels);
 
@@ -62,6 +63,7 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
       searchProviders,
       pdfSourceProviders,
       downloadProviders,
+      fullTextProviders: providers.fullText ?? [],
       ...(defaults.fullText != null ? { fullText: defaults.fullText } : {}),
     },
   });
@@ -101,7 +103,14 @@ export function applyPresetToSettings(preset: PresetData, current: RuntimeSettin
     llm,
     reranker: { ...current.reranker, topN: preset.reranker.topN },
     retrieval: { ...current.retrieval, maxCandidates: preset.retrieval.maxCandidates },
-    onlineSearch: { ...preset.onlineSearch, searchProviders, pdfSourceProviders, downloadProviders },
+    onlineSearch: {
+      ...preset.onlineSearch,
+      searchProviders,
+      pdfSourceProviders,
+      downloadProviders,
+      fullTextProviders: current.onlineSearch.fullTextProviders,
+      fullText: current.onlineSearch.fullText,
+    },
   });
 }
 
@@ -147,14 +156,61 @@ function injectEnvSecrets(prov: ProvidersFile): void {
     core["apiKey"] = process.env["CORE_API_KEY"] ?? "";
 
   const uw = prov.pdfSources["unpaywall"];
-  if (uw != null && (typeof uw["email"] !== "string" || uw["email"].length === 0))
-    uw["email"] = process.env["UNPAYWALL_EMAIL"] ?? "";
+  if (uw != null && process.env["UNPAYWALL_EMAIL"] != null) uw["email"] = process.env["UNPAYWALL_EMAIL"];
+
+  const wiley = prov.pdfSources["wiley_tdm"];
+  if (wiley != null && (typeof wiley["token"] !== "string" || wiley["token"].length === 0))
+    wiley["token"] = process.env["WILEY_TDM_TOKEN"] ?? "";
+
+  for (const ft of prov.fullText ?? []) {
+    if (ft.provider === "elsevier_api" && (ft.apiKey == null || ft.apiKey.length === 0))
+      ft.apiKey = process.env["ELSEVIER_API_KEY"] ?? "";
+    if (ft.provider === "springer_api" && (ft.apiKey == null || ft.apiKey.length === 0))
+      ft.apiKey = process.env["SPRINGER_API_KEY"] ?? "";
+  }
 
   for (const p of prov.ocr.providers) {
     if (p.provider === "paddleocr" && (p.token == null || p.token.length === 0))
       p.token = process.env["OCR_TOKEN"] ?? "";
     if (p.provider === "mineru" && (p.token == null || p.token.length === 0))
       p.token = process.env["MINEU_TOKEN"] ?? "";
+  }
+}
+
+/** Disable providers missing required credentials and warn loudly */
+function warnMissingCredentials(prov: ProvidersFile): void {
+  for (const ft of prov.fullText ?? []) {
+    if (ft.provider === "elsevier_api" && (ft.apiKey == null || ft.apiKey.length === 0)) {
+      ft.enabled = false;
+      console.warn("[Config] Elsevier API disabled — missing ELSEVIER_API_KEY");
+    }
+    if (ft.provider === "springer_api" && (ft.apiKey == null || ft.apiKey.length === 0)) {
+      ft.enabled = false;
+      console.warn("[Config] Springer API disabled — missing SPRINGER_API_KEY");
+    }
+  }
+
+  const uw = prov.pdfSources["unpaywall"];
+  if (
+    uw != null &&
+    (typeof uw["email"] !== "string" || uw["email"].length === 0 || uw["email"] === "user@example.com")
+  ) {
+    uw["enabled"] = false;
+    console.warn("[Config] Unpaywall disabled — missing UNPAYWALL_EMAIL");
+  }
+
+  for (const p of prov.ocr.providers) {
+    if (p.provider === "paddleocr" || p.provider === "mineru") {
+      if (p.token == null || p.token.length === 0) {
+        p.enabled = false;
+        console.warn(`[Config] OCR provider ${p.provider} disabled — missing token`);
+      }
+    } else if (p.provider === "glm_ocr") {
+      if (p.apiKey == null || p.apiKey.length === 0) {
+        p.enabled = false;
+        console.warn(`[Config] OCR provider ${p.provider} disabled — missing apiKey`);
+      }
+    }
   }
 }
 

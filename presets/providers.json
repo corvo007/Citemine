@@ -36,11 +36,11 @@
   },
   "search": {
     "semantic_scholar": { "enabled": true, "apiKey": "", "timeoutMs": 15000 },
-    "semantic_scholar_browser": { "enabled": true, "timeoutMs": 30000 },
+    "semantic_scholar_browser": { "enabled": true, "timeoutMs": 15000 },
     "crossref": { "enabled": true, "timeoutMs": 15000 },
     "openalex": { "enabled": true, "timeoutMs": 15000 },
     "arxiv": { "enabled": true, "timeoutMs": 15000 },
-    "arxiv_browser": { "enabled": true, "timeoutMs": 60000 },
+    "arxiv_browser": { "enabled": true, "timeoutMs": 15000 },
     "pubmed": { "enabled": true, "timeoutMs": 15000 },
     "biorxiv": { "enabled": true, "timeoutMs": 15000 },
     "google_scholar": { "enabled": true, "timeoutMs": 30000 },
