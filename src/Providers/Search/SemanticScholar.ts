@@ -134,6 +134,58 @@ const S2RecsResponseSchema = z
   })
   .passthrough();
 
+// ─── Citation Chain (references + citations) ───
+
+const S2ReferencesResponseSchema = z
+  .object({
+    data: z.array(z.object({ citedPaper: s2PaperSchema.nullable() }).passthrough()),
+  })
+  .passthrough();
+
+const S2CitationsResponseSchema = z
+  .object({
+    data: z.array(z.object({ citingPaper: s2PaperSchema.nullable() }).passthrough()),
+  })
+  .passthrough();
+
+/** Get papers referenced BY the given paper (backward citation chasing) */
+export async function getS2References(paperId: string, limit: number = 10, apiKey?: string): Promise<S2Paper[]> {
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({ fields: `citedPaper.${S2_FIELDS}`, limit: String(limit) });
+      const response = await fetch(`${S2_BASE}/paper/${encodeURIComponent(paperId)}/references?${params.toString()}`, {
+        headers: s2Headers(apiKey),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`S2 references error: ${response.status} ${await response.text()}`);
+      }
+      const data = S2ReferencesResponseSchema.parse(await response.json());
+      return data.data.map((d) => d.citedPaper).filter((p): p is S2Paper => p !== null);
+    },
+    { label: "S2 references", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
+/** Get papers that CITE the given paper (forward citation chasing) */
+export async function getS2Citations(paperId: string, limit: number = 10, apiKey?: string): Promise<S2Paper[]> {
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({ fields: `citingPaper.${S2_FIELDS}`, limit: String(limit) });
+      const response = await fetch(`${S2_BASE}/paper/${encodeURIComponent(paperId)}/citations?${params.toString()}`, {
+        headers: s2Headers(apiKey),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(`S2 citations error: ${response.status} ${await response.text()}`);
+      }
+      const data = S2CitationsResponseSchema.parse(await response.json());
+      return data.data.map((d) => d.citingPaper).filter((p): p is S2Paper => p !== null);
+    },
+    { label: "S2 citations", attempts: 2, baseDelayMs: 2000 },
+  );
+}
+
 /** Get paper recommendations based on seed papers */
 export async function getS2Recommendations(
   positiveIds: string[],

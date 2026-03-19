@@ -269,7 +269,7 @@ export async function onlineSearch(
 
 // ─── Streaming dedup ───
 
-function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<string>): NormalizedPaper[] {
+export function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<string>): NormalizedPaper[] {
   const novel: NormalizedPaper[] = [];
   for (const p of papers) {
     if (p.doi != null) {
@@ -337,4 +337,160 @@ function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, plan?
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ─── Lightweight search+ingest for Deep Research tools ───
+
+/**
+ * Search academic databases and ingest results into a specific library.
+ * Simplified version of `onlineSearch` for DR agent tools:
+ * - Takes raw query strings (not QueryPlan)
+ * - Skips LLM filter (agent already decided what to search)
+ * - Reports progress via callback instead of SSE
+ */
+export async function searchAndIngestPapers(
+  queries: string[],
+  libraryId: string,
+  onProgress?: (detail: string) => void,
+  signal?: AbortSignal,
+): Promise<{ ingested: string[]; paperCount: number }> {
+  const config = getSettings().onlineSearch;
+  const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
+
+  const onlineDir = "data/papers/online";
+  if (!existsSync(onlineDir)) mkdirSync(onlineDir, { recursive: true });
+
+  const seenDoi = new Set<string>();
+  const seenTitle = new Set<string>();
+  const downloadSem = new Semaphore(config.initialConcurrency);
+
+  // ① Search
+  onProgress?.("Searching academic databases");
+  const paperQueue = new BoundedQueue<NormalizedPaper>(200);
+  const pushPromises: Promise<boolean>[] = [];
+
+  // Build minimal QueryPlan for search providers
+  const plan: QueryPlan = {
+    originalQuestion: queries[0] ?? "",
+    cleanedQuestion: queries[0] ?? "",
+    rewrites: queries,
+    keyphrases: queries,
+    keywords: [],
+    queryIntent: "survey",
+  };
+
+  const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers) => {
+    const novel = dedup(papers, seenDoi, seenTitle);
+    for (const p of novel) pushPromises.push(paperQueue.push(p));
+  });
+
+  await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
+  paperQueue.close();
+  await Promise.allSettled(pushPromises);
+
+  const allPapers = paperQueue.drain(paperQueue.length);
+  onProgress?.(`Found ${allPapers.length} papers`);
+
+  if (signal?.aborted) return { ingested: [], paperCount: allPapers.length };
+
+  // ② Download + fulltext (no LLM filter — agent already decided)
+  const pipelineItems: PipelineItem[] = [];
+
+  await pMap(
+    allPapers,
+    async (paper: NormalizedPaper) => {
+      if (signal?.aborted) return;
+
+      const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
+      if (findExistingWork(paper.doi ?? null, fp, libraryId) != null) return;
+
+      const workId = `dr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const metadata = {
+        title: paper.title,
+        doi: paper.doi ?? undefined,
+        authors: paper.authors,
+        year: paper.year ?? undefined,
+        journal: paper.journal ?? undefined,
+      };
+
+      // Full-text extraction first
+      if (config.fullText.enabled) {
+        try {
+          const fullText = await tryExtractFullText(paper, config.fullText, config.fullTextProviders);
+          if (fullText != null) {
+            pipelineItems.push({ input: { workId, pdfPath: "", sourceMode: "online", metadata }, fullText });
+            return;
+          }
+        } catch {
+          // Fall through to PDF
+        }
+      }
+
+      // Cross-library reuse
+      if (paper.doi != null) {
+        const crossLib = db
+          .select({ contentHash: works.contentHash })
+          .from(works)
+          .where(eq(works.doi, paper.doi))
+          .get();
+        if (crossLib?.contentHash != null && hasContentFile(crossLib.contentHash)) {
+          pipelineItems.push({
+            input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },
+          });
+          return;
+        }
+      }
+
+      // PDF download
+      let pdfUrl: string | null;
+      try {
+        pdfUrl = await resolvePdfUrl(paper, config.pdfSourceProviders, headCheckPdfUrl, signal);
+      } catch {
+        return;
+      }
+      if (pdfUrl == null || pdfUrl.length === 0) return;
+
+      const savePath = `${onlineDir}/${workId}.pdf`;
+      try {
+        await downloadSem.acquire();
+        if (signal?.aborted) return;
+        const downloaded = await tryDownloadPdf(
+          paper,
+          pdfUrl,
+          config.pdfSourceProviders,
+          config.downloadProviders,
+          savePath,
+          signal,
+        );
+        if (downloaded) {
+          pipelineItems.push({
+            input: { workId, pdfPath: savePath, sourceMode: "online", metadata: { ...metadata, pdfUrl } },
+          });
+        }
+      } catch {
+        // Skip failed downloads
+      } finally {
+        downloadSem.release();
+      }
+    },
+    { concurrency: 50, stopOnError: false },
+  );
+
+  // ③ Ingest
+  const ingested: string[] = [];
+  onProgress?.(`Ingesting ${pipelineItems.length} papers`);
+
+  await runIngestionPipeline(pipelineItems, {
+    concurrency: config.initialConcurrency,
+    maxConcurrency: config.maxConcurrency,
+    stallThresholdMs: config.stallThresholdMs,
+    libraryId,
+    signal,
+    onIngested: (workId) => {
+      ingested.push(workId);
+      onProgress?.(`Ingested ${ingested.length}/${pipelineItems.length}`);
+    },
+  });
+
+  return { ingested, paperCount: allPapers.length };
 }

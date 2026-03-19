@@ -13,6 +13,9 @@ import { pipeline } from "node:stream/promises";
 import { join, basename } from "node:path";
 import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
+import { db } from "@/DB/Client";
+import { works } from "@/DB/Schema";
+import { eq } from "drizzle-orm";
 
 const PAPERS_DIR = "data/papers";
 const OCR_CACHE_DIR = "data/ocr-cache";
@@ -116,4 +119,43 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): void
   const tmpPath = `${metaPath}.tmp`;
   writeFileSync(tmpPath, JSON.stringify(relocated));
   renameSync(tmpPath, metaPath);
+}
+
+// ── Cross-library Paper Copy ────────────────────────────────
+
+/**
+ * Copy a paper from one library to another using content-addressed storage.
+ * OCR cache hit → ~3s (skips OCR entirely). Returns the new workId.
+ *
+ * Lazy-imports ingestPaperCore to avoid circular dependency
+ * (ContentStore ← Ingestion ← ContentStore).
+ */
+export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: string): Promise<string> {
+  const source = db.select().from(works).where(eq(works.id, sourceWorkId)).get();
+  if (source == null) throw new Error(`Source work not found: ${sourceWorkId}`);
+  if (source.contentHash == null) throw new Error(`Source work has no contentHash: ${sourceWorkId}`);
+  if (!hasContentFile(source.contentHash)) throw new Error(`Content file missing for hash: ${source.contentHash}`);
+
+  const pdfPath = contentPath(source.contentHash);
+  const newWorkId = `dr-copy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const { ingestPaperCore } = await import("@/Services/Ingestion/Ingestion");
+  const result = await ingestPaperCore(
+    {
+      workId: newWorkId,
+      pdfPath,
+      sourceMode: source.sourceMode as "local" | "online",
+      metadata: {
+        title: source.title ?? undefined,
+        doi: source.doi ?? undefined,
+        authors: source.authors != null ? (JSON.parse(source.authors) as string[]) : undefined,
+        year: source.year ?? undefined,
+        journal: source.journal ?? undefined,
+      },
+    },
+    undefined,
+    targetLibraryId,
+  );
+
+  return result.workId;
 }
