@@ -45,7 +45,10 @@ function generateViews(region: ContentRegion): ProjectedObject["views"] {
   // Chart/diagram/image: ensure at least 1 view exists for discoverability
   if (region.type === "chart" || region.type === "diagram" || region.type === "image") {
     if (region.caption !== null && region.caption.length > 0) {
-      views.push({ viewType: "keywords", content: extractKeywords(region.caption), metadata: null });
+      const kw = extractKeywords(region.caption);
+      if (kw.length > 0) {
+        views.push({ viewType: "keywords", content: kw, metadata: null });
+      }
     } else if (views.length === 0) {
       // No content, no caption — emit placeholder so the region gets embedded and is discoverable
       views.push({ viewType: "caption_text", content: `[Figure on page ${region.pageNum + 1}]`, metadata: null });
@@ -70,12 +73,19 @@ function generateTableViews(region: ContentRegion): ProjectedObject["views"] {
   // Structure summary (plain text, stripped of HTML)
   const prefix = region.caption !== null ? `${region.caption}: ` : "Table: ";
   const summaryContent = stripHtmlTags(region.content).slice(0, 200);
-  views.push({ viewType: "structure_summary", content: `${prefix}${summaryContent}`, metadata: null });
+  const fullSummary = `${prefix}${summaryContent}`.trim();
+  if (fullSummary.length > 0 && fullSummary !== "Table:") {
+    views.push({ viewType: "structure_summary", content: fullSummary, metadata: null });
+  }
 
   // table_row: per-row expansion with header context
   const rows = parseTableRows(region.content);
   for (const row of rows) {
-    views.push({ viewType: "table_row", content: row, metadata: null });
+    const trimmed = row.trim();
+    // Skip rows that are empty or only contain separators (e.g. "header | ")
+    if (trimmed.length > 0 && trimmed.replace(/[|\s]/g, "").length > 0) {
+      views.push({ viewType: "table_row", content: trimmed, metadata: null });
+    }
   }
 
   return views;

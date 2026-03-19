@@ -272,7 +272,8 @@ export async function batchEmbedChunk(
   for (const emb of textEmbeddings) {
     if (emb.text.trim().length === 0) continue;
     for (const text of chunkText(emb.text, maxChars)) {
-      if (text.trim().length === 0) continue;
+      // Strip all whitespace and pipe separators — vLLM rejects strings with no real content
+      if (text.trim().length === 0 || text.replace(/[|\s\-]/g, "").length === 0) continue;
       expanded.push({ emb, text });
     }
   }

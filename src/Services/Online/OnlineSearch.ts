@@ -62,6 +62,7 @@ export async function onlineSearch(
 
   // ① Stream search results into queue
   if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
+  const t0 = Date.now();
   write("status", { step: "online_search", detail: "Searching academic databases" });
   const pushPromises: Promise<boolean>[] = [];
   const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers, providerName) => {
@@ -79,16 +80,17 @@ export async function onlineSearch(
   // ② Wait for all providers OR hard deadline — whichever comes first
   await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
   await closeQueue();
+  const tSearch = Date.now() - t0;
   write("status", {
     step: "online_search",
-    detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers`,
+    detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers (${(tSearch / 1000).toFixed(1)}s)`,
   });
 
   // ③ Drain all results, add S2 recommendations, then LLM filter
   const allPapers = paperQueue.drain(paperQueue.length);
-  write("status", { step: "online_search", detail: `LLM filtering ${allPapers.length} results` });
 
   // S2 recommendations on top-cited papers
+  const tRec = Date.now();
   const s2Seeds = allPapers
     .filter((p): p is typeof p & { s2Id: string } => p.s2Id != null)
     .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
@@ -102,15 +104,23 @@ export async function onlineSearch(
       const novel = dedup(recs.map(normalizeS2Paper), seenDoi, seenTitle);
       allPapers.push(...novel);
       if (novel.length > 0)
-        write("status", { step: "online_search", detail: `+${novel.length} from S2 recommendations` });
+        write("status", {
+          step: "online_search",
+          detail: `+${novel.length} from S2 recommendations (${((Date.now() - tRec) / 1000).toFixed(1)}s)`,
+        });
     } catch (err) {
       console.warn(`[Search] S2 recommendations failed: ${err}`);
     }
   }
 
   if (signal != null && signal.aborted) return { ingested: [], metadataFallbacks: [] };
+  const tFilter = Date.now();
+  write("status", { step: "online_search", detail: `LLM filtering ${allPapers.length} results` });
   const ranked = allPapers.length > 0 ? await llmFilterPapers(allPapers, plan, classifier, config.llmSelectCount) : [];
-  write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} papers selected` });
+  write("status", {
+    step: "downloading",
+    detail: `Pipeline: ${ranked.length} papers selected (filter ${((Date.now() - tFilter) / 1000).toFixed(1)}s)`,
+  });
 
   // ④ Download + fulltext extraction → collect pipeline items
   const pipelineItems: PipelineItem[] = [];
@@ -132,8 +142,13 @@ export async function onlineSearch(
         year: paper.year ?? undefined,
         journal: paper.journal ?? undefined,
       };
+      const paperStart = Date.now();
       const progress = (_step: string, status: string): void => {
-        write("status", { step: "paper_progress", detail: { title: paper.title.slice(0, 60), stage: status } });
+        const elapsed = ((Date.now() - paperStart) / 1000).toFixed(1);
+        write("status", {
+          step: "paper_progress",
+          detail: { title: paper.title.slice(0, 60), stage: status, elapsedS: elapsed },
+        });
       };
 
       // ── Full-text extraction (before PDF download) ──
