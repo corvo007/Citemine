@@ -48,6 +48,17 @@ export type QueryBody = z.infer<typeof queryBodySchema>;
 
 // --- Query Plan ---
 
+export const queryIntentSchema = z.enum([
+  "comparison", // X vs Y, pros/cons, method comparison
+  "survey", // broad overview, advances in X, impact of X
+  "factual", // specific fact, what method does X use, results of X
+  "mechanism", // how does X work, why does X cause Y
+  "trend", // recent progress, how has X evolved, timeline
+  "controversy", // is X effective, debate around X
+  "other", // fallback
+]);
+export type QueryIntent = z.infer<typeof queryIntentSchema>;
+
 export const queryPlanSchema = z.object({
   originalQuestion: z.string(),
   /** Question with filtering instructions stripped (safe for answer LLM) */
@@ -55,6 +66,8 @@ export const queryPlanSchema = z.object({
   rewrites: z.array(z.string()),
   keyphrases: z.array(z.string()),
   keywords: z.array(z.string()),
+  /** Inferred query intent — drives answer format selection */
+  queryIntent: queryIntentSchema.default("other"),
   /** Filters extracted from natural language (e.g. "只看顶刊" → minSourceQuality: 1) */
   suggestedFilters: queryFiltersSchema.optional(),
 });

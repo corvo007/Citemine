@@ -1,4 +1,4 @@
-import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryPlan } from "@/Types/Query";
+import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Lib/Evidence";
 
@@ -15,7 +15,7 @@ export function buildSystemPrompt(customPrompt?: string): string {
 
 ## Task
 
-Answer the user's research question by synthesizing the provided evidence. Adapt your response structure to the query intent — not every question needs a full literature review.
+Answer the user's research question by synthesizing the provided evidence. The required output format will be specified in the user message based on the query type.
 
 ## Constraints
 
@@ -39,31 +39,7 @@ Answer the user's research question by synthesizing the provided evidence. Adapt
 - NEVER use the index number as citation (e.g., [1], [2] are WRONG — always use the full id like [ctx-abc123])
 - Multiple sources for one claim: [ctx-abc123][ctx-def456]
 - Abstract-only evidence (id starts with "meta-"): qualify with "Based on limited available evidence..."
-- Every factual claim must have at least one citation.
-
-## Output Structure — Adapt to Query Intent
-
-Infer the query type and choose the appropriate structure:
-
-**Broad survey** ("What are the advances in X?", "How has X impacted Y?"):
-→ Opening (1-2 sentences) → Thematic sections with ## headings → Limitations & Gaps. Aim for depth.
-
-**Comparison** ("X vs Y", "pros and cons of X, Y, Z"):
-→ Brief intro → Side-by-side analysis with clear dimensions → Summary table if ≥3 items → Verdict/trade-offs.
-
-**Specific factual** ("What method does paper X use?", "What are the results of X?"):
-→ Direct answer first → Supporting details → Caveats. Keep it concise — no unnecessary review structure.
-
-**Mechanism/explanation** ("How does X work?", "Why does X cause Y?"):
-→ High-level explanation → Step-by-step mechanism → Evidence strength assessment.
-
-**Trend/timeline** ("Recent progress in X", "How has X evolved?"):
-→ Chronological organization → Key milestones with dates/years → Current state & future directions.
-
-**Controversy** ("Is X effective?", "Debate around X"):
-→ State the controversy → Arguments for (with evidence) → Arguments against (with evidence) → Assessment of evidence balance.
-
-These are common patterns, not an exhaustive list. If the query doesn't fit any of the above, design an appropriate structure yourself. Do NOT force a literature review structure on every query. Match the depth and format to what the user actually needs.`;
+- Every factual claim must have at least one citation.`;
 
   if (customPrompt === undefined || customPrompt.length === 0) return base;
 
@@ -73,6 +49,64 @@ These are common patterns, not an exhaustive list. If the query doesn't fit any 
 
 ${customPrompt}`;
 }
+
+const FORMAT_INSTRUCTIONS: Record<QueryIntent, string> = {
+  comparison: `## Required Format
+
+This is a COMPARISON query. You MUST structure your response as follows:
+1. Brief intro (1-2 sentences)
+2. For each dimension of comparison: a short paragraph or bullet analysis
+3. A Markdown comparison table summarizing key differences (required when comparing ≥2 items):
+   | Method | Key Mechanism | Strengths | Weaknesses | Best For |
+4. Verdict/trade-offs paragraph
+
+If the question names specific examples with "etc.", "such as", or similar, treat them as starting points — include additional relevant methods/approaches found in the evidence beyond what the user explicitly named.
+IMPORTANT: Even inside tables, cite using [ctx-abc123] or [meta-0] — NEVER use [1], [2] or any numeric index.`,
+
+  survey: `## Required Format
+
+This is a SURVEY query. Structure your response as:
+1. Opening synthesis (2-3 sentences)
+2. Thematic sections with ### headings (group by theme, not by paper)
+3. Limitations & Gaps section at the end`,
+
+  factual: `## Required Format
+
+This is a FACTUAL query. Be concise and direct:
+1. Direct answer first (1 paragraph)
+2. Supporting details and caveats
+3. No review structure — skip unnecessary sections`,
+
+  mechanism: `## Required Format
+
+This is a MECHANISM query. Explain clearly:
+1. High-level overview (1-2 sentences)
+2. Step-by-step mechanism with numbered steps for sequential processes
+3. Evidence strength assessment at the end`,
+
+  trend: `## Required Format
+
+This is a TREND/TIMELINE query. Organize chronologically:
+1. Starting point / historical context
+2. Key milestones with approximate dates/years
+3. Current state
+4. Future directions`,
+
+  controversy: `## Required Format
+
+This is a CONTROVERSY query. Present both sides:
+1. State the controversy clearly
+2. Arguments FOR (with evidence)
+3. Arguments AGAINST (with evidence)
+4. Assessment of evidence balance and your synthesis`,
+
+  other: `## Required Format
+
+Structure your response to match the query intent:
+1. Opening synthesis
+2. Thematic sections with ### headings
+3. Limitations or caveats at the end`,
+};
 
 /** User prompt — question + query context + formatted evidence */
 export function buildUserPrompt(
@@ -92,6 +126,8 @@ export function buildUserPrompt(
   if (totalEvidence === 0 && searchContext !== undefined) {
     return `${queryContext}\n\n${buildEmptyResultGuidance(searchContext)}`;
   }
+
+  const formatInstruction = FORMAT_INSTRUCTIONS[plan.queryIntent ?? "other"];
 
   // Use <evidence> tags for clear data boundaries (Anthropic/Google best practice)
   let idx = 0;
@@ -137,13 +173,15 @@ Synthesize the following ${idx} evidence items to answer the research question. 
 
 ${queryContext}
 
+${formatInstruction}
+
 ## Evidence (${idx} items)
 
 ${fullTextBlock}${fallbackBlock}
 
 ## Reminder
 
-Cite all sources using their exact id attribute (e.g., [ctx-abc123], [meta-0]). NEVER use numeric indices like [1] or [2]. Synthesize thematically, not source-by-source. Every factual claim needs a citation.`;
+Cite all sources using their exact id attribute (e.g., [ctx-abc123], [meta-0]). NEVER use numeric indices like [1] or [2]. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
 }
 
 function formatSourceLine(doc: DocMeta | undefined): string {

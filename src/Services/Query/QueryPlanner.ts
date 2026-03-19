@@ -6,7 +6,7 @@ import { chatComplete } from "@/Providers/LLM";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
-import { queryFiltersSchema } from "@/Types/Query";
+import { queryFiltersSchema, queryIntentSchema } from "@/Types/Query";
 
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
 const llmPlanSchema = z
@@ -15,6 +15,7 @@ const llmPlanSchema = z
     rewrites: z.array(z.string()).optional(),
     keyphrases: z.array(z.string()).optional(),
     keywords: z.array(z.string()).optional(),
+    queryIntent: z.string().optional(),
     suggestedFilters: z.unknown().optional(),
   })
   .passthrough();
@@ -69,7 +70,10 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const filterResult = queryFiltersSchema.safeParse(llm.suggestedFilters);
   const suggestedFilters = filterResult.success ? emptyToUndefined(filterResult.data) : undefined;
 
-  return { originalQuestion: question, cleanedQuestion, rewrites, keyphrases, keywords, suggestedFilters };
+  const intentResult = queryIntentSchema.safeParse(llm.queryIntent);
+  const queryIntent = intentResult.success ? intentResult.data : "other";
+
+  return { originalQuestion: question, cleanedQuestion, rewrites, keyphrases, keywords, queryIntent, suggestedFilters };
 }
 
 function dedupStrings(arr: string[]): string[] {

@@ -20,6 +20,14 @@ Analyze the research question and produce a structured query plan as JSON.
 - Extract 5-8 single-term keywords for broad recall.
 - Extract filtering intent ONLY when the user explicitly implies a filter. Set suggestedFilters to null if no filtering intent is detected.
 - Current year: ${year}. Use this for relative time expressions (e.g. "recent papers" → minYear = ${year - 3}).
+- Infer queryIntent from the question type:
+  - "comparison": X vs Y, pros and cons, comparing methods/approaches (e.g. "RLHF vs DPO", "优缺点")
+  - "survey": broad overview, advances in X, impact of X on Y (e.g. "What are the advances in...", "How has X impacted...")
+  - "factual": specific fact or result (e.g. "What method does paper X use?", "What are the results of X?")
+  - "mechanism": how/why something works (e.g. "How does X work?", "Why does X cause Y?")
+  - "trend": recent progress, evolution over time (e.g. "Recent progress in X", "How has X evolved?")
+  - "controversy": contested claims, effectiveness debates (e.g. "Is X effective?", "debate around X")
+  - "other": anything that doesn't fit the above
 
 ## Output Schema
 
@@ -31,6 +39,7 @@ Respond with ONLY a JSON object matching this structure:
   "rewrites": ["autophagy mechanisms in tumor progression", "role of autophagic pathways in oncogenesis"],
   "keyphrases": ["autophagy mechanism", "cancer cell survival", "autophagic flux"],
   "keywords": ["autophagy", "cancer", "apoptosis", "mitophagy", "tumor"],
+  "queryIntent": "mechanism",
   "suggestedFilters": null
 }
 \`\`\`
@@ -41,6 +50,7 @@ Respond with ONLY a JSON object matching this structure:
 - rewrites (string[]): 2-3 semantically different search queries
 - keyphrases (string[]): 3-5 multi-word academic phrases
 - keywords (string[]): 5-8 single-term keywords
+- queryIntent (string): one of "comparison" | "survey" | "factual" | "mechanism" | "trend" | "controversy" | "other"
 - suggestedFilters (object | null): null if no filtering intent, otherwise:
   - minYear (integer): earliest year (e.g. "recent papers" → ${year - 3})
   - maxYear (integer): latest year
