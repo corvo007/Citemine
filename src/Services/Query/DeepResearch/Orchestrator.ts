@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import pMap from "p-map";
 import { chatComplete } from "@/Providers/LLM";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
@@ -24,7 +25,7 @@ import { jsonrepair } from "jsonrepair";
 
 function loadDrConfig(): DeepResearchConfig {
   const path = "presets/deep_research.json";
-  if (!existsSync(path)) return deepResearchConfigSchema.parse({});
+  if (!existsSync(path)) throw new Error("Missing presets/deep_research.json — required for Deep Research");
   return deepResearchConfigSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
 }
 
@@ -61,8 +62,9 @@ export async function deepResearchExecute(
       // ③ Research Agents: parallel
       write("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
-      const roundStatuses = await Promise.all(
-        tasks.map((task, i) =>
+      const roundStatuses = await pMap(
+        tasks,
+        (task, i) =>
           runResearchAgent(
             task,
             drLlm.researcher,
@@ -75,7 +77,7 @@ export async function deepResearchExecute(
             },
             drConfig,
           ),
-        ),
+        { concurrency: drConfig.maxParallelAgents },
       );
       allStatuses = [...allStatuses, ...roundStatuses];
 
@@ -107,6 +109,7 @@ export async function deepResearchExecute(
         );
 
         updateQueryAnswer(queryId, fullAnswer);
+        updateQueryStatus(queryId, "done");
         return;
       }
 
@@ -164,9 +167,10 @@ async function runCoordinator(
     executeTool,
   });
 
-  // Parse decomposition from final text
+  // Parse decomposition from final text (strip markdown fences if present)
   if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
-    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(result.lastResponse.text)));
+    const raw = stripMarkdownFences(result.lastResponse.text);
+    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
     if (parsed.success) return parsed.data.subQuestions;
   }
 
@@ -196,11 +200,16 @@ async function redecompose(
   ].join("\n");
 
   const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
-  const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
+  const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(stripMarkdownFences(raw))));
 
   if (parsed.success) return parsed.data.subQuestions;
 
   return evaluation.gaps.map((g) =>
     researchTaskSchema.parse({ subQuestion: g.subQuestion, searchQueries: [g.subQuestion] }),
   );
+}
+
+/** Strip markdown code fences from LLM JSON output */
+function stripMarkdownFences(text: string): string {
+  return text.replace(/^```(?:json)?\s*/m, "").replace(/\s*```\s*$/m, "");
 }

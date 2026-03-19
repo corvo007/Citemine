@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI, type Part } from "@google/genai";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import type { LlmProvider } from "@/Types/Settings";
@@ -260,9 +261,9 @@ async function callGemini(
     .join("");
   const toolCalls: ToolCall[] = parts
     .filter((p: Part) => p.functionCall != null)
-    .map((p: Part, i: number) => {
+    .map((p: Part) => {
       const fc = p.functionCall as { name: string; args: Record<string, unknown> };
-      return { id: `gemini-${Date.now()}-${i}`, name: fc.name, arguments: JSON.stringify(fc.args) };
+      return { id: randomUUID(), name: fc.name, arguments: JSON.stringify(fc.args) };
     });
 
   return {

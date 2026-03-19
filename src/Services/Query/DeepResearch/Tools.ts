@@ -146,7 +146,7 @@ export const WRITER_TOOLS: ToolSpec[] = [TOOL_RETRIEVE, TOOL_GET_PAPER_DETAILS, 
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   ctx.write("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments.slice(0, 200) });
 
-  const args = JSON.parse(jsonrepair(call.arguments)) as Record<string, unknown>;
+  const args: unknown = JSON.parse(jsonrepair(call.arguments));
 
   switch (call.name) {
     case "search_papers": {
@@ -309,7 +309,7 @@ async function executeFollowCitations(
   const s2Id = doi != null ? `DOI:${doi}` : params.paperId;
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = s2Config != null && "apiKey" in s2Config ? (s2Config.apiKey as string) : undefined;
+  const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
   const papers =
     params.direction === "references"
@@ -333,7 +333,7 @@ async function executeFindSimilar(
   const s2Id = doi != null ? `DOI:${doi}` : params.paperId;
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = s2Config != null && "apiKey" in s2Config ? (s2Config.apiKey as string) : undefined;
+  const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
   const recs = await getS2Recommendations([s2Id], [], params.limit, apiKey);
   if (recs.length === 0) return [];
