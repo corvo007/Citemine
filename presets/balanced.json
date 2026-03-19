@@ -2,7 +2,13 @@
   "llm": {
     "planner": "gemini_flash_lite",
     "classifier": "gemini_flash_lite",
-    "answer": "gemini_flash_lite"
+    "answer": "gemini_flash_lite",
+    "deepResearch": {
+      "coordinator": "gemini_flash_lite",
+      "researcher": "gemini_flash_lite",
+      "evaluator": "gemini_flash_lite",
+      "writer": "gemini_flash_lite"
+    }
   },
   "retrieval": { "maxCandidates": 50 },
   "reranker": { "topN": 10 },

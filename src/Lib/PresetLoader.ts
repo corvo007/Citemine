@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import type { RuntimeSettings, PresetData, ProvidersFile, LlmRoles } from "@/Types/Settings";
+import type { RuntimeSettings, PresetData, ProvidersFile, LlmRoles, LlmProvider } from "@/Types/Settings";
 import {
   runtimeSettingsSchema,
   presetDataSchema,
@@ -121,22 +121,25 @@ export function reResolveLlmRoles(
   newConnections: RuntimeSettings["llmConnections"],
   newModels: RuntimeSettings["llmModels"],
 ): LlmRoles {
-  const roles = {} as Record<string, ReturnType<typeof resolveModel>>;
-  for (const role of ["planner", "classifier", "answer"] as const) {
-    const curRole = current.llm[role];
-    // Match by connectionId + model name for precision (avoids ambiguity when
-    // multiple model entries share the same model name across different connections)
+  const reResolveOne = (curRole: LlmProvider): LlmProvider => {
     const entry = Object.entries(newModels).find(([_, m]) => {
       const conn = newConnections[m.connectionId];
       return conn != null && conn.provider === curRole.provider && m.model === curRole.model;
     });
-    if (entry != null) {
-      roles[role] = resolveModel(entry[0], newConnections, newModels);
-    } else {
-      roles[role] = curRole;
-    }
-  }
-  return roles as LlmRoles;
+    return entry != null ? resolveModel(entry[0], newConnections, newModels) : curRole;
+  };
+
+  return {
+    planner: reResolveOne(current.llm.planner),
+    classifier: reResolveOne(current.llm.classifier),
+    answer: reResolveOne(current.llm.answer),
+    deepResearch: {
+      coordinator: reResolveOne(current.llm.deepResearch.coordinator),
+      researcher: reResolveOne(current.llm.deepResearch.researcher),
+      evaluator: reResolveOne(current.llm.deepResearch.evaluator),
+      writer: reResolveOne(current.llm.deepResearch.writer),
+    },
+  };
 }
 
 // ─── Env injection (init-time only) ───

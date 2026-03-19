@@ -3,7 +3,7 @@ import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retr
 
 // --- Enums ---
 
-export const searchModeSchema = z.enum(["local", "online", "hybrid"]);
+export const searchModeSchema = z.enum(["local", "online", "hybrid", "deep_research"]);
 export type SearchMode = z.infer<typeof searchModeSchema>;
 
 export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error", "cancelled"]);
@@ -12,7 +12,22 @@ export type QueryStatus = z.infer<typeof queryStatusSchema>;
 export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);
 export type RetrievalStrategy = z.infer<typeof retrievalStrategySchema>;
 
-export const sseEventTypeSchema = z.enum(["status", "evidence", "answer_delta", "answer", "error", "done"]);
+export const sseEventTypeSchema = z.enum([
+  "status",
+  "evidence",
+  "answer_delta",
+  "answer",
+  "error",
+  "done",
+  // Deep Research events
+  "dr_library_created",
+  "dr_decomposed",
+  "dr_agent_start",
+  "dr_agent_tool",
+  "dr_agent_done",
+  "dr_evaluation",
+  "dr_progress",
+]);
 export type SseEventType = z.infer<typeof sseEventTypeSchema>;
 
 // --- Query Filters ---

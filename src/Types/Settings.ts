@@ -307,10 +307,19 @@ export const journalQualityConfigSchema = z.object({
 export type JournalQualityConfig = z.infer<typeof journalQualityConfigSchema>;
 
 // --- Per-role LLM config ---
+const deepResearchLlmSchema = z.object({
+  coordinator: llmProviderSchema,
+  researcher: llmProviderSchema,
+  evaluator: llmProviderSchema,
+  writer: llmProviderSchema,
+});
+export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
+
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   classifier: llmProviderSchema,
   answer: llmProviderSchema,
+  deepResearch: deepResearchLlmSchema,
 });
 export type LlmRoles = z.infer<typeof llmRolesSchema>;
 
@@ -330,14 +339,26 @@ export function resolveModel(
 }
 
 export function resolveAllRoles(
-  roleAssignments: { planner: string; classifier: string; answer: string },
+  roleAssignments: {
+    planner: string;
+    classifier: string;
+    answer: string;
+    deepResearch: { coordinator: string; researcher: string; evaluator: string; writer: string };
+  },
   connections: Record<string, LlmConnection>,
   models: Record<string, LlmModel>,
 ): LlmRoles {
+  const dr = roleAssignments.deepResearch;
   return {
     planner: resolveModel(roleAssignments.planner, connections, models),
     classifier: resolveModel(roleAssignments.classifier, connections, models),
     answer: resolveModel(roleAssignments.answer, connections, models),
+    deepResearch: {
+      coordinator: resolveModel(dr.coordinator, connections, models),
+      researcher: resolveModel(dr.researcher, connections, models),
+      evaluator: resolveModel(dr.evaluator, connections, models),
+      writer: resolveModel(dr.writer, connections, models),
+    },
   };
 }
 
@@ -348,6 +369,12 @@ export const presetDataSchema = z.object({
     planner: z.string().min(1),
     classifier: z.string().min(1),
     answer: z.string().min(1),
+    deepResearch: z.object({
+      coordinator: z.string().min(1),
+      researcher: z.string().min(1),
+      evaluator: z.string().min(1),
+      writer: z.string().min(1),
+    }),
   }),
   retrieval: z.object({ maxCandidates: z.number().int().positive() }),
   reranker: z.object({ topN: z.number().int().positive() }),
