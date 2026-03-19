@@ -1,0 +1,206 @@
+import { readFileSync, existsSync } from "node:fs";
+import { chatComplete } from "@/Providers/LLM";
+import { createLibrary, listLibraries } from "@/Services/Library";
+import { getSettings } from "@/Services/Settings";
+import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";
+import { COORDINATOR_TOOLS, executeTool } from "./Tools";
+import { runAgentLoop, type ToolContext } from "./AgentLoop";
+import { runResearchAgent } from "./ResearchAgent";
+import { runEvaluator } from "./Evaluator";
+import { runWriter } from "./Writer";
+import { buildCoordinatorPrompt } from "./Prompts";
+import {
+  deepResearchConfigSchema,
+  decompositionResultSchema,
+  researchTaskSchema,
+  type DeepResearchConfig,
+  type ResearchStatus,
+  type ResearchTask,
+  type EvaluationResult,
+} from "@/Types/DeepResearch";
+import type { SseWriter } from "@/Lib/SSE";
+import type { QueryFilters } from "@/Types/Query";
+import { jsonrepair } from "jsonrepair";
+
+function loadDrConfig(): DeepResearchConfig {
+  const path = "presets/deep_research.json";
+  if (!existsSync(path)) return deepResearchConfigSchema.parse({});
+  return deepResearchConfigSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
+}
+
+export async function deepResearchExecute(
+  queryId: string,
+  question: string,
+  _filters: QueryFilters | undefined,
+  write: SseWriter,
+  signal?: AbortSignal,
+): Promise<void> {
+  const settings = getSettings();
+  const drLlm = settings.llm.deepResearch;
+  const drConfig = loadDrConfig();
+
+  updateQueryStatus(queryId, "searching");
+
+  try {
+    // ① Create research library
+    const libraryId = `dr-${queryId}`;
+    createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
+    write("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
+
+    const allLibraryIds = listLibraries().map((l) => l.id);
+
+    // ② Coordinator: warm-up + decompose
+    const tasks = await runCoordinator(question, libraryId, drLlm.coordinator, write, signal, drConfig, allLibraryIds);
+    write("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+
+    let allStatuses: ResearchStatus[] = [];
+
+    for (let round = 0; round < drConfig.maxRounds; round++) {
+      if (signal?.aborted) throw new Error("Aborted");
+
+      // ③ Research Agents: parallel
+      write("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
+
+      const roundStatuses = await Promise.all(
+        tasks.map((task, i) =>
+          runResearchAgent(
+            task,
+            drLlm.researcher,
+            {
+              libraryId,
+              queryId,
+              agentId: `agent-r${round + 1}-${i + 1}`,
+              write,
+              signal,
+            },
+            drConfig,
+          ),
+        ),
+      );
+      allStatuses = [...allStatuses, ...roundStatuses];
+
+      // ④ Evaluator
+      const evaluation = await runEvaluator(
+        question,
+        allStatuses,
+        drLlm.evaluator,
+        {
+          libraryId,
+          queryId,
+          agentId: "evaluator",
+          write,
+          signal,
+        },
+        drConfig,
+      );
+
+      if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
+        // ⑤ Writer: streaming report
+        const fullAnswer = await runWriter(
+          question,
+          evaluation,
+          drLlm.writer,
+          { libraryId, queryId, agentId: "writer", write, signal },
+          write,
+          drConfig,
+          signal,
+        );
+
+        updateQueryAnswer(queryId, fullAnswer);
+        return;
+      }
+
+      // ⑥ Re-decompose gaps
+      write("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
+      tasks.length = 0;
+      const newTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
+      tasks.push(...newTasks);
+    }
+  } catch (err) {
+    setQueryError(queryId, (err as Error).message);
+    throw err;
+  }
+}
+
+// ── Coordinator ─────────────────────────────────────────────
+
+async function runCoordinator(
+  question: string,
+  libraryId: string,
+  config: import("@/Types/Settings").LlmProvider,
+  write: SseWriter,
+  signal: AbortSignal | undefined,
+  drConfig: DeepResearchConfig,
+  allLibraryIds: string[],
+): Promise<ResearchTask[]> {
+  write("dr_progress", { phase: "coordinator_warmup" });
+
+  const ctx: ToolContext = {
+    libraryId,
+    queryId: "",
+    agentId: "coordinator",
+    write,
+    signal,
+    allLibraryIds,
+  };
+
+  const result = await runAgentLoop({
+    systemPrompt: buildCoordinatorPrompt(),
+    userMessage: [
+      `# Research Question\n${question}\n`,
+      `# Instructions`,
+      `1. Use retrieve to search across ALL existing libraries for relevant papers`,
+      `2. Use get_paper_details to assess quality of found papers`,
+      `3. Use add_to_library to seed high-quality relevant papers into the research library`,
+      `4. Use get_corpus_overview to see the seeded library state`,
+      `5. Decompose the question into 3-5 sub-questions with search strategies`,
+      `6. Output your decomposition as a final text response in JSON format`,
+    ].join("\n"),
+    tools: COORDINATOR_TOOLS,
+    config,
+    ctx,
+    maxSteps: drConfig.maxCoordinatorSteps,
+    terminalTools: [],
+    executeTool,
+  });
+
+  // Parse decomposition from final text
+  if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
+    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(result.lastResponse.text)));
+    if (parsed.success) return parsed.data.subQuestions;
+  }
+
+  console.warn("[Coordinator] Decomposition parse failed, using single sub-question");
+  return [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })];
+}
+
+// ── Re-decompose ────────────────────────────────────────────
+
+async function redecompose(
+  question: string,
+  existingStatuses: ResearchStatus[],
+  evaluation: EvaluationResult,
+  config: import("@/Types/Settings").LlmProvider,
+): Promise<ResearchTask[]> {
+  const prompt = [
+    `# Original Question\n${question}\n`,
+    `# Completed Research\n`,
+    ...existingStatuses.map(
+      (s) => `- ${s.subQuestion}: ${s.confidence} confidence, ${s.papersIngested} papers. ${s.summary}`,
+    ),
+    `\n# Identified Gaps\n`,
+    ...evaluation.gaps.map((g) => `- ${g.subQuestion}: ${g.reason}`),
+    `\n# Task`,
+    `Generate new ResearchTask[] for the gaps above. Each task needs specific search queries.`,
+    `Respond in JSON matching DecompositionResult schema.`,
+  ].join("\n");
+
+  const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
+  const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
+
+  if (parsed.success) return parsed.data.subQuestions;
+
+  return evaluation.gaps.map((g) =>
+    researchTaskSchema.parse({ subQuestion: g.subQuestion, searchQueries: [g.subQuestion] }),
+  );
+}

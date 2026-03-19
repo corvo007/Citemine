@@ -5,6 +5,7 @@ import { db } from "@/DB/Client";
 import { queries, contexts, media } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
+import { deepResearchExecute } from "@/Services/Query/DeepResearch/Orchestrator";
 import { createSseResponse } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
 import { queryBodySchema } from "@/Types/Query";
@@ -57,16 +58,20 @@ queriesRoute.post(
       .run();
 
     return createSseResponse(c, async (write, signal) => {
-      await executeQuery(
-        queryId,
-        body.question,
-        body.searchMode,
-        body.filters,
-        body.customPrompt,
-        write,
-        libraryId,
-        signal,
-      );
+      if (body.searchMode === "deep_research") {
+        await deepResearchExecute(queryId, body.question, body.filters, write, signal);
+      } else {
+        await executeQuery(
+          queryId,
+          body.question,
+          body.searchMode,
+          body.filters,
+          body.customPrompt,
+          write,
+          libraryId,
+          signal,
+        );
+      }
     });
   },
 );
