@@ -58,6 +58,6 @@
   "fullText": [
     { "provider": "elsevier_api", "enabled": true, "apiKey": "", "insttoken": "", "timeoutMs": 30000 },
     { "provider": "springer_api", "enabled": true, "apiKey": "", "timeoutMs": 30000 },
-    { "provider": "html_scraper", "enabled": true, "timeoutMs": 30000 }
+    { "provider": "html_scraper", "enabled": true, "timeoutMs": 30000, "capsolverApiKey": "" }
   ]
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
-import { getBrowser } from "@/Lib/Browser";
+import { getBrowserContext } from "@/Lib/Browser";
 
 const S2InternalResultSchema = z
   .object({
@@ -67,12 +67,10 @@ const S2InternalResponseSchema = z
  * the internal `/api/1/search` JSON response — no DOM scraping needed.
  */
 export async function searchS2Browser(query: string, limit: number, timeoutMs: number): Promise<S2Paper[]> {
-  const browser = await getBrowser();
-  const context = await browser.newContext();
+  const context = await getBrowserContext();
+  const page = await context.newPage();
 
   try {
-    const page = await context.newPage();
-
     // Set up response interception BEFORE navigation
     const apiResponsePromise = page.waitForResponse(
       (res) => res.url().includes("/api/1/search") && res.status() === 200,
@@ -90,7 +88,7 @@ export async function searchS2Browser(query: string, limit: number, timeoutMs: n
 
     return data.results.slice(0, limit).map(mapToS2Paper);
   } finally {
-    await context.close();
+    await page.close();
   }
 }
 

@@ -1,5 +1,5 @@
 import type { Locator } from "patchright";
-import { getBrowser } from "@/Lib/Browser";
+import { getBrowserContext } from "@/Lib/Browser";
 
 /** Raw result scraped from Google Scholar DOM */
 export interface GoogleScholarResult {
@@ -26,11 +26,10 @@ export async function searchGoogleScholar(
   limit: number,
   timeoutMs: number,
 ): Promise<GoogleScholarResult[]> {
-  const browser = await getBrowser();
-  const context = await browser.newContext();
+  const context = await getBrowserContext();
+  const page = await context.newPage();
 
   try {
-    const page = await context.newPage();
     const encodedQuery = encodeURIComponent(query);
     await page.goto(`https://scholar.google.com/scholar?q=${encodedQuery}&hl=en`, {
       timeout: timeoutMs,
@@ -48,7 +47,7 @@ export async function searchGoogleScholar(
 
     return results;
   } finally {
-    await context.close();
+    await page.close();
   }
 }
 

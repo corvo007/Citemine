@@ -75,6 +75,8 @@ export interface HtmlExtractionInput {
   url: string;
   selectors: PublisherSelectors;
   timeoutMs: number;
+  /** CapSolver API key — if set, used to auto-solve Cloudflare Turnstile challenges */
+  capsolverApiKey?: string;
 }
 
 /** Input for extraction from API */

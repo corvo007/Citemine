@@ -17,9 +17,14 @@ async function resolveDoiUrl(url: string | null): Promise<string | null> {
     const hostname = new URL(url).hostname;
     if (hostname !== "doi.org" && hostname !== "dx.doi.org") return url;
     const resp = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(5000) });
-    return resp.url !== url ? resp.url : url;
+    const resolved = resp.url;
+    // If redirect landed back on doi.org (no redirect), return null so caller falls back to publisherDomain
+    const resolvedHost = new URL(resolved).hostname;
+    if (resolvedHost === "doi.org" || resolvedHost === "dx.doi.org") return null;
+    return resolved;
   } catch {
-    return url;
+    // On timeout/error, return null so caller falls back to publisherDomain
+    return null;
   }
 }
 
@@ -44,7 +49,12 @@ export async function tryExtractFullText(
   if (!globalConfig.enabled) return null;
 
   // Resolve doi.org redirects to actual publisher URL
-  const landingUrl = await resolveDoiUrl(paper.landingPageUrl);
+  // If landingPageUrl is a doi.org URL and redirect fails, try resolving paper.doi directly
+  let landingUrl = await resolveDoiUrl(paper.landingPageUrl);
+  if (landingUrl == null && paper.doi != null) {
+    const doiUrl = paper.doi.startsWith("http") ? paper.doi : `https://doi.org/${paper.doi}`;
+    landingUrl = await resolveDoiUrl(doiUrl);
+  }
   const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
 
   const strategies = landingUrl ? getStrategiesForUrl(landingUrl) : domain ? getStrategiesForDomain(domain) : [];
@@ -71,7 +81,11 @@ export async function tryExtractFullText(
         const scraperConfig = providerMap.get("html_scraper");
         if (scraperConfig == null) continue;
 
-        result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs);
+        const capsolverApiKey =
+          scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
+            ? scraperConfig.capsolverApiKey
+            : undefined;
+        result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
       }
 
       if (result?.success && isValidContent(result.content)) {
@@ -93,8 +107,13 @@ export async function tryExtractFullText(
   return null;
 }
 
-async function tryExtractFromHtml(url: string, strategy: HtmlStrategy, timeoutMs: number): Promise<FullTextResult> {
-  return getHtmlExtractor()({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs });
+async function tryExtractFromHtml(
+  url: string,
+  strategy: HtmlStrategy,
+  timeoutMs: number,
+  capsolverApiKey?: string,
+): Promise<FullTextResult> {
+  return getHtmlExtractor()({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs, capsolverApiKey });
 }
 
 /** Rewrite URLs to HTML-friendly versions (e.g., arXiv → ar5iv) */
@@ -103,6 +122,7 @@ function rewriteToHtmlUrl(url: string): string {
   const arxivMatch = url.match(/arxiv\.org\/(?:abs|pdf)\/(\d+\.\d+)/);
   if (arxivMatch) return `https://ar5iv.labs.arxiv.org/html/${arxivMatch[1]}`;
 
+  // MDPI article pages are already full-text (no URL rewrite needed)
   return url;
 }
 

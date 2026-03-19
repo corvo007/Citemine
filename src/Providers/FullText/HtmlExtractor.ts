@@ -6,7 +6,7 @@
  * - Figure URLs returned for caller to handle saving
  */
 
-import { getBrowser } from "@/Lib/Browser";
+import { getBrowserContext } from "@/Lib/Browser";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
 
 /** Raw data shape returned from page.evaluate (JSON-serializable) */
@@ -20,28 +20,32 @@ interface PageData {
 
 /** Extract full text from an HTML page using browser automation */
 export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullTextResult> {
-  const { url, selectors, timeoutMs } = input;
+  const { url, selectors, timeoutMs, capsolverApiKey } = input;
 
-  const browser = await getBrowser();
-  const context = await browser.newContext({
-    userAgent:
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  });
+  const context = await getBrowserContext();
+  const page = await context.newPage();
 
   try {
-    const page = await context.newPage();
+    let crashed = false;
+    page.once("crash", () => {
+      crashed = true;
+    });
+
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    if (crashed) return { success: false, error: "Page crashed during navigation" };
     await page.waitForTimeout(2000);
 
     const title = await page.title();
     if (isCloudflareChallenge(title)) {
-      const passed = await waitForCloudflare(page, 20000);
+      const passed = capsolverApiKey
+        ? await solveWithCapsolver(page, url, capsolverApiKey)
+        : await waitForCloudflare(page, 15000);
       if (!passed) return { success: false, error: "Cloudflare challenge not resolved" };
     }
 
     await page
       .waitForSelector(selectors.body.join(", "), { timeout: 10000 })
-      .catch(() => console.warn(`[HtmlExtractor] Body selector not found within 10s for ${url.slice(0, 60)}`));
+      .catch(() => console.warn(`[HtmlExtractor] Body selector not found within 10s for ${url.slice(0, 80)}`));
     await scrollForContent(page);
 
     // String template — avoids closure capture + DOM type errors in Node.js tsc
@@ -59,7 +63,7 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
     };
     return { success: true, content };
   } finally {
-    await context.close();
+    await page.close().catch(() => {});
   }
 }
 
@@ -75,6 +79,74 @@ async function waitForCloudflare(page: import("patchright").Page, maxWaitMs: num
     const t = await page.title();
     if (!isCloudflareChallenge(t)) return true;
   }
+  return false;
+}
+
+/** Solve Cloudflare Turnstile via CapSolver API, inject token, wait for page to pass */
+async function solveWithCapsolver(page: import("patchright").Page, pageUrl: string, apiKey: string): Promise<boolean> {
+  // Extract sitekey from Turnstile iframe src
+  const sitekey = (await page.evaluate(`
+    (() => {
+      const frames = document.querySelectorAll('iframe');
+      for (const f of frames) {
+        const m = (f.src || '').match(/[?&]sitekey=([^&]+)/);
+        if (m) return decodeURIComponent(m[1]);
+      }
+      // fallback: look for data-sitekey on .cf-turnstile
+      const el = document.querySelector('[data-sitekey]');
+      return el ? el.getAttribute('data-sitekey') : null;
+    })()
+  `)) as string | null;
+
+  if (!sitekey) {
+    console.warn("[HtmlExtractor] CF Turnstile sitekey not found, falling back to wait");
+    return waitForCloudflare(page, 60000);
+  }
+
+  // Submit task to CapSolver
+  const createRes = await fetch("https://api.capsolver.com/createTask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      clientKey: apiKey,
+      task: { type: "AntiTurnstileTaskProxyLess", websiteURL: pageUrl, websiteKey: sitekey },
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const createData = (await createRes.json()) as { taskId?: string; errorCode?: string };
+  if (!createData.taskId) {
+    console.warn(`[HtmlExtractor] CapSolver createTask failed: ${createData.errorCode ?? "unknown"}`);
+    return waitForCloudflare(page, 60000);
+  }
+
+  // Poll for result (max 60s)
+  const taskId = createData.taskId;
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(2000);
+    const resultRes = await fetch("https://api.capsolver.com/getTaskResult", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientKey: apiKey, taskId }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const result = (await resultRes.json()) as { status?: string; solution?: { token?: string } };
+    if (result.status === "ready" && result.solution?.token) {
+      const token = result.solution.token;
+      // Inject token into the hidden textarea CF uses
+      await page.evaluate(
+        `(token) => {
+          const el = document.querySelector('input[name="cf-turnstile-response"]') ||
+                     document.querySelector('textarea[name="cf-turnstile-response"]');
+          if (el) el.value = token;
+        }`,
+        token,
+      );
+      // Wait for page to reload past CF
+      return waitForCloudflare(page, 10000).then((passed) => passed || !isCloudflareChallenge(""));
+    }
+  }
+
+  console.warn("[HtmlExtractor] CapSolver timed out");
   return false;
 }
 

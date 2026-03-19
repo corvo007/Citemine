@@ -245,6 +245,7 @@ export const htmlScraperFullTextProviderSchema = z.object({
   provider: z.literal("html_scraper"),
   enabled: z.boolean().default(true),
   timeoutMs: z.number().int().positive().default(30000),
+  capsolverApiKey: z.string().default(""),
 });
 
 export const fullTextProviderSchema = z.discriminatedUnion("provider", [
@@ -279,7 +280,7 @@ export const onlineSearchConfigSchema = z.object({
   fullTextProviders: z.array(fullTextProviderSchema).default([
     { provider: "elsevier_api" as const, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 },
     { provider: "springer_api" as const, enabled: true, apiKey: "", timeoutMs: 30000 },
-    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000 },
+    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000, capsolverApiKey: "" },
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
 });
