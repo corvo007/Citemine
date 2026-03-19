@@ -1,5 +1,6 @@
 import pMap from "p-map";
 import { streamSearchProviders, normalizeS2Paper, type NormalizedPaper } from "@/Services/Online/SearchDispatch";
+import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { llmFilterPapers, scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
@@ -392,6 +393,15 @@ export async function searchAndIngestPapers(
   onProgress?.(`Found ${allPapers.length} papers`);
 
   if (signal?.aborted) return { ingested: [], paperCount: allPapers.length };
+
+  // Enrich with journal quality (same as SearchDispatch does for normal online search)
+  const journalNames = allPapers.map((p) => p.journal).filter((j): j is string => j != null);
+  if (journalNames.length > 0) {
+    const qualityMap = await batchLookupJournalQuality(journalNames, getSettings().journalQuality);
+    for (const paper of allPapers) {
+      if (paper.journal != null) paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
+    }
+  }
 
   // ② Download + fulltext (no LLM filter — agent already decided)
   const pipelineItems: PipelineItem[] = [];
