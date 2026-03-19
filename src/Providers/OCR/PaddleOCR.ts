@@ -136,6 +136,8 @@ function parseBlocksForPage(
 
 function blockLabelToType(label: string): ObjectType | null {
   switch (label) {
+    case "reference_content":
+      return null; // skip references — clutter RAG retrieval
     case "text":
     case "abstract":
     case "aside_text":
@@ -143,7 +145,6 @@ function blockLabelToType(label: string): ObjectType | null {
     case "footer":
     case "header":
     case "number":
-    case "reference_content":
     case "formula_number":
     case "algorithm":
     case "display_formula":

@@ -5,16 +5,17 @@ import { basename } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
 
-const API_URL = "https://open.bigmodel.cn/api/paas/v4/layout_parsing";
+const API_URL = "https://api.z.ai/api/paas/v4/layout_parsing";
 
-// --- Zod schemas for GLM-OCR API response ---
+// --- Zod schemas ---
 
 const layoutElementSchema = z
   .object({
     index: z.number(),
     label: z.enum(["text", "table", "image", "formula"]),
+    native_label: z.string().optional(),
     content: z.string().default(""),
-    bbox_2d: z.array(z.number()).length(4).optional(),
+    bbox_2d: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
     height: z.number().optional(),
     width: z.number().optional(),
   })
@@ -33,8 +34,11 @@ const glmOcrResponseSchema = z
 
 /**
  * Parse a PDF via Zhipu GLM-OCR cloud API.
- * Sync call: POST base64 PDF → structured layout_details per page.
- * When layout_details is empty, falls back to md_results (markdown).
+ * Returns ContentRegions with:
+ *   - text: body paragraphs, titles, abstracts, footnotes (reference_content filtered out)
+ *   - table: HTML with rowspan/colspan
+ *   - image/chart: downloaded crop image + caption attached
+ *   - formula mapped to text with LaTeX content
  */
 export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): Promise<ContentRegion[]> {
   const pages = await withRetry(() => callLayoutParsing(apiKey, pdfPath, timeoutMs), {
@@ -64,7 +68,8 @@ interface PageElements {
 
 async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: number): Promise<PageElements[]> {
   const fileBytes = await readFile(pdfPath);
-  const fileData = fileBytes.toString("base64");
+  // API requires data URI prefix to identify file type
+  const fileData = "data:application/pdf;base64," + fileBytes.toString("base64");
 
   const response = await fetch(API_URL, {
     method: "POST",
@@ -86,7 +91,6 @@ async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: num
 
   const data = glmOcrResponseSchema.parse(await response.json());
 
-  // layout_details is page[][element] — prefer structured output
   if (data.layout_details.length > 0) {
     return data.layout_details.map((elements, i) => ({ pageNum: i, elements }));
   }
@@ -102,46 +106,80 @@ async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: num
 
 // --- Conversion ---
 
+// native_labels to skip entirely (references clutter RAG retrieval)
+const SKIP_NATIVE_LABELS = new Set(["reference_content", "header_image", "vision_footnote"]);
+
 async function convertToRegions(pages: PageElements[], pdfPath: string): Promise<ContentRegion[]> {
   const mediaDir = deriveMediaDir(pdfPath);
   const regions: ContentRegion[] = [];
 
   for (const page of pages) {
+    let pendingCaption: string | null = null;
+
     for (const el of page.elements) {
-      const objType = labelToType(el.label);
+      const nativeLabel = el.native_label ?? "";
+
+      // figure_title / table_title → attach as caption to previous visual or next visual
+      if (nativeLabel === "figure_title" || nativeLabel === "table_title") {
+        const caption = el.content.trim();
+        if (caption.length === 0) continue;
+        const prev = regions[regions.length - 1];
+        if (prev !== undefined && isVisualType(prev.type)) {
+          prev.caption = caption;
+        } else {
+          pendingCaption = caption;
+        }
+        continue;
+      }
+
+      // Skip noise labels
+      if (SKIP_NATIVE_LABELS.has(nativeLabel)) continue;
+
+      const objType = labelToType(el.label, nativeLabel);
       const content = el.content.trim();
-      if (content.length === 0 && objType !== "image") continue;
+      if (content.length === 0 && !isVisualType(objType)) continue;
 
       let imagePath: string | null = null;
-      if (el.label === "image" && content.startsWith("http")) {
+      if (isVisualType(objType) && content.startsWith("http")) {
         imagePath = await downloadImage(content, mediaDir, page.pageNum, el.index);
+      }
+
+      let caption: string | null = null;
+      if (pendingCaption !== null && isVisualType(objType)) {
+        caption = pendingCaption;
+        pendingCaption = null;
       }
 
       regions.push({
         type: objType,
         pageNum: page.pageNum,
-        content: el.label === "image" && imagePath != null ? "" : content,
-        caption: null,
+        content: imagePath != null ? "" : content,
+        caption,
         imagePath,
       });
+    }
+
+    // Orphaned caption with no following visual → emit as text
+    if (pendingCaption !== null) {
+      regions.push({ type: "text", pageNum: page.pageNum, content: pendingCaption, caption: null, imagePath: null });
+      pendingCaption = null;
     }
   }
 
   return regions;
 }
 
-function labelToType(label: string): ObjectType {
-  switch (label) {
-    case "text":
-    case "formula":
-      return "text";
-    case "table":
-      return "table";
-    case "image":
-      return "image";
-    default:
-      return "text";
+function labelToType(label: string, nativeLabel: string): ObjectType {
+  if (label === "table") return "table";
+  if (label === "image") {
+    return nativeLabel === "chart" ? "chart" : "image";
   }
+  // formula → text (LaTeX content preserved in content field)
+  return "text";
+}
+
+function isVisualType(type: ObjectType): boolean {
+  return type === "image" || type === "chart" || type === "table";
 }
 
 // --- Image download ---
