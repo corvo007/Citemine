@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { readFile } from "node:fs/promises";
 import { withRetry } from "@/Lib/Retry";
 import type { LlmProvider, EmbeddingConfig, RerankerConfig } from "@/Types/Settings";
+import type { ChatMessage } from "@/Providers/LLMTools";
 import { z } from "zod";
 
 /** Build headers with optional Bearer auth for embedding/reranker API calls */
@@ -297,5 +298,178 @@ async function* streamGemini(
     if (chunk.text !== undefined && chunk.text.length > 0) {
       yield chunk.text;
     }
+  }
+}
+
+// ── Streaming Chat with Full History (for Deep Research Writer) ──
+
+/**
+ * Stream chat completion from a full message history (ChatMessage[]).
+ * Used by the Writer agent: after tool-calling rounds collect evidence,
+ * the Writer switches to streaming mode for the final report.
+ */
+export async function* streamChatWithHistory(
+  messages: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const systemMsg = messages.find((m) => m.role === "system");
+  const nonSystem = messages.filter((m) => m.role !== "system");
+
+  switch (config.provider) {
+    case "anthropic":
+      yield* streamAnthropicHistory(systemMsg?.content ?? "", nonSystem, config, signal);
+      break;
+    case "gemini":
+      yield* streamGeminiHistory(systemMsg?.content ?? "", nonSystem, config, signal);
+      break;
+    default:
+      yield* streamOpenAIHistory(messages, config, signal);
+      break;
+  }
+}
+
+async function* streamOpenAIHistory(
+  messages: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const client = new OpenAI({ baseURL: config.baseUrl, apiKey: config.apiKey });
+
+  const oaiMessages: OpenAI.ChatCompletionMessageParam[] = messages.flatMap(
+    (m): OpenAI.ChatCompletionMessageParam[] => {
+      if (m.role === "system") return [{ role: "system" as const, content: m.content }];
+      if (m.role === "user") return [{ role: "user" as const, content: m.content }];
+      if (m.role === "tool") return [{ role: "tool" as const, tool_call_id: m.toolCallId, content: m.content }];
+      const base: OpenAI.ChatCompletionAssistantMessageParam = { role: "assistant", content: m.content || null };
+      if (m.toolCalls != null && m.toolCalls.length > 0) {
+        base.tool_calls = m.toolCalls.map((tc) => ({
+          id: tc.id,
+          type: "function" as const,
+          function: { name: tc.name, arguments: tc.arguments },
+        }));
+      }
+      return [base];
+    },
+  );
+
+  const stream = await client.chat.completions.create(
+    {
+      model: config.model,
+      messages: oaiMessages,
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+      stream: true,
+    },
+    { signal },
+  );
+
+  for await (const chunk of stream) {
+    if (signal?.aborted) return;
+    const delta = chunk.choices[0]?.delta?.content;
+    if (delta != null) yield delta;
+  }
+}
+
+async function* streamAnthropicHistory(
+  systemPrompt: string,
+  nonSystem: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const client = new Anthropic({ apiKey: config.apiKey, baseURL: config.baseUrl });
+
+  const anthropicMsgs: Anthropic.MessageParam[] = [];
+  for (const m of nonSystem) {
+    if (m.role === "user") {
+      anthropicMsgs.push({ role: "user", content: m.content });
+    } else if (m.role === "assistant") {
+      const content: Anthropic.ContentBlockParam[] = [];
+      if (m.content) content.push({ type: "text", text: m.content });
+      if (m.toolCalls != null && m.toolCalls.length > 0) {
+        for (const tc of m.toolCalls) {
+          content.push({
+            type: "tool_use",
+            id: tc.id,
+            name: tc.name,
+            input: JSON.parse(tc.arguments) as Record<string, unknown>,
+          });
+        }
+      }
+      anthropicMsgs.push({ role: "assistant", content });
+    } else if (m.role === "tool") {
+      const last = anthropicMsgs[anthropicMsgs.length - 1];
+      if (last?.role === "user" && Array.isArray(last.content)) {
+        (last.content as Anthropic.ContentBlockParam[]).push({
+          type: "tool_result",
+          tool_use_id: m.toolCallId,
+          content: m.content,
+        });
+      } else {
+        anthropicMsgs.push({
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: m.toolCallId, content: m.content }],
+        });
+      }
+    }
+  }
+
+  const stream = client.messages.stream(
+    {
+      model: config.model,
+      system: systemPrompt,
+      messages: anthropicMsgs,
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+    },
+    { signal },
+  );
+
+  for await (const event of stream) {
+    if (signal?.aborted) return;
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+  }
+}
+
+async function* streamGeminiHistory(
+  systemPrompt: string,
+  nonSystem: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
+
+  const contents = nonSystem.map((m) => {
+    if (m.role === "user") return { role: "user" as const, parts: [{ text: m.content }] };
+    if (m.role === "assistant") {
+      const parts: Array<Record<string, unknown>> = [];
+      if (m.content) parts.push({ text: m.content });
+      if (m.toolCalls != null && m.toolCalls.length > 0) {
+        for (const tc of m.toolCalls) {
+          parts.push({ functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> } });
+        }
+      }
+      return { role: "model" as const, parts };
+    }
+    return {
+      role: "user" as const,
+      parts: [{ functionResponse: { name: m.role === "tool" ? m.name : "", response: { result: m.content } } }],
+    };
+  });
+
+  const response = await ai.models.generateContentStream({
+    model: config.model,
+    contents,
+    config: {
+      systemInstruction: systemPrompt,
+      maxOutputTokens: config.maxTokens,
+      temperature: config.temperature,
+      abortSignal: signal,
+    },
+  });
+
+  for await (const chunk of response) {
+    if (signal?.aborted) return;
+    if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
   }
 }
