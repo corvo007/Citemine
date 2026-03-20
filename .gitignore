@@ -52,3 +52,5 @@ realworld/pdf
 .playwright/
 scripts/
 docs/
+journal_data/
+PDFMathTranslate-next/
