@@ -1,0 +1,183 @@
+import pMap from "p-map";
+import { fullTextStep } from "@/Services/Ingestion/Steps/FullTextStep";
+import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
+import { findExistingWork, findCrossLibraryContent } from "@/Services/Ingestion/IngestionRepository";
+import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
+import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
+import { Semaphore } from "@/Lib/Semaphore";
+import type { StepContext } from "@/Lib/BaseStep";
+import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
+import type { NormalizedPaper, IngestionMetadata } from "@/Types/Retrieval";
+import type {
+  FullTextGlobalConfig,
+  FullTextProviderConfig,
+  PdfSourceProviderConfig,
+  DownloadProviderConfig,
+} from "@/Types/Settings";
+import { existsSync, mkdirSync } from "node:fs";
+
+export interface AcquisitionConfig {
+  fullText: FullTextGlobalConfig;
+  fullTextProviders: FullTextProviderConfig[];
+  pdfSourceProviders: PdfSourceProviderConfig[];
+  downloadProviders: DownloadProviderConfig[];
+  fulltextConcurrency: number;
+  downloadConcurrency: number;
+  pMapConcurrency: number;
+  onlineDir: string;
+}
+
+export interface AcquisitionStats {
+  acquired: number;
+  skipped: number;
+  fallback: number;
+}
+
+/**
+ * Acquire papers: fulltext → cross-lib reuse → PDF download → metadata fallback.
+ *
+ * Key design: streaming — onAcquired fires as soon as each paper is obtained,
+ * so downstream ingestion (OCR/embed) can start while other papers are still
+ * being acquired. No batch boundary between acquisition and ingestion.
+ */
+export async function acquirePapers(
+  papers: NormalizedPaper[],
+  libraryId: string,
+  config: AcquisitionConfig,
+  onAcquired: (item: PipelineItem) => void | Promise<void>,
+  onFallback?: (paper: NormalizedPaper) => void,
+  signal?: AbortSignal,
+): Promise<AcquisitionStats> {
+  if (!existsSync(config.onlineDir)) mkdirSync(config.onlineDir, { recursive: true });
+
+  const stats: AcquisitionStats = { acquired: 0, skipped: 0, fallback: 0 };
+  const fulltextSem = new Semaphore(config.fulltextConcurrency);
+  const downloadSem = new Semaphore(config.downloadConcurrency);
+  const semaphores: Record<string, Semaphore> = { fulltext: fulltextSem, download: downloadSem };
+
+  await pMap(
+    papers,
+    async (paper) => {
+      if (signal?.aborted) return;
+
+      try {
+        await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal);
+      } catch (err) {
+        console.error(
+          `[AcquisitionPipeline] Unexpected error for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
+        );
+        onFallback?.(paper);
+        stats.fallback++;
+      }
+    },
+    { concurrency: config.pMapConcurrency, stopOnError: false },
+  );
+
+  return stats;
+}
+
+// ─── Per-paper processing ───
+
+async function processPaper(
+  paper: NormalizedPaper,
+  libraryId: string,
+  config: AcquisitionConfig,
+  semaphores: Record<string, Semaphore>,
+  stats: AcquisitionStats,
+  onAcquired: (item: PipelineItem) => void | Promise<void>,
+  onFallback?: (paper: NormalizedPaper) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  // 1. DB dedup
+  const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
+  if (findExistingWork(paper.doi ?? null, fp, libraryId) != null) {
+    stats.skipped++;
+    return;
+  }
+
+  const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const metadata = buildMetadata(paper);
+  const ctx = buildStepCtx(workId, libraryId, semaphores, signal);
+
+  // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
+  if (config.fullText.enabled) {
+    const ftResult = await fullTextStep.run(
+      { paper, globalConfig: config.fullText, providers: config.fullTextProviders },
+      ctx,
+    );
+    if (ftResult.output != null) {
+      await onAcquired({
+        input: { workId, pdfPath: "", sourceMode: "online", metadata },
+        fullText: ftResult.output.fullText,
+      });
+      stats.acquired++;
+      return;
+    }
+  }
+
+  // 3. Cross-library reuse (via Repository — no direct db.*)
+  if (paper.doi != null) {
+    const crossLib = findCrossLibraryContent(paper.doi);
+    if (crossLib != null && hasContentFile(crossLib.contentHash)) {
+      console.log(`[Acquisition] Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`);
+      await onAcquired({
+        input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },
+      });
+      stats.acquired++;
+      return;
+    }
+  }
+
+  // 4. PDF download (via BaseStep — has semaphore + abort + timing)
+  const savePath = `${config.onlineDir}/${workId}.pdf`;
+  const dlResult = await downloadStep.run(
+    { paper, savePath, pdfSourceProviders: config.pdfSourceProviders, downloadProviders: config.downloadProviders },
+    ctx,
+  );
+
+  if (dlResult.output != null) {
+    await onAcquired({
+      input: {
+        workId,
+        pdfPath: dlResult.output.pdfPath,
+        sourceMode: "online",
+        metadata: { ...metadata, pdfUrl: savePath },
+      },
+    });
+    stats.acquired++;
+    return;
+  }
+
+  // 5. Metadata fallback
+  onFallback?.(paper);
+  stats.fallback++;
+}
+
+// ─── Helpers ───
+
+function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
+  return {
+    title: paper.title,
+    doi: paper.doi ?? undefined,
+    authors: paper.authors,
+    year: paper.year ?? undefined,
+    journal: paper.journal ?? undefined,
+    abstract: paper.abstract ?? undefined,
+    citationCount: paper.citationCount ?? undefined,
+    isRetracted: paper.isRetracted || undefined,
+    s2Id: paper.s2Id,
+    landingPageUrl: paper.landingPageUrl ?? undefined,
+    publisherDomain: paper.publisherDomain ?? undefined,
+    impactFactor: paper.quality?.impactFactor ?? undefined,
+    sciQuartile: paper.quality?.sciQuartile ?? undefined,
+  };
+}
+
+function buildStepCtx(
+  workId: string,
+  libraryId: string,
+  semaphores: Record<string, Semaphore>,
+  signal?: AbortSignal,
+): StepContext {
+  return { paperId: workId, libraryId, semaphores, signal };
+}

@@ -1,39 +1,88 @@
 import { BaseStep } from "@/Lib/BaseStep";
 import type { StepContext } from "@/Lib/BaseStep";
+import { safeAwait } from "@/Lib/Result";
+import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
+import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
-import { getSettings } from "@/Services/Settings";
-import { randomUUID } from "node:crypto";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
 
 export interface DownloadInput {
   paper: NormalizedPaper;
-  pdfUrl: string;
-  outDir: string;
+  savePath: string;
+  pdfSourceProviders: PdfSourceProviderConfig[];
+  downloadProviders: DownloadProviderConfig[];
 }
 
 export interface DownloadOutput {
-  paper: NormalizedPaper;
-  workId: string;
-  filePath: string;
+  pdfPath: string;
 }
 
-/** Download a PDF to local storage */
+/**
+ * PDF download step: resolve URL → download → DOI re-resolve retry.
+ * Returns null on failure — caller falls through to metadata fallback.
+ *
+ * Absorbs the former tryDownloadPdf logic from OnlineSearch.
+ */
 class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
   name = "download";
 
-  protected async execute(input: DownloadInput, _ctx: StepContext): Promise<DownloadOutput | null> {
-    const { paper, pdfUrl, outDir } = input;
-    const workId = randomUUID();
-    const filePath = `${outDir}/${workId}.pdf`;
-
-    const { onlineSearch } = getSettings();
-    await downloadPdf(pdfUrl, filePath, onlineSearch.downloadProviders);
-
-    return { paper, workId, filePath };
+  /** null = "download failed, proceed to metadata fallback" */
+  protected override getFallback(_input: DownloadInput, _err: Error): null {
+    return null;
   }
 
-  protected override getFallback(_input: DownloadInput, _error: Error): DownloadOutput | null {
-    return null;
+  protected async execute(input: DownloadInput, ctx: StepContext): Promise<DownloadOutput | null> {
+    const { paper, savePath, pdfSourceProviders, downloadProviders } = input;
+    const signal = ctx.signal;
+
+    // Phase 1: Resolve URL (resolvePdfUrl returns null on all failures, never throws)
+    const resolvedUrl = await resolvePdfUrl(paper, pdfSourceProviders, headCheckPdfUrl, signal);
+    if (resolvedUrl == null || resolvedUrl.length === 0) return null;
+
+    // Phase 2: Download with DOI re-resolve retry
+    const downloaded = await this.tryDownload(
+      paper,
+      resolvedUrl,
+      savePath,
+      pdfSourceProviders,
+      downloadProviders,
+      signal,
+    );
+    if (!downloaded) return null;
+
+    return { pdfPath: savePath };
+  }
+
+  /**
+   * Attempt download with DOI fallback.
+   * Attempt 1: initialUrl via downloadPdf (fetch → browser cascade in DownloadDispatch).
+   * Attempt 2: If initialUrl was a direct pdfUrl and DOI is available, re-resolve via DOI providers.
+   */
+  private async tryDownload(
+    paper: NormalizedPaper,
+    initialUrl: string,
+    savePath: string,
+    pdfSourceProviders: PdfSourceProviderConfig[],
+    downloadProviders: DownloadProviderConfig[],
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    // Attempt 1: the initially resolved URL
+    const r1 = await safeAwait(downloadPdf(initialUrl, savePath, downloadProviders, signal));
+    if (r1.ok) return true;
+    console.warn(`[DownloadStep] Primary URL failed: ${r1.error.message}`);
+
+    // Attempt 2: DOI re-resolve (only when initial was a direct pdfUrl from search results)
+    if (paper.pdfUrl != null && paper.pdfUrl === initialUrl && paper.doi != null) {
+      const doiUrl = await resolvePdfUrl({ pdfUrl: null, doi: paper.doi }, pdfSourceProviders, headCheckPdfUrl, signal);
+      if (doiUrl != null && doiUrl !== initialUrl) {
+        const r2 = await safeAwait(downloadPdf(doiUrl, savePath, downloadProviders, signal));
+        if (r2.ok) return true;
+        console.warn(`[DownloadStep] DOI fallback failed: ${r2.error.message}`);
+      }
+    }
+
+    return false;
   }
 }
 

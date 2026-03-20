@@ -1,10 +1,11 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
+import { safeAwait } from "@/Lib/Result";
 
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
- * Same fallback chain pattern as OCR providers.
+ * Permanent failures (404) short-circuit immediately.
  */
 export async function downloadPdf(
   url: string,
@@ -19,33 +20,28 @@ export async function downloadPdf(
     throw new Error("[Download] No enabled download providers");
   }
 
-  let lastError: Error | null = null;
+  const errors: Error[] = [];
 
-  for (const [i, config] of active.entries()) {
-    if (signal != null && signal.aborted) throw new Error("Download aborted");
-    try {
-      await callDownloadProvider(config, url, savePath);
-      if (i > 0) {
+  for (const config of active) {
+    if (signal?.aborted) throw new Error("Download aborted");
+
+    const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs));
+
+    if (result.ok) {
+      if (errors.length > 0) {
         console.log(`[Download] Fallback to ${config.provider} succeeded for ${url}`);
       }
       return;
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-      const isLast = i === active.length - 1;
-
-      if (isLast) throw lastError;
-      if (isPermanentFailure(lastError)) throw lastError;
-
-      console.warn(`[Download] ${config.provider} failed, trying next provider: ${lastError.message}`);
     }
+
+    // 404 = permanent failure — content doesn't exist on any mirror
+    if (isPermanentFailure(result.error)) throw result.error;
+
+    errors.push(result.error);
+    console.warn(`[Download] ${config.provider} failed, trying next: ${result.error.message}`);
   }
 
-  throw lastError ?? new Error("[Download] No enabled providers");
-}
-
-/** Dispatch to the appropriate download provider */
-async function callDownloadProvider(config: DownloadProviderConfig, url: string, savePath: string): Promise<void> {
-  return getDownloadProvider(config.provider)(url, savePath, config.timeoutMs);
+  throw errors[errors.length - 1] ?? new Error("[Download] No enabled providers");
 }
 
 /** Only 404 is truly permanent — the content doesn't exist on any mirror.

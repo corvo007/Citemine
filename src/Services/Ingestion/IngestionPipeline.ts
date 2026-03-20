@@ -1,7 +1,6 @@
 import pMap from "p-map";
 import {
   batchEmbedChunk,
-  ingestFromFullText,
   cleanupFailedWork,
   cleanupLanceDbForWorks,
   type PendingEmbedding,
@@ -11,12 +10,13 @@ import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
+import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
 import type { StepContext } from "@/Lib/BaseStep";
 import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
+import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
 
-const EMBED_FLUSH_SIZE = 64;
 const STALL_CHECK_MS = 5_000;
 
 /** Input for a single paper ingestion */
@@ -192,7 +192,11 @@ export async function runIngestionPipeline(
 
 // ─── Embed flusher ───
 
-async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>, embeddingConfig: EmbeddingConfig): Promise<void> {
+/** Background embed flusher — drains queue in batches, writes to LanceDB */
+export async function runEmbedFlusher(
+  queue: BoundedQueue<PendingEmbedding>,
+  embeddingConfig: EmbeddingConfig,
+): Promise<void> {
   let total = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
@@ -228,16 +232,38 @@ async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<Pipe
   return runPdfOcrPath(item, ctx);
 }
 
+/**
+ * Single-item ingestion entry point for streaming use.
+ * Called by OnlineSearch via AcquisitionPipeline's onAcquired callback.
+ */
+export async function ingestSingleItem(
+  item: PipelineItem,
+  ctx: { ocrSem: Semaphore; embedQueue: BoundedQueue<PendingEmbedding>; libraryId?: string; signal?: AbortSignal },
+): Promise<PipelineResult> {
+  return runSingleItem(item, {
+    ocrSem: ctx.ocrSem,
+    downloadSem: null,
+    embedQueue: ctx.embedQueue,
+    libraryId: ctx.libraryId,
+    signal: ctx.signal,
+  });
+}
+
 async function runFullTextPath(
   input: IngestionInput,
   fullText: ExtractedFullText,
   ctx: ItemContext,
 ): Promise<PipelineResult> {
-  const t = Date.now();
-  const result = await ingestFromFullText(
+  const stepCtx: StepContext = {
+    paperId: input.workId,
+    libraryId: ctx.libraryId,
+    signal: ctx.signal,
+  };
+
+  const result = await fullTextIngestStep.run(
     {
       workId: input.workId,
-      content: fullText,
+      fullText,
       sourceMode: input.sourceMode,
       metadata: {
         title: input.metadata?.title,
@@ -248,19 +274,19 @@ async function runFullTextPath(
         sourceUrl: fullText.sourceUrl,
       },
     },
-    ctx.libraryId,
+    stepCtx,
   );
 
-  if (result.isDuplicate) {
-    return { workId: result.workId, status: "duplicate", contentHash: result.contentHash };
+  if (result.output.isDuplicate) {
+    return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
   }
 
-  await ctx.embedQueue.pushBatch(result.pendingEmbeddings);
+  await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
   return {
-    workId: result.workId,
+    workId: result.output.workId,
     status: "ingested",
-    contentHash: result.contentHash,
-    timings: { ingestMs: Date.now() - t },
+    contentHash: result.output.contentHash,
+    timings: { ingestMs: result.durationMs },
   };
 }
 

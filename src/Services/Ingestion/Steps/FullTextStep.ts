@@ -1,0 +1,37 @@
+import { BaseStep } from "@/Lib/BaseStep";
+import type { StepContext } from "@/Lib/BaseStep";
+import { tryExtractFullText } from "@/Providers/FullText";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import type { FullTextGlobalConfig, FullTextProviderConfig } from "@/Types/Settings";
+
+export interface FullTextInput {
+  paper: NormalizedPaper;
+  globalConfig: FullTextGlobalConfig;
+  providers: FullTextProviderConfig[];
+}
+
+export interface FullTextOutput {
+  fullText: ExtractedFullText;
+}
+
+/**
+ * Full-text extraction step (HTML/API scraping).
+ * Returns null on failure — caller falls through to download path.
+ */
+class FullTextStepImpl extends BaseStep<FullTextInput, FullTextOutput | null> {
+  name = "fulltext";
+
+  /** null = "step failed gracefully, proceed to next fallback" */
+  protected override getFallback(_input: FullTextInput, _err: Error): null {
+    return null;
+  }
+
+  protected async execute(input: FullTextInput, _ctx: StepContext): Promise<FullTextOutput | null> {
+    const fullText = await tryExtractFullText(input.paper, input.globalConfig, input.providers);
+    if (fullText == null) return null;
+    return { fullText };
+  }
+}
+
+export const fullTextStep = new FullTextStepImpl();

@@ -153,6 +153,14 @@ export async function ingestPaperCore(
       journal: metadata?.journal ?? null,
       pdfUrl: metadata?.pdfUrl ?? null,
       titleFingerprint: computeTitleFingerprint(metadata?.title, metadata?.authors, metadata?.year),
+      abstract: metadata?.abstract ?? null,
+      citationCount: metadata?.citationCount ?? null,
+      isRetracted: metadata?.isRetracted ?? null,
+      s2Id: metadata?.s2Id ?? null,
+      landingPageUrl: metadata?.landingPageUrl ?? null,
+      publisherDomain: metadata?.publisherDomain ?? null,
+      impactFactor: metadata?.impactFactor ?? null,
+      sciQuartile: metadata?.sciQuartile ?? null,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -179,6 +187,14 @@ export async function ingestFromFullText(
       year?: number;
       journal?: string;
       sourceUrl?: string;
+      abstract?: string;
+      citationCount?: number;
+      isRetracted?: boolean;
+      s2Id?: string;
+      landingPageUrl?: string;
+      publisherDomain?: string;
+      impactFactor?: number;
+      sciQuartile?: string;
     };
   },
   libraryId?: string,
@@ -243,6 +259,14 @@ export async function ingestFromFullText(
       journal: metadata?.journal ?? null,
       pdfUrl: null,
       titleFingerprint: fingerprint,
+      abstract: metadata?.abstract ?? null,
+      citationCount: metadata?.citationCount ?? null,
+      isRetracted: metadata?.isRetracted ?? null,
+      s2Id: metadata?.s2Id ?? null,
+      landingPageUrl: metadata?.landingPageUrl ?? null,
+      publisherDomain: metadata?.publisherDomain ?? null,
+      impactFactor: metadata?.impactFactor ?? null,
+      sciQuartile: metadata?.sciQuartile ?? null,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -393,7 +417,12 @@ export async function batchEmbedChunk(
         const lanceDb = await getLanceDb();
         try {
           const table = await lanceDb.openTable("embeddings");
-          await table.add(liveRecords.map((r) => ({ ...r })));
+          // mergeInsert: dedup by viewId — retry-safe (no duplicate vectors on retry)
+          await table
+            .mergeInsert("id")
+            .whenMatchedUpdateAll()
+            .whenNotMatchedInsertAll()
+            .execute(liveRecords.map((r) => ({ ...r })));
         } catch {
           // Table doesn't exist yet — create it
           await lanceDb.createTable(
@@ -427,9 +456,12 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
     contentHash ??
     db.select({ contentHash: works.contentHash }).from(works).where(eq(works.id, workId)).get()?.contentHash;
 
-  db.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
-  db.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
-  db.delete(works).where(eq(works.id, workId)).run();
+  // Atomic deletion: all three tables in one transaction (consistency fix #3)
+  db.transaction((tx) => {
+    tx.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
+    tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
+    tx.delete(works).where(eq(works.id, workId)).run();
+  });
 
   if (resolvedHash != null && !isContentShared(resolvedHash, workId)) {
     // Content-addressed path — no other work references it, safe to delete
@@ -521,6 +553,14 @@ function writeProjectedToSqlite(
     journal: string | null;
     pdfUrl: string | null;
     titleFingerprint?: string | null;
+    abstract?: string | null;
+    citationCount?: number | null;
+    isRetracted?: boolean | null;
+    s2Id?: string | null;
+    landingPageUrl?: string | null;
+    publisherDomain?: string | null;
+    impactFactor?: number | null;
+    sciQuartile?: string | null;
   },
 ): PendingEmbedding[] {
   const pendingEmbeddings: PendingEmbedding[] = [];
@@ -542,6 +582,14 @@ function writeProjectedToSqlite(
         pdfUrl: workRow.pdfUrl,
         titleFingerprint: workRow.titleFingerprint ?? null,
         sourceQuality: lookupCachedTier(workRow.journal ?? undefined),
+        abstract: workRow.abstract ?? null,
+        citationCount: workRow.citationCount ?? null,
+        isRetracted: workRow.isRetracted ? 1 : 0,
+        s2Id: workRow.s2Id ?? null,
+        landingPageUrl: workRow.landingPageUrl ?? null,
+        publisherDomain: workRow.publisherDomain ?? null,
+        impactFactor: workRow.impactFactor ?? null,
+        sciQuartile: workRow.sciQuartile ?? null,
       })
       .run();
 
