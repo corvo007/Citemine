@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 
 export const s2PaperSchema = z
   .object({
@@ -211,4 +213,26 @@ export async function getS2Recommendations(
     },
     { label: "S2 recommendations", attempts: 2, baseDelayMs: 2000 },
   );
+}
+
+// ─── Normalizer ───
+
+/** Convert S2 API result to NormalizedPaper (single source of truth) */
+export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
+  const doi = p.externalIds?.DOI ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+  return {
+    doi,
+    title: p.title,
+    authors: p.authors.map((a) => a.name),
+    year: p.year,
+    citationCount: p.citationCount,
+    isRetracted: p.isRetracted,
+    pdfUrl: p.openAccessPdf?.url ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journal?.name ?? null,
+    abstract: p.abstract,
+    s2Id: p.paperId,
+  };
 }

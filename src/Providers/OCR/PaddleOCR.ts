@@ -196,21 +196,26 @@ async function saveImages(
     const safeName = refPath.replace(/[/\\:]/g, "_");
     const localPath = `${mediaDir}/page${pageNum}_${safeName}`;
 
-    if (value.startsWith("http")) {
-      await withRetry(
-        async () => {
-          const imgResponse = await fetch(value, { signal: AbortSignal.timeout(15_000) });
-          if (!imgResponse.ok) {
-            throw new Error(`[PaddleOCR] Image download failed: ${value} (${imgResponse.status})`);
-          }
-          await writeFile(localPath, Buffer.from(await imgResponse.arrayBuffer()));
-        },
-        { label: `image download ${refPath}`, attempts: 3, baseDelayMs: 1000 },
-      );
-      localImages.set(refPath, localPath);
-    } else {
-      await writeFile(localPath, Buffer.from(value, "base64"));
-      localImages.set(refPath, localPath);
+    try {
+      if (value.startsWith("http")) {
+        await withRetry(
+          async () => {
+            const imgResponse = await fetch(value, { signal: AbortSignal.timeout(15_000) });
+            if (!imgResponse.ok) {
+              throw new Error(`[PaddleOCR] Image download failed: ${value} (${imgResponse.status})`);
+            }
+            await writeFile(localPath, Buffer.from(await imgResponse.arrayBuffer()));
+          },
+          { label: `image download ${refPath}`, attempts: 3, baseDelayMs: 1000 },
+        );
+        localImages.set(refPath, localPath);
+      } else {
+        await writeFile(localPath, Buffer.from(value, "base64"));
+        localImages.set(refPath, localPath);
+      }
+    } catch (err) {
+      // Skip failed images — don't interrupt the entire paper's OCR
+      console.warn(`[PaddleOCR] Image save failed for ${refPath}, skipping: ${(err as Error).message}`);
     }
   }
 

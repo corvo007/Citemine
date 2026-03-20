@@ -1,5 +1,7 @@
 import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 
 /** Raw result scraped from Google Scholar DOM */
 export interface GoogleScholarResult {
@@ -113,4 +115,24 @@ function parseMetadata(
   }
 
   return { title, url, authors, year, journal, snippet, citationCount, pdfUrl };
+}
+
+// ─── Normalizer ───
+
+/** Convert Google Scholar result to NormalizedPaper */
+export function normalizeGoogleScholarEntry(p: GoogleScholarResult): NormalizedPaper {
+  const landingPageUrl = p.url ?? null;
+  return {
+    doi: null,
+    title: p.title ?? "Untitled",
+    authors: p.authors != null ? p.authors.split(/,\s*/).filter(Boolean) : [],
+    year: p.year ?? null,
+    citationCount: p.citationCount ?? null,
+    isRetracted: false,
+    pdfUrl: p.pdfUrl ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journal ?? null,
+    abstract: p.snippet ?? null,
+  };
 }

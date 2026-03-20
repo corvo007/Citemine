@@ -18,20 +18,21 @@ import type {
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/Providers/FullText/types";
-import type { ArxivEntry } from "@/Providers/Search/ArXiv";
-import type { EuropePmcResult } from "@/Providers/Search/PubMed";
-import type { GoogleScholarResult } from "@/Providers/Search/GoogleScholar";
 
 // Provider imports (static — replaces all dynamic imports)
-import { searchS2Bulk, type S2Paper } from "@/Providers/Search/SemanticScholar";
+import { searchS2Bulk } from "@/Providers/Search/SemanticScholar";
+import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { searchS2Browser } from "@/Providers/Search/SemanticScholarBrowser";
 import { searchCrossRef } from "@/Providers/Search/CrossRef";
 import { searchOpenAlex, invertAbstract } from "@/Providers/Search/OpenAlex";
 import { searchArxiv } from "@/Providers/Search/ArXiv";
+import { normalizeArxivEntry } from "@/Providers/Search/ArXiv";
 import { searchArxivBrowser } from "@/Providers/Search/ArXivBrowser";
 import { searchPubMed } from "@/Providers/Search/PubMed";
+import { normalizeEuropePmcEntry } from "@/Providers/Search/PubMed";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchGoogleScholar } from "@/Providers/Search/GoogleScholar";
+import { normalizeGoogleScholarEntry } from "@/Providers/Search/GoogleScholar";
 import { searchCore } from "@/Providers/Search/Core";
 import { buildArxivQuery, buildEuropePmcQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
 import { downloadWithFetch } from "@/Providers/Download/FetchDownload";
@@ -44,6 +45,7 @@ import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { getScihubPdfUrl } from "@/Providers/PdfSource/SciHub";
 import { getPdfUrl as getUnpaywallPdfUrl } from "@/Providers/PdfSource/Unpaywall";
 import { getWileyTdmPdfUrl } from "@/Providers/PdfSource/WileyTdm";
+import { extractDomain } from "@/Lib/DomainUtils";
 
 // ── Factory types ──
 
@@ -347,102 +349,4 @@ function narrowOcr<P extends OcrProviderConfig["provider"]>(
 ): Extract<OcrProviderConfig, { provider: P }> {
   if (config.provider !== provider) throw new Error(`Expected ${provider}, got ${config.provider}`);
   return config as Extract<OcrProviderConfig, { provider: P }>;
-}
-
-/** Extract hostname without www prefix from a URL */
-function extractDomain(url: string | null): string | null {
-  if (url == null) return null;
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-}
-
-/** Parse year from various date formats */
-function parseYear(dateStr: string | undefined | null): number | null {
-  if (dateStr == null || dateStr.length === 0) return null;
-  if (/^\d{4}[-/]/.test(dateStr)) {
-    const y = parseInt(dateStr.substring(0, 4), 10);
-    return y >= 1900 && y <= 2100 ? y : null;
-  }
-  const match = dateStr.match(/\b((?:19|20)\d{2})\b/);
-  if (match?.[1] != null) return parseInt(match[1], 10);
-  return null;
-}
-
-// ── Normalizers (private copies, used by factory wrappers) ──
-
-function normalizeS2Paper(p: S2Paper): NormalizedPaper {
-  const doi = p.externalIds?.DOI ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
-  return {
-    doi,
-    title: p.title,
-    authors: p.authors.map((a) => a.name),
-    year: p.year,
-    citationCount: p.citationCount,
-    isRetracted: p.isRetracted,
-    pdfUrl: p.openAccessPdf?.url ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journal?.name ?? null,
-    abstract: p.abstract,
-    s2Id: p.paperId,
-  };
-}
-
-function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
-  const doi = p.doi ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.pdfUrl?.replace("/pdf/", "/abs/") ?? null);
-  return {
-    doi,
-    title: p.title ?? "Untitled",
-    authors: p.authors ?? [],
-    year: parseYear(p.published),
-    citationCount: null,
-    isRetracted: false,
-    pdfUrl: p.pdfUrl ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journalRef ?? null,
-    abstract: p.summary ?? null,
-  };
-}
-
-function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
-  // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
-  const doi = p.doi ?? null;
-  const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
-  return {
-    doi,
-    title: p.title ?? "Untitled",
-    authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
-    year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
-    citationCount: p.citedByCount ?? null,
-    isRetracted: false,
-    pdfUrl: null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journalTitle ?? null,
-    abstract: p.abstractText ?? null,
-  };
-}
-
-function normalizeGoogleScholarEntry(p: GoogleScholarResult): NormalizedPaper {
-  const landingPageUrl = p.url ?? null;
-  return {
-    doi: null,
-    title: p.title ?? "Untitled",
-    authors: p.authors != null ? p.authors.split(/,\s*/).filter(Boolean) : [],
-    year: p.year ?? null,
-    citationCount: p.citationCount ?? null,
-    isRetracted: false,
-    pdfUrl: p.pdfUrl ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journal ?? null,
-    abstract: p.snippet ?? null,
-  };
 }

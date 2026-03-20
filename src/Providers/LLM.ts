@@ -200,15 +200,19 @@ export async function* streamChat(
   config: LlmProvider,
   signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
+  // Guard against hung streams: 5-minute hard timeout
+  const timeoutSignal = AbortSignal.timeout(300_000);
+  const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
   switch (config.provider) {
     case "anthropic":
-      yield* streamAnthropic(systemPrompt, userMessage, config, signal);
+      yield* streamAnthropic(systemPrompt, userMessage, config, combined);
       break;
     case "gemini":
-      yield* streamGemini(systemPrompt, userMessage, config, signal);
+      yield* streamGemini(systemPrompt, userMessage, config, combined);
       break;
     default:
-      yield* streamOpenAI(systemPrompt, userMessage, config, signal);
+      yield* streamOpenAI(systemPrompt, userMessage, config, combined);
       break;
   }
 }
@@ -313,18 +317,22 @@ export async function* streamChatWithHistory(
   config: LlmProvider,
   signal?: AbortSignal,
 ): AsyncGenerator<string, void, undefined> {
+  // Guard against hung streams: 5-minute hard timeout
+  const timeoutSignal = AbortSignal.timeout(300_000);
+  const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
   const systemMsg = messages.find((m) => m.role === "system");
   const nonSystem = messages.filter((m) => m.role !== "system");
 
   switch (config.provider) {
     case "anthropic":
-      yield* streamAnthropicHistory(systemMsg?.content ?? "", nonSystem, config, signal);
+      yield* streamAnthropicHistory(systemMsg?.content ?? "", nonSystem, config, combined);
       break;
     case "gemini":
-      yield* streamGeminiHistory(systemMsg?.content ?? "", nonSystem, config, signal);
+      yield* streamGeminiHistory(systemMsg?.content ?? "", nonSystem, config, combined);
       break;
     default:
-      yield* streamOpenAIHistory(messages, config, signal);
+      yield* streamOpenAIHistory(messages, config, combined);
       break;
   }
 }

@@ -29,11 +29,11 @@ export interface HtmlStrategy extends BaseStrategy {
   selectors: PublisherSelectors;
 }
 
-/** API-based strategy — links domain to a provider type */
+/** API-based strategy — links domain to a provider type (derived from FullTextProviderConfig) */
 export interface ApiStrategy extends BaseStrategy {
   type: "api";
-  /** Which fullTextProvider to use */
-  providerType: "elsevier_api" | "springer_api" | "wiley_tdm";
+  /** Which fullTextProvider to use — must match a non-scraper FullTextProviderConfig["provider"] */
+  providerType: Exclude<FullTextProviderConfig["provider"], "html_scraper">;
   endpoint: string;
 }
 

@@ -1,4 +1,6 @@
 import { withRetry } from "@/Lib/Retry";
+import { extractDomain, parseYear } from "@/Lib/DomainUtils";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {
@@ -85,4 +87,25 @@ function parseAtomEntries(xml: string): ArxivEntry[] {
 function extractTag(xml: string, tag: string): string | null {
   const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`));
   return match?.[1] ?? null;
+}
+
+// ─── Normalizer ───
+
+/** Convert arXiv Atom entry to NormalizedPaper */
+export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
+  const doi = p.doi ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.pdfUrl?.replace("/pdf/", "/abs/") ?? null);
+  return {
+    doi,
+    title: p.title ?? "Untitled",
+    authors: p.authors ?? [],
+    year: parseYear(p.published),
+    citationCount: null,
+    isRetracted: false,
+    pdfUrl: p.pdfUrl ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journalRef ?? null,
+    abstract: p.summary ?? null,
+  };
 }

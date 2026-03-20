@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 
 const EuropePmcResultSchema = z
   .object({
@@ -100,4 +102,27 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
     },
     { label: `Europe PMC search (${source})`, attempts: 2, baseDelayMs: 2000 },
   );
+}
+
+// ─── Normalizer ───
+
+/** Convert Europe PMC result to NormalizedPaper */
+export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
+  // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
+  const doi = p.doi ?? null;
+  const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
+  return {
+    doi,
+    title: p.title ?? "Untitled",
+    authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
+    year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
+    citationCount: p.citedByCount ?? null,
+    isRetracted: false,
+    pdfUrl: null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journalTitle ?? null,
+    abstract: p.abstractText ?? null,
+  };
 }
