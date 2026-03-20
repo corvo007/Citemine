@@ -42,3 +42,94 @@ export function assertSafeLibraryId(id: string): string {
   }
   return id;
 }
+
+// --- Paper metadata (returned by library/paper queries) ---
+
+export const paperMetadataSchema = z.object({
+  paperId: z.string(),
+  title: z.string(),
+  journal: z.string(),
+  year: z.number(),
+  doi: z.string().nullable(),
+  impactFactor: z.number().nullable(),
+  quartile: z.string().nullable(),
+  citationCount: z.number().nullable(),
+  abstract: z.string().nullable(),
+  fullTextAvailable: z.boolean(),
+});
+export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
+
+// --- Retrieval result (chunk-level search hit) ---
+
+export const retrieveResultSchema = z.object({
+  objectId: z.string(),
+  chunkIndex: z.number(),
+  content: z.string(),
+  score: z.number(),
+  paperTitle: z.string(),
+  journal: z.string(),
+  year: z.number(),
+  doi: z.string().nullable(),
+  impactFactor: z.number().nullable(),
+  quartile: z.string().nullable(),
+  chunkType: z.enum(["text", "table", "figure_caption", "abstract"]),
+  pageNumber: z.number().nullable(),
+  fullTextAvailable: z.boolean(),
+});
+export type RetrieveResult = z.infer<typeof retrieveResultSchema>;
+
+// --- Corpus overview (library-level statistics) ---
+
+export const corpusOverviewSchema = z.object({
+  totalPapers: z.number(),
+  fullText: z.number(),
+  abstractOnly: z.number(),
+  byJournalTier: z.record(z.string(), z.number()),
+  byYear: z.record(z.string(), z.number()),
+  topJournals: z.array(z.string()),
+  recentSearchQueries: z.array(z.string()),
+});
+export type CorpusOverview = z.infer<typeof corpusOverviewSchema>;
+
+// --- Full-text read row (page-ordered chunks from readPaperChunks) ---
+
+export const fullTextReadRowSchema = z.object({
+  id: z.string(),
+  objectId: z.string(),
+  workId: z.string(),
+  content: z.string(),
+  objectType: z.string().nullable(),
+  pageNum: z.number().nullable(),
+  workTitle: z.string().nullable(),
+  workJournal: z.string().nullable(),
+  workYear: z.number().nullable(),
+  workDoi: z.string().nullable(),
+});
+export type FullTextReadRow = z.infer<typeof fullTextReadRowSchema>;
+
+// --- Cached paper reference ---
+
+export const cachedReferenceSchema = z.object({
+  refIndex: z.number().nullable(),
+  citedDoi: z.string().nullable(),
+  citedS2Id: z.string().nullable(),
+  citedTitle: z.string(),
+  citedAuthors: z.array(z.string()).nullable(),
+  citedYear: z.number().nullable(),
+  citedJournal: z.string().nullable(),
+  source: z.string(),
+});
+export type CachedReference = z.infer<typeof cachedReferenceSchema>;
+
+// --- Input schema for cacheReferences (all fields optional except citedTitle) ---
+
+export const cacheReferenceInputSchema = z.object({
+  refIndex: z.number().optional(),
+  citedDoi: z.string().nullable().optional(),
+  citedS2Id: z.string().nullable().optional(),
+  citedTitle: z.string(),
+  citedAuthors: z.array(z.string()).nullable().optional(),
+  citedYear: z.number().nullable().optional(),
+  citedJournal: z.string().nullable().optional(),
+});
+export type CacheReferenceInput = z.infer<typeof cacheReferenceInputSchema>;

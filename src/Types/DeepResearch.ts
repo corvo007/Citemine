@@ -58,50 +58,6 @@ export const removePaperParamsSchema = z.object({
 });
 export type RemovePaperParams = z.infer<typeof removePaperParamsSchema>;
 
-// ── Tool Result Schemas ─────────────────────────────────────
-
-export const paperMetadataSchema = z.object({
-  paperId: z.string(),
-  title: z.string(),
-  journal: z.string(),
-  year: z.number(),
-  doi: z.string().nullable(),
-  impactFactor: z.number().nullable(),
-  quartile: z.string().nullable(),
-  citationCount: z.number().nullable(),
-  abstract: z.string().nullable(),
-  fullTextAvailable: z.boolean(),
-});
-export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
-
-export const retrieveResultSchema = z.object({
-  objectId: z.string(),
-  chunkIndex: z.number(),
-  content: z.string(),
-  score: z.number(),
-  paperTitle: z.string(),
-  journal: z.string(),
-  year: z.number(),
-  doi: z.string().nullable(),
-  impactFactor: z.number().nullable(),
-  quartile: z.string().nullable(),
-  chunkType: z.enum(["text", "table", "figure_caption", "abstract"]),
-  pageNumber: z.number().nullable(),
-  fullTextAvailable: z.boolean(),
-});
-export type RetrieveResult = z.infer<typeof retrieveResultSchema>;
-
-export const corpusOverviewSchema = z.object({
-  totalPapers: z.number(),
-  fullText: z.number(),
-  abstractOnly: z.number(),
-  byJournalTier: z.record(z.string(), z.number()),
-  byYear: z.record(z.string(), z.number()),
-  topJournals: z.array(z.string()),
-  recentSearchQueries: z.array(z.string()),
-});
-export type CorpusOverview = z.infer<typeof corpusOverviewSchema>;
-
 // ── Agent Communication Schemas ─────────────────────────────
 
 export const researchStatusSchema = z.object({

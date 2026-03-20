@@ -201,6 +201,8 @@ export const scihubPdfSourceSchema = z.object({
   enabled: z.boolean().default(true),
   mirror: z.string().url(),
   timeoutMs: z.number().int().positive().default(10000),
+  /** Skip HEAD validation before download (default: false) */
+  skipHeadValidation: z.boolean().default(false),
 });
 
 export const unpaywallPdfSourceSchema = z.object({
@@ -208,6 +210,8 @@ export const unpaywallPdfSourceSchema = z.object({
   enabled: z.boolean().default(true),
   email: z.string().min(1),
   timeoutMs: z.number().int().positive().default(10000),
+  /** Skip HEAD: url_for_pdf is pre-verified; HEAD fails on Cloudflare-protected sites (MDPI, OUP) */
+  skipHeadValidation: z.boolean().default(true),
 });
 
 export const wileyTdmPdfSourceSchema = z.object({
@@ -215,6 +219,8 @@ export const wileyTdmPdfSourceSchema = z.object({
   enabled: z.boolean().default(true),
   token: z.string().default(""),
   timeoutMs: z.number().int().positive().default(30000),
+  /** Skip HEAD: signed/temporary URLs, HEAD would consume the one-time signature */
+  skipHeadValidation: z.boolean().default(true),
 });
 
 export const pdfSourceProviderSchema = z.discriminatedUnion("provider", [

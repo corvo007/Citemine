@@ -37,6 +37,12 @@ export const works = sqliteTable(
     sourceMode: text("source_mode").notNull(), // 'local' | 'online' | 'zotero'
     embeddingStatus: text("embedding_status").notNull().default("ready"), // 'pending' | 'ready' | 'failed'
     zoteroItemKey: text("zotero_item_key"), // Zotero item key for dedup + future sync
+    abstract: text("abstract"),
+    s2Id: text("s2_id"), // Semantic Scholar paper ID
+    landingPageUrl: text("landing_page_url"), // Publisher landing page for HTML scraping
+    publisherDomain: text("publisher_domain"), // Publisher domain for fulltext strategy matching
+    impactFactor: real("impact_factor"), // JCR Impact Factor
+    sciQuartile: text("sci_quartile"), // Q1-Q4
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
@@ -217,3 +223,29 @@ export const presets = sqliteTable("presets", {
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
+
+// --- Paper References (lazy-loaded from S2 API or HTML scraping) ---
+
+export const paperReferences = sqliteTable(
+  "paper_references",
+  {
+    id: text("id").primaryKey(),
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    refIndex: integer("ref_index"), // [1], [2]... position in paper
+    citedDoi: text("cited_doi"),
+    citedS2Id: text("cited_s2_id"),
+    citedTitle: text("cited_title").notNull(),
+    citedAuthors: text("cited_authors"), // JSON array
+    citedYear: integer("cited_year"),
+    citedJournal: text("cited_journal"),
+    source: text("source").notNull(), // "s2_api" | "html_scrape" | "ocr_extract"
+    fetchedAt: text("fetched_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    index("idx_refs_work").on(table.workId),
+    index("idx_refs_cited_doi").on(table.citedDoi),
+    index("idx_refs_cited_s2").on(table.citedS2Id),
+  ],
+);

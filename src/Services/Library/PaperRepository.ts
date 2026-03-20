@@ -1,7 +1,14 @@
 import { db, getLanceDb } from "@/DB/Client";
-import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/DB/Schema";
-import { eq, and, inArray, asc, gte, lte } from "drizzle-orm";
-import type { PaperMetadata, CorpusOverview } from "@/Types/DeepResearch";
+import { works, evidenceObjects, retrievalViews, journalQualityCache, paperReferences } from "@/DB/Schema";
+import { eq, and, inArray, asc, gte, lte, count } from "drizzle-orm";
+import {
+  cachedReferenceSchema,
+  type PaperMetadata,
+  type CorpusOverview,
+  type FullTextReadRow,
+  type CachedReference,
+  type CacheReferenceInput,
+} from "@/Types/Library";
 
 // ── Single paper metadata ───────────────────────────────────
 
@@ -28,10 +35,10 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
     journal: work.journal ?? "Unknown",
     year: work.year ?? 0,
     doi: work.doi ?? null,
-    impactFactor: jq?.impactFactor ?? null,
-    quartile: jq?.sciQuartile ?? null,
+    impactFactor: work.impactFactor ?? jq?.impactFactor ?? null,
+    quartile: work.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: work.citationCount ?? null,
-    abstract: null,
+    abstract: work.abstract ?? null,
     fullTextAvailable: work.embeddingStatus === "ready",
   };
 }
@@ -97,23 +104,10 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
         await table.delete(`workId = '${paperId.replace(/'/g, "''")}'`);
       }
     })
-    .catch((err) => console.warn(`[DR] LanceDB cleanup failed for ${paperId}: ${(err as Error).message}`));
+    .catch((err) => console.warn(`[Library] LanceDB cleanup failed for ${paperId}: ${(err as Error).message}`));
 }
 
 // ── Full text read (page-ordered chunks) ────────────────────
-
-export interface FullTextReadRow {
-  id: string;
-  objectId: string;
-  workId: string;
-  content: string;
-  objectType: string | null;
-  pageNum: number | null;
-  workTitle: string | null;
-  workJournal: string | null;
-  workYear: number | null;
-  workDoi: string | null;
-}
 
 export function readPaperChunks(
   paperIds: string[],
@@ -149,11 +143,16 @@ export function readPaperChunks(
     .all();
 }
 
-// ── Get S2 paper ID from works table ────────────────────────
+// ── Get S2-compatible paper ID from works table ──────────────
+// Returns s2_id if available, else "DOI:{doi}", else null.
+// Result can be passed directly to S2 API without further transformation.
 
 export function getWorkS2Id(paperId: string): string | null {
-  const work = db.select({ doi: works.doi }).from(works).where(eq(works.id, paperId)).get();
-  return work?.doi ?? null;
+  const work = db.select({ s2Id: works.s2Id, doi: works.doi }).from(works).where(eq(works.id, paperId)).get();
+  if (work == null) return null;
+  if (work.s2Id != null) return work.s2Id;
+  if (work.doi != null) return `DOI:${work.doi}`;
+  return null;
 }
 
 // ── List all paper metadata in library ──────────────────────
@@ -166,10 +165,56 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
     journal: w.journal ?? "Unknown",
     year: w.year ?? 0,
     doi: w.doi ?? null,
-    impactFactor: null,
-    quartile: null,
+    impactFactor: w.impactFactor ?? null,
+    quartile: w.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
-    abstract: null,
+    abstract: w.abstract ?? null,
     fullTextAvailable: w.embeddingStatus === "ready",
   }));
+}
+
+// ── Count works in a library ─────────────────────────────────
+
+export function getLibraryWorkCount(libraryId: string): number {
+  return db.select({ n: count() }).from(works).where(eq(works.libraryId, libraryId)).get()?.n ?? 0;
+}
+
+// ── Paper references cache ───────────────────────────────────
+
+export function getCachedReferences(workId: string): CachedReference[] {
+  const rows = db.select().from(paperReferences).where(eq(paperReferences.workId, workId)).all();
+  return rows.map((r) =>
+    cachedReferenceSchema.parse({
+      refIndex: r.refIndex,
+      citedDoi: r.citedDoi,
+      citedS2Id: r.citedS2Id,
+      citedTitle: r.citedTitle,
+      citedAuthors: r.citedAuthors != null ? JSON.parse(r.citedAuthors) : null,
+      citedYear: r.citedYear,
+      citedJournal: r.citedJournal,
+      source: r.source,
+    }),
+  );
+}
+
+export function cacheReferences(workId: string, refs: CacheReferenceInput[], source: string): void {
+  if (refs.length === 0) return;
+  db.transaction((tx) => {
+    for (const [i, ref] of refs.entries()) {
+      tx.insert(paperReferences)
+        .values({
+          id: crypto.randomUUID(),
+          workId,
+          refIndex: ref.refIndex ?? i,
+          citedDoi: ref.citedDoi ?? null,
+          citedS2Id: ref.citedS2Id ?? null,
+          citedTitle: ref.citedTitle,
+          citedAuthors: ref.citedAuthors != null ? JSON.stringify(ref.citedAuthors) : null,
+          citedYear: ref.citedYear ?? null,
+          citedJournal: ref.citedJournal ?? null,
+          source,
+        })
+        .run();
+    }
+  });
 }

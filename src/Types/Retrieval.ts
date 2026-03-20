@@ -76,9 +76,6 @@ export const contentRegionSchema = z.object({
 });
 export type ContentRegion = z.infer<typeof contentRegionSchema>;
 
-/** @deprecated Use ContentRegion instead */
-export type OcrRegion = ContentRegion;
-
 export const ingestionInputSchema = z.object({
   workId: z.string(),
   pdfPath: z.string(),
@@ -91,10 +88,21 @@ export const ingestionInputSchema = z.object({
       year: z.number().optional(),
       journal: z.string().optional(),
       pdfUrl: z.string().optional(),
+      abstract: z.string().optional(),
+      citationCount: z.number().optional(),
+      isRetracted: z.boolean().optional(),
+      s2Id: z.string().optional(),
+      landingPageUrl: z.string().optional(),
+      publisherDomain: z.string().optional(),
+      impactFactor: z.number().optional(),
+      sciQuartile: z.string().optional(),
     })
     .optional(),
 });
 export type IngestionInput = z.infer<typeof ingestionInputSchema>;
+
+/** Metadata portion of IngestionInput — derived from Zod, never hand-written */
+export type IngestionMetadata = NonNullable<IngestionInput["metadata"]>;
 
 export const projectedObjectSchema = z.object({
   objectType: objectTypeSchema,
