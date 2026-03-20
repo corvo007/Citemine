@@ -1,8 +1,8 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters, works } from "@/DB/Schema";
+import { queries, queryFilters } from "@/DB/Schema";
 import { SSE_WRITE_ERROR } from "@/Lib/SSE";
 import type { QueryFilters } from "@/Types/Query";
-import { eq, count } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -24,11 +24,6 @@ export function insertQueryFilters(queryId: string, filters: QueryFilters): void
       excludeRetracted: filters.excludeRetracted === true ? 1 : 0,
     })
     .run();
-}
-
-/** Count works in a library (used for answer prompt context). */
-export function getLibraryWorkCount(libraryId: string): number {
-  return db.select({ n: count() }).from(works).where(eq(works.libraryId, libraryId)).get()?.n ?? 0;
 }
 
 /** Persist the final answer text. */

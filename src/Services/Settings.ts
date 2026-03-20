@@ -188,25 +188,3 @@ export class ConcurrentModificationError extends Error {
     this.name = "ConcurrentModificationError";
   }
 }
-
-/** @deprecated Kept for init scripts */
-export function updateSettings(patch: Record<string, unknown>): RuntimeSettings {
-  const current = getSettings();
-  const merged = deepMerge(current as Record<string, unknown>, patch);
-  return replaceSettings(runtimeSettingsSchema.parse(merged));
-}
-
-function deepMerge(target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...target };
-  for (const key of Object.keys(source)) {
-    const t = target[key];
-    const s = source[key];
-    if (isPlainObject(t) && isPlainObject(s)) result[key] = deepMerge(t, s);
-    else result[key] = s;
-  }
-  return result;
-}
-
-function isPlainObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}

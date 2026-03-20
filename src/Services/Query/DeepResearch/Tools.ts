@@ -12,10 +12,8 @@ import {
   removePaperParamsSchema,
   researchStatusSchema,
   evaluationResultSchema,
-  type PaperMetadata,
-  type RetrieveResult,
-  type CorpusOverview,
 } from "@/Types/DeepResearch";
+import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { jsonrepair } from "jsonrepair";
 import {
   getPaperMetadata,
@@ -24,9 +22,10 @@ import {
   readPaperChunks,
   getWorkS2Id,
   listLibraryPapers,
-} from "./DeepResearchRepository";
-import { copyPaperToLibrary } from "@/Services/Ingestion/ContentStore";
-import { searchAndIngestPapers } from "@/Services/Online/OnlineSearch";
+  getCachedReferences,
+  cacheReferences,
+} from "@/Services/Library/PaperRepository";
+import { copyPaperToLibrary, searchAndIngestPapers } from "@/Services/Library/Operations";
 import { ftsSearch, annSearch, fillContent } from "@/Services/Query/LocalRetrieval";
 import { rrfFuse } from "@/Lib/RRF";
 import { getSettings } from "@/Services/Settings";
@@ -304,9 +303,17 @@ async function executeFollowCitations(
   params: z.infer<typeof followCitationsParamsSchema>,
   ctx: ToolContext,
 ): Promise<PaperMetadata[]> {
-  // Resolve S2 paper ID from DOI
-  const doi = getWorkS2Id(params.paperId);
-  const s2Id = doi != null ? `DOI:${doi}` : params.paperId;
+  // Check local cache first
+  const cached = getCachedReferences(params.paperId);
+  if (cached.length > 0) {
+    const queries = cached.slice(0, 5).map((r) => r.citedTitle);
+    await searchAndIngestPapers(queries, ctx.libraryId, undefined, ctx.signal);
+    return listLibraryPapers(ctx.libraryId);
+  }
+
+  // Cache miss — call S2 API
+  const s2Id = getWorkS2Id(params.paperId);
+  if (s2Id == null) return [];
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
@@ -318,7 +325,21 @@ async function executeFollowCitations(
 
   if (papers.length === 0) return [];
 
-  // Ingest found papers using their titles as search queries
+  // Cache results
+  cacheReferences(
+    params.paperId,
+    papers.map((p, i) => ({
+      refIndex: i,
+      citedDoi: p.externalIds?.DOI ?? null,
+      citedS2Id: p.paperId ?? null,
+      citedTitle: p.title,
+      citedAuthors: p.authors?.map((a) => a.name) ?? null,
+      citedYear: p.year ?? null,
+      citedJournal: p.journal?.name ?? null,
+    })),
+    "s2_api",
+  );
+
   const queries = papers.slice(0, 5).map((p) => p.title);
   await searchAndIngestPapers(queries, ctx.libraryId, undefined, ctx.signal);
 
@@ -329,8 +350,8 @@ async function executeFindSimilar(
   params: z.infer<typeof findSimilarParamsSchema>,
   ctx: ToolContext,
 ): Promise<PaperMetadata[]> {
-  const doi = getWorkS2Id(params.paperId);
-  const s2Id = doi != null ? `DOI:${doi}` : params.paperId;
+  const s2Id = getWorkS2Id(params.paperId);
+  if (s2Id == null) return [];
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;

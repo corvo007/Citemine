@@ -1,11 +1,13 @@
 import { batchLookupS2 } from "@/Providers/Search/SemanticScholar";
+import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
-import type { SearchProviderConfig, JournalQualityConfig } from "@/Types/Settings";
+import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
+export { normalizeS2Paper };
 export type { NormalizedPaper };
 
 /**
@@ -67,32 +69,17 @@ export function streamSearchProviders(
 }
 
 /**
- * Convenience: search all providers and wait for all results (non-streaming).
- * Used by batch enrichment and other places that need the full result set.
+ * Enrich a list of papers in-place:
+ * 1. S2 batch lookup — fills missing abstract / s2Id / pdfUrl / citationCount
+ * 2. Journal quality — fills quality.impactFactor / sciQuartile via easyScholar / OpenAlex
+ *
+ * Mutates the input array. Call after dedup, before ingestion.
  */
-export async function searchAcademicDatabases(
-  providers: SearchProviderConfig[],
-  plan: QueryPlan,
-  maxResults: number,
-  overFetchMultiplier: number,
-  filters: QueryFilters | undefined,
-  onDegradation?: (msg: string) => void,
-  journalQualityConfig?: JournalQualityConfig,
-): Promise<NormalizedPaper[]> {
-  const fetchLimit = Math.ceil(maxResults * overFetchMultiplier);
-  const allPapers: NormalizedPaper[] = [];
-
-  const stream = streamSearchProviders(providers, plan, fetchLimit, (papers) => allPapers.push(...papers));
-  await stream.done;
-
-  if (allPapers.length === 0) throw new Error("[Search] All providers failed or returned 0 results");
-
-  const unique = deduplicateByDoi(allPapers);
-
-  // Batch-enrich papers missing abstract via S2 batch lookup (only if S2 provider is enabled)
+export async function enrichPapers(papers: NormalizedPaper[], providers: SearchProviderConfig[]): Promise<void> {
+  // S2 batch enrichment (abstract / s2Id / pdfUrl / citationCount)
   const active = providers.filter((p) => p.enabled);
   const s2Config = active.find((c) => c.provider === "semantic_scholar");
-  const needEnrich = unique.filter((p) => p.abstract == null && p.doi != null);
+  const needEnrich = papers.filter((p) => p.abstract == null && p.doi != null);
   if (s2Config != null && needEnrich.length > 0) {
     const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
     const ids = needEnrich.map((p) => `DOI:${p.doi}`);
@@ -114,22 +101,14 @@ export async function searchAcademicDatabases(
     }
   }
 
-  // Enrich with journal quality data
-  const journalNames = unique.map((p) => p.journal).filter((j): j is string => j != null);
+  // Journal quality enrichment (easyScholar / OpenAlex)
+  const journalNames = papers.map((p) => p.journal).filter((j): j is string => j != null);
   if (journalNames.length > 0) {
-    const qualityMap = await batchLookupJournalQuality(
-      journalNames,
-      journalQualityConfig ?? getSettings().journalQuality,
-    );
-    for (const paper of unique) {
-      if (paper.journal != null) {
-        paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
-      }
+    const qualityMap = await batchLookupJournalQuality(journalNames, getSettings().journalQuality);
+    for (const paper of papers) {
+      if (paper.journal != null) paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
     }
   }
-
-  const filtered = filters !== undefined ? applyMetadataFiltersWithRelaxation(unique, filters, onDegradation) : unique;
-  return filtered.slice(0, maxResults);
 }
 
 // --- Provider dispatch ---
@@ -160,32 +139,9 @@ async function searchProviderInner(
   return getSearchProvider(config.provider)(config, plan, plain, limit);
 }
 
-// --- S2 normalizer (exported for use by recommendations) ---
-
-import type { S2Paper } from "@/Providers/Search/SemanticScholar";
-
-export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
-  const doi = p.externalIds?.DOI ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
-  return {
-    doi,
-    title: p.title,
-    authors: p.authors.map((a) => a.name),
-    year: p.year,
-    citationCount: p.citationCount,
-    isRetracted: p.isRetracted,
-    pdfUrl: p.openAccessPdf?.url ?? null,
-    landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journal?.name ?? null,
-    abstract: p.abstract,
-    s2Id: p.paperId,
-  };
-}
-
 // --- Dedup + filters ---
 
-function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
+export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
   const seenDoi = new Map<string, NormalizedPaper>();
   const seenTitle = new Map<string, NormalizedPaper>();
   const noDoi: NormalizedPaper[] = [];
@@ -210,6 +166,26 @@ function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
   }
 
   return [...seenDoi.values(), ...seenTitle.values(), ...noDoi];
+}
+
+/**
+ * Streaming dedup: filter papers against already-seen DOI/title sets.
+ * Used by both OnlineSearch and Library/Operations for incremental dedup.
+ */
+export function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<string>): NormalizedPaper[] {
+  const novel: NormalizedPaper[] = [];
+  for (const p of papers) {
+    if (p.doi != null) {
+      if (seenDoi.has(p.doi)) continue;
+      seenDoi.add(p.doi);
+    } else {
+      const norm = p.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+      if (norm.length > 0 && seenTitle.has(norm)) continue;
+      if (norm.length > 0) seenTitle.add(norm);
+    }
+    novel.push(p);
+  }
+  return novel;
 }
 
 /** Normalize title for dedup: lowercase, strip punctuation and whitespace */
@@ -275,7 +251,7 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
 }
 
 /** Apply filters with relaxation: if quality filters yield 0 results, strip them and notify. */
-function applyMetadataFiltersWithRelaxation(
+export function applyMetadataFiltersWithRelaxation(
   papers: NormalizedPaper[],
   filters: QueryFilters,
   onDegradation?: (msg: string) => void,
@@ -307,16 +283,4 @@ function applyMetadataFiltersWithRelaxation(
   }
 
   return [];
-}
-
-// --- Helpers ---
-
-/** Extract hostname without www prefix from a URL */
-function extractDomain(url: string | null): string | null {
-  if (url == null) return null;
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
 }

@@ -2,12 +2,12 @@ import { AbortError, createPipelineContext } from "@/Lib/PipelineContext";
 import {
   updateQueryStatus,
   insertQueryFilters,
-  getLibraryWorkCount,
   updateQueryAnswer,
   finalizeQuery,
   finalizeQueryAbort,
   setQueryError,
 } from "@/Services/Query/QueryRepository";
+import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import {
   localRetrieval,
