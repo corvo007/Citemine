@@ -32,7 +32,8 @@ Assess the existing corpus, seed relevant papers, then decompose the research qu
 
 Decompose the question into 3-5 sub-questions. Each sub-question must:
 - Target a distinct, non-overlapping aspect of the research question
-- Include 2-3 specific English search queries (translate if the question is in another language)
+- Include 2-3 specific English search queries for each sub-question
+- If the research question is NOT in English, also include 1-2 search queries in the original language for each sub-question (interleave with English queries in the same searchQueries array)
 - Specify preferred databases when the topic suggests it (medical → pubmed; CS → semantic_scholar, arxiv)
 - Current year: ${currentYear()}. Use this for temporal context.
 
@@ -97,6 +98,7 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
 ## Search Strategy Tips
 
 - Start broad, then narrow: "GLP-1 cardiovascular" → "semaglutide MACE hazard ratio"
+- If the research question is in a non-English language, include queries in BOTH English and the original language when calling search_papers and retrieve (e.g. ["autophagy cancer mechanism", "自噬 癌症 机制"])
 - Use \`retrieve\` with specific queries like "hazard ratio 95% confidence interval" to find quantitative data
 - Use \`retrieve\` with paperIds + no query to read a paper's full content page by page
 - If search_papers returns few results, try synonyms or broader terms

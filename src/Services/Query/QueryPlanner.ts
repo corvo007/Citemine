@@ -18,6 +18,9 @@ const llmPlanSchema = z
     keywords: z.array(z.string()).optional(),
     queryIntent: z.string().optional(),
     suggestedFilters: z.unknown().optional(),
+    sourceLanguage: z.string().optional(),
+    nativeRewrites: z.array(z.string()).optional(),
+    nativeKeyphrases: z.array(z.string()).optional(),
   })
   .passthrough();
 
@@ -74,7 +77,32 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const intentResult = queryIntentSchema.safeParse(llm.queryIntent);
   const queryIntent = intentResult.success ? intentResult.data : "other";
 
-  return { originalQuestion: question, cleanedQuestion, rewrites, keyphrases, keywords, queryIntent, suggestedFilters };
+  // Native (source-language) fields — only present for non-English input
+  const sourceLanguage =
+    typeof llm.sourceLanguage === "string" && llm.sourceLanguage.length > 0 ? llm.sourceLanguage : undefined;
+
+  const nativeRewrites =
+    sourceLanguage != null
+      ? dedupStrings(llm.nativeRewrites?.filter((s) => s.length > 0) ?? []).slice(0, MAX_REWRITES)
+      : undefined;
+
+  const nativeKeyphrases =
+    sourceLanguage != null
+      ? dedupStrings(llm.nativeKeyphrases?.filter((s) => s.length > 0) ?? []).slice(0, MAX_KEYPHRASES)
+      : undefined;
+
+  return {
+    originalQuestion: question,
+    cleanedQuestion,
+    rewrites,
+    keyphrases,
+    keywords,
+    queryIntent,
+    suggestedFilters,
+    sourceLanguage,
+    nativeRewrites: nativeRewrites != null && nativeRewrites.length > 0 ? nativeRewrites : undefined,
+    nativeKeyphrases: nativeKeyphrases != null && nativeKeyphrases.length > 0 ? nativeKeyphrases : undefined,
+  };
 }
 
 function dedupStrings(arr: string[]): string[] {

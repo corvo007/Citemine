@@ -124,9 +124,11 @@ export async function executeQuery(
 
       const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
       ctx.checkAbort();
+      const expandedFtsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
+      const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
       const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
-        Promise.resolve(ftsSearch(plan.keyphrases, limit, libraryId)),
-        annSearch(plan.rewrites, limit, libraryId, settings.embedding, signal),
+        Promise.resolve(ftsSearch(expandedFtsQueries, limit, libraryId)),
+        annSearch(expandedAnnQueries, limit, libraryId, settings.embedding, signal),
       ]);
 
       const { ftsWeight, annWeight } = retrievalConfig;

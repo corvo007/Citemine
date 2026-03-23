@@ -28,9 +28,11 @@ export async function localRetrieval(
   const resolvedLibId = libraryId ?? getCurrentLibraryId();
 
   // Parallel FTS + ANN. ANN failure degrades to FTS-only (not fatal).
+  const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
+  const annQueries = [plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])];
   const [ftsResults, annResults] = await Promise.allSettled([
-    Promise.resolve(ftsSearch(plan.keyphrases, limit, resolvedLibId)),
-    annSearch([plan.originalQuestion, ...plan.rewrites], limit, resolvedLibId, embeddingConfig, signal),
+    Promise.resolve(ftsSearch(ftsQueries, limit, resolvedLibId)),
+    annSearch(annQueries, limit, resolvedLibId, embeddingConfig, signal),
   ]);
 
   const ftsList = ftsResults.status === "fulfilled" ? ftsResults.value : [];

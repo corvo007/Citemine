@@ -86,6 +86,12 @@ export const queryPlanSchema = z.object({
   queryIntent: queryIntentSchema.default("other"),
   /** Filters extracted from natural language (e.g. "只看顶刊" → minSourceQuality: 1) */
   suggestedFilters: queryFiltersSchema.optional(),
+  /** ISO 639-1 code of detected source language; undefined when English */
+  sourceLanguage: z.string().optional(),
+  /** Source-language rewrites for ANN search; undefined when source is English */
+  nativeRewrites: z.array(z.string()).optional(),
+  /** Source-language keyphrases for FTS5 search; undefined when source is English */
+  nativeKeyphrases: z.array(z.string()).optional(),
 });
 export type QueryPlan = z.infer<typeof queryPlanSchema>;
 

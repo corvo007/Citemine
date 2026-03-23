@@ -12,8 +12,13 @@ Analyze the research question and produce a structured query plan as JSON.
 
 ## Rules
 
-- All output fields (rewrites, keyphrases, keywords) MUST be in English, even if input is in another language. Translate academic concepts into standard English terminology.
-- Only cleanedQuestion preserves the user's original language.
+- rewrites, keyphrases, and keywords MUST be in English, even if input is in another language. Translate academic concepts into standard English terminology.
+- cleanedQuestion preserves the user's original language.
+- If the input question is NOT in English, also produce:
+  - sourceLanguage: the ISO 639-1 code (e.g. "zh", "ja", "ko", "de", "fr")
+  - nativeRewrites: 2-3 search query rewrites in the original language (parallel to the English rewrites but phrased naturally in that language, NOT literal translations)
+  - nativeKeyphrases: 3-5 multi-word academic keyphrases in the original language
+- If the input is in English, omit sourceLanguage, nativeRewrites, and nativeKeyphrases entirely.
 - Strip ALL filtering/quality/source instructions from the question (e.g. "只看顶刊", "from Nature only", "recent papers") — keep only the pure research question in cleanedQuestion.
 - Generate 2-3 semantically different search query rewrites.
 - Extract 3-5 multi-word academic keyphrases for full-text search.
@@ -35,12 +40,15 @@ Respond with ONLY a JSON object matching this structure:
 
 \`\`\`json
 {
-  "cleanedQuestion": "What are the mechanisms of autophagy in cancer?",
+  "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
   "rewrites": ["autophagy mechanisms in tumor progression", "role of autophagic pathways in oncogenesis"],
   "keyphrases": ["autophagy mechanism", "cancer cell survival", "autophagic flux"],
   "keywords": ["autophagy", "cancer", "apoptosis", "mitophagy", "tumor"],
   "queryIntent": "mechanism",
-  "suggestedFilters": null
+  "suggestedFilters": null,
+  "sourceLanguage": "zh",
+  "nativeRewrites": ["自噬在肿瘤进展中的作用机制", "自噬通路与肿瘤发生的关系"],
+  "nativeKeyphrases": ["自噬机制", "癌细胞存活", "自噬流"]
 }
 \`\`\`
 
@@ -55,5 +63,8 @@ Respond with ONLY a JSON object matching this structure:
   - minYear (integer): earliest year (e.g. "recent papers" → ${year - 3})
   - maxYear (integer): latest year
   - minSourceQuality (integer 1-3): 1=top journals, 2=high quality, 3=medium
-  - excludeRetracted (boolean): exclude retracted papers`;
+  - excludeRetracted (boolean): exclude retracted papers
+- sourceLanguage (string, optional): ISO 639-1 code of the input language. Omit if input is English.
+- nativeRewrites (string[], optional): 2-3 source-language search queries. Omit if input is English.
+- nativeKeyphrases (string[], optional): 3-5 source-language academic keyphrases. Omit if input is English.`;
 }
