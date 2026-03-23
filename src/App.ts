@@ -2,15 +2,39 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { describeRoute, openAPIRouteHandler } from "hono-openapi";
 import { swaggerUI } from "@hono/swagger-ui";
+import { HTTPException } from "hono/http-exception";
+import { ZodError } from "zod";
 import { settingsRoute } from "@/Routes/Settings";
 import { papersRoute } from "@/Routes/Papers";
 import { queriesRoute } from "@/Routes/Queries";
 import { mediaRoute } from "@/Routes/Media";
 import { librariesRoute } from "@/Routes/Libraries";
 import { zoteroRoute } from "@/Routes/Zotero";
-import { ConcurrentModificationError } from "@/Services/Settings";
+import {
+  isApiError,
+  NotFoundError as ApiNotFoundError,
+  InternalError,
+  BadRequestError,
+  ProviderError,
+  TimeoutError,
+  ServiceUnavailableError,
+  AuthError,
+  RateLimitError,
+  ConflictError,
+  ValidationError,
+} from "@/Lib/ApiError";
+import { requestLoggerMiddleware } from "@/Lib/RequestLogger";
+import { formatZodError } from "@/Lib/Validator";
 
-const app = new Hono();
+// Type declaration for Hono context variables
+type Variables = {
+  requestId: string;
+};
+
+const app = new Hono<{ Variables: Variables }>();
+
+// Request logging middleware
+app.use("*", requestLoggerMiddleware);
 
 app.use(
   "*",
@@ -19,15 +43,91 @@ app.use(
   }),
 );
 
-// Global error handler (the ONE place catch is allowed per CLAUDE.md)
+// Global error handler
 app.onError((err, c) => {
-  // Safety net: ConcurrentModificationError should be caught by settingsRoute.onError,
-  // but handle it here too in case it escapes (e.g. from preset apply via other routes)
-  if (err instanceof ConcurrentModificationError) {
-    return c.json({ error: "Settings were modified concurrently — please retry", retryable: true }, 409);
+  const requestId = c.get("requestId") as string | undefined;
+
+  // 1. ApiError instances (our unified error class — the primary path)
+  if (isApiError(err)) {
+    return c.json(err.toJSON(requestId), err.status);
   }
-  console.error("[ERROR]", err.message, err.stack);
-  return c.json({ error: "Internal server error" }, 500);
+
+  // 2. Hono HTTPException (thrown by Hono middleware and routes)
+  if (err instanceof HTTPException) {
+    const status = err.status;
+    const message = err.message;
+
+    // Map status codes to appropriate error types
+    if (status === 400) {
+      const e = new BadRequestError(message, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 401 || status === 403) {
+      const e = new AuthError(message || "Access denied", undefined, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 404) {
+      const e = new ApiNotFoundError(message);
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 409) {
+      const e = new ConflictError(message, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 422) {
+      const e = new ValidationError(message, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (Number(status) === 429) {
+      const e = new RateLimitError(message, undefined, { cause: err.cause });
+      return c.json(e.toJSON(requestId), 429);
+    }
+    if (status === 502) {
+      const e = new ProviderError(message, undefined, true, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 503) {
+      const e = new ServiceUnavailableError(message, undefined, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    if (status === 504) {
+      const e = new TimeoutError(message, undefined, { cause: err.cause });
+      return c.json(e.toJSON(requestId), status);
+    }
+    // Generic HTTPException fallback
+    const code = status >= 500 ? "INTERNAL_ERROR" : status >= 400 ? "BAD_REQUEST" : `HTTP_${status}`;
+    return c.json(
+      {
+        error: message,
+        code,
+        requestId,
+        retryable: status >= 500 || Number(status) === 429,
+      },
+      status,
+    );
+  }
+
+  // 3. ZodError — use shared formatter (no `as unknown as`)
+  if (err instanceof ZodError) {
+    const { error, body } = formatZodError(err, requestId);
+    return c.json(body, error.status);
+  }
+
+  // 4. JSON parsing errors (SyntaxError from malformed request body)
+  if (err instanceof SyntaxError) {
+    const e = new BadRequestError("Invalid JSON in request body", { error: err.message });
+    return c.json(e.toJSON(requestId), e.status);
+  }
+
+  // 5. AbortError (client cancelled request)
+  if (err.name === "AbortError") {
+    return new Response(null, { status: 499 }); // Client Closed Request
+  }
+
+  // 6. Catch-all — unknown errors surface as 500
+  console.error("[UNHANDLED ERROR]", err.name, err.message, err.stack);
+  const internalErr = new InternalError("Internal server error");
+  return c.json(internalErr.toJSON(requestId), internalErr.status);
 });
 
 app.route("/api/settings", settingsRoute);
@@ -65,5 +165,13 @@ app.get(
 );
 
 app.get("/api/ui", swaggerUI({ url: "/api/doc" }));
+
+// ─── 404 Handler (catch-all for unmatched routes) ───
+
+app.notFound((c) => {
+  const requestId = c.get("requestId") as string | undefined;
+  const notFoundErr = new ApiNotFoundError("Route not found");
+  return c.json(notFoundErr.toJSON(requestId), notFoundErr.status);
+});
 
 export default app;
