@@ -4,6 +4,8 @@ import { GoogleGenAI, type Part } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { wrapLlmError } from "@/Providers/LLM";
+import { InternalError } from "@/Lib/ApiError";
 import type { LlmProvider } from "@/Types/Settings";
 
 // ── Tool Definition ─────────────────────────────────────────
@@ -52,13 +54,17 @@ export async function chatWithTools(
 ): Promise<LlmToolResponse> {
   return withRetry(
     () => {
-      switch (config.provider) {
-        case "anthropic":
-          return callAnthropic(messages, tools, config, signal);
-        case "gemini":
-          return callGemini(messages, tools, config, signal);
-        default:
-          return callOpenAI(messages, tools, config, signal);
+      try {
+        switch (config.provider) {
+          case "anthropic":
+            return callAnthropic(messages, tools, config, signal);
+          case "gemini":
+            return callGemini(messages, tools, config, signal);
+          default:
+            return callOpenAI(messages, tools, config, signal);
+        }
+      } catch (err) {
+        throw wrapLlmError(err, config.provider);
       }
     },
     { attempts: 3, baseDelayMs: 1000, label: "chatWithTools" },
@@ -103,7 +109,7 @@ async function callOpenAI(
   );
 
   const choice = resp.choices[0];
-  if (choice == null) throw new Error("OpenAI returned empty choices");
+  if (choice == null) throw new InternalError("OpenAI returned empty choices");
   const toolCalls: ToolCall[] = (choice.message.tool_calls ?? [])
     .filter((tc): tc is OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall => tc.type === "function")
     .map((tc) => ({

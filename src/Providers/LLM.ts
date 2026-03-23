@@ -3,9 +3,56 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { readFile } from "node:fs/promises";
 import { withRetry } from "@/Lib/Retry";
+import {
+  AuthError,
+  RateLimitError,
+  ProviderError,
+  InternalError,
+  ServiceUnavailableError,
+  BadRequestError,
+} from "@/Lib/ApiError";
 import type { LlmProvider, EmbeddingConfig, RerankerConfig } from "@/Types/Settings";
 import type { ChatMessage } from "@/Providers/LLMTools";
 import { z } from "zod";
+
+/**
+ * Map an LLM SDK error or HTTP status error to a structured ApiError.
+ * All three SDKs (OpenAI, Anthropic, Gemini) attach `status` to their error objects.
+ */
+export function wrapLlmError(err: unknown, provider: string): Error {
+  if (!(err instanceof Error)) return new ProviderError(String(err), provider);
+
+  // SDK errors carry a `status` property
+  const status =
+    "status" in err && typeof (err as { status: unknown }).status === "number"
+      ? (err as { status: number }).status
+      : undefined;
+  if (status !== undefined) {
+    if (status === 401 || status === 403) return new AuthError(err.message, provider);
+    if (status === 429) return new RateLimitError(err.message, provider);
+    if (status === 400 || status === 422) return new BadRequestError(err.message, { provider });
+    if (status >= 500) return new ServiceUnavailableError(err.message, provider);
+    return new ProviderError(err.message, provider, true);
+  }
+
+  // Connection errors (no status = network-level failure)
+  if (err.message.includes("ECONNREFUSED") || err.message.includes("ENOTFOUND")) {
+    return new ServiceUnavailableError(`${provider}: service unreachable`, provider, { originalError: err.message });
+  }
+
+  // Pass through already-typed ApiError
+  if ("code" in err && typeof (err as { code: unknown }).code === "string") return err;
+
+  return new ProviderError(err.message, provider);
+}
+
+/** Wrap a fetch response status into the appropriate ApiError for embed/reranker calls. */
+function throwForStatus(status: number, body: string, service: string): never {
+  if (status === 401 || status === 403) throw new AuthError(`${service}: ${body}`, service);
+  if (status === 429) throw new RateLimitError(`${service}: ${body}`, service);
+  if (status >= 500) throw new ServiceUnavailableError(`${service}: ${body}`, service);
+  throw new ProviderError(`${service} error: ${status} ${body}`, service);
+}
 
 /** Build headers with optional Bearer auth for embedding/reranker API calls */
 function authHeaders(apiKey: string | undefined): Record<string, string> {
@@ -40,11 +87,11 @@ export async function embedTexts(texts: string[], config: EmbeddingConfig, signa
         }),
       });
       if (!response.ok) {
-        throw new Error(`Embedding error: ${response.status} ${await response.text()}`);
+        throwForStatus(response.status, await response.text(), "embedding");
       }
       const data = (await response.json()) as { data: Array<{ embedding: number[] }> };
       const vec = data.data[0]?.embedding;
-      if (vec == null) throw new Error("Embedding returned empty result");
+      if (vec == null) throw new InternalError("Embedding returned empty result");
       results[i + j] = vec;
     });
     await Promise.all(promises);
@@ -60,7 +107,7 @@ export async function embedText(text: string, config: EmbeddingConfig): Promise<
   });
   const vector = results[0];
   if (vector === undefined) {
-    throw new Error("Embedding returned empty result");
+    throw new InternalError("Embedding returned empty result");
   }
   return vector;
 }
@@ -104,15 +151,15 @@ export async function embedVisual(text: string, imagePath: string, config: Embed
         if (response.status === 400 || response.status === 422) {
           console.warn(`[Embed] Visual embedding not supported, falling back to text: ${errText.slice(0, 100)}`);
           const fallbackVec = await embedTexts([text.length > 0 ? text : `[Figure] ${imagePath}`], config);
-          if (fallbackVec[0] == null) throw new Error("Fallback text embedding returned empty result");
+          if (fallbackVec[0] == null) throw new InternalError("Fallback text embedding returned empty result");
           return fallbackVec[0];
         }
-        throw new Error(`Visual embedding error: ${response.status} ${errText}`);
+        throwForStatus(response.status, errText, "visual embedding");
       }
 
       const data = (await response.json()) as { data: Array<{ embedding: number[] }> };
       const vector = data.data[0]?.embedding;
-      if (vector == null) throw new Error("Visual embedding returned empty result");
+      if (vector == null) throw new InternalError("Visual embedding returned empty result");
       return vector;
     },
     { label: "visual embedding", attempts: 2, baseDelayMs: 2000 },
@@ -159,12 +206,12 @@ export async function rerankCandidates(
       });
 
       if (!response.ok) {
-        throw new Error(`Reranker API error: ${response.status} ${await response.text()}`);
+        throwForStatus(response.status, await response.text(), "reranker");
       }
 
       const data = scoreResponseSchema.parse(await response.json());
       if (data.data.length !== documents.length) {
-        throw new Error(`Reranker count mismatch: expected ${documents.length}, got ${data.data.length}`);
+        throw new InternalError(`Reranker count mismatch: expected ${documents.length}, got ${data.data.length}`);
       }
       return data.data.sort((a, b) => a.index - b.index).map((d) => d.score);
     },
@@ -204,16 +251,20 @@ export async function* streamChat(
   const timeoutSignal = AbortSignal.timeout(300_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
-  switch (config.provider) {
-    case "anthropic":
-      yield* streamAnthropic(systemPrompt, userMessage, config, combined);
-      break;
-    case "gemini":
-      yield* streamGemini(systemPrompt, userMessage, config, combined);
-      break;
-    default:
-      yield* streamOpenAI(systemPrompt, userMessage, config, combined);
-      break;
+  try {
+    switch (config.provider) {
+      case "anthropic":
+        yield* streamAnthropic(systemPrompt, userMessage, config, combined);
+        break;
+      case "gemini":
+        yield* streamGemini(systemPrompt, userMessage, config, combined);
+        break;
+      default:
+        yield* streamOpenAI(systemPrompt, userMessage, config, combined);
+        break;
+    }
+  } catch (err) {
+    throw wrapLlmError(err, config.provider);
   }
 }
 
@@ -324,16 +375,20 @@ export async function* streamChatWithHistory(
   const systemMsg = messages.find((m) => m.role === "system");
   const nonSystem = messages.filter((m) => m.role !== "system");
 
-  switch (config.provider) {
-    case "anthropic":
-      yield* streamAnthropicHistory(systemMsg?.content ?? "", nonSystem, config, combined);
-      break;
-    case "gemini":
-      yield* streamGeminiHistory(systemMsg?.content ?? "", nonSystem, config, combined);
-      break;
-    default:
-      yield* streamOpenAIHistory(messages, config, combined);
-      break;
+  try {
+    switch (config.provider) {
+      case "anthropic":
+        yield* streamAnthropicHistory(systemMsg?.content ?? "", nonSystem, config, combined);
+        break;
+      case "gemini":
+        yield* streamGeminiHistory(systemMsg?.content ?? "", nonSystem, config, combined);
+        break;
+      default:
+        yield* streamOpenAIHistory(messages, config, combined);
+        break;
+    }
+  } catch (err) {
+    throw wrapLlmError(err, config.provider);
   }
 }
 

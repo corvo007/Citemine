@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ProviderError } from "@/Lib/ApiError";
 import {
   zoteroEnvelopeSchema,
   zoteroCollectionSchema,
@@ -20,7 +21,7 @@ async function zoteroFetch(url: string): Promise<Response> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) {
-    throw new Error(`Zotero API error: ${res.status} ${res.statusText} for ${url}`);
+    throw new ProviderError(`Zotero API error: ${res.status} ${res.statusText} for ${url}`, "zotero");
   }
   return res;
 }
@@ -94,11 +95,11 @@ export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer>
       const localPath = fileURLToPath(location);
       return readFileSync(localPath);
     }
-    throw new Error(`Zotero file redirect to unexpected location: ${location}`);
+    throw new ProviderError(`Zotero file redirect to unexpected location: ${location}`, "zotero");
   }
 
   if (!res.ok) {
-    throw new Error(`Zotero file download error: ${res.status} ${res.statusText}`);
+    throw new ProviderError(`Zotero file download error: ${res.status} ${res.statusText}`, "zotero");
   }
 
   // Direct response (some future Zotero version might serve inline)
@@ -120,7 +121,7 @@ export async function executeBBT(code: string, token: string): Promise<unknown> 
   });
   if (res.status !== 201) {
     const body = await res.text().catch(() => "");
-    throw new Error(`BBT debug-bridge error: ${res.status} ${res.statusText} — ${body}`);
+    throw new ProviderError(`BBT debug-bridge error: ${res.status} ${res.statusText} — ${body}`, "zotero-bbt");
   }
   const text = await res.text();
   return JSON.parse(text) as unknown;
