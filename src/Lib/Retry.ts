@@ -1,3 +1,5 @@
+import { ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+
 /** Retry with exponential backoff */
 export async function withRetry<T>(
   fn: () => Promise<T>,
@@ -12,15 +14,17 @@ export async function withRetry<T>(
   const { attempts = 3, baseDelayMs = 500, label = "operation", shouldRetry, signal } = options;
 
   for (let i = 0; i < attempts; i++) {
-    if (signal != null && signal.aborted) throw new Error(`${label} aborted`);
+    if (signal != null && signal.aborted) throw makeAbortError(label);
     try {
       return await fn();
     } catch (err) {
       const isLast = i === attempts - 1;
       const error = err instanceof Error ? err : new Error(String(err));
 
-      if (isLast || (shouldRetry !== undefined && !shouldRetry(error))) throw err;
-      if (signal != null && signal.aborted) throw new Error(`${label} aborted`);
+      if (isLast || (shouldRetry !== undefined && !shouldRetry(error))) {
+        throw isLast ? wrapFinalError(err, label) : err;
+      }
+      if (signal != null && signal.aborted) throw makeAbortError(label);
 
       const delay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
       console.warn(
@@ -34,11 +38,11 @@ export async function withRetry<T>(
 }
 
 function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal != null && signal.aborted) return Promise.reject(new Error("aborted"));
+  if (signal != null && signal.aborted) return Promise.reject(makeAbortError("sleep"));
   return new Promise<void>((resolve, reject) => {
     const onAbort = (): void => {
       clearTimeout(timer);
-      reject(new Error("aborted"));
+      reject(makeAbortError("sleep"));
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
@@ -46,4 +50,47 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
     }, ms);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+/**
+ * Create an Error with name "AbortError" — matches App.ts global handler check
+ * without importing PipelineContext (which would create circular deps).
+ */
+function makeAbortError(label: string): Error {
+  const err = new Error(`${label} aborted`);
+  err.name = "AbortError";
+  return err;
+}
+
+/**
+ * On final retry failure, wrap raw network/timeout errors into structured ApiError types.
+ * This is the single choke point: all external calls go through withRetry,
+ * so wrapping here covers all 29+ fetch call sites.
+ */
+function wrapFinalError(err: unknown, label: string): Error {
+  // Already an ApiError — pass through
+  if (err instanceof ProviderError || err instanceof ServiceUnavailableError || err instanceof TimeoutError) {
+    return err;
+  }
+
+  const message = err instanceof Error ? err.message : String(err);
+
+  // Connection refused / DNS resolution failed → 503 Service Unavailable
+  if (message.includes("ECONNREFUSED") || message.includes("ENOTFOUND") || message.includes("ECONNRESET")) {
+    return new ServiceUnavailableError(`${label}: service unreachable`, label, { originalError: message });
+  }
+
+  // Timeout → 504 Gateway Timeout
+  if (message.includes("ETIMEDOUT") || message.includes("timeout") || message.includes("TimeoutError")) {
+    return new TimeoutError(`${label}: request timed out`, label, { originalError: message });
+  }
+
+  // Abort — preserve abort semantics
+  if (err instanceof Error && err.name === "AbortError") {
+    return err;
+  }
+
+  // Other errors — re-throw as-is (will be caught by App.ts catch-all as 500)
+  if (err instanceof Error) return err;
+  return new Error(message);
 }

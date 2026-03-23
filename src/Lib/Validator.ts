@@ -1,0 +1,87 @@
+/**
+ * Unified Zod validator factory for consistent error responses.
+ *
+ * This factory creates pre-configured validators that return
+ * validation errors in our standard ApiError format.
+ *
+ * Usage:
+ * ```ts
+ * import { zValidator } from "@/Lib/Validator";
+ * app.post("/", zValidator("json", schema), handler);
+ * ```
+ */
+import type { MiddlewareHandler } from "hono";
+import { ZodError, type z } from "zod";
+import type { Simplify } from "hono/utils/types";
+import { validator as honoValidator } from "hono-openapi";
+import { ValidationError } from "./ApiError";
+
+type Target = "json" | "form" | "query" | "param" | "header" | "cookie";
+
+/**
+ * Format a ZodError into a consistent ValidationError response.
+ * Shared between the zValidator middleware and the global App.ts error handler.
+ */
+export function formatZodError(
+  zodError: ZodError,
+  requestId?: string,
+): { error: ValidationError; body: ReturnType<ValidationError["toJSON"]> } {
+  const formattedIssues = zodError.issues.map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.join(".") : "root";
+    let message = issue.message;
+    if ("expected" in issue && "received" in issue) {
+      message += ` (expected ${String(issue.expected)}, got ${String(issue.received)})`;
+    }
+    return { path, message, code: issue.code };
+  });
+
+  const first = formattedIssues[0];
+  const summary = first
+    ? formattedIssues.length === 1
+      ? `Validation failed at "${first.path}": ${first.message}`
+      : `Validation failed: ${formattedIssues.length} errors`
+    : "Validation failed";
+
+  const error = new ValidationError(summary, {
+    issues: formattedIssues,
+    count: formattedIssues.length,
+  });
+
+  return { error, body: error.toJSON(requestId) };
+}
+
+/**
+ * Create a pre-configured Zod validator with unified error handling.
+ *
+ * Returns a validator function that can be used exactly like hono-openapi's validator,
+ * but with consistent error response format.
+ */
+export function createValidator() {
+  return function zValidator<
+    T extends z.ZodTypeAny,
+    E extends Record<string, unknown>,
+    P extends string,
+    V extends Simplify<z.output<T>>,
+  >(target: Target, schema: T): MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }> {
+    return honoValidator(target, schema, (result, c) => {
+      if (!result.success) {
+        const zodError = result.error instanceof ZodError ? result.error : new ZodError([]);
+        // requestId is not available in generic middleware context; App.ts global handler
+        // will attach it if this error propagates. For direct responses, omit it.
+        const { error, body } = formatZodError(zodError);
+        return c.json(body, error.status);
+      }
+    }) as MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }>;
+  };
+}
+
+/**
+ * Pre-configured validator instance.
+ * Import and use directly for convenience:
+ *
+ * ```ts
+ * import { zValidator } from "@/Lib/Validator";
+ * app.post("/", zValidator("json", schema), handler);
+ * ```
+ */
+export const zValidator = createValidator();
