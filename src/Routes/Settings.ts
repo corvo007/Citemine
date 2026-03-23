@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { describeRoute, validator as zValidator } from "hono-openapi";
+import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
 import {
   getSettings,
   getProviders,
@@ -11,8 +12,6 @@ import {
   applyPreset,
   savePreset,
   deletePreset,
-  NotFoundError,
-  ConcurrentModificationError,
 } from "@/Services/Settings";
 import { providerBodySchema, globalsBodySchema, presetActionSchema } from "@/Types/Settings";
 
@@ -109,13 +108,3 @@ settingsRoute.post(
     }
   },
 );
-
-// ─── Error handling ───
-
-settingsRoute.onError((err, c) => {
-  if (err instanceof NotFoundError) return c.json({ error: err.message }, 404);
-  if (err instanceof ConcurrentModificationError) {
-    return c.json({ error: "Settings were modified concurrently — please retry", retryable: true }, 409);
-  }
-  throw err;
-});

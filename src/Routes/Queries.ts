@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { describeRoute, validator as zValidator } from "hono-openapi";
+import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
 import { db } from "@/DB/Client";
 import { queries, contexts, media } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
@@ -8,6 +9,7 @@ import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { deepResearchExecute } from "@/Services/Query/DeepResearch/Orchestrator";
 import { createSseResponse } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
+import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
 import { eq, desc, and, asc } from "drizzle-orm";
 
@@ -96,7 +98,7 @@ queriesRoute.get(
       .get();
 
     if (row === undefined) {
-      return c.json({ error: "Query not found" }, 404);
+      throw new NotFoundError(`Query not found: ${queryId}`);
     }
 
     const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();

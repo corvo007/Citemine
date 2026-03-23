@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import { describeRoute, validator as zValidator } from "hono-openapi";
 import { z } from "zod";
+import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
 import { db } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";

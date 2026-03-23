@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { describeRoute, validator as zValidator } from "hono-openapi";
+import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
 import { libraryActionSchema } from "@/Types/Library";
 import {
   getCurrentLibraryId,

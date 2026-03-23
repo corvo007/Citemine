@@ -4,6 +4,8 @@ import { db } from "@/DB/Client";
 import { works } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
+import { BadRequestError } from "@/Lib/ApiError";
+import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
@@ -52,8 +54,10 @@ papersRoute.post(
     }
 
     if (files.length === 0) {
-      return c.json({ error: "No PDF files uploaded" }, 400);
+      throw new BadRequestError("No PDF files uploaded");
     }
+
+    logOperation("Ingestion", "start", { fileCount: files.length, libraryId });
 
     if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -72,15 +76,19 @@ papersRoute.post(
     // Run through unified pipeline (Semaphore + BoundedQueue + batched embed)
     const results = await runIngestionPipeline(items, { libraryId });
 
-    return c.json(
-      {
-        total: results.length,
-        ingested: results.filter((r) => r.status === "ingested").length,
-        duplicates: results.filter((r) => r.status === "duplicate").length,
-        failed: results.filter((r) => r.status === "failed").length,
-        results,
-      },
-      201,
-    );
+    const summary = {
+      total: results.length,
+      ingested: results.filter((r) => r.status === "ingested").length,
+      duplicates: results.filter((r) => r.status === "duplicate").length,
+      failed: results.filter((r) => r.status === "failed").length,
+    };
+
+    if (summary.failed > 0) {
+      logOperation("Ingestion", "error", summary);
+    } else {
+      logOperation("Ingestion", "success", summary);
+    }
+
+    return c.json({ ...summary, results }, 201);
   },
 );
