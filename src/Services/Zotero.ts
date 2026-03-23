@@ -34,6 +34,7 @@ import {
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { mkdirSync, existsSync, copyFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
 
 const ZOTERO_PDF_DIR = "data/papers/zotero";
 
@@ -47,7 +48,7 @@ export async function getZoteroStatus(): Promise<ZoteroStatus> {
 /** List Zotero collections */
 export async function listZoteroCollections(): Promise<ZoteroCollectionInfo[]> {
   const running = await pingZotero();
-  if (!running) throw new Error("Zotero is not running");
+  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
 
   const collections = await fetchZoteroCollections();
   return collections.map((c) => ({
@@ -61,7 +62,7 @@ export async function listZoteroCollections(): Promise<ZoteroCollectionInfo[]> {
 /** Import papers from Zotero into the current library */
 export async function importFromZotero(collectionKey?: string, libraryId?: string): Promise<ZoteroImportResult> {
   const running = await pingZotero();
-  if (!running) throw new Error("Zotero is not running");
+  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
   const libId = libraryId ?? getCurrentLibraryId();
 
   const envelopes = await fetchZoteroItems(collectionKey);
@@ -100,7 +101,8 @@ export async function exportToZotero(
   libraryId?: string,
 ): Promise<ZoteroExportResult> {
   const reachable = await pingBBT(bbtToken);
-  if (!reachable) throw new Error("BBT debug-bridge is not reachable (check Zotero + BBT + token)");
+  if (!reachable)
+    throw new ServiceUnavailableError("BBT debug-bridge is not reachable (check Zotero + BBT + token)", "zotero-bbt");
 
   const libId = libraryId ?? getCurrentLibraryId();
 
@@ -163,7 +165,7 @@ export async function exportToZotero(
 /** Incremental sync: detect new/modified items in Zotero, import or update */
 export async function syncFromZotero(collectionKey?: string, libraryId?: string): Promise<ZoteroSyncResult> {
   const running = await pingZotero();
-  if (!running) throw new Error("Zotero is not running");
+  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
 
   const libId = libraryId ?? getCurrentLibraryId();
   const syncVersion = getSyncVersion(libId);
@@ -391,7 +393,7 @@ async function findPdfAttachment(itemKey: string): Promise<ZoteroAttachmentData 
 async function acquirePdf(att: ZoteroAttachmentData, destPath: string): Promise<void> {
   if (att.linkMode === "linked_file" && att.path != null) {
     if (!existsSync(att.path)) {
-      throw new Error(`Linked PDF not found: ${att.path}`);
+      throw new NotFoundError(`Linked PDF not found: ${att.path}`);
     }
     copyFileSync(att.path, destPath);
   } else {

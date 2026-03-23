@@ -15,6 +15,7 @@ import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
+import { createProgressReporter, type ProgressReporter } from "@/Lib/ProgressReporter";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
 import type { OnlineSearchConfig, LlmProvider } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
@@ -45,8 +46,14 @@ export async function onlineSearch(
   const classifier = classifierConfig ?? getSettings().llm.classifier;
   const TARGET_INGESTED = config.targetIngested;
 
+  // Create progress reporter with SSE writer
+  const progress = createProgressReporter({
+    sseWriter: write,
+    sseLevel: "paper",
+  });
+
   // ① Search + enrich + filter → ranked papers
-  const ranked = await searchAndRank(plan, filters, config, classifier, write, signal);
+  const ranked = await searchAndRank(plan, filters, config, classifier, write, signal, progress);
   if (ranked.length === 0 || signal?.aborted) return { ingested: [], metadataFallbacks: [] };
 
   // ② Streaming acquire → ingest (no batch boundary)
@@ -69,7 +76,7 @@ export async function onlineSearch(
     onlineDir: ONLINE_DIR,
   };
 
-  write("status", { step: "downloading", detail: `Pipeline: ${ranked.length} papers selected` });
+  progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
 
   await acquirePapers(
     ranked,
@@ -77,11 +84,10 @@ export async function onlineSearch(
     acqConfig,
     async (item) => {
       if (ingestedCount >= TARGET_INGESTED) return;
-      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal });
+      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, progress });
       if (result.status === "ingested" || result.status === "duplicate") {
         ingestedCount++;
         ingested.push(result.workId);
-        write("status", { step: "downloading", detail: `Ingested ${ingestedCount}/${TARGET_INGESTED}` });
       } else if (result.status === "failed") {
         const paper = ranked.find((p) => item.input.metadata?.title === p.title);
         if (paper != null) collectFallback(metadataFallbacks, paper, plan);
@@ -92,16 +98,22 @@ export async function onlineSearch(
   );
 
   embedQueue.close();
+  let embedFailed = false;
   try {
     await embedDone;
   } catch (err) {
+    embedFailed = true;
     console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
   }
 
-  write("status", { step: "downloading", detail: `Ingested ${ingested.length}/${TARGET_INGESTED} papers` });
+  progress.stage(
+    "acquisition",
+    "done",
+    `Ingested ${ingested.length}/${TARGET_INGESTED} papers${embedFailed ? " (⚠ embedding failed)" : ""}`,
+  );
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
   const fallbackCap = Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - ingested.length));
-  return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap) };
+  return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap), embedFailed };
 }
 
 // ─── Search + Rank (extracted from onlineSearch) ───
@@ -111,8 +123,9 @@ async function searchAndRank(
   filters: QueryFilters | undefined,
   config: OnlineSearchConfig,
   classifier: LlmProvider,
-  write: SseWriter,
+  _write: SseWriter,
   signal?: AbortSignal,
+  progress?: ProgressReporter,
 ): Promise<NormalizedPaper[]> {
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
   const seenDoi = new Set<string>();
@@ -120,14 +133,14 @@ async function searchAndRank(
 
   if (signal?.aborted) return [];
   const t0 = Date.now();
-  write("status", { step: "online_search", detail: "Searching academic databases" });
+  progress?.stage("search", "start", "Searching academic databases");
 
   // Stream search results
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
   const pushPromises: Promise<boolean>[] = [];
   const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers, providerName) => {
     const novel = dedup(papers, seenDoi, seenTitle);
-    write("status", { step: "online_search", detail: `${providerName}: +${novel.length} papers` });
+    progress?.provider(providerName, "done", `+${novel.length} papers`);
     for (const p of novel) pushPromises.push(paperQueue.push(p));
   });
 
@@ -135,10 +148,11 @@ async function searchAndRank(
   paperQueue.close();
   await Promise.allSettled(pushPromises);
   const tSearch = Date.now() - t0;
-  write("status", {
-    step: "online_search",
-    detail: `Search complete: ${searchStream.resolved}/${searchStream.total} providers (${(tSearch / 1000).toFixed(1)}s)`,
-  });
+  progress?.stage(
+    "search",
+    "progress",
+    `Search complete: ${searchStream.resolved}/${searchStream.total} providers (${(tSearch / 1000).toFixed(1)}s)`,
+  );
 
   const allPapers = paperQueue.drain(paperQueue.length);
 
@@ -157,10 +171,11 @@ async function searchAndRank(
       const novel = dedup(recs.map(normalizeS2Paper), seenDoi, seenTitle);
       allPapers.push(...novel);
       if (novel.length > 0)
-        write("status", {
-          step: "online_search",
-          detail: `+${novel.length} from S2 recommendations (${((Date.now() - tRec) / 1000).toFixed(1)}s)`,
-        });
+        progress?.provider(
+          "s2_recommendations",
+          "done",
+          `+${novel.length} papers (${((Date.now() - tRec) / 1000).toFixed(1)}s)`,
+        );
     } catch (err) {
       console.warn(`[Search] S2 recommendations failed: ${err}`);
     }
@@ -173,19 +188,18 @@ async function searchAndRank(
 
   const filteredPapers =
     filters !== undefined
-      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) =>
-          write("status", { step: "online_search", detail: msg }),
-        )
+      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) => progress?.stage("search", "progress", msg))
       : dedupedPapers;
 
   const tFilter = Date.now();
-  write("status", { step: "online_search", detail: `LLM filtering ${filteredPapers.length} results` });
+  progress?.stage("filter", "start", `LLM filtering ${filteredPapers.length} results`);
   const ranked =
     filteredPapers.length > 0 ? await llmFilterPapers(filteredPapers, plan, classifier, config.llmSelectCount) : [];
-  write("status", {
-    step: "downloading",
-    detail: `Pipeline: ${ranked.length} papers selected (filter ${((Date.now() - tFilter) / 1000).toFixed(1)}s)`,
-  });
+  progress?.stage(
+    "filter",
+    "done",
+    `${ranked.length} papers selected (filter ${((Date.now() - tFilter) / 1000).toFixed(1)}s)`,
+  );
 
   return ranked;
 }

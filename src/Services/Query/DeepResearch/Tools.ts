@@ -2,6 +2,7 @@ import zodToJsonSchema from "zod-to-json-schema";
 import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLMTools";
 import type { ToolContext } from "./AgentLoop";
+import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import {
   searchPapersParamsSchema,
   retrieveParamsSchema,
@@ -192,7 +193,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "report_evaluation":
       return { result: "Evaluation reported.", isTerminal: true };
     default:
-      throw new Error(`Unknown tool: ${call.name}`);
+      throw new InternalError(`Unknown tool: ${call.name}`);
   }
 }
 
@@ -250,7 +251,7 @@ async function executeRetrieve(
 
   // Full text read mode: page-ordered chunks via repository
   if (params.paperIds == null || params.paperIds.length === 0) {
-    throw new Error("Either query or paperIds is required");
+    throw new BadRequestError("Either query or paperIds is required");
   }
 
   const rows = readPaperChunks(params.paperIds, params.topK, params.startPage, params.endPage);
@@ -367,7 +368,7 @@ async function executeFindSimilar(
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {
   const meta = getPaperMetadata(params.paperId, ctx.libraryId);
-  if (meta == null) throw new Error(`Paper not found: ${params.paperId}`);
+  if (meta == null) throw new NotFoundError(`Paper not found: ${params.paperId}`);
   return meta;
 }
 

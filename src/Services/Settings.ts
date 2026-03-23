@@ -9,19 +9,20 @@ import {
 } from "@/Types/Settings";
 import { extractProviders } from "@/Lib/ProviderConfig";
 import { reResolveLlmRoles, applyPresetToSettings } from "@/Lib/PresetLoader";
+import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
 import { eq, and, sql } from "drizzle-orm";
 
 // ─── Core CRUD ───
 
 export function getSettings(): RuntimeSettings {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
-  if (row == null) throw new Error("Settings not initialized — run seed first");
+  if (row == null) throw new InternalError("Settings not initialized — run seed first");
   return runtimeSettingsSchema.parse(JSON.parse(row.payload));
 }
 
 export function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
-  if (row == null) throw new Error("Settings not initialized — run seed first");
+  if (row == null) throw new InternalError("Settings not initialized — run seed first");
   return {
     settings: runtimeSettingsSchema.parse(JSON.parse(row.payload)),
     version: row.version,
@@ -46,7 +47,9 @@ export function replaceSettings(validated: RuntimeSettings, expectedVersion?: nu
       })
       .where(and(eq(settings.id, 1), eq(settings.version, expectedVersion)))
       .run();
-    if (result.changes === 0) throw new ConcurrentModificationError();
+    if (result.changes === 0) {
+      throw new ConflictError("Settings were modified concurrently — retry");
+    }
   } else {
     db.update(settings)
       .set({
@@ -171,20 +174,4 @@ export function savePreset(name: string, data: PresetData): void {
 export function deletePreset(name: string): void {
   const deleted = db.delete(presets).where(eq(presets.name, name)).run();
   if (deleted.changes === 0) throw new NotFoundError(`Preset not found: ${name}`);
-}
-
-// ─── Errors ───
-
-export class NotFoundError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "NotFoundError";
-  }
-}
-
-export class ConcurrentModificationError extends Error {
-  constructor() {
-    super("Settings were modified concurrently — retry");
-    this.name = "ConcurrentModificationError";
-  }
 }

@@ -1,4 +1,5 @@
 import type { RuntimeSettings } from "@/Types/Settings";
+import { BadRequestError } from "@/Lib/ApiError";
 
 interface PreflightError {
   category: string;
@@ -51,6 +52,6 @@ export function preflightCheck(settings: RuntimeSettings, searchMode: "local" | 
 
   if (errors.length > 0) {
     const detail = errors.map((e) => `  - ${e.category}: ${e.message}`).join("\n");
-    throw new Error(`[Preflight] Cannot start query:\n${detail}`);
+    throw new BadRequestError(`Cannot start query:\n${detail}`);
   }
 }

@@ -2,6 +2,7 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrProvider } from "@/Lib/ProviderRegistry";
+import { ServiceUnavailableError } from "@/Lib/ApiError";
 
 /**
  * Parse a PDF using configured OCR providers.
@@ -16,7 +17,7 @@ export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) =>
   const active = ocr.providers.filter((p) => p.enabled);
 
   if (active.length === 0) {
-    throw new Error("[OCR] No enabled providers — enable at least one via settings API");
+    throw new ServiceUnavailableError("No enabled OCR providers — enable at least one via settings API", "ocr");
   }
 
   if (ocr.ocrMode === "race" && active.length >= 2) {
@@ -45,7 +46,7 @@ async function race(
     if (err instanceof AggregateError) {
       const messages = err.errors.map((e: unknown) => (e instanceof Error ? e.message : String(e)));
       onDegradation?.(`OCR: all providers failed in race mode`);
-      throw new Error(`[OCR] All providers failed:\n${messages.join("\n")}`);
+      throw new ServiceUnavailableError(`All OCR providers failed:\n${messages.join("\n")}`, "ocr");
     }
     throw err;
   }

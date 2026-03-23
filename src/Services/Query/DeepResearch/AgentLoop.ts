@@ -54,7 +54,11 @@ export async function runAgentLoop(opts: {
   ];
 
   for (let step = 0; step < maxSteps; step++) {
-    if (ctx.signal?.aborted) throw new Error(`Agent ${ctx.agentId} aborted`);
+    if (ctx.signal?.aborted) {
+      const err = new Error(`Agent ${ctx.agentId} aborted`);
+      err.name = "AbortError";
+      throw err;
+    }
 
     const resp = await chatWithTools(messages, tools, config, ctx.signal);
     messages.push({

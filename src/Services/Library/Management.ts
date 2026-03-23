@@ -1,6 +1,7 @@
 import { db, getLanceDb } from "@/DB/Client";
 import { libraries, works, queries, evidenceObjects, retrievalViews, contexts, media, queryFilters } from "@/DB/Schema";
 import { assertSafeLibraryId } from "@/Types/Library";
+import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { eq, and, inArray } from "drizzle-orm";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
@@ -51,14 +52,14 @@ export function listLibraries() {
 /** Get a single library by ID */
 export function getLibrary(id: string) {
   const row = db.select().from(libraries).where(eq(libraries.id, id)).get();
-  if (row == null) throw new Error(`Library not found: ${id}`);
+  if (row == null) throw new NotFoundError(`Library not found: ${id}`);
   return row;
 }
 
 /** Create a new library */
 export function createLibrary(id: string, displayName: string, description?: string) {
   const existing = db.select().from(libraries).where(eq(libraries.id, id)).get();
-  if (existing != null) throw new Error(`Library already exists: ${id}`);
+  if (existing != null) throw new ConflictError(`Library already exists: ${id}`);
 
   db.insert(libraries)
     .values({ id, displayName, description: description ?? null })
@@ -85,7 +86,7 @@ export function switchLibrary(id: string) {
     // A "queued" row may not have a progressMap entry yet (race window between INSERT
     // and progressMap.set), so checking only the DB status is the safe approach.
     if (activeQueries.length > 0) {
-      throw new Error(`Cannot switch library: ${activeQueries.length} active query(s) in current library`);
+      throw new ConflictError(`Cannot switch library: ${activeQueries.length} active query(s) in current library`);
     }
 
     tx.update(libraries).set({ isActive: 0 }).run();
@@ -103,7 +104,7 @@ export function switchLibrary(id: string) {
 
 /** Delete a library and all its data */
 export async function deleteLibrary(id: string) {
-  if (id === "default") throw new Error("Cannot delete the default library");
+  if (id === "default") throw new BadRequestError("Cannot delete the default library");
 
   // Verify library exists
   getLibrary(id);
@@ -115,7 +116,7 @@ export async function deleteLibrary(id: string) {
     .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, id)))
     .all();
   if (activeQueries.length > 0) {
-    throw new Error(`Cannot delete library: ${activeQueries.length} active query(s) still running`);
+    throw new ConflictError(`Cannot delete library: ${activeQueries.length} active query(s) still running`);
   }
 
   // If currently on this library, switch to default first

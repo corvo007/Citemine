@@ -3,6 +3,7 @@ import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
+import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -41,7 +42,7 @@ export function streamSearchProviders(
   onError?: (providerName: string, error: unknown) => void,
 ): SearchStream {
   const active = providers.filter((p) => p.enabled);
-  if (active.length === 0) throw new Error("[Search] No enabled search providers");
+  if (active.length === 0) throw new ServiceUnavailableError("No enabled search providers", "search");
 
   let resolved = 0;
   const startTime = Date.now();

@@ -15,6 +15,7 @@ import type { StepContext } from "@/Lib/BaseStep";
 import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
+import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
 
 const STALL_CHECK_MS = 5_000;
@@ -51,6 +52,8 @@ export interface PipelineConfig {
   onIngested?: (workId: string) => void;
   /** Callback for metadata fallback collection (papers that failed download/ingest) */
   onMetadataFallback?: (paper: { title: string; abstract: string | null }) => void;
+  /** Progress reporter for paper-level tracking */
+  progress?: ProgressReporter;
 }
 
 /**
@@ -111,6 +114,7 @@ export async function runIngestionPipeline(
           embedQueue,
           libraryId: config?.libraryId,
           signal: config?.signal,
+          progress: config?.progress,
         });
         lastProgressTime = Date.now();
 
@@ -221,6 +225,7 @@ interface ItemContext {
   embedQueue: BoundedQueue<PendingEmbedding>;
   libraryId?: string;
   signal?: AbortSignal;
+  progress?: ProgressReporter;
 }
 
 async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
@@ -238,7 +243,13 @@ async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<Pipe
  */
 export async function ingestSingleItem(
   item: PipelineItem,
-  ctx: { ocrSem: Semaphore; embedQueue: BoundedQueue<PendingEmbedding>; libraryId?: string; signal?: AbortSignal },
+  ctx: {
+    ocrSem: Semaphore;
+    embedQueue: BoundedQueue<PendingEmbedding>;
+    libraryId?: string;
+    signal?: AbortSignal;
+    progress?: ProgressReporter;
+  },
 ): Promise<PipelineResult> {
   return runSingleItem(item, {
     ocrSem: ctx.ocrSem,
@@ -246,6 +257,7 @@ export async function ingestSingleItem(
     embedQueue: ctx.embedQueue,
     libraryId: ctx.libraryId,
     signal: ctx.signal,
+    progress: ctx.progress,
   });
 }
 
@@ -254,72 +266,97 @@ async function runFullTextPath(
   fullText: ExtractedFullText,
   ctx: ItemContext,
 ): Promise<PipelineResult> {
+  const title = input.metadata?.title ?? "Unknown";
+  ctx.progress?.paper(input.workId, "fulltext", "start", "Extracting content from full text", title);
+
   const stepCtx: StepContext = {
     paperId: input.workId,
     libraryId: ctx.libraryId,
     signal: ctx.signal,
-  };
-
-  const result = await fullTextIngestStep.run(
-    {
-      workId: input.workId,
-      fullText,
-      sourceMode: input.sourceMode,
-      metadata: {
-        title: input.metadata?.title,
-        doi: input.metadata?.doi,
-        authors: input.metadata?.authors,
-        year: input.metadata?.year,
-        journal: input.metadata?.journal,
-        sourceUrl: fullText.sourceUrl,
-      },
+    onProgress: (stepName, status) => {
+      ctx.progress?.paper(input.workId, stepName, mapStepStatus(status), `${stepName}: ${status}`, title);
     },
-    stepCtx,
-  );
-
-  if (result.output.isDuplicate) {
-    return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
-  }
-
-  await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
-  return {
-    workId: result.output.workId,
-    status: "ingested",
-    contentHash: result.output.contentHash,
-    timings: { ingestMs: result.durationMs },
   };
+
+  try {
+    const result = await fullTextIngestStep.run(
+      {
+        workId: input.workId,
+        fullText,
+        sourceMode: input.sourceMode,
+        metadata: {
+          title: input.metadata?.title,
+          doi: input.metadata?.doi,
+          authors: input.metadata?.authors,
+          year: input.metadata?.year,
+          journal: input.metadata?.journal,
+          sourceUrl: fullText.sourceUrl,
+        },
+      },
+      stepCtx,
+    );
+
+    if (result.output.isDuplicate) {
+      ctx.progress?.paper(input.workId, "fulltext", "done", "Duplicate detected, skipped", title);
+      return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
+    }
+
+    await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
+    ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
+    return {
+      workId: result.output.workId,
+      status: "ingested",
+      contentHash: result.output.contentHash,
+      timings: { ingestMs: result.durationMs },
+    };
+  } catch (err) {
+    ctx.progress?.paper(input.workId, "fulltext", "failed", (err as Error).message, title);
+    throw err;
+  }
 }
 
 async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
+  const title = item.input.metadata?.title ?? "Unknown";
+  ctx.progress?.paper(item.input.workId, "pdf_ocr", "start", "Processing PDF with OCR", title);
+
   const stepCtx: StepContext = {
     paperId: item.input.workId,
     semaphores: { ingest: ctx.ocrSem },
-    onProgress: item.onProgress,
+    onProgress: (stepName, status) => {
+      ctx.progress?.paper(item.input.workId, stepName, mapStepStatus(status), `${stepName}: ${status}`, title);
+    },
     libraryId: ctx.libraryId,
     signal: ctx.signal,
   };
 
-  const result = await ingestStep.run(
-    {
-      paper: { ...dummyNormalizedPaper, ...item.input.metadata },
-      workId: item.input.workId,
-      filePath: item.input.pdfPath,
-      sourceMode: item.input.sourceMode,
-    },
-    stepCtx,
-  );
+  try {
+    const result = await ingestStep.run(
+      {
+        paper: { ...dummyNormalizedPaper, ...item.input.metadata },
+        workId: item.input.workId,
+        filePath: item.input.pdfPath,
+        sourceMode: item.input.sourceMode,
+      },
+      stepCtx,
+    );
 
-  if (result.output.isDuplicate) {
-    return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
+    if (result.output.isDuplicate) {
+      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Duplicate detected, skipped", title);
+      return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
+    }
+
+    await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
+    ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
+    return {
+      workId: result.output.workId,
+      status: "ingested",
+      contentHash: result.output.contentHash,
+      timings: { ingestMs: result.durationMs },
+    };
+  } catch (err) {
+    ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", (err as Error).message, title);
+    throw err;
   }
-
-  await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
-  return {
-    workId: result.output.workId,
-    status: "ingested",
-    contentHash: result.output.contentHash,
-    timings: { ingestMs: result.durationMs },
-  };
 }
 
 const dummyNormalizedPaper: NormalizedPaper = {
@@ -335,3 +372,8 @@ const dummyNormalizedPaper: NormalizedPaper = {
   journal: null,
   abstract: null,
 };
+
+/** Map BaseStep status to ProgressReporter status */
+function mapStepStatus(status: "waiting" | "processing" | "done" | "failed"): "start" | "progress" | "done" | "failed" {
+  return status === "waiting" || status === "processing" ? "progress" : status;
+}

@@ -19,13 +19,14 @@ import {
   type ResearchTask,
   type EvaluationResult,
 } from "@/Types/DeepResearch";
+import { InternalError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/SSE";
 import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 
 function loadDrConfig(): DeepResearchConfig {
   const path = "presets/deep_research.json";
-  if (!existsSync(path)) throw new Error("Missing presets/deep_research.json — required for Deep Research");
+  if (!existsSync(path)) throw new InternalError("Missing presets/deep_research.json — required for Deep Research");
   return deepResearchConfigSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
 }
 
@@ -57,7 +58,11 @@ export async function deepResearchExecute(
     let allStatuses: ResearchStatus[] = [];
 
     for (let round = 0; round < drConfig.maxRounds; round++) {
-      if (signal?.aborted) throw new Error("Aborted");
+      if (signal?.aborted) {
+        const err = new Error("Deep Research aborted");
+        err.name = "AbortError";
+        throw err;
+      }
 
       // ③ Research Agents: parallel
       write("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });

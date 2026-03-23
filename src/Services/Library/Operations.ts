@@ -15,6 +15,7 @@ import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan } from "@/Types/Query";
+import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import {
   SEARCH_DEADLINE_MS,
   EMBED_FLUSH_SIZE,
@@ -35,7 +36,7 @@ export async function searchAndIngestPapers(
   libraryId: string,
   onProgress?: (detail: string) => void,
   signal?: AbortSignal,
-): Promise<{ ingested: string[]; paperCount: number }> {
+): Promise<{ ingested: string[]; paperCount: number; embedFailed?: boolean }> {
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -106,13 +107,15 @@ export async function searchAndIngestPapers(
   );
 
   embedQueue.close();
+  let embedFailed = false;
   try {
     await embedDone;
   } catch (err) {
+    embedFailed = true;
     console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
   }
 
-  return { ingested, paperCount: allPapers.length };
+  return { ingested, paperCount: allPapers.length, embedFailed };
 }
 
 /**
@@ -121,8 +124,8 @@ export async function searchAndIngestPapers(
  */
 export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: string): Promise<string> {
   const source = db.select().from(works).where(eq(works.id, sourceWorkId)).get();
-  if (source == null) throw new Error(`Source work not found: ${sourceWorkId}`);
-  if (source.contentHash == null) throw new Error(`Source work has no contentHash: ${sourceWorkId}`);
+  if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
+  if (source.contentHash == null) throw new InternalError(`Source work has no contentHash: ${sourceWorkId}`);
 
   const newWorkId = `dr-copy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -204,7 +207,7 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
       tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, newWorkId)).run();
       tx.delete(works).where(eq(works.id, newWorkId)).run();
     });
-    throw new Error(`LanceDB copy failed for ${sourceWorkId}: ${(err as Error).message}`);
+    throw new InternalError(`LanceDB copy failed for ${sourceWorkId}: ${(err as Error).message}`);
   }
 
   return newWorkId;

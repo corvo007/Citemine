@@ -19,6 +19,7 @@ export const sseEventTypeSchema = z.enum([
   "answer",
   "error",
   "done",
+  "progress", // Unified progress event
   // Deep Research events
   "dr_library_created",
   "dr_decomposed",
@@ -127,6 +128,7 @@ export type MetadataFallback = z.infer<typeof metadataFallbackSchema>;
 export const onlineSearchResultSchema = z.object({
   ingested: z.array(z.string()),
   metadataFallbacks: z.array(metadataFallbackSchema),
+  embedFailed: z.boolean().optional(),
 });
 export type OnlineSearchResult = z.infer<typeof onlineSearchResultSchema>;
 
@@ -170,3 +172,14 @@ export const sseEvidenceEventSchema = z.object({
   ),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
+
+// --- Progress Event (re-export from ProgressReporter) ---
+
+export {
+  progressEventSchema,
+  progressLevelSchema,
+  progressStatusSchema,
+  type ProgressEvent,
+  type ProgressLevel,
+  type ProgressStatus,
+} from "@/Lib/ProgressReporter";

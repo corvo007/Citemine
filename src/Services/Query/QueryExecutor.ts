@@ -79,7 +79,7 @@ export async function executeQuery(
     // ① Planning + Early Retrieval (overlapped)
     // Start FTS+ANN with original question immediately while LLM generates rewrites
     ctx.checkAbort();
-    ctx.updateStep("planning", "Analyzing question");
+    ctx.progress.stage("planning", "start", "Analyzing question");
     ctx.startTimer("planning");
     const { retrieval: retrievalConfig } = settings;
     const limit = retrievalConfig.maxCandidates;
@@ -118,7 +118,7 @@ export async function executeQuery(
     let localCandidates: CandidateEvidence[] = [];
     if (searchMode !== "online") {
       ctx.checkAbort();
-      ctx.updateStep("retrieval", "Searching local library");
+      ctx.progress.stage("retrieval", "start", "Searching local library");
       progress.step = "retrieval";
       ctx.startTimer("retrieval");
 
@@ -158,7 +158,7 @@ export async function executeQuery(
     let metadataFallbacks: MetadataFallback[] = [];
     if (searchMode === "online" || searchMode === "hybrid") {
       ctx.checkAbort();
-      ctx.updateStep("online_search", "Searching online databases");
+      ctx.progress.stage("online_search", "start", "Searching online databases");
       progress.step = "online_search";
       ctx.startTimer("online_search");
       const onlineResult = await onlineSearch(
@@ -175,7 +175,7 @@ export async function executeQuery(
       progress.timings = ctx.getTimings();
 
       // Re-retrieve from corpus (includes both previously ingested and newly added papers)
-      ctx.updateStep("retrieval", "Re-searching expanded library");
+      ctx.progress.stage("retrieval", "progress", "Re-searching expanded library");
       ctx.startTimer("retrieval_expanded");
       const expandedCandidates = await localRetrieval(
         plan,
@@ -194,7 +194,7 @@ export async function executeQuery(
     // ③ Rerank
     ctx.checkAbort();
     const dedupedCandidates = bestViewPerObject(localCandidates);
-    ctx.updateStep("reranking", `Reranking ${dedupedCandidates.length} candidates`);
+    ctx.progress.stage("reranking", "start", `Reranking ${dedupedCandidates.length} candidates`);
     progress.step = "reranking";
     ctx.startTimer("reranking");
     const reranked = await rerank(question, dedupedCandidates, settings.reranker, signal);
@@ -205,7 +205,7 @@ export async function executeQuery(
     const topK = fuseCandidates(reranked);
 
     // ⑤ Build evidence + SSE push
-    ctx.updateStep("evidence", "Building evidence");
+    ctx.progress.stage("evidence", "start", "Building evidence");
     progress.step = "evidence";
 
     const docMeta = loadDocMetadata(topK);
@@ -218,7 +218,7 @@ export async function executeQuery(
 
     // ⑥ Answer generation (streaming)
     ctx.checkAbort();
-    ctx.updateStep("answering", "Generating answer");
+    ctx.progress.stage("answering", "start", "Generating answer");
     progress.step = "answering";
     progress.status = "answering";
     updateQueryStatus(queryId, "answering");

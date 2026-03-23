@@ -7,6 +7,7 @@ import { embedTexts, embedVisual } from "@/Providers/LLM";
 import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
+import { InternalError } from "@/Lib/ApiError";
 import type {
   IngestionInput,
   EmbeddingRecord,
@@ -135,7 +136,7 @@ export async function ingestPaperCore(
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
-      throw new Error(`OCR produced zero usable regions for ${pdfPath}`);
+      throw new InternalError(`OCR produced zero usable regions for ${pdfPath}`);
     }
 
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
@@ -241,7 +242,7 @@ export async function ingestFromFullText(
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
-      throw new Error(`Full-text extraction produced zero usable regions for ${workId}`);
+      throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 
     // 4. SQLite writes (transactional)
@@ -317,14 +318,14 @@ export async function batchEmbedChunk(
     );
 
     if (vectors.length !== slice.length) {
-      throw new Error(`Embedding count mismatch: expected ${slice.length}, got ${vectors.length}`);
+      throw new InternalError(`Embedding count mismatch: expected ${slice.length}, got ${vectors.length}`);
     }
 
     for (let j = 0; j < slice.length; j++) {
       const item = slice[j];
       const vector = vectors[j];
       if (item === undefined || vector === undefined) {
-        throw new Error(`Embedding batch mismatch at index ${j}`);
+        throw new InternalError(`Embedding batch mismatch at index ${j}`);
       }
       allRecords.push({
         id: item.emb.viewId,

@@ -1,5 +1,6 @@
 import { rerankCandidates } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
+import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import type { RerankerConfig } from "@/Types/Settings";
 
@@ -24,7 +25,7 @@ export async function rerank(
   const scores = await rerankCandidates(query, documents, reranker, signal);
 
   if (scores.length !== valid.length) {
-    throw new Error(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
+    throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
   }
 
   const scored = valid.map((c, i) => ({

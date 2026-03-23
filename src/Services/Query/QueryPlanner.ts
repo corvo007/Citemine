@@ -3,6 +3,7 @@ import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { chatComplete } from "@/Providers/LLM";
+import { ProviderError } from "@/Lib/ApiError";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
@@ -37,7 +38,7 @@ export async function planQuery(
       try {
         parsed = JSON.parse(jsonrepair(content));
       } catch {
-        throw new Error(`LLM returned invalid JSON for query planning: ${content.slice(0, 200)}`);
+        throw new ProviderError(`LLM returned invalid JSON for query planning: ${content.slice(0, 200)}`, "llm");
       }
 
       return validateQueryPlan(question, parsed);
@@ -48,7 +49,7 @@ export async function planQuery(
 
 function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   if (typeof raw !== "object" || raw === null) {
-    throw new Error("Invalid query plan format");
+    throw new ProviderError("Invalid query plan format", "llm");
   }
 
   const llm = llmPlanSchema.parse(raw);

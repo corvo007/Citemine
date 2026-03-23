@@ -2,6 +2,7 @@ import type { DownloadProviderConfig } from "@/Types/Settings";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait } from "@/Lib/Result";
+import { ServiceUnavailableError } from "@/Lib/ApiError";
 
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
@@ -17,13 +18,17 @@ export async function downloadPdf(
   const active = providers.filter((p) => p.enabled);
 
   if (active.length === 0) {
-    throw new Error("[Download] No enabled download providers");
+    throw new ServiceUnavailableError("No enabled download providers", "download");
   }
 
   const errors: Error[] = [];
 
   for (const config of active) {
-    if (signal?.aborted) throw new Error("Download aborted");
+    if (signal?.aborted) {
+      const err = new Error("Download aborted");
+      err.name = "AbortError";
+      throw err;
+    }
 
     const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs));
 
