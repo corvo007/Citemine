@@ -225,7 +225,7 @@ async function executeRetrieve(
     // Semantic search mode: ANN + FTS → RRF fusion
     const allResults: import("@/Types/Query").CandidateEvidence[][] = [];
     for (const libId of libraryIds) {
-      const ann = await annSearch([params.query], params.topK, libId, settings.embedding, ctx.signal);
+      const ann = await annSearch([params.query], params.topK, libId, ctx.signal);
       const fts = ftsSearch([params.query], params.topK, libId);
       allResults.push(ann, fts);
     }

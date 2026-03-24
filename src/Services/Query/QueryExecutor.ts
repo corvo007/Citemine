@@ -92,7 +92,7 @@ export async function executeQuery(
     let earlyAnnPromise: Promise<CandidateEvidence[]> | null = null;
     let earlyFts: CandidateEvidence[] = [];
     if (searchMode !== "online") {
-      earlyAnnPromise = annSearch([question], limit, libraryId, settings.embedding, signal).catch((err) => {
+      earlyAnnPromise = annSearch([question], limit, libraryId, signal).catch((err) => {
         // Re-throw abort errors — don't mask cancellation as degradation
         if (signal != null && signal.aborted) throw err;
         console.warn(`[Retrieval] Early ANN failed: ${(err as Error).message}`);
@@ -128,7 +128,7 @@ export async function executeQuery(
       const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
       const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
         Promise.resolve(ftsSearch(expandedFtsQueries, limit, libraryId)),
-        annSearch(expandedAnnQueries, limit, libraryId, settings.embedding, signal),
+        annSearch(expandedAnnQueries, limit, libraryId, signal),
       ]);
 
       const { ftsWeight, annWeight } = retrievalConfig;
@@ -185,7 +185,6 @@ export async function executeQuery(
         notifyDegradation,
         libraryId,
         settings.retrieval,
-        settings.embedding,
         signal,
       );
       ctx.stopTimer("retrieval_expanded");
@@ -199,7 +198,7 @@ export async function executeQuery(
     ctx.progress.stage("reranking", "start", `Reranking ${dedupedCandidates.length} candidates`);
     progress.step = "reranking";
     ctx.startTimer("reranking");
-    const reranked = await rerank(question, dedupedCandidates, settings.reranker, signal);
+    const reranked = await rerank(question, dedupedCandidates, signal);
     ctx.stopTimer("reranking");
     progress.timings = ctx.getTimings();
 

@@ -1,0 +1,74 @@
+import { z } from "zod";
+import { withRetry } from "@/Lib/Retry";
+import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
+import type { ResolvedRerankerConfig } from "@/Types/Settings";
+import type { RerankerProvider } from "./types";
+
+const vllmScoreResponseSchema = z
+  .object({
+    data: z.array(z.object({ index: z.number(), score: z.number() }).passthrough()),
+  })
+  .passthrough();
+
+/**
+ * vLLM /v1/score reranker (text_1 + text_2[] format).
+ * Used by Qwen3-Reranker and other vLLM-served rerankers.
+ */
+export class VLLMScoreReranker implements RerankerProvider {
+  private readonly config: ResolvedRerankerConfig;
+
+  constructor(config: ResolvedRerankerConfig) {
+    this.config = config;
+  }
+
+  async rerank(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
+    return withRetry(() => this.request(query, documents, signal), { label: "vllm-reranker", signal });
+  }
+
+  private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
+    const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
+    const fetchSignal =
+      signal != null
+        ? AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs)])
+        : AbortSignal.timeout(this.config.timeoutMs);
+
+    const response = await fetch(`${this.config.baseUrl}/score`, {
+      method: "POST",
+      headers: this.authHeaders(),
+      signal: fetchSignal,
+      body: JSON.stringify({
+        model: this.config.model,
+        text_1: query,
+        text_2: truncated,
+      }),
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      this.throwForStatus(response.status, body);
+    }
+
+    const parsed = vllmScoreResponseSchema.parse(await response.json());
+    if (parsed.data.length !== documents.length) {
+      throw new ProviderError(
+        `vllm-reranker: expected ${documents.length} scores, got ${parsed.data.length}`,
+        "vllm-reranker",
+      );
+    }
+    return parsed.data.sort((a, b) => a.index - b.index).map((d) => d.score);
+  }
+
+  private authHeaders(): Record<string, string> {
+    const h: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.config.apiKey.length > 0) h["Authorization"] = `Bearer ${this.config.apiKey}`;
+    return h;
+  }
+
+  private throwForStatus(status: number, body: string): never {
+    const svc = "vllm-reranker";
+    if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
+    if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
+    if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);
+    throw new ProviderError(`${svc} error: ${status} ${body}`, svc);
+  }
+}
