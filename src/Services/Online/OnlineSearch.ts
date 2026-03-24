@@ -57,10 +57,9 @@ export async function onlineSearch(
   if (ranked.length === 0 || signal?.aborted) return { ingested: [], metadataFallbacks: [] };
 
   // ② Streaming acquire → ingest (no batch boundary)
-  const settings = getSettings();
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue, settings.embedding);
+  const embedDone = runEmbedFlusher(embedQueue);
   const metadataFallbacks: MetadataFallback[] = [];
   const ingested: string[] = [];
   let ingestedCount = 0;

@@ -13,7 +13,6 @@ import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
 import type { StepContext } from "@/Lib/BaseStep";
 import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
-import type { EmbeddingConfig } from "@/Types/Settings";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
@@ -79,7 +78,7 @@ export async function runIngestionPipeline(
   const ocrSem = new Semaphore(concurrency);
   const downloadSem = config?.downloadConcurrency != null ? new Semaphore(config.downloadConcurrency) : null;
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue, settings.embedding);
+  const embedDone = runEmbedFlusher(embedQueue);
 
   let lastProgressTime = Date.now();
   let ingestedCount = 0;
@@ -197,16 +196,13 @@ export async function runIngestionPipeline(
 // ─── Embed flusher ───
 
 /** Background embed flusher — drains queue in batches, writes to LanceDB */
-export async function runEmbedFlusher(
-  queue: BoundedQueue<PendingEmbedding>,
-  embeddingConfig: EmbeddingConfig,
-): Promise<void> {
+export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<void> {
   let total = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
     if (batch.length === 0) continue;
     try {
-      await batchEmbedChunk(batch, embeddingConfig);
+      await batchEmbedChunk(batch);
     } catch (err) {
       console.error(`[Pipeline] Embed flusher error, closing queue: ${(err as Error).message}`);
       queue.close();

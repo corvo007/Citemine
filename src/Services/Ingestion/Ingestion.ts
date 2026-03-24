@@ -3,7 +3,7 @@ import { getLanceDb } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
-import { embedTexts, embedVisual } from "@/Providers/LLM";
+import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { projectRegions } from "@/Services/Ingestion/ObjectProjection";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
@@ -15,7 +15,6 @@ import type {
   IngestCoreResult,
   SourceMode,
 } from "@/Types/Retrieval";
-import type { EmbeddingConfig } from "@/Types/Settings";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
 
@@ -280,14 +279,10 @@ export async function ingestFromFullText(
 /**
  * Embed a batch of candidates and write to LanceDB.
  * Handles candidates from multiple papers (mixed workIds).
- * Accepts optional embeddingConfig to use a consistent snapshot across the pipeline.
  */
-export async function batchEmbedChunk(
-  embeddings: PendingEmbedding[],
-  embeddingConfig?: EmbeddingConfig,
-): Promise<void> {
-  const embedding = embeddingConfig ?? getSettings().embedding;
-  const maxChars = embedding.maxInputChars;
+export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<void> {
+  const provider = getEmbeddingProvider();
+  const maxChars = getSettings().embedding.maxInputChars;
 
   // Separate visual embeddings from text embeddings
   const textEmbeddings = embeddings.filter((e) => e.viewType !== "visual_embedding");
@@ -308,13 +303,9 @@ export async function batchEmbedChunk(
   // Text embeddings (batched)
   for (let i = 0; i < expanded.length; i += EMBED_BATCH_SIZE) {
     const slice = expanded.slice(i, i + EMBED_BATCH_SIZE);
-    const vectors = await withRetry(
-      () =>
-        embedTexts(
-          slice.map((e) => e.text),
-          embedding,
-        ),
-      { label: `embed batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}` },
+    const vectors = await provider.embedBatch(
+      slice.map((e) => e.text),
+      "document",
     );
 
     if (vectors.length !== slice.length) {
@@ -352,7 +343,15 @@ export async function batchEmbedChunk(
         const imagePath = meta?.imagePath;
         if (imagePath == null) continue;
 
-        const vector = await embedVisual(emb.text, imagePath, embedding);
+        let vector: number[];
+        if (provider.supportsVisual && provider.embedVisual != null) {
+          vector = await provider.embedVisual(emb.text, imagePath);
+        } else {
+          const vecs = await provider.embedBatch([emb.text], "document");
+          const v = vecs[0];
+          if (v == null) continue;
+          vector = v;
+        }
         allRecords.push({
           id: emb.viewId,
           vector,
@@ -367,26 +366,7 @@ export async function batchEmbedChunk(
         });
       } catch (err) {
         console.warn(`[Embed] Visual embedding failed for ${emb.viewId}: ${(err as Error).message}`);
-        // Fallback: text-only embedding with caption
-        try {
-          const vector = (await embedTexts([emb.text], embedding))[0];
-          if (vector != null) {
-            allRecords.push({
-              id: emb.viewId,
-              vector,
-              objectId: emb.objectId,
-              workId: emb.workId,
-              libraryId: emb.libraryId,
-              viewType: emb.viewType,
-              objectType: emb.objectType,
-              pageNum: emb.pageNum,
-              caption: emb.caption,
-              sourceMode: emb.sourceMode,
-            });
-          }
-        } catch {
-          /* visual embedding is best-effort — skip entirely */
-        }
+        /* visual embedding is best-effort — skip entirely */
       }
     }
   }

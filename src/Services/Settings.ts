@@ -9,6 +9,7 @@ import {
 } from "@/Types/Settings";
 import { extractProviders } from "@/Lib/ProviderConfig";
 import { reResolveLlmRoles, applyPresetToSettings } from "@/Lib/PresetLoader";
+import { invalidateProviders } from "@/Services/ProviderInstances";
 import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
 import { eq, and, sql } from "drizzle-orm";
 
@@ -81,9 +82,9 @@ export function saveProviders(body: ProviderBody): ProviderBody {
       ...current,
       llmConnections: body.llmConnections,
       llmModels: body.llmModels,
+      embeddingModels: body.embeddingModels,
+      rerankerModels: body.rerankerModels,
       llm,
-      embedding: body.embedding,
-      reranker: { ...current.reranker, ...body.reranker },
       ocr: { ...current.ocr, providers: body.ocr },
       onlineSearch: {
         ...current.onlineSearch,
@@ -95,6 +96,7 @@ export function saveProviders(body: ProviderBody): ProviderBody {
     }),
     version,
   );
+  invalidateProviders();
   return extractProviders(updated);
 }
 
@@ -158,7 +160,9 @@ export function getPreset(name: string): PresetData {
 
 export function applyPreset(data: PresetData): RuntimeSettings {
   const { settings: current, version } = getSettingsWithVersion();
-  return replaceSettings(applyPresetToSettings(data, current), version);
+  const updated = replaceSettings(applyPresetToSettings(data, current), version);
+  invalidateProviders();
+  return updated;
 }
 
 export function savePreset(name: string, data: PresetData): void {

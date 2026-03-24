@@ -6,10 +6,10 @@ import { assertSafeLibraryId } from "@/Types/Library";
 import { TIER_LABELS } from "@/Lib/Evidence";
 import { rrfFuse } from "@/Lib/RRF";
 import { withRetry } from "@/Lib/Retry";
-import { embedTexts } from "@/Providers/LLM";
+import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
-import type { EmbeddingConfig, RetrievalConfig } from "@/Types/Settings";
+import type { RetrievalConfig } from "@/Types/Settings";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
@@ -20,7 +20,6 @@ export async function localRetrieval(
   onDegradation?: (msg: string) => void,
   libraryId?: string,
   retrievalConfig?: RetrievalConfig,
-  embeddingConfig?: EmbeddingConfig,
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   const retrieval = retrievalConfig ?? getSettings().retrieval;
@@ -32,7 +31,7 @@ export async function localRetrieval(
   const annQueries = [plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])];
   const [ftsResults, annResults] = await Promise.allSettled([
     Promise.resolve(ftsSearch(ftsQueries, limit, resolvedLibId)),
-    annSearch(annQueries, limit, resolvedLibId, embeddingConfig, signal),
+    annSearch(annQueries, limit, resolvedLibId, signal),
   ]);
 
   const ftsList = ftsResults.status === "fulfilled" ? ftsResults.value : [];
@@ -150,7 +149,6 @@ async function annSearch(
   queryTexts: string[],
   limit: number,
   libraryId: string,
-  embeddingConfig?: EmbeddingConfig,
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   const lanceDb = await getLanceDb();
@@ -163,7 +161,7 @@ async function annSearch(
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
 
-  const vectors = await withRetry(() => embedTexts(trimmed, embeddingConfig ?? getSettings().embedding, signal), {
+  const vectors = await withRetry(() => getEmbeddingProvider().embedBatch(trimmed, "query", signal), {
     label: "batch embedding",
     signal,
   });

@@ -74,10 +74,9 @@ export async function searchAndIngestPapers(
   await enrichPapers(allPapers, config.searchProviders);
 
   // ② Streaming acquire → ingest
-  const settings = getSettings();
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue, settings.embedding);
+  const embedDone = runEmbedFlusher(embedQueue);
   const ingested: string[] = [];
 
   const acqConfig: AcquisitionConfig = {
