@@ -7,6 +7,8 @@ import {
   providersFileSchema,
   resolveAllRoles,
   resolveModel,
+  resolveEmbeddingModel,
+  resolveRerankerModel,
 } from "@/Types/Settings";
 
 /**
@@ -31,6 +33,17 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   warnMissingCredentials(providers);
 
   const llm = resolveAllRoles(preset.llm, providers.llmConnections, providers.llmModels);
+  const embedding = resolveEmbeddingModel(
+    preset.embedding.modelId,
+    providers.llmConnections,
+    providers.embeddingModels,
+  );
+  const reranker = resolveRerankerModel(
+    preset.reranker.modelId,
+    preset.reranker.topN,
+    providers.llmConnections,
+    providers.rerankerModels,
+  );
 
   const searchProviders = preset.onlineSearch.searchProviders.map((name) => ({
     provider: name,
@@ -52,9 +65,11 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   return runtimeSettingsSchema.parse({
     llmConnections: providers.llmConnections,
     llmModels: providers.llmModels,
+    embeddingModels: providers.embeddingModels,
+    rerankerModels: providers.rerankerModels,
     llm,
-    embedding: providers.embedding,
-    reranker: { ...providers.reranker, topN: preset.reranker.topN },
+    embedding,
+    reranker,
     ocr: { providers: providers.ocr.providers, ocrMode: defaults.ocr.ocrMode },
     retrieval: { ...defaults.retrieval, maxCandidates: preset.retrieval.maxCandidates },
     journalQuality: defaults.journalQuality,
@@ -73,6 +88,13 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
 
 export function applyPresetToSettings(preset: PresetData, current: RuntimeSettings): RuntimeSettings {
   const llm = resolveAllRoles(preset.llm, current.llmConnections, current.llmModels);
+  const embedding = resolveEmbeddingModel(preset.embedding.modelId, current.llmConnections, current.embeddingModels);
+  const reranker = resolveRerankerModel(
+    preset.reranker.modelId,
+    preset.reranker.topN,
+    current.llmConnections,
+    current.rerankerModels,
+  );
 
   const dbSearch = new Map(current.onlineSearch.searchProviders.map((p) => [p.provider, p] as const));
   const searchProviders = preset.onlineSearch.searchProviders.map(
@@ -101,7 +123,8 @@ export function applyPresetToSettings(preset: PresetData, current: RuntimeSettin
   return runtimeSettingsSchema.parse({
     ...current,
     llm,
-    reranker: { ...current.reranker, topN: preset.reranker.topN },
+    embedding,
+    reranker,
     retrieval: { ...current.retrieval, maxCandidates: preset.retrieval.maxCandidates },
     onlineSearch: {
       ...preset.onlineSearch,
