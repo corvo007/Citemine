@@ -1,67 +1,31 @@
 {
   "llm": {
-    "planner": {
-      "provider": "openai",
-      "baseUrl": "https://api3.wlai.vip/v1",
-      "model": "gemini-3.1-flash-lite-preview",
-      "maxTokens": 2048,
-      "temperature": 0.3
-    },
-    "classifier": {
-      "provider": "openai",
-      "baseUrl": "https://api3.wlai.vip/v1",
-      "model": "gemini-3.1-flash-lite-preview",
-      "maxTokens": 2048,
-      "temperature": 0.3
-    },
-    "answer": {
-      "provider": "openai",
-      "baseUrl": "https://api3.wlai.vip/v1",
-      "model": "gemini-3.1-flash-lite-preview",
-      "maxTokens": 2048,
-      "temperature": 0.3
+    "planner": "gemini_flash_lite",
+    "classifier": "gemini_flash_lite",
+    "answer": "gemini_flash_lite",
+    "deepResearch": {
+      "coordinator": "gemini_flash_lite",
+      "researcher": "gemini_flash_lite",
+      "evaluator": "gemini_flash_lite",
+      "writer": "gemini_flash_lite"
     }
   },
-  "embedding": {
-    "baseUrl": "http://localhost:8080/v1",
-    "model": "Qwen/Qwen3-VL-Embedding-2B",
-    "dimensions": 1024
-  },
-  "reranker": {
-    "baseUrl": "http://localhost:8081/v1",
-    "model": "Qwen/Qwen3-Reranker-0.6B",
-    "topN": 5
-  },
-  "ocr": {
-    "providers": [
-      { "provider": "paddleocr", "serviceUrl": "https://qftbxcz821fa60n3.aistudio-app.com" },
-      { "provider": "mineru", "modelVersion": "vlm" }
-    ]
-  },
-  "retrieval": {
-    "ftsWeight": 1.0,
-    "annWeight": 1.0,
-    "rrfK": 60,
-    "maxCandidates": 30
-  },
+  "retrieval": { "maxCandidates": 30 },
+  "reranker": { "modelId": "qwen3_reranker", "topN": 5 },
+  "embedding": { "modelId": "qwen3_vl_embed" },
   "onlineSearch": {
     "maxResults": 10,
     "overFetchMultiplier": 1.5,
-    "pdfSourceProviders": [
-      { "provider": "scihub", "mirror": "https://www.sci-hub.in" },
-      { "provider": "unpaywall", "email": "dev@example.com" }
-    ],
+    "targetIngested": 3,
+    "initialConcurrency": 3,
+    "maxConcurrency": 6,
+    "stallThresholdMs": 15000,
+    "llmSelectCount": 5,
     "searchProviders": [
-      { "provider": "openalex" },
-      { "provider": "semantic_scholar_browser" },
-      { "provider": "crossref" },
-      { "provider": "arxiv" },
-      { "provider": "pubmed" },
-      { "provider": "biorxiv" }
+      "openalex", "semantic_scholar_browser",
+      "crossref", "arxiv", "pubmed", "biorxiv"
     ],
-    "downloadProviders": [
-      { "provider": "fetch", "timeoutMs": 20000 },
-      { "provider": "browser", "timeoutMs": 60000 }
-    ]
+    "pdfSourceProviders": ["scihub", "unpaywall"],
+    "downloadTimeoutOverrides": {}
   }
 }

@@ -11,7 +11,8 @@
     }
   },
   "retrieval": { "maxCandidates": 50 },
-  "reranker": { "topN": 10 },
+  "reranker": { "modelId": "qwen3_reranker", "topN": 10 },
+  "embedding": { "modelId": "qwen3_vl_embed" },
   "onlineSearch": {
     "maxResults": 20,
     "overFetchMultiplier": 2,

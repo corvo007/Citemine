@@ -4,6 +4,16 @@
       "provider": "openai",
       "baseUrl": "https://api3.wlai.vip/v1",
       "apiKey": ""
+    },
+    "vllm_embed": {
+      "provider": "vllm",
+      "baseUrl": "http://localhost:8080/v1",
+      "apiKey": ""
+    },
+    "vllm_rerank": {
+      "provider": "vllm",
+      "baseUrl": "http://localhost:8081/v1",
+      "apiKey": ""
     }
   },
   "llmModels": {
@@ -14,18 +24,23 @@
       "temperature": 0.3
     }
   },
-  "embedding": {
-    "baseUrl": "http://localhost:8080/v1",
-    "model": "Qwen/Qwen3-VL-Embedding-2B",
-    "dimensions": 1024,
-    "maxInputChars": 4000,
-    "timeoutMs": 30000
+  "embeddingModels": {
+    "qwen3_vl_embed": {
+      "connectionId": "vllm_embed",
+      "model": "Qwen/Qwen3-VL-Embedding-2B",
+      "dimensions": 1024,
+      "maxInputChars": 4000,
+      "timeoutMs": 30000,
+      "concurrency": 16
+    }
   },
-  "reranker": {
-    "baseUrl": "http://localhost:8081/v1",
-    "model": "Qwen/Qwen3-Reranker-0.6B",
-    "maxInputChars": 4000,
-    "timeoutMs": 30000
+  "rerankerModels": {
+    "qwen3_reranker": {
+      "connectionId": "vllm_rerank",
+      "model": "Qwen/Qwen3-Reranker-0.6B",
+      "maxInputChars": 4000,
+      "timeoutMs": 30000
+    }
   },
   "ocr": {
     "providers": [
