@@ -77,6 +77,24 @@ function layoutModelPath(): string {
   );
 }
 
+function tatrModelPath(): string {
+  const modelDir = resolveModelDir();
+  const local = join(modelDir, "tatr-structure", "model.onnx");
+  if (existsSync(local)) return local;
+  return local;
+}
+
+let tatrSession: ort.InferenceSession | null = null;
+
+export async function getTatrSession(): Promise<ort.InferenceSession> {
+  if (tatrSession != null) return tatrSession;
+  const path = tatrModelPath();
+  if (!existsSync(path)) throw new Error(`TATR model not found: ${path}`);
+  tatrSession = await ort.InferenceSession.create(path, TABLE_ENCODER_OPTIONS); // CPU — DML Reshape incompatible
+  console.log(`[OnnxSessionManager] TATR table structure model loaded from ${path}`);
+  return tatrSession;
+}
+
 function tableEncoderPath(): string {
   const modelDir = resolveModelDir();
   const local = join(modelDir, "tableformer_full_encoder.onnx");
@@ -150,6 +168,7 @@ export async function preloadModels(): Promise<void> {
 /** Release all sessions (for graceful shutdown / testing). */
 export function disposeModels(): void {
   layoutSession = null;
+  tatrSession = null;
   tableEncoderSession = null;
   tableDecoderFirstSession = null;
   tableDecoderNextSession = null;

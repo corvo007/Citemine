@@ -14,15 +14,9 @@
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
-import {
-  getLayoutSession,
-  getTableEncoderSession,
-  getTableDecoderFirstSession,
-  getTableDecoderNextSession,
-} from "@/Lib/OnnxSessionManager";
+import { getLayoutSession, getTatrSession } from "@/Lib/OnnxSessionManager";
 import { detectLayout } from "./LayoutDetector";
-import { recognizeTable } from "./TableRecognizer";
-import { tryHeuristicTable } from "./HeuristicTable";
+import { recognizeTableTatr } from "./TatrTableRecognizer";
 import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
@@ -217,34 +211,16 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
       if (contentType === "table" && enableTables) {
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
-
-        // Fast path: try heuristic extraction first (<1ms)
-        const heuristicResult = tryHeuristicTable(pageData.textLines, tableBox);
-        if (heuristicResult != null) {
-          allRegions.push({ type: "table", pageNum, content: heuristicResult, caption: null, imagePath: null });
-          totalChars += heuristicResult.length;
-        } else {
-          // Slow path: complex table → TableFormer (~1-3s)
-          try {
-            const encSession = await getTableEncoderSession();
-            const decFirstSession = await getTableDecoderFirstSession();
-            const decNextSession = await getTableDecoderNextSession();
-            const markdown = await recognizeTable(
-              encSession,
-              decFirstSession,
-              decNextSession,
-              pageData.pngBuffer,
-              tableBox,
-              absPath,
-              pageNum,
-            );
-            allRegions.push({ type: "table", pageNum, content: markdown, caption: null, imagePath: null });
-            totalChars += markdown.length;
-          } catch {
-            const rawText = matchTextInBox(pageData.textLines, tableBox);
-            allRegions.push({ type: "table", pageNum, content: rawText, caption: null, imagePath: null });
-            totalChars += rawText.length;
-          }
+        try {
+          const tatr = await getTatrSession();
+          const markdown = await recognizeTableTatr(tatr, pageData.pngBuffer, tableBox, pageData.textLines);
+          allRegions.push({ type: "table", pageNum, content: markdown, caption: null, imagePath: null });
+          totalChars += markdown.length;
+        } catch (err) {
+          console.warn(`[LocalExtractor] TATR failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`);
+          const rawText = matchTextInBox(pageData.textLines, tableBox);
+          allRegions.push({ type: "table", pageNum, content: rawText, caption: null, imagePath: null });
+          totalChars += rawText.length;
         }
       } else if (contentType === "image") {
         const imgPath = await extractImage(
