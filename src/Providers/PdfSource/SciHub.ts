@@ -38,7 +38,11 @@ function extractPdfUrl(html: string, mirror: string): string | null {
   const embedMatch = html.match(/<embed[^>]+type\s*=\s*["']application\/pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
   if (embedMatch?.[1] != null) return normalizeUrl(embedMatch[1], mirror);
 
-  // Pattern 3: <button onclick="location.href='...pdf...'">
+  // Pattern 3: <meta name="citation_pdf_url" content="...">
+  const metaMatch = html.match(/<meta[^>]+name\s*=\s*["']citation_pdf_url["'][^>]+content\s*=\s*["']([^"']+)["']/i);
+  if (metaMatch?.[1] != null) return normalizeUrl(metaMatch[1], mirror);
+
+  // Pattern 4: <button onclick="location.href='...pdf...'">
   const buttonMatch = html.match(/location\.href\s*=\s*['"]([^'"]*\.pdf[^'"]*)['"]/i);
   if (buttonMatch?.[1] != null) return normalizeUrl(buttonMatch[1], mirror);
 

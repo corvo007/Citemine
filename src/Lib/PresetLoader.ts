@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import type { RuntimeSettings, PresetData, ProvidersFile, LlmRoles, LlmProvider } from "@/Types/Settings";
+import type { RuntimeSettings, PresetData, ProvidersFile, DefaultsFile, LlmRoles, LlmProvider } from "@/Types/Settings";
 import {
   runtimeSettingsSchema,
   presetDataSchema,
@@ -30,6 +30,7 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   const preset = presetDataSchema.parse(loadJson(`presets/${presetName}.json`));
 
   injectEnvSecrets(providers);
+  injectDefaultsEnvSecrets(defaults);
   warnMissingCredentials(providers);
 
   const llm = resolveAllRoles(preset.llm, providers.llmConnections, providers.llmModels);
@@ -167,6 +168,16 @@ export function reResolveLlmRoles(
 
 // ─── Env injection (init-time only) ───
 
+function injectDefaultsEnvSecrets(defaults: DefaultsFile): void {
+  const es = defaults.journalQuality.easyScholar;
+  if (es != null && (es.secretKey == null || es.secretKey.length === 0))
+    es.secretKey = process.env["EasyScholar_API_KEY"] ?? "";
+  if (es != null && (es.secretKey == null || es.secretKey.length === 0)) {
+    es.enabled = false;
+    console.warn("[Config] EasyScholar disabled — missing EasyScholar_API_KEY");
+  }
+}
+
 function injectEnvSecrets(prov: ProvidersFile): void {
   for (const conn of Object.values(prov.llmConnections)) {
     if ((conn.apiKey == null || conn.apiKey.length === 0) && process.env["LLM_API_KEY"] != null)
@@ -200,6 +211,8 @@ function injectEnvSecrets(prov: ProvidersFile): void {
       p.token = process.env["OCR_TOKEN"] ?? "";
     if (p.provider === "mineru" && (p.token == null || p.token.length === 0))
       p.token = process.env["MINEU_TOKEN"] ?? "";
+    if (p.provider === "glm_ocr" && (p.apiKey == null || p.apiKey.length === 0))
+      p.apiKey = process.env["GLMOCR_API_KEY"] ?? "";
   }
 }
 

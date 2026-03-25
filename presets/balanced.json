@@ -4,10 +4,10 @@
     "classifier": "gemini_flash_lite",
     "answer": "gemini_flash_lite",
     "deepResearch": {
-      "coordinator": "gemini_flash_lite",
-      "researcher": "gemini_flash_lite",
-      "evaluator": "gemini_flash_lite",
-      "writer": "gemini_flash_lite"
+      "coordinator": "gemini_pro",
+      "researcher": "gemini_pro",
+      "evaluator": "gemini_pro",
+      "writer": "gemini_pro"
     }
   },
   "retrieval": { "maxCandidates": 50 },

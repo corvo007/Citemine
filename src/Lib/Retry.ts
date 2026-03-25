@@ -75,8 +75,14 @@ function wrapFinalError(err: unknown, label: string): Error {
 
   const message = err instanceof Error ? err.message : String(err);
 
-  // Connection refused / DNS resolution failed → 503 Service Unavailable
-  if (message.includes("ECONNREFUSED") || message.includes("ENOTFOUND") || message.includes("ECONNRESET")) {
+  // Connection refused / DNS resolution / stream terminated → 503 Service Unavailable
+  if (
+    message.includes("ECONNREFUSED") ||
+    message.includes("ENOTFOUND") ||
+    message.includes("ECONNRESET") ||
+    message === "terminated" ||
+    message.includes("other side closed")
+  ) {
     return new ServiceUnavailableError(`${label}: service unreachable`, label, { originalError: message });
   }
 

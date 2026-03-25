@@ -102,10 +102,18 @@ export const glmOcrProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(60000),
 });
 
+export const localDoclingProviderSchema = z.object({
+  provider: z.literal("local_docling"),
+  enabled: z.boolean().default(true),
+  confidenceThreshold: z.number().default(0.25),
+  enableTableRecognition: z.boolean().default(true),
+});
+
 export const ocrProviderSchema = z.discriminatedUnion("provider", [
   paddleOcrProviderSchema,
   mineruProviderSchema,
   glmOcrProviderSchema,
+  localDoclingProviderSchema,
 ]);
 export type OcrProviderConfig = z.infer<typeof ocrProviderSchema>;
 
@@ -322,7 +330,7 @@ export type OnlineSearchConfig = z.infer<typeof onlineSearchConfigSchema>;
 // --- Journal Quality (metadata enrichment) ---
 export const easyScholarConfigSchema = z.object({
   enabled: z.boolean().default(false),
-  secretKey: z.string().min(1),
+  secretKey: z.string().default(""),
 });
 export type EasyScholarConfig = z.infer<typeof easyScholarConfigSchema>;
 

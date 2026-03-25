@@ -5,6 +5,7 @@
     "rrfK": 60
   },
   "journalQuality": {
+    "easyScholar": { "enabled": true, "secretKey": "" },
     "cacheTtlDays": 30,
     "tierThresholds": { "tier1MinIf": 10, "tier2MinIf": 5, "tier3MinIf": 2 }
   },

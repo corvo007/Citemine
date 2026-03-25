@@ -134,6 +134,13 @@ function parseBlocksForPage(
   return regions;
 }
 
+const warnedLabels = new Set<string>();
+function warnUnknownLabel(label: string): void {
+  if (warnedLabels.has(label)) return;
+  warnedLabels.add(label);
+  console.warn(`[PaddleOCR] Unknown block label: ${label}`);
+}
+
 function blockLabelToType(label: string): ObjectType | null {
   switch (label) {
     case "reference_content":
@@ -148,6 +155,7 @@ function blockLabelToType(label: string): ObjectType | null {
     case "formula_number":
     case "algorithm":
     case "display_formula":
+    case "inline_formula":
     case "paragraph_title":
     case "doc_title":
       return "text";
@@ -158,9 +166,13 @@ function blockLabelToType(label: string): ObjectType | null {
     case "image":
       return "image";
     case "figure_title":
+    case "header_image":
+    case "footer_image":
       return null;
+    case "vision_footnote":
+      return "text";
     default:
-      console.warn(`[PaddleOCR] Unknown block label: ${label}`);
+      warnUnknownLabel(label);
       return "text";
   }
 }

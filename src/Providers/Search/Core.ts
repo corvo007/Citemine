@@ -73,7 +73,8 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
       });
 
       if (!response.ok) {
-        throw new Error(`CORE API error: ${response.status} ${await response.text()}`);
+        const body = await response.text();
+        throw new Error(`CORE API error: ${response.status} ${body.slice(0, 200)}`);
       }
 
       const data = CoreSearchResponseSchema.parse(await response.json());

@@ -5,6 +5,11 @@
       "baseUrl": "https://api3.wlai.vip/v1",
       "apiKey": ""
     },
+    "gemini_proxy": {
+      "provider": "gemini",
+      "baseUrl": "https://api3.wlai.vip",
+      "apiKey": ""
+    },
     "vllm_embed": {
       "provider": "vllm",
       "baseUrl": "http://localhost:8080/v1",
@@ -21,6 +26,12 @@
       "connectionId": "openai_proxy",
       "model": "gemini-3.1-flash-lite-preview",
       "maxTokens": 8192,
+      "temperature": 0.3
+    },
+    "gemini_pro": {
+      "connectionId": "gemini_proxy",
+      "model": "gemini-3.1-pro-preview",
+      "maxTokens": 32768,
       "temperature": 0.3
     }
   },
@@ -58,7 +69,7 @@
     "arxiv_browser": { "enabled": true, "timeoutMs": 15000 },
     "pubmed": { "enabled": true, "timeoutMs": 15000 },
     "biorxiv": { "enabled": true, "timeoutMs": 15000 },
-    "google_scholar": { "enabled": true, "timeoutMs": 30000 },
+    "google_scholar": { "enabled": false, "timeoutMs": 30000 },
     "core": { "enabled": true, "apiKey": "", "timeoutMs": 15000 }
   },
   "download": {
@@ -66,7 +77,7 @@
     "browser": { "enabled": true, "timeoutMs": 60000 }
   },
   "pdfSources": {
-    "scihub": { "enabled": true, "mirror": "https://www.sci-hub.in", "timeoutMs": 10000 },
+    "scihub": { "enabled": true, "mirror": "https://sci-hub.st", "timeoutMs": 10000 },
     "unpaywall": { "enabled": true, "email": "user@example.com", "timeoutMs": 10000 },
     "wiley_tdm": { "enabled": true, "token": "", "timeoutMs": 30000 }
   },
