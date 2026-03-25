@@ -55,6 +55,7 @@
   },
   "ocr": {
     "providers": [
+      { "provider": "local_docling", "enabled": true, "confidenceThreshold": 0.25, "enableTableRecognition": true },
       { "provider": "mineru", "enabled": true, "token": "", "modelVersion": "vlm", "apiUrl": "https://mineru.net/api/v4", "timeoutMs": 180000 },
       { "provider": "paddleocr", "enabled": true, "serviceUrl": "https://qftbxcz821fa60n3.aistudio-app.com", "token": "", "timeoutMs": 30000 },
       { "provider": "glm_ocr", "enabled": true, "apiKey": "", "timeoutMs": 60000 }
