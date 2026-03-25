@@ -13,6 +13,44 @@ import type { BBox } from "@/Lib/ImagePreprocess";
 
 const TATR_INPUT_SIZE = 800;
 
+/**
+ * 1D IoU-based NMS for rows (Y axis) or columns (X axis).
+ * Removes overlapping detections — keeps the larger one.
+ */
+function nmsBoxes(boxes: BBox[], iouThreshold: number, axis: "x" | "y"): BBox[] {
+  if (boxes.length <= 1) return boxes;
+
+  // Sort by size descending (larger boxes first)
+  const sorted = [...boxes].sort((a, b) => {
+    const sizeA = axis === "y" ? a.y2 - a.y1 : a.x2 - a.x1;
+    const sizeB = axis === "y" ? b.y2 - b.y1 : b.x2 - b.x1;
+    return sizeB - sizeA;
+  });
+
+  const kept: BBox[] = [];
+  for (const box of sorted) {
+    const lo = axis === "y" ? box.y1 : box.x1;
+    const hi = axis === "y" ? box.y2 : box.x2;
+    const len = hi - lo;
+
+    let dominated = false;
+    for (const existing of kept) {
+      const elo = axis === "y" ? existing.y1 : existing.x1;
+      const ehi = axis === "y" ? existing.y2 : existing.x2;
+      const elen = ehi - elo;
+
+      const overlap = Math.max(0, Math.min(hi, ehi) - Math.max(lo, elo));
+      const iou = overlap / Math.min(len, elen); // overlap relative to smaller
+      if (iou > iouThreshold) {
+        dominated = true;
+        break;
+      }
+    }
+    if (!dominated) kept.push(box);
+  }
+  return kept;
+}
+
 const LABEL_MAP: Record<number, string> = {
   0: "table",
   1: "table column",
@@ -110,11 +148,15 @@ async function detectTableStructure(
     else if (label === "table column header") headers.push(bbox);
   }
 
-  // Sort rows by Y, columns by X
-  rows.sort((a, b) => a.y1 - b.y1);
-  cols.sort((a, b) => a.x1 - b.x1);
+  // NMS: remove overlapping detections within each category
+  const deduped_rows = nmsBoxes(rows, 0.5, "y");
+  const deduped_cols = nmsBoxes(cols, 0.5, "x");
 
-  return { rows, cols, headers };
+  // Sort rows by Y, columns by X
+  deduped_rows.sort((a, b) => a.y1 - b.y1);
+  deduped_cols.sort((a, b) => a.x1 - b.x1);
+
+  return { rows: deduped_rows, cols: deduped_cols, headers };
 }
 
 interface TextLine {

@@ -211,16 +211,25 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
       if (contentType === "table" && enableTables) {
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
+        let tableMarkdown = "";
         try {
           const tatr = await getTatrSession();
-          const markdown = await recognizeTableTatr(tatr, pageData.pngBuffer, tableBox, pageData.textLines);
-          allRegions.push({ type: "table", pageNum, content: markdown, caption: null, imagePath: null });
-          totalChars += markdown.length;
+          tableMarkdown = await recognizeTableTatr(tatr, pageData.pngBuffer, tableBox, pageData.textLines);
         } catch (err) {
           console.warn(`[LocalExtractor] TATR failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`);
+        }
+
+        if (tableMarkdown.includes("|") && tableMarkdown.includes("---")) {
+          // Valid table structure detected
+          allRegions.push({ type: "table", pageNum, content: tableMarkdown, caption: null, imagePath: null });
+          totalChars += tableMarkdown.length;
+        } else {
+          // TATR found no rows/cols or failed → Layout false positive, treat as text
           const rawText = matchTextInBox(pageData.textLines, tableBox);
-          allRegions.push({ type: "table", pageNum, content: rawText, caption: null, imagePath: null });
-          totalChars += rawText.length;
+          if (rawText.trim().length > 0) {
+            allRegions.push({ type: "text", pageNum, content: rawText, caption: null, imagePath: null });
+            totalChars += rawText.length;
+          }
         }
       } else if (contentType === "image") {
         const imgPath = await extractImage(
@@ -233,7 +242,13 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         // Only add if image was large enough (small icons filtered out)
         if (imgPath != null) {
           // Try to find a nearby Caption detection as the image caption
-          const nearbyCaption = detections.find((d) => d.label === "Caption" && Math.abs(d.box[1] - det.box[3]) < 50);
+          // Search below (within 150px) and above (within 80px) the image
+          const nearbyCaption = detections.find(
+            (d) =>
+              d.label === "Caption" &&
+              ((d.box[1] > det.box[3] - 20 && d.box[1] < det.box[3] + 150) || // below image
+                (d.box[3] > det.box[1] - 80 && d.box[3] < det.box[1] + 20)), // above image
+          );
           const captionText =
             nearbyCaption != null
               ? matchTextInBox(pageData.textLines, {
