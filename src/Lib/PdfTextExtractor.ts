@@ -1,0 +1,203 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+/**
+ * PDF rendering and text extraction using mupdf (Node.js N-API binding).
+ * Zero Python dependency — replaces both PyMuPDF subprocess and pdfjs-dist.
+ *
+ * Caches per-document and per-page data to avoid repeated parsing.
+ */
+
+import * as mupdf from "mupdf";
+import { readFileSync } from "node:fs";
+import type { BBox } from "./ImagePreprocess";
+
+const PDF_RENDER_ZOOM = 2.0;
+
+// ── Document cache ──────────────────────────────────────────
+
+interface CachedDoc {
+  doc: mupdf.PDFDocument;
+  pageCount: number;
+}
+
+interface CachedPage {
+  pngBuffer: Buffer;
+  width: number; // image pixels (2x zoom)
+  height: number;
+  textLines: TextLine[];
+}
+
+interface TextLine {
+  text: string;
+  x: number; // PDF coords
+  y: number;
+  w: number;
+  h: number;
+}
+
+let cachedDoc: { path: string; data: CachedDoc } | null = null;
+const pageCache = new Map<number, CachedPage>();
+
+/** Open (or reuse) a PDF document. */
+function getDoc(pdfPath: string): CachedDoc {
+  if (cachedDoc != null && cachedDoc.path === pdfPath) return cachedDoc.data;
+  // Close previous
+  clearDocCache();
+  const buf = readFileSync(pdfPath);
+  const doc = mupdf.Document.openDocument(buf, "application/pdf") as mupdf.PDFDocument;
+  const pageCount = doc.countPages();
+  cachedDoc = { path: pdfPath, data: { doc, pageCount } };
+  return cachedDoc.data;
+}
+
+/** Get page data (render + text), cached per page. */
+function getPage(pdfPath: string, pageNum: number): CachedPage {
+  const cached = pageCache.get(pageNum);
+  if (cached != null) return cached;
+
+  const { doc } = getDoc(pdfPath);
+  const page = doc.loadPage(pageNum);
+
+  // Render to PNG
+  const pixmap = page.toPixmap(
+    mupdf.Matrix.scale(PDF_RENDER_ZOOM, PDF_RENDER_ZOOM),
+    mupdf.ColorSpace.DeviceRGB,
+    false,
+    true,
+  );
+  const pngBuffer = Buffer.from(pixmap.asPNG());
+  const width = pixmap.getWidth();
+  const height = pixmap.getHeight();
+
+  // Extract text lines with positions
+  const stext = page.toStructuredText("preserve-whitespace");
+  const json = JSON.parse(stext.asJSON()) as {
+    blocks: Array<{
+      type: string;
+      lines?: Array<{
+        bbox: { x: number; y: number; w: number; h: number };
+        text?: string;
+      }>;
+    }>;
+  };
+
+  const textLines: TextLine[] = [];
+  for (const block of json.blocks) {
+    if (block.type !== "text" || block.lines == null) continue;
+    for (const line of block.lines) {
+      const text = line.text ?? "";
+      if (text.trim().length === 0) continue;
+      textLines.push({
+        text,
+        x: line.bbox.x,
+        y: line.bbox.y,
+        w: line.bbox.w,
+        h: line.bbox.h,
+      });
+    }
+  }
+
+  const result: CachedPage = { pngBuffer, width, height, textLines };
+  pageCache.set(pageNum, result);
+  return result;
+}
+
+/** Release all cached data (call between documents). */
+export function clearDocCache(): void {
+  pageCache.clear();
+  cachedDoc = null;
+}
+
+// ── Public API ──────────────────────────────────────────────
+
+/** Get PDF page count. */
+export function getPageCount(pdfPath: string): number {
+  return getDoc(pdfPath).pageCount;
+}
+
+/** Render a PDF page to PNG buffer (2x zoom). */
+export function renderPage(pdfPath: string, pageNum: number): Buffer {
+  return getPage(pdfPath, pageNum).pngBuffer;
+}
+
+/** Get rendered image dimensions. */
+export function getPageImageSize(pdfPath: string, pageNum: number): { width: number; height: number } {
+  const { width, height } = getPage(pdfPath, pageNum);
+  return { width, height };
+}
+
+/**
+ * Extract text from multiple image-coordinate bounding boxes on the same page.
+ * Uses cached text lines — no repeated PDF parsing.
+ */
+export function extractTextsForRegions(pdfPath: string, pageNum: number, imageBoxes: BBox[]): string[] {
+  const { textLines } = getPage(pdfPath, pageNum);
+
+  return imageBoxes.map((box) => {
+    // Convert image coords → PDF coords
+    const pdfBox: BBox = {
+      x1: box.x1 / PDF_RENDER_ZOOM,
+      y1: box.y1 / PDF_RENDER_ZOOM,
+      x2: box.x2 / PDF_RENDER_ZOOM,
+      y2: box.y2 / PDF_RENDER_ZOOM,
+    };
+
+    // Match text lines that overlap with the region
+    const matched: TextLine[] = [];
+    for (const line of textLines) {
+      const lineRight = line.x + line.w;
+      const lineBottom = line.y + line.h;
+      const overlapX = line.x < pdfBox.x2 && lineRight > pdfBox.x1;
+      const overlapY = line.y < pdfBox.y2 && lineBottom > pdfBox.y1;
+      if (overlapX && overlapY) {
+        matched.push(line);
+      }
+    }
+
+    // Sort by y then x
+    matched.sort((a, b) => {
+      const dy = a.y - b.y;
+      if (Math.abs(dy) > 3) return dy;
+      return a.x - b.x;
+    });
+
+    return matched.map((t) => t.text).join("");
+  });
+}
+
+/**
+ * Extract text for each cell in a table grid (uniform cell layout).
+ */
+export function extractTableCellTexts(
+  pdfPath: string,
+  pageNum: number,
+  tableImageBox: BBox,
+  numRows: number,
+  numCols: number,
+): string[] {
+  const tBox: BBox = {
+    x1: tableImageBox.x1 / PDF_RENDER_ZOOM,
+    y1: tableImageBox.y1 / PDF_RENDER_ZOOM,
+    x2: tableImageBox.x2 / PDF_RENDER_ZOOM,
+    y2: tableImageBox.y2 / PDF_RENDER_ZOOM,
+  };
+
+  const tableW = tBox.x2 - tBox.x1;
+  const tableH = tBox.y2 - tBox.y1;
+  const cellW = tableW / numCols;
+  const cellH = tableH / numRows;
+
+  const cellBoxes: BBox[] = [];
+  for (let r = 0; r < numRows; r++) {
+    for (let c = 0; c < numCols; c++) {
+      cellBoxes.push({
+        // Convert back to image coords for extractTextsForRegions
+        x1: (tBox.x1 + c * cellW) * PDF_RENDER_ZOOM,
+        y1: (tBox.y1 + r * cellH) * PDF_RENDER_ZOOM,
+        x2: (tBox.x1 + (c + 1) * cellW) * PDF_RENDER_ZOOM,
+        y2: (tBox.y1 + (r + 1) * cellH) * PDF_RENDER_ZOOM,
+      });
+    }
+  }
+
+  return extractTextsForRegions(pdfPath, pageNum, cellBoxes);
+}

@@ -5,12 +5,14 @@ import { getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
 
 /**
- * Parse a PDF using configured OCR providers.
- * Mode "fallback": tries each in order until one succeeds.
- * Mode "race": runs all concurrently, first success wins.
+ * Parse a PDF using configured providers.
  *
- * Both PaddleOCR and MinerU produce full multimodal output (text + table + image + chart),
- * so no cross-provider merge/supplement is needed.
+ * Priority:
+ *   1. local_docling (ONNX, no network, ~0.5s/page) — default for born-digital PDFs
+ *   2. Remote OCR (PaddleOCR/MinerU/GLM) — fallback for scanned PDFs or if local fails
+ *
+ * When local_docling detects a scanned PDF (avg < 100 chars/page), it throws and
+ * the function falls through to remote OCR providers.
  */
 export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) => void): Promise<ContentRegion[]> {
   const { ocr } = getSettings();
@@ -20,10 +22,28 @@ export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) =>
     throw new ServiceUnavailableError("No enabled OCR providers — enable at least one via settings API", "ocr");
   }
 
-  if (ocr.ocrMode === "race" && active.length >= 2) {
-    return race(active, pdfPath, onDegradation);
+  // Try local_docling first (if enabled)
+  const localProvider = active.find((p) => p.provider === "local_docling");
+  if (localProvider != null) {
+    try {
+      return await callProvider(localProvider, pdfPath);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[OCR] local_docling failed, falling back to remote: ${msg}`);
+      onDegradation?.(`Local extraction failed (${msg.slice(0, 80)}), using remote OCR`);
+    }
   }
-  return fallback(active, pdfPath, onDegradation);
+
+  // Remote providers
+  const remoteActive = active.filter((p) => p.provider !== "local_docling");
+  if (remoteActive.length === 0) {
+    throw new ServiceUnavailableError("Local extraction failed and no remote OCR providers enabled", "ocr");
+  }
+
+  if (ocr.ocrMode === "race" && remoteActive.length >= 2) {
+    return race(remoteActive, pdfPath, onDegradation);
+  }
+  return fallback(remoteActive, pdfPath, onDegradation);
 }
 
 /** Race mode: run all providers concurrently, first success wins. */

@@ -54,3 +54,5 @@ scripts/
 docs/
 journal_data/
 PDFMathTranslate-next/
+models/
+.venv-bench/

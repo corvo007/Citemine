@@ -40,6 +40,7 @@ import { downloadWithBrowser } from "@/Providers/Download/BrowserDownload";
 import { parsePdfWithPaddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { parsePdfWithMineru } from "@/Providers/OCR/Mineru";
 import { parsePdfWithGlmOcr } from "@/Providers/OCR/GlmOcr";
+import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
 import { extractFromHtml } from "@/Providers/FullText/HtmlExtractor";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { getScihubPdfUrl } from "@/Providers/PdfSource/SciHub";
@@ -287,6 +288,14 @@ function registerOcrProviders(): void {
   registerOcr("glm_ocr", (config, pdfPath) => {
     const narrow = narrowOcr(config, "glm_ocr");
     return parsePdfWithGlmOcr(narrow.apiKey, pdfPath, narrow.timeoutMs);
+  });
+
+  registerOcr("local_docling", (config, pdfPath) => {
+    const narrow = narrowOcr(config, "local_docling");
+    return extractWithLocalDocling(pdfPath, {
+      confidenceThreshold: narrow.confidenceThreshold,
+      enableTableRecognition: narrow.enableTableRecognition,
+    });
   });
 }
 
