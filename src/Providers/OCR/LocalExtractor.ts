@@ -98,31 +98,63 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const allRegions: ContentRegion[] = [];
   let totalChars = 0;
 
-  // Launch prefetch: submit all pages to worker pool upfront
+  // ── Quality preflight: sample first 3 pages ──
+  const SAMPLE_PAGES = Math.min(3, pageCount);
+  let sampleChars = 0;
+  let sampleTextRegions = 0;
+  let sampleEmptyRegions = 0;
+
+  for (let p = 0; p < SAMPLE_PAGES; p++) {
+    const pageData = await pool.renderPage(absPath, p);
+    const { detections } = await detectLayout(layoutSession, pageData.pngBuffer, threshold);
+    for (const det of detections) {
+      if (detectionToContentType(det.label) !== "text") continue;
+      sampleTextRegions++;
+      const text = matchTextInBox(pageData.textLines, {
+        x1: det.box[0],
+        y1: det.box[1],
+        x2: det.box[2],
+        y2: det.box[3],
+      });
+      sampleChars += text.length;
+      if (text.trim().length === 0) sampleEmptyRegions++;
+    }
+  }
+
+  // Fail fast if sample indicates poor quality
+  const sampleAvgChars = sampleChars / Math.max(SAMPLE_PAGES, 1);
+  const sampleEmptyRatio = sampleTextRegions > 0 ? sampleEmptyRegions / sampleTextRegions : 0;
+
+  if (sampleAvgChars < 100) {
+    throw new Error(
+      `PDF appears to be scanned (sample avg ${sampleAvgChars.toFixed(0)} chars/page). Use OCR API instead.`,
+    );
+  }
+  if (sampleEmptyRatio > 0.6) {
+    throw new Error(
+      `Extraction quality too low (${(sampleEmptyRatio * 100).toFixed(0)}% empty regions). Use OCR API instead.`,
+    );
+  }
+
+  // ── Full extraction (preflight passed) ──
   const renderPromises: Promise<PageRenderResult>[] = [];
   for (let p = 0; p < Math.min(pageCount, PREFETCH); p++) {
     renderPromises.push(pool.renderPage(absPath, p));
   }
 
   for (let pageNum = 0; pageNum < pageCount; pageNum++) {
-    // Prefetch next page while we process current
     if (pageNum + PREFETCH < pageCount) {
       renderPromises.push(pool.renderPage(absPath, pageNum + PREFETCH));
     }
 
-    // Await current page render (likely already done thanks to prefetch)
     const pageData = await renderPromises[pageNum]!;
-
-    // Layout detection (main thread, ONNX)
     const { detections } = await detectLayout(layoutSession, pageData.pngBuffer, threshold);
 
-    // Extract text for text regions using pre-extracted textLines
     const textDets = detections.filter((d) => detectionToContentType(d.label) === "text");
     const extractedTexts = textDets.map((d) =>
       matchTextInBox(pageData.textLines, { x1: d.box[0], y1: d.box[1], x2: d.box[2], y2: d.box[3] }),
     );
 
-    // Assemble regions
     let textIdx = 0;
     for (const det of detections) {
       const contentType = detectionToContentType(det.label);
@@ -168,11 +200,6 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         totalChars += text.length;
       }
     }
-  }
-
-  const avgCharsPerPage = totalChars / Math.max(pageCount, 1);
-  if (avgCharsPerPage < 100 && pageCount > 0) {
-    throw new Error(`PDF appears to be scanned (avg ${avgCharsPerPage.toFixed(0)} chars/page). Use OCR API instead.`);
   }
 
   // Post-process: remove watermarks, empty regions, duplicates; detect abstract
