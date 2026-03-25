@@ -26,7 +26,10 @@ import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
 import type { BBox } from "@/Lib/ImagePreprocess";
+import sharp from "sharp";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { mkdirSync, existsSync } from "node:fs";
 
 // ── Detection → ContentRegion Mapping ───────────────────────
 
@@ -85,6 +88,52 @@ function matchTextInBox(textLines: PageRenderResult["textLines"], imageBox: BBox
   return matched.map((t) => t.text).join("");
 }
 
+// ── Image Extraction ────────────────────────────────────────
+
+const MIN_IMAGE_DIM = 80; // pixels in 2x-zoomed image
+const MIN_IMAGE_AREA = 20000; // ~100x200 in 2x coords
+
+/**
+ * Crop a detected Picture region from the page PNG and save to media dir.
+ * Filters out small images (icons, logos, decorations).
+ * Returns the saved file path or null if too small.
+ */
+async function extractImage(
+  pngBuffer: Buffer,
+  box: BBox,
+  contentHash: string,
+  pageNum: number,
+  imgIdx: number,
+): Promise<string | null> {
+  const w = Math.round(box.x2 - box.x1);
+  const h = Math.round(box.y2 - box.y1);
+
+  // Filter small images
+  if (w < MIN_IMAGE_DIM || h < MIN_IMAGE_DIM || w * h < MIN_IMAGE_AREA) {
+    return null;
+  }
+
+  const mediaDir = join(process.cwd(), "data", "media", contentHash);
+  if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
+
+  // Clamp to image boundaries
+  const meta = await sharp(pngBuffer).metadata();
+  const imgW = meta.width ?? 1;
+  const imgH = meta.height ?? 1;
+  const left = Math.max(0, Math.min(Math.round(box.x1), imgW - 1));
+  const top = Math.max(0, Math.min(Math.round(box.y1), imgH - 1));
+  const cropW = Math.max(1, Math.min(w, imgW - left));
+  const cropH = Math.max(1, Math.min(h, imgH - top));
+
+  const hash = createHash("md5").update(`${pageNum}-${left}-${top}-${cropW}-${cropH}`).digest("hex").slice(0, 12);
+  const filename = `page${pageNum}_img${imgIdx}_${hash}.png`;
+  const filePath = join(mediaDir, filename);
+
+  await sharp(pngBuffer).extract({ left, top, width: cropW, height: cropH }).png().toFile(filePath);
+
+  return filePath;
+}
+
 export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
@@ -94,6 +143,10 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const absPath = join(process.cwd(), pdfPath).replace(/\\/g, "/");
   const pageCount = getPageCount(absPath);
   const pool = getRenderPool();
+
+  // Content hash for image directory (extract from filename, which is SHA-256 hash.pdf)
+  const pdfBasename = pdfPath.split("/").pop()?.split("\\").pop()?.replace(".pdf", "") ?? "unknown";
+  const contentHash = pdfBasename.length === 64 ? pdfBasename : createHash("md5").update(absPath).digest("hex");
 
   const allRegions: ContentRegion[] = [];
   let totalChars = 0;
@@ -156,6 +209,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     );
 
     let textIdx = 0;
+    let imgIdx = 0;
     for (const det of detections) {
       const contentType = detectionToContentType(det.label);
       if (contentType == null) continue;
@@ -192,7 +246,34 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           totalChars += rawText.length;
         }
       } else if (contentType === "image") {
-        allRegions.push({ type: "image", pageNum, content: "", caption: det.label, imagePath: null });
+        const imgPath = await extractImage(
+          pageData.pngBuffer,
+          { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
+          contentHash,
+          pageNum,
+          imgIdx++,
+        );
+        // Only add if image was large enough (small icons filtered out)
+        if (imgPath != null) {
+          // Try to find a nearby Caption detection as the image caption
+          const nearbyCaption = detections.find((d) => d.label === "Caption" && Math.abs(d.box[1] - det.box[3]) < 50);
+          const captionText =
+            nearbyCaption != null
+              ? matchTextInBox(pageData.textLines, {
+                  x1: nearbyCaption.box[0],
+                  y1: nearbyCaption.box[1],
+                  x2: nearbyCaption.box[2],
+                  y2: nearbyCaption.box[3],
+                })
+              : null;
+          allRegions.push({
+            type: "image",
+            pageNum,
+            content: captionText ?? "",
+            caption: captionText,
+            imagePath: imgPath,
+          });
+        }
       } else {
         const text = extractedTexts[textIdx++] ?? "";
         const caption = det.label === "Title" || det.label === "Section-header" ? text.slice(0, 200) : null;
