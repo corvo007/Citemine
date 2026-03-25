@@ -12,35 +12,64 @@ export const deepResearchConfigSchema = z.object({
 });
 export type DeepResearchConfig = z.infer<typeof deepResearchConfigSchema>;
 
+// ── Search Candidate (returned by search_online, get_references, find_similar) ──
+
+export const searchCandidateSchema = z.object({
+  candidateId: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  year: z.number().nullable(),
+  journal: z.string().nullable(),
+  abstract: z.string().nullable(),
+  citationCount: z.number().nullable(),
+  doi: z.string().nullable(),
+  s2Id: z.string().optional(),
+  impactFactor: z.number().nullable(),
+  quartile: z.string().nullable(),
+});
+export type SearchCandidate = z.infer<typeof searchCandidateSchema>;
+
 // ── Tool Parameter Schemas ──────────────────────────────────
 
-export const searchPapersParamsSchema = z.object({
+export const searchOnlineParamsSchema = z.object({
   queries: z.array(z.string()).min(1).max(10),
   databases: z.array(z.string()).optional(),
+  maxResultsPerQuery: z.number().int().positive().optional(),
 });
-export type SearchPapersParams = z.infer<typeof searchPapersParamsSchema>;
+export type SearchOnlineParams = z.infer<typeof searchOnlineParamsSchema>;
 
-export const retrieveParamsSchema = z.object({
-  query: z.string().optional(),
-  paperIds: z.array(z.string()).optional(),
-  topK: z.number().int().positive().default(10),
-  startPage: z.number().optional(),
-  endPage: z.number().optional(),
+export const ingestPapersParamsSchema = z.object({
+  candidateIds: z.array(z.string()).min(1).max(50),
 });
-export type RetrieveParams = z.infer<typeof retrieveParamsSchema>;
+export type IngestPapersParams = z.infer<typeof ingestPapersParamsSchema>;
 
-export const followCitationsParamsSchema = z.object({
+export const getReferencesParamsSchema = z.object({
   paperId: z.string().min(1),
   direction: z.enum(["references", "citations"]),
-  limit: z.number().int().positive().default(10),
+  limit: z.number().int().positive().default(20),
 });
-export type FollowCitationsParams = z.infer<typeof followCitationsParamsSchema>;
+export type GetReferencesParams = z.infer<typeof getReferencesParamsSchema>;
 
 export const findSimilarParamsSchema = z.object({
   paperId: z.string().min(1),
-  limit: z.number().int().positive().default(5),
+  limit: z.number().int().positive().default(10),
 });
 export type FindSimilarParams = z.infer<typeof findSimilarParamsSchema>;
+
+export const searchLibraryParamsSchema = z.object({
+  query: z.string().min(1),
+  paperIds: z.array(z.string()).optional(),
+  topK: z.number().int().positive().default(10),
+});
+export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
+
+export const readPaperParamsSchema = z.object({
+  paperIds: z.array(z.string()).min(1),
+  topK: z.number().int().positive().default(50),
+  startPage: z.number().optional(),
+  endPage: z.number().optional(),
+});
+export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 
 export const getPaperDetailsParamsSchema = z.object({
   paperId: z.string().min(1),
@@ -56,6 +85,49 @@ export const removePaperParamsSchema = z.object({
   paperId: z.string().min(1),
   reason: z.string().min(1),
 });
+
+// ── ask_user Tool ───────────────────────────────────────────
+
+export const askUserParamsSchema = z.object({
+  header: z.string().max(50),
+  question: z.string().min(1),
+  options: z
+    .array(
+      z.object({
+        label: z.string(),
+        description: z.string(),
+      }),
+    )
+    .min(2)
+    .max(4),
+  multiSelect: z.boolean().optional().default(false),
+});
+export type AskUserParams = z.infer<typeof askUserParamsSchema>;
+
+export const askUserResponseSchema = z.object({
+  selectedOptions: z.array(z.string()),
+  freeText: z.string().optional(),
+});
+export type AskUserResponse = z.infer<typeof askUserResponseSchema>;
+
+// ── batch_execute Tool ──────────────────────────────────────
+
+export const batchCallSchema = z.object({
+  tool: z.string().min(1),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+export const batchExecuteParamsSchema = z.object({
+  calls: z.array(batchCallSchema).min(1).max(10),
+});
+export type BatchExecuteParams = z.infer<typeof batchExecuteParamsSchema>;
+
+export const batchResultItemSchema = z.object({
+  tool: z.string(),
+  result: z.string().optional(),
+  error: z.string().optional(),
+});
+export type BatchResultItem = z.infer<typeof batchResultItemSchema>;
 export type RemovePaperParams = z.infer<typeof removePaperParamsSchema>;
 
 // ── Agent Communication Schemas ─────────────────────────────
@@ -133,4 +205,12 @@ export const drProgressSchema = z.object({
   round: z.number().optional(),
   agents: z.number().optional(),
   gaps: z.number().optional(),
+});
+export const drAskUserSchema = z.object({
+  interactionId: z.string(),
+  agentId: z.string(),
+  header: z.string(),
+  question: z.string(),
+  options: z.array(z.object({ label: z.string(), description: z.string() })),
+  multiSelect: z.boolean(),
 });

@@ -1,0 +1,47 @@
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import type { SearchCandidate } from "@/Types/DeepResearch";
+
+/**
+ * Per-query cache mapping candidateId → NormalizedPaper.
+ * search_online / get_references / find_similar store results here;
+ * ingest_papers retrieves full NormalizedPaper by candidateId.
+ */
+export class CandidateCache {
+  private cache = new Map<string, NormalizedPaper>();
+  private counter = 0;
+
+  /** Store papers and return lightweight SearchCandidate views. */
+  addCandidates(papers: NormalizedPaper[]): SearchCandidate[] {
+    return papers.map((p) => {
+      const candidateId = `cand-${++this.counter}`;
+      this.cache.set(candidateId, p);
+      return {
+        candidateId,
+        title: p.title,
+        authors: p.authors,
+        year: p.year,
+        journal: p.journal,
+        abstract: p.abstract,
+        citationCount: p.citationCount,
+        doi: p.doi,
+        s2Id: p.s2Id,
+        impactFactor: p.quality?.impactFactor ?? null,
+        quartile: p.quality?.sciQuartile ?? null,
+      };
+    });
+  }
+
+  /** Retrieve full NormalizedPaper by candidateId. Returns only found entries. */
+  getCandidates(ids: string[]): NormalizedPaper[] {
+    const result: NormalizedPaper[] = [];
+    for (const id of ids) {
+      const paper = this.cache.get(id);
+      if (paper != null) result.push(paper);
+    }
+    return result;
+  }
+
+  get size(): number {
+    return this.cache.size;
+  }
+}

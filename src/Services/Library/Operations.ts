@@ -25,6 +25,105 @@ import {
 } from "@/Lib/PipelineConstants";
 
 /**
+ * Search academic databases WITHOUT ingesting — returns NormalizedPaper[].
+ * Used by DR search_online tool: agent previews candidates, then calls ingest_papers.
+ */
+export async function searchOnly(
+  queries: string[],
+  onProgress?: (detail: string) => void,
+  signal?: AbortSignal,
+): Promise<NormalizedPaper[]> {
+  const config = getSettings().onlineSearch;
+  const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
+
+  onProgress?.("Searching academic databases");
+  const seenDoi = new Set<string>();
+  const seenTitle = new Set<string>();
+  const paperQueue = new BoundedQueue<NormalizedPaper>(200);
+  const pushPromises: Promise<boolean>[] = [];
+
+  const plan: QueryPlan = {
+    originalQuestion: queries[0] ?? "",
+    cleanedQuestion: queries[0] ?? "",
+    rewrites: queries,
+    keyphrases: queries,
+    keywords: [],
+    queryIntent: "survey",
+  };
+
+  const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers) => {
+    const novel = dedup(papers, seenDoi, seenTitle);
+    for (const p of novel) pushPromises.push(paperQueue.push(p));
+  });
+
+  await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
+  paperQueue.close();
+  await Promise.allSettled(pushPromises);
+
+  const allPapers = deduplicateByDoi(paperQueue.drain(paperQueue.length));
+  onProgress?.(`Found ${allPapers.length} papers`);
+
+  if (signal?.aborted) return [];
+
+  await enrichPapers(allPapers, config.searchProviders);
+  return allPapers;
+}
+
+/**
+ * Ingest a set of pre-searched NormalizedPapers into a library.
+ * Used by DR ingest_papers tool after agent selects candidates.
+ */
+export async function ingestPapers(
+  papers: NormalizedPaper[],
+  libraryId: string,
+  onProgress?: (detail: string) => void,
+  signal?: AbortSignal,
+): Promise<{ ingested: string[]; embedFailed?: boolean }> {
+  const config = getSettings().onlineSearch;
+  const ocrSem = new Semaphore(config.initialConcurrency);
+  const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
+  const embedDone = runEmbedFlusher(embedQueue);
+  const ingested: string[] = [];
+
+  const acqConfig: AcquisitionConfig = {
+    fullText: config.fullText,
+    fullTextProviders: config.fullTextProviders,
+    pdfSourceProviders: config.pdfSourceProviders,
+    downloadProviders: config.downloadProviders,
+    fulltextConcurrency: config.initialConcurrency,
+    downloadConcurrency: config.initialConcurrency,
+    pMapConcurrency: ACQUISITION_CONCURRENCY,
+    onlineDir: ONLINE_DIR,
+  };
+
+  await acquirePapers(
+    papers,
+    libraryId,
+    acqConfig,
+    async (item) => {
+      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal });
+      if (result.status === "ingested") {
+        ingested.push(result.workId);
+        onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
+      }
+    },
+    undefined,
+    signal,
+  );
+
+  embedQueue.close();
+  let embedFailed = false;
+  try {
+    await embedDone;
+  } catch (err) {
+    embedFailed = true;
+    console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
+  }
+
+  return { ingested, embedFailed };
+}
+
+/**
  * Search academic databases and ingest results into a specific library.
  * Simplified version of `onlineSearch` for DR agent tools:
  * - Takes raw query strings (not QueryPlan)

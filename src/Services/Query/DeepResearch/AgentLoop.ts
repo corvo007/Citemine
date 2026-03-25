@@ -7,6 +7,8 @@ import {
 } from "@/Providers/LLMTools";
 import type { LlmProvider } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
+import type { CandidateCache } from "./CandidateCache";
+import type { UserInteractionRegistry } from "./UserInteraction";
 
 export interface ToolContext {
   libraryId: string;
@@ -15,6 +17,8 @@ export interface ToolContext {
   write: SseWriter;
   signal?: AbortSignal;
   allLibraryIds?: string[];
+  candidateCache?: CandidateCache;
+  userInteraction?: UserInteractionRegistry;
 }
 
 export interface ToolExecutor {

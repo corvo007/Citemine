@@ -23,6 +23,8 @@ import { InternalError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/SSE";
 import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
+import { CandidateCache } from "./CandidateCache";
+import { UserInteractionRegistry } from "./UserInteraction";
 
 function loadDrConfig(): DeepResearchConfig {
   const path = "presets/deep_research.json";
@@ -43,6 +45,10 @@ export async function deepResearchExecute(
 
   updateQueryStatus(queryId, "searching");
 
+  const candidateCache = new CandidateCache();
+  const userInteraction = new UserInteractionRegistry();
+  registerUserInteraction(queryId, userInteraction);
+
   try {
     // ① Create research library
     const libraryId = `dr-${queryId}`;
@@ -52,7 +58,17 @@ export async function deepResearchExecute(
     const allLibraryIds = listLibraries().map((l) => l.id);
 
     // ② Coordinator: warm-up + decompose
-    const tasks = await runCoordinator(question, libraryId, drLlm.coordinator, write, signal, drConfig, allLibraryIds);
+    const tasks = await runCoordinator(
+      question,
+      libraryId,
+      drLlm.coordinator,
+      write,
+      signal,
+      drConfig,
+      allLibraryIds,
+      candidateCache,
+      userInteraction,
+    );
     write("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
     let allStatuses: ResearchStatus[] = [];
@@ -79,6 +95,8 @@ export async function deepResearchExecute(
               agentId: `agent-r${round + 1}-${i + 1}`,
               write,
               signal,
+              candidateCache,
+              userInteraction,
             },
             drConfig,
           ),
@@ -97,6 +115,7 @@ export async function deepResearchExecute(
           agentId: "evaluator",
           write,
           signal,
+          candidateCache,
         },
         drConfig,
       );
@@ -107,7 +126,7 @@ export async function deepResearchExecute(
           question,
           evaluation,
           drLlm.writer,
-          { libraryId, queryId, agentId: "writer", write, signal },
+          { libraryId, queryId, agentId: "writer", write, signal, candidateCache },
           write,
           drConfig,
           signal,
@@ -127,7 +146,25 @@ export async function deepResearchExecute(
   } catch (err) {
     setQueryError(queryId, (err as Error).message);
     throw err;
+  } finally {
+    userInteraction.clear();
+    unregisterUserInteraction(queryId);
   }
+}
+
+/** Expose the UserInteractionRegistry so the Route can submit responses. */
+const activeRegistries = new Map<string, UserInteractionRegistry>();
+
+export function registerUserInteraction(queryId: string, registry: UserInteractionRegistry): void {
+  activeRegistries.set(queryId, registry);
+}
+
+export function getUserInteraction(queryId: string): UserInteractionRegistry | undefined {
+  return activeRegistries.get(queryId);
+}
+
+export function unregisterUserInteraction(queryId: string): void {
+  activeRegistries.delete(queryId);
 }
 
 // ── Coordinator ─────────────────────────────────────────────
@@ -140,6 +177,8 @@ async function runCoordinator(
   signal: AbortSignal | undefined,
   drConfig: DeepResearchConfig,
   allLibraryIds: string[],
+  candidateCache: CandidateCache,
+  userInteraction: UserInteractionRegistry,
 ): Promise<ResearchTask[]> {
   write("dr_progress", { phase: "coordinator_warmup" });
 
@@ -150,6 +189,8 @@ async function runCoordinator(
     write,
     signal,
     allLibraryIds,
+    candidateCache,
+    userInteraction,
   };
 
   const result = await runAgentLoop({

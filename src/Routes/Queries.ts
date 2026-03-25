@@ -6,11 +6,12 @@ import { db } from "@/DB/Client";
 import { queries, contexts, media } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
-import { deepResearchExecute } from "@/Services/Query/DeepResearch/Orchestrator";
+import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { createSseResponse } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
+import { askUserResponseSchema } from "@/Types/DeepResearch";
 import { eq, desc, and, asc } from "drizzle-orm";
 
 const timingsSchema = z.record(z.string(), z.number());
@@ -148,5 +149,33 @@ queriesRoute.get(
       .limit(50)
       .all();
     return c.json(rows);
+  },
+);
+
+/** POST /api/queries/:id/respond — Submit user response to a DR ask_user interaction */
+const respondBodySchema = z.object({
+  interactionId: z.string().min(1),
+  response: askUserResponseSchema,
+});
+
+queriesRoute.post(
+  "/:id/respond",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "提交 Deep Research ask_user 交互的用户回复",
+    responses: {
+      204: { description: "回复已提交" },
+      404: { description: "交互不存在或已超时" },
+    },
+  }),
+  zValidator("json", respondBodySchema),
+  (c) => {
+    const queryId = c.req.param("id");
+    const body = c.req.valid("json");
+    const registry = getUserInteraction(queryId);
+    if (registry == null) throw new NotFoundError(`No active DR session for query ${queryId}`);
+    const matched = registry.submitResponse(body.interactionId, body.response);
+    if (!matched) throw new NotFoundError(`Interaction ${body.interactionId} not found or already resolved`);
+    return c.body(null, 204);
   },
 );

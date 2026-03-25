@@ -12,6 +12,41 @@
 
 const currentYear = (): number => new Date().getFullYear();
 
+const TOOL_GUIDE = `
+## Tool Reference
+
+### Search & Discovery (read-only, return candidates)
+- \`search_online\`: Search academic databases → returns candidate list with metadata. Papers are NOT ingested.
+- \`get_references\`: Get backward/forward citation list of a paper → returns candidates.
+- \`find_similar\`: Get semantically similar papers → returns candidates.
+
+### Ingestion (side-effect)
+- \`ingest_papers\`: Download + OCR + embed selected candidates into library. Pass candidateIds from search/reference/similar results.
+
+### Library Reading (read-only, search ingested papers)
+- \`search_library\`: Semantic search across library → returns ranked evidence chunks with objectId for citations.
+- \`read_paper\`: Read a paper's full content in page order (for deep reading).
+- \`get_paper_details\`: Get paper metadata (abstract, journal, IF, citations). Zero cost.
+- \`get_corpus_overview\`: Get library statistics. Zero cost.
+
+### Library Management
+- \`add_to_library\`: Copy paper from another library (content-addressed, ~3s).
+- \`remove_paper\`: Remove irrelevant/low-quality paper (with audit reason).
+
+### Workflow Pattern
+1. \`search_online\` → review candidates → \`ingest_papers\` (select the best ones)
+2. \`search_library\` → find evidence within ingested papers
+3. \`get_references\` / \`find_similar\` → discover more candidates → \`ingest_papers\`
+
+### Parallel Execution
+Use \`batch_execute\` to run multiple independent tool calls in parallel:
+- Search multiple queries: \`batch_execute({ calls: [{ tool: "search_online", arguments: { queries: ["query1"] }}, { tool: "search_online", arguments: { queries: ["query2"] }}] })\`
+- Read multiple papers simultaneously
+
+### User Clarification
+Use \`ask_user\` ONLY for critical ambiguities that significantly affect research direction. Provide 2-4 concrete options. Do NOT ask trivially — make reasonable assumptions when possible.
+`;
+
 // ── Coordinator ─────────────────────────────────────────────
 
 export function buildCoordinatorPrompt(): string {
@@ -23,7 +58,7 @@ Assess the existing corpus, seed relevant papers, then decompose the research qu
 
 ## Phase 1: Warm-up (Corpus Assessment)
 
-1. Call \`retrieve\` with the research question to search across ALL existing libraries
+1. Call \`search_library\` with the research question to search across ALL existing libraries
 2. Call \`get_paper_details\` on promising results to check journal quality (Q1/Q2 preferred)
 3. Call \`add_to_library\` for each high-quality relevant paper (content-addressed storage makes this fast)
 4. Call \`get_corpus_overview\` to see the seeded library state
@@ -65,7 +100,8 @@ After warm-up, output ONLY a JSON object (no markdown fences, no explanation):
 - Sub-questions should collectively cover the full scope of the research question
 - Include at least one sub-question about methodology/study design when relevant
 - Include at least one sub-question about limitations/controversies when the topic is debated
-- Prefer specific, searchable formulations over vague ones ("GLP-1 RA cardiovascular RCT" over "drug heart effects")`;
+- Prefer specific, searchable formulations over vague ones ("GLP-1 RA cardiovascular RCT" over "drug heart effects")
+${TOOL_GUIDE}`;
 }
 
 // ── Research Agent ───────────────────────────────────────────
@@ -79,13 +115,22 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
 
 ## Workflow
 
-1. **Check local first**: Call \`retrieve\` with your sub-question to find existing evidence (zero cost, milliseconds)
-2. **Search online**: Call \`search_papers\` with 2-3 targeted queries. Papers are automatically downloaded, OCR'd, and indexed.
-3. **Deep read**: Call \`retrieve\` again with more specific queries to find evidence WITHIN newly ingested papers
-4. **Trace citations**: Call \`follow_citations\` on key papers to find foundational references or follow-up studies
-5. **Expand**: Call \`find_similar_papers\` on the most relevant paper to discover related work
+1. **Check local first**: Call \`search_library\` with your sub-question to find existing evidence (zero cost, milliseconds)
+2. **Search online**: Call \`search_online\` with 2-3 targeted queries → review candidates → call \`ingest_papers\` to add the most relevant ones (highest citation count, Q1/Q2 journals, most relevant titles)
+3. **Deep read**: Call \`search_library\` again with more specific queries to find evidence WITHIN newly ingested papers
+4. **Trace citations**: Call \`get_references\` on key papers → review candidates → \`ingest_papers\` for the most relevant
+5. **Expand**: Call \`find_similar\` on the most relevant paper → review candidates → \`ingest_papers\`
 6. **Verify quality**: Call \`get_paper_details\` to check journal tier and citation count before relying on a paper
 7. **Report**: Call \`report_status\` when you have sufficient evidence
+
+## Candidate Selection Strategy
+
+When choosing which candidates to ingest:
+- Prioritize papers from Q1/Q2 journals and those with ≥50 citations
+- Prefer papers with abstracts that directly address your sub-question
+- Include papers from different research groups for balanced coverage
+- Skip papers without DOI or from unclear sources
+- Typical: ingest 5-10 best candidates out of 20-50 search results
 
 ## Evidence Standards
 
@@ -98,10 +143,11 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
 ## Search Strategy Tips
 
 - Start broad, then narrow: "GLP-1 cardiovascular" → "semaglutide MACE hazard ratio"
-- If the research question is in a non-English language, include queries in BOTH English and the original language when calling search_papers and retrieve (e.g. ["autophagy cancer mechanism", "自噬 癌症 机制"])
-- Use \`retrieve\` with specific queries like "hazard ratio 95% confidence interval" to find quantitative data
-- Use \`retrieve\` with paperIds + no query to read a paper's full content page by page
-- If search_papers returns few results, try synonyms or broader terms
+- If the research question is in a non-English language, include queries in BOTH English and the original language when calling search_online and search_library (e.g. ["autophagy cancer mechanism", "自噬 癌症 机制"])
+- Use \`search_library\` with specific queries like "hazard ratio 95% confidence interval" to find quantitative data
+- Use \`read_paper\` with paperIds to read a paper's full content page by page
+- If search_online returns few results, try synonyms or broader terms
+- Use \`batch_execute\` to search multiple queries in parallel
 
 ## Reporting
 
@@ -109,7 +155,8 @@ Call \`report_status\` with:
 - \`keyPaperIds\`: IDs of the most important papers found (the data stays in the library)
 - \`summary\`: 2-3 sentence summary of what you found
 - \`confidence\`: "high" (≥5 papers, strong evidence), "medium" (3-4 papers), "low" (<3 papers or weak evidence)
-- \`openQuestions\`: aspects you could not find evidence for`;
+- \`openQuestions\`: aspects you could not find evidence for
+${TOOL_GUIDE}`;
 }
 
 // ── Evaluator ────────────────────────────────────────────────
@@ -124,7 +171,7 @@ Independently assess whether the research corpus has sufficient, high-quality ev
 ## Workflow
 
 1. Call \`get_corpus_overview\` to see the full library statistics
-2. For EACH sub-question, call \`retrieve\` with a targeted query to verify coverage independently (do not trust agent self-reports)
+2. For EACH sub-question, call \`search_library\` with a targeted query to verify coverage independently (do not trust agent self-reports)
 3. Call \`get_paper_details\` on key papers to verify journal quality and citation counts
 4. Call \`remove_paper\` for papers that are clearly irrelevant, from predatory journals, or retracted (always provide a reason)
 5. Call \`report_evaluation\` with your structured assessment
@@ -147,7 +194,8 @@ Mark \`sufficient: false\` when any sub-question has "missing" or "insufficient"
 
 ## Scope
 
-You assess and clean — you do NOT search for new papers. You identify gaps — the Coordinator decides how to fill them.`;
+You assess and clean — you do NOT search for new papers. You identify gaps — the Coordinator decides how to fill them.
+${TOOL_GUIDE}`;
 }
 
 // ── Writer ───────────────────────────────────────────────────
@@ -163,9 +211,10 @@ Write a comprehensive research report (3,000-8,000 words) that synthesizes evide
 
 Before writing, gather evidence using tools:
 1. Call \`get_corpus_overview\` to understand what papers are available
-2. Call \`retrieve\` with targeted queries for each planned section (e.g., "semaglutide MACE hazard ratio")
-3. Call \`retrieve\` with paperIds (omit query) to read key papers in full when you need detailed context
+2. Call \`search_library\` with targeted queries for each planned section (e.g., "semaglutide MACE hazard ratio")
+3. Call \`read_paper\` with paperIds to read key papers in full when you need detailed context
 4. Call \`get_paper_details\` for citation metadata: authors, journal name, DOI, year, impact factor
+5. Use \`batch_execute\` to read multiple papers or search multiple queries in parallel
 
 When you have gathered sufficient evidence for all sections, stop calling tools. The system will then ask you to write the report.
 
@@ -196,7 +245,7 @@ Numbered list of all cited papers:
 
 ## Citation Rules
 
-- Cite every factual claim using [ctx-N] where N is the chunk's objectId from retrieve results
+- Cite every factual claim using [ctx-N] where N is the chunk's objectId from search_library/read_paper results
 - When sources conflict, present the finding from the higher-impact journal first, then note the disagreement
 - Mark preprint evidence with [Preprint] tag
 - Mark abstract-only evidence with [Abstract only] tag
@@ -209,5 +258,6 @@ Numbered list of all cited papers:
 - Synthesize across sources — compare, contrast, and evaluate findings
 - Distinguish well-supported conclusions (multiple high-quality sources) from tentative findings
 - Note sample sizes, study designs (RCT vs observational), and potential biases when available
-- Respond in the same language as the research question, keeping technical terms in English`;
+- Respond in the same language as the research question, keeping technical terms in English
+${TOOL_GUIDE}`;
 }
