@@ -63,6 +63,7 @@ export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 
 export const retrieveResultSchema = z.object({
   objectId: z.string(),
+  paperId: z.string(),
   chunkIndex: z.number(),
   content: z.string(),
   score: z.number(),

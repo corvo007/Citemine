@@ -1,4 +1,3 @@
-import zodToJsonSchema from "zod-to-json-schema";
 import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLMTools";
 import type { ToolContext } from "./AgentLoop";
@@ -40,10 +39,44 @@ import { getS2References, getS2Citations, getS2Recommendations } from "@/Provide
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
-// ── Helper: Zod → JSON Schema for tool parameters ──────────
+// ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
 function toParams(schema: z.ZodTypeAny): Record<string, unknown> {
-  return zodToJsonSchema(schema as never, { target: "openApi3" }) as Record<string, unknown>;
+  const jsonSchema = schema.toJSONSchema() as Record<string, unknown>;
+  return sanitizeForGemini(jsonSchema);
+}
+
+/** Strip JSON Schema keywords that Gemini's OpenAPI 3.0 subset doesn't support */
+function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown> {
+  const UNSUPPORTED = new Set([
+    "$schema",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "propertyNames",
+    "additionalProperties",
+  ]);
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (UNSUPPORTED.has(key)) {
+      // Convert exclusiveMinimum to minimum (close enough for tool calling)
+      if (key === "exclusiveMinimum" && typeof value === "number") {
+        result["minimum"] = value + 1;
+      }
+      continue;
+    }
+    if (value != null && typeof value === "object" && !Array.isArray(value)) {
+      result[key] = sanitizeForGemini(value as Record<string, unknown>);
+    } else if (Array.isArray(value)) {
+      result[key] = value.map((item) =>
+        item != null && typeof item === "object" && !Array.isArray(item)
+          ? sanitizeForGemini(item as Record<string, unknown>)
+          : item,
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
 // ── Tool Definitions ────────────────────────────────────────
@@ -79,7 +112,7 @@ const TOOL_FIND_SIMILAR: ToolSpec = {
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
   description:
-    "Semantic search within the research library. Returns evidence chunks ranked by relevance with full traceability: objectId (for citations), paper metadata, quality label, page number.",
+    "Semantic search within the research library. Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports).",
   parameters: toParams(searchLibraryParamsSchema),
 };
 
@@ -93,7 +126,7 @@ const TOOL_READ_PAPER: ToolSpec = {
 const TOOL_GET_PAPER_DETAILS: ToolSpec = {
   name: "get_paper_details",
   description:
-    "Get complete metadata for a paper: full abstract, authors, journal with IF/quartile, citation count. Zero cost (local DB query).",
+    "Get complete metadata for a paper by its paperId (NOT objectId). Returns full abstract, authors, journal with IF/quartile, citation count. Zero cost (local DB query). The paperId comes from search_library results, ingest_papers output, or get_corpus_overview.",
   parameters: toParams(getPaperDetailsParamsSchema),
 };
 
@@ -128,7 +161,7 @@ const TOOL_REPORT_STATUS: ToolSpec = {
 const TOOL_REPORT_EVALUATION: ToolSpec = {
   name: "report_evaluation",
   description:
-    "Report your evaluation: coverage per sub-question, gaps, conflicts, overall assessment. Do NOT suggest search queries — just describe what is missing.",
+    "Submit your structured evaluation. ALL fields are required: sufficient (boolean: is evidence adequate?), coverage (object mapping sub-question → 'adequate'|'insufficient'|'missing'), gaps (array of {subQuestion, reason}), conflicts (array of {claim, supportingEvidence, contradictingEvidence}), overallAssessment (string summary). Do NOT use 'assessment' — the field name is 'overallAssessment'.",
   parameters: toParams(evaluationResultSchema),
 };
 
@@ -152,8 +185,6 @@ export const COORDINATOR_TOOLS: ToolSpec[] = [
   TOOL_SEARCH_LIBRARY,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
-  TOOL_SEARCH_ONLINE,
-  TOOL_INGEST_PAPERS,
   TOOL_ADD_TO_LIBRARY,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
@@ -415,6 +446,7 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
 
   return rows.map((r, i) => ({
     objectId: r.objectId,
+    paperId: r.workId ?? "",
     chunkIndex: i,
     content: r.content,
     score: 1.0,
@@ -437,6 +469,7 @@ function toRetrieveResult(
 ): RetrieveResult {
   return {
     objectId: c.objectId,
+    paperId: c.workId,
     chunkIndex: index,
     content: c.content,
     score: c.rrfScore,
@@ -458,9 +491,13 @@ function toRetrieveResult(
 }
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {
-  const meta = getPaperMetadata(params.paperId, ctx.libraryId);
-  if (meta == null) throw new NotFoundError(`Paper not found: ${params.paperId}`);
-  return meta;
+  // Search DR library first, then all available libraries (search_library returns cross-library results)
+  const libraryIds = [ctx.libraryId, ...(ctx.allLibraryIds ?? []).filter((id) => id !== ctx.libraryId)];
+  for (const libId of libraryIds) {
+    const meta = getPaperMetadata(params.paperId, libId);
+    if (meta != null) return meta;
+  }
+  throw new NotFoundError(`Paper not found: ${params.paperId}`);
 }
 
 function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {

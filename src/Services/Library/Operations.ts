@@ -284,11 +284,24 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
         .toArray();
 
       if (srcVectors.length > 0) {
-        const newVectors = srcVectors.map((row, i) => ({
-          ...row,
-          id: `${newWorkId}-v${i}`,
+        // Build view ID remap: old LanceDB id (= old viewId) → new view ID in SQLite
+        const viewIdMap = new Map<string, string>();
+        for (const view of srcViews) {
+          viewIdMap.set(view.id, `${newWorkId}-view-${view.id.slice(-8)}`);
+        }
+
+        // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
+        const newVectors = srcVectors.map((row) => ({
+          id: viewIdMap.get(row.id as string) ?? `${newWorkId}-v-${(row.id as string).slice(-8)}`,
+          vector: Array.from(row.vector as Iterable<number>),
+          objectId: objectIdMap.get(row.objectId as string) ?? (row.objectId as string),
           workId: newWorkId,
           libraryId: targetLibraryId,
+          viewType: row.viewType,
+          objectType: row.objectType,
+          pageNum: row.pageNum,
+          caption: row.caption,
+          sourceMode: row.sourceMode,
         }));
         await table.add(newVectors);
       }

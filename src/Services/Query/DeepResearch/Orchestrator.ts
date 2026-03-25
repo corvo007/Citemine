@@ -246,10 +246,15 @@ async function redecompose(
   ].join("\n");
 
   const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
-  const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(stripMarkdownFences(raw))));
+  try {
+    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(stripMarkdownFences(raw))));
+    if (parsed.success) return parsed.data.subQuestions;
+  } catch (err) {
+    console.warn(`[Redecompose] JSON parse failed: ${(err as Error).message.slice(0, 100)}`);
+  }
 
-  if (parsed.success) return parsed.data.subQuestions;
-
+  // Fallback: create tasks from evaluation gaps directly
+  console.warn("[Redecompose] Using gap-based fallback tasks");
   return evaluation.gaps.map((g) =>
     researchTaskSchema.parse({ subQuestion: g.subQuestion, searchQueries: [g.subQuestion] }),
   );

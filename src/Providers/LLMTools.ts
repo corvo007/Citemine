@@ -23,14 +23,23 @@ export const toolCallSchema = z.object({
   id: z.string(),
   name: z.string(),
   arguments: z.string(),
+  /** Gemini thinking models: opaque signature that must be replayed in history */
+  thoughtSignature: z.string().optional(),
 });
 export type ToolCall = z.infer<typeof toolCallSchema>;
+
+export const tokenUsageSchema = z.object({
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+});
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
 
 export const llmToolResponseSchema = z.object({
   type: z.enum(["text", "tool_calls"]),
   text: z.string(),
   toolCalls: z.array(toolCallSchema),
   stopReason: z.string(),
+  usage: tokenUsageSchema.optional(),
 });
 export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
 
@@ -123,6 +132,9 @@ async function callOpenAI(
     text: choice.message.content ?? "",
     toolCalls,
     stopReason: choice.finish_reason ?? "stop",
+    usage: resp.usage
+      ? { inputTokens: resp.usage.prompt_tokens, outputTokens: resp.usage.completion_tokens }
+      : undefined,
   };
 }
 
@@ -204,6 +216,7 @@ async function callAnthropic(
     text,
     toolCalls,
     stopReason: resp.stop_reason ?? "end_turn",
+    usage: { inputTokens: resp.usage.input_tokens, outputTokens: resp.usage.output_tokens },
   };
 }
 
@@ -215,7 +228,7 @@ async function callGemini(
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<LlmToolResponse> {
-  const ai = new GoogleGenAI({ apiKey: config.apiKey });
+  const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
   const systemMsg = messages.find((m) => m.role === "system");
   const nonSystem = messages.filter((m) => m.role !== "system");
 
@@ -226,7 +239,11 @@ async function callGemini(
       if (m.content) parts.push({ text: m.content });
       if (m.toolCalls != null && m.toolCalls.length > 0) {
         for (const tc of m.toolCalls) {
-          parts.push({ functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> } });
+          const fcPart: Record<string, unknown> = {
+            functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> },
+          };
+          if (tc.thoughtSignature != null) fcPart["thoughtSignature"] = tc.thoughtSignature;
+          parts.push(fcPart);
         }
       }
       return { role: "model" as const, parts };
@@ -269,13 +286,19 @@ async function callGemini(
     .filter((p: Part) => p.functionCall != null)
     .map((p: Part) => {
       const fc = p.functionCall as { name: string; args: Record<string, unknown> };
-      return { id: randomUUID(), name: fc.name, arguments: JSON.stringify(fc.args) };
+      const raw = p as Record<string, unknown>;
+      const sig = typeof raw["thoughtSignature"] === "string" ? raw["thoughtSignature"] : undefined;
+      return { id: randomUUID(), name: fc.name, arguments: JSON.stringify(fc.args), thoughtSignature: sig };
     });
 
+  const usageMeta = resp.usageMetadata;
   return {
     type: toolCalls.length > 0 ? "tool_calls" : "text",
     text,
     toolCalls,
     stopReason: candidate?.finishReason ?? "STOP",
+    usage: usageMeta
+      ? { inputTokens: usageMeta.promptTokenCount ?? 0, outputTokens: usageMeta.candidatesTokenCount ?? 0 }
+      : undefined,
   };
 }

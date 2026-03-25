@@ -326,7 +326,11 @@ async function* streamGeminiHistory(
       if (m.content) parts.push({ text: m.content });
       if (m.toolCalls != null && m.toolCalls.length > 0) {
         for (const tc of m.toolCalls) {
-          parts.push({ functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> } });
+          const fcPart: Record<string, unknown> = {
+            functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> },
+          };
+          if (tc.thoughtSignature != null) fcPart["thoughtSignature"] = tc.thoughtSignature;
+          parts.push(fcPart);
         }
       }
       return { role: "model" as const, parts };
