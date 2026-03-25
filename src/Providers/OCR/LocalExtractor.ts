@@ -22,6 +22,7 @@ import {
 } from "@/Lib/OnnxSessionManager";
 import { detectLayout } from "./LayoutDetector";
 import { recognizeTable } from "./TableRecognizer";
+import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
 import type { BBox } from "@/Lib/ImagePreprocess";
@@ -174,5 +175,6 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     throw new Error(`PDF appears to be scanned (avg ${avgCharsPerPage.toFixed(0)} chars/page). Use OCR API instead.`);
   }
 
-  return allRegions;
+  // Post-process: remove watermarks, empty regions, duplicates; detect abstract
+  return postProcessRegions(allRegions, pageCount);
 }
