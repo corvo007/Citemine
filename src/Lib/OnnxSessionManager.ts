@@ -19,9 +19,19 @@ const SESSION_OPTIONS: ort.InferenceSession.SessionOptions = {
   intraOpNumThreads: 4,
 };
 
-/** TableFormer uses CPU-only — DML has operator compatibility issues with the decoder. */
-const TABLE_SESSION_OPTIONS: ort.InferenceSession.SessionOptions = {
+/** TableFormer encoder — CPU only (DML has operator issues with this specific model). */
+const TABLE_ENCODER_OPTIONS: ort.InferenceSession.SessionOptions = {
   executionProviders: ["cpu"],
+  graphOptimizationLevel: "all",
+  intraOpNumThreads: 4,
+};
+
+/**
+ * TableFormer decoder — DML-compatible (Split ops pre-folded into constants).
+ * Decoder is the bottleneck (autoregressive loop), so GPU acceleration here matters most.
+ */
+const TABLE_DECODER_OPTIONS: ort.InferenceSession.SessionOptions = {
+  executionProviders: ["dml", "cuda", "coreml", "cpu"],
   graphOptimizationLevel: "all",
   intraOpNumThreads: 4,
 };
@@ -104,7 +114,7 @@ export async function getTableEncoderSession(): Promise<ort.InferenceSession> {
   if (tableEncoderSession != null) return tableEncoderSession;
   const path = tableEncoderPath();
   if (!existsSync(path)) throw new Error(`TableFormer encoder ONNX not found: ${path}`);
-  tableEncoderSession = await ort.InferenceSession.create(path, TABLE_SESSION_OPTIONS);
+  tableEncoderSession = await ort.InferenceSession.create(path, TABLE_ENCODER_OPTIONS);
   console.log(`[OnnxSessionManager] TableFormer encoder loaded from ${path}`);
   return tableEncoderSession;
 }
@@ -113,7 +123,7 @@ export async function getTableDecoderFirstSession(): Promise<ort.InferenceSessio
   if (tableDecoderFirstSession != null) return tableDecoderFirstSession;
   const path = tableDecoderFirstPath();
   if (!existsSync(path)) throw new Error(`TableFormer decoder-first ONNX not found: ${path}`);
-  tableDecoderFirstSession = await ort.InferenceSession.create(path, TABLE_SESSION_OPTIONS);
+  tableDecoderFirstSession = await ort.InferenceSession.create(path, TABLE_DECODER_OPTIONS);
   console.log(`[OnnxSessionManager] TableFormer decoder-first loaded from ${path}`);
   return tableDecoderFirstSession;
 }
@@ -122,7 +132,7 @@ export async function getTableDecoderNextSession(): Promise<ort.InferenceSession
   if (tableDecoderNextSession != null) return tableDecoderNextSession;
   const path = tableDecoderNextPath();
   if (!existsSync(path)) throw new Error(`TableFormer decoder-next ONNX not found: ${path}`);
-  tableDecoderNextSession = await ort.InferenceSession.create(path, TABLE_SESSION_OPTIONS);
+  tableDecoderNextSession = await ort.InferenceSession.create(path, TABLE_DECODER_OPTIONS);
   console.log(`[OnnxSessionManager] TableFormer decoder-next loaded from ${path}`);
   return tableDecoderNextSession;
 }
