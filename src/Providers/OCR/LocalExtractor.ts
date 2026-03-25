@@ -22,6 +22,7 @@ import {
 } from "@/Lib/OnnxSessionManager";
 import { detectLayout } from "./LayoutDetector";
 import { recognizeTable } from "./TableRecognizer";
+import { tryHeuristicTable } from "./HeuristicTable";
 import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
@@ -215,35 +216,35 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       if (contentType == null) continue;
 
       if (contentType === "table" && enableTables) {
-        try {
-          const encSession = await getTableEncoderSession();
-          const decFirstSession = await getTableDecoderFirstSession();
-          const decNextSession = await getTableDecoderNextSession();
-          const markdown = await recognizeTable(
-            encSession,
-            decFirstSession,
-            decNextSession,
-            pageData.pngBuffer,
-            {
-              x1: det.box[0],
-              y1: det.box[1],
-              x2: det.box[2],
-              y2: det.box[3],
-            },
-            absPath,
-            pageNum,
-          );
-          allRegions.push({ type: "table", pageNum, content: markdown, caption: null, imagePath: null });
-          totalChars += markdown.length;
-        } catch {
-          const rawText = matchTextInBox(pageData.textLines, {
-            x1: det.box[0],
-            y1: det.box[1],
-            x2: det.box[2],
-            y2: det.box[3],
-          });
-          allRegions.push({ type: "table", pageNum, content: rawText, caption: null, imagePath: null });
-          totalChars += rawText.length;
+        const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
+
+        // Fast path: try heuristic extraction first (<1ms)
+        const heuristicResult = tryHeuristicTable(pageData.textLines, tableBox);
+        if (heuristicResult != null) {
+          allRegions.push({ type: "table", pageNum, content: heuristicResult, caption: null, imagePath: null });
+          totalChars += heuristicResult.length;
+        } else {
+          // Slow path: complex table → TableFormer (~1-3s)
+          try {
+            const encSession = await getTableEncoderSession();
+            const decFirstSession = await getTableDecoderFirstSession();
+            const decNextSession = await getTableDecoderNextSession();
+            const markdown = await recognizeTable(
+              encSession,
+              decFirstSession,
+              decNextSession,
+              pageData.pngBuffer,
+              tableBox,
+              absPath,
+              pageNum,
+            );
+            allRegions.push({ type: "table", pageNum, content: markdown, caption: null, imagePath: null });
+            totalChars += markdown.length;
+          } catch {
+            const rawText = matchTextInBox(pageData.textLines, tableBox);
+            allRegions.push({ type: "table", pageNum, content: rawText, caption: null, imagePath: null });
+            totalChars += rawText.length;
+          }
         }
       } else if (contentType === "image") {
         const imgPath = await extractImage(
