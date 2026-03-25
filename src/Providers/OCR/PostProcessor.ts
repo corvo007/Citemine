@@ -22,54 +22,76 @@ export function postProcessRegions(regions: ContentRegion[], pageCount: number):
 
 function removeEmptyRegions(regions: ContentRegion[]): ContentRegion[] {
   return regions.filter((r) => {
-    if (r.type === "image") return true; // images have no text content
+    if (r.type === "image") return true;
     return r.content.trim().length > 0;
   });
 }
 
 // ── 2. Watermark / repeated header-footer detection ─────────
 
+/** Common publisher watermark URL patterns. */
+const WATERMARK_URL_PATTERNS = [
+  /https?:\/\/onlinelibrary\.wiley\.com\//i,
+  /https?:\/\/doi\.org\//i,
+  /Downloaded from/i,
+  /Terms of Use/i,
+  /This article is protected by copyright/i,
+  /Authorized licensed use limited to/i,
+  /Published by.*(?:Elsevier|Wiley|Springer|IEEE|ACM|Nature|Oxford|Cambridge)/i,
+];
+
 /**
- * Detect and remove text that appears on >50% of pages.
- * These are typically watermarks, copyright notices, or running headers/footers.
+ * Detect and remove watermarks using two strategies:
+ * 1. Cross-page repetition: text appearing on >40% of pages
+ * 2. Publisher URL pattern matching: known watermark signatures
  */
 function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentRegion[] {
-  if (pageCount < 3) return regions; // too few pages to detect patterns
+  const watermarkLines = new Set<string>();
 
-  // Count how many distinct pages each text line appears on
-  const linePageSets = new Map<string, Set<number>>();
-  for (const r of regions) {
-    if (r.type !== "text") continue;
-    for (const line of r.content.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed.length < 5) continue; // skip very short lines
-      const existing = linePageSets.get(trimmed);
-      if (existing != null) {
-        existing.add(r.pageNum);
-      } else {
-        linePageSets.set(trimmed, new Set([r.pageNum]));
+  // Strategy 1: Cross-page repetition detection
+  if (pageCount >= 3) {
+    const linePageSets = new Map<string, Set<number>>();
+    for (const r of regions) {
+      if (r.type !== "text" && r.type !== "table") continue;
+      for (const line of r.content.split("\n")) {
+        const trimmed = line.trim();
+        if (trimmed.length < 5) continue;
+        const existing = linePageSets.get(trimmed);
+        if (existing != null) {
+          existing.add(r.pageNum);
+        } else {
+          linePageSets.set(trimmed, new Set([r.pageNum]));
+        }
+      }
+    }
+
+    const threshold = pageCount * 0.4; // 40% instead of 50% — catches more watermarks
+    for (const [text, pages] of linePageSets) {
+      if (pages.size > threshold) {
+        watermarkLines.add(text);
       }
     }
   }
 
-  // Lines appearing on >50% of pages are watermarks
-  const threshold = pageCount * 0.5;
-  const watermarks = new Set<string>();
-  for (const [text, pages] of linePageSets) {
-    if (pages.size > threshold) {
-      watermarks.add(text);
+  // Strategy 2: Publisher URL pattern matching (works even on few pages)
+  for (const r of regions) {
+    if (r.type !== "text" && r.type !== "table") continue;
+    for (const line of r.content.split("\n")) {
+      const trimmed = line.trim();
+      if (WATERMARK_URL_PATTERNS.some((p) => p.test(trimmed))) {
+        watermarkLines.add(trimmed);
+      }
     }
   }
 
-  if (watermarks.size === 0) return regions;
+  if (watermarkLines.size === 0) return regions;
 
-  // Remove watermark lines from all regions
   return regions
     .map((r) => {
       if (r.type !== "text" && r.type !== "table") return r;
       const cleanedLines = r.content
         .split("\n")
-        .filter((line) => !watermarks.has(line.trim()))
+        .filter((line) => !watermarkLines.has(line.trim()))
         .join("\n")
         .trim();
       return { ...r, content: cleanedLines };
@@ -77,16 +99,14 @@ function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentR
     .filter((r) => r.type === "image" || r.content.trim().length > 0);
 }
 
-// ── 3. Duplicate region removal (cross-class IoU) ───────────
+// ── 3. Duplicate region removal ─────────────────────────────
 
 /**
- * Remove duplicate regions where two detections of different classes
- * overlap significantly (IoU > 0.5). Keep the more specific one.
- *
- * Priority: Section-header > Title > Text > Formula > List-item
+ * Remove duplicate regions on the same page:
+ * - Content-based: if text A is a substring of text B (>70% overlap), keep B
+ * - Exact duplicates: same content on same page → keep first
  */
 function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
-  // Group by page
   const byPage = new Map<number, Array<{ region: ContentRegion; index: number }>>();
   for (let i = 0; i < regions.length; i++) {
     const r = regions[i]!;
@@ -101,29 +121,51 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
   const toRemove = new Set<number>();
 
   for (const pageRegions of byPage.values()) {
-    for (let i = 0; i < pageRegions.length; i++) {
-      if (toRemove.has(pageRegions[i]!.index)) continue;
-      for (let j = i + 1; j < pageRegions.length; j++) {
-        if (toRemove.has(pageRegions[j]!.index)) continue;
+    // Pass 1: Exact content duplicates on same page
+    const seenContent = new Map<string, number>(); // content → first index
+    for (const { region, index } of pageRegions) {
+      if (region.type !== "text") continue;
+      const key = region.content.trim();
+      if (key.length < 5) continue;
+      const existing = seenContent.get(key);
+      if (existing != null) {
+        // Keep the one with caption, or the first one
+        const existingRegion = regions[existing]!;
+        if (region.caption != null && existingRegion.caption == null) {
+          toRemove.add(existing);
+          seenContent.set(key, index);
+        } else {
+          toRemove.add(index);
+        }
+      } else {
+        seenContent.set(key, index);
+      }
+    }
 
-        const a = pageRegions[i]!.region;
-        const b = pageRegions[j]!.region;
+    // Pass 2: Substring containment (A ⊂ B, keep B)
+    const textRegions = pageRegions.filter(
+      (p) => p.region.type === "text" && !toRemove.has(p.index) && p.region.content.length > 10,
+    );
+    for (let i = 0; i < textRegions.length; i++) {
+      if (toRemove.has(textRegions[i]!.index)) continue;
+      for (let j = i + 1; j < textRegions.length; j++) {
+        if (toRemove.has(textRegions[j]!.index)) continue;
 
-        // Check content similarity (exact or near-exact match)
-        if (a.type === "text" && b.type === "text" && a.content.length > 10 && b.content.length > 10) {
-          const shorter = a.content.length < b.content.length ? a.content : b.content;
-          const longer = a.content.length >= b.content.length ? a.content : b.content;
-          if (longer.includes(shorter) && shorter.length > longer.length * 0.7) {
-            // Near-duplicate: keep the one with caption (Section-header/Title) or the longer one
-            if (a.caption != null && b.caption == null) {
-              toRemove.add(pageRegions[j]!.index);
-            } else if (b.caption != null && a.caption == null) {
-              toRemove.add(pageRegions[i]!.index);
-            } else {
-              // Keep longer
-              const removeIdx = a.content.length >= b.content.length ? pageRegions[j]!.index : pageRegions[i]!.index;
-              toRemove.add(removeIdx);
-            }
+        const a = textRegions[i]!;
+        const b = textRegions[j]!;
+        const shorter = a.region.content.length <= b.region.content.length ? a : b;
+        const longer = a.region.content.length > b.region.content.length ? a : b;
+
+        if (
+          longer.region.content.includes(shorter.region.content) &&
+          shorter.region.content.length > longer.region.content.length * 0.5
+        ) {
+          // shorter is contained in longer — remove shorter unless shorter has a caption and longer doesn't
+          if (shorter.region.caption != null && longer.region.caption == null) {
+            // Keep shorter (it's a titled section), remove longer
+            toRemove.add(longer.index);
+          } else {
+            toRemove.add(shorter.index);
           }
         }
       }
@@ -137,15 +179,20 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
 
 /**
  * Detect abstract section on page 0-1.
- * If a Section-header caption contains "abstract" (case-insensitive),
- * mark the following text regions as abstract.
+ * Multiple strategies:
+ * 1. Section-header caption containing "Abstract" / "摘要"
+ * 2. Text content starting with "Abstract" on page 0-1
  */
 function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
   let abstractFound = false;
   let abstractPageNum = -1;
 
   return regions.map((r) => {
-    // Look for "Abstract" section header on page 0-1
+    if (abstractFound && r.pageNum !== abstractPageNum) {
+      abstractFound = false; // only mark on the abstract page
+    }
+
+    // Strategy 1: Section-header caption
     if (!abstractFound && r.pageNum <= 1 && r.caption != null) {
       const captionLower = r.caption.toLowerCase();
       if (captionLower.includes("abstract") || captionLower.includes("摘要") || captionLower.includes("摘 要")) {
@@ -155,7 +202,17 @@ function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
       }
     }
 
-    // If previous region was abstract header, mark following text on same page as abstract body
+    // Strategy 2: Text content starting with "Abstract"
+    if (!abstractFound && r.pageNum <= 1 && r.type === "text" && r.content.length > 50) {
+      const start = r.content.trimStart().slice(0, 20).toLowerCase();
+      if (start.startsWith("abstract")) {
+        abstractFound = true;
+        abstractPageNum = r.pageNum;
+        return { ...r, caption: "Abstract" };
+      }
+    }
+
+    // Mark following text on abstract page as abstract body
     if (
       abstractFound &&
       r.pageNum === abstractPageNum &&
@@ -163,7 +220,7 @@ function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
       r.caption == null &&
       r.content.length > 50
     ) {
-      abstractFound = false; // only mark the first substantial text after abstract header
+      abstractFound = false;
       return { ...r, caption: "Abstract" };
     }
 

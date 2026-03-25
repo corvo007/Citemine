@@ -237,7 +237,7 @@ export function gridToMarkdown(grid: OtslCell[][]): string {
   }
 
   // Remove trailing empty columns (model sometimes generates extra ecel columns)
-  while (outColCount > 0) {
+  while (outputRows[0] != null && outputRows[0].length > 0) {
     const lastCol = outputRows.map((r) => r[r.length - 1] ?? "");
     if (lastCol.every((c) => c.trim() === "")) {
       for (const row of outputRows) row.pop();
@@ -245,21 +245,34 @@ export function gridToMarkdown(grid: OtslCell[][]): string {
       break;
     }
   }
-  if (outputRows.length === 0 || outputRows[0]!.length === 0) return "";
+
+  // Remove leading empty columns
+  while (outputRows[0] != null && outputRows[0].length > 0) {
+    const firstCol = outputRows.map((r) => r[0] ?? "");
+    if (firstCol.every((c) => c.trim() === "")) {
+      for (const row of outputRows) row.shift();
+    } else {
+      break;
+    }
+  }
+
+  // Remove fully empty rows
+  const filteredRows = outputRows.filter((row) => row.some((c) => c.trim() !== ""));
+  if (filteredRows.length === 0 || filteredRows[0]!.length === 0) return "";
 
   // Build Markdown
   const lines: string[] = [];
-  for (let i = 0; i < outputRows.length; i++) {
-    lines.push("| " + outputRows[i]!.join(" | ") + " |");
+  for (let i = 0; i < filteredRows.length; i++) {
+    lines.push("| " + filteredRows[i]!.join(" | ") + " |");
     // Add separator after header row(s)
     if (i === Math.max(0, headerRowCount - 1)) {
-      lines.push("| " + outputRows[i]!.map(() => "---").join(" | ") + " |");
+      lines.push("| " + filteredRows[i]!.map(() => "---").join(" | ") + " |");
     }
   }
 
   // If no header detected, add separator after first row
   if (headerRowCount === 0 && lines.length > 0) {
-    const sep = "| " + outputRows[0]!.map(() => "---").join(" | ") + " |";
+    const sep = "| " + filteredRows[0]!.map(() => "---").join(" | ") + " |";
     lines.splice(1, 0, sep);
   }
 
