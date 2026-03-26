@@ -1,6 +1,6 @@
 {
   "maxRounds": 2,
-  "maxStepsPerAgent": 15,
+  "maxStepsPerAgent": 10,
   "maxCoordinatorSteps": 20,
   "maxWriterSteps": 20,
   "maxEvaluatorSteps": 15,

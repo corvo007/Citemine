@@ -163,15 +163,7 @@ export async function executeQuery(
       ctx.progress.stage("online_search", "start", "Searching online databases");
       progress.step = "online_search";
       ctx.startTimer("online_search");
-      const onlineResult = await onlineSearch(
-        plan,
-        mergedFilters,
-        write,
-        libraryId,
-        signal,
-        settings.onlineSearch,
-        settings.llm.classifier,
-      );
+      const onlineResult = await onlineSearch(plan, mergedFilters, write, libraryId, signal, settings.onlineSearch);
       metadataFallbacks = onlineResult.metadataFallbacks;
       ctx.stopTimer("online_search");
       progress.timings = ctx.getTimings();
@@ -179,14 +171,13 @@ export async function executeQuery(
       // Re-retrieve from corpus (includes both previously ingested and newly added papers)
       ctx.progress.stage("retrieval", "progress", "Re-searching expanded library");
       ctx.startTimer("retrieval_expanded");
-      const expandedCandidates = await localRetrieval(
-        plan,
-        mergedFilters,
-        notifyDegradation,
-        libraryId,
-        settings.retrieval,
+      const expandedCandidates = await localRetrieval(plan, {
+        filters: mergedFilters,
+        onDegradation: notifyDegradation,
+        libraryIds: [libraryId],
+        retrievalConfig: settings.retrieval,
         signal,
-      );
+      });
       ctx.stopTimer("retrieval_expanded");
       progress.timings = ctx.getTimings();
       localCandidates = expandedCandidates;

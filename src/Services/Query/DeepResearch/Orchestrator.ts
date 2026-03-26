@@ -21,6 +21,7 @@ import {
 } from "@/Types/DeepResearch";
 import { InternalError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/SSE";
+import { createProgressReporter } from "@/Lib/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
@@ -47,6 +48,7 @@ export async function deepResearchExecute(
 
   const candidateCache = new CandidateCache();
   const userInteraction = new UserInteractionRegistry();
+  const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
   registerUserInteraction(queryId, userInteraction);
 
   try {
@@ -94,6 +96,7 @@ export async function deepResearchExecute(
               queryId,
               agentId: `agent-r${round + 1}-${i + 1}`,
               write,
+              progress,
               signal,
               candidateCache,
               userInteraction,
@@ -114,6 +117,7 @@ export async function deepResearchExecute(
           queryId,
           agentId: "evaluator",
           write,
+          progress,
           signal,
           candidateCache,
         },
@@ -126,7 +130,7 @@ export async function deepResearchExecute(
           question,
           evaluation,
           drLlm.writer,
-          { libraryId, queryId, agentId: "writer", write, signal, candidateCache },
+          { libraryId, queryId, agentId: "writer", write, progress, signal, candidateCache },
           write,
           drConfig,
           signal,
@@ -187,6 +191,7 @@ async function runCoordinator(
     queryId: "",
     agentId: "coordinator",
     write,
+    progress: createProgressReporter({ sseWriter: write, sseLevel: "paper" }),
     signal,
     allLibraryIds,
     candidateCache,

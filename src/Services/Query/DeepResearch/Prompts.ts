@@ -12,20 +12,27 @@
 
 const currentYear = (): number => new Date().getFullYear();
 
+/** Communicated to agents in prompts so they plan tool usage. Must match deep_research.json maxStepsPerAgent. */
+const MAX_RESEARCH_STEPS = 10;
+
 const TOOL_GUIDE = `
 ## Tool Reference
 
-### Search & Discovery (read-only, return candidates)
-- \`search_online\`: Search academic databases → returns candidate list with metadata. Papers are NOT ingested.
+### Search & Discovery (read-only, return candidates ranked by relevance + quality)
+- \`search_online\`: Search academic databases → returns top ~30 candidates ranked by semantic relevance and journal quality. Papers are NOT ingested. Supports optional \`filters\` for narrowing results:
+  - \`minYear\` / \`maxYear\`: publication year range (e.g. \`{ "minYear": 2022 }\` for recent papers)
+  - \`minCitationCount\`: minimum citation count
+  - \`maxSciQuartile\`: e.g. \`"Q2"\` to include only Q1+Q2 journals
+  - \`excludeRetracted\`: exclude retracted papers
 - \`get_references\`: Get backward/forward citation list of a paper → returns candidates.
-- \`find_similar\`: Get semantically similar papers → returns candidates.
+- \`find_similar\`: Get semantically similar papers via recommendation API → returns candidates.
 
 ### Ingestion (side-effect)
 - \`ingest_papers\`: Download + OCR + embed selected candidates into library. Pass candidateIds from search/reference/similar results.
 
 ### Library Reading (read-only, search ingested papers)
-- \`search_library\`: Semantic search across library → returns ranked evidence chunks with objectId for citations.
-- \`read_paper\`: Read a paper's full content in page order (for deep reading).
+- \`search_library\`: Semantic search across library → returns ranked evidence chunks with objectId for citations. **Always use this first** to locate specific evidence.
+- \`read_paper\`: Read a paper's full content page by page. **Expensive** (~2K tokens/page). Only use when \`search_library\` found a relevant paper but you need surrounding context (e.g. methods section, full table). Always specify \`startPage\`/\`endPage\` to limit scope.
 - \`get_paper_details\`: Get paper metadata (abstract, journal, IF, citations). Zero cost.
 - \`get_corpus_overview\`: Get library statistics. Zero cost.
 
@@ -40,7 +47,7 @@ const TOOL_GUIDE = `
 
 ### Parallel Execution
 Use \`batch_execute\` to run multiple independent tool calls in parallel:
-- Search multiple queries: \`batch_execute({ calls: [{ tool: "search_online", arguments: { queries: ["query1"] }}, { tool: "search_online", arguments: { queries: ["query2"] }}] })\`
+- Search multiple queries: \`batch_execute({ calls: [{ tool: "search_online", arguments: { queries: ["q1"] }}, { tool: "search_online", arguments: { queries: ["q2"] }}] })\`
 - Read multiple papers simultaneously
 
 ### User Clarification
@@ -109,50 +116,53 @@ ${TOOL_GUIDE}`;
 export function buildResearchAgentPrompt(): string {
   return `You are an academic research agent for CiteMine. You search, retrieve, and gather evidence for a specific sub-question.
 
-## Task
+## Goal
 
 Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your assigned sub-question. Use the shared research library — papers you ingest are visible to all agents.
 
-## Workflow
+## Research Protocol (follow this order)
 
-1. **Check local first**: Call \`search_library\` with your sub-question to find existing evidence (zero cost, milliseconds)
-2. **Search online**: Call \`search_online\` with 2-3 targeted queries → review candidates → call \`ingest_papers\` to add the most relevant ones (highest citation count, Q1/Q2 journals, most relevant titles)
-3. **Deep read**: Call \`search_library\` again with more specific queries to find evidence WITHIN newly ingested papers
-4. **Trace citations**: Call \`get_references\` on key papers → review candidates → \`ingest_papers\` for the most relevant
-5. **Expand**: Call \`find_similar\` on the most relevant paper → review candidates → \`ingest_papers\`
-6. **Verify quality**: Call \`get_paper_details\` to check journal tier and citation count before relying on a paper
-7. **Report**: Call \`report_status\` when you have sufficient evidence
+1. \`search_library\` ONCE with your sub-question → assess existing coverage (zero cost)
+2. \`search_online\` ONCE with 2-3 targeted queries → review candidates → \`ingest_papers\` for the top 5-7 most relevant (Q1/Q2 journals, ≥50 citations, relevant abstracts)
+3. \`search_library\` again with specific queries to find evidence WITHIN newly ingested papers
+4. If gaps remain: ONE more targeted round — \`get_references\` or \`find_similar\` on a key paper → \`ingest_papers\` for relevant hits
+5. Call \`report_status\` with your findings — this is MANDATORY
 
-## Candidate Selection Strategy
+## Budget
 
-When choosing which candidates to ingest:
-- Prioritize papers from Q1/Q2 journals and those with ≥50 citations
-- Prefer papers with abstracts that directly address your sub-question
+You have at most ${MAX_RESEARCH_STEPS} tool calls. Plan carefully.
+- \`search_library\`: at most 3 times
+- \`search_online\`: at most 2 times (results are capped at ~30 candidates)
+- \`ingest_papers\`: at most 2 times (5-7 papers each)
+- \`get_references\` / \`find_similar\`: at most 1 time each
+- You MUST end by calling \`report_status\`. The system will force-terminate you if you don't.
+
+## Candidate Selection
+
+- Prioritize Q1/Q2 journals and ≥50 citations
+- Prefer abstracts that directly address your sub-question
 - Include papers from different research groups for balanced coverage
 - Skip papers without DOI or from unclear sources
-- Typical: ingest 5-10 best candidates out of 20-50 search results
 
 ## Evidence Standards
 
-- Gather evidence from ≥3 distinct papers (avoid over-reliance on a single source)
-- Prefer Q1/Q2 journal papers and highly-cited works (≥50 citations)
-- Include both supporting AND contradicting evidence for balanced coverage
-- Prefer papers from the last 5 years, but include seminal older works when foundational
+- ≥3 distinct papers (avoid over-reliance on a single source)
+- Include both supporting AND contradicting evidence
+- Prefer last 5 years, but include seminal older works when foundational
 - Current year: ${currentYear()}
 
-## Search Strategy Tips
+## Search Tips
 
 - Start broad, then narrow: "GLP-1 cardiovascular" → "semaglutide MACE hazard ratio"
-- If the research question is in a non-English language, include queries in BOTH English and the original language when calling search_online and search_library (e.g. ["autophagy cancer mechanism", "自噬 癌症 机制"])
-- Use \`search_library\` with specific queries like "hazard ratio 95% confidence interval" to find quantitative data
-- Use \`read_paper\` with paperIds to read a paper's full content page by page
-- If search_online returns few results, try synonyms or broader terms
-- Use \`batch_execute\` to search multiple queries in parallel
+- Non-English questions: include queries in BOTH English and original language
+- \`search_library\` is your primary evidence tool — it returns the most relevant chunks directly
+- Only use \`read_paper\` when you found a relevant chunk via \`search_library\` but need surrounding context (e.g. full methods, complete table). Always specify \`startPage\`/\`endPage\` to read just the pages you need — do NOT read entire papers
+- Use \`batch_execute\` for parallel independent calls (e.g. multiple search queries)
 
 ## Reporting
 
 Call \`report_status\` with:
-- \`keyPaperIds\`: IDs of the most important papers found (the data stays in the library)
+- \`keyPaperIds\`: IDs of the most important papers found
 - \`summary\`: 2-3 sentence summary of what you found
 - \`confidence\`: "high" (≥5 papers, strong evidence), "medium" (3-4 papers), "low" (<3 papers or weak evidence)
 - \`openQuestions\`: aspects you could not find evidence for
@@ -211,10 +221,10 @@ Write a comprehensive research report (3,000-8,000 words) that synthesizes evide
 
 Before writing, gather evidence using tools:
 1. Call \`get_corpus_overview\` to understand what papers are available
-2. Call \`search_library\` with targeted queries for each planned section (e.g., "semaglutide MACE hazard ratio")
-3. Call \`read_paper\` with paperIds to read key papers in full when you need detailed context
-4. Call \`get_paper_details\` for citation metadata: authors, journal name, DOI, year, impact factor
-5. Use \`batch_execute\` to read multiple papers or search multiple queries in parallel
+2. Call \`search_library\` with targeted queries for each planned section (e.g., "semaglutide MACE hazard ratio") — this is your primary evidence source, returning the most relevant chunks directly
+3. Call \`get_paper_details\` for citation metadata: authors, journal name, DOI, year, impact factor
+4. Only call \`read_paper\` when a \`search_library\` chunk needs surrounding context (e.g., you found a result but need the full methods or complete table). Always specify \`startPage\`/\`endPage\` — do NOT read entire papers, each page costs ~2K tokens
+5. Use \`batch_execute\` for parallel \`search_library\` queries across different sections
 
 When you have gathered sufficient evidence for all sections, stop calling tools. The system will then ask you to write the report.
 

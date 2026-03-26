@@ -54,7 +54,7 @@ function formatTask(task: ResearchTask): string {
     `**Sub-question:** ${task.subQuestion}`,
     `**Initial search queries:** ${task.searchQueries.join(", ")}`,
     task.preferredDatabases ? `**Preferred databases:** ${task.preferredDatabases.join(", ")}` : "",
-    `\nStart by using retrieve to check local corpus, then search_papers for online sources. When done, call report_status.`,
+    `\nFollow the Research Protocol: search_library → search_online → ingest_papers → search_library → report_status.`,
   ]
     .filter(Boolean)
     .join("\n");

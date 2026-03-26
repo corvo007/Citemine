@@ -13,45 +13,63 @@ import type { RetrievalConfig } from "@/Types/Settings";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
-/** Dual-path local retrieval: FTS5 + LanceDB ANN → RRF fusion */
-export async function localRetrieval(
-  plan: QueryPlan,
-  filters?: QueryFilters,
-  onDegradation?: (msg: string) => void,
-  libraryId?: string,
-  retrievalConfig?: RetrievalConfig,
-  signal?: AbortSignal,
-): Promise<CandidateEvidence[]> {
-  const retrieval = retrievalConfig ?? getSettings().retrieval;
-  const limit = retrieval.maxCandidates;
-  const resolvedLibId = libraryId ?? getCurrentLibraryId();
+export interface LocalRetrievalOptions {
+  filters?: QueryFilters;
+  onDegradation?: (msg: string) => void;
+  /** Search across multiple libraries (default: current library) */
+  libraryIds?: string[];
+  retrievalConfig?: RetrievalConfig;
+  signal?: AbortSignal;
+  /** Filter results to specific paper IDs */
+  paperIds?: string[];
+  /** Max results to return */
+  topK?: number;
+}
 
-  // Parallel FTS + ANN. ANN failure degrades to FTS-only (not fatal).
+/** Dual-path local retrieval: FTS5 + LanceDB ANN → RRF fusion */
+export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
+  const { filters, onDegradation, signal, paperIds, topK } = opts;
+  const retrieval = opts.retrievalConfig ?? getSettings().retrieval;
+  const limit = topK ?? retrieval.maxCandidates;
+  const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
+
+  // Queries from plan
   const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
   const annQueries = [plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])];
-  const [ftsResults, annResults] = await Promise.allSettled([
-    Promise.resolve(ftsSearch(ftsQueries, limit, resolvedLibId)),
-    annSearch(annQueries, limit, resolvedLibId, signal),
-  ]);
 
-  const ftsList = ftsResults.status === "fulfilled" ? ftsResults.value : [];
-  const annList =
-    annResults.status === "fulfilled"
-      ? annResults.value
-      : (() => {
-          console.warn(`[Retrieval] ANN search failed, degrading to FTS-only: ${annResults.reason}`);
-          onDegradation?.(`ANN search failed, using FTS-only results`);
-          return [];
-        })();
-
-  const fused = rrfFuse([ftsList, annList], retrieval.rrfK, [retrieval.ftsWeight, retrieval.annWeight]);
-  await fillContent(fused);
-  const withContent = fused.filter((c) => c.content.length > 0);
-
-  if (filters !== undefined) {
-    return applyFiltersWithRelaxation(withContent, filters, onDegradation);
+  // Search across all requested libraries
+  const allFts: CandidateEvidence[][] = [];
+  const allAnn: CandidateEvidence[][] = [];
+  for (const libId of libraryIds) {
+    const [ftsResult, annResult] = await Promise.allSettled([
+      Promise.resolve(ftsSearch(ftsQueries, limit, libId)),
+      annSearch(annQueries, limit, libId, signal),
+    ]);
+    allFts.push(ftsResult.status === "fulfilled" ? ftsResult.value : []);
+    if (annResult.status === "fulfilled") {
+      allAnn.push(annResult.value);
+    } else {
+      console.warn(`[Retrieval] ANN search failed for ${libId}, degrading to FTS-only: ${annResult.reason}`);
+      onDegradation?.(`ANN search failed for ${libId}, using FTS-only results`);
+    }
   }
-  return withContent;
+
+  const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, undefined);
+  await fillContent(fused);
+  let results = fused.filter((c) => c.content.length > 0);
+
+  // Paper ID filtering
+  if (paperIds != null && paperIds.length > 0) {
+    const idSet = new Set(paperIds);
+    results = results.filter((c) => idSet.has(c.workId));
+  }
+
+  // Metadata filters
+  if (filters != null) {
+    results = applyFiltersWithRelaxation(results, filters, onDegradation);
+  }
+
+  return results.slice(0, limit);
 }
 
 // --- Exported building blocks for overlapped pipeline ---

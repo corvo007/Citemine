@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { queryFiltersSchema } from "@/Types/Query";
 
 // ── Deep Research Config (loaded from presets/deep_research.json) ────
 
@@ -35,6 +36,8 @@ export const searchOnlineParamsSchema = z.object({
   queries: z.array(z.string()).min(1).max(10),
   databases: z.array(z.string()).optional(),
   maxResultsPerQuery: z.number().int().positive().optional(),
+  /** Optional filters: minYear, maxYear, minCitationCount, maxSciQuartile, etc. */
+  filters: queryFiltersSchema.optional(),
 });
 export type SearchOnlineParams = z.infer<typeof searchOnlineParamsSchema>;
 

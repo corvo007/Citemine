@@ -32,8 +32,7 @@ import {
   cacheReferences,
 } from "@/Services/Library/PaperRepository";
 import { copyPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
-import { ftsSearch, annSearch, fillContent } from "@/Services/Query/LocalRetrieval";
-import { rrfFuse } from "@/Lib/RRF";
+import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
@@ -84,7 +83,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers with metadata (title, abstract, citations, journal quality). Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones.",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Use optional filters to narrow results (e.g. minYear: 2022 for recent papers only).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -299,16 +298,29 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
 
 // ── Tool Implementations ────────────────────────────────────
 
+/** Max candidates returned to agent per search_online call */
+const DR_MAX_SEARCH_RESULTS = 30;
+
 async function executeSearchOnline(
   params: z.infer<typeof searchOnlineParamsSchema>,
   ctx: ToolContext,
 ): Promise<SearchCandidate[]> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
-  const papers = await searchOnly(
-    params.queries,
-    (detail) => ctx.write("dr_agent_tool", { agentId: ctx.agentId, tool: "search_online", detail }),
-    ctx.signal,
-  );
+  const plan: import("@/Types/Query").QueryPlan = {
+    originalQuestion: params.queries[0] ?? "",
+    cleanedQuestion: params.queries[0] ?? "",
+    rewrites: params.queries,
+    keyphrases: params.queries,
+    keywords: [],
+    queryIntent: "survey",
+  };
+  const papers = await searchOnly(plan, {
+    progress: ctx.progress,
+    signal: ctx.signal,
+    maxResults: DR_MAX_SEARCH_RESULTS,
+    filters: params.filters,
+    s2Recommendations: true,
+  });
   return ctx.candidateCache.addCandidates(papers);
 }
 
@@ -413,32 +425,29 @@ async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
-  const libraryIds = ctx.allLibraryIds ?? [ctx.libraryId];
-  const settings = getSettings();
+  const plan: import("@/Types/Query").QueryPlan = {
+    originalQuestion: params.query,
+    cleanedQuestion: params.query,
+    rewrites: [params.query],
+    keyphrases: [params.query],
+    keywords: [],
+    queryIntent: "factual",
+  };
+  const candidates = await localRetrieval(plan, {
+    libraryIds: ctx.allLibraryIds ?? [ctx.libraryId],
+    signal: ctx.signal,
+    paperIds: params.paperIds,
+    topK: params.topK,
+  });
 
-  const allResults: import("@/Types/Query").CandidateEvidence[][] = [];
-  for (const libId of libraryIds) {
-    const ann = await annSearch([params.query], params.topK, libId, ctx.signal);
-    const fts = ftsSearch([params.query], params.topK, libId);
-    allResults.push(ann, fts);
-  }
-  const fused = rrfFuse(allResults, settings.retrieval.rrfK);
-  await fillContent(fused);
-  let filtered = fused.filter((c) => c.content.length > 0);
-
-  if (params.paperIds != null && params.paperIds.length > 0) {
-    const idSet = new Set(params.paperIds);
-    filtered = filtered.filter((c) => idSet.has(c.workId));
-  }
-
-  const workIds = [...new Set(filtered.map((c) => c.workId))];
+  const workIds = [...new Set(candidates.map((c) => c.workId))];
   const metaMap = new Map<string, PaperMetadata>();
   for (const wid of workIds) {
     const meta = getPaperMetadata(wid, ctx.libraryId);
     if (meta != null) metaMap.set(wid, meta);
   }
 
-  return filtered.slice(0, params.topK).map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
+  return candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
 }
 
 function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: ToolContext): RetrieveResult[] {
