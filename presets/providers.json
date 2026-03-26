@@ -1,57 +1,58 @@
 {
-  "llmConnections": {
-    "openai_proxy": {
-      "provider": "openai",
-      "baseUrl": "https://api3.wlai.vip/v1",
-      "apiKey": ""
+  "llmProviders": [
+    {
+      "id": "prov_openai_proxy",
+      "name": "OpenAI Proxy",
+      "type": "openai",
+      "apiHost": "https://api3.wlai.vip/v1",
+      "apiKey": "",
+      "enabled": true,
+      "models": [
+        {
+          "id": "gemini_flash_lite",
+          "name": "Gemini Flash Lite",
+          "model": "gemini-3.1-flash-lite-preview",
+          "maxTokens": 8192,
+          "temperature": 0.3
+        }
+      ]
     },
-    "gemini_proxy": {
-      "provider": "gemini",
-      "baseUrl": "https://api3.wlai.vip",
-      "apiKey": ""
-    },
-    "vllm_embed": {
-      "provider": "vllm",
-      "baseUrl": "http://localhost:8080/v1",
-      "apiKey": ""
-    },
-    "vllm_rerank": {
-      "provider": "vllm",
-      "baseUrl": "http://localhost:8081/v1",
-      "apiKey": ""
+    {
+      "id": "prov_gemini",
+      "name": "Gemini Direct",
+      "type": "gemini",
+      "apiHost": "https://api3.wlai.vip",
+      "apiKey": "",
+      "enabled": true,
+      "models": [
+        {
+          "id": "gemini_pro",
+          "name": "Gemini Pro",
+          "model": "gemini-3.1-pro-preview",
+          "maxTokens": 32768,
+          "temperature": 0.3
+        }
+      ]
     }
+  ],
+  "embedding": {
+    "provider": "vllm",
+    "baseUrl": "http://localhost:8080/v1",
+    "apiKey": "",
+    "model": "Qwen/Qwen3-VL-Embedding-2B",
+    "dimensions": 1024,
+    "maxInputChars": 4000,
+    "timeoutMs": 30000,
+    "concurrency": 16
   },
-  "llmModels": {
-    "gemini_flash_lite": {
-      "connectionId": "openai_proxy",
-      "model": "gemini-3.1-flash-lite-preview",
-      "maxTokens": 8192,
-      "temperature": 0.3
-    },
-    "gemini_pro": {
-      "connectionId": "gemini_proxy",
-      "model": "gemini-3.1-pro-preview",
-      "maxTokens": 32768,
-      "temperature": 0.3
-    }
-  },
-  "embeddingModels": {
-    "qwen3_vl_embed": {
-      "connectionId": "vllm_embed",
-      "model": "Qwen/Qwen3-VL-Embedding-2B",
-      "dimensions": 1024,
-      "maxInputChars": 4000,
-      "timeoutMs": 30000,
-      "concurrency": 16
-    }
-  },
-  "rerankerModels": {
-    "qwen3_reranker": {
-      "connectionId": "vllm_rerank",
-      "model": "Qwen/Qwen3-Reranker-0.6B",
-      "maxInputChars": 4000,
-      "timeoutMs": 30000
-    }
+  "reranker": {
+    "provider": "vllm",
+    "baseUrl": "http://localhost:8081/v1",
+    "apiKey": "",
+    "model": "Qwen/Qwen3-Reranker-0.6B",
+    "topN": 10,
+    "maxInputChars": 4000,
+    "timeoutMs": 30000
   },
   "ocr": {
     "providers": [
@@ -61,27 +62,27 @@
       { "provider": "glm_ocr", "enabled": true, "apiKey": "", "timeoutMs": 60000 }
     ]
   },
-  "search": {
-    "semantic_scholar": { "enabled": true, "apiKey": "", "timeoutMs": 15000 },
-    "semantic_scholar_browser": { "enabled": true, "timeoutMs": 15000 },
-    "crossref": { "enabled": true, "timeoutMs": 15000 },
-    "openalex": { "enabled": true, "timeoutMs": 15000 },
-    "arxiv": { "enabled": true, "timeoutMs": 15000 },
-    "arxiv_browser": { "enabled": true, "timeoutMs": 15000 },
-    "pubmed": { "enabled": true, "timeoutMs": 15000 },
-    "biorxiv": { "enabled": true, "timeoutMs": 15000 },
-    "google_scholar": { "enabled": false, "timeoutMs": 30000 },
-    "core": { "enabled": true, "apiKey": "", "timeoutMs": 15000 }
-  },
-  "download": {
-    "fetch": { "enabled": true, "timeoutMs": 30000 },
-    "browser": { "enabled": true, "timeoutMs": 60000 }
-  },
-  "pdfSources": {
-    "scihub": { "enabled": true, "mirror": "https://sci-hub.st", "timeoutMs": 10000 },
-    "unpaywall": { "enabled": true, "email": "user@example.com", "timeoutMs": 10000 },
-    "wiley_tdm": { "enabled": true, "token": "", "timeoutMs": 30000 }
-  },
+  "search": [
+    { "provider": "semantic_scholar", "enabled": true, "apiKey": "", "timeoutMs": 15000 },
+    { "provider": "semantic_scholar_browser", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "crossref", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "openalex", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "arxiv", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "arxiv_browser", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "pubmed", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "biorxiv", "enabled": true, "timeoutMs": 15000 },
+    { "provider": "google_scholar", "enabled": false, "timeoutMs": 30000 },
+    { "provider": "core", "enabled": true, "apiKey": "", "timeoutMs": 15000 }
+  ],
+  "download": [
+    { "provider": "fetch", "enabled": true, "timeoutMs": 30000 },
+    { "provider": "browser", "enabled": true, "timeoutMs": 60000 }
+  ],
+  "pdfSources": [
+    { "provider": "scihub", "enabled": true, "mirror": "https://sci-hub.st", "timeoutMs": 10000 },
+    { "provider": "unpaywall", "enabled": true, "email": "user@example.com", "timeoutMs": 10000 },
+    { "provider": "wiley_tdm", "enabled": true, "token": "", "timeoutMs": 30000 }
+  ],
   "fullText": [
     { "provider": "elsevier_api", "enabled": true, "apiKey": "", "insttoken": "", "timeoutMs": 30000 },
     { "provider": "springer_api", "enabled": true, "apiKey": "", "timeoutMs": 30000 },

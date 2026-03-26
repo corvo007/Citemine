@@ -6,16 +6,14 @@ import {
   defaultsFileSchema,
   providersFileSchema,
   resolveAllRoles,
-  resolveModel,
-  resolveEmbeddingModel,
-  resolveRerankerModel,
+  type LlmProviderConfig,
 } from "@/Types/Settings";
 
 /**
- * Three-layer config + LLM provider/model registry:
+ * Three-layer config:
  *
  *   defaults.json   — global settings (retrieval weights, journal quality, OCR mode)
- *   providers.json  — service connections, LLM connections + models, embedding, reranker, OCR, search
+ *   providers.json  — LLM providers (connection + models), embedding, reranker, OCR, search
  *   <preset>.json   — quality tier tuning + per-role model assignment
  *
  * Init: defaults + providers + .env + preset → resolve → RuntimeSettings → DB
@@ -33,52 +31,21 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   injectDefaultsEnvSecrets(defaults);
   warnMissingCredentials(providers);
 
-  const llm = resolveAllRoles(preset.llm, providers.llmConnections, providers.llmModels);
-  const embedding = resolveEmbeddingModel(
-    preset.embedding.modelId,
-    providers.llmConnections,
-    providers.embeddingModels,
-  );
-  const reranker = resolveRerankerModel(
-    preset.reranker.modelId,
-    preset.reranker.topN,
-    providers.llmConnections,
-    providers.rerankerModels,
-  );
-
-  const searchProviders = preset.onlineSearch.searchProviders.map((name) => ({
-    provider: name,
-    enabled: true,
-    ...(providers.search[name] ?? {}),
-  }));
-  const pdfSourceProviders = preset.onlineSearch.pdfSourceProviders.map((name) => ({
-    provider: name,
-    enabled: true,
-    ...(providers.pdfSources[name] ?? {}),
-  }));
-  const downloadOverrides = preset.onlineSearch.downloadTimeoutOverrides;
-  const downloadProviders = Object.entries(providers.download).map(([name, cfg]) => ({
-    provider: name,
-    enabled: true,
-    timeoutMs: downloadOverrides[name] ?? cfg.timeoutMs,
-  }));
+  const llm = resolveAllRoles(preset.llm, providers.llmProviders);
 
   return runtimeSettingsSchema.parse({
-    llmConnections: providers.llmConnections,
-    llmModels: providers.llmModels,
-    embeddingModels: providers.embeddingModels,
-    rerankerModels: providers.rerankerModels,
+    llmProviders: providers.llmProviders,
     llm,
-    embedding,
-    reranker,
+    embedding: providers.embedding,
+    reranker: providers.reranker,
     ocr: { providers: providers.ocr.providers, ocrMode: defaults.ocr.ocrMode },
     retrieval: { ...defaults.retrieval, maxCandidates: preset.retrieval.maxCandidates },
     journalQuality: defaults.journalQuality,
     onlineSearch: {
       ...preset.onlineSearch,
-      searchProviders,
-      pdfSourceProviders,
-      downloadProviders,
+      searchProviders: providers.search,
+      pdfSourceProviders: providers.pdfSources,
+      downloadProviders: providers.download,
       fullTextProviders: providers.fullText ?? [],
       ...(defaults.fullText != null ? { fullText: defaults.fullText } : {}),
     },
@@ -88,50 +55,19 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
 // ─── Runtime: apply preset over current DB settings ───
 
 export function applyPresetToSettings(preset: PresetData, current: RuntimeSettings): RuntimeSettings {
-  const llm = resolveAllRoles(preset.llm, current.llmConnections, current.llmModels);
-  const embedding = resolveEmbeddingModel(preset.embedding.modelId, current.llmConnections, current.embeddingModels);
-  const reranker = resolveRerankerModel(
-    preset.reranker.modelId,
-    preset.reranker.topN,
-    current.llmConnections,
-    current.rerankerModels,
-  );
-
-  const dbSearch = new Map(current.onlineSearch.searchProviders.map((p) => [p.provider, p] as const));
-  const searchProviders = preset.onlineSearch.searchProviders.map(
-    (name) =>
-      dbSearch.get(name as (typeof current.onlineSearch.searchProviders)[number]["provider"]) ?? {
-        provider: name,
-        enabled: true,
-      },
-  );
-
-  const dbPdf = new Map(current.onlineSearch.pdfSourceProviders.map((p) => [p.provider, p] as const));
-  const pdfSourceProviders = preset.onlineSearch.pdfSourceProviders.map(
-    (name) =>
-      dbPdf.get(name as (typeof current.onlineSearch.pdfSourceProviders)[number]["provider"]) ?? {
-        provider: name,
-        enabled: true,
-      },
-  );
-
-  const downloadOverrides = preset.onlineSearch.downloadTimeoutOverrides;
-  const downloadProviders = current.onlineSearch.downloadProviders.map((p) => ({
-    ...p,
-    timeoutMs: downloadOverrides[p.provider] ?? p.timeoutMs,
-  }));
+  const llm = resolveAllRoles(preset.llm, current.llmProviders);
 
   return runtimeSettingsSchema.parse({
     ...current,
     llm,
-    embedding,
-    reranker,
     retrieval: { ...current.retrieval, maxCandidates: preset.retrieval.maxCandidates },
     onlineSearch: {
+      ...current.onlineSearch,
       ...preset.onlineSearch,
-      searchProviders,
-      pdfSourceProviders,
-      downloadProviders,
+      // Keep provider arrays from current (preset doesn't override provider lists)
+      searchProviders: current.onlineSearch.searchProviders,
+      pdfSourceProviders: current.onlineSearch.pdfSourceProviders,
+      downloadProviders: current.onlineSearch.downloadProviders,
       fullTextProviders: current.onlineSearch.fullTextProviders,
       fullText: current.onlineSearch.fullText,
     },
@@ -140,22 +76,29 @@ export function applyPresetToSettings(preset: PresetData, current: RuntimeSettin
 
 // ─── Re-resolve LLM roles after provider config update ───
 
-export function reResolveLlmRoles(
-  current: RuntimeSettings,
-  newConnections: RuntimeSettings["llmConnections"],
-  newModels: RuntimeSettings["llmModels"],
-): LlmRoles {
+export function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmProviderConfig[]): LlmRoles {
+  // Try to find each current role's model in the new provider list by matching provider+model name
   const reResolveOne = (curRole: LlmProvider): LlmProvider => {
-    const entry = Object.entries(newModels).find(([_, m]) => {
-      const conn = newConnections[m.connectionId];
-      return conn != null && conn.provider === curRole.provider && m.model === curRole.model;
-    });
-    return entry != null ? resolveModel(entry[0], newConnections, newModels) : curRole;
+    for (const prov of newProviders) {
+      if (prov.type !== curRole.provider) continue;
+      const model = prov.models.find((m) => m.model === curRole.model);
+      if (model != null) {
+        return {
+          provider: prov.type,
+          baseUrl: prov.apiHost,
+          apiKey: prov.apiKey,
+          model: model.model,
+          baseModel: model.baseModel,
+          maxTokens: model.maxTokens,
+          temperature: model.temperature,
+        };
+      }
+    }
+    return curRole; // keep current if no match found
   };
 
   return {
     planner: reResolveOne(current.llm.planner),
-    classifier: reResolveOne(current.llm.classifier),
     answer: reResolveOne(current.llm.answer),
     deepResearch: {
       coordinator: reResolveOne(current.llm.deepResearch.coordinator),
@@ -179,26 +122,28 @@ function injectDefaultsEnvSecrets(defaults: DefaultsFile): void {
 }
 
 function injectEnvSecrets(prov: ProvidersFile): void {
-  for (const conn of Object.values(prov.llmConnections)) {
-    if ((conn.apiKey == null || conn.apiKey.length === 0) && process.env["LLM_API_KEY"] != null)
-      conn.apiKey = process.env["LLM_API_KEY"];
+  // LLM provider API keys
+  for (const p of prov.llmProviders) {
+    if ((p.apiKey == null || p.apiKey.length === 0) && process.env["LLM_API_KEY"] != null)
+      p.apiKey = process.env["LLM_API_KEY"];
   }
 
-  const s2 = prov.search["semantic_scholar"];
-  if (s2 != null && (typeof s2["apiKey"] !== "string" || s2["apiKey"].length === 0))
-    s2["apiKey"] = process.env["S2_API_KEY"] ?? "";
+  // Search provider API keys
+  for (const s of prov.search) {
+    if (s.provider === "semantic_scholar" && "apiKey" in s && (s.apiKey == null || s.apiKey.length === 0))
+      s.apiKey = process.env["S2_API_KEY"] ?? "";
+    if (s.provider === "core" && "apiKey" in s && (s.apiKey == null || s.apiKey.length === 0))
+      s.apiKey = process.env["CORE_API_KEY"] ?? "";
+  }
 
-  const core = prov.search["core"];
-  if (core != null && (typeof core["apiKey"] !== "string" || core["apiKey"].length === 0))
-    core["apiKey"] = process.env["CORE_API_KEY"] ?? "";
+  // PDF source provider credentials
+  for (const p of prov.pdfSources) {
+    if (p.provider === "unpaywall" && process.env["UNPAYWALL_EMAIL"] != null) p.email = process.env["UNPAYWALL_EMAIL"];
+    if (p.provider === "wiley_tdm" && (p.token == null || p.token.length === 0))
+      p.token = process.env["WILEY_TDM_TOKEN"] ?? "";
+  }
 
-  const uw = prov.pdfSources["unpaywall"];
-  if (uw != null && process.env["UNPAYWALL_EMAIL"] != null) uw["email"] = process.env["UNPAYWALL_EMAIL"];
-
-  const wiley = prov.pdfSources["wiley_tdm"];
-  if (wiley != null && (typeof wiley["token"] !== "string" || wiley["token"].length === 0))
-    wiley["token"] = process.env["WILEY_TDM_TOKEN"] ?? "";
-
+  // Full-text provider API keys
   for (const ft of prov.fullText ?? []) {
     if (ft.provider === "elsevier_api" && (ft.apiKey == null || ft.apiKey.length === 0))
       ft.apiKey = process.env["ELSEVIER_API_KEY"] ?? "";
@@ -206,6 +151,7 @@ function injectEnvSecrets(prov: ProvidersFile): void {
       ft.apiKey = process.env["SPRINGER_API_KEY"] ?? "";
   }
 
+  // OCR provider credentials
   for (const p of prov.ocr.providers) {
     if (p.provider === "paddleocr" && (p.token == null || p.token.length === 0))
       p.token = process.env["OCR_TOKEN"] ?? "";
@@ -229,13 +175,11 @@ function warnMissingCredentials(prov: ProvidersFile): void {
     }
   }
 
-  const uw = prov.pdfSources["unpaywall"];
-  if (
-    uw != null &&
-    (typeof uw["email"] !== "string" || uw["email"].length === 0 || uw["email"] === "user@example.com")
-  ) {
-    uw["enabled"] = false;
-    console.warn("[Config] Unpaywall disabled — missing UNPAYWALL_EMAIL");
+  for (const p of prov.pdfSources) {
+    if (p.provider === "unpaywall" && (p.email.length === 0 || p.email === "user@example.com")) {
+      p.enabled = false;
+      console.warn("[Config] Unpaywall disabled — missing UNPAYWALL_EMAIL");
+    }
   }
 
   for (const p of prov.ocr.providers) {

@@ -5,12 +5,17 @@ import {
   presetDataSchema,
   type RuntimeSettings,
   type PresetData,
-  type ProviderBody,
+  type LlmProviderConfig,
+  type EmbeddingConfig,
+  type RerankerConfig,
+  type SearchBody,
+  type RetrievalBody,
+  type OcrConfig,
 } from "@/Types/Settings";
-import { extractProviders } from "@/Lib/ProviderConfig";
 import { reResolveLlmRoles, applyPresetToSettings } from "@/Lib/PresetLoader";
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
+import { randomUUID } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
 
 // ─── Core CRUD ───
@@ -21,7 +26,7 @@ export function getSettings(): RuntimeSettings {
   return runtimeSettingsSchema.parse(JSON.parse(row.payload));
 }
 
-export function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
+function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
   return {
@@ -30,7 +35,7 @@ export function getSettingsWithVersion(): { settings: RuntimeSettings; version: 
   };
 }
 
-export function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): RuntimeSettings {
+function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): RuntimeSettings {
   const current = getSettingsWithVersion();
   const embeddingChanged =
     current.settings.embedding.baseUrl !== validated.embedding.baseUrl ||
@@ -66,78 +71,79 @@ export function replaceSettings(validated: RuntimeSettings, expectedVersion?: nu
   return validated;
 }
 
-// ─── Provider operations ───
+// ─── Per-page save functions ───
 
-export function getProviders(): ProviderBody {
-  return extractProviders(getSettings());
+/** Generate IDs for new providers/models that don't have one */
+function ensureIds(providers: LlmProviderConfig[]): LlmProviderConfig[] {
+  return providers.map((p) => ({
+    ...p,
+    id: p.id || `prov_${randomUUID().slice(0, 8)}`,
+    models: p.models.map((m) => ({
+      ...m,
+      id: m.id || `model_${randomUUID().slice(0, 8)}`,
+    })),
+  }));
 }
 
-export function saveProviders(body: ProviderBody): ProviderBody {
+export function saveLlmProviders(body: LlmProviderConfig[]): LlmProviderConfig[] {
   const { settings: current, version } = getSettingsWithVersion();
+  const withIds = ensureIds(body);
+  const llm = reResolveLlmRoles(current, withIds);
+  replaceSettings(runtimeSettingsSchema.parse({ ...current, llmProviders: withIds, llm }), version);
+  invalidateProviders();
+  return withIds;
+}
 
-  const llm = reResolveLlmRoles(current, body.llmConnections, body.llmModels);
+export function saveEmbedding(body: EmbeddingConfig): EmbeddingConfig {
+  const { settings: current, version } = getSettingsWithVersion();
+  replaceSettings(runtimeSettingsSchema.parse({ ...current, embedding: body }), version);
+  invalidateProviders();
+  return body;
+}
 
-  const updated = replaceSettings(
+export function saveReranker(body: RerankerConfig): RerankerConfig {
+  const { settings: current, version } = getSettingsWithVersion();
+  replaceSettings(runtimeSettingsSchema.parse({ ...current, reranker: body }), version);
+  invalidateProviders();
+  return body;
+}
+
+export function saveSearch(body: SearchBody): SearchBody {
+  const { settings: current, version } = getSettingsWithVersion();
+  replaceSettings(
     runtimeSettingsSchema.parse({
       ...current,
-      llmConnections: body.llmConnections,
-      llmModels: body.llmModels,
-      embeddingModels: body.embeddingModels,
-      rerankerModels: body.rerankerModels,
-      llm,
-      ocr: { ...current.ocr, providers: body.ocr },
       onlineSearch: {
         ...current.onlineSearch,
         searchProviders: body.searchProviders,
         pdfSourceProviders: body.pdfSourceProviders,
         downloadProviders: body.downloadProviders,
         fullTextProviders: body.fullTextProviders,
+        fullText: body.fullText,
       },
     }),
     version,
   );
-  invalidateProviders();
-  return extractProviders(updated);
+  return body;
 }
 
-// ─── Global operations ───
-
-import type { GlobalsBody } from "@/Types/Settings";
-
-export function getGlobals(): GlobalsBody {
-  const s = getSettings();
-  return {
-    retrieval: s.retrieval,
-    reranker: { topN: s.reranker.topN },
-    journalQuality: s.journalQuality,
-    ocr: { ocrMode: s.ocr.ocrMode },
-    fullText: s.onlineSearch.fullText,
-  };
-}
-
-export function saveGlobals(body: GlobalsBody): GlobalsBody {
+export function saveRetrieval(body: RetrievalBody): RetrievalBody {
   const { settings: current, version } = getSettingsWithVersion();
-  const updated = replaceSettings(
+  replaceSettings(
     runtimeSettingsSchema.parse({
       ...current,
       retrieval: body.retrieval,
-      reranker: { ...current.reranker, topN: body.reranker.topN },
       journalQuality: body.journalQuality,
-      ocr: { ...current.ocr, ocrMode: body.ocr.ocrMode },
-      onlineSearch: {
-        ...current.onlineSearch,
-        fullText: body.fullText ?? current.onlineSearch.fullText,
-      },
     }),
     version,
   );
-  return {
-    retrieval: updated.retrieval,
-    reranker: { topN: updated.reranker.topN },
-    journalQuality: updated.journalQuality,
-    ocr: { ocrMode: updated.ocr.ocrMode },
-    fullText: updated.onlineSearch.fullText,
-  };
+  return body;
+}
+
+export function saveOcr(body: OcrConfig): OcrConfig {
+  const { settings: current, version } = getSettingsWithVersion();
+  replaceSettings(runtimeSettingsSchema.parse({ ...current, ocr: body }), version);
+  return body;
 }
 
 // ─── Preset operations ───

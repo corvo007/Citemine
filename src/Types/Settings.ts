@@ -1,57 +1,50 @@
 import { z } from "zod";
 
-// --- LLM Provider Connection (registry entry) ---
-export const llmConnectionSchema = z.object({
-  provider: z.enum(["openai", "anthropic", "gemini", "vllm"]),
-  baseUrl: z.string().url(),
-  apiKey: z.string().default(""),
-});
-export type LlmConnection = z.infer<typeof llmConnectionSchema>;
+// ── LLM Provider Config (Cherry Studio style: connection + models in one entity) ──
 
-// --- LLM Model (registry entry) ---
-export const llmModelSchema = z.object({
-  connectionId: z.string().min(1), // ref to llmConnections key
+export const llmModelEntrySchema = z.object({
+  /** Backend-generated ID (e.g. "model_a1b2c3d4"). Omit when adding new — backend fills it. */
+  id: z.string().default(""),
+  /** User-facing display name (e.g. "Gemini Pro") */
+  name: z.string().min(1),
+  /** Model name sent in API requests (e.g. "特价gemini-3-pro") */
   model: z.string().min(1),
+  /** Actual underlying model for capability lookup (e.g. "gemini-2.5-pro-preview"). If omitted, model is used. */
+  baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
 });
-export type LlmModel = z.infer<typeof llmModelSchema>;
+export type LlmModelEntry = z.infer<typeof llmModelEntrySchema>;
 
-// --- Resolved LLM config (used by business logic, derived from connection + model) ---
+export const llmProviderConfigSchema = z.object({
+  /** Backend-generated ID (e.g. "prov_a1b2c3d4"). Omit when adding new — backend fills it. */
+  id: z.string().default(""),
+  /** User-facing display name (e.g. "我的中转站") */
+  name: z.string().min(1),
+  type: z.enum(["openai", "anthropic", "gemini"]),
+  apiHost: z.string().url(),
+  apiKey: z.string().default(""),
+  enabled: z.boolean().default(true),
+  models: z.array(llmModelEntrySchema).default([]),
+});
+export type LlmProviderConfig = z.infer<typeof llmProviderConfigSchema>;
+
+// --- Resolved LLM config (used by business logic, flattened from provider + model) ---
 export const llmProviderSchema = z.object({
   provider: z.enum(["openai", "anthropic", "gemini"]),
   baseUrl: z.string().url(),
   apiKey: z.string().default(""),
   model: z.string().min(1),
+  /** Actual model name for capability lookup. Falls back to model if not set. */
+  baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
-// --- Embedding Model (registry entry) ---
-export const embeddingModelSchema = z.object({
-  connectionId: z.string().min(1),
-  model: z.string().min(1),
-  dimensions: z.number().int().positive().default(1024),
-  maxInputChars: z.number().int().positive().default(4000),
-  timeoutMs: z.number().int().positive().default(30000),
-  batchSize: z.number().int().positive().optional(),
-  concurrency: z.number().int().positive().optional(),
-});
-export type EmbeddingModel = z.infer<typeof embeddingModelSchema>;
+// ── Embedding config (self-contained, no connectionId) ──
 
-// --- Reranker Model (registry entry) ---
-export const rerankerModelSchema = z.object({
-  connectionId: z.string().min(1),
-  model: z.string().min(1),
-  maxInputChars: z.number().int().positive().default(4000),
-  timeoutMs: z.number().int().positive().default(30000),
-});
-export type RerankerModel = z.infer<typeof rerankerModelSchema>;
-
-// --- Resolved Embedding config (runtime, connection + model merged) ---
-// Note: gemini embedding API format is incompatible with OpenAI; not implemented in v1.
-export const resolvedEmbeddingConfigSchema = z.object({
+export const embeddingConfigSchema = z.object({
   provider: z.enum(["openai", "vllm"]),
   baseUrl: z.string().url(),
   apiKey: z.string().default(""),
@@ -62,11 +55,13 @@ export const resolvedEmbeddingConfigSchema = z.object({
   batchSize: z.number().int().positive().optional(),
   concurrency: z.number().int().positive().optional(),
 });
-export type ResolvedEmbeddingConfig = z.infer<typeof resolvedEmbeddingConfigSchema>;
+export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
+/** @deprecated alias for backward compat in consumers */
+export type ResolvedEmbeddingConfig = EmbeddingConfig;
 
-// --- Resolved Reranker config (runtime, connection + model + preset topN merged) ---
-// Note: gemini has no public /v1/rerank endpoint; not implemented in v1.
-export const resolvedRerankerConfigSchema = z.object({
+// ── Reranker config (self-contained, no connectionId) ──
+
+export const rerankerConfigSchema = z.object({
   provider: z.enum(["vllm", "openai"]),
   baseUrl: z.string().url(),
   apiKey: z.string().default(""),
@@ -75,7 +70,9 @@ export const resolvedRerankerConfigSchema = z.object({
   maxInputChars: z.number().int().positive().default(4000),
   timeoutMs: z.number().int().positive().default(30000),
 });
-export type ResolvedRerankerConfig = z.infer<typeof resolvedRerankerConfigSchema>;
+export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;
+/** @deprecated alias for backward compat in consumers */
+export type ResolvedRerankerConfig = RerankerConfig;
 
 // --- OCR Provider (each provider is independently configured) ---
 export const paddleOcrProviderSchema = z.object({
@@ -311,7 +308,8 @@ export const onlineSearchConfigSchema = z.object({
   initialConcurrency: z.number().int().positive().default(3),
   maxConcurrency: z.number().int().positive().default(6),
   stallThresholdMs: z.number().int().positive().default(15000),
-  llmSelectCount: z.number().int().positive().default(10),
+  /** Number of top-ranked papers to pass to ingestion after reranker scoring */
+  topCandidates: z.number().int().positive().default(10),
   pdfSourceProviders: z.array(pdfSourceProviderSchema).default([]),
   searchProviders: z.array(searchProviderSchema).min(1),
   downloadProviders: z
@@ -358,86 +356,65 @@ export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
 
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
-  classifier: llmProviderSchema,
   answer: llmProviderSchema,
   deepResearch: deepResearchLlmSchema,
 });
 export type LlmRoles = z.infer<typeof llmRolesSchema>;
 
-// --- LLM resolution: connection + model → resolved LlmProvider ---
+// --- LLM resolution: find model in Provider[] → flatten to LlmProvider ---
 
-export function resolveModel(
+/** Find a model entry across all providers by model entry ID */
+export function findModelEntry(
+  providers: LlmProviderConfig[],
   modelId: string,
-  connections: Record<string, LlmConnection>,
-  models: Record<string, LlmModel>,
-): LlmProvider {
-  const model = models[modelId];
-  if (model == null) throw new Error(`Unknown model: ${modelId}`);
-  const conn = connections[model.connectionId];
-  if (conn == null) throw new Error(`Unknown connection: ${model.connectionId}`);
-  const { connectionId: _, ...modelFields } = model;
-  return llmProviderSchema.parse({ ...conn, ...modelFields });
+): { provider: LlmProviderConfig; model: LlmModelEntry } {
+  for (const prov of providers) {
+    const model = prov.models.find((m) => m.id === modelId);
+    if (model != null) return { provider: prov, model };
+  }
+  throw new Error(`Unknown model: ${modelId}`);
+}
+
+/** Resolve a model ID to a flat LlmProvider config for business logic */
+export function resolveModel(providers: LlmProviderConfig[], modelId: string): LlmProvider {
+  const { provider, model } = findModelEntry(providers, modelId);
+  return llmProviderSchema.parse({
+    provider: provider.type,
+    baseUrl: provider.apiHost,
+    apiKey: provider.apiKey,
+    model: model.model,
+    baseModel: model.baseModel,
+    maxTokens: model.maxTokens,
+    temperature: model.temperature,
+  });
 }
 
 export function resolveAllRoles(
   roleAssignments: {
     planner: string;
-    classifier: string;
     answer: string;
     deepResearch: { coordinator: string; researcher: string; evaluator: string; writer: string };
   },
-  connections: Record<string, LlmConnection>,
-  models: Record<string, LlmModel>,
+  providers: LlmProviderConfig[],
 ): LlmRoles {
   const dr = roleAssignments.deepResearch;
   return {
-    planner: resolveModel(roleAssignments.planner, connections, models),
-    classifier: resolveModel(roleAssignments.classifier, connections, models),
-    answer: resolveModel(roleAssignments.answer, connections, models),
+    planner: resolveModel(providers, roleAssignments.planner),
+    answer: resolveModel(providers, roleAssignments.answer),
     deepResearch: {
-      coordinator: resolveModel(dr.coordinator, connections, models),
-      researcher: resolveModel(dr.researcher, connections, models),
-      evaluator: resolveModel(dr.evaluator, connections, models),
-      writer: resolveModel(dr.writer, connections, models),
+      coordinator: resolveModel(providers, dr.coordinator),
+      researcher: resolveModel(providers, dr.researcher),
+      evaluator: resolveModel(providers, dr.evaluator),
+      writer: resolveModel(providers, dr.writer),
     },
   };
 }
 
-// --- Embedding & Reranker resolution: connection + model → resolved config ---
-
-export function resolveEmbeddingModel(
-  modelId: string,
-  connections: Record<string, LlmConnection>,
-  models: Record<string, EmbeddingModel>,
-): ResolvedEmbeddingConfig {
-  const model = models[modelId];
-  if (model == null) throw new Error(`Unknown embedding model: ${modelId}`);
-  const conn = connections[model.connectionId];
-  if (conn == null) throw new Error(`Unknown connection for embedding: ${model.connectionId}`);
-  const { connectionId: _, ...modelFields } = model;
-  return resolvedEmbeddingConfigSchema.parse({ ...conn, ...modelFields });
-}
-
-export function resolveRerankerModel(
-  modelId: string,
-  topN: number,
-  connections: Record<string, LlmConnection>,
-  models: Record<string, RerankerModel>,
-): ResolvedRerankerConfig {
-  const model = models[modelId];
-  if (model == null) throw new Error(`Unknown reranker model: ${modelId}`);
-  const conn = connections[model.connectionId];
-  if (conn == null) throw new Error(`Unknown connection for reranker: ${model.connectionId}`);
-  const { connectionId: _, ...modelFields } = model;
-  return resolvedRerankerConfigSchema.parse({ ...conn, ...modelFields, topN });
-}
-
-// --- Preset data schema (used by preset CRUD + route validation) ---
+// --- Preset data schema (role → modelId mapping + tuning params) ---
 
 export const presetDataSchema = z.object({
   llm: z.object({
     planner: z.string().min(1),
-    classifier: z.string().min(1),
     answer: z.string().min(1),
     deepResearch: z.object({
       coordinator: z.string().min(1),
@@ -447,8 +424,6 @@ export const presetDataSchema = z.object({
     }),
   }),
   retrieval: z.object({ maxCandidates: z.number().int().positive() }),
-  reranker: z.object({ modelId: z.string().min(1), topN: z.number().int().positive() }),
-  embedding: z.object({ modelId: z.string().min(1) }),
   onlineSearch: z.object({
     maxResults: z.number().int().positive(),
     overFetchMultiplier: z.number().min(1),
@@ -456,10 +431,7 @@ export const presetDataSchema = z.object({
     initialConcurrency: z.number().int().positive(),
     maxConcurrency: z.number().int().positive(),
     stallThresholdMs: z.number().int().positive(),
-    llmSelectCount: z.number().int().positive(),
-    searchProviders: z.array(z.string().min(1)),
-    pdfSourceProviders: z.array(z.string().min(1)),
-    downloadTimeoutOverrides: z.record(z.string(), z.number().int().positive()).default({}),
+    topCandidates: z.number().int().positive(),
   }),
 });
 export type PresetData = z.infer<typeof presetDataSchema>;
@@ -479,43 +451,48 @@ export const defaultsFileSchema = z.object({
 export type DefaultsFile = z.infer<typeof defaultsFileSchema>;
 
 export const providersFileSchema = z.object({
-  llmConnections: z.record(z.string(), llmConnectionSchema),
-  llmModels: z.record(z.string(), llmModelSchema),
-  embeddingModels: z.record(z.string(), embeddingModelSchema),
-  rerankerModels: z.record(z.string(), rerankerModelSchema),
+  /** LLM providers (connection + embedded models) */
+  llmProviders: z.array(llmProviderConfigSchema),
+  embedding: embeddingConfigSchema,
+  reranker: rerankerConfigSchema,
   ocr: z.object({ providers: z.array(ocrProviderSchema) }),
-  search: z.record(z.string(), z.record(z.string(), z.unknown())),
-  download: z.record(z.string(), z.object({ timeoutMs: z.number().int().positive() })),
-  pdfSources: z.record(z.string(), z.record(z.string(), z.unknown())),
+  search: z.array(searchProviderSchema),
+  download: z.array(downloadProviderSchema),
+  pdfSources: z.array(pdfSourceProviderSchema),
   fullText: z.array(fullTextProviderSchema).optional(),
 });
 export type ProvidersFile = z.infer<typeof providersFileSchema>;
 
-// --- Route request body schemas (used by Settings routes) ---
+// --- Per-page POST body schemas (Settings routes) ---
 
-/** POST /api/settings/providers body (= GET response shape, full round-trip) */
-export const providerBodySchema = z.object({
-  llmConnections: z.record(z.string(), llmConnectionSchema),
-  llmModels: z.record(z.string(), llmModelSchema),
-  embeddingModels: z.record(z.string(), embeddingModelSchema),
-  rerankerModels: z.record(z.string(), rerankerModelSchema),
-  ocr: z.array(ocrProviderSchema),
+/** POST /api/settings/providers — LLM provider list (full replacement) */
+export const llmProvidersBodySchema = z.array(llmProviderConfigSchema);
+
+/** POST /api/settings/embedding */
+export const embeddingBodySchema = embeddingConfigSchema;
+
+/** POST /api/settings/reranker */
+export const rerankerBodySchema = rerankerConfigSchema;
+
+/** POST /api/settings/search */
+export const searchBodySchema = z.object({
   searchProviders: z.array(searchProviderSchema),
   pdfSourceProviders: z.array(pdfSourceProviderSchema),
   downloadProviders: z.array(downloadProviderSchema),
   fullTextProviders: z.array(fullTextProviderSchema),
+  fullText: fullTextGlobalConfigSchema,
 });
-export type ProviderBody = z.infer<typeof providerBodySchema>;
+export type SearchBody = z.infer<typeof searchBodySchema>;
 
-/** POST /api/settings/globals body */
-export const globalsBodySchema = z.object({
+/** POST /api/settings/retrieval */
+export const retrievalBodySchema = z.object({
   retrieval: retrievalConfigSchema,
-  reranker: z.object({ topN: z.number().int().positive() }),
   journalQuality: journalQualityConfigSchema,
-  ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
-  fullText: fullTextGlobalConfigSchema.optional(),
 });
-export type GlobalsBody = z.infer<typeof globalsBodySchema>;
+export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
+
+/** POST /api/settings/ocr */
+export const ocrBodySchema = ocrConfigSchema;
 
 /** POST /api/settings/presets body (action-based CRUD) */
 export const presetActionSchema = z.discriminatedUnion("action", [
@@ -529,16 +506,13 @@ export type PresetAction = z.infer<typeof presetActionSchema>;
 
 // --- Full RuntimeSettings ---
 export const runtimeSettingsSchema = z.object({
-  // LLM registries (for preset resolution)
-  llmConnections: z.record(z.string(), llmConnectionSchema).default({}),
-  llmModels: z.record(z.string(), llmModelSchema).default({}),
-  embeddingModels: z.record(z.string(), embeddingModelSchema).default({}),
-  rerankerModels: z.record(z.string(), rerankerModelSchema).default({}),
+  // LLM providers (config source, for preset resolution)
+  llmProviders: z.array(llmProviderConfigSchema).default([]),
 
   // Resolved per-role configs (used by business logic)
   llm: llmRolesSchema,
-  embedding: resolvedEmbeddingConfigSchema,
-  reranker: resolvedRerankerConfigSchema,
+  embedding: embeddingConfigSchema,
+  reranker: rerankerConfigSchema,
   ocr: ocrConfigSchema,
   retrieval: retrievalConfigSchema,
   journalQuality: journalQualityConfigSchema.default({

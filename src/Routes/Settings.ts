@@ -3,21 +3,31 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import {
   getSettings,
-  getProviders,
-  saveProviders,
-  getGlobals,
-  saveGlobals,
+  saveLlmProviders,
+  saveEmbedding,
+  saveReranker,
+  saveSearch,
+  saveRetrieval,
+  saveOcr,
   listPresets,
   getPreset,
   applyPreset,
   savePreset,
   deletePreset,
 } from "@/Services/Settings";
-import { providerBodySchema, globalsBodySchema, presetActionSchema } from "@/Types/Settings";
+import {
+  llmProvidersBodySchema,
+  embeddingBodySchema,
+  rerankerBodySchema,
+  searchBodySchema,
+  retrievalBodySchema,
+  ocrBodySchema,
+  presetActionSchema,
+} from "@/Types/Settings";
 
 export const settingsRoute = new Hono();
 
-// ─── Full view ───
+// ─── Full view (read-only, one-shot load for frontend) ───
 
 settingsRoute.get(
   "/",
@@ -29,54 +39,72 @@ settingsRoute.get(
   (c) => c.json(getSettings()),
 );
 
-// ─── Providers ───
-
-settingsRoute.get(
-  "/providers",
-  describeRoute({
-    tags: ["Settings"],
-    summary: "获取 Provider 配置",
-    responses: {
-      200: { description: "LLM 连接、模型、embedding、reranker、OCR、搜索、PDF 源配置" },
-    },
-  }),
-  (c) => c.json(getProviders()),
-);
+// ─── Per-page POST endpoints ───
 
 settingsRoute.post(
   "/providers",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存 Provider 配置（完整覆盖）",
-    responses: {
-      200: { description: "保存成功，返回配置" },
-    },
+    summary: "保存 LLM 服务列表（完整覆盖）",
+    responses: { 200: { description: "带 ID 的 Provider 列表" } },
   }),
-  zValidator("json", providerBodySchema),
-  (c) => c.json(saveProviders(c.req.valid("json"))),
-);
-
-// ─── Globals ───
-
-settingsRoute.get(
-  "/globals",
-  describeRoute({
-    tags: ["Settings"],
-    summary: "获取通用设置",
-    responses: { 200: { description: "retrieval + journalQuality + ocr 配置" } },
-  }),
-  (c) => c.json(getGlobals()),
+  zValidator("json", llmProvidersBodySchema),
+  (c) => c.json(saveLlmProviders(c.req.valid("json"))),
 );
 
 settingsRoute.post(
-  "/globals",
+  "/embedding",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存通用设置（完整覆盖）",
+    summary: "保存嵌入模型配置",
     responses: { 200: { description: "保存成功" } },
   }),
-  zValidator("json", globalsBodySchema),
-  (c) => c.json(saveGlobals(c.req.valid("json"))),
+  zValidator("json", embeddingBodySchema),
+  (c) => c.json(saveEmbedding(c.req.valid("json"))),
+);
+
+settingsRoute.post(
+  "/reranker",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存重排模型配置",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", rerankerBodySchema),
+  (c) => c.json(saveReranker(c.req.valid("json"))),
+);
+
+settingsRoute.post(
+  "/search",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存搜索引擎配置（搜索+PDF源+下载+全文）",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", searchBodySchema),
+  (c) => c.json(saveSearch(c.req.valid("json"))),
+);
+
+settingsRoute.post(
+  "/retrieval",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存检索参数 + 期刊质量配置",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", retrievalBodySchema),
+  (c) => c.json(saveRetrieval(c.req.valid("json"))),
+);
+
+settingsRoute.post(
+  "/ocr",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存 OCR 配置",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", ocrBodySchema),
+  (c) => c.json(saveOcr(c.req.valid("json"))),
 );
 
 // ─── Presets ───
