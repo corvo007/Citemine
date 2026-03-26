@@ -296,6 +296,48 @@ Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑�
 论文级别的相关性排序用 `chatComplete` 做 LLM filter（$0.01/次、3-5s、JSON 解析可能失败需要 keyword fallback），而 reranker（Qwen3-Reranker-0.6B）做同样的事：$0、1-2s、返回数值分数不需要解析。
 **规则：如果任务本质是信息检索（排序、打分、匹配），优先用 reranker/embedding 等专用模型，不用通用 LLM。LLM 用于需要推理和生成的任务。**
 
+> 以下来自 2026-03-26 全面代码审计（9 轨道、53 处修复）
+
+**20. 存"代表"时必须同时存选择依据，比较时用存的依据**
+`RRF.ts` 对每个 viewId 保留一个"代表 candidate"（最佳来源），但比较新来者时用 `1 / (k + existing.rank)` — 这是 weight=1 的默认值，而原始 incumbent 可能是 weight=0.5 存进去的。ftsWeight ≠ annWeight 时选错代表，`strategy`/`rank` 元数据失真，影响下游 Reranker 切片和 UI 展示。
+**规则：scoreMap 等聚合结构存入 candidate 时，必须同时存入选择该 candidate 的量化依据（如 `incumbentIncrement`），后续比较用该依据，不重新计算。**
+
+**21. prompt 里的示例 ID 必须与运行时生成的 ID 格式一致**
+`AnswerPrompt.ts` 示例写 `[meta-0]`，但 `metaId(0)` 返回 `meta-1`（1-indexed）。LLM 学了示例后生成 `[meta-0]`，DB 无此行，前端引用 lookup 失败——用户看到 broken citation。三处示例只改了两处，第三处在 `FORMAT_INSTRUCTIONS.comparison` 里漏掉。
+**规则：prompt 里任何 ID/格式示例必须由代码常量生成或引用（如 `metaId(0)` 的实际值），不手写字面量。修改 ID 生成逻辑后 `grep` 全部 prompt 文件。**
+
+**22. cache key 必须包含所有区分维度**
+`get_references` 按 `paperId` 缓存结果，但 references（被引）和 citations（引用）共用同一个 cache key。先查 references 缓存后，查 citations 命中同一条缓存返回错误数据。
+**规则：缓存 key 必须包含影响结果的全部参数。写 cache 时列出所有入参，逐个确认"如果这个参数变了，缓存还有效吗？"不确定就加进 key。**
+
+**23. `Promise.allSettled` 后必须显式传播 AbortError**
+`batch_execute` 用 `Promise.allSettled` 并发执行多个 tool call，AbortError 被收集为 `rejected` 但不传播。用户取消后 agent loop 继续运行，浪费 token 和 API 调用。
+**规则：`Promise.allSettled` 之后立刻遍历结果，发现 `AbortError` 立即 re-throw。对于非 abort 的 rejected 结果可以降级处理。**
+
+**24. 并发 quota 控制：check-and-increment 之间不能有 await**
+`ingestedCount >= TARGET` 检查（L102）和 `ingestedCount++` 递增（L123）之间隔了一个 `await runSingleItem()`。虽然 JS 单线程，但 await 让出控制权后其他 pMap worker 也通过检查，导致超额。`OnlineSearch` 有同样问题。
+**规则：并发 quota 用"先预约再执行"模式——`count++` 在 await 之前（预约名额），失败后 `count--`（归还名额）。用 try/finally 确保异常时也归还。**
+
+**25. `withRetry` 必须传 `shouldRetry` 排除不可重试错误**
+`chatWithTools` 的 `withRetry` 没传 `shouldRetry`，AbortError 被重试 3 次。用户取消后等 3 × backoff 才真正停止。
+**规则：所有 `withRetry` 调用必须传 `shouldRetry: (err) => err.name !== "AbortError"`，并传 `signal` 以便退避期间也能中断。**
+
+**26. abort signal 必须端到端穿透，不能断在中间层**
+`IngestStep` 有 signal 但没传给 `parsePdf`，`DownloadDispatch` 没传给 download provider。用户取消查询后，OCR 继续跑完整个 PDF（120s+），下载继续到完成。
+**规则：signal 沿调用链每层都传。新增函数签名时 checklist：调用者有 signal 吗？被调用者接受 signal 吗？中间层透传了吗？**
+
+**27. 高开销工具结果不能标记 identity（不压缩）**
+`ContextCompression` 把 `read_paper` 标记为 `identity`（不压缩），但 `read_paper` 返回 ~2K token/页的全文。10 页论文的结果永远保留在 context 里，token 爆炸。设计文档明确要求压缩此工具。
+**规则：新增工具后必须在 `TOOL_COMPRESSOR` 注册表中指定压缩策略。默认应该是压缩，`identity` 只用于结果本身就很小的工具（如 `overview`、`report_status`）。**
+
+**28. prompt 里引用的工具名必须与工具定义同步**
+`Evaluator.ts` prompt 写 `Use retrieve for each sub-question`，但工具重命名为 `search_library` 后 prompt 没更新。LLM 尝试调用不存在的 `retrieve` → `executeTool` throw `Unknown tool` → agent 浪费一步。
+**规则：工具重命名/删除后，`grep -rn "旧工具名" src/` 搜索所有 prompt 文件，包括多行字符串和模板字面量。工具名在 prompt 中应引用常量而非硬编码字符串。**
+
+**29. 死代码不会自动消失，必须定期清扫**
+本次审计发现 7 个 exported 但从未 import 的函数/类（`getProgress`、`createBackgroundContext`、`withContext`、`runWithFallback`、`QuotaExceededError`、`invalidateModelCapabilities`、`getSupportedDomains`），合计 ~130 行。它们通过 tsc 编译、通过 lint，静静占据代码库增加认知负担。
+**规则：每次重构/功能完成后，`grep -rn "export.*function\|export class\|export const" src/Lib/ src/Services/` 抽查导出是否有消费者。考虑加入 CI 的 `knip` 或 `ts-prune` 检查 unused exports。**
+
 ## 编辑纪律
 
 - 编辑任何文件前必须先完整读取，不凭记忆改代码
