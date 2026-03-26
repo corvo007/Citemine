@@ -1,5 +1,6 @@
 import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
@@ -71,7 +72,7 @@ async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: num
   // API requires data URI prefix to identify file type
   const fileData = "data:application/pdf;base64," + fileBytes.toString("base64");
 
-  const response = await fetch(API_URL, {
+  const response = await http.fetch(API_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -82,7 +83,7 @@ async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: num
       file: fileData,
       return_crop_images: true,
     }),
-    signal: AbortSignal.timeout(timeoutMs),
+    timeout: timeoutMs,
   });
 
   if (!response.ok) {
@@ -192,7 +193,7 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
   try {
     await withRetry(
       async () => {
-        const resp = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+        const resp = await http.fetch(url, { timeout: 15_000 });
         if (!resp.ok) throw new Error(`Image download failed: ${url} (${resp.status})`);
         await writeFile(localPath, Buffer.from(await resp.arrayBuffer()));
       },

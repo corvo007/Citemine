@@ -1,4 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 
 /**
  * Resolve a DOI to a direct PDF URL via Sci-Hub.
@@ -10,10 +11,10 @@ export async function getScihubPdfUrl(doi: string, mirror: string): Promise<stri
   return withRetry(
     async () => {
       const pageUrl = `${mirror.replace(/\/+$/, "")}/${encodeURIComponent(doi)}`;
-      const response = await fetch(pageUrl, {
+      const response = await http.fetch(pageUrl, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
         redirect: "follow",
-        signal: AbortSignal.timeout(10_000),
+        timeout: 10_000,
       });
 
       if (response.status === 404) return null;

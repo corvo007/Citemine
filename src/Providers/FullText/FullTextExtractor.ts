@@ -9,6 +9,9 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { getStrategiesForUrl, getStrategiesForDomain } from "./PublisherStrategies";
 import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
+import { http } from "@/Lib/HttpClient";
+import { pmcSelectors } from "./selectors/pmc";
+import { z } from "zod";
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
 async function resolveDoiUrl(url: string | null): Promise<string | null> {
@@ -16,7 +19,7 @@ async function resolveDoiUrl(url: string | null): Promise<string | null> {
   try {
     const hostname = new URL(url).hostname;
     if (hostname !== "doi.org" && hostname !== "dx.doi.org") return url;
-    const resp = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(5000) });
+    const resp = await http.fetch(url, { method: "HEAD", redirect: "follow", timeout: 5000 });
     const resolved = resp.url;
     // If redirect landed back on doi.org (no redirect), return null so caller falls back to publisherDomain
     const resolvedHost = new URL(resolved).hostname;
@@ -54,6 +57,11 @@ export async function tryExtractFullText(
   if (landingUrl == null && paper.doi != null) {
     const doiUrl = paper.doi.startsWith("http") ? paper.doi : `https://doi.org/${paper.doi}`;
     landingUrl = await resolveDoiUrl(doiUrl);
+  }
+  // arXiv fallback: if no landing URL resolved but we have arxivId, use ar5iv directly
+  if (landingUrl == null && paper.arxivId != null) {
+    const cleanId = paper.arxivId.replace(/v\d+$/, ""); // strip version suffix
+    landingUrl = `https://ar5iv.labs.arxiv.org/html/${cleanId}`;
   }
   const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
 
@@ -103,6 +111,16 @@ export async function tryExtractFullText(
     }
   }
 
+  // PMC fallback: use pmcid directly if available, otherwise look up via DOI
+  const pmcid = paper.pmcid ?? null;
+  if (pmcid != null || paper.doi != null) {
+    const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+    if (pmcResult != null) {
+      console.log(`[FullText] PMC fallback success for "${paper.title.slice(0, 50)}"`);
+      return pmcResult;
+    }
+  }
+
   if (globalConfig.fallbackToPdf) {
     console.log(`[FullText] All strategies failed, falling back to PDF for "${paper.title.slice(0, 50)}"`);
   }
@@ -147,4 +165,58 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
   if (paper.landingPageUrl) return getStrategiesForUrl(paper.landingPageUrl).length > 0;
   if (paper.publisherDomain) return getStrategiesForDomain(paper.publisherDomain).length > 0;
   return false;
+}
+
+// ── PMC fallback ──────────────────────────────────────────────────
+
+const pmcIdConvSchema = z.object({
+  records: z.array(z.object({ pmcid: z.string().optional() }).passthrough()),
+});
+
+/** Extract via PMC: use provided pmcid, or look up via DOI if not available */
+async function tryPmcFallback(
+  knownPmcid: string | null,
+  doi: string | null,
+  providers: FullTextProviderConfig[],
+): Promise<ExtractedFullText | null> {
+  const scraperConfig = providers.find((p) => p.provider === "html_scraper" && p.enabled);
+  if (scraperConfig == null) return null;
+
+  try {
+    let pmcid = knownPmcid;
+
+    // If no pmcid provided, look up via DOI
+    if (pmcid == null && doi != null) {
+      const resp = await http.fetch(
+        `https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?ids=${encodeURIComponent(doi)}&format=json`,
+        { timeout: 5000 },
+      );
+      if (!resp.ok) return null;
+      const data = pmcIdConvSchema.parse(await resp.json());
+      pmcid = data.records[0]?.pmcid ?? null;
+    }
+
+    if (pmcid == null) return null;
+
+    const pmcUrl = `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmcid}/`;
+    console.log(`[FullText] Found PMC version: ${pmcid}, extracting HTML`);
+
+    const capsolverApiKey =
+      scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
+        ? scraperConfig.capsolverApiKey
+        : undefined;
+
+    const result = await getHtmlExtractor()({
+      url: pmcUrl,
+      selectors: pmcSelectors,
+      timeoutMs: scraperConfig.timeoutMs,
+      capsolverApiKey,
+    });
+
+    if (result.success && isValidContent(result.content)) return result.content;
+    return null;
+  } catch (err) {
+    console.warn(`[FullText] PMC fallback failed: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
 }

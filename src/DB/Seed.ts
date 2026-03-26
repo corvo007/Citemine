@@ -76,6 +76,23 @@ function createTables(): void {
       source_mode TEXT NOT NULL,
       embedding_status TEXT NOT NULL DEFAULT 'ready',
       zotero_item_key TEXT,
+      abstract TEXT,
+      s2_id TEXT,
+      landing_page_url TEXT,
+      publisher_domain TEXT,
+      impact_factor REAL,
+      sci_quartile TEXT,
+      pmid TEXT,
+      pmcid TEXT,
+      arxiv_id TEXT,
+      volume TEXT,
+      issue TEXT,
+      pages TEXT,
+      paper_type TEXT,
+      is_open_access INTEGER DEFAULT 0,
+      language TEXT,
+      publisher TEXT,
+      primary_category TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     )
   `);

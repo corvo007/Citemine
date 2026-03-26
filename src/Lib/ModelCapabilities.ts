@@ -8,6 +8,7 @@
  */
 
 import { z } from "zod";
+import { http } from "@/Lib/HttpClient";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const LOCAL_PATH = "presets/model_capabilities.json";
@@ -142,7 +143,7 @@ function ensureLoaded(): Map<string, ModelCapabilities> {
  */
 export async function refreshModelCapabilities(): Promise<void> {
   try {
-    const resp = await fetch(REMOTE_URL, { signal: AbortSignal.timeout(15_000) });
+    const resp = await http.fetch(REMOTE_URL, { timeout: 15_000 });
     if (!resp.ok) return;
     const text = await resp.text();
     const json = JSON.parse(text) as { data?: unknown[] };

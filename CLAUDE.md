@@ -2,6 +2,46 @@
 
 项目编码原则和约定。所有 agent 和开发者必须遵守。
 
+## 第一原则
+
+以下原则从 29 条架构教训中归纳而来，是所有具体规则的根源。遇到新场景时先对照这些原则判断方向。
+
+**1. 修根因，不治表面**
+遇到问题先排查根因架构问题（如 N+1 查询、抽象泄漏、管线重复），不做表面修复（如限制结果数量、加 try/catch 吞错误、硬编码特殊情况）。提出修复方案前，先说明根因是什么。如果不确定根因，先调查再动手。
+
+**2. 改一处，grep 全局**
+任何重命名、提取、删除操作都有爆炸半径。改完后立刻 `grep` 全项目搜索旧名称/旧值/旧格式，确认所有引用已同步更新。"应该没有别的地方用到"不是证据——grep 结果才是。（教训 #9, #21, #28, #29）
+
+**3. 重构要么完整迁移，要么不开始**
+半成品重构比不重构更危险——旧路径绕过新抽象、旧函数变死代码但功能丢失、两套实现行为分叉。启动重构前列出所有受影响路径，逐条核对迁移状态，全部迁移完才能删旧代码。（教训 #1, #2）
+
+**4. 代码按领域归属放置，不按第一个调用者**
+新建函数前先问"这个操作属于哪个领域？"而非"谁第一个需要它？"。通用逻辑放 `Lib/`，领域操作放对应 `Services/`，编排层只做编排。编排层不碰底层 `db.*`，纯函数不住在 Service 文件，注册表不做业务逻辑。（教训 #3, #5, #6, #8）
+
+**5. 复用已有能力，不复制一份改**
+需要已有管线的能力时，给已有函数加 options 参数扩展，不另起一套。两套并行实现 = 两份 bug、两份维护、行为分叉的定时炸弹。（教训 #1, #17）
+
+**6. 面向用户心智建模，不面向实现**
+数据模型和 API 先问"用户怎么理解这个概念？"，再考虑存储优化。用户认为是一个东西就不拆成两个。API 设计先画 UI 草图（哪个页面、什么操作、一次请求发什么），再定端点——不从数据模型正向推导 API。（教训 #15, #16）
+
+**7. 管线流式连接，不设批处理边界**
+多阶段管线（获取→处理→入库）按条目流式推进：Paper A 获取完立刻入库，不等 Paper Z 下载完。"先全部获取，再全部处理"是性能陷阱——Paper A 在 t=2s 拿到 fulltext，要等 Paper Z 在 t=30s 才开始入库。同理，DB 事务内零网络 I/O：先收集所有外部调用结果到数组，再用单个 `db.transaction()` 批量写入。（教训 #4, #14）
+
+**8. 取消信号端到端穿透，不能断在中间层**
+abort signal 必须沿调用链每层都传。具体地：`withRetry` 必须传 `shouldRetry` 排除 `AbortError`（否则用户取消后还重试 3 次）；`Promise.allSettled` 之后必须检查并 re-throw `AbortError`（否则取消信号被吞）；并发 quota 用"先 count++ 预约再 await 执行"模式（否则 await 让出控制权导致超额）。新增函数签名时 checklist：调用者有 signal 吗？被调用者接受 signal 吗？中间层透传了吗？（教训 #23, #24, #25, #26）
+
+**9. 缓存/聚合的 key 必须包含所有区分维度**
+写 cache 时列出所有入参，逐个确认"如果这个参数变了，缓存还有效吗？"不确定就加进 key。存聚合"代表"时必须同时存选择依据（如分数），后续比较用存的依据——不重新计算，因为计算参数可能已经变了。（教训 #20, #22）
+
+**10. 搬迁代码是修旧债的最佳时机**
+把函数从 A 文件搬到 B 文件时，不要原样复制粘贴。逐函数过一遍编码规则（Zod 验证、错误处理、类型安全），顺手修正旧代码中的违规。如果搬迁时不修，这些旧债会在新位置扎根，下次再改成本更高。（教训 #7）
+
+**11. 用对的工具做对的事**
+如果任务本质是信息检索（排序、打分、匹配），优先用 reranker/embedding 等专用模型（快、便宜、确定性高），不用通用 LLM。LLM 用于需要推理和生成的任务。同理：prompt 里的示例 ID 由代码常量生成而非手写字面量；工具注册表的压缩策略默认是压缩，`identity` 只用于结果本身就很小的工具。每个组件做且只做它擅长的事。（教训 #19, #21, #27）
+
+**12. 外部数据先全收，再按需用——丢弃数据的隐性成本是额外的网络往返**
+normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下游每次需要该字段都要再发一次 API 请求恢复。典型案例：PubMed 直接返回 pmcid 但被丢弃 → FullTextExtractor 每次都要额外查 DOI→PMCID；Unpaywall 返回 4 个 oa_locations 但只取 best → 被 CF 拦截后整条链路失败。外部 API 返回的结构化数据用 standard library 解析（XML 用 `fast-xml-parser`，JSON 用 Zod），不手写正则。NormalizedPaper 用 optional 并集承载差异化字段——optional 字段零成本，网络往返不是。（教训 #30, #31, #32）
+
 ## 项目概况
 
 **CiteMine** — 学术多模态证据搜索引擎。TypeScript 重写阶段（Hono + Drizzle + SQLite + LanceDB）。
@@ -17,6 +57,25 @@
 **阶段：Phase 8 Deep Research 框架完成，待端到端测试**
 
 下一步：Phase 8 端到端测试 → Prompt 迭代优化 → DR 工具粒度细分（见计划状态追踪）
+
+## 产品哲学
+
+**论文是存储介质，不是阅读对象。** 单篇论文的理解（翻译、问答、摘要）已被通用 LLM（1M 上下文）彻底商品化，不需要专门产品。CiteMine 解决的是 LLM 单独做不到的两件事：
+1. **发现未知文献**——跨库检索、全文获取、质量筛选、相关性排序
+2. **检索已有文献**——段落级语义检索、证据溯源、跨文献知识提取
+
+**SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 的 Open Core 模式让用户完全控制检索范围、输出语言、研究深度、LLM 选择。
+
+**DR 的核心价值是帮用户建立领域认知：** 不只是"搜索+回答"——批量提取论文中的关键发现、方法演进、学术争议、未解决问题，让不懂该领域的人在几分钟内获得 domain knowledge。
+
+**创始人视角：** 药学本硕背景（生命科学），编程是业余爱好。产品洞察来自亲身经历——湿实验、脏数据、一年投稿周期、可复现性差、论文核心是从噪声数据中构建叙事。CS 背景的人做学术工具会觉得"搜几篇做个问答"就够了，因为 CS 的学术生态就是这样；但占学术界 90% 的传统学科需要的是**深度文献综述构建叙事脉络**，不是参考文献列表。CiteMine 的设计决策由领域痛点驱动，不由技术可行性驱动。
+
+**北极星：迷失方向时回到这里——**
+1. 论文是存储介质，不做单篇阅读，让通用 LLM 处理
+2. 只打两个点：Deep Research + 快速搜索
+3. 用户要的是可控性（语言、深度、范围、LLM），不是黑盒
+4. DR 的目标是帮用户建立领域认知，不只是回答问题
+5. 检索基础设施做模块化，为未来产品（AI 科研写作助手）留接口
 
 ## 产品定位
 
@@ -34,6 +93,8 @@
 - 多源聚合（Semantic Scholar + CrossRef + OpenAlex + Unpaywall + 出版商 API）
 - 可定制 LLM（OpenAI / Anthropic / Gemini / 本地 vLLM，不锁定单一 provider）
 - Deep Research 报告引用可溯源到原文段落
+- 用户可控的研究深度（快速摘要扫描 ↔ 完整 Deep Research，通过 preset 调节）
+- 混合模式（在线搜索 + 本地论文库在同一次查询中协作）
 
 **用户画像：**
 - **轻量用户**：OpenClaw Skill 导流，聊天里搜文献 → 体验后转化
@@ -45,13 +106,21 @@
 
 **本地 PDF 版面解析参考**：`PDFMathTranslate-next/`（本仓库同级目录）— 可选的本地 PDF 版面解析 + OCR 方案，待评估是否替代或补充当前 vLLM OCR 管线。
 
+## 未来愿景
+
+**下一个产品（读博期间探索）：AI 科研写作助手。** 上传原始实验数据、记录、参考论文 → AI 生成论文初稿。
+
+核心挑战不在写作，在**数据准备**——标注缺失、前后矛盾、格式混乱的原始数据需要 Agent 自动审计、清洗、整理。技术前置条件：强 VLM（理解手写记录、仪器输出、图表含义）、统计分析、可视化生成。
+
+**与 CiteMine 的关系：** 自然上下游——CiteMine 的论文库 + 段落级检索作为写作产品的文献引擎，用户不用重新搜文献。因此 CiteMine 的检索能力需保持模块化，可被未来产品作为 API 消费。
+
 ## 短期聚焦（2026-03-24 确认）
 
 **只打两个点：Deep Research + 快速搜索。**
 
 **不做的事：**
-- 功能层面：AI 单篇阅读、论文 Feed、学者画像、引用可视化（核心打出口碑再考虑）
-- 产品层面：通用 RAG 平台、多用户 SaaS（近期）、论文写作助手、千万级规模
+- 功能层面：AI 单篇阅读（通用 LLM 已解决）、论文 Feed、学者画像、引用可视化（核心打出口碑再考虑）
+- 产品层面：通用 RAG 平台、多用户 SaaS（近期）、论文写作助手（未来独立产品）、千万级规模
 - 工程层面：不参考 Python 旧实现（God Class / Any 泛滥 / SimpleNamespace 嵌套），以 `docs/plans/` 文档为唯一权威来源
 
 ## 计划状态追踪
@@ -338,8 +407,23 @@ Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑�
 本次审计发现 7 个 exported 但从未 import 的函数/类（`getProgress`、`createBackgroundContext`、`withContext`、`runWithFallback`、`QuotaExceededError`、`invalidateModelCapabilities`、`getSupportedDomains`），合计 ~130 行。它们通过 tsc 编译、通过 lint，静静占据代码库增加认知负担。
 **规则：每次重构/功能完成后，`grep -rn "export.*function\|export class\|export const" src/Lib/ src/Services/` 抽查导出是否有消费者。考虑加入 CI 的 `knip` 或 `ts-prune` 检查 unused exports。**
 
+> 以下来自 2026-03-26 Provider 数据完整性审计 + API 全文提取重写
+
+**30. API 返回的数据不能"先丢后补"——normalize 阶段必须保留所有可用字段**
+`ApiExtractor.ts` 拿到 Elsevier 585KB 完整 XML（含 abstract + body sections + figures + captions），但只解析了 abstract，`sections: []` 直接丢弃正文。Unpaywall 返回 4 个 `oa_locations`（PMC/eScholarship/OSTI/publisher），但只取 `best_oa_location`（publisher URL），被 Cloudflare 拦截后整条链路失败——而 PMC 版本就在返回数据里，无需额外 API 调用。PubMed 直接返回了 `pmcid`，但 normalize 丢掉了，后面又花一次 API 调用查 DOI→PMCID。
+**规则：写 normalizer/extractor 时，先列出原始数据的所有字段，逐个判断"丢弃是否会导致下游需要额外 API 调用来恢复"。如果答案是 yes，必须保留。NormalizedPaper 可以用 optional 字段承载不同 provider 的差异化数据——optional 字段的成本远低于一次额外的网络往返。**
+
+**31. 不手写 XML/JSON 解析——用标准库**
+`ApiExtractor.ts` 原始版本用 30+ 行正则手动解析 Elsevier XML（`<ce:section>` + `<ce:para>`），`ArXiv.ts` 用 `split(/<entry>/)` + `extractTag()` 正则解析 Atom XML。结果：regex 无法处理嵌套标签、命名空间、CDATA、实体引用；新增字段时要写新 regex 而不是访问属性；类型安全为零（所有 capture group 都是 `string | undefined`）。换成 `fast-xml-parser` 后代码更短、更健壮、自动处理嵌套和命名空间。
+**规则：XML 用 `fast-xml-parser`（已安装），JSON 用 `JSON.parse` + Zod `.parse()`。唯一例外：从 HTML 中提取特定属性值（如 SciHub 的 iframe src）可以用正则——这是模式匹配不是结构化解析。判断标准：如果你需要遍历子节点或提取嵌套结构，用解析库；如果只是找一个特定 attribute 的值，regex 可以。**
+
+**32. NormalizedPaper 是跨 provider 的数据汇合点——字段设计要面向"全部 provider 的并集"**
+最初 NormalizedPaper 只有 12 个字段，是所有 provider 的"最小公分母"。结果：CrossRef 有 volume/issue/pages 但 NormalizedPaper 没有 → 引用格式缺页码；PubMed 有 pmid/pmcid 但被丢弃 → PMC 全文获取需要额外 API 调用；arXiv 有 arxivId 但被丢弃 → 无法构建 ar5iv HTML URL。
+**规则：NormalizedPaper 应该是所有 provider 返回数据的 optional 并集，不是最小公分母。新增 provider 时检查它返回了哪些 NormalizedPaper 没有的有用字段，及时扩展类型。optional 字段不增加运行时成本，但丢失字段的恢复成本是一次额外 API 调用。**
+
 ## 编辑纪律
 
+- **禁止"后续实现"**：发现缺口时，如果 < 10 分钟能修就立刻修；否则立刻写入 `CLAUDE.md` 计划追踪或 `docs/plans/`，不准只在聊天里说"后续实现"然后一起忘掉。代码注释里的 TODO 同理——写了 TODO 就必须有对应的追踪条目。未追踪的 TODO = 技术债。
 - 编辑任何文件前必须先完整读取，不凭记忆改代码
 - 单次修改控制在 50 行以内，超过就拆成多步
 - 不随意改动请求范围之外的代码

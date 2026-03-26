@@ -2,6 +2,7 @@ import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -44,7 +45,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
   const fileBytes = await readFile(pdfPath);
   const fileData = fileBytes.toString("base64");
 
-  const response = await fetch(`${serviceUrl}/restructure-pages`, {
+  const response = await http.fetch(`${serviceUrl}/restructure-pages`, {
     method: "POST",
     headers: {
       Authorization: `token ${token}`,
@@ -54,7 +55,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
       file: fileData,
       fileType: 0,
     }),
-    signal: AbortSignal.timeout(120_000),
+    timeout: 120_000,
   });
 
   if (!response.ok) {
@@ -212,7 +213,7 @@ async function saveImages(
       if (value.startsWith("http")) {
         await withRetry(
           async () => {
-            const imgResponse = await fetch(value, { signal: AbortSignal.timeout(15_000) });
+            const imgResponse = await http.fetch(value, { timeout: 15_000 });
             if (!imgResponse.ok) {
               throw new Error(`[PaddleOCR] Image download failed: ${value} (${imgResponse.status})`);
             }

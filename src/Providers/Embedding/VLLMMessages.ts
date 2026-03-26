@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
@@ -78,15 +79,11 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
   }
 
   private async embedWithContent(content: ContentPart[], signal?: AbortSignal): Promise<number[]> {
-    const fetchSignal =
-      signal != null
-        ? AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs)])
-        : AbortSignal.timeout(this.config.timeoutMs);
-
-    const response = await fetch(`${this.config.baseUrl}/embeddings`, {
+    const response = await http.fetch(`${this.config.baseUrl}/embeddings`, {
       method: "POST",
       headers: this.authHeaders(),
-      signal: fetchSignal,
+      timeout: this.config.timeoutMs,
+      signal,
       body: JSON.stringify({
         model: this.config.model,
         messages: [{ role: "user", content }],

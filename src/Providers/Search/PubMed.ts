@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
@@ -41,6 +42,31 @@ const EuropePmcResultSchema = z
       .optional()
       .transform((v) => v ?? null),
     isOpenAccess: z.string(),
+    journalVolume: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    journalIssueId: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    pageInfo: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    language: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    pubType: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
     fullTextUrlList: z
       .object({
         fullTextUrl: z.array(z.object({ url: z.string(), documentStyle: z.string() }).passthrough()),
@@ -88,9 +114,9 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
         resultType: "core",
       });
 
-      const response = await fetch(`${EPMC_BASE}?${params.toString()}`, {
+      const response = await http.fetch(`${EPMC_BASE}?${params.toString()}`, {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
 
       if (!response.ok) {
@@ -124,5 +150,13 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalTitle ?? null,
     abstract: p.abstractText ?? null,
+    pmid: p.pmid,
+    pmcid: p.pmcid,
+    volume: p.journalVolume,
+    issue: p.journalIssueId,
+    pages: p.pageInfo,
+    isOpenAccess: p.isOpenAccess === "Y",
+    language: p.language,
+    paperType: p.pubType,
   };
 }

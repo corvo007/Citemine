@@ -173,6 +173,7 @@ function registerSearchProviders(): void {
   registerSearch("crossref", async (_config, _plan, plain, limit) => {
     return (await searchCrossRef(plain, limit)).map((p) => {
       const landingPageUrl = `https://doi.org/${p.DOI}`;
+      const raw = p as Record<string, unknown>;
       return {
         doi: p.DOI,
         title: p.title?.[0] ?? "Untitled",
@@ -185,6 +186,12 @@ function registerSearchProviders(): void {
         publisherDomain: extractDomain(landingPageUrl),
         journal: p["container-title"]?.[0] ?? null,
         abstract: p.abstract ?? null,
+        volume: typeof raw.volume === "string" ? raw.volume : null,
+        issue: typeof raw.issue === "string" ? raw.issue : null,
+        pages: typeof raw.page === "string" ? raw.page : null,
+        paperType: typeof raw.type === "string" ? raw.type : null,
+        language: typeof raw.language === "string" ? raw.language : null,
+        publisher: typeof raw.publisher === "string" ? raw.publisher : null,
       };
     });
   });
@@ -192,6 +199,10 @@ function registerSearchProviders(): void {
   registerSearch("openalex", async (_config, _plan, plain, limit) => {
     return (await searchOpenAlex(plain, limit)).map((p) => {
       const landingPageUrl = p.doi != null ? `https://doi.org/${p.doi}` : (p.open_access.oa_url ?? null);
+      const raw = p as Record<string, unknown>;
+      const ids = raw.ids as Record<string, string> | undefined;
+      const pmidUrl = ids?.pmid as string | undefined; // "https://pubmed.ncbi.nlm.nih.gov/12345"
+      const pmcidUrl = ids?.pmcid as string | undefined; // "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12345"
       return {
         doi: p.doi,
         title: p.title,
@@ -204,6 +215,16 @@ function registerSearchProviders(): void {
         publisherDomain: extractDomain(landingPageUrl),
         journal: p.primary_location?.source?.display_name ?? null,
         abstract: invertAbstract(p.abstract_inverted_index),
+        pmid: pmidUrl?.match(/\/(\d+)$/)?.[1] ?? null,
+        pmcid: pmcidUrl?.match(/(PMC\d+)/)?.[1] ?? null,
+        isOpenAccess: p.open_access.is_oa,
+        paperType: typeof raw.type === "string" ? raw.type : null,
+        language: typeof raw.language === "string" ? raw.language : null,
+        publisher:
+          typeof (raw.primary_location as Record<string, unknown>)?.source === "object"
+            ? ((((raw.primary_location as Record<string, unknown>).source as Record<string, unknown>)
+                ?.publisher as string) ?? null)
+            : null,
       };
     });
   });
@@ -265,6 +286,7 @@ function registerSearchProviders(): void {
         publisherDomain: extractDomain(landingPageUrl),
         journal: p.journals?.[0]?.title ?? null,
         abstract: p.abstract,
+        isOpenAccess: true, // CORE only indexes OA content
       };
     });
   });

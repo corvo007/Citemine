@@ -330,6 +330,17 @@ function writeProjectedToSqlite(
     publisherDomain?: string | null;
     impactFactor?: number | null;
     sciQuartile?: string | null;
+    pmid?: string | null;
+    pmcid?: string | null;
+    arxivId?: string | null;
+    volume?: string | null;
+    issue?: string | null;
+    pages?: string | null;
+    paperType?: string | null;
+    isOpenAccess?: boolean | null;
+    language?: string | null;
+    publisher?: string | null;
+    primaryCategory?: string | null;
   },
 ): PendingEmbedding[] {
   const pendingEmbeddings: PendingEmbedding[] = [];
@@ -359,6 +370,17 @@ function writeProjectedToSqlite(
         publisherDomain: workRow.publisherDomain ?? null,
         impactFactor: workRow.impactFactor ?? null,
         sciQuartile: workRow.sciQuartile ?? null,
+        pmid: workRow.pmid ?? null,
+        pmcid: workRow.pmcid ?? null,
+        arxivId: workRow.arxivId ?? null,
+        volume: workRow.volume ?? null,
+        issue: workRow.issue ?? null,
+        pages: workRow.pages ?? null,
+        paperType: workRow.paperType ?? null,
+        isOpenAccess: workRow.isOpenAccess ? 1 : 0,
+        language: workRow.language ?? null,
+        publisher: workRow.publisher ?? null,
+        primaryCategory: workRow.primaryCategory ?? null,
       })
       .run();
 

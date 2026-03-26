@@ -62,6 +62,25 @@ export const normalizedPaperSchema = z.object({
   s2Id: z.string().optional(),
   /** Attached after journal quality lookup — not set by search providers */
   quality: journalQualitySchema.optional(),
+
+  // === Cross-source identifiers (enable PMC/arXiv fulltext without extra API calls) ===
+  pmid: z.string().nullable().optional(),
+  pmcid: z.string().nullable().optional(),
+  arxivId: z.string().nullable().optional(),
+
+  // === Citation metadata (needed for proper reference formatting) ===
+  volume: z.string().nullable().optional(),
+  issue: z.string().nullable().optional(),
+  pages: z.string().nullable().optional(),
+  /** article | review | preprint | dataset | book-chapter | ... */
+  paperType: z.string().nullable().optional(),
+
+  // === Filtering/display metadata ===
+  isOpenAccess: z.boolean().optional(),
+  language: z.string().nullable().optional(),
+  publisher: z.string().nullable().optional(),
+  /** arXiv primary category (e.g. "cs.AI") or S2 field */
+  primaryCategory: z.string().nullable().optional(),
 });
 export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
 

@@ -855,6 +855,11 @@
   resolved "https://registry.npmmirror.com/@types/retry/-/retry-0.12.0.tgz"
   integrity sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA==
 
+"@types/tough-cookie@^4.0.5":
+  version "4.0.5"
+  resolved "https://registry.npmmirror.com/@types/tough-cookie/-/tough-cookie-4.0.5.tgz#cb6e2a691b70cb177c6e3ae9c1d2e8b2ea8cd304"
+  integrity sha512-/Ad8+nIOV7Rl++6f1BdKxFSMgmoqEoYbHRpPcx3JEfv8VRsQe9Z4mCXeJBzxs7mbHY/XOZZuXlRNfhpVPbs6ZA==
+
 "@typescript-eslint/eslint-plugin@^8.57.0":
   version "8.57.0"
   resolved "https://registry.npmmirror.com/@typescript-eslint/eslint-plugin/-/eslint-plugin-8.57.0.tgz"
@@ -1558,6 +1563,13 @@ fast-levenshtein@^2.0.6:
   resolved "https://registry.npmmirror.com/fast-levenshtein/-/fast-levenshtein-2.0.6.tgz"
   integrity sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==
 
+fast-xml-parser@^4.5.5:
+  version "4.5.5"
+  resolved "https://registry.npmmirror.com/fast-xml-parser/-/fast-xml-parser-4.5.5.tgz#c873d9ba4a589eae7010929bb891db5289d852d3"
+  integrity sha512-cK9c5I/DwIOI7/Q7AlGN3DuTdwN61gwSfL8rvuVPK+0mcCNHHGxRrpiFtaZZRfRMJL3Gl8B2AFlBG6qXf03w9A==
+  dependencies:
+    strnum "^1.0.5"
+
 fdir@^6.5.0:
   version "6.5.0"
   resolved "https://registry.npmmirror.com/fdir/-/fdir-6.5.0.tgz"
@@ -1806,6 +1818,60 @@ ignore@^7.0.5:
   version "7.0.5"
   resolved "https://registry.npmmirror.com/ignore/-/ignore-7.0.5.tgz"
   integrity sha512-Hs59xBNfUIunMFgWAbGX5cq6893IbWg4KnrjbYwX3tx0ztorVgTDA6B2sxf8ejHJ4wz8BqGUMYlnzNBer5NvGg==
+
+impit-darwin-arm64@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-darwin-arm64/-/impit-darwin-arm64-0.12.0.tgz#8c4836943a7e931e1051b50ad32a6675ab45f41f"
+  integrity sha512-zfWXzk2lJWc6dAbHqOG/zeTLK3VYRaXkpcIUq8adf2gl1c/SOW8t5Qx/m/gOblZWePUQa70y+EDZop40z5Sxiw==
+
+impit-darwin-x64@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-darwin-x64/-/impit-darwin-x64-0.12.0.tgz#5d95d227c54a43640d68addc2610aa781107002b"
+  integrity sha512-H7PgA5fVZZ7IpldLbZgGqIE/Z0Ll3e+eG/q+4VnahoOhAZXt5QnNgNEu1Qx/6sAmfOxaEFbGy6turkknYOnZ5g==
+
+impit-linux-arm64-gnu@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-linux-arm64-gnu/-/impit-linux-arm64-gnu-0.12.0.tgz#cf41660b90665fbbbc3bb1fd2351b9c4d252ee90"
+  integrity sha512-/Whk90mvN+F8Ge0q1DHA1PuEgdMXOxrNvdZfD2Vn7F4kip7cbVfv964mkHx2eXs/lV7qz+22Y/fqpBthMBNTAw==
+
+impit-linux-arm64-musl@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-linux-arm64-musl/-/impit-linux-arm64-musl-0.12.0.tgz#6bc843ad93f6297f57bfc3a02d0f60966990ec4f"
+  integrity sha512-1eDBBrtT8ZbYpTvfuwkIje6uQwpOAuCEVLTm3TdsrBSEiCiX6ZBh6jeNAF+k2MFs7kh3e957Lz3S1vuEZEIsYQ==
+
+impit-linux-x64-gnu@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-linux-x64-gnu/-/impit-linux-x64-gnu-0.12.0.tgz#30bc8119cfcc3709386ee4e7444a4e394c529568"
+  integrity sha512-HQWPAI4+fgwAGiHYLvvMFSbX60yqlBFRiS6dxWfvT/m7+67+Ml2vNu033Ww8GC1wPb2AG8orniIP5SnrqM2nEw==
+
+impit-linux-x64-musl@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-linux-x64-musl/-/impit-linux-x64-musl-0.12.0.tgz#0b91d49db5c95589a310d74dc808d0a7f366d7cc"
+  integrity sha512-+wctZ2DFug6/QaEQLWXJH7zKkaSpJW/mavjnP+466scF10ylaMyAT0NgodNj1PsJj9Yk6z1JlmKjZD+p53P9Ag==
+
+impit-win32-arm64-msvc@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-win32-arm64-msvc/-/impit-win32-arm64-msvc-0.12.0.tgz#57f88114d37b5fabd8ed411d39c778f38c132d9f"
+  integrity sha512-twePpQDBXuaIw80LBElWkAg2c0/RDnH8JNIeChi5yRq+WaRk0AzoefwODsoS5dpxZ7bZvFWaz9jsqacywygbbg==
+
+impit-win32-x64-msvc@0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit-win32-x64-msvc/-/impit-win32-x64-msvc-0.12.0.tgz#b41de3ffefa95d2d2a0f93520119be625f3c1538"
+  integrity sha512-ImesGkPmp71Yi5lbeemTJ7buyJ4I0wouLpvesxXdaVyyL66NQuTQHWfHWKgAroIsRpN3ccvFufmbr3UAkJQj3A==
+
+impit@^0.12.0:
+  version "0.12.0"
+  resolved "https://registry.npmmirror.com/impit/-/impit-0.12.0.tgz#2201d4784091adb188fad6206fb040872136c46a"
+  integrity sha512-2GOELUMm+KSTrAa0d7grKi2npeo+wlIcNbh+MCziv6DO0sprmg94FVZ00YC9VsEiVFpfY5HYFCSJ58yWEfaAGw==
+  optionalDependencies:
+    impit-darwin-arm64 "0.12.0"
+    impit-darwin-x64 "0.12.0"
+    impit-linux-arm64-gnu "0.12.0"
+    impit-linux-arm64-musl "0.12.0"
+    impit-linux-x64-gnu "0.12.0"
+    impit-linux-x64-musl "0.12.0"
+    impit-win32-arm64-msvc "0.12.0"
+    impit-win32-x64-msvc "0.12.0"
 
 imurmurhash@^0.1.4:
   version "0.1.4"
@@ -2561,6 +2627,11 @@ strip-json-comments@~2.0.1:
   resolved "https://registry.npmmirror.com/strip-json-comments/-/strip-json-comments-2.0.1.tgz"
   integrity sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ==
 
+strnum@^1.0.5:
+  version "1.1.2"
+  resolved "https://registry.npmmirror.com/strnum/-/strnum-1.1.2.tgz#57bca4fbaa6f271081715dbc9ed7cee5493e28e4"
+  integrity sha512-vrN+B7DBIoTTZjnPNewwhx6cBA/H+IS7rfW68n7XxC1y7uoiGQBxaKzqucGUgavX15dJgiGztLJ8vxuEzwqBdA==
+
 supports-color@^7.1.0:
   version "7.2.0"
   resolved "https://registry.npmmirror.com/supports-color/-/supports-color-7.2.0.tgz"
@@ -2610,12 +2681,31 @@ tinyglobby@^0.2.15:
     fdir "^6.5.0"
     picomatch "^4.0.3"
 
+tldts-core@^7.0.27:
+  version "7.0.27"
+  resolved "https://registry.npmmirror.com/tldts-core/-/tldts-core-7.0.27.tgz#4be95bd03b318f2232ea4c1554c4ae9980c77f69"
+  integrity sha512-YQ7uPjgWUibIK6DW5lrKujGwUKhLevU4hcGbP5O6TcIUb+oTjJYJVWPS4nZsIHrEEEG6myk/oqAJUEQmpZrHsg==
+
+tldts@^7.0.5:
+  version "7.0.27"
+  resolved "https://registry.npmmirror.com/tldts/-/tldts-7.0.27.tgz#43c3fc6123eb07a3e12ae1868a9f2d1a5889028c"
+  integrity sha512-I4FZcVFcqCRuT0ph6dCDpPuO4Xgzvh+spkcTr1gK7peIvxWauoloVO0vuy1FQnijT63ss6AsHB6+OIM4aXHbPg==
+  dependencies:
+    tldts-core "^7.0.27"
+
 to-regex-range@^5.0.1:
   version "5.0.1"
   resolved "https://registry.npmmirror.com/to-regex-range/-/to-regex-range-5.0.1.tgz"
   integrity sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==
   dependencies:
     is-number "^7.0.0"
+
+tough-cookie@^6.0.1:
+  version "6.0.1"
+  resolved "https://registry.npmmirror.com/tough-cookie/-/tough-cookie-6.0.1.tgz#a495f833836609ed983c19bc65639cfbceb54c76"
+  integrity sha512-LktZQb3IeoUWB9lqR5EWTHgW/VTITCXg4D21M+lvybRVdylLrRMnqaIONLVb5mav8vM19m44HIcGq4qASeu2Qw==
+  dependencies:
+    tldts "^7.0.5"
 
 ts-algebra@^2.0.0:
   version "2.0.0"

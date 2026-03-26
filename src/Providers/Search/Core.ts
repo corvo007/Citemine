@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 
 const CoreWorkSchema = z
   .object({
@@ -67,9 +68,9 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
         headers["Authorization"] = `Bearer ${apiKey}`;
       }
 
-      const response = await fetch(`${CORE_BASE}?${params.toString()}`, {
+      const response = await http.fetch(`${CORE_BASE}?${params.toString()}`, {
         headers,
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
 
       if (!response.ok) {

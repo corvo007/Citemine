@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
@@ -27,15 +28,12 @@ export class VLLMScoreReranker implements RerankerProvider {
 
   private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
     const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
-    const fetchSignal =
-      signal != null
-        ? AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs)])
-        : AbortSignal.timeout(this.config.timeoutMs);
 
-    const response = await fetch(`${this.config.baseUrl}/score`, {
+    const response = await http.fetch(`${this.config.baseUrl}/score`, {
       method: "POST",
       headers: this.authHeaders(),
-      signal: fetchSignal,
+      timeout: this.config.timeoutMs,
+      signal,
       body: JSON.stringify({
         model: this.config.model,
         text_1: query,

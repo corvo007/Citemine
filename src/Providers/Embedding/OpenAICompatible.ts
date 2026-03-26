@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
@@ -38,15 +39,11 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   }
 
   private async requestBatch(texts: string[], signal?: AbortSignal): Promise<number[][]> {
-    const fetchSignal =
-      signal != null
-        ? AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs)])
-        : AbortSignal.timeout(this.config.timeoutMs);
-
-    const response = await fetch(`${this.config.baseUrl}/embeddings`, {
+    const response = await http.fetch(`${this.config.baseUrl}/embeddings`, {
       method: "POST",
       headers: this.authHeaders(),
-      signal: fetchSignal,
+      timeout: this.config.timeoutMs,
+      signal,
       body: JSON.stringify({
         model: this.config.model,
         input: texts,

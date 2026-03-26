@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { http } from "@/Lib/HttpClient";
+import type { ImpitResponse } from "impit";
 import { ProviderError } from "@/Lib/ApiError";
 import {
   zoteroEnvelopeSchema,
@@ -15,10 +17,10 @@ const BBT_BRIDGE = `${ZOTERO_BASE}/debug-bridge/execute`;
 const TIMEOUT_MS = 30_000;
 const USER_AGENT = "citemine/1.0";
 
-async function zoteroFetch(url: string): Promise<Response> {
-  const res = await fetch(url, {
+async function zoteroFetch(url: string): Promise<ImpitResponse> {
+  const res = await http.fetch(url, {
     headers: { "User-Agent": USER_AGENT },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    timeout: TIMEOUT_MS,
   });
   if (!res.ok) {
     throw new ProviderError(`Zotero API error: ${res.status} ${res.statusText} for ${url}`, "zotero");
@@ -29,9 +31,9 @@ async function zoteroFetch(url: string): Promise<Response> {
 /** Check if Zotero is running (GET /connector/ping → 200) */
 export async function pingZotero(): Promise<boolean> {
   try {
-    const res = await fetch(`${ZOTERO_BASE}/connector/ping`, {
+    const res = await http.fetch(`${ZOTERO_BASE}/connector/ping`, {
       headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(3_000),
+      timeout: 3_000,
     });
     return res.ok;
   } catch {
@@ -82,9 +84,9 @@ export async function fetchZoteroCollections(): Promise<ZoteroCollection[]> {
  *  which fetch() cannot follow. We read from the local filesystem instead. */
 export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer> {
   const url = `${ZOTERO_API}/items/${attachmentKey}/file`;
-  const res = await fetch(url, {
+  const res = await http.fetch(url, {
     headers: { "User-Agent": USER_AGENT },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    timeout: TIMEOUT_MS,
     redirect: "manual",
   });
 
@@ -110,14 +112,14 @@ export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer>
 
 /** Execute JS code in Zotero via BBT debug-bridge */
 export async function executeBBT(code: string, token: string): Promise<unknown> {
-  const res = await fetch(BBT_BRIDGE, {
+  const res = await http.fetch(BBT_BRIDGE, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "text/plain",
     },
     body: code,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    timeout: TIMEOUT_MS,
   });
   if (res.status !== 201) {
     const body = await res.text().catch(() => "");

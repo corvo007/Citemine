@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { getBrowserContext } from "@/Lib/Browser";
+import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
 
 const capsCreateResponseSchema = z
@@ -119,14 +120,14 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
   }
 
   // Submit task to CapSolver
-  const createRes = await fetch("https://api.capsolver.com/createTask", {
+  const createRes = await http.fetch("https://api.capsolver.com/createTask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       clientKey: apiKey,
       task: { type: "AntiTurnstileTaskProxyLess", websiteURL: pageUrl, websiteKey: sitekey },
     }),
-    signal: AbortSignal.timeout(10000),
+    timeout: 10000,
   });
   const createData = capsCreateResponseSchema.parse(await createRes.json());
   if (!createData.taskId) {
@@ -138,11 +139,11 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
   const taskId = createData.taskId;
   for (let i = 0; i < 30; i++) {
     await page.waitForTimeout(2000);
-    const resultRes = await fetch("https://api.capsolver.com/getTaskResult", {
+    const resultRes = await http.fetch("https://api.capsolver.com/getTaskResult", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientKey: apiKey, taskId }),
-      signal: AbortSignal.timeout(10000),
+      timeout: 10000,
     });
     const result = capsResultResponseSchema.parse(await resultRes.json());
     if (result.status === "ready" && result.solution?.token) {

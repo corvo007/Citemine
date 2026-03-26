@@ -1,37 +1,66 @@
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
+
+const oaLocationSchema = z
+  .object({
+    url_for_pdf: z.string().nullable().optional(),
+    url: z.string(),
+    host_type: z.string().nullable().optional(), // "publisher" | "repository"
+    version: z.string().nullable().optional(), // "publishedVersion" | "submittedVersion"
+  })
+  .passthrough();
 
 const unpaywallResponseSchema = z
   .object({
     doi: z.string(),
     is_oa: z.boolean(),
-    best_oa_location: z
-      .object({
-        url_for_pdf: z.string().nullable(),
-        url: z.string(),
-      })
-      .passthrough()
-      .nullable(),
+    best_oa_location: oaLocationSchema.nullable(),
+    oa_locations: z.array(oaLocationSchema).optional(),
   })
   .passthrough();
 
-/** Get PDF URL via Unpaywall for a given DOI */
+/** Get best PDF URL via Unpaywall (single-URL for registry compatibility) */
 export async function getPdfUrl(doi: string, email: string): Promise<string | null> {
+  const urls = await getAllPdfUrls(doi, email);
+  return urls[0] ?? null;
+}
+
+/**
+ * Get ALL PDF URLs from Unpaywall, sorted by reachability.
+ * Repository URLs (PMC, eScholarship, OSTI) are preferred over publisher URLs
+ * because they typically have no Cloudflare or paywall protection.
+ */
+export async function getAllPdfUrls(doi: string, email: string): Promise<string[]> {
   return withRetry(
     async () => {
-      const response = await fetch(
+      const response = await http.fetch(
         `https://api.unpaywall.org/v2/${encodeURIComponent(doi)}?email=${encodeURIComponent(email)}`,
-        { signal: AbortSignal.timeout(10_000) },
+        { timeout: 10_000 },
       );
 
-      if (response.status === 404) return null;
+      if (response.status === 404) return [];
       if (!response.ok) {
         throw new Error(`Unpaywall API error: ${response.status} ${await response.text()}`);
       }
 
       const data = unpaywallResponseSchema.parse(await response.json());
-      // Only return url_for_pdf — url is typically a landing page (doi.org, publisher HTML)
-      return data.best_oa_location?.url_for_pdf ?? null;
+      const locations = data.oa_locations ?? (data.best_oa_location ? [data.best_oa_location] : []);
+
+      // Collect unique PDF URLs, sorted: repository first, then publisher
+      const seen = new Set<string>();
+      const repoUrls: string[] = [];
+      const pubUrls: string[] = [];
+
+      for (const loc of locations) {
+        const pdfUrl = loc.url_for_pdf;
+        if (pdfUrl == null || pdfUrl.length === 0 || seen.has(pdfUrl)) continue;
+        seen.add(pdfUrl);
+        if (loc.host_type === "repository") repoUrls.push(pdfUrl);
+        else pubUrls.push(pdfUrl);
+      }
+
+      return [...repoUrls, ...pubUrls];
     },
     { label: "Unpaywall lookup", attempts: 2, baseDelayMs: 1000 },
   );

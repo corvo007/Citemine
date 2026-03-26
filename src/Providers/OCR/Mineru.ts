@@ -1,5 +1,6 @@
 import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
@@ -113,7 +114,7 @@ async function requestUploadUrl(
 ): Promise<BatchUploadData> {
   const fileName = basename(pdfPath);
 
-  const response = await fetch(`${apiUrl}/file-urls/batch`, {
+  const response = await http.fetch(`${apiUrl}/file-urls/batch`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -123,7 +124,7 @@ async function requestUploadUrl(
       files: [{ name: fileName }],
       model_version: modelVersion,
     }),
-    signal: AbortSignal.timeout(15_000),
+    timeout: 15_000,
   });
 
   if (!response.ok) {
@@ -141,10 +142,10 @@ async function requestUploadUrl(
 async function uploadFile(uploadUrl: string, pdfPath: string): Promise<void> {
   const fileBytes = await readFile(pdfPath);
 
-  const response = await fetch(uploadUrl, {
+  const response = await http.fetch(uploadUrl, {
     method: "PUT",
     body: fileBytes,
-    signal: AbortSignal.timeout(60_000),
+    timeout: 60_000,
   });
 
   if (!response.ok) {
@@ -154,9 +155,9 @@ async function uploadFile(uploadUrl: string, pdfPath: string): Promise<void> {
 
 async function pollUntilDone(apiUrl: string, token: string, batchId: string): Promise<ExtractResult> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
-    const response = await fetch(`${apiUrl}/extract-results/batch/${batchId}`, {
+    const response = await http.fetch(`${apiUrl}/extract-results/batch/${batchId}`, {
       headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(15_000),
+      timeout: 15_000,
     });
 
     if (!response.ok) {
@@ -198,8 +199,8 @@ interface ZipExtractResult {
 async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promise<ZipExtractResult> {
   const zipBuffer = await withRetry(
     async () => {
-      const response = await fetch(zipUrl, {
-        signal: AbortSignal.timeout(60_000),
+      const response = await http.fetch(zipUrl, {
+        timeout: 60_000,
       });
       if (!response.ok) {
         throw new Error(`[MinerU] ZIP download failed: ${response.status}`);

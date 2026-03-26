@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 
 /** Raw easyScholar officialRank response (partial — only fields we use) */
 export const easyScholarRankSchema = z.object({
@@ -52,7 +53,7 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
         publicationName: journalName,
       });
 
-      const response = await fetch(`${EASYSCHOLAR_API}?${params.toString()}`, { signal: AbortSignal.timeout(10_000) });
+      const response = await http.fetch(`${EASYSCHOLAR_API}?${params.toString()}`, { timeout: 10_000 });
       if (!response.ok) {
         throw new Error(`easyScholar API error: ${response.status}`);
       }

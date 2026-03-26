@@ -1,4 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
 
 /** Hostnames that serve HTML login pages while claiming Content-Type: application/pdf */
@@ -21,9 +22,9 @@ function isPdfUrlBlacklisted(url: string): boolean {
 export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<boolean> {
   if (isPdfUrlBlacklisted(url)) return false;
   try {
-    const response = await fetch(url, {
+    const response = await http.fetch(url, {
       method: "HEAD",
-      signal: AbortSignal.timeout(timeoutMs),
+      timeout: timeoutMs,
       redirect: "follow",
     });
     if (!response.ok) return false;
@@ -47,11 +48,9 @@ export async function downloadWithFetch(
   if (isPdfUrlBlacklisted(url)) throw new Error(`Blacklisted PDF host: ${new URL(url).hostname}`);
   return withRetry(
     async () => {
-      // Combine caller's abort signal with timeout signal
-      const timeoutSignal = AbortSignal.timeout(timeoutMs);
-      const effectiveSignal = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-      const response = await fetch(url, {
-        signal: effectiveSignal,
+      const response = await http.fetch(url, {
+        timeout: timeoutMs,
+        signal: signal ?? undefined,
       });
       if (!response.ok) {
         throw new Error(`PDF download failed: ${response.status} from ${url}`);

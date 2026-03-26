@@ -1,4 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
 
 /** OpenAlex source summary stats */
@@ -48,9 +49,9 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
         select: "display_name,type,works_count,cited_by_count,summary_stats",
       });
 
-      const response = await fetch(`${OA_SOURCES}?${params.toString()}`, {
+      const response = await http.fetch(`${OA_SOURCES}?${params.toString()}`, {
         headers: { "User-Agent": `citemine/1.0 (mailto:${process.env["CONTACT_EMAIL"] ?? "dev@example.com"})` },
-        signal: AbortSignal.timeout(10_000),
+        timeout: 10_000,
       });
 
       if (!response.ok) {

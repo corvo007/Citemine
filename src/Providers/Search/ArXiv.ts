@@ -1,4 +1,6 @@
+import { XMLParser } from "fast-xml-parser";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { extractDomain, parseYear } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
@@ -12,9 +14,34 @@ export interface ArxivEntry {
   pdfUrl: string | null;
   doi: string | null;
   journalRef: string | null;
+  primaryCategory: string | null;
+  comment: string | null;
 }
 
 const ARXIV_API = "https://export.arxiv.org/api/query";
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "@_",
+  textNodeName: "#text",
+  parseTagValue: false,
+  isArray: (_name, jpath) => /\.(entry|author|link|category)$/.test(jpath),
+});
+
+/** Recursively extract text from a parsed XML node */
+function textOf(node: unknown): string {
+  if (node == null) return "";
+  if (typeof node === "string") return node;
+  if (typeof node === "number" || typeof node === "boolean") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(" ");
+  if (typeof node === "object") {
+    return Object.entries(node)
+      .filter(([k]) => !k.startsWith("@_"))
+      .map(([, v]) => textOf(v))
+      .join(" ");
+  }
+  return "";
+}
 
 /** Search arXiv via the public Atom API */
 export async function searchArxiv(query: string, limit: number): Promise<ArxivEntry[]> {
@@ -28,7 +55,7 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
         sortOrder: "descending",
       });
 
-      const response = await fetch(`${ARXIV_API}?${params.toString()}`, { signal: AbortSignal.timeout(15_000) });
+      const response = await http.fetch(`${ARXIV_API}?${params.toString()}`, { timeout: 15_000 });
       if (!response.ok) {
         throw new Error(`arXiv API error: ${response.status} ${await response.text()}`);
       }
@@ -40,53 +67,75 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
   );
 }
 
-/** Parse Atom XML into ArxivEntry[] */
+/** Parse Atom XML into ArxivEntry[] using fast-xml-parser */
 function parseAtomEntries(xml: string): ArxivEntry[] {
+  const doc = parser.parse(xml);
+  const feed = doc.feed ?? doc;
+  const rawEntries = asArray(feed.entry);
   const entries: ArxivEntry[] = [];
-  const blocks = xml.split(/<entry>/);
 
-  for (let i = 1; i < blocks.length; i++) {
-    const block = blocks[i];
-    if (block === undefined) continue;
-    const end = block.indexOf("</entry>");
-    if (end === -1) continue;
-    const content = block.substring(0, end);
+  for (const entry of rawEntries) {
+    if (entry == null || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
 
-    const id = extractTag(content, "id");
-    const title = extractTag(content, "title")?.replace(/\s+/g, " ").trim();
-    const summary = extractTag(content, "summary")?.replace(/\s+/g, " ").trim();
-    const published = extractTag(content, "published");
+    const id = textOf(e.id).trim();
+    const title = textOf(e.title).replace(/\s+/g, " ").trim();
+    const summary = textOf(e.summary).replace(/\s+/g, " ").trim();
+    const published = textOf(e.published).trim();
 
-    if (id == null || title == null || summary == null || published == null) continue;
+    if (id.length === 0 || title.length === 0) continue;
 
-    const authors: string[] = [];
-    for (const m of content.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)) {
-      const captured = m[1];
-      if (captured != null) authors.push(captured.trim());
-    }
+    // Authors
+    const authors = asArray(e.author)
+      .map((a) => {
+        if (a == null || typeof a !== "object") return "";
+        return textOf((a as Record<string, unknown>).name).trim();
+      })
+      .filter((n) => n.length > 0);
 
-    const pdfMatch = content.match(/<link[^>]+title="pdf"[^>]+href="([^"]+)"/);
-    const doiMatch = content.match(/<arxiv:doi[^>]*>([^<]+)<\/arxiv:doi>/);
-    const journalMatch = content.match(/<arxiv:journal_ref[^>]*>([^<]+)<\/arxiv:journal_ref>/);
+    // Links — find PDF link
+    const links = asArray(e.link);
+    const pdfLink = links.find((l) => {
+      if (l == null || typeof l !== "object") return false;
+      return (l as Record<string, unknown>)["@_title"] === "pdf";
+    });
+    const pdfUrl = pdfLink != null ? (((pdfLink as Record<string, unknown>)["@_href"] as string) ?? null) : null;
+
+    // arXiv-specific fields (namespace: arxiv:)
+    const doi = textOf(e["arxiv:doi"]).trim() || null;
+    const journalRef = textOf(e["arxiv:journal_ref"]).trim() || null;
+    const comment = textOf(e["arxiv:comment"]).trim() || null;
+
+    // Primary category
+    const primaryCat = e["arxiv:primary_category"];
+    const primaryCategory =
+      primaryCat != null && typeof primaryCat === "object"
+        ? (((primaryCat as Record<string, unknown>)["@_term"] as string) ?? null)
+        : null;
+
+    // Extract arxivId from the full URL
+    const arxivId = id.replace("http://arxiv.org/abs/", "").replace("https://arxiv.org/abs/", "");
 
     entries.push({
-      arxivId: id.trim(),
+      arxivId,
       title,
       summary,
       authors,
-      published: published.trim(),
-      pdfUrl: pdfMatch?.[1] ?? null,
-      doi: doiMatch?.[1]?.trim() ?? null,
-      journalRef: journalMatch?.[1]?.trim() ?? null,
+      published,
+      pdfUrl,
+      doi,
+      journalRef,
+      primaryCategory,
+      comment,
     });
   }
 
   return entries;
 }
 
-function extractTag(xml: string, tag: string): string | null {
-  const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`));
-  return match?.[1] ?? null;
+function asArray(val: unknown): unknown[] {
+  if (val == null) return [];
+  return Array.isArray(val) ? val : [val];
 }
 
 // ─── Normalizer ───
@@ -107,5 +156,8 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
     publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalRef ?? null,
     abstract: p.summary ?? null,
+    arxivId: p.arxivId,
+    paperType: "preprint",
+    primaryCategory: p.primaryCategory,
   };
 }

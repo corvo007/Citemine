@@ -110,5 +110,7 @@ async function extractArxivEntry(entry: Locator): Promise<ArxivEntry | null> {
     pdfUrl,
     doi,
     journalRef: journalRef != null && journalRef.length > 0 ? journalRef : null,
+    primaryCategory: null,
+    comment: null,
   };
 }

@@ -1,12 +1,21 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
 export const s2PaperSchema = z
   .object({
     paperId: z.string(),
-    externalIds: z.object({ DOI: z.string().optional() }).nullable(),
+    externalIds: z
+      .object({
+        DOI: z.string().optional(),
+        PubMed: z.string().optional(),
+        PubMedCentral: z.string().optional(),
+        ArXiv: z.string().optional(),
+      })
+      .passthrough()
+      .nullable(),
     title: z.string(),
     authors: z.array(z.object({ name: z.string() }).passthrough()),
     year: z.number().nullable(),
@@ -15,12 +24,22 @@ export const s2PaperSchema = z
     openAccessPdf: z.object({ url: z.string() }).nullable(),
     abstract: z.string().nullable(),
     journal: z
-      .object({ name: z.string().optional() })
+      .object({ name: z.string().optional(), volume: z.string().optional(), pages: z.string().optional() })
       .passthrough()
       .nullable()
       .optional()
       .transform((v) => v ?? null),
     isRetracted: z.boolean().optional().default(false),
+    publicationTypes: z.array(z.string()).nullable().optional(),
+    s2FieldsOfStudy: z
+      .array(z.object({ category: z.string(), source: z.string().optional() }).passthrough())
+      .nullable()
+      .optional(),
+    publicationVenue: z
+      .object({ name: z.string().optional(), type: z.string().optional() })
+      .passthrough()
+      .nullable()
+      .optional(),
   })
   .passthrough();
 
@@ -35,7 +54,8 @@ const S2SearchResponseSchema = z
 
 const S2_BASE = "https://api.semanticscholar.org/graph/v1";
 const S2_RECS_BASE = "https://api.semanticscholar.org/recommendations/v1";
-const S2_FIELDS = "paperId,externalIds,title,authors,year,citationCount,isOpenAccess,openAccessPdf,abstract,journal";
+const S2_FIELDS =
+  "paperId,externalIds,title,authors,year,citationCount,isOpenAccess,openAccessPdf,abstract,journal,publicationTypes,s2FieldsOfStudy";
 
 function s2Headers(apiKey?: string): Record<string, string> {
   const h: Record<string, string> = {};
@@ -54,9 +74,9 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
         publicationTypes: "JournalArticle,Review,Preprint,Conference",
       });
 
-      const response = await fetch(`${S2_BASE}/paper/search?${params.toString()}`, {
+      const response = await http.fetch(`${S2_BASE}/paper/search?${params.toString()}`, {
         headers: s2Headers(apiKey),
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
       if (!response.ok) {
         throw new Error(`S2 relevance search error: ${response.status} ${await response.text()}`);
@@ -89,9 +109,9 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
         sort: "citationCount:desc",
       });
 
-      const response = await fetch(`${S2_BASE}/paper/search/bulk?${params.toString()}`, {
+      const response = await http.fetch(`${S2_BASE}/paper/search/bulk?${params.toString()}`, {
         headers: s2Headers(apiKey),
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
       if (!response.ok) {
         throw new Error(`S2 bulk search error: ${response.status} ${await response.text()}`);
@@ -111,11 +131,11 @@ export async function batchLookupS2(ids: string[], fields?: string, apiKey?: str
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: fields ?? S2_FIELDS });
-      const response = await fetch(`${S2_BASE}/paper/batch?${params.toString()}`, {
+      const response = await http.fetch(`${S2_BASE}/paper/batch?${params.toString()}`, {
         method: "POST",
         headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
         body: JSON.stringify({ ids: ids.slice(0, 500) }),
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
       if (!response.ok) {
         throw new Error(`S2 batch lookup error: ${response.status} ${await response.text()}`);
@@ -155,10 +175,13 @@ export async function getS2References(paperId: string, limit: number = 10, apiKe
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citedPaper.${S2_FIELDS}`, limit: String(limit) });
-      const response = await fetch(`${S2_BASE}/paper/${encodeURIComponent(paperId)}/references?${params.toString()}`, {
-        headers: s2Headers(apiKey),
-        signal: AbortSignal.timeout(15_000),
-      });
+      const response = await http.fetch(
+        `${S2_BASE}/paper/${encodeURIComponent(paperId)}/references?${params.toString()}`,
+        {
+          headers: s2Headers(apiKey),
+          timeout: 15_000,
+        },
+      );
       if (!response.ok) {
         throw new Error(`S2 references error: ${response.status} ${await response.text()}`);
       }
@@ -174,10 +197,13 @@ export async function getS2Citations(paperId: string, limit: number = 10, apiKey
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citingPaper.${S2_FIELDS}`, limit: String(limit) });
-      const response = await fetch(`${S2_BASE}/paper/${encodeURIComponent(paperId)}/citations?${params.toString()}`, {
-        headers: s2Headers(apiKey),
-        signal: AbortSignal.timeout(15_000),
-      });
+      const response = await http.fetch(
+        `${S2_BASE}/paper/${encodeURIComponent(paperId)}/citations?${params.toString()}`,
+        {
+          headers: s2Headers(apiKey),
+          timeout: 15_000,
+        },
+      );
       if (!response.ok) {
         throw new Error(`S2 citations error: ${response.status} ${await response.text()}`);
       }
@@ -199,11 +225,11 @@ export async function getS2Recommendations(
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: S2_FIELDS, limit: String(limit) });
-      const response = await fetch(`${S2_RECS_BASE}/papers/?${params.toString()}`, {
+      const response = await http.fetch(`${S2_RECS_BASE}/papers/?${params.toString()}`, {
         method: "POST",
         headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
         body: JSON.stringify({ positivePaperIds: positiveIds, negativePaperIds: negativeIds }),
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
       if (!response.ok) {
         throw new Error(`S2 recommendations error: ${response.status} ${await response.text()}`);
@@ -221,6 +247,7 @@ export async function getS2Recommendations(
 export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
   const doi = p.externalIds?.DOI ?? null;
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+  const primaryField = p.s2FieldsOfStudy?.find((f) => f.source === "s2-fos-model")?.category ?? null;
   return {
     doi,
     title: p.title,
@@ -234,5 +261,13 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     journal: p.journal?.name ?? null,
     abstract: p.abstract,
     s2Id: p.paperId,
+    pmid: p.externalIds?.PubMed ?? null,
+    pmcid: p.externalIds?.PubMedCentral ? `PMC${p.externalIds.PubMedCentral}` : null,
+    arxivId: p.externalIds?.ArXiv ?? null,
+    volume: p.journal?.volume ?? null,
+    pages: p.journal?.pages ?? null,
+    paperType: p.publicationTypes?.[0] ?? null,
+    isOpenAccess: p.isOpenAccess,
+    primaryCategory: primaryField,
   };
 }

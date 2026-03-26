@@ -43,6 +43,20 @@ export const works = sqliteTable(
     publisherDomain: text("publisher_domain"), // Publisher domain for fulltext strategy matching
     impactFactor: real("impact_factor"), // JCR Impact Factor
     sciQuartile: text("sci_quartile"), // Q1-Q4
+    // Cross-source identifiers
+    pmid: text("pmid"),
+    pmcid: text("pmcid"),
+    arxivId: text("arxiv_id"),
+    // Citation metadata
+    volume: text("volume"),
+    issue: text("issue"),
+    pages: text("pages"),
+    paperType: text("paper_type"), // article | review | preprint | dataset | ...
+    // Filtering metadata
+    isOpenAccess: integer("is_open_access").default(0),
+    language: text("language"),
+    publisher: text("publisher"),
+    primaryCategory: text("primary_category"),
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [

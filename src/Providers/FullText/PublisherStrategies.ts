@@ -88,6 +88,12 @@ const PUBLISHER_STRATEGIES: Map<string, PublisherStrategy[]> = new Map([
         providerType: "elsevier_api",
         endpoint: "https://api.elsevier.com/content/article",
       },
+      {
+        type: "html",
+        priority: 2,
+        domainPattern: /cell\.com/,
+        selectors: sciencedirectSelectors,
+      },
     ],
   ],
   ["wiley.com", [{ type: "html", priority: 1, domainPattern: /wiley\.com/, selectors: wileySelectors }]],

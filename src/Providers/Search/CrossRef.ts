@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { http } from "@/Lib/HttpClient";
 
 const CrossRefWorkSchema = z
   .object({
@@ -43,9 +44,9 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
       });
 
       const email = process.env["CONTACT_EMAIL"] ?? "dev@example.com";
-      const response = await fetch(`${CR_BASE}?${params.toString()}`, {
+      const response = await http.fetch(`${CR_BASE}?${params.toString()}`, {
         headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
-        signal: AbortSignal.timeout(15_000),
+        timeout: 15_000,
       });
 
       if (!response.ok) {
