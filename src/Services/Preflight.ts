@@ -13,15 +13,12 @@ interface PreflightError {
 export function preflightCheck(settings: RuntimeSettings, searchMode: "local" | "online" | "hybrid"): void {
   const errors: PreflightError[] = [];
 
-  // LLM roles: planner + answer always required; classifier needed for online/hybrid
+  // LLM roles: planner + answer always required
   if (settings.llm.planner.apiKey.length === 0) {
     errors.push({ category: "LLM (planner)", message: "API key not configured" });
   }
   if (settings.llm.answer.apiKey.length === 0) {
     errors.push({ category: "LLM (answer)", message: "API key not configured" });
-  }
-  if ((searchMode === "online" || searchMode === "hybrid") && settings.llm.classifier.apiKey.length === 0) {
-    errors.push({ category: "LLM (classifier)", message: "API key not configured" });
   }
 
   // Embedding + reranker base URLs

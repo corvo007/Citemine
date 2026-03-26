@@ -1,7 +1,6 @@
 {
   "llm": {
     "planner": "gemini_flash_lite",
-    "classifier": "gemini_flash_lite",
     "answer": "gemini_flash_lite",
     "deepResearch": {
       "coordinator": "gemini_flash_lite",
@@ -11,8 +10,6 @@
     }
   },
   "retrieval": { "maxCandidates": 30 },
-  "reranker": { "modelId": "qwen3_reranker", "topN": 5 },
-  "embedding": { "modelId": "qwen3_vl_embed" },
   "onlineSearch": {
     "maxResults": 10,
     "overFetchMultiplier": 1.5,
@@ -20,12 +17,6 @@
     "initialConcurrency": 3,
     "maxConcurrency": 6,
     "stallThresholdMs": 15000,
-    "llmSelectCount": 5,
-    "searchProviders": [
-      "openalex", "semantic_scholar_browser",
-      "crossref", "arxiv", "pubmed", "biorxiv"
-    ],
-    "pdfSourceProviders": ["scihub", "unpaywall"],
-    "downloadTimeoutOverrides": {}
+    "topCandidates": 5
   }
 }
