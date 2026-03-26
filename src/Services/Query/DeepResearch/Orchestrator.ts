@@ -108,7 +108,8 @@ export async function deepResearchExecute(
               drConfig,
             );
           } catch (err) {
-            if (err instanceof Error && err.name === "AbortError") throw err;
+            // Only propagate if user actually cancelled — internal timeouts should degrade gracefully
+            if (signal?.aborted) throw err;
             console.warn(
               `[DR] Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
             );
