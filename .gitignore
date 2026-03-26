@@ -28,9 +28,6 @@ Thumbs.db
 tmp/
 *.tmp
 
-# Project instructions (contains local config, not for repo)
-CLAUDE.md
-
 # Test scripts (may contain API keys)
 test_*.py
 src/test-*.ts
@@ -50,8 +47,6 @@ OHR-Bench/
 realworld/pdf
 .playwright-mcp/
 .playwright/
-scripts/
-docs/
 journal_data/
 PDFMathTranslate-next/
 models/
