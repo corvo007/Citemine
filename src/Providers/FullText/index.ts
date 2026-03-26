@@ -17,12 +17,7 @@ export type {
 
 export { convertToContentRegions } from "./types";
 
-export {
-  getStrategiesForDomain,
-  getStrategiesForUrl,
-  isSupportedDomain,
-  getSupportedDomains,
-} from "./PublisherStrategies";
+export { getStrategiesForDomain, getStrategiesForUrl } from "./PublisherStrategies";
 
 export { extractFromHtml } from "./HtmlExtractor";
 export { extractFromApi } from "./ApiExtractor";

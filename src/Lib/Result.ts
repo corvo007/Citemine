@@ -26,21 +26,3 @@ export async function safeAwait<T>(promise: Promise<T>): Promise<Result<T>> {
     return fail(error instanceof Error ? error : new Error(String(error)));
   }
 }
-
-/**
- * Try tasks in order, returning the first success.
- * All failures are logged with contextName prefix.
- */
-export async function runWithFallback<T>(
-  tasks: Array<() => Promise<Result<T>>>,
-  contextName: string,
-): Promise<Result<T>> {
-  const errors: Error[] = [];
-  for (const task of tasks) {
-    const result = await task();
-    if (result.ok) return result;
-    errors.push(result.error);
-    console.warn(`[${contextName}] Fallback: ${result.error.message}`);
-  }
-  return fail(new Error(`All fallbacks failed for ${contextName}: ${errors.map((e) => e.message).join(" | ")}`));
-}

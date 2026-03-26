@@ -34,7 +34,7 @@ import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchGoogleScholar } from "@/Providers/Search/GoogleScholar";
 import { normalizeGoogleScholarEntry } from "@/Providers/Search/GoogleScholar";
 import { searchCore } from "@/Providers/Search/Core";
-import { buildArxivQuery, buildEuropePmcQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
+import { buildArxivQuery, buildEuropePmcQuery, buildGoogleScholarQuery } from "@/Lib/QueryBuilder";
 import { downloadWithFetch } from "@/Providers/Download/FetchDownload";
 import { downloadWithBrowser } from "@/Providers/Download/BrowserDownload";
 import { parsePdfWithPaddleOcr } from "@/Providers/OCR/PaddleOCR";
@@ -57,7 +57,12 @@ export type SearchProviderFactory = (
   limit: number,
 ) => Promise<NormalizedPaper[]>;
 
-export type DownloadProviderFactory = (url: string, savePath: string, timeoutMs: number) => Promise<void>;
+export type DownloadProviderFactory = (
+  url: string,
+  savePath: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+) => Promise<void>;
 
 export type OcrProviderFactory = (config: OcrProviderConfig, pdfPath: string) => Promise<ContentRegion[]>;
 
@@ -268,8 +273,10 @@ function registerSearchProviders(): void {
 // ── Download providers ──
 
 function registerDownloadProviders(): void {
-  registerDownload("fetch", (url, savePath, timeoutMs) => downloadWithFetch(url, savePath, timeoutMs));
-  registerDownload("browser", (url, savePath, timeoutMs) => downloadWithBrowser(url, savePath, timeoutMs));
+  registerDownload("fetch", (url, savePath, timeoutMs, signal) => downloadWithFetch(url, savePath, timeoutMs, signal));
+  registerDownload("browser", (url, savePath, timeoutMs, signal) =>
+    downloadWithBrowser(url, savePath, timeoutMs, signal),
+  );
 }
 
 // ── OCR providers ──

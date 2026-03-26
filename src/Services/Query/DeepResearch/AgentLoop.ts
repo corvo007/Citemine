@@ -98,11 +98,27 @@ export async function runAgentLoop(opts: {
   // Duplicate detection: track tool call signatures to prevent loops
   const seenToolCalls = new Set<string>();
 
+  // Token budget hard cap: 80% of context window to prevent runaway agents
+  const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
+
   for (let step = 0; step < maxSteps; step++) {
     if (ctx.signal?.aborted) {
       const err = new Error(`Agent ${ctx.agentId} aborted`);
       err.name = "AbortError";
       throw err;
+    }
+
+    // Check token budget before making another LLM call
+    if (tokenBudget != null) {
+      const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
+      if (totalTokens > tokenBudget) {
+        console.warn(
+          `[AgentLoop] ${ctx.agentId} exceeded token budget: ${totalTokens.toLocaleString()} > ${tokenBudget.toLocaleString()} (80% of ${contextWindow?.toLocaleString()})`,
+        );
+        stats.totalDurationMs = Date.now() - loopStart;
+        logStats(ctx.agentId, stats);
+        return { messages, reason: "max_steps", stats };
+      }
     }
 
     // Penultimate step: inject reminder to call terminal tool

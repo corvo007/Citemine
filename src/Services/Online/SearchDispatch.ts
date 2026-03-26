@@ -122,22 +122,19 @@ async function searchProvider(
   const plain = plan.rewrites[0] ?? plan.originalQuestion;
   const timeout = config.timeoutMs;
 
-  const result = await Promise.race([
-    searchProviderInner(config, plan, plain, limit),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
-    ),
-  ]);
-  return result;
-}
-
-async function searchProviderInner(
-  config: SearchProviderConfig,
-  plan: QueryPlan,
-  plain: string,
-  limit: number,
-): Promise<NormalizedPaper[]> {
-  return getSearchProvider(config.provider)(config, plan, plain, limit);
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeout);
+  try {
+    const result = await getSearchProvider(config.provider)(config, plan, plain, limit);
+    clearTimeout(timer);
+    return result;
+  } catch (err) {
+    clearTimeout(timer);
+    if (ac.signal.aborted) {
+      throw new Error(`${config.provider} timed out after ${timeout}ms`);
+    }
+    throw err;
+  }
 }
 
 // --- Dedup + filters ---

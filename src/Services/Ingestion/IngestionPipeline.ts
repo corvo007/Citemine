@@ -106,6 +106,15 @@ export async function runIngestionPipeline(
         return { workId: item.input.workId, status: "failed", error: "aborted" };
       }
 
+      // Reserve slot BEFORE await to prevent TOCTOU race under concurrent pMap workers.
+      // In Node.js single-threaded event loop, check+increment is atomic as long as
+      // there's no await between them.
+      let reserved = false;
+      if (config?.targetIngested != null) {
+        ingestedCount++;
+        reserved = true;
+      }
+
       try {
         const ingestResult = await runSingleItem(item, {
           ocrSem,
@@ -117,11 +126,15 @@ export async function runIngestionPipeline(
         });
         lastProgressTime = Date.now();
 
-        if (ingestResult.status === "duplicate") return ingestResult;
+        if (ingestResult.status === "duplicate") {
+          if (reserved) ingestedCount--;
+          return ingestResult;
+        }
 
         if (ingestResult.status === "ingested") {
-          ingestedCount++;
           config?.onIngested?.(ingestResult.workId);
+        } else if (reserved) {
+          ingestedCount--; // Release reservation on non-ingested outcome
         }
 
         // Track downloaded files for cleanup
@@ -135,6 +148,7 @@ export async function runIngestionPipeline(
 
         return ingestResult;
       } catch (err) {
+        if (reserved) ingestedCount--; // Release reservation on failure
         lastProgressTime = Date.now();
         // Track downloaded files for cleanup even on failure
         if (item.fullText == null) {

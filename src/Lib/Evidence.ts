@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { CandidateEvidence } from "@/Types/Query";
 
 /** Context ID for full-text evidence — shared by EvidenceBuilder and AnswerPrompt */
@@ -29,7 +30,7 @@ export const TIER_LABELS: Record<number, string> = { 1: "top", 2: "high", 3: "me
 export function safeParseAuthors(authors: string | null | undefined): string[] | null {
   if (authors == null) return null;
   try {
-    return JSON.parse(authors) as string[];
+    return z.array(z.string()).parse(JSON.parse(authors));
   } catch {
     console.warn(`[Evidence] Malformed authors JSON: ${authors.slice(0, 100)}`);
     return null;

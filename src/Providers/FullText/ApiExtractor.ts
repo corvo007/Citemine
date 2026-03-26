@@ -41,8 +41,8 @@ async function extractFromElsevier(
     if (!response.ok) return { success: false, error: `Elsevier API: ${response.status}` };
 
     const xml = await response.text();
-    const title = xml.match(/<dc:title>([^<]+)/)?.[1] || "";
-    const abstract = xml.match(/<dc:description>([^<]+)/)?.[1] || "";
+    const title = xml.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/)?.[1]?.replace(/<[^>]+>/g, "") || "";
+    const abstract = xml.match(/<dc:description[^>]*>([\s\S]*?)<\/dc:description>/)?.[1]?.replace(/<[^>]+>/g, "") || "";
 
     const figures: Array<{ id: string; caption: string; imgUrl: string; downloaded: boolean }> = [];
     const figMatches = xml.match(/<ce:figure[^>]*>/g);

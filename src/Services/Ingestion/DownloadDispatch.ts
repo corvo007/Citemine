@@ -30,7 +30,7 @@ export async function downloadPdf(
       throw err;
     }
 
-    const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs));
+    const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
 
     if (result.ok) {
       if (errors.length > 0) {

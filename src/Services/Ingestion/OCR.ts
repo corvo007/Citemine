@@ -14,7 +14,11 @@ import { ServiceUnavailableError } from "@/Lib/ApiError";
  * When local_docling detects a scanned PDF (avg < 100 chars/page), it throws and
  * the function falls through to remote OCR providers.
  */
-export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) => void): Promise<ContentRegion[]> {
+export async function parsePdf(
+  pdfPath: string,
+  onDegradation?: (msg: string) => void,
+  signal?: AbortSignal,
+): Promise<ContentRegion[]> {
   const { ocr } = getSettings();
   const active = ocr.providers.filter((p) => p.enabled);
 
@@ -26,8 +30,10 @@ export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) =>
   const localProvider = active.find((p) => p.provider === "local_docling");
   if (localProvider != null) {
     try {
+      if (signal?.aborted) throw new Error("OCR aborted");
       return await callProvider(localProvider, pdfPath);
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") throw err;
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[OCR] local_docling failed, falling back to remote: ${msg}`);
       onDegradation?.(`Local extraction failed (${msg.slice(0, 80)}), using remote OCR`);
@@ -41,9 +47,9 @@ export async function parsePdf(pdfPath: string, onDegradation?: (msg: string) =>
   }
 
   if (ocr.ocrMode === "race" && remoteActive.length >= 2) {
-    return race(remoteActive, pdfPath, onDegradation);
+    return race(remoteActive, pdfPath, onDegradation, signal);
   }
-  return fallback(remoteActive, pdfPath, onDegradation);
+  return fallback(remoteActive, pdfPath, onDegradation, signal);
 }
 
 /** Race mode: run all providers concurrently, first success wins. */
@@ -51,7 +57,9 @@ async function race(
   active: OcrProviderConfig[],
   pdfPath: string,
   onDegradation?: (msg: string) => void,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
+  if (signal?.aborted) throw new Error("OCR aborted");
   const promises = active.map(async (config) => {
     const regions = await callProvider(config, pdfPath);
     return { regions, provider: config.provider };
@@ -77,10 +85,12 @@ async function fallback(
   active: OcrProviderConfig[],
   pdfPath: string,
   onDegradation?: (msg: string) => void,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
+    if (signal?.aborted) throw new Error("OCR aborted");
     try {
       const regions = await callProvider(config, pdfPath);
       if (i > 0) {

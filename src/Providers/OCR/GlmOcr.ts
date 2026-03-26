@@ -1,7 +1,7 @@
 import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
 import { withRetry } from "@/Lib/Retry";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
 
@@ -209,7 +209,7 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
 
 function deriveMediaDir(pdfPath: string): string {
   const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
-  return `data/media/${baseName}`;
+  return join(process.cwd(), "data", "media", baseName);
 }
 
 /** Fallback: split markdown into text elements */

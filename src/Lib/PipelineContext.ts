@@ -1,7 +1,7 @@
 import type { RuntimeSettings } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
-import { createProgressReporter, nullReporter } from "@/Lib/ProgressReporter";
+import { createProgressReporter } from "@/Lib/ProgressReporter";
 
 /** Thrown when the pipeline detects an abort signal. */
 export class AbortError extends Error {
@@ -67,52 +67,6 @@ export function createPipelineContext(opts: {
       opts.write("status", { step, detail, elapsedMs: Date.now() - startedAt });
       // New: also report via progress
       progress.stage(step, "progress", detail);
-    },
-
-    checkAbort() {
-      if (opts.signal != null && opts.signal.aborted) throw new AbortError();
-    },
-
-    startTimer(name: string) {
-      timerStarts[name] = Date.now();
-    },
-
-    stopTimer(name: string): number {
-      const start = timerStarts[name];
-      if (start == null) throw new Error(`Timer "${name}" was never started`);
-      const elapsed = Date.now() - start;
-      timings[name] = elapsed;
-      delete timerStarts[name];
-      return elapsed;
-    },
-
-    getTimings() {
-      return { ...timings };
-    },
-  };
-}
-
-/** Create a minimal context without SSE (for background operations) */
-export function createBackgroundContext(opts: {
-  queryId: string;
-  libraryId: string;
-  settings: Readonly<RuntimeSettings>;
-  signal?: AbortSignal;
-}): Omit<PipelineContext, "write"> {
-  const startedAt = Date.now();
-  const timings: Record<string, number> = {};
-  const timerStarts: Record<string, number> = {};
-
-  return {
-    queryId: opts.queryId,
-    libraryId: opts.libraryId,
-    settings: opts.settings,
-    signal: opts.signal,
-    startedAt,
-    progress: nullReporter,
-
-    updateStep() {
-      // No-op for background context
     },
 
     checkAbort() {

@@ -1,36 +1,42 @@
+import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 
 /** Raw easyScholar officialRank response (partial — only fields we use) */
-export interface EasyScholarRank {
+export const easyScholarRankSchema = z.object({
   /** JCR Impact Factor (string like "48.5") */
-  sciif?: string;
+  sciif: z.string().optional(),
   /** 5-year IF */
-  sciif5?: string;
+  sciif5: z.string().optional(),
   /** JCR SCI quartile: "Q1"-"Q4" */
-  sci?: string;
+  sci: z.string().optional(),
   /** JCI index */
-  jci?: string;
+  jci: z.string().optional(),
   /** 中科院基础版分区 (e.g. "综合性期刊1区") */
-  sciBase?: string;
+  sciBase: z.string().optional(),
   /** 中科院升级版分区 (e.g. "综合性期刊1区") */
-  sciUp?: string;
+  sciUp: z.string().optional(),
   /** 中科院升级版 Top */
-  sciUpTop?: string;
+  sciUpTop: z.string().optional(),
   /** 中科院预警 — presence indicates warning */
-  sciwarn?: string;
+  sciwarn: z.string().optional(),
   /** SSCI quartile */
-  ssci?: string;
-}
+  ssci: z.string().optional(),
+});
+export type EasyScholarRank = z.infer<typeof easyScholarRankSchema>;
 
-interface EasyScholarResponse {
-  code: number;
-  msg: string;
-  data: {
-    officialRank: {
-      all: Record<string, string>;
-    };
-  } | null;
-}
+const easyScholarResponseSchema = z
+  .object({
+    code: z.number(),
+    msg: z.string(),
+    data: z
+      .object({
+        officialRank: z.object({
+          all: z.record(z.string(), z.string()),
+        }),
+      })
+      .nullable(),
+  })
+  .passthrough();
 
 const EASYSCHOLAR_API = "https://www.easyscholar.cc/open/getPublicationRank";
 
@@ -51,7 +57,7 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
         throw new Error(`easyScholar API error: ${response.status}`);
       }
 
-      const body = (await response.json()) as EasyScholarResponse;
+      const body = easyScholarResponseSchema.parse(await response.json());
 
       // Distinguish "not found" (code 200 + null data) from API errors (code != 200)
       if (body.code !== 200) {

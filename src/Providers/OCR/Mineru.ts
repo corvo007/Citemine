@@ -213,7 +213,7 @@ async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promi
 
   // Extract images from ZIP → data/media/{pdfBasename}/
   const pdfBase = basename(pdfPath, ".pdf");
-  const mediaDir = `data/media/${pdfBase}`;
+  const mediaDir = join(process.cwd(), "data", "media", pdfBase);
   const imageMap = new Map<string, string>();
 
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });

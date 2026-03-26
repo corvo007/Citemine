@@ -23,7 +23,12 @@ function identity(s: string): string {
 /** Per-tool structured compression for old tool results (best-effort, try/catch guarded) */
 export const TOOL_COMPRESSOR: Record<string, Compressor> = {
   // ── Keep as-is (small or critical) ──
-  read_paper: identity,
+  read_paper: (content: string): string => {
+    if (content.length <= 300) return content;
+    const preview = content.slice(0, 200);
+    const lineCount = (content.match(/\n/g) ?? []).length;
+    return `${preview}...\n[${content.length} chars, ${lineCount} lines — full content consumed by agent]`;
+  },
   get_paper_details: identity,
   get_corpus_overview: identity,
   report_status: identity,

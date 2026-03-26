@@ -139,6 +139,11 @@ export const onlineSearchResultSchema = z.object({
 });
 export type OnlineSearchResult = z.infer<typeof onlineSearchResultSchema>;
 
+// --- Route helper schemas ---
+
+export const timingsSchema = z.record(z.string(), z.number());
+export const jsonArraySchema = z.array(z.unknown());
+
 // --- Query Progress ---
 
 export const queryProgressSchema = z.object({

@@ -39,6 +39,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       },
       undefined,
       ctx.libraryId,
+      ctx.signal,
     );
 
     return {

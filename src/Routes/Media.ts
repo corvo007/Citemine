@@ -61,7 +61,7 @@ mediaRoute.get(
         return c.json({ error: "Access denied: path outside data directory" }, 403);
       }
       const buffer = await readFile(absPath);
-      const mimeType = row.mediaType === "table" ? "text/html" : guessMimeType(row.filePath);
+      const mimeType = row.mediaType === "table" ? "text/plain; charset=utf-8" : guessMimeType(row.filePath);
       return new Response(buffer, {
         headers: { "Content-Type": mimeType },
       });

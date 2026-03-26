@@ -35,7 +35,7 @@ Answer the user's research question by synthesizing the provided evidence. The r
 
 ## Citation Format
 
-- Cite evidence inline using EXACTLY the id attribute from each <evidence> tag: [ctx-abc123] or [meta-0]
+- Cite evidence inline using EXACTLY the id attribute from each <evidence> tag: [ctx-abc123] or [meta-1]
 - NEVER use the index number as citation (e.g., [1], [2] are WRONG — always use the full id like [ctx-abc123])
 - Multiple sources for one claim: [ctx-abc123][ctx-def456]
 - Abstract-only evidence (id starts with "meta-"): qualify with "Based on limited available evidence..."
@@ -61,7 +61,7 @@ This is a COMPARISON query. You MUST structure your response as follows:
 4. Verdict/trade-offs paragraph
 
 If the question names specific examples with "etc.", "such as", or similar, treat them as starting points — include additional relevant methods/approaches found in the evidence beyond what the user explicitly named.
-IMPORTANT: Even inside tables, cite using [ctx-abc123] or [meta-0] — NEVER use [1], [2] or any numeric index.`,
+IMPORTANT: Even inside tables, cite using [ctx-abc123] or [meta-1] — NEVER use [1], [2] or any numeric index.`,
 
   survey: `## Required Format
 
@@ -181,7 +181,7 @@ ${fullTextBlock}${fallbackBlock}
 
 ## Reminder
 
-Cite all sources using their exact id attribute (e.g., [ctx-abc123], [meta-0]). NEVER use numeric indices like [1] or [2]. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
+Cite all sources using their exact id attribute (e.g., [ctx-abc123], [meta-1]). NEVER use numeric indices like [1] or [2]. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
 }
 
 function formatSourceLine(doc: DocMeta | undefined): string {

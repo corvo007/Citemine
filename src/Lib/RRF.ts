@@ -6,7 +6,7 @@ import type { CandidateEvidence } from "@/Types/Query";
  * When no weights are provided, all lists are weighted equally (weight=1).
  */
 export function rrfFuse(candidateLists: CandidateEvidence[][], k: number, weights?: number[]): CandidateEvidence[] {
-  const scoreMap = new Map<string, { candidate: CandidateEvidence; score: number }>();
+  const scoreMap = new Map<string, { candidate: CandidateEvidence; score: number; incumbentIncrement: number }>();
 
   for (const [listIdx, list] of candidateLists.entries()) {
     const w = weights != null && weights[listIdx] != null ? weights[listIdx] : 1;
@@ -17,14 +17,16 @@ export function rrfFuse(candidateLists: CandidateEvidence[][], k: number, weight
       const existing = scoreMap.get(key);
       if (existing !== undefined) {
         existing.score += rrfIncrement;
-        // Keep the representative with the highest single-strategy rank
-        if (rrfIncrement > 1 / (k + existing.candidate.rank)) {
+        // Keep the representative with the highest weighted single-strategy contribution
+        if (rrfIncrement > existing.incumbentIncrement) {
           existing.candidate = candidate;
+          existing.incumbentIncrement = rrfIncrement;
         }
       } else {
         scoreMap.set(key, {
           candidate: { ...candidate, rrfScore: rrfIncrement },
           score: rrfIncrement,
+          incumbentIncrement: rrfIncrement,
         });
       }
     }

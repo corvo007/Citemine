@@ -87,23 +87,39 @@ export async function deepResearchExecute(
 
       const roundStatuses = await pMap(
         tasks,
-        (task, i) =>
-          runResearchAgent(
-            task,
-            drLlm.researcher,
-            {
-              libraryId,
-              queryId,
-              agentId: `agent-r${round + 1}-${i + 1}`,
-              write,
-              progress,
-              signal,
-              candidateCache,
-              userInteraction,
-            },
-            drConfig,
-          ),
-        { concurrency: drConfig.maxParallelAgents },
+        async (task, i) => {
+          try {
+            return await runResearchAgent(
+              task,
+              drLlm.researcher,
+              {
+                libraryId,
+                queryId,
+                agentId: `agent-r${round + 1}-${i + 1}`,
+                write,
+                progress,
+                signal,
+                candidateCache,
+                userInteraction,
+              },
+              drConfig,
+            );
+          } catch (err) {
+            if (err instanceof Error && err.name === "AbortError") throw err;
+            console.warn(
+              `[DR] Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            return {
+              subQuestion: task.subQuestion,
+              papersIngested: 0,
+              confidence: "low" as const,
+              summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
+              openQuestions: [task.subQuestion],
+              keyPaperIds: [],
+            };
+          }
+        },
+        { concurrency: drConfig.maxParallelAgents, stopOnError: false },
       );
       allStatuses = [...allStatuses, ...roundStatuses];
 

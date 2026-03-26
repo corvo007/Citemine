@@ -124,13 +124,3 @@ export function getStrategiesForUrl(url: string): PublisherStrategy[] {
     return [];
   }
 }
-
-/** Check if a domain has full-text extraction support */
-export function isSupportedDomain(domain: string): boolean {
-  return getStrategiesForDomain(domain).length > 0;
-}
-
-/** List all supported domains */
-export function getSupportedDomains(): string[] {
-  return Array.from(PUBLISHER_STRATEGIES.keys());
-}

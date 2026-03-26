@@ -60,7 +60,7 @@ function formatEvaluatorTask(question: string, statuses: ResearchStatus[]): stri
   }
   parts.push(`# Your Task`);
   parts.push(`1. Use get_corpus_overview to see the full library state`);
-  parts.push(`2. Use retrieve for each sub-question to verify coverage independently`);
+  parts.push(`2. Use search_library for each sub-question to verify coverage independently`);
   parts.push(`3. Use get_paper_details to check quality of key papers`);
   parts.push(`4. Use remove_paper to delete irrelevant or low-quality papers`);
   parts.push(`5. Call report_evaluation with your assessment`);

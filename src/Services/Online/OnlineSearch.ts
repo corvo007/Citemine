@@ -1,5 +1,5 @@
 import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
-import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
+import { scoreByKeywords } from "@/Lib/OnlineFilter";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
@@ -73,13 +73,21 @@ export async function onlineSearch(
     acqConfig,
     async (item) => {
       if (ingestedCount >= TARGET_INGESTED) return;
-      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, progress });
-      if (result.status === "ingested" || result.status === "duplicate") {
-        ingestedCount++;
-        ingested.push(result.workId);
-      } else if (result.status === "failed") {
-        const paper = ranked.find((p) => item.input.metadata?.title === p.title);
-        if (paper != null) collectFallback(metadataFallbacks, paper, plan);
+      // Reserve slot BEFORE await to prevent TOCTOU race under concurrent workers
+      ingestedCount++;
+      try {
+        const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, progress });
+        if (result.status === "ingested" || result.status === "duplicate") {
+          ingested.push(result.workId);
+        } else {
+          ingestedCount--; // Release reservation on non-ingested outcome
+          if (result.status === "failed") {
+            const paper = ranked.find((p) => item.input.metadata?.title === p.title);
+            if (paper != null) collectFallback(metadataFallbacks, paper, plan);
+          }
+        }
+      } catch {
+        ingestedCount--; // Release reservation on thrown error
       }
     },
     (paper) => collectFallback(metadataFallbacks, paper, plan),

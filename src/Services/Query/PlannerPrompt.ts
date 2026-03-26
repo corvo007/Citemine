@@ -62,7 +62,7 @@ Respond with ONLY a JSON object matching this structure:
 - suggestedFilters (object | null): null if no filtering intent, otherwise:
   - minYear (integer): earliest year (e.g. "recent papers" → ${year - 3})
   - maxYear (integer): latest year
-  - minSourceQuality (integer 1-3): 1=top journals, 2=high quality, 3=medium
+  - minSourceQuality (integer 1-4): 1=top journals, 2=high quality, 3=medium, 4=low
   - excludeRetracted (boolean): exclude retracted papers
 - sourceLanguage (string, optional): ISO 639-1 code of the input language. Omit if input is English.
 - nativeRewrites (string[], optional): 2-3 source-language search queries. Omit if input is English.

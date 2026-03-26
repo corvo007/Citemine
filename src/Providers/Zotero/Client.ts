@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { ProviderError } from "@/Lib/ApiError";
 import {
@@ -93,7 +93,7 @@ export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer>
     const location = res.headers.get("Location");
     if (location != null && location.startsWith("file://")) {
       const localPath = fileURLToPath(location);
-      return readFileSync(localPath);
+      return await readFile(localPath);
     }
     throw new ProviderError(`Zotero file redirect to unexpected location: ${location}`, "zotero");
   }
@@ -156,7 +156,10 @@ export async function fetchZoteroItemsSince(
     const res = await zoteroFetch(url);
 
     const versionHeader = res.headers.get("Last-Modified-Version");
-    if (versionHeader != null) libraryVersion = parseInt(versionHeader, 10);
+    if (versionHeader != null) {
+      const parsed = parseInt(versionHeader, 10);
+      if (!Number.isNaN(parsed)) libraryVersion = parsed;
+    }
 
     const raw = z.array(z.unknown()).parse(await res.json());
     const batch = raw.map((r) => zoteroEnvelopeSchema.parse(r));

@@ -6,8 +6,23 @@
  * - Figure URLs returned for caller to handle saving
  */
 
+import { z } from "zod";
 import { getBrowserContext } from "@/Lib/Browser";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
+
+const capsCreateResponseSchema = z
+  .object({
+    taskId: z.string().optional(),
+    errorCode: z.string().optional(),
+  })
+  .passthrough();
+
+const capsResultResponseSchema = z
+  .object({
+    status: z.string().optional(),
+    solution: z.object({ token: z.string() }).optional(),
+  })
+  .passthrough();
 
 /** Raw data shape returned from page.evaluate (JSON-serializable) */
 interface PageData {
@@ -113,7 +128,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
     }),
     signal: AbortSignal.timeout(10000),
   });
-  const createData = (await createRes.json()) as { taskId?: string; errorCode?: string };
+  const createData = capsCreateResponseSchema.parse(await createRes.json());
   if (!createData.taskId) {
     console.warn(`[HtmlExtractor] CapSolver createTask failed: ${createData.errorCode ?? "unknown"}`);
     return waitForCloudflare(page, 60000);
@@ -129,7 +144,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
       body: JSON.stringify({ clientKey: apiKey, taskId }),
       signal: AbortSignal.timeout(10000),
     });
-    const result = (await resultRes.json()) as { status?: string; solution?: { token?: string } };
+    const result = capsResultResponseSchema.parse(await resultRes.json());
     if (result.status === "ready" && result.solution?.token) {
       const token = result.solution.token;
       // Inject token into the hidden textarea CF uses

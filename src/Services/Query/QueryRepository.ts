@@ -1,8 +1,10 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters } from "@/DB/Schema";
+import { queries, queryFilters, contexts, media } from "@/DB/Schema";
 import { SSE_WRITE_ERROR } from "@/Lib/SSE";
+import { safeParseAuthors } from "@/Lib/Evidence";
+import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
-import { eq } from "drizzle-orm";
+import { eq, desc, and, asc } from "drizzle-orm";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -60,7 +62,10 @@ export function finalizeQueryAbort(queryId: string, signal?: AbortSignal): void 
   const isSseError = signal != null && signal.reason === SSE_WRITE_ERROR;
   const status = isSseError ? "error" : "cancelled";
   const errorMessage = isSseError ? "SSE connection lost" : undefined;
-  db.update(queries).set({ status, errorMessage }).where(eq(queries.id, queryId)).run();
+  db.update(queries)
+    .set({ status, errorMessage, completedAt: new Date().toISOString() })
+    .where(eq(queries.id, queryId))
+    .run();
 }
 
 /** Mark query as errored with a message. */
@@ -69,4 +74,58 @@ export function setQueryError(queryId: string, message: string): void {
     .set({ status: "error", errorMessage: message, completedAt: new Date().toISOString() })
     .where(eq(queries.id, queryId))
     .run();
+}
+
+/** Insert a new query row (status = "queued"). */
+export function insertQuery(queryId: string, question: string, searchMode: string, libraryId: string): void {
+  db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "queued" }).run();
+}
+
+/** List recent queries for a library, ordered by createdAt desc. */
+export function listQueries(libraryId: string) {
+  return db
+    .select()
+    .from(queries)
+    .where(eq(queries.libraryId, libraryId))
+    .orderBy(desc(queries.createdAt))
+    .limit(50)
+    .all();
+}
+
+/** Retrieve a single query with its contexts and media. Returns null if not found. */
+export function getQueryWithContexts(queryId: string, libraryId: string) {
+  const row = db
+    .select()
+    .from(queries)
+    .where(and(eq(queries.id, queryId), eq(queries.libraryId, libraryId)))
+    .get();
+
+  if (row === undefined) return null;
+
+  const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
+
+  const mediaRows = db.select().from(media).where(eq(media.queryId, queryId)).all();
+  const mediaByCtx = new Map<string, typeof mediaRows>();
+  for (const m of mediaRows) {
+    const arr = mediaByCtx.get(m.contextId) ?? [];
+    arr.push(m);
+    mediaByCtx.set(m.contextId, arr);
+  }
+
+  return {
+    ...row,
+    timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
+    references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : null,
+    candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
+    contexts: ctxRows.map((ctx) => ({
+      ...ctx,
+      docAuthors: safeParseAuthors(ctx.docAuthors),
+      media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
+        mediaType: m.mediaType,
+        filePath: m.filePath,
+        tableMarkdown: m.tableMarkdown,
+        description: m.description,
+      })),
+    })),
+  };
 }

@@ -49,7 +49,7 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       });
 
       const response = await fetch(`${OA_SOURCES}?${params.toString()}`, {
-        headers: { "User-Agent": "citemine/1.0 (mailto:dev@example.com)" },
+        headers: { "User-Agent": `citemine/1.0 (mailto:${process.env["CONTACT_EMAIL"] ?? "dev@example.com"})` },
         signal: AbortSignal.timeout(10_000),
       });
 

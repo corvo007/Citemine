@@ -19,6 +19,7 @@ import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
+import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import {
   SEARCH_DEADLINE_MS,
@@ -311,18 +312,21 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
         }
 
         // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
-        const newVectors = srcVectors.map((row) => ({
-          id: viewIdMap.get(row.id as string) ?? `${newWorkId}-v-${(row.id as string).slice(-8)}`,
-          vector: Array.from(row.vector as Iterable<number>),
-          objectId: objectIdMap.get(row.objectId as string) ?? (row.objectId as string),
-          workId: newWorkId,
-          libraryId: targetLibraryId,
-          viewType: row.viewType,
-          objectType: row.objectType,
-          pageNum: row.pageNum,
-          caption: row.caption,
-          sourceMode: row.sourceMode,
-        }));
+        const newVectors = srcVectors.map((row) => {
+          const parsed = embeddingRecordSchema.parse(row);
+          return {
+            id: viewIdMap.get(parsed.id) ?? `${newWorkId}-v-${parsed.id.slice(-8)}`,
+            vector: Array.from(parsed.vector as Iterable<number>),
+            objectId: objectIdMap.get(parsed.objectId) ?? parsed.objectId,
+            workId: newWorkId,
+            libraryId: targetLibraryId,
+            viewType: parsed.viewType,
+            objectType: parsed.objectType,
+            pageNum: parsed.pageNum,
+            caption: parsed.caption,
+            sourceMode: parsed.sourceMode,
+          };
+        });
         await table.add(newVectors);
       }
     }

@@ -18,7 +18,7 @@ import {
 } from "@/Services/Query/LocalRetrieval";
 import { rrfFuse } from "@/Lib/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
+import { fuseCandidates, bestViewPerObject } from "@/Lib/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
@@ -28,13 +28,6 @@ import { preflightCheck } from "@/Services/Preflight";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
 import { type SseWriter, SSE_WRITE_ERROR } from "@/Lib/SSE";
-
-/** In-memory progress tracking */
-const progressMap = new Map<string, QueryProgress>();
-
-export function getProgress(queryId: string): QueryProgress | undefined {
-  return progressMap.get(queryId);
-}
 
 /** Execute a local-mode query (Phase 5 extends to online/hybrid) */
 export async function executeQuery(
@@ -58,8 +51,6 @@ export async function executeQuery(
     startedAt,
     timings,
   };
-  progressMap.set(queryId, progress);
-
   try {
     // Snapshot settings once — entire pipeline sees the same config
     const settings = getSettings();
@@ -271,8 +262,6 @@ export async function executeQuery(
     setQueryError(queryId, message);
     progress.status = "error";
     throw err; // Let SSE handler send error event
-  } finally {
-    setTimeout(() => progressMap.delete(queryId), 60_000);
   }
 }
 

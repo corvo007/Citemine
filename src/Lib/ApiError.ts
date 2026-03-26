@@ -52,14 +52,6 @@ export class AuthError extends ApiError {
   }
 }
 
-/** 402 Payment Required / Quota Exceeded */
-export class QuotaExceededError extends ApiError {
-  constructor(message: string = "Quota exceeded", provider?: string, details?: Record<string, unknown>) {
-    super(402, message, "QUOTA_EXCEEDED", false, provider, details);
-    this.name = "QuotaExceededError";
-  }
-}
-
 /** 404 Not Found */
 export class NotFoundError extends ApiError {
   constructor(message: string, details?: Record<string, unknown>) {

@@ -3,10 +3,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI, type Part } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { jsonrepair } from "jsonrepair";
 import { withRetry } from "@/Lib/Retry";
 import { wrapLlmError } from "@/Providers/LLM";
 import { InternalError } from "@/Lib/ApiError";
 import type { LlmProvider } from "@/Types/Settings";
+
+// ── Lenient schemas for LLM-produced JSON ───────────────────
+
+const toolArgsSchema = z.record(z.string(), z.unknown());
 
 // ── Tool Definition ─────────────────────────────────────────
 
@@ -76,7 +81,13 @@ export async function chatWithTools(
         throw wrapLlmError(err, config.provider);
       }
     },
-    { attempts: 3, baseDelayMs: 1000, label: "chatWithTools" },
+    {
+      attempts: 3,
+      baseDelayMs: 1000,
+      label: "chatWithTools",
+      signal,
+      shouldRetry: (err) => err.name !== "AbortError",
+    },
   );
 }
 
@@ -164,7 +175,7 @@ async function callAnthropic(
             type: "tool_use",
             id: tc.id,
             name: tc.name,
-            input: JSON.parse(tc.arguments) as Record<string, unknown>,
+            input: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))),
           });
         }
       }
@@ -240,7 +251,7 @@ async function callGemini(
       if (m.toolCalls != null && m.toolCalls.length > 0) {
         for (const tc of m.toolCalls) {
           const fcPart: Record<string, unknown> = {
-            functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> },
+            functionCall: { name: tc.name, args: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))) },
           };
           if (tc.thoughtSignature != null) fcPart["thoughtSignature"] = tc.thoughtSignature;
           parts.push(fcPart);
@@ -278,7 +289,7 @@ async function callGemini(
   const candidate = resp.candidates?.[0];
   const parts = candidate?.content?.parts ?? [];
 
-  const text = parts
+  const textContent = parts
     .filter((p: Part) => p.text != null)
     .map((p: Part) => p.text as string)
     .join("");
@@ -294,7 +305,7 @@ async function callGemini(
   const usageMeta = resp.usageMetadata;
   return {
     type: toolCalls.length > 0 ? "tool_calls" : "text",
-    text,
+    text: textContent,
     toolCalls,
     stopReason: candidate?.finishReason ?? "STOP",
     usage: usageMeta

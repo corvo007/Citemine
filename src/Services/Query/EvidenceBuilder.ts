@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db, sqlite } from "@/DB/Client";
 import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
 import { ctxId, metaId, effectiveScore, summarize, safeParseAuthors } from "@/Lib/Evidence";
@@ -206,7 +207,13 @@ function loadMediaInfo(candidates: CandidateEvidence[]): Map<string, MediaEntry[
     const entries: MediaEntry[] = [];
 
     try {
-      const payload = JSON.parse(row.rawPayload) as { content?: string; imagePath?: string };
+      const rawPayloadSchema = z
+        .object({
+          content: z.string().optional(),
+          imagePath: z.string().optional(),
+        })
+        .passthrough();
+      const payload = rawPayloadSchema.parse(JSON.parse(row.rawPayload));
 
       if (row.objectType === "table" && payload.content != null && payload.content.length > 0) {
         entries.push({

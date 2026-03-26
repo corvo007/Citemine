@@ -129,9 +129,6 @@ export interface ProgressReporter {
 
   /** Convenience: report provider-level progress */
   provider(name: string, status: ProgressStatus, message?: string, attempt?: number): void;
-
-  /** Create a child reporter with additional context (e.g., for a specific paper) */
-  withContext(ctx: Partial<Pick<ProgressEvent, "workId" | "paperTitle" | "stage">>): ProgressReporter;
 }
 
 // ─── Factory Function ────────────────────────────────────────────────────────
@@ -194,53 +191,6 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
         attempt,
       });
     },
-
-    withContext(ctx) {
-      // Create a child reporter that auto-includes the given context
-      const parent = this;
-      return {
-        report(event) {
-          parent.report({ ...ctx, ...event });
-        },
-        stage(name, status, message) {
-          parent.report({ ...ctx, level: "stage", stage: name, status, message: message ?? `${name} ${status}` });
-        },
-        paper(workId, step, status, message, title) {
-          parent.report({
-            ...ctx,
-            level: "paper",
-            workId,
-            paperStep: step,
-            status,
-            message: message ?? `${step} ${status}`,
-            paperTitle: title,
-          });
-        },
-        tool(name, status, message, callId) {
-          parent.report({
-            ...ctx,
-            level: "tool",
-            toolName: name,
-            status,
-            message: message ?? `${name} ${status}`,
-            toolCallId: callId,
-          });
-        },
-        provider(name, status, message, attempt) {
-          parent.report({
-            ...ctx,
-            level: "provider",
-            provider: name,
-            status,
-            message: message ?? `${name} ${status}`,
-            attempt,
-          });
-        },
-        withContext(additionalCtx) {
-          return parent.withContext({ ...ctx, ...additionalCtx });
-        },
-      };
-    },
   };
 }
 
@@ -252,7 +202,4 @@ export const nullReporter: ProgressReporter = {
   paper() {},
   tool() {},
   provider() {},
-  withContext() {
-    return nullReporter;
-  },
 };

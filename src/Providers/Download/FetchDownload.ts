@@ -38,12 +38,20 @@ export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<bo
 }
 
 /** Download a PDF from URL to local path using fetch, validates the file is actually a PDF */
-export async function downloadWithFetch(url: string, savePath: string, timeoutMs: number): Promise<void> {
+export async function downloadWithFetch(
+  url: string,
+  savePath: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
   if (isPdfUrlBlacklisted(url)) throw new Error(`Blacklisted PDF host: ${new URL(url).hostname}`);
   return withRetry(
     async () => {
+      // Combine caller's abort signal with timeout signal
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
+      const effectiveSignal = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
       const response = await fetch(url, {
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: effectiveSignal,
       });
       if (!response.ok) {
         throw new Error(`PDF download failed: ${response.status} from ${url}`);

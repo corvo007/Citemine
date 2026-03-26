@@ -8,6 +8,7 @@ import type { SearchCandidate } from "@/Types/DeepResearch";
  */
 export class CandidateCache {
   private cache = new Map<string, NormalizedPaper>();
+  private queryCache = new Map<string, SearchCandidate[]>();
   private counter = 0;
 
   /** Store papers and return lightweight SearchCandidate views. */
@@ -39,6 +40,16 @@ export class CandidateCache {
       if (paper != null) result.push(paper);
     }
     return result;
+  }
+
+  /** Check if a query has cached results (prevents redundant external API calls). */
+  getCachedQuery(queryHash: string): SearchCandidate[] | undefined {
+    return this.queryCache.get(queryHash);
+  }
+
+  /** Store search results for a query hash. */
+  setCachedQuery(queryHash: string, results: SearchCandidate[]): void {
+    this.queryCache.set(queryHash, results);
   }
 
   get size(): number {

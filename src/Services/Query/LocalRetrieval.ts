@@ -54,7 +54,10 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     }
   }
 
-  const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, undefined);
+  const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, [
+    ...allFts.map(() => retrieval.ftsWeight),
+    ...allAnn.map(() => retrieval.annWeight),
+  ]);
   await fillContent(fused);
   let results = fused.filter((c) => c.content.length > 0);
 
@@ -95,6 +98,19 @@ const ftsRowArraySchema = z.array(ftsRowSchema);
 
 function ftsSearch(phrases: string[], limit: number, libraryId: string): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
+  const stmt = sqlite.prepare(`
+    SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
+           rv.view_type, rv.content, rv.page_num,
+           eo.caption, w.source_mode
+    FROM retrieval_views_fts fts
+    JOIN retrieval_views rv ON rv.rowid = fts.rowid
+    JOIN evidence_objects eo ON eo.id = rv.object_id
+    JOIN works w ON w.id = rv.work_id
+    WHERE retrieval_views_fts MATCH ?
+      AND w.library_id = ?
+    ORDER BY rank
+    LIMIT ?
+  `);
 
   for (const phrase of phrases) {
     // Skip empty/whitespace-only phrases
@@ -106,19 +122,6 @@ function ftsSearch(phrases: string[], limit: number, libraryId: string): Candida
 
     let rows: FtsRow[];
     try {
-      const stmt = sqlite.prepare(`
-        SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
-               rv.view_type, rv.content, rv.page_num,
-               eo.caption, w.source_mode
-        FROM retrieval_views_fts fts
-        JOIN retrieval_views rv ON rv.rowid = fts.rowid
-        JOIN evidence_objects eo ON eo.id = rv.object_id
-        JOIN works w ON w.id = rv.work_id
-        WHERE retrieval_views_fts MATCH ?
-          AND w.library_id = ?
-        ORDER BY rank
-        LIMIT ?
-      `);
       rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, libraryId, limit));
     } catch (err) {
       console.warn(`[Retrieval] FTS query failed for "${trimmed}": ${(err as Error).message}`);

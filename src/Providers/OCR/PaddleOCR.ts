@@ -4,7 +4,7 @@ import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 
 /**
  * Parse a PDF via PaddleOCR sync service.
@@ -54,7 +54,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
       file: fileData,
       fileType: 0,
     }),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(120_000),
   });
 
   if (!response.ok) {
@@ -236,5 +236,5 @@ async function saveImages(
 
 function deriveMediaDir(pdfPath: string): string {
   const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
-  return `data/media/${baseName}`;
+  return join(process.cwd(), "data", "media", baseName);
 }

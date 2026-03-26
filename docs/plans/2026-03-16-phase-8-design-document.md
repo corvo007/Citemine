@@ -2,9 +2,22 @@
 
 **作者：** Claude + Oscar
 **日期：** 2026-03-16
-**状态：** 设计确认，待实施
+**状态：** 已实施（2026-03-25），工具名称经 `2026-03-24-tool-granularity-refinement.md` 重构
 **前置：** `2026-03-16-content-addressed-storage.md`
 **实施计划：** `2026-03-16-phase-8-deep-research.md`
+
+> **工具名称映射（2026-03-26 更新）**
+> 本文档撰写于工具重构前，以下旧名在文中出现但已不是实际代码中的工具名：
+>
+> | 文档中旧名 | 实际工具名 | 变更说明 |
+> |-----------|-----------|---------|
+> | `retrieve` | `search_library` / `read_paper` | 拆分为语义搜索 + 全文阅读两个工具 |
+> | `search_papers` | `search_online` + `ingest_papers` | 拆分为搜索 + 入库两步 |
+> | `follow_citations` | `get_references` | 重命名 |
+> | `find_similar_papers` | `find_similar` | 重命名 |
+> | `report_findings` | `report_status` | 重命名 |
+>
+> 详见 `docs/plans/2026-03-24-tool-granularity-refinement.md`。
 
 ---
 

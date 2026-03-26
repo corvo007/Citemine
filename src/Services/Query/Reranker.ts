@@ -24,10 +24,10 @@ export async function rerank(
     throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
   }
 
-  const scored = valid.map((c, i) => ({
-    ...c,
-    rerankScore: scores[i] ?? 0,
-  }));
+  const scored = valid.map((c, i) => {
+    const raw = scores[i] ?? 0;
+    return { ...c, rerankScore: Number.isFinite(raw) ? raw : 0 };
+  });
 
   return scored.sort((a, b) => b.rerankScore - a.rerankScore).slice(0, reranker.topN);
 }

@@ -1,9 +1,13 @@
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import { jsonrepair } from "jsonrepair";
 import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, BadRequestError } from "@/Lib/ApiError";
 import type { LlmProvider } from "@/Types/Settings";
 import type { ChatMessage } from "@/Providers/LLMTools";
+
+const toolArgsSchema = z.record(z.string(), z.unknown());
 
 /**
  * Map an LLM SDK error or HTTP status error to a structured ApiError.
@@ -272,7 +276,7 @@ async function* streamAnthropicHistory(
             type: "tool_use",
             id: tc.id,
             name: tc.name,
-            input: JSON.parse(tc.arguments) as Record<string, unknown>,
+            input: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))),
           });
         }
       }
@@ -327,7 +331,7 @@ async function* streamGeminiHistory(
       if (m.toolCalls != null && m.toolCalls.length > 0) {
         for (const tc of m.toolCalls) {
           const fcPart: Record<string, unknown> = {
-            functionCall: { name: tc.name, args: JSON.parse(tc.arguments) as Record<string, unknown> },
+            functionCall: { name: tc.name, args: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))) },
           };
           if (tc.thoughtSignature != null) fcPart["thoughtSignature"] = tc.thoughtSignature;
           parts.push(fcPart);

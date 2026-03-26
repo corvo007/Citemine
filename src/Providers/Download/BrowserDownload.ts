@@ -1,7 +1,6 @@
 import { getBrowser, closeBrowser } from "@/Lib/Browser";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
-import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 export { closeBrowser };
 
@@ -13,8 +12,14 @@ export { closeBrowser };
  *   2. Browser download event (file save triggered by page)
  *   3. HTML page with embedded PDF link — follows redirects, waits for PDF content
  */
-export async function downloadWithBrowser(url: string, savePath: string, timeoutMs: number): Promise<void> {
+export async function downloadWithBrowser(
+  url: string,
+  savePath: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
   if (url.length === 0) throw new Error("Empty URL");
+  if (signal?.aborted) throw new Error("Download aborted");
 
   const browser = await getBrowser();
   const context = await browser.newContext({
@@ -33,7 +38,7 @@ export async function downloadWithBrowser(url: string, savePath: string, timeout
         try {
           const tmpPath = await dl.path();
           if (tmpPath !== null) {
-            downloadBuffer = new Uint8Array(readFileSync(tmpPath));
+            downloadBuffer = new Uint8Array(await readFile(tmpPath));
           }
         } catch {
           // download canceled or failed — resolve with null buffer

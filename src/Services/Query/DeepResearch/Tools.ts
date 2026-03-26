@@ -306,6 +306,18 @@ async function executeSearchOnline(
   ctx: ToolContext,
 ): Promise<SearchCandidate[]> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
+
+  // Query-level cache: avoid redundant external API calls for identical queries
+  const queryHash = params.queries
+    .map((q) => q.trim().toLowerCase())
+    .sort()
+    .join("|");
+  const cached = ctx.candidateCache.getCachedQuery(queryHash);
+  if (cached != null) {
+    console.log(`[DR] search_online cache hit for "${queryHash.slice(0, 80)}"`);
+    return cached;
+  }
+
   const plan: import("@/Types/Query").QueryPlan = {
     originalQuestion: params.queries[0] ?? "",
     cleanedQuestion: params.queries[0] ?? "",
@@ -321,7 +333,9 @@ async function executeSearchOnline(
     filters: params.filters,
     s2Recommendations: true,
   });
-  return ctx.candidateCache.addCandidates(papers);
+  const candidates = ctx.candidateCache.addCandidates(papers);
+  ctx.candidateCache.setCachedQuery(queryHash, candidates);
+  return candidates;
 }
 
 async function executeIngestPapers(
@@ -347,25 +361,27 @@ async function executeGetReferences(
 ): Promise<SearchCandidate[]> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
-  // Check local cache first
-  const cached = getCachedReferences(params.paperId);
-  if (cached.length > 0) {
-    // Convert cached references to NormalizedPaper-like objects for candidate cache
-    const papers: NormalizedPaper[] = cached.slice(0, params.limit).map((r) => ({
-      doi: r.citedDoi,
-      title: r.citedTitle,
-      authors: r.citedAuthors ?? [],
-      year: r.citedYear,
-      citationCount: null,
-      isRetracted: false,
-      pdfUrl: null,
-      landingPageUrl: r.citedDoi != null ? `https://doi.org/${r.citedDoi}` : null,
-      publisherDomain: null,
-      journal: r.citedJournal,
-      abstract: null,
-      s2Id: r.citedS2Id ?? undefined,
-    }));
-    return ctx.candidateCache.addCandidates(papers);
+  // Check local cache first (only for "references" — cache doesn't distinguish direction)
+  if (params.direction === "references") {
+    const cached = getCachedReferences(params.paperId);
+    if (cached.length > 0) {
+      // Convert cached references to NormalizedPaper-like objects for candidate cache
+      const papers: NormalizedPaper[] = cached.slice(0, params.limit).map((r) => ({
+        doi: r.citedDoi,
+        title: r.citedTitle,
+        authors: r.citedAuthors ?? [],
+        year: r.citedYear,
+        citationCount: null,
+        isRetracted: false,
+        pdfUrl: null,
+        landingPageUrl: r.citedDoi != null ? `https://doi.org/${r.citedDoi}` : null,
+        publisherDomain: null,
+        journal: r.citedJournal,
+        abstract: null,
+        s2Id: r.citedS2Id ?? undefined,
+      }));
+      return ctx.candidateCache.addCandidates(papers);
+    }
   }
 
   // Cache miss — call S2 API
@@ -559,6 +575,13 @@ async function executeBatchExecute(
       return { tool: call.tool, result: outcome.result };
     }),
   );
+
+  // Propagate AbortError immediately — cancellation must not be swallowed
+  for (const r of results) {
+    if (r.status === "rejected" && r.reason instanceof Error && r.reason.name === "AbortError") {
+      throw r.reason;
+    }
+  }
 
   return results.map((r, i) => {
     if (r.status === "fulfilled") return r.value;

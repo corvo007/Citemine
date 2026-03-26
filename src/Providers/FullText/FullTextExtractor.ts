@@ -79,7 +79,10 @@ export async function tryExtractFullText(
         result = await tryExtractFromApi(paper.doi, strategy, config);
       } else if (strategy.type === "html" && landingUrl != null) {
         const scraperConfig = providerMap.get("html_scraper");
-        if (scraperConfig == null) continue;
+        if (scraperConfig == null) {
+          console.warn("[FullText] html_scraper provider not configured — skipping HTML strategy");
+          continue;
+        }
 
         const capsolverApiKey =
           scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey

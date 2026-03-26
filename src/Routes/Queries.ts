@@ -1,21 +1,15 @@
-import { Hono } from "hono";
 import { z } from "zod";
+import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
-import { db } from "@/DB/Client";
-import { queries, contexts, media } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
+import { insertQuery, listQueries, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { createSseResponse } from "@/Lib/SSE";
-import { safeParseAuthors } from "@/Lib/Evidence";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
 import { askUserResponseSchema } from "@/Types/DeepResearch";
-import { eq, desc, and, asc } from "drizzle-orm";
-
-const timingsSchema = z.record(z.string(), z.number());
-const jsonArraySchema = z.array(z.unknown());
 
 export const queriesRoute = new Hono();
 
@@ -56,9 +50,7 @@ queriesRoute.post(
     // This closes the race window with switchLibrary: once the row exists with
     // status "queued", switchLibrary's transaction will see it and block the switch.
     const libraryId = getCurrentLibraryId();
-    db.insert(queries)
-      .values({ id: queryId, question: body.question, searchMode: body.searchMode, libraryId, status: "queued" })
-      .run();
+    insertQuery(queryId, body.question, body.searchMode, libraryId);
 
     return createSseResponse(c, async (write, signal) => {
       if (body.searchMode === "deep_research") {
@@ -92,43 +84,13 @@ queriesRoute.get(
   }),
   (c) => {
     const queryId = c.req.param("id");
-    const row = db
-      .select()
-      .from(queries)
-      .where(and(eq(queries.id, queryId), eq(queries.libraryId, getCurrentLibraryId())))
-      .get();
+    const result = getQueryWithContexts(queryId, getCurrentLibraryId());
 
-    if (row === undefined) {
+    if (result === null) {
       throw new NotFoundError(`Query not found: ${queryId}`);
     }
 
-    const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
-
-    // Load media entries for all contexts in this query
-    const mediaRows = db.select().from(media).where(eq(media.queryId, queryId)).all();
-    const mediaByCtx = new Map<string, typeof mediaRows>();
-    for (const m of mediaRows) {
-      const arr = mediaByCtx.get(m.contextId) ?? [];
-      arr.push(m);
-      mediaByCtx.set(m.contextId, arr);
-    }
-
-    return c.json({
-      ...row,
-      timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
-      references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : null,
-      candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
-      contexts: ctxRows.map((ctx) => ({
-        ...ctx,
-        docAuthors: safeParseAuthors(ctx.docAuthors),
-        media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
-          mediaType: m.mediaType,
-          filePath: m.filePath,
-          tableMarkdown: m.tableMarkdown,
-          description: m.description,
-        })),
-      })),
-    });
+    return c.json(result);
   },
 );
 
@@ -141,14 +103,7 @@ queriesRoute.get(
     responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
   }),
   (c) => {
-    const rows = db
-      .select()
-      .from(queries)
-      .where(eq(queries.libraryId, getCurrentLibraryId()))
-      .orderBy(desc(queries.createdAt))
-      .limit(50)
-      .all();
-    return c.json(rows);
+    return c.json(listQueries(getCurrentLibraryId()));
   },
 );
 

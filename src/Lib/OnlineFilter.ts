@@ -1,4 +1,4 @@
-import type { NormalizedPaper } from "@/Services/Online/SearchDispatch";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 
 /** Keyword-based scoring — used for metadata fallback ranking */
