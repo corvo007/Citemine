@@ -108,16 +108,23 @@ export async function runAgentLoop(opts: {
       throw err;
     }
 
-    // Check token budget before making another LLM call
-    if (tokenBudget != null) {
+    // Token budget: force agent to output results immediately at 80% utilization
+    if (tokenBudget != null && terminalTools.length > 0) {
       const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
       if (totalTokens > tokenBudget) {
         console.warn(
-          `[AgentLoop] ${ctx.agentId} exceeded token budget: ${totalTokens.toLocaleString()} > ${tokenBudget.toLocaleString()} (80% of ${contextWindow?.toLocaleString()})`,
+          `[AgentLoop] ${ctx.agentId} hit token budget (${totalTokens.toLocaleString()} > ${tokenBudget.toLocaleString()}), forcing output`,
         );
-        stats.totalDurationMs = Date.now() - loopStart;
-        logStats(ctx.agentId, stats);
-        return { messages, reason: "max_steps", stats };
+        messages.push({
+          role: "user",
+          content: `SYSTEM: Token budget exceeded. You MUST call ${terminalTools.join(" or ")} NOW with whatever you have found so far. Do not make any other tool calls.`,
+        });
+        // Allow one more step for the terminal tool call, then bail
+        if (step >= maxSteps - 1) {
+          stats.totalDurationMs = Date.now() - loopStart;
+          logStats(ctx.agentId, stats);
+          return { messages, reason: "max_steps", stats };
+        }
       }
     }
 
@@ -130,7 +137,7 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    const compacted = await compactMessages(messages);
+    const compacted = await compactMessages(messages, stats.peakUtilization);
     const resp = await chatWithTools(compacted, tools, config, ctx.signal);
 
     // Track usage

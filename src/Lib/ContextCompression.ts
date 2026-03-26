@@ -1,16 +1,27 @@
 /**
- * Tool-aware context compression for agent message history.
+ * Dynamic context compression for agent message history.
  *
- * Keeps recent N tool results intact; compresses older ones with
- * per-tool structured strategies (JSON field extraction, not raw truncation).
+ * Compression intensity scales with context window utilization:
+ *   < 40%  → relaxed (keep 5 recent results)
+ *   40-70% → normal  (keep 3 recent results, structured compression)
+ *   > 70%  → aggressive (keep 1 recent result, compress everything including read_paper)
  *
- * Async interface to support future LLM-based summarization (e.g. read_paper).
+ * Async interface to support future LLM-based summarization.
  */
 
 import type { ChatMessage } from "@/Providers/LLMTools";
 
-/** Number of recent tool results to keep in full */
-const KEEP_RECENT_RESULTS = 3;
+/** Compression intensity levels driven by context utilization */
+type Intensity = "relaxed" | "normal" | "aggressive";
+
+function getIntensity(utilization: number | null): Intensity {
+  if (utilization == null) return "normal";
+  if (utilization < 0.4) return "relaxed";
+  if (utilization < 0.7) return "normal";
+  return "aggressive";
+}
+
+const KEEP_RECENT: Record<Intensity, number> = { relaxed: 5, normal: 3, aggressive: 1 };
 
 export type Compressor = (content: string) => string | Promise<string>;
 
@@ -105,21 +116,62 @@ function compressBatchResult(content: string): string {
   }
 }
 
+// ── Aggressive compressors (used at > 70% utilization) ──────
+
+/** At aggressive level, even search_library gets stripped to bare IDs */
+function compressEvidenceAggressive(content: string): string {
+  try {
+    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
+    if (!Array.isArray(arr)) return content.slice(0, 200);
+    const summary = arr.map((c) => ({ objectId: c.objectId, paperId: c.paperId, score: c.score }));
+    return JSON.stringify(summary);
+  } catch {
+    return content.slice(0, 200);
+  }
+}
+
+/** At aggressive level, candidate lists get even shorter */
+function compressCandidateAggressive(content: string): string {
+  try {
+    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
+    if (!Array.isArray(arr)) return content.slice(0, 150);
+    const summary = arr.slice(0, 5).map((c) => ({ candidateId: c.candidateId, title: c.title }));
+    return JSON.stringify(summary) + (arr.length > 5 ? `\n... ${arr.length - 5} more omitted` : "");
+  } catch {
+    return content.slice(0, 150);
+  }
+}
+
+/** Aggressive overrides: compress tools that are normally kept as-is */
+const AGGRESSIVE_COMPRESSOR: Record<string, Compressor> = {
+  ...TOOL_COMPRESSOR,
+  get_paper_details: (s) => s.slice(0, 200),
+  get_corpus_overview: (s) => s.slice(0, 200),
+  search_library: compressEvidenceAggressive,
+  search_online: compressCandidateAggressive,
+  get_references: compressCandidateAggressive,
+  find_similar: compressCandidateAggressive,
+};
+
 // ── Main compression function ───────────────────────────────
 
 /**
  * Compress old tool results in message history to reduce token consumption.
- * Keeps recent N tool results intact; compresses older ones with structured per-tool strategies.
+ * Intensity scales with context utilization (null = use normal level).
  */
-export async function compactMessages(messages: ChatMessage[]): Promise<ChatMessage[]> {
+export async function compactMessages(messages: ChatMessage[], utilization?: number | null): Promise<ChatMessage[]> {
+  const intensity = getIntensity(utilization ?? null);
+  const keepRecent = KEEP_RECENT[intensity];
+  const compressors = intensity === "aggressive" ? AGGRESSIVE_COMPRESSOR : TOOL_COMPRESSOR;
+
   const toolIndices: number[] = [];
   for (let i = 0; i < messages.length; i++) {
     if (messages[i]!.role === "tool") toolIndices.push(i);
   }
 
-  if (toolIndices.length <= KEEP_RECENT_RESULTS) return messages;
+  if (toolIndices.length <= keepRecent) return messages;
 
-  const cutoffIdx = toolIndices[toolIndices.length - KEEP_RECENT_RESULTS]!;
+  const cutoffIdx = toolIndices[toolIndices.length - keepRecent]!;
   const result: ChatMessage[] = [];
   for (let i = 0; i < messages.length; i++) {
     const msg = messages[i]!;
@@ -128,7 +180,7 @@ export async function compactMessages(messages: ChatMessage[]): Promise<ChatMess
       continue;
     }
 
-    const compressor = TOOL_COMPRESSOR[msg.name ?? ""];
+    const compressor = compressors[msg.name ?? ""];
     if (compressor == null || compressor === identity) {
       result.push(msg);
       continue;
