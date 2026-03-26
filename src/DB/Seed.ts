@@ -1,10 +1,10 @@
 import { sqlite, db, getLanceDb } from "@/DB/Client";
-import { settings, presets, works, retrievalViews, evidenceObjects, libraries } from "@/DB/Schema";
+import { settings, presets, works, retrievalViews, libraries } from "@/DB/Schema";
 import { loadAndMergePreset } from "@/Lib/PresetLoader";
 import { runtimeSettingsSchema } from "@/Types/Settings";
 import { initActiveLibrary } from "@/Services/Library";
 import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
-import { eq, count } from "drizzle-orm";
+import { eq, count, inArray } from "drizzle-orm";
 
 const DEFAULT_PRESET = "balanced";
 
@@ -117,6 +117,7 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_object ON retrieval_views(object_id)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work ON retrieval_views(work_id)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_type ON retrieval_views(view_type)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work_page ON retrieval_views(work_id, page_num)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS queries (
@@ -140,6 +141,8 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_status ON queries(status)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_created ON queries(created_at)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_library ON queries(library_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_library_created ON queries(library_id, created_at DESC)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_status_library ON queries(status, library_id)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS query_filters (
@@ -208,6 +211,9 @@ function createTables(): void {
     )
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_jqc_tier ON journal_quality_cache(quality_tier)");
+  sqlite.exec(
+    "CREATE INDEX IF NOT EXISTS idx_jqc_journal_fetched ON journal_quality_cache(journal_name, fetched_at DESC)",
+  );
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS settings (
@@ -332,10 +338,17 @@ function recoverStalePendingWorks(): void {
 
   if (pendingWorks.length === 0) return;
 
+  // CASCADE on works handles evidenceObjects → retrievalViews
+  db.delete(works)
+    .where(
+      inArray(
+        works.id,
+        pendingWorks.map((w) => w.id),
+      ),
+    )
+    .run();
+
   for (const work of pendingWorks) {
-    db.delete(retrievalViews).where(eq(retrievalViews.workId, work.id)).run();
-    db.delete(evidenceObjects).where(eq(evidenceObjects.workId, work.id)).run();
-    db.delete(works).where(eq(works.id, work.id)).run();
     try {
       if (existsSync(work.fileLocation)) unlinkSync(work.fileLocation);
     } catch {

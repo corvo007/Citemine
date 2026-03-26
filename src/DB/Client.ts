@@ -20,6 +20,9 @@ function createSqliteDb(): InstanceType<typeof Database> {
   sqlite.exec("PRAGMA journal_mode = WAL");
   sqlite.exec("PRAGMA foreign_keys = ON");
   sqlite.exec("PRAGMA busy_timeout = 5000");
+  sqlite.exec("PRAGMA synchronous = NORMAL"); // Safe with WAL, ~2x faster writes
+  sqlite.exec("PRAGMA cache_size = -64000"); // 64MB page cache (default ~8MB)
+  sqlite.exec("PRAGMA temp_store = MEMORY"); // Keep temp tables in RAM
   return sqlite;
 }
 

@@ -125,6 +125,8 @@ export async function exportToZotero(
   let skipped = 0;
   let failed = 0;
 
+  const pendingUpdates: Array<{ workId: string; zoteroKey: string }> = [];
+
   for (const row of rows) {
     // Skip if already exported (when workIds explicitly includes already-exported items)
     if (row.zoteroItemKey != null && workIds != null) {
@@ -148,7 +150,7 @@ export async function exportToZotero(
     try {
       const raw = await executeBBT(script, bbtToken);
       const parsed = z.object({ key: z.string() }).parse(raw);
-      db.update(works).set({ zoteroItemKey: parsed.key }).where(eq(works.id, row.id)).run();
+      pendingUpdates.push({ workId: row.id, zoteroKey: parsed.key });
       exported++;
       console.log(`[Zotero Export] "${row.title}" → ${parsed.key}`);
     } catch (err) {
@@ -156,6 +158,15 @@ export async function exportToZotero(
       failed++;
       console.error(`[Zotero Export] Failed "${row.title}": ${(err as Error).message}`);
     }
+  }
+
+  // Batch DB updates in a single transaction (no network I/O inside)
+  if (pendingUpdates.length > 0) {
+    db.transaction((tx) => {
+      for (const { workId, zoteroKey } of pendingUpdates) {
+        tx.update(works).set({ zoteroItemKey: zoteroKey }).where(eq(works.id, workId)).run();
+      }
+    });
   }
 
   console.log(`[Zotero Export] Done: ${exported} exported, ${skipped} skipped, ${failed} failed`);

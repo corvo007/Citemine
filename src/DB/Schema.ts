@@ -94,6 +94,7 @@ export const retrievalViews = sqliteTable(
     index("idx_rv_object").on(table.objectId),
     index("idx_rv_work").on(table.workId),
     index("idx_rv_type").on(table.viewType),
+    index("idx_rv_work_page").on(table.workId, table.pageNum),
   ],
 );
 
@@ -125,6 +126,8 @@ export const queries = sqliteTable(
     index("idx_queries_status").on(table.status),
     index("idx_queries_created").on(table.createdAt),
     index("idx_queries_library").on(table.libraryId),
+    index("idx_queries_library_created").on(table.libraryId, table.createdAt),
+    index("idx_queries_status_library").on(table.status, table.libraryId),
   ],
 );
 
@@ -202,7 +205,10 @@ export const journalQualityCache = sqliteTable(
     rawData: text("raw_data"), // full JSON from provider
     fetchedAt: text("fetched_at").default(sql`(datetime('now'))`),
   },
-  (table) => [index("idx_jqc_tier").on(table.qualityTier)],
+  (table) => [
+    index("idx_jqc_tier").on(table.qualityTier),
+    index("idx_jqc_journal_fetched").on(table.journalName, table.fetchedAt),
+  ],
 );
 
 // --- Settings ---

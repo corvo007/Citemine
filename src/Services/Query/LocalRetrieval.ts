@@ -37,29 +37,47 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
   const annQueries = [plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])];
 
-  // Search across all requested libraries
-  const allFts: CandidateEvidence[][] = [];
-  const allAnn: CandidateEvidence[][] = [];
-  for (const libId of libraryIds) {
-    const [ftsResult, annResult] = await Promise.allSettled([
-      Promise.resolve(ftsSearch(ftsQueries, limit, libId)),
-      annSearch(annQueries, limit, libId, signal),
-    ]);
-    allFts.push(ftsResult.status === "fulfilled" ? ftsResult.value : []);
-    if (annResult.status === "fulfilled") {
-      allAnn.push(annResult.value);
-    } else {
-      console.warn(`[Retrieval] ANN search failed for ${libId}, degrading to FTS-only: ${annResult.reason}`);
-      onDegradation?.(`ANN search failed for ${libId}, using FTS-only results`);
+  // Embed queries once, reuse vectors for all libraries
+  const annQueryTexts = annQueries.map((t) => t.trim()).filter((t) => t.length > 0);
+  let sharedVectors: number[][] | null = null;
+  if (annQueryTexts.length > 0) {
+    try {
+      const embedStart = Date.now();
+      sharedVectors = await withRetry(() => getEmbeddingProvider().embedBatch(annQueryTexts, "query", signal), {
+        label: "query embedding",
+        signal,
+      });
+      console.log(`[Retrieval] Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
+    } catch (err) {
+      console.warn(`[Retrieval] Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
+      onDegradation?.("Query embedding failed, using FTS-only results");
     }
   }
 
+  // Single-pass search across all libraries (FTS + ANN in parallel)
+  const searchStart = Date.now();
+  const [ftsResult, annResult] = await Promise.allSettled([
+    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds)),
+    sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, libraryIds) : Promise.resolve([]),
+  ]);
+  const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
+  const allAnn: CandidateEvidence[][] = [];
+  if (annResult.status === "fulfilled") {
+    allAnn.push(annResult.value);
+  } else {
+    console.warn(`[Retrieval] ANN search failed, degrading to FTS-only: ${annResult.reason}`);
+    onDegradation?.("ANN search failed, using FTS-only results");
+  }
+  console.log(`[Retrieval] FTS+ANN across ${libraryIds.length} libs: ${Date.now() - searchStart}ms`);
+
+  const fuseStart = Date.now();
   const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, [
     ...allFts.map(() => retrieval.ftsWeight),
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
   let results = fused.filter((c) => c.content.length > 0);
+  console.log(`[Retrieval] RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Paper ID filtering
   if (paperIds != null && paperIds.length > 0) {
@@ -97,7 +115,13 @@ type FtsRow = z.infer<typeof ftsRowSchema>;
 const ftsRowArraySchema = z.array(ftsRowSchema);
 
 function ftsSearch(phrases: string[], limit: number, libraryId: string): CandidateEvidence[] {
+  return ftsSearchMulti(phrases, limit, [libraryId]);
+}
+
+/** FTS search across multiple libraries in a single query */
+function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
+  const placeholders = libraryIds.map(() => "?").join(",");
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -107,7 +131,7 @@ function ftsSearch(phrases: string[], limit: number, libraryId: string): Candida
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      AND w.library_id = ?
+      AND w.library_id IN (${placeholders})
     ORDER BY rank
     LIMIT ?
   `);
@@ -122,7 +146,7 @@ function ftsSearch(phrases: string[], limit: number, libraryId: string): Candida
 
     let rows: FtsRow[];
     try {
-      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, libraryId, limit));
+      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, ...libraryIds, limit));
     } catch (err) {
       console.warn(`[Retrieval] FTS query failed for "${trimmed}": ${(err as Error).message}`);
       continue;
@@ -172,13 +196,6 @@ async function annSearch(
   libraryId: string,
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
-  const lanceDb = await getLanceDb();
-  const tableNames = await lanceDb.tableNames();
-  if (!tableNames.includes("embeddings")) return [];
-
-  const table = await lanceDb.openTable("embeddings");
-
-  // Batch embed all query texts in one API call (saves N-1 round trips)
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
 
@@ -186,16 +203,28 @@ async function annSearch(
     label: "batch embedding",
     signal,
   });
+  return annSearchWithVectors(vectors, limit, [libraryId]);
+}
+
+/** ANN search with pre-computed vectors across multiple libraries in one pass */
+async function annSearchWithVectors(
+  vectors: number[][],
+  limit: number,
+  libraryIds: string[],
+): Promise<CandidateEvidence[]> {
+  const lanceDb = await getLanceDb();
+  const tableNames = await lanceDb.tableNames();
+  if (!tableNames.includes("embeddings")) return [];
+
+  const table = await lanceDb.openTable("embeddings");
+  const filter =
+    libraryIds.length === 1
+      ? `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`
+      : `libraryId IN (${libraryIds.map((id) => `'${assertSafeLibraryId(id)}'`).join(",")})`;
   const allResults: CandidateEvidence[] = [];
 
   for (const vector of vectors) {
-    const results = annResultArraySchema.parse(
-      await table
-        .search(vector)
-        .where(`libraryId = '${assertSafeLibraryId(libraryId)}'`)
-        .limit(limit)
-        .toArray(),
-    );
+    const results = annResultArraySchema.parse(await table.search(vector).where(filter).limit(limit).toArray());
 
     for (const [i, r] of results.entries()) {
       allResults.push({
@@ -248,7 +277,18 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
 
 function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
   const workIds = [...new Set(candidates.map((c) => c.workId))];
-  const worksData = db.select().from(works).where(inArray(works.id, workIds)).all();
+  const worksData = db
+    .select({
+      id: works.id,
+      year: works.year,
+      citationCount: works.citationCount,
+      sourceQuality: works.sourceQuality,
+      isRetracted: works.isRetracted,
+      journal: works.journal,
+    })
+    .from(works)
+    .where(inArray(works.id, workIds))
+    .all();
   const workMap = new Map(worksData.map((w) => [w.id, w]));
 
   // Load journal quality data if any journal-quality filter is active

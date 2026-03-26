@@ -2,6 +2,7 @@ import "dotenv/config";
 import { setupLogging } from "@/Lib/Logger";
 import { serve } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
+import { sqlite } from "@/DB/Client";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import app from "@/App";
@@ -23,3 +24,17 @@ serve({
 });
 
 console.log(`Server running on http://localhost:${PORT}`);
+
+// Graceful shutdown — flush WAL + optimize before exit
+function shutdown() {
+  console.log("[Server] Shutting down, closing database");
+  try {
+    sqlite.exec("PRAGMA optimize");
+    sqlite.close();
+  } catch {
+    /* best-effort */
+  }
+  process.exit(0);
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

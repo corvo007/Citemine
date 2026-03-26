@@ -1,5 +1,5 @@
 import { db, getLanceDb } from "@/DB/Client";
-import { libraries, works, queries, evidenceObjects, retrievalViews, contexts, media, queryFilters } from "@/DB/Schema";
+import { libraries, works, queries, media } from "@/DB/Schema";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { eq, and, inArray } from "drizzle-orm";
@@ -125,25 +125,15 @@ export async function deleteLibrary(id: string) {
   }
 
   // 1. SQLite cascade delete first (source of truth, atomic)
+  //    - media has no FK cascade → batch delete via subquery
+  //    - queries CASCADE handles contexts + queryFilters
+  //    - works CASCADE handles evidenceObjects → retrievalViews
   db.transaction((tx) => {
-    // Delete queries and cascade (contexts, media, queryFilters)
-    const queryRows = tx.select({ id: queries.id }).from(queries).where(eq(queries.libraryId, id)).all();
-    for (const q of queryRows) {
-      tx.delete(media).where(eq(media.queryId, q.id)).run();
-      tx.delete(contexts).where(eq(contexts.queryId, q.id)).run();
-      tx.delete(queryFilters).where(eq(queryFilters.queryId, q.id)).run();
-    }
+    tx.delete(media)
+      .where(inArray(media.queryId, tx.select({ id: queries.id }).from(queries).where(eq(queries.libraryId, id))))
+      .run();
     tx.delete(queries).where(eq(queries.libraryId, id)).run();
-
-    // Delete works and cascade (evidenceObjects, retrievalViews)
-    const workRows = tx.select({ id: works.id }).from(works).where(eq(works.libraryId, id)).all();
-    for (const w of workRows) {
-      tx.delete(retrievalViews).where(eq(retrievalViews.workId, w.id)).run();
-      tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, w.id)).run();
-    }
     tx.delete(works).where(eq(works.libraryId, id)).run();
-
-    // Delete library record
     tx.delete(libraries).where(eq(libraries.id, id)).run();
   });
 

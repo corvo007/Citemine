@@ -46,33 +46,46 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
 // ── Corpus overview ─────────────────────────────────────────
 
 export function getCorpusOverview(libraryId: string): CorpusOverview {
-  const allWorks = db.select().from(works).where(eq(works.libraryId, libraryId)).all();
+  const libFilter = eq(works.libraryId, libraryId);
 
-  const fullText = allWorks.filter((w) => w.embeddingStatus === "ready").length;
+  // SQL aggregation — 5 focused queries instead of SELECT * + JS loops
+  const totalPapers = db.select({ n: count() }).from(works).where(libFilter).get()?.n ?? 0;
+  const fullText =
+    db
+      .select({ n: count() })
+      .from(works)
+      .where(and(libFilter, eq(works.embeddingStatus, "ready")))
+      .get()?.n ?? 0;
+
+  const yearRows = db.select({ year: works.year, n: count() }).from(works).where(libFilter).groupBy(works.year).all();
   const byYear: Record<string, number> = {};
+  for (const r of yearRows) byYear[r.year != null ? String(r.year) : "unknown"] = r.n;
+
+  const tierRows = db
+    .select({ tier: works.sourceQuality, n: count() })
+    .from(works)
+    .where(libFilter)
+    .groupBy(works.sourceQuality)
+    .all();
   const byJournalTier: Record<string, number> = {};
-  const journalCounts: Record<string, number> = {};
+  for (const r of tierRows) byJournalTier[r.tier != null ? `tier${r.tier}` : "unrated"] = r.n;
 
-  for (const w of allWorks) {
-    const yr = w.year != null ? String(w.year) : "unknown";
-    byYear[yr] = (byYear[yr] ?? 0) + 1;
-
-    const tier = w.sourceQuality != null ? `tier${w.sourceQuality}` : "unrated";
-    byJournalTier[tier] = (byJournalTier[tier] ?? 0) + 1;
-
-    if (w.journal != null) journalCounts[w.journal] = (journalCounts[w.journal] ?? 0) + 1;
-  }
+  const journalRows = db
+    .select({ journal: works.journal, n: count() })
+    .from(works)
+    .where(libFilter)
+    .groupBy(works.journal)
+    .all()
+    .filter((r) => r.journal != null);
+  journalRows.sort((a, b) => b.n - a.n);
 
   return {
-    totalPapers: allWorks.length,
+    totalPapers,
     fullText,
-    abstractOnly: allWorks.length - fullText,
+    abstractOnly: totalPapers - fullText,
     byJournalTier,
     byYear,
-    topJournals: Object.entries(journalCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([name]) => name),
+    topJournals: journalRows.slice(0, 10).map((r) => r.journal ?? ""),
     recentSearchQueries: [],
   };
 }
@@ -158,19 +171,34 @@ export function getWorkS2Id(paperId: string): string | null {
 // ── List all paper metadata in library ──────────────────────
 
 export function listLibraryPapers(libraryId: string): PaperMetadata[] {
-  const allWorks = db.select().from(works).where(eq(works.libraryId, libraryId)).all();
-  return allWorks.map((w) => ({
-    paperId: w.id,
-    title: w.title ?? "Untitled",
-    journal: w.journal ?? "Unknown",
-    year: w.year ?? 0,
-    doi: w.doi ?? null,
-    impactFactor: w.impactFactor ?? null,
-    quartile: w.sciQuartile ?? null,
-    citationCount: w.citationCount ?? null,
-    abstract: w.abstract ?? null,
-    fullTextAvailable: w.embeddingStatus === "ready",
-  }));
+  return db
+    .select({
+      id: works.id,
+      title: works.title,
+      journal: works.journal,
+      year: works.year,
+      doi: works.doi,
+      impactFactor: works.impactFactor,
+      sciQuartile: works.sciQuartile,
+      citationCount: works.citationCount,
+      abstract: works.abstract,
+      embeddingStatus: works.embeddingStatus,
+    })
+    .from(works)
+    .where(eq(works.libraryId, libraryId))
+    .all()
+    .map((w) => ({
+      paperId: w.id,
+      title: w.title ?? "Untitled",
+      journal: w.journal ?? "Unknown",
+      year: w.year ?? 0,
+      doi: w.doi ?? null,
+      impactFactor: w.impactFactor ?? null,
+      quartile: w.sciQuartile ?? null,
+      citationCount: w.citationCount ?? null,
+      abstract: w.abstract ?? null,
+      fullTextAvailable: w.embeddingStatus === "ready",
+    }));
 }
 
 // ── Count works in a library ─────────────────────────────────
@@ -199,21 +227,24 @@ export function getCachedReferences(workId: string): CachedReference[] {
 
 export function cacheReferences(workId: string, refs: CacheReferenceInput[], source: string): void {
   if (refs.length === 0) return;
+  const allValues = refs.map((ref, i) => ({
+    id: crypto.randomUUID(),
+    workId,
+    refIndex: ref.refIndex ?? i,
+    citedDoi: ref.citedDoi ?? null,
+    citedS2Id: ref.citedS2Id ?? null,
+    citedTitle: ref.citedTitle,
+    citedAuthors: ref.citedAuthors != null ? JSON.stringify(ref.citedAuthors) : null,
+    citedYear: ref.citedYear ?? null,
+    citedJournal: ref.citedJournal ?? null,
+    source,
+  }));
+  // Batch insert (10 cols × 50 rows = 500 params < SQLITE_MAX_VARIABLE_NUMBER)
+  const BATCH = 50;
   db.transaction((tx) => {
-    for (const [i, ref] of refs.entries()) {
+    for (let i = 0; i < allValues.length; i += BATCH) {
       tx.insert(paperReferences)
-        .values({
-          id: crypto.randomUUID(),
-          workId,
-          refIndex: ref.refIndex ?? i,
-          citedDoi: ref.citedDoi ?? null,
-          citedS2Id: ref.citedS2Id ?? null,
-          citedTitle: ref.citedTitle,
-          citedAuthors: ref.citedAuthors != null ? JSON.stringify(ref.citedAuthors) : null,
-          citedYear: ref.citedYear ?? null,
-          citedJournal: ref.citedJournal ?? null,
-          source,
-        })
+        .values(allValues.slice(i, i + BATCH))
         .run();
     }
   });

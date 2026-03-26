@@ -269,25 +269,35 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
       })
       .run();
 
-    // Insert evidence objects with new IDs
-    for (const obj of srcObjects) {
-      const newObjId = objectIdMap.get(obj.id)!;
-      tx.insert(evidenceObjects)
-        .values({ ...obj, id: newObjId, workId: newWorkId })
-        .run();
+    // Batch insert evidence objects with new IDs (7 cols × 100 = 700 < 999)
+    if (srcObjects.length > 0) {
+      const objValues = srcObjects.map((obj) => ({
+        ...obj,
+        id: objectIdMap.get(obj.id) ?? obj.id,
+        workId: newWorkId,
+      }));
+      const OBJ_BATCH = 100;
+      for (let i = 0; i < objValues.length; i += OBJ_BATCH) {
+        tx.insert(evidenceObjects)
+          .values(objValues.slice(i, i + OBJ_BATCH))
+          .run();
+      }
     }
 
-    // Insert retrieval views with remapped objectIds
-    for (const view of srcViews) {
-      const newObjId = objectIdMap.get(view.objectId) ?? view.objectId;
-      tx.insert(retrievalViews)
-        .values({
-          ...view,
-          id: `${newWorkId}-view-${view.id.slice(-8)}`,
-          workId: newWorkId,
-          objectId: newObjId,
-        })
-        .run();
+    // Batch insert retrieval views with remapped objectIds (8 cols × 100 = 800 < 999)
+    if (srcViews.length > 0) {
+      const viewValues = srcViews.map((view) => ({
+        ...view,
+        id: `${newWorkId}-view-${view.id.slice(-8)}`,
+        workId: newWorkId,
+        objectId: objectIdMap.get(view.objectId) ?? view.objectId,
+      }));
+      const VIEW_BATCH = 100;
+      for (let i = 0; i < viewValues.length; i += VIEW_BATCH) {
+        tx.insert(retrievalViews)
+          .values(viewValues.slice(i, i + VIEW_BATCH))
+          .run();
+      }
     }
   });
 
@@ -313,10 +323,14 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
 
         // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
         const newVectors = srcVectors.map((row) => {
-          const parsed = embeddingRecordSchema.parse(row);
+          // LanceDB returns Arrow FixedSizeList for vector — convert to plain array before Zod parse
+          const rawRow = row as Record<string, unknown>;
+          const vec = rawRow.vector;
+          const plainVector = Array.isArray(vec) ? vec : Array.from(vec as Iterable<number>);
+          const parsed = embeddingRecordSchema.parse({ ...rawRow, vector: plainVector });
           return {
             id: viewIdMap.get(parsed.id) ?? `${newWorkId}-v-${parsed.id.slice(-8)}`,
-            vector: Array.from(parsed.vector as Iterable<number>),
+            vector: parsed.vector,
             objectId: objectIdMap.get(parsed.objectId) ?? parsed.objectId,
             workId: newWorkId,
             libraryId: targetLibraryId,

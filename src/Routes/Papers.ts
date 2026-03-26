@@ -1,15 +1,13 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { db } from "@/DB/Client";
-import { works } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
+import { listLibraryPapers } from "@/Services/Library/PaperRepository";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { eq } from "drizzle-orm";
 
 const UPLOAD_DIR = "data/papers/local";
 
@@ -25,8 +23,7 @@ papersRoute.get(
   }),
   (c) => {
     const libraryId = getCurrentLibraryId();
-    const rows = db.select().from(works).where(eq(works.libraryId, libraryId)).all();
-    return c.json(rows);
+    return c.json(listLibraryPapers(libraryId));
   },
 );
 

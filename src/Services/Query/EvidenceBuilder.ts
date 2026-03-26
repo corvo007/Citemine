@@ -65,72 +65,94 @@ export function persistAndStreamEvidence(
   const mediaInfo = loadMediaInfo(topK);
 
   const insertContexts = sqlite.transaction(() => {
-    for (const [rank, candidate] of topK.entries()) {
+    // Collect all context rows for batch insert
+    const contextValues = topK.map((candidate, rank) => {
       const doc = docMeta.get(candidate.workId);
       const score = Math.round(effectiveScore(candidate) * 10000);
+      return {
+        queryId,
+        id: ctxId(candidate.objectId),
+        summary: summarize(candidate.content),
+        score,
+        sourceText: candidate.content,
+        objectType: candidate.objectType,
+        rank,
+        docTitle: doc?.title ?? null,
+        docAuthors: doc?.authors ?? null,
+        docYear: doc?.year ?? null,
+        docJournal: doc?.journal ?? null,
+        docDoi: doc?.doi ?? null,
+        docSourceQuality: doc?.sourceQuality ?? null,
+        docCitationCount: doc?.citationCount ?? null,
+        docIsRetracted: doc?.isRetracted ?? null,
+        fullTextAvailable: 1,
+      };
+    });
 
+    for (const [i, fb] of metadataFallbacks.entries()) {
+      contextValues.push({
+        queryId,
+        id: metaId(i),
+        summary: summarize(fb.abstract),
+        score: 0,
+        sourceText: fb.abstract,
+        objectType: "text",
+        rank: topK.length + i,
+        docTitle: fb.title,
+        docAuthors: fb.authors.length > 0 ? JSON.stringify(fb.authors) : null,
+        docYear: fb.year,
+        docJournal: fb.journal,
+        docDoi: fb.doi,
+        docSourceQuality: fb.qualityTier,
+        docCitationCount: null,
+        docIsRetracted: null,
+        fullTextAvailable: 0,
+      });
+    }
+
+    // Batch insert contexts (16 cols × 50 rows = 800 params < 999)
+    const CTX_BATCH = 50;
+    for (let i = 0; i < contextValues.length; i += CTX_BATCH) {
       db.insert(contexts)
-        .values({
-          queryId,
-          id: ctxId(candidate.objectId),
-          summary: summarize(candidate.content),
-          score,
-          sourceText: candidate.content,
-          objectType: candidate.objectType,
-          rank,
-          docTitle: doc?.title ?? null,
-          docAuthors: doc?.authors ?? null,
-          docYear: doc?.year ?? null,
-          docJournal: doc?.journal ?? null,
-          docDoi: doc?.doi ?? null,
-          docSourceQuality: doc?.sourceQuality ?? null,
-          docCitationCount: doc?.citationCount ?? null,
-          docIsRetracted: doc?.isRetracted ?? null,
-          fullTextAvailable: 1,
-        })
+        .values(contextValues.slice(i, i + CTX_BATCH))
         .run();
+    }
 
-      // Persist media entries (tables + images)
+    // Collect and batch insert media entries
+    const mediaValues: Array<{
+      queryId: string;
+      contextId: string;
+      mediaIndex: number;
+      mediaType: string;
+      filePath: string | null;
+      tableMarkdown: string | null;
+      description: string | null;
+      pageNum: number | null;
+    }> = [];
+    for (const candidate of topK) {
       const mi = mediaInfo.get(candidate.objectId);
       if (mi != null) {
         for (const [idx, m] of mi.entries()) {
-          db.insert(media)
-            .values({
-              queryId,
-              contextId: ctxId(candidate.objectId),
-              mediaIndex: idx,
-              mediaType: m.type,
-              filePath: m.filePath,
-              tableMarkdown: m.tableMarkdown,
-              description: m.description,
-              pageNum: candidate.pageNum,
-            })
-            .run();
+          mediaValues.push({
+            queryId,
+            contextId: ctxId(candidate.objectId),
+            mediaIndex: idx,
+            mediaType: m.type,
+            filePath: m.filePath,
+            tableMarkdown: m.tableMarkdown,
+            description: m.description,
+            pageNum: candidate.pageNum,
+          });
         }
       }
     }
-
-    for (const [i, fb] of metadataFallbacks.entries()) {
-      db.insert(contexts)
-        .values({
-          queryId,
-          id: metaId(i),
-          summary: summarize(fb.abstract),
-          score: 0,
-          sourceText: fb.abstract,
-          objectType: "text",
-          rank: topK.length + i,
-          docTitle: fb.title,
-          docAuthors: fb.authors.length > 0 ? JSON.stringify(fb.authors) : null,
-          docYear: fb.year,
-          docJournal: fb.journal,
-          docDoi: fb.doi,
-          docSourceQuality: fb.qualityTier,
-          docCitationCount: null,
-          docIsRetracted: null,
-          fullTextAvailable: 0,
-        })
-        .run();
+    if (mediaValues.length > 0) {
+      const MEDIA_BATCH = 100; // 8 cols × 100 = 800 params < 999
+      for (let i = 0; i < mediaValues.length; i += MEDIA_BATCH) {
+        db.insert(media)
+          .values(mediaValues.slice(i, i + MEDIA_BATCH))
+          .run();
+      }
     }
   });
 
