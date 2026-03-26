@@ -252,6 +252,50 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 提取 `EMBED_FLUSH_SIZE` 到 `Lib/PipelineConstants.ts` 后，`IngestionPipeline.ts` 里还有一份独立的 `const EMBED_FLUSH_SIZE = 64` 没被发现，日后改值产生无声分歧。
 **规则：提取常量后立刻 `grep -r "常量名"` 全项目搜索，确保所有副本已替换。**
 
+> 以下来自 2026-03-26 数据库专项审计
+
+**10. 每张子表都必须有 FK CASCADE，无例外**
+`media` 表的 `query_id` 没有 `REFERENCES queries(id) ON DELETE CASCADE`，导致 `deleteLibrary` 不能依赖 CASCADE 级联删除，被迫先查询所有 queryId 再循环逐条 DELETE media — 经典 N+1。一个 500 篇论文 + 100 条查询的库产生 ~1300 条 SQL。
+**规则：新建表时，所有指向父表的外键必须带 `ON DELETE CASCADE`（或明确的 `ON DELETE SET NULL` / `RESTRICT`，但不能留空）。Schema.ts 和 Seed.ts 必须同步。写完表后 review checklist：每个 NOT NULL 外键列是否有 REFERENCES + ON DELETE？**
+
+**11. 禁止 `db.select().from(table)`（SELECT *），必须列投影**
+`getCorpusOverview` 用 `db.select().from(works)` 拉取全表 20+ 列到内存再 `.filter().length` 聚合；`listLibraryPapers` 同样 SELECT * 但只用 10 列；`applyFilters` SELECT * 但只用 6 列。大库（千篇以上）序列化成本显著。
+**规则：所有 Drizzle 查询必须 `.select({ col1: table.col1, ... })` 显式列出所需列。聚合用 SQL `COUNT` / `GROUP BY`，不拉行到 JS 计数。唯一例外：`getPaperMetadata` 等返回单行完整对象的场景。**
+
+**12. 组合查询必须有复合索引**
+`WHERE library_id = ? ORDER BY created_at DESC LIMIT 50` 只有单列索引 `idx_queries_library` 和 `idx_queries_created`，SQLite 不会自动合并两个单列索引，导致 filesort。类似的还有 `(status, library_id)`、`(work_id, page_num)`、`(journal_name, fetched_at)` 等组合查询。
+**规则：写完查询后检查 WHERE + ORDER BY + JOIN 涉及的列组合，确保有覆盖的复合索引。在 Schema.ts（Drizzle 元数据）和 Seed.ts（实际 DDL）两处同步添加。DESC 排序的列在 Seed.ts 的 raw SQL 中标注。**
+
+**13. 批量 INSERT/UPDATE 必须尊重 SQLITE_MAX_VARIABLE_NUMBER（999）**
+Drizzle `.values([...])` 生成 `INSERT INTO ... VALUES (?,?,...), (?,?,...)` 每个值一个参数。如果 10 列 × 100 行 = 1000 参数就会超限。`cacheReferences`（10 列）、`contexts`（16 列）、`media`（8 列）、`evidenceObjects`（7 列）都需要按 `列数 × 行数 < 999` 分批。
+**规则：批量写入使用 `const BATCH = Math.floor(900 / 列数)` 计算安全批大小，循环 `.slice(i, i + BATCH)`。事务内逐条 INSERT 不受此限但性能差——优先用 `.values([...])` 多行插入。**
+
+**14. 网络 I/O 不得在 DB 事务/写入循环内执行**
+Zotero Export 在 `for` 循环内交替执行 `executeBBT()`（HTTP 请求）和 `db.update()`，每次网络往返都触发一次独立的 DB 写操作。网络延迟 × N 次放大了整体耗时，且每个 UPDATE 各自提交一次 WAL。
+**规则：先收集所有外部调用结果到数组，再用单个 `db.transaction()` 批量写入。transaction 内只做纯 DB 操作，零网络 I/O。**
+
+> 以下来自 2026-03-26 DR 优化 + Settings 重构
+
+**15. 配置 schema 跟用户心智模型对齐，不跟实现对齐**
+`llmConnections` + `llmModels` 分离存储是"后端复用优化"（多模型共享一个连接），但用户心智是"一个 LLM 服务"。结果：前端需要理解 connectionId 引用关系，新增 provider 要发两条请求，ID 生成需要前后端协调。Cherry Studio 的 Provider = 连接 + models[] 一体化设计更简单。
+**规则：数据模型先问"用户怎么理解这个概念？"，再考虑存储优化。如果用户认为是一个东西，不要拆成两个。**
+
+**16. 不要在理解 UI 之前设计 API**
+先实现了 `POST /connections` + `POST /models` 单条 CRUD 端点，随后调研 Cherry Studio 才发现应该是 Provider 合并 + per-page 保存。CRUD 端点全部回滚重写。
+**规则：API 设计先画 UI 草图（哪个页面、什么操作、一次请求发什么），再定端点。不要从数据模型正向推导 API。**
+
+**17. 新功能复用已有管线，不重建**
+DR 的 `search_online` 手动调 `searchOnly()` + 缓存，和主 pipeline 的 `searchAndRank()` 做同样的事。DR 的 `search_library` 手动拼 `ftsSearch` + `annSearch` + `rrfFuse`，和 `localRetrieval()` 做同样的事。两套并行实现一模一样的逻辑。
+**规则：新功能需要已有能力时，给已有函数加 options 参数（如 `maxResults`、`libraryIds`），不复制一份改。统一入口 + options 模式 > 两个独立函数。**
+
+**18. 就地修改消息历史以保护 LLM 前缀缓存**
+Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑动时，之前发过的消息内容变了（未压缩→压缩），导致前缀分叉 → 每步都 cache miss。OpenAI 50% / Anthropic 90% 的前缀缓存折扣全部浪费。
+**规则：context 压缩就地修改 `messages[]`，不创建新数组。一旦消息被压缩就永远保持压缩状态，保证前缀稳定。**
+
+**19. 用专用模型替代通用 LLM 做检索任务**
+论文级别的相关性排序用 `chatComplete` 做 LLM filter（$0.01/次、3-5s、JSON 解析可能失败需要 keyword fallback），而 reranker（Qwen3-Reranker-0.6B）做同样的事：$0、1-2s、返回数值分数不需要解析。
+**规则：如果任务本质是信息检索（排序、打分、匹配），优先用 reranker/embedding 等专用模型，不用通用 LLM。LLM 用于需要推理和生成的任务。**
+
 ## 编辑纪律
 
 - 编辑任何文件前必须先完整读取，不凭记忆改代码
