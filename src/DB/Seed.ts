@@ -185,7 +185,7 @@ function createTables(): void {
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS media (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      query_id TEXT NOT NULL,
+      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
       context_id TEXT NOT NULL,
       media_index INTEGER NOT NULL,
       media_type TEXT NOT NULL,

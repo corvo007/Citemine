@@ -178,7 +178,9 @@ export const media = sqliteTable(
   "media",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    queryId: text("query_id").notNull(),
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
     contextId: text("context_id").notNull(),
     mediaIndex: integer("media_index").notNull(),
     mediaType: text("media_type").notNull(),

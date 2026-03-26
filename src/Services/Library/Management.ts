@@ -1,5 +1,5 @@
 import { db, getLanceDb } from "@/DB/Client";
-import { libraries, works, queries, media } from "@/DB/Schema";
+import { libraries, works, queries } from "@/DB/Schema";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { eq, and, inArray } from "drizzle-orm";
@@ -124,14 +124,10 @@ export async function deleteLibrary(id: string) {
     switchLibrary("default");
   }
 
-  // 1. SQLite cascade delete first (source of truth, atomic)
-  //    - media has no FK cascade → batch delete via subquery
-  //    - queries CASCADE handles contexts + queryFilters
-  //    - works CASCADE handles evidenceObjects → retrievalViews
+  // 1. SQLite cascade delete (source of truth, atomic)
+  //    queries CASCADE → contexts + queryFilters + media
+  //    works CASCADE → evidenceObjects → retrievalViews
   db.transaction((tx) => {
-    tx.delete(media)
-      .where(inArray(media.queryId, tx.select({ id: queries.id }).from(queries).where(eq(queries.libraryId, id))))
-      .run();
     tx.delete(queries).where(eq(queries.libraryId, id)).run();
     tx.delete(works).where(eq(works.libraryId, id)).run();
     tx.delete(libraries).where(eq(libraries.id, id)).run();
