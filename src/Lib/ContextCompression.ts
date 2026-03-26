@@ -156,10 +156,18 @@ const AGGRESSIVE_COMPRESSOR: Record<string, Compressor> = {
 // ── Main compression function ───────────────────────────────
 
 /**
- * Compress old tool results in message history to reduce token consumption.
+ * Compress old tool results **in-place** to preserve prefix cache hits.
+ *
+ * LLM providers (OpenAI/Anthropic/Gemini) cache request prefixes automatically.
+ * If we re-create the array each step, sliding the compression window forward
+ * changes previously-sent messages → prefix diverges → cache miss every step.
+ *
+ * By mutating `messages` directly, once a tool result is compressed it stays
+ * compressed. The prefix is stable across steps → cache hits for all prior turns.
+ *
  * Intensity scales with context utilization (null = use normal level).
  */
-export async function compactMessages(messages: ChatMessage[], utilization?: number | null): Promise<ChatMessage[]> {
+export async function compactMessages(messages: ChatMessage[], utilization?: number | null): Promise<void> {
   const intensity = getIntensity(utilization ?? null);
   const keepRecent = KEEP_RECENT[intensity];
   const compressors = intensity === "aggressive" ? AGGRESSIVE_COMPRESSOR : TOOL_COMPRESSOR;
@@ -169,25 +177,19 @@ export async function compactMessages(messages: ChatMessage[], utilization?: num
     if (messages[i]!.role === "tool") toolIndices.push(i);
   }
 
-  if (toolIndices.length <= keepRecent) return messages;
+  if (toolIndices.length <= keepRecent) return;
 
   const cutoffIdx = toolIndices[toolIndices.length - keepRecent]!;
-  const result: ChatMessage[] = [];
-  for (let i = 0; i < messages.length; i++) {
+  for (let i = 0; i < cutoffIdx; i++) {
     const msg = messages[i]!;
-    if (msg.role !== "tool" || i >= cutoffIdx) {
-      result.push(msg);
-      continue;
-    }
+    if (msg.role !== "tool") continue;
 
     const compressor = compressors[msg.name ?? ""];
-    if (compressor == null || compressor === identity) {
-      result.push(msg);
-      continue;
-    }
+    if (compressor == null || compressor === identity) continue;
 
     const compressed = await compressor(msg.content);
-    result.push(compressed.length < msg.content.length ? { ...msg, content: compressed } : msg);
+    if (compressed.length < msg.content.length) {
+      messages[i] = { ...msg, content: compressed };
+    }
   }
-  return result;
 }

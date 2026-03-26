@@ -137,8 +137,8 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    const compacted = await compactMessages(messages, stats.peakUtilization);
-    const resp = await chatWithTools(compacted, tools, config, ctx.signal);
+    await compactMessages(messages, stats.peakUtilization);
+    const resp = await chatWithTools(messages, tools, config, ctx.signal);
 
     // Track usage
     stats.steps = step + 1;
