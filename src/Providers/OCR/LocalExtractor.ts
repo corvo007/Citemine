@@ -19,6 +19,7 @@ import { detectLayout } from "./LayoutDetector";
 import { recognizeTableTatr } from "./TatrTableRecognizer";
 import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
+import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
 import type { BBox } from "@/Lib/ImagePreprocess";
 import sharp from "sharp";
@@ -65,8 +66,8 @@ export interface LocalDoclingConfig {
  * Match text lines to a bounding box (image coords → PDF coords).
  */
 function matchTextInBox(textLines: PageRenderResult["textLines"], imageBox: BBox): string {
-  const zoom = 2.0;
-  const pdfBox = { x1: imageBox.x1 / zoom, y1: imageBox.y1 / zoom, x2: imageBox.x2 / zoom, y2: imageBox.y2 / zoom };
+  const z = PDF_RENDER_ZOOM;
+  const pdfBox = { x1: imageBox.x1 / z, y1: imageBox.y1 / z, x2: imageBox.x2 / z, y2: imageBox.y2 / z };
   const matched: Array<{ text: string; x: number; y: number }> = [];
   for (const line of textLines) {
     const lineRight = line.x + line.w;

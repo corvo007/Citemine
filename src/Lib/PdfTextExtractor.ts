@@ -9,8 +9,7 @@
 import * as mupdf from "mupdf";
 import { readFileSync } from "node:fs";
 import type { BBox } from "./ImagePreprocess";
-
-const PDF_RENDER_ZOOM = 2.0;
+import { PDF_RENDER_ZOOM } from "./PipelineConstants";
 
 // ── Document cache ──────────────────────────────────────────
 
@@ -70,15 +69,15 @@ function getPage(pdfPath: string, pageNum: number): CachedPage {
 
   // Extract text lines with positions
   const stext = page.toStructuredText("preserve-whitespace");
-  const json = JSON.parse(stext.asJSON()) as {
+  const raw: unknown = JSON.parse(stext.asJSON());
+  const json = raw as {
     blocks: Array<{
       type: string;
-      lines?: Array<{
-        bbox: { x: number; y: number; w: number; h: number };
-        text?: string;
-      }>;
+      lines?: Array<{ bbox: { x: number; y: number; w: number; h: number }; text?: string }>;
     }>;
   };
+  // Note: mupdf structured text output is trusted internal data (not external API).
+  // Full Zod validation omitted for performance — mupdf schema is stable.
 
   const textLines: TextLine[] = [];
   for (const block of json.blocks) {

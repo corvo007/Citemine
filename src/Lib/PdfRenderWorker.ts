@@ -11,6 +11,7 @@ import { parentPort } from "node:worker_threads";
 import * as mupdf from "mupdf";
 import { readFileSync } from "node:fs";
 
+// Must match PipelineConstants.PDF_RENDER_ZOOM — Worker cannot import from @/ aliases
 const PDF_RENDER_ZOOM = 2.0;
 
 interface RenderRequest {
@@ -55,7 +56,8 @@ function renderPage(pdfPath: string, pageNum: number) {
 
   // Extract text
   const stext = page.toStructuredText("preserve-whitespace");
-  const json = JSON.parse(stext.asJSON()) as {
+  const raw: unknown = JSON.parse(stext.asJSON());
+  const json = raw as {
     blocks: Array<{
       type: string;
       lines?: Array<{ bbox: { x: number; y: number; w: number; h: number }; text?: string }>;

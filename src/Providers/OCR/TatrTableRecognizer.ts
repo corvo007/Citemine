@@ -10,6 +10,7 @@
 import * as ort from "onnxruntime-node";
 import sharp from "sharp";
 import type { BBox } from "@/Lib/ImagePreprocess";
+import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
 
 const TATR_INPUT_SIZE = 800;
 
@@ -179,7 +180,7 @@ function buildMarkdownFromStructure(
 ): string {
   if (rows.length === 0 || cols.length === 0) return "";
 
-  const zoom = 2.0;
+  const zoom = PDF_RENDER_ZOOM;
   const numRows = rows.length;
   const numCols = cols.length;
 
