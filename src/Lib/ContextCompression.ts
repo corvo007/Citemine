@@ -4,12 +4,12 @@
  * Compression intensity scales with context window utilization:
  *   < 40%  → relaxed (keep 5 recent results)
  *   40-70% → normal  (keep 3 recent results, structured compression)
- *   > 70%  → aggressive (keep 1 recent result, compress everything including read_paper)
- *
- * Async interface to support future LLM-based summarization.
+ *   > 70%  → aggressive (keep 1 recent result, LLM summarization for read_paper)
  */
 
 import type { ChatMessage } from "@/Providers/LLMTools";
+import type { LlmProvider } from "@/Types/Settings";
+import { chatComplete } from "@/Providers/LLM";
 
 /** Compression intensity levels driven by context utilization */
 type Intensity = "relaxed" | "normal" | "aggressive";
@@ -142,35 +142,74 @@ function compressCandidateAggressive(content: string): string {
   }
 }
 
-/** Aggressive overrides: compress tools that are normally kept as-is */
-const AGGRESSIVE_COMPRESSOR: Record<string, Compressor> = {
-  ...TOOL_COMPRESSOR,
-  get_paper_details: (s) => s.slice(0, 200),
-  get_corpus_overview: (s) => s.slice(0, 200),
-  search_library: compressEvidenceAggressive,
-  search_online: compressCandidateAggressive,
-  get_references: compressCandidateAggressive,
-  find_similar: compressCandidateAggressive,
-};
+/** Build aggressive compressor set, optionally with LLM summarizer for read_paper */
+function buildAggressiveCompressors(summarizer?: LlmProvider): Record<string, Compressor> {
+  return {
+    ...TOOL_COMPRESSOR,
+    read_paper: summarizer != null ? makeLlmSummarizer(summarizer) : TOOL_COMPRESSOR["read_paper"]!,
+    get_paper_details: (s) => s.slice(0, 200),
+    get_corpus_overview: (s) => s.slice(0, 200),
+    search_library: compressEvidenceAggressive,
+    search_online: compressCandidateAggressive,
+    get_references: compressCandidateAggressive,
+    find_similar: compressCandidateAggressive,
+  };
+}
+
+// ── LLM summarizer for read_paper ───────────────────────────
+
+const SUMMARIZE_PROMPT = `You are a research content compressor. Summarize the following paper excerpt in 150-200 words, preserving:
+- Key findings, methods, and quantitative data (effect sizes, p-values, confidence intervals)
+- Author claims and conclusions
+- Any limitations mentioned
+
+Do NOT add commentary. Output ONLY the summary.`;
+
+/** Create a compressor that uses an LLM to summarize read_paper content */
+function makeLlmSummarizer(config: LlmProvider): Compressor {
+  return async (content: string): Promise<string> => {
+    // Skip if already short
+    if (content.length <= 500) return content;
+    try {
+      const summary = await chatComplete(SUMMARIZE_PROMPT, content.slice(0, 4000), config);
+      // Verify the summary is actually shorter
+      if (summary.length > 0 && summary.length < content.length) {
+        return `[LLM summary] ${summary}`;
+      }
+    } catch (err) {
+      console.warn(
+        `[Compression] LLM summarization failed, falling back to truncation: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+    // Fallback to truncation
+    const preview = content.slice(0, 200);
+    return `${preview}...\n[${content.length} chars — summarization failed, truncated]`;
+  };
+}
 
 // ── Main compression function ───────────────────────────────
+
+export interface CompactOptions {
+  /** Context utilization ratio (0-1), drives compression intensity */
+  utilization?: number | null;
+  /** LLM config for summarization (used in aggressive mode for read_paper) */
+  summarizer?: LlmProvider;
+}
 
 /**
  * Compress old tool results **in-place** to preserve prefix cache hits.
  *
  * LLM providers (OpenAI/Anthropic/Gemini) cache request prefixes automatically.
- * If we re-create the array each step, sliding the compression window forward
- * changes previously-sent messages → prefix diverges → cache miss every step.
- *
  * By mutating `messages` directly, once a tool result is compressed it stays
- * compressed. The prefix is stable across steps → cache hits for all prior turns.
+ * compressed — prefix is stable across steps → cache hits for all prior turns.
  *
  * Intensity scales with context utilization (null = use normal level).
+ * At aggressive level (>70%), read_paper results are LLM-summarized if summarizer is provided.
  */
-export async function compactMessages(messages: ChatMessage[], utilization?: number | null): Promise<void> {
-  const intensity = getIntensity(utilization ?? null);
+export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<void> {
+  const intensity = getIntensity(opts.utilization ?? null);
   const keepRecent = KEEP_RECENT[intensity];
-  const compressors = intensity === "aggressive" ? AGGRESSIVE_COMPRESSOR : TOOL_COMPRESSOR;
+  const compressors = intensity === "aggressive" ? buildAggressiveCompressors(opts.summarizer) : TOOL_COMPRESSOR;
 
   const toolIndices: number[] = [];
   for (let i = 0; i < messages.length; i++) {

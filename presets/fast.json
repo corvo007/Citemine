@@ -7,9 +7,12 @@
       "researcher": "gemini_flash_lite",
       "evaluator": "gemini_flash_lite",
       "writer": "gemini_flash_lite"
-    }
+    },
+    "summarizer": "gemini_flash_lite"
   },
-  "retrieval": { "maxCandidates": 30 },
+  "retrieval": {
+    "maxCandidates": 30
+  },
   "onlineSearch": {
     "maxResults": 10,
     "overFetchMultiplier": 1.5,

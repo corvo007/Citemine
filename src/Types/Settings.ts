@@ -353,6 +353,8 @@ export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
+  /** Cheap/fast model for context compression summarization (e.g. flash-lite) */
+  summarizer: llmProviderSchema,
   deepResearch: deepResearchLlmSchema,
 });
 export type LlmRoles = z.infer<typeof llmRolesSchema>;
@@ -389,6 +391,7 @@ export function resolveAllRoles(
   roleAssignments: {
     planner: string;
     answer: string;
+    summarizer: string;
     deepResearch: { coordinator: string; researcher: string; evaluator: string; writer: string };
   },
   providers: LlmProviderConfig[],
@@ -397,6 +400,7 @@ export function resolveAllRoles(
   return {
     planner: resolveModel(providers, roleAssignments.planner),
     answer: resolveModel(providers, roleAssignments.answer),
+    summarizer: resolveModel(providers, roleAssignments.summarizer),
     deepResearch: {
       coordinator: resolveModel(providers, dr.coordinator),
       researcher: resolveModel(providers, dr.researcher),
@@ -412,6 +416,7 @@ export const presetDataSchema = z.object({
   llm: z.object({
     planner: z.string().min(1),
     answer: z.string().min(1),
+    summarizer: z.string().min(1),
     deepResearch: z.object({
       coordinator: z.string().min(1),
       researcher: z.string().min(1),

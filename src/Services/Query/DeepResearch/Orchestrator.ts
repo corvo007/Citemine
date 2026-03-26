@@ -42,6 +42,7 @@ export async function deepResearchExecute(
 ): Promise<void> {
   const settings = getSettings();
   const drLlm = settings.llm.deepResearch;
+  const summarizer = settings.llm.summarizer;
   const drConfig = loadDrConfig();
 
   updateQueryStatus(queryId, "searching");
@@ -70,6 +71,7 @@ export async function deepResearchExecute(
       allLibraryIds,
       candidateCache,
       userInteraction,
+      summarizer,
     );
     write("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -101,6 +103,7 @@ export async function deepResearchExecute(
                 signal,
                 candidateCache,
                 userInteraction,
+                summarizer,
               },
               drConfig,
             );
@@ -136,6 +139,7 @@ export async function deepResearchExecute(
           progress,
           signal,
           candidateCache,
+          summarizer,
         },
         drConfig,
       );
@@ -146,7 +150,7 @@ export async function deepResearchExecute(
           question,
           evaluation,
           drLlm.writer,
-          { libraryId, queryId, agentId: "writer", write, progress, signal, candidateCache },
+          { libraryId, queryId, agentId: "writer", write, progress, signal, candidateCache, summarizer },
           write,
           drConfig,
           signal,
@@ -199,6 +203,7 @@ async function runCoordinator(
   allLibraryIds: string[],
   candidateCache: CandidateCache,
   userInteraction: UserInteractionRegistry,
+  summarizer: import("@/Types/Settings").LlmProvider,
 ): Promise<ResearchTask[]> {
   write("dr_progress", { phase: "coordinator_warmup" });
 
@@ -212,6 +217,7 @@ async function runCoordinator(
     allLibraryIds,
     candidateCache,
     userInteraction,
+    summarizer,
   };
 
   const result = await runAgentLoop({

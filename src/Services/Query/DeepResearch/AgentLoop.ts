@@ -23,6 +23,8 @@ export interface ToolContext {
   allLibraryIds?: string[];
   candidateCache?: CandidateCache;
   userInteraction?: UserInteractionRegistry;
+  /** LLM config for context summarization (cheap/fast model) */
+  summarizer?: LlmProvider;
 }
 
 export interface ToolExecutor {
@@ -137,7 +139,7 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    await compactMessages(messages, stats.peakUtilization);
+    await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
     const resp = await chatWithTools(messages, tools, config, ctx.signal);
 
     // Track usage

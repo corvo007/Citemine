@@ -103,6 +103,7 @@ export function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmPro
   return {
     planner: reResolveOne(current.llm.planner),
     answer: reResolveOne(current.llm.answer),
+    summarizer: reResolveOne(current.llm.summarizer),
     deepResearch: {
       coordinator: reResolveOne(current.llm.deepResearch.coordinator),
       researcher: reResolveOne(current.llm.deepResearch.researcher),
