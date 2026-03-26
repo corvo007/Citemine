@@ -58,8 +58,10 @@ const write: SseWriter = (event, data) => {
       console.log(`[${elapsed}s] [${d.level}] ${d.message}`);
     }
   } else if (event === "answer_delta") {
-    // suppress streaming deltas
+    const d = data as { text: string };
+    process.stdout.write(d.text);
   } else if (event === "answer") {
+    process.stdout.write("\n"); // end the streaming block
     const d = data as { text: string };
     console.log(`[${elapsed}s] ANSWER received (${d.text.length} chars)`);
   } else if (event === "evidence") {
@@ -80,7 +82,7 @@ try {
   console.log(`══════════════════════════════════════════════════════════════\n`);
 
   const drEvents = events.filter((e) => e.event.startsWith("dr_"));
-  const toolCalls = events.filter((e) => e.event === "dr_agent_tool_call");
+  const toolCalls = events.filter((e) => e.event === "dr_agent_tool");
   const evidenceEvents = events.filter((e) => e.event === "evidence");
   const answerEvent = events.find((e) => e.event === "answer");
   const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
