@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
-import type { ResolvedEmbeddingConfig } from "@/Types/Settings";
+import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
 
 const DEFAULT_BATCH_SIZE = 64;
@@ -15,10 +15,10 @@ const embeddingResponseSchema = z
 /** Handles OpenAI-compatible batch embedding (input: string[]). Covers OpenAI, Voyage, Jina. */
 export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   readonly supportsVisual = false;
-  private readonly config: ResolvedEmbeddingConfig;
+  private readonly config: EmbeddingConfig;
   private readonly batchSize: number;
 
-  constructor(config: ResolvedEmbeddingConfig) {
+  constructor(config: EmbeddingConfig) {
     this.config = config;
     this.batchSize = config.batchSize ?? DEFAULT_BATCH_SIZE;
   }

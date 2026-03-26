@@ -56,8 +56,6 @@ export const embeddingConfigSchema = z.object({
   concurrency: z.number().int().positive().optional(),
 });
 export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
-/** @deprecated alias for backward compat in consumers */
-export type ResolvedEmbeddingConfig = EmbeddingConfig;
 
 // ── Reranker config (self-contained, no connectionId) ──
 
@@ -71,8 +69,6 @@ export const rerankerConfigSchema = z.object({
   timeoutMs: z.number().int().positive().default(30000),
 });
 export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;
-/** @deprecated alias for backward compat in consumers */
-export type ResolvedRerankerConfig = RerankerConfig;
 
 // --- OCR Provider (each provider is independently configured) ---
 export const paddleOcrProviderSchema = z.object({

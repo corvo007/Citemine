@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
-import type { ResolvedEmbeddingConfig } from "@/Types/Settings";
+import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
 
 const DEFAULT_CONCURRENCY = 16;
@@ -22,10 +22,10 @@ type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_u
  */
 export class VLLMMessagesEmbedding implements EmbeddingProvider {
   readonly supportsVisual = true;
-  private readonly config: ResolvedEmbeddingConfig;
+  private readonly config: EmbeddingConfig;
   private readonly concurrency: number;
 
-  constructor(config: ResolvedEmbeddingConfig) {
+  constructor(config: EmbeddingConfig) {
     this.config = config;
     this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
   }

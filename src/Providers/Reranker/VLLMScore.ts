@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
-import type { ResolvedRerankerConfig } from "@/Types/Settings";
+import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
 
 const vllmScoreResponseSchema = z
@@ -15,9 +15,9 @@ const vllmScoreResponseSchema = z
  * Used by Qwen3-Reranker and other vLLM-served rerankers.
  */
 export class VLLMScoreReranker implements RerankerProvider {
-  private readonly config: ResolvedRerankerConfig;
+  private readonly config: RerankerConfig;
 
-  constructor(config: ResolvedRerankerConfig) {
+  constructor(config: RerankerConfig) {
     this.config = config;
   }
 

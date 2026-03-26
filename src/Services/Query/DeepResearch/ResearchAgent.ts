@@ -16,7 +16,7 @@ export async function runResearchAgent(
   ctx.write("dr_agent_start", { agentId: ctx.agentId, subQuestion: task.subQuestion });
 
   const result = await runAgentLoop({
-    systemPrompt: buildResearchAgentPrompt(),
+    systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent),
     userMessage: formatTask(task),
     tools: RESEARCH_AGENT_TOOLS,
     config,

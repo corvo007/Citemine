@@ -203,7 +203,7 @@ async function runCoordinator(
     userMessage: [
       `# Research Question\n${question}\n`,
       `# Instructions`,
-      `1. Use retrieve to search across ALL existing libraries for relevant papers`,
+      `1. Use search_library to search across ALL existing libraries for relevant papers`,
       `2. Use get_paper_details to assess quality of found papers`,
       `3. Use add_to_library to seed high-quality relevant papers into the research library`,
       `4. Use get_corpus_overview to see the seeded library state`,

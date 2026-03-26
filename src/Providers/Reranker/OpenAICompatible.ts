@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
-import type { ResolvedRerankerConfig } from "@/Types/Settings";
+import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
 
 const rerankResponseSchema = z
@@ -15,9 +15,9 @@ const rerankResponseSchema = z
  * Also covers Gemini reranker (same endpoint shape).
  */
 export class OpenAICompatibleReranker implements RerankerProvider {
-  private readonly config: ResolvedRerankerConfig;
+  private readonly config: RerankerConfig;
 
-  constructor(config: ResolvedRerankerConfig) {
+  constructor(config: RerankerConfig) {
     this.config = config;
   }
 

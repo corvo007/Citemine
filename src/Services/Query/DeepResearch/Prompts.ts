@@ -12,9 +12,6 @@
 
 const currentYear = (): number => new Date().getFullYear();
 
-/** Communicated to agents in prompts so they plan tool usage. Must match deep_research.json maxStepsPerAgent. */
-const MAX_RESEARCH_STEPS = 10;
-
 const TOOL_GUIDE = `
 ## Tool Reference
 
@@ -113,7 +110,7 @@ ${TOOL_GUIDE}`;
 
 // ── Research Agent ───────────────────────────────────────────
 
-export function buildResearchAgentPrompt(): string {
+export function buildResearchAgentPrompt(maxSteps: number): string {
   return `You are an academic research agent for CiteMine. You search, retrieve, and gather evidence for a specific sub-question.
 
 ## Goal
@@ -130,7 +127,7 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
 
 ## Budget
 
-You have at most ${MAX_RESEARCH_STEPS} tool calls. Plan carefully.
+You have at most ${maxSteps} tool calls. Plan carefully.
 - \`search_library\`: at most 3 times
 - \`search_online\`: at most 2 times (results are capped at ~30 candidates)
 - \`ingest_papers\`: at most 2 times (5-7 papers each)

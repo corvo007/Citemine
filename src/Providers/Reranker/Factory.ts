@@ -1,9 +1,9 @@
-import type { ResolvedRerankerConfig } from "@/Types/Settings";
+import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
 import { VLLMScoreReranker } from "./VLLMScore";
 import { OpenAICompatibleReranker } from "./OpenAICompatible";
 
-export function createRerankerProvider(config: ResolvedRerankerConfig): RerankerProvider {
+export function createRerankerProvider(config: RerankerConfig): RerankerProvider {
   switch (config.provider) {
     case "vllm":
       return new VLLMScoreReranker(config);

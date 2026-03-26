@@ -94,7 +94,10 @@ export function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmPro
         };
       }
     }
-    return curRole; // keep current if no match found
+    console.warn(
+      `[Settings] Model ${curRole.model} (${curRole.provider}) not found in updated providers — keeping stale config`,
+    );
+    return curRole;
   };
 
   return {
