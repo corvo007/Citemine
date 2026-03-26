@@ -62,11 +62,11 @@
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| Phase 8 Deep Research | `docs/plans/2026-03-16-phase-8-design-document.md` + `2026-03-16-phase-8-deep-research.md` | 端到端测试中，基本流程跑通（2 round），需优化 agent 行为 + context 管理 |
-| DR Agent 行为优化 | `docs/research/2026-03-25-dr-agent-behavior-optimization.md` | 调研完成，P0 prompt 重写 + P1 search 上限待实施 |
-| DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | 调研完成，Phase 1 tool-aware 压缩需修正（按 tool name 分策略），Phase 2-4 待实施 |
-| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR 优化完成） |
-| 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，待功能/版面/样式设计 |
+| Phase 8 Deep Research | `docs/plans/2026-03-16-phase-8-design-document.md` + `2026-03-16-phase-8-deep-research.md` | agent 优化已实施（prompt/压缩/重复检测/管线统一），**待 E2E 测试验证** |
+| DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | Phase 1 tool-aware 结构化压缩已实施（`Lib/ContextCompression.ts`），Phase 2-4 待实施 |
+| Settings 重构 | `docs/plans/2026-03-26-settings-redesign.md` | Provider 合并 + per-page API 已实施，前端设置页面待开发 |
+| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR E2E 测试通过） |
+| 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
 
 ### 搁置
 
@@ -91,6 +91,8 @@
 - DR 工具粒度细分 + ask_user + batch_execute：`docs/plans/2026-03-24-tool-granularity-refinement.md`、`2026-03-24-ask-user-tool.md`、`2026-03-24-tool-composition.md`
 - DR 工具改进合并：`docs/plans/2026-03-25-dr-tool-improvements.md`
 - 端到端测试计划：`docs/plans/2026-03-25-e2e-test-plan.md`
+- DR Agent 行为优化：`docs/research/2026-03-25-dr-agent-behavior-optimization.md`（P0-P2 + 管线统一已实施）
+- LLM filter → reranker 替换 + classifier role 删除
 
 ## 架构约束
 
@@ -122,17 +124,17 @@ Lib/ ← Providers/ ← Services/ ← Routes/
 
 ### LLM / Embedding / Reranker 配置
 
-connection + model 注册表模式（`llmConnections` + `llmModels`），预设只引用模型 ID。
+Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内嵌 models[]。Embedding / Reranker 自包含（无 connectionId 间接引用）。
 
 三层配置 + DB 运行时：
 
 | 层 | 文件 | 内容 | 何时读取 |
 |---|------|------|---------|
 | 通用设置 | `presets/defaults.json` | retrieval 权重、journalQuality、OCR 模式 | 仅初始化 |
-| Provider 设置 | `presets/providers.json` | 连接 + 模型参数（URL/key/model/maxTokens） | 仅初始化 |
-| 预设 | `presets/balanced.json` 等 | 质量调优（topN/maxResults）+ 角色→模型 ID 映射 | 仅初始化（种入 DB） |
+| Provider 设置 | `presets/providers.json` | LLM providers[]（含 models）、embedding、reranker、OCR、搜索、PDF 源 | 仅初始化 |
+| 预设 | `presets/balanced.json` 等 | 质量调优（maxResults/topCandidates）+ 角色→模型 ID 映射 | 仅初始化（种入 DB） |
 
-初始化后 DB 是唯一数据源，运行时不读写文件。
+初始化后 DB 是唯一数据源，运行时不读写文件。模型能力（context window / pricing）从 `presets/model_capabilities.json`（LiteLLM 数据）查询，启动时后台更新。
 
 ### API 设计原则
 
@@ -140,13 +142,15 @@ connection + model 注册表模式（`llmConnections` + `llmModels`），预设�
 - **前端全权负责编辑**：GET 拿完整对象 → 用户编辑 → POST 完整对象覆盖
 - **Zod 验证一切**：`zValidator("json", schema)` 中间件，handler 里零 `as`
 
-Settings API：
+Settings API（per-page 保存，每个设置页面对应一个 POST）：
 ```
-GET  /api/settings              完整配置（只读）
-GET  /api/settings/providers    provider + model 配置
-POST /api/settings/providers    保存 provider（body = 完整对象）
-GET  /api/settings/globals      通用设置
-POST /api/settings/globals      保存通用设置（body = 完整对象）
+GET  /api/settings              完整配置（只读，前端一次加载）
+POST /api/settings/providers    LLM 服务列表（Provider[] 完整覆盖，后端自动生成 ID）
+POST /api/settings/embedding    嵌入模型配置
+POST /api/settings/reranker     重排模型配置
+POST /api/settings/search       搜索引擎 + PDF 源 + 下载 + 全文获取
+POST /api/settings/retrieval    检索参数 + 期刊质量
+POST /api/settings/ocr          OCR 配置
 POST /api/settings/presets      预设 CRUD（body = { action, name?, data? }）
 ```
 
