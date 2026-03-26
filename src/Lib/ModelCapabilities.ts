@@ -1,13 +1,17 @@
 /**
  * Model capability lookup powered by LiteLLM's model_prices_and_context_window.json.
  *
- * Lazy-loads on first use: fetch from GitHub → memory cache.
- * Fallback to hardcoded defaults if fetch fails.
+ * Loading strategy:
+ * 1. Startup: load from bundled local file (presets/model_capabilities.json)
+ * 2. Background: fetch latest from GitHub, overwrite local file if newer
+ * 3. Fallback: hardcoded defaults for common models
  */
 
 import { z } from "zod";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
-const LITELLM_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
+const LOCAL_PATH = "presets/model_capabilities.json";
+const REMOTE_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 
 const modelEntrySchema = z.object({
   max_input_tokens: z.number().optional(),
@@ -83,20 +87,18 @@ const FALLBACK: Record<string, ModelCapabilities> = {
 // ── In-memory cache ─────────────────────────────────────────
 
 let cache: Map<string, ModelCapabilities> | null = null;
-let fetchAttempted = false;
 
 /**
  * Get model capabilities by name. Tries baseModel first, falls back to model.
  *
  * Lookup order:
- * 1. Exact match in litellm data (e.g. "gemini-2.5-pro-preview")
- * 2. With provider prefix (e.g. "google/gemini-2.5-pro-preview")
+ * 1. Exact match (e.g. "gemini-2.5-pro-preview")
+ * 2. With provider prefix stripped (e.g. "google/gemini-2.5-pro-preview" → "gemini-2.5-pro-preview")
  * 3. Hardcoded fallback
  * 4. null (unknown model)
  */
 export async function getModelCapabilities(model: string, baseModel?: string): Promise<ModelCapabilities | null> {
-  const data = await ensureLoaded();
-  // Try baseModel first (the real underlying model), then model (the request name)
+  const data = ensureLoaded();
   const candidates = baseModel != null ? [baseModel, model] : [model];
   for (const name of candidates) {
     const found = data.get(name);
@@ -113,29 +115,49 @@ export async function getContextWindow(model: string, baseModel?: string): Promi
 
 // ── Loading ─────────────────────────────────────────────────
 
-async function ensureLoaded(): Promise<Map<string, ModelCapabilities>> {
+/** Load from bundled local file synchronously (fast, no network) */
+function ensureLoaded(): Map<string, ModelCapabilities> {
   if (cache != null) return cache;
 
-  if (!fetchAttempted) {
-    fetchAttempted = true;
+  if (existsSync(LOCAL_PATH)) {
     try {
-      const resp = await fetch(LITELLM_URL, { signal: AbortSignal.timeout(10_000) });
-      if (resp.ok) {
-        const raw = (await resp.json()) as Record<string, unknown>;
-        cache = buildIndex(raw);
-        console.log(`[ModelCapabilities] Loaded ${cache.size} models from LiteLLM`);
-        return cache;
-      }
+      const raw = JSON.parse(readFileSync(LOCAL_PATH, "utf-8")) as Record<string, unknown>;
+      cache = buildIndex(raw);
+      console.log(`[ModelCapabilities] Loaded ${cache.size} models from ${LOCAL_PATH}`);
+      return cache;
     } catch (err) {
-      console.warn(
-        `[ModelCapabilities] Fetch failed, using hardcoded fallback: ${err instanceof Error ? err.message : err}`,
-      );
+      console.warn(`[ModelCapabilities] Failed to parse ${LOCAL_PATH}: ${err instanceof Error ? err.message : err}`);
     }
   }
 
-  // Fallback
+  // No local file — use hardcoded fallback
   cache = new Map(Object.entries(FALLBACK));
+  console.warn(`[ModelCapabilities] Using hardcoded fallback (${cache.size} models)`);
   return cache;
+}
+
+/**
+ * Fetch latest model data from GitHub and update the local bundled file.
+ * Call at startup (fire-and-forget). Does not block the server.
+ */
+export async function refreshModelCapabilities(): Promise<void> {
+  try {
+    const resp = await fetch(REMOTE_URL, { signal: AbortSignal.timeout(15_000) });
+    if (!resp.ok) return;
+    const text = await resp.text();
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    const newIndex = buildIndex(raw);
+
+    // Only update if we got meaningful data
+    if (newIndex.size > 100) {
+      writeFileSync(LOCAL_PATH, text, "utf-8");
+      cache = newIndex;
+      console.log(`[ModelCapabilities] Updated ${LOCAL_PATH} (${newIndex.size} models)`);
+    }
+  } catch (err) {
+    // Silently ignore — local file is still valid
+    console.warn(`[ModelCapabilities] Background refresh failed: ${err instanceof Error ? err.message : err}`);
+  }
 }
 
 /** Build lookup index: strip provider prefixes so "gemini-2.5-pro" matches "google/gemini-2.5-pro" */
@@ -147,7 +169,7 @@ function buildIndex(raw: Record<string, unknown>): Map<string, ModelCapabilities
     const parsed = modelEntrySchema.safeParse(value);
     if (!parsed.success) continue;
     const entry = parsed.data;
-    if (entry.max_input_tokens == null) continue; // skip entries without context window
+    if (entry.max_input_tokens == null) continue;
 
     const caps: ModelCapabilities = {
       contextWindow: entry.max_input_tokens,
@@ -157,17 +179,14 @@ function buildIndex(raw: Record<string, unknown>): Map<string, ModelCapabilities
       provider: entry.litellm_provider ?? "",
     };
 
-    // Index under full key
     index.set(key, caps);
 
-    // Also index under stripped name (remove provider/ prefix)
     const stripped = key.replace(/^[^/]+\//, "");
     if (stripped !== key && !index.has(stripped)) {
       index.set(stripped, caps);
     }
   }
 
-  // Merge hardcoded fallback for models not in litellm
   for (const [key, caps] of Object.entries(FALLBACK)) {
     if (!index.has(key)) index.set(key, caps);
   }
@@ -175,8 +194,7 @@ function buildIndex(raw: Record<string, unknown>): Map<string, ModelCapabilities
   return index;
 }
 
-/** Force reload (e.g. after settings change) */
+/** Force reload from local file */
 export function invalidateModelCapabilities(): void {
   cache = null;
-  fetchAttempted = false;
 }
