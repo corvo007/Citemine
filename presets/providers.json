@@ -33,6 +33,41 @@
           "temperature": 0.3
         }
       ]
+    },
+    {
+      "id": "prov_ccr",
+      "name": "CCR OpenAI",
+      "type": "openai",
+      "apiHost": "https://ccr.ellyecode.com/openai/v1",
+      "apiKey": "cr_c49cd78338aad2ba0b0da4d626e3b096814012789a257ceace867096efdfa9aa",
+      "enabled": true,
+      "models": [
+        {
+          "id": "gpt5_4",
+          "name": "GPT-5.4",
+          "model": "gpt-5.4",
+          "maxTokens": 32768,
+          "temperature": 0.3
+        }
+      ]
+    },
+    {
+      "id": "prov_stepfun",
+      "name": "StepFun",
+      "type": "openai",
+      "apiHost": "https://api.stepfun.com/v1",
+      "apiKey": "797ugW2AHzmtCcii2V7fXIxfuhf7UXKkDXrkj73zKGmr0hCFTzMfVcd0hA1sOlbZV",
+      "enabled": true,
+      "models": [
+        {
+          "id": "step_flash",
+          "name": "Step 3.5 Flash",
+          "model": "step-3.5-flash",
+          "baseModel": "step-3.5-flash",
+          "maxTokens": 32768,
+          "temperature": 0.3
+        }
+      ]
     }
   ],
   "embedding": {

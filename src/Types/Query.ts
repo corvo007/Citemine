@@ -25,6 +25,8 @@ export const sseEventTypeSchema = z.enum([
   "dr_decomposed",
   "dr_agent_start",
   "dr_agent_tool",
+  "dr_agent_thinking",
+  "dr_agent_reasoning",
   "dr_agent_done",
   "dr_evaluation",
   "dr_progress",

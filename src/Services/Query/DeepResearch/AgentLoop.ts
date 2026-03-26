@@ -4,6 +4,8 @@ import {
   type ToolSpec,
   type ToolCall,
   type LlmToolResponse,
+  type OnTextChunk,
+  type OnReasoningChunk,
 } from "@/Providers/LLMTools";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow } from "@/Lib/ModelCapabilities";
@@ -140,7 +142,12 @@ export async function runAgentLoop(opts: {
 
     const stepStart = Date.now();
     await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
-    const resp = await chatWithTools(messages, tools, config, ctx.signal);
+    const onChunk: OnTextChunk = (text) => ctx.write("dr_agent_thinking", { agentId: ctx.agentId, text });
+    const onReasoning: OnReasoningChunk = (text) => ctx.write("dr_agent_reasoning", { agentId: ctx.agentId, text });
+
+    const llmStart = Date.now();
+    const resp = await chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning);
+    const llmMs = Date.now() - llmStart;
 
     // Track usage
     stats.steps = step + 1;
@@ -154,6 +161,12 @@ export async function runAgentLoop(opts: {
         stats.peakUtilization = utilization;
       }
     }
+
+    // Log LLM call timing
+    const toolSummary = resp.toolCalls.length > 0 ? resp.toolCalls.map((tc) => tc.name).join("+") : "(text)";
+    console.log(
+      `[AgentLoop] ${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
+    );
 
     messages.push({
       role: "assistant",
@@ -195,6 +208,7 @@ export async function runAgentLoop(opts: {
         seenToolCalls.add(sig);
       }
 
+      const toolStart = Date.now();
       try {
         const outcome = await executeTool(call, ctx);
         result = outcome.result;
@@ -207,6 +221,10 @@ export async function runAgentLoop(opts: {
         console.warn(`[AgentLoop] ${ctx.agentId} tool ${call.name} failed: ${message}`);
         result = `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
       }
+      const toolMs = Date.now() - toolStart;
+      console.log(
+        `[AgentLoop] ${ctx.agentId}   └ ${call.name} ${(toolMs / 1000).toFixed(1)}s (${(result.length / 1024).toFixed(1)}KB result)`,
+      );
 
       toolNames.push(call.name);
       stats.toolCalls++;

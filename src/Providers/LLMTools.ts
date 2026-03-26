@@ -6,7 +6,6 @@ import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
 import { withRetry } from "@/Lib/Retry";
 import { wrapLlmError } from "@/Providers/LLM";
-import { InternalError } from "@/Lib/ApiError";
 import type { LlmProvider } from "@/Types/Settings";
 
 // ── Lenient schemas for LLM-produced JSON ───────────────────
@@ -58,24 +57,39 @@ export const chatMessageSchema = z.discriminatedUnion("role", [
 ]);
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 
+// ── Streaming callback ──────────────────────────────────────
+
+/** Called for each text chunk during streaming. */
+export type OnTextChunk = (text: string) => void;
+/** Called for each reasoning/thinking chunk during streaming. */
+export type OnReasoningChunk = (text: string) => void;
+
 // ── Main Entry Point ────────────────────────────────────────
+
+/** Per-attempt timeout to prevent infinite hangs on half-broken connections (5 min) */
+const CHAT_ATTEMPT_TIMEOUT_MS = 5 * 60 * 1000;
 
 export async function chatWithTools(
   messages: ChatMessage[],
   tools: ToolSpec[],
   config: LlmProvider,
   signal?: AbortSignal,
+  onTextChunk?: OnTextChunk,
+  onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
   return withRetry(
     () => {
+      // Fresh timeout per attempt so retries get full 5 min each
+      const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
+      const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
       try {
         switch (config.provider) {
           case "anthropic":
-            return callAnthropic(messages, tools, config, signal);
+            return callAnthropic(messages, tools, config, attemptSignal, onTextChunk, onReasoningChunk);
           case "gemini":
-            return callGemini(messages, tools, config, signal);
+            return callGemini(messages, tools, config, attemptSignal, onTextChunk);
           default:
-            return callOpenAI(messages, tools, config, signal);
+            return callOpenAI(messages, tools, config, attemptSignal, onTextChunk, onReasoningChunk);
         }
       } catch (err) {
         throw wrapLlmError(err, config.provider);
@@ -91,21 +105,25 @@ export async function chatWithTools(
   );
 }
 
-// ── OpenAI ──────────────────────────────────────────────────
+// ── OpenAI (streaming) ──────────────────────────────────────
 
 async function callOpenAI(
   messages: ChatMessage[],
   tools: ToolSpec[],
   config: LlmProvider,
   signal?: AbortSignal,
+  onTextChunk?: OnTextChunk,
+  onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
   const client = new OpenAI({ baseURL: config.baseUrl, apiKey: config.apiKey });
 
-  const resp = await client.chat.completions.create(
+  const stream = await client.chat.completions.create(
     {
       model: config.model,
       max_tokens: config.maxTokens,
       temperature: config.temperature,
+      stream: true,
+      stream_options: { include_usage: true },
       messages: messages.flatMap((m): OpenAI.ChatCompletionMessageParam[] => {
         if (m.role === "system") return [{ role: "system" as const, content: m.content }];
         if (m.role === "user") return [{ role: "user" as const, content: m.content }];
@@ -128,34 +146,57 @@ async function callOpenAI(
     { signal },
   );
 
-  const choice = resp.choices[0];
-  if (choice == null) throw new InternalError("OpenAI returned empty choices");
-  const toolCalls: ToolCall[] = (choice.message.tool_calls ?? [])
-    .filter((tc): tc is OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall => tc.type === "function")
-    .map((tc) => ({
-      id: tc.id,
-      name: tc.function.name,
-      arguments: tc.function.arguments,
-    }));
+  let text = "";
+  const tcMap = new Map<number, { id: string; name: string; arguments: string }>();
+  let finishReason = "";
+  let usage: TokenUsage | undefined;
 
+  for await (const chunk of stream) {
+    const choice = chunk.choices[0];
+    if (choice?.delta?.content) {
+      text += choice.delta.content;
+      onTextChunk?.(choice.delta.content);
+    }
+    // Reasoning/thinking tokens (DeepSeek-R1 style: reasoning_content, OpenAI o-series: reasoning)
+    const delta = choice?.delta as Record<string, unknown> | undefined;
+    const reasoning = (delta?.reasoning_content ?? delta?.reasoning) as string | undefined;
+    if (reasoning != null && reasoning.length > 0) {
+      onReasoningChunk?.(reasoning);
+    }
+    if (choice?.delta?.tool_calls) {
+      for (const tc of choice.delta.tool_calls) {
+        const existing = tcMap.get(tc.index) ?? { id: "", name: "", arguments: "" };
+        if (tc.id) existing.id = tc.id;
+        if (tc.function?.name) existing.name += tc.function.name;
+        if (tc.function?.arguments) existing.arguments += tc.function.arguments;
+        tcMap.set(tc.index, existing);
+      }
+    }
+    if (choice?.finish_reason) finishReason = choice.finish_reason;
+    if (chunk.usage) {
+      usage = { inputTokens: chunk.usage.prompt_tokens, outputTokens: chunk.usage.completion_tokens };
+    }
+  }
+
+  const toolCalls: ToolCall[] = [...tcMap.values()];
   return {
     type: toolCalls.length > 0 ? "tool_calls" : "text",
-    text: choice.message.content ?? "",
+    text,
     toolCalls,
-    stopReason: choice.finish_reason ?? "stop",
-    usage: resp.usage
-      ? { inputTokens: resp.usage.prompt_tokens, outputTokens: resp.usage.completion_tokens }
-      : undefined,
+    stopReason: finishReason || "stop",
+    usage,
   };
 }
 
-// ── Anthropic ───────────────────────────────────────────────
+// ── Anthropic (streaming) ───────────────────────────────────
 
 async function callAnthropic(
   messages: ChatMessage[],
   tools: ToolSpec[],
   config: LlmProvider,
   signal?: AbortSignal,
+  onTextChunk?: OnTextChunk,
+  onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
   const client = new Anthropic({ baseURL: config.baseUrl, apiKey: config.apiKey });
 
@@ -197,7 +238,8 @@ async function callAnthropic(
     }
   }
 
-  const resp = await client.messages.create(
+  // Stream events to keep connection alive + emit text chunks
+  const stream = client.messages.stream(
     {
       model: config.model,
       max_tokens: config.maxTokens,
@@ -212,6 +254,21 @@ async function callAnthropic(
     },
     { signal },
   );
+
+  // Listen for text deltas as they arrive
+  if (onTextChunk != null) {
+    stream.on("text", (text) => onTextChunk(text));
+  }
+  // Anthropic extended thinking: 'thinking' content blocks emit thinking_delta
+  if (onReasoningChunk != null) {
+    stream.on("contentBlock", (block) => {
+      if (block.type === "thinking" && "thinking" in block) {
+        onReasoningChunk(block.thinking as string);
+      }
+    });
+  }
+
+  const resp = await stream.finalMessage();
 
   const text = resp.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -231,13 +288,14 @@ async function callAnthropic(
   };
 }
 
-// ── Gemini ──────────────────────────────────────────────────
+// ── Gemini (streaming) ──────────────────────────────────────
 
 async function callGemini(
   messages: ChatMessage[],
   tools: ToolSpec[],
   config: LlmProvider,
   signal?: AbortSignal,
+  onTextChunk?: OnTextChunk,
 ): Promise<LlmToolResponse> {
   const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
   const systemMsg = messages.find((m) => m.role === "system");
@@ -266,7 +324,12 @@ async function callGemini(
     };
   });
 
-  const resp = await ai.models.generateContent({
+  let textContent = "";
+  const toolCalls: ToolCall[] = [];
+  let finishReason = "STOP";
+  let usageMeta: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
+
+  const stream = await ai.models.generateContentStream({
     model: config.model,
     contents,
     config: {
@@ -286,28 +349,31 @@ async function callGemini(
     },
   });
 
-  const candidate = resp.candidates?.[0];
-  const parts = candidate?.content?.parts ?? [];
+  for await (const chunk of stream) {
+    const candidate = chunk.candidates?.[0];
+    const parts = candidate?.content?.parts ?? [];
+    for (const p of parts) {
+      if ((p as Part).text != null) {
+        const t = (p as Part).text as string;
+        textContent += t;
+        onTextChunk?.(t);
+      }
+      if ((p as Part).functionCall != null) {
+        const fc = (p as Part).functionCall as { name: string; args: Record<string, unknown> };
+        const raw = p as Record<string, unknown>;
+        const sig = typeof raw["thoughtSignature"] === "string" ? raw["thoughtSignature"] : undefined;
+        toolCalls.push({ id: randomUUID(), name: fc.name, arguments: JSON.stringify(fc.args), thoughtSignature: sig });
+      }
+    }
+    if (candidate?.finishReason) finishReason = candidate.finishReason;
+    if (chunk.usageMetadata) usageMeta = chunk.usageMetadata;
+  }
 
-  const textContent = parts
-    .filter((p: Part) => p.text != null)
-    .map((p: Part) => p.text as string)
-    .join("");
-  const toolCalls: ToolCall[] = parts
-    .filter((p: Part) => p.functionCall != null)
-    .map((p: Part) => {
-      const fc = p.functionCall as { name: string; args: Record<string, unknown> };
-      const raw = p as Record<string, unknown>;
-      const sig = typeof raw["thoughtSignature"] === "string" ? raw["thoughtSignature"] : undefined;
-      return { id: randomUUID(), name: fc.name, arguments: JSON.stringify(fc.args), thoughtSignature: sig };
-    });
-
-  const usageMeta = resp.usageMetadata;
   return {
     type: toolCalls.length > 0 ? "tool_calls" : "text",
     text: textContent,
     toolCalls,
-    stopReason: candidate?.finishReason ?? "STOP",
+    stopReason: finishReason,
     usage: usageMeta
       ? { inputTokens: usageMeta.promptTokenCount ?? 0, outputTokens: usageMeta.candidatesTokenCount ?? 0 }
       : undefined,

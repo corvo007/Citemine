@@ -31,7 +31,7 @@ const easyScholarResponseSchema = z
     data: z
       .object({
         officialRank: z.object({
-          all: z.record(z.string(), z.string()),
+          all: z.record(z.string(), z.string()).nullable(),
         }),
       })
       .nullable(),
