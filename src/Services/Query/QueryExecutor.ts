@@ -174,6 +174,21 @@ export async function executeQuery(
       localCandidates = expandedCandidates;
     }
 
+    // Early stop: no evidence found after all retrieval + filter relaxation
+    if (localCandidates.length === 0) {
+      const noResultMsg =
+        searchMode === "local"
+          ? "No relevant evidence found in this library. Try adding papers or switching to online search."
+          : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
+      write("answer_delta", { text: noResultMsg });
+      write("answer", { text: noResultMsg });
+      updateQueryAnswer(queryId, noResultMsg);
+      const finalTimings = ctx.getTimings();
+      finalTimings["total"] = Date.now() - startedAt;
+      finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
+      return;
+    }
+
     // ③ Rerank
     ctx.checkAbort();
     const dedupedCandidates = bestViewPerObject(localCandidates);
