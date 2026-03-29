@@ -428,6 +428,24 @@ Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑�
 最初 NormalizedPaper 只有 12 个字段，是所有 provider 的"最小公分母"。结果：CrossRef 有 volume/issue/pages 但 NormalizedPaper 没有 → 引用格式缺页码；PubMed 有 pmid/pmcid 但被丢弃 → PMC 全文获取需要额外 API 调用；arXiv 有 arxivId 但被丢弃 → 无法构建 ar5iv HTML URL。
 **规则：NormalizedPaper 应该是所有 provider 返回数据的 optional 并集，不是最小公分母。新增 provider 时检查它返回了哪些 NormalizedPaper 没有的有用字段，及时扩展类型。optional 字段不增加运行时成本，但丢失字段的恢复成本是一次额外 API 调用。**
 
+> 以下来自 2026-03-29 DR 质量优化 Stage 1+2 实施
+
+**33. 改数据格式时必须检查所有下游消费者的字段需求**
+`search_library` 返回从 JSON 改为语义化 text format 时，只输出了 `objectId` 没输出 `paperId`。Evaluator 需要调 `get_paper_details(paperId)` 但手里只有 `objectId` → 反复用错误 ID 调用失败 → 994K tokens 浪费。改动影响的不只是直接调用方，还包括所有读取该输出的下游 agent。
+**规则：改变工具返回格式时，先列出所有消费该输出的角色/工具，逐个确认"它需要哪些字段？新格式提供了吗？"。遗漏一个字段 = agent 在该字段上空转。**
+
+**34. 不要设计需要 Agent "等待 harness 指令"的流程**
+Writer 设计为两阶段：Phase 1 工具收集证据 → AgentLoop 退出 → Phase 2 harness 追加"现在写报告" → 重新调 LLM。但 Agent 在 Phase 1 最后一步不调工具时直接输出了完整报告（thinking 流），Phase 2 又生成一遍 → 重复 + 截断。Agent 的行为是"不调工具 = 输出最终结果"，它不知道还有 Phase 2。
+**规则：Agent 流程设计要匹配 Agent 的自然行为——Agent 总是试图一口气完成任务。如果需要多阶段，用 tool call 作为阶段边界（如 manage_todo），不要依赖 "Agent 输出空文本然后 harness 接管"。**
+
+**35. 工具隔离必须 prompt 层 + 执行层双防御**
+TOOL_GUIDE 描述了所有工具但 COORDINATOR_TOOLS 只包含 5 个。LLM 从 prompt 学到 `search_online` 的存在后直接调用——`chatWithTools` 的 tool list 限制被绕过（模型 hallucinate 了不在列表中的 tool call），`executeTool` 的 switch/case 直接执行了。
+**规则：(1) Prompt 中的工具描述必须按角色分拆，Agent 看不到不属于它的工具；(2) `executeTool` 入口必须检查 `ctx.allowedTools`，拒绝不在集合中的调用。两层同时做，任何一层单独都不够。**
+
+**36. data schema 的 .default() 掩盖编译期错误——只有输入 schema 才该用 default**
+`metadataFallbackSchema.keywordScore.default(0)` 让代码构造时可以省略 `keywordScore`，tsc 不报错。但这是内部数据对象，不是外部输入——省略意味着代码逻辑有缺失。配置文件 / API 参数 / LLM 工具参数用 `.default()` 合理（外部可能省略），代码构造的数据对象用 `.default()` 是 bug 掩盖器。
+**规则：区分"输入 schema"（config / API params / tool params → default 合理）和"数据 schema"（代码内部构造的对象 → 必须 required，靠 tsc 抓遗漏）。**
+
 ## 编辑纪律
 
 - **禁止"后续实现"**：发现缺口时，如果 < 10 分钟能修就立刻修；否则立刻写入 `CLAUDE.md` 计划追踪或 `docs/plans/`，不准只在聊天里说"后续实现"然后一起忘掉。代码注释里的 TODO 同理——写了 TODO 就必须有对应的追踪条目。未追踪的 TODO = 技术债。
