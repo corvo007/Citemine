@@ -37,6 +37,7 @@ import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Lib/LlmHelpers";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -613,102 +614,4 @@ async function executeBatchExecute(
     const toolName = call != null ? call.tool : "unknown";
     return { tool: toolName, error: r.reason instanceof Error ? r.reason.message : String(r.reason) };
   });
-}
-
-// ── Evidence Block Formatting ──────────────────────────────
-
-/**
- * Format RetrieveResult[] as semantic evidence blocks for LLM consumption.
- *
- * LiRA (arXiv:2510.05138) showed that semantic citation anchors like
- * "[Author Year; Journal]" dramatically improve citation accuracy
- * (F1 0.76 vs 0.14 for opaque IDs).
- *
- * We use "[E1]...[EN]" with rich metadata so the LLM can cite meaningfully,
- * while preserving ctx-ID for downstream reference mapping.
- */
-function formatEvidenceBlocks(results: import("@/Types/Library").RetrieveResult[]): string {
-  if (results.length === 0) return "No evidence found for this query.";
-
-  const blocks = results.map((r, i) => {
-    const label = `[E${i + 1}]`;
-    const journal = r.quartile != null ? `${r.journal} (${r.quartile})` : r.journal;
-    const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";
-    const header = `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
-    const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
-    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page} | score=${r.score.toFixed(2)}`;
-    const contentPreview = r.content.length > 500 ? r.content.slice(0, 500) + "..." : r.content;
-    return `${header}\n${contentPreview}\n${source}`;
-  });
-
-  return (
-    blocks.join("\n\n") +
-    `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (ctx-N) for citations in reports.`
-  );
-}
-
-// ── LLM Argument Sanitizer ─────────────────────────────────
-
-/**
- * Fix common LLM tool call argument mistakes before Zod validation.
- *
- * Known issues (from StepFun, Qwen, Gemini, smaller models):
- * 1. Double-encoded arrays/objects: {"arr": "[\"a\"]"} → {"arr": ["a"]}
- * 2. String numbers: {"count": "5"} → {"count": 5}
- * 3. String booleans: {"flag": "true"} → {"flag": true}
- * 4. Single value where array expected: handled by Zod coercion at schema level
- *
- * Applied recursively to all values in the parsed argument object.
- */
-function sanitizeLlmArgs(value: unknown): unknown {
-  if (value == null) return value;
-
-  // String values: try to unwrap double-encoded JSON
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    // Double-encoded array: "[\"a\", \"b\"]" or '[1, 2]'
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-      try {
-        const parsed = JSON.parse(trimmed) as unknown;
-        if (Array.isArray(parsed)) return parsed.map(sanitizeLlmArgs);
-      } catch {
-        /* not valid JSON, keep as string */
-      }
-    }
-    // Double-encoded object: "{\"key\": \"val\"}"
-    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-      try {
-        const parsed = JSON.parse(trimmed) as unknown;
-        if (typeof parsed === "object" && parsed != null && !Array.isArray(parsed)) {
-          return sanitizeLlmArgs(parsed);
-        }
-      } catch {
-        /* not valid JSON, keep as string */
-      }
-    }
-    // String "true"/"false" → boolean
-    if (trimmed === "true") return true;
-    if (trimmed === "false") return false;
-    // String number (only pure integers/decimals, not IDs like "cand-27")
-    if (/^-?\d+(\.\d+)?$/.test(trimmed) && trimmed.length <= 15) {
-      return Number(trimmed);
-    }
-    return value;
-  }
-
-  // Recursively sanitize arrays
-  if (Array.isArray(value)) {
-    return value.map(sanitizeLlmArgs);
-  }
-
-  // Recursively sanitize object values
-  if (typeof value === "object") {
-    const result: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      result[k] = sanitizeLlmArgs(v);
-    }
-    return result;
-  }
-
-  return value;
 }
