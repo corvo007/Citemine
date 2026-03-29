@@ -132,9 +132,9 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | 计划 | 文档 | 状态 |
 |------|------|------|
 | **DR 报告质量优化** | `docs/plans/2026-03-28-dr-quality-master-plan.md` | **5 阶段实施计划已写，Stage 1 待开始** |
-| ├ Stage 1: Prompt 优化 | `docs/plans/2026-03-28-dr-quality-stage-1-prompts.md` | **已实施** + 工具隔离 + LLM 参数容错 + redecompose fallback，**E2E 被 API 延迟阻塞** |
-| ├ Stage 2: 事件持久化 | `docs/plans/2026-03-28-dr-quality-stage-2-events.md` | **已实施**，待 E2E 验证 |
-| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | 待实施（依赖 Stage 2） |
+| ├ Stage 1: Prompt 优化 | `docs/plans/2026-03-28-dr-quality-stage-1-prompts.md` | **已完成** + E2E 验证通过（7457 词 / 12 sections / 3 tables） |
+| ├ Stage 2: 事件持久化 | `docs/plans/2026-03-28-dr-quality-stage-2-events.md` | **已完成**（dr_events 表 + emitDrEvent + 用户 checkpoint + 事件拉取 API） |
+| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | **下一步**（TodoState + manage_todo + 全角色改造） |
 | ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | 待实施（依赖 Stage 3） |
 | └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | 待实施（依赖 Stage 4） |
 | DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | Phase 1 tool-aware 结构化压缩已实施（`Lib/ContextCompression.ts`），Phase 2-4 待实施 |
