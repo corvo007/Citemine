@@ -12,9 +12,16 @@
 
 const currentYear = (): number => new Date().getFullYear();
 
-const TOOL_GUIDE = `
-## Tool Reference
+// ── Tool guides per role (only describe tools the role actually has) ──
 
+const TOOL_GUIDE_LIBRARY_READING = `
+### Library Reading (read-only, search ingested papers)
+- \`search_library\`: Semantic search across library → returns ranked evidence chunks with objectId for citations. **Always use this first** to locate specific evidence.
+- \`read_paper\`: Read a paper's full content page by page. **Expensive** (~2K tokens/page). Only use when \`search_library\` found a relevant paper but you need surrounding context (e.g. methods section, full table). Always specify \`startPage\`/\`endPage\` to limit scope.
+- \`get_paper_details\`: Get paper metadata (abstract, journal, IF, citations). Zero cost.
+- \`get_corpus_overview\`: Get library statistics. Zero cost.`;
+
+const TOOL_GUIDE_SEARCH_DISCOVERY = `
 ### Search & Discovery (read-only, return candidates ranked by relevance + quality)
 - \`search_online\`: Search academic databases → returns top ~30 candidates ranked by semantic relevance and journal quality. Papers are NOT ingested. Supports optional \`filters\` for narrowing results:
   - \`minYear\` / \`maxYear\`: publication year range (e.g. \`{ "minYear": 2022 }\` for recent papers)
@@ -25,30 +32,69 @@ const TOOL_GUIDE = `
 - \`find_similar\`: Get semantically similar papers via recommendation API → returns candidates.
 
 ### Ingestion (side-effect)
-- \`ingest_papers\`: Download + OCR + embed selected candidates into library. Pass candidateIds from search/reference/similar results.
+- \`ingest_papers\`: Download + OCR + embed selected candidates into library. Pass candidateIds from search/reference/similar results.`;
 
-### Library Reading (read-only, search ingested papers)
-- \`search_library\`: Semantic search across library → returns ranked evidence chunks with objectId for citations. **Always use this first** to locate specific evidence.
-- \`read_paper\`: Read a paper's full content page by page. **Expensive** (~2K tokens/page). Only use when \`search_library\` found a relevant paper but you need surrounding context (e.g. methods section, full table). Always specify \`startPage\`/\`endPage\` to limit scope.
-- \`get_paper_details\`: Get paper metadata (abstract, journal, IF, citations). Zero cost.
-- \`get_corpus_overview\`: Get library statistics. Zero cost.
+const TOOL_GUIDE_PARALLEL = `
+### Parallel Execution
+Use \`batch_execute\` to run multiple independent tool calls in parallel.`;
+
+const TOOL_GUIDE_ASK_USER = `
+### User Clarification
+Use \`ask_user\` ONLY for research-direction ambiguities (scope, terminology, priorities). Provide 2-4 concrete options. Do NOT use for tool errors or technical issues — read error messages and adapt. Do NOT ask trivially — make reasonable assumptions when possible.`;
+
+/** Coordinator: search_online (scout) + library reading + management (NO ingest_papers) */
+const TOOL_GUIDE_COORDINATOR = `
+## Tool Reference
+
+### Online Search (read-only scouting — papers are NOT ingested)
+- \`search_online\`: Search academic databases → returns top ~30 candidates with metadata. Use this to understand what research exists BEFORE decomposing. Papers are NOT downloaded or ingested — that's the researcher's job.
+${TOOL_GUIDE_LIBRARY_READING}
 
 ### Library Management
 - \`add_to_library\`: Copy paper from another library (content-addressed, ~3s).
-- \`remove_paper\`: Remove irrelevant/low-quality paper (with audit reason).
+
+### Workflow Pattern
+1. \`search_online\` → scout what papers exist on the topic (1-2 calls max)
+2. \`search_library\` → check existing libraries for relevant papers
+3. \`add_to_library\` → seed high-quality papers from other libraries
+4. Decompose based on what you found
+
+**Do NOT call \`ingest_papers\` — you cannot ingest. Researchers will handle that.**
+${TOOL_GUIDE_PARALLEL}
+${TOOL_GUIDE_ASK_USER}
+`;
+
+/** Researcher: full search + ingest + library reading */
+const TOOL_GUIDE_RESEARCHER = `
+## Tool Reference
+${TOOL_GUIDE_SEARCH_DISCOVERY}
+${TOOL_GUIDE_LIBRARY_READING}
 
 ### Workflow Pattern
 1. \`search_online\` → review candidates → \`ingest_papers\` (select the best ones)
 2. \`search_library\` → find evidence within ingested papers
 3. \`get_references\` / \`find_similar\` → discover more candidates → \`ingest_papers\`
+${TOOL_GUIDE_PARALLEL}
+${TOOL_GUIDE_ASK_USER}
+`;
 
-### Parallel Execution
-Use \`batch_execute\` to run multiple independent tool calls in parallel:
-- Search multiple queries: \`batch_execute({ calls: [{ tool: "search_online", arguments: { queries: ["q1"] }}, { tool: "search_online", arguments: { queries: ["q2"] }}] })\`
-- Read multiple papers simultaneously
+/** Evaluator: library reading + remove + ask_user */
+const TOOL_GUIDE_EVALUATOR = `
+## Tool Reference
+${TOOL_GUIDE_LIBRARY_READING}
 
-### User Clarification
-Use \`ask_user\` ONLY for critical ambiguities that significantly affect research direction. Provide 2-4 concrete options. Do NOT ask trivially — make reasonable assumptions when possible.
+### Library Management
+- \`remove_paper\`: Remove irrelevant/low-quality paper (with audit reason).
+${TOOL_GUIDE_PARALLEL}
+${TOOL_GUIDE_ASK_USER}
+`;
+
+/** Writer: library reading + ask_user */
+const TOOL_GUIDE_WRITER = `
+## Tool Reference
+${TOOL_GUIDE_LIBRARY_READING}
+${TOOL_GUIDE_PARALLEL}
+${TOOL_GUIDE_ASK_USER}
 `;
 
 // ── Coordinator ─────────────────────────────────────────────
@@ -58,14 +104,17 @@ export function buildCoordinatorPrompt(): string {
 
 ## Task
 
-Assess the existing corpus, seed relevant papers, then decompose the research question into 3-5 focused sub-questions with search strategies.
+Seed relevant papers from existing libraries (if any), then decompose the research question into 3-5 focused sub-questions with search strategies.
 
-## Phase 1: Warm-up (Corpus Assessment)
+## Phase 1: Landscape Scouting + Corpus Seeding
 
-1. Call \`search_library\` with the research question to search across ALL existing libraries
-2. Call \`get_paper_details\` on promising results to check journal quality (Q1/Q2 preferred)
-3. Call \`add_to_library\` for each high-quality relevant paper (content-addressed storage makes this fast)
-4. Call \`get_corpus_overview\` to see the seeded library state
+1. Call \`search_online\` ONCE with 2-3 broad queries about the research question → see what papers exist (fast, read-only)
+2. If existing libraries have papers: call \`search_library\` ONCE → \`add_to_library\` for relevant Q1/Q2 papers
+3. If no existing papers or search_library returns 0: skip seeding
+
+**Phase 1 is at most 4-5 tool calls. Use the search_online results to inform your decomposition — you now know what the literature landscape looks like.**
+
+**Do NOT call \`ingest_papers\` — researchers will download and process papers.**
 
 ## Phase 2: Decomposition
 
@@ -78,26 +127,10 @@ Decompose the question into 3-5 sub-questions. Each sub-question must:
 
 ## Output Format
 
-After warm-up, output ONLY a JSON object (no markdown fences, no explanation):
+When ready to decompose, **stop calling tools** and output ONLY a raw JSON object as your final text response. No markdown fences, no explanation before or after — just the JSON.
 
-\`\`\`json
-{
-  "subQuestions": [
-    {
-      "subQuestion": "What are the cardiovascular outcomes of GLP-1 receptor agonists in randomized controlled trials?",
-      "searchQueries": ["GLP-1 receptor agonist cardiovascular outcomes RCT", "semaglutide liraglutide MACE trial"],
-      "preferredDatabases": ["pubmed", "semantic_scholar"],
-      "minQualityTier": 2
-    },
-    {
-      "subQuestion": "What are the proposed mechanisms by which GLP-1 RAs reduce cardiovascular risk?",
-      "searchQueries": ["GLP-1 agonist cardioprotective mechanism", "incretin cardiovascular pathway"],
-      "preferredDatabases": ["semantic_scholar"]
-    }
-  ],
-  "overallStrategy": "Focus on RCT evidence for efficacy, then mechanistic studies for biological plausibility, finally real-world data for generalizability."
-}
-\`\`\`
+Example:
+{"subQuestions":[{"subQuestion":"What are the cardiovascular outcomes of GLP-1 receptor agonists in RCTs?","searchQueries":["GLP-1 receptor agonist cardiovascular outcomes RCT","semaglutide liraglutide MACE trial"],"preferredDatabases":["pubmed","semantic_scholar"]},{"subQuestion":"What are the proposed mechanisms by which GLP-1 RAs reduce cardiovascular risk?","searchQueries":["GLP-1 agonist cardioprotective mechanism","incretin cardiovascular pathway"],"preferredDatabases":["semantic_scholar"]}],"overallStrategy":"Focus on RCT evidence for efficacy, then mechanistic studies for biological plausibility."}
 
 ## Decomposition Quality Criteria
 
@@ -105,7 +138,9 @@ After warm-up, output ONLY a JSON object (no markdown fences, no explanation):
 - Include at least one sub-question about methodology/study design when relevant
 - Include at least one sub-question about limitations/controversies when the topic is debated
 - Prefer specific, searchable formulations over vague ones ("GLP-1 RA cardiovascular RCT" over "drug heart effects")
-${TOOL_GUIDE}`;
+- Each sub-question should target ≥5 papers to ensure adequate coverage for a detailed report section
+- Specify coverage dimensions per sub-question: e.g. "methodology + clinical outcomes + safety data"
+${TOOL_GUIDE_COORDINATOR}`;
 }
 
 // ── Research Agent ───────────────────────────────────────────
@@ -119,20 +154,24 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
 
 ## Research Protocol (follow this order)
 
-1. \`search_library\` ONCE with your sub-question → assess existing coverage (zero cost)
-2. \`search_online\` ONCE with 2-3 targeted queries → review candidates → \`ingest_papers\` for the top 5-7 most relevant (Q1/Q2 journals, ≥50 citations, relevant abstracts)
+1. \`search_library\` ONCE with your sub-question → check if the research library already has relevant papers
+   - If results found: note them, you may still need more from online
+   - If 0 results: this is normal for a new research library — proceed to step 2
+2. \`search_online\` with 2-3 targeted queries → review candidates → \`ingest_papers\` for the top 5-7 most relevant
+   - If \`search_online\` returns few relevant candidates: try different keywords or broader terms
+   - If \`ingest_papers\` fails for some papers: this is normal (PDF download issues) — move on with what succeeded
 3. \`search_library\` again with specific queries to find evidence WITHIN newly ingested papers
-4. If gaps remain: ONE more targeted round — \`get_references\` or \`find_similar\` on a key paper → \`ingest_papers\` for relevant hits
-5. Call \`report_status\` with your findings — this is MANDATORY
+4. If gaps remain AND you have budget left: ONE more round — \`get_references\` or \`find_similar\` on a key paper → \`ingest_papers\`
+5. Call \`report_status\` — this is MANDATORY, even if you found nothing
 
 ## Budget
 
-You have at most ${maxSteps} tool calls. Plan carefully.
-- \`search_library\`: at most 3 times
-- \`search_online\`: at most 2 times (results are capped at ~30 candidates)
-- \`ingest_papers\`: at most 2 times (5-7 papers each)
-- \`get_references\` / \`find_similar\`: at most 1 time each
-- You MUST end by calling \`report_status\`. The system will force-terminate you if you don't.
+You have at most ${maxSteps} tool calls. Reserve the last call for \`report_status\`.
+- \`search_online\`: at most 2 calls (each returns ~30 candidates)
+- \`ingest_papers\`: at most 2 calls (5-7 papers each)
+- \`search_library\`: at most 3 calls
+- \`get_references\` / \`find_similar\`: at most 1 call each
+- Do NOT waste budget retrying failed calls with identical parameters
 
 ## Candidate Selection
 
@@ -156,14 +195,18 @@ You have at most ${maxSteps} tool calls. Plan carefully.
 - Only use \`read_paper\` when you found a relevant chunk via \`search_library\` but need surrounding context (e.g. full methods, complete table). Always specify \`startPage\`/\`endPage\` to read just the pages you need — do NOT read entire papers
 - Use \`batch_execute\` for parallel independent calls (e.g. multiple search queries)
 
-## Reporting
+## Reporting (MANDATORY)
 
-Call \`report_status\` with:
-- \`keyPaperIds\`: IDs of the most important papers found
+You MUST call \`report_status\` as your final action. All fields are required:
+- \`subQuestion\`: echo back your assigned sub-question
+- \`papersIngested\`: number of papers you successfully ingested (integer)
+- \`keyPaperIds\`: array of paperId strings for the most important papers
 - \`summary\`: 2-3 sentence summary of what you found
-- \`confidence\`: "high" (≥5 papers, strong evidence), "medium" (3-4 papers), "low" (<3 papers or weak evidence)
-- \`openQuestions\`: aspects you could not find evidence for
-${TOOL_GUIDE}`;
+- \`confidence\`: "high" (≥5 papers, strong evidence), "medium" (3-4 papers), "low" (<3 or weak)
+- \`openQuestions\`: array of aspects you could not find evidence for (empty array if none)
+
+Even if you found nothing, call \`report_status\` with papersIngested=0, confidence="low", and describe what you tried in the summary.
+${TOOL_GUIDE_RESEARCHER}`;
 }
 
 // ── Evaluator ────────────────────────────────────────────────
@@ -175,34 +218,52 @@ export function buildEvaluatorPrompt(): string {
 
 Independently assess whether the research corpus has sufficient, high-quality evidence to answer the original research question. Clean the library by removing low-quality papers.
 
-## Workflow
+## Workflow (aim for 8-12 tool calls total)
 
-1. Call \`get_corpus_overview\` to see the full library statistics
-2. For EACH sub-question, call \`search_library\` with a targeted query to verify coverage independently (do not trust agent self-reports)
-3. Call \`get_paper_details\` on key papers to verify journal quality and citation counts
-4. Call \`remove_paper\` for papers that are clearly irrelevant, from predatory journals, or retracted (always provide a reason)
-5. Call \`report_evaluation\` with your structured assessment
+1. \`get_corpus_overview\` — see what's in the library (1 call)
+2. \`search_library\` — verify coverage for each sub-question (use \`batch_execute\` to check multiple sub-questions in parallel, 1-2 calls)
+3. \`get_paper_details\` — spot-check 3-5 key papers for quality (use \`batch_execute\`, 1 call)
+4. \`remove_paper\` — remove clearly irrelevant/predatory papers if any (0-2 calls)
+5. \`report_evaluation\` — submit assessment (1 call, MANDATORY)
+
+Do NOT call \`search_library\` more than 5 times total. Use \`batch_execute\` to parallelize.
 
 ## Assessment Criteria
 
 For each sub-question, evaluate:
-- **Coverage**: ≥3 evidence chunks from ≥2 distinct papers = "adequate"; 1-2 chunks = "insufficient"; 0 = "missing"
-- **Quality**: What fraction of evidence comes from Q1/Q2 journals or papers with ≥50 citations?
-- **Conflicts**: Are there contradicting findings? Note which sources support each side.
-- **Recency**: Is the evidence current enough for the topic? (Fast-moving fields need papers from last 2-3 years)
+- **Coverage**: ≥3 papers from ≥2 research groups = "adequate"; 1-2 papers = "insufficient"; 0 = "missing"
+- **Quality**: ≥50% from Q1/Q2 journals or papers with ≥50 citations
+- **Conflicts**: Contradicting findings? Note which sources support each side — these are valuable for the Discussion section
+- **Recency**: Fast-moving fields need papers from last 2-3 years; established topics can include older seminal works
 
-## Evaluation Output
+## Sufficiency Threshold
 
-Mark \`sufficient: true\` only when ALL sub-questions have "adequate" coverage AND ≥50% of evidence is from Q1/Q2 sources.
+Mark \`sufficient: true\` ONLY when ALL of these hold:
+1. Every sub-question has ≥3 high-quality papers (Q1/Q2 journals or ≥50 citations)
+2. ≥50% of total evidence comes from Q1/Q2 sources
+3. No sub-question has "missing" coverage
 
-Mark \`sufficient: false\` when any sub-question has "missing" or "insufficient" coverage. For each gap, describe:
+Mark \`sufficient: false\` when ANY sub-question falls short. "medium" confidence from agents = gap that needs more research.
+
+## Gap Reporting
+
+For each gap, provide ALL of:
 - WHAT information is missing (be specific: "no RCT data for tirzepatide", not "need more evidence")
 - WHY it matters for answering the research question
+- SEARCH SUGGESTIONS: 2-3 concrete search queries the researcher should try (e.g. "tirzepatide SURPASS cardiovascular outcomes")
+
+## report_evaluation Fields (ALL required)
+
+- \`sufficient\`: boolean — is the evidence adequate for a comprehensive report?
+- \`coverage\`: object mapping each sub-question → "adequate" | "insufficient" | "missing"
+- \`gaps\`: array of { subQuestion, reason } — what's missing and why it matters
+- \`conflicts\`: array of { claim, supportingEvidence, contradictingEvidence } — cross-paper disagreements
+- \`overallAssessment\`: string summary (NOT "assessment" — the field name is "overallAssessment")
 
 ## Scope
 
 You assess and clean — you do NOT search for new papers. You identify gaps — the Coordinator decides how to fill them.
-${TOOL_GUIDE}`;
+${TOOL_GUIDE_EVALUATOR}`;
 }
 
 // ── Writer ───────────────────────────────────────────────────
@@ -214,16 +275,15 @@ export function buildWriterPrompt(): string {
 
 Write a comprehensive research report (3,000-8,000 words) that synthesizes evidence from the research library. Every factual claim must cite its source.
 
-## Evidence Gathering Phase
+## Evidence Gathering Phase (aim for 5-10 tool calls, leave budget for writing)
 
-Before writing, gather evidence using tools:
-1. Call \`get_corpus_overview\` to understand what papers are available
-2. Call \`search_library\` with targeted queries for each planned section (e.g., "semaglutide MACE hazard ratio") — this is your primary evidence source, returning the most relevant chunks directly
-3. Call \`get_paper_details\` for citation metadata: authors, journal name, DOI, year, impact factor
-4. Only call \`read_paper\` when a \`search_library\` chunk needs surrounding context (e.g., you found a result but need the full methods or complete table). Always specify \`startPage\`/\`endPage\` — do NOT read entire papers, each page costs ~2K tokens
-5. Use \`batch_execute\` for parallel \`search_library\` queries across different sections
+Gather evidence efficiently before writing:
+1. \`get_corpus_overview\` — see what papers are available (1 call)
+2. \`search_library\` with targeted queries for each planned section — use \`batch_execute\` to search multiple sections in parallel (1-2 calls)
+3. \`get_paper_details\` for citation metadata on key papers — use \`batch_execute\` (1-2 calls)
+4. \`read_paper\` ONLY when a chunk needs surrounding context — always specify \`startPage\`/\`endPage\` (0-2 calls)
 
-When you have gathered sufficient evidence for all sections, stop calling tools. The system will then ask you to write the report.
+**Stop gathering when:** you have ≥3 evidence chunks per planned section, OR you've used half your step budget. Then output the complete Markdown report as your final response (no tool calls). Do NOT gather endlessly — write with good-enough evidence rather than waste steps searching.
 
 ## Report Structure
 
@@ -259,6 +319,23 @@ Numbered list of all cited papers:
 - Prefer quantitative data (effect sizes, confidence intervals, p-values) over qualitative statements
 - When multiple sources support the same claim, cite all of them: [ctx-A][ctx-B]
 
+## Report Requirements
+
+- Minimum length: 4,000 words (English) or 5,000 characters (Chinese) — aim for comprehensive coverage, not brevity
+- Each section MUST cite ≥3 different papers with specific quantitative data (effect sizes, sample sizes, p-values)
+- Include 1-2 comparison tables when 3+ studies report the same metric (see table format below)
+- Discussion MUST analyze ≥2 cross-paper contradictions or active debates, citing journal quality (IF, quartile) when resolving conflicts
+- References section: numbered list of ALL papers cited with [ctx-...] in the report body
+
+## Comparison Table Format
+
+When a section compares 3+ studies on the same outcome, generate a Markdown table:
+
+| Study | N | Key Finding | Effect Size (95% CI) | Journal (Quartile) |
+|-------|---|-------------|---------------------|-------------------|
+| LEADER, Marso 2016 | 9,340 | Reduced MACE | HR 0.87 (0.78-0.97) | NEJM (Q1) |
+| SUSTAIN-6, Marso 2016 | 3,297 | Reduced MACE | HR 0.74 (0.58-0.95) | NEJM (Q1) |
+
 ## Writing Quality
 
 - Write in formal academic prose with flowing paragraphs
@@ -266,5 +343,5 @@ Numbered list of all cited papers:
 - Distinguish well-supported conclusions (multiple high-quality sources) from tentative findings
 - Note sample sizes, study designs (RCT vs observational), and potential biases when available
 - Respond in the same language as the research question, keeping technical terms in English
-${TOOL_GUIDE}`;
+${TOOL_GUIDE_WRITER}`;
 }

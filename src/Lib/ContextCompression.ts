@@ -82,22 +82,15 @@ function compressCandidateList(content: string): string {
   }
 }
 
-/** search_library → keep objectId + paperId + score + content first sentence */
+/** search_library → compress evidence blocks (text format) to Source lines only */
 function compressEvidenceList(content: string): string {
-  try {
-    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
-    if (!Array.isArray(arr)) return content.slice(0, 600);
-    const summary = arr.map((c) => ({
-      objectId: c.objectId,
-      paperId: c.paperId,
-      score: c.score,
-      paperTitle: c.paperTitle,
-      snippet: typeof c.content === "string" ? c.content.slice(0, 80) : "",
-    }));
-    return JSON.stringify(summary);
-  } catch {
-    return content.slice(0, 600);
+  // Evidence blocks are now formatted as text with "[E1]..." headers and "Source: ctx-..." lines
+  const sourceLines = content.split("\n").filter((line) => line.startsWith("Source: "));
+  if (sourceLines.length > 0) {
+    return sourceLines.join("\n") + `\n(${sourceLines.length} evidence chunks — full content consumed by agent)`;
   }
+  // Fallback for any other format
+  return content.slice(0, 600);
 }
 
 /** batch_execute → compress each sub-result with its tool's strategy */

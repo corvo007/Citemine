@@ -181,6 +181,7 @@ const TOOL_BATCH_EXECUTE: ToolSpec = {
 // ── Role-based Tool Sets ────────────────────────────────────
 
 export const COORDINATOR_TOOLS: ToolSpec[] = [
+  TOOL_SEARCH_ONLINE,
   TOOL_SEARCH_LIBRARY,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
@@ -208,6 +209,7 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
   TOOL_REMOVE_PAPER,
+  TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
   TOOL_REPORT_EVALUATION,
 ];
@@ -217,15 +219,26 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
+  TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
 ];
 
 // ── Tool Execution ──────────────────────────────────────────
 
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
-  ctx.write("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments.slice(0, 200) });
+  // Enforce role-based tool access — reject tools not in this role's tool set
+  if (ctx.allowedTools != null && !ctx.allowedTools.has(call.name)) {
+    console.warn(`[executeTool] ${ctx.agentId} tried to call "${call.name}" which is not in its tool set`);
+    return {
+      result: `ERROR: Tool "${call.name}" is not available to you. Your available tools are: ${[...ctx.allowedTools].join(", ")}. Use only these tools.`,
+      isTerminal: false,
+    };
+  }
 
-  const args: unknown = JSON.parse(jsonrepair(call.arguments));
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments.slice(0, 200) });
+
+  const args: unknown = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
 
   switch (call.name) {
     case "search_online": {
@@ -251,7 +264,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "search_library": {
       const params = searchLibraryParamsSchema.parse(args);
       const chunks = await executeSearchLibrary(params, ctx);
-      return { result: JSON.stringify(chunks), isTerminal: false };
+      return { result: formatEvidenceBlocks(chunks), isTerminal: false };
     }
     case "read_paper": {
       const params = readPaperParamsSchema.parse(args);
@@ -326,11 +339,13 @@ async function executeSearchOnline(
     keywords: [],
     queryIntent: "survey",
   };
+  // Merge agent-specified filters with user-specified filters (user takes precedence)
+  const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
     maxResults: DR_MAX_SEARCH_RESULTS,
-    filters: params.filters,
+    filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     s2Recommendations: true,
   });
   const candidates = ctx.candidateCache.addCandidates(papers);
@@ -348,7 +363,8 @@ async function executeIngestPapers(
   const result = await ingestPapers(
     papers,
     ctx.libraryId,
-    (detail) => ctx.write("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", detail }),
+    (detail) =>
+      (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", detail }),
     ctx.signal,
   );
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
@@ -522,7 +538,9 @@ function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSche
     const meta = getPaperMetadata(params.paperId, libId);
     if (meta != null) return meta;
   }
-  throw new NotFoundError(`Paper not found: ${params.paperId}`);
+  throw new NotFoundError(
+    `Paper not found: ${params.paperId}. Hint: this tool requires a paperId (from search_library results or ingest_papers output), NOT an objectId (ctx-xxx). Check the "paperId:" field in search_library results.`,
+  );
 }
 
 function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {
@@ -544,7 +562,7 @@ async function executeAskUser(
 ): Promise<import("@/Types/DeepResearch").AskUserResponse> {
   if (ctx.userInteraction == null) throw new InternalError("UserInteraction not initialized");
   const interactionId = ctx.userInteraction.nextId(ctx.agentId);
-  ctx.write("dr_ask_user", {
+  (ctx.emitDrEvent ?? ctx.write)("dr_ask_user", {
     interactionId,
     agentId: ctx.agentId,
     header: params.header,
@@ -562,6 +580,12 @@ async function executeBatchExecute(
   const FORBIDDEN = new Set(["batch_execute", "report_status", "report_evaluation"]);
   for (const call of params.calls) {
     if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
+    // Enforce role-based tool access: batch_execute cannot bypass role restrictions
+    if (ctx.allowedTools != null && !ctx.allowedTools.has(call.tool)) {
+      throw new BadRequestError(
+        `Tool "${call.tool}" is not available to this role. Available: ${[...ctx.allowedTools].join(", ")}`,
+      );
+    }
   }
 
   const results = await Promise.allSettled(
@@ -589,4 +613,102 @@ async function executeBatchExecute(
     const toolName = call != null ? call.tool : "unknown";
     return { tool: toolName, error: r.reason instanceof Error ? r.reason.message : String(r.reason) };
   });
+}
+
+// ── Evidence Block Formatting ──────────────────────────────
+
+/**
+ * Format RetrieveResult[] as semantic evidence blocks for LLM consumption.
+ *
+ * LiRA (arXiv:2510.05138) showed that semantic citation anchors like
+ * "[Author Year; Journal]" dramatically improve citation accuracy
+ * (F1 0.76 vs 0.14 for opaque IDs).
+ *
+ * We use "[E1]...[EN]" with rich metadata so the LLM can cite meaningfully,
+ * while preserving ctx-ID for downstream reference mapping.
+ */
+function formatEvidenceBlocks(results: import("@/Types/Library").RetrieveResult[]): string {
+  if (results.length === 0) return "No evidence found for this query.";
+
+  const blocks = results.map((r, i) => {
+    const label = `[E${i + 1}]`;
+    const journal = r.quartile != null ? `${r.journal} (${r.quartile})` : r.journal;
+    const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";
+    const header = `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
+    const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
+    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page} | score=${r.score.toFixed(2)}`;
+    const contentPreview = r.content.length > 500 ? r.content.slice(0, 500) + "..." : r.content;
+    return `${header}\n${contentPreview}\n${source}`;
+  });
+
+  return (
+    blocks.join("\n\n") +
+    `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (ctx-N) for citations in reports.`
+  );
+}
+
+// ── LLM Argument Sanitizer ─────────────────────────────────
+
+/**
+ * Fix common LLM tool call argument mistakes before Zod validation.
+ *
+ * Known issues (from StepFun, Qwen, Gemini, smaller models):
+ * 1. Double-encoded arrays/objects: {"arr": "[\"a\"]"} → {"arr": ["a"]}
+ * 2. String numbers: {"count": "5"} → {"count": 5}
+ * 3. String booleans: {"flag": "true"} → {"flag": true}
+ * 4. Single value where array expected: handled by Zod coercion at schema level
+ *
+ * Applied recursively to all values in the parsed argument object.
+ */
+function sanitizeLlmArgs(value: unknown): unknown {
+  if (value == null) return value;
+
+  // String values: try to unwrap double-encoded JSON
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    // Double-encoded array: "[\"a\", \"b\"]" or '[1, 2]'
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (Array.isArray(parsed)) return parsed.map(sanitizeLlmArgs);
+      } catch {
+        /* not valid JSON, keep as string */
+      }
+    }
+    // Double-encoded object: "{\"key\": \"val\"}"
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (typeof parsed === "object" && parsed != null && !Array.isArray(parsed)) {
+          return sanitizeLlmArgs(parsed);
+        }
+      } catch {
+        /* not valid JSON, keep as string */
+      }
+    }
+    // String "true"/"false" → boolean
+    if (trimmed === "true") return true;
+    if (trimmed === "false") return false;
+    // String number (only pure integers/decimals, not IDs like "cand-27")
+    if (/^-?\d+(\.\d+)?$/.test(trimmed) && trimmed.length <= 15) {
+      return Number(trimmed);
+    }
+    return value;
+  }
+
+  // Recursively sanitize arrays
+  if (Array.isArray(value)) {
+    return value.map(sanitizeLlmArgs);
+  }
+
+  // Recursively sanitize object values
+  if (typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      result[k] = sanitizeLlmArgs(v);
+    }
+    return result;
+  }
+
+  return value;
 }
