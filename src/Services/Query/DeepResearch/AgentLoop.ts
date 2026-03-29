@@ -27,6 +27,12 @@ export interface ToolContext {
   userInteraction?: UserInteractionRegistry;
   /** LLM config for context summarization (cheap/fast model) */
   summarizer?: LlmProvider;
+  /** Tool names this role is allowed to call (batch_execute enforces this) */
+  allowedTools?: Set<string>;
+  /** Event emitter that SSE-pushes + DB-persists. Falls back to ctx.write if absent. */
+  emitDrEvent?: import("@/Services/Query/DeepResearch/DrEventRepository").DrEventEmitter;
+  /** User-specified query filters — merged into every search_online call */
+  userFilters?: import("@/Types/Query").QueryFilters;
 }
 
 export interface ToolExecutor {
@@ -80,6 +86,8 @@ export async function runAgentLoop(opts: {
   executeTool: ToolExecutor;
 }): Promise<AgentLoopResult> {
   const { systemPrompt, userMessage, tools, config, ctx, maxSteps, terminalTools, executeTool } = opts;
+  // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
+  ctx.allowedTools = new Set(tools.map((t) => t.name));
   const loopStart = Date.now();
   const contextWindow = await getContextWindow(config.model, config.baseModel);
 
@@ -102,6 +110,9 @@ export async function runAgentLoop(opts: {
   // Duplicate detection: track tool call signatures to prevent loops
   const seenToolCalls = new Set<string>();
 
+  // Consecutive error tracking: detect same-tool repeated failures
+  const consecutiveErrors: Array<{ tool: string; error: string }> = [];
+
   // Token budget hard cap: 80% of context window to prevent runaway agents
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
 
@@ -112,12 +123,14 @@ export async function runAgentLoop(opts: {
       throw err;
     }
 
-    // Token budget: force agent to output results immediately at 80% utilization
+    // Token budget: force output when last step's input tokens approach context window limit
+    // Use the last step's inputTokens (= actual context size), NOT cumulative total
+    const lastInputTokens =
+      stats.stepTimings.length > 0 ? stats.stepTimings[stats.stepTimings.length - 1]!.inputTokens : 0;
     if (tokenBudget != null && terminalTools.length > 0) {
-      const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
-      if (totalTokens > tokenBudget) {
+      if (lastInputTokens > tokenBudget) {
         console.warn(
-          `[AgentLoop] ${ctx.agentId} hit token budget (${totalTokens.toLocaleString()} > ${tokenBudget.toLocaleString()}), forcing output`,
+          `[AgentLoop] ${ctx.agentId} hit token budget (last step ${lastInputTokens.toLocaleString()} input > ${tokenBudget.toLocaleString()}), forcing output`,
         );
         messages.push({
           role: "user",
@@ -142,8 +155,9 @@ export async function runAgentLoop(opts: {
 
     const stepStart = Date.now();
     await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
-    const onChunk: OnTextChunk = (text) => ctx.write("dr_agent_thinking", { agentId: ctx.agentId, text });
-    const onReasoning: OnReasoningChunk = (text) => ctx.write("dr_agent_reasoning", { agentId: ctx.agentId, text });
+    const emit = ctx.emitDrEvent ?? ctx.write;
+    const onChunk: OnTextChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
+    const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_reasoning", { agentId: ctx.agentId, text });
 
     const llmStart = Date.now();
     const resp = await chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning);
@@ -176,6 +190,7 @@ export async function runAgentLoop(opts: {
 
     // No tool calls → agent finished with text
     if (resp.toolCalls.length === 0) {
+      ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       stats.stepTimings.push({
         step: step + 1,
@@ -230,7 +245,25 @@ export async function runAgentLoop(opts: {
       stats.toolCalls++;
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
 
+      // Track consecutive errors from the same tool
+      if (result.startsWith("ERROR:")) {
+        consecutiveErrors.push({ tool: call.name, error: result.slice(0, 100) });
+      } else {
+        consecutiveErrors.length = 0; // Reset on success
+      }
+      // After 3 consecutive errors: force the agent to stop retrying and move on
+      if (consecutiveErrors.length >= 3) {
+        const toolName = consecutiveErrors[consecutiveErrors.length - 1]!.tool;
+        const errorSample = consecutiveErrors[consecutiveErrors.length - 1]!.error;
+        messages.push({
+          role: "user",
+          content: `SYSTEM: ${consecutiveErrors.length} consecutive errors from "${toolName}" (${errorSample}). You are repeating the same mistake. Do NOT call ${toolName} again with similar parameters. Read the error messages carefully — they contain hints. Proceed with the data you already have.`,
+        });
+        consecutiveErrors.length = 0;
+      }
+
       if (isTerminal && terminalTools.includes(call.name)) {
+        ctx.emitDrEvent?.flush();
         stats.totalDurationMs = Date.now() - loopStart;
         stats.stepTimings.push({
           step: step + 1,
@@ -243,6 +276,9 @@ export async function runAgentLoop(opts: {
         return { messages, terminalCall: call, lastResponse: resp, reason: "terminal", stats };
       }
     }
+
+    // Flush buffered thinking/delta events to DB at step end
+    ctx.emitDrEvent?.flush();
 
     stats.stepTimings.push({
       step: step + 1,

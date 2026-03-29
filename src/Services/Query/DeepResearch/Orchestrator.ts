@@ -5,6 +5,7 @@ import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";
 import { COORDINATOR_TOOLS, executeTool } from "./Tools";
+import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
 import { runEvaluator } from "./Evaluator";
@@ -26,6 +27,7 @@ import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
+import { createDrEventEmitter } from "./DrEventRepository";
 
 function loadDrConfig(): DeepResearchConfig {
   const path = "presets/deep_research.json";
@@ -36,7 +38,7 @@ function loadDrConfig(): DeepResearchConfig {
 export async function deepResearchExecute(
   queryId: string,
   question: string,
-  _filters: QueryFilters | undefined,
+  filters: QueryFilters | undefined,
   write: SseWriter,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -49,6 +51,7 @@ export async function deepResearchExecute(
 
   const candidateCache = new CandidateCache();
   const userInteraction = new UserInteractionRegistry();
+  const emitDrEvent = createDrEventEmitter(queryId, write);
   const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
   registerUserInteraction(queryId, userInteraction);
 
@@ -56,7 +59,7 @@ export async function deepResearchExecute(
     // ① Create research library
     const libraryId = `dr-${queryId}`;
     createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
-    write("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
+    emitDrEvent("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
 
     const allLibraryIds = listLibraries().map((l) => l.id);
 
@@ -72,8 +75,35 @@ export async function deepResearchExecute(
       candidateCache,
       userInteraction,
       summarizer,
+      emitDrEvent,
+      filters,
     );
-    write("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+    emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+
+    // ② Checkpoint: let user review decomposition before committing resources
+    const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+      header: "Research Plan",
+      question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
+      options: ["Proceed as planned", "I'll modify the plan"],
+      timeoutMs: 60_000,
+      defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
+    });
+    // If user provided modifications, try to incorporate them
+    if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
+      console.log(`[DR] User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
+      // Re-decompose with user feedback
+      const userGuidedTasks = await redecompose(
+        question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
+        [],
+        { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
+        drLlm.coordinator,
+      );
+      if (userGuidedTasks.length > 0) {
+        tasks.length = 0;
+        tasks.push(...userGuidedTasks);
+        emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+      }
+    }
 
     let allStatuses: ResearchStatus[] = [];
 
@@ -85,7 +115,7 @@ export async function deepResearchExecute(
       }
 
       // ③ Research Agents: parallel
-      write("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
+      emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
       const roundStatuses = await pMap(
         tasks,
@@ -104,6 +134,8 @@ export async function deepResearchExecute(
                 candidateCache,
                 userInteraction,
                 summarizer,
+                emitDrEvent,
+                userFilters: filters,
               },
               drConfig,
             );
@@ -141,18 +173,30 @@ export async function deepResearchExecute(
           signal,
           candidateCache,
           summarizer,
+          emitDrEvent,
+          userFilters: filters,
         },
         drConfig,
       );
 
       if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
-        // ⑤ Writer: streaming report
+        // ⑤ Writer
         const fullAnswer = await runWriter(
           question,
           evaluation,
           drLlm.writer,
-          { libraryId, queryId, agentId: "writer", write, progress, signal, candidateCache, summarizer },
-          write,
+          {
+            libraryId,
+            queryId,
+            agentId: "writer",
+            write,
+            progress,
+            signal,
+            candidateCache,
+            summarizer,
+            emitDrEvent,
+            userFilters: filters,
+          },
           drConfig,
           signal,
         );
@@ -162,8 +206,44 @@ export async function deepResearchExecute(
         return;
       }
 
+      // ⑤b Checkpoint: let user decide whether to research gaps or proceed to writing
+      const gapSummary = evaluation.gaps.map((g) => g.subQuestion).join("; ");
+      const gapReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+        header: "Evidence Gaps Found",
+        question: `Evaluator found ${evaluation.gaps.length} gap(s): ${gapSummary}\n\nShould I research these gaps or write with current evidence?`,
+        options: ["Research the gaps", "Write with current evidence"],
+        timeoutMs: 60_000,
+        defaultResponse: { selectedOptions: ["Research the gaps"], freeText: "" },
+      });
+      if (gapReview.selectedOptions.includes("Write with current evidence")) {
+        // User wants to skip gap research — proceed to writer
+        evaluation.sufficient = true;
+        const fullAnswer = await runWriter(
+          question,
+          evaluation,
+          drLlm.writer,
+          {
+            libraryId,
+            queryId,
+            agentId: "writer",
+            write,
+            progress,
+            signal,
+            candidateCache,
+            summarizer,
+            emitDrEvent,
+            userFilters: filters,
+          },
+          drConfig,
+          signal,
+        );
+        updateQueryAnswer(queryId, fullAnswer);
+        updateQueryStatus(queryId, "done");
+        return;
+      }
+
       // ⑥ Re-decompose gaps
-      write("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
+      emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
       tasks.length = 0;
       const newTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
       tasks.push(...newTasks);
@@ -205,8 +285,10 @@ async function runCoordinator(
   candidateCache: CandidateCache,
   userInteraction: UserInteractionRegistry,
   summarizer: import("@/Types/Settings").LlmProvider,
+  emitDrEvent: import("./DrEventRepository").DrEventEmitter,
+  userFilters: QueryFilters | undefined,
 ): Promise<ResearchTask[]> {
-  write("dr_progress", { phase: "coordinator_warmup" });
+  emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
   const ctx: ToolContext = {
     libraryId,
@@ -219,24 +301,46 @@ async function runCoordinator(
     candidateCache,
     userInteraction,
     summarizer,
+    emitDrEvent,
+    userFilters,
   };
+
+  // Check if existing libraries have papers to seed from
+  const totalPapersAcrossLibraries = allLibraryIds.reduce((sum, id) => sum + getLibraryWorkCount(id), 0);
+  const hasExistingPapers = totalPapersAcrossLibraries > 0;
+
+  const warmupInstructions = hasExistingPapers
+    ? [
+        `# Phase 1: Landscape Scouting + Seeding`,
+        `You have ${totalPapersAcrossLibraries} papers across existing libraries.`,
+        `1. Use search_online ONCE with 2-3 broad queries to scout the literature landscape`,
+        `2. Use search_library to find relevant papers in existing libraries`,
+        `3. Use add_to_library to seed high-quality papers into the research library`,
+        `Do NOT call ingest_papers. Do NOT call search_library more than twice.`,
+      ]
+    : [
+        `# Phase 1: Landscape Scouting`,
+        `No existing papers in any library.`,
+        `1. Use search_online ONCE with 2-3 broad queries to scout what papers exist`,
+        `2. Review the candidates — use this to inform your decomposition`,
+        `Do NOT call search_library (empty library). Do NOT call ingest_papers.`,
+      ];
 
   const result = await runAgentLoop({
     systemPrompt: buildCoordinatorPrompt(),
     userMessage: [
       `# Research Question\n${question}\n`,
-      `# Instructions`,
-      `1. Use search_library to search across ALL existing libraries for relevant papers`,
-      `2. Use get_paper_details to assess quality of found papers`,
-      `3. Use add_to_library to seed high-quality relevant papers into the research library`,
-      `4. Use get_corpus_overview to see the seeded library state`,
-      `5. Decompose the question into 3-5 sub-questions with search strategies`,
-      `6. Output your decomposition as a final text response in JSON format`,
+      ...warmupInstructions,
+      ``,
+      `# Phase 2: Decompose`,
+      `Decompose the question into 3-5 sub-questions with search strategies.`,
+      `Output ONLY a JSON object (no explanation, no markdown fences) matching the DecompositionResult schema.`,
+      `Do this NOW — do not make any more tool calls after decomposition.`,
     ].join("\n"),
     tools: COORDINATOR_TOOLS,
     config,
     ctx,
-    maxSteps: drConfig.maxCoordinatorSteps,
+    maxSteps: hasExistingPapers ? drConfig.maxCoordinatorSteps : 8,
     terminalTools: [],
     executeTool,
   });
@@ -273,12 +377,13 @@ async function redecompose(
     `Respond in JSON matching DecompositionResult schema.`,
   ].join("\n");
 
-  const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
   try {
+    const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
     const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(stripMarkdownFences(raw))));
     if (parsed.success) return parsed.data.subQuestions;
+    console.warn("[Redecompose] Schema validation failed, using fallback");
   } catch (err) {
-    console.warn(`[Redecompose] JSON parse failed: ${(err as Error).message.slice(0, 100)}`);
+    console.warn(`[Redecompose] Failed: ${(err as Error).message.slice(0, 100)}`);
   }
 
   // Fallback: create tasks from evaluation gaps directly
@@ -291,4 +396,44 @@ async function redecompose(
 /** Strip markdown code fences from LLM JSON output */
 function stripMarkdownFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/m, "").replace(/\s*```\s*$/m, "");
+}
+
+// ── Harness-driven user checkpoint ─────────────────────────
+
+interface CheckpointOptions {
+  header: string;
+  question: string;
+  options: string[];
+  timeoutMs: number;
+  defaultResponse: import("@/Types/DeepResearch").AskUserResponse;
+}
+
+/**
+ * Pause execution and ask the user for input at a key decision point.
+ *
+ * Unlike agent-driven ask_user (which agents rarely call), this is
+ * triggered by the Orchestrator at mandatory checkpoints.
+ * If the user doesn't respond within timeoutMs, returns defaultResponse.
+ */
+async function askUserCheckpoint(
+  registry: UserInteractionRegistry,
+  emitDrEvent: import("./DrEventRepository").DrEventEmitter,
+  signal: AbortSignal | undefined,
+  opts: CheckpointOptions,
+): Promise<import("@/Types/DeepResearch").AskUserResponse> {
+  const interactionId = registry.nextId("orchestrator");
+  emitDrEvent("dr_ask_user", {
+    interactionId,
+    agentId: "orchestrator",
+    header: opts.header,
+    question: opts.question,
+    options: opts.options,
+    isCheckpoint: true,
+  });
+  try {
+    return await registry.waitForResponse(interactionId, signal, opts.timeoutMs);
+  } catch {
+    // Aborted or error → use default
+    return opts.defaultResponse;
+  }
 }

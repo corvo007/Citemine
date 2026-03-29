@@ -233,6 +233,18 @@ function createTables(): void {
   );
 
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS dr_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_dr_events_query_seq ON dr_events(query_id, seq)");
+
+  sqlite.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY DEFAULT 1,
       payload TEXT NOT NULL DEFAULT '{}',

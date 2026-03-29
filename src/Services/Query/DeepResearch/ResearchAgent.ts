@@ -13,7 +13,8 @@ export async function runResearchAgent(
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
 ): Promise<ResearchStatus> {
-  ctx.write("dr_agent_start", { agentId: ctx.agentId, subQuestion: task.subQuestion });
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_start", { agentId: ctx.agentId, subQuestion: task.subQuestion });
 
   const result = await runAgentLoop({
     systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent),
@@ -30,7 +31,7 @@ export async function runResearchAgent(
   if (result.terminalCall != null) {
     const parsed = researchStatusSchema.safeParse(JSON.parse(jsonrepair(result.terminalCall.arguments)));
     if (parsed.success) {
-      ctx.write("dr_agent_done", {
+      emit("dr_agent_done", {
         agentId: ctx.agentId,
         papersIngested: parsed.data.papersIngested,
         confidence: parsed.data.confidence,
@@ -66,7 +67,6 @@ async function forceReport(
   config: LlmProvider,
   ctx: ToolContext,
 ): Promise<ResearchStatus> {
-  // Append force instruction to existing conversation history so the agent remembers what it found
   messages.push({
     role: "user",
     content: "You must now call report_status with whatever you have found so far. Do not search further.",
@@ -78,7 +78,8 @@ async function forceReport(
   if (statusCall != null) {
     const parsed = researchStatusSchema.safeParse(JSON.parse(jsonrepair(statusCall.arguments)));
     if (parsed.success) {
-      ctx.write("dr_agent_done", {
+      const emit = ctx.emitDrEvent ?? ctx.write;
+      emit("dr_agent_done", {
         agentId: ctx.agentId,
         papersIngested: parsed.data.papersIngested,
         confidence: parsed.data.confidence,
@@ -91,7 +92,8 @@ async function forceReport(
 }
 
 function fallbackStatus(task: ResearchTask, ctx: ToolContext): ResearchStatus {
-  ctx.write("dr_agent_done", { agentId: ctx.agentId, papersIngested: 0, confidence: "low" });
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: ctx.agentId, papersIngested: 0, confidence: "low" });
   return {
     subQuestion: task.subQuestion,
     papersIngested: 0,

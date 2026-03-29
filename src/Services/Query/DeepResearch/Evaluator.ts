@@ -13,7 +13,8 @@ export async function runEvaluator(
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
 ): Promise<EvaluationResult> {
-  ctx.write("dr_progress", { phase: "evaluating" });
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_progress", { phase: "evaluating" });
 
   const result = await runAgentLoop({
     systemPrompt: buildEvaluatorPrompt(),
@@ -29,7 +30,7 @@ export async function runEvaluator(
   if (result.terminalCall != null) {
     const parsed = evaluationResultSchema.safeParse(JSON.parse(jsonrepair(result.terminalCall.arguments)));
     if (parsed.success) {
-      ctx.write("dr_evaluation", {
+      emit("dr_evaluation", {
         sufficient: parsed.data.sufficient,
         gaps: parsed.data.gaps.map((g) => g.subQuestion),
         conflictCount: parsed.data.conflicts.length,

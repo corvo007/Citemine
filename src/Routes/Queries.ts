@@ -10,6 +10,7 @@ import { createSseResponse } from "@/Lib/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
 import { askUserResponseSchema } from "@/Types/DeepResearch";
+import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 
 export const queriesRoute = new Hono();
 
@@ -104,6 +105,22 @@ queriesRoute.get(
   }),
   (c) => {
     return c.json(listQueries(getCurrentLibraryId()));
+  },
+);
+
+/** GET /api/queries/:id/events — Fetch DR event log (incremental polling) */
+queriesRoute.get(
+  "/:id/events",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "获取 Deep Research 事件日志（支持增量拉取）",
+    responses: { 200: { description: "按 seq 排序的事件数组" } },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const afterSeq = Number(c.req.query("after") ?? 0);
+    const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
+    return c.json(events);
   },
 );
 

@@ -271,3 +271,20 @@ export const paperReferences = sqliteTable(
     index("idx_refs_cited_s2").on(table.citedS2Id),
   ],
 );
+
+// --- DR Event Log (SSE 事件持久化) ---
+
+export const drEvents = sqliteTable(
+  "dr_events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    eventType: text("event_type").notNull(),
+    data: text("data").notNull(), // JSON blob — no field-level queries needed
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex("idx_dr_events_query_seq").on(table.queryId, table.seq)],
+);
