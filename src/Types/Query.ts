@@ -86,7 +86,7 @@ export const queryPlanSchema = z.object({
   keyphrases: z.array(z.string()),
   keywords: z.array(z.string()),
   /** Inferred query intent — drives answer format selection */
-  queryIntent: queryIntentSchema.default("other"),
+  queryIntent: queryIntentSchema,
   /** Filters extracted from natural language (e.g. "只看顶刊" → minSourceQuality: 1) */
   suggestedFilters: queryFiltersSchema.optional(),
   /** ISO 639-1 code of detected source language; undefined when English */
@@ -127,8 +127,8 @@ export const metadataFallbackSchema = z.object({
   journal: z.string().nullable(),
   doi: z.string().nullable(),
   rank: z.number(),
-  keywordScore: z.number().default(0),
-  qualityTier: z.number().nullable().default(null),
+  keywordScore: z.number(),
+  qualityTier: z.number().nullable(),
 });
 export type MetadataFallback = z.infer<typeof metadataFallbackSchema>;
 
