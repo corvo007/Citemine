@@ -319,6 +319,8 @@ try {
   }
 
   // ── Save outputs (with timestamp to avoid overwriting) ──
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync("data", { recursive: true });
   const ts = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-"); // e.g. 2026-03-29-01-30
   writeFileSync("data/last-dr-report.md", answerText, "utf-8");
   writeFileSync(`data/dr-report-${ts}.md`, answerText, "utf-8");

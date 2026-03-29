@@ -69,6 +69,7 @@ export const retrieveResultSchema = z.object({
   content: z.string(),
   score: z.number(),
   paperTitle: z.string(),
+  authors: z.array(z.string()),
   journal: z.string(),
   year: z.number(),
   doi: z.string().nullable(),

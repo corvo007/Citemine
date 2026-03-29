@@ -24,7 +24,11 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
     const label = `[E${i + 1}]`;
     const journal = r.quartile != null ? `${r.journal} (${r.quartile})` : r.journal;
     const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";
-    const header = `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
+    const authorStr = r.authors.length > 0 ? `${r.authors[0]}${r.authors.length > 1 ? " et al." : ""}` : "";
+    const header =
+      authorStr.length > 0
+        ? `${label} ${authorStr} (${r.year}). "${r.paperTitle}". ${journal}${ifStr}`
+        : `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
     const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
     const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page} | score=${r.score.toFixed(2)}`;
     const contentPreview = r.content.length > 500 ? r.content.slice(0, 500) + "..." : r.content;
