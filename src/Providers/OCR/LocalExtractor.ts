@@ -14,9 +14,9 @@
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
-import { getLayoutSession, getTatrSession } from "@/Lib/OnnxSessionManager";
+import { getLayoutSession, getSlanetSession } from "@/Lib/OnnxSessionManager";
 import { detectLayout } from "./LayoutDetector";
-import { recognizeTableTatr } from "./TatrTableRecognizer";
+import { recognizeTableSlanet } from "./SlanetTableRecognizer";
 import { postProcessRegions } from "./PostProcessor";
 import { getPageCount } from "@/Lib/PdfTextExtractor";
 import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
@@ -214,10 +214,10 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
         let tableMarkdown = "";
         try {
-          const tatr = await getTatrSession();
-          tableMarkdown = await recognizeTableTatr(tatr, pageData.pngBuffer, tableBox, pageData.textLines);
+          const slanet = await getSlanetSession();
+          tableMarkdown = await recognizeTableSlanet(slanet, pageData.pngBuffer, tableBox, pageData.textLines);
         } catch (err) {
-          console.warn(`[LocalExtractor] TATR failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`);
+          console.warn(`[LocalExtractor] SLANet failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`);
         }
 
         if (tableMarkdown.includes("|") && tableMarkdown.includes("---")) {

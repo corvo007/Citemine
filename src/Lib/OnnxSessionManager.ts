@@ -62,10 +62,15 @@ function tatrModelPath(): string {
   return join(resolveModelDir(), "tatr-structure", "model.onnx");
 }
 
+function slanetModelPath(): string {
+  return join(resolveModelDir(), "slanet-plus.onnx");
+}
+
 // ── Promise-based singleton sessions (race-condition safe) ──
 
 let layoutPromise: Promise<ort.InferenceSession> | null = null;
 let tatrPromise: Promise<ort.InferenceSession> | null = null;
+let slanetPromise: Promise<ort.InferenceSession> | null = null;
 
 async function loadSession(
   path: string,
@@ -92,9 +97,16 @@ export function getTatrSession(): Promise<ort.InferenceSession> {
   return tatrPromise;
 }
 
+export function getSlanetSession(): Promise<ort.InferenceSession> {
+  if (slanetPromise == null) {
+    slanetPromise = loadSession(slanetModelPath(), CPU_SESSION_OPTIONS, "SLANet+ table structure");
+  }
+  return slanetPromise;
+}
+
 /** Preload all active models (call at app startup for faster first request). */
 export async function preloadModels(): Promise<void> {
-  await Promise.all([getLayoutSession(), getTatrSession()]);
+  await Promise.all([getLayoutSession(), getSlanetSession()]);
 }
 
 /** Release all sessions (for graceful shutdown / testing). */
@@ -114,6 +126,13 @@ export async function disposeModels(): Promise<void> {
       /* already failed */
     }
   }
+  if (slanetPromise != null) {
+    try {
+      sessions.push(await slanetPromise);
+    } catch {
+      /* already failed */
+    }
+  }
   for (const s of sessions) {
     try {
       await s.release();
@@ -123,4 +142,5 @@ export async function disposeModels(): Promise<void> {
   }
   layoutPromise = null;
   tatrPromise = null;
+  slanetPromise = null;
 }
