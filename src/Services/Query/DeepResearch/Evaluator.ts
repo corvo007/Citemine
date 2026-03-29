@@ -1,10 +1,10 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { EVALUATOR_TOOLS, executeTool } from "./Tools";
-import { evaluationResultSchema, type EvaluationResult, type ResearchStatus } from "@/Types/DeepResearch";
+import { evaluatorTodoOutputSchema, type EvaluationResult, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildEvaluatorPrompt } from "./Prompts";
-import { jsonrepair } from "jsonrepair";
+import { TodoState } from "./TodoState";
 
 export async function runEvaluator(
   question: string,
@@ -16,6 +16,10 @@ export async function runEvaluator(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "evaluating" });
 
+  // Create a fresh TodoState for this agent
+  const todoState = new TodoState();
+  ctx.todoState = todoState;
+
   const result = await runAgentLoop({
     systemPrompt: buildEvaluatorPrompt(),
     userMessage: formatEvaluatorTask(question, agentStatuses),
@@ -23,19 +27,20 @@ export async function runEvaluator(
     config,
     ctx,
     maxSteps: drConfig.maxEvaluatorSteps,
-    terminalTools: ["report_evaluation"],
+    terminalTools: [],
     executeTool,
   });
 
-  if (result.terminalCall != null) {
-    const parsed = evaluationResultSchema.safeParse(JSON.parse(jsonrepair(result.terminalCall.arguments)));
-    if (parsed.success) {
+  // Primary: extract evaluation from todo completedOutputs
+  if (result.todoState != null) {
+    const evaluation = extractEvaluation(result.todoState);
+    if (evaluation != null) {
       emit("dr_evaluation", {
-        sufficient: parsed.data.sufficient,
-        gaps: parsed.data.gaps.map((g) => g.subQuestion),
-        conflictCount: parsed.data.conflicts.length,
+        sufficient: evaluation.sufficient,
+        gaps: evaluation.gaps.map((g) => g.subQuestion),
+        conflictCount: evaluation.conflicts.length,
       });
-      return parsed.data;
+      return evaluation;
     }
   }
 
@@ -50,6 +55,94 @@ export async function runEvaluator(
   };
 }
 
+/** Extract EvaluationResult by aggregating per-sub-question todo outputs. */
+function extractEvaluation(todoState: TodoState): EvaluationResult | null {
+  const completed = todoState.completedOutputs();
+  if (completed.length === 0) return null;
+
+  const coverage: Record<string, "adequate" | "insufficient" | "missing"> = {};
+  const gaps: Array<{ subQuestion: string; reason: string }> = [];
+  const conflicts: Array<{ claim: string; supportingEvidence: string[]; contradictingEvidence: string[] }> = [];
+  const verifiedClaims: Array<{ claim: string; corroboratingPaperIds: string[] }> = [];
+  const unverifiedClaims: Array<{ claim: string; verificationQuery: string; reason: string }> = [];
+
+  let parsedCount = 0;
+
+  for (const item of completed) {
+    if (item.status === "skipped") {
+      // Skipped sub-question → missing coverage
+      coverage[item.id] = "missing";
+      gaps.push({ subQuestion: item.id, reason: item.skipReason ?? "Evaluator skipped this sub-question" });
+      continue;
+    }
+    if (item.output == null) continue;
+
+    const parsed = evaluatorTodoOutputSchema.safeParse(item.output);
+    if (!parsed.success) {
+      console.warn(`[Evaluator] Failed to parse todo output for "${item.id}": ${parsed.error.message.slice(0, 100)}`);
+      continue;
+    }
+    parsedCount++;
+
+    const data = parsed.data;
+    coverage[item.id] = data.covered ? "adequate" : "insufficient";
+
+    if (!data.covered) {
+      gaps.push({
+        subQuestion: item.id,
+        reason: data.missingAspects.join("; ") || "Insufficient coverage",
+      });
+    }
+
+    // Collect conflicts
+    if (data.conflicts != null) {
+      for (const c of data.conflicts) {
+        conflicts.push({
+          claim: c.claim,
+          supportingEvidence: c.papers.slice(0, Math.ceil(c.papers.length / 2)),
+          contradictingEvidence: c.papers.slice(Math.ceil(c.papers.length / 2)),
+        });
+      }
+    }
+
+    // Extended CoVe: collect verified/unverified claims
+    if (data.verifiedClaims != null) verifiedClaims.push(...data.verifiedClaims);
+    if (data.unverifiedClaims != null) unverifiedClaims.push(...data.unverifiedClaims);
+  }
+
+  if (parsedCount === 0) return null;
+
+  // Sufficiency: all sub-questions adequate + verified claims ratio
+  const allAdequate = Object.values(coverage).every((v) => v === "adequate");
+  const totalClaims = verifiedClaims.length + unverifiedClaims.length;
+  const verifiedRatio = totalClaims > 0 ? verifiedClaims.length / totalClaims : 1;
+  const sufficient = allAdequate && verifiedRatio >= 0.5;
+
+  // Build assessment summary
+  const assessmentParts = [
+    `Coverage: ${Object.entries(coverage)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(", ")}`,
+    gaps.length > 0 ? `Gaps: ${gaps.map((g) => g.subQuestion).join("; ")}` : "No gaps",
+    conflicts.length > 0 ? `${conflicts.length} conflicts found` : "No conflicts",
+  ];
+  if (totalClaims > 0) {
+    assessmentParts.push(
+      `Verified ${verifiedClaims.length}/${totalClaims} key claims (${(verifiedRatio * 100).toFixed(0)}%)`,
+    );
+  }
+
+  return {
+    sufficient,
+    coverage,
+    gaps,
+    conflicts,
+    overallAssessment: assessmentParts.join(". "),
+    verifiedClaims: verifiedClaims.length > 0 ? verifiedClaims : undefined,
+    unverifiedClaims: unverifiedClaims.length > 0 ? unverifiedClaims : undefined,
+  };
+}
+
 function formatEvaluatorTask(question: string, statuses: ResearchStatus[]): string {
   const parts = [`# Research Question\n${question}\n`, `# Research Agent Reports\n`];
   for (const s of statuses) {
@@ -60,10 +153,9 @@ function formatEvaluatorTask(question: string, statuses: ResearchStatus[]): stri
     parts.push("");
   }
   parts.push(`# Your Task`);
-  parts.push(`1. Use get_corpus_overview to see the full library state`);
-  parts.push(`2. Use search_library for each sub-question to verify coverage independently`);
-  parts.push(`3. Use get_paper_details to check quality of key papers`);
-  parts.push(`4. Use remove_paper to delete irrelevant or low-quality papers`);
-  parts.push(`5. Call report_evaluation with your assessment`);
+  parts.push(`Create a todo plan with one item per sub-question. For each item:`);
+  parts.push(`1. Check coverage (search_library + get_paper_details)`);
+  parts.push(`2. If adequate: extract and cross-verify key claims`);
+  parts.push(`3. Call manage_todo(check) with structured output`);
   return parts.join("\n");
 }

@@ -31,6 +31,12 @@ export const sseEventTypeSchema = z.enum([
   "dr_evaluation",
   "dr_progress",
   "dr_ask_user",
+  "dr_todo_update",
+  "dr_role_handoff",
+  "dr_writing_outline",
+  "dr_writing_facts",
+  "dr_writing_section",
+  "dr_evidence_audit",
 ]);
 export type SseEventType = z.infer<typeof sseEventTypeSchema>;
 

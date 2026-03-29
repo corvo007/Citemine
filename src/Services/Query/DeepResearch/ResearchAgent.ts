@@ -1,11 +1,10 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { chatWithTools, type ChatMessage } from "@/Providers/LLMTools";
 import { RESEARCH_AGENT_TOOLS, executeTool } from "./Tools";
-import { researchStatusSchema, type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
+import { researcherTodoOutputSchema, type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
-import { jsonrepair } from "jsonrepair";
+import { TodoState } from "./TodoState";
 
 export async function runResearchAgent(
   task: ResearchTask,
@@ -16,6 +15,10 @@ export async function runResearchAgent(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_start", { agentId: ctx.agentId, subQuestion: task.subQuestion });
 
+  // Create a fresh TodoState for this agent
+  const todoState = new TodoState();
+  ctx.todoState = todoState;
+
   const result = await runAgentLoop({
     systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent),
     userMessage: formatTask(task),
@@ -23,30 +26,61 @@ export async function runResearchAgent(
     config,
     ctx,
     maxSteps: drConfig.maxStepsPerAgent,
-    terminalTools: ["report_status"],
+    terminalTools: [],
     executeTool,
   });
 
-  // Extract status from terminal call
-  if (result.terminalCall != null) {
-    const parsed = researchStatusSchema.safeParse(JSON.parse(jsonrepair(result.terminalCall.arguments)));
-    if (parsed.success) {
+  // Primary: extract status from todo completedOutputs
+  if (result.todoState != null) {
+    const status = extractResearchStatus(task, result.todoState);
+    if (status != null) {
       emit("dr_agent_done", {
         agentId: ctx.agentId,
-        papersIngested: parsed.data.papersIngested,
-        confidence: parsed.data.confidence,
+        papersIngested: status.papersIngested,
+        confidence: status.confidence,
       });
-      return parsed.data;
+      return status;
     }
   }
 
-  // Agent didn't produce structured status — force report
-  if (result.reason === "no_tools" || result.reason === "max_steps") {
-    console.warn(`[ResearchAgent] ${ctx.agentId} ended with reason=${result.reason}, forcing report`);
-    return forceReport(task, result.messages, config, ctx);
+  // Fallback: agent didn't use todo properly
+  console.warn(`[ResearchAgent] ${ctx.agentId} ended with reason=${result.reason}, no valid todo outputs`);
+  return fallbackStatus(task, ctx);
+}
+
+/** Extract a single ResearchStatus by aggregating all todo item outputs. */
+function extractResearchStatus(task: ResearchTask, todoState: TodoState): ResearchStatus | null {
+  const completed = todoState.completedOutputs().filter((i) => i.status === "done" && i.output != null);
+  if (completed.length === 0) return null;
+
+  // Aggregate across all completed todo items
+  const allPaperIds: string[] = [];
+  const allFindings: string[] = [];
+  const allGaps: string[] = [];
+  let worstConfidence: "high" | "medium" | "low" = "high";
+  const confidenceOrder = { high: 0, medium: 1, low: 2 } as const;
+
+  for (const item of completed) {
+    const parsed = researcherTodoOutputSchema.safeParse(item.output);
+    if (!parsed.success) continue;
+    allPaperIds.push(...parsed.data.paperIds);
+    allFindings.push(...parsed.data.keyFindings);
+    allGaps.push(...parsed.data.gaps);
+    if (confidenceOrder[parsed.data.confidence] > confidenceOrder[worstConfidence]) {
+      worstConfidence = parsed.data.confidence;
+    }
   }
 
-  return fallbackStatus(task, ctx);
+  if (allPaperIds.length === 0 && allFindings.length === 0) return null;
+
+  return {
+    subQuestion: task.subQuestion,
+    papersIngested: allPaperIds.length,
+    keyPaperIds: [...new Set(allPaperIds)],
+    summary: allFindings.slice(0, 5).join("; "),
+    confidence: worstConfidence,
+    openQuestions: allGaps,
+  };
 }
 
 function formatTask(task: ResearchTask): string {
@@ -55,40 +89,10 @@ function formatTask(task: ResearchTask): string {
     `**Sub-question:** ${task.subQuestion}`,
     `**Initial search queries:** ${task.searchQueries.join(", ")}`,
     task.preferredDatabases ? `**Preferred databases:** ${task.preferredDatabases.join(", ")}` : "",
-    `\nFollow the Research Protocol: search_library → search_online → ingest_papers → search_library → report_status.`,
+    `\nFollow the Research Protocol in your system prompt.`,
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-async function forceReport(
-  task: ResearchTask,
-  messages: ChatMessage[],
-  config: LlmProvider,
-  ctx: ToolContext,
-): Promise<ResearchStatus> {
-  messages.push({
-    role: "user",
-    content: "You must now call report_status with whatever you have found so far. Do not search further.",
-  });
-
-  const resp = await chatWithTools(messages, RESEARCH_AGENT_TOOLS, config, ctx.signal);
-  const statusCall = resp.toolCalls.find((c) => c.name === "report_status");
-
-  if (statusCall != null) {
-    const parsed = researchStatusSchema.safeParse(JSON.parse(jsonrepair(statusCall.arguments)));
-    if (parsed.success) {
-      const emit = ctx.emitDrEvent ?? ctx.write;
-      emit("dr_agent_done", {
-        agentId: ctx.agentId,
-        papersIngested: parsed.data.papersIngested,
-        confidence: parsed.data.confidence,
-      });
-      return parsed.data;
-    }
-  }
-
-  return fallbackStatus(task, ctx);
 }
 
 function fallbackStatus(task: ResearchTask, ctx: ToolContext): ResearchStatus {
@@ -100,6 +104,6 @@ function fallbackStatus(task: ResearchTask, ctx: ToolContext): ResearchStatus {
     keyPaperIds: [],
     summary: "Agent failed to produce structured status",
     confidence: "low",
-    openQuestions: ["Agent timeout"],
+    openQuestions: [task.subQuestion],
   };
 }

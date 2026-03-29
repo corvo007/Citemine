@@ -133,6 +133,124 @@ export const batchResultItemSchema = z.object({
 export type BatchResultItem = z.infer<typeof batchResultItemSchema>;
 export type RemovePaperParams = z.infer<typeof removePaperParamsSchema>;
 
+// ── manage_todo Tool Schema ───────────────────────────────
+
+/**
+ * manage_todo params — flat object with optional fields per action.
+ *
+ * Using a single object instead of discriminatedUnion because:
+ * - OpenAI requires tool params to be `type: "object"` (not `oneOf`)
+ * - Gemini's OpenAPI 3.0 subset also doesn't support `oneOf`
+ */
+export const manageTodoParamsSchema = z.object({
+  action: z.enum(["plan", "check", "skip"]),
+  /** Required for action=plan: the todo items to create */
+  items: z
+    .array(
+      z.object({
+        id: z.coerce.string(),
+        description: z.string(),
+        estimatedSteps: z.number().optional(),
+      }),
+    )
+    .optional(),
+  /** Required for action=check/skip: which item to update */
+  itemId: z.coerce.string().optional(),
+  /** Required for action=check: structured output data */
+  output: z.record(z.string(), z.unknown()).optional(),
+  /** Required for action=skip: reason for skipping */
+  reason: z.string().optional(),
+});
+export type ManageTodoParams = z.infer<typeof manageTodoParamsSchema>;
+
+// ── Role-specific todo output schemas (for Orchestrator handoff extraction) ──
+
+/** Coordinator: one todo item per sub-question */
+export const coordinatorTodoOutputSchema = z.object({
+  subQuestion: z.string(),
+  searchQueries: z.array(z.string()),
+  preferredDatabases: z.array(z.string()).optional(),
+  coverageDimensions: z.array(z.string()).optional(),
+});
+
+/** Researcher: one todo item per search direction */
+export const researcherTodoOutputSchema = z.object({
+  paperIds: z.array(z.string()),
+  keyFindings: z.array(z.string()),
+  confidence: z.enum(["high", "medium", "low"]),
+  searchQueries: z.array(z.string()),
+  gaps: z.array(z.string()),
+});
+
+/** Evaluator: one todo item per sub-question (with Extended CoVe) */
+export const evaluatorTodoOutputSchema = z.object({
+  covered: z.boolean(),
+  paperCount: z.number(),
+  keyPaperIds: z.array(z.string()),
+  missingAspects: z.array(z.string()),
+  conflicts: z
+    .array(
+      z.object({
+        claim: z.string(),
+        papers: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  // Extended CoVe: claims verified by independent sources in the library
+  verifiedClaims: z
+    .array(
+      z.object({
+        claim: z.string(),
+        corroboratingPaperIds: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  // Claims with no independent corroboration → next-round research tasks
+  unverifiedClaims: z
+    .array(
+      z.object({
+        claim: z.string(),
+        verificationQuery: z.string(),
+        reason: z.string(),
+      }),
+    )
+    .optional(),
+});
+
+/** Writer: one todo item per report section */
+export const writerTodoOutputSchema = z.object({
+  wordCount: z.number(),
+  citationIds: z.array(z.string()),
+  hasTables: z.boolean(),
+});
+
+// ── Writer Outline Schema ──────────────────────────────────
+
+export const outlineSectionSchema = z.object({
+  title: z.string(),
+  keyPoints: z.array(z.string()),
+  evidenceIds: z.array(z.string()),
+});
+
+export const writerOutlineSchema = z.object({
+  sections: z.array(outlineSectionSchema).min(3).max(12),
+});
+export type WriterOutline = z.infer<typeof writerOutlineSchema>;
+export type OutlineSection = z.infer<typeof outlineSectionSchema>;
+
+/** Extracted fact from evidence (used in Phase 2.5 dedup) */
+export const extractedFactSchema = z.object({
+  fact: z.string(),
+  objectId: z.string(),
+  quality: z.enum(["high", "medium", "low"]),
+  dataPoints: z.string().optional(),
+});
+export type ExtractedFact = z.infer<typeof extractedFactSchema>;
+
+export const factExtractionResultSchema = z.object({
+  facts: z.array(extractedFactSchema),
+});
+
 // ── Agent Communication Schemas ─────────────────────────────
 
 export const researchStatusSchema = z.object({
@@ -176,6 +294,25 @@ export const evaluationResultSchema = z.object({
     }),
   ),
   overallAssessment: z.string(),
+  // Extended CoVe (Stage 3): claims verified by independent sources
+  verifiedClaims: z
+    .array(
+      z.object({
+        claim: z.string(),
+        corroboratingPaperIds: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  // Claims lacking independent corroboration → next-round research tasks
+  unverifiedClaims: z
+    .array(
+      z.object({
+        claim: z.string(),
+        verificationQuery: z.string(),
+        reason: z.string(),
+      }),
+    )
+    .optional(),
 });
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
 

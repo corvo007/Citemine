@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import pMap from "p-map";
-import { chatComplete } from "@/Providers/LLM";
+import { chatWithTools, type ToolSpec } from "@/Providers/LLMTools";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";
@@ -15,11 +15,13 @@ import {
   deepResearchConfigSchema,
   decompositionResultSchema,
   researchTaskSchema,
+  coordinatorTodoOutputSchema,
   type DeepResearchConfig,
   type ResearchStatus,
   type ResearchTask,
   type EvaluationResult,
 } from "@/Types/DeepResearch";
+import { TodoState } from "./TodoState";
 import { InternalError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/SSE";
 import { createProgressReporter } from "@/Lib/ProgressReporter";
@@ -116,6 +118,7 @@ export async function deepResearchExecute(
       }
 
       // ③ Research Agents: parallel
+      emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
       emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
       const roundStatuses = await pMap(
@@ -161,6 +164,7 @@ export async function deepResearchExecute(
       allStatuses = [...allStatuses, ...roundStatuses];
 
       // ④ Evaluator
+      emitDrEvent("dr_role_handoff", { from: "researcher", to: "evaluator", round: round + 1 });
       const evaluation = await runEvaluator(
         question,
         allStatuses,
@@ -243,11 +247,18 @@ export async function deepResearchExecute(
         return;
       }
 
-      // ⑥ Re-decompose gaps
+      // ⑥ Re-decompose gaps + unverified claims
       emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
       tasks.length = 0;
-      const newTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
-      tasks.push(...newTasks);
+      const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
+      // Extended CoVe: add tasks for unverified claims (if any)
+      const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
+        researchTaskSchema.parse({
+          subQuestion: `Verify: ${uc.claim}`,
+          searchQueries: [uc.verificationQuery],
+        }),
+      );
+      tasks.push(...gapTasks, ...unverifiedTasks);
     }
   } catch (err) {
     setQueryError(queryId, (err as Error).message);
@@ -292,6 +303,7 @@ async function runCoordinator(
 ): Promise<ResearchTask[]> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
+  const todoState = new TodoState();
   const ctx: ToolContext = {
     libraryId,
     queryId,
@@ -305,6 +317,7 @@ async function runCoordinator(
     summarizer,
     emitDrEvent,
     userFilters,
+    todoState,
   };
 
   // Check if existing libraries have papers to seed from
@@ -335,9 +348,7 @@ async function runCoordinator(
       ...warmupInstructions,
       ``,
       `# Phase 2: Decompose`,
-      `Decompose the question into 3-5 sub-questions with search strategies.`,
-      `Output ONLY a JSON object (no explanation, no markdown fences) matching the DecompositionResult schema.`,
-      `Do this NOW — do not make any more tool calls after decomposition.`,
+      `Create a todo plan with one item per sub-question. For each item, call manage_todo(check) with structured output containing: subQuestion, searchQueries, preferredDatabases (optional), coverageDimensions (optional).`,
     ].join("\n"),
     tools: COORDINATOR_TOOLS,
     config,
@@ -347,18 +358,58 @@ async function runCoordinator(
     executeTool,
   });
 
-  // Parse decomposition from final text (strip markdown fences if present)
+  // Primary path: extract tasks from todo completedOutputs
+  if (result.todoState != null) {
+    const tasks = extractCoordinatorTasks(result.todoState);
+    if (tasks.length > 0) return tasks;
+  }
+
+  // Fallback: parse decomposition from final text (strip markdown fences if present)
   if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
     const raw = stripMarkdownFences(result.lastResponse.text);
-    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
-    if (parsed.success) return parsed.data.subQuestions;
+    try {
+      const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
+      if (parsed.success) return parsed.data.subQuestions;
+    } catch {
+      /* JSON parse failure, fall through */
+    }
   }
 
   console.warn("[Coordinator] Decomposition parse failed, using single sub-question");
   return [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })];
 }
 
+/** Extract ResearchTask[] from Coordinator's todo completedOutputs. */
+function extractCoordinatorTasks(todoState: TodoState): ResearchTask[] {
+  const tasks: ResearchTask[] = [];
+  for (const item of todoState.completedOutputs()) {
+    if (item.status !== "done" || item.output == null) continue;
+    const parsed = coordinatorTodoOutputSchema.safeParse(item.output);
+    if (parsed.success) {
+      tasks.push(
+        researchTaskSchema.parse({
+          subQuestion: parsed.data.subQuestion,
+          searchQueries: parsed.data.searchQueries,
+          preferredDatabases: parsed.data.preferredDatabases,
+        }),
+      );
+    } else {
+      console.warn(
+        `[Coordinator] Failed to parse todo output for item "${item.id}": ${parsed.error.message.slice(0, 100)}`,
+      );
+    }
+  }
+  return tasks;
+}
+
 // ── Re-decompose ────────────────────────────────────────────
+
+/** Tool spec for structured decomposition output via tool calling. */
+const SUBMIT_DECOMPOSITION_TOOL: ToolSpec = {
+  name: "submit_decomposition",
+  description: "Submit your decomposition of the research gaps into new sub-questions with search strategies.",
+  parameters: decompositionResultSchema.toJSONSchema() as Record<string, unknown>,
+};
 
 async function redecompose(
   question: string,
@@ -375,15 +426,24 @@ async function redecompose(
     `\n# Identified Gaps\n`,
     ...evaluation.gaps.map((g) => `- ${g.subQuestion}: ${g.reason}`),
     `\n# Task`,
-    `Generate new ResearchTask[] for the gaps above. Each task needs specific search queries.`,
-    `Respond in JSON matching DecompositionResult schema.`,
+    `Generate new research tasks for the gaps above. You MUST call the submit_decomposition tool — do NOT output text.`,
   ].join("\n");
 
   try {
-    const raw = await chatComplete(buildCoordinatorPrompt(), prompt, config);
-    const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(stripMarkdownFences(raw))));
-    if (parsed.success) return parsed.data.subQuestions;
-    console.warn("[Redecompose] Schema validation failed, using fallback");
+    const resp = await chatWithTools(
+      [
+        { role: "system", content: buildCoordinatorPrompt() },
+        { role: "user", content: prompt },
+      ],
+      [SUBMIT_DECOMPOSITION_TOOL],
+      config,
+    );
+    const toolCall = resp.toolCalls.find((c) => c.name === "submit_decomposition");
+    if (toolCall != null) {
+      const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(toolCall.arguments)));
+      if (parsed.success) return parsed.data.subQuestions;
+      console.warn(`[Redecompose] Tool call schema validation failed: ${parsed.error.message.slice(0, 100)}`);
+    }
   } catch (err) {
     console.warn(`[Redecompose] Failed: ${(err as Error).message.slice(0, 100)}`);
   }

@@ -14,6 +14,7 @@ import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { compactMessages } from "@/Lib/ContextCompression";
 import type { CandidateCache } from "./CandidateCache";
 import type { UserInteractionRegistry } from "./UserInteraction";
+import type { TodoState } from "./TodoState";
 
 export interface ToolContext {
   libraryId: string;
@@ -33,6 +34,8 @@ export interface ToolContext {
   emitDrEvent?: import("@/Services/Query/DeepResearch/DrEventRepository").DrEventEmitter;
   /** User-specified query filters — merged into every search_online call */
   userFilters?: import("@/Types/Query").QueryFilters;
+  /** Todo state for structured task tracking + auto-termination */
+  todoState?: TodoState;
 }
 
 export interface ToolExecutor {
@@ -57,8 +60,10 @@ export interface AgentLoopResult {
   messages: ChatMessage[];
   terminalCall?: ToolCall;
   lastResponse?: LlmToolResponse;
-  reason: "terminal" | "no_tools" | "max_steps";
+  reason: "terminal" | "no_tools" | "max_steps" | "todo_complete";
   stats: AgentLoopStats;
+  /** Present when todo-based termination occurred — Orchestrator reads completedOutputs() */
+  todoState?: TodoState;
 }
 
 // ── Agent Loop ──────────────────────────────────────────────
@@ -67,7 +72,8 @@ export interface AgentLoopResult {
  * Generic tool-calling agent loop shared by all 4 DR roles.
  *
  * Runs chatWithTools in a loop until:
- * - A terminal tool is called (e.g. report_status, report_evaluation)
+ * - A terminal tool is called (legacy: report_status, report_evaluation)
+ * - TodoState.isComplete() returns true (todo-based termination)
  * - The LLM stops calling tools (text-only response)
  * - maxSteps is reached
  *
@@ -113,6 +119,12 @@ export async function runAgentLoop(opts: {
   // Consecutive error tracking: detect same-tool repeated failures
   const consecutiveErrors: Array<{ tool: string; error: string }> = [];
 
+  // ABAB oscillation detection: track recent tool call names
+  const recentToolNames: string[] = [];
+
+  // Monologue detection: track consecutive text-only steps (no tool calls)
+  let consecutiveTextSteps = 0;
+
   // Token budget hard cap: 80% of context window to prevent runaway agents
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
 
@@ -124,33 +136,84 @@ export async function runAgentLoop(opts: {
     }
 
     // Token budget: force output when last step's input tokens approach context window limit
-    // Use the last step's inputTokens (= actual context size), NOT cumulative total
     const lastInputTokens =
       stats.stepTimings.length > 0 ? stats.stepTimings[stats.stepTimings.length - 1]!.inputTokens : 0;
-    if (tokenBudget != null && terminalTools.length > 0) {
-      if (lastInputTokens > tokenBudget) {
-        console.warn(
-          `[AgentLoop] ${ctx.agentId} hit token budget (last step ${lastInputTokens.toLocaleString()} input > ${tokenBudget.toLocaleString()}), forcing output`,
-        );
+    if (tokenBudget != null && lastInputTokens > tokenBudget) {
+      console.warn(
+        `[AgentLoop] ${ctx.agentId} hit token budget (last step ${lastInputTokens.toLocaleString()} input > ${tokenBudget.toLocaleString()}), forcing output`,
+      );
+      if (terminalTools.length > 0) {
         messages.push({
           role: "user",
           content: `SYSTEM: Token budget exceeded. You MUST call ${terminalTools.join(" or ")} NOW with whatever you have found so far. Do not make any other tool calls.`,
         });
-        // Allow one more step for the terminal tool call, then bail
-        if (step >= maxSteps - 1) {
-          stats.totalDurationMs = Date.now() - loopStart;
-          logStats(ctx.agentId, stats);
-          return { messages, reason: "max_steps", stats };
-        }
+      } else if (ctx.todoState != null) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: Token budget exceeded. Immediately check/skip all remaining todo items and finish.`,
+        });
+      }
+      if (step >= maxSteps - 1) {
+        stats.totalDurationMs = Date.now() - loopStart;
+        logStats(ctx.agentId, stats);
+        return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
       }
     }
 
-    // Penultimate step: inject reminder to call terminal tool
-    if (step === maxSteps - 2 && terminalTools.length > 0) {
-      messages.push({
-        role: "user",
-        content: `SYSTEM: You have 2 steps remaining. You MUST call ${terminalTools.join(" or ")} on your next action.`,
-      });
+    // Penultimate step: inject reminder
+    if (step === maxSteps - 2) {
+      if (terminalTools.length > 0) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You have 2 steps remaining. You MUST call ${terminalTools.join(" or ")} on your next action.`,
+        });
+      } else if (ctx.todoState != null && !ctx.todoState.isComplete()) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You have 2 steps remaining. Check or skip all remaining todo items NOW.`,
+        });
+      }
+    }
+
+    // ── Todo-specific injections ──
+    if (ctx.todoState != null) {
+      // Opening check: if step 0 completed but agent didn't create a plan, force it
+      if (step === 1 && ctx.todoState.snapshot().length === 0) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You MUST call manage_todo with action "plan" to create your task list BEFORE taking any other action. This is required.`,
+        });
+      }
+
+      // Tick step counter for stuck detection
+      ctx.todoState.tickStep();
+
+      // Stuck detection: items with 3+ steps without check
+      const stuck = ctx.todoState.stuckItems(3);
+      if (stuck.length > 0) {
+        const stuckNames = stuck.map((i) => i.id).join(", ");
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You have spent 3+ steps on "${stuckNames}" without checking it off. Either check it with your current findings, or skip it with a reason.`,
+        });
+      }
+
+      // Budget awareness: 4-tier strategy
+      const budgetTier = getBudgetTier(step, maxSteps);
+      if (budgetTier !== "HIGH") {
+        const guidance: Record<string, string> = {
+          MEDIUM: "Budget note: Focus on high-priority todo items. Reduce exploratory searches.",
+          LOW: "Budget WARNING: Only essential actions. Skip low-priority items with reason.",
+          CRITICAL: "Budget CRITICAL: Immediately check/skip all remaining items.",
+        };
+        messages.push({ role: "user", content: `SYSTEM: ${guidance[budgetTier]}` });
+      }
+
+      // Inject todo status snapshot
+      const snapshot = ctx.todoState.snapshot();
+      if (snapshot.length > 0) {
+        injectTodoReminder(messages, formatTodoStatus(snapshot));
+      }
     }
 
     const stepStart = Date.now();
@@ -188,8 +251,20 @@ export async function runAgentLoop(opts: {
       toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
     });
 
-    // No tool calls → agent finished with text
+    // No tool calls → agent finished with text (or monologue)
     if (resp.toolCalls.length === 0) {
+      consecutiveTextSteps++;
+
+      // Monologue detection: if todo is active and agent outputs text 3+ times without tools, nudge
+      if (consecutiveTextSteps >= 3 && ctx.todoState != null && !ctx.todoState.isComplete()) {
+        messages.push({
+          role: "user",
+          content:
+            "SYSTEM: You must use tools to make progress. Call manage_todo to check/skip items, or use search tools.",
+        });
+        continue; // Don't exit — force agent to use tools
+      }
+
       ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       stats.stepTimings.push({
@@ -200,8 +275,9 @@ export async function runAgentLoop(opts: {
         outputTokens,
       });
       logStats(ctx.agentId, stats);
-      return { messages, lastResponse: resp, reason: "no_tools", stats };
+      return { messages, lastResponse: resp, reason: "no_tools", stats, todoState: ctx.todoState };
     }
+    consecutiveTextSteps = 0; // Reset on tool usage
 
     // Execute each tool call
     const toolNames: string[] = [];
@@ -262,6 +338,9 @@ export async function runAgentLoop(opts: {
         consecutiveErrors.length = 0;
       }
 
+      // Track for ABAB oscillation detection
+      recentToolNames.push(call.name);
+
       if (isTerminal && terminalTools.includes(call.name)) {
         ctx.emitDrEvent?.flush();
         stats.totalDurationMs = Date.now() - loopStart;
@@ -273,8 +352,51 @@ export async function runAgentLoop(opts: {
           outputTokens,
         });
         logStats(ctx.agentId, stats);
-        return { messages, terminalCall: call, lastResponse: resp, reason: "terminal", stats };
+        return {
+          messages,
+          terminalCall: call,
+          lastResponse: resp,
+          reason: "terminal",
+          stats,
+          todoState: ctx.todoState,
+        };
       }
+    }
+
+    // ABAB oscillation detection: A-B-A-B-A-B pattern in last 6 calls
+    if (recentToolNames.length >= 6) {
+      const last6 = recentToolNames.slice(-6);
+      if (
+        last6[0] === last6[2] &&
+        last6[2] === last6[4] &&
+        last6[1] === last6[3] &&
+        last6[3] === last6[5] &&
+        last6[0] !== last6[1]
+      ) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You are oscillating between "${last6[0]}" and "${last6[1]}". Choose one approach and commit, or try a completely different strategy.`,
+        });
+        recentToolNames.length = 0; // Reset to avoid repeated warnings
+      }
+    }
+
+    // Todo-complete auto-termination: all items done/skipped → exit
+    if (ctx.todoState != null && ctx.todoState.isComplete()) {
+      if (ctx.todoState.skipRatio() > 0.5) {
+        console.warn(`[AgentLoop] ${ctx.agentId} skipped ${(ctx.todoState.skipRatio() * 100).toFixed(0)}% of tasks`);
+      }
+      ctx.emitDrEvent?.flush();
+      stats.totalDurationMs = Date.now() - loopStart;
+      stats.stepTimings.push({
+        step: step + 1,
+        tool: toolNames.join("+"),
+        durationMs: Date.now() - stepStart,
+        inputTokens,
+        outputTokens,
+      });
+      logStats(ctx.agentId, stats);
+      return { messages, lastResponse: resp, reason: "todo_complete", stats, todoState: ctx.todoState };
     }
 
     // Flush buffered thinking/delta events to DB at step end
@@ -292,7 +414,47 @@ export async function runAgentLoop(opts: {
   stats.totalDurationMs = Date.now() - loopStart;
   console.warn(`[AgentLoop] ${ctx.agentId} hit maxSteps=${maxSteps}`);
   logStats(ctx.agentId, stats);
-  return { messages, reason: "max_steps", stats };
+  return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
+}
+
+// ── Todo helpers ──────────────────────────────────────────
+
+function getBudgetTier(step: number, maxSteps: number): "HIGH" | "MEDIUM" | "LOW" | "CRITICAL" {
+  const remaining = (maxSteps - step) / maxSteps;
+  if (remaining >= 0.7) return "HIGH";
+  if (remaining >= 0.3) return "MEDIUM";
+  if (remaining >= 0.1) return "LOW";
+  return "CRITICAL";
+}
+
+function formatTodoStatus(items: import("./TodoState").TodoItem[]): string {
+  const lines = items.map((i) => {
+    switch (i.status) {
+      case "done":
+        return `- [x] ${i.id}: ${i.description} (done)`;
+      case "skipped":
+        return `- [~] ${i.id}: ${i.description} (skipped: ${i.skipReason ?? "no reason"})`;
+      case "in_progress":
+        return `- [>] ${i.id}: ${i.description} (in_progress, ${i.stepsSpent} steps spent)`;
+      default:
+        return `- [ ] ${i.id}: ${i.description} (pending)`;
+    }
+  });
+  return `## Current Todo Status\n${lines.join("\n")}`;
+}
+
+/** Update or append a todo status reminder in messages (in-place for prefix cache stability). */
+function injectTodoReminder(messages: import("@/Providers/LLMTools").ChatMessage[], todoMsg: string): void {
+  const TAG = "SYSTEM: Todo Status";
+  // Find existing todo reminder to update in-place
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg != null && msg.role === "user" && typeof msg.content === "string" && msg.content.startsWith(TAG)) {
+      messages[i] = { role: "user", content: `${TAG}\n${todoMsg}` };
+      return;
+    }
+  }
+  messages.push({ role: "user", content: `${TAG}\n${todoMsg}` });
 }
 
 function logStats(agentId: string, stats: AgentLoopStats): void {

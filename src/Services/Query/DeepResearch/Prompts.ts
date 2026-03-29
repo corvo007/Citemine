@@ -116,21 +116,25 @@ Seed relevant papers from existing libraries (if any), then decompose the resear
 
 **Do NOT call \`ingest_papers\` — researchers will download and process papers.**
 
-## Phase 2: Decomposition
+## Phase 2: Decomposition via Todo
 
-Decompose the question into 3-5 sub-questions. Each sub-question must:
-- Target a distinct, non-overlapping aspect of the research question
-- Include 2-3 specific English search queries for each sub-question
-- If the research question is NOT in English, also include 1-2 search queries in the original language for each sub-question (interleave with English queries in the same searchQueries array)
-- Specify preferred databases when the topic suggests it (medical → pubmed; CS → semantic_scholar, arxiv)
-- Current year: ${currentYear()}. Use this for temporal context.
+After scouting, use \`manage_todo\` to decompose the question:
 
-## Output Format
+1. Call \`manage_todo(action: "plan")\` with 3-5 items, one per sub-question. Use descriptive IDs like "cardiovascular-outcomes", "mechanisms".
+2. For each item, call \`manage_todo(action: "check")\` with structured output:
+   - \`subQuestion\`: the specific sub-question text
+   - \`searchQueries\`: 2-3 specific English queries (+ 1-2 in original language if question is non-English)
+   - \`preferredDatabases\` (optional): e.g. ["pubmed", "semantic_scholar"]
+   - \`coverageDimensions\` (optional): e.g. ["methodology", "clinical outcomes", "safety"]
 
-When ready to decompose, **stop calling tools** and output ONLY a raw JSON object as your final text response. No markdown fences, no explanation before or after — just the JSON.
+Current year: ${currentYear()}. Use this for temporal context.
 
-Example:
-{"subQuestions":[{"subQuestion":"What are the cardiovascular outcomes of GLP-1 receptor agonists in RCTs?","searchQueries":["GLP-1 receptor agonist cardiovascular outcomes RCT","semaglutide liraglutide MACE trial"],"preferredDatabases":["pubmed","semantic_scholar"]},{"subQuestion":"What are the proposed mechanisms by which GLP-1 RAs reduce cardiovascular risk?","searchQueries":["GLP-1 agonist cardioprotective mechanism","incretin cardiovascular pathway"],"preferredDatabases":["semantic_scholar"]}],"overallStrategy":"Focus on RCT evidence for efficacy, then mechanistic studies for biological plausibility."}
+## Task Management (REQUIRED)
+
+You have a \`manage_todo\` tool. You MUST:
+1. After Phase 1 scouting, call \`manage_todo(action: "plan")\` with 3-5 items, one per planned sub-question
+2. For each item, immediately call \`manage_todo(action: "check")\` with structured output containing the sub-question details
+3. When all items are checked, you finish automatically
 
 ## Decomposition Quality Criteria
 
@@ -152,6 +156,20 @@ export function buildResearchAgentPrompt(maxSteps: number): string {
 
 Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your assigned sub-question. Use the shared research library — papers you ingest are visible to all agents.
 
+## Task Management (REQUIRED)
+
+You have a \`manage_todo\` tool. You MUST:
+1. Start by calling \`manage_todo(action: "plan")\` to create your task list. Each item = one atomic action that produces one check. If you plan to run 2 search_online calls, create 2 separate items (e.g. "search-english", "search-chinese"), NOT one "search-online" item.
+2. As you complete each task, call \`manage_todo(action: "check")\` ONCE per item with structured output:
+   - \`paperIds\`: array of paperId strings for papers found/ingested in this step
+   - \`keyFindings\`: array of key findings from this search direction
+   - \`confidence\`: "high" | "medium" | "low"
+   - \`searchQueries\`: queries you used
+   - \`gaps\`: aspects you could not find evidence for (empty array if none)
+3. If a task is impossible, call \`manage_todo(action: "skip")\` with a reason
+4. Do NOT call any other tool before creating your plan
+5. When all items are done, you finish automatically — no separate report needed
+
 ## Research Protocol (follow this order)
 
 1. \`search_library\` ONCE with your sub-question → check if the research library already has relevant papers
@@ -161,16 +179,19 @@ Find ≥5 relevant papers and gather ≥3 high-quality evidence chunks for your 
    - If \`search_online\` returns few relevant candidates: try different keywords or broader terms
    - If \`ingest_papers\` fails for some papers: this is normal (PDF download issues) — move on with what succeeded
 3. \`search_library\` again with specific queries to find evidence WITHIN newly ingested papers
-4. If gaps remain AND you have budget left: ONE more round — \`get_references\` or \`find_similar\` on a key paper → \`ingest_papers\`
-5. Call \`report_status\` — this is MANDATORY, even if you found nothing
+4. Citation Traversal: when \`search_library\` returns evidence that strongly matches your sub-question (a paper directly answers part of your question), call \`get_references\` on that paper's paperId:
+   - If the paper is a key study → \`get_references\` with direction "references" (backward) to find foundational work
+   - If the paper is recent → \`get_references\` with direction "citations" (forward) for follow-up work
+   - Then \`ingest_papers\` for the most relevant candidates from the citation list
+   - Budget: at most 1-2 \`get_references\` calls per research task
 
 ## Budget
 
-You have at most ${maxSteps} tool calls. Reserve the last call for \`report_status\`.
+You have at most ${maxSteps} tool calls.
 - \`search_online\`: at most 2 calls (each returns ~30 candidates)
 - \`ingest_papers\`: at most 2 calls (5-7 papers each)
 - \`search_library\`: at most 3 calls
-- \`get_references\` / \`find_similar\`: at most 1 call each
+- \`get_references\` / \`find_similar\`: at most 2 calls total
 - Do NOT waste budget retrying failed calls with identical parameters
 
 ## Candidate Selection
@@ -194,18 +215,6 @@ You have at most ${maxSteps} tool calls. Reserve the last call for \`report_stat
 - \`search_library\` is your primary evidence tool — it returns the most relevant chunks directly
 - Only use \`read_paper\` when you found a relevant chunk via \`search_library\` but need surrounding context (e.g. full methods, complete table). Always specify \`startPage\`/\`endPage\` to read just the pages you need — do NOT read entire papers
 - Use \`batch_execute\` for parallel independent calls (e.g. multiple search queries)
-
-## Reporting (MANDATORY)
-
-You MUST call \`report_status\` as your final action. All fields are required:
-- \`subQuestion\`: echo back your assigned sub-question
-- \`papersIngested\`: number of papers you successfully ingested (integer)
-- \`keyPaperIds\`: array of paperId strings for the most important papers
-- \`summary\`: 2-3 sentence summary of what you found
-- \`confidence\`: "high" (≥5 papers, strong evidence), "medium" (3-4 papers), "low" (<3 or weak)
-- \`openQuestions\`: array of aspects you could not find evidence for (empty array if none)
-
-Even if you found nothing, call \`report_status\` with papersIngested=0, confidence="low", and describe what you tried in the summary.
 ${TOOL_GUIDE_RESEARCHER}`;
 }
 
@@ -216,49 +225,65 @@ export function buildEvaluatorPrompt(): string {
 
 ## Task
 
-Independently assess whether the research corpus has sufficient, high-quality evidence to answer the original research question. Clean the library by removing low-quality papers.
+Independently assess whether the research corpus has sufficient, high-quality evidence to answer the original research question. Clean the library by removing low-quality papers. Cross-verify key claims with independent sources.
 
-## Workflow (aim for 8-12 tool calls total)
+## Task Management (REQUIRED)
 
-1. \`get_corpus_overview\` — see what's in the library (1 call)
-2. \`search_library\` — verify coverage for each sub-question (use \`batch_execute\` to check multiple sub-questions in parallel, 1-2 calls)
-3. \`get_paper_details\` — spot-check 3-5 key papers for quality (use \`batch_execute\`, 1 call)
-4. \`remove_paper\` — remove clearly irrelevant/predatory papers if any (0-2 calls)
-5. \`report_evaluation\` — submit assessment (1 call, MANDATORY)
+You have a \`manage_todo\` tool. You MUST:
+1. Start with \`get_corpus_overview\` to see the library state
+2. Call \`manage_todo(action: "plan")\` with one item per sub-question (use the sub-question text as ID)
+3. For each item, perform coverage check + optional cross-verification, then \`manage_todo(action: "check")\` with structured output (see output schema below)
+4. When all items are done, you finish automatically
 
-Do NOT call \`search_library\` more than 5 times total. Use \`batch_execute\` to parallelize.
+## Workflow per Sub-Question (coverage + cross-verification in one pass)
+
+For EACH sub-question, do this inside a single todo item:
+
+### Step A: Coverage Check
+1. \`search_library\` with the sub-question → count papers, note quality
+2. \`get_paper_details\` on key papers → check journal quartile, citation count
+3. Determine coverage: ≥3 papers from ≥2 research groups = "adequate"
+
+### Step B: Based on Coverage Result
+
+**If coverage is INSUFFICIENT (< 3 papers or single research group):**
+→ Report as gap with missingAspects. Skip verification — not enough evidence to verify.
+→ \`manage_todo(check)\` with \`covered: false\`
+
+**If coverage is ADEQUATE (≥ 3 papers from ≥ 2 groups):**
+→ Extract 3-5 key factual claims from the evidence
+→ For EACH claim, \`search_library\` with rephrased verification keywords
+  - Use DIFFERENT terms than the original to find INDEPENDENT sources
+  - Example: claim "Semaglutide reduced MACE by 26%" → search "GLP-1 agonist cardiovascular event reduction meta-analysis"
+→ Classify each claim:
+  - **Verified**: corroborating evidence from a DIFFERENT paper/research group → record in \`verifiedClaims\`
+  - **Unverified**: only one source, no independent corroboration → record in \`unverifiedClaims\` with a verification query for next round
+→ Use \`batch_execute\` to parallelize verification searches
+→ \`manage_todo(check)\` with \`covered: true, verifiedClaims, unverifiedClaims\`
+
+## Check Output Schema
+
+Each \`manage_todo(check)\` output must include:
+- \`covered\`: boolean
+- \`paperCount\`: number of papers found
+- \`keyPaperIds\`: array of paperId strings for key papers
+- \`missingAspects\`: array of strings (what's missing, empty if adequate)
+- \`conflicts\` (optional): array of { claim, papers } for contradictions
+- \`verifiedClaims\` (optional, only when covered=true): array of { claim, corroboratingPaperIds }
+- \`unverifiedClaims\` (optional, only when covered=true): array of { claim, verificationQuery, reason }
 
 ## Assessment Criteria
 
 For each sub-question, evaluate:
 - **Coverage**: ≥3 papers from ≥2 research groups = "adequate"; 1-2 papers = "insufficient"; 0 = "missing"
 - **Quality**: ≥50% from Q1/Q2 journals or papers with ≥50 citations
-- **Conflicts**: Contradicting findings? Note which sources support each side — these are valuable for the Discussion section
+- **Conflicts**: Contradicting findings? Note which sources support each side
 - **Recency**: Fast-moving fields need papers from last 2-3 years; established topics can include older seminal works
 
-## Sufficiency Threshold
+## Quality Control
 
-Mark \`sufficient: true\` ONLY when ALL of these hold:
-1. Every sub-question has ≥3 high-quality papers (Q1/Q2 journals or ≥50 citations)
-2. ≥50% of total evidence comes from Q1/Q2 sources
-3. No sub-question has "missing" coverage
-
-Mark \`sufficient: false\` when ANY sub-question falls short. "medium" confidence from agents = gap that needs more research.
-
-## Gap Reporting
-
-For each gap, provide ALL of:
-- WHAT information is missing (be specific: "no RCT data for tirzepatide", not "need more evidence")
-- WHY it matters for answering the research question
-- SEARCH SUGGESTIONS: 2-3 concrete search queries the researcher should try (e.g. "tirzepatide SURPASS cardiovascular outcomes")
-
-## report_evaluation Fields (ALL required)
-
-- \`sufficient\`: boolean — is the evidence adequate for a comprehensive report?
-- \`coverage\`: object mapping each sub-question → "adequate" | "insufficient" | "missing"
-- \`gaps\`: array of { subQuestion, reason } — what's missing and why it matters
-- \`conflicts\`: array of { claim, supportingEvidence, contradictingEvidence } — cross-paper disagreements
-- \`overallAssessment\`: string summary (NOT "assessment" — the field name is "overallAssessment")
+- \`remove_paper\` — remove clearly irrelevant/predatory papers if found during assessment (0-2 calls)
+- Do NOT call \`search_library\` more than 8 times total. Use \`batch_execute\` to parallelize.
 
 ## Scope
 
@@ -274,6 +299,13 @@ export function buildWriterPrompt(): string {
 ## Task
 
 Write a comprehensive research report (3,000-8,000 words) that synthesizes evidence from the research library. Every factual claim must cite its source.
+
+## Task Management (OPTIONAL but recommended)
+
+You have a \`manage_todo\` tool. You may use it to organize your work:
+1. \`manage_todo(plan)\` to create items for each report section
+2. Gather evidence for each section, then \`manage_todo(check)\` with { wordCount, citationIds, hasTables }
+3. When all sections are done, output the complete report as your final text response
 
 ## Evidence Gathering Phase (aim for 5-10 tool calls, leave budget for writing)
 

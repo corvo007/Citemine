@@ -12,10 +12,9 @@ import {
   getPaperDetailsParamsSchema,
   addToLibraryParamsSchema,
   removePaperParamsSchema,
-  researchStatusSchema,
-  evaluationResultSchema,
   askUserParamsSchema,
   batchExecuteParamsSchema,
+  manageTodoParamsSchema,
   type SearchCandidate,
   type BatchResultItem,
 } from "@/Types/DeepResearch";
@@ -151,20 +150,6 @@ const TOOL_REMOVE_PAPER: ToolSpec = {
   parameters: toParams(removePaperParamsSchema),
 };
 
-const TOOL_REPORT_STATUS: ToolSpec = {
-  name: "report_status",
-  description:
-    "Report your research status: papers found, key paper IDs, summary, confidence level. Call when done searching. Do NOT include full evidence text.",
-  parameters: toParams(researchStatusSchema),
-};
-
-const TOOL_REPORT_EVALUATION: ToolSpec = {
-  name: "report_evaluation",
-  description:
-    "Submit your structured evaluation. ALL fields are required: sufficient (boolean: is evidence adequate?), coverage (object mapping sub-question → 'adequate'|'insufficient'|'missing'), gaps (array of {subQuestion, reason}), conflicts (array of {claim, supportingEvidence, contradictingEvidence}), overallAssessment (string summary). Do NOT use 'assessment' — the field name is 'overallAssessment'.",
-  parameters: toParams(evaluationResultSchema),
-};
-
 const TOOL_ASK_USER: ToolSpec = {
   name: "ask_user",
   description:
@@ -179,6 +164,13 @@ const TOOL_BATCH_EXECUTE: ToolSpec = {
   parameters: toParams(batchExecuteParamsSchema),
 };
 
+const TOOL_MANAGE_TODO: ToolSpec = {
+  name: "manage_todo",
+  description:
+    "Manage your task plan. Actions: 'plan' (create/replace full task list), 'check' (mark done with structured output), 'skip' (mark skipped with reason). You MUST create a plan before taking any other action. Check items as you complete them — when all items are done, you finish automatically.",
+  parameters: toParams(manageTodoParamsSchema),
+};
+
 // ── Role-based Tool Sets ────────────────────────────────────
 
 export const COORDINATOR_TOOLS: ToolSpec[] = [
@@ -189,6 +181,7 @@ export const COORDINATOR_TOOLS: ToolSpec[] = [
   TOOL_ADD_TO_LIBRARY,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
+  TOOL_MANAGE_TODO,
 ];
 
 export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
@@ -201,7 +194,7 @@ export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
   TOOL_FIND_SIMILAR,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
-  TOOL_REPORT_STATUS,
+  TOOL_MANAGE_TODO,
 ];
 
 export const EVALUATOR_TOOLS: ToolSpec[] = [
@@ -212,7 +205,7 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
   TOOL_REMOVE_PAPER,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
-  TOOL_REPORT_EVALUATION,
+  TOOL_MANAGE_TODO,
 ];
 
 export const WRITER_TOOLS: ToolSpec[] = [
@@ -222,6 +215,7 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_GET_CORPUS_OVERVIEW,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
+  TOOL_MANAGE_TODO,
 ];
 
 // ── Tool Execution ──────────────────────────────────────────
@@ -245,6 +239,13 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "search_online": {
       const params = searchOnlineParamsSchema.parse(args);
       const candidates = await executeSearchOnline(params, ctx);
+      if (candidates.length === 0) {
+        return {
+          result:
+            "No papers found for these queries. Try different keywords, broader terms, or remove filters. If this topic has very few publications, consider checking with search_library for any existing papers.",
+          isTerminal: false,
+        };
+      }
       return { result: JSON.stringify(candidates), isTerminal: false };
     }
     case "ingest_papers": {
@@ -255,11 +256,24 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "get_references": {
       const params = getReferencesParamsSchema.parse(args);
       const candidates = await executeGetReferences(params, ctx);
+      if (candidates.length === 0) {
+        return {
+          result:
+            "No references/citations found for this paper. The paper may not have citation data in Semantic Scholar.",
+          isTerminal: false,
+        };
+      }
       return { result: JSON.stringify(candidates), isTerminal: false };
     }
     case "find_similar": {
       const params = findSimilarParamsSchema.parse(args);
       const candidates = await executeFindSimilar(params, ctx);
+      if (candidates.length === 0) {
+        return {
+          result: "No similar papers found. Try get_references instead, or search_online with different queries.",
+          isTerminal: false,
+        };
+      }
       return { result: JSON.stringify(candidates), isTerminal: false };
     }
     case "search_library": {
@@ -300,6 +314,43 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const params = batchExecuteParamsSchema.parse(args);
       const results = await executeBatchExecute(params, ctx);
       return { result: JSON.stringify(results), isTerminal: false };
+    }
+    case "manage_todo": {
+      const params = manageTodoParamsSchema.parse(args);
+      if (ctx.todoState == null) throw new InternalError("TodoState not initialized for this role");
+      switch (params.action) {
+        case "plan": {
+          if (params.items == null || params.items.length === 0) {
+            throw new BadRequestError("manage_todo(plan) requires non-empty 'items' array");
+          }
+          ctx.todoState.plan(params.items);
+          break;
+        }
+        case "check": {
+          if (params.itemId == null) throw new BadRequestError("manage_todo(check) requires 'itemId'");
+          ctx.todoState.check(params.itemId, params.output ?? {});
+          break;
+        }
+        case "skip": {
+          if (params.itemId == null) throw new BadRequestError("manage_todo(skip) requires 'itemId'");
+          if (params.reason == null) throw new BadRequestError("manage_todo(skip) requires 'reason'");
+          ctx.todoState.skip(params.itemId, params.reason);
+          break;
+        }
+      }
+      const snapshot = ctx.todoState.snapshot();
+      const doneCount = snapshot.filter((i) => i.status === "done").length;
+      const skippedCount = snapshot.filter((i) => i.status === "skipped").length;
+      emit("dr_todo_update", {
+        agentId: ctx.agentId,
+        action: params.action,
+        itemId: params.itemId,
+        snapshot,
+      });
+      return {
+        result: `Todo updated. ${ctx.todoState.pendingCount()} pending, ${doneCount} done, ${skippedCount} skipped.`,
+        isTerminal: false,
+      };
     }
     case "report_status":
       return { result: "Status reported.", isTerminal: true };
@@ -580,7 +631,7 @@ async function executeBatchExecute(
   params: z.infer<typeof batchExecuteParamsSchema>,
   ctx: ToolContext,
 ): Promise<BatchResultItem[]> {
-  const FORBIDDEN = new Set(["batch_execute", "report_status", "report_evaluation"]);
+  const FORBIDDEN = new Set(["batch_execute", "report_status", "report_evaluation", "manage_todo"]);
   for (const call of params.calls) {
     if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
     // Enforce role-based tool access: batch_execute cannot bypass role restrictions

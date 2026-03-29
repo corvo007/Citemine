@@ -45,6 +45,7 @@ export const TOOL_COMPRESSOR: Record<string, Compressor> = {
   report_status: identity,
   report_evaluation: identity,
   ask_user: identity,
+  manage_todo: identity,
 
   // ── Structured compression: extract key fields ──
   search_online: compressCandidateList,
