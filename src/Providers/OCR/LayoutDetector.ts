@@ -77,16 +77,21 @@ function dedup(detections: Detection[], iouThreshold = 0.5): Detection[] {
 // ── Reading Order Sort ──────────────────────────────────────
 
 /**
- * Sort detections by reading order:
- * - Determine single-column vs dual-column layout
- * - Full-width elements first (by y), then left column (by y), then right column (by y)
+ * Sort detections by reading order.
+ *
+ * Strategy:
+ * 1. Classify each detection as full-width, left-column, or right-column
+ * 2. Full-width elements create vertical "bands" that break column flow
+ * 3. Within each band: read left column top-to-bottom, then right column top-to-bottom
+ * 4. This correctly handles: single-column, dual-column, mixed layouts,
+ *    and full-width figures/tables interrupting dual-column text
  */
 function sortReadingOrder(detections: Detection[], imageWidth: number): Detection[] {
   const content = detections.filter((d) => !IGNORED_LABELS.has(d.label));
   if (content.length === 0) return [];
 
   const midX = imageWidth / 2;
-  const margin = imageWidth * 0.15; // 15% margin for column detection
+  const margin = imageWidth * 0.12; // 12% margin for column boundary
 
   // Classify each detection
   const fullWidth: Detection[] = [];
@@ -96,15 +101,15 @@ function sortReadingOrder(detections: Detection[], imageWidth: number): Detectio
   for (const d of content) {
     const boxMidX = (d.box[0] + d.box[2]) / 2;
     const boxWidth = d.box[2] - d.box[0];
-    // Full-width: spans > 60% of page width
-    if (boxWidth > imageWidth * 0.6) {
+    // Full-width: spans > 55% of page width (slightly lower threshold for figures with margins)
+    if (boxWidth > imageWidth * 0.55) {
       fullWidth.push(d);
-    } else if (boxMidX < midX - margin * 0.5) {
+    } else if (boxMidX < midX - margin) {
       leftCol.push(d);
-    } else if (boxMidX > midX + margin * 0.5) {
+    } else if (boxMidX > midX + margin) {
       rightCol.push(d);
     } else {
-      // Ambiguous — assign to closest column
+      // Ambiguous center region — assign to closest column
       if (boxMidX <= midX) leftCol.push(d);
       else rightCol.push(d);
     }
@@ -120,38 +125,39 @@ function sortReadingOrder(detections: Detection[], imageWidth: number): Detectio
     return [...fullWidth, ...leftCol, ...rightCol].sort(byY);
   }
 
-  // Dual column: full-width first, then interleave by vertical position
-  // Strategy: full-width elements act as "breaks" between column sections
+  // ── Dual column with vertical bands ──
+  // Full-width elements create band boundaries. Within each band:
+  //   left column (by Y) → right column (by Y)
+  // This ensures correct reading order when a full-width figure interrupts columns.
+
+  // Build band boundaries from full-width element tops and bottoms
+  const bandBounds: number[] = [0]; // start of page
+  for (const fw of fullWidth) {
+    bandBounds.push(fw.box[1]); // top of full-width element
+    bandBounds.push(fw.box[3]); // bottom of full-width element
+  }
+  bandBounds.push(Infinity); // end of page
+
   const result: Detection[] = [];
 
-  // Find vertical boundaries created by full-width elements
-  const breaks = fullWidth.map((d) => ({ y: d.box[1], det: d }));
-  breaks.sort((a, b) => a.y - b.y);
+  for (let b = 0; b < bandBounds.length - 1; b += 2) {
+    const bandTop = bandBounds[b]!;
+    const bandBottom = bandBounds[b + 1]!;
 
-  let leftIdx = 0;
-  let rightIdx = 0;
+    // Collect column items in this band
+    const bandLeft = leftCol.filter((d) => d.box[1] >= bandTop - 10 && d.box[1] < bandBottom + 10);
+    const bandRight = rightCol.filter((d) => d.box[1] >= bandTop - 10 && d.box[1] < bandBottom + 10);
 
-  for (const brk of breaks) {
-    // Add left+right column items above this break
-    while (leftIdx < leftCol.length && leftCol[leftIdx]!.box[1] < brk.y) {
-      result.push(leftCol[leftIdx]!);
-      leftIdx++;
+    // Within band: left column first, then right column (both sorted by Y)
+    bandLeft.sort(byY);
+    bandRight.sort(byY);
+    result.push(...bandLeft, ...bandRight);
+
+    // Add the full-width element that creates the next boundary (if any)
+    if (b + 1 < bandBounds.length - 1) {
+      const fwIdx = b / 2;
+      if (fwIdx < fullWidth.length) result.push(fullWidth[fwIdx]!);
     }
-    while (rightIdx < rightCol.length && rightCol[rightIdx]!.box[1] < brk.y) {
-      result.push(rightCol[rightIdx]!);
-      rightIdx++;
-    }
-    result.push(brk.det);
-  }
-
-  // Remaining left column, then remaining right column
-  while (leftIdx < leftCol.length) {
-    result.push(leftCol[leftIdx]!);
-    leftIdx++;
-  }
-  while (rightIdx < rightCol.length) {
-    result.push(rightCol[rightIdx]!);
-    rightIdx++;
   }
 
   return result;
