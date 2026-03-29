@@ -3,10 +3,10 @@
     "planner": "gemini_flash_lite",
     "answer": "gemini_flash_lite",
     "deepResearch": {
-      "coordinator": "step_flash",
-      "researcher": "step_flash",
-      "evaluator": "step_flash",
-      "writer": "step_flash"
+      "coordinator": "deepseek_reasoner",
+      "researcher": "deepseek_reasoner",
+      "evaluator": "deepseek_reasoner",
+      "writer": "deepseek_reasoner"
     },
     "summarizer": "gemini_flash_lite"
   },
