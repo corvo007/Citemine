@@ -2,28 +2,25 @@ import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, executeTool } from "./Tools";
 import type { EvaluationResult, DeepResearchConfig } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
-import type { SseWriter } from "@/Lib/SSE";
 import { buildWriterPrompt } from "./Prompts";
-import { streamChatWithHistory } from "@/Providers/LLM";
 
 /**
- * Writer agent: two-phase approach for real streaming output.
+ * Writer agent: single-phase — gathers evidence AND writes the report in one AgentLoop.
  *
- * Phase 1 (tool-calling): Use retrieve + get_paper_details to gather evidence.
- * Phase 2 (streaming): Switch to streamChatWithHistory for the final report.
+ * The agent decides when it has enough evidence and outputs the Markdown report
+ * as its final text response (no tool calls → AgentLoop exits with reason "no_tools").
  */
 export async function runWriter(
   question: string,
   evaluation: EvaluationResult,
   config: LlmProvider,
   ctx: ToolContext,
-  write: SseWriter,
   drConfig: DeepResearchConfig,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<string> {
-  write("dr_progress", { phase: "writing" });
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_progress", { phase: "writing" });
 
-  // Phase 1: Tool-calling to gather evidence
   const loopResult = await runAgentLoop({
     systemPrompt: buildWriterPrompt(),
     userMessage: formatWriterTask(question, evaluation),
@@ -35,23 +32,16 @@ export async function runWriter(
     executeTool,
   });
 
-  // Phase 2: Stream the final report
-  // Append instruction to write the report now
-  const messages = loopResult.messages;
-  messages.push({
-    role: "user",
-    content:
-      "You have gathered all the evidence you need. Now write the complete research report following the structure in your system prompt. Output ONLY the Markdown report, no tool calls.",
-  });
-
-  let fullAnswer = "";
-  for await (const delta of streamChatWithHistory(messages, config, signal)) {
-    fullAnswer += delta;
-    write("answer_delta", { text: delta });
+  // The agent's final text output IS the report
+  const report = loopResult.lastResponse?.text ?? "";
+  if (report.length < 500) {
+    console.warn(`[Writer] Report too short (${report.length} chars), agent may not have written properly`);
   }
 
-  write("answer", { text: fullAnswer });
-  return fullAnswer;
+  emit("answer_delta", { text: report });
+  emit("answer", { text: report });
+  ctx.emitDrEvent?.flush();
+  return report;
 }
 
 function formatWriterTask(question: string, evaluation: EvaluationResult): string {
@@ -69,10 +59,11 @@ function formatWriterTask(question: string, evaluation: EvaluationResult): strin
 
   parts.push(`# Instructions`);
   parts.push(`1. Use get_corpus_overview to understand what papers are available`);
-  parts.push(`2. Use retrieve with targeted queries to gather evidence for each section`);
-  parts.push(`3. Use retrieve with paperIds (no query) to read key papers in full when needed`);
-  parts.push(`4. Use get_paper_details for citation metadata (authors, journal, DOI, year)`);
-  parts.push(`5. When you have enough evidence, stop calling tools — the system will then ask you to write the report`);
+  parts.push(`2. Use search_library with targeted queries to gather evidence for each planned section`);
+  parts.push(`3. Use get_paper_details for citation metadata (authors, journal, DOI, year)`);
+  parts.push(
+    `4. When you have enough evidence, output the complete Markdown report as your final response (no tool calls)`,
+  );
 
   return parts.join("\n");
 }

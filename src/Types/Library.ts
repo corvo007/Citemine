@@ -48,6 +48,7 @@ export function assertSafeLibraryId(id: string): string {
 export const paperMetadataSchema = z.object({
   paperId: z.string(),
   title: z.string(),
+  authors: z.array(z.string()),
   journal: z.string(),
   year: z.number(),
   doi: z.string().nullable(),

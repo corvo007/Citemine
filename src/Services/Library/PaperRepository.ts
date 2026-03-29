@@ -29,9 +29,19 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
           .get()
       : undefined;
 
+  let authors: string[] = [];
+  if (work.authors != null) {
+    try {
+      authors = JSON.parse(work.authors) as string[];
+    } catch {
+      /* keep empty */
+    }
+  }
+
   return {
     paperId: work.id,
     title: work.title ?? "Untitled",
+    authors,
     journal: work.journal ?? "Unknown",
     year: work.year ?? 0,
     doi: work.doi ?? null,
@@ -182,23 +192,35 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
       sciQuartile: works.sciQuartile,
       citationCount: works.citationCount,
       abstract: works.abstract,
+      authors: works.authors,
       embeddingStatus: works.embeddingStatus,
     })
     .from(works)
     .where(eq(works.libraryId, libraryId))
     .all()
-    .map((w) => ({
-      paperId: w.id,
-      title: w.title ?? "Untitled",
-      journal: w.journal ?? "Unknown",
-      year: w.year ?? 0,
-      doi: w.doi ?? null,
-      impactFactor: w.impactFactor ?? null,
-      quartile: w.sciQuartile ?? null,
-      citationCount: w.citationCount ?? null,
-      abstract: w.abstract ?? null,
-      fullTextAvailable: w.embeddingStatus === "ready",
-    }));
+    .map((w) => {
+      let authors: string[] = [];
+      if (w.authors != null) {
+        try {
+          authors = JSON.parse(w.authors) as string[];
+        } catch {
+          /* keep empty */
+        }
+      }
+      return {
+        paperId: w.id,
+        title: w.title ?? "Untitled",
+        authors,
+        journal: w.journal ?? "Unknown",
+        year: w.year ?? 0,
+        doi: w.doi ?? null,
+        impactFactor: w.impactFactor ?? null,
+        quartile: w.sciQuartile ?? null,
+        citationCount: w.citationCount ?? null,
+        abstract: w.abstract ?? null,
+        fullTextAvailable: w.embeddingStatus === "ready",
+      };
+    });
 }
 
 // ── Count works in a library ─────────────────────────────────
