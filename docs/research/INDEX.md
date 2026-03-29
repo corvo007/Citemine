@@ -52,6 +52,7 @@
 | [Embedding/Reranker Provider 调研](../plans/2026-03-18-embedding-reranker-provider-research.md) | connection + model 注册表模式，VLLMMessagesEmbedding + VLLMScoreReranker + OpenAICompatible 三实现 | 2026-03-18 |
 | [Agent Context Management](./2026-03-25-agent-context-management.md) | 业界方案对比（Anthropic/OpenAI/Vercel/LangChain/Factory），分层压缩方案：tool-aware 压缩 → sliding window → Gemini cache → LLM 摘要 | 2026-03-25 |
 | [DR Agent 行为优化](./2026-03-25-dr-agent-behavior-optimization.md) | Agent 行为模式分析 + Anthropic/LangChain/Step-DR 搜索策略调研，P0-P5 改进方案（prompt 重写、search 上限、重复检测） | 2026-03-25 |
+| [Agent Todo/Planning 系统调研](./2026-03-27-agent-todo-planning-systems.md) | 8 个产品（Claude Code/OpenHands/LangChain/Cursor/Windsurf/Magentic-One/SWE-Agent/Aider）+ 6 篇论文的 todo/plan 机制对比，含 DR P3 设计修订建议 | 2026-03-27 |
 
 ## 产品战略
 

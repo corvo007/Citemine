@@ -131,10 +131,15 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| Phase 8 Deep Research | `docs/plans/2026-03-16-phase-8-design-document.md` + `2026-03-16-phase-8-deep-research.md` | agent 优化已实施（prompt/压缩/重复检测/管线统一），**待 E2E 测试验证** |
+| **DR 报告质量优化** | `docs/plans/2026-03-28-dr-quality-master-plan.md` | **5 阶段实施计划已写，Stage 1 待开始** |
+| ├ Stage 1: Prompt 优化 | `docs/plans/2026-03-28-dr-quality-stage-1-prompts.md` | **已实施** + 工具隔离 + LLM 参数容错 + redecompose fallback，**E2E 被 API 延迟阻塞** |
+| ├ Stage 2: 事件持久化 | `docs/plans/2026-03-28-dr-quality-stage-2-events.md` | **已实施**，待 E2E 验证 |
+| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | 待实施（依赖 Stage 2） |
+| ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | 待实施（依赖 Stage 3） |
+| └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | 待实施（依赖 Stage 4） |
 | DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | Phase 1 tool-aware 结构化压缩已实施（`Lib/ContextCompression.ts`），Phase 2-4 待实施 |
-| Settings 重构 | `docs/plans/2026-03-26-settings-redesign.md` | Provider 合并 + per-page API 已实施，前端设置页面待开发 |
-| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR E2E 测试通过） |
+| Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
+| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR 质量优化完成） |
 | 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
 
 ### 搁置
@@ -161,6 +166,9 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 - DR 工具改进合并：`docs/plans/2026-03-25-dr-tool-improvements.md`
 - 端到端测试计划：`docs/plans/2026-03-25-e2e-test-plan.md`
 - DR Agent 行为优化：`docs/research/2026-03-25-dr-agent-behavior-optimization.md`（P0-P2 + 管线统一已实施）
+- Phase 8 Deep Research 框架：`docs/plans/2026-03-16-phase-8-design-document.md`（agent 优化已实施，质量优化转入新计划）
+- LLM filter → reranker 替换 + classifier role 删除
+- Settings 重构 Provider 合并：`docs/plans/2026-03-26-settings-redesign.md`（后端 per-page API 已实施）
 - LLM filter → reranker 替换 + classifier role 删除
 
 ## 架构约束
