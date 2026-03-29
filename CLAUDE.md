@@ -169,7 +169,6 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 - Phase 8 Deep Research 框架：`docs/plans/2026-03-16-phase-8-design-document.md`（agent 优化已实施，质量优化转入新计划）
 - LLM filter → reranker 替换 + classifier role 删除
 - Settings 重构 Provider 合并：`docs/plans/2026-03-26-settings-redesign.md`（后端 per-page API 已实施）
-- LLM filter → reranker 替换 + classifier role 删除
 
 ## 架构约束
 

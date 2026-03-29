@@ -82,14 +82,13 @@ function compressCandidateList(content: string): string {
   }
 }
 
-/** search_library → compress evidence blocks (text format) to Source lines only */
+/** search_library → compress evidence blocks (text format) to metadata lines only */
 function compressEvidenceList(content: string): string {
-  // Evidence blocks are now formatted as text with "[E1]..." headers and "Source: ctx-..." lines
-  const sourceLines = content.split("\n").filter((line) => line.startsWith("Source: "));
-  if (sourceLines.length > 0) {
-    return sourceLines.join("\n") + `\n(${sourceLines.length} evidence chunks — full content consumed by agent)`;
+  // Evidence blocks: "[E1] Title (Year), Journal\ncontent\npaperId: xxx | objectId: yyy"
+  const metaLines = content.split("\n").filter((line) => line.startsWith("paperId: ") || line.startsWith("[E"));
+  if (metaLines.length > 0) {
+    return metaLines.join("\n") + `\n(${metaLines.length} lines — full content consumed by agent)`;
   }
-  // Fallback for any other format
   return content.slice(0, 600);
 }
 
@@ -111,16 +110,11 @@ function compressBatchResult(content: string): string {
 
 // ── Aggressive compressors (used at > 70% utilization) ──────
 
-/** At aggressive level, even search_library gets stripped to bare IDs */
+/** At aggressive level, search_library → only paperId/objectId metadata lines */
 function compressEvidenceAggressive(content: string): string {
-  try {
-    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
-    if (!Array.isArray(arr)) return content.slice(0, 200);
-    const summary = arr.map((c) => ({ objectId: c.objectId, paperId: c.paperId, score: c.score }));
-    return JSON.stringify(summary);
-  } catch {
-    return content.slice(0, 200);
-  }
+  const metaLines = content.split("\n").filter((line) => line.startsWith("paperId: "));
+  if (metaLines.length > 0) return metaLines.join("\n");
+  return content.slice(0, 200);
 }
 
 /** At aggressive level, candidate lists get even shorter */

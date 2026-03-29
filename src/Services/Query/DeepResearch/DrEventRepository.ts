@@ -1,15 +1,24 @@
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, and, desc } from "drizzle-orm";
+import { eq, gt, and, desc, max } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/SSE";
 import type { SseEventType } from "@/Types/Query";
 
-// ── Per-query seq counters (process-local) ─────────────────
+// ── Per-query seq counters (recovered from DB on cache miss) ─
 
 const seqCounters = new Map<string, number>();
 
 function nextSeq(queryId: string): number {
-  const current = seqCounters.get(queryId) ?? 0;
+  let current = seqCounters.get(queryId);
+  if (current == null) {
+    // Recover from DB on first access (handles process restart)
+    const row = db
+      .select({ maxSeq: max(drEvents.seq) })
+      .from(drEvents)
+      .where(eq(drEvents.queryId, queryId))
+      .get();
+    current = row?.maxSeq ?? 0;
+  }
   const next = current + 1;
   seqCounters.set(queryId, next);
   return next;

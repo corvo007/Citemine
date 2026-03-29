@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db, getLanceDb } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, journalQualityCache, paperReferences } from "@/DB/Schema";
 import { eq, and, inArray, asc, gte, lte, count } from "drizzle-orm";
@@ -32,7 +33,7 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
   let authors: string[] = [];
   if (work.authors != null) {
     try {
-      authors = JSON.parse(work.authors) as string[];
+      authors = z.array(z.string()).catch([]).parse(JSON.parse(work.authors));
     } catch {
       /* keep empty */
     }

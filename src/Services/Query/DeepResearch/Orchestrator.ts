@@ -77,6 +77,7 @@ export async function deepResearchExecute(
       summarizer,
       emitDrEvent,
       filters,
+      queryId,
     );
     emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -287,12 +288,13 @@ async function runCoordinator(
   summarizer: import("@/Types/Settings").LlmProvider,
   emitDrEvent: import("./DrEventRepository").DrEventEmitter,
   userFilters: QueryFilters | undefined,
+  queryId: string,
 ): Promise<ResearchTask[]> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
   const ctx: ToolContext = {
     libraryId,
-    queryId: "",
+    queryId,
     agentId: "coordinator",
     write,
     progress: createProgressReporter({ sseWriter: write, sseLevel: "paper" }),
@@ -432,8 +434,10 @@ async function askUserCheckpoint(
   });
   try {
     return await registry.waitForResponse(interactionId, signal, opts.timeoutMs);
-  } catch {
-    // Aborted or error → use default
+  } catch (err) {
+    // AbortError must propagate — user cancelled (教训 #23)
+    if (err instanceof Error && err.name === "AbortError") throw err;
+    // Other errors (timeout, etc.) → use default
     return opts.defaultResponse;
   }
 }
