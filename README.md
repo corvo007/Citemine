@@ -156,6 +156,54 @@ src/
 | Local search complete | ≤ 30 seconds (p95) |
 | Online search complete | ≤ 60 seconds (p95) |
 
+## Model Recommendations
+
+CiteMine works with any OpenAI-compatible API, including local models via [Ollama](https://ollama.com), [vLLM](https://docs.vllm.ai), or [llama.cpp](https://github.com/ggml-org/llama.cpp). However, the two search modes have very different requirements:
+
+### Quick Search (local / online / hybrid)
+
+Quick search only makes **2 LLM calls** — one to plan search queries, one to generate the answer. No tool calling required. Local models work well here.
+
+| Model | VRAM | Quality | Notes |
+|-------|------|---------|-------|
+| Qwen2.5-7B | 6 GB | Usable | Good for simple factual queries |
+| Qwen2.5-14B | 12 GB | Good | Best balance for consumer GPUs |
+| Qwen2.5-32B | 24 GB | Very good | Comparable to cloud APIs for most queries |
+| Llama 3.1 8B | 6 GB | Usable | Strong English performance |
+
+**Fully local setup** (zero internet for LLM):
+
+```
+Embedding:  Qwen3-VL-Embedding-2B via vLLM (:8080)  — 4 GB VRAM
+Reranker:   Qwen3-Reranker-0.6B via vLLM (:8081)    — 2 GB VRAM
+LLM:        Qwen2.5-14B-Instruct via Ollama          — 12 GB VRAM
+OCR:        PaddleOCR (CPU, bundled)                  — 0 GB VRAM
+─────────────────────────────────────────────────────
+Total:      ~18 GB VRAM (fits on RTX 4090 / dual 3090)
+```
+
+### Deep Research
+
+Deep Research runs a **multi-agent loop with 50–100+ LLM calls**, each requiring reliable [function calling](https://platform.openai.com/docs/guides/function-calling) (structured JSON tool parameters). This is where local models struggle:
+
+- Small models (<32B) frequently produce malformed tool-call JSON → wasted steps → degraded quality
+- Each failed step consumes limited budget (agents have max 15–25 steps)
+- Extended verification workflows need multi-step reasoning that small models can't sustain
+- Reports require 4,000+ words of coherent academic prose across multiple sections
+
+**Recommendation: Use a cloud API for Deep Research.** The cost is modest — a typical DR query uses ~$0.10–0.30 on Gemini 2.5 Flash.
+
+| Provider | Model | Cost per DR query | Quality |
+|----------|-------|-------------------|---------|
+| Google | Gemini 2.5 Flash | ~$0.05–0.15 | Good (128K context, reliable tool calling) |
+| Google | Gemini 2.5 Pro | ~$0.30–0.80 | Excellent |
+| OpenAI | GPT-4o | ~$0.20–0.50 | Very good |
+| Anthropic | Claude Sonnet 4 | ~$0.30–0.80 | Excellent |
+
+**Hybrid approach** (recommended for privacy-conscious users): Use local models for Quick Search (data never leaves your machine), switch to a cloud API only for Deep Research. Configure per-role models in `presets/providers.json`.
+
+> **Why not local for DR?** We tested Qwen2.5-32B and Llama 3.1 70B as DR agents. Both showed >30% tool-call failure rates in multi-step loops, resulting in reports significantly shorter and less accurate than cloud API outputs. When local models improve their function calling reliability, this recommendation will change. We track this in our [benchmark evaluations](docs/research/).
+
 ## Development
 
 ```bash

@@ -171,6 +171,44 @@ const write: SseWriter = (event, data) => {
       }
       break;
     }
+    case "dr_todo_update": {
+      const d = data as { agentId: string; action: string; itemId?: string };
+      const actionIcon = d.action === "plan" ? "📋" : d.action === "check" ? "✅" : "⏭️";
+      const item = d.itemId != null ? ` ${d.itemId}` : "";
+      console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${actionIcon} todo:${d.action}${item}`);
+      break;
+    }
+    case "dr_role_handoff": {
+      const d = data as { from: string; to: string; round?: number };
+      const round = d.round != null ? ` (round ${d.round})` : "";
+      console.log(`${DIM}[${t}]${RESET} ${BOLD}🔄 ${d.from} → ${d.to}${round}${RESET}`);
+      break;
+    }
+    case "dr_writing_outline": {
+      const d = data as { sections: Array<{ title: string }> };
+      console.log(`${DIM}[${t}]${RESET} ${GREEN}📝 Outline: ${d.sections.length} sections${RESET}`);
+      for (const s of d.sections) console.log(`  ${CYAN}→${RESET} ${s.title}`);
+      break;
+    }
+    case "dr_writing_facts": {
+      const d = data as { sections: Array<{ sectionId: string; factCount: number; deduplicatedFrom: number }> };
+      const total = d.sections.reduce((a, s) => a + s.factCount, 0);
+      const from = d.sections.reduce((a, s) => a + s.deduplicatedFrom, 0);
+      console.log(`${DIM}[${t}]${RESET} ${GREEN}🔬 Facts extracted: ${total} (from ${from} evidence chunks)${RESET}`);
+      break;
+    }
+    case "dr_writing_section": {
+      const d = data as { sectionId: string; title: string };
+      console.log(`${DIM}[${t}]${RESET} ${GREEN}✍️  Writing: ${d.title}${RESET}`);
+      break;
+    }
+    case "dr_evidence_audit": {
+      const d = data as { totalEvidence: number; citedEvidence: number; coverageRatio: number; totalPapers: number; citedPapers: number };
+      const pct = (d.coverageRatio * 100).toFixed(0);
+      const color = d.coverageRatio >= 0.8 ? GREEN : YELLOW;
+      console.log(`${DIM}[${t}]${RESET} ${color}📊 Evidence audit: ${d.citedPapers}/${d.totalPapers} papers cited (${pct}%), ${d.citedEvidence}/${d.totalEvidence} chunks used${RESET}`);
+      break;
+    }
     case "answer_delta": {
       // Stream answer text inline (no prefix for clean reading)
       const d = data as { text: string };
@@ -262,13 +300,47 @@ try {
   const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
   const citationMatches = answerText.match(/\[ctx-[^\]]+\]/g);
   const uniqueCitations = citationMatches != null ? new Set(citationMatches).size : 0;
-  const wordCount = answerText.split(/\s+/).filter((w) => w.length > 0).length;
+  // CJK-aware word count: each CJK character ≈ 1 word
+  const cjkChars = answerText.match(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g);
+  const cjkCount = cjkChars?.length ?? 0;
+  const nonCjk = answerText.replace(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g, " ");
+  const latinWords = nonCjk.split(/\s+/).filter((w) => w.length > 0).length;
+  const wordCount = cjkCount + latinWords;
 
   // Count papers in DR library
+  const drLibId = `dr-${queryId}`;
   const drLibRow = sqlite
     .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ?")
-    .get(`dr-${queryId}`) as { c: number } | undefined;
+    .get(drLibId) as { c: number } | undefined;
   const paperCount = drLibRow?.c ?? 0;
+
+  // Content source breakdown: full-text (with chunks) vs abstract-only
+  const fullTextRow = sqlite
+    .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ? AND embedding_status = 'ready'")
+    .get(drLibId) as { c: number } | undefined;
+  const fullTextCount = fullTextRow?.c ?? 0;
+  const abstractOnlyCount = paperCount - fullTextCount;
+
+  // Among full-text papers: PDF (multi-page) vs HTML (single-page or page=0)
+  type PageInfo = { workId: string; maxPage: number | null; chunkCount: number };
+  const pageInfoRows = sqlite
+    .prepare(`
+      SELECT eo.work_id as workId, MAX(eo.page_num) as maxPage, COUNT(*) as chunkCount
+      FROM evidence_objects eo
+      JOIN works w ON w.id = eo.work_id AND w.library_id = ?
+      GROUP BY eo.work_id
+    `)
+    .all(drLibId) as PageInfo[];
+  // Heuristic: PDF papers typically have multiple pages; HTML extraction usually has page=0 or 1
+  let pdfCount = 0;
+  let htmlCount = 0;
+  for (const row of pageInfoRows) {
+    if (row.maxPage != null && row.maxPage >= 2) {
+      pdfCount++;
+    } else {
+      htmlCount++;
+    }
+  }
 
   // Count sections (## headings)
   const sectionCount = (answerText.match(/^## /gm) ?? []).length;
@@ -285,6 +357,8 @@ try {
   }
 
   console.log(`  ${BOLD}Papers:${RESET}     ${paperCount} in DR library`);
+  console.log(`    ${DIM}Full-text: ${fullTextCount} (PDF: ${pdfCount}, HTML: ${htmlCount})${RESET}`);
+  console.log(`    ${DIM}Abstract-only: ${abstractOnlyCount}${RESET}`);
   console.log(`  ${BOLD}Answer:${RESET}     ${answerText.length} chars, ${wordCount} words`);
   console.log(`  ${BOLD}Sections:${RESET}   ${sectionCount}`);
   console.log(`  ${BOLD}Tables:${RESET}     ${tableCount}`);
@@ -294,19 +368,109 @@ try {
     console.log(`    ${DIM}${tool}: ${count}${RESET}`);
   }
 
+  // ── Event-based validation ───────────────────────────────
+
+  // Helper: count events by type
+  const eventsByType = new Map<string, number>();
+  for (const e of events) eventsByType.set(e.event, (eventsByType.get(e.event) ?? 0) + 1);
+
+  // Stage 3: Todo workflow validation
+  const todoUpdates = events.filter((e) => e.event === "dr_todo_update");
+  const todoPlans = todoUpdates.filter((e) => (e.data as { action: string }).action === "plan");
+  const todoChecks = todoUpdates.filter((e) => (e.data as { action: string }).action === "check");
+  const roleHandoffs = events.filter((e) => e.event === "dr_role_handoff");
+
+  // Which agents created a plan?
+  const agentsWithPlan = new Set(todoPlans.map((e) => (e.data as { agentId: string }).agentId));
+  const allAgentStarts = events.filter((e) => e.event === "dr_agent_start");
+  const allAgentIds = new Set(allAgentStarts.map((e) => (e.data as { agentId: string }).agentId));
+  // Coordinator doesn't emit dr_agent_start, check separately
+  if (todoPlans.some((e) => (e.data as { agentId: string }).agentId === "coordinator")) {
+    agentsWithPlan.add("coordinator");
+  }
+
+  // Stage 3: CoVe validation — check evaluator's search_library calls during evaluation phase
+  const evalToolCalls = events.filter(
+    (e) => e.event === "dr_agent_tool" && (e.data as { agentId: string }).agentId === "evaluator",
+  );
+  const evalSearchLibraryCalls = evalToolCalls.filter((e) => (e.data as { tool: string }).tool === "search_library");
+
+  // Stage 3: Citation traversal — check if any research agent called get_references
+  const researchGetRefs = events.filter(
+    (e) =>
+      e.event === "dr_agent_tool" &&
+      (e.data as { agentId: string }).agentId.startsWith("agent-r") &&
+      (e.data as { tool: string }).tool === "get_references",
+  );
+
+  // Stage 4: Writer pipeline events
+  const outlineEvents = events.filter((e) => e.event === "dr_writing_outline");
+  const factsEvents = events.filter((e) => e.event === "dr_writing_facts");
+  const sectionWriteEvents = events.filter((e) => e.event === "dr_writing_section");
+
+  // Stage 5: Evidence audit
+  const auditEvents = events.filter((e) => e.event === "dr_evidence_audit");
+  const auditData = auditEvents.length > 0 ? (auditEvents[0]!.data as { coverageRatio: number; citedPapers: number; totalPapers: number }) : null;
+
+  // Discussion quality: check for contradiction/conflict analysis keywords
+  const discussionMatch = answerText.match(/##\s*\d*\.?\s*(?:讨论|Discussion)[^]*?(?=##|$)/i);
+  const discussionText = discussionMatch != null ? discussionMatch[0] : "";
+  const contradictionKeywords = ["矛盾", "争议", "异质性", "不一致", "相反", "对比", "contradiction", "conflict", "heterogeneity", "inconsistent", "debate"];
+  const contradictionCount = contradictionKeywords.filter((kw) => discussionText.includes(kw)).length;
+
+  // References section
+  const hasReferences = /##\s*(?:References|参考文献)/i.test(answerText);
+
+  // Citation source diversity: count unique ctx-N IDs and check they reference different papers
+  const citedCtxIds = citationMatches != null ? [...new Set(citationMatches.map((m) => m.slice(1, -1)))] : [];
+
   // ── Assertions ───────────────────────────────────────────
   console.log(`\n  ${BOLD}Checks:${RESET}`);
-  const checks: Array<{ name: string; pass: boolean; detail: string }> = [
-    { name: "Papers ≥ 5", pass: paperCount >= 5, detail: `${paperCount}` },
-    { name: "Answer ≥ 1000 chars", pass: answerText.length >= 1000, detail: `${answerText.length}` },
-    { name: "Words ≥ 3000", pass: wordCount >= 3000, detail: `${wordCount}` },
-    { name: "Sections ≥ 4", pass: sectionCount >= 4, detail: `${sectionCount}` },
-    { name: "Citations ≥ 10", pass: uniqueCitations >= 10, detail: `${uniqueCitations}` },
-    { name: "Tool calls ≥ 3", pass: toolCalls.length >= 3, detail: `${toolCalls.length}` },
+  const checks: Array<{ name: string; pass: boolean; detail: string; category: string }> = [
+    // Basic quality
+    { category: "Basic", name: "Papers ≥ 5", pass: paperCount >= 5, detail: `${paperCount}` },
+    { category: "Basic", name: "Answer ≥ 1000 chars", pass: answerText.length >= 1000, detail: `${answerText.length}` },
+    { category: "Basic", name: "Words ≥ 3000", pass: wordCount >= 3000, detail: `${wordCount}` },
+    { category: "Basic", name: "Sections ≥ 4", pass: sectionCount >= 4, detail: `${sectionCount}` },
+    { category: "Basic", name: "Tables ≥ 1", pass: tableCount >= 1, detail: `${tableCount}` },
+    { category: "Basic", name: "Citations ≥ 10", pass: uniqueCitations >= 10, detail: `${uniqueCitations}` },
+
+    // Stage 3: Todo workflow
+    { category: "Todo", name: "todo_update events exist", pass: todoUpdates.length > 0, detail: `${todoUpdates.length}` },
+    { category: "Todo", name: "role_handoff events exist", pass: roleHandoffs.length > 0, detail: `${roleHandoffs.length}` },
+    { category: "Todo", name: "Coordinator created plan", pass: agentsWithPlan.has("coordinator"), detail: agentsWithPlan.has("coordinator") ? "yes" : "no" },
+    { category: "Todo", name: "Evaluator created plan", pass: agentsWithPlan.has("evaluator"), detail: agentsWithPlan.has("evaluator") ? "yes" : "no" },
+    { category: "Todo", name: "All research agents have plan", pass: [...allAgentIds].filter((id) => id.startsWith("agent-r1-")).every((id) => agentsWithPlan.has(id)), detail: `${[...allAgentIds].filter((id) => id.startsWith("agent-r1-") && agentsWithPlan.has(id)).length}/${[...allAgentIds].filter((id) => id.startsWith("agent-r1-")).length}` },
+    { category: "Todo", name: "Todo checks ≥ plans", pass: todoChecks.length >= todoPlans.length, detail: `${todoChecks.length} checks / ${todoPlans.length} plans` },
+
+    // Stage 3: Extended CoVe
+    { category: "CoVe", name: "Evaluator used search_library", pass: evalSearchLibraryCalls.length >= 2, detail: `${evalSearchLibraryCalls.length} calls` },
+
+    // Stage 3: Citation traversal (soft — depends on agent behavior)
+    { category: "Discovery", name: "get_references called ≥ 1", pass: researchGetRefs.length >= 1, detail: `${researchGetRefs.length} calls` },
+
+    // Stage 4: Writer pipeline
+    { category: "Writer", name: "Outline event emitted", pass: outlineEvents.length > 0, detail: outlineEvents.length > 0 ? `${(outlineEvents[0]!.data as { sections: unknown[] }).sections.length} sections` : "missing" },
+    { category: "Writer", name: "Facts event emitted", pass: factsEvents.length > 0, detail: factsEvents.length > 0 ? "yes" : "missing" },
+    { category: "Writer", name: "Section events emitted", pass: sectionWriteEvents.length >= 4, detail: `${sectionWriteEvents.length} sections` },
+    { category: "Writer", name: "Facts extracted > 0", pass: factsEvents.length > 0 && (factsEvents[0]!.data as { sections: Array<{ factCount: number }> }).sections.reduce((a: number, s: { factCount: number }) => a + s.factCount, 0) > 0, detail: factsEvents.length > 0 ? `${(factsEvents[0]!.data as { sections: Array<{ factCount: number }> }).sections.reduce((a: number, s: { factCount: number }) => a + s.factCount, 0)} facts` : "0" },
+
+    // Stage 5: Evidence audit
+    { category: "Audit", name: "Evidence audit emitted", pass: auditEvents.length > 0, detail: auditEvents.length > 0 ? `coverage=${(auditData!.coverageRatio * 100).toFixed(0)}%` : "missing" },
+    { category: "Audit", name: "Coverage ratio ≥ 0.5", pass: auditData != null && auditData.coverageRatio >= 0.5, detail: auditData != null ? `${auditData.citedPapers}/${auditData.totalPapers}` : "n/a" },
+
+    // Report quality
+    { category: "Quality", name: "Has References section", pass: hasReferences, detail: hasReferences ? "yes" : "missing" },
+    { category: "Quality", name: "Discussion has contradiction analysis", pass: contradictionCount >= 2, detail: `${contradictionCount} keywords found` },
   ];
 
   let allPass = true;
+  let currentCategory = "";
   for (const c of checks) {
+    if (c.category !== currentCategory) {
+      currentCategory = c.category;
+      console.log(`    ${DIM}── ${currentCategory} ──${RESET}`);
+    }
     const icon = c.pass ? `${GREEN}✓${RESET}` : `${RED}✗${RESET}`;
     console.log(`    ${icon} ${c.name} (actual: ${c.detail})`);
     if (!c.pass) allPass = false;
@@ -315,7 +479,8 @@ try {
   if (allPass) {
     console.log(`\n  ${GREEN}${BOLD}ALL CHECKS PASSED${RESET}`);
   } else {
-    console.log(`\n  ${RED}${BOLD}SOME CHECKS FAILED${RESET}`);
+    const passCount = checks.filter((c) => c.pass).length;
+    console.log(`\n  ${RED}${BOLD}${passCount}/${checks.length} CHECKS PASSED${RESET}`);
   }
 
   // ── Save outputs (with timestamp to avoid overwriting) ──
