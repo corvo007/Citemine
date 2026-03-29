@@ -105,13 +105,22 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
   }
 
   for (const section of extracted.sections) {
-    regions.push({
-      type: "text",
-      pageNum: pageNum++,
-      content: section.text,
-      caption: section.heading,
-      imagePath: null,
-    });
+    // Split long sections into paragraph-level regions to avoid character-level hard cuts.
+    // Each paragraph inherits the section heading as caption for contextual chunk headers.
+    const paragraphs = section.text.split(/\n\n+/).filter((p) => p.trim().length > 0);
+    if (paragraphs.length <= 1 || section.text.length <= 4000) {
+      regions.push({
+        type: "text",
+        pageNum: pageNum++,
+        content: section.text,
+        caption: section.heading,
+        imagePath: null,
+      });
+    } else {
+      for (const para of paragraphs) {
+        regions.push({ type: "text", pageNum: pageNum++, content: para, caption: section.heading, imagePath: null });
+      }
+    }
   }
 
   for (const figure of extracted.figures) {

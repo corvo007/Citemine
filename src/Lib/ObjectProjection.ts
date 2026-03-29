@@ -1,12 +1,12 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
-export function projectRegions(regions: ContentRegion[]): ProjectedObject[] {
-  return regions.map(projectSingleRegion);
+export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
+  return regions.map((r) => projectSingleRegion(r, title));
 }
 
-function projectSingleRegion(region: ContentRegion): ProjectedObject {
-  const views = generateViews(region);
+function projectSingleRegion(region: ContentRegion, title?: string): ProjectedObject {
+  const views = generateViews(region, title);
   return {
     objectType: region.type,
     pageNum: region.pageNum,
@@ -20,15 +20,19 @@ function projectSingleRegion(region: ContentRegion): ProjectedObject {
   };
 }
 
-function generateViews(region: ContentRegion): ProjectedObject["views"] {
+function generateViews(region: ContentRegion, title?: string): ProjectedObject["views"] {
   const views: ProjectedObject["views"] = [];
 
-  // Text content → lexical_text (for FTS5)
+  // Text content → lexical_text (for FTS5 + embedding)
   if (region.content.length > 0) {
     // For tables: strip HTML tags so FTS5 doesn't index <td>/<tr> as terms
     const ftsContent = region.type === "table" ? stripHtmlTags(region.content) : region.content;
     if (ftsContent.length > 0) {
-      views.push({ viewType: "lexical_text", content: ftsContent, metadata: null });
+      // Contextual Chunk Header: prepend paper title + section heading for embedding context.
+      // This helps the embedding model understand WHAT document and WHERE in it this chunk belongs,
+      // improving retrieval by +27.9% (KITE benchmark). See docs/research/2026-03-29-chunking-strategy-survey.md
+      const prefix = buildContextPrefix(title, region.caption);
+      views.push({ viewType: "lexical_text", content: prefix + ftsContent, metadata: null });
     }
   }
 
@@ -65,6 +69,15 @@ function generateViews(region: ContentRegion): ProjectedObject["views"] {
   }
 
   return views;
+}
+
+/** Build contextual prefix from paper title and section heading. Empty string if neither available. */
+function buildContextPrefix(title: string | undefined, caption: string | null): string {
+  const parts: string[] = [];
+  if (title != null && title.length > 0) parts.push(title);
+  if (caption != null && caption.length > 0) parts.push(caption);
+  if (parts.length === 0) return "";
+  return parts.join(" > ") + ": ";
 }
 
 function generateTableViews(region: ContentRegion): ProjectedObject["views"] {

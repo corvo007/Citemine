@@ -53,6 +53,8 @@
 | [Agent Context Management](./2026-03-25-agent-context-management.md) | 业界方案对比（Anthropic/OpenAI/Vercel/LangChain/Factory），分层压缩方案：tool-aware 压缩 → sliding window → Gemini cache → LLM 摘要 | 2026-03-25 |
 | [DR Agent 行为优化](./2026-03-25-dr-agent-behavior-optimization.md) | Agent 行为模式分析 + Anthropic/LangChain/Step-DR 搜索策略调研，P0-P5 改进方案（prompt 重写、search 上限、重复检测） | 2026-03-25 |
 | [Agent Todo/Planning 系统调研](./2026-03-27-agent-todo-planning-systems.md) | 8 个产品（Claude Code/OpenHands/LangChain/Cursor/Windsurf/Magentic-One/SWE-Agent/Aider）+ 6 篇论文的 todo/plan 机制对比，含 DR P3 设计修订建议 | 2026-03-27 |
+| [RAG 文本分割策略调研](./2026-03-29-chunking-strategy-survey.md) | Vectara NAACL 证明 semantic chunking ROI 不值得；最高 ROI 方案：Contextual Chunk Headers（+27.9%）+ 句子边界对齐 + HTML 段落级分割 | 2026-03-29 |
+| [学术 Agent 系统与 Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | PaperQA/PaperQA2/Patience/Aviary 技术路线对比 + LitQA2/LAB-Bench/PubMedQA benchmark 评测计划 | 2026-03-29 |
 
 ## 产品战略
 

@@ -213,16 +213,84 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
   }
 }
 
+/**
+ * Split text into chunks respecting sentence boundaries.
+ * Uses Intl.Segmenter (V8 native, zero deps, Chinese+English) with two post-processing layers:
+ *   1. Abbreviation merge — known academic abbreviations (Dr., Fig., U.S., etc.) don't break sentences
+ *   2. Short fragment merge — fragments < 40 chars join neighbors (catches unknown abbreviations)
+ * Falls back to character-level split for single sentences exceeding maxChars.
+ */
 function chunkText(text: string, maxChars: number): string[] {
   if (text.length <= maxChars) return [text];
-  const OVERLAP = 200;
+
+  const sentences = splitSentences(text);
+
+  // Greedy merge sentences into chunks up to maxChars
   const chunks: string[] = [];
-  let pos = 0;
-  while (pos < text.length) {
-    const end = Math.min(pos + maxChars, text.length);
-    chunks.push(text.slice(pos, end));
-    if (end >= text.length) break;
-    pos = end - OVERLAP;
+  let current = "";
+  for (const sentence of sentences) {
+    // Single sentence exceeds limit — fallback to character split
+    if (sentence.length > maxChars) {
+      if (current.length > 0) {
+        chunks.push(current);
+        current = "";
+      }
+      for (let pos = 0; pos < sentence.length; ) {
+        chunks.push(sentence.slice(pos, pos + maxChars));
+        pos += maxChars;
+      }
+      continue;
+    }
+    if (current.length + sentence.length > maxChars && current.length > 0) {
+      chunks.push(current);
+      current = sentence;
+    } else {
+      current += sentence;
+    }
   }
+  if (current.length > 0) chunks.push(current);
+
   return chunks;
+}
+
+// ── Sentence splitting with academic abbreviation handling ──
+
+const ABBREV_RE =
+  /^(?:Dr|Prof|Mr|Mrs|Ms|Jr|Sr|St|Fig|Figs|Tab|Eq|Ref|Refs|Sec|Vol|No|vs|etc|cf|Dept|Univ|Gen|Gov|Rev|Approx)\.$/;
+const ACRONYM_RE = /^[A-Z]\.(?:[A-Z]\.)*$/; // U.S., U.K., A.M.
+const MIN_SENTENCE_LEN = 40;
+
+function splitSentences(text: string): string[] {
+  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+  const raw = [...segmenter.segment(text)].map((s) => s.segment);
+
+  // Phase 1: merge known abbreviation false positives
+  const abbrevMerged: string[] = [];
+  let buf = "";
+  for (const s of raw) {
+    buf += s;
+    const trimmed = buf.trimEnd();
+    const lastWord = trimmed.split(/\s+/).pop() ?? "";
+    if (ABBREV_RE.test(lastWord) || ACRONYM_RE.test(lastWord)) continue; // keep buffering
+    abbrevMerged.push(buf);
+    buf = "";
+  }
+  if (buf.length > 0) {
+    if (abbrevMerged.length > 0) abbrevMerged[abbrevMerged.length - 1] += buf;
+    else abbrevMerged.push(buf);
+  }
+
+  // Phase 2: merge short fragments (< MIN_SENTENCE_LEN chars) into adjacent sentence
+  const result: string[] = [];
+  for (const s of abbrevMerged) {
+    if (
+      result.length > 0 &&
+      (s.trim().length < MIN_SENTENCE_LEN || result[result.length - 1]!.trim().length < MIN_SENTENCE_LEN)
+    ) {
+      result[result.length - 1] += s;
+    } else {
+      result.push(s);
+    }
+  }
+  return result;
 }

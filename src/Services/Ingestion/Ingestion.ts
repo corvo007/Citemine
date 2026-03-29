@@ -103,9 +103,9 @@ export async function ingestPaperCore(
     }
     timings["ocr"] = Date.now() - t;
 
-    // 3. Object projection
+    // 3. Object projection (with title for contextual chunk headers)
     t = Date.now();
-    const projected = projectRegions(regions);
+    const projected = projectRegions(regions, metadata?.title);
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
@@ -209,9 +209,9 @@ export async function ingestFromFullText(
     const regions = convertToContentRegions(content);
     timings["convert"] = Date.now() - t;
 
-    // 3. Object projection
+    // 3. Object projection (with title for contextual chunk headers)
     t = Date.now();
-    const projected = projectRegions(regions);
+    const projected = projectRegions(regions, metadata?.title ?? content.title);
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
