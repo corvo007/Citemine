@@ -1,7 +1,7 @@
 # Stage 3: Todo 工具 + 全角色改造
 
 > Master plan: `docs/plans/2026-03-28-dr-quality-master-plan.md`
-> 状态：待实施
+> 状态：**已完成**（2026-03-29 实施，tsc + lint 通过）
 
 ## 目标
 
@@ -134,7 +134,7 @@ export const researcherTodoOutputSchema = z.object({
   gaps: z.array(z.string()),
 });
 
-// Evaluator: 覆盖评估
+// Evaluator: 覆盖评估 + Extended CoVe 交叉验证
 export const evaluatorTodoOutputSchema = z.object({
   covered: z.boolean(),
   paperCount: z.number(),
@@ -143,6 +143,18 @@ export const evaluatorTodoOutputSchema = z.object({
   conflicts: z.array(z.object({
     claim: z.string(),
     papers: z.array(z.string()),
+  })).optional(),
+  // Extended CoVe Phase 2 (借鉴 Patience arXiv 2504.08752):
+  // Evaluator 用 search_library 在库内交叉验证关键 claim
+  verifiedClaims: z.array(z.object({
+    claim: z.string(),
+    corroboratingPaperIds: z.array(z.string()),
+  })).optional(),
+  // 库内无法验证 → 传给 Orchestrator 作为下一轮研究任务
+  unverifiedClaims: z.array(z.object({
+    claim: z.string(),
+    verificationQuery: z.string(),
+    reason: z.string(),
   })).optional(),
 });
 
@@ -362,15 +374,111 @@ if (tier !== "HIGH" && ctx.todoState != null) {
 4. 自动终止（不需要 terminal tool）
 5. Orchestrator 从 `todoState.completedOutputs()` 提取 `ResearchStatus`
 
-**Evaluator 改造**：
+**Evaluator 改造（含 Extended Chain-of-Verification 增强）**：
 
-当前：Evaluator 调用 `report_evaluation`（terminal tool），Orchestrator 解析参数。
+> 借鉴来源：Recursion "Patience is All You Need"（arXiv 2504.08752）的 Extended CoVe 策略。
+> 效果参考：Nature 综述文章引用召回率从 2-22% 提升到 6-56%。
 
-改为：
+当前：Evaluator 调用 `report_evaluation`（terminal tool），只报告"哪个子问题覆盖不足"，Orchestrator 拿 gap 描述做 re-decompose。
+
+改为（Extended CoVe 流程 — 覆盖检查与交叉验证合并在同一个 todo item 内）：
 1. 移除 `report_evaluation` 从 EVALUATOR_TOOLS
-2. Evaluator 为每个子问题的覆盖检查创建 todo items
-3. 每完成一个检查 → `manage_todo(check)` 携带 `evaluatorTodoOutputSchema`
-4. Orchestrator 从 `todoState.completedOutputs()` 构建 `EvaluationResult`
+2. `get_corpus_overview` ×1 → 了解库全貌
+3. Evaluator 为**每个子问题创建一个 todo item**，每个 item 内顺序完成两步：
+
+```
+对每个子问题的 todo item:
+  Step A: 覆盖检查
+    search_library 查该子问题的证据 → 数论文数、查质量
+    get_paper_details 抽查关键论文（可 batch 并行）
+    → 判断 covered: true/false
+
+  Step B: 根据覆盖结果决定后续动作
+    ├─ 覆盖不足（covered: false）:
+    │     直接报 gap + missingAspects，跳过验证
+    │     manage_todo(check) → { covered: false, missingAspects, ... }
+    │
+    └─ 覆盖充分（covered: true）:
+          从证据中提取 3-5 个关键 claim
+          对每个 claim，用 search_library 搜索独立佐证（batch_execute 并行）
+          ├─ 找到不同论文佐证 → verifiedClaims
+          └─ 无独立佐证 → unverifiedClaims + verificationQuery
+          manage_todo(check) → { covered: true, verifiedClaims, unverifiedClaims, ... }
+```
+
+4. 全部 todo items 完成后自动终止
+5. Orchestrator 从 `todoState.completedOutputs()` 构建 `EvaluationResult`
+
+**关键：覆盖检查和交叉验证是同一个 Agent 在同一个 todo item 里顺序完成的，不存在"谁先判断"的问题。** 覆盖不足的子问题不浪费预算做验证，覆盖充分的才做交叉验证。
+
+**工具调用预算（修订）**：12-18 次
+
+```
+get_corpus_overview ×1
+每个子问题（3-5 个子问题）:
+  search_library ×1（覆盖检查）
+  get_paper_details ×1（质量抽查，可 batch）
+  如果 covered=true:
+    search_library ×3-5（每个 claim 验证检索，batch_execute 并行）→ 实际 1 个 batch 调用
+  manage_todo(check) ×1
+remove_paper ×0-2（清理低质量论文）
+```
+
+用 `batch_execute` 压缩后实际调用次数：
+- 覆盖检查：1 个 batch（3-5 个 search_library 并行）+ 1 个 batch（get_paper_details 并行）= 2 次
+- 交叉验证：每个 adequate 子问题 1 个 batch = 2-3 次
+- 其他：get_corpus_overview ×1 + remove_paper ×0-2 + manage_todo ×3-5
+- 总计：~12-15 次（有效利用 batch_execute）
+
+**evaluatorTodoOutputSchema 增强**：
+
+```typescript
+export const evaluatorTodoOutputSchema = z.object({
+  covered: z.boolean(),
+  paperCount: z.number(),
+  keyPaperIds: z.array(z.string()),
+  missingAspects: z.array(z.string()),
+  conflicts: z.array(z.object({
+    claim: z.string(),
+    papers: z.array(z.string()),
+  })).optional(),
+  // Extended CoVe Phase 2: 交叉验证结果
+  verifiedClaims: z.array(z.object({
+    claim: z.string(),              // 关键发现
+    corroboratingPaperIds: z.array(z.string()), // 库内找到的佐证论文
+  })).optional(),
+  // 库内无法验证的 claim → 传给 Orchestrator 作为下一轮研究任务
+  unverifiedClaims: z.array(z.object({
+    claim: z.string(),              // 缺乏独立佐证的发现
+    verificationQuery: z.string(),  // 验证检索词（给 Research Agent 用）
+    reason: z.string(),             // 为什么库内验证不了（如"仅单一来源"、"仅会议论文"）
+  })).optional(),
+});
+```
+
+**Orchestrator re-decompose 增强**：消费 `unverifiedClaims`（而非所有 verification questions），只对库内验证失败的 claim 创建新研究任务。
+
+```typescript
+// redecompose 增强逻辑：只追加库内验证不了的 claim
+const unverifiedTasks = evaluation.unverifiedClaims
+  .map(uc => researchTaskSchema.parse({
+    subQuestion: `Verify: ${uc.claim}`,
+    searchQueries: [uc.verificationQuery],
+  }));
+const gapTasks = await redecompose(question, allStatuses, evaluation, config);
+tasks.push(...gapTasks, ...unverifiedTasks);
+```
+
+**sufficiency 判定增强**：除了覆盖数量，还考虑验证深度。
+
+```typescript
+// 新增 sufficiency 维度：关键 claim 的验证率
+const totalClaims = (evaluation.verifiedClaims?.length ?? 0) + (evaluation.unverifiedClaims?.length ?? 0);
+const verifiedRatio = totalClaims > 0
+  ? (evaluation.verifiedClaims?.length ?? 0) / totalClaims
+  : 1; // 无 claim 提取时不惩罚
+// verifiedRatio < 0.5 时即使覆盖足够也应标记 sufficient: false
+```
 
 **Writer 改造**：
 
@@ -411,7 +519,74 @@ Your check output must follow this schema:
 
 每个角色有不同的 `{outputSchemaExample}`。
 
-**预估**：~40 行
+**Researcher prompt 新增引用遍历自动触发引导**：
+
+> 借鉴来源：PaperQA2（arXiv 2409.13740）的 Citation Traversal — 高分证据（RCS ≥8）自动触发引用网络爬取。
+> 效果参考：DOI 归因召回率显著提升（p=0.022）。
+
+在 Research Protocol 中新增引导规则：
+
+```
+## Citation Traversal Trigger
+
+When `search_library` returns evidence that strongly matches your sub-question
+(the paper directly answers part of your question), call `get_references` on
+that paper's paperId to discover related work through citation networks.
+
+Specifically:
+- If a paper's abstract or evidence chunks directly address your sub-question's
+  core concept → call `get_references` with direction "references" (backward)
+- If a paper is a recent study and you want to find follow-up work →
+  call `get_references` with direction "citations" (forward)
+- Then `ingest_papers` for the most relevant candidates from the citation list
+
+This is your most powerful discovery tool for finding papers that keyword search
+would miss. Budget: at most 1-2 `get_references` calls per sub-question.
+```
+
+这不需要代码改动，纯 prompt 增强。当前 Researcher prompt 已有 `get_references` 在 workflow step 4 中（"If gaps remain..."），但描述过于保守。改为更积极的触发条件——从"最后手段"变为"发现高质量核心论文时的标准操作"。
+
+**Evaluator prompt 新增交叉验证引导**：
+
+```
+## Workflow per Sub-Question (coverage + cross-verification in one pass)
+
+For EACH sub-question, do this inside a single todo item:
+
+### Step A: Coverage Check
+1. `search_library` with the sub-question → count papers, note quality
+2. `get_paper_details` on key papers → check journal quartile, citation count
+3. Determine coverage: ≥3 papers from ≥2 research groups = "adequate"
+
+### Step B: Based on Coverage Result
+
+**If coverage is INSUFFICIENT (< 3 papers or single research group):**
+→ Report as gap with missingAspects. Skip verification — not enough evidence to verify.
+→ `manage_todo(check)` with `covered: false`
+
+**If coverage is ADEQUATE (≥ 3 papers from ≥ 2 groups):**
+→ Extract 3-5 key factual claims from the evidence
+→ For EACH claim, `search_library` with rephrased verification keywords
+  - Use DIFFERENT terms than the original to find INDEPENDENT sources
+  - Example: claim "Semaglutide reduced MACE by 26%" → search "GLP-1 agonist
+    cardiovascular event reduction meta-analysis"
+→ Classify each claim:
+  - **Verified**: corroborating evidence from a DIFFERENT paper/research group
+    → record in `verifiedClaims`
+  - **Unverified**: only one source, no independent corroboration
+    → record in `unverifiedClaims` with a verification query for next round
+→ Use `batch_execute` to parallelize verification searches
+→ `manage_todo(check)` with `covered: true, verifiedClaims, unverifiedClaims`
+
+### Sufficiency
+
+Mark `sufficient: false` if:
+- ANY sub-question has insufficient coverage (existing rule), OR
+- More than half of key claims across all sub-questions are unverified
+  (evidence breadth ≠ evidence depth)
+```
+
+**预估**：~50 行（prompt 追加 + Evaluator prompt 追加）
 
 ### Step 3.10: ContextCompression 适配
 
@@ -434,6 +609,10 @@ Todo 工具结果很短（一行状态摘要），不需要压缩。
 4. 检查交接数据是类型安全的（Orchestrator 不再做 JSON 文本解析）
 5. 检查卡住检测：人为构造一个会卡住的场景（如搜索不到结果的子问题）
 6. 对比 Stage 1 baseline——报告质量不应退化
+7. **CoVe 验证**：检查 Evaluator 的 todo output 包含 `verifiedClaims` 和 `unverifiedClaims`
+8. **CoVe 验证**：确认 Evaluator 在 Phase 2 调了 `search_library`（通过 dr_events 中的 tool call 事件确认）
+9. **CoVe 验证**：确认 Orchestrator 将 `unverifiedClaims` 转为 ResearchTask（通过 re-decompose 输出确认）
+10. **引用遍历**：确认 Research Agent 在发现核心论文时调了 `get_references`（至少 1 次/agent）
 
 ## 回滚策略
 

@@ -1,10 +1,11 @@
 # DR 报告质量优化：Master Plan
 
-> 2026-03-28。基于三份调研文档的综合实施计划。
+> 2026-03-28（2026-03-29 更新：融入 PaperQA2/Patience 论文的技术借鉴）。基于四份调研文档的综合实施计划。
 >
 > - 质量优化方案：`docs/plans/2026-03-26-dr-quality-optimization.md`（P0-P4 定义）
 > - 报告生成调研：`docs/research/2026-03-26-dr-report-generation-research.md`（7 项技术）
 > - Todo/Planning 调研：`docs/research/2026-03-27-agent-todo-planning-systems.md`（8 产品 + 6 论文 + 架构决策）
+> - 学术 Agent/Benchmark 调研：`docs/research/2026-03-29-academic-agent-benchmark-survey.md`（PaperQA2/Patience/Aviary + LitQA2/LAB-Bench）
 
 ## 当前瓶颈
 
@@ -34,11 +35,11 @@ Stage 5 (增强 + 收尾) ──→ 打磨
 |-------|------|---------|---------|-----------|
 | 1 | [Stage 1: Prompt 优化](./2026-03-28-dr-quality-stage-1-prompts.md) | Writer/Evaluator/Coordinator prompt + 语义引用锚 | `Prompts.ts`, `Tools.ts` | ~85 行 |
 | 2 | [Stage 2: 事件持久化](./2026-03-28-dr-quality-stage-2-events.md) | `dr_events` 表 + `emitDrEvent` 封装 + 拉取 API | Schema, 新 Repository, Routes | ~100 行 |
-| 3 | [Stage 3: Todo 工具](./2026-03-28-dr-quality-stage-3-todo.md) | `manage_todo` 工具 + TodoState + 全角色改造 + 卡住检测 + 预算感知 | 新 TodoState, Tools, AgentLoop, Orchestrator, 各角色, Prompts | ~400 行 |
-| 4 | [Stage 4: Writer 重构](./2026-03-28-dr-quality-stage-4-writer.md) | 大纲 + 证据预分配 + 逐段串行 + Abstract 最后写 | `Writer.ts`, `Types/Query.ts` | ~170 行 |
+| 3 | [Stage 3: Todo 工具](./2026-03-28-dr-quality-stage-3-todo.md) | `manage_todo` 工具 + TodoState + 全角色改造 + 卡住检测 + 预算感知 + **Evaluator Extended CoVe** + **Researcher 引用遍历自动触发** | 新 TodoState, Tools, AgentLoop, Orchestrator, 各角色, Prompts | ~450 行 |
+| 4 | [Stage 4: Writer 重构](./2026-03-28-dr-quality-stage-4-writer.md) | 大纲 + **事实提取+跨源去重** + 证据预分配 + 逐段串行 + Abstract 最后写 | `Writer.ts`, `Types/Query.ts` | ~220 行 |
 | 5 | [Stage 5: 增强收尾](./2026-03-28-dr-quality-stage-5-enhancements.md) | 模型分角色 + 证据审计 + 卡住检测增强 | preset JSON, Writer, AgentLoop, Tools | ~70 行 |
 
-**总预估改动量**：~825 行新增/修改
+**总预估改动量**：~925 行新增/修改
 
 ## 依赖关系
 
@@ -68,3 +69,6 @@ Stage 5 (增强 + 收尾) ──→ 打磨
 7. **Coordinator 也全部改造为 todo-based**
 8. **Writer 审校 pass 先缓**，看 Stage 4 效果再决定
 9. **迭代简化原则**：每个 Stage 完成后 E2E 验证，再进下一阶段
+10. **Evaluator Extended CoVe**（2026-03-29 新增，借鉴 Patience）：Evaluator 对已覆盖的子问题提取关键 claim → **用 `search_library` 在库内交叉验证** → 有独立佐证的标记 verified，无佐证的作为 unverifiedClaims 传给 Orchestrator → 下一轮 Research Agent 去找新论文验证
+11. **Writer 事实提取+跨源去重**（2026-03-29 新增，借鉴 Patience + PaperQA2 RCS）：写作前从 evidence 提取结构化事实 → 跨来源去重 → section prompt 注入精炼事实而非冗长原文，token 降 60-80%
+12. **Researcher 引用遍历从"最后手段"变为"标准操作"**（2026-03-29 新增，借鉴 PaperQA2 Citation Traversal）：发现高质量核心论文时自动调 `get_references`，纯 prompt 改动

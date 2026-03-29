@@ -131,12 +131,12 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **DR 报告质量优化** | `docs/plans/2026-03-28-dr-quality-master-plan.md` | **5 阶段实施计划已写，Stage 1 待开始** |
+| **DR 报告质量优化** | `docs/plans/2026-03-28-dr-quality-master-plan.md` | **全部 5 阶段完成**，待 E2E 验证 |
 | ├ Stage 1: Prompt 优化 | `docs/plans/2026-03-28-dr-quality-stage-1-prompts.md` | **已完成** + E2E 验证通过（7457 词 / 12 sections / 3 tables） |
 | ├ Stage 2: 事件持久化 | `docs/plans/2026-03-28-dr-quality-stage-2-events.md` | **已完成**（dr_events 表 + emitDrEvent + 用户 checkpoint + 事件拉取 API） |
-| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | **下一步**（TodoState + manage_todo + 全角色改造） |
-| ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | 待实施（依赖 Stage 3） |
-| └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | 待实施（依赖 Stage 4） |
+| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | **已完成**（TodoState + manage_todo + 全角色改造 + Extended CoVe） |
+| ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | **已完成**（大纲 + 事实提取去重 + 逐段串行 + Abstract 最后写 + 多语言适配） |
+| └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | **已完成**（证据审计 + ABAB/独白检测） |
 | DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | Phase 1 tool-aware 结构化压缩已实施（`Lib/ContextCompression.ts`），Phase 2-4 待实施 |
 | Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR 质量优化完成） |
@@ -147,6 +147,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | 计划 | 文档 | 原因 |
 |------|------|------|
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
+| Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 调研完成，待 DR 质量优化后实施评测 |
 | Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后 |
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），等 DR 核心打磨完后实施 |

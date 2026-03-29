@@ -1,7 +1,7 @@
 # Stage 5: 增强 + 收尾
 
 > Master plan: `docs/plans/2026-03-28-dr-quality-master-plan.md`
-> 状态：待实施
+> 状态：**已完成**（2026-03-29 实施：证据审计 + ABAB 震荡检测 + 独白检测；Step 5.1 模型分角色为配置项待调优；Step 5.4 已在 Stage 3 完成）
 
 ## 目标
 
