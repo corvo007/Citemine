@@ -57,13 +57,13 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 ## 当前进展
 
-**阶段：Phase 8 Deep Research 框架完成，待端到端测试**
+**阶段：核心引擎完成（快搜 + DR），待前端开发**
 
-下一步：Phase 8 端到端测试 → Prompt 迭代优化 → DR 工具粒度细分（见计划状态追踪）
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。下一步：DR E2E 验证 → 按角色分模型省成本 → 前端开发。
 
 ## 产品哲学
 
-**无幻觉引用是产品的生命线。** CiteMine 生成的每一条事实声明都必须可溯源到原文段落。LLM 的领域知识不被信任——报告中的所有内容必须来自检索到的论文证据。如果证据不足，宁可拒答（"证据不足，建议扩大检索"），也不用 LLM 自身知识填充。这一原则在代码层面强制执行（无证据 → 不调用 LLM → 固定占位符），不依赖 prompt 约束。
+**事实声明必须可溯源，领域知识允许不引用。** CiteMine 生成的每一条**事实声明**（数据、统计、研究结论）都必须可溯源到原文段落。但**领域常识**（定义、机制、公认事实）和**分析性综合**（比较、推断）不要求引用——这是学术写作的正常实践。如果证据不足以支撑某个话题，缩短该段并标注"证据有限"，不展开推测。拒答仅在全局证据极度不足时触发（< 5 条 evidence 或 < 2 篇论文）。
 
 **论文是存储介质，不是阅读对象。** 单篇论文的理解（翻译、问答、摘要）已被通用 LLM（1M 上下文）彻底商品化，不需要专门产品。CiteMine 解决的是 LLM 单独做不到的三件事：
 1. **发现未知文献**——跨库检索、全文获取、质量筛选、相关性排序
@@ -390,9 +390,9 @@ Zotero Export 在 `for` 循环内交替执行 `executeBBT()`（HTTP 请求）和
 DR 的 `search_online` 手动调 `searchOnly()` + 缓存，和主 pipeline 的 `searchAndRank()` 做同样的事。DR 的 `search_library` 手动拼 `ftsSearch` + `annSearch` + `rrfFuse`，和 `localRetrieval()` 做同样的事。两套并行实现一模一样的逻辑。
 **规则：新功能需要已有能力时，给已有函数加 options 参数（如 `maxResults`、`libraryIds`），不复制一份改。统一入口 + options 模式 > 两个独立函数。**
 
-**18. 就地修改消息历史以保护 LLM 前缀缓存**
-Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑动时，之前发过的消息内容变了（未压缩→压缩），导致前缀分叉 → 每步都 cache miss。OpenAI 50% / Anthropic 90% 的前缀缓存折扣全部浪费。
-**规则：context 压缩就地修改 `messages[]`，不创建新数组。一旦消息被压缩就永远保持压缩状态，保证前缀稳定。**
+**18. 不修改消息历史直到必须全量替换——阈值 compaction 替代渐进压缩**
+~~旧规则：就地修改 messages[] 保护前缀。~~ 实测发现滑动窗口每步压缩 1 条旧 tool result → 每步破坏前缀 → 仅 25% 缓存命中。正确策略是参考 Claude Code/Codex 的 compaction 模式：append-only 直到 context 使用率 > 阈值（60%），然后一次性 LLM summary 替换全部旧消息 + 保留最近 N 条。compaction 前 100% 命中，compaction 后从新 prefix 重建。
+**规则：Agent context 管理要么不动（append-only），要么全换（LLM compaction）。不要做"改一半"的渐进压缩——每次修改都破坏前缀缓存。**
 
 **19. 用专用模型替代通用 LLM 做检索任务**
 论文级别的相关性排序用 `chatComplete` 做 LLM filter（$0.01/次、3-5s、JSON 解析可能失败需要 keyword fallback），而 reranker（Qwen3-Reranker-0.6B）做同样的事：$0、1-2s、返回数值分数不需要解析。
@@ -428,9 +428,9 @@ Agent loop 每步创建新的压缩后数组发给 LLM。压缩窗口向后滑�
 `IngestStep` 有 signal 但没传给 `parsePdf`，`DownloadDispatch` 没传给 download provider。用户取消查询后，OCR 继续跑完整个 PDF（120s+），下载继续到完成。
 **规则：signal 沿调用链每层都传。新增函数签名时 checklist：调用者有 signal 吗？被调用者接受 signal 吗？中间层透传了吗？**
 
-**27. 高开销工具结果不能标记 identity（不压缩）**
-`ContextCompression` 把 `read_paper` 标记为 `identity`（不压缩），但 `read_paper` 返回 ~2K token/页的全文。10 页论文的结果永远保留在 context 里，token 爆炸。设计文档明确要求压缩此工具。
-**规则：新增工具后必须在 `TOOL_COMPRESSOR` 注册表中指定压缩策略。默认应该是压缩，`identity` 只用于结果本身就很小的工具（如 `overview`、`report_status`）。**
+**27. Context 管理不靠 per-tool 策略，靠全局 compaction**
+~~旧规则：每个工具在 TOOL_COMPRESSOR 注册表中指定压缩策略。~~ 12 个 per-tool 压缩器维护成本高，且每个工具输出格式变了就要更新压缩器（踩过坑——格式变化导致正则解析失败）。改为全局阈值 compaction：所有工具结果原样保留（append-only），到阈值一次性 LLM summary。一个 compaction prompt 替代 12 个 per-tool 压缩器。
+**规则：context 管理用全局策略（阈值 compaction），不维护 per-tool 压缩注册表。参考 Claude Code 的 session memory compaction 设计。**
 
 **28. prompt 里引用的工具名必须与工具定义同步**
 `Evaluator.ts` prompt 写 `Use retrieve for each sub-question`，但工具重命名为 `search_library` 后 prompt 没更新。LLM 尝试调用不存在的 `retrieve` → `executeTool` throw `Unknown tool` → agent 浪费一步。
@@ -474,9 +474,9 @@ TOOL_GUIDE 描述了所有工具但 COORDINATOR_TOOLS 只包含 5 个。LLM 从 
 
 > 以下来自 2026-03-30 DR E2E 测试
 
-**37. 不可接受的行为用代码阻止，不用 prompt 约束**
-Writer 被告知"如果没有证据就拒答"，但代码仍然把 facts=0 的 section 发给 LLM 生成。LLM 是概率性的——任何 "MUST NOT" 指令都可能被忽略。结果：LLM 用自身知识编写了完整的无引用内容，evidence coverage 0%。
-**规则：如果某个行为是不可接受的（如无证据写作、无权限工具调用），必须在代码层面阻止其发生（不调用 LLM、不执行 tool），而不是靠 prompt 指令。Prompt 是"建议"，代码是"强制"。不可接受的行为 = 代码强制，可优化的行为 = prompt 引导。**
+**37. 不可接受的行为用代码阻止，可优化的行为用 prompt 引导**
+Writer 被告知"如果没有证据就拒答"，但代码仍然把 evidence=0 的 section 发给 LLM 生成。LLM 是概率性的——任何 "MUST NOT" 指令都可能被忽略。但"不使用自身知识"是过度约束——领域定义和分析综合不需要引用，这是正常的学术写作。
+**规则：区分"不可接受"（代码强制）和"不理想"（prompt 引导）。无证据 topic section → 代码层插入占位符（不调 LLM）。有证据但引用不足 → prompt 引导 + Phase 3.5 打回重写。领域知识和分析综合 → prompt 明确允许。**
 
 **38. 结构化数据在组件间传递，不从文本输出反向解析**
 Writer 从 LLM message history 中用正则 `objectId:\s*(ctx-[^\s|]+)` 解析 search_library 的文本输出来提取证据列表。objectId 从 `ctx-N` 改成 UUID 后正则匹配不到，context compression 改变了文本格式后也解析不到——提取 0 条证据，Writer crash。同一条数据在组件间经历了"结构化 → 序列化为文本 → 正则反向解析"的无谓往返。
