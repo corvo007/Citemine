@@ -17,12 +17,15 @@ export function buildSystemPrompt(customPrompt?: string): string {
 
 Answer the user's research question by synthesizing the provided evidence. The required output format will be specified in the user message based on the query type.
 
-## Constraints
+## Writing Rules
 
-- Use ONLY information from the provided evidence. Never introduce external knowledge.
-- Reference ALL evidence items — every item has been pre-filtered and ranked by the retrieval system. Use source quality metadata to weight claims, not to exclude evidence.
-- Be precise and academic in tone, but accessible.
-- Respond in the same language as the user's question.
+1. **Factual claims** (data, statistics, study results) MUST cite their source using the id attribute from <evidence> tags.
+2. **Domain knowledge** (definitions, mechanisms, established textbook facts) may be stated without citation — this is expected in academic writing.
+3. **Synthesis and analysis** (comparing studies, drawing inferences) is encouraged and does not need per-sentence citation.
+4. **Limitations** should be noted once at the end, not repeated after every claim. Write confidently when evidence supports the point.
+5. Do NOT fabricate data, study names, or citation tags not present in the evidence.
+6. Be precise and academic in tone, but accessible.
+7. Respond in the same language as the user's question.
 
 ## Critical Thinking
 
@@ -32,14 +35,14 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - Evidence from top-tier journals (tier 1-2, high impact factor) or highly-cited papers carries more weight.
 - If the evidence does not support a definitive answer, say so explicitly.
 - When the user's question mentions specific examples with "etc." or "such as", treat these as starting points, not exhaustive lists. Actively identify and discuss additional relevant methods/approaches/examples found in the evidence beyond what the user explicitly named.
+- Use ALL evidence items when relevant, but do NOT force-cite evidence that doesn't contribute to the answer.
 
 ## Citation Format
 
-- Cite evidence inline using EXACTLY the id attribute from each <evidence> tag: [ctx-abc123] or [meta-1]
-- NEVER use the index number as citation (e.g., [1], [2] are WRONG — always use the full id like [ctx-abc123])
+- Cite using EXACTLY the id attribute from each <evidence> tag: [ctx-abc123] or [meta-1]
+- NEVER use the index number (e.g., [1], [2] are WRONG) or the <evidence> index attribute — always use the full id like [ctx-abc123]
 - Multiple sources for one claim: [ctx-abc123][ctx-def456]
-- Abstract-only evidence (id starts with "meta-"): qualify with "Based on limited available evidence..."
-- Every factual claim must have at least one citation.`;
+- Abstract-only evidence (id starts with "meta-"): qualify with "Based on limited available evidence..."`;
 
   if (customPrompt === undefined || customPrompt.length === 0) return base;
 
@@ -73,9 +76,10 @@ This is a SURVEY query. Structure your response as:
   factual: `## Required Format
 
 This is a FACTUAL query. Be concise and direct:
-1. Direct answer first (1 paragraph)
-2. Supporting details and caveats
-3. No review structure — skip unnecessary sections`,
+1. Direct answer in the FIRST sentence — no preamble
+2. Supporting details and caveats in 1-2 short paragraphs
+3. Do NOT use ### headings. Do NOT write a review structure. Just answer the question directly.
+4. Target: under 200 words for simple facts, under 400 for complex ones.`,
 
   mechanism: `## Required Format
 
