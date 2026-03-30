@@ -22,6 +22,7 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { jsonrepair } from "jsonrepair";
 import {
   getPaperMetadata,
+  batchGetPaperMetadata,
   getCorpusOverview as repoGetCorpusOverview,
   removePaperFromLibrary,
   readPaperChunks,
@@ -246,7 +247,17 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      return { result: JSON.stringify(candidates), isTerminal: false };
+      const lines = candidates.map(
+        (c) =>
+          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
+          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+      );
+      return {
+        result:
+          lines.join("\n") +
+          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
+        isTerminal: false,
+      };
     }
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
@@ -263,7 +274,17 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      return { result: JSON.stringify(candidates), isTerminal: false };
+      const refLines = candidates.map(
+        (c) =>
+          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
+          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+      );
+      return {
+        result:
+          refLines.join("\n") +
+          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
+        isTerminal: false,
+      };
     }
     case "find_similar": {
       const params = findSimilarParamsSchema.parse(args);
@@ -274,17 +295,41 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      return { result: JSON.stringify(candidates), isTerminal: false };
+      const simLines = candidates.map(
+        (c) =>
+          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
+          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+      );
+      return {
+        result:
+          simLines.join("\n") +
+          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
+        isTerminal: false,
+      };
     }
     case "search_library": {
       const params = searchLibraryParamsSchema.parse(args);
       const chunks = await executeSearchLibrary(params, ctx);
+      // Register evidence structurally (Writer reads from registry, not message history)
+      if (ctx.evidenceRegistry != null) {
+        for (const chunk of chunks) ctx.evidenceRegistry.set(chunk.objectId, chunk);
+      }
       return { result: formatEvidenceBlocks(chunks), isTerminal: false };
     }
     case "read_paper": {
       const params = readPaperParamsSchema.parse(args);
       const chunks = executeReadPaper(params, ctx);
-      return { result: JSON.stringify(chunks), isTerminal: false };
+      // Register evidence structurally
+      if (ctx.evidenceRegistry != null) {
+        for (const chunk of chunks) ctx.evidenceRegistry.set(chunk.objectId, chunk);
+      }
+      if (chunks.length === 0) {
+        return { result: "No chunks found for the given paper/page range.", isTerminal: false };
+      }
+      const paper = chunks[0]!;
+      const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal} | DOI:${paper.doi ?? "n/a"}\n---`;
+      const body = chunks.map((c) => `[${c.objectId}] p.${c.pageNumber ?? "?"}\n${c.content}`).join("\n\n");
+      return { result: `${header}\n${body}`, isTerminal: false };
     }
     case "get_paper_details": {
       const params = getPaperDetailsParamsSchema.parse(args);
@@ -420,7 +465,8 @@ async function executeIngestPapers(
     ctx.signal,
   );
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
-  return `Ingested ${result.ingested.length}/${papers.length} papers. ${JSON.stringify(ingestedPapers)}`;
+  const summary = ingestedPapers.map((p) => `${p.paperId}: "${p.title}" (${p.journal ?? "?"})`).join("\n");
+  return `Ingested ${result.ingested.length}/${papers.length} papers:\n${summary}\n\nUse search_library to find evidence within these papers.`;
 }
 
 async function executeGetReferences(
@@ -525,11 +571,7 @@ async function executeSearchLibrary(
   });
 
   const workIds = [...new Set(candidates.map((c) => c.workId))];
-  const metaMap = new Map<string, PaperMetadata>();
-  for (const wid of workIds) {
-    const meta = getPaperMetadata(wid, ctx.libraryId);
-    if (meta != null) metaMap.set(wid, meta);
-  }
+  const metaMap = batchGetPaperMetadata(workIds, ctx.allLibraryIds ?? [ctx.libraryId]);
 
   return candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
 }

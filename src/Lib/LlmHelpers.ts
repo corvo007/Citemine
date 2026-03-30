@@ -37,7 +37,7 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
 
   return (
     blocks.join("\n\n") +
-    `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (ctx-N) for citations in reports.`
+    `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.`
   );
 }
 

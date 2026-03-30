@@ -36,6 +36,8 @@ export interface ToolContext {
   userFilters?: import("@/Types/Query").QueryFilters;
   /** Todo state for structured task tracking + auto-termination */
   todoState?: TodoState;
+  /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
+  evidenceRegistry?: Map<string, import("@/Types/Library").RetrieveResult>;
 }
 
 export interface ToolExecutor {
