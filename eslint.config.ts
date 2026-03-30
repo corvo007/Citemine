@@ -29,6 +29,8 @@ const config: Linter.Config[] = [
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", ignoreRestSiblings: true }],
       // 禁止 ts-ignore
       "@typescript-eslint/ban-ts-comment": "error",
+      // 强制顶端 import type，禁止 inline import("@/...").Type
+      "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports", fixStyle: "separate-type-imports" }],
     },
   },
 ];

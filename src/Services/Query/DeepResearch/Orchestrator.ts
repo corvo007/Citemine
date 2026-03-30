@@ -29,7 +29,9 @@ import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
-import { createDrEventEmitter } from "./DrEventRepository";
+import { createDrEventEmitter, type DrEventEmitter } from "./DrEventRepository";
+import type { LlmProvider } from "@/Types/Settings";
+import type { AskUserResponse } from "@/Types/DeepResearch";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
 import { planQuery } from "@/Services/Query/QueryPlanner";
@@ -348,15 +350,15 @@ export function unregisterUserInteraction(queryId: string): void {
 async function runCoordinator(
   question: string,
   libraryId: string,
-  config: import("@/Types/Settings").LlmProvider,
+  config: LlmProvider,
   write: SseWriter,
   signal: AbortSignal | undefined,
   drConfig: DeepResearchConfig,
   allLibraryIds: string[],
   candidateCache: CandidateCache,
   userInteraction: UserInteractionRegistry,
-  summarizer: import("@/Types/Settings").LlmProvider,
-  emitDrEvent: import("./DrEventRepository").DrEventEmitter,
+  summarizer: LlmProvider,
+  emitDrEvent: DrEventEmitter,
   userFilters: QueryFilters | undefined,
   queryId: string,
 ): Promise<ResearchTask[]> {
@@ -474,7 +476,7 @@ async function redecompose(
   question: string,
   existingStatuses: ResearchStatus[],
   evaluation: EvaluationResult,
-  config: import("@/Types/Settings").LlmProvider,
+  config: LlmProvider,
 ): Promise<ResearchTask[]> {
   const prompt = [
     `# Original Question\n${question}\n`,
@@ -526,7 +528,7 @@ interface CheckpointOptions {
   question: string;
   options: string[];
   timeoutMs: number;
-  defaultResponse: import("@/Types/DeepResearch").AskUserResponse;
+  defaultResponse: AskUserResponse;
 }
 
 /**
@@ -538,10 +540,10 @@ interface CheckpointOptions {
  */
 async function askUserCheckpoint(
   registry: UserInteractionRegistry,
-  emitDrEvent: import("./DrEventRepository").DrEventEmitter,
+  emitDrEvent: DrEventEmitter,
   signal: AbortSignal | undefined,
   opts: CheckpointOptions,
-): Promise<import("@/Types/DeepResearch").AskUserResponse> {
+): Promise<AskUserResponse> {
   const interactionId = registry.nextId("orchestrator");
   emitDrEvent("dr_ask_user", {
     interactionId,

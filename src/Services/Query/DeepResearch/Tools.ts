@@ -38,6 +38,8 @@ import { getS2References, getS2Citations, getS2Recommendations } from "@/Provide
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Lib/LlmHelpers";
+import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
+import type { AskUserResponse } from "@/Types/DeepResearch";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -428,7 +430,7 @@ async function executeSearchOnline(
     return cached;
   }
 
-  const plan: import("@/Types/Query").QueryPlan = {
+  const plan: QueryPlan = {
     originalQuestion: params.queries[0] ?? "",
     isAcademic: true,
     cleanedQuestion: params.queries[0] ?? "",
@@ -556,7 +558,7 @@ async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
-  const plan: import("@/Types/Query").QueryPlan = {
+  const plan: QueryPlan = {
     originalQuestion: params.query,
     isAcademic: true,
     cleanedQuestion: params.query,
@@ -600,11 +602,7 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
   }));
 }
 
-function toRetrieveResult(
-  c: import("@/Types/Query").CandidateEvidence,
-  index: number,
-  meta?: PaperMetadata,
-): RetrieveResult {
+function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetadata): RetrieveResult {
   return {
     objectId: c.objectId,
     paperId: c.workId,
@@ -654,10 +652,7 @@ function executeRemovePaper(params: z.infer<typeof removePaperParamsSchema>, ctx
   console.log(`[DR] Removed paper ${params.paperId}: ${params.reason}`);
 }
 
-async function executeAskUser(
-  params: z.infer<typeof askUserParamsSchema>,
-  ctx: ToolContext,
-): Promise<import("@/Types/DeepResearch").AskUserResponse> {
+async function executeAskUser(params: z.infer<typeof askUserParamsSchema>, ctx: ToolContext): Promise<AskUserResponse> {
   if (ctx.userInteraction == null) throw new InternalError("UserInteraction not initialized");
   const interactionId = ctx.userInteraction.nextId(ctx.agentId);
   (ctx.emitDrEvent ?? ctx.write)("dr_ask_user", {

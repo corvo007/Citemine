@@ -14,7 +14,10 @@ import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { compactMessages } from "@/Lib/ContextCompression";
 import type { CandidateCache } from "./CandidateCache";
 import type { UserInteractionRegistry } from "./UserInteraction";
-import type { TodoState } from "./TodoState";
+import type { TodoState, TodoItem } from "./TodoState";
+import type { DrEventEmitter } from "./DrEventRepository";
+import type { QueryFilters } from "@/Types/Query";
+import type { RetrieveResult } from "@/Types/Library";
 
 export interface ToolContext {
   libraryId: string;
@@ -31,13 +34,13 @@ export interface ToolContext {
   /** Tool names this role is allowed to call (batch_execute enforces this) */
   allowedTools?: Set<string>;
   /** Event emitter that SSE-pushes + DB-persists. Falls back to ctx.write if absent. */
-  emitDrEvent?: import("@/Services/Query/DeepResearch/DrEventRepository").DrEventEmitter;
+  emitDrEvent?: DrEventEmitter;
   /** User-specified query filters — merged into every search_online call */
-  userFilters?: import("@/Types/Query").QueryFilters;
+  userFilters?: QueryFilters;
   /** Todo state for structured task tracking + auto-termination */
   todoState?: TodoState;
   /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
-  evidenceRegistry?: Map<string, import("@/Types/Library").RetrieveResult>;
+  evidenceRegistry?: Map<string, RetrieveResult>;
 }
 
 export interface ToolExecutor {
@@ -438,7 +441,7 @@ function getBudgetTier(step: number, maxSteps: number): "HIGH" | "MEDIUM" | "LOW
   return "CRITICAL";
 }
 
-function formatTodoStatus(items: import("./TodoState").TodoItem[]): string {
+function formatTodoStatus(items: TodoItem[]): string {
   const lines = items.map((i) => {
     switch (i.status) {
       case "done":
@@ -455,7 +458,7 @@ function formatTodoStatus(items: import("./TodoState").TodoItem[]): string {
 }
 
 /** Update or append a todo status reminder in messages (in-place for prefix cache stability). */
-function injectTodoReminder(messages: import("@/Providers/LLMTools").ChatMessage[], todoMsg: string): void {
+function injectTodoReminder(messages: ChatMessage[], todoMsg: string): void {
   const TAG = "SYSTEM: Todo Status";
   // Find existing todo reminder to update in-place
   for (let i = messages.length - 1; i >= 0; i--) {

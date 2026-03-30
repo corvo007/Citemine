@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, executeTool } from "./Tools";
 import type { EvaluationResult, DeepResearchConfig, OutlineSection } from "@/Types/DeepResearch";
@@ -10,6 +10,7 @@ import { chatComplete, streamChatWithHistory } from "@/Providers/LLM";
 import type { ChatMessage } from "@/Providers/LLMTools";
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
+import type { RetrieveResult } from "@/Types/Library";
 
 /**
  * Writer agent: multi-phase pipeline.
@@ -29,7 +30,7 @@ export async function runWriter(
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
-  prefilledEvidence?: import("@/Types/Library").RetrieveResult[],
+  prefilledEvidence?: RetrieveResult[],
 ): Promise<string> {
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "writing" });
@@ -38,7 +39,7 @@ export async function runWriter(
   const todoState = new TodoState();
   ctx.todoState = todoState;
   // Initialize evidence registry — search_library/read_paper write structured data here
-  const evidenceRegistry = new Map<string, import("@/Types/Library").RetrieveResult>();
+  const evidenceRegistry = new Map<string, RetrieveResult>();
   ctx.evidenceRegistry = evidenceRegistry;
 
   // Pre-populate with Evaluator's verified evidence (evidence handoff — avoids redundant searches)
@@ -379,7 +380,7 @@ interface EvidenceChunk {
 }
 
 /** Convert structured evidence registry to EvidenceChunk array for outline/fact extraction. */
-function evidenceRegistryToChunks(registry: Map<string, import("@/Types/Library").RetrieveResult>): EvidenceChunk[] {
+function evidenceRegistryToChunks(registry: Map<string, RetrieveResult>): EvidenceChunk[] {
   return [...registry.values()].map((r) => ({
     objectId: r.objectId,
     paperId: r.paperId,
