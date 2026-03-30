@@ -166,6 +166,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **DR 成本优化：LLM 缓存命中率** | — | **已实施**：滑动窗口压缩→阈值 compaction（append-only + 60% LLM summary），预期从 25% → 85%+。根因：旧滑动窗口每步压缩 1 条 tool result → 每步破坏前缀。新方案：不修改直到阈值，一次性 compaction 后前缀重建。Token cache stats 已加入 AgentLoop + E2E test |
 | DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已完成**：全部 10 项 + DOI 格式修复 + Evaluator lenient schema（教训 #40） |
 | **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **已完成**：13 项全部实施（References 格式/证据分层/evidence handoff/coherence 全文重写/表格检测/crash 日志/cache 统计/PMC retry/Europe PMC schema 等） |
+| **全文获取优化** | — | 待实施：(1) 加 acquisition trace（每篇论文记录 fallback 步骤 + 成功/失败点）；(2) 量化 per-provider 成功率；(3) PDF 失败→HTML fallback 打通（当前断裂）；(4) Elsevier insttoken 申请（paywall 内容）；(5) browser provider 系统性接入 fallback 链。目标：全文获取率 > 75% |
 
 ### 搁置
 
