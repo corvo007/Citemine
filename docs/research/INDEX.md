@@ -43,6 +43,8 @@
 | 文档 | 结论 | 日期 |
 |------|------|------|
 | [Web of Science API 评估](./2026-03-25-wos-api-evaluation.md) | 不集成主力搜索源（50 req/day 免费额度不足，核心引用计数需付费，S2 已覆盖），API Key 备用 | 2026-03-25 |
+| [领域数据库接入调研](./2026-03-30-domain-database-survey.md) | **综合报告**：监管（FDA/EMA/NMPA/Health Canada）+ 临床试验（ClinicalTrials.gov/ICTRP/EUCTR）+ 药理学（PubChem/ChEMBL/DrugBank/RxNorm/MeSH）共 20+ 数据源 API 评估，含跨库关联架构和分阶段接入建议 | 2026-03-30 |
+| [生物医药数据库调研](./2026-03-29-biomedical-pharma-database-survey.md) | 子报告：10 个药学领域数据库 API 详细评估（DrugBank/ChEMBL/UniProt/KEGG/PubChem/RxNorm/MeSH/Cochrane/FAERS/Patents） | 2026-03-29 |
 
 ## 技术选型
 
@@ -60,4 +62,5 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
-| [产品路线图](../plans/2026-03-21-product-roadmap.md) | 商业模式（Open Core + ML API）、定价策略、两条产品线（桌面端+云托管）、基础设施演进、获客渠道 | 2026-03-21 |
+| [产品路线图](../plans/2026-03-21-product-roadmap.md) | 商业模式（Open Core + ML API）、定价策略、两条产品线、基础设施演进、获客渠道。**部分内容已被下文修正** | 2026-03-21 |
+| [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | 从桌面端主力转向 Cloud-first，三仓库架构（core/providers-pro/cloud），provider 闭源保护，转化漏斗设计 | 2026-03-29 |

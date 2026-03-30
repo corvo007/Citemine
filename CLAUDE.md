@@ -39,12 +39,15 @@ abort signal 必须沿调用链每层都传。具体地：`withRetry` 必须传 
 **11. 用对的工具做对的事**
 如果任务本质是信息检索（排序、打分、匹配），优先用 reranker/embedding 等专用模型（快、便宜、确定性高），不用通用 LLM。LLM 用于需要推理和生成的任务。同理：prompt 里的示例 ID 由代码常量生成而非手写字面量；工具注册表的压缩策略默认是压缩，`identity` 只用于结果本身就很小的工具。每个组件做且只做它擅长的事。（教训 #19, #21, #27）
 
-**12. 外部数据先全收，再按需用——丢弃数据的隐性成本是额外的网络往返**
+**12. 不变量用代码强制，不用概率性手段约束**
+LLM 是概率性的——任何 prompt 指令都可能被忽略。如果某个行为不可接受（无证据写作、越权工具调用、格式违规），必须在代码层面阻止其发生（不调用 LLM、不执行 tool、不传入数据），不能靠 prompt 的 "MUST NOT" / "CRITICAL" 约束。同理，组件间传递数据用结构化通道（类型安全的参数 / context 对象），不从另一个组件的文本输出用正则反向解析。文本格式是给 LLM 看的，程序间通信永远用类型安全的结构。（教训 #35, #37, #38）
+
+**13. 外部数据先全收，再按需用——丢弃数据的隐性成本是额外的网络往返**
 normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下游每次需要该字段都要再发一次 API 请求恢复。典型案例：PubMed 直接返回 pmcid 但被丢弃 → FullTextExtractor 每次都要额外查 DOI→PMCID；Unpaywall 返回 4 个 oa_locations 但只取 best → 被 CF 拦截后整条链路失败。外部 API 返回的结构化数据用 standard library 解析（XML 用 `fast-xml-parser`，JSON 用 Zod），不手写正则。NormalizedPaper 用 optional 并集承载差异化字段——optional 字段零成本，网络往返不是。（教训 #30, #31, #32）
 
 ## 项目概况
 
-**CiteMine** — 学术多模态证据搜索引擎。TypeScript 重写阶段（Hono + Drizzle + SQLite + LanceDB）。
+**CiteMine** — 研究者证据平台（论文 + 领域数据库交叉检索）。TypeScript 重写阶段（Hono + Drizzle + SQLite + LanceDB）。
 运行时：Node.js（tsx）+ Electron（桌面分发），业务代码共享。包管理器：**yarn**。
 
 核心文档：
@@ -60,9 +63,12 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 ## 产品哲学
 
-**论文是存储介质，不是阅读对象。** 单篇论文的理解（翻译、问答、摘要）已被通用 LLM（1M 上下文）彻底商品化，不需要专门产品。CiteMine 解决的是 LLM 单独做不到的两件事：
+**无幻觉引用是产品的生命线。** CiteMine 生成的每一条事实声明都必须可溯源到原文段落。LLM 的领域知识不被信任——报告中的所有内容必须来自检索到的论文证据。如果证据不足，宁可拒答（"证据不足，建议扩大检索"），也不用 LLM 自身知识填充。这一原则在代码层面强制执行（无证据 → 不调用 LLM → 固定占位符），不依赖 prompt 约束。
+
+**论文是存储介质，不是阅读对象。** 单篇论文的理解（翻译、问答、摘要）已被通用 LLM（1M 上下文）彻底商品化，不需要专门产品。CiteMine 解决的是 LLM 单独做不到的三件事：
 1. **发现未知文献**——跨库检索、全文获取、质量筛选、相关性排序
 2. **检索已有文献**——段落级语义检索、证据溯源、跨文献知识提取
+3. **跨源证据交叉验证**——论文 + 临床试验 + 监管数据 + 药物信息，多维度佐证
 
 **SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 的 Open Core 模式让用户完全控制检索范围、输出语言、研究深度、LLM 选择。
 
@@ -76,33 +82,46 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 3. 用户要的是可控性（语言、深度、范围、LLM），不是黑盒
 4. DR 的目标是帮用户建立领域认知，不只是回答问题
 5. 检索基础设施做模块化，为未来产品（AI 科研写作助手）留接口
+6. 领域数据库是增值层——深耕药学（我们做），开放框架（社区做），引擎是壁垒
 
 ## 产品定位
 
-**目标：做 Undermind 的开源竞品，后续商业化。走 Undermind 路线——专注 Deep Research 做深，不横向铺功能。**
+**目标：做 Undermind 的开源竞品，后续商业化。走 Undermind 路线——专注 Deep Research 做深，不横向铺功能。** 通过领域数据库（FDA/临床试验/药物信息）交叉检索超越纯论文搜索，对标 Cortellis/Evaluate 的功能、十分之一的价格。
 
-**商业模式：Open Core + 托管 ML API**（OCR / Embedding / Reranker 云端服务），用户可自建 vLLM 也可买 API 额度。类比 GitLab / Supabase。
+**商业模式：Open Core + 全托管云服务**（搜索 + OCR / Embedding / Reranker / LLM 全包），自建用户可自选 LLM + 基础 provider。类比 GitLab / Supabase。
 
-**两条产品线：**
-- **桌面端**（主力）：Electron App，数据 100% 本地，ML 推理连 citemine.cloud API 或自建 vLLM
-- **云托管版**（扩展）：浏览器访问，团队协作，同一套代码按需迁移 DB 驱动
+**产品策略：Cloud-First（2026-03-29 修正）**
+- **网页版**（主力获客）：零安装，纯浏览器访问 citemine.cloud
+- **桌面开源版**（引流）：Electron App，框架开源 + 基础 provider，社区生态入口
+- **桌面云端版**：Electron 前端切换到 cloud API，兼顾离线/Zotero 本地集成
+- 详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md`
+
+**三仓库架构：**
+- `citemine/citemine`（公开）：框架 + 前端 + 基础 provider（OpenAlex/CrossRef/PubMed）
+- `citemine/providers-pro`（私有）：商业 provider（出版商 API 集成、反爬策略、全文解析）
+- `citemine/citemine-cloud`（私有）：Auth + 计费 + 多租户
 
 **差异化：**
-- 开源 + 本地部署（数据不出本机，学术机构/企业私有化部署）
-- 全文段落级检索（OCR + HTML 提取，不只搜摘要）
+- 全文段落级检索（OCR + HTML 提取，不只搜摘要）——**核心卖点**
 - 多源聚合（Semantic Scholar + CrossRef + OpenAlex + Unpaywall + 出版商 API）
-- 可定制 LLM（OpenAI / Anthropic / Gemini / 本地 vLLM，不锁定单一 provider）
+- **领域数据库交叉检索**（FDA/ClinicalTrials.gov/PubChem/ChEMBL/EMA 等）——论文 + 监管 + 临床试验三角验证
 - Deep Research 报告引用可溯源到原文段落
-- 用户可控的研究深度（快速摘要扫描 ↔ 完整 Deep Research，通过 preset 调节）
-- 混合模式（在线搜索 + 本地论文库在同一次查询中协作）
+- 开源框架 + 可自建部署（隐私敏感机构）+ **社区贡献领域 Provider**
+- 可定制 LLM（自建版）/ 全包体验（云版）
+
+**竞争壁垒：**
+1. 非 arXiv 全文获取管线（provider 闭源）——竞品全做 arXiv 检索，传统学科（药学/生物/临床）的全文检索无人覆盖
+2. 跨源证据关联——没有学术搜索工具能把论文证据与 FDA 审批、临床试验数据、药物信息放在同一个检索空间做交叉验证
+3. 开源飞轮——社区贡献 Provider（覆盖更多领域），引擎闭源（DR agent + 交叉验证能力）
 
 **用户画像：**
-- **轻量用户**：OpenClaw Skill 导流，聊天里搜文献 → 体验后转化
-- **桌面用户**（主力）：日常科研工具，完整 Web UI + Deep Research + Library 管理
+- **学术研究者**（主力）：写综述、做 meta-analysis，论文 + 临床试验数据交叉验证
+- **药企研发/注册**：立项调研、竞品分析、IND/NDA 申报材料，论文 + 审批 + 专利 + 管线
+- **轻量用户**：OpenClaw Skill 导流，聊天里搜文献 → 体验后转化到网页版
+- **桌面用户**：开源版开发者 / 隐私需求用户
 - **团队用户**（未来）：云托管版，协作 Library + 分享报告
-- **自建用户**：隐私敏感机构，完全本地部署
 
-竞品分析详见 `docs/research/INDEX.md`。完整商业模式见 `docs/plans/2026-03-21-product-roadmap.md`。
+竞品分析详见 `docs/research/INDEX.md`。产品路线图见 `docs/plans/2026-03-21-product-roadmap.md`（部分内容已被 `2026-03-29-cloud-first-strategy-pivot.md` 修正）。
 
 **本地 PDF 版面解析参考**：`PDFMathTranslate-next/`（本仓库同级目录）— 可选的本地 PDF 版面解析 + OCR 方案，待评估是否替代或补充当前 vLLM OCR 管线。
 
@@ -141,6 +160,11 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR 质量优化完成） |
 | 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
+| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成：Cloud-first + 三仓库 + provider 闭源 + 三档定价，待实施（前置：核心引擎 + 前端完成） |
+| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，Phase 1 = ClinicalTrials.gov/openFDA/RxNorm/MeSH，待实施（前置：DR E2E + 前端） |
+| DR 成本优化：按角色分模型 | — | 待实施：当前 4 角色全用 R1（reasoning tokens 极贵，10 RMB / 4 次）。Researcher（9 实例，最大开销）和 Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
+| **DR 成本优化：LLM 缓存命中率** | — | **待实施**：2026-03-30 实测缓存命中率仅 25%（1.36M/5.57M tokens）。原因：(1) Writer Phase 2-5 每步独立 chatComplete 调用，无前缀复用；(2) Researcher 并发实例无共享前缀；(3) context compression 就地修改 messages 保护了 AgentLoop 内的前缀稳定性（教训 #18），但跨 Phase 的独立调用无法受益。优化方向：Writer Phase 2-5 改为 streaming conversation（复用 messages 数组而非独立调用）；Researcher prompt 前缀标准化（system prompt 完全一致） |
+| DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已实施**：paper_references 表 + objectId ctx- 格式 + evidence registry + 无证据拒答 + batch_execute prompt + maxSteps 18 + Phase 4.5 coherence + outline JSON 提取 |
 
 ### 搁置
 
@@ -446,6 +470,20 @@ TOOL_GUIDE 描述了所有工具但 COORDINATOR_TOOLS 只包含 5 个。LLM 从 
 **36. data schema 的 .default() 掩盖编译期错误——只有输入 schema 才该用 default**
 `metadataFallbackSchema.keywordScore.default(0)` 让代码构造时可以省略 `keywordScore`，tsc 不报错。但这是内部数据对象，不是外部输入——省略意味着代码逻辑有缺失。配置文件 / API 参数 / LLM 工具参数用 `.default()` 合理（外部可能省略），代码构造的数据对象用 `.default()` 是 bug 掩盖器。
 **规则：区分"输入 schema"（config / API params / tool params → default 合理）和"数据 schema"（代码内部构造的对象 → 必须 required，靠 tsc 抓遗漏）。**
+
+> 以下来自 2026-03-30 DR E2E 测试
+
+**37. 不可接受的行为用代码阻止，不用 prompt 约束**
+Writer 被告知"如果没有证据就拒答"，但代码仍然把 facts=0 的 section 发给 LLM 生成。LLM 是概率性的——任何 "MUST NOT" 指令都可能被忽略。结果：LLM 用自身知识编写了完整的无引用内容，evidence coverage 0%。
+**规则：如果某个行为是不可接受的（如无证据写作、无权限工具调用），必须在代码层面阻止其发生（不调用 LLM、不执行 tool），而不是靠 prompt 指令。Prompt 是"建议"，代码是"强制"。不可接受的行为 = 代码强制，可优化的行为 = prompt 引导。**
+
+**38. 结构化数据在组件间传递，不从文本输出反向解析**
+Writer 从 LLM message history 中用正则 `objectId:\s*(ctx-[^\s|]+)` 解析 search_library 的文本输出来提取证据列表。objectId 从 `ctx-N` 改成 UUID 后正则匹配不到，context compression 改变了文本格式后也解析不到——提取 0 条证据，Writer crash。同一条数据在组件间经历了"结构化 → 序列化为文本 → 正则反向解析"的无谓往返。
+**规则：组件间传递数据用结构化通道（如 `ctx.evidenceRegistry: Map<string, RetrieveResult>`），不从另一个组件的文本输出用正则反向提取。如果你发现自己在写正则解析另一个函数的输出，说明应该让那个函数直接返回结构化数据。文本格式是给 LLM 看的，程序间通信永远用类型安全的结构。**
+
+**39. ID 格式必须端到端一致——生成、存储、展示、引用、匹配全链路用同一个格式**
+`Ingestion.ts` 生成 UUID 格式 objectId（`1c317a75-f625-...`），但所有 prompt 告诉 LLM 用 `[ctx-N]` 格式引用，Writer 的 citation 正则也只匹配 `ctx-` 前缀。LLM 看到 UUID 但被教导用 `ctx-N` → 编造不存在的 citation tag → coverage 0%。
+**规则：ID 格式在设计时确定一次，全链路贯彻——生成（`generateId`）、DB 存储（evidence_objects.id）、工具输出（formatEvidenceBlocks）、prompt 示例、LLM 引用格式、citation 提取、reference 构建——全部用同一个格式。改了生成器就必须 grep 全链路所有消费者。**
 
 ## 编辑纪律
 
