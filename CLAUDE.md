@@ -165,6 +165,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | DR 成本优化：按角色分模型 | — | 待实施：当前 4 角色全用 R1（reasoning tokens 极贵，10 RMB / 4 次）。Researcher（9 实例，最大开销）和 Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
 | **DR 成本优化：LLM 缓存命中率** | — | **待实施**：2026-03-30 实测缓存命中率仅 25%（1.36M/5.57M tokens）。原因：(1) Writer Phase 2-5 每步独立 chatComplete 调用，无前缀复用；(2) Researcher 并发实例无共享前缀；(3) context compression 就地修改 messages 保护了 AgentLoop 内的前缀稳定性（教训 #18），但跨 Phase 的独立调用无法受益。优化方向：Writer Phase 2-5 改为 streaming conversation（复用 messages 数组而非独立调用）；Researcher prompt 前缀标准化（system prompt 完全一致） |
 | DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已实施**：paper_references 表 + objectId ctx- 格式 + evidence registry + 无证据拒答 + batch_execute prompt + maxSteps 18 + Phase 4.5 coherence + outline JSON 提取 |
+| **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **待实施** 13 项：P0=References 格式/证据不足限制/强制 Discussion；P1=evidence handoff/拒答分层/coherence 扩展；P2=表格/crash 日志/cache 统计 |
 
 ### 搁置
 
