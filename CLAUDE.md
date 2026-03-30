@@ -161,12 +161,15 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | **搁置**：Routing 需要用户行为数据，手动选快搜/DR 够用；Library Analysis 依赖用户有持续维护的大库，等前端上线后再评估 |
 | 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
 | **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成：Cloud-first + 三仓库 + provider 闭源 + 三档定价，待实施（前置：核心引擎 + 前端完成） |
+| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成：SiliconFlow 内置默认 provider（一个 key 跑通）、三层遥测策略、数据飞轮、种子用户路径。待实施（前置：前端完成） |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，Phase 1 = ClinicalTrials.gov/openFDA/RxNorm/MeSH，待实施（前置：DR E2E + 前端） |
 | DR 成本优化：按角色分模型 | — | 待实施：当前 4 角色全用 R1（reasoning tokens 极贵，10 RMB / 4 次）。Researcher（9 实例，最大开销）和 Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
 | **DR 成本优化：LLM 缓存命中率** | — | **已实施**：滑动窗口压缩→阈值 compaction（append-only + 60% LLM summary），预期从 25% → 85%+。根因：旧滑动窗口每步压缩 1 条 tool result → 每步破坏前缀。新方案：不修改直到阈值，一次性 compaction 后前缀重建。Token cache stats 已加入 AgentLoop + E2E test |
 | DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已完成**：全部 10 项 + DOI 格式修复 + Evaluator lenient schema（教训 #40） |
 | **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **已完成**：13 项全部实施（References 格式/证据分层/evidence handoff/coherence 全文重写/表格检测/crash 日志/cache 统计/PMC retry/Europe PMC schema 等） |
 | **全文获取优化** | — | 待实施：(1) 加 acquisition trace（每篇论文记录 fallback 步骤 + 成功/失败点）；(2) 量化 per-provider 成功率；(3) PDF 失败→HTML fallback 打通（当前断裂）；(4) Elsevier insttoken 申请（paywall 内容）；(5) browser provider 系统性接入 fallback 链。目标：全文获取率 > 75% |
+| **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施（来源：hermes-agent 对标）：(1) tool output pruning 作为 LLM 前 cheap pre-pass；(2) 尾部保护按 token 预算而非固定 N 条；(3) summary budget 与被压缩内容成比例；(4) iterative summary update（增量更新而非全量重写）。预期：compaction 后信息保留率提升，减少 agent 因遗忘重复搜索 |
+| **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施（来源：AutoResearchClaw 对标）：Evaluator 区分"证据不足→重新搜索"和"综合质量差→Writer 重写"和"引用不足→补充引用"三种回退路径，`MAX_RETRY = 2` 防死循环 |
 
 ### 搁置
 

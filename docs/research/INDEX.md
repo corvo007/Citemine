@@ -7,6 +7,7 @@
 | 产品 | 文献真实性 | 文献质量 | 检索数量 | 回答时间 | 详细度 | 使用额度 |
 |------|-----------|---------|---------|---------|-------|---------|
 | **Undermind** | 真实 | 高 | 高（含付费全文） | 几十至100+ | 5-8分钟 | 非常详细 | 免费 5次/月 |
+| **Noah AI** | 真实 | 较高 | 高（专有药物DB+PubMed） | Search 20 / Agent 100+ | Search 3分钟 / Agent 45分钟 | Search 一般 / Agent 非常详细 | 需登录，定价未知 |
 | ChatGPT Deep Research | 偶尔编造 | 较高 | 较高 | 几十至100+ | 10-20分钟 | 较详细 | 免费0 / Plus 10次/月 / Pro 120次/月 |
 | Gemini 2.0 Deep Research | 真实 | 较高 | 一般 | 几十至100+ | 5分钟 | 较详细 | 免费 几次/月 |
 | Grok 3 Deep Search | 偶尔编造 | 较高 | 较高 | ≤10 | 2分钟内 | 一般 | 免费 5次/天 |
@@ -27,6 +28,8 @@
 | 文档 | 内容 | 日期 |
 |------|------|------|
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
+| [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
+| [开源学术 AI 工具全景调研](./2026-03-30-open-source-landscape-survey.md) | **30 个 GitHub 项目代码级审查**：4 个有真东西（AI-Scientist-v2/hermes-agent/AI-Researcher/AutoResearchClaw）、12 个不可燃垃圾（prompt 集合/空壳）。可迁移改进：P1 compaction 4 项细节优化（hermes-agent）、P2 DR Gate/Rollback 机制（AutoResearchClaw）、P3 bioRxiv/SSRN 搜索源扩展。行业趋势：LangChain 生态过时、prompt engineering 被 harness engineering 吸收、垂直 App 是唯一可持续路径。 | 2026-03-30 |
 
 待调研（优先级排序）：
 
@@ -45,6 +48,9 @@
 | [Web of Science API 评估](./2026-03-25-wos-api-evaluation.md) | 不集成主力搜索源（50 req/day 免费额度不足，核心引用计数需付费，S2 已覆盖），API Key 备用 | 2026-03-25 |
 | [领域数据库接入调研](./2026-03-30-domain-database-survey.md) | **综合报告**：监管（FDA/EMA/NMPA/Health Canada）+ 临床试验（ClinicalTrials.gov/ICTRP/EUCTR）+ 药理学（PubChem/ChEMBL/DrugBank/RxNorm/MeSH）共 20+ 数据源 API 评估，含跨库关联架构和分阶段接入建议 | 2026-03-30 |
 | [生物医药数据库调研](./2026-03-29-biomedical-pharma-database-survey.md) | 子报告：10 个药学领域数据库 API 详细评估（DrugBank/ChEMBL/UniProt/KEGG/PubChem/RxNorm/MeSH/Cochrane/FAERS/Patents） | 2026-03-29 |
+| [EPO OPS API 评估](./2026-03-30-epo-ops-api-evaluation.md) | EPO Open Patent Services v3.2 API 完整评估：OAuth2 认证、26 个 CQL 搜索字段、7 大服务端点、药学专利分类（A61K/A61P/C07D）、3.5GB/周免费额度、专利全文/家族/法律状态数据 | 2026-03-30 |
+| [专利数据库接入调研](./2026-03-30-patent-database-survey.md) | **综合报告**：Lens.org（论文-专利双向桥梁，P0）、FDA Orange Book（药物→专利映射，P0）、EPO OPS（通用专利 API，P1）、USPTO PatentsView（美国专利，P2）、WIPO PATENTSCOPE（跳过）。含跨库关联架构和 Provider 设计 | 2026-03-30 |
+| [专利-药学交叉关联调研](./2026-03-30-patent-pharma-linkage-survey.md) | 子报告：Orange Book 数据结构、NPL 引用解析策略（Lens vs PatCit vs Reliance on Science）、PTE/Para IV 数据源、CPC/IPC 药学分类体系 | 2026-03-30 |
 
 ## 技术选型
 
