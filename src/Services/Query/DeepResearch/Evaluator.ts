@@ -64,7 +64,8 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
   const gaps: Array<{ subQuestion: string; reason: string }> = [];
   const conflicts: Array<{ claim: string; supportingEvidence: string[]; contradictingEvidence: string[] }> = [];
   const verifiedClaims: Array<{ claim: string; corroboratingPaperIds: string[] }> = [];
-  const unverifiedClaims: Array<{ claim: string; verificationQuery: string; reason: string }> = [];
+  const unverifiedClaims: Array<{ claim: string; verificationQuery?: string; reason?: string }> = [];
+  const allKeyPaperIds = new Set<string>();
 
   let parsedCount = 0;
 
@@ -86,6 +87,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
 
     const data = parsed.data;
     coverage[item.id] = data.covered ? "adequate" : "insufficient";
+    for (const pid of data.keyPaperIds) allKeyPaperIds.add(pid);
 
     if (!data.covered) {
       gaps.push({
@@ -138,6 +140,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
     gaps,
     conflicts,
     overallAssessment: assessmentParts.join(". "),
+    keyPaperIds: allKeyPaperIds.size > 0 ? [...allKeyPaperIds] : undefined,
     verifiedClaims: verifiedClaims.length > 0 ? verifiedClaims : undefined,
     unverifiedClaims: unverifiedClaims.length > 0 ? unverifiedClaims : undefined,
   };

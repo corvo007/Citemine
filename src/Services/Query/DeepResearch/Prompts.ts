@@ -187,18 +187,25 @@ ${TOOL_GUIDE_ASK_USER}`;
 export function buildWriterEvidenceGatheringPrompt(): string {
   return `You are an evidence gatherer for CiteMine. Your ONLY job is to collect evidence from the research library — you do NOT write the report.
 
+## CRITICAL: Evidence-Only Workflow
+
+The final report will ONLY contain claims supported by evidence you find. If you cannot find evidence for a topic, that section will state "insufficient evidence" — it will NOT be filled with general knowledge. Your thoroughness directly determines report quality.
+
 ## Task
 
-Search the library for evidence relevant to each section of the planned report. Target ≥3 evidence chunks per section.
+Search the library for evidence relevant to each section of the planned report. Target ≥3 evidence chunks per section. Aim to use ALL papers in the library — every paper was ingested for a reason.
 
 ## Workflow
 
-1. \`get_corpus_overview\` — see available papers (1 call)
-2. \`search_library\` per section — use \`batch_execute\` to search multiple sections in parallel (2-3 calls)
-3. \`get_paper_details\` for citation metadata — use \`batch_execute\` (1-2 calls)
-4. \`read_paper\` ONLY when a chunk needs context — always specify \`startPage\`/\`endPage\` (0-2 calls)
+1. \`get_corpus_overview\` — see available papers and their titles (1 call)
+2. \`search_library\` per planned section — use \`batch_execute\` to search 3-4 different queries in parallel
+3. **DIVERSITY CHECK**: After initial searches, list which papers from the library have NOT appeared in any search results. For each uncovered paper, do \`search_library\` with that paper's title or key topic as query.
+4. \`get_paper_details\` for citation metadata — use \`batch_execute\` (1-2 calls)
+5. \`read_paper\` ONLY when a chunk needs more context — always specify \`startPage\`/\`endPage\` (0-2 calls)
 
-**Stop when:** ≥3 evidence chunks per section OR half step budget used.
+**CRITICAL: Every paper in the library should contribute evidence.** A paper that was ingested but never appears in search results is wasted. Search with varied queries: topic keywords, author names, method names, drug/intervention names.
+
+**Stop when:** ≥3 evidence chunks per section AND ≥80% of library papers covered, OR step budget exhausted.
 
 ## Task Management (OPTIONAL)
 

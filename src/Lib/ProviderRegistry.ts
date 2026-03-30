@@ -198,13 +198,15 @@ function registerSearchProviders(): void {
 
   registerSearch("openalex", async (_config, _plan, plain, limit) => {
     return (await searchOpenAlex(plain, limit)).map((p) => {
-      const landingPageUrl = p.doi != null ? `https://doi.org/${p.doi}` : (p.open_access.oa_url ?? null);
+      // OpenAlex returns DOI as full URL "https://doi.org/10.xxx" — strip to bare identifier
+      const doi = p.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
+      const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.open_access.oa_url ?? null);
       const raw = p as Record<string, unknown>;
       const ids = raw.ids as Record<string, string> | undefined;
       const pmidUrl = ids?.pmid as string | undefined; // "https://pubmed.ncbi.nlm.nih.gov/12345"
       const pmcidUrl = ids?.pmcid as string | undefined; // "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12345"
       return {
-        doi: p.doi,
+        doi,
         title: p.title,
         authors: p.authorships.map((a) => a.author.display_name),
         year: p.publication_year,

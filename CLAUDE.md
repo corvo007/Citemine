@@ -156,16 +156,16 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | **已完成**（TodoState + manage_todo + 全角色改造 + Extended CoVe） |
 | ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | **已完成**（大纲 + 事实提取去重 + 逐段串行 + Abstract 最后写 + 多语言适配） |
 | └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | **已完成**（证据审计 + ABAB/独白检测） |
-| DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | Phase 1 tool-aware 结构化压缩已实施（`Lib/ContextCompression.ts`），Phase 2-4 待实施 |
+| DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | **已完成**：Phase 1-4 被阈值 compaction 方案替代（append-only + 60% 阈值 LLM summary），参考 Claude Code/Codex 的 compaction 模式 |
 | Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
-| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 设计讨论，待实施（前置：DR 质量优化完成） |
+| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | **搁置**：Routing 需要用户行为数据，手动选快搜/DR 够用；Library Analysis 依赖用户有持续维护的大库，等前端上线后再评估 |
 | 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
 | **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成：Cloud-first + 三仓库 + provider 闭源 + 三档定价，待实施（前置：核心引擎 + 前端完成） |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，Phase 1 = ClinicalTrials.gov/openFDA/RxNorm/MeSH，待实施（前置：DR E2E + 前端） |
 | DR 成本优化：按角色分模型 | — | 待实施：当前 4 角色全用 R1（reasoning tokens 极贵，10 RMB / 4 次）。Researcher（9 实例，最大开销）和 Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **DR 成本优化：LLM 缓存命中率** | — | **待实施**：2026-03-30 实测缓存命中率仅 25%（1.36M/5.57M tokens）。原因：(1) Writer Phase 2-5 每步独立 chatComplete 调用，无前缀复用；(2) Researcher 并发实例无共享前缀；(3) context compression 就地修改 messages 保护了 AgentLoop 内的前缀稳定性（教训 #18），但跨 Phase 的独立调用无法受益。优化方向：Writer Phase 2-5 改为 streaming conversation（复用 messages 数组而非独立调用）；Researcher prompt 前缀标准化（system prompt 完全一致） |
-| DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已实施**：paper_references 表 + objectId ctx- 格式 + evidence registry + 无证据拒答 + batch_execute prompt + maxSteps 18 + Phase 4.5 coherence + outline JSON 提取 |
-| **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **待实施** 13 项：P0=References 格式/证据不足限制/强制 Discussion；P1=evidence handoff/拒答分层/coherence 扩展；P2=表格/crash 日志/cache 统计 |
+| **DR 成本优化：LLM 缓存命中率** | — | **已实施**：滑动窗口压缩→阈值 compaction（append-only + 60% LLM summary），预期从 25% → 85%+。根因：旧滑动窗口每步压缩 1 条 tool result → 每步破坏前缀。新方案：不修改直到阈值，一次性 compaction 后前缀重建。Token cache stats 已加入 AgentLoop + E2E test |
+| DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已完成**：全部 10 项 + DOI 格式修复 + Evaluator lenient schema（教训 #40） |
+| **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **已完成**：13 项全部实施（References 格式/证据分层/evidence handoff/coherence 全文重写/表格检测/crash 日志/cache 统计/PMC retry/Europe PMC schema 等） |
 
 ### 搁置
 
@@ -485,6 +485,12 @@ Writer 从 LLM message history 中用正则 `objectId:\s*(ctx-[^\s|]+)` 解析 s
 **39. ID 格式必须端到端一致——生成、存储、展示、引用、匹配全链路用同一个格式**
 `Ingestion.ts` 生成 UUID 格式 objectId（`1c317a75-f625-...`），但所有 prompt 告诉 LLM 用 `[ctx-N]` 格式引用，Writer 的 citation 正则也只匹配 `ctx-` 前缀。LLM 看到 UUID 但被教导用 `ctx-N` → 编造不存在的 citation tag → coverage 0%。
 **规则：ID 格式在设计时确定一次，全链路贯彻——生成（`generateId`）、DB 存储（evidence_objects.id）、工具输出（formatEvidenceBlocks）、prompt 示例、LLM 引用格式、citation 提取、reference 构建——全部用同一个格式。改了生成器就必须 grep 全链路所有消费者。**
+
+> 以下来自 2026-03-30 DR 优化迭代
+
+**40. LLM 输出 schema 必须 lenient——全 optional + transform，不用 required**
+`evaluatorTodoOutputSchema` 的 `unverifiedClaims` 要求 `verificationQuery: z.string()` 和 `reason: z.string()`，但 DeepSeek R1 偶尔省略这些字段。Zod 验证失败 → Evaluator 5 个子问题的 todo output 全部丢失 → `parsedCount === 0` → 降级为 "insufficient" → 触发不必要的第 2 轮研究（多花 5 分钟 + 数万 tokens）。
+**规则：LLM 输出的 schema 是"输入 schema"（外部数据入口），必须用 lenient 模式：所有非核心字段 `.optional()` + `.transform(v => v ?? defaultValue)`；数组字段用 `z.union([z.array(...), z.string().transform(s => [s])])` 兼容 LLM 输出 string 而非 array 的情况。只有 `claim`、`covered` 等驱动业务逻辑的字段才 required。这和教训 #36 是对偶关系——内部数据对象用 required（靠 tsc 抓遗漏），LLM 输出用 lenient（靠 transform 兜底）。**
 
 ## 编辑纪律
 

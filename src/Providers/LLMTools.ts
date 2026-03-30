@@ -35,6 +35,10 @@ export type ToolCall = z.infer<typeof toolCallSchema>;
 export const tokenUsageSchema = z.object({
   inputTokens: z.number(),
   outputTokens: z.number(),
+  /** Tokens served from cache (cache hit) */
+  cachedInputTokens: z.number().optional(),
+  /** Tokens written to cache this request (cache creation cost) */
+  cacheCreationTokens: z.number().optional(),
 });
 export type TokenUsage = z.infer<typeof tokenUsageSchema>;
 
@@ -174,7 +178,19 @@ async function callOpenAI(
     }
     if (choice?.finish_reason) finishReason = choice.finish_reason;
     if (chunk.usage) {
-      usage = { inputTokens: chunk.usage.prompt_tokens, outputTokens: chunk.usage.completion_tokens };
+      // DeepSeek: prompt_cache_hit_tokens / prompt_cache_miss_tokens
+      // OpenAI: prompt_tokens_details.cached_tokens
+      const raw = chunk.usage as unknown as Record<string, unknown>;
+      const details = raw.prompt_tokens_details as Record<string, number> | undefined;
+      const cachedInputTokens = (raw.prompt_cache_hit_tokens as number | undefined) ?? details?.cached_tokens;
+      // DeepSeek: prompt_cache_miss_tokens ≈ cache creation (written but not hit)
+      const cacheCreationTokens = raw.prompt_cache_miss_tokens as number | undefined;
+      usage = {
+        inputTokens: chunk.usage.prompt_tokens,
+        outputTokens: chunk.usage.completion_tokens,
+        ...(cachedInputTokens != null ? { cachedInputTokens } : {}),
+        ...(cacheCreationTokens != null ? { cacheCreationTokens } : {}),
+      };
     }
   }
 
@@ -284,7 +300,17 @@ async function callAnthropic(
     text,
     toolCalls,
     stopReason: resp.stop_reason ?? "end_turn",
-    usage: { inputTokens: resp.usage.input_tokens, outputTokens: resp.usage.output_tokens },
+    usage: {
+      inputTokens: resp.usage.input_tokens,
+      outputTokens: resp.usage.output_tokens,
+      // Anthropic prompt caching: cache_read_input_tokens + cache_creation_input_tokens
+      ...("cache_read_input_tokens" in resp.usage
+        ? { cachedInputTokens: (resp.usage as unknown as Record<string, number>).cache_read_input_tokens }
+        : {}),
+      ...("cache_creation_input_tokens" in resp.usage
+        ? { cacheCreationTokens: (resp.usage as unknown as Record<string, number>).cache_creation_input_tokens }
+        : {}),
+    },
   };
 }
 
@@ -375,7 +401,14 @@ async function callGemini(
     toolCalls,
     stopReason: finishReason,
     usage: usageMeta
-      ? { inputTokens: usageMeta.promptTokenCount ?? 0, outputTokens: usageMeta.candidatesTokenCount ?? 0 }
+      ? {
+          inputTokens: usageMeta.promptTokenCount ?? 0,
+          outputTokens: usageMeta.candidatesTokenCount ?? 0,
+          // Gemini: cachedContentTokenCount (context caching)
+          ...((usageMeta as Record<string, unknown>).cachedContentTokenCount != null
+            ? { cachedInputTokens: (usageMeta as Record<string, unknown>).cachedContentTokenCount as number }
+            : {}),
+        }
       : undefined,
   };
 }

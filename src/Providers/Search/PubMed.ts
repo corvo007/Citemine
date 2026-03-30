@@ -35,13 +35,20 @@ const EuropePmcResultSchema = z
       .nullable()
       .optional()
       .transform((v) => v ?? null),
-    citedByCount: z.number(),
+    citedByCount: z
+      .number()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? 0),
     abstractText: z
       .string()
       .nullable()
       .optional()
       .transform((v) => v ?? null),
-    isOpenAccess: z.string(),
+    isOpenAccess: z
+      .string()
+      .optional()
+      .transform((v) => v ?? "N"),
     journalVolume: z
       .string()
       .nullable()

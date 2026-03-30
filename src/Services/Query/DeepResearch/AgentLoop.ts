@@ -50,6 +50,8 @@ export interface AgentLoopStats {
   toolCalls: number;
   totalInputTokens: number;
   totalOutputTokens: number;
+  cachedInputTokens: number;
+  cacheCreationTokens: number;
   totalDurationMs: number;
   /** Model's context window size (null if unknown) */
   contextWindow: number | null;
@@ -109,6 +111,8 @@ export async function runAgentLoop(opts: {
     toolCalls: 0,
     totalInputTokens: 0,
     totalOutputTokens: 0,
+    cachedInputTokens: 0,
+    cacheCreationTokens: 0,
     totalDurationMs: 0,
     contextWindow,
     peakUtilization: null,
@@ -234,6 +238,8 @@ export async function runAgentLoop(opts: {
     const outputTokens = resp.usage?.outputTokens ?? 0;
     stats.totalInputTokens += inputTokens;
     stats.totalOutputTokens += outputTokens;
+    stats.cachedInputTokens += resp.usage?.cachedInputTokens ?? 0;
+    stats.cacheCreationTokens += resp.usage?.cacheCreationTokens ?? 0;
     if (contextWindow != null && inputTokens > 0) {
       const utilization = inputTokens / contextWindow;
       if (stats.peakUtilization == null || utilization > stats.peakUtilization) {
@@ -322,6 +328,9 @@ export async function runAgentLoop(opts: {
       toolNames.push(call.name);
       stats.toolCalls++;
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
+
+      // Flush buffered events after each tool call (crash safety — ensures events survive process death)
+      ctx.emitDrEvent?.flush();
 
       // Track consecutive errors from the same tool
       if (result.startsWith("ERROR:")) {
@@ -466,9 +475,13 @@ function logStats(agentId: string, stats: AgentLoopStats): void {
       ? `, peak ctx ${(stats.peakUtilization * 100).toFixed(1)}%` +
         (stats.contextWindow != null ? ` of ${(stats.contextWindow / 1000).toFixed(0)}K` : "")
       : "";
+  const cacheStr =
+    stats.cachedInputTokens > 0
+      ? `, cache hit ${((stats.cachedInputTokens / stats.totalInputTokens) * 100).toFixed(0)}% (${stats.cachedInputTokens.toLocaleString()} cached, ${stats.cacheCreationTokens.toLocaleString()} created)`
+      : "";
   console.log(
     `[AgentLoop] ${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
       `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
-      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}`,
+      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}`,
   );
 }

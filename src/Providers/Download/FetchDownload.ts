@@ -80,7 +80,9 @@ export async function downloadWithFetch(
       baseDelayMs: 2000,
       shouldRetry: (err) => {
         const msg = err.message;
-        // Don't retry: not-a-PDF, 403 (publisher block), 404
+        // PMC PDF URLs may return HTML due to rate limiting — retry those
+        if (msg.includes("is not a PDF") && url.includes("pmc.ncbi.nlm.nih.gov")) return true;
+        // Don't retry: not-a-PDF (non-PMC), 403 (publisher block), 404
         return !(msg.includes("is not a PDF") || msg.includes(": 403") || msg.includes(": 404"));
       },
     },

@@ -192,26 +192,34 @@ export const evaluatorTodoOutputSchema = z.object({
     .array(
       z.object({
         claim: z.string(),
-        papers: z.array(z.string()),
+        papers: z
+          .union([z.array(z.string()), z.string().transform((s) => [s])])
+          .optional()
+          .transform((v) => v ?? []),
       }),
     )
     .optional(),
   // Extended CoVe: claims verified by independent sources in the library
+  // LLM may output string instead of array for corroboratingPaperIds — coerce to array
   verifiedClaims: z
     .array(
       z.object({
         claim: z.string(),
-        corroboratingPaperIds: z.array(z.string()),
+        corroboratingPaperIds: z
+          .union([z.array(z.string()), z.string().transform((s) => [s])])
+          .optional()
+          .transform((v) => v ?? []),
       }),
     )
     .optional(),
   // Claims with no independent corroboration → next-round research tasks
+  // LLM output is probabilistic — all fields optional to avoid parse failures blocking evaluation
   unverifiedClaims: z
     .array(
       z.object({
         claim: z.string(),
-        verificationQuery: z.string(),
-        reason: z.string(),
+        verificationQuery: z.string().optional(),
+        reason: z.string().optional(),
       }),
     )
     .optional(),
@@ -294,6 +302,8 @@ export const evaluationResultSchema = z.object({
     }),
   ),
   overallAssessment: z.string(),
+  // Key papers identified by Evaluator (for evidence handoff to Writer)
+  keyPaperIds: z.array(z.string()).optional(),
   // Extended CoVe (Stage 3): claims verified by independent sources
   verifiedClaims: z
     .array(
@@ -308,8 +318,8 @@ export const evaluationResultSchema = z.object({
     .array(
       z.object({
         claim: z.string(),
-        verificationQuery: z.string(),
-        reason: z.string(),
+        verificationQuery: z.string().optional(),
+        reason: z.string().optional(),
       }),
     )
     .optional(),

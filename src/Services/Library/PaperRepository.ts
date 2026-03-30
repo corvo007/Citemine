@@ -248,7 +248,11 @@ export function getWorkS2Id(paperId: string): string | null {
   const work = db.select({ s2Id: works.s2Id, doi: works.doi }).from(works).where(eq(works.id, paperId)).get();
   if (work == null) return null;
   if (work.s2Id != null) return work.s2Id;
-  if (work.doi != null) return `DOI:${work.doi}`;
+  if (work.doi != null) {
+    // S2 expects "DOI:10.xxx/yyy", not "DOI:https://doi.org/10.xxx/yyy"
+    const cleanDoi = work.doi.replace(/^https?:\/\/doi\.org\//i, "");
+    return `DOI:${cleanDoi}`;
+  }
   return null;
 }
 

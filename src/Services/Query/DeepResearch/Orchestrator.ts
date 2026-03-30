@@ -30,6 +30,50 @@ import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
 import { createDrEventEmitter } from "./DrEventRepository";
+import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import type { RetrieveResult } from "@/Types/Library";
+
+/** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
+function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
+  const paperIds = new Set<string>();
+  // keyPaperIds from evaluator todo outputs (all papers deemed important)
+  if (evaluation.keyPaperIds != null) {
+    for (const pid of evaluation.keyPaperIds) paperIds.add(pid);
+  }
+  // corroboratingPaperIds from CoVe verification
+  if (evaluation.verifiedClaims != null) {
+    for (const vc of evaluation.verifiedClaims) {
+      for (const pid of vc.corroboratingPaperIds) paperIds.add(pid);
+    }
+  }
+  if (paperIds.size === 0) return [];
+
+  const ids = [...paperIds];
+  const chunks = readPaperChunks(ids, 200); // generous limit — get all chunks
+  if (chunks.length === 0) return [];
+
+  const metaMap = batchGetPaperMetadata(ids, [libraryId]);
+  return chunks.map((c, i) => {
+    const meta = metaMap.get(c.workId);
+    return {
+      objectId: c.objectId,
+      paperId: c.workId ?? "",
+      chunkIndex: i,
+      content: c.content,
+      score: 0.9, // high score — evaluator-verified
+      paperTitle: meta?.title ?? c.workTitle ?? "Untitled",
+      authors: meta?.authors ?? [],
+      journal: meta?.journal ?? c.workJournal ?? "Unknown",
+      year: meta?.year ?? c.workYear ?? 0,
+      doi: meta?.doi ?? c.workDoi ?? null,
+      impactFactor: meta?.impactFactor ?? null,
+      quartile: meta?.quartile ?? null,
+      chunkType: (c.objectType ?? "text") as "text" | "table" | "figure_caption" | "abstract",
+      pageNumber: c.pageNum,
+      fullTextAvailable: true,
+    };
+  });
+}
 
 function loadDrConfig(): DeepResearchConfig {
   const path = "presets/deep_research.json";
@@ -185,7 +229,8 @@ export async function deepResearchExecute(
       );
 
       if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
-        // ⑤ Writer
+        // ⑤ Writer — pre-populate with Evaluator's verified evidence
+        const prefilledEvidence = collectEvaluatorEvidence(evaluation, libraryId);
         const fullAnswer = await runWriter(
           question,
           evaluation,
@@ -204,6 +249,7 @@ export async function deepResearchExecute(
           },
           drConfig,
           signal,
+          prefilledEvidence,
         );
 
         updateQueryAnswer(queryId, fullAnswer);
@@ -223,6 +269,7 @@ export async function deepResearchExecute(
       if (gapReview.selectedOptions.includes("Write with current evidence")) {
         // User wants to skip gap research — proceed to writer
         evaluation.sufficient = true;
+        const prefilledEvidence2 = collectEvaluatorEvidence(evaluation, libraryId);
         const fullAnswer = await runWriter(
           question,
           evaluation,
@@ -241,6 +288,7 @@ export async function deepResearchExecute(
           },
           drConfig,
           signal,
+          prefilledEvidence2,
         );
         updateQueryAnswer(queryId, fullAnswer);
         updateQueryStatus(queryId, "done");
@@ -255,7 +303,7 @@ export async function deepResearchExecute(
       const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
         researchTaskSchema.parse({
           subQuestion: `Verify: ${uc.claim}`,
-          searchQueries: [uc.verificationQuery],
+          searchQueries: [uc.verificationQuery ?? uc.claim],
         }),
       );
       tasks.push(...gapTasks, ...unverifiedTasks);

@@ -1,222 +1,152 @@
 /**
- * Dynamic context compression for agent message history.
+ * Context compaction for agent message history.
  *
- * Compression intensity scales with context window utilization:
- *   < 40%  → relaxed (keep 5 recent results)
- *   40-70% → normal  (keep 3 recent results, structured compression)
- *   > 70%  → aggressive (keep 1 recent result, LLM summarization for read_paper)
+ * Strategy: append-only until context utilization exceeds threshold,
+ * then full LLM compaction (summary + keep recent messages).
+ *
+ * Why not sliding window compression:
+ *   Sliding compression modifies one old message per step → breaks prefix cache every step → 25% hit rate.
+ *   Full compaction: 0 modifications until threshold → 100% cache hit → one compaction → stable new prefix.
+ *   See: "Don't Break the Cache" (arXiv:2601.06007) — system-prompt-only caching is optimal for agents.
  */
 
 import type { ChatMessage } from "@/Providers/LLMTools";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
 
-/** Compression intensity levels driven by context utilization */
-type Intensity = "relaxed" | "normal" | "aggressive";
+// ── Compaction prompt ─────────────────────────────────────
 
-function getIntensity(utilization: number | null): Intensity {
-  if (utilization == null) return "normal";
-  if (utilization < 0.4) return "relaxed";
-  if (utilization < 0.7) return "normal";
-  return "aggressive";
-}
+const COMPACTION_PROMPT = `Compress this autonomous research agent's tool-call history into a structured summary. The agent has no human interaction — all context comes from tool calls and their results. Optimize for the agent's ability to continue its research task without re-executing completed work.
 
-const KEEP_RECENT: Record<Intensity, number> = { relaxed: 5, normal: 3, aggressive: 1 };
+Before summarizing, analyze:
+1. What is the research sub-question or goal?
+2. What searches were run and what did they find?
+3. Which papers were ingested into the library?
+4. Which tool calls failed and why? (critical — prevents retrying identical failed calls)
+5. What evidence chunks (objectIds) were collected?
+6. What is the todo plan status — which items done, which pending?
 
-export type Compressor = (content: string) => string | Promise<string>;
+## Research Progress
+- Sub-question or goal being investigated
+- Searches executed: "search_online('query') → N candidates, selected [cand-1, cand-5, ...]"
+- Papers ingested: list each as "paperId: short title (journal, year)"
+- Evidence found: list each as "objectId (ctx-XXX): one-line topic"
 
-function identity(s: string): string {
-  return s;
-}
+## Failed Calls (DO NOT RETRY these)
+- Tool calls that errored, with the exact error reason
+- Candidate papers that failed to ingest (DOI, reason)
+- Queries that returned zero useful results
 
-// ── Per-tool compressor registry ────────────────────────────
+## Todo Status
+- List each todo item with ID and status (done/pending/skipped)
+- For completed items: include the structured output (paperIds, keyFindings, confidence)
 
-/** Per-tool structured compression for old tool results (best-effort, try/catch guarded) */
-export const TOOL_COMPRESSOR: Record<string, Compressor> = {
-  // ── Keep as-is (small or critical) ──
-  read_paper: (content: string): string => {
-    if (content.length <= 300) return content;
-    const preview = content.slice(0, 200);
-    const lineCount = (content.match(/\n/g) ?? []).length;
-    return `${preview}...\n[${content.length} chars, ${lineCount} lines — full content consumed by agent]`;
-  },
-  get_paper_details: identity,
-  get_corpus_overview: identity,
-  report_status: identity,
-  report_evaluation: identity,
-  ask_user: identity,
-  manage_todo: identity,
+## IDs Registry (EXACT strings — use directly in tool calls)
+- candidateIds: [cand-1, cand-5, ...]
+- paperIds: [paper-xxx, ...]
+- objectIds: [ctx-xxxxxxxx, ...]
 
-  // ── Structured compression: extract key fields ──
-  search_online: compressCandidateList,
-  get_references: compressCandidateList,
-  find_similar: compressCandidateList,
-  search_library: compressEvidenceList,
-  batch_execute: compressBatchResult,
+## Compression Rules
+- Recent tool calls matter more than early ones
+- Omit raw candidate lists (just: query → count → selected IDs)
+- Omit full evidence text (just: objectId + topic)
+- Omit full paper text from read_paper (just: paperId + key finding)
+- If cutting, priority: failed calls > todo status > IDs > evidence > search history`;
 
-  // ── Aggressive: already a short string, but cap just in case ──
-  ingest_papers: (s) => s.slice(0, 300),
-  add_to_library: identity,
-  remove_paper: identity,
-};
-
-// ── Compressor implementations ──────────────────────────────
-// Note: JSON.parse without Zod is intentional here — these compress the system's
-// own tool output (shape is controlled), and the try/catch fallback handles any
-// unexpected format by truncating to raw string.
-
-/** search_online / get_references / find_similar → keep top 10 candidateId + title */
-function compressCandidateList(content: string): string {
-  try {
-    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
-    if (!Array.isArray(arr)) return content.slice(0, 300);
-    const summary = arr.slice(0, 10).map((c) => ({
-      candidateId: c.candidateId,
-      title: c.title,
-      year: c.year,
-      quartile: c.quartile,
-      citationCount: c.citationCount,
-    }));
-    return JSON.stringify(summary) + (arr.length > 10 ? `\n... ${arr.length - 10} more candidates omitted` : "");
-  } catch {
-    return content.slice(0, 300);
-  }
-}
-
-/** search_library → compress evidence blocks (text format) to metadata lines only */
-function compressEvidenceList(content: string): string {
-  // Evidence blocks: "[E1] Title (Year), Journal\ncontent\npaperId: xxx | objectId: yyy"
-  const metaLines = content.split("\n").filter((line) => line.startsWith("paperId: ") || line.startsWith("[E"));
-  if (metaLines.length > 0) {
-    return metaLines.join("\n") + `\n(${metaLines.length} lines — full content consumed by agent)`;
-  }
-  return content.slice(0, 600);
-}
-
-/** batch_execute → compress each sub-result with its tool's strategy */
-function compressBatchResult(content: string): string {
-  try {
-    const arr = JSON.parse(content) as Array<{ tool?: string; result?: string; error?: string }>;
-    if (!Array.isArray(arr)) return content.slice(0, 600);
-    const summary = arr.map((item) => {
-      if (item.error != null) return { tool: item.tool, error: item.error };
-      const compressor = TOOL_COMPRESSOR[item.tool ?? ""] ?? ((s: string) => s.slice(0, 200));
-      return { tool: item.tool, result: compressor(item.result ?? "") };
-    });
-    return JSON.stringify(summary);
-  } catch {
-    return content.slice(0, 600);
-  }
-}
-
-// ── Aggressive compressors (used at > 70% utilization) ──────
-
-/** At aggressive level, search_library → only paperId/objectId metadata lines */
-function compressEvidenceAggressive(content: string): string {
-  const metaLines = content.split("\n").filter((line) => line.startsWith("paperId: "));
-  if (metaLines.length > 0) return metaLines.join("\n");
-  return content.slice(0, 200);
-}
-
-/** At aggressive level, candidate lists get even shorter */
-function compressCandidateAggressive(content: string): string {
-  try {
-    const arr = JSON.parse(content) as Array<Record<string, unknown>>;
-    if (!Array.isArray(arr)) return content.slice(0, 150);
-    const summary = arr.slice(0, 5).map((c) => ({ candidateId: c.candidateId, title: c.title }));
-    return JSON.stringify(summary) + (arr.length > 5 ? `\n... ${arr.length - 5} more omitted` : "");
-  } catch {
-    return content.slice(0, 150);
-  }
-}
-
-/** Build aggressive compressor set, optionally with LLM summarizer for read_paper */
-function buildAggressiveCompressors(summarizer?: LlmProvider): Record<string, Compressor> {
-  return {
-    ...TOOL_COMPRESSOR,
-    read_paper: summarizer != null ? makeLlmSummarizer(summarizer) : TOOL_COMPRESSOR["read_paper"]!,
-    get_paper_details: (s) => s.slice(0, 200),
-    get_corpus_overview: (s) => s.slice(0, 200),
-    search_library: compressEvidenceAggressive,
-    search_online: compressCandidateAggressive,
-    get_references: compressCandidateAggressive,
-    find_similar: compressCandidateAggressive,
-  };
-}
-
-// ── LLM summarizer for read_paper ───────────────────────────
-
-const SUMMARIZE_PROMPT = `You are a research content compressor. Summarize the following paper excerpt in 150-200 words, preserving:
-- Key findings, methods, and quantitative data (effect sizes, p-values, confidence intervals)
-- Author claims and conclusions
-- Any limitations mentioned
-
-Do NOT add commentary. Output ONLY the summary.`;
-
-/** Create a compressor that uses an LLM to summarize read_paper content */
-function makeLlmSummarizer(config: LlmProvider): Compressor {
-  return async (content: string): Promise<string> => {
-    // Skip if already short
-    if (content.length <= 500) return content;
-    try {
-      const summary = await chatComplete(SUMMARIZE_PROMPT, content.slice(0, 4000), config);
-      // Verify the summary is actually shorter
-      if (summary.length > 0 && summary.length < content.length) {
-        return `[LLM summary] ${summary}`;
-      }
-    } catch (err) {
-      console.warn(
-        `[Compression] LLM summarization failed, falling back to truncation: ${err instanceof Error ? err.message : err}`,
-      );
-    }
-    // Fallback to truncation
-    const preview = content.slice(0, 200);
-    return `${preview}...\n[${content.length} chars — summarization failed, truncated]`;
-  };
-}
-
-// ── Main compression function ───────────────────────────────
+// ── Main compaction function ──────────────────────────────
 
 export interface CompactOptions {
-  /** Context utilization ratio (0-1), drives compression intensity */
+  /** Context utilization ratio (0-1) from last LLM response */
   utilization?: number | null;
-  /** LLM config for summarization (used in aggressive mode for read_paper) */
+  /** LLM config for generating compaction summary */
   summarizer?: LlmProvider;
 }
 
+/** How many recent messages to keep intact after compaction (≈3 complete tool rounds) */
+const KEEP_RECENT_MESSAGES = 6;
+/** Context utilization threshold to trigger compaction */
+const COMPACTION_THRESHOLD = 0.6;
+/** Minimum messages to make compaction worthwhile */
+const MIN_MESSAGES_TO_COMPACT = 8;
+
 /**
- * Compress old tool results **in-place** to preserve prefix cache hits.
+ * Threshold-based full compaction: append-only until context is too large,
+ * then replace old messages with LLM summary + keep recent messages.
  *
- * LLM providers (OpenAI/Anthropic/Gemini) cache request prefixes automatically.
- * By mutating `messages` directly, once a tool result is compressed it stays
- * compressed — prefix is stable across steps → cache hits for all prior turns.
+ * Cache behavior:
+ * - Before compaction: messages grow append-only → prefix 100% stable → full cache hits
+ * - At compaction: old messages replaced with summary → prefix breaks once
+ * - After compaction: new prefix (system + user + summary) stable → cache rebuilds
  *
- * Intensity scales with context utilization (null = use normal level).
- * At aggressive level (>70%), read_paper results are LLM-summarized if summarizer is provided.
+ * Mutates `messages` in-place.
  */
 export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<void> {
-  const intensity = getIntensity(opts.utilization ?? null);
-  const keepRecent = KEEP_RECENT[intensity];
-  const compressors = intensity === "aggressive" ? buildAggressiveCompressors(opts.summarizer) : TOOL_COMPRESSOR;
+  const utilization = opts.utilization ?? null;
 
-  const toolIndices: number[] = [];
-  for (let i = 0; i < messages.length; i++) {
-    if (messages[i]!.role === "tool") toolIndices.push(i);
+  // Don't compact if we're under the threshold or missing a summarizer
+  if (utilization == null || utilization < COMPACTION_THRESHOLD) return;
+  if (opts.summarizer == null) {
+    console.warn("[Compaction] Context at %.0f%% but no summarizer configured — skipping", utilization * 100);
+    return;
   }
+  // Need enough messages to make compaction worthwhile
+  // messages[0] = system, messages[1] = user, then tool rounds
+  if (messages.length < KEEP_RECENT_MESSAGES + MIN_MESSAGES_TO_COMPACT) return;
 
-  if (toolIndices.length <= keepRecent) return;
+  const keepFrom = messages.length - KEEP_RECENT_MESSAGES;
+  const toSummarize = messages.slice(2, keepFrom); // skip system + initial user
+  if (toSummarize.length < 4) return;
 
-  const cutoffIdx = toolIndices[toolIndices.length - keepRecent]!;
-  for (let i = 0; i < cutoffIdx; i++) {
-    const msg = messages[i]!;
-    if (msg.role !== "tool") continue;
+  console.log(
+    `[Compaction] Context at ${(utilization * 100).toFixed(0)}%% — compacting ${toSummarize.length} messages, keeping ${KEEP_RECENT_MESSAGES} recent`,
+  );
 
-    const compressor = compressors[msg.name ?? ""];
-    if (compressor == null || compressor === identity) continue;
+  // Format old messages for the summarizer
+  const historyText = toSummarize
+    .map((m) => {
+      if (m.role === "assistant") {
+        const toolHint =
+          m.toolCalls != null && m.toolCalls.length > 0
+            ? ` [calls: ${m.toolCalls.map((tc) => tc.name).join(", ")}]`
+            : "";
+        return `ASSISTANT${toolHint}: ${m.content.slice(0, 500)}`;
+      }
+      if (m.role === "tool") return `TOOL(${m.name}): ${m.content.slice(0, 800)}`;
+      if (m.role === "user") return `USER: ${m.content.slice(0, 300)}`;
+      return `${m.role}: ${m.content.slice(0, 200)}`;
+    })
+    .join("\n\n");
 
-    const compressed = await compressor(msg.content);
-    if (compressed.length < msg.content.length) {
-      messages[i] = { ...msg, content: compressed };
+  try {
+    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer);
+    if (summary.length === 0 || summary.length > historyText.length) {
+      console.warn("[Compaction] Summary empty or longer than input — skipping");
+      return;
     }
+
+    // Replace: keep [system, user] + insert summary + keep recent messages
+    const recentMessages = messages.slice(keepFrom);
+    messages.length = 2; // keep system + initial user
+    messages.push(
+      {
+        role: "assistant",
+        content: `[Context compacted — earlier tool calls summarized]\n\n${summary}`,
+      },
+      {
+        role: "user",
+        content:
+          "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
+          "All IDs (paperId, candidateId, objectId) are exact — use them directly in tool calls. " +
+          "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.",
+      },
+      ...recentMessages,
+    );
+
+    console.log(
+      `[Compaction] Done: ${toSummarize.length} messages → ${summary.length} chars summary, ${messages.length} messages total`,
+    );
+  } catch (err) {
+    // Compaction failure is non-critical — agent continues with full context
+    console.warn(`[Compaction] Failed, keeping original: ${err instanceof Error ? err.message : err}`);
   }
 }

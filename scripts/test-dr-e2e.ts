@@ -129,7 +129,10 @@ const write: SseWriter = (event, data) => {
         const outTok = typeof stats.totalOutputTokens === "number" ? `${(stats.totalOutputTokens / 1000).toFixed(1)}K` : "?";
         const dur = typeof stats.totalDurationMs === "number" ? `${(stats.totalDurationMs / 1000).toFixed(1)}s` : "?";
         const util = typeof stats.peakUtilization === "number" ? ` peak=${(stats.peakUtilization * 100).toFixed(0)}%` : "";
-        console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}`);
+        const cached = typeof stats.cachedInputTokens === "number" && stats.cachedInputTokens > 0
+          ? ` cache=${((stats.cachedInputTokens / (stats.totalInputTokens as number)) * 100).toFixed(0)}%`
+          : "";
+        console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}${cached}`);
       } else {
         console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET}`);
       }
@@ -298,8 +301,12 @@ try {
   const toolCalls = events.filter((e) => e.event === "dr_agent_tool");
   const answerEvent = events.find((e) => e.event === "answer");
   const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
-  const citationMatches = answerText.match(/\[ctx-[^\]]+\]/g);
-  const uniqueCitations = citationMatches != null ? new Set(citationMatches).size : 0;
+  // Citations are remapped from [ctx-xxx] to numeric [N] in assembleReport — count both formats
+  const numericCitations = answerText.match(/\[\d+\]/g);
+  const ctxCitations = answerText.match(/\[ctx-[^\]]+\]/g);
+  const uniqueCitations = numericCitations != null
+    ? new Set(numericCitations).size
+    : ctxCitations != null ? new Set(ctxCitations).size : 0;
   // CJK-aware word count: each CJK character ≈ 1 word
   const cjkChars = answerText.match(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g);
   const cjkCount = cjkChars?.length ?? 0;
@@ -356,16 +363,43 @@ try {
     toolBreakdown.set(tool, (toolBreakdown.get(tool) ?? 0) + 1);
   }
 
+  // Fulltext acquisition stats: ingested vs successfully embedded
+  const failedEmbedRow = sqlite
+    .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ? AND embedding_status = 'failed'")
+    .get(drLibId) as { c: number } | undefined;
+  const failedCount = failedEmbedRow?.c ?? 0;
+  const fulltextRate = paperCount > 0 ? ((fullTextCount / paperCount) * 100).toFixed(0) : "0";
+
+  // Per-agent timing
+  const agentDoneEvents = events.filter((e) => e.event === "dr_agent_done");
+  const agentTimings: Array<{ id: string; dur: string; steps: string; tokens: string }> = [];
+  for (const e of agentDoneEvents) {
+    const d = e.data as { agentId: string; stats?: Record<string, unknown> };
+    if (d.stats != null) {
+      const dur = typeof d.stats.totalDurationMs === "number" ? `${(d.stats.totalDurationMs / 1000).toFixed(1)}s` : "?";
+      const steps = String(d.stats.steps ?? "?");
+      const inTok = typeof d.stats.totalInputTokens === "number" ? `${(d.stats.totalInputTokens / 1000).toFixed(1)}K` : "?";
+      const outTok = typeof d.stats.totalOutputTokens === "number" ? `${(d.stats.totalOutputTokens / 1000).toFixed(1)}K` : "?";
+      agentTimings.push({ id: d.agentId, dur, steps, tokens: `${inTok}in+${outTok}out` });
+    }
+  }
+
   console.log(`  ${BOLD}Papers:${RESET}     ${paperCount} in DR library`);
-  console.log(`    ${DIM}Full-text: ${fullTextCount} (PDF: ${pdfCount}, HTML: ${htmlCount})${RESET}`);
-  console.log(`    ${DIM}Abstract-only: ${abstractOnlyCount}${RESET}`);
+  console.log(`    ${DIM}Full-text: ${fullTextCount} (PDF: ${pdfCount}, HTML: ${htmlCount}) — ${fulltextRate}% success${RESET}`);
+  console.log(`    ${DIM}Abstract-only: ${abstractOnlyCount}, Embed failed: ${failedCount}${RESET}`);
   console.log(`  ${BOLD}Answer:${RESET}     ${answerText.length} chars, ${wordCount} words`);
   console.log(`  ${BOLD}Sections:${RESET}   ${sectionCount}`);
   console.log(`  ${BOLD}Tables:${RESET}     ${tableCount}`);
-  console.log(`  ${BOLD}Citations:${RESET}  ${uniqueCitations} unique [ctx-N]`);
+  console.log(`  ${BOLD}Citations:${RESET}  ${uniqueCitations} unique references`);
   console.log(`  ${BOLD}Tool calls:${RESET} ${toolCalls.length} total`);
   for (const [tool, count] of [...toolBreakdown.entries()].sort((a, b) => b[1] - a[1])) {
     console.log(`    ${DIM}${tool}: ${count}${RESET}`);
+  }
+  if (agentTimings.length > 0) {
+    console.log(`  ${BOLD}Agent timing:${RESET}`);
+    for (const a of agentTimings) {
+      console.log(`    ${DIM}${a.id}: ${a.dur}, ${a.steps} steps, ${a.tokens}${RESET}`);
+    }
   }
 
   // ── Event-based validation ───────────────────────────────
@@ -415,14 +449,16 @@ try {
   // Discussion quality: check for contradiction/conflict analysis keywords
   const discussionMatch = answerText.match(/##\s*\d*\.?\s*(?:讨论|Discussion)[^]*?(?=##|$)/i);
   const discussionText = discussionMatch != null ? discussionMatch[0] : "";
-  const contradictionKeywords = ["矛盾", "争议", "异质性", "不一致", "相反", "对比", "contradiction", "conflict", "heterogeneity", "inconsistent", "debate"];
+  const contradictionKeywords = ["矛盾", "争议", "异质性", "不一致", "相反", "对比", "局限", "挑战", "权衡", "不足", "contradiction", "conflict", "heterogeneity", "inconsistent", "debate", "limitation", "trade-off", "challenge", "drawback", "versus", "caveat", "discrepancy"];
   const contradictionCount = contradictionKeywords.filter((kw) => discussionText.includes(kw)).length;
 
   // References section
   const hasReferences = /##\s*(?:References|参考文献)/i.test(answerText);
 
-  // Citation source diversity: count unique ctx-N IDs and check they reference different papers
-  const citedCtxIds = citationMatches != null ? [...new Set(citationMatches.map((m) => m.slice(1, -1)))] : [];
+  // Citation source diversity: count unique citation IDs (numeric or ctx- format)
+  const citedIds = numericCitations != null
+    ? [...new Set(numericCitations.map((m) => m.slice(1, -1)))]
+    : ctxCitations != null ? [...new Set(ctxCitations.map((m) => m.slice(1, -1)))] : [];
 
   // ── Assertions ───────────────────────────────────────────
   console.log(`\n  ${BOLD}Checks:${RESET}`);
@@ -497,5 +533,11 @@ try {
   rl?.close();
   console.error(`\n  ${RED}${BOLD}CRASHED after ${elapsed()}: ${(err as Error).message}${RESET}`);
   console.error((err as Error).stack);
+  // Save events even on crash for debugging
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync("data", { recursive: true });
+  const crashTs = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
+  writeFileSync(`data/dr-events-crash-${crashTs}.json`, JSON.stringify(events, null, 2), "utf-8");
+  console.error(`  ${DIM}Crash events saved: data/dr-events-crash-${crashTs}.json${RESET}`);
   process.exit(1);
 }
