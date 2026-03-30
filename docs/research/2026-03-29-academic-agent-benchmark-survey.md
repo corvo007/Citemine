@@ -282,7 +282,113 @@ PaperQA2 证据 ≥8 分自动触发引用遍历的思路：
 
 ---
 
-## 六、参考链接
+## 六、Deep Research 专用 Benchmark（2025-2026 新增）
+
+> 2025 年出现了一批专门评估 DR report 质量的 benchmark，和之前的 QA 型 benchmark（LitQA2/PubMedQA）不同——这些测的是**长文报告生成的综合质量**。
+
+### 6.1 DRACO（Perplexity, 2026-02）
+
+- **论文**：[DRACO: a Cross-Domain Benchmark for Deep Research Accuracy, Completeness, and Objectivity](https://arxiv.org/abs/2602.11685)
+- **数据集**：[HuggingFace](https://huggingface.co/datasets/perplexity-ai/draco)
+- **规模**：100 个复杂任务，10 个领域（Academic, Finance, Law, Medicine, Technology 等），40 国信息源
+- **来源**：Perplexity 真实用户的高难度查询（2025 秋季用户不满意的请求中采样）
+- **评估维度**：
+  1. **Factual accuracy** — 事实正确性
+  2. **Breadth & depth of analysis** — 覆盖面 + 深度（含 completeness）
+  3. **Presentation quality** — 呈现质量（含 objectivity）
+  4. **Citation quality** — 引用质量
+- **评分方式**：每个任务配有 expert-crafted rubric（平均 ~40 条评估标准），LLM-as-judge 评分
+- **参评系统**：OpenAI Deep Research, Gemini DR, Claude Opus, Perplexity DR
+- **结果**：Perplexity DR 通过率最高，Law 89.4%, Academic 82.4%
+- **CiteMine 适用性**：★★★★★ — 最接近我们的使用场景。100 个任务跨领域，rubric 公开。可以直接用来测 CiteMine DR。
+- **注意**：Perplexity 自己出的 benchmark，可能有 bias（自家系统跑出来最好）
+
+### 6.2 ReportBench（ByteDance, 2025-08）
+
+- **论文**：[ReportBench: Evaluating Deep Research Agents via Academic Survey Tasks](https://arxiv.org/abs/2508.15804)
+- **GitHub**：[ByteDance-BandAI/ReportBench](https://github.com/ByteDance-BandAI/ReportBench)
+- **方法论**：
+  - 用 arXiv 已发表的高质量 survey papers 作为 gold-standard
+  - **Reverse prompt engineering**：从 survey 反推 prompt → 让 DR agent 生成报告 → 和原 survey 对比
+  - Agent-based 自动化框架：提取 citations + statements → 检查 faithfulness → web 验证 non-cited claims
+- **评估维度**：
+  1. **Literature quality & relevance** — 引用的论文质量和相关性
+  2. **Statement faithfulness & veracity** — 陈述的忠实度和真实性
+- **关键发现**：商业 DR agent（OpenAI/Google）优于 standalone LLM + search tools，但 coverage 和 factual consistency 仍有很大提升空间
+- **CiteMine 适用性**：★★★★★ — 学术综述场景完全匹配 CiteMine 定位。gold-standard 对比法特别适合评估报告质量。
+
+### 6.3 DR.BENCH（2025-10）
+
+- **论文**：[Dr. Bench: A Multidimensional Evaluation for Deep Research Agents](https://arxiv.org/abs/2510.02190)
+- **规模**：214 个 expert-curated 任务，10 个领域
+- **评估指标**：
+  1. **Semantic quality** — 语义质量
+  2. **Topical focus** — 主题聚焦度
+  3. **Retrieval trustworthiness** — 检索可信度
+  4. **Contribution/Token** — 效率（token 产出比）
+  5. **RetrievalIndex** — 检索利用率（最终引用数 / 总检索链接数）
+- **参评系统**：13 个模型（含 o3-deep-research, qwen-deep-research, sonar-deep-research, grok-4 等）
+- **关键发现**：主流 DRA 优于 web-search-augmented reasoning models，但仍有很大改进空间
+- **CiteMine 适用性**：★★★★ — RetrievalIndex 直接对应我们的 paper 覆盖率问题；Contribution/Token 对应成本优化
+
+### 6.4 DeepResearch Bench（2025-06）
+
+- **网站**：[deepresearch-bench.github.io](https://deepresearch-bench.github.io/)
+- **论文**：[arXiv:2506.11763](https://arxiv.org/abs/2506.11763)
+- **规模**：100 个 PhD-level 研究任务，22 个领域
+- **评估方法**：
+  - **RACE** (Reference-based Adaptive Criteria-driven Evaluation) — 基于参考答案的自适应标准评估
+  - **FACT** (Framework for Factual Abundance and Citation Trustworthiness) — 事实丰度 + 引用可信度
+- **CiteMine 适用性**：★★★★ — PhD-level 任务测试报告深度
+
+### 6.5 ResearcherBench（SII-GAIR, 2025-07）
+
+- **论文**：[ResearcherBench: Evaluating Deep AI Research Systems](https://arxiv.org/pdf/2507.16280)
+- **评估框架**：双轨评估
+  1. **Rubric assessment** — expert-designed 标准评估
+  2. **Factual assessment** — 自动化事实验证
+- **CiteMine 适用性**：★★★ — 偏 AI 研究领域
+
+### 6.6 IDRBench（Interactive Deep Research, 2026-01）
+
+- **论文**：[IDRBench: Interactive Deep Research Benchmark](https://arxiv.org/pdf/2601.06676)
+- **特点**：测试**交互式** DR（用户中途修改方向、追问、提供反馈）
+- **CiteMine 适用性**：★★★ — 我们有 ask_user checkpoint 机制，可以测试交互质量
+
+### 6.7 ALCE（Princeton, EMNLP 2023）
+
+- **论文**：[Enabling Large Language Models to Generate Text with Citations](https://arxiv.org/abs/2305.14627)
+- **GitHub**：[princeton-nlp/ALCE](https://github.com/princeton-nlp/ALCE)
+- **数据集**：ASQA, QAMPARI, ELI5
+- **评估维度**：fluency, correctness, **citation quality**
+- **方法**：自动化 citation quality 评估，和人类评判强相关
+- **CiteMine 适用性**：★★★★ — citation faithfulness 评估可以直接集成到我们的 evidence audit
+- **集成方案**：抽取报告中的 (claim, objectId) 对 → 用 reranker 验证 claim vs cited chunk 的语义相关性 → 自动化 citation faithfulness score
+
+### 6.8 综合对比
+
+| Benchmark | 出品方 | 年份 | 任务数 | 核心侧重 | CiteMine 适用 |
+|-----------|--------|------|--------|---------|--------------|
+| **DRACO** | Perplexity | 2026-02 | 100 | 准确性+完整性+客观性+引用 | ★★★★★ |
+| **ReportBench** | ByteDance | 2025-08 | survey-based | 文献质量+陈述忠实度 | ★★★★★ |
+| **DR.BENCH** | 学术 | 2025-10 | 214 | 语义+检索利用率+效率 | ★★★★ |
+| **DeepResearch Bench** | 学术 | 2025-06 | 100 | 事实丰度+引用可信度 | ★★★★ |
+| **ALCE** | Princeton | 2023 | 3 datasets | Citation faithfulness | ★★★★ |
+| ResearcherBench | SII-GAIR | 2025-07 | — | Rubric + factual | ★★★ |
+| IDRBench | 学术 | 2026-01 | — | 交互式 DR | ★★★ |
+| LitQA2 | Future-House | 2024 | ~250 | QA 检索 | ★★★★★（检索，非 DR） |
+
+### 6.9 CiteMine 评测策略建议
+
+**阶段 1（当前）：** 用 ALCE 的 citation faithfulness 方法集成到 E2E test — 自动化验证每条引用是否真的支持对应 claim。不需要外部 benchmark 数据，只需要 reranker 打分。
+
+**阶段 2（DR 稳定后）：** 跑 DRACO 100 题 — 最全面的 cross-domain 评估，rubric 公开，可以对标 Perplexity/OpenAI/Gemini。
+
+**阶段 3（学术评测）：** 跑 ReportBench — 和 arXiv survey 对比，特别适合评估学术综述质量。这是 CiteMine 的核心场景。
+
+---
+
+## 七、参考链接
 
 - PaperQA 代码：https://github.com/Future-House/paper-qa
 - LAB-Bench 代码：https://github.com/Future-House/lab-bench
@@ -290,3 +396,9 @@ PaperQA2 证据 ≥8 分自动触发引用遍历的思路：
 - Aviary 代码：https://github.com/Future-House/aviary
 - LDP 训练框架：https://github.com/Future-House/ldp
 - PubMedQA：https://pubmedqa.github.io/
+- DRACO：https://huggingface.co/datasets/perplexity-ai/draco
+- ReportBench：https://github.com/ByteDance-BandAI/ReportBench
+- DR.BENCH：https://arxiv.org/abs/2510.02190
+- DeepResearch Bench：https://deepresearch-bench.github.io/
+- ALCE：https://github.com/princeton-nlp/ALCE
+- IDRBench：https://arxiv.org/pdf/2601.06676
