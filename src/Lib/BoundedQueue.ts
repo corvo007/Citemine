@@ -11,10 +11,24 @@ export class BoundedQueue<T> {
 
   constructor(private maxSize: number) {}
 
-  /** Push a single item. Awaits if queue is full. Returns false if closed. */
-  async push(item: T): Promise<boolean> {
+  /** Push a single item. Awaits if queue is full. Returns false if closed or aborted. */
+  async push(item: T, signal?: AbortSignal): Promise<boolean> {
     while (this.buf.length >= this.maxSize && !this._closed) {
-      await new Promise<void>((r) => this.pushWaiters.push(r));
+      if (signal?.aborted) return false;
+      const settled = await new Promise<"woken" | "aborted">((resolve) => {
+        const waiter = () => {
+          if (signal != null) signal.removeEventListener("abort", onAbort);
+          resolve("woken");
+        };
+        const onAbort = () => {
+          const idx = this.pushWaiters.indexOf(waiter);
+          if (idx !== -1) this.pushWaiters.splice(idx, 1);
+          resolve("aborted");
+        };
+        this.pushWaiters.push(waiter);
+        if (signal != null) signal.addEventListener("abort", onAbort, { once: true });
+      });
+      if (settled === "aborted") return false;
     }
     if (this._closed) {
       return false;
@@ -42,10 +56,24 @@ export class BoundedQueue<T> {
     return batch;
   }
 
-  /** Block until data is available or queue is closed. Returns drained batch. */
-  async waitForDrain(batchSize: number): Promise<T[]> {
+  /** Block until data is available, queue is closed, or signal is aborted. Returns drained batch. */
+  async waitForDrain(batchSize: number, signal?: AbortSignal): Promise<T[]> {
     while (this.buf.length === 0 && !this._closed) {
-      await new Promise<void>((r) => this.drainWaiters.push(r));
+      if (signal?.aborted) return [];
+      const settled = await new Promise<"woken" | "aborted">((resolve) => {
+        const waiter = () => {
+          if (signal != null) signal.removeEventListener("abort", onAbort);
+          resolve("woken");
+        };
+        const onAbort = () => {
+          const idx = this.drainWaiters.indexOf(waiter);
+          if (idx !== -1) this.drainWaiters.splice(idx, 1);
+          resolve("aborted");
+        };
+        this.drainWaiters.push(waiter);
+        if (signal != null) signal.addEventListener("abort", onAbort, { once: true });
+      });
+      if (settled === "aborted") return [];
     }
     return this.drain(batchSize);
   }

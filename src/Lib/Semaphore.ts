@@ -10,12 +10,38 @@ export class Semaphore {
     this.count = max;
   }
 
-  async acquire(): Promise<void> {
+  async acquire(signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) {
+      const err = new Error("Semaphore acquire aborted");
+      err.name = "AbortError";
+      throw err;
+    }
     if (this.count > 0) {
       this.count--;
       return;
     }
-    return new Promise<void>((resolve) => this.queue.push(resolve));
+    return new Promise<void>((resolve, reject) => {
+      const waiter = () => {
+        if (signal != null) signal.removeEventListener("abort", onAbort);
+        resolve();
+      };
+
+      const onAbort = () => {
+        const idx = this.queue.indexOf(waiter);
+        if (idx !== -1) {
+          this.queue.splice(idx, 1);
+          const err = new Error("Semaphore acquire aborted");
+          err.name = "AbortError";
+          reject(err);
+        }
+      };
+
+      this.queue.push(waiter);
+
+      if (signal != null) {
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    });
   }
 
   release(): void {

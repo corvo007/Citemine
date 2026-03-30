@@ -84,7 +84,15 @@ export function insertQuery(queryId: string, question: string, searchMode: strin
 /** List recent queries for a library, ordered by createdAt desc. */
 export function listQueries(libraryId: string) {
   return db
-    .select()
+    .select({
+      id: queries.id,
+      question: queries.question,
+      searchMode: queries.searchMode,
+      status: queries.status,
+      createdAt: queries.createdAt,
+      completedAt: queries.completedAt,
+      duration: queries.duration,
+    })
     .from(queries)
     .where(eq(queries.libraryId, libraryId))
     .orderBy(desc(queries.createdAt))

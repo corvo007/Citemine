@@ -242,6 +242,7 @@ export async function ingestPapers(
  * OCR cache hit → ~3s (skips OCR entirely). Returns the new workId.
  */
 export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: string): Promise<string> {
+  if (!/^[\w-]+$/.test(sourceWorkId)) throw new InternalError("Invalid sourceWorkId format");
   const source = db.select().from(works).where(eq(works.id, sourceWorkId)).get();
   if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
   if (source.contentHash == null) throw new InternalError(`Source work has no contentHash: ${sourceWorkId}`);

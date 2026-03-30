@@ -54,6 +54,78 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
   };
 }
 
+// ── Batch paper metadata (N+1 → 1 query per library) ──────
+
+export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]): Map<string, PaperMetadata> {
+  const result = new Map<string, PaperMetadata>();
+  if (paperIds.length === 0) return result;
+
+  for (const libId of libraryIds) {
+    // Only look up IDs we haven't resolved yet
+    const missing = paperIds.filter((id) => !result.has(id));
+    if (missing.length === 0) break;
+
+    const BATCH = Math.floor(900 / 12); // 12 columns in projection, stay under SQLITE_MAX_VARIABLE_NUMBER
+    for (let i = 0; i < missing.length; i += BATCH) {
+      const batch = missing.slice(i, i + BATCH);
+      const rows = db
+        .select({
+          id: works.id,
+          title: works.title,
+          journal: works.journal,
+          year: works.year,
+          doi: works.doi,
+          impactFactor: works.impactFactor,
+          sciQuartile: works.sciQuartile,
+          citationCount: works.citationCount,
+          abstract: works.abstract,
+          authors: works.authors,
+          embeddingStatus: works.embeddingStatus,
+        })
+        .from(works)
+        .where(and(inArray(works.id, batch), eq(works.libraryId, libId)))
+        .all();
+
+      for (const w of rows) {
+        if (result.has(w.id)) continue;
+        let authors: string[] = [];
+        if (w.authors != null) {
+          try {
+            authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
+          } catch {
+            /* keep empty */
+          }
+        }
+        const jq =
+          w.journal != null
+            ? db
+                .select({
+                  impactFactor: journalQualityCache.impactFactor,
+                  sciQuartile: journalQualityCache.sciQuartile,
+                })
+                .from(journalQualityCache)
+                .where(eq(journalQualityCache.journalName, w.journal.toLowerCase().trim()))
+                .get()
+            : undefined;
+        result.set(w.id, {
+          paperId: w.id,
+          title: w.title ?? "Untitled",
+          authors,
+          journal: w.journal ?? "Unknown",
+          year: w.year ?? 0,
+          doi: w.doi ?? null,
+          impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
+          quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
+          citationCount: w.citationCount ?? null,
+          abstract: w.abstract ?? null,
+          fullTextAvailable: w.embeddingStatus === "ready",
+        });
+      }
+    }
+  }
+  return result;
+}
+
 // ── Corpus overview ─────────────────────────────────────────
 
 export function getCorpusOverview(libraryId: string): CorpusOverview {
@@ -119,7 +191,8 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
       .run();
   });
 
-  // Best-effort LanceDB cleanup
+  // Best-effort LanceDB cleanup — validate paperId format to prevent filter injection
+  if (!/^[\w-]+$/.test(paperId)) return;
   getLanceDb()
     .then(async (lanceDb) => {
       const tableNames = await lanceDb.tableNames();
@@ -203,7 +276,7 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
       let authors: string[] = [];
       if (w.authors != null) {
         try {
-          authors = JSON.parse(w.authors) as string[];
+          authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
         } catch {
           /* keep empty */
         }
@@ -233,7 +306,20 @@ export function getLibraryWorkCount(libraryId: string): number {
 // ── Paper references cache ───────────────────────────────────
 
 export function getCachedReferences(workId: string): CachedReference[] {
-  const rows = db.select().from(paperReferences).where(eq(paperReferences.workId, workId)).all();
+  const rows = db
+    .select({
+      refIndex: paperReferences.refIndex,
+      citedDoi: paperReferences.citedDoi,
+      citedS2Id: paperReferences.citedS2Id,
+      citedTitle: paperReferences.citedTitle,
+      citedAuthors: paperReferences.citedAuthors,
+      citedYear: paperReferences.citedYear,
+      citedJournal: paperReferences.citedJournal,
+      source: paperReferences.source,
+    })
+    .from(paperReferences)
+    .where(eq(paperReferences.workId, workId))
+    .all();
   return rows.map((r) =>
     cachedReferenceSchema.parse({
       refIndex: r.refIndex,

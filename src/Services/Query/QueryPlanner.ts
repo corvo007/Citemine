@@ -46,7 +46,13 @@ export async function planQuery(
 
       return validateQueryPlan(question, parsed);
     },
-    { label: "query planning", attempts: 2, baseDelayMs: 1000, signal },
+    {
+      label: "query planning",
+      attempts: 2,
+      baseDelayMs: 1000,
+      signal,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
