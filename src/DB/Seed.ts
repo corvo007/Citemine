@@ -101,8 +101,9 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_year ON works(year)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_citations ON works(citation_count)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_library ON works(library_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(zotero_item_key)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(library_id, zotero_item_key)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_embed_status ON works(library_id, embedding_status)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS evidence_objects (
@@ -243,6 +244,25 @@ function createTables(): void {
     )
   `);
   sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_dr_events_query_seq ON dr_events(query_id, seq)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS paper_references (
+      id TEXT PRIMARY KEY,
+      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+      ref_index INTEGER,
+      cited_doi TEXT,
+      cited_s2_id TEXT,
+      cited_title TEXT NOT NULL,
+      cited_authors TEXT,
+      cited_year INTEGER,
+      cited_journal TEXT,
+      source TEXT NOT NULL,
+      fetched_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_work ON paper_references(work_id)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_cited_doi ON paper_references(cited_doi)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_cited_s2 ON paper_references(cited_s2_id)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS settings (

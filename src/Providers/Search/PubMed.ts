@@ -24,7 +24,7 @@ const EuropePmcResultSchema = z
       .optional()
       .transform((v) => v ?? null),
     title: z.string(),
-    authorString: z.string(),
+    authorString: z.string().optional(),
     journalTitle: z
       .string()
       .nullable()
@@ -126,7 +126,12 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
       const data = EuropePmcResponseSchema.parse(await response.json());
       return data.resultList?.result ?? [];
     },
-    { label: `Europe PMC search (${source})`, attempts: 2, baseDelayMs: 2000 },
+    {
+      label: `Europe PMC search (${source})`,
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 

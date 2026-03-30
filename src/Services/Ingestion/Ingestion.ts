@@ -20,7 +20,7 @@ export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
 import { eq, and, ne } from "drizzle-orm";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -291,8 +291,10 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
   const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
   try {
     rmSync(mediaDir, { recursive: true, force: true });
-  } catch {
-    /* dir may not exist */
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn(`[Ingestion] Media dir cleanup failed: ${(err as Error).message}`);
+    }
   }
 }
 
@@ -468,7 +470,9 @@ export function computeTitleFingerprint(
 }
 
 function generateId(): string {
-  return crypto.randomUUID();
+  // Short ctx-prefixed IDs: LLM-friendly citation tags, matches prompt [ctx-N] format
+  // 12 hex chars = 48-bit entropy → birthday collision ~1% at 600K IDs (safe for single-node SQLite)
+  return `ctx-${randomBytes(6).toString("hex")}`;
 }
 
 /** Read quality tier from cache (populated during online search). No API call. */
