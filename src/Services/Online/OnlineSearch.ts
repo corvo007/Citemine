@@ -98,17 +98,32 @@ export async function onlineSearch(
   embedQueue.close();
   let embedFailed = false;
   try {
-    await embedDone;
+    const embedStats = await embedDone;
+    progress.report({
+      level: "stage",
+      stage: "embedding",
+      status: "done",
+      message: `Embedding: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
+      metrics: { totalEmbeddings: embedStats.totalEmbeddings, batches: embedStats.batches },
+    });
   } catch (err) {
     embedFailed = true;
-    console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
+    progress.report({
+      level: "stage",
+      stage: "embedding",
+      status: "failed",
+      message: `Embedding failed`,
+      error: (err as Error).message,
+    });
   }
 
-  progress.stage(
-    "acquisition",
-    "done",
-    `Ingested ${ingested.length}/${TARGET_INGESTED} papers${embedFailed ? " (⚠ embedding failed)" : ""}`,
-  );
+  progress.report({
+    level: "stage",
+    stage: "acquisition",
+    status: "done",
+    message: `Ingested ${ingested.length}/${TARGET_INGESTED} papers from ${ranked.length} candidates${embedFailed ? " (⚠ embedding failed)" : ""}`,
+    metrics: { candidates: ranked.length, ingested: ingested.length, fallback: metadataFallbacks.length, embedFailed },
+  });
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
   const fallbackCap = Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - ingested.length));
   return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap), embedFailed };

@@ -38,6 +38,9 @@ export const progressEventSchema = z.object({
   toolCallId: z.string().optional(),
   provider: z.string().optional(),
   attempt: z.number().optional(),
+
+  // Structured metrics (machine-readable, not in message string)
+  metrics: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type ProgressEvent = z.infer<typeof progressEventSchema>;

@@ -57,6 +57,9 @@ export const works = sqliteTable(
     language: text("language"),
     publisher: text("publisher"),
     primaryCategory: text("primary_category"),
+    // Observability: how was content acquired?
+    fulltextSource: text("fulltext_source"), // 'html_api' | 'pdf_ocr' | 'cross_library' | 'abstract_only'
+    acquisitionTrace: text("acquisition_trace"), // JSON: [{provider,success,error?,durationMs}]
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [

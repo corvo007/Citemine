@@ -97,7 +97,9 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
 
   if (signal?.aborted) return [];
 
+  const funnelRaw = allPapers.length;
   const dedupedPapers = deduplicateByDoi(allPapers);
+  const funnelDeduped = dedupedPapers.length;
   await enrichPapers(dedupedPapers, config.searchProviders);
   progress?.stage("search", "progress", `Found ${dedupedPapers.length} papers`);
 
@@ -106,16 +108,33 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     filters != null
       ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) => progress?.stage("search", "progress", msg))
       : dedupedPapers;
+  const funnelFiltered = filteredPapers.length;
 
-  if (filteredPapers.length === 0) return [];
+  if (filteredPapers.length === 0) {
+    progress?.report({
+      level: "stage",
+      stage: "funnel",
+      status: "done",
+      message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → 0 ranked`,
+      metrics: { raw: funnelRaw, deduped: funnelDeduped, filtered: funnelFiltered, ranked: 0 },
+    });
+    return [];
+  }
 
   // Rank by relevance + quality
   const queries = [plan.cleanedQuestion, ...plan.rewrites];
   progress?.stage("filter", "start", `Ranking ${filteredPapers.length} papers by relevance + quality`);
-  const ranked = filteredPapers.length > 1 ? await rankPapers(filteredPapers, queries, signal) : filteredPapers;
+  const ranked =
+    filteredPapers.length > 1 ? await rankPapers(filteredPapers, queries, signal, progress) : filteredPapers;
 
   const result = maxResults != null && ranked.length > maxResults ? ranked.slice(0, maxResults) : ranked;
-  progress?.stage("filter", "done", `${result.length} papers selected`);
+  progress?.report({
+    level: "stage",
+    stage: "funnel",
+    status: "done",
+    message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → ${result.length} ranked`,
+    metrics: { raw: funnelRaw, deduped: funnelDeduped, filtered: funnelFiltered, ranked: result.length },
+  });
 
   return result;
 }
@@ -147,6 +166,7 @@ export async function rankPapers(
   papers: NormalizedPaper[],
   queries: string[],
   signal?: AbortSignal,
+  progress?: ProgressReporter,
 ): Promise<NormalizedPaper[]> {
   const maxCitations = Math.max(1, ...papers.map((p) => p.citationCount ?? 0));
   const maxIF = Math.max(1, ...papers.map((p) => p.quality?.impactFactor ?? 0));
@@ -160,11 +180,28 @@ export async function rankPapers(
       if (p.abstract != null) parts.push(p.abstract);
       return parts.join(". ");
     });
+    const rerankStart = Date.now();
     relevanceScores = await getRerankerProvider().rerank(query, documents, signal);
+    const rerankMs = Date.now() - rerankStart;
+    const sorted = [...relevanceScores].sort((a, b) => b - a);
+    const max = sorted[0] ?? 0;
+    const min = sorted[sorted.length - 1] ?? 0;
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    progress?.report({
+      level: "stage",
+      stage: "reranker",
+      status: "done",
+      message: `Reranker: ${papers.length} papers, ${rerankMs}ms, scores ${min.toFixed(3)}/${median.toFixed(3)}/${max.toFixed(3)}`,
+      metrics: { inputCount: papers.length, durationMs: rerankMs, minScore: min, medianScore: median, maxScore: max },
+    });
   } catch (err) {
-    console.warn(
-      `[searchOnly] Reranker failed, falling back to quality-only: ${err instanceof Error ? err.message : err}`,
-    );
+    progress?.report({
+      level: "stage",
+      stage: "reranker",
+      status: "failed",
+      message: `Reranker failed, quality-only fallback`,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 
   // Normalize relevance scores to [0, 1]
@@ -228,10 +265,11 @@ export async function ingestPapers(
   embedQueue.close();
   let embedFailed = false;
   try {
-    await embedDone;
+    const embedStats = await embedDone;
+    onProgress?.(`Embedding done: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`);
   } catch (err) {
     embedFailed = true;
-    console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
+    onProgress?.(`Embedding failed: ${(err as Error).message}`);
   }
 
   return { ingested, embedFailed };

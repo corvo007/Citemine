@@ -93,9 +93,19 @@ function createTables(): void {
       language TEXT,
       publisher TEXT,
       primary_category TEXT,
+      fulltext_source TEXT,
+      acquisition_trace TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     )
   `);
+  // Additive columns — safe to ALTER on existing DBs (no migration needed)
+  for (const col of ["fulltext_source TEXT", "acquisition_trace TEXT"]) {
+    try {
+      sqlite.exec(`ALTER TABLE works ADD COLUMN ${col}`);
+    } catch {
+      /* already exists */
+    }
+  }
   sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi_library ON works(doi, library_id)");
   sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash_library ON works(content_hash, library_id)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_year ON works(year)");

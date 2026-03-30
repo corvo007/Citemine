@@ -6,6 +6,7 @@ import {
   type PendingEmbedding,
 } from "@/Services/Ingestion/Ingestion";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
+import { updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
@@ -19,12 +20,24 @@ import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
 
 const STALL_CHECK_MS = 5_000;
 
+/** Single step in the acquisition fallback chain */
+export interface AcquisitionTraceEntry {
+  provider: string; // 'fulltext:pmc' | 'fulltext:unpaywall' | 'cross_library' | 'download:fetch' | ...
+  success: boolean;
+  error?: string;
+  durationMs?: number;
+}
+
 /** Input for a single paper ingestion */
 export interface PipelineItem {
   input: IngestionInput;
   onProgress?: (step: string, status: string) => void;
   /** Pre-extracted full text — skip download+OCR if present */
   fullText?: ExtractedFullText;
+  /** How content was acquired (set by AcquisitionPipeline) */
+  fulltextSource?: "html_api" | "pdf_ocr" | "cross_library";
+  /** Provider fallback trace (set by AcquisitionPipeline) */
+  acquisitionTrace?: AcquisitionTraceEntry[];
 }
 
 /** Result for a single paper */
@@ -165,10 +178,23 @@ export async function runIngestionPipeline(
 
   let embedFailed = false;
   try {
-    await embedDone;
+    const embedStats = await embedDone;
+    config?.progress?.report({
+      level: "stage",
+      stage: "embedding",
+      status: "done",
+      message: `Embedding: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
+      metrics: { totalEmbeddings: embedStats.totalEmbeddings, batches: embedStats.batches },
+    });
   } catch (err) {
     embedFailed = true;
-    console.error(`[Pipeline] Embed flusher failed: ${(err as Error).message}`);
+    config?.progress?.report({
+      level: "stage",
+      stage: "embedding",
+      status: "failed",
+      message: `Embedding failed`,
+      error: (err as Error).message,
+    });
   }
 
   // Cleanup failed (skip duplicates — their files may belong to the original work)
@@ -209,9 +235,15 @@ export async function runIngestionPipeline(
 
 // ─── Embed flusher ───
 
+export interface EmbedFlusherStats {
+  totalEmbeddings: number;
+  batches: number;
+}
+
 /** Background embed flusher — drains queue in batches, writes to LanceDB */
-export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<void> {
+export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<EmbedFlusherStats> {
   let total = 0;
+  let batches = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
     if (batch.length === 0) continue;
@@ -223,8 +255,9 @@ export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Pr
       throw err;
     }
     total += batch.length;
+    batches++;
   }
-  if (total > 0) console.log(`[Pipeline] Embed complete: ${total} total`);
+  return { totalEmbeddings: total, batches };
 }
 
 // ─── Single item processor (fulltext vs PDF+OCR branching) ───
@@ -242,7 +275,7 @@ async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<Pipe
   const { input, fullText } = item;
 
   if (fullText != null) {
-    return runFullTextPath(input, fullText, ctx);
+    return runFullTextPath(input, fullText, ctx, item.fulltextSource, item.acquisitionTrace);
   }
   return runPdfOcrPath(item, ctx);
 }
@@ -275,6 +308,8 @@ async function runFullTextPath(
   input: IngestionInput,
   fullText: ExtractedFullText,
   ctx: ItemContext,
+  fulltextSource?: PipelineItem["fulltextSource"],
+  acquisitionTrace?: AcquisitionTraceEntry[],
 ): Promise<PipelineResult> {
   const title = input.metadata?.title ?? "Unknown";
   ctx.progress?.paper(input.workId, "fulltext", "start", "Extracting content from full text", title);
@@ -312,6 +347,7 @@ async function runFullTextPath(
     }
 
     await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
+    updateAcquisitionMetadata(result.output.workId, fulltextSource ?? "html_api", acquisitionTrace);
     ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
     return {
       workId: result.output.workId,
@@ -356,6 +392,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     }
 
     await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings);
+    updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
     ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
     return {
       workId: result.output.workId,

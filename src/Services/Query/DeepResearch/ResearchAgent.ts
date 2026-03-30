@@ -38,12 +38,14 @@ export async function runResearchAgent(
         agentId: ctx.agentId,
         papersIngested: status.papersIngested,
         confidence: status.confidence,
+        stats: result.stats,
       });
       return status;
     }
   }
 
   // Fallback: agent didn't use todo properly
+  emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
   console.warn(`[ResearchAgent] ${ctx.agentId} ended with reason=${result.reason}, no valid todo outputs`);
   return fallbackStatus(task, ctx);
 }

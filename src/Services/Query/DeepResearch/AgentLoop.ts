@@ -8,7 +8,7 @@ import {
   type OnReasoningChunk,
 } from "@/Providers/LLMTools";
 import type { LlmProvider } from "@/Types/Settings";
-import { getContextWindow } from "@/Lib/ModelCapabilities";
+import { getContextWindow, getModelCapabilities } from "@/Lib/ModelCapabilities";
 import type { SseWriter } from "@/Lib/SSE";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { compactMessages } from "@/Lib/ContextCompression";
@@ -60,6 +60,8 @@ export interface AgentLoopStats {
   contextWindow: number | null;
   /** Peak context utilization (0-1, null if contextWindow unknown) */
   peakUtilization: number | null;
+  /** Estimated cost in USD (null if model pricing unknown) */
+  estimatedCost: number | null;
   stepTimings: Array<{ step: number; tool: string; durationMs: number; inputTokens: number; outputTokens: number }>;
 }
 
@@ -109,6 +111,8 @@ export async function runAgentLoop(opts: {
     { role: "user", content: userMessage },
   ];
 
+  const modelCaps = await getModelCapabilities(config.model, config.baseModel);
+
   const stats: AgentLoopStats = {
     steps: 0,
     toolCalls: 0,
@@ -119,6 +123,7 @@ export async function runAgentLoop(opts: {
     totalDurationMs: 0,
     contextWindow,
     peakUtilization: null,
+    estimatedCost: null,
     stepTimings: [],
   };
 
@@ -164,6 +169,7 @@ export async function runAgentLoop(opts: {
       }
       if (step >= maxSteps - 1) {
         stats.totalDurationMs = Date.now() - loopStart;
+        finalizeStats(stats, modelCaps);
         logStats(ctx.agentId, stats);
         return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
       }
@@ -285,6 +291,7 @@ export async function runAgentLoop(opts: {
         inputTokens,
         outputTokens,
       });
+      finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats);
       return { messages, lastResponse: resp, reason: "no_tools", stats, todoState: ctx.todoState };
     }
@@ -365,6 +372,7 @@ export async function runAgentLoop(opts: {
           inputTokens,
           outputTokens,
         });
+        finalizeStats(stats, modelCaps);
         logStats(ctx.agentId, stats);
         return {
           messages,
@@ -427,6 +435,7 @@ export async function runAgentLoop(opts: {
 
   stats.totalDurationMs = Date.now() - loopStart;
   console.warn(`[AgentLoop] ${ctx.agentId} hit maxSteps=${maxSteps}`);
+  finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats);
   return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
 }
@@ -471,6 +480,13 @@ function injectTodoReminder(messages: ChatMessage[], todoMsg: string): void {
   messages.push({ role: "user", content: `${TAG}\n${todoMsg}` });
 }
 
+function finalizeStats(stats: AgentLoopStats, caps: { inputCostPer1k: number; outputCostPer1k: number } | null): void {
+  if (caps != null && (caps.inputCostPer1k > 0 || caps.outputCostPer1k > 0)) {
+    stats.estimatedCost =
+      (stats.totalInputTokens * caps.inputCostPer1k + stats.totalOutputTokens * caps.outputCostPer1k) / 1000;
+  }
+}
+
 function logStats(agentId: string, stats: AgentLoopStats): void {
   const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
   const utilStr =
@@ -482,9 +498,10 @@ function logStats(agentId: string, stats: AgentLoopStats): void {
     stats.cachedInputTokens > 0
       ? `, cache hit ${((stats.cachedInputTokens / stats.totalInputTokens) * 100).toFixed(0)}% (${stats.cachedInputTokens.toLocaleString()} cached, ${stats.cacheCreationTokens.toLocaleString()} created)`
       : "";
+  const costStr = stats.estimatedCost != null ? `, ~$${stats.estimatedCost.toFixed(4)}` : "";
   console.log(
     `[AgentLoop] ${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
       `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
-      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}`,
+      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
   );
 }

@@ -18,7 +18,9 @@ export async function rerank(
   if (valid.length === 0) return [];
 
   const documents = valid.map((c) => c.content.slice(0, reranker.maxInputChars));
+  const rerankStart = Date.now();
   const scores = await getRerankerProvider().rerank(query, documents, signal);
+  const rerankMs = Date.now() - rerankStart;
 
   if (scores.length !== valid.length) {
     throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
@@ -29,5 +31,18 @@ export async function rerank(
     return { ...c, rerankScore: Number.isFinite(raw) ? raw : 0 };
   });
 
-  return scored.sort((a, b) => b.rerankScore - a.rerankScore).slice(0, reranker.topN);
+  const sorted = scored.sort((a, b) => b.rerankScore - a.rerankScore);
+  const result = sorted.slice(0, reranker.topN);
+
+  // Observability: log input/output count, score distribution, latency
+  const allScores = sorted.map((s) => s.rerankScore);
+  const min = allScores[allScores.length - 1] ?? 0;
+  const max = allScores[0] ?? 0;
+  const median = allScores[Math.floor(allScores.length / 2)] ?? 0;
+  const threshold = result.length > 0 ? result[result.length - 1]!.rerankScore : 0;
+  console.log(
+    `[Reranker] ${valid.length} in → ${result.length} out, ${rerankMs}ms | scores: min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)} cutoff=${threshold.toFixed(3)}`,
+  );
+
+  return result;
 }

@@ -39,3 +39,18 @@ export function findCrossLibraryContent(doi: string): { contentHash: string } | 
   if (row?.contentHash == null) return null;
   return { contentHash: row.contentHash };
 }
+
+/** Write acquisition observability metadata to an existing work row */
+export function updateAcquisitionMetadata(
+  workId: string,
+  fulltextSource: string,
+  acquisitionTrace?: Array<{ provider: string; success: boolean; error?: string; durationMs?: number }>,
+): void {
+  db.update(works)
+    .set({
+      fulltextSource,
+      acquisitionTrace: acquisitionTrace != null ? JSON.stringify(acquisitionTrace) : null,
+    })
+    .where(eq(works.id, workId))
+    .run();
+}

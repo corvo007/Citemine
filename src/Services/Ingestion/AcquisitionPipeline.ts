@@ -6,7 +6,7 @@ import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { StepContext } from "@/Lib/BaseStep";
-import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
+import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
 import type { NormalizedPaper, IngestionMetadata } from "@/Types/Retrieval";
 import type {
   FullTextGlobalConfig,
@@ -98,21 +98,29 @@ async function processPaper(
   const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const metadata = buildMetadata(paper);
   const ctx = buildStepCtx(workId, libraryId, semaphores, signal);
+  const trace: AcquisitionTraceEntry[] = [];
 
   // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
   if (config.fullText.enabled) {
+    const ftStart = Date.now();
     const ftResult = await fullTextStep.run(
       { paper, globalConfig: config.fullText, providers: config.fullTextProviders },
       ctx,
     );
+    const ftMs = Date.now() - ftStart;
     if (ftResult.output != null) {
+      const src = ftResult.output.fullText.sourceUrl ?? "unknown";
+      trace.push({ provider: `fulltext:${src}`, success: true, durationMs: ftMs });
       await onAcquired({
         input: { workId, pdfPath: "", sourceMode: "online", metadata },
         fullText: ftResult.output.fullText,
+        fulltextSource: "html_api",
+        acquisitionTrace: trace,
       });
       stats.acquired++;
       return;
     }
+    trace.push({ provider: "fulltext", success: false, durationMs: ftMs });
   }
 
   // 3. Cross-library reuse (via Repository — no direct db.*)
@@ -120,8 +128,11 @@ async function processPaper(
     const crossLib = findCrossLibraryContent(paper.doi);
     if (crossLib != null && hasContentFile(crossLib.contentHash)) {
       console.log(`[Acquisition] Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`);
+      trace.push({ provider: "cross_library", success: true });
       await onAcquired({
         input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },
+        fulltextSource: "cross_library",
+        acquisitionTrace: trace,
       });
       stats.acquired++;
       return;
@@ -130,12 +141,15 @@ async function processPaper(
 
   // 4. PDF download (via BaseStep — has semaphore + abort + timing)
   const savePath = `${config.onlineDir}/${workId}.pdf`;
+  const dlStart = Date.now();
   const dlResult = await downloadStep.run(
     { paper, savePath, pdfSourceProviders: config.pdfSourceProviders, downloadProviders: config.downloadProviders },
     ctx,
   );
+  const dlMs = Date.now() - dlStart;
 
   if (dlResult.output != null) {
+    trace.push({ provider: "download", success: true, durationMs: dlMs });
     await onAcquired({
       input: {
         workId,
@@ -143,10 +157,13 @@ async function processPaper(
         sourceMode: "online",
         metadata: { ...metadata, pdfUrl: savePath },
       },
+      fulltextSource: "pdf_ocr",
+      acquisitionTrace: trace,
     });
     stats.acquired++;
     return;
   }
+  trace.push({ provider: "download", success: false, durationMs: dlMs, error: "all_providers_failed" });
 
   // 5. Metadata fallback
   onFallback?.(paper);

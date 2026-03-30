@@ -132,7 +132,8 @@ const write: SseWriter = (event, data) => {
         const cached = typeof stats.cachedInputTokens === "number" && stats.cachedInputTokens > 0
           ? ` cache=${((stats.cachedInputTokens / (stats.totalInputTokens as number)) * 100).toFixed(0)}%`
           : "";
-        console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}${cached}`);
+        const cost = typeof stats.estimatedCost === "number" ? ` ~$${(stats.estimatedCost as number).toFixed(4)}` : "";
+        console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}${cached}${cost}`);
       } else {
         console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET}`);
       }
@@ -328,6 +329,33 @@ try {
   const fullTextCount = fullTextRow?.c ?? 0;
   const abstractOnlyCount = paperCount - fullTextCount;
 
+  // Acquisition source breakdown (new observability columns)
+  type SourceRow = { src: string | null; cnt: number };
+  const sourceRows = sqlite
+    .prepare("SELECT fulltext_source as src, COUNT(*) as cnt FROM works WHERE library_id = ? GROUP BY fulltext_source")
+    .all(drLibId) as SourceRow[];
+  const sourceBreakdown = new Map<string, number>();
+  for (const row of sourceRows) sourceBreakdown.set(row.src ?? "unknown", row.cnt);
+
+  // Acquisition trace analysis: collect all traces to summarize provider success rates
+  type TraceRow = { trace: string | null };
+  const traceRows = sqlite
+    .prepare("SELECT acquisition_trace as trace FROM works WHERE library_id = ? AND acquisition_trace IS NOT NULL")
+    .all(drLibId) as TraceRow[];
+  const providerStats = new Map<string, { success: number; fail: number }>();
+  for (const row of traceRows) {
+    if (row.trace == null) continue;
+    try {
+      const entries = JSON.parse(row.trace) as Array<{ provider: string; success: boolean }>;
+      for (const e of entries) {
+        const stat = providerStats.get(e.provider) ?? { success: 0, fail: 0 };
+        if (e.success) stat.success++;
+        else stat.fail++;
+        providerStats.set(e.provider, stat);
+      }
+    } catch { /* skip malformed */ }
+  }
+
   // Among full-text papers: PDF (multi-page) vs HTML (single-page or page=0)
   type PageInfo = { workId: string; maxPage: number | null; chunkCount: number };
   const pageInfoRows = sqlite
@@ -370,9 +398,10 @@ try {
   const failedCount = failedEmbedRow?.c ?? 0;
   const fulltextRate = paperCount > 0 ? ((fullTextCount / paperCount) * 100).toFixed(0) : "0";
 
-  // Per-agent timing
+  // Per-agent timing + cost
   const agentDoneEvents = events.filter((e) => e.event === "dr_agent_done");
-  const agentTimings: Array<{ id: string; dur: string; steps: string; tokens: string }> = [];
+  const agentTimings: Array<{ id: string; dur: string; steps: string; tokens: string; cost: string }> = [];
+  let totalEstimatedCost = 0;
   for (const e of agentDoneEvents) {
     const d = e.data as { agentId: string; stats?: Record<string, unknown> };
     if (d.stats != null) {
@@ -380,13 +409,28 @@ try {
       const steps = String(d.stats.steps ?? "?");
       const inTok = typeof d.stats.totalInputTokens === "number" ? `${(d.stats.totalInputTokens / 1000).toFixed(1)}K` : "?";
       const outTok = typeof d.stats.totalOutputTokens === "number" ? `${(d.stats.totalOutputTokens / 1000).toFixed(1)}K` : "?";
-      agentTimings.push({ id: d.agentId, dur, steps, tokens: `${inTok}in+${outTok}out` });
+      const cost = typeof d.stats.estimatedCost === "number" ? `$${d.stats.estimatedCost.toFixed(4)}` : "";
+      if (typeof d.stats.estimatedCost === "number") totalEstimatedCost += d.stats.estimatedCost;
+      agentTimings.push({ id: d.agentId, dur, steps, tokens: `${inTok}in+${outTok}out`, cost });
     }
   }
 
   console.log(`  ${BOLD}Papers:${RESET}     ${paperCount} in DR library`);
   console.log(`    ${DIM}Full-text: ${fullTextCount} (PDF: ${pdfCount}, HTML: ${htmlCount}) — ${fulltextRate}% success${RESET}`);
   console.log(`    ${DIM}Abstract-only: ${abstractOnlyCount}, Embed failed: ${failedCount}${RESET}`);
+  // Acquisition source breakdown
+  if (sourceBreakdown.size > 0) {
+    const srcParts = [...sourceBreakdown.entries()].map(([k, v]) => `${k}: ${v}`).join(", ");
+    console.log(`    ${DIM}Source: ${srcParts}${RESET}`);
+  }
+  // Provider success rates from acquisition traces
+  if (providerStats.size > 0) {
+    console.log(`    ${DIM}Provider stats:${RESET}`);
+    for (const [provider, stat] of providerStats) {
+      const rate = stat.success + stat.fail > 0 ? ((stat.success / (stat.success + stat.fail)) * 100).toFixed(0) : "0";
+      console.log(`      ${DIM}${provider}: ${stat.success}/${stat.success + stat.fail} (${rate}%)${RESET}`);
+    }
+  }
   console.log(`  ${BOLD}Answer:${RESET}     ${answerText.length} chars, ${wordCount} words`);
   console.log(`  ${BOLD}Sections:${RESET}   ${sectionCount}`);
   console.log(`  ${BOLD}Tables:${RESET}     ${tableCount}`);
@@ -398,7 +442,83 @@ try {
   if (agentTimings.length > 0) {
     console.log(`  ${BOLD}Agent timing:${RESET}`);
     for (const a of agentTimings) {
-      console.log(`    ${DIM}${a.id}: ${a.dur}, ${a.steps} steps, ${a.tokens}${RESET}`);
+      console.log(`    ${DIM}${a.id}: ${a.dur}, ${a.steps} steps, ${a.tokens}${a.cost ? ` ${a.cost}` : ""}${RESET}`);
+    }
+    if (totalEstimatedCost > 0) {
+      console.log(`  ${BOLD}Total cost:${RESET}  ~$${totalEstimatedCost.toFixed(4)}`);
+    }
+  }
+
+  // ── Pipeline metrics (from structured progress events) ───
+  type ProgressData = { stage?: string; status?: string; message?: string; metrics?: Record<string, unknown>; error?: string };
+  const progressEvents = events.filter((e) => e.event === "progress");
+
+  // Search funnel: aggregate all funnel events
+  const funnelEvents = progressEvents.filter((e) => (e.data as ProgressData).stage === "funnel");
+  if (funnelEvents.length > 0) {
+    console.log(`  ${BOLD}Search funnel:${RESET} (${funnelEvents.length} searches)`);
+    let totalRaw = 0, totalDeduped = 0, totalFiltered = 0, totalRanked = 0;
+    for (const e of funnelEvents) {
+      const m = (e.data as ProgressData).metrics as { raw: number; deduped: number; filtered: number; ranked: number } | undefined;
+      if (m != null) {
+        totalRaw += m.raw; totalDeduped += m.deduped; totalFiltered += m.filtered; totalRanked += m.ranked;
+      }
+    }
+    console.log(`    ${DIM}Total: ${totalRaw} raw → ${totalDeduped} deduped → ${totalFiltered} filtered → ${totalRanked} ranked${RESET}`);
+  }
+
+  // Reranker metrics
+  const rerankEvents = progressEvents.filter((e) => (e.data as ProgressData).stage === "reranker");
+  if (rerankEvents.length > 0) {
+    console.log(`  ${BOLD}Reranker:${RESET} (${rerankEvents.length} calls)`);
+    for (const e of rerankEvents) {
+      const d = e.data as ProgressData;
+      if (d.status === "failed") {
+        console.log(`    ${RED}Failed: ${d.error ?? "unknown"}${RESET}`);
+      } else {
+        const m = d.metrics as { inputCount: number; durationMs: number; minScore: number; medianScore: number; maxScore: number } | undefined;
+        if (m != null) console.log(`    ${DIM}${m.inputCount} papers, ${m.durationMs}ms, scores: ${m.minScore.toFixed(3)}/${m.medianScore.toFixed(3)}/${m.maxScore.toFixed(3)}${RESET}`);
+      }
+    }
+  }
+
+  // Embedding stats
+  const embedEvents = progressEvents.filter((e) => (e.data as ProgressData).stage === "embedding");
+  if (embedEvents.length > 0) {
+    for (const e of embedEvents) {
+      const d = e.data as ProgressData;
+      if (d.status === "failed") {
+        console.log(`  ${BOLD}Embedding:${RESET}  ${RED}Failed: ${d.error ?? "unknown"}${RESET}`);
+      } else {
+        const m = d.metrics as { totalEmbeddings: number; batches: number } | undefined;
+        if (m != null) console.log(`  ${BOLD}Embedding:${RESET}  ${m.totalEmbeddings} vectors in ${m.batches} batches`);
+      }
+    }
+  }
+
+  // Acquisition funnel
+  const acqEvents = progressEvents.filter((e) => (e.data as ProgressData).stage === "acquisition" && (e.data as ProgressData).metrics != null);
+  if (acqEvents.length > 0) {
+    let totalCandidates = 0, totalIngested = 0, totalFallback = 0;
+    for (const e of acqEvents) {
+      const m = (e.data as ProgressData).metrics as { candidates: number; ingested: number; fallback: number } | undefined;
+      if (m != null) { totalCandidates += m.candidates; totalIngested += m.ingested; totalFallback += m.fallback; }
+    }
+    console.log(`  ${BOLD}Acquisition:${RESET} ${totalCandidates} candidates → ${totalIngested} ingested, ${totalFallback} fallback`);
+  }
+
+  // Error events (so they don't get lost in console noise)
+  const errorEvents = events.filter((e) => e.event === "error");
+  const failedProgress = progressEvents.filter((e) => (e.data as ProgressData).status === "failed");
+  if (errorEvents.length > 0 || failedProgress.length > 0) {
+    console.log(`  ${BOLD}${RED}Errors:${RESET}`);
+    for (const e of errorEvents) {
+      const d = e.data as { message?: string };
+      console.log(`    ${RED}[${((e.ts) / 1000).toFixed(1)}s] ${d.message ?? JSON.stringify(d)}${RESET}`);
+    }
+    for (const e of failedProgress) {
+      const d = e.data as ProgressData;
+      console.log(`    ${RED}[${d.stage ?? "?"}] ${d.message ?? ""}${d.error ? `: ${d.error}` : ""}${RESET}`);
     }
   }
 

@@ -35,6 +35,7 @@ export async function runEvaluator(
   if (result.todoState != null) {
     const evaluation = extractEvaluation(result.todoState);
     if (evaluation != null) {
+      emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
       emit("dr_evaluation", {
         sufficient: evaluation.sufficient,
         gaps: evaluation.gaps.map((g) => g.subQuestion),
@@ -44,6 +45,7 @@ export async function runEvaluator(
     }
   }
 
+  emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
   // Fail-safe: treat as insufficient (triggers re-search)
   console.warn("[Evaluator] Did not produce structured evaluation, treating as insufficient");
   return {

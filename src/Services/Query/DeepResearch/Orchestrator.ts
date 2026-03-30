@@ -419,6 +419,9 @@ async function runCoordinator(
     executeTool,
   });
 
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
+
   // Primary path: extract tasks from todo completedOutputs
   if (result.todoState != null) {
     const tasks = extractCoordinatorTasks(result.todoState);

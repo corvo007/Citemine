@@ -54,10 +54,13 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
   // Text embeddings (batched)
   for (let i = 0; i < expanded.length; i += EMBED_BATCH_SIZE) {
     const slice = expanded.slice(i, i + EMBED_BATCH_SIZE);
+    const embedStart = Date.now();
     const vectors = await provider.embedBatch(
       slice.map((e) => e.text),
       "document",
     );
+    const embedMs = Date.now() - embedStart;
+    console.log(`[Embed] Batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}: ${slice.length} texts, ${embedMs}ms`);
 
     if (vectors.length !== slice.length) {
       throw new InternalError(`Embedding count mismatch: expected ${slice.length}, got ${vectors.length}`);
@@ -147,6 +150,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
   for (const lock of locks) await lock.acquire();
 
   try {
+    const lanceWriteStart = Date.now();
     await withRetry(
       async () => {
         const lanceDb = await getLanceDb();
@@ -168,6 +172,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       },
       { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
     );
+    console.log(`[Embed] LanceDB write: ${liveRecords.length} records, ${Date.now() - lanceWriteStart}ms`);
 
     // Mark works as embedding-ready after successful LanceDB write
     const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
