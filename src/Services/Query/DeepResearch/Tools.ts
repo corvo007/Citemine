@@ -430,6 +430,7 @@ async function executeSearchOnline(
 
   const plan: import("@/Types/Query").QueryPlan = {
     originalQuestion: params.queries[0] ?? "",
+    isAcademic: true,
     cleanedQuestion: params.queries[0] ?? "",
     rewrites: params.queries,
     keyphrases: params.queries,
@@ -557,6 +558,7 @@ async function executeSearchLibrary(
 ): Promise<RetrieveResult[]> {
   const plan: import("@/Types/Query").QueryPlan = {
     originalQuestion: params.query,
+    isAcademic: true,
     cleanedQuestion: params.query,
     rewrites: [params.query],
     keyphrases: [params.query],

@@ -32,6 +32,7 @@ import { UserInteractionRegistry } from "./UserInteraction";
 import { createDrEventEmitter } from "./DrEventRepository";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
+import { planQuery } from "@/Services/Query/QueryPlanner";
 
 /** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
 function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
@@ -102,6 +103,16 @@ export async function deepResearchExecute(
   registerUserInteraction(queryId, userInteraction);
 
   try {
+    // ⓪ Guard: reject non-academic questions before committing resources
+    const plan = await planQuery(question, settings.llm.planner, signal);
+    if (!plan.isAcademic) {
+      const rejection = plan.rejectReason ?? "This question is outside the scope of academic literature search.";
+      write("answer", { text: rejection });
+      updateQueryStatus(queryId, "done");
+      updateQueryAnswer(queryId, rejection);
+      return;
+    }
+
     // ① Create research library
     const libraryId = `dr-${queryId}`;
     createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);

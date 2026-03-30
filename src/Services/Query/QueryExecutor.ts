@@ -102,6 +102,18 @@ export async function executeQuery(
     ctx.stopTimer("planning");
     progress.timings = ctx.getTimings();
 
+    // Guard: reject non-academic questions before wasting retrieval + LLM resources
+    if (!plan.isAcademic) {
+      const rejection = plan.rejectReason ?? "This question is outside the scope of academic literature search.";
+      write("answer_delta", { text: rejection });
+      write("answer", { text: rejection });
+      updateQueryAnswer(queryId, rejection);
+      const finalTimings = ctx.getTimings();
+      finalTimings["total"] = Date.now() - startedAt;
+      finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
+      return;
+    }
+
     // Merge user-specified filters with planner-suggested filters (stricter wins)
     const mergedFilters = mergeFilters(filters, plan.suggestedFilters);
 

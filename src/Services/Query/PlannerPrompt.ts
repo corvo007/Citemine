@@ -25,6 +25,7 @@ Analyze the research question and produce a structured query plan as JSON.
 - Extract 5-8 single-term keywords for broad recall.
 - Extract filtering intent ONLY when the user explicitly implies a filter. Set suggestedFilters to null if no filtering intent is detected.
 - Current year: ${year}. Use this for relative time expressions (e.g. "recent papers" → minYear = ${year - 3}).
+- Determine isAcademic: is this a genuine academic/scientific/research question that can be answered with scholarly literature? Set false for: casual chat, food orders, jokes, nonsensical questions, questions unrelated to any academic discipline. When false, set rejectReason to a brief user-facing explanation (in the same language as the question).
 - Infer queryIntent from the question type:
   - "comparison": X vs Y, pros and cons, comparing methods/approaches (e.g. "RLHF vs DPO", "优缺点")
   - "survey": broad overview, advances in X, impact of X on Y (e.g. "What are the advances in...", "How has X impacted...")
@@ -54,6 +55,8 @@ Respond with ONLY a JSON object matching this structure:
 
 ## Field Types
 
+- isAcademic (boolean): true if this is a genuine research/academic question
+- rejectReason (string | null): if isAcademic is false, a brief user-facing explanation in the question's language. null otherwise.
 - cleanedQuestion (string): question with filtering instructions removed
 - rewrites (string[]): 2-3 semantically different search queries
 - keyphrases (string[]): 3-5 multi-word academic phrases

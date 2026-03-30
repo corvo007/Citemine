@@ -12,6 +12,8 @@ import { queryFiltersSchema, queryIntentSchema } from "@/Types/Query";
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
 const llmPlanSchema = z
   .object({
+    isAcademic: z.boolean().optional(),
+    rejectReason: z.string().nullable().optional(),
     cleanedQuestion: z.string().optional(),
     rewrites: z.array(z.string()).optional(),
     keyphrases: z.array(z.string()).optional(),
@@ -99,6 +101,11 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
 
   return {
     originalQuestion: question,
+    isAcademic: llm.isAcademic !== false, // default true if LLM doesn't return it
+    rejectReason:
+      llm.isAcademic === false
+        ? (llm.rejectReason ?? "This question is outside the scope of academic literature search.")
+        : null,
     cleanedQuestion,
     rewrites,
     keyphrases,
