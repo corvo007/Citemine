@@ -76,7 +76,11 @@ export function streamSearchProviders(
  *
  * Mutates the input array. Call after dedup, before ingestion.
  */
-export async function enrichPapers(papers: NormalizedPaper[], providers: SearchProviderConfig[]): Promise<void> {
+export async function enrichPapers(
+  papers: NormalizedPaper[],
+  providers: SearchProviderConfig[],
+  signal?: AbortSignal,
+): Promise<void> {
   // S2 batch enrichment (abstract / s2Id / pdfUrl / citationCount)
   const active = providers.filter((p) => p.enabled);
   const s2Config = active.find((c) => c.provider === "semantic_scholar");
@@ -105,7 +109,7 @@ export async function enrichPapers(papers: NormalizedPaper[], providers: SearchP
   // Journal quality enrichment (easyScholar / OpenAlex)
   const journalNames = papers.map((p) => p.journal).filter((j): j is string => j != null);
   if (journalNames.length > 0) {
-    const qualityMap = await batchLookupJournalQuality(journalNames, getSettings().journalQuality);
+    const qualityMap = await batchLookupJournalQuality(journalNames, getSettings().journalQuality, signal);
     for (const paper of papers) {
       if (paper.journal != null) paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
     }
@@ -122,19 +126,13 @@ async function searchProvider(
   const plain = plan.rewrites[0] ?? plan.originalQuestion;
   const timeout = config.timeoutMs;
 
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), timeout);
-  try {
-    const result = await getSearchProvider(config.provider)(config, plan, plain, limit);
-    clearTimeout(timer);
-    return result;
-  } catch (err) {
-    clearTimeout(timer);
-    if (ac.signal.aborted) {
-      throw new Error(`${config.provider} timed out after ${timeout}ms`);
-    }
-    throw err;
-  }
+  // Promise.race for real timeout enforcement — the old AbortController wasn't connected to the provider
+  return Promise.race([
+    getSearchProvider(config.provider)(config, plan, plain, limit),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
+    ),
+  ]);
 }
 
 // --- Dedup + filters ---

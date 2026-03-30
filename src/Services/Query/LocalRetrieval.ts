@@ -275,7 +275,23 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
 
 // --- Metadata filters ---
 
-function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
+/** Prefetched metadata for filter operations — fetch once, filter many times. */
+interface FilterMetadata {
+  workMap: Map<
+    string,
+    {
+      year: number | null;
+      citationCount: number | null;
+      sourceQuality: number | null;
+      isRetracted: number | null;
+      journal: string | null;
+    }
+  >;
+  jqMap: Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>;
+}
+
+/** Fetch work + journal quality metadata for a set of candidates (DB reads happen here only). */
+function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata {
   const workIds = [...new Set(candidates.map((c) => c.workId))];
   const worksData = db
     .select({
@@ -291,37 +307,43 @@ function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): C
     .all();
   const workMap = new Map(worksData.map((w) => [w.id, w]));
 
-  // Load journal quality data if any journal-quality filter is active
-  const needsJq =
-    filters.minImpactFactor !== undefined || filters.maxSciQuartile !== undefined || filters.excludeWarned === true;
-
   const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>();
-  if (needsJq) {
-    const journals = [...new Set(worksData.map((w) => w.journal).filter((j): j is string => j != null))];
-    if (journals.length > 0) {
-      const jqRows = db
-        .select({
-          journalName: journalQualityCache.journalName,
-          impactFactor: journalQualityCache.impactFactor,
-          sciQuartile: journalQualityCache.sciQuartile,
-          isWarned: journalQualityCache.isWarned,
-        })
-        .from(journalQualityCache)
-        .where(
-          inArray(
-            journalQualityCache.journalName,
-            journals.map((j) => j.toLowerCase().trim()),
-          ),
-        )
-        .all();
-      for (const row of jqRows) {
-        jqMap.set(row.journalName, row);
-      }
+  const journals = [...new Set(worksData.map((w) => w.journal).filter((j): j is string => j != null))];
+  if (journals.length > 0) {
+    const jqRows = db
+      .select({
+        journalName: journalQualityCache.journalName,
+        impactFactor: journalQualityCache.impactFactor,
+        sciQuartile: journalQualityCache.sciQuartile,
+        isWarned: journalQualityCache.isWarned,
+      })
+      .from(journalQualityCache)
+      .where(
+        inArray(
+          journalQualityCache.journalName,
+          journals.map((j) => j.toLowerCase().trim()),
+        ),
+      )
+      .all();
+    for (const row of jqRows) {
+      jqMap.set(row.journalName, row);
     }
   }
 
+  return { workMap, jqMap };
+}
+
+/** Apply filters using prefetched metadata (no DB access). */
+function applyFiltersWithMeta(
+  candidates: CandidateEvidence[],
+  filters: QueryFilters,
+  meta: FilterMetadata,
+): CandidateEvidence[] {
+  const needsJq =
+    filters.minImpactFactor !== undefined || filters.maxSciQuartile !== undefined || filters.excludeWarned === true;
+
   return candidates.filter((c) => {
-    const work = workMap.get(c.workId);
+    const work = meta.workMap.get(c.workId);
     if (work === undefined) return false;
     if (filters.minYear !== undefined && (work.year === null || work.year < filters.minYear)) return false;
     if (filters.maxYear !== undefined && (work.year === null || work.year > filters.maxYear)) return false;
@@ -339,7 +361,7 @@ function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): C
 
     // Journal quality filters
     if (needsJq && work.journal != null) {
-      const jq = jqMap.get(work.journal.toLowerCase().trim());
+      const jq = meta.jqMap.get(work.journal.toLowerCase().trim());
       if (jq != null) {
         if (
           filters.minImpactFactor !== undefined &&
@@ -357,6 +379,11 @@ function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): C
   });
 }
 
+function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
+  const meta = prefetchFilterMetadata(candidates);
+  return applyFiltersWithMeta(candidates, filters, meta);
+}
+
 const QUARTILE_ORDER: Record<string, number> = { Q1: 1, Q2: 2, Q3: 3, Q4: 4 };
 
 function quartileRank(q: string): number {
@@ -366,20 +393,24 @@ function quartileRank(q: string): number {
 /**
  * Apply filters with progressive relaxation if results are empty.
  * Relaxes minSourceQuality by one tier at a time (1→2→3→4→removed).
+ * Fetches metadata ONCE, reuses for all relaxation attempts.
  */
 function applyFiltersWithRelaxation(
   candidates: CandidateEvidence[],
   filters: QueryFilters,
   onDegradation?: (msg: string) => void,
 ): CandidateEvidence[] {
-  const result = applyFilters(candidates, filters);
+  // Fetch metadata once — reuse across all relaxation attempts (was: up to 5× redundant DB queries)
+  const meta = prefetchFilterMetadata(candidates);
+
+  const result = applyFiltersWithMeta(candidates, filters, meta);
   if (result.length > 0) return result;
 
   if (filters.minSourceQuality === undefined) return result;
 
   // Try relaxing minSourceQuality one tier at a time
   for (let tier = filters.minSourceQuality + 1; tier <= 4; tier++) {
-    const relaxed = applyFilters(candidates, { ...filters, minSourceQuality: tier });
+    const relaxed = applyFiltersWithMeta(candidates, { ...filters, minSourceQuality: tier }, meta);
     if (relaxed.length > 0) {
       const from = TIER_LABELS[filters.minSourceQuality] ?? String(filters.minSourceQuality);
       const to = TIER_LABELS[tier] ?? String(tier);
@@ -389,7 +420,7 @@ function applyFiltersWithRelaxation(
   }
 
   // Try with no quality filter at all
-  const noQuality = applyFilters(candidates, { ...filters, minSourceQuality: undefined });
+  const noQuality = applyFiltersWithMeta(candidates, { ...filters, minSourceQuality: undefined }, meta);
   if (noQuality.length > 0) {
     onDegradation?.(`Quality filter removed entirely (${noQuality.length} results)`);
     return noQuality;

@@ -45,6 +45,7 @@ export async function resolvePdfUrl(
     }
   }
 
+  console.warn(`[PdfSource] All providers exhausted for DOI ${paper.doi} — no PDF URL found`);
   return null;
 }
 

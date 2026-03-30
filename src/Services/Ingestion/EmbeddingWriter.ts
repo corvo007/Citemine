@@ -92,7 +92,10 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       try {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
-        if (imagePath == null) continue;
+        if (imagePath == null) {
+          console.warn(`[Embed] Visual embedding skipped for ${emb.viewId} — no imagePath in metadata`);
+          continue;
+        }
 
         let vector: number[];
         if (provider.supportsVisual && provider.embedVisual != null) {
@@ -163,7 +166,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
           );
         }
       },
-      { label: "LanceDB write" },
+      { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
     );
 
     // Mark works as embedding-ready after successful LanceDB write
@@ -259,9 +262,10 @@ const ABBREV_RE =
   /^(?:Dr|Prof|Mr|Mrs|Ms|Jr|Sr|St|Fig|Figs|Tab|Eq|Ref|Refs|Sec|Vol|No|vs|etc|cf|Dept|Univ|Gen|Gov|Rev|Approx)\.$/;
 const ACRONYM_RE = /^[A-Z]\.(?:[A-Z]\.)*$/; // U.S., U.K., A.M.
 const MIN_SENTENCE_LEN = 40;
+const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 
 function splitSentences(text: string): string[] {
-  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+  const segmenter = sentenceSegmenter;
   const raw = [...segmenter.segment(text)].map((s) => s.segment);
 
   // Phase 1: merge known abbreviation false positives

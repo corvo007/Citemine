@@ -1,6 +1,7 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
+import { validateDownloadUrl } from "@/Lib/UrlValidation";
 
 /** Hostnames that serve HTML login pages while claiming Content-Type: application/pdf */
 const PDF_URL_BLACKLIST: ReadonlySet<string> = new Set(["link.springer.com"]);
@@ -9,7 +10,7 @@ function isPdfUrlBlacklisted(url: string): boolean {
   try {
     return PDF_URL_BLACKLIST.has(new URL(url).hostname);
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -20,6 +21,11 @@ function isPdfUrlBlacklisted(url: string): boolean {
  * Never throws — returns true on network errors (let the real download handle failures).
  */
 export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<boolean> {
+  try {
+    validateDownloadUrl(url);
+  } catch {
+    return true; // Allow download to try — it has its own validation
+  }
   if (isPdfUrlBlacklisted(url)) return false;
   try {
     const response = await http.fetch(url, {

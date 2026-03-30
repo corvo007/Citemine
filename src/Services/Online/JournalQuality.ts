@@ -5,7 +5,7 @@ import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Meta
 import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
-import { eq, and, gt } from "drizzle-orm";
+import { and, gt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 const EASYSCHOLAR_DELAY_MS = 550; // ~2 req/sec max
@@ -18,22 +18,18 @@ const EASYSCHOLAR_DELAY_MS = 550; // ~2 req/sec max
 export async function batchLookupJournalQuality(
   journalNames: string[],
   config: JournalQualityConfig,
+  signal?: AbortSignal,
 ): Promise<Map<string, JournalQuality>> {
   const unique = [...new Set(journalNames.map((n) => n.toLowerCase().trim()).filter((n) => n.length > 0))];
   if (unique.length === 0) return new Map();
 
   const result = new Map<string, JournalQuality>();
   const ttlDays = config.cacheTtlDays;
-  const uncached: string[] = [];
 
-  // 1. Check cache
-  for (const name of unique) {
-    const cached = readCache(name, ttlDays);
-    if (cached !== null) {
-      result.set(name, cached);
-    } else {
-      uncached.push(name);
-    }
+  // 1. Batch cache read — single query instead of N per-journal queries (was N+1)
+  const { cached, uncached } = batchReadCache(unique, ttlDays);
+  for (const [name, quality] of cached) {
+    result.set(name, quality);
   }
 
   if (uncached.length === 0) return result;
@@ -45,18 +41,21 @@ export async function batchLookupJournalQuality(
   if (useEasyScholar) {
     // Serial: easyScholar has rate limit (~2 req/sec), fallback to OpenAlex per-journal
     for (const name of uncached) {
+      if (signal?.aborted) break;
       result.set(name, await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds));
     }
   } else {
     // Parallel: OpenAlex-only has no strict rate limit
-    const entries = await Promise.all(
-      uncached.map(async (name) => {
-        const quality = await resolveOpenAlexOnly(name, config.tierThresholds);
-        return [name, quality] as const;
-      }),
-    );
-    for (const [name, quality] of entries) {
-      result.set(name, quality);
+    if (!signal?.aborted) {
+      const entries = await Promise.all(
+        uncached.map(async (name) => {
+          const quality = await resolveOpenAlexOnly(name, config.tierThresholds);
+          return [name, quality] as const;
+        }),
+      );
+      for (const [name, quality] of entries) {
+        result.set(name, quality);
+      }
     }
   }
 
@@ -70,24 +69,42 @@ export async function batchLookupJournalQuality(
 
 // --- Cache read/write ---
 
-function readCache(journalName: string, ttlDays: number): JournalQuality | null {
+/** Batch cache read — single query for all journal names, returns cached + uncached lists. */
+function batchReadCache(
+  journalNames: string[],
+  ttlDays: number,
+): { cached: Map<string, JournalQuality>; uncached: string[] } {
+  const cached = new Map<string, JournalQuality>();
+  if (journalNames.length === 0) return { cached, uncached: [] };
+
   const cutoff = sql`datetime('now', '-' || ${ttlDays} || ' days')`;
-  const row = db
-    .select()
+  const rows = db
+    .select({
+      journalName: journalQualityCache.journalName,
+      qualityTier: journalQualityCache.qualityTier,
+      impactFactor: journalQualityCache.impactFactor,
+      sciQuartile: journalQualityCache.sciQuartile,
+      sciUpZone: journalQualityCache.sciUpZone,
+      isWarned: journalQualityCache.isWarned,
+      source: journalQualityCache.source,
+    })
     .from(journalQualityCache)
-    .where(and(eq(journalQualityCache.journalName, journalName), gt(journalQualityCache.fetchedAt, cutoff)))
-    .get();
+    .where(and(inArray(journalQualityCache.journalName, journalNames), gt(journalQualityCache.fetchedAt, cutoff)))
+    .all();
 
-  if (row === undefined) return null;
+  for (const row of rows) {
+    cached.set(row.journalName, {
+      tier: row.qualityTier,
+      impactFactor: row.impactFactor,
+      sciQuartile: row.sciQuartile,
+      sciUpZone: row.sciUpZone,
+      isWarned: row.isWarned === 1,
+      source: journalQualitySourceSchema.parse(row.source),
+    });
+  }
 
-  return {
-    tier: row.qualityTier,
-    impactFactor: row.impactFactor,
-    sciQuartile: row.sciQuartile,
-    sciUpZone: row.sciUpZone,
-    isWarned: row.isWarned === 1,
-    source: journalQualitySourceSchema.parse(row.source),
-  };
+  const uncached = journalNames.filter((n) => !cached.has(n));
+  return { cached, uncached };
 }
 
 function writeCache(journalName: string, quality: JournalQuality, rawData: unknown): void {
@@ -205,6 +222,7 @@ async function resolveJournalSerial(
       await delay(EASYSCHOLAR_DELAY_MS);
       return quality;
     }
+    console.log(`[JournalQuality] easyScholar miss for "${name}" — falling back to OpenAlex`);
     await delay(EASYSCHOLAR_DELAY_MS);
   } catch (err) {
     console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);

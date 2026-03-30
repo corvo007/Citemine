@@ -86,8 +86,9 @@ export async function onlineSearch(
             if (paper != null) collectFallback(metadataFallbacks, paper, plan);
           }
         }
-      } catch {
+      } catch (err) {
         ingestedCount--; // Release reservation on thrown error
+        console.warn(`[OnlineSearch] Ingestion failed: ${err instanceof Error ? err.message : err}`);
       }
     },
     (paper) => collectFallback(metadataFallbacks, paper, plan),

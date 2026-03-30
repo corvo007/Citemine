@@ -10,6 +10,7 @@ import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Setti
 import { getStrategiesForUrl, getStrategiesForDomain } from "./PublisherStrategies";
 import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
+import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
 import { z } from "zod";
 
@@ -63,6 +64,15 @@ export async function tryExtractFullText(
     const cleanId = paper.arxivId.replace(/v\d+$/, ""); // strip version suffix
     landingUrl = `https://ar5iv.labs.arxiv.org/html/${cleanId}`;
   }
+  // SSRF guard: validate landingUrl before browser navigation or API calls
+  if (landingUrl != null) {
+    try {
+      validateDownloadUrl(landingUrl);
+    } catch {
+      console.warn(`[FullText] SSRF blocked: ${landingUrl}`);
+      landingUrl = null;
+    }
+  }
   const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
 
   const strategies = landingUrl ? getStrategiesForUrl(landingUrl) : domain ? getStrategiesForDomain(domain) : [];
@@ -82,7 +92,10 @@ export async function tryExtractFullText(
 
       if (strategy.type === "api" && paper.doi) {
         const config = providerMap.get(strategy.providerType);
-        if (config == null) continue;
+        if (config == null) {
+          console.warn(`[FullText] API provider "${strategy.providerType}" not configured — skipping`);
+          continue;
+        }
 
         result = await tryExtractFromApi(paper.doi, strategy, config);
       } else if (strategy.type === "html" && landingUrl != null) {
