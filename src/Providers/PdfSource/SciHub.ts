@@ -25,7 +25,12 @@ export async function getScihubPdfUrl(doi: string, mirror: string): Promise<stri
       const html = await response.text();
       return extractPdfUrl(html, mirror);
     },
-    { label: "Sci-Hub lookup", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "Sci-Hub lookup",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 

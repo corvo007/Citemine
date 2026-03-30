@@ -153,8 +153,18 @@ async function uploadFile(uploadUrl: string, pdfPath: string): Promise<void> {
   }
 }
 
-async function pollUntilDone(apiUrl: string, token: string, batchId: string): Promise<ExtractResult> {
+async function pollUntilDone(
+  apiUrl: string,
+  token: string,
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<ExtractResult> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+    if (signal?.aborted) {
+      const err = new Error("MinerU polling aborted");
+      err.name = "AbortError";
+      throw err;
+    }
     const response = await http.fetch(`${apiUrl}/extract-results/batch/${batchId}`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 15_000,
@@ -207,7 +217,12 @@ async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promi
       }
       return new Uint8Array(await response.arrayBuffer());
     },
-    { label: "MinerU ZIP download", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "MinerU ZIP download",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 
   const files = unzipSync(zipBuffer);

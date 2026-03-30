@@ -81,6 +81,11 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
       const data = CoreSearchResponseSchema.parse(await response.json());
       return data.results;
     },
-    { label: "CORE search", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "CORE search",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }

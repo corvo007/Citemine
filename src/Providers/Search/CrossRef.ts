@@ -56,6 +56,11 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
       const data = CrossRefSearchResponseSchema.parse(await response.json());
       return data.message.items;
     },
-    { label: "CrossRef search", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "CrossRef search",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }

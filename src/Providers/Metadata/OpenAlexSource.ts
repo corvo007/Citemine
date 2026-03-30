@@ -77,7 +77,12 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
         hIndex: first.summary_stats.h_index,
       };
     },
-    { label: `OpenAlex source:${journalName}`, attempts: 2, baseDelayMs: 2000 },
+    {
+      label: `OpenAlex source:${journalName}`,
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 

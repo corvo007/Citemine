@@ -58,7 +58,12 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
       const data = OpenAlexSearchResponseSchema.parse(await response.json());
       return data.results;
     },
-    { label: "OpenAlex search", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "OpenAlex search",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 

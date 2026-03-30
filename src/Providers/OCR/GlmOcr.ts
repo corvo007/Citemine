@@ -197,7 +197,12 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
         if (!resp.ok) throw new Error(`Image download failed: ${url} (${resp.status})`);
         await writeFile(localPath, Buffer.from(await resp.arrayBuffer()));
       },
-      { label: `GLM-OCR image p${pageNum}_${index}`, attempts: 2, baseDelayMs: 1000 },
+      {
+        label: `GLM-OCR image p${pageNum}_${index}`,
+        attempts: 2,
+        baseDelayMs: 1000,
+        shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+      },
     );
     return localPath;
   } catch (err) {

@@ -63,7 +63,12 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
       const xml = await response.text();
       return parseAtomEntries(xml);
     },
-    { label: "arXiv search", attempts: 2, baseDelayMs: 3000 },
+    {
+      label: "arXiv search",
+      attempts: 2,
+      baseDelayMs: 3000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 

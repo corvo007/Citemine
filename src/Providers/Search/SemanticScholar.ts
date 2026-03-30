@@ -84,7 +84,12 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
 
       return S2SearchResponseSchema.parse(await response.json()).data;
     },
-    { label: "S2 relevance search", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 relevance search",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
@@ -119,7 +124,12 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
 
       return S2BulkResponseSchema.parse(await response.json()).data.slice(0, limit);
     },
-    { label: "S2 bulk search", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 bulk search",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
@@ -144,7 +154,12 @@ export async function batchLookupS2(ids: string[], fields?: string, apiKey?: str
       const raw = z.array(s2PaperSchema.nullable()).parse(await response.json());
       return raw.filter((p): p is z.infer<typeof s2PaperSchema> => p !== null);
     },
-    { label: "S2 batch lookup", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 batch lookup",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
@@ -188,7 +203,12 @@ export async function getS2References(paperId: string, limit: number = 10, apiKe
       const data = S2ReferencesResponseSchema.parse(await response.json());
       return data.data.map((d) => d.citedPaper).filter((p): p is S2Paper => p !== null);
     },
-    { label: "S2 references", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 references",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
@@ -210,7 +230,12 @@ export async function getS2Citations(paperId: string, limit: number = 10, apiKey
       const data = S2CitationsResponseSchema.parse(await response.json());
       return data.data.map((d) => d.citingPaper).filter((p): p is S2Paper => p !== null);
     },
-    { label: "S2 citations", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 citations",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
@@ -237,7 +262,12 @@ export async function getS2Recommendations(
 
       return S2RecsResponseSchema.parse(await response.json()).recommendedPapers;
     },
-    { label: "S2 recommendations", attempts: 2, baseDelayMs: 2000 },
+    {
+      label: "S2 recommendations",
+      attempts: 2,
+      baseDelayMs: 2000,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+    },
   );
 }
 
