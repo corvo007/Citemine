@@ -52,6 +52,12 @@
 | [专利数据库接入调研](./2026-03-30-patent-database-survey.md) | **综合报告**：Lens.org（论文-专利双向桥梁，P0）、FDA Orange Book（药物→专利映射，P0）、EPO OPS（通用专利 API，P1）、USPTO PatentsView（美国专利，P2）、WIPO PATENTSCOPE（跳过）。含跨库关联架构和 Provider 设计 | 2026-03-30 |
 | [专利-药学交叉关联调研](./2026-03-30-patent-pharma-linkage-survey.md) | 子报告：Orange Book 数据结构、NPL 引用解析策略（Lens vs PatCit vs Reliance on Science）、PTE/Para IV 数据源、CPC/IPC 药学分类体系 | 2026-03-30 |
 
+## Agent 架构调研
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [Claude Code 架构调研](./2026-04-01-claude-code-architecture-survey.md) | **Anthropic 官方 coding agent 源码级分析**：三层 compaction（micro/auto/snip，micro 因破坏 cache 不可借鉴）、streaming tool execution、fork cache sharing、coordinator mode、session memory。改进建议：P1 streaming tool exec + compaction 熔断器、P2 累积性 ID 注册表分离 + 摘要结构优化、P3 reactive compaction + 并行 Research Agent。 | 2026-04-01 |
+
 ## 技术选型
 
 | 文档 | 结论 | 日期 |
@@ -63,6 +69,10 @@
 | [Agent Todo/Planning 系统调研](./2026-03-27-agent-todo-planning-systems.md) | 8 个产品（Claude Code/OpenHands/LangChain/Cursor/Windsurf/Magentic-One/SWE-Agent/Aider）+ 6 篇论文的 todo/plan 机制对比，含 DR P3 设计修订建议 | 2026-03-27 |
 | [RAG 文本分割策略调研](./2026-03-29-chunking-strategy-survey.md) | Vectara NAACL 证明 semantic chunking ROI 不值得；最高 ROI 方案：Contextual Chunk Headers（+27.9%）+ 句子边界对齐 + HTML 段落级分割 | 2026-03-29 |
 | [学术 Agent 系统与 Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | PaperQA/PaperQA2/Patience/Aviary 技术路线对比 + LitQA2/LAB-Bench/PubMedQA benchmark 评测计划 | 2026-03-29 |
+| [单文件打包方案调研](./2026-04-01-single-executable-packaging.md) | Node.js SEA（25.5 `--build-sea`）可嵌入 native addon 作为 assets，**技术可行**。Deno/Bun 不可用。推荐路径：esbuild bundle → Docker（云）→ SEA（桌面）。7 个 native 依赖可瘦身到 2-3 个（lancedb + impit + patchright 可选）。 | 2026-04-01 |
+| [文档后处理算法深度调研](./2026-04-01-document-post-processing-algorithms.md) | **跨库算法提取**：MinerU/Marker/Docling/GROBID/MuPDF/Poppler 的段落合并、阅读顺序、去连字符、跨页续接算法。含 XY-Cut++ 论文解析、Docstrum 启发式、Freiburg 去连字符三层算法。Rust 生态评估（napi-rs + pdf_oxide + xycut-plus-plus + oar-ocr）。结论：TypeScript 后处理优先（段落合并 5 信号 + 去连字符 3 层 + 跨页续接），Rust addon 作为 Phase 4 统一方案。 | 2026-04-01 |
+| [RAG Chunk Quality & Provenance 调研](./2026-04-01-rag-chunk-quality-survey.md) | paper-qa/LlamaIndex/LangChain/Docling/Unstructured/Chonkie/RAGFlow 的短文本过滤、跨 view 去重、分块策略、页码追踪。结论：无库有完美段落合并，CiteMine 多 view 架构已是业界做法，需加最小 chunk 长度（text:50/table:20） | 2026-04-01 |
+| [BabelDOC 架构分析](./2026-04-01-babeldoc-architecture-analysis.md) | **BabelDOC 源码级分析**：ParagraphFinder（R-tree 字符分组→行→段落）、DetectScannedFile（SSIM 比较）、IL 数据模型。**Node.js 生态无等价实现**（pdf2json/unpdf/LibPDF 均无段落检测）。CiteMine MuPDF+ParaSplit 在 Node.js 中独一无二。结论：born-digital 用 MuPDF 直接提取，scanned 扔在线 OCR。 | 2026-04-01 |
 
 ## 产品战略
 
@@ -70,3 +80,4 @@
 |------|------|------|
 | [产品路线图](../plans/2026-03-21-product-roadmap.md) | 商业模式（Open Core + ML API）、定价策略、两条产品线、基础设施演进、获客渠道。**部分内容已被下文修正** | 2026-03-21 |
 | [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | 从桌面端主力转向 Cloud-first，三仓库架构（core/providers-pro/cloud），provider 闭源保护，转化漏斗设计 | 2026-03-29 |
+| [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
