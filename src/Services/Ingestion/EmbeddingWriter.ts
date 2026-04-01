@@ -87,18 +87,14 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
     }
   }
 
-  // Visual embeddings (one at a time — each needs image loading).
-  // Best-effort: failures are silently skipped. Text embeddings are sufficient for retrieval;
-  // visual embedding is additive. This also handles non-VL models gracefully.
+  // Visual embeddings — best-effort parallel (failures silently skipped).
+  // Text embeddings are sufficient for retrieval; visual embedding is additive.
   if (visualEmbeddings.length > 0) {
-    for (const emb of visualEmbeddings) {
-      try {
+    const visualResults = await Promise.allSettled(
+      visualEmbeddings.map(async (emb) => {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
-        if (imagePath == null) {
-          console.warn(`[Embed] Visual embedding skipped for ${emb.viewId} — no imagePath in metadata`);
-          continue;
-        }
+        if (imagePath == null) return null;
 
         let vector: number[];
         if (provider.supportsVisual && provider.embedVisual != null) {
@@ -106,10 +102,10 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
         } else {
           const vecs = await provider.embedBatch([emb.text], "document");
           const v = vecs[0];
-          if (v == null) continue;
+          if (v == null) return null;
           vector = v;
         }
-        allRecords.push({
+        return {
           id: emb.viewId,
           vector,
           objectId: emb.objectId,
@@ -120,10 +116,14 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
           pageNum: emb.pageNum,
           caption: emb.caption,
           sourceMode: emb.sourceMode,
-        });
-      } catch (err) {
-        console.warn(`[Embed] Visual embedding failed for ${emb.viewId}: ${(err as Error).message}`);
-        /* visual embedding is best-effort — skip entirely */
+        };
+      }),
+    );
+    for (const result of visualResults) {
+      if (result.status === "fulfilled" && result.value != null) {
+        allRecords.push(result.value);
+      } else if (result.status === "rejected") {
+        console.warn(`[Embed] Visual embedding failed: ${(result.reason as Error).message}`);
       }
     }
   }
@@ -237,15 +237,24 @@ function chunkText(text: string, maxChars: number): string[] {
   const chunks: string[] = [];
   let current = "";
   for (const sentence of sentences) {
-    // Single sentence exceeds limit — fallback to character split
+    // Single sentence exceeds limit — fallback to word-boundary split
     if (sentence.length > maxChars) {
       if (current.length > 0) {
         chunks.push(current);
         current = "";
       }
-      for (let pos = 0; pos < sentence.length; ) {
-        chunks.push(sentence.slice(pos, pos + maxChars));
-        pos += maxChars;
+      let pos = 0;
+      while (pos < sentence.length) {
+        let end = pos + maxChars;
+        if (end < sentence.length) {
+          // Walk back to last space/CJK boundary to avoid mid-word cuts
+          const lastSpace = sentence.lastIndexOf(" ", end);
+          if (lastSpace > pos) end = lastSpace;
+        }
+        chunks.push(sentence.slice(pos, end).trim());
+        pos = end;
+        // Skip leading space after a word-boundary split
+        while (pos < sentence.length && sentence[pos] === " ") pos++;
       }
       continue;
     }

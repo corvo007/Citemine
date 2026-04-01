@@ -73,17 +73,54 @@ export function contentPath(contentHash: string): string {
   return join(PAPERS_DIR, `${contentHash}.pdf`);
 }
 
-// ── OCR Cache ──────────────────────────────────────────────
+// ── OCR Cache (two-layer: raw + processed, versioned) ─────
 
-const ocrCacheSchema = z.array(contentRegionSchema);
+/** Bump this when post-processing logic changes — invalidates processed layer only.
+ *  Bump RAW_VERSION when detection/extraction changes — invalidates entire cache. */
+const CACHE_VERSION = 3;
 
-/** Load cached OCR result. Returns null on cache miss. */
+const ocrRawPageSchema = z.object({
+  pageNum: z.number(),
+  pageSize: z.object({ width: z.number(), height: z.number() }),
+  detections: z.array(
+    z.object({
+      label: z.string(),
+      box: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+      confidence: z.number(),
+    }),
+  ),
+  textLines: z.array(
+    z.object({
+      text: z.string(),
+      x: z.number(),
+      y: z.number(),
+      w: z.number(),
+      h: z.number(),
+    }),
+  ),
+});
+// ocrRawPageSchema kept in envelope for forward-compat reading
+
+const ocrCacheEnvelopeSchema = z.object({
+  version: z.number(),
+  raw: z.object({ pages: z.array(ocrRawPageSchema) }).optional(),
+  processed: z.array(contentRegionSchema),
+});
+
+/** Load cached OCR result. Returns null on version mismatch or cache miss. */
 export function getOcrCache(contentHash: string): ContentRegion[] | null {
   const metaPath = join(OCR_CACHE_DIR, `${contentHash}.json`);
   if (!existsSync(metaPath)) return null;
   try {
-    const raw = JSON.parse(readFileSync(metaPath, "utf-8")) as unknown;
-    return ocrCacheSchema.parse(raw);
+    const data = JSON.parse(readFileSync(metaPath, "utf-8")) as unknown;
+    const envelope = ocrCacheEnvelopeSchema.parse(data);
+    if (envelope.version !== CACHE_VERSION) {
+      console.log(
+        `[ContentStore] Cache version mismatch (${envelope.version} vs ${CACHE_VERSION}) for ${contentHash.slice(0, 12)}, will re-OCR`,
+      );
+      return null;
+    }
+    return envelope.processed;
   } catch (err) {
     console.warn(
       `[ContentStore] Corrupt OCR cache for ${contentHash.slice(0, 12)}, will re-OCR: ${(err as Error).message}`,
@@ -92,7 +129,7 @@ export function getOcrCache(contentHash: string): ContentRegion[] | null {
   }
 }
 
-/** Persist OCR result to cache. Copies image files into cache dir for self-containment. */
+/** Persist OCR result to cache. Copies images into cache dir. */
 export function setOcrCache(contentHash: string, regions: ContentRegion[]): void {
   const cacheDir = join(OCR_CACHE_DIR, contentHash);
   mkdirSync(cacheDir, { recursive: true });
@@ -110,10 +147,14 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): void
     return { ...r, imagePath: cachedImg };
   });
 
-  // Atomic write: temp file + rename prevents corrupt cache on crash
+  const envelope = {
+    version: CACHE_VERSION,
+    processed: relocated,
+  };
+
   mkdirSync(OCR_CACHE_DIR, { recursive: true });
   const metaPath = join(OCR_CACHE_DIR, `${contentHash}.json`);
   const tmpPath = `${metaPath}.tmp`;
-  writeFileSync(tmpPath, JSON.stringify(relocated));
+  writeFileSync(tmpPath, JSON.stringify(envelope));
   renameSync(tmpPath, metaPath);
 }

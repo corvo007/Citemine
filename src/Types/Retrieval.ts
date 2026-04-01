@@ -86,14 +86,43 @@ export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
 
 // --- OCR & Ingestion ---
 
+export const bboxSchema = z.object({
+  x1: z.number(),
+  y1: z.number(),
+  x2: z.number(),
+  y2: z.number(),
+});
+export type BBox = z.infer<typeof bboxSchema>;
+
+export const fontInfoSchema = z.object({
+  name: z.string(),
+  family: z.string(),
+  size: z.number(),
+  weight: z.string(),
+  style: z.string(),
+});
+
+export const textLineSchema = z.object({
+  text: z.string(),
+  bbox: bboxSchema,
+  font: fontInfoSchema.optional(),
+});
+export type TextLine = z.infer<typeof textLineSchema>;
+
 export const contentRegionSchema = z.object({
   type: objectTypeSchema,
   pageNum: z.number(),
   content: z.string(),
   caption: z.string().nullable(),
   imagePath: z.string().nullable(),
+  bbox: bboxSchema,
+  layoutLabel: z.string(),
+  lines: z.array(textLineSchema),
 });
 export type ContentRegion = z.infer<typeof contentRegionSchema>;
+
+/** Zero bbox for sources without layout detection (HTML/API fulltext extraction) */
+export const ZERO_BBOX: BBox = { x1: 0, y1: 0, x2: 0, y2: 0 };
 
 export const ingestionInputSchema = z.object({
   workId: z.string(),

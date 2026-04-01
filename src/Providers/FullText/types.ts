@@ -89,6 +89,8 @@ export interface ApiExtractionInput {
 
 // ── Conversion ──
 
+import { ZERO_BBOX } from "@/Types/Retrieval";
+
 /** Convert ExtractedFullText to ContentRegion[] for ingestion pipeline */
 export function convertToContentRegions(extracted: ExtractedFullText): ContentRegion[] {
   const regions: ContentRegion[] = [];
@@ -101,12 +103,13 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
       content: extracted.abstract,
       caption: "Abstract",
       imagePath: null,
+      bbox: ZERO_BBOX,
+      layoutLabel: "Text",
+      lines: [],
     });
   }
 
   for (const section of extracted.sections) {
-    // Split long sections into paragraph-level regions to avoid character-level hard cuts.
-    // Each paragraph inherits the section heading as caption for contextual chunk headers.
     const paragraphs = section.text.split(/\n\n+/).filter((p) => p.trim().length > 0);
     if (paragraphs.length <= 1 || section.text.length <= 4000) {
       regions.push({
@@ -115,10 +118,22 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
         content: section.text,
         caption: section.heading,
         imagePath: null,
+        bbox: ZERO_BBOX,
+        layoutLabel: "Text",
+        lines: [],
       });
     } else {
       for (const para of paragraphs) {
-        regions.push({ type: "text", pageNum: pageNum++, content: para, caption: section.heading, imagePath: null });
+        regions.push({
+          type: "text",
+          pageNum: pageNum++,
+          content: para,
+          caption: section.heading,
+          imagePath: null,
+          bbox: ZERO_BBOX,
+          layoutLabel: "Text",
+          lines: [],
+        });
       }
     }
   }
@@ -130,6 +145,9 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
       content: figure.caption,
       caption: figure.caption,
       imagePath: figure.localPath || null,
+      bbox: ZERO_BBOX,
+      layoutLabel: "Picture",
+      lines: [],
     });
   }
 

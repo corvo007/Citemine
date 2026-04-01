@@ -1,18 +1,35 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Post-processing for locally extracted ContentRegion[].
- * Fixes: watermark removal, empty regions, duplicate text, abstract detection.
+ * Pipeline: empty removal → watermark → boilerplate → MinerU para_split → text assembly →
+ *           short filter → empty tables → dedup → abstract detection.
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
+import { paraSplit } from "./ParaSplit";
+import {
+  assembleAllRegionTexts,
+  removePublisherBoilerplate,
+  filterEmptyTables,
+  filterShortRegions,
+} from "./TextAssembler";
 
 /**
  * Apply all post-processing steps to extracted regions.
  */
-export function postProcessRegions(regions: ContentRegion[], pageCount: number): ContentRegion[] {
+export function postProcessRegions(
+  regions: ContentRegion[],
+  pageCount: number,
+  defaultPageWidth?: number,
+): ContentRegion[] {
   let result = regions;
   result = removeEmptyRegions(result);
   result = removeWatermarks(result, pageCount);
+  result = removePublisherBoilerplate(result);
+  result = paraSplit(result, defaultPageWidth);
+  result = assembleAllRegionTexts(result);
+  result = filterShortRegions(result);
+  result = filterEmptyTables(result);
   result = removeDuplicateRegions(result);
   result = detectAbstract(result);
   return result;
@@ -45,10 +62,22 @@ const WATERMARK_URL_PATTERNS = [
  * 1. Cross-page repetition: text appearing on >40% of pages
  * 2. Publisher URL pattern matching: known watermark signatures
  */
-function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentRegion[] {
-  const watermarkLines = new Set<string>();
+/** Normalize text for fuzzy watermark matching: fullwidth→halfwidth, collapse whitespace, lowercase */
+function normalizeForWatermark(text: string): string {
+  return text
+    .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)) // fullwidth → halfwidth
+    .replace(/\u3000/g, " ") // fullwidth space → halfwidth
+    .replace(/\s+/g, " ") // collapse whitespace
+    .trim()
+    .toLowerCase();
+}
 
-  // Strategy 1: Cross-page repetition detection
+function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentRegion[] {
+  const watermarkNormalized = new Set<string>();
+  // Map: normalized → set of original strings (for removal pass)
+  const normToOriginals = new Map<string, Set<string>>();
+
+  // Strategy 1: Cross-page repetition detection (fuzzy: normalized text as key)
   if (pageCount >= 3) {
     const linePageSets = new Map<string, Set<number>>();
     for (const r of regions) {
@@ -56,19 +85,26 @@ function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentR
       for (const line of r.content.split("\n")) {
         const trimmed = line.trim();
         if (trimmed.length < 5) continue;
-        const existing = linePageSets.get(trimmed);
+        const norm = normalizeForWatermark(trimmed);
+        if (norm.length < 3) continue;
+
+        const existing = linePageSets.get(norm);
         if (existing != null) {
           existing.add(r.pageNum);
         } else {
-          linePageSets.set(trimmed, new Set([r.pageNum]));
+          linePageSets.set(norm, new Set([r.pageNum]));
         }
+        // Track original text for this normalized form
+        const origSet = normToOriginals.get(norm);
+        if (origSet != null) origSet.add(trimmed);
+        else normToOriginals.set(norm, new Set([trimmed]));
       }
     }
 
-    const threshold = pageCount * 0.4; // 40% instead of 50% — catches more watermarks
-    for (const [text, pages] of linePageSets) {
+    const threshold = pageCount * 0.4;
+    for (const [norm, pages] of linePageSets) {
       if (pages.size > threshold) {
-        watermarkLines.add(text);
+        watermarkNormalized.add(norm);
       }
     }
   }
@@ -79,19 +115,22 @@ function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentR
     for (const line of r.content.split("\n")) {
       const trimmed = line.trim();
       if (WATERMARK_URL_PATTERNS.some((p) => p.test(trimmed))) {
-        watermarkLines.add(trimmed);
+        watermarkNormalized.add(normalizeForWatermark(trimmed));
+        const origSet = normToOriginals.get(normalizeForWatermark(trimmed));
+        if (origSet != null) origSet.add(trimmed);
+        else normToOriginals.set(normalizeForWatermark(trimmed), new Set([trimmed]));
       }
     }
   }
 
-  if (watermarkLines.size === 0) return regions;
+  if (watermarkNormalized.size === 0) return regions;
 
   return regions
     .map((r) => {
       if (r.type !== "text" && r.type !== "table") return r;
       const cleanedLines = r.content
         .split("\n")
-        .filter((line) => !watermarkLines.has(line.trim()))
+        .filter((line) => !watermarkNormalized.has(normalizeForWatermark(line)))
         .join("\n")
         .trim();
       return { ...r, content: cleanedLines };
@@ -121,15 +160,13 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
   const toRemove = new Set<number>();
 
   for (const pageRegions of byPage.values()) {
-    // Pass 1: Exact content duplicates on same page
-    const seenContent = new Map<string, number>(); // content → first index
+    const seenContent = new Map<string, number>();
     for (const { region, index } of pageRegions) {
       if (region.type !== "text") continue;
       const key = region.content.trim();
       if (key.length < 5) continue;
       const existing = seenContent.get(key);
       if (existing != null) {
-        // Keep the one with caption, or the first one
         const existingRegion = regions[existing]!;
         if (region.caption != null && existingRegion.caption == null) {
           toRemove.add(existing);
@@ -142,7 +179,6 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
       }
     }
 
-    // Pass 2: Substring containment (A ⊂ B, keep B)
     const textRegions = pageRegions.filter(
       (p) => p.region.type === "text" && !toRemove.has(p.index) && p.region.content.length > 10,
     );
@@ -150,19 +186,15 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
       if (toRemove.has(textRegions[i]!.index)) continue;
       for (let j = i + 1; j < textRegions.length; j++) {
         if (toRemove.has(textRegions[j]!.index)) continue;
-
         const a = textRegions[i]!;
         const b = textRegions[j]!;
         const shorter = a.region.content.length <= b.region.content.length ? a : b;
         const longer = a.region.content.length > b.region.content.length ? a : b;
-
         if (
           longer.region.content.includes(shorter.region.content) &&
           shorter.region.content.length > longer.region.content.length * 0.5
         ) {
-          // shorter is contained in longer — remove shorter unless shorter has a caption and longer doesn't
           if (shorter.region.caption != null && longer.region.caption == null) {
-            // Keep shorter (it's a titled section), remove longer
             toRemove.add(longer.index);
           } else {
             toRemove.add(shorter.index);
@@ -177,22 +209,15 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
 
 // ── 4. Abstract detection ───────────────────────────────────
 
-/**
- * Detect abstract section on page 0-1.
- * Multiple strategies:
- * 1. Section-header caption containing "Abstract" / "摘要"
- * 2. Text content starting with "Abstract" on page 0-1
- */
 function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
   let abstractFound = false;
   let abstractPageNum = -1;
 
   return regions.map((r) => {
     if (abstractFound && r.pageNum !== abstractPageNum) {
-      abstractFound = false; // only mark on the abstract page
+      abstractFound = false;
     }
 
-    // Strategy 1: Section-header caption
     if (!abstractFound && r.pageNum <= 1 && r.caption != null) {
       const captionLower = r.caption.toLowerCase();
       if (captionLower.includes("abstract") || captionLower.includes("摘要") || captionLower.includes("摘 要")) {
@@ -202,7 +227,6 @@ function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
       }
     }
 
-    // Strategy 2: Text content starting with "Abstract"
     if (!abstractFound && r.pageNum <= 1 && r.type === "text" && r.content.length > 50) {
       const start = r.content.trimStart().slice(0, 20).toLowerCase();
       if (start.startsWith("abstract")) {
@@ -212,7 +236,6 @@ function detectAbstract(regions: ContentRegion[]): ContentRegion[] {
       }
     }
 
-    // Mark following text on abstract page as abstract body
     if (
       abstractFound &&
       r.pageNum === abstractPageNum &&

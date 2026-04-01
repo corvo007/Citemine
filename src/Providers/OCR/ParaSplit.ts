@@ -1,0 +1,352 @@
+/**
+ * Paragraph splitting and merging — ported from MinerU's para_split.py (Apache 2.0).
+ *
+ * Operates on ContentRegion[] with bbox + lines data. Groups adjacent text blocks,
+ * detects list/index patterns, and merges blocks that belong to the same paragraph.
+ * Cross-page merging is supported.
+ *
+ * Key adaptation: MinerU works with block→line→span hierarchy. Our ContentRegion has
+ * block→line (with optional font). We use line.text instead of span.content, and
+ * line.font.size instead of span-level font analysis.
+ */
+
+import type { ContentRegion } from "@/Types/Retrieval";
+
+// ── Constants (from MinerU) ─────────────────────────────────
+
+const LINE_STOP_FLAG = new Set([".", "!", "?", "。", "！", "？", ")", "）", '"', "\u201D", ":", "：", ";", "；"]);
+const LIST_END_FLAG = new Set([".", "。", ";", "；"]);
+
+/** Layout labels that break paragraph groups (titles, equations, abstracts) */
+const GROUP_BREAKING_LABELS = new Set([
+  "Title",
+  "Section-header",
+  "Abstract",
+  "Equation",
+  "doc_title",
+  "paragraph_title",
+  "abstract",
+]);
+
+/** Layout labels that are text content (can be merged) */
+const TEXT_LABELS = new Set(["Text", "Footnote", "text", "index", "vertical_text"]);
+
+const CJK_RE = /[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/;
+
+// ── Types ───────────────────────────────────────────────────
+
+interface ParaBlock extends ContentRegion {
+  /** Font-space bbox — computed from line boundaries (more precise than detection bbox) */
+  bboxFs: { x1: number; y1: number; x2: number; y2: number };
+  /** Block classification: text | list | index */
+  blockClass: "text" | "list" | "index";
+  /** Page size for ratio calculations */
+  pageWidth: number;
+  /** Whether lines have been merged into another block */
+  linesDeleted: boolean;
+  /** Cross-page flag */
+  crossPage: boolean;
+}
+
+// ── Main entry point ────────────────────────────────────────
+
+/**
+ * MinerU-style paragraph splitting: group blocks → classify lists → merge adjacent paragraphs.
+ * Replaces the simplified mergeAdjacentTextBlocks.
+ */
+export function paraSplit(regions: ContentRegion[], defaultPageWidth?: number): ContentRegion[] {
+  // Convert to ParaBlocks
+  const blocks: ParaBlock[] = regions.map((r) => ({
+    ...r,
+    bboxFs: computeBboxFs(r),
+    blockClass: "text" as const,
+    pageWidth: defaultPageWidth ?? 1000,
+    linesDeleted: false,
+    crossPage: false,
+  }));
+
+  // Run merge pipeline on text blocks only
+  paraMergePage(blocks);
+
+  // Convert back to ContentRegion[], removing deleted blocks
+  return blocks
+    .filter((b) => !b.linesDeleted)
+    .map((b) => ({
+      type: b.type,
+      pageNum: b.pageNum,
+      content: b.content,
+      caption: b.caption,
+      imagePath: b.imagePath,
+      bbox: b.bbox,
+      layoutLabel: b.layoutLabel,
+      lines: b.lines,
+    }));
+}
+
+// ── bbox_fs computation (from line boundaries) ──────────────
+
+function computeBboxFs(r: ContentRegion): ParaBlock["bboxFs"] {
+  if (r.lines.length === 0) return { ...r.bbox };
+  return {
+    x1: Math.min(...r.lines.map((l) => l.bbox.x1)),
+    y1: Math.min(...r.lines.map((l) => l.bbox.y1)),
+    x2: Math.max(...r.lines.map((l) => l.bbox.x2)),
+    y2: Math.max(...r.lines.map((l) => l.bbox.y2)),
+  };
+}
+
+// ── Block grouping (split by title/equation) ────────────────
+
+/** Group consecutive text blocks; title/equation creates a group boundary. */
+function groupBlocksByStructure(blocks: ParaBlock[]): ParaBlock[][] {
+  const result: ParaBlock[][] = [];
+  let currentGroup: ParaBlock[] = [];
+
+  for (let i = 0; i < blocks.length; i++) {
+    const current = blocks[i]!;
+
+    if (isTextBlock(current)) {
+      currentGroup.push(current);
+    }
+
+    // Check if next block breaks the group
+    if (i + 1 < blocks.length) {
+      const next = blocks[i + 1]!;
+      if (GROUP_BREAKING_LABELS.has(next.layoutLabel)) {
+        if (currentGroup.length > 0) {
+          result.push(currentGroup);
+          currentGroup = [];
+        }
+      }
+    }
+  }
+
+  if (currentGroup.length > 0) result.push(currentGroup);
+  return result;
+}
+
+function isTextBlock(b: ParaBlock): boolean {
+  return b.type === "text" && (TEXT_LABELS.has(b.layoutLabel) || !GROUP_BREAKING_LABELS.has(b.layoutLabel));
+}
+
+// ── List/index detection (MinerU __is_list_or_index_block) ──
+
+function classifyBlock(block: ParaBlock): "text" | "list" | "index" {
+  if (block.lines.length < 2) return "text";
+
+  const firstLine = block.lines[0]!;
+  const lastLine = block.lines[block.lines.length - 1]!;
+  const lineHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
+  const blockWidth = block.bboxFs.x2 - block.bboxFs.x1;
+
+  if (lineHeight <= 0 || blockWidth <= 0) return "text";
+
+  let leftCloseNum = 0;
+  let rightCloseNum = 0;
+  let rightNotCloseNum = 0;
+  let leftNotCloseNum = 0;
+  let centerCloseNum = 0;
+  let externalSidesNotCloseNum = 0;
+  const linesText: string[] = [];
+
+  // Detect multiple-paragraph pattern (indented first line, short last line)
+  const multipleParagraph =
+    firstLine.bbox.x1 - block.bboxFs.x1 > lineHeight / 2 &&
+    Math.abs(lastLine.bbox.x1 - block.bboxFs.x1) < lineHeight / 2 &&
+    block.bboxFs.x2 - lastLine.bbox.x2 > lineHeight;
+
+  const blockText = block.lines.map((l) => l.text.trim()).join("");
+  const isCjk = CJK_RE.test(blockText);
+
+  for (const line of block.lines) {
+    linesText.push(line.text.trim());
+
+    const lineMidX = (line.bbox.x1 + line.bbox.x2) / 2;
+    const blockMidX = (block.bboxFs.x1 + block.bboxFs.x2) / 2;
+
+    // External sides not close (both left and right have gaps)
+    if (line.bbox.x1 - block.bboxFs.x1 > 0.7 * lineHeight && block.bboxFs.x2 - line.bbox.x2 > 0.7 * lineHeight) {
+      externalSidesNotCloseNum++;
+    }
+    // Center aligned
+    if (Math.abs(lineMidX - blockMidX) < lineHeight / 2) {
+      centerCloseNum++;
+    }
+    // Left close (aligned with block left edge)
+    if (Math.abs(block.bboxFs.x1 - line.bbox.x1) < lineHeight / 2) {
+      leftCloseNum++;
+    } else if (line.bbox.x1 - block.bboxFs.x1 > lineHeight) {
+      leftNotCloseNum++;
+    }
+    // Right close
+    if (Math.abs(block.bboxFs.x2 - line.bbox.x2) < lineHeight) {
+      rightCloseNum++;
+    } else {
+      const closedArea = isCjk
+        ? 0.26 * blockWidth
+        : blockWidth / block.pageWidth >= 0.5
+          ? 0.26 * blockWidth
+          : 0.36 * blockWidth;
+      if (block.bboxFs.x2 - line.bbox.x2 > closedArea) {
+        rightNotCloseNum++;
+      }
+    }
+  }
+
+  // Count numeric and end-flag patterns
+  let numStartCount = 0;
+  let numEndCount = 0;
+  let flagEndCount = 0;
+  for (const lt of linesText) {
+    if (lt.length > 0) {
+      if (LIST_END_FLAG.has(lt[lt.length - 1]!)) flagEndCount++;
+      if (/^\d/.test(lt)) numStartCount++;
+      if (/\d$/.test(lt)) numEndCount++;
+    }
+  }
+
+  const n = block.lines.length;
+  const lineNumFlag = numStartCount / n >= 0.8 || numEndCount / n >= 0.8;
+  const lineEndFlag = flagEndCount / n >= 0.8;
+
+  // Index detection: mostly aligned on one side + numeric pattern
+  if ((leftCloseNum / n >= 0.8 || rightCloseNum / n >= 0.8) && lineNumFlag) {
+    return "index";
+  }
+
+  // Centered list: all lines centered, most have gaps on both sides
+  const blockHeight = block.bboxFs.y2 - block.bboxFs.y1;
+  if (
+    externalSidesNotCloseNum >= 2 &&
+    centerCloseNum === n &&
+    externalSidesNotCloseNum / n >= 0.5 &&
+    blockHeight / blockWidth > 0.4
+  ) {
+    return "list";
+  }
+
+  // Standard list: left-aligned + (right jagged OR end flags OR indented)
+  if (leftCloseNum >= 2 && (rightNotCloseNum >= 2 || lineEndFlag || leftNotCloseNum >= 2) && !multipleParagraph) {
+    return "list";
+  }
+
+  return "text";
+}
+
+/** A "list group" has all blocks with ≤ 3 lines (MinerU __is_list_group) */
+function isListGroup(group: ParaBlock[]): boolean {
+  return group.every((b) => b.lines.length <= 3);
+}
+
+// ── Block merging (MinerU __merge_2_text_blocks) ────────────
+
+/**
+ * Try to merge block1 (below) into block2 (above) — MinerU's reverse-order merge.
+ * Returns true if merged.
+ */
+function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
+  if (block1.lines.length === 0 || block2.lines.length === 0) return false;
+
+  const firstLine = block1.lines[0]!;
+  const lineHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
+  if (lineHeight <= 0) return false;
+
+  const block1Width = block1.bbox.x2 - block1.bbox.x1;
+  const block2Width = block2.bbox.x2 - block2.bbox.x1;
+  const minWidth = Math.min(block1Width, block2Width);
+
+  // Condition 0: block1's first line must be left-aligned with block1's bboxFs
+  if (Math.abs(block1.bboxFs.x1 - firstLine.bbox.x1) >= lineHeight / 2) return false;
+
+  const lastLine = block2.lines[block2.lines.length - 1]!;
+  const lastText = lastLine.text.trim();
+  const firstText = firstLine.text.trim();
+  if (lastText.length === 0 || firstText.length === 0) return false;
+
+  const lastChar = lastText[lastText.length - 1]!;
+  const firstChar = firstText[0]!;
+
+  // 7 conditions (all must be true)
+  if (
+    // 1. Previous block's last line reaches the right margin
+    Math.abs(block2.bboxFs.x2 - lastLine.bbox.x2) < lineHeight &&
+    // 2. Previous block's last line doesn't end with sentence terminator
+    !LINE_STOP_FLAG.has(lastChar) &&
+    // 3. Width difference within bounds
+    Math.abs(block1Width - block2Width) < minWidth &&
+    // 4. Next block doesn't start with digit
+    !/\d/.test(firstChar) &&
+    // 5. Next block doesn't start with uppercase
+    !/[A-Z]/.test(firstChar) &&
+    // 6. Vertical order correct (block1.y1 < block2.y3)
+    block1.bbox.y1 < block2.bbox.y2 &&
+    // 7. At least one block has > 1 line
+    (block1.lines.length > 1 || block2.lines.length > 1)
+  ) {
+    // Mark cross-page if different pages
+    if (block1.pageNum !== block2.pageNum) {
+      block1.crossPage = true;
+    }
+    // Merge: block1's lines go into block2
+    block2.lines.push(...block1.lines);
+    block2.content = block2.content + " " + block1.content;
+    // Expand block2's bbox
+    block2.bbox = {
+      x1: Math.min(block2.bbox.x1, block1.bbox.x1),
+      y1: Math.min(block2.bbox.y1, block1.bbox.y1),
+      x2: Math.max(block2.bbox.x2, block1.bbox.x2),
+      y2: Math.max(block2.bbox.y2, block1.bbox.y2),
+    };
+    block2.bboxFs = computeBboxFs(block2);
+    // Mark block1 as deleted
+    block1.lines = [];
+    block1.linesDeleted = true;
+    return true;
+  }
+  return false;
+}
+
+/** Merge two list blocks unconditionally (MinerU __merge_2_list_blocks) */
+function mergeListBlocks(block1: ParaBlock, block2: ParaBlock): void {
+  if (block1.pageNum !== block2.pageNum) block1.crossPage = true;
+  block2.lines.push(...block1.lines);
+  block2.content = block2.content + "\n" + block1.content;
+  block1.lines = [];
+  block1.linesDeleted = true;
+}
+
+// ── Main merge orchestration (MinerU __para_merge_page) ─────
+
+function paraMergePage(blocks: ParaBlock[]): void {
+  const groups = groupBlocksByStructure(blocks);
+
+  for (const group of groups) {
+    if (group.length === 0) continue;
+
+    // Classify each block as text/list/index
+    for (const block of group) {
+      block.blockClass = classifyBlock(block);
+    }
+
+    if (group.length <= 1) continue;
+
+    const listGroup = isListGroup(group);
+
+    // Reverse-order merge (MinerU's approach: merge current into previous)
+    for (let i = group.length - 1; i > 0; i--) {
+      const current = group[i]!;
+      const prev = group[i - 1]!;
+
+      if (current.linesDeleted || prev.linesDeleted) continue;
+
+      if (current.blockClass === "text" && prev.blockClass === "text" && !listGroup) {
+        tryMergeTextBlocks(current, prev);
+      } else if (
+        (current.blockClass === "list" && prev.blockClass === "list") ||
+        (current.blockClass === "index" && prev.blockClass === "index")
+      ) {
+        mergeListBlocks(current, prev);
+      }
+    }
+  }
+}

@@ -29,15 +29,15 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     const ftsContent = region.type === "table" ? stripHtmlTags(region.content) : region.content;
     if (ftsContent.length > 0) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
-      // This helps the embedding model understand WHAT document and WHERE in it this chunk belongs,
-      // improving retrieval by +27.9% (KITE benchmark). See docs/research/2026-03-29-chunking-strategy-survey.md
-      const prefix = buildContextPrefix(title, region.caption);
+      // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).
+      const captionForPrefix = region.caption !== null && region.caption !== ftsContent ? region.caption : null;
+      const prefix = buildContextPrefix(title, captionForPrefix);
       views.push({ viewType: "lexical_text", content: prefix + ftsContent, metadata: null });
     }
   }
 
-  // Caption (if present)
-  if (region.caption !== null && region.caption.length > 0) {
+  // Caption (if present and not already the main content — avoid duplicate embedding)
+  if (region.caption !== null && region.caption.length > 0 && region.caption !== region.content) {
     views.push({ viewType: "caption_text", content: region.caption, metadata: null });
   }
 
@@ -112,17 +112,20 @@ function parseTableRows(content: string): string[] {
   return parseMarkdownTableRows(content);
 }
 
+// Pre-compiled regexes for HTML table parsing (avoid re-creation per call)
+const TR_RE = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+const CELL_RE = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
+
 /** Parse HTML <table> into "header | row" strings */
 function parseHtmlTableRows(html: string): string[] {
-  // Extract all <tr>...</tr> blocks
-  const trRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+  TR_RE.lastIndex = 0;
   const rows: string[][] = [];
   let match;
-  while ((match = trRegex.exec(html)) !== null) {
-    const cellRegex = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
+  while ((match = TR_RE.exec(html)) !== null) {
+    CELL_RE.lastIndex = 0;
     const cells: string[] = [];
     let cellMatch;
-    while ((cellMatch = cellRegex.exec(match[1]!)) !== null) {
+    while ((cellMatch = CELL_RE.exec(match[1]!)) !== null) {
       cells.push(stripHtmlTags(cellMatch[1]!).trim());
     }
     if (cells.length > 0) rows.push(cells);

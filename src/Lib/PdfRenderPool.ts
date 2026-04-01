@@ -12,6 +12,7 @@ interface TextLine {
   y: number;
   w: number;
   h: number;
+  font?: { name: string; family: string; size: number; weight: string; style: string };
 }
 
 export interface PageRenderResult {
@@ -24,6 +25,7 @@ export interface PageRenderResult {
 interface PendingRequest {
   resolve: (result: PageRenderResult) => void;
   reject: (err: Error) => void;
+  workerIndex: number;
 }
 
 const WORKER_SCRIPT = join(import.meta.dirname ?? __dirname, "PdfRenderWorker.ts");
@@ -36,51 +38,63 @@ export class PdfRenderPool {
 
   constructor(numWorkers = 2) {
     for (let i = 0; i < numWorkers; i++) {
-      // tsx registers ts-node/esm loader, so Worker can load .ts files
-      const worker = new Worker(WORKER_SCRIPT, {
-        execArgv: ["--import", "tsx"],
-      });
-      worker.on(
-        "message",
-        (msg: {
-          id: number;
-          pngBuffer?: Buffer;
-          width?: number;
-          height?: number;
-          textLines?: TextLine[];
-          error?: string;
-        }) => {
-          const req = this.pending.get(msg.id);
-          if (req == null) return;
-          this.pending.delete(msg.id);
-          if (msg.error != null) {
-            req.reject(new Error(msg.error));
-          } else {
-            req.resolve({
-              pngBuffer: Buffer.from(msg.pngBuffer!),
-              width: msg.width!,
-              height: msg.height!,
-              textLines: msg.textLines ?? [],
-            });
-          }
-        },
-      );
-      worker.on("error", (err) => {
-        // Reject all pending requests for this worker
-        console.error(`[PdfRenderPool] Worker error: ${err.message}`);
-      });
-      this.workers.push(worker);
+      this.workers.push(this.spawnWorker(i));
     }
+  }
+
+  private spawnWorker(index: number): Worker {
+    const worker = new Worker(WORKER_SCRIPT, { execArgv: ["--import", "tsx"] });
+    worker.on(
+      "message",
+      (msg: {
+        id: number;
+        pngBuffer?: Buffer;
+        width?: number;
+        height?: number;
+        textLines?: TextLine[];
+        error?: string;
+      }) => {
+        const req = this.pending.get(msg.id);
+        if (req == null) return;
+        this.pending.delete(msg.id);
+        if (msg.error != null) {
+          req.reject(new Error(msg.error));
+        } else {
+          req.resolve({
+            pngBuffer: Buffer.from(msg.pngBuffer!),
+            width: msg.width!,
+            height: msg.height!,
+            textLines: msg.textLines ?? [],
+          });
+        }
+      },
+    );
+    worker.on("error", (err) => {
+      console.error(`[PdfRenderPool] Worker ${index} crashed: ${err.message}`);
+      for (const [id, req] of this.pending) {
+        if (req.workerIndex !== index) continue;
+        req.reject(new Error(`Worker ${index} crashed: ${err.message}`));
+        this.pending.delete(id);
+      }
+      try {
+        this.workers[index] = this.spawnWorker(index);
+        console.log(`[PdfRenderPool] Worker ${index} respawned`);
+      } catch (respawnErr) {
+        console.error(`[PdfRenderPool] Failed to respawn worker ${index}: ${(respawnErr as Error).message}`);
+      }
+    });
+    return worker;
   }
 
   /** Render a page asynchronously. Distributes work across workers. */
   renderPage(pdfPath: string, pageNum: number): Promise<PageRenderResult> {
     const id = this.nextId++;
-    const worker = this.workers[this.roundRobin % this.workers.length]!;
+    const workerIndex = this.roundRobin % this.workers.length;
+    const worker = this.workers[workerIndex]!;
     this.roundRobin++;
 
     return new Promise<PageRenderResult>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, workerIndex });
       worker.postMessage({ id, pdfPath, pageNum });
     });
   }

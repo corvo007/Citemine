@@ -25,12 +25,21 @@ interface CachedPage {
   textLines: TextLine[];
 }
 
+interface FontInfo {
+  name: string;
+  family: string;
+  size: number;
+  weight: string;
+  style: string;
+}
+
 interface TextLine {
   text: string;
   x: number; // PDF coords
   y: number;
   w: number;
   h: number;
+  font?: FontInfo;
 }
 
 let cachedDoc: { path: string; data: CachedDoc } | null = null;
@@ -73,7 +82,11 @@ function getPage(pdfPath: string, pageNum: number): CachedPage {
   const json = raw as {
     blocks: Array<{
       type: string;
-      lines?: Array<{ bbox: { x: number; y: number; w: number; h: number }; text?: string }>;
+      lines?: Array<{
+        bbox: { x: number; y: number; w: number; h: number };
+        text?: string;
+        font?: { name: string; family: string; size: number; weight: string; style: string };
+      }>;
     }>;
   };
   // Note: mupdf structured text output is trusted internal data (not external API).
@@ -91,6 +104,7 @@ function getPage(pdfPath: string, pageNum: number): CachedPage {
         y: line.bbox.y,
         w: line.bbox.w,
         h: line.bbox.h,
+        font: line.font,
       });
     }
   }
