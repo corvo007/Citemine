@@ -65,7 +65,7 @@ export interface CompactOptions {
 /** How many recent messages to keep intact after compaction (≈3 complete tool rounds) */
 const KEEP_RECENT_MESSAGES = 6;
 /** Context utilization threshold to trigger compaction */
-const COMPACTION_THRESHOLD = 0.6;
+const COMPACTION_THRESHOLD = 0.75;
 /** Minimum messages to make compaction worthwhile */
 const MIN_MESSAGES_TO_COMPACT = 8;
 

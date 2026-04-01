@@ -23,6 +23,7 @@ function createSqliteDb(): InstanceType<typeof Database> {
   sqlite.exec("PRAGMA synchronous = NORMAL"); // Safe with WAL, ~2x faster writes
   sqlite.exec("PRAGMA cache_size = -64000"); // 64MB page cache (default ~8MB)
   sqlite.exec("PRAGMA temp_store = MEMORY"); // Keep temp tables in RAM
+  sqlite.exec("PRAGMA wal_autocheckpoint = 1000"); // Auto-checkpoint every 1000 pages
   return sqlite;
 }
 

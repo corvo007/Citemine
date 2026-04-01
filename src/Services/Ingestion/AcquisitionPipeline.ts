@@ -55,6 +55,19 @@ export async function acquirePapers(
   const downloadSem = new Semaphore(config.downloadConcurrency);
   const semaphores: Record<string, Semaphore> = { fulltext: fulltextSem, download: downloadSem };
 
+  // Stall detector for download semaphore (mirrors IngestionPipeline pattern)
+  let lastDownloadProgress = Date.now();
+  const maxDownloadConcurrency = config.downloadConcurrency * 3;
+  const downloadStallDetector = setInterval(() => {
+    if (downloadSem.max >= maxDownloadConcurrency) return;
+    if (Date.now() - lastDownloadProgress >= 15_000) {
+      downloadSem.max++;
+      downloadSem.release();
+      lastDownloadProgress = Date.now();
+      console.log(`[AcquisitionPipeline] Download stall → concurrency expanded to ${downloadSem.max}`);
+    }
+  }, 5_000);
+
   await pMap(
     papers,
     async (paper) => {
@@ -62,6 +75,7 @@ export async function acquirePapers(
 
       try {
         await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal);
+        lastDownloadProgress = Date.now();
       } catch (err) {
         console.error(
           `[AcquisitionPipeline] Unexpected error for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
@@ -73,6 +87,7 @@ export async function acquirePapers(
     { concurrency: config.pMapConcurrency, stopOnError: false },
   );
 
+  clearInterval(downloadStallDetector);
   return stats;
 }
 

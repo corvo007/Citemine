@@ -85,21 +85,30 @@ async function tryUnpaywallMulti(
     const urls = await getUnpaywallUrls(doi, config.email);
     if (urls.length === 0) return fail(new Error("no OA locations found"));
 
-    for (const url of urls) {
-      if (tried.has(url)) continue;
-      tried.add(url);
+    const untried = urls.filter((u) => !tried.has(u));
+    for (const u of untried) tried.add(u);
 
-      if (!config.skipHeadValidation && validate != null) {
-        const valid = await validate(url);
-        if (!valid) {
-          console.warn(`[PdfSource] unpaywall: HEAD failed for ${url.slice(0, 80)}, trying next`);
-          continue;
-        }
-      }
-      return ok(url);
+    if (config.skipHeadValidation || validate == null) {
+      if (untried.length > 0) return ok(untried[0]!);
+      return fail(new Error("no untried Unpaywall locations"));
     }
 
-    return fail(new Error(`all ${urls.length} Unpaywall locations failed validation`));
+    // Parallel HEAD validation — take first valid result
+    const checks = await Promise.all(
+      untried.map(async (url) => {
+        try {
+          const valid = await validate(url);
+          return { url, valid };
+        } catch {
+          return { url, valid: false };
+        }
+      }),
+    );
+    const first = checks.find((c) => c.valid);
+    if (first != null) return ok(first.url);
+
+    const failedUrls = checks.map((c) => c.url.slice(0, 60)).join(", ");
+    return fail(new Error(`all ${untried.length} Unpaywall locations failed HEAD: ${failedUrls}`));
   } catch (err) {
     return fail(err instanceof Error ? err : new Error(String(err)));
   }

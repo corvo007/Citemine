@@ -386,36 +386,34 @@ function writeProjectedToSqlite(
       })
       .run();
 
+    // Collect all values for batch insert (avoid 500+ individual INSERTs)
+    const objValues: Array<typeof evidenceObjects.$inferInsert> = [];
+    const viewValues: Array<typeof retrievalViews.$inferInsert> = [];
+
     for (const obj of projected) {
       const objectId = generateId();
-
-      tx.insert(evidenceObjects)
-        .values({
-          id: objectId,
-          workId: workRow.id,
-          objectType: obj.objectType,
-          pageNum: obj.pageNum,
-          caption: obj.caption,
-          semanticSummary: obj.semanticSummary,
-          rawPayload: obj.rawPayload,
-        })
-        .run();
+      objValues.push({
+        id: objectId,
+        workId: workRow.id,
+        objectType: obj.objectType,
+        pageNum: obj.pageNum,
+        caption: obj.caption,
+        semanticSummary: obj.semanticSummary,
+        rawPayload: obj.rawPayload,
+      });
 
       for (const view of obj.views) {
         const viewId = generateId();
-
-        tx.insert(retrievalViews)
-          .values({
-            id: viewId,
-            workId: workRow.id,
-            objectId,
-            objectType: obj.objectType,
-            viewType: view.viewType,
-            pageNum: obj.pageNum,
-            content: view.content,
-            metadata: view.metadata,
-          })
-          .run();
+        viewValues.push({
+          id: viewId,
+          workId: workRow.id,
+          objectId,
+          objectType: obj.objectType,
+          viewType: view.viewType,
+          pageNum: obj.pageNum,
+          content: view.content,
+          metadata: view.metadata,
+        });
 
         if (shouldEmbed(view.viewType)) {
           pendingEmbeddings.push({
@@ -433,6 +431,20 @@ function writeProjectedToSqlite(
           });
         }
       }
+    }
+
+    // Batch insert with SQLite 999-variable guard (7 cols → 128 rows/batch)
+    const OBJ_BATCH = 128;
+    for (let i = 0; i < objValues.length; i += OBJ_BATCH) {
+      tx.insert(evidenceObjects)
+        .values(objValues.slice(i, i + OBJ_BATCH))
+        .run();
+    }
+    const VIEW_BATCH = 112; // 8 cols → 112 rows/batch
+    for (let i = 0; i < viewValues.length; i += VIEW_BATCH) {
+      tx.insert(retrievalViews)
+        .values(viewValues.slice(i, i + VIEW_BATCH))
+        .run();
     }
   });
 

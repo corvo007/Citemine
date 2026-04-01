@@ -9,8 +9,8 @@ export const EMBED_FLUSH_SIZE = 64;
 /** PDF page rendering zoom factor (2x = 144 DPI). Used by mupdf and coordinate conversion. */
 export const PDF_RENDER_ZOOM = 2.0;
 
-/** Max concurrent paper acquisitions (download + OCR + embed) */
-export const ACQUISITION_CONCURRENCY = 50;
+/** Max concurrent paper acquisitions (download + fulltext + OCR + embed buffer) */
+export const ACQUISITION_CONCURRENCY = 15;
 
 /** Default output directory for downloaded online papers */
 export const ONLINE_DIR = "data/papers/online";

@@ -39,10 +39,10 @@ export class BoundedQueue<T> {
   }
 
   /** Push multiple items. Awaits if queue is full between items. Returns count of items pushed. */
-  async pushBatch(items: T[]): Promise<number> {
+  async pushBatch(items: T[], signal?: AbortSignal): Promise<number> {
     let pushed = 0;
     for (const item of items) {
-      const ok = await this.push(item);
+      const ok = await this.push(item, signal);
       if (!ok) break;
       pushed++;
     }

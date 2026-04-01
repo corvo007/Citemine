@@ -24,6 +24,8 @@ export function createSseResponse(
   return streamSSE(c, async (stream) => {
     let writeQueue: Promise<void> = Promise.resolve();
     let disconnected = false;
+    let queuedEvents = 0;
+    const MAX_QUEUED_EVENTS = 500;
     const ac = new AbortController();
     stream.onAbort(() => {
       disconnected = true;
@@ -32,8 +34,18 @@ export function createSseResponse(
 
     const write: SseWriter = (event, data) => {
       if (disconnected || ac.signal.aborted) return;
+      if (queuedEvents >= MAX_QUEUED_EVENTS) {
+        console.warn(`[SSE] Backpressure limit reached (${MAX_QUEUED_EVENTS} queued events), aborting`);
+        disconnected = true;
+        ac.abort(SSE_WRITE_ERROR);
+        return;
+      }
+      queuedEvents++;
       writeQueue = writeQueue
         .then(() => stream.writeSSE({ event, data: JSON.stringify(data) }))
+        .then(() => {
+          queuedEvents--;
+        })
         .catch(() => {
           disconnected = true;
           ac.abort(SSE_WRITE_ERROR);

@@ -110,6 +110,7 @@ export async function runAgentLoop(opts: {
     { role: "system", content: systemPrompt },
     { role: "user", content: userMessage },
   ];
+  let lastTodoStateKey = "";
 
   const modelCaps = await getModelCapabilities(config.model, config.baseModel);
 
@@ -190,7 +191,7 @@ export async function runAgentLoop(opts: {
       }
     }
 
-    // ── Todo-specific injections ──
+    // ── Todo-specific injections (deduplicated — skip if state unchanged) ──
     if (ctx.todoState != null) {
       // Opening check: if step 0 completed but agent didn't create a plan, force it
       if (step === 1 && ctx.todoState.snapshot().length === 0) {
@@ -203,31 +204,35 @@ export async function runAgentLoop(opts: {
       // Tick step counter for stuck detection
       ctx.todoState.tickStep();
 
-      // Stuck detection: items with 3+ steps without check
+      // Build consolidated state key for dedup — only inject if changed
       const stuck = ctx.todoState.stuckItems(3);
-      if (stuck.length > 0) {
-        const stuckNames = stuck.map((i) => i.id).join(", ");
-        messages.push({
-          role: "user",
-          content: `SYSTEM: You have spent 3+ steps on "${stuckNames}" without checking it off. Either check it with your current findings, or skip it with a reason.`,
-        });
-      }
-
-      // Budget awareness: 4-tier strategy
       const budgetTier = getBudgetTier(step, maxSteps);
-      if (budgetTier !== "HIGH") {
-        const guidance: Record<string, string> = {
-          MEDIUM: "Budget note: Focus on high-priority todo items. Reduce exploratory searches.",
-          LOW: "Budget WARNING: Only essential actions. Skip low-priority items with reason.",
-          CRITICAL: "Budget CRITICAL: Immediately check/skip all remaining items.",
-        };
-        messages.push({ role: "user", content: `SYSTEM: ${guidance[budgetTier]}` });
-      }
-
-      // Inject todo status snapshot
       const snapshot = ctx.todoState.snapshot();
-      if (snapshot.length > 0) {
-        injectTodoReminder(messages, formatTodoStatus(snapshot));
+      const stateKey = `${budgetTier}|${stuck.map((i) => i.id).join(",")}|${snapshot.map((s) => `${s.id}:${s.status}`).join(",")}`;
+
+      if (stateKey !== lastTodoStateKey) {
+        lastTodoStateKey = stateKey;
+
+        if (stuck.length > 0) {
+          const stuckNames = stuck.map((i) => i.id).join(", ");
+          messages.push({
+            role: "user",
+            content: `SYSTEM: You have spent 3+ steps on "${stuckNames}" without checking it off. Either check it with your current findings, or skip it with a reason.`,
+          });
+        }
+
+        if (budgetTier !== "HIGH") {
+          const guidance: Record<string, string> = {
+            MEDIUM: "Budget note: Focus on high-priority todo items. Reduce exploratory searches.",
+            LOW: "Budget WARNING: Only essential actions. Skip low-priority items with reason.",
+            CRITICAL: "Budget CRITICAL: Immediately check/skip all remaining items.",
+          };
+          messages.push({ role: "user", content: `SYSTEM: ${guidance[budgetTier]}` });
+        }
+
+        if (snapshot.length > 0) {
+          injectTodoReminder(messages, formatTodoStatus(snapshot));
+        }
       }
     }
 

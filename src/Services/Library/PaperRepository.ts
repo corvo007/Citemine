@@ -86,6 +86,26 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
         .where(and(inArray(works.id, batch), eq(works.libraryId, libId)))
         .all();
 
+      // Batch-fetch journal quality for all journals in this chunk (avoid N+1)
+      const journalNames = [
+        ...new Set(
+          rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
+        ),
+      ];
+      const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
+      if (journalNames.length > 0) {
+        const jqRows = db
+          .select({
+            journalName: journalQualityCache.journalName,
+            impactFactor: journalQualityCache.impactFactor,
+            sciQuartile: journalQualityCache.sciQuartile,
+          })
+          .from(journalQualityCache)
+          .where(inArray(journalQualityCache.journalName, journalNames))
+          .all();
+        for (const r of jqRows) jqMap.set(r.journalName, r);
+      }
+
       for (const w of rows) {
         if (result.has(w.id)) continue;
         let authors: string[] = [];
@@ -96,17 +116,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
             /* keep empty */
           }
         }
-        const jq =
-          w.journal != null
-            ? db
-                .select({
-                  impactFactor: journalQualityCache.impactFactor,
-                  sciQuartile: journalQualityCache.sciQuartile,
-                })
-                .from(journalQualityCache)
-                .where(eq(journalQualityCache.journalName, w.journal.toLowerCase().trim()))
-                .get()
-            : undefined;
+        const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
         result.set(w.id, {
           paperId: w.id,
           title: w.title ?? "Untitled",

@@ -23,16 +23,13 @@ export function rrfFuse(candidateLists: CandidateEvidence[][], k: number, weight
           existing.incumbentIncrement = rrfIncrement;
         }
       } else {
-        scoreMap.set(key, {
-          candidate: { ...candidate, rrfScore: rrfIncrement },
-          score: rrfIncrement,
-          incumbentIncrement: rrfIncrement,
-        });
+        candidate.rrfScore = rrfIncrement; // mutate in-place — avoid object spread
+        scoreMap.set(key, { candidate, score: rrfIncrement, incumbentIncrement: rrfIncrement });
       }
     }
   }
 
-  return Array.from(scoreMap.values())
-    .sort((a, b) => b.score - a.score)
-    .map((entry) => ({ ...entry.candidate, rrfScore: entry.score }));
+  const sorted = Array.from(scoreMap.values()).sort((a, b) => b.score - a.score);
+  for (const entry of sorted) entry.candidate.rrfScore = entry.score;
+  return sorted.map((entry) => entry.candidate);
 }

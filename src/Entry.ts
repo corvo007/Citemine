@@ -30,6 +30,7 @@ function shutdown() {
   console.log("[Server] Shutting down, closing database");
   try {
     sqlite.exec("PRAGMA optimize");
+    sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     sqlite.close();
   } catch {
     /* best-effort */

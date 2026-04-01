@@ -55,7 +55,7 @@ export abstract class BaseStep<TInput, TOutput> {
     try {
       if (sem != null) {
         ctx.onProgress?.(this.name, "waiting");
-        await sem.acquire();
+        await sem.acquire(ctx.signal);
       }
 
       if (ctx.signal?.aborted) throw new StepCancelledError(this.name);

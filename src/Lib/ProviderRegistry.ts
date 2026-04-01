@@ -55,6 +55,7 @@ export type SearchProviderFactory = (
   plan: QueryPlan,
   plain: string,
   limit: number,
+  signal?: AbortSignal,
 ) => Promise<NormalizedPaper[]>;
 
 export type DownloadProviderFactory = (

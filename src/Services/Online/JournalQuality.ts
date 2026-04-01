@@ -39,10 +39,21 @@ export async function batchLookupJournalQuality(
   const useEasyScholar = esConfig !== undefined && esConfig.enabled;
 
   if (useEasyScholar) {
-    // Serial: easyScholar has rate limit (~2 req/sec), fallback to OpenAlex per-journal
-    for (const name of uncached) {
-      if (signal?.aborted) break;
-      result.set(name, await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds));
+    // Staggered parallel: each request starts after index * delay, maintaining ~2 req/s rate limit
+    // but pipelining instead of serial await (e.g. 50 journals: serial=27s, staggered≈last_start+rtt)
+    const promises = uncached.map((name, i) => {
+      if (signal?.aborted) return Promise.resolve([name, null] as const);
+      return delay(i * EASYSCHOLAR_DELAY_MS).then(async () => {
+        if (signal?.aborted) return [name, null] as const;
+        const quality = await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds);
+        return [name, quality] as const;
+      });
+    });
+    const entries = await Promise.allSettled(promises);
+    for (const entry of entries) {
+      if (entry.status === "fulfilled" && entry.value[1] != null) {
+        result.set(entry.value[0], entry.value[1]);
+      }
     }
   } else {
     // Parallel: OpenAlex-only has no strict rate limit
@@ -215,15 +226,14 @@ async function resolveJournalSerial(
   tierThresholds: JournalQualityConfig["tierThresholds"],
 ): Promise<JournalQuality> {
   try {
+    // Rate limiting handled by staggered dispatch in batchLookupJournalQuality — no delay here
     const rank = await lookupEasyScholar(name, secretKey);
     if (rank !== null) {
       const quality = fromEasyScholar(rank, tierThresholds);
       writeCache(name, quality, rank);
-      await delay(EASYSCHOLAR_DELAY_MS);
       return quality;
     }
     console.log(`[JournalQuality] easyScholar miss for "${name}" — falling back to OpenAlex`);
-    await delay(EASYSCHOLAR_DELAY_MS);
   } catch (err) {
     console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);
   }

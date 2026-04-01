@@ -125,14 +125,19 @@ async function searchProvider(
 ): Promise<NormalizedPaper[]> {
   const plain = plan.rewrites[0] ?? plan.originalQuestion;
   const timeout = config.timeoutMs;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeout);
 
-  // Promise.race for real timeout enforcement — the old AbortController wasn't connected to the provider
-  return Promise.race([
-    getSearchProvider(config.provider)(config, plan, plain, limit),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
-    ),
-  ]);
+  try {
+    return await Promise.race([
+      getSearchProvider(config.provider)(config, plan, plain, limit, ac.signal),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
+      ),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // --- Dedup + filters ---
