@@ -248,8 +248,14 @@ function isListGroup(group: ParaBlock[]): boolean {
  * Try to merge block1 (below) into block2 (above) — MinerU's reverse-order merge.
  * Returns true if merged.
  */
+/** Max chars per merged region — prevents entire pages from collapsing into one region */
+const MAX_REGION_CHARS = 2000;
+
 function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
   if (block1.lines.length === 0 || block2.lines.length === 0) return false;
+
+  // Hard limit: don't merge if the receiver is already large enough
+  if (block2.content.length >= MAX_REGION_CHARS) return false;
 
   const firstLine = block1.lines[0]!;
   const lineHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
