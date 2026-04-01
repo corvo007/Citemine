@@ -1,4 +1,5 @@
-import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
+import { ZERO_BBOX, type ContentRegion, type ObjectType } from "@/Types/Retrieval";
+import { markdownToRegions } from "@/Lib/MarkdownToRegions";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { readFile, writeFile } from "node:fs/promises";
@@ -42,7 +43,7 @@ const glmOcrResponseSchema = z
  *   - formula mapped to text with LaTeX content
  */
 export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): Promise<ContentRegion[]> {
-  const pages = await withRetry(() => callLayoutParsing(apiKey, pdfPath, timeoutMs), {
+  const result = await withRetry(() => callGlmOcr(apiKey, pdfPath, timeoutMs), {
     label: "GLM-OCR parse",
     attempts: 2,
     baseDelayMs: 2000,
@@ -52,11 +53,17 @@ export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeou
     },
   });
 
-  console.log(`[GLM-OCR] Parsed ${pages.length} pages from ${basename(pdfPath)}`);
+  // Prefer markdown output (already paragraph-merged by the API)
+  if (result.markdown != null) {
+    const regions = markdownToRegions(result.markdown, new Map());
+    console.log(`[GLM-OCR] ${regions.length} regions from markdown (${basename(pdfPath)})`);
+    return regions;
+  }
 
-  const regions = await convertToRegions(pages, pdfPath);
+  // Fallback: structured layout_details
+  console.log(`[GLM-OCR] Parsed ${result.pages.length} pages from ${basename(pdfPath)}`);
+  const regions = await convertToRegions(result.pages, pdfPath);
   console.log(`[GLM-OCR] Extracted ${regions.length} regions`);
-
   return regions;
 }
 
@@ -67,7 +74,12 @@ interface PageElements {
   elements: LayoutElement[];
 }
 
-async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: number): Promise<PageElements[]> {
+interface GlmOcrResult {
+  markdown: string | null;
+  pages: PageElements[];
+}
+
+async function callGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): Promise<GlmOcrResult> {
   const fileBytes = await readFile(pdfPath);
   // API requires data URI prefix to identify file type
   const fileData = "data:application/pdf;base64," + fileBytes.toString("base64");
@@ -92,17 +104,16 @@ async function callLayoutParsing(apiKey: string, pdfPath: string, timeoutMs: num
 
   const data = glmOcrResponseSchema.parse(await response.json());
 
-  if (data.layout_details.length > 0) {
-    return data.layout_details.map((elements, i) => ({ pageNum: i, elements }));
+  // Return markdown if available (preferred), plus structured pages as fallback
+  const markdown = data.md_results != null && data.md_results.length > 0 ? data.md_results : null;
+  const pages =
+    data.layout_details.length > 0 ? data.layout_details.map((elements, i) => ({ pageNum: i, elements })) : [];
+
+  if (markdown == null && pages.length === 0) {
+    throw new Error("[GLM-OCR] Response contains neither md_results nor layout_details");
   }
 
-  // Fallback: parse md_results into flat text regions
-  if (data.md_results != null && data.md_results.length > 0) {
-    console.warn("[GLM-OCR] No layout_details, falling back to md_results");
-    return [{ pageNum: 0, elements: markdownToElements(data.md_results) }];
-  }
-
-  throw new Error("[GLM-OCR] Response contains neither layout_details nor md_results");
+  return { markdown, pages };
 }
 
 // --- Conversion ---
@@ -151,18 +162,32 @@ async function convertToRegions(pages: PageElements[], pdfPath: string): Promise
         pendingCaption = null;
       }
 
+      const bbox =
+        el.bbox_2d != null ? { x1: el.bbox_2d[0], y1: el.bbox_2d[1], x2: el.bbox_2d[2], y2: el.bbox_2d[3] } : ZERO_BBOX;
       regions.push({
         type: objType,
         pageNum: page.pageNum,
         content: imagePath != null ? "" : content,
         caption,
         imagePath,
+        bbox,
+        layoutLabel: el.native_label ?? el.label,
+        lines: [],
       });
     }
 
     // Orphaned caption with no following visual → emit as text
     if (pendingCaption !== null) {
-      regions.push({ type: "text", pageNum: page.pageNum, content: pendingCaption, caption: null, imagePath: null });
+      regions.push({
+        type: "text",
+        pageNum: page.pageNum,
+        content: pendingCaption,
+        caption: null,
+        imagePath: null,
+        bbox: ZERO_BBOX,
+        layoutLabel: "text",
+        lines: [],
+      });
       pendingCaption = null;
     }
   }
@@ -216,16 +241,4 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
 function deriveMediaDir(pdfPath: string): string {
   const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
   return join(process.cwd(), "data", "media", baseName);
-}
-
-/** Fallback: split markdown into text elements */
-function markdownToElements(md: string): LayoutElement[] {
-  return md
-    .split(/\n{2,}/)
-    .filter((block) => block.trim().length > 0)
-    .map((block, i) => ({
-      index: i,
-      label: "text" as const,
-      content: block.trim(),
-    }));
 }

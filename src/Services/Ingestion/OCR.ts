@@ -7,12 +7,12 @@ import { ServiceUnavailableError } from "@/Lib/ApiError";
 /**
  * Parse a PDF using configured providers.
  *
- * Priority:
- *   1. local_docling (ONNX, no network, ~0.5s/page) — default for born-digital PDFs
- *   2. Remote OCR (PaddleOCR/MinerU/GLM) — fallback for scanned PDFs or if local fails
+ * Provider priority is determined by the order in settings.ocr.providers array.
+ * First enabled provider is primary; on failure, falls through to next in order.
+ * No provider type is special-cased — configure the order you want in settings.
  *
- * When local_docling detects a scanned PDF (avg < 100 chars/page), it throws and
- * the function falls through to remote OCR providers.
+ * Race mode: when ocrMode="race" and 2+ providers, run all concurrently (first success wins).
+ * Fallback mode (default): try providers in order until one succeeds.
  */
 export async function parsePdf(
   pdfPath: string,
@@ -26,30 +26,10 @@ export async function parsePdf(
     throw new ServiceUnavailableError("No enabled OCR providers — enable at least one via settings API", "ocr");
   }
 
-  // Try local_docling first (if enabled)
-  const localProvider = active.find((p) => p.provider === "local_docling");
-  if (localProvider != null) {
-    try {
-      if (signal?.aborted) throw new Error("OCR aborted");
-      return await callProvider(localProvider, pdfPath);
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") throw err;
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`[OCR] local_docling failed, falling back to remote: ${msg}`);
-      onDegradation?.(`Local extraction failed (${msg.slice(0, 80)}), using remote OCR`);
-    }
+  if (ocr.ocrMode === "race" && active.length >= 2) {
+    return race(active, pdfPath, onDegradation, signal);
   }
-
-  // Remote providers
-  const remoteActive = active.filter((p) => p.provider !== "local_docling");
-  if (remoteActive.length === 0) {
-    throw new ServiceUnavailableError("Local extraction failed and no remote OCR providers enabled", "ocr");
-  }
-
-  if (ocr.ocrMode === "race" && remoteActive.length >= 2) {
-    return race(remoteActive, pdfPath, onDegradation, signal);
-  }
-  return fallback(remoteActive, pdfPath, onDegradation, signal);
+  return fallback(active, pdfPath, onDegradation, signal);
 }
 
 /** Race mode: run all providers concurrently, first success wins. */

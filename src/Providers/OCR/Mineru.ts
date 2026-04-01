@@ -1,4 +1,5 @@
-import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
+import type { ContentRegion } from "@/Types/Retrieval";
+import { markdownToRegions } from "@/Lib/MarkdownToRegions";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { readFile, writeFile } from "node:fs/promises";
@@ -53,22 +54,6 @@ const batchResultResponseSchema = z
   })
   .passthrough();
 
-const contentListEntrySchema = z
-  .object({
-    type: z.string(),
-    text: z.string().optional(),
-    page_idx: z.number(),
-    bbox: z.array(z.number()).optional(),
-    img_path: z.string().optional(),
-    sub_type: z.string().optional(),
-    list_items: z.array(z.string()).optional(),
-  })
-  .passthrough();
-
-type ContentListEntry = z.infer<typeof contentListEntrySchema>;
-
-const contentListSchema = z.array(contentListEntrySchema);
-
 /**
  * Parse a PDF via MinerU cloud API (async: upload → poll → download results).
  * Used as fallback when PaddleOCR fails.
@@ -96,12 +81,12 @@ export async function parsePdfWithMineru(
     throw new Error("[MinerU] No zip URL in completed result");
   }
 
-  // 4. Download ZIP and extract content_list.json + images
-  const { contentList, imageMap } = await downloadAndExtractContent(result.full_zip_url, pdfPath);
-  console.log(`[MinerU] Got ${contentList.length} content entries, ${imageMap.size} images`);
+  // 4. Download ZIP and extract markdown + images
+  const { markdown, imageMap } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath);
+  console.log(`[MinerU] Got ${markdown.length} chars markdown, ${imageMap.size} images`);
 
-  // 5. Convert to ContentRegion[]
-  return convertToRegions(contentList, imageMap);
+  // 5. Convert markdown to ContentRegion[] (paragraph-level chunking)
+  return markdownToRegions(markdown, imageMap);
 }
 
 // --- API Calls ---
@@ -199,22 +184,18 @@ async function pollUntilDone(
   throw new Error(`[MinerU] Polling timed out after ${(MAX_POLL_ATTEMPTS * POLL_INTERVAL_MS) / 1000}s`);
 }
 
-// --- ZIP Extraction ---
+// --- ZIP Extraction (Markdown-first) ---
 
-interface ZipExtractResult {
-  contentList: ContentListEntry[];
-  imageMap: Map<string, string>; // ZIP img_path → local file path
+interface ZipMarkdownResult {
+  markdown: string;
+  imageMap: Map<string, string>;
 }
 
-async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promise<ZipExtractResult> {
+async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Promise<ZipMarkdownResult> {
   const zipBuffer = await withRetry(
     async () => {
-      const response = await http.fetch(zipUrl, {
-        timeout: 60_000,
-      });
-      if (!response.ok) {
-        throw new Error(`[MinerU] ZIP download failed: ${response.status}`);
-      }
+      const response = await http.fetch(zipUrl, { timeout: 60_000 });
+      if (!response.ok) throw new Error(`[MinerU] ZIP download failed: ${response.status}`);
       return new Uint8Array(await response.arrayBuffer());
     },
     {
@@ -227,11 +208,10 @@ async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promi
 
   const files = unzipSync(zipBuffer);
 
-  // Extract images from ZIP → data/media/{pdfBasename}/
+  // Extract images
   const pdfBase = basename(pdfPath, ".pdf");
   const mediaDir = join(process.cwd(), "data", "media", pdfBase);
   const imageMap = new Map<string, string>();
-
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
 
   for (const [name, data] of Object.entries(files)) {
@@ -239,160 +219,25 @@ async function downloadAndExtractContent(zipUrl: string, pdfPath: string): Promi
       const safeName = basename(name);
       const localPath = join(mediaDir, safeName);
       await writeFile(localPath, data);
-      // Map the ZIP-internal path to the local path
       imageMap.set(name, localPath);
-      // Also map just the filename for fuzzy matching
       imageMap.set(safeName, localPath);
     }
   }
 
-  // Find content_list.json
-  const contentListKey = Object.keys(files).find((name) => name.endsWith("_content_list.json"));
-  if (contentListKey === undefined) {
-    const mdKey = Object.keys(files).find((name) => name.endsWith(".md"));
-    if (mdKey !== undefined) {
-      const mdBytes = files[mdKey];
-      if (mdBytes !== undefined) {
-        const mdText = new TextDecoder().decode(mdBytes);
-        return { contentList: markdownToContentList(mdText), imageMap };
-      }
-    }
-    throw new Error("[MinerU] No content_list.json or .md found in ZIP");
-  }
+  // Find .md file (MinerU always produces one)
+  const mdKey = Object.keys(files).find((name) => name.endsWith(".md"));
+  if (mdKey == null) throw new Error("[MinerU] No .md file found in ZIP");
+  const mdBytes = files[mdKey];
+  if (mdBytes == null) throw new Error("[MinerU] .md file is empty");
 
-  const contentBytes = files[contentListKey];
-  if (contentBytes === undefined) {
-    throw new Error("[MinerU] content_list.json is empty");
-  }
-
-  return {
-    contentList: contentListSchema.parse(JSON.parse(new TextDecoder().decode(contentBytes))),
-    imageMap,
-  };
+  return { markdown: new TextDecoder().decode(mdBytes), imageMap };
 }
 
-/** Fallback: convert markdown to content list entries */
-function markdownToContentList(md: string): ContentListEntry[] {
-  const entries: ContentListEntry[] = [];
-  const lines = md.split("\n");
-  let currentBlock = "";
-
-  for (const line of lines) {
-    if (line.startsWith("#")) {
-      if (currentBlock.trim().length > 0) {
-        entries.push({ type: "text", text: currentBlock.trim(), page_idx: 0 });
-        currentBlock = "";
-      }
-      entries.push({ type: "text", text: line, page_idx: 0 });
-    } else if (line.startsWith("|") || line.startsWith("+-")) {
-      if (currentBlock.trim().length > 0) {
-        entries.push({ type: "text", text: currentBlock.trim(), page_idx: 0 });
-        currentBlock = "";
-      }
-      entries.push({ type: "table", text: line, page_idx: 0 });
-    } else {
-      currentBlock += line + "\n";
-    }
-  }
-
-  if (currentBlock.trim().length > 0) {
-    entries.push({ type: "text", text: currentBlock.trim(), page_idx: 0 });
-  }
-
-  return entries;
-}
-
-// --- ContentRegion Conversion ---
-
-function convertToRegions(entries: ContentListEntry[], imageMap: Map<string, string>): ContentRegion[] {
-  const regions: ContentRegion[] = [];
-  let pendingCaption: string | null = null;
-
-  for (const entry of entries) {
-    const objType = entryTypeToObjectType(entry.type);
-    if (objType === null) continue;
-
-    const content = extractContent(entry);
-    if (content.length === 0 && objType !== "image") continue;
-
-    // Handle captions
-    if (entry.type === "figure_caption" || entry.type === "table_caption") {
-      const prev = regions[regions.length - 1];
-      if (prev !== undefined && isVisualType(prev.type)) {
-        prev.caption = content;
-      } else {
-        pendingCaption = content;
-      }
-      continue;
-    }
-
-    let caption: string | null = null;
-    if (pendingCaption !== null && isVisualType(objType)) {
-      caption = pendingCaption;
-      pendingCaption = null;
-    }
-
-    // Resolve image path from ZIP extraction
-    let imagePath: string | null = null;
-    if (entry.img_path != null) {
-      imagePath = imageMap.get(entry.img_path) ?? imageMap.get(basename(entry.img_path)) ?? null;
-    }
-
-    regions.push({
-      type: objType,
-      pageNum: entry.page_idx,
-      content,
-      caption,
-      imagePath,
-    });
-  }
-
-  if (pendingCaption !== null) {
-    regions.push({
-      type: "text",
-      pageNum: 0,
-      content: pendingCaption,
-      caption: null,
-      imagePath: null,
-    });
-  }
-
-  return regions;
-}
-
-function extractContent(entry: ContentListEntry): string {
-  if (entry.list_items !== undefined) {
-    return entry.list_items.join("\n");
-  }
-  return entry.text?.trim() ?? "";
-}
-
-function entryTypeToObjectType(type: string): ObjectType | null {
-  switch (type) {
-    case "text":
-    case "title":
-    case "code":
-    case "list":
-    case "equation":
-    case "header":
-    case "page_footnote":
-      return "text";
-    case "table":
-      return "table";
-    case "image":
-    case "figure":
-      return "image";
-    case "figure_caption":
-    case "table_caption":
-      return null; // handled as caption attachment
-    default:
-      return "text";
-  }
-}
-
-function isVisualType(type: ObjectType): boolean {
-  return type === "image" || type === "chart" || type === "table";
-}
+// --- Markdown → ContentRegion[] ─────────────────────────────
+//
+// MinerU's Markdown is already paragraph-merged, dehyphenated, and in reading order.
+// We split by sections (## headings) — each heading + following paragraphs = one region.
+// Tables and images are extracted as separate regions.
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

@@ -1,4 +1,5 @@
-import type { ContentRegion, ObjectType } from "@/Types/Retrieval";
+import { ZERO_BBOX, type ContentRegion, type ObjectType } from "@/Types/Retrieval";
+import { markdownToRegions } from "@/Lib/MarkdownToRegions";
 import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
@@ -28,9 +29,24 @@ export async function parsePdfWithPaddleOcr(
   });
   console.log(`[PaddleOCR] Parsed ${pages.length} pages`);
 
+  // Prefer markdown output (already paragraph-merged by PaddleOCR)
+  const fullMarkdown = pages.map((p) => p.markdownText).join("\n\n");
+  if (fullMarkdown.trim().length > 0) {
+    // Save images for markdown image references
+    const imageMap = new Map<string, string>();
+    const mediaDir = deriveMediaDir(pdfPath);
+    for (const [pageNum, page] of pages.entries()) {
+      const localImages = await saveImages(page.images, mediaDir, pageNum);
+      for (const [ref, path] of localImages) imageMap.set(ref, path);
+    }
+    const regions = markdownToRegions(fullMarkdown, imageMap);
+    console.log(`[PaddleOCR] ${regions.length} regions from markdown`);
+    return regions;
+  }
+
+  // Fallback: structured block parsing
   const regions = await convertToRegions(pages, pdfPath);
   console.log(`[PaddleOCR] Extracted ${regions.length} regions`);
-
   return regions;
 }
 
@@ -38,6 +54,7 @@ export async function parsePdfWithPaddleOcr(
 
 interface PageResult {
   prunedResult: PagePrunedResult;
+  markdownText: string;
   images: Record<string, string>;
 }
 
@@ -69,6 +86,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
 
   return data.result.layoutParsingResults.map((layout) => ({
     prunedResult: layout.prunedResult,
+    markdownText: layout.markdown.text,
     images: layout.markdown.images,
   }));
 }
@@ -125,11 +143,30 @@ function parseBlocksForPage(
       pendingCaption = null;
     }
 
-    regions.push({ type: objType, pageNum, content, caption, imagePath });
+    const [bx1, by1, bx2, by2] = block.block_bbox;
+    regions.push({
+      type: objType,
+      pageNum,
+      content,
+      caption,
+      imagePath,
+      bbox: { x1: bx1, y1: by1, x2: bx2, y2: by2 },
+      layoutLabel: block.block_label,
+      lines: [],
+    });
   }
 
   if (pendingCaption !== null) {
-    regions.push({ type: "text", pageNum, content: pendingCaption, caption: null, imagePath: null });
+    regions.push({
+      type: "text",
+      pageNum,
+      content: pendingCaption,
+      caption: null,
+      imagePath: null,
+      bbox: ZERO_BBOX,
+      layoutLabel: "figure_title",
+      lines: [],
+    });
   }
 
   return regions;

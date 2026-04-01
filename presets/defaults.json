@@ -10,7 +10,7 @@
     "tierThresholds": { "tier1MinIf": 10, "tier2MinIf": 5, "tier3MinIf": 2 }
   },
   "ocr": {
-    "ocrMode": "race"
+    "ocrMode": "fallback"
   },
   "fullText": {
     "enabled": true,
