@@ -120,6 +120,87 @@ export function clearDocCache(): void {
   cachedDoc = null;
 }
 
+// ── Structured block extraction (no PNG render) ─────────────
+
+export interface StructuredBlock {
+  lines: Array<{
+    text: string;
+    bbox: { x1: number; y1: number; x2: number; y2: number };
+    font?: FontInfo;
+  }>;
+  bbox: { x1: number; y1: number; x2: number; y2: number };
+}
+
+export interface StructuredPage {
+  pageNum: number;
+  pageSize: { width: number; height: number };
+  blocks: StructuredBlock[];
+  totalChars: number;
+}
+
+/**
+ * Extract structured text blocks from a PDF page WITHOUT rendering to PNG.
+ * Preserves block → line → text + font + bbox hierarchy.
+ * Much faster than getPage() since no image rendering is needed.
+ */
+export function extractStructuredPage(pdfPath: string, pageNum: number): StructuredPage {
+  const { doc } = getDoc(pdfPath);
+  const page = doc.loadPage(pageNum);
+  const pageWidth = page.getBounds()[2] - page.getBounds()[0];
+  const pageHeight = page.getBounds()[3] - page.getBounds()[1];
+
+  const stext = page.toStructuredText("preserve-whitespace");
+  const raw: unknown = JSON.parse(stext.asJSON());
+  const json = raw as {
+    blocks: Array<{
+      type: string;
+      lines?: Array<{
+        bbox: { x: number; y: number; w: number; h: number };
+        text?: string;
+        font?: FontInfo;
+      }>;
+    }>;
+  };
+
+  const blocks: StructuredBlock[] = [];
+  let totalChars = 0;
+
+  for (const block of json.blocks) {
+    if (block.type !== "text" || block.lines == null) continue;
+
+    const blockLines: StructuredBlock["lines"] = [];
+    for (const line of block.lines) {
+      const text = line.text ?? "";
+      if (text.trim().length === 0) continue;
+      blockLines.push({
+        text: text.trimEnd(),
+        bbox: {
+          x1: line.bbox.x,
+          y1: line.bbox.y,
+          x2: line.bbox.x + line.bbox.w,
+          y2: line.bbox.y + line.bbox.h,
+        },
+        font: line.font,
+      });
+    }
+
+    if (blockLines.length === 0) continue;
+
+    // Compute block bbox from line extents
+    const bbox = {
+      x1: Math.min(...blockLines.map((l) => l.bbox.x1)),
+      y1: Math.min(...blockLines.map((l) => l.bbox.y1)),
+      x2: Math.max(...blockLines.map((l) => l.bbox.x2)),
+      y2: Math.max(...blockLines.map((l) => l.bbox.y2)),
+    };
+
+    totalChars += blockLines.reduce((sum, l) => sum + l.text.length, 0);
+    blocks.push({ lines: blockLines, bbox });
+  }
+
+  return { pageNum, pageSize: { width: pageWidth, height: pageHeight }, blocks, totalChars };
+}
+
 // ── Public API ──────────────────────────────────────────────
 
 /** Get PDF page count. */

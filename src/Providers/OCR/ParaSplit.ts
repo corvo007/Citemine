@@ -17,15 +17,12 @@ import type { ContentRegion } from "@/Types/Retrieval";
 const LINE_STOP_FLAG = new Set([".", "!", "?", "。", "！", "？", ")", "）", '"', "\u201D", ":", "：", ";", "；"]);
 const LIST_END_FLAG = new Set([".", "。", ";", "；"]);
 
-/** Layout labels that break paragraph groups (titles, equations, abstracts) */
+/** Layout labels that break paragraph groups (titles, equations) */
 const GROUP_BREAKING_LABELS = new Set([
   "Title",
-  "Section-header",
+  "Section-header", // font-based detection
+  "Formula", // DocLayout-YOLO
   "Abstract",
-  "Equation",
-  "doc_title",
-  "paragraph_title",
-  "abstract",
 ]);
 
 /** Layout labels that are text content (can be merged) */
@@ -233,9 +230,16 @@ function classifyBlock(block: ParaBlock): "text" | "list" | "index" {
   return "text";
 }
 
-/** A "list group" has all blocks with ≤ 3 lines (MinerU __is_list_group) */
+/**
+ * A "list group" requires all blocks to be actually classified as list/index.
+ *
+ * MinerU's original used `lines.length <= 3` as proxy for list detection, which works
+ * when blocks have multiple lines (a group of only short blocks is unusual = list).
+ * But MuPDF outputs each line as a separate block (always 1 line), so the line-count
+ * heuristic would classify EVERYTHING as a list group, preventing all text merges.
+ */
 function isListGroup(group: ParaBlock[]): boolean {
-  return group.every((b) => b.lines.length <= 3);
+  return group.every((b) => b.blockClass === "list" || b.blockClass === "index");
 }
 
 // ── Block merging (MinerU __merge_2_text_blocks) ────────────
@@ -266,22 +270,32 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
   const lastChar = lastText[lastText.length - 1]!;
   const firstChar = firstText[0]!;
 
-  // 7 conditions (all must be true)
+  // Line fill analysis: a strictly full line (gap < 0.3× lineHeight) means the text
+  // continues — the line break is just typesetting, not a paragraph boundary.
+  const rightGap = Math.abs(block2.bboxFs.x2 - lastLine.bbox.x2);
+  const strictlyFull = rightGap < lineHeight * 0.3;
+  const reachesMargin = rightGap < lineHeight;
+
+  // Relax conditions 2, 4, 5 when the previous line is strictly full:
+  // - A full line ending with "." is a mid-paragraph sentence end (condition 2)
+  // - A full line followed by "The..." is a new sentence, not a new paragraph (condition 5)
+  // - A full line followed by "2024..." is an embedded number, not a list item (condition 4)
+  // Also relax for CJK context and hyphenated continuations.
+  const prevEndsCjk = CJK_RE.test(lastChar);
+  const prevEndsHyphen = lastChar === "-" || lastChar === "\u2010" || lastChar === "\u2011";
+  const relaxDigitUpper = strictlyFull || prevEndsCjk || prevEndsHyphen;
+
   if (
     // 1. Previous block's last line reaches the right margin
-    Math.abs(block2.bboxFs.x2 - lastLine.bbox.x2) < lineHeight &&
-    // 2. Previous block's last line doesn't end with sentence terminator
-    !LINE_STOP_FLAG.has(lastChar) &&
+    reachesMargin &&
+    // 2. No sentence terminator — skipped for strictly full lines
+    (strictlyFull || !LINE_STOP_FLAG.has(lastChar)) &&
     // 3. Width difference within bounds
     Math.abs(block1Width - block2Width) < minWidth &&
-    // 4. Next block doesn't start with digit
-    !/\d/.test(firstChar) &&
-    // 5. Next block doesn't start with uppercase
-    !/[A-Z]/.test(firstChar) &&
-    // 6. Vertical order correct (block1.y1 < block2.y3)
-    block1.bbox.y1 < block2.bbox.y2 &&
-    // 7. At least one block has > 1 line
-    (block1.lines.length > 1 || block2.lines.length > 1)
+    // 4. Next block doesn't start with digit (relaxed when prev line is full / CJK / hyphen)
+    (relaxDigitUpper || !/\d/.test(firstChar)) &&
+    // 5. Next block doesn't start with uppercase (relaxed when prev line is full / CJK / hyphen)
+    (relaxDigitUpper || !/[A-Z]/.test(firstChar))
   ) {
     // Mark cross-page if different pages
     if (block1.pageNum !== block2.pageNum) {

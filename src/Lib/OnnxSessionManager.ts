@@ -1,12 +1,15 @@
 /**
  * ONNX model singleton manager.
- * Loads Layout Heron + TATR on first use, caches globally.
+ * Loads DocLayout-YOLO + TATR + SLANet on first use, caches globally.
  * Uses promise-based locking to prevent concurrent duplicate loading.
  */
 
 import * as ort from "onnxruntime-node";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
+// Suppress ONNX Runtime warnings (EP not available, shape mismatch, etc.)
+ort.env.logLevel = "error";
 
 const GPU_SESSION_OPTIONS: ort.InferenceSession.SessionOptions = {
   // GPU auto-detection: ORT tries each EP in order, skips unavailable ones.
@@ -49,8 +52,12 @@ function resolveHfCache(repo: string, snapshot: string, filename: string): strin
 
 function layoutModelPath(): string {
   const modelDir = resolveModelDir();
-  const local = join(modelDir, "layout_heron.onnx");
-  if (existsSync(local)) return local;
+  // DocLayout-YOLO (YOLOv10) — replaced Layout Heron (RT-DETR v2)
+  const yolo = join(modelDir, "doclayout_yolo_docstructbench.onnx");
+  if (existsSync(yolo)) return yolo;
+  // Legacy fallback
+  const heron = join(modelDir, "layout_heron.onnx");
+  if (existsSync(heron)) return heron;
   return resolveHfCache(
     "docling-project/docling-layout-heron-onnx",
     "0bc952a13f24af60d595c08350cd069f563cb735",
@@ -85,7 +92,7 @@ async function loadSession(
 
 export function getLayoutSession(): Promise<ort.InferenceSession> {
   if (layoutPromise == null) {
-    layoutPromise = loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "Layout Heron");
+    layoutPromise = loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "DocLayout-YOLO");
   }
   return layoutPromise;
 }

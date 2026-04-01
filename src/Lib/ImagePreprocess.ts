@@ -21,63 +21,61 @@ function hwcToChw(rawRgb: Buffer, width: number, height: number): Float32Array {
   return float32;
 }
 
-// ── Layout Heron (RT-DETR v2) ────────────────────────────────
+// ── DocLayout-YOLO (YOLOv10) ─────────────────────────────────
+
+const YOLO_INPUT_SIZE = 1024;
 
 export interface LayoutInput {
   imageTensor: ort.Tensor;
-  origSizesTensor: ort.Tensor;
   origWidth: number;
   origHeight: number;
 }
 
 /**
- * Preprocess a PNG buffer for Layout Heron ONNX.
- * RT-DETR v2: resize to 640×640, ÷255 normalization only (no ImageNet mean/std).
+ * Preprocess a PNG buffer for DocLayout-YOLO ONNX.
+ * YOLOv10: resize to 1024×1024, ÷255 normalization, CHW format. No orig_sizes needed.
  */
 export async function preprocessForLayout(pngBuffer: Buffer): Promise<LayoutInput> {
   const meta = await sharp(pngBuffer).metadata();
   const origWidth = meta.width ?? 0;
   const origHeight = meta.height ?? 0;
 
-  const rawBuf = await sharp(pngBuffer).resize(640, 640, { fit: "fill" }).removeAlpha().raw().toBuffer();
+  const rawBuf = await sharp(pngBuffer)
+    .resize(YOLO_INPUT_SIZE, YOLO_INPUT_SIZE, { fit: "fill" })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
 
-  const float32 = hwcToChw(rawBuf, 640, 640);
-  const imageTensor = new ort.Tensor("float32", float32, [1, 3, 640, 640]);
-  const origSizesTensor = new ort.Tensor("int64", BigInt64Array.from([BigInt(origHeight), BigInt(origWidth)]), [1, 2]);
+  const float32 = hwcToChw(rawBuf, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE);
+  const imageTensor = new ort.Tensor("float32", float32, [1, 3, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE]);
 
-  return { imageTensor, origSizesTensor, origWidth, origHeight };
+  return { imageTensor, origWidth, origHeight };
 }
 
 /**
- * Preprocess multiple pages for batch Layout inference.
- * Returns a single [N, 3, 640, 640] tensor + [N, 2] orig_sizes.
+ * Preprocess multiple pages for batch DocLayout-YOLO inference.
+ * Returns a single [N, 3, 1024, 1024] tensor.
  */
 export async function preprocessBatchForLayout(pngBuffers: Buffer[]): Promise<{
   batchTensor: ort.Tensor;
-  origSizesTensor: ort.Tensor;
   origDims: Array<{ width: number; height: number }>;
 }> {
   const N = pngBuffers.length;
-  const batchFloat = new Float32Array(N * 3 * 640 * 640);
-  const origSizes = new BigInt64Array(N * 2);
+  const S = YOLO_INPUT_SIZE;
+  const batchFloat = new Float32Array(N * 3 * S * S);
   const origDims: Array<{ width: number; height: number }> = [];
 
   for (let b = 0; b < N; b++) {
     const meta = await sharp(pngBuffers[b]!).metadata();
-    const w = meta.width ?? 0;
-    const h = meta.height ?? 0;
-    origDims.push({ width: w, height: h });
-    origSizes[b * 2] = BigInt(h);
-    origSizes[b * 2 + 1] = BigInt(w);
+    origDims.push({ width: meta.width ?? 0, height: meta.height ?? 0 });
 
-    const rawBuf = await sharp(pngBuffers[b]!).resize(640, 640, { fit: "fill" }).removeAlpha().raw().toBuffer();
-    const singleFloat = hwcToChw(rawBuf, 640, 640);
-    batchFloat.set(singleFloat, b * 3 * 640 * 640);
+    const rawBuf = await sharp(pngBuffers[b]!).resize(S, S, { fit: "fill" }).removeAlpha().raw().toBuffer();
+    const singleFloat = hwcToChw(rawBuf, S, S);
+    batchFloat.set(singleFloat, b * 3 * S * S);
   }
 
   return {
-    batchTensor: new ort.Tensor("float32", batchFloat, [N, 3, 640, 640]),
-    origSizesTensor: new ort.Tensor("int64", origSizes, [N, 2]),
+    batchTensor: new ort.Tensor("float32", batchFloat, [N, 3, S, S]),
     origDims,
   };
 }

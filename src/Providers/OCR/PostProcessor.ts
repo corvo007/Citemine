@@ -24,6 +24,7 @@ export function postProcessRegions(
 ): ContentRegion[] {
   let result = regions;
   result = removeEmptyRegions(result);
+  result = removeLineNumbers(result);
   result = removeWatermarks(result, pageCount);
   result = removePublisherBoilerplate(result);
   result = paraSplit(result, defaultPageWidth);
@@ -42,6 +43,55 @@ function removeEmptyRegions(regions: ContentRegion[]): ContentRegion[] {
     if (r.type === "image") return true;
     return r.content.trim().length > 0;
   });
+}
+
+// ── 1b. Line number removal ───────────────────────────────
+
+/**
+ * Detect and remove manuscript line numbers.
+ * Line numbers are 1-4 digit standalone blocks at a consistent x-coordinate,
+ * appearing on multiple pages. Common in pre-print / journal submission PDFs.
+ */
+function removeLineNumbers(regions: ContentRegion[]): ContentRegion[] {
+  // Collect candidate line-number regions: short text that is purely digits
+  const LINE_NUM_RE = /^\d{1,4}$/;
+  const candidates = regions.filter(
+    (r) => r.type === "text" && LINE_NUM_RE.test(r.content.trim()) && r.lines.length === 1,
+  );
+
+  if (candidates.length < 10) return regions; // too few to be line numbers
+
+  // Check if candidates cluster at a consistent x-coordinate (within 5pt)
+  const xPositions = candidates.map((r) => Math.round(r.bbox.x1));
+  const xFreq = new Map<number, number>();
+  for (const x of xPositions) {
+    // Group within 5pt buckets
+    const bucket = Math.round(x / 5) * 5;
+    xFreq.set(bucket, (xFreq.get(bucket) ?? 0) + 1);
+  }
+
+  // Find the dominant x-position
+  let bestX = 0;
+  let bestCount = 0;
+  for (const [x, count] of xFreq) {
+    if (count > bestCount) {
+      bestX = x;
+      bestCount = count;
+    }
+  }
+
+  // If >60% of digit-only blocks cluster at the same x → line numbers
+  if (bestCount < candidates.length * 0.6) return regions;
+
+  // Remove all digit-only single-line blocks near that x-coordinate
+  const removeSet = new Set<ContentRegion>();
+  for (const r of candidates) {
+    const bucket = Math.round(r.bbox.x1 / 5) * 5;
+    if (Math.abs(bucket - bestX) <= 5) removeSet.add(r);
+  }
+
+  if (removeSet.size < 10) return regions;
+  return regions.filter((r) => !removeSet.has(r));
 }
 
 // ── 2. Watermark / repeated header-footer detection ─────────

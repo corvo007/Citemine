@@ -26,6 +26,7 @@ interface TextLine {
   y: number;
   w: number;
   h: number;
+  font?: { name: string; family: string; size: number; weight: string; style: string };
 }
 
 // Cache document to avoid reopening for each page
@@ -60,7 +61,11 @@ function renderPage(pdfPath: string, pageNum: number) {
   const json = raw as {
     blocks: Array<{
       type: string;
-      lines?: Array<{ bbox: { x: number; y: number; w: number; h: number }; text?: string }>;
+      lines?: Array<{
+        bbox: { x: number; y: number; w: number; h: number };
+        text?: string;
+        font?: { name: string; family: string; size: number; weight: string; style: string };
+      }>;
     }>;
   };
 
@@ -70,7 +75,7 @@ function renderPage(pdfPath: string, pageNum: number) {
     for (const line of block.lines) {
       const text = line.text ?? "";
       if (text.trim().length === 0) continue;
-      textLines.push({ text, x: line.bbox.x, y: line.bbox.y, w: line.bbox.w, h: line.bbox.h });
+      textLines.push({ text, x: line.bbox.x, y: line.bbox.y, w: line.bbox.w, h: line.bbox.h, font: line.font });
     }
   }
 

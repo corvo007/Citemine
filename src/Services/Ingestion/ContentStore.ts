@@ -77,7 +77,7 @@ export function contentPath(contentHash: string): string {
 
 /** Bump this when post-processing logic changes — invalidates processed layer only.
  *  Bump RAW_VERSION when detection/extraction changes — invalidates entire cache. */
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4; // v4: DocLayout-YOLO + MuPDF hybrid pipeline + ParaSplit fixes
 
 const ocrRawPageSchema = z.object({
   pageNum: z.number(),

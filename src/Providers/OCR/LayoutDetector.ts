@@ -1,36 +1,34 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox tuple/TypedArray access, indices guaranteed in-range */
 /**
- * Layout detection using Docling Layout Heron ONNX (RT-DETR v2).
- * Detects 17 document element categories, returns sorted by reading order.
+ * Layout detection using DocLayout-YOLO ONNX (YOLOv10).
+ * Detects 10 document element categories, returns sorted by reading order.
+ *
+ * Switched from Docling Layout Heron (RT-DETR v2) to DocLayout-YOLO for:
+ *   - Separate figure_caption / table_caption labels (direct caption association)
+ *   - "abandon" label for page headers/footers (explicit, not heuristic)
+ *   - Lower false positive rate for table detection (YOLO vs Transformer)
  */
 
 import type * as ort from "onnxruntime-node";
 import { preprocessForLayout, preprocessBatchForLayout } from "@/Lib/ImagePreprocess";
 
-// ── Label Map (from docling-layout-heron config.json) ────────
+// ── Label Map (from DocLayout-YOLO metadata) ─────────────────
 
 const LABEL_MAP: Record<number, string> = {
-  0: "Caption",
-  1: "Footnote",
-  2: "Formula",
-  3: "List-item",
-  4: "Page-footer",
-  5: "Page-header",
-  6: "Picture",
-  7: "Section-header",
-  8: "Table",
-  9: "Text",
-  10: "Title",
-  11: "Document Index",
-  12: "Code",
-  13: "Checkbox-Selected",
-  14: "Checkbox-Unselected",
-  15: "Form",
-  16: "Key-Value Region",
+  0: "Title",
+  1: "Text",
+  2: "Abandon",
+  3: "Figure",
+  4: "Figure-caption",
+  5: "Table",
+  6: "Table-caption",
+  7: "Table-footnote",
+  8: "Formula",
+  9: "Formula-caption",
 };
 
-/** Ignored during text extraction (not part of reading content). */
-const IGNORED_LABELS = new Set(["Page-footer", "Page-header"]);
+/** Ignored during reading order sort (not reading content). */
+const IGNORED_LABELS = new Set(["Abandon"]);
 
 export interface Detection {
   label: string;
@@ -181,25 +179,30 @@ export async function detectLayout(
   pngBuffer: Buffer,
   confidenceThreshold = 0.25,
 ): Promise<LayoutResult> {
-  const { imageTensor, origSizesTensor, origWidth, origHeight } = await preprocessForLayout(pngBuffer);
+  const { imageTensor, origWidth, origHeight } = await preprocessForLayout(pngBuffer);
 
   const t0 = performance.now();
-  const results = await session.run({ images: imageTensor, orig_target_sizes: origSizesTensor });
+  const results = await session.run({ images: imageTensor });
   const inferenceMs = performance.now() - t0;
 
-  const labels = results["labels"]!.data as BigInt64Array;
-  const boxes = results["boxes"]!.data as Float32Array;
-  const scores = results["scores"]!.data as Float32Array;
+  // YOLOv10 output: [1, 300, 6] = [x1, y1, x2, y2, confidence, class_id]
+  // Coordinates are in model input space (1024×1024), scale back to original image size
+  const output = results["output0"]!;
+  const data = output.data as Float32Array;
+  const numDetections = output.dims[1]!;
+  const scaleX = origWidth / 1024;
+  const scaleY = origHeight / 1024;
 
   const raw: Detection[] = [];
-  for (let i = 0; i < scores.length; i++) {
-    if (scores[i]! < confidenceThreshold) continue;
-    const labelId = Number(labels[i]!);
+  for (let i = 0; i < numDetections; i++) {
+    const confidence = data[i * 6 + 4]!;
+    if (confidence < confidenceThreshold) continue;
+    const labelId = Math.round(data[i * 6 + 5]!);
     raw.push({
       label: LABEL_MAP[labelId] ?? `class_${labelId}`,
       labelId,
-      score: scores[i]!,
-      box: [boxes[i * 4]!, boxes[i * 4 + 1]!, boxes[i * 4 + 2]!, boxes[i * 4 + 3]!],
+      score: confidence,
+      box: [data[i * 6]! * scaleX, data[i * 6 + 1]! * scaleY, data[i * 6 + 2]! * scaleX, data[i * 6 + 3]! * scaleY],
     });
   }
 
@@ -220,39 +223,43 @@ export async function detectLayoutBatch(
 ): Promise<LayoutResult[]> {
   if (pngBuffers.length === 0) return [];
 
-  const { batchTensor, origSizesTensor, origDims } = await preprocessBatchForLayout(pngBuffers);
+  const { batchTensor, origDims } = await preprocessBatchForLayout(pngBuffers);
   const N = pngBuffers.length;
 
   const t0 = performance.now();
-  const results = await session.run({ images: batchTensor, orig_target_sizes: origSizesTensor });
+  const results = await session.run({ images: batchTensor });
   const inferenceMs = performance.now() - t0;
 
-  const labels = results["labels"]!.data as BigInt64Array;
-  const boxes = results["boxes"]!.data as Float32Array;
-  const scores = results["scores"]!.data as Float32Array;
-
-  // Parse results per image in the batch
-  // Output shapes: labels [N, 300], boxes [N, 300, 4], scores [N, 300]
-  const numQueries = 300; // RT-DETR fixed query count
+  // YOLOv10 batch output: [N, 300, 6] = [x1, y1, x2, y2, confidence, class_id]
+  const output = results["output0"]!;
+  const data = output.data as Float32Array;
+  const numDetections = output.dims[1]!;
   const batchResults: LayoutResult[] = [];
 
   for (let b = 0; b < N; b++) {
+    const dims = origDims[b]!;
+    const scaleX = dims.width / 1024;
+    const scaleY = dims.height / 1024;
     const raw: Detection[] = [];
-    const offset = b * numQueries;
-    for (let i = 0; i < numQueries; i++) {
-      const score = scores[offset + i]!;
-      if (score < confidenceThreshold) continue;
-      const labelId = Number(labels[offset + i]!);
-      const boxOffset = (offset + i) * 4;
+    const batchOffset = b * numDetections * 6;
+
+    for (let i = 0; i < numDetections; i++) {
+      const confidence = data[batchOffset + i * 6 + 4]!;
+      if (confidence < confidenceThreshold) continue;
+      const labelId = Math.round(data[batchOffset + i * 6 + 5]!);
       raw.push({
         label: LABEL_MAP[labelId] ?? `class_${labelId}`,
         labelId,
-        score,
-        box: [boxes[boxOffset]!, boxes[boxOffset + 1]!, boxes[boxOffset + 2]!, boxes[boxOffset + 3]!],
+        score: confidence,
+        box: [
+          data[batchOffset + i * 6]! * scaleX,
+          data[batchOffset + i * 6 + 1]! * scaleY,
+          data[batchOffset + i * 6 + 2]! * scaleX,
+          data[batchOffset + i * 6 + 3]! * scaleY,
+        ],
       });
     }
 
-    const dims = origDims[b]!;
     const deduped = dedup(raw);
     const sorted = sortReadingOrder(deduped, dims.width);
     batchResults.push({

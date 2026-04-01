@@ -1,15 +1,22 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox/detection access with validated indices */
 /**
- * Local PDF extraction using ONNX models (Layout Heron + SLANet+).
- * Replaces remote OCR APIs for born-digital PDFs.
+ * Hybrid PDF extraction — MuPDF text + ONNX layout detection (BabelDOC-aligned).
+ *
+ * Text extraction uses MuPDF structured text (correct dual-column reading order).
+ * Layout detection (DocLayout-YOLO) is used ONLY for non-text regions:
+ *   - Table → SLANet+ → Markdown
+ *   - Picture → crop from rendered PNG
+ *   - Caption → nearest-neighbor matching to tables/figures
  *
  * Pipeline per page:
- *   1. Render PDF page → PNG (mupdf, in-process, ~60ms)
- *   2. Layout detection → sorted regions (LayoutDetector ONNX, ~50ms DML)
- *   3. Batch text extraction from PDF text layer (mupdf, ~4ms)
- *   4. Table regions → SLANet+ → Markdown (~100ms per table)
- *   5. Caption association: nearest-neighbor matching for figures + tables
- *   6. Assemble ContentRegion[]
+ *   1. MuPDF structured text → text blocks with reading order (~5ms)
+ *   2. Render PDF page → PNG (for layout detection + image extraction, ~60ms)
+ *   3. Layout detection → table/figure/caption regions (~50ms DML)
+ *   4. Exclude MuPDF blocks overlapping with table/figure detections
+ *   5. Table regions → SLANet+ → Markdown (~100ms per table)
+ *   6. Caption association + image extraction
+ *   7. Combine text (MuPDF) + table + image regions
+ *   8. PostProcessor (ParaSplit + TextAssembler)
  *
  * Zero Python dependency. Zero subprocess. Pure Node.js.
  */
@@ -19,7 +26,7 @@ import { getLayoutSession, getSlanetSession } from "@/Lib/OnnxSessionManager";
 import { detectLayout, type Detection } from "./LayoutDetector";
 import { recognizeTableSlanet } from "./SlanetTableRecognizer";
 import { postProcessRegions } from "./PostProcessor";
-import { getPageCount } from "@/Lib/PdfTextExtractor";
+import { extractStructuredPage, getPageCount, type StructuredBlock, type StructuredPage } from "@/Lib/PdfTextExtractor";
 import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
 import type { BBox } from "@/Lib/ImagePreprocess";
@@ -30,21 +37,24 @@ import { mkdirSync, existsSync } from "node:fs";
 
 // ── Detection → ContentRegion Mapping ───────────────────────
 
+/** DocLayout-YOLO label → content type mapping */
 function detectionToContentType(label: string): ContentRegion["type"] | null {
   switch (label) {
     case "Text":
     case "Formula":
-    case "List-item":
-    case "Footnote":
-    case "Code":
-      return "text";
     case "Title":
-    case "Section-header":
       return "text";
     case "Table":
       return "table";
-    case "Picture":
+    case "Figure":
       return "image";
+    // Caption/footnote/abandon handled separately, not mapped to content type
+    case "Figure-caption":
+    case "Table-caption":
+    case "Table-footnote":
+    case "Formula-caption":
+    case "Abandon":
+      return null;
     default:
       return null;
   }
@@ -148,7 +158,7 @@ function mergePictureDetections(detections: Detection[]): Detection[] {
   const pictures: Detection[] = [];
   const others: Detection[] = [];
   for (const d of detections) {
-    if (d.label === "Picture") pictures.push(d);
+    if (d.label === "Figure") pictures.push(d);
     else others.push(d);
   }
   if (pictures.length <= 1) return detections;
@@ -251,105 +261,6 @@ async function extractImage(
   return filePath;
 }
 
-// ── Caption Association ────────────────────────────────────
-
-/** Vertical distance between a caption and a figure/table (negative = overlap). */
-function captionDistance(caption: Detection, target: Detection): number {
-  // Caption below target
-  const belowDist = caption.box[1] - target.box[3];
-  // Caption above target
-  const aboveDist = target.box[1] - caption.box[3];
-
-  // Check horizontal overlap (caption should be roughly aligned with target)
-  const hOverlap = Math.min(caption.box[2], target.box[2]) - Math.max(caption.box[0], target.box[0]);
-  const captionWidth = caption.box[2] - caption.box[0];
-  if (hOverlap < captionWidth * 0.3) return Infinity; // horizontally misaligned
-
-  // Prefer below (most common), then above
-  if (belowDist >= -20 && belowDist < 300) return belowDist;
-  if (aboveDist >= -20 && aboveDist < 200) return aboveDist + 50; // penalty for above
-  return Infinity;
-}
-
-const FIGURE_CAPTION_RE = /^(?:fig(?:ure|\.)?|图)\s*\.?\s*\d/i;
-const TABLE_CAPTION_RE = /^(?:table|表)\s*\.?\s*\d/i;
-
-/** Filter out captions that are actually watermarks or copyright notices. */
-const WATERMARK_CAPTION_RE =
-  /(?:downloaded from|wiley online|doi\.org|copyright|elsevier|springer|terms of use|authorized|creative commons)/i;
-
-/**
- * Match Caption detections to Table/Picture detections on a page.
- * Uses nearest-neighbor with 1:1 assignment (each caption goes to at most one target).
- * Also scans text regions that start with "Figure X" or "Table X" as fallback captions.
- */
-function matchCaptions(detections: Detection[], textLines: PageRenderResult["textLines"]): Map<Detection, string> {
-  const result = new Map<Detection, string>();
-
-  // Collect all Caption detections + their text (filtering watermarks)
-  const captions: Array<{ det: Detection; text: string }> = [];
-  for (const d of detections) {
-    if (d.label !== "Caption") continue;
-    const text = matchTextInBox(textLines, { x1: d.box[0], y1: d.box[1], x2: d.box[2], y2: d.box[3] });
-    const trimmed = text.trim();
-    if (trimmed.length > 0 && !WATERMARK_CAPTION_RE.test(trimmed)) {
-      captions.push({ det: d, text: trimmed });
-    }
-  }
-
-  // Also scan Text detections that look like captions (start with "Figure X" or "Table X")
-  for (const d of detections) {
-    if (d.label !== "Text" && d.label !== "Footnote") continue;
-    const text = matchTextInBox(textLines, { x1: d.box[0], y1: d.box[1], x2: d.box[2], y2: d.box[3] });
-    const trimmed = text.trim();
-    if (FIGURE_CAPTION_RE.test(trimmed) || TABLE_CAPTION_RE.test(trimmed)) {
-      captions.push({ det: d, text: trimmed });
-    }
-  }
-
-  // Collect all Table and Picture targets
-  const targets = detections.filter((d) => d.label === "Table" || d.label === "Picture");
-  if (targets.length === 0 || captions.length === 0) return result;
-
-  // Build distance matrix and assign greedily (nearest first, 1:1)
-  const pairs: Array<{ caption: (typeof captions)[0]; target: Detection; dist: number }> = [];
-  for (const cap of captions) {
-    for (const tgt of targets) {
-      // Type affinity: "Figure X" captions prefer Picture, "Table X" prefer Table
-      const isFigCap = FIGURE_CAPTION_RE.test(cap.text);
-      const isTblCap = TABLE_CAPTION_RE.test(cap.text);
-      if (isFigCap && tgt.label !== "Picture") continue;
-      if (isTblCap && tgt.label !== "Table") continue;
-
-      const dist = captionDistance(cap.det, tgt);
-      if (dist < Infinity) pairs.push({ caption: cap, target: tgt, dist });
-    }
-  }
-
-  // If type-specific matching didn't find pairs, try untyped matching
-  if (pairs.length === 0) {
-    for (const cap of captions) {
-      for (const tgt of targets) {
-        const dist = captionDistance(cap.det, tgt);
-        if (dist < Infinity) pairs.push({ caption: cap, target: tgt, dist });
-      }
-    }
-  }
-
-  pairs.sort((a, b) => a.dist - b.dist);
-
-  const usedCaptions = new Set<Detection>();
-  const usedTargets = new Set<Detection>();
-  for (const { caption, target } of pairs) {
-    if (usedCaptions.has(caption.det) || usedTargets.has(target)) continue;
-    result.set(target, caption.text);
-    usedCaptions.add(caption.det);
-    usedTargets.add(target);
-  }
-
-  return result;
-}
-
 // ── Cross-Page Table Merging ───────────────────────────────
 
 /**
@@ -442,86 +353,166 @@ function getTableHeader(markdown: string): string {
 export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
-  const PREFETCH = 3; // Pre-render this many pages ahead
+  const PREFETCH = 3;
 
   const layoutSession = await getLayoutSession();
   const absPath = join(process.cwd(), pdfPath).replace(/\\/g, "/");
-  const pageCount = getPageCount(absPath);
   const pool = getRenderPool();
 
-  // Content hash for image directory (extract from filename, which is SHA-256 hash.pdf)
+  // Content hash for image directory
   const pdfBasename = pdfPath.split("/").pop()?.split("\\").pop()?.replace(".pdf", "") ?? "unknown";
   const contentHash = pdfBasename.length === 64 ? pdfBasename : createHash("md5").update(absPath).digest("hex");
 
-  const allRegions: ContentRegion[] = [];
-  let totalChars = 0;
+  // ── Extract all structured pages once (preflight + font analysis + main loop) ──
+  const realPageCount = getPageCount(absPath);
+  if (realPageCount === 0) throw new Error("PDF has 0 pages");
+  const structuredPages: StructuredPage[] = [];
+  for (let p = 0; p < realPageCount; p++) {
+    structuredPages.push(extractStructuredPage(absPath, p));
+  }
 
-  // ── Quality preflight: sample first 3 pages ──
-  const SAMPLE_PAGES = Math.min(3, pageCount);
+  // ── Quality preflight: check first 3 pages for text ──
+  const samplePages = Math.min(3, realPageCount);
   let sampleChars = 0;
-  let sampleTextRegions = 0;
-  let sampleEmptyRegions = 0;
-
-  for (let p = 0; p < SAMPLE_PAGES; p++) {
-    const pageData = await pool.renderPage(absPath, p);
-    const { detections } = await detectLayout(layoutSession, pageData.pngBuffer, threshold);
-    for (const det of detections) {
-      if (detectionToContentType(det.label) !== "text") continue;
-      sampleTextRegions++;
-      const text = matchTextInBox(pageData.textLines, {
-        x1: det.box[0],
-        y1: det.box[1],
-        x2: det.box[2],
-        y2: det.box[3],
-      });
-      sampleChars += text.length;
-      if (text.trim().length === 0) sampleEmptyRegions++;
-    }
-  }
-
-  // Fail fast if sample indicates poor quality
-  const sampleAvgChars = sampleChars / Math.max(SAMPLE_PAGES, 1);
-  const sampleEmptyRatio = sampleTextRegions > 0 ? sampleEmptyRegions / sampleTextRegions : 0;
-
-  if (sampleAvgChars < 100) {
+  for (let p = 0; p < samplePages; p++) sampleChars += structuredPages[p]!.totalChars;
+  const sampleAvgChars = sampleChars / samplePages;
+  if (sampleAvgChars < 500) {
     throw new Error(
-      `PDF appears to be scanned (sample avg ${sampleAvgChars.toFixed(0)} chars/page). Use OCR API instead.`,
-    );
-  }
-  if (sampleEmptyRatio > 0.6) {
-    throw new Error(
-      `Extraction quality too low (${(sampleEmptyRatio * 100).toFixed(0)}% empty regions). Use OCR API instead.`,
+      `PDF appears to be scanned or low-quality (sample avg ${sampleAvgChars.toFixed(0)} chars/page, need ≥500). Use OCR API instead.`,
     );
   }
 
-  // ── Full extraction (preflight passed) ──
+  // ── Pre-render pages for layout detection + image extraction ──
   const renderPromises: Promise<PageRenderResult>[] = [];
-  for (let p = 0; p < Math.min(pageCount, PREFETCH); p++) {
+  for (let p = 0; p < Math.min(realPageCount, PREFETCH); p++) {
     renderPromises.push(pool.renderPage(absPath, p));
   }
 
-  for (let pageNum = 0; pageNum < pageCount; pageNum++) {
-    if (pageNum + PREFETCH < pageCount) {
+  // ── Compute body font size from first 5 pages ──
+  const allFontSizes: number[] = [];
+  for (let p = 0; p < Math.min(5, realPageCount); p++) {
+    for (const block of structuredPages[p]!.blocks) {
+      for (const line of block.lines) {
+        if (line.font != null) allFontSizes.push(Math.round(line.font.size * 2) / 2);
+      }
+    }
+  }
+  const medianBodySize = computeModeFontSize(allFontSizes);
+
+  const allRegions: ContentRegion[] = [];
+
+  for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
+    if (pageNum + PREFETCH < realPageCount) {
       renderPromises.push(pool.renderPage(absPath, pageNum + PREFETCH));
     }
 
+    // ── Phase 1: MuPDF structured text (correct reading order) ──
+    const structuredPage = structuredPages[pageNum]!;
+
+    // ── Phase 2: Layout detection (for table/figure/caption only) ──
     const pageData = await renderPromises[pageNum]!;
     const { detections } = await detectLayout(layoutSession, pageData.pngBuffer, threshold);
-
-    // ── Phase 1: Remove overlapping detections + merge adjacent Pictures ──
     const deoverlapped = removeOverlappingDetections(detections);
     const mergedDetections = mergePictureDetections(deoverlapped);
 
-    // ── Phase 2: Caption association (whole-page nearest-neighbor matching) ──
-    const captionMap = matchCaptions(mergedDetections, pageData.textLines);
-
-    // ── Phase 3: Build content regions ──
-    let imgIdx = 0;
+    // Separate detections by role
+    const nonTextDets: Detection[] = []; // table, figure
+    const captionDets: Detection[] = []; // figure_caption, table_caption, table_footnote, formula_caption
+    const abandonDets: Detection[] = []; // page headers/footers
     for (const det of mergedDetections) {
-      const contentType = detectionToContentType(det.label);
-      if (contentType == null) continue;
+      const ct = detectionToContentType(det.label);
+      if (ct === "table" || ct === "image") nonTextDets.push(det);
+      if (
+        det.label === "Figure-caption" ||
+        det.label === "Table-caption" ||
+        det.label === "Table-footnote" ||
+        det.label === "Formula-caption"
+      ) {
+        captionDets.push(det);
+      }
+      if (det.label === "Abandon") abandonDets.push(det);
+    }
 
-      if (contentType === "table" && enableTables) {
+    // ── Phase 3: Caption extraction (DocLayout-YOLO gives typed captions directly) ──
+    // Match each caption detection to its nearest figure/table by vertical proximity
+    const captionMap = new Map<Detection, string>();
+    for (const capDet of captionDets) {
+      const capText = matchTextInBox(pageData.textLines, {
+        x1: capDet.box[0],
+        y1: capDet.box[1],
+        x2: capDet.box[2],
+        y2: capDet.box[3],
+      });
+      if (capText.trim().length === 0) continue;
+
+      // Find the nearest figure/table detection for this caption
+      const targetLabel = capDet.label.startsWith("Table") ? "Table" : "Figure";
+      let bestDist = Infinity;
+      let bestTarget: Detection | null = null;
+      for (const target of nonTextDets) {
+        if (detectionToContentType(target.label) !== (targetLabel === "Table" ? "table" : "image")) continue;
+        // Horizontal overlap check: caption must overlap ≥30% with target
+        const hOverlap = Math.min(capDet.box[2], target.box[2]) - Math.max(capDet.box[0], target.box[0]);
+        const capWidth = capDet.box[2] - capDet.box[0];
+        if (capWidth > 0 && hOverlap / capWidth < 0.3) continue;
+        const dist = Math.abs((capDet.box[1] + capDet.box[3]) / 2 - (target.box[1] + target.box[3]) / 2);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestTarget = target;
+        }
+      }
+      if (bestTarget != null && bestDist < 500) {
+        const existing = captionMap.get(bestTarget);
+        captionMap.set(bestTarget, existing != null ? existing + " " + capText.trim() : capText.trim());
+      }
+    }
+
+    // ── Phase 4: Exclude MuPDF blocks that overlap with table/figure/caption/abandon ──
+    const zoom = PDF_RENDER_ZOOM;
+    const excludeBoxesPdf: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    for (const det of [...nonTextDets, ...captionDets, ...abandonDets]) {
+      excludeBoxesPdf.push({
+        x1: det.box[0] / zoom,
+        y1: det.box[1] / zoom,
+        x2: det.box[2] / zoom,
+        y2: det.box[3] / zoom,
+      });
+    }
+
+    const textBlocks = structuredPage.blocks.filter((block) => {
+      if (block.lines.length === 0) return false;
+      const totalChars = block.lines.reduce((s, l) => s + l.text.length, 0);
+      if (totalChars < 3) return false;
+      return !excludeBoxesPdf.some((exc) => bboxOverlapRatio(block.bbox, exc) > 0.5);
+    });
+
+    // ── Phase 5: Convert MuPDF blocks to text ContentRegions ──
+    for (const block of textBlocks) {
+      const lines: TextLine[] = block.lines.map((l) => ({
+        text: l.text,
+        bbox: l.bbox,
+        font: l.font,
+      }));
+      const content = block.lines.map((l) => l.text).join("\n");
+      const layoutLabel = detectFontLayoutLabel(block, medianBodySize);
+
+      allRegions.push({
+        type: "text",
+        pageNum,
+        content,
+        caption: layoutLabel === "Title" || layoutLabel === "Section-header" ? content.slice(0, 200) : null,
+        imagePath: null,
+        bbox: block.bbox,
+        layoutLabel,
+        lines,
+      });
+    }
+
+    // ── Phase 6: Handle table/figure detections ──
+    let imgIdx = 0;
+    for (const det of nonTextDets) {
+      const ct = detectionToContentType(det.label);
+      if (ct === "table" && enableTables) {
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
         let tableMarkdown = "";
         try {
@@ -532,37 +523,35 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         }
 
         const detBbox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
-        const matchedLines = matchTextLinesInBox(pageData.textLines, tableBox);
         if (tableMarkdown.includes("|") && tableMarkdown.includes("---")) {
-          const caption = captionMap.get(det) ?? null;
           allRegions.push({
             type: "table",
             pageNum,
             content: tableMarkdown,
-            caption,
+            caption: captionMap.get(det) ?? null,
             imagePath: null,
             bbox: detBbox,
             layoutLabel: det.label,
-            lines: matchedLines,
+            lines: [],
           });
-          totalChars += tableMarkdown.length;
         } else {
-          const rawText = matchedLines.map((l) => l.text).join(" ");
+          // SLANet failed or returned non-table output → fall back to raw text from the region
+          const rawText = matchTextInBox(pageData.textLines, tableBox);
           if (rawText.trim().length > 0) {
             allRegions.push({
               type: "text",
               pageNum,
               content: rawText,
-              caption: null,
+              caption: captionMap.get(det) ?? null,
               imagePath: null,
               bbox: detBbox,
               layoutLabel: det.label,
-              lines: matchedLines,
+              lines: [],
             });
-            totalChars += rawText.length;
           }
         }
-      } else if (contentType === "image") {
+      } else if (ct === "image") {
+        // ── Phase 7: Handle figure detections (crop PNG) ──
         const imgPath = await extractImage(
           pageData.pngBuffer,
           { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
@@ -571,42 +560,103 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           imgIdx++,
         );
         if (imgPath != null) {
-          const caption = captionMap.get(det) ?? null;
           allRegions.push({
             type: "image",
             pageNum,
-            content: caption ?? "",
-            caption,
+            content: captionMap.get(det) ?? "",
+            caption: captionMap.get(det) ?? null,
             imagePath: imgPath,
             bbox: { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
             layoutLabel: det.label,
             lines: [],
           });
         }
-      } else {
-        const detBbox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
-        const matchedLines = matchTextLinesInBox(pageData.textLines, detBbox);
-        const text = matchedLines.map((l) => l.text).join(" ");
-        const caption = det.label === "Title" || det.label === "Section-header" ? text.slice(0, 200) : null;
-        allRegions.push({
-          type: "text",
-          pageNum,
-          content: text,
-          caption,
-          imagePath: null,
-          bbox: detBbox,
-          layoutLabel: det.label,
-          lines: matchedLines,
-        });
-        totalChars += text.length;
       }
     }
   }
 
-  // Post-process: cross-page table merging → MinerU para_split → text assembly → filtering
+  // Post-process: cross-page table merging → ParaSplit → text assembly → filtering
   const merged = mergeCrossPageTables(allRegions);
-  // Use first page's image width as default page width for para_split ratio calculations
-  const firstPage = await renderPromises[0];
-  const pageWidth = firstPage?.width ?? 1000;
-  return postProcessRegions(merged, pageCount, pageWidth);
+  const pageWidth = structuredPages[0]?.pageSize.width ?? 595;
+  return postProcessRegions(merged, realPageCount, pageWidth);
+}
+
+// ── Helpers for hybrid extraction ──────────────────────────
+
+/** Compute overlap ratio: intersection area / area of box A */
+function bboxOverlapRatio(
+  a: { x1: number; y1: number; x2: number; y2: number },
+  b: { x1: number; y1: number; x2: number; y2: number },
+): number {
+  const xLeft = Math.max(a.x1, b.x1);
+  const yTop = Math.max(a.y1, b.y1);
+  const xRight = Math.min(a.x2, b.x2);
+  const yBottom = Math.min(a.y2, b.y2);
+  if (xRight <= xLeft || yBottom <= yTop) return 0;
+  const inter = (xRight - xLeft) * (yBottom - yTop);
+  const areaA = (a.x2 - a.x1) * (a.y2 - a.y1);
+  return areaA > 0 ? inter / areaA : 0;
+}
+
+/**
+ * Compute body text font size from collected samples.
+ *
+ * Simple mode() fails when footnotes/references outnumber body text (their small font
+ * becomes the mode, causing all body text to be misclassified as headings).
+ *
+ * Strategy: find the largest font size that appears in ≥15% of lines. Body text is
+ * always the largest high-frequency size (footnotes are smaller, titles are rare).
+ */
+function computeModeFontSize(sizes: number[]): number {
+  if (sizes.length === 0) return 10;
+  const freq = new Map<number, number>();
+  for (const s of sizes) freq.set(s, (freq.get(s) ?? 0) + 1);
+
+  const threshold = sizes.length * 0.15;
+  let bodySize = 10;
+  for (const [s, c] of freq) {
+    if (c >= threshold && s > bodySize) bodySize = s;
+  }
+
+  // Fallback: if no size meets threshold, use simple mode
+  if (bodySize === 10 && !freq.has(10)) {
+    let modeCount = 0;
+    for (const [s, c] of freq) {
+      if (c > modeCount) {
+        bodySize = s;
+        modeCount = c;
+      }
+    }
+  }
+
+  return bodySize;
+}
+
+const HEADING_SIZE_RATIO = 1.25;
+
+/**
+ * Detect layout label from font characteristics.
+ * Only used for MuPDF text blocks (not covered by DocLayout-YOLO).
+ * YOLO handles: Abandon (page headers), Figure-caption, Table-caption, Formula.
+ * Font-based detection handles: Title, Section-header (for ParaSplit group breaking).
+ */
+function detectFontLayoutLabel(block: StructuredBlock, medianBodySize: number): string {
+  if (block.lines.length === 0) return "Text";
+  const firstLine = block.lines[0]!;
+  const fontSize = firstLine.font?.size ?? medianBodySize;
+  const fontWeight = firstLine.font?.weight ?? "normal";
+  const totalChars = block.lines.reduce((s, l) => s + l.text.length, 0);
+
+  // Title: significantly larger font
+  if (fontSize > medianBodySize * 1.6 && block.lines.length <= 4) return "Title";
+
+  // Section header: larger font, OR bold with at least body-size font (excludes bold footnotes/references)
+  if (
+    (fontSize > medianBodySize * HEADING_SIZE_RATIO || (fontWeight === "bold" && fontSize >= medianBodySize)) &&
+    block.lines.length <= 3 &&
+    totalChars < 200
+  )
+    return "Section-header";
+
+  return "Text";
 }
