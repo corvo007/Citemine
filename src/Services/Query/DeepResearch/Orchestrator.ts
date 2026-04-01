@@ -4,7 +4,7 @@ import { chatWithTools, type ToolSpec } from "@/Providers/LLMTools";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";
-import { COORDINATOR_TOOLS, executeTool } from "./Tools";
+import { COORDINATOR_TOOLS, executeTool, clearSearchLibraryCache } from "./Tools";
 import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
@@ -34,7 +34,6 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
-import { planQuery } from "@/Services/Query/QueryPlanner";
 
 /** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
 function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
@@ -52,7 +51,7 @@ function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: strin
   if (paperIds.size === 0) return [];
 
   const ids = [...paperIds];
-  const chunks = readPaperChunks(ids, 200); // generous limit — get all chunks
+  const chunks = readPaperChunks(ids, 50); // top chunks from evaluator-identified papers
   if (chunks.length === 0) return [];
 
   const metaMap = batchGetPaperMetadata(ids, [libraryId]);
@@ -105,16 +104,6 @@ export async function deepResearchExecute(
   registerUserInteraction(queryId, userInteraction);
 
   try {
-    // ⓪ Guard: reject non-academic questions before committing resources
-    const plan = await planQuery(question, settings.llm.planner, signal);
-    if (!plan.isAcademic) {
-      const rejection = plan.rejectReason ?? "This question is outside the scope of academic literature search.";
-      write("answer", { text: rejection });
-      updateQueryStatus(queryId, "done");
-      updateQueryAnswer(queryId, rejection);
-      return;
-    }
-
     // ① Create research library
     const libraryId = `dr-${queryId}`;
     createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
@@ -327,6 +316,7 @@ export async function deepResearchExecute(
   } finally {
     userInteraction.clear();
     unregisterUserInteraction(queryId);
+    clearSearchLibraryCache();
   }
 }
 

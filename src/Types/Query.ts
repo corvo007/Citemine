@@ -86,10 +86,6 @@ export type QueryIntent = z.infer<typeof queryIntentSchema>;
 
 export const queryPlanSchema = z.object({
   originalQuestion: z.string(),
-  /** Whether this is a genuine academic/research question (false → reject early) */
-  isAcademic: z.boolean(),
-  /** User-facing rejection reason when isAcademic=false (in the question's language) */
-  rejectReason: z.string().nullable().optional(),
   /** Question with filtering instructions stripped (safe for answer LLM) */
   cleanedQuestion: z.string(),
   rewrites: z.array(z.string()),
