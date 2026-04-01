@@ -29,7 +29,12 @@ export async function initializeDatabase(): Promise<void> {
   seedPresets();
 
   // 6. Cross-store consistency (SQLite ↔ LanceDB)
-  await ensureCrossStoreConsistency();
+  // Defer orphan cleanup to after server ready — avoids blocking startup on large DBs
+  setTimeout(() => {
+    ensureCrossStoreConsistency().catch((err) =>
+      console.warn(`[DB] Cross-store consistency check failed: ${(err as Error).message}`),
+    );
+  }, 5_000);
 
   // 7. Recover stale pending works from crashed sessions
   recoverStalePendingWorks();
@@ -114,6 +119,7 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(library_id, zotero_item_key)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_embed_status ON works(library_id, embedding_status)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_doi ON works(doi)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS evidence_objects (
@@ -204,11 +210,18 @@ function createTables(): void {
       doc_is_retracted INTEGER,
       full_text_available INTEGER NOT NULL DEFAULT 1,
       object_type TEXT,
+      page_num INTEGER,
       rank INTEGER,
       PRIMARY KEY (query_id, id)
     )
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
+  // Additive column for existing DBs
+  try {
+    sqlite.exec("ALTER TABLE contexts ADD COLUMN page_num INTEGER");
+  } catch {
+    /* already exists */
+  }
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS media (

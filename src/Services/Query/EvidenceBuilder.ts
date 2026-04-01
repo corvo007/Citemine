@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db, sqlite } from "@/DB/Client";
 import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
-import { ctxId, metaId, effectiveScore, summarize, safeParseAuthors } from "@/Lib/Evidence";
+import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Lib/Evidence";
 import type { SseWriter } from "@/Lib/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { inArray } from "drizzle-orm";
@@ -72,10 +72,11 @@ export function persistAndStreamEvidence(
       return {
         queryId,
         id: ctxId(candidate.objectId),
-        summary: summarize(candidate.content),
+        summary: candidate.content,
         score,
         sourceText: candidate.content,
         objectType: candidate.objectType,
+        pageNum: candidate.pageNum ?? null,
         rank,
         docTitle: doc?.title ?? null,
         docAuthors: doc?.authors ?? null,
@@ -93,10 +94,11 @@ export function persistAndStreamEvidence(
       contextValues.push({
         queryId,
         id: metaId(i),
-        summary: summarize(fb.abstract),
+        summary: fb.abstract,
         score: 0,
         sourceText: fb.abstract,
         objectType: "text",
+        pageNum: null,
         rank: topK.length + i,
         docTitle: fb.title,
         docAuthors: fb.authors.length > 0 ? JSON.stringify(fb.authors) : null,
@@ -156,16 +158,14 @@ export function persistAndStreamEvidence(
     }
   });
 
-  insertContexts();
-
-  // SSE push after persistence
+  // SSE push FIRST — evidence reaches client before DB write (SLO: first evidence <5s)
   for (const candidate of topK) {
     const doc = docMeta.get(candidate.workId);
     const mi = mediaInfo.get(candidate.objectId) ?? [];
 
     write("evidence", {
       contextId: ctxId(candidate.objectId),
-      summary: summarize(candidate.content),
+      summary: candidate.content,
       score: effectiveScore(candidate),
       sourceText: candidate.content,
       objectType: candidate.objectType,
@@ -185,7 +185,7 @@ export function persistAndStreamEvidence(
   for (const [i, fb] of metadataFallbacks.entries()) {
     write("evidence", {
       contextId: metaId(i),
-      summary: `[Abstract only] ${summarize(fb.abstract)}`,
+      summary: `[Abstract only] ${fb.abstract}`,
       score: 0,
       sourceText: fb.abstract,
       objectType: "text",
@@ -195,6 +195,13 @@ export function persistAndStreamEvidence(
       fullTextAvailable: false,
       media: [],
     });
+  }
+
+  // Persist to DB after SSE push (evidence already delivered to client)
+  try {
+    insertContexts();
+  } catch (err) {
+    console.warn(`[EvidenceBuilder] DB persistence failed: ${(err as Error).message}`);
   }
 }
 

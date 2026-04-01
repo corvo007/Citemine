@@ -27,7 +27,31 @@ export class VLLMScoreReranker implements RerankerProvider {
   }
 
   private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
-    const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
+    // Adaptive truncation: if maxInputChars causes token limit errors, reduce progressively
+    let charLimit = this.config.maxInputChars;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.doRequest(query, documents, charLimit, signal);
+      } catch (err) {
+        const msg = (err as Error).message;
+        if (msg.includes("maximum context length") && charLimit > 500) {
+          charLimit = Math.floor(charLimit * 0.6); // reduce by 40% and retry
+          console.warn(`[Reranker] Token limit hit, reducing to ${charLimit} chars and retrying`);
+          continue;
+        }
+        throw err;
+      }
+    }
+    return this.doRequest(query, documents, charLimit, signal);
+  }
+
+  private async doRequest(
+    query: string,
+    documents: string[],
+    charLimit: number,
+    signal?: AbortSignal,
+  ): Promise<number[]> {
+    const truncated = documents.map((d) => d.slice(0, charLimit));
 
     const response = await http.fetch(`${this.config.baseUrl}/score`, {
       method: "POST",

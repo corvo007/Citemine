@@ -76,7 +76,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
-  let results = fused.filter((c) => c.content.length > 0);
+  const MIN_TEXT_CHARS = 50;
+  const MIN_TABLE_CHARS = 20;
+  let results = fused.filter((c) => {
+    if (c.content.length === 0) return false;
+    const min = c.objectType === "table" || c.viewType === "caption_text" ? MIN_TABLE_CHARS : MIN_TEXT_CHARS;
+    return c.content.replace(/[\s|.\-:]/g, "").length >= min;
+  });
   console.log(`[Retrieval] RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Paper ID filtering
@@ -221,11 +227,13 @@ async function annSearchWithVectors(
     libraryIds.length === 1
       ? `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`
       : `libraryId IN (${libraryIds.map((id) => `'${assertSafeLibraryId(id)}'`).join(",")})`;
+  const perVector = await Promise.all(
+    vectors.map((vector) => table.search(vector).where(filter).limit(limit).toArray()),
+  );
+
   const allResults: CandidateEvidence[] = [];
-
-  for (const vector of vectors) {
-    const results = annResultArraySchema.parse(await table.search(vector).where(filter).limit(limit).toArray());
-
+  for (const raw of perVector) {
+    const results = annResultArraySchema.parse(raw);
     for (const [i, r] of results.entries()) {
       allResults.push({
         viewId: r.id,
@@ -288,6 +296,7 @@ interface FilterMetadata {
     }
   >;
   jqMap: Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>;
+  workJournalNorm: Map<string, string>;
 }
 
 /** Fetch work + journal quality metadata for a set of candidates (DB reads happen here only). */
@@ -308,8 +317,12 @@ function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata
   const workMap = new Map(worksData.map((w) => [w.id, w]));
 
   const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>();
-  const journals = [...new Set(worksData.map((w) => w.journal).filter((j): j is string => j != null))];
-  if (journals.length > 0) {
+  const normalizedJournals = [
+    ...new Set(
+      worksData.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
+    ),
+  ];
+  if (normalizedJournals.length > 0) {
     const jqRows = db
       .select({
         journalName: journalQualityCache.journalName,
@@ -318,19 +331,20 @@ function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata
         isWarned: journalQualityCache.isWarned,
       })
       .from(journalQualityCache)
-      .where(
-        inArray(
-          journalQualityCache.journalName,
-          journals.map((j) => j.toLowerCase().trim()),
-        ),
-      )
+      .where(inArray(journalQualityCache.journalName, normalizedJournals))
       .all();
     for (const row of jqRows) {
       jqMap.set(row.journalName, row);
     }
   }
 
-  return { workMap, jqMap };
+  // Pre-build workId→normalized journal lookup so filter loop avoids repeated toLowerCase/trim
+  const workJournalNorm = new Map<string, string>();
+  for (const w of worksData) {
+    if (w.journal != null) workJournalNorm.set(w.id, w.journal.toLowerCase().trim());
+  }
+
+  return { workMap, jqMap, workJournalNorm };
 }
 
 /** Apply filters using prefetched metadata (no DB access). */
@@ -359,9 +373,9 @@ function applyFiltersWithMeta(
       return false;
     if (filters.excludeRetracted === true && work.isRetracted === 1) return false;
 
-    // Journal quality filters
+    // Journal quality filters (use pre-normalized journal name from prefetch)
     if (needsJq && work.journal != null) {
-      const jq = meta.jqMap.get(work.journal.toLowerCase().trim());
+      const jq = meta.jqMap.get(meta.workJournalNorm.get(c.workId) ?? "");
       if (jq != null) {
         if (
           filters.minImpactFactor !== undefined &&

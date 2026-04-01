@@ -68,8 +68,11 @@ export const works = sqliteTable(
     index("idx_works_year").on(table.year),
     index("idx_works_citations").on(table.citationCount),
     index("idx_works_library").on(table.libraryId),
-    index("idx_works_zotero_key").on(table.zoteroItemKey),
+    index("idx_works_zotero_key").on(table.libraryId, table.zoteroItemKey),
     index("idx_works_title_fp").on(table.titleFingerprint, table.libraryId),
+    index("idx_works_doi").on(table.doi),
+    index("idx_works_embed_status").on(table.libraryId, table.embeddingStatus),
+    // Note: idx_libraries_single_active is a partial index (only in Seed.ts) — Drizzle doesn't support partial indexes
   ],
 );
 
@@ -183,6 +186,7 @@ export const contexts = sqliteTable(
     docIsRetracted: integer("doc_is_retracted"),
     fullTextAvailable: integer("full_text_available").notNull().default(1),
     objectType: text("object_type"),
+    pageNum: integer("page_num"),
     rank: integer("rank"),
   },
   (table) => [
