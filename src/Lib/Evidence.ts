@@ -16,13 +16,6 @@ export function effectiveScore(c: CandidateEvidence): number {
   return c.rerankScore ?? c.rrfScore;
 }
 
-/** Truncate text to summary length */
-export const SUMMARY_MAX_LENGTH = 500;
-
-export function summarize(text: string): string {
-  return text.slice(0, SUMMARY_MAX_LENGTH);
-}
-
 /** Human-readable quality tier labels (1=top … 4=low) */
 export const TIER_LABELS: Record<number, string> = { 1: "top", 2: "high", 3: "medium", 4: "low" };
 

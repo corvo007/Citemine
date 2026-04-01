@@ -57,9 +57,9 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 ## 当前进展
 
-**阶段：核心引擎完成（快搜 + DR），待前端开发**
+**阶段：核心引擎完成（快搜 + DR + CLI），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。下一步：DR E2E 验证 → 按角色分模型省成本 → 前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`scripts/cli.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。下一步：按角色分模型省成本 → 前端开发。
 
 ## 产品哲学
 
@@ -150,26 +150,19 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **DR 报告质量优化** | `docs/plans/2026-03-28-dr-quality-master-plan.md` | **全部 5 阶段完成**，待 E2E 验证 |
-| ├ Stage 1: Prompt 优化 | `docs/plans/2026-03-28-dr-quality-stage-1-prompts.md` | **已完成** + E2E 验证通过（7457 词 / 12 sections / 3 tables） |
-| ├ Stage 2: 事件持久化 | `docs/plans/2026-03-28-dr-quality-stage-2-events.md` | **已完成**（dr_events 表 + emitDrEvent + 用户 checkpoint + 事件拉取 API） |
-| ├ Stage 3: Todo 工具 | `docs/plans/2026-03-28-dr-quality-stage-3-todo.md` | **已完成**（TodoState + manage_todo + 全角色改造 + Extended CoVe） |
-| ├ Stage 4: Writer 重构 | `docs/plans/2026-03-28-dr-quality-stage-4-writer.md` | **已完成**（大纲 + 事实提取去重 + 逐段串行 + Abstract 最后写 + 多语言适配） |
-| └ Stage 5: 增强收尾 | `docs/plans/2026-03-28-dr-quality-stage-5-enhancements.md` | **已完成**（证据审计 + ABAB/独白检测） |
-| DR Context Management | `docs/research/2026-03-25-agent-context-management.md` | **已完成**：Phase 1-4 被阈值 compaction 方案替代（append-only + 60% 阈值 LLM summary），参考 Claude Code/Codex 的 compaction 模式 |
 | Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
-| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | **搁置**：Routing 需要用户行为数据，手动选快搜/DR 够用；Library Analysis 依赖用户有持续维护的大库，等前端上线后再评估 |
-| 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成，设置页面 Cherry Studio 风格设计已确认，待开发 |
-| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成：Cloud-first + 三仓库 + provider 闭源 + 三档定价，待实施（前置：核心引擎 + 前端完成） |
-| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成：SiliconFlow 内置默认 provider（一个 key 跑通）、三层遥测策略、数据飞轮、种子用户路径。待实施（前置：前端完成） |
-| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，Phase 1 = ClinicalTrials.gov/openFDA/RxNorm/MeSH，待实施（前置：DR E2E + 前端） |
-| DR 成本优化：按角色分模型 | — | 待实施：当前 4 角色全用 R1（reasoning tokens 极贵，10 RMB / 4 次）。Researcher（9 实例，最大开销）和 Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **DR 成本优化：LLM 缓存命中率** | — | **已实施**：滑动窗口压缩→阈值 compaction（append-only + 60% LLM summary），预期从 25% → 85%+。根因：旧滑动窗口每步压缩 1 条 tool result → 每步破坏前缀。新方案：不修改直到阈值，一次性 compaction 后前缀重建。Token cache stats 已加入 AgentLoop + E2E test |
-| DR E2E 修复 | `docs/plans/2026-03-30-dr-e2e-fixes.md` | **已完成**：全部 10 项 + DOI 格式修复 + Evaluator lenient schema（教训 #40） |
-| **DR 下一轮改进** | `docs/plans/2026-03-30-dr-next-improvements.md` | **已完成**：13 项全部实施（References 格式/证据分层/evidence handoff/coherence 全文重写/表格检测/crash 日志/cache 统计/PMC retry/Europe PMC schema 等） |
-| **全文获取优化** | — | 待实施：(1) 加 acquisition trace（每篇论文记录 fallback 步骤 + 成功/失败点）；(2) 量化 per-provider 成功率；(3) PDF 失败→HTML fallback 打通（当前断裂）；(4) Elsevier insttoken 申请（paywall 内容）；(5) browser provider 系统性接入 fallback 链。目标：全文获取率 > 75% |
-| **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施（来源：hermes-agent 对标）：(1) tool output pruning 作为 LLM 前 cheap pre-pass；(2) 尾部保护按 token 预算而非固定 N 条；(3) summary budget 与被压缩内容成比例；(4) iterative summary update（增量更新而非全量重写）。预期：compaction 后信息保留率提升，减少 agent 因遗忘重复搜索 |
-| **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施（来源：AutoResearchClaw 对标）：Evaluator 区分"证据不足→重新搜索"和"综合质量差→Writer 重写"和"引用不足→补充引用"三种回退路径，`MAX_RETRY = 2` 防死循环 |
+| 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），待开发 |
+| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成，待实施（前置：核心引擎 + 前端完成） |
+| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端完成） |
+| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端完成） |
+| DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
+| **全文获取优化** | — | 待实施：acquisition trace + per-provider 成功率 + PDF→HTML fallback + Elsevier insttoken + browser fallback 链 |
+| **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
+| **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
+| **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
+| **本地 OCR 图片裁剪精度** | — | 待优化：LocalExtractor 的图片区域裁剪不精确，OCR-cache 中可见图片边界偏移。需调查 DocLayout-Heron 检测框精度或裁剪逻辑 |
+| **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端完成 |
+| **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 
 ### 搁置
 
@@ -177,9 +170,10 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 |------|------|------|
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
 | Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 调研完成，待 DR 质量优化后实施评测 |
-| Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后 |
+| Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后；打包方案见单文件打包调研 |
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），等 DR 核心打磨完后实施 |
+| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 
 ### 已完成（仅保留参考文档路径）
 
@@ -199,6 +193,13 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - Phase 8 Deep Research 框架：`docs/plans/2026-03-16-phase-8-design-document.md`（agent 优化已实施，质量优化转入新计划）
 - LLM filter → reranker 替换 + classifier role 删除
 - Settings 重构 Provider 合并：`docs/plans/2026-03-26-settings-redesign.md`（后端 per-page API 已实施）
+- DR 报告质量优化（全 5 阶段）：`docs/plans/2026-03-28-dr-quality-master-plan.md`（Stage 1-5 + E2E 验证通过）
+- DR Context Management：阈值 compaction 方案替代（`docs/research/2026-03-25-agent-context-management.md`）
+- DR 成本优化：LLM 缓存命中率（阈值 compaction，25% → 85%+ 命中率）
+- DR E2E 修复：`docs/plans/2026-03-30-dr-e2e-fixes.md`（10 项 + DOI 格式 + Evaluator lenient schema）
+- DR 下一轮改进：`docs/plans/2026-03-30-dr-next-improvements.md`（13 项全部实施）
+- Pipeline 可观测性：acquisition trace + search funnel + cost estimation
+- CLI 工具：`scripts/cli.ts`（library/zotero/papers/search/dr/query/settings 全命令）
 
 ## 架构约束
 
@@ -495,6 +496,16 @@ Writer 从 LLM message history 中用正则 `objectId:\s*(ctx-[^\s|]+)` 解析 s
 **40. LLM 输出 schema 必须 lenient——全 optional + transform，不用 required**
 `evaluatorTodoOutputSchema` 的 `unverifiedClaims` 要求 `verificationQuery: z.string()` 和 `reason: z.string()`，但 DeepSeek R1 偶尔省略这些字段。Zod 验证失败 → Evaluator 5 个子问题的 todo output 全部丢失 → `parsedCount === 0` → 降级为 "insufficient" → 触发不必要的第 2 轮研究（多花 5 分钟 + 数万 tokens）。
 **规则：LLM 输出的 schema 是"输入 schema"（外部数据入口），必须用 lenient 模式：所有非核心字段 `.optional()` + `.transform(v => v ?? defaultValue)`；数组字段用 `z.union([z.array(...), z.string().transform(s => [s])])` 兼容 LLM 输出 string 而非 array 的情况。只有 `claim`、`covered` 等驱动业务逻辑的字段才 required。这和教训 #36 是对偶关系——内部数据对象用 required（靠 tsc 抓遗漏），LLM 输出用 lenient（靠 transform 兜底）。**
+
+> 以下来自 2026-04-01 CLI 测试 + 全仓库截断审计
+
+**41. 如无必要，切勿截断——`.slice(0, N)` 是信息黑洞**
+CLI 中论文标题截断 60 字符、query 问题截断 60 字符；`Tools.ts` 摘要截断 100 字符让 DR agent 看不到完整摘要；`LlmHelpers.ts` 证据内容截断 500 字符让 `search_library` 返回不完整证据；`Writer.ts` 大纲生成时证据截断 150 字符。截断看似节省 token，实际丢失信息——用户/LLM 无法基于不完整数据做出好判断。
+**规则：写 `.slice(0, N)` 前先问"这是给谁看的？"。用户或 LLM 消费的内容不截断。只有硬性技术约束（模型输入上限、DB 字段长度、hash 生成）才截断。调试日志可以截断。截断的合理场景：Reranker `maxInputChars`（模型上限）、OCR title 200 chars（标题物理长度上限）、API key 显示 12 chars（安全掩码）。**
+
+**42. 总结不是压缩——丢失细节的总结是信息失真**
+`summarizeSection` 用手写正则把 2000 字 section 压成"前 2 句 + 最后 1 句"再截断 400 字符，喂给 LLM 写后续 section 和 Abstract。结果：Discussion 3 个关键发现只保留 1 个，后续 section 重复讨论已覆盖的内容。同理，回复用户时把具体的文件名、行号、函数名、前后对比压缩成模糊描述也是信息失真。
+**规则：需要传递已有内容给 LLM 时，优先全量传入，让模型自己判断哪些重要。如果 token 预算确实不够，用 LLM compaction（教训 #18/#27）而非手写规则丢信息。手写摘要（正则/截断/取首尾句）永远比 LLM 理解差。对用户的回复同理——宁可不总结，也不要丢细节的总结。**
 
 ## 编辑纪律
 

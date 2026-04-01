@@ -211,7 +211,7 @@ const EXTRACT_FN = `function(sels) {
       if (heading.length > 3 && heading.length < 200) {
         var nx = hs[j].nextElementSibling, txt = "";
         while (nx && !nx.matches("h2, h3")) { if (nx.textContent) txt += nx.textContent + " "; nx = nx.nextElementSibling; }
-        if (txt.length > 100) sections.push({ heading: heading, text: txt.trim().slice(0, 5000) });
+        if (txt.length > 100) sections.push({ heading: heading, text: txt.trim() });
       }
     }
   }
@@ -225,7 +225,7 @@ const EXTRACT_FN = `function(sels) {
       if (!src || src.indexOf("logo") >= 0 || src.indexOf("icon") >= 0) continue;
       var cap = (figs[k].querySelector("figcaption, .caption") || {}).textContent || "";
       var id = figs[k].id || ("fig-" + (figureUrls.length + 1));
-      figureUrls.push({ id: id, caption: cap.trim().slice(0, 200), imgUrl: src });
+      figureUrls.push({ id: id, caption: cap.trim(), imgUrl: src });
     }
   }
   var references = [];

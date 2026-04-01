@@ -79,7 +79,7 @@ function extractResearchStatus(task: ResearchTask, todoState: TodoState): Resear
     subQuestion: task.subQuestion,
     papersIngested: allPaperIds.length,
     keyPaperIds: [...new Set(allPaperIds)],
-    summary: allFindings.slice(0, 5).join("; "),
+    summary: allFindings.join("; "),
     confidence: worstConfidence,
     openQuestions: allGaps,
   };

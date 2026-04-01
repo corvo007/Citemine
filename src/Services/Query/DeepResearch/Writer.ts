@@ -301,10 +301,7 @@ async function generateOutline(
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<z.infer<typeof writerOutlineSchema>> {
-  const evidenceSummary = evidence
-    .slice(0, 30) // Cap to prevent token explosion
-    .map((e) => `[${e.objectId}] ${e.paperTitle} (${e.year}): ${e.content.slice(0, 150)}`)
-    .join("\n");
+  const evidenceSummary = evidence.map((e) => `[${e.objectId}] ${e.paperTitle} (${e.year}): ${e.content}`).join("\n");
 
   const prompt = [
     `Based on your evidence gathering, create a detailed outline for a research report answering: "${question}"`,
@@ -358,7 +355,7 @@ async function generateOutline(
   return {
     sections: [
       { title: "Introduction", keyPoints: ["Background and context"], evidenceIds: [] },
-      { title: "Findings", keyPoints: ["Key results"], evidenceIds: evidence.slice(0, 5).map((e) => e.objectId) },
+      { title: "Findings", keyPoints: ["Key results"], evidenceIds: evidence.map((e) => e.objectId) },
       { title: "Discussion", keyPoints: ["Synthesis and limitations"], evidenceIds: [] },
       { title: "Conclusion", keyPoints: ["Summary"], evidenceIds: [] },
     ],
@@ -483,7 +480,7 @@ async function generateSection(
   const previousSummary = isStandalone
     ? "(This section is written independently — do NOT reference other sections. Write as self-contained.)"
     : previousSections.length > 0
-      ? previousSections.map((s) => `### ${s.title}\n${summarizeSection(s.text)}`).join("\n\n")
+      ? previousSections.map((s) => `### ${s.title}\n${s.text}`).join("\n\n")
       : "(This is the first section)";
 
   // Pass evidence chunks directly — cap at top 15 by diversity (unique papers first)
@@ -562,16 +559,6 @@ async function generateSection(
   return sectionText;
 }
 
-/** Summarize a written section to ~100 words for context in subsequent sections. */
-function summarizeSection(text: string): string {
-  // Split on sentence boundaries (English: .!? + space; CJK: 。！？)
-  const sentences = text.split(/(?<=[.!?。！？])\s*/).filter((s) => s.length > 10);
-  if (sentences.length <= 3) return text.slice(0, 400);
-  const first2 = sentences.slice(0, 2).join(" ");
-  const last = sentences[sentences.length - 1] ?? "";
-  return `${first2} ... ${last}`.slice(0, 400);
-}
-
 // ── Phase 4: Abstract ─────────────────────────────────────
 
 async function generateAbstract(
@@ -580,7 +567,7 @@ async function generateAbstract(
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<string> {
-  const bodySummary = sections.map((s) => `## ${s.title}\n${summarizeSection(s.text)}`).join("\n\n");
+  const bodySummary = sections.map((s) => `## ${s.title}\n${s.text}`).join("\n\n");
 
   const prompt = [
     `Write a concise abstract (200-300 words) for a research report answering: "${question}"`,

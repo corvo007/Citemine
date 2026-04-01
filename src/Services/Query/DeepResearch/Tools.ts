@@ -252,7 +252,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const lines = candidates.map(
         (c) =>
           `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+          (c.abstract ? `\n  ${c.abstract}` : ""),
       );
       return {
         result:
@@ -279,7 +279,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const refLines = candidates.map(
         (c) =>
           `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+          (c.abstract ? `\n  ${c.abstract}` : ""),
       );
       return {
         result:
@@ -300,7 +300,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const simLines = candidates.map(
         (c) =>
           `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract.slice(0, 100)}...` : ""),
+          (c.abstract ? `\n  ${c.abstract}` : ""),
       );
       return {
         result:
@@ -432,7 +432,6 @@ async function executeSearchOnline(
 
   const plan: QueryPlan = {
     originalQuestion: params.queries[0] ?? "",
-    isAcademic: true,
     cleanedQuestion: params.queries[0] ?? "",
     rewrites: params.queries,
     keyphrases: params.queries,
@@ -554,13 +553,31 @@ async function executeFindSimilar(
   return ctx.candidateCache.addCandidates(normalized);
 }
 
+// In-process search_library cache — avoids redundant localRetrieval + batchGetPaperMetadata
+const searchLibraryCache = new Map<string, RetrieveResult[]>();
+
+export function clearSearchLibraryCache(): void {
+  searchLibraryCache.clear();
+}
+
 async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
+  const cacheKey = [
+    params.query.trim().toLowerCase(),
+    (params.paperIds ?? []).sort().join(","),
+    params.topK ?? "",
+    (ctx.allLibraryIds ?? [ctx.libraryId]).sort().join(","),
+  ].join("|");
+  const cached = searchLibraryCache.get(cacheKey);
+  if (cached != null) {
+    console.log(`[DR] search_library cache hit for "${params.query.slice(0, 60)}"`);
+    return cached;
+  }
+
   const plan: QueryPlan = {
     originalQuestion: params.query,
-    isAcademic: true,
     cleanedQuestion: params.query,
     rewrites: [params.query],
     keyphrases: [params.query],
@@ -577,7 +594,9 @@ async function executeSearchLibrary(
   const workIds = [...new Set(candidates.map((c) => c.workId))];
   const metaMap = batchGetPaperMetadata(workIds, ctx.allLibraryIds ?? [ctx.libraryId]);
 
-  return candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
+  const results = candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
+  searchLibraryCache.set(cacheKey, results);
+  return results;
 }
 
 function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: ToolContext): RetrieveResult[] {

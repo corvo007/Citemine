@@ -31,7 +31,7 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
         : `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
     const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
     const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page} | score=${r.score.toFixed(2)}`;
-    const contentPreview = r.content.length > 500 ? r.content.slice(0, 500) + "..." : r.content;
+    const contentPreview = r.content;
     return `${header}\n${contentPreview}\n${source}`;
   });
 
