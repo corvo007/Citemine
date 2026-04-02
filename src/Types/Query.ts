@@ -20,6 +20,8 @@ export const sseEventTypeSchema = z.enum([
   "error",
   "done",
   "progress", // Unified progress event
+  "upload_result", // Final result of paper upload/ingestion
+  "zotero_result", // Final result of Zotero import/export/sync
   // Deep Research events
   "dr_library_created",
   "dr_decomposed",
@@ -168,7 +170,10 @@ export type QueryProgress = z.infer<typeof queryProgressSchema>;
 export const sseStatusEventSchema = z.object({
   step: z.string(),
   detail: z.string(),
-  elapsedMs: z.number(),
+  elapsedMs: z.number().optional(),
+  /** Query/task ID for reconnection — sent in init and reconnect events */
+  queryId: z.string().optional(),
+  taskId: z.string().optional(),
 });
 export type SseStatusEvent = z.infer<typeof sseStatusEventSchema>;
 

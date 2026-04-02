@@ -27,7 +27,7 @@ import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
-import { type SseWriter, SSE_WRITE_ERROR } from "@/Lib/SSE";
+import type { SseWriter } from "@/Lib/SSE";
 
 /** Execute a local-mode query (Phase 5 extends to online/hybrid) */
 export async function executeQuery(
@@ -234,6 +234,8 @@ export async function executeQuery(
     const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
 
     let fullAnswer = "";
+    let lastAnswerPersistLen = 0;
+    const ANSWER_PERSIST_INTERVAL = 2000; // chars — persist partial answer for reconnection (not for live display)
     // Compose client abort signal with a server-side answer timeout (5 min watchdog).
     // Prevents query from staying in "answering" forever if LLM stream stalls.
     const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
@@ -244,6 +246,11 @@ export async function executeQuery(
     for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal)) {
       fullAnswer += delta;
       write("answer_delta", { text: delta });
+      // Periodically persist partial answer so reconnecting clients see progress
+      if (fullAnswer.length - lastAnswerPersistLen >= ANSWER_PERSIST_INTERVAL) {
+        updateQueryAnswer(queryId, fullAnswer);
+        lastAnswerPersistLen = fullAnswer.length;
+      }
     }
     ctx.stopTimer("answering");
     progress.timings = ctx.getTimings();
@@ -272,8 +279,8 @@ export async function executeQuery(
     progress.status = "done";
   } catch (err) {
     if (err instanceof AbortError || (signal != null && signal.aborted)) {
-      finalizeQueryAbort(queryId, signal);
-      progress.status = signal?.reason === SSE_WRITE_ERROR ? "error" : "cancelled";
+      finalizeQueryAbort(queryId);
+      progress.status = "cancelled";
       return; // don't re-throw — SSE handler will close cleanly
     }
     const message = err instanceof Error ? err.message : "Unknown error";

@@ -10,40 +10,134 @@ import {
   syncFromZotero,
 } from "@/Services/Zotero";
 import { getCurrentLibraryId } from "@/Services/Library";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
+import { NotFoundError } from "@/Lib/ApiError";
+import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskKnown } from "@/Lib/TaskRegistry";
 
 export const zoteroRoute = new Hono();
 
+/**
+ * POST /api/zotero — Zotero integration (action-based).
+ *
+ * Quick actions (status, collections) return JSON immediately.
+ * Long actions (import, export, sync) run as background tasks and return SSE.
+ * Reconnect via GET /api/zotero/tasks/:id/stream.
+ */
 zoteroRoute.post(
   "/",
   describeRoute({
     tags: ["Zotero"],
     summary: "Zotero 集成（action-based）",
-    description: "action: status | collections | import | export | sync",
+    description: [
+      "action: status | collections → 即时 JSON 响应",
+      "action: import | export | sync → 后台任务，返回 SSE 进度流",
+      "断开不取消。可通过 GET /api/zotero/tasks/:id/stream 重连。",
+    ].join("\n"),
     responses: {
-      200: { description: "根据 action 返回不同结果" },
+      200: { description: "JSON 或 SSE event stream" },
       400: { description: "请求错误" },
     },
   }),
   zValidator("json", zoteroActionSchema),
   async (c) => {
     const body = c.req.valid("json");
-    const libraryId = getCurrentLibraryId(); // snapshot at entry
+    const libraryId = getCurrentLibraryId();
 
+    // Quick actions — return JSON immediately
     switch (body.action) {
       case "status":
         return c.json(await getZoteroStatus());
-
       case "collections":
         return c.json(await listZoteroCollections());
-
-      case "import":
-        return c.json(await importFromZotero(body.collectionKey, libraryId));
-
-      case "export":
-        return c.json(await exportToZotero(body.bbtToken, body.workIds, body.collectionKey, libraryId));
-
-      case "sync":
-        return c.json(await syncFromZotero(body.collectionKey, libraryId));
     }
+
+    // Long actions — run as background task with SSE progress
+    const taskId = `zotero-${body.action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    startBackgroundTask(taskId, async (write, _signal) => {
+      write("status", { step: body.action, detail: `Starting Zotero ${body.action}`, taskId });
+
+      // Note: Zotero service functions don't currently accept signal (they call
+      // the local Zotero desktop API which is fast per-item). Signal is captured
+      // here for future use when these functions support abort.
+      switch (body.action) {
+        case "import": {
+          const r = await importFromZotero(body.collectionKey, libraryId);
+          write("zotero_result", r);
+          break;
+        }
+        case "export": {
+          const r = await exportToZotero(body.bbtToken, body.workIds, body.collectionKey, libraryId);
+          write("zotero_result", r);
+          break;
+        }
+        case "sync": {
+          const r = await syncFromZotero(body.collectionKey, libraryId);
+          write("zotero_result", r);
+          break;
+        }
+      }
+    });
+
+    // Return SSE as first observer
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        write("status", { step: "init", detail: `Zotero ${body.action} started`, taskId });
+        attachObserver(taskId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(taskId, observerWrite);
+      },
+    );
+  },
+);
+
+/** GET /api/zotero/tasks/:id/stream — Reconnect to a running Zotero task */
+zoteroRoute.get(
+  "/tasks/:id/stream",
+  describeRoute({
+    tags: ["Zotero"],
+    summary: "重连到 Zotero 任务的 SSE 流",
+    responses: {
+      200: { description: "SSE event stream", content: { "text/event-stream": {} } },
+      404: { description: "任务不存在" },
+    },
+  }),
+  (c) => {
+    const taskId = c.req.param("id");
+    if (!isTaskKnown(taskId)) throw new NotFoundError(`Task not found: ${taskId}`);
+
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        attachObserver(taskId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(taskId, observerWrite);
+      },
+    );
+  },
+);
+
+/** POST /api/zotero/tasks/:id/cancel — Cancel a running Zotero task */
+zoteroRoute.post(
+  "/tasks/:id/cancel",
+  describeRoute({
+    tags: ["Zotero"],
+    summary: "取消运行中的 Zotero 任务",
+    responses: {
+      204: { description: "已取消" },
+      404: { description: "任务不存在或已完成" },
+    },
+  }),
+  (c) => {
+    const taskId = c.req.param("id");
+    if (!cancelTask(taskId)) throw new NotFoundError(`Task not found or already completed: ${taskId}`);
+    return c.body(null, 204);
   },
 );

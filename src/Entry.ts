@@ -6,6 +6,7 @@ import { sqlite } from "@/DB/Client";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
+import { getRunningTaskIds } from "@/Lib/TaskRegistry";
 import app from "@/App";
 
 setupLogging();
@@ -45,7 +46,7 @@ console.log(`Server running on http://localhost:${PORT}`);
 const CLEANUP_INTERVAL_MS = 60_000;
 const cleanupTimer = setInterval(() => {
   try {
-    cleanupStaleQueries();
+    cleanupStaleQueries(getRunningTaskIds());
   } catch (err) {
     console.error("[OrphanCleanup] Periodic sweep failed:", (err as Error).message);
   }

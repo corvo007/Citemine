@@ -4,21 +4,23 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
-import { insertQuery, listQueries, getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
-import { createSseResponse } from "@/Lib/SSE";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
 import { askUserResponseSchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskRunning } from "@/Lib/TaskRegistry";
 
 export const queriesRoute = new Hono();
 
 /**
  * POST /api/queries — Create and execute a query, returning SSE stream.
  *
- * The query executes within the SSE response: the client receives
- * status → evidence → done events in real-time.
+ * The query runs in the background (decoupled from the SSE connection).
+ * Refreshing the page does NOT cancel the query — use POST /:id/cancel instead.
+ * The client receives events via SSE as an observer and can reconnect via GET /:id/stream.
  */
 queriesRoute.post(
   "/",
@@ -26,7 +28,11 @@ queriesRoute.post(
     tags: ["Queries"],
     summary: "创建查询并返回 SSE 流",
     description: [
-      "返回 `text/event-stream` 响应，事件类型：",
+      "启动后台查询任务，返回 `text/event-stream` 观察流。",
+      "断开连接不会取消任务——用 POST /:id/cancel 显式取消。",
+      "断开后可通过 GET /:id/stream 重连。",
+      "",
+      "事件类型：",
       "- `status`：进度更新（step + detail + elapsedMs）",
       "- `evidence`：检索到的证据条目",
       "- `answer_delta`：流式回答增量",
@@ -47,13 +53,14 @@ queriesRoute.post(
 
     const queryId = `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    // Snapshot libraryId and persist query row BEFORE entering the SSE stream.
+    // Snapshot libraryId and persist query row BEFORE starting the task.
     // This closes the race window with switchLibrary: once the row exists with
     // status "queued", switchLibrary's transaction will see it and block the switch.
     const libraryId = getCurrentLibraryId();
     insertQuery(queryId, body.question, body.searchMode, libraryId);
 
-    return createSseResponse(c, async (write, signal) => {
+    // Start the task in the background — it runs independently of this SSE connection
+    startBackgroundTask(queryId, async (write, signal) => {
       if (body.searchMode === "deep_research") {
         await deepResearchExecute(queryId, body.question, body.filters, write, signal);
       } else {
@@ -69,6 +76,20 @@ queriesRoute.post(
         );
       }
     });
+
+    // Return SSE as the first observer — send queryId so client knows what to reconnect to
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        write("status", { step: "init", detail: "Query started", queryId });
+        attachObserver(queryId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(queryId, observerWrite);
+      },
+    );
   },
 );
 
@@ -79,7 +100,7 @@ queriesRoute.get(
     tags: ["Queries"],
     summary: "获取已完成的查询结果",
     responses: {
-      200: { description: "查询记录 + contexts" },
+      200: { description: "查询记录 + contexts + 运行状态" },
       404: { description: "查询不存在" },
     },
   }),
@@ -91,7 +112,8 @@ queriesRoute.get(
       throw new NotFoundError(`Query not found: ${queryId}`);
     }
 
-    return c.json(result);
+    // Include whether the task is still running (for frontend reconnection decision)
+    return c.json({ ...result, isRunning: isTaskRunning(queryId) });
   },
 );
 
@@ -100,11 +122,99 @@ queriesRoute.get(
   "/",
   describeRoute({
     tags: ["Queries"],
-    summary: "列出最近 50 条查询",
+    summary: "列出最近 50 条查询（含运行状态）",
     responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
   }),
   (c) => {
-    return c.json(listQueries(getCurrentLibraryId()));
+    const queries = listQueries(getCurrentLibraryId());
+    // Annotate each query with whether it's still running in memory
+    return c.json(queries.map((q) => ({ ...q, isRunning: isTaskRunning(q.id) })));
+  },
+);
+
+/**
+ * GET /api/queries/:id/stream — Reconnect to a running query's SSE stream.
+ *
+ * This is the key endpoint for page-refresh resilience:
+ * 1. Replays persisted state from the database (evidence, DR events, partial answer)
+ * 2. Attaches as a live observer if the task is still running
+ * 3. If the task is already done, sends the final result + done event
+ *
+ * Client flow on page load:
+ * - GET /api/queries → find query with isRunning=true
+ * - Open EventSource to GET /api/queries/:id/stream → seamless reconnection
+ */
+queriesRoute.get(
+  "/:id/stream",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "重连到进行中的查询 SSE 流",
+    description: [
+      "重放数据库中已持久化的状态，然后附加为实时观察者。",
+      "如果任务已完成，直接返回最终结果 + done 事件。",
+      "支持 ?after=<seq> 参数用于 DR 事件增量拉取。",
+    ].join("\n"),
+    responses: {
+      200: {
+        description: "SSE event stream (replay + live)",
+        content: { "text/event-stream": {} },
+      },
+      404: { description: "查询不存在" },
+    },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const afterSeq = Number(c.req.query("after") ?? 0);
+    const libraryId = getCurrentLibraryId();
+
+    // Verify query exists
+    const queryStatus = getQueryStatus(queryId);
+    if (queryStatus == null) throw new NotFoundError(`Query not found: ${queryId}`);
+
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+
+        // ① Replay persisted state from database
+        replayFromDatabase(queryId, queryStatus, libraryId, afterSeq, write);
+
+        // ② Attach as live observer if the task is still running
+        if (isTaskRunning(queryId)) {
+          attachObserver(queryId, write);
+        } else {
+          // Task is not running — either completed or failed
+          write("done", {});
+        }
+      },
+      () => {
+        if (observerWrite != null) detachObserver(queryId, observerWrite);
+      },
+    );
+  },
+);
+
+/**
+ * POST /api/queries/:id/cancel — Explicitly cancel a running query.
+ *
+ * This is the only way to cancel a query. Disconnecting SSE does NOT cancel.
+ */
+queriesRoute.post(
+  "/:id/cancel",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "取消运行中的查询",
+    responses: {
+      204: { description: "已取消" },
+      404: { description: "查询不存在或已完成" },
+    },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const cancelled = cancelTask(queryId);
+    if (!cancelled) throw new NotFoundError(`Query not found or already completed: ${queryId}`);
+    return c.body(null, 204);
   },
 );
 
@@ -123,6 +233,65 @@ queriesRoute.get(
     return c.json(events);
   },
 );
+
+// ── Reconnection replay helper ────────────────────────────────
+
+/**
+ * Replay persisted state from the database to a reconnecting SSE observer.
+ *
+ * Sends: status (current phase) → evidence (contexts) → partial answer → DR events.
+ * The client sees the same event types as the original stream.
+ */
+function replayFromDatabase(
+  queryId: string,
+  queryStatus: { status: string | null; answer: string | null; searchMode: string | null },
+  libraryId: string,
+  afterSeq: number,
+  write: SseWriter,
+): void {
+  // Current status
+  write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
+
+  // Replay evidence (contexts from DB)
+  const result = getQueryWithContexts(queryId, libraryId);
+  if (result != null) {
+    for (const ctx of result.contexts) {
+      write("evidence", {
+        contextId: ctx.id,
+        summary: ctx.summary,
+        score: ctx.score,
+        sourceText: ctx.sourceText,
+        objectType: ctx.objectType,
+        docTitle: ctx.docTitle,
+        docAuthors: ctx.docAuthors,
+        docYear: ctx.docYear,
+        fullTextAvailable: ctx.fullTextAvailable === 1,
+        media: ctx.media,
+      });
+    }
+
+    // Replay partial or complete answer
+    // replay: true tells the frontend to REPLACE its buffer, not append
+    if (result.answer != null && result.answer.length > 0) {
+      write("answer_delta", { text: result.answer, replay: true });
+      if (queryStatus.status === "done") {
+        write("answer", { text: result.answer });
+      }
+    }
+  }
+
+  // Replay DR events (for deep_research queries)
+  if (queryStatus.searchMode === "deep_research") {
+    const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
+    for (const evt of events) {
+      try {
+        write(evt.eventType as Parameters<SseWriter>[0], JSON.parse(evt.data));
+      } catch {
+        // Malformed event data, skip
+      }
+    }
+  }
+}
 
 /** POST /api/queries/:id/respond — Submit user response to a DR ask_user interaction */
 const respondBodySchema = z.object({

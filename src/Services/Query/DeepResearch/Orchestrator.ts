@@ -317,7 +317,7 @@ export async function deepResearchExecute(
     }
   } catch (err) {
     if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
-      finalizeQueryAbort(queryId, signal);
+      finalizeQueryAbort(queryId);
       return; // don't re-throw — SSE handler will close cleanly
     }
     setQueryError(queryId, (err as Error).message);

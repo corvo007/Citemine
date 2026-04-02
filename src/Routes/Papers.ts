@@ -3,11 +3,14 @@ import { describeRoute } from "hono-openapi";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { listLibraryPapers } from "@/Services/Library/PaperRepository";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
+import { createProgressReporter } from "@/Lib/ProgressReporter";
+import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskKnown } from "@/Lib/TaskRegistry";
 
 const UPLOAD_DIR = "data/papers/local";
 
@@ -27,20 +30,29 @@ papersRoute.get(
   },
 );
 
-/** POST /api/papers/upload — upload one or more PDFs and ingest via pipeline */
+/**
+ * POST /api/papers/upload — upload PDFs and ingest via pipeline (background task).
+ *
+ * Files are saved to disk synchronously. Ingestion runs in the background.
+ * Returns SSE stream with progress events. Survives page refresh —
+ * reconnect via GET /api/papers/tasks/:id/stream.
+ */
 papersRoute.post(
   "/upload",
   describeRoute({
     tags: ["Papers"],
-    summary: "上传 PDF 并触发 ingestion",
-    description: "multipart/form-data，字段名 file，支持多文件",
+    summary: "上传 PDF 并触发后台 ingestion（返回 SSE 进度流）",
+    description: "multipart/form-data，字段名 file，支持多文件。断开不取消。",
     responses: {
-      201: { description: "ingestion 结果：total / ingested / duplicates / failed" },
+      200: {
+        description: "SSE event stream (progress → op_result → done)",
+        content: { "text/event-stream": {} },
+      },
       400: { description: "未上传 PDF 文件" },
     },
   }),
   async (c) => {
-    const libraryId = getCurrentLibraryId(); // snapshot at entry
+    const libraryId = getCurrentLibraryId();
     const formData = await c.req.formData();
     const allEntries = formData.getAll("file");
     const files: File[] = [];
@@ -54,11 +66,9 @@ papersRoute.post(
       throw new BadRequestError("No PDF files uploaded");
     }
 
-    logOperation("Ingestion", "start", { fileCount: files.length, libraryId });
-
     if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
 
-    // Save all files to disk
+    // Save files to disk BEFORE entering background task (formData is request-scoped)
     const items = await Promise.all(
       files.map(async (file) => {
         const workId = crypto.randomUUID();
@@ -70,22 +80,97 @@ papersRoute.post(
       }),
     );
 
-    // Run through unified pipeline (Semaphore + BoundedQueue + batched embed)
-    const results = await runIngestionPipeline(items, { libraryId });
+    const taskId = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    logOperation("Ingestion", "start", { taskId, fileCount: files.length, libraryId });
 
-    const summary = {
-      total: results.length,
-      ingested: results.filter((r) => r.status === "ingested").length,
-      duplicates: results.filter((r) => r.status === "duplicate").length,
-      failed: results.filter((r) => r.status === "failed").length,
-    };
+    // Run ingestion in background
+    startBackgroundTask(taskId, async (write, signal) => {
+      write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
 
-    if (summary.failed > 0) {
-      logOperation("Ingestion", "error", summary);
-    } else {
-      logOperation("Ingestion", "success", summary);
-    }
+      const progress = createProgressReporter({
+        sseWriter: write,
+        sseLevel: "paper",
+      });
 
-    return c.json({ ...summary, results }, 201);
+      const results = await runIngestionPipeline(items, { libraryId, signal, progress });
+
+      const summary = {
+        total: results.length,
+        ingested: results.filter((r) => r.status === "ingested").length,
+        duplicates: results.filter((r) => r.status === "duplicate").length,
+        failed: results.filter((r) => r.status === "failed").length,
+      };
+
+      if (summary.failed > 0) {
+        logOperation("Ingestion", "error", summary);
+      } else {
+        logOperation("Ingestion", "success", summary);
+      }
+
+      write("upload_result", { ...summary, results });
+    });
+
+    // Return SSE as first observer
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        write("status", { step: "init", detail: "Upload started", taskId });
+        attachObserver(taskId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(taskId, observerWrite);
+      },
+    );
+  },
+);
+
+/** GET /api/papers/tasks/:id/stream — Reconnect to a running upload task */
+papersRoute.get(
+  "/tasks/:id/stream",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "重连到上传/导入任务的 SSE 流",
+    responses: {
+      200: { description: "SSE event stream", content: { "text/event-stream": {} } },
+      404: { description: "任务不存在" },
+    },
+  }),
+  (c) => {
+    const taskId = c.req.param("id");
+    if (!isTaskKnown(taskId)) throw new NotFoundError(`Task not found: ${taskId}`);
+
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        // attachObserver handles both running (attach + ring buffer replay)
+        // and completed tasks (sends "done" directly)
+        attachObserver(taskId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(taskId, observerWrite);
+      },
+    );
+  },
+);
+
+/** POST /api/papers/tasks/:id/cancel — Cancel a running upload task */
+papersRoute.post(
+  "/tasks/:id/cancel",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "取消运行中的上传任务",
+    responses: {
+      204: { description: "已取消" },
+      404: { description: "任务不存在或已完成" },
+    },
+  }),
+  (c) => {
+    const taskId = c.req.param("id");
+    if (!cancelTask(taskId)) throw new NotFoundError(`Task not found or already completed: ${taskId}`);
+    return c.body(null, 204);
   },
 );

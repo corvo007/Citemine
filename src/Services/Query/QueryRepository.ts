@@ -1,6 +1,5 @@
 import { db } from "@/DB/Client";
 import { queries, queryFilters, contexts, media } from "@/DB/Schema";
-import { SSE_WRITE_ERROR } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
@@ -57,13 +56,10 @@ export function finalizeQuery(
     .run();
 }
 
-/** Handle abort: distinguish SSE write failure from user cancellation. */
-export function finalizeQueryAbort(queryId: string, signal?: AbortSignal): void {
-  const isSseError = signal != null && signal.reason === SSE_WRITE_ERROR;
-  const status = isSseError ? "error" : "cancelled";
-  const errorMessage = isSseError ? "SSE connection lost" : undefined;
+/** Handle abort: mark query as cancelled. */
+export function finalizeQueryAbort(queryId: string): void {
   db.update(queries)
-    .set({ status, errorMessage, completedAt: new Date().toISOString() })
+    .set({ status: "cancelled", completedAt: new Date().toISOString() })
     .where(eq(queries.id, queryId))
     .run();
 }
@@ -79,6 +75,18 @@ export function setQueryError(queryId: string, message: string): void {
 /** Insert a new query row (status = "queued"). */
 export function insertQuery(queryId: string, question: string, searchMode: string, libraryId: string): void {
   db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "queued" }).run();
+}
+
+/** Get minimal query info for reconnection decisions. Returns null if not found. */
+export function getQueryStatus(
+  queryId: string,
+): { status: string | null; answer: string | null; searchMode: string | null } | null {
+  const row = db
+    .select({ status: queries.status, answer: queries.answer, searchMode: queries.searchMode })
+    .from(queries)
+    .where(eq(queries.id, queryId))
+    .get();
+  return row ?? null;
 }
 
 // ── Orphan query cleanup ────────────────────────────────────
@@ -109,10 +117,13 @@ export function cleanupOrphanQueriesOnStartup(): number {
 
 /**
  * Mark stale active queries as cancelled. Called periodically —
- * catches queries orphaned by client disconnect or hung operations.
- * Uses per-searchMode thresholds so DR queries aren't prematurely killed.
+ * catches queries orphaned by server bugs or hung operations.
+ *
+ * IMPORTANT: Skips queries that have a running task in the TaskRegistry.
+ * Since tasks now survive SSE disconnects, "active in DB" is normal
+ * for a running query. Only mark as orphaned if the task is NOT running.
  */
-export function cleanupStaleQueries(): number {
+export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
   const now = Date.now();
   let cleaned = 0;
 
@@ -127,6 +138,9 @@ export function cleanupStaleQueries(): number {
     .all();
 
   for (const q of active) {
+    // Skip queries that still have an active in-memory task
+    if (runningTaskIds.has(q.id)) continue;
+
     const thresholdMin = STALE_THRESHOLDS[q.searchMode] ?? DEFAULT_STALE_MINUTES;
     const createdMs = q.createdAt != null ? new Date(q.createdAt + "Z").getTime() : 0;
     const ageMin = (now - createdMs) / 60_000;
