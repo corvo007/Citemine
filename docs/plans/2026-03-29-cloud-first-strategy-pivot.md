@@ -390,6 +390,113 @@ Landing Page → 预录制 demo（零成本）
 - 引擎复用为推荐/发现/追踪等功能提供基座，同一套基础设施的 ROI 是乘数级的
 - **跨源证据交叉验证**（2026-03-30 补充）：论文 + FDA/EMA + 临床试验 + 药物数据库，多维度佐证。对标 Cortellis/Evaluate（年费数万美元）的功能，十分之一的价格。开源飞轮：社区贡献 Provider 覆盖更多领域，引擎（DR agent + 交叉验证）闭源。详见 `docs/research/2026-03-30-domain-database-survey.md`
 
+### 4.7 云端部署架构：控制面 + GPU 数据面（2026-04-01 补充）
+
+CiteMine 的 workload 天然分为两类：轻量编排（控制面）和重计算推理（数据面），适合 k8s 分离部署。
+
+#### 架构图
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Control Plane（1 pod，几乎不扩）                         │
+│  Hono Server + Auth + 业务编排 + PostgreSQL               │
+│  CPU: ~闲置    内存: ~256MB    瓶颈: DB 写入              │
+└──────────────┬──────────────────────────────────────────┘
+               │ HTTP
+    ┌──────────┼──────────┬───────────────┐
+    ▼          ▼          ▼               ▼
+┌────────┐┌────────┐┌──────────┐┌──────────────┐
+│Embedding││Reranker││ OCR      ││ LLM API      │
+│vLLM    ││vLLM    ││(外部/自建)││(DeepSeek 等) │
+│:8080   ││:8081   ││          ││              │
+│GPU pod ││GPU pod ││GPU pod   ││ 第三方服务    │
+│HPA 扩缩 ││HPA 扩缩 ││HPA 扩缩  ││              │
+└────────┘└────────┘└──────────┘└──────────────┘
+```
+
+**为什么控制面一个 pod 就够（百万用户之前）：** 控制面做的事是收 HTTP 请求、编排调用顺序、写 DB、返回 SSE 流——全是 I/O 等待，CPU 基本在睡觉。Node.js 的事件循环恰好为此设计。10 QPS（初期）到 1000 QPS（增长期）对 Node.js 都不是问题，真正的并发瓶颈在外部 API 的 rate limit 和 DB 写入吞吐。
+
+**贵的资源（GPU）独立扩缩，便宜的资源（控制面 CPU）不需要扩：**
+
+```yaml
+# 白天高峰
+embedding: 3 replicas (GPU)
+reranker:  2 replicas (GPU)
+control-plane: 1 replica (CPU)
+
+# 凌晨低谷
+embedding: 1 replica
+reranker:  1 replica
+control-plane: 1 replica  # 始终不变
+```
+
+#### 存储迁移路径
+
+控制面通过 Repository 抽象层（Drizzle ORM）访问存储，换存储不改业务代码：
+
+| 阶段 | 用户量 | 元数据 | 向量 | 文件 | 触发条件 |
+|------|--------|--------|------|------|---------|
+| 现在 | 单用户 | SQLite | LanceDB | 本地 CAS | — |
+| Cloud 初期 | ~100 | SQLite (per-tenant) | LanceDB | **S3** | 文件先上云，最简单 |
+| 增长期 | ~1000 | **PostgreSQL** | LanceDB | S3 | SQLite WAL 单写者撑不住 |
+| 规模化 | 10000+ | PostgreSQL | **Qdrant** | S3 | 向量检索需独立扩缩容 |
+
+Drizzle 原生支持多 driver（better-sqlite3 → node-postgres），Schema 定义和查询语法不变，只改 driver 初始化。每步只换一个组件，风险可控。
+
+#### Helm Chart：企业私有部署
+
+大客户私有部署场景下，提供 Helm chart 作为 k8s "安装包"：
+
+```yaml
+# values.yaml — 客户只改这个文件
+controlPlane:
+  image: citemine/server:latest
+  database: postgresql://...
+  s3Bucket: citemine-prod
+  replicas: 1
+
+embedding:
+  image: citemine/embedding:latest
+  replicas: 2
+  gpu: 1
+
+reranker:
+  image: citemine/reranker:latest
+  replicas: 1
+  gpu: 1
+```
+
+```bash
+helm install citemine ./chart -f customer-values.yaml  # 一条命令部署
+helm upgrade citemine ./chart -f customer-values.yaml   # 改配置后升级
+```
+
+chart/ 目录含 Deployment、Service、ConfigMap、Ingress、PVC 等模板，变量化后客户不需要理解 k8s YAML 细节。这是 GitLab / Supabase 等 Open Core 产品的标准做法。
+
+**时机：** 等有企业客户需要私有部署时再做。当前阶段 Docker Compose 单机部署即可。
+
+### 4.8 Core 即平台：一个引擎多个产品（2026-04-01 补充）
+
+Core Engine 不假设运行环境——不假设有浏览器窗口、不假设是单用户、不假设存储是本地的。这使得同一份代码支持多种产品形态：
+
+```
+Core Engine (Routes/ + Services/ + Lib/ + Providers/)
+  ├── 桌面版（Electron 壳 + 本地存储）
+  ├── 云版（Auth 中间件 + 云存储 driver）
+  ├── CLI（scripts/cli.ts，直接调 Service 层）
+  └── 未来写作产品（调 Core 的检索 API 做文献引用）
+```
+
+**维护三个产品实际上只需要维护一个主项目 + 一堆薄的中间层：**
+- Auth 是标准中间件（Clerk / Lucia）
+- 存储 driver 是换个 import（Drizzle SQLite → PostgreSQL）
+- 计费是请求计数（Stripe webhook）
+- 多租户是 tenant_id scope
+
+95% 的开发精力在 core 上，中间层都是已解决的工程问题。核心引擎改一次，三个产品同时受益。
+
+这个架构依赖 TS 全栈类型共享——前端和后端 import 同一份 Zod schema，不需要 protobuf codegen 或 OpenAPI 中间层。如果 core 用 Go/Rust 写、前端用 TS，每次改类型要同步两份定义，中间层的翻译损耗和同步风险会大幅增加维护成本。详见初始设计文档 §7.1.3。
+
 ## 5. 实施路线图
 
 ### Stage 0：核心引擎打磨（当前）

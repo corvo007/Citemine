@@ -59,7 +59,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`scripts/cli.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。下一步：按角色分模型省成本 → 前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`scripts/cli.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。下一步：前端开发。
 
 ## 产品哲学
 
@@ -160,7 +160,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
-| **本地 OCR 图片裁剪精度** | — | 待优化：LocalExtractor 的图片区域裁剪不精确，OCR-cache 中可见图片边界偏移。需调查 DocLayout-Heron 检测框精度或裁剪逻辑 |
+| **表格提取 TATR fallback** | — | 待实施：SLANet 失败时 fallback 到 TATR（代码已有，未接入 fallback 链） |
 | **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 
@@ -190,6 +190,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - DR 工具改进合并：`docs/plans/2026-03-25-dr-tool-improvements.md`
 - 端到端测试计划：`docs/plans/2026-03-25-e2e-test-plan.md`
 - DR Agent 行为优化：`docs/research/2026-03-25-dr-agent-behavior-optimization.md`（P0-P2 + 管线统一已实施）
+- PDF 提取管线重构：MuPDF 文本 + DocLayout-YOLO 混合管线 + ParaSplit 6 bug 修复（402 篇验证）
+- OCR 后处理重写：`docs/plans/2026-04-01-ocr-post-processing-redesign.md`（MinerU para_split 移植 + TextAssembler）
 - Phase 8 Deep Research 框架：`docs/plans/2026-03-16-phase-8-design-document.md`（agent 优化已实施，质量优化转入新计划）
 - LLM filter → reranker 替换 + classifier role 删除
 - Settings 重构 Provider 合并：`docs/plans/2026-03-26-settings-redesign.md`（后端 per-page API 已实施）

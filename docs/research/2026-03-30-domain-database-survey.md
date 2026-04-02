@@ -453,13 +453,166 @@ GET /rest/pug/compound/cid/2244/assaysummary/JSON
 
 ## 架构考量
 
-### NormalizedPaper 类型需要扩展
+### 类型系统设计：Discriminated Union + Base Type
 
-临床试验、FDA 标签、药物信息不是"论文"。需要：
-- `NormalizedDocument`（通用）或 `documentType` 字段区分
-- 试验数据的特殊字段：phase, status, enrollment, endpoints, NCT ID
-- FDA 标签的特殊字段：boxed_warning, indications, adverse_reactions
-- 保持 optional 并集策略（CLAUDE.md 规则 #32）
+临床试验、FDA 标签、药物信息不是"论文"——专利有 patentNumber，临床试验有 nctId，它们的必填字段完全不同。需要一个类型系统同时满足：
+1. **通用代码不需要关心文档类型**（检索、嵌入、重排只用 title/authors/abstract）
+2. **类型特化场景有编译期保证**（专利一定有 patentNumber，临床试验一定有 nctId）
+
+#### 三种方案对比
+
+| 方案 | 优点 | 缺点 | 适合场景 |
+|------|------|------|---------|
+| **Flat optional**（现状） | 简单，不改代码 | 无编译期保证，字段膨胀成 optional 沼泽 | 只有一种文档类型 |
+| **Full discriminatedUnion** | 完全类型安全 | 80% 消费者不关心 docType 但签名得接受 union | 消费者都需要区分类型 |
+| **Hybrid: Base + discriminatedUnion** | 通用代码用 Base，特化代码用 Union | 两个类型需要维护 | ✅ CiteMine |
+
+#### 推荐方案：Hybrid
+
+```typescript
+// ── 1. Base：所有文档类型共享的字段 ──────────────────
+// 搜索、嵌入、重排、检索管线只用这个类型
+const baseDocFields = {
+  doi: z.string().nullable(),
+  title: z.string(),
+  authors: z.array(z.string()),
+  year: z.number().nullable(),
+  citationCount: z.number().nullable(),
+  abstract: z.string().nullable(),
+  pdfUrl: z.string().nullable(),
+  landingPageUrl: z.string().nullable().default(null),
+  publisherDomain: z.string().nullable().default(null),
+  s2Id: z.string().optional(),
+  quality: journalQualitySchema.optional(),
+  language: z.string().nullable().optional(),
+  primaryCategory: z.string().nullable().optional(),
+};
+
+export const baseDocSchema = z.object(baseDocFields);
+export type BaseDoc = z.infer<typeof baseDocSchema>;
+
+// ── 2. Discriminated Union：需要区分类型时用 ────────
+export const normalizedDocSchema = z.discriminatedUnion("docType", [
+
+  // 学术文章（现有 NormalizedPaper 的全部字段）
+  baseDocSchema.extend({
+    docType: z.literal("article"),
+    journal: z.string().nullable(),
+    isRetracted: z.boolean(),
+    pmid: z.string().nullable().optional(),
+    pmcid: z.string().nullable().optional(),
+    arxivId: z.string().nullable().optional(),
+    volume: z.string().nullable().optional(),
+    issue: z.string().nullable().optional(),
+    pages: z.string().nullable().optional(),
+    paperType: z.string().nullable().optional(),  // review / preprint / ...
+    isOpenAccess: z.boolean().optional(),
+    publisher: z.string().nullable().optional(),
+  }),
+
+  // 临床试验（ClinicalTrials.gov / WHO ICTRP / ChiCTR）
+  baseDocSchema.extend({
+    docType: z.literal("clinical_trial"),
+    nctId: z.string(),                              // NCT03456789
+    phase: z.string().nullable(),                   // Phase 1 / Phase 2/3 / N/A
+    status: z.string().nullable(),                  // Recruiting / Completed / Withdrawn
+    enrollment: z.number().nullable(),              // 目标入组人数
+    conditions: z.array(z.string()),                // MeSH 术语
+    interventions: z.array(z.string()),             // 干预措施
+    sponsor: z.string().nullable().optional(),
+    startDate: z.string().nullable().optional(),
+    completionDate: z.string().nullable().optional(),
+    studyType: z.string().nullable().optional(),    // Interventional / Observational
+    primaryEndpoints: z.array(z.string()).optional(),
+  }),
+
+  // FDA 药品（openFDA drug/label + drug/drugsfda）
+  baseDocSchema.extend({
+    docType: z.literal("fda_drug"),
+    applicationNumber: z.string(),                  // NDA/ANDA/BLA 编号
+    brandName: z.string().nullable(),
+    genericName: z.string().nullable(),
+    rxcui: z.string().nullable().optional(),        // RxNorm 标识符（跨库关联）
+    approvalDate: z.string().nullable().optional(),
+    indications: z.string().nullable().optional(),  // 适应症全文
+    boxedWarning: z.string().nullable().optional(), // 黑框警告
+    adverseReactions: z.string().nullable().optional(),
+    labelSections: z.record(z.string()).optional(), // 其他标签章节 key→text
+  }),
+
+  // 专利（EPO OPS / 社区贡献）
+  baseDocSchema.extend({
+    docType: z.literal("patent"),
+    patentNumber: z.string(),                       // US11234567B2 / EP3456789A1
+    filingDate: z.string().nullable(),
+    grantDate: z.string().nullable(),
+    assignee: z.string().nullable(),                // 专利权人
+    jurisdiction: z.string().nullable(),            // US / EP / WO / CN
+    claims: z.array(z.string()).optional(),         // 权利要求
+    ipcCodes: z.array(z.string()).optional(),       // 国际专利分类
+  }),
+
+  // 药物/化合物（PubChem / ChEMBL / DrugBank）
+  baseDocSchema.extend({
+    docType: z.literal("compound"),
+    compoundId: z.string(),                         // CID / ChEMBL ID / DrugBank ID
+    inchiKey: z.string().nullable().optional(),     // 标准化学标识
+    smiles: z.string().nullable().optional(),
+    molecularWeight: z.number().nullable().optional(),
+    targets: z.array(z.string()).optional(),        // 靶点列表
+    mechanisms: z.array(z.string()).optional(),     // 作用机制
+    sourceDb: z.string(),                           // "pubchem" | "chembl" | "drugbank"
+  }),
+]);
+
+export type NormalizedDoc = z.infer<typeof normalizedDocSchema>;
+// 单个分支类型（按需 extract）
+export type ArticleDoc = Extract<NormalizedDoc, { docType: "article" }>;
+export type ClinicalTrialDoc = Extract<NormalizedDoc, { docType: "clinical_trial" }>;
+```
+
+#### 使用模式
+
+```typescript
+// 大部分代码：只接受 BaseDoc，不关心类型
+async function embedDocument(doc: BaseDoc): Promise<number[]> { ... }
+async function rerankResults(query: string, docs: BaseDoc[]): Promise<BaseDoc[]> { ... }
+
+// TS 结构化类型保证：NormalizedDoc 的每个分支都满足 BaseDoc
+// 所以 NormalizedDoc 可以直接传给接受 BaseDoc 的函数，无需转换
+
+// 少数需要区分类型的场景：switch + 编译期窄化
+function formatCitation(doc: NormalizedDoc): string {
+  switch (doc.docType) {
+    case "article":
+      return `${doc.authors[0]} et al. ${doc.journal} (${doc.year})`;
+    case "clinical_trial":
+      return `${doc.nctId} — Phase ${doc.phase} (${doc.status})`;
+    case "fda_drug":
+      return `${doc.brandName} (${doc.applicationNumber})`;
+    case "patent":
+      return `Patent ${doc.patentNumber} — ${doc.assignee}`;
+    case "compound":
+      return `${doc.title} (${doc.compoundId})`;
+  }
+}
+```
+
+#### 迁移路径
+
+1. 把 `normalizedPaperSchema` 的字段拆为 `baseDocFields`（共享）+ article 特有
+2. 给现有 schema 加 `docType: z.literal("article")`，DB `works` 表加 `doc_type TEXT DEFAULT 'article'`
+3. 全局 `grep NormalizedPaper`：只用共享字段的函数签名改为 `BaseDoc`，需要区分类型的改为 `NormalizedDoc`
+4. 新 domain provider 返回自己的 discriminated 分支
+
+**时机**：第一个领域数据库 provider（ClinicalTrials.gov）真正接入时做。目前只有 article 类型，过早引入是过度工程。
+
+#### DB 存储
+
+works 表加 `doc_type TEXT NOT NULL DEFAULT 'article'`，类型特有字段两种策略：
+- **方案 A**：works 表加 `extra_fields TEXT`（JSON），用 Zod parse 确保类型安全。简单，但查询不便。
+- **方案 B**：每种类型一张扩展表（`clinical_trials`、`fda_drugs`），通过 `work_id FK CASCADE` 关联。查询友好，但表多。
+- **推荐 A**：领域特有字段主要用于展示和 DR 交叉验证，不需要 SQL WHERE 过滤。需要过滤的通用字段（year、docType）留在 works 表。
 
 ### Provider 实现模式
 

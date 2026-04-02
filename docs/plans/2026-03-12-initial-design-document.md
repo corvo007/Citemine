@@ -1191,6 +1191,69 @@ PaperQA2 是一个成熟的学术 RAG 库，它的核心价值：
 
 去掉 PaperQA 后，Python 端剩余的核心逻辑（检索管线、SSE 推送、CRUD）都不依赖 Python 生态的独特优势。TypeScript 在全栈类型安全和流式处理上更自然。
 
+#### 7.1.1 约束交集分析：为什么只有 TS（2026-04-01 补充）
+
+技术选型不是语言偏好，而是需求约束的交集。CiteMine 的四个硬约束同时指向 TypeScript：
+
+| 约束 | 排除的语言 | 原因 |
+|------|-----------|------|
+| 反爬浏览器自动化（Patchright + TLS 指纹） | Go/Rust/C#/C++ | 浏览器自动化和反检测生态只在 JS/Python 成熟 |
+| 异构数据频繁重构（10+ 家 API，每家返回不同 JSON 结构） | Python | 无静态类型兜底，NormalizedPaper 从 12 字段扩到 25 字段时纯靠人肉保证一致性 |
+| 桌面分发（Electron） | Python/Go/Rust | Electron = JS 运行时，后端也用 JS 才能共享代码 |
+| LLM 生态先发（SDK 更新最快） | Go/Rust/C# | 所有 LLM SDK 的 JS 版最先更新，Python 次之，其他语言滞后 |
+
+即使去掉浏览器自动化的约束，其他语言在 CiteMine 的核心场景（10+ 家 API 的 JSON 解析 + HTML/XML 抓取 + SSE 流式 + LLM tool call）中也缺乏成熟生态。Go 的 `json.Unmarshal` 到 struct 很僵硬（加一个 optional 字段就要改 struct tag），Rust 的 serde 更重。
+
+**Python 满足前两个约束，但在项目成长过程中维护不住。** CiteMine 经历了多次重构（Provider 接口从 3 → 10+，管线从批处理改流式，Settings 从 flat 改 Provider 模式），每次重构在 TS 里是"改类型 → tsc 报出所有需要跟着改的地方 → 逐个修"，在 Python 里是"改了 → 跑一遍 → runtime crash → 改 → 又一个地方 crash"或更糟的静默返回错误结果。
+
+**结论：四个约束的交集只有 TypeScript。不是选了 TS，是被选的。**
+
+#### 7.1.2 AI 辅助开发的工具链协同（2026-04-01 补充）
+
+TS 在 AI 辅助开发中形成了从实时到批量的三层确定性反馈梯度：
+
+| 层级 | 工具 | 反馈延迟 | 作用 |
+|------|------|---------|------|
+| 实时 | LSP (tsserver) | 毫秒 | 打字时标红线，写一行就知道对不对 |
+| 编译 | tsc strict | 秒 | 全量类型检查，类型不匹配、字段遗漏、null 未处理 |
+| 静态分析 | eslint | 秒 | 规范检查（zero-any、布尔严格、死代码） |
+
+AI 写代码 → tsc 报错 → AI 改 → 再报错 → 再改，这个循环跑得越快效率越高。TS 的 tsc 几秒出结果，不打断思路。相比之下 Rust 的 `cargo check` 增量编译 5-30 秒，C++ 更慢——AI 每改一轮等半分钟，三四轮下来开发节奏就断了。
+
+**关键洞察：把质量标准编码成机器可验证的规则（tsc + eslint），AI 犯的错在到达人眼之前就被层层拦截。** 人只需要 review 业务逻辑对不对，不需要检查每一行代码有没有 bug。这和 CLAUDE.md 教训 #37 一脉相承："不可接受的行为用代码阻止，可优化的行为用 prompt 引导。"
+
+本项目的 eslint 配置在"数据流转正确性"维度上甚至比 Rust 默认配置更严格：
+
+| 规则 | 效果 | Rust 对比 |
+|------|------|----------|
+| `noUncheckedIndexedAccess` | `arr[0]` 返回 `T \| undefined`，编译期强制处理 | Rust 的 `vec[i]` 越界是 runtime panic，不是编译期检查 |
+| `strict-boolean-expressions` | `if (count)` 不行，必须 `if (count !== 0)` | 消除 truthy/falsy 隐式转换，对 nullable 数值数据（citationCount、enrollment）尤其重要 |
+| 四条 no-unsafe-* | any 不能进入、流转、出去 | 对标 Rust 的 `#[deny(unsafe_code)]`，但覆盖更细 |
+| `no-non-null-assertion` | 禁止 `!` 后缀断言 | 对标 Rust 的 `.unwrap()`，但 Rust 社区习惯用 unwrap |
+
+完整 eslint 配置见项目根目录 `eslint.config.ts`。
+
+#### 7.1.3 全栈类型共享：零 codegen、零翻译损耗（2026-04-01 补充）
+
+TS 全栈最被低估的优势不是"前后端用同一个语言"，而是**同一份 Zod schema 从 DB 到 API 到 UI 端到端贯穿**：
+
+```
+Types/Retrieval.ts 定义 normalizedPaperSchema（唯一类型来源）
+  → Routes/ 里 zValidator("json", schema) 验证请求
+  → Services/ 里函数签名用 z.infer<typeof schema>
+  → 前端 import 同一个 schema → 零重复定义
+```
+
+跨语言方案（Go 后端 + React 前端）需要中间翻译层（protobuf / OpenAPI / JSON Schema），三份类型定义，任何一份改了忘同步 → 运行时炸。而且中间层的表达力是各语言的最小公分母——protobuf 没有 discriminatedUnion，OpenAPI 的 discriminator 在大部分 codegen 工具里不做类型窄化，JSON Schema 的 oneOf 在 Go 里生成 `interface{}`。
+
+**TS 全栈的优势不是"省了一个 codegen 步骤"，是"类型系统的全部表达力端到端可用，中间没有翻译损耗"。** 改了 schema 前后端一起报错一起改，不存在"后端加了个字段前端不知道"这类 bug。
+
+#### 7.1.4 Node.js 性能足够（2026-04-01 补充）
+
+CiteMine 的 workload 是 I/O 密集型——99% 的时间在等外部 API（LLM、Reranker、Embedding、学术 API）。Node.js 的事件循环恰好为 I/O 等待设计，10 个并发请求各自等 API，CPU 占用趋近于零。Go/Rust 在路由分发和 JSON 序列化上快的那几毫秒，相对于 LLM API 的秒级延迟完全无感。
+
+真正吃算力的全在 GPU 服务上（embedding :8080、reranker :8081、OCR API、LLM API），Node.js 只做编排和 I/O 调度。云端部署时这些 GPU 服务独立扩缩容，控制面（Hono Server）一个 pod 256MB 即可（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.7）。
+
 ### 7.2 运行时与框架
 
 | 组件 | 选择 | 理由 |
