@@ -163,6 +163,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **表格提取 TATR fallback** | — | 待实施：SLANet 失败时 fallback 到 TATR（代码已有，未接入 fallback 链） |
 | **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
+| **业务日志缺请求上下文** | — | `Services/` 内 96 处 `console.warn/log/error` 无 requestId / queryId，并发时无法区分来源。方案：给 PipelineContext 加 `log(level, msg)` 方法自动注入 queryId，逐步替换裸 console 调用 |
 
 ### 搁置
 
@@ -369,7 +370,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 
 **11. 禁止 `db.select().from(table)`（SELECT *），必须列投影**
 `getCorpusOverview` 用 `db.select().from(works)` 拉取全表 20+ 列到内存再 `.filter().length` 聚合；`listLibraryPapers` 同样 SELECT * 但只用 10 列；`applyFilters` SELECT * 但只用 6 列。大库（千篇以上）序列化成本显著。
-**规则：所有 Drizzle 查询必须 `.select({ col1: table.col1, ... })` 显式列出所需列。聚合用 SQL `COUNT` / `GROUP BY`，不拉行到 JS 计数。唯一例外：`getPaperMetadata` 等返回单行完整对象的场景。**
+**规则：所有 Drizzle 查询必须 `.select({ col1: table.col1, ... })` 显式列出所需列。聚合用 SQL `COUNT` / `GROUP BY`，不拉行到 JS 计数。例外：单行 `.get()` 返回完整对象（如 `getPaperMetadata`），或小表（≤8 列）全量查询（如 `libraries`/`settings`/`presets`/`media`）。** 2026-04-02 审计：原始违规已修复，剩余 SELECT * 均属于例外场景（单行查询或小表）。
 
 **12. 组合查询必须有复合索引**
 `WHERE library_id = ? ORDER BY created_at DESC LIMIT 50` 只有单列索引 `idx_queries_library` 和 `idx_queries_created`，SQLite 不会自动合并两个单列索引，导致 filesort。类似的还有 `(status, library_id)`、`(work_id, page_num)`、`(journal_name, fetched_at)` 等组合查询。

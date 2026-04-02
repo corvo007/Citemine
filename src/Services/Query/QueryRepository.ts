@@ -4,7 +4,7 @@ import { SSE_WRITE_ERROR } from "@/Lib/SSE";
 import { safeParseAuthors } from "@/Lib/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
-import { eq, desc, and, asc } from "drizzle-orm";
+import { eq, desc, and, asc, inArray } from "drizzle-orm";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -79,6 +79,73 @@ export function setQueryError(queryId: string, message: string): void {
 /** Insert a new query row (status = "queued"). */
 export function insertQuery(queryId: string, question: string, searchMode: string, libraryId: string): void {
   db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "queued" }).run();
+}
+
+// ── Orphan query cleanup ────────────────────────────────────
+
+const ACTIVE_STATUSES = ["queued", "searching", "answering"];
+
+/** Staleness thresholds by searchMode (minutes). */
+const STALE_THRESHOLDS: Record<string, number> = {
+  deep_research: 60, // DR can take ~45 min, 60 min ceiling
+  online: 10, // online search + ingest + answer
+  hybrid: 10,
+  local: 3, // local retrieval + answer
+};
+const DEFAULT_STALE_MINUTES = 10;
+
+/**
+ * Mark all active queries as cancelled. Called once at startup —
+ * any query still in queued/searching/answering after a restart is orphaned.
+ */
+export function cleanupOrphanQueriesOnStartup(): number {
+  const result = db
+    .update(queries)
+    .set({ status: "cancelled", errorMessage: "Server restarted", completedAt: new Date().toISOString() })
+    .where(inArray(queries.status, ACTIVE_STATUSES))
+    .run();
+  return result.changes;
+}
+
+/**
+ * Mark stale active queries as cancelled. Called periodically —
+ * catches queries orphaned by client disconnect or hung operations.
+ * Uses per-searchMode thresholds so DR queries aren't prematurely killed.
+ */
+export function cleanupStaleQueries(): number {
+  const now = Date.now();
+  let cleaned = 0;
+
+  const active = db
+    .select({
+      id: queries.id,
+      searchMode: queries.searchMode,
+      createdAt: queries.createdAt,
+    })
+    .from(queries)
+    .where(inArray(queries.status, ACTIVE_STATUSES))
+    .all();
+
+  for (const q of active) {
+    const thresholdMin = STALE_THRESHOLDS[q.searchMode] ?? DEFAULT_STALE_MINUTES;
+    const createdMs = q.createdAt != null ? new Date(q.createdAt + "Z").getTime() : 0;
+    const ageMin = (now - createdMs) / 60_000;
+
+    if (ageMin > thresholdMin) {
+      db.update(queries)
+        .set({
+          status: "cancelled",
+          errorMessage: `Orphan cleanup: stale for ${Math.round(ageMin)} min (threshold: ${thresholdMin} min)`,
+          completedAt: new Date().toISOString(),
+        })
+        .where(eq(queries.id, q.id))
+        .run();
+      console.warn(`[OrphanCleanup] Cancelled stale query ${q.id} (${q.searchMode}, ${Math.round(ageMin)} min old)`);
+      cleaned++;
+    }
+  }
+
+  return cleaned;
 }
 
 /** List recent queries for a library, ordered by createdAt desc. */

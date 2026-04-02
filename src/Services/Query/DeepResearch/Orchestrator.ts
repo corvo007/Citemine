@@ -3,7 +3,12 @@ import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
-import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";
+import {
+  updateQueryStatus,
+  updateQueryAnswer,
+  setQueryError,
+  finalizeQueryAbort,
+} from "@/Services/Query/QueryRepository";
 import { COORDINATOR_TOOLS, executeTool, clearSearchLibraryCache } from "./Tools";
 import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
@@ -311,6 +316,10 @@ export async function deepResearchExecute(
       tasks.push(...gapTasks, ...unverifiedTasks);
     }
   } catch (err) {
+    if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
+      finalizeQueryAbort(queryId, signal);
+      return; // don't re-throw — SSE handler will close cleanly
+    }
     setQueryError(queryId, (err as Error).message);
     throw err;
   } finally {

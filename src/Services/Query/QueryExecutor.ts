@@ -84,8 +84,11 @@ export async function executeQuery(
     let earlyFts: CandidateEvidence[] = [];
     if (searchMode !== "online") {
       earlyAnnPromise = annSearch([question], limit, libraryId, signal).catch((err) => {
-        // Re-throw abort errors — don't mask cancellation as degradation
-        if (signal != null && signal.aborted) throw err;
+        // Abort → return empty silently. This promise floats until awaited at ②;
+        // re-throwing here would create an unhandled rejection if the await
+        // hasn't been reached yet (e.g. planQuery is still in-flight).
+        // The abort will be detected by ctx.checkAbort() before results are used.
+        if (signal != null && signal.aborted) return [] as CandidateEvidence[];
         console.warn(`[Retrieval] Early ANN failed: ${(err as Error).message}`);
         notifyDegradation(`Early ANN search failed, using FTS-only results`);
         return [] as CandidateEvidence[];
