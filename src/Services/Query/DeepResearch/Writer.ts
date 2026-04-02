@@ -649,9 +649,12 @@ async function reviewCoherence(
     matches.push({ title: match[0].slice(3).trim(), index: match.index });
   }
 
-  if (matches.length < sections.length) {
+  // Guard: reject if section count changed OR titles were reordered/renamed
+  const sameStructure =
+    matches.length === sections.length && matches.every((m, i) => m.title.trim() === sections[i]?.title.trim());
+  if (!sameStructure) {
     console.warn(
-      `[Writer] Coherence review: got ${matches.length} sections (expected ${sections.length}), keeping original`,
+      `[Writer] Coherence review: structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
     );
     return sections;
   }
