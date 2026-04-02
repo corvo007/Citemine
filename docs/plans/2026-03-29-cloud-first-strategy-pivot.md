@@ -475,7 +475,67 @@ chart/ 目录含 Deployment、Service、ConfigMap、Ingress、PVC 等模板，�
 
 **时机：** 等有企业客户需要私有部署时再做。当前阶段 Docker Compose 单机部署即可。
 
-### 4.8 Core 即平台：一个引擎多个产品（2026-04-01 补充）
+### 4.8 后台任务架构：SSE 解耦 + 页面刷新容忍（2026-04-02 补充）
+
+长任务（查询、DR、论文导入、Zotero 同步）必须在页面刷新后继续运行，而非随连接断开而取消。
+
+#### 架构：Observer 模式
+
+```
+任务生命周期                SSE 连接生命周期
+┌─────────────┐            ┌──────────┐
+│ TaskRegistry │◄──attach──│ Observer │  ← 第一个 SSE 连接
+│              │            └──────────┘
+│  Background  │            （用户刷新页面）
+│  Task        │            ┌──────────┐
+│  (running)   │◄──attach──│ Observer │  ← 重连 SSE
+│              │            └──────────┘
+│              │◄──cancel──  POST /:id/cancel  ← 唯一取消方式
+└─────────────┘
+```
+
+**核心组件：**
+- `Lib/TaskRegistry.ts`：内存中的任务注册表，管理 AbortController + 观察者 Set + Ring Buffer（500 事件）
+- `Lib/SSE.ts` 的 `createObserverSseResponse()`：SSE 断开 = detach 观察者，不触发 abort
+- 各 Route 的 `GET /:id/stream`：重连端点，从 DB 回放状态 + 附加为实时观察者
+- 各 Route 的 `POST /:id/cancel`：显式取消
+
+**回放策略（重连时）：**
+- Query：DB 中的 evidence + 部分答案（每 2000 字符持久化一次）+ DR 事件（有序列号）
+- Paper/Zotero：TaskRegistry 内 Ring Buffer（500 事件，无 DB 持久化，因为是一次性操作）
+
+#### 扩展路径
+
+| 阶段 | 并发任务 | TaskRegistry | 瓶颈 |
+|------|---------|-------------|------|
+| 单实例（当前） | ~10 | 内存 Map | 无——LLM API 限额先到 |
+| 多租户单实例 | ~50 | 内存 Map | SQLite 写锁（WAL 可承受） |
+| 多实例 | ~200+ | **Redis** adapter | 需要跨实例广播事件 |
+| Worker 分离 | ~1000+ | **BullMQ** 任务队列 | DR 独立 worker 进程 |
+
+当前 TaskRegistry 的接口（`startBackgroundTask` / `attachObserver` / `cancelTask`）已抽象化，迁移到 Redis 只改实现，Routes 和 Services 层零改动。
+
+#### 性能分析
+
+- **Ring Buffer 内存**：500 事件 × ~10KB/事件 × N 并发任务。100 个并发 DR ≈ 500MB，但实际不会到这个量级
+- **SQLite 冷启动**（多租户场景）：打开文件 1-5ms + LanceDB 索引 50-200ms + 首次 ANN 100-300ms ≈ **总计 ~500ms**，之后热路径 <5ms
+- **DB 连接池**：LRU 缓存（max 200 连接 × ~1MB ≈ 200MB），30 分钟无活动自动关闭
+- **真正的天花板**：LLM API 成本/限额远早于架构瓶颈——10 个并发 DR 的月账单已是数千美元
+
+#### 租户 vs 用户隔离
+
+```
+租户（Tenant）= 组织单位（实验室、部门）
+├── 用户 A（PI）
+├── 用户 B（博士生）
+└── 共享：同一个论文库、同一套 DR 报告、同一个 SQLite/PostgreSQL
+```
+
+- **数据隔离在租户级别**，不在用户级别——同实验室的人需要共享论文库
+- **计费在租户级别**——一个实验室一个订阅（Notion/Slack/GitLab 模式）
+- **存储隔离**：Cloud 初期每个租户一个 SQLite 文件，增长期改为 PostgreSQL + tenant_id scope
+
+### 4.9 Core 即平台：一个引擎多个产品（2026-04-01 补充）
 
 Core Engine 不假设运行环境——不假设有浏览器窗口、不假设是单用户、不假设存储是本地的。这使得同一份代码支持多种产品形态：
 
@@ -483,7 +543,7 @@ Core Engine 不假设运行环境——不假设有浏览器窗口、不假设�
 Core Engine (Routes/ + Services/ + Lib/ + Providers/)
   ├── 桌面版（Electron 壳 + 本地存储）
   ├── 云版（Auth 中间件 + 云存储 driver）
-  ├── CLI（scripts/cli.ts，直接调 Service 层）
+  ├── CLI（src/CLI.ts，直接调 Service 层）
   └── 未来写作产品（调 Core 的检索 API 做文献引用）
 ```
 

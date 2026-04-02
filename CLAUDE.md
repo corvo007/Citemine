@@ -57,9 +57,9 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 ## 当前进展
 
-**阶段：核心引擎完成（快搜 + DR + CLI），待前端开发**
+**阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`scripts/cli.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。下一步：前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。下一步：前端开发。
 
 ## 产品哲学
 
@@ -164,6 +164,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 | **业务日志缺请求上下文** | — | `Services/` 内 96 处 `console.warn/log/error` 无 requestId / queryId，并发时无法区分来源。方案：给 PipelineContext 加 `log(level, msg)` 方法自动注入 queryId，逐步替换裸 console 调用 |
+| **CLI 打磨 + TUI 向导 + MCP/Skill 发布** | — | Agent 线：CLI（`src/CLI.ts`）打磨 + TUI 配置向导（inquirer/readline）→ 发布为 MCP server 或 Agent Skill。与 Web 前端并行，共享 Settings API |
 
 ### 搁置
 
@@ -202,7 +203,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - DR E2E 修复：`docs/plans/2026-03-30-dr-e2e-fixes.md`（10 项 + DOI 格式 + Evaluator lenient schema）
 - DR 下一轮改进：`docs/plans/2026-03-30-dr-next-improvements.md`（13 项全部实施）
 - Pipeline 可观测性：acquisition trace + search funnel + cost estimation
-- CLI 工具：`scripts/cli.ts`（library/zotero/papers/search/dr/query/settings 全命令）
+- CLI 工具：`src/CLI.ts`（library/zotero/papers/search/dr/query/settings 全命令）
+- 后台任务架构：TaskRegistry + Observer SSE，页面刷新不取消任务（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.8）
 
 ## 架构约束
 
@@ -262,6 +264,29 @@ POST /api/settings/search       搜索引擎 + PDF 源 + 下载 + 全文获取
 POST /api/settings/retrieval    检索参数 + 期刊质量
 POST /api/settings/ocr          OCR 配置
 POST /api/settings/presets      预设 CRUD（body = { action, name?, data? }）
+```
+
+### 后台任务（TaskRegistry + Observer SSE）
+
+长任务（查询、DR、论文导入、Zotero）通过 `Lib/TaskRegistry.ts` 在后台运行，不绑定 SSE 连接。SSE 只是观察者，断开不取消任务。
+
+- **创建**：`startBackgroundTask(taskId, executor)` → 返回 AbortSignal
+- **观察**：`attachObserver(taskId, write)` → 回放 ring buffer + 附加为实时观察者
+- **取消**：`cancelTask(taskId)` → 唯一取消方式
+- **重连**：各 Route 的 `GET /:id/stream` → 从 DB 回放 + 附加观察者
+- **清理**：完成后 5 分钟自动从 registry 移除
+
+API 端点模式：
+```
+POST /api/queries              → 创建查询 + 返回 SSE 观察流
+GET  /api/queries/:id/stream   → 重连到运行中的查询
+POST /api/queries/:id/cancel   → 显式取消
+POST /api/papers/upload        → 上传 PDF + 返回 SSE 进度流
+GET  /api/papers/tasks/:id/stream → 重连
+POST /api/papers/tasks/:id/cancel → 取消
+POST /api/zotero (import/export/sync) → 返回 SSE 进度流
+GET  /api/zotero/tasks/:id/stream    → 重连
+POST /api/zotero/tasks/:id/cancel    → 取消
 ```
 
 ### 性能 SLO

@@ -6,6 +6,7 @@
 
 | 产品 | 文献真实性 | 文献质量 | 检索数量 | 回答时间 | 详细度 | 使用额度 |
 |------|-----------|---------|---------|---------|-------|---------|
+| **ScholarAIO** | 真实 | 较高 | 一般（仅本地库） | 本地库量 | 即时 | 论文级（无段落检索） | 开源 MIT |
 | **Undermind** | 真实 | 高 | 高（含付费全文） | 几十至100+ | 5-8分钟 | 非常详细 | 免费 5次/月 |
 | **Noah AI** | 真实 | 较高 | 高（专有药物DB+PubMed） | Search 20 / Agent 100+ | Search 3分钟 / Agent 45分钟 | Search 一般 / Agent 非常详细 | 需登录，定价未知 |
 | ChatGPT Deep Research | 偶尔编造 | 较高 | 较高 | 几十至100+ | 10-20分钟 | 较详细 | 免费0 / Plus 10次/月 / Pro 120次/月 |
@@ -29,6 +30,7 @@
 |------|------|------|
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
+| [ScholarAIO 竞品分析](./2026-04-02-scholaraio-competitive-analysis.md) | Python 开源学术工具（258 ★），定位"coding agent 知识基础设施"。26 个 agent skills + BERTopic + 引用图谱。检索仅 title+abstract 级——persistent notes / L1-L4 分层阅读都是弱检索补偿方案。不同赛道，威胁低。验证了 CiteMine 段落级检索的产品判断。 | 2026-04-02 |
 | [开源学术 AI 工具全景调研](./2026-03-30-open-source-landscape-survey.md) | **30 个 GitHub 项目代码级审查**：4 个有真东西（AI-Scientist-v2/hermes-agent/AI-Researcher/AutoResearchClaw）、12 个不可燃垃圾（prompt 集合/空壳）。可迁移改进：P1 compaction 4 项细节优化（hermes-agent）、P2 DR Gate/Rollback 机制（AutoResearchClaw）、P3 bioRxiv/SSRN 搜索源扩展。行业趋势：LangChain 生态过时、prompt engineering 被 harness engineering 吸收、垂直 App 是唯一可持续路径。 | 2026-03-30 |
 
 待调研（优先级排序）：
@@ -81,3 +83,4 @@
 | [产品路线图](../plans/2026-03-21-product-roadmap.md) | 商业模式（Open Core + ML API）、定价策略、两条产品线、基础设施演进、获客渠道。**部分内容已被下文修正** | 2026-03-21 |
 | [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | 从桌面端主力转向 Cloud-first，三仓库架构（core/providers-pro/cloud），provider 闭源保护，转化漏斗设计 | 2026-03-29 |
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
+| [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |

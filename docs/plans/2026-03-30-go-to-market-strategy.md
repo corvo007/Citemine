@@ -60,6 +60,8 @@
 
 | 数据 | 匿名化 | 用途 |
 |------|--------|------|
+| **获客渠道来源** (`source`) | 是 | npm/mcp/plugin/web/docker/sdk — 渠道转化效果、形态留存率、跨形态迁移路径分析 |
+| **产品形态** (`runtime`) | 是 | cli/web/electron/cloud — 最多用户的形态 → 优先打磨 |
 | 用户查询文本 | 是 | query 分布分析、多查询扩展优化 |
 | 检索结果 + 用户点击 | 是 | 召回质量评估、reranker 微调信号 |
 | DR 报告 + 用户编辑 | 是 | prompt 迭代、报告质量提升 |
@@ -94,7 +96,40 @@
 
 数据积累直接服务于未来的 AI 科研写作助手——什么样的证据组合能支撑什么样的论点，这种 pattern 只有从真实学术用户行为中才能学到。
 
-## 四、种子用户获取
+## 四、多渠道分发（Node.js 生态优势）
+
+### 核心原则：同一套引擎、同一个 npm 包，多种入口形态
+
+TypeScript + Node.js 的分发生态远强于 Python 竞品（如 ScholarAIO 只有 GitHub + pip 两个入口）。CiteMine 可以触达的渠道：
+
+| 渠道 | 入口形态 | 触达用户 |
+|------|---------|---------|
+| **npm** | `npx citemine` / `npm install -g citemine` | 全球最大包管理器，搜索可见，零安装体验 |
+| **MCP 目录** | `npx citemine --mcp` 注册为 MCP server | 所有 Claude / Cursor / Windsurf 用户 |
+| **Claude Code Plugin** | marketplace 发布 | Claude Code 用户，搜索+DR 能力直达终端 |
+| **Codex / OpenClaw Skill** | 同一 CLI 包装成 skill | OpenAI agent 生态用户 |
+| **VS Code / JetBrains** | MCP server 天然兼容 IDE agent | IDE 内学术搜索，不切换工具 |
+| **GitHub** | 开源仓库 + Topic 矩阵 SEO | CS 开发者、学术工具用户（参考 MioSub GTM 方法论） |
+| **Web** | citemine.cloud 零安装 | 搜索引擎导流，非技术用户主入口 |
+| **Docker Hub** | `docker run citemine` | 自建部署用户，一行启动 |
+| **SDK** | `import { search, deepResearch } from 'citemine'` | 开发者在自己程序中集成学术搜索能力 |
+
+### 为什么 Python 竞品做不到
+
+- **`npx` 零安装**：Python 没有等价方案，`pip install` 需要环境管理
+- **预编译 native**：CiteMine 的 better-sqlite3 / lancedb / impit 均有 prebuild；Python 的 FAISS / BERTopic / sentence-transformers 需本地编译 C 扩展，Windows 上大概率失败
+- **SDK 嵌入**：Node.js 包天然可被 `import`；Python 包的 C 扩展在嵌入场景下冲突频发
+- **MCP 生态**：MCP server 标准基于 stdio/SSE，Node.js 是一等公民；Python 需要额外包装层
+
+### 渠道策略
+
+**Phase 1（与前端并行）**：npm 包 + CLI + TUI 配置向导 + MCP server — Agent 线，不依赖 web UI
+**Phase 2（前端完成后）**：Web + Claude Code Plugin + Codex Skill — 用户线
+**Phase 3（Cloud 上线后）**：Docker Hub + SDK + IDE 扩展 — 扩展线
+
+每个渠道的安装链路目标：**3 步以内可用**（安装 → 配置 API key → 开始搜索）。
+
+## 五、种子用户获取
 
 ### 第一批（自然触达）
 
@@ -114,7 +149,7 @@
 开源版（免费，自建）→ 觉得好用 → 云端版（省部署，功能更多）→ 团队版（协作，更贵）
 ```
 
-## 五、PMF 验证信号
+## 六、PMF 验证信号
 
 2026-03-30 开源全景调研结论：
 

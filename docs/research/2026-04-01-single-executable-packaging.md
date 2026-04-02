@@ -160,7 +160,7 @@ browser 功能做成**可选能力**，缺失时降级到 API-only provider（Op
 
 | 阶段 | 方案 | 时间节点 |
 |---|---|---|
-| 现在 | `npx tsx scripts/cli.ts`（开发调试） | 已完成 |
+| 现在 | `npx tsx src/CLI.ts`（开发调试） | 已完成 |
 | 前端完成后 | esbuild bundle（`yarn build` → `dist/`） | SEA 前置步骤 |
 | 云上线 | Docker image | Cloud-First 路线必须 |
 | 桌面发布 | Electron（已规划） | 复用 esbuild 产物 |
