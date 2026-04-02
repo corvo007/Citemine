@@ -16,6 +16,19 @@ import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./ty
 type Section = ExtractedFullText["sections"][number];
 type Figure = ExtractedFullText["figures"][number];
 
+/** Loosely typed XML node from fast-xml-parser. Recursive string-keyed object. */
+type XmlNode = Record<string, unknown>;
+
+/** Safe nested access on parsed XML (returns XmlNode or empty object). */
+function xmlGet(node: unknown, ...keys: string[]): XmlNode {
+  let current: unknown = node;
+  for (const key of keys) {
+    if (current == null || typeof current !== "object") return {};
+    current = (current as XmlNode)[key];
+  }
+  return (current != null && typeof current === "object" ? current : {}) as XmlNode;
+}
+
 /** Strip DOCTYPE declarations that fast-xml-parser can't handle (JATS entity refs) */
 function stripDoctype(xml: string): string {
   return xml.replace(/<!DOCTYPE[\s\S]*?]>/, "");
@@ -75,18 +88,20 @@ function parseElsevierContent(xml: string): {
   sections: Section[];
   figures: Figure[];
 } {
-  const doc = parser.parse(xml);
-  const root = doc["full-text-retrieval-response"] ?? doc;
-  const coredata = root?.coredata ?? {};
-  const originalText = root?.originalText ?? {};
+  const doc = parser.parse(xml) as XmlNode;
+  const root = xmlGet(doc, "full-text-retrieval-response");
+  const hasRoot = Object.keys(root).length > 0;
+  const coredata = xmlGet(hasRoot ? root : doc, "coredata");
+  const originalText = xmlGet(hasRoot ? root : doc, "originalText");
 
   const title = clean(textOf(coredata["dc:title"]));
   const abstract = clean(textOf(coredata["dc:description"]));
-  const pii = typeof coredata.pii === "string" ? coredata.pii.replace(/[-()]/g, "") : "";
+  const rawPii = coredata["pii"];
+  const pii = typeof rawPii === "string" ? rawPii.replace(/[-()]/g, "") : "";
 
   // Sections: walk ce:sections → ce:section[]
   const sectionsContainer =
-    originalText?.["xocs:doc"]?.["xocs:serial-item"]?.["ja:article"]?.["ja:body"]?.["ce:sections"] ??
+    xmlGet(originalText, "xocs:doc", "xocs:serial-item", "ja:article", "ja:body", "ce:sections") ??
     findNested(originalText, "ce:sections");
   const sections = extractElsevierSections(sectionsContainer);
 
@@ -181,16 +196,18 @@ function parseSpringerContent(
   xml: string,
   doi: string,
 ): { title: string; abstract: string; sections: Section[]; figures: Figure[]; references: string[] } {
-  const doc = parser.parse(stripDoctype(xml));
+  const doc = parser.parse(stripDoctype(xml)) as XmlNode;
   // Springer wraps in <response><records><article>
-  const article = doc?.response?.records?.article ?? doc?.article ?? doc;
-  const front = article?.front ?? {};
-  const body = article?.body ?? {};
-  const back = article?.back ?? {};
+  const nested = xmlGet(doc, "response", "records", "article");
+  const article = Object.keys(nested).length > 0 ? nested : xmlGet(doc, "article");
+  const resolved = Object.keys(article).length > 0 ? article : doc;
+  const front = xmlGet(resolved, "front");
+  const body = xmlGet(resolved, "body");
+  const back = xmlGet(resolved, "back");
 
-  const meta = front?.["article-meta"] ?? {};
-  const title = clean(textOf(meta?.["title-group"]?.["article-title"]));
-  const abstract = clean(textOf(meta?.abstract));
+  const meta = xmlGet(front, "article-meta");
+  const title = clean(textOf(xmlGet(meta, "title-group")["article-title"]));
+  const abstract = clean(textOf(meta["abstract"]));
 
   const sections = extractJatsSections(body);
   const figures = extractJatsFigures(body, doi);

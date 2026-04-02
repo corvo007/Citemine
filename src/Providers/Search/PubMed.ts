@@ -3,6 +3,9 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { buildEuropePmcQuery } from "@/Lib/QueryBuilder";
+import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import type { SearchAdapter } from "./types";
 
 const EuropePmcResultSchema = z
   .object({
@@ -172,3 +175,13 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     paperType: p.pubType,
   };
 }
+
+export const adapter: SearchAdapter<"pubmed"> = {
+  async search(_config, plan, plain, limit) {
+    return dualSearchHelper(
+      () => searchPubMed(buildEuropePmcQuery(plan), limit),
+      () => searchPubMed(plain, limit),
+      normalizeEuropePmcEntry,
+    );
+  },
+};

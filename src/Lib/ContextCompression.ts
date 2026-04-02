@@ -10,7 +10,7 @@
  *   See: "Don't Break the Cache" (arXiv:2601.06007) — system-prompt-only caching is optimal for agents.
  */
 
-import type { ChatMessage } from "@/Providers/LLMTools";
+import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
 

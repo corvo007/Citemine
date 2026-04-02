@@ -2,6 +2,9 @@ import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
 import { extractDomain } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { buildGoogleScholarQuery } from "@/Lib/QueryBuilder";
+import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import type { SearchAdapter } from "./types";
 
 /** Raw result scraped from Google Scholar DOM */
 export interface GoogleScholarResult {
@@ -136,3 +139,13 @@ export function normalizeGoogleScholarEntry(p: GoogleScholarResult): NormalizedP
     abstract: p.snippet ?? null,
   };
 }
+
+export const adapter: SearchAdapter<"google_scholar"> = {
+  async search(config, plan, plain, limit) {
+    return dualSearchHelper(
+      () => searchGoogleScholar(buildGoogleScholarQuery(plan), limit, config.timeoutMs),
+      () => searchGoogleScholar(plain, limit, config.timeoutMs),
+      normalizeGoogleScholarEntry,
+    );
+  },
+};

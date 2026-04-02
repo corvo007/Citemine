@@ -1,4 +1,7 @@
-import { searchEuropePmc, type EuropePmcResult } from "@/Providers/Search/PubMed";
+import { searchEuropePmc, normalizeEuropePmcEntry, type EuropePmcResult } from "@/Providers/Search/PubMed";
+import { buildEuropePmcQuery } from "@/Lib/QueryBuilder";
+import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import type { SearchAdapter } from "./types";
 
 export type { EuropePmcResult };
 
@@ -12,3 +15,13 @@ export type { EuropePmcResult };
 export async function searchBioRxiv(query: string, limit: number): Promise<EuropePmcResult[]> {
   return searchEuropePmc(query, limit, "PPR");
 }
+
+export const adapter: SearchAdapter<"biorxiv"> = {
+  async search(_config, plan, plain, limit) {
+    return dualSearchHelper(
+      () => searchBioRxiv(buildEuropePmcQuery(plan), limit),
+      () => searchBioRxiv(plain, limit),
+      normalizeEuropePmcEntry,
+    );
+  },
+};

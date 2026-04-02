@@ -1,0 +1,133 @@
+import OpenAISDK from "openai";
+import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./Types";
+
+// ── Message conversion (shared) ───────────────────────────────
+
+function toOpenAIMessages(messages: ChatMessage[]): OpenAISDK.ChatCompletionMessageParam[] {
+  return messages.flatMap((m): OpenAISDK.ChatCompletionMessageParam[] => {
+    if (m.role === "system") return [{ role: "system" as const, content: m.content }];
+    if (m.role === "user") return [{ role: "user" as const, content: m.content }];
+    if (m.role === "tool") return [{ role: "tool" as const, tool_call_id: m.toolCallId, content: m.content }];
+    const base: OpenAISDK.ChatCompletionAssistantMessageParam = { role: "assistant", content: m.content || null };
+    if (m.toolCalls != null && m.toolCalls.length > 0) {
+      base.tool_calls = m.toolCalls.map((tc) => ({
+        id: tc.id,
+        type: "function" as const,
+        function: { name: tc.name, arguments: tc.arguments },
+      }));
+    }
+    return [base];
+  });
+}
+
+// ── Adapter ───────────────────────────────────────────────────
+
+export const adapter: LlmAdapter = {
+  async *stream(system, user, config, signal) {
+    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    const stream = await client.chat.completions.create(
+      {
+        model: config.model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        max_tokens: config.maxTokens,
+        temperature: config.temperature,
+        stream: true,
+      },
+      { signal },
+    );
+    for await (const chunk of stream) {
+      if (signal != null && signal.aborted) return;
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta != null) yield delta;
+    }
+  },
+
+  async *streamHistory(messages, config, signal) {
+    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    const stream = await client.chat.completions.create(
+      {
+        model: config.model,
+        messages: toOpenAIMessages(messages),
+        max_tokens: config.maxTokens,
+        temperature: config.temperature,
+        stream: true,
+      },
+      { signal },
+    );
+    for await (const chunk of stream) {
+      if (signal != null && signal.aborted) return;
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta != null) yield delta;
+    }
+  },
+
+  async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
+    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    const stream = await client.chat.completions.create(
+      {
+        model: config.model,
+        max_tokens: config.maxTokens,
+        temperature: config.temperature,
+        stream: true,
+        stream_options: { include_usage: true },
+        messages: toOpenAIMessages(messages),
+        tools: tools.map((t) => ({
+          type: "function" as const,
+          function: { name: t.name, description: t.description, parameters: t.parameters },
+        })),
+      },
+      { signal },
+    );
+
+    let text = "";
+    const tcMap = new Map<number, { id: string; name: string; arguments: string }>();
+    let finishReason = "";
+    let usage: TokenUsage | undefined;
+
+    for await (const chunk of stream) {
+      const choice = chunk.choices[0];
+      if (choice?.delta?.content != null && choice.delta.content.length > 0) {
+        text += choice.delta.content;
+        onText?.(choice.delta.content);
+      }
+      const delta = choice?.delta as Record<string, unknown> | undefined;
+      const reasoning = (delta?.reasoning_content ?? delta?.reasoning) as string | undefined;
+      if (reasoning != null && reasoning.length > 0) onReasoning?.(reasoning);
+      if (choice?.delta?.tool_calls != null) {
+        for (const tc of choice.delta.tool_calls) {
+          const existing = tcMap.get(tc.index) ?? { id: "", name: "", arguments: "" };
+          if (tc.id != null && tc.id.length > 0) existing.id = tc.id;
+          if (tc.function?.name != null && tc.function.name.length > 0) existing.name += tc.function.name;
+          if (tc.function?.arguments != null && tc.function.arguments.length > 0)
+            existing.arguments += tc.function.arguments;
+          tcMap.set(tc.index, existing);
+        }
+      }
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      if (chunk.usage) {
+        const raw = chunk.usage as unknown as Record<string, unknown>;
+        const details = raw.prompt_tokens_details as Record<string, number> | undefined;
+        const cachedInputTokens = (raw.prompt_cache_hit_tokens as number | undefined) ?? details?.cached_tokens;
+        const cacheCreationTokens = raw.prompt_cache_miss_tokens as number | undefined;
+        usage = {
+          inputTokens: chunk.usage.prompt_tokens,
+          outputTokens: chunk.usage.completion_tokens,
+          ...(cachedInputTokens != null ? { cachedInputTokens } : {}),
+          ...(cacheCreationTokens != null ? { cacheCreationTokens } : {}),
+        };
+      }
+    }
+
+    const toolCalls: ToolCall[] = [...tcMap.values()];
+    return {
+      type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
+      text,
+      toolCalls,
+      stopReason: finishReason || "stop",
+      usage,
+    };
+  },
+};

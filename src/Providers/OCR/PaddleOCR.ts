@@ -4,9 +4,16 @@ import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import type { OcrAdapter } from "./types";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+
+export const adapter: OcrAdapter<"paddleocr"> = {
+  parse(config, pdfPath) {
+    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath);
+  },
+};
 
 /**
  * Parse a PDF via PaddleOCR sync service.

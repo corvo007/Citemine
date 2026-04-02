@@ -1,0 +1,135 @@
+/**
+ * LLM provider facade — dispatches to OpenAI / Anthropic / Gemini via LlmAdapter interface.
+ *
+ * Public API:
+ *   chatComplete          — non-streaming, collects full response
+ *   streamChat            — simple system+user streaming
+ *   streamChatWithHistory — full message history streaming (Writer agent)
+ *   chatWithTools         — tool-calling with retry (DR agent loop)
+ */
+
+import { withRetry } from "@/Lib/Retry";
+import type { LlmProvider } from "@/Types/Settings";
+import { wrapLlmError } from "./Errors";
+import { adapter as openai } from "./OpenAI";
+import { adapter as anthropic } from "./Anthropic";
+import { adapter as gemini } from "./Gemini";
+import type { ChatMessage, ToolSpec, LlmToolResponse, OnTextChunk, OnReasoningChunk, LlmAdapter } from "./Types";
+
+// Re-export everything consumers need
+export { wrapLlmError } from "./Errors";
+export {
+  type ChatMessage,
+  type ToolSpec,
+  type ToolCall,
+  type TokenUsage,
+  type LlmToolResponse,
+  type OnTextChunk,
+  type OnReasoningChunk,
+  type LlmAdapter,
+  toolSpecSchema,
+  toolCallSchema,
+  tokenUsageSchema,
+  llmToolResponseSchema,
+  chatMessageSchema,
+} from "./Types";
+
+// ── Provider dispatch ─────────────────────────────────────────
+
+function getAdapter(provider: string): LlmAdapter {
+  switch (provider) {
+    case "anthropic":
+      return anthropic;
+    case "gemini":
+      return gemini;
+    default:
+      return openai;
+  }
+}
+
+// ── Non-streaming chat ────────────────────────────────────────
+
+export async function chatComplete(
+  systemPrompt: string,
+  userMessage: string,
+  config: LlmProvider,
+  signal?: AbortSignal,
+): Promise<string> {
+  const chunks: string[] = [];
+  for await (const chunk of streamChat(systemPrompt, userMessage, config, signal)) {
+    chunks.push(chunk);
+  }
+  return chunks.join("");
+}
+
+// ── Simple streaming ──────────────────────────────────────────
+
+export async function* streamChat(
+  systemPrompt: string,
+  userMessage: string,
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const timeoutSignal = AbortSignal.timeout(300_000);
+  const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  try {
+    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined);
+  } catch (err) {
+    throw wrapLlmError(err, config.provider);
+  }
+}
+
+// ── History streaming ─────────────────────────────────────────
+
+export async function* streamChatWithHistory(
+  messages: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  const timeoutSignal = AbortSignal.timeout(300_000);
+  const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  try {
+    yield* getAdapter(config.provider).streamHistory(messages, config, combined);
+  } catch (err) {
+    throw wrapLlmError(err, config.provider);
+  }
+}
+
+// ── Tool calling with retry ───────────────────────────────────
+
+const CHAT_ATTEMPT_TIMEOUT_MS = 5 * 60 * 1000;
+
+export async function chatWithTools(
+  messages: ChatMessage[],
+  tools: ToolSpec[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+  onTextChunk?: OnTextChunk,
+  onReasoningChunk?: OnReasoningChunk,
+): Promise<LlmToolResponse> {
+  return withRetry(
+    () => {
+      const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
+      const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
+      try {
+        return getAdapter(config.provider).chatWithTools(
+          messages,
+          tools,
+          config,
+          attemptSignal,
+          onTextChunk,
+          onReasoningChunk,
+        );
+      } catch (err) {
+        throw wrapLlmError(err, config.provider);
+      }
+    },
+    {
+      attempts: 3,
+      baseDelayMs: 1000,
+      label: "chatWithTools",
+      signal,
+      shouldRetry: (err) => err.name !== "AbortError",
+    },
+  );
+}

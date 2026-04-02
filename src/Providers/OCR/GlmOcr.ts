@@ -2,10 +2,17 @@ import { ZERO_BBOX, type ContentRegion, type ObjectType } from "@/Types/Retrieva
 import { markdownToRegions } from "@/Lib/MarkdownToRegions";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import type { OcrAdapter } from "./types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
+
+export const adapter: OcrAdapter<"glm_ocr"> = {
+  parse(config, pdfPath) {
+    return parsePdfWithGlmOcr(config.apiKey, pdfPath, config.timeoutMs);
+  },
+};
 
 const API_URL = "https://api.z.ai/api/paas/v4/layout_parsing";
 

@@ -2,11 +2,18 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Lib/MarkdownToRegions";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import type { OcrAdapter } from "./types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { z } from "zod";
+
+export const adapter: OcrAdapter<"mineru"> = {
+  parse(config, pdfPath) {
+    return parsePdfWithMineru(pdfPath, config.token, config.modelVersion, config.apiUrl);
+  },
+};
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLL_ATTEMPTS = 60; // 3s * 60 = 3 minutes max wait

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ToolSpec, ToolCall } from "@/Providers/LLMTools";
+import type { ToolSpec, ToolCall } from "@/Providers/LLM";
 import type { ToolContext } from "./AgentLoop";
 import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import {
@@ -69,7 +69,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
     if (value != null && typeof value === "object" && !Array.isArray(value)) {
       result[key] = sanitizeForGemini(value as Record<string, unknown>);
     } else if (Array.isArray(value)) {
-      result[key] = value.map((item) =>
+      result[key] = (value as unknown[]).map((item: unknown) =>
         item != null && typeof item === "object" && !Array.isArray(item)
           ? sanitizeForGemini(item as Record<string, unknown>)
           : item,

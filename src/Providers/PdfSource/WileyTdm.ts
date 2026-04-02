@@ -1,4 +1,11 @@
 import { http } from "@/Lib/HttpClient";
+import type { PdfSourceAdapter } from "./types";
+
+export const adapter: PdfSourceAdapter<"wiley_tdm"> = {
+  resolve(config, doi) {
+    return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
+  },
+};
 
 /**
  * Wiley TDM API: send DOI + token → get 302 redirect to signed CDN URL.

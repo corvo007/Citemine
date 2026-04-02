@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { SearchAdapter } from "./types";
 
 const CoreWorkSchema = z
   .object({
@@ -89,3 +92,29 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
     },
   );
 }
+
+/** Normalize CORE result to NormalizedPaper. */
+export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
+  const doi = p.doi;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+  return {
+    doi,
+    title: p.title,
+    authors: p.authors.map((a) => a.name),
+    year: p.yearPublished,
+    citationCount: p.citationCount,
+    isRetracted: false,
+    pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.journals?.[0]?.title ?? null,
+    abstract: p.abstract,
+    isOpenAccess: true,
+  };
+}
+
+export const adapter: SearchAdapter<"core"> = {
+  async search(config, _plan, plain, limit) {
+    return (await searchCore(plain, limit, config.apiKey)).map(normalizeCoreWork);
+  },
+};

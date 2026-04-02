@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import { getSettings } from "@/Services/Settings";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { SearchAdapter } from "./types";
 
 const CrossRefWorkSchema = z
   .object({
@@ -43,7 +47,7 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
         select: "DOI,title,author,published,is-referenced-by-count,abstract,container-title,link",
       });
 
-      const email = process.env["CONTACT_EMAIL"] ?? "dev@example.com";
+      const email = getSettings().contactEmail || "dev@example.com";
       const response = await http.fetch(`${CR_BASE}?${params.toString()}`, {
         headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
         timeout: 15_000,
@@ -64,3 +68,34 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
     },
   );
 }
+
+/** Normalize CrossRef result to NormalizedPaper. */
+export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
+  const landingPageUrl = `https://doi.org/${p.DOI}`;
+  const raw = p as Record<string, unknown>;
+  return {
+    doi: p.DOI,
+    title: p.title?.[0] ?? "Untitled",
+    authors: (p.author ?? []).map((a) => `${a.given ?? ""} ${a.family ?? ""}`.trim()),
+    year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
+    citationCount: p["is-referenced-by-count"],
+    isRetracted: false,
+    pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p["container-title"]?.[0] ?? null,
+    abstract: p.abstract ?? null,
+    volume: typeof raw.volume === "string" ? raw.volume : null,
+    issue: typeof raw.issue === "string" ? raw.issue : null,
+    pages: typeof raw.page === "string" ? raw.page : null,
+    paperType: typeof raw.type === "string" ? raw.type : null,
+    language: typeof raw.language === "string" ? raw.language : null,
+    publisher: typeof raw.publisher === "string" ? raw.publisher : null,
+  };
+}
+
+export const adapter: SearchAdapter<"crossref"> = {
+  async search(_config, _plan, plain, limit) {
+    return (await searchCrossRef(plain, limit)).map(normalizeCrossRefWork);
+  },
+};

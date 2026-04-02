@@ -100,17 +100,35 @@ async function preprocess(
   const width = Math.max(1, Math.min(Math.round(tableBox.x2) - left, imgW - left));
   const height = Math.max(1, Math.min(Math.round(tableBox.y2) - top, imgH - top));
 
-  // Resize keeping aspect ratio — longest side → 488
-  const ratio = SLANET_INPUT_SIZE / Math.max(height, width);
-  const newW = Math.round(width * ratio);
-  const newH = Math.round(height * ratio);
+  // Tall/narrow tables (height > width * 1.5) get width crushed to ~200px when scaling by
+  // longest side, destroying column separator lines. Fix: use fill-resize (stretch to 488×488)
+  // which preserves column detail at the cost of aspect distortion. Row structure is recovered
+  // via text matching, not pixel coordinates, so vertical distortion is harmless.
+  const isTall = height > width * 1.5;
+  let newW: number;
+  let newH: number;
+  let resizedRaw: Buffer;
 
-  const resizedRaw = await sharp(pngBuffer)
-    .extract({ left, top, width, height })
-    .resize(newW, newH, { fit: "fill" })
-    .removeAlpha()
-    .raw()
-    .toBuffer();
+  if (isTall) {
+    newW = SLANET_INPUT_SIZE;
+    newH = SLANET_INPUT_SIZE;
+    resizedRaw = await sharp(pngBuffer)
+      .extract({ left, top, width, height })
+      .resize(SLANET_INPUT_SIZE, SLANET_INPUT_SIZE, { fit: "fill" })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  } else {
+    const ratio = SLANET_INPUT_SIZE / Math.max(height, width);
+    newW = Math.round(width * ratio);
+    newH = Math.round(height * ratio);
+    resizedRaw = await sharp(pngBuffer)
+      .extract({ left, top, width, height })
+      .resize(newW, newH, { fit: "fill" })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  }
 
   // ImageNet normalize + zero-pad to 488×488, HWC → CHW
   const f32 = new Float32Array(3 * SLANET_INPUT_SIZE * SLANET_INPUT_SIZE);
@@ -204,7 +222,9 @@ interface TextLine {
 
 function matchTextInCell(textLines: TextLine[], cellBox: BBox, cropOffset: BBox): string {
   const z = PDF_RENDER_ZOOM;
-  // cellBox is in crop-pixel coords → convert to PDF coords
+  // cellBox is in crop-pixel coords → convert to PDF coords.
+  // Note: for rotated tables, cropOffset is {x1:0, y1:0, ...} and textLines are
+  // already in crop-relative PDF coords (transformed by prepareRotatedTable).
   const pdfBox = {
     x1: (cellBox.x1 + cropOffset.x1) / z,
     y1: (cellBox.y1 + cropOffset.y1) / z,

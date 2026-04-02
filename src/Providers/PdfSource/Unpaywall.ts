@@ -1,6 +1,13 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
+import type { PdfSourceAdapter } from "./types";
+
+export const adapter: PdfSourceAdapter<"unpaywall"> = {
+  resolve(config, doi) {
+    return getPdfUrl(doi, config.email);
+  },
+};
 
 const oaLocationSchema = z
   .object({

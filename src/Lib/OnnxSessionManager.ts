@@ -111,9 +111,9 @@ export function getSlanetSession(): Promise<ort.InferenceSession> {
   return slanetPromise;
 }
 
-/** Preload all active models (call at app startup for faster first request). */
-export async function preloadModels(): Promise<void> {
-  await Promise.all([getLayoutSession(), getSlanetSession()]);
+/** Preload layout + table models. Pass "tatr" to load TATR instead of SLANet. */
+export async function preloadModels(tableRecognizer: "slanet" | "tatr" = "slanet"): Promise<void> {
+  await Promise.all([getLayoutSession(), tableRecognizer === "tatr" ? getTatrSession() : getSlanetSession()]);
 }
 
 /** Release all sessions (for graceful shutdown / testing). */

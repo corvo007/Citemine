@@ -2,6 +2,9 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import type { DownloadAdapter } from "./types";
+
+export const adapter: DownloadAdapter = { download: downloadWithFetch };
 
 /** Hostnames that serve HTML login pages while claiming Content-Type: application/pdf */
 const PDF_URL_BLACKLIST: ReadonlySet<string> = new Set(["link.springer.com"]);

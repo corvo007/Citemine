@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import type { RuntimeSettings, PresetData, ProvidersFile, DefaultsFile, LlmRoles, LlmProvider } from "@/Types/Settings";
+import type { RuntimeSettings, PresetData, ProvidersFile, LlmRoles, LlmProvider } from "@/Types/Settings";
 import {
   runtimeSettingsSchema,
   presetDataSchema,
@@ -27,13 +27,18 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   const providers = providersFileSchema.parse(loadJson("presets/providers.json"));
   const preset = presetDataSchema.parse(loadJson(`presets/${presetName}.json`));
 
-  injectEnvSecrets(providers);
-  injectDefaultsEnvSecrets(defaults);
-  warnMissingCredentials(providers);
+  validateProviderCredentials(providers);
 
   const llm = resolveAllRoles(preset.llm, providers.llmProviders);
 
+  if (defaults.contactEmail.length === 0) {
+    console.warn(
+      "[Config] contactEmail is empty — CrossRef/OpenAlex will use default rate limits. Set via CLI: settings set contactEmail you@example.com",
+    );
+  }
+
   return runtimeSettingsSchema.parse({
+    contactEmail: defaults.contactEmail,
     llmProviders: providers.llmProviders,
     llm,
     embedding: providers.embedding,
@@ -113,90 +118,38 @@ export function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmPro
   };
 }
 
-// ─── Env injection (init-time only) ───
+// ─── Credential validation (init-time) ───
 
-function injectDefaultsEnvSecrets(defaults: DefaultsFile): void {
-  const es = defaults.journalQuality.easyScholar;
-  if (es != null && (es.secretKey == null || es.secretKey.length === 0))
-    es.secretKey = process.env["EasyScholar_API_KEY"] ?? "";
-  if (es != null && (es.secretKey == null || es.secretKey.length === 0)) {
-    es.enabled = false;
-    console.warn("[Config] EasyScholar disabled — missing EasyScholar_API_KEY");
-  }
-}
+import { requiredCredentials } from "@/Types/Settings";
 
-function injectEnvSecrets(prov: ProvidersFile): void {
-  // LLM provider API keys
-  for (const p of prov.llmProviders) {
-    if ((p.apiKey == null || p.apiKey.length === 0) && process.env["LLM_API_KEY"] != null)
-      p.apiKey = process.env["LLM_API_KEY"];
-  }
+/**
+ * Validate all provider credentials using the central requiredCredentials map.
+ * Auto-disables providers missing required fields and warns.
+ * Replaces per-provider hand-written checks — add a new provider to requiredCredentials,
+ * and validation is automatic.
+ */
+function validateProviderCredentials(prov: ProvidersFile): void {
+  const allProviders: Array<{ provider: string; enabled?: boolean; [key: string]: unknown }> = [
+    ...prov.llmProviders.map((p) => ({ ...p, provider: p.type })),
+    ...prov.ocr.providers,
+    ...prov.search,
+    ...prov.pdfSources,
+    ...(prov.fullText ?? []),
+    ...prov.download,
+  ];
 
-  // Search provider API keys
-  for (const s of prov.search) {
-    if (s.provider === "semantic_scholar" && "apiKey" in s && (s.apiKey == null || s.apiKey.length === 0))
-      s.apiKey = process.env["S2_API_KEY"] ?? "";
-    if (s.provider === "core" && "apiKey" in s && (s.apiKey == null || s.apiKey.length === 0))
-      s.apiKey = process.env["CORE_API_KEY"] ?? "";
-  }
+  for (const p of allProviders) {
+    const fields = requiredCredentials[p.provider];
+    if (fields == null || fields.length === 0) continue;
 
-  // PDF source provider credentials
-  for (const p of prov.pdfSources) {
-    if (p.provider === "unpaywall" && process.env["UNPAYWALL_EMAIL"] != null) p.email = process.env["UNPAYWALL_EMAIL"];
-    if (p.provider === "wiley_tdm" && (p.token == null || p.token.length === 0))
-      p.token = process.env["WILEY_TDM_TOKEN"] ?? "";
-  }
+    const missing = fields.filter((f) => {
+      const val = p[f];
+      return val == null || (typeof val === "string" && val.length === 0);
+    });
 
-  // Full-text provider API keys
-  for (const ft of prov.fullText ?? []) {
-    if (ft.provider === "elsevier_api" && (ft.apiKey == null || ft.apiKey.length === 0))
-      ft.apiKey = process.env["ELSEVIER_API_KEY"] ?? "";
-    if (ft.provider === "springer_api" && (ft.apiKey == null || ft.apiKey.length === 0))
-      ft.apiKey = process.env["SPRINGER_API_KEY"] ?? "";
-  }
-
-  // OCR provider credentials
-  for (const p of prov.ocr.providers) {
-    if (p.provider === "paddleocr" && (p.token == null || p.token.length === 0))
-      p.token = process.env["OCR_TOKEN"] ?? "";
-    if (p.provider === "mineru" && (p.token == null || p.token.length === 0))
-      p.token = process.env["MINEU_TOKEN"] ?? "";
-    if (p.provider === "glm_ocr" && (p.apiKey == null || p.apiKey.length === 0))
-      p.apiKey = process.env["GLMOCR_API_KEY"] ?? "";
-  }
-}
-
-/** Disable providers missing required credentials and warn loudly */
-function warnMissingCredentials(prov: ProvidersFile): void {
-  for (const ft of prov.fullText ?? []) {
-    if (ft.provider === "elsevier_api" && (ft.apiKey == null || ft.apiKey.length === 0)) {
-      ft.enabled = false;
-      console.warn("[Config] Elsevier API disabled — missing ELSEVIER_API_KEY");
-    }
-    if (ft.provider === "springer_api" && (ft.apiKey == null || ft.apiKey.length === 0)) {
-      ft.enabled = false;
-      console.warn("[Config] Springer API disabled — missing SPRINGER_API_KEY");
-    }
-  }
-
-  for (const p of prov.pdfSources) {
-    if (p.provider === "unpaywall" && (p.email.length === 0 || p.email === "user@example.com")) {
+    if (missing.length > 0 && p.enabled !== false) {
       p.enabled = false;
-      console.warn("[Config] Unpaywall disabled — missing UNPAYWALL_EMAIL");
-    }
-  }
-
-  for (const p of prov.ocr.providers) {
-    if (p.provider === "paddleocr" || p.provider === "mineru") {
-      if (p.token == null || p.token.length === 0) {
-        p.enabled = false;
-        console.warn(`[Config] OCR provider ${p.provider} disabled — missing token`);
-      }
-    } else if (p.provider === "glm_ocr") {
-      if (p.apiKey == null || p.apiKey.length === 0) {
-        p.enabled = false;
-        console.warn(`[Config] OCR provider ${p.provider} disabled — missing apiKey`);
-      }
+      console.warn(`[Config] ${p.provider} disabled — missing: ${missing.join(", ")}`);
     }
   }
 }

@@ -3,6 +3,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import type { SearchAdapter } from "./types";
 
 export const s2PaperSchema = z
   .object({
@@ -301,3 +302,10 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     primaryCategory: primaryField,
   };
 }
+
+/** Adapter for ProviderRegistry — new providers implement this interface. */
+export const adapter: SearchAdapter<"semantic_scholar"> = {
+  async search(config, _plan, plain, limit) {
+    return (await searchS2Bulk(plain, limit, config.apiKey)).map(normalizeS2Paper);
+  },
+};

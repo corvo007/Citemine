@@ -1,6 +1,10 @@
 import type { ArxivEntry } from "@/Providers/Search/ArXiv";
+import { normalizeArxivEntry } from "@/Providers/Search/ArXiv";
 import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
+import { buildArxivQuery } from "@/Lib/QueryBuilder";
+import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import type { SearchAdapter } from "./types";
 
 /**
  * Search arXiv via browser (Patchright) — bypasses export API rate limits.
@@ -114,3 +118,13 @@ async function extractArxivEntry(entry: Locator): Promise<ArxivEntry | null> {
     comment: null,
   };
 }
+
+export const adapter: SearchAdapter<"arxiv_browser"> = {
+  async search(config, plan, plain, limit) {
+    return dualSearchHelper(
+      () => searchArxivBrowser(buildArxivQuery(plan), limit, config.timeoutMs),
+      () => searchArxivBrowser(plain, limit, config.timeoutMs),
+      normalizeArxivEntry,
+    );
+  },
+};

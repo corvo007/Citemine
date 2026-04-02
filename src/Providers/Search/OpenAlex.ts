@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import { getSettings } from "@/Services/Settings";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import { extractDomain } from "@/Lib/DomainUtils";
+import type { SearchAdapter } from "./types";
 
 const OpenAlexWorkSchema = z
   .object({
@@ -45,7 +49,7 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted",
       });
 
-      const email = process.env["CONTACT_EMAIL"] ?? "dev@example.com";
+      const email = getSettings().contactEmail || "dev@example.com";
       const response = await http.fetch(`${OA_BASE}?${params.toString()}`, {
         headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
         timeout: 15_000,
@@ -81,3 +85,42 @@ export function invertAbstract(invertedIndex: Record<string, number[]> | null): 
   words.sort((a, b) => a[0] - b[0]);
   return words.map(([, w]) => w).join(" ");
 }
+
+/** Normalize OpenAlex result to NormalizedPaper. */
+export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
+  const doi = p.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
+  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.open_access.oa_url ?? null);
+  const raw = p as Record<string, unknown>;
+  const ids = raw.ids as Record<string, string> | undefined;
+  const pmidUrl = ids?.pmid as string | undefined;
+  const pmcidUrl = ids?.pmcid as string | undefined;
+  return {
+    doi,
+    title: p.title,
+    authors: p.authorships.map((a) => a.author.display_name),
+    year: p.publication_year,
+    citationCount: p.cited_by_count,
+    isRetracted: p.is_retracted,
+    pdfUrl: p.open_access.oa_url,
+    landingPageUrl,
+    publisherDomain: extractDomain(landingPageUrl),
+    journal: p.primary_location?.source?.display_name ?? null,
+    abstract: invertAbstract(p.abstract_inverted_index),
+    pmid: pmidUrl?.match(/\/(\d+)$/)?.[1] ?? null,
+    pmcid: pmcidUrl?.match(/(PMC\d+)/)?.[1] ?? null,
+    isOpenAccess: p.open_access.is_oa,
+    paperType: typeof raw.type === "string" ? raw.type : null,
+    language: typeof raw.language === "string" ? raw.language : null,
+    publisher:
+      typeof (raw.primary_location as Record<string, unknown>)?.source === "object"
+        ? ((((raw.primary_location as Record<string, unknown>).source as Record<string, unknown>)
+            ?.publisher as string) ?? null)
+        : null,
+  };
+}
+
+export const adapter: SearchAdapter<"openalex"> = {
+  async search(_config, _plan, plain, limit) {
+    return (await searchOpenAlex(plain, limit)).map(normalizeOpenAlexWork);
+  },
+};

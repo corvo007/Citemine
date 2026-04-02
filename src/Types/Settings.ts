@@ -100,6 +100,8 @@ export const localDoclingProviderSchema = z.object({
   enabled: z.boolean().default(true),
   confidenceThreshold: z.number().default(0.25),
   enableTableRecognition: z.boolean().default(true),
+  /** Table structure recognizer: "slanet" (7MB, fast) or "tatr" (113MB, better accuracy) */
+  tableRecognizer: z.enum(["slanet", "tatr"]).default("slanet"),
 });
 
 export const ocrProviderSchema = z.discriminatedUnion("provider", [
@@ -440,6 +442,8 @@ export type PresetData = z.infer<typeof presetDataSchema>;
 // --- File schemas (used by init-time PresetLoader) ---
 
 export const defaultsFileSchema = z.object({
+  /** Contact email for API polite pools (CrossRef, OpenAlex). Required for production use. */
+  contactEmail: z.string().default(""),
   retrieval: z.object({
     ftsWeight: z.number().positive(),
     annWeight: z.number().positive(),
@@ -495,6 +499,44 @@ export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 /** POST /api/settings/ocr */
 export const ocrBodySchema = ocrConfigSchema;
 
+// ── Required credentials per provider ──────────────────────
+// Maps provider name → fields that must be non-empty for the provider to function.
+// Used by validateProviderCredentials() to auto-disable misconfigured providers.
+
+export const requiredCredentials: Record<string, readonly string[]> = {
+  // LLM
+  openai: ["apiKey"],
+  anthropic: ["apiKey"],
+  gemini: ["apiKey"],
+  // OCR
+  paddleocr: ["token"],
+  mineru: ["token"],
+  glm_ocr: ["apiKey"],
+  local_docling: [], // no credentials needed
+  // Search
+  semantic_scholar: [], // apiKey optional (works without, just rate-limited)
+  semantic_scholar_browser: [],
+  crossref: [],
+  openalex: [],
+  arxiv: [],
+  arxiv_browser: [],
+  pubmed: [],
+  biorxiv: [],
+  google_scholar: [],
+  core: [], // apiKey optional
+  // PDF sources
+  scihub: ["mirror"],
+  unpaywall: ["email"],
+  wiley_tdm: ["token"],
+  // Full-text
+  elsevier_api: ["apiKey"],
+  springer_api: ["apiKey"],
+  html_scraper: [],
+  // Download
+  fetch: [],
+  browser: [],
+};
+
 /** POST /api/settings/presets body (action-based CRUD) */
 export const presetActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
@@ -507,6 +549,9 @@ export type PresetAction = z.infer<typeof presetActionSchema>;
 
 // --- Full RuntimeSettings ---
 export const runtimeSettingsSchema = z.object({
+  /** Contact email for API polite pools (CrossRef, OpenAlex) */
+  contactEmail: z.string().default(""),
+
   // LLM providers (config source, for preset resolution)
   llmProviders: z.array(llmProviderConfigSchema).default([]),
 

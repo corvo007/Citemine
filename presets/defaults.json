@@ -1,4 +1,5 @@
 {
+  "contactEmail": "",
   "retrieval": {
     "ftsWeight": 1.0,
     "annWeight": 1.0,

@@ -121,9 +121,9 @@ function ensureLoaded(): Map<string, ModelCapabilities> {
 
   if (existsSync(LOCAL_PATH)) {
     try {
-      const raw = JSON.parse(readFileSync(LOCAL_PATH, "utf-8"));
-      if (Array.isArray(raw?.data)) {
-        cache = buildIndex(raw.data as unknown[]);
+      const raw = JSON.parse(readFileSync(LOCAL_PATH, "utf-8")) as { data?: unknown[] };
+      if (Array.isArray(raw.data)) {
+        cache = buildIndex(raw.data);
         console.log(`[ModelCapabilities] Loaded ${cache.size} models from ${LOCAL_PATH}`);
         return cache;
       }

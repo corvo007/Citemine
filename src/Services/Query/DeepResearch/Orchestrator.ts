@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import pMap from "p-map";
-import { chatWithTools, type ToolSpec } from "@/Providers/LLMTools";
+import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { updateQueryStatus, updateQueryAnswer, setQueryError } from "@/Services/Query/QueryRepository";

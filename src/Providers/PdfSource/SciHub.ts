@@ -1,5 +1,12 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import type { PdfSourceAdapter } from "./types";
+
+export const adapter: PdfSourceAdapter<"scihub"> = {
+  resolve(config, doi) {
+    return getScihubPdfUrl(doi, config.mirror);
+  },
+};
 
 /**
  * Resolve a DOI to a direct PDF URL via Sci-Hub.

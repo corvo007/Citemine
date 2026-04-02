@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
+import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { getBrowserContext } from "@/Lib/Browser";
+import type { SearchAdapter } from "./types";
 
 const S2InternalResultSchema = z
   .object({
@@ -127,3 +129,9 @@ function findPdfUrl(r: S2InternalResult): string | null {
   if (r.isPdfVisible && r.primaryPaperLink != null) return r.primaryPaperLink.url;
   return null;
 }
+
+export const adapter: SearchAdapter<"semantic_scholar_browser"> = {
+  async search(config, _plan, plain, limit) {
+    return (await searchS2Browser(plain, limit, config.timeoutMs)).map(normalizeS2Paper);
+  },
+};

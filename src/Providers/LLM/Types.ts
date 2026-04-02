@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+// ── Lenient schema for LLM-produced JSON ──────────────────────
+
+export const toolArgsSchema = z.record(z.string(), z.unknown());
+
+// ── Tool Definition ───────────────────────────────────────────
+
+export const toolSpecSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  parameters: z.record(z.string(), z.unknown()),
+});
+export type ToolSpec = z.infer<typeof toolSpecSchema>;
+
+// ── Response Types ────────────────────────────────────────────
+
+export const toolCallSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  arguments: z.string(),
+  /** Gemini thinking models: opaque signature that must be replayed in history */
+  thoughtSignature: z.string().optional(),
+});
+export type ToolCall = z.infer<typeof toolCallSchema>;
+
+export const tokenUsageSchema = z.object({
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  /** Tokens served from cache (cache hit) */
+  cachedInputTokens: z.number().optional(),
+  /** Tokens written to cache this request (cache creation cost) */
+  cacheCreationTokens: z.number().optional(),
+});
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
+
+export const llmToolResponseSchema = z.object({
+  type: z.enum(["text", "tool_calls"]),
+  text: z.string(),
+  toolCalls: z.array(toolCallSchema),
+  stopReason: z.string(),
+  usage: tokenUsageSchema.optional(),
+});
+export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
+
+// ── Message Types ─────────────────────────────────────────────
+
+export const chatMessageSchema = z.discriminatedUnion("role", [
+  z.object({ role: z.literal("system"), content: z.string() }),
+  z.object({ role: z.literal("user"), content: z.string() }),
+  z.object({ role: z.literal("assistant"), content: z.string(), toolCalls: z.array(toolCallSchema).optional() }),
+  z.object({ role: z.literal("tool"), toolCallId: z.string(), name: z.string(), content: z.string() }),
+]);
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+// ── Streaming callbacks ───────────────────────────────────────
+
+/** Called for each text chunk during streaming. */
+export type OnTextChunk = (text: string) => void;
+/** Called for each reasoning/thinking chunk during streaming. */
+export type OnReasoningChunk = (text: string) => void;
+
+// ── Provider adapter interface ────────────────────────────────
+
+import type { LlmProvider } from "@/Types/Settings";
+
+/** Unified interface every LLM provider must implement. */
+export interface LlmAdapter {
+  /** Simple system + user streaming */
+  stream(
+    system: string,
+    user: string,
+    config: LlmProvider,
+    signal?: AbortSignal,
+  ): AsyncGenerator<string, void, undefined>;
+  /** Full message history streaming (Writer agent final report) */
+  streamHistory(
+    messages: ChatMessage[],
+    config: LlmProvider,
+    signal?: AbortSignal,
+  ): AsyncGenerator<string, void, undefined>;
+  /** Single tool-calling attempt (retry handled by caller) */
+  chatWithTools(
+    messages: ChatMessage[],
+    tools: ToolSpec[],
+    config: LlmProvider,
+    signal?: AbortSignal,
+    onText?: OnTextChunk,
+    onReasoning?: OnReasoningChunk,
+  ): Promise<LlmToolResponse>;
+}

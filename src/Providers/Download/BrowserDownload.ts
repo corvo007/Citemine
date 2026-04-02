@@ -1,6 +1,9 @@
 import { getBrowser, closeBrowser } from "@/Lib/Browser";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { readFile, writeFile } from "node:fs/promises";
+import type { DownloadAdapter } from "./types";
+
+export const adapter: DownloadAdapter = { download: downloadWithBrowser };
 
 export { closeBrowser };
 

@@ -22,9 +22,11 @@
  */
 
 import type { ContentRegion, TextLine } from "@/Types/Retrieval";
-import { getLayoutSession, getSlanetSession } from "@/Lib/OnnxSessionManager";
+import type { OcrAdapter } from "./types";
+import { getLayoutSession, getSlanetSession, getTatrSession } from "@/Lib/OnnxSessionManager";
 import { detectLayout, type Detection } from "./LayoutDetector";
 import { recognizeTableSlanet } from "./SlanetTableRecognizer";
+import { recognizeTableTatr } from "./TatrTableRecognizer";
 import { postProcessRegions } from "./PostProcessor";
 import { extractStructuredPage, getPageCount, type StructuredBlock, type StructuredPage } from "@/Lib/PdfTextExtractor";
 import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
@@ -65,7 +67,19 @@ function detectionToContentType(label: string): ContentRegion["type"] | null {
 export interface LocalDoclingConfig {
   confidenceThreshold?: number;
   enableTableRecognition?: boolean;
+  /** Table structure recognizer: "slanet" (7MB, fast) or "tatr" (113MB, better accuracy). */
+  tableRecognizer?: "slanet" | "tatr";
 }
+
+export const adapter: OcrAdapter<"local_docling"> = {
+  parse(config, pdfPath) {
+    return extractWithLocalDocling(pdfPath, {
+      confidenceThreshold: config.confidenceThreshold,
+      enableTableRecognition: config.enableTableRecognition,
+      tableRecognizer: config.tableRecognizer,
+    });
+  },
+};
 
 /**
  * Extract content from a born-digital PDF using local ONNX models.
@@ -206,6 +220,83 @@ function matchTextInBox(textLines: PageRenderResult["textLines"], imageBox: BBox
     .join(" ");
 }
 
+// ── Rotated Table Handling ─────────────────────────────────
+
+/**
+ * Detect if text in a table region is rotated 90° (landscape table on portrait page).
+ * Academic papers sometimes place wide tables sideways. MuPDF reports rotation=0,
+ * but text line bboxes have w << h (tall, narrow lines instead of wide, short ones).
+ */
+function isTableRotated(textLines: PageRenderResult["textLines"], imageBox: BBox): boolean {
+  const z = PDF_RENDER_ZOOM;
+  const pdfBox = { x1: imageBox.x1 / z, y1: imageBox.y1 / z, x2: imageBox.x2 / z, y2: imageBox.y2 / z };
+
+  let rotated = 0;
+  let normal = 0;
+
+  for (const line of textLines) {
+    if (line.x + line.w <= pdfBox.x1 || line.x >= pdfBox.x2) continue;
+    if (line.y + line.h <= pdfBox.y1 || line.y >= pdfBox.y2) continue;
+    if (line.w < line.h * 0.5) rotated++;
+    else normal++;
+  }
+
+  return rotated > normal && rotated >= 3;
+}
+
+/**
+ * Crop a rotated table region, rotate 90° CW, and transform text coordinates.
+ * Returns data ready to pass directly to SLANet/TATR recognizers.
+ */
+async function prepareRotatedTable(
+  pngBuffer: Buffer,
+  tableBox: BBox,
+  textLines: PageRenderResult["textLines"],
+  imgW: number,
+  imgH: number,
+): Promise<{
+  pngBuffer: Buffer;
+  tableBox: BBox;
+  textLines: Array<{ text: string; x: number; y: number; w: number; h: number }>;
+}> {
+  const z = PDF_RENDER_ZOOM;
+
+  // Crop table region + rotate 90° CW (page dimensions passed in to avoid redundant PNG decode)
+  const left = Math.max(0, Math.round(tableBox.x1));
+  const top = Math.max(0, Math.round(tableBox.y1));
+  const width = Math.max(1, Math.min(Math.round(tableBox.x2) - left, imgW - left));
+  const height = Math.max(1, Math.min(Math.round(tableBox.y2) - top, imgH - top));
+
+  const rotatedPng = await sharp(pngBuffer).extract({ left, top, width, height }).rotate(90).png().toBuffer();
+
+  // After 90° CW: crop (W×H) → rotated (H×W)
+  const newTableBox: BBox = { x1: 0, y1: 0, x2: height, y2: width };
+
+  // Transform text lines: filter to table region, rotate coords
+  const pdfCrop = { x1: tableBox.x1 / z, y1: tableBox.y1 / z, x2: tableBox.x2 / z, y2: tableBox.y2 / z };
+  const cropH = pdfCrop.y2 - pdfCrop.y1;
+
+  const newTextLines: Array<{ text: string; x: number; y: number; w: number; h: number }> = [];
+  for (const line of textLines) {
+    if (line.x + line.w <= pdfCrop.x1 || line.x >= pdfCrop.x2) continue;
+    if (line.y + line.h <= pdfCrop.y1 || line.y >= pdfCrop.y2) continue;
+
+    const relX = line.x - pdfCrop.x1;
+    const relY = line.y - pdfCrop.y1;
+
+    // 90° CW: (x, y, w, h) → (cropH - y - h, x, h, w)
+    newTextLines.push({
+      text: line.text,
+      x: cropH - relY - line.h,
+      y: relX,
+      w: line.h,
+      h: line.w,
+    });
+  }
+
+  return { pngBuffer: rotatedPng, tableBox: newTableBox, textLines: newTextLines };
+}
+
 // ── Image Extraction ────────────────────────────────────────
 
 const MIN_IMAGE_DIM = 120; // pixels in 2x-zoomed image (was 80 — filters logos/icons)
@@ -225,6 +316,8 @@ async function extractImage(
   contentHash: string,
   pageNum: number,
   imgIdx: number,
+  imgW: number,
+  imgH: number,
 ): Promise<string | null> {
   const w = Math.round(box.x2 - box.x1);
   const h = Math.round(box.y2 - box.y1);
@@ -238,11 +331,6 @@ async function extractImage(
 
   const mediaDir = join(process.cwd(), "data", "media", contentHash);
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
-
-  // Clamp to image boundaries
-  const meta = await sharp(pngBuffer).metadata();
-  const imgW = meta.width ?? 1;
-  const imgH = meta.height ?? 1;
 
   // Filter tiny images relative to page
   if (w * h < imgW * imgH * MIN_PAGE_AREA_RATIO) return null;
@@ -353,6 +441,7 @@ function getTableHeader(markdown: string): string {
 export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
+  const tableRecognizer = config?.tableRecognizer ?? "slanet";
   const PREFETCH = 3;
 
   const layoutSession = await getLayoutSession();
@@ -400,6 +489,13 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const medianBodySize = computeModeFontSize(allFontSizes);
 
   const allRegions: ContentRegion[] = [];
+
+  // Pre-acquire table recognizer session once (avoids per-table await overhead)
+  const tableSession = enableTables
+    ? tableRecognizer === "tatr"
+      ? await getTatrSession()
+      : await getSlanetSession()
+    : null;
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
     if (pageNum + PREFETCH < realPageCount) {
@@ -516,10 +612,29 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
         let tableMarkdown = "";
         try {
-          const slanet = await getSlanetSession();
-          tableMarkdown = await recognizeTableSlanet(slanet, pageData.pngBuffer, tableBox, pageData.textLines);
+          const rotated = isTableRotated(pageData.textLines, tableBox);
+          const prep = rotated
+            ? await prepareRotatedTable(
+                pageData.pngBuffer,
+                tableBox,
+                pageData.textLines,
+                pageData.width,
+                pageData.height,
+              )
+            : null;
+          const imgBuf = prep?.pngBuffer ?? pageData.pngBuffer;
+          const tBox = prep?.tableBox ?? tableBox;
+          const tLines = prep?.textLines ?? pageData.textLines;
+
+          if (tableRecognizer === "tatr") {
+            tableMarkdown = await recognizeTableTatr(tableSession!, imgBuf, tBox, tLines);
+          } else {
+            tableMarkdown = await recognizeTableSlanet(tableSession!, imgBuf, tBox, tLines);
+          }
         } catch (err) {
-          console.warn(`[LocalExtractor] SLANet failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`);
+          console.warn(
+            `[LocalExtractor] Table recognition failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`,
+          );
         }
 
         const detBbox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
@@ -558,6 +673,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           contentHash,
           pageNum,
           imgIdx++,
+          pageData.width,
+          pageData.height,
         );
         if (imgPath != null) {
           allRegions.push({

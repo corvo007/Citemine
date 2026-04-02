@@ -6,7 +6,7 @@ import {
   type LlmToolResponse,
   type OnTextChunk,
   type OnReasoningChunk,
-} from "@/Providers/LLMTools";
+} from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/ModelCapabilities";
 import type { SseWriter } from "@/Lib/SSE";

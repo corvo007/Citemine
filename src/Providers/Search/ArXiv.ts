@@ -3,6 +3,9 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain, parseYear } from "@/Lib/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { buildArxivQuery } from "@/Lib/QueryBuilder";
+import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import type { SearchAdapter } from "./types";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {
@@ -74,8 +77,8 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
 
 /** Parse Atom XML into ArxivEntry[] using fast-xml-parser */
 function parseAtomEntries(xml: string): ArxivEntry[] {
-  const doc = parser.parse(xml);
-  const feed = doc.feed ?? doc;
+  const doc = parser.parse(xml) as Record<string, unknown>;
+  const feed = (doc.feed != null && typeof doc.feed === "object" ? doc.feed : doc) as Record<string, unknown>;
   const rawEntries = asArray(feed.entry);
   const entries: ArxivEntry[] = [];
 
@@ -166,3 +169,13 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
     primaryCategory: p.primaryCategory,
   };
 }
+
+export const adapter: SearchAdapter<"arxiv"> = {
+  async search(_config, plan, plain, limit) {
+    return dualSearchHelper(
+      () => searchArxiv(buildArxivQuery(plan), limit),
+      () => searchArxiv(plain, limit),
+      normalizeArxivEntry,
+    );
+  },
+};
