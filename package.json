@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "tsx --watch src/Entry.ts",
-    "cli": "tsx scripts/cli.ts",
+    "cli": "tsx src/CLI.ts",
     "lint": "eslint src/",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src/",

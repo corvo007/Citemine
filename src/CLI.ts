@@ -3,7 +3,7 @@ process.env["ORT_LOG_LEVEL"] = "ERROR";
 /**
  * CiteMine CLI — debug & headless operation tool.
  *
- * Usage:  npx tsx scripts/cli.ts <command> [subcommand] [args...]
+ * Usage:  npx tsx src/CLI.ts <command> [subcommand] [args...]
  *
  * Commands:
  *   library   list | create | switch | delete | rename | stats
@@ -35,12 +35,7 @@ import {
   removePaperFromLibrary,
   getPaperMetadata,
 } from "@/Services/Library";
-import {
-  getZoteroStatus,
-  listZoteroCollections,
-  importFromZotero,
-  syncFromZotero,
-} from "@/Services/Zotero";
+import { getZoteroStatus, listZoteroCollections, importFromZotero, syncFromZotero } from "@/Services/Zotero";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { listQueries, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
@@ -93,9 +88,9 @@ const G = "\x1b[32m"; // green
 const Y = "\x1b[33m"; // yellow
 const R = "\x1b[31m"; // red
 const M = "\x1b[35m"; // magenta
-const B = "\x1b[1m";  // bold
-const D = "\x1b[2m";  // dim
-const X = "\x1b[0m";  // reset
+const B = "\x1b[1m"; // bold
+const D = "\x1b[2m"; // dim
+const X = "\x1b[0m"; // reset
 
 // ─── Arg helpers ───
 
@@ -118,7 +113,8 @@ function flags(startIndex: number): Map<string, string> {
     } else if (a.startsWith("--")) {
       const next = process.argv[i + 1];
       // next is a flag (not a value) if it starts with "--" or is a known short flag
-      const nextIsFlag = next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
+      const nextIsFlag =
+        next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
       if (!nextIsFlag) {
         map.set(a.slice(2), next);
         i++;
@@ -145,7 +141,8 @@ function positionals(startIndex: number): string[] {
       // Value flags (--key val, -l val, -m val): also skip the value
       if (!BOOL_FLAGS.has(a) && (a.startsWith("--") || a === "-l" || a === "-m")) {
         const next = process.argv[i + 1];
-        const nextIsFlag = next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
+        const nextIsFlag =
+          next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
         if (!nextIsFlag) i++; // skip flag value
       }
       continue;
@@ -218,7 +215,9 @@ function cmdLibraryList(): void {
   for (const lib of libs) {
     const paperCount = db.select({ n: count() }).from(works).where(eq(works.libraryId, lib.id)).get()?.n ?? 0;
     const isActive = lib.id === active ? `${G}  ★${X}` : "";
-    console.log(`  ${lib.id.padEnd(24)} ${(lib.displayName ?? "").padEnd(30)} ${String(paperCount).padStart(6)}${isActive}`);
+    console.log(
+      `  ${lib.id.padEnd(24)} ${(lib.displayName ?? "").padEnd(30)} ${String(paperCount).padStart(6)}${isActive}`,
+    );
   }
   console.log();
 }
@@ -339,7 +338,9 @@ async function cmdZoteroSync(): Promise<void> {
   const result = await syncFromZotero(collectionKey, libraryId);
 
   console.log(`\n  ${B}Sync Complete${X}`);
-  console.log(`  Imported: ${G}${result.imported}${X}  Updated: ${C}${result.updated}${X}  Skipped: ${Y}${result.skipped}${X}  Failed: ${result.failed > 0 ? R : ""}${result.failed}${X}`);
+  console.log(
+    `  Imported: ${G}${result.imported}${X}  Updated: ${C}${result.updated}${X}  Skipped: ${Y}${result.skipped}${X}  Failed: ${result.failed > 0 ? R : ""}${result.failed}${X}`,
+  );
 }
 
 // ─── papers ───
@@ -424,7 +425,9 @@ async function cmdPapersUpload(): Promise<void> {
   const failed = results.filter((r) => r.status === "failed").length;
 
   console.log(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
-  console.log(`  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`);
+  console.log(
+    `  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`,
+  );
 
   for (const r of results) {
     if (r.status === "failed") {
@@ -488,9 +491,7 @@ async function cmdSearch(): Promise<void> {
   console.log(`${C}Q:${X} ${question}\n`);
 
   // Insert query row
-  db.insert(queries)
-    .values({ id: queryId, question, searchMode: mode, libraryId, status: "queued" })
-    .run();
+  db.insert(queries).values({ id: queryId, question, searchMode: mode, libraryId, status: "queued" }).run();
 
   const t0 = Date.now();
   let answer = "";
@@ -558,9 +559,7 @@ async function cmdDr(): Promise<void> {
   console.log(`${D}Library: ${libraryId} | Query: ${queryId}${X}`);
   console.log(`${C}Q:${X} ${question}\n`);
 
-  db.insert(queries)
-    .values({ id: queryId, question, searchMode: "deep_research", libraryId, status: "queued" })
-    .run();
+  db.insert(queries).values({ id: queryId, question, searchMode: "deep_research", libraryId, status: "queued" }).run();
 
   const t0 = Date.now();
   const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -681,11 +680,14 @@ async function cmdDr(): Promise<void> {
           const inTok = typeof s.totalInputTokens === "number" ? `${(s.totalInputTokens / 1000).toFixed(1)}K` : "?";
           const outTok = typeof s.totalOutputTokens === "number" ? `${(s.totalOutputTokens / 1000).toFixed(1)}K` : "?";
           const dur = typeof s.totalDurationMs === "number" ? `${(s.totalDurationMs / 1000).toFixed(1)}s` : "?";
-          const cached = typeof s.cachedInputTokens === "number" && s.cachedInputTokens > 0
-            ? ` cache=${((s.cachedInputTokens / (s.totalInputTokens as number)) * 100).toFixed(0)}%`
-            : "";
+          const cached =
+            typeof s.cachedInputTokens === "number" && s.cachedInputTokens > 0
+              ? ` cache=${((s.cachedInputTokens / (s.totalInputTokens as number)) * 100).toFixed(0)}%`
+              : "";
           const cost = typeof s.estimatedCost === "number" ? ` ~$${(s.estimatedCost as number).toFixed(4)}` : "";
-          console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${G}done${X} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${cached}${cost}`);
+          console.log(
+            `${D}[${t}]${X} ${tag(d.agentId)} ${G}done${X} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${cached}${cost}`,
+          );
         } else {
           console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${G}done${X}`);
         }
@@ -741,9 +743,17 @@ async function cmdDr(): Promise<void> {
         break;
       }
       case "dr_evidence_audit": {
-        const d = data as { coverageRatio: number; citedPapers: number; totalPapers: number; citedEvidence: number; totalEvidence: number };
+        const d = data as {
+          coverageRatio: number;
+          citedPapers: number;
+          totalPapers: number;
+          citedEvidence: number;
+          totalEvidence: number;
+        };
         const pct = (d.coverageRatio * 100).toFixed(0);
-        console.log(`${D}[${t}]${X} ${G}Audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.citedEvidence}/${d.totalEvidence} chunks (${pct}%)${X}`);
+        console.log(
+          `${D}[${t}]${X} ${G}Audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.citedEvidence}/${d.totalEvidence} chunks (${pct}%)${X}`,
+        );
         break;
       }
       case "dr_todo_update": {
@@ -817,7 +827,9 @@ async function cmdDr(): Promise<void> {
   console.log(`${B}══════════════════════════════════════════════════════${X}\n`);
 
   // Save report
-  const row = sqlite.prepare("SELECT answer FROM queries WHERE id = ?").get(queryId) as { answer: string | null } | undefined;
+  const row = sqlite.prepare("SELECT answer FROM queries WHERE id = ?").get(queryId) as
+    | { answer: string | null }
+    | undefined;
   if (row?.answer != null) {
     const reportPath = `data/dr-cli-report-${Date.now()}.md`;
     writeFileSync(reportPath, row.answer);
@@ -841,7 +853,12 @@ function cmdQueryList(): void {
 
   for (const q of list) {
     const mode = q.searchMode.padEnd(14);
-    const status = q.status === "completed" ? `${G}${q.status}${X}` : q.status === "error" ? `${R}${q.status}${X}` : `${Y}${q.status}${X}`;
+    const status =
+      q.status === "completed"
+        ? `${G}${q.status}${X}`
+        : q.status === "error"
+          ? `${R}${q.status}${X}`
+          : `${Y}${q.status}${X}`;
     const dur = q.duration != null ? `${(q.duration / 1000).toFixed(1)}s` : "—";
     const date = q.createdAt != null ? q.createdAt.slice(0, 16) : "";
     console.log(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
@@ -870,15 +887,20 @@ function cmdQueryShow(): void {
   console.log(`\n  ${B}Query: ${result.question}${X}`);
   console.log(`  Mode: ${result.searchMode} | Status: ${result.status}`);
   if (result.timings != null) {
-    console.log(`  Timings: ${Object.entries(result.timings).map(([k, v]) => `${k}=${typeof v === "number" ? (v / 1000).toFixed(1) + "s" : v}`).join(", ")}`);
+    console.log(
+      `  Timings: ${Object.entries(result.timings)
+        .map(([k, v]) => `${k}=${typeof v === "number" ? (v / 1000).toFixed(1) + "s" : v}`)
+        .join(", ")}`,
+    );
   }
 
   if (result.contexts.length > 0) {
     console.log(`\n  ${B}Evidence (${result.contexts.length}):${X}`);
     for (const ctx of result.contexts) {
-      const authors = ctx.docAuthors != null && ctx.docAuthors.length > 0
-        ? `${ctx.docAuthors[0]}${ctx.docAuthors.length > 1 ? " et al." : ""}`
-        : "";
+      const authors =
+        ctx.docAuthors != null && ctx.docAuthors.length > 0
+          ? `${ctx.docAuthors[0]}${ctx.docAuthors.length > 1 ? " et al." : ""}`
+          : "";
       const year = ctx.docYear != null ? `(${ctx.docYear})` : "";
       const journal = ctx.docJournal != null ? `, ${ctx.docJournal}` : "";
       const doi = ctx.docDoi != null ? ` ${D}doi:${ctx.docDoi}${X}` : "";
@@ -945,16 +967,19 @@ function cmdQueryEvents(): void {
       } else {
         // Generic: full data in verbose, preview otherwise
         const str = JSON.stringify(d);
-        summary = verbose ? str : (str.length > 300 ? str.slice(0, 300) + "…" : str);
+        summary = verbose ? str : str.length > 300 ? str.slice(0, 300) + "…" : str;
       }
     } catch {
-      summary = verbose ? ev.data : (ev.data.length > 300 ? ev.data.slice(0, 300) + "…" : ev.data);
+      summary = verbose ? ev.data : ev.data.length > 300 ? ev.data.slice(0, 300) + "…" : ev.data;
     }
 
-    const typeColor = ev.eventType.includes("error") ? R
-      : ev.eventType.includes("done") ? G
-      : ev.eventType.includes("tool") ? Y
-      : C;
+    const typeColor = ev.eventType.includes("error")
+      ? R
+      : ev.eventType.includes("done")
+        ? G
+        : ev.eventType.includes("tool")
+          ? Y
+          : C;
     console.log(`  ${D}[${ev.seq}] ${ts}${X}  ${typeColor}${ev.eventType}${X}  ${summary}`);
   }
   console.log();
@@ -967,7 +992,10 @@ function cmdSettingsShow(): void {
   console.log(`\n${B}═══ Settings ═══${X}\n`);
 
   console.log(`${B}LLM:${X}`);
-  for (const [role, cfg] of Object.entries(s.llm) as [string, { model: string; provider: string; temperature: number; maxTokens: number }][]) {
+  for (const [role, cfg] of Object.entries(s.llm) as [
+    string,
+    { model: string; provider: string; temperature: number; maxTokens: number },
+  ][]) {
     console.log(`  ${role}: ${cfg.model} (${cfg.provider}, t=${cfg.temperature}, max=${cfg.maxTokens})`);
   }
 
@@ -980,21 +1008,34 @@ function cmdSettingsShow(): void {
   console.log(`\n${B}OCR:${X} mode=${s.ocr.ocrMode}`);
   for (const p of s.ocr.providers) {
     switch (p.provider) {
-      case "mineru": console.log(`  mineru: ${p.modelVersion} @ ${p.apiUrl}`); break;
-      case "paddleocr": console.log(`  paddleocr: ${p.serviceUrl}`); break;
-      case "glm_ocr": console.log(`  glm_ocr: enabled=${p.enabled}`); break;
-      case "local_docling": console.log(`  local_docling: enabled=${p.enabled}, table=${p.tableRecognizer}`); break;
-      default: console.log(`  ${(p as { provider: string }).provider}: (unknown type)`);
+      case "mineru":
+        console.log(`  mineru: ${p.modelVersion} @ ${p.apiUrl}`);
+        break;
+      case "paddleocr":
+        console.log(`  paddleocr: ${p.serviceUrl}`);
+        break;
+      case "glm_ocr":
+        console.log(`  glm_ocr: enabled=${p.enabled}`);
+        break;
+      case "local_docling":
+        console.log(`  local_docling: enabled=${p.enabled}, table=${p.tableRecognizer}`);
+        break;
+      default:
+        console.log(`  ${(p as { provider: string }).provider}: (unknown type)`);
     }
   }
 
-  console.log(`\n${B}Retrieval:${X} fts=${s.retrieval.ftsWeight} ann=${s.retrieval.annWeight} rrfK=${s.retrieval.rrfK}`);
+  console.log(
+    `\n${B}Retrieval:${X} fts=${s.retrieval.ftsWeight} ann=${s.retrieval.annWeight} rrfK=${s.retrieval.rrfK}`,
+  );
 
   console.log(`\n${B}Online Search:${X}`);
   console.log(`  maxResults=${s.onlineSearch.maxResults}, target=${s.onlineSearch.targetIngested}`);
   console.log(`  Search: ${s.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
   console.log(`  PDF: ${s.onlineSearch.pdfSourceProviders.map((p) => p.provider).join(" → ")}`);
-  console.log(`  Download: ${s.onlineSearch.downloadProviders.map((p) => `${p.provider}(${p.timeoutMs}ms)`).join(" → ")}`);
+  console.log(
+    `  Download: ${s.onlineSearch.downloadProviders.map((p) => `${p.provider}(${p.timeoutMs}ms)`).join(" → ")}`,
+  );
   console.log();
 }
 
@@ -1006,15 +1047,30 @@ type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 function getSettingsSection(s: ReturnType<typeof getSettings>, section: SettingsSection): unknown {
   switch (section) {
-    case "providers": return s.llmProviders;
-    case "embedding": return s.embedding;
-    case "reranker": return s.reranker;
-    case "search": return { searchProviders: s.onlineSearch.searchProviders, pdfSourceProviders: s.onlineSearch.pdfSourceProviders, downloadProviders: s.onlineSearch.downloadProviders, fullTextProviders: s.onlineSearch.fullTextProviders, fullText: s.onlineSearch.fullText };
-    case "retrieval": return { retrieval: s.retrieval, journalQuality: s.journalQuality };
-    case "ocr": return s.ocr;
-    case "llm": return s.llm;
-    case "onlineSearch": return s.onlineSearch;
-    default: return null;
+    case "providers":
+      return s.llmProviders;
+    case "embedding":
+      return s.embedding;
+    case "reranker":
+      return s.reranker;
+    case "search":
+      return {
+        searchProviders: s.onlineSearch.searchProviders,
+        pdfSourceProviders: s.onlineSearch.pdfSourceProviders,
+        downloadProviders: s.onlineSearch.downloadProviders,
+        fullTextProviders: s.onlineSearch.fullTextProviders,
+        fullText: s.onlineSearch.fullText,
+      };
+    case "retrieval":
+      return { retrieval: s.retrieval, journalQuality: s.journalQuality };
+    case "ocr":
+      return s.ocr;
+    case "llm":
+      return s.llm;
+    case "onlineSearch":
+      return s.onlineSearch;
+    default:
+      return null;
   }
 }
 
@@ -1055,7 +1111,9 @@ function cmdSettingsSet(): void {
   if (section == null || !(WRITABLE_SECTIONS as readonly string[]).includes(section)) {
     const readOnly = section === "llm" || section === "onlineSearch";
     const hint = readOnly ? `\nSection "${section}" is read-only (derived from other settings).` : "";
-    die(`Usage: cli settings set <section> <key> <value>  (leaf value)\n       cli settings set <section> --file <path>    (full JSON)\nWritable sections: ${WRITABLE_SECTIONS.join(", ")}${hint}`);
+    die(
+      `Usage: cli settings set <section> <key> <value>  (leaf value)\n       cli settings set <section> --file <path>    (full JSON)\nWritable sections: ${WRITABLE_SECTIONS.join(", ")}${hint}`,
+    );
   }
 
   const f = flags(4);
@@ -1073,7 +1131,9 @@ function cmdSettingsSet(): void {
     const key = arg(5);
     const val = arg(6);
     if (key == null || val == null) {
-      die(`Usage: cli settings set <section> <key> <value>\nExample: cli settings set embedding baseUrl http://localhost:8080`);
+      die(
+        `Usage: cli settings set <section> <key> <value>\nExample: cli settings set embedding baseUrl http://localhost:8080`,
+      );
     }
     // Get current section data, merge the key
     const current = getSettingsSection(s, section) as Record<string, unknown>;
@@ -1085,13 +1145,26 @@ function cmdSettingsSet(): void {
   // Save to the appropriate backend function (Zod validates inside save*)
   try {
     switch (section) {
-      case "providers": saveLlmProviders(newData as Parameters<typeof saveLlmProviders>[0]); break;
-      case "embedding": saveEmbedding(newData as Parameters<typeof saveEmbedding>[0]); break;
-      case "reranker": saveReranker(newData as Parameters<typeof saveReranker>[0]); break;
-      case "search": saveSearch(newData as Parameters<typeof saveSearch>[0]); break;
-      case "retrieval": saveRetrieval(newData as Parameters<typeof saveRetrieval>[0]); break;
-      case "ocr": saveOcr(newData as Parameters<typeof saveOcr>[0]); break;
-      default: die(`Unknown section: ${section}`);
+      case "providers":
+        saveLlmProviders(newData as Parameters<typeof saveLlmProviders>[0]);
+        break;
+      case "embedding":
+        saveEmbedding(newData as Parameters<typeof saveEmbedding>[0]);
+        break;
+      case "reranker":
+        saveReranker(newData as Parameters<typeof saveReranker>[0]);
+        break;
+      case "search":
+        saveSearch(newData as Parameters<typeof saveSearch>[0]);
+        break;
+      case "retrieval":
+        saveRetrieval(newData as Parameters<typeof saveRetrieval>[0]);
+        break;
+      case "ocr":
+        saveOcr(newData as Parameters<typeof saveOcr>[0]);
+        break;
+      default:
+        die(`Unknown section: ${section}`);
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1140,7 +1213,9 @@ function cmdSettingsPreset(): void {
       if (name == null) die("Usage: cli settings preset save <name>");
       // Save current settings as a preset
       const s = getSettings();
-      savePreset(name, { llm: s.llm, retrieval: s.retrieval, onlineSearch: s.onlineSearch } as Parameters<typeof savePreset>[1]);
+      savePreset(name, { llm: s.llm, retrieval: s.retrieval, onlineSearch: s.onlineSearch } as Parameters<
+        typeof savePreset
+      >[1]);
       console.log(`${G}Saved preset: ${name}${X}`);
       break;
     }
@@ -1196,7 +1271,7 @@ function printHelp(): void {
   console.log(`
 ${B}CiteMine CLI${X} — debug & headless operation tool
 
-${B}Usage:${X}  npx tsx scripts/cli.ts <command> [subcommand] [args...]
+${B}Usage:${X}  npx tsx src/CLI.ts <command> [subcommand] [args...]
 
 ${B}Global flags:${X}
   --verbose, -v                         Show detailed output (DR thinking, request logs)
@@ -1285,34 +1360,67 @@ async function main(): Promise<void> {
     switch (command) {
       case "library":
         switch (sub) {
-          case "list": cmdLibraryList(); break;
-          case "create": cmdLibraryCreate(); break;
-          case "switch": cmdLibrarySwitch(); break;
-          case "delete": await cmdLibraryDelete(); break;
-          case "rename": cmdLibraryRename(); break;
-          case "stats": cmdLibraryStats(); break;
-          default: die(`Unknown library command: ${sub}\nTry: list, create, switch, delete, rename, stats`);
+          case "list":
+            cmdLibraryList();
+            break;
+          case "create":
+            cmdLibraryCreate();
+            break;
+          case "switch":
+            cmdLibrarySwitch();
+            break;
+          case "delete":
+            await cmdLibraryDelete();
+            break;
+          case "rename":
+            cmdLibraryRename();
+            break;
+          case "stats":
+            cmdLibraryStats();
+            break;
+          default:
+            die(`Unknown library command: ${sub}\nTry: list, create, switch, delete, rename, stats`);
         }
         break;
 
       case "zotero":
         switch (sub) {
-          case "status": await cmdZoteroStatus(); break;
-          case "collections": await cmdZoteroCollections(); break;
-          case "import": await cmdZoteroImport(); break;
-          case "sync": await cmdZoteroSync(); break;
-          default: die(`Unknown zotero command: ${sub}\nTry: status, collections, import, sync`);
+          case "status":
+            await cmdZoteroStatus();
+            break;
+          case "collections":
+            await cmdZoteroCollections();
+            break;
+          case "import":
+            await cmdZoteroImport();
+            break;
+          case "sync":
+            await cmdZoteroSync();
+            break;
+          default:
+            die(`Unknown zotero command: ${sub}\nTry: status, collections, import, sync`);
         }
         break;
 
       case "papers":
         switch (sub) {
-          case "list": cmdPapersList(); break;
-          case "show": cmdPapersShow(); break;
-          case "upload": await cmdPapersUpload(); break;
-          case "remove": cmdPapersRemove(); break;
-          case "stats": cmdPapersStats(); break;
-          default: die(`Unknown papers command: ${sub}\nTry: list, show, upload, remove, stats`);
+          case "list":
+            cmdPapersList();
+            break;
+          case "show":
+            cmdPapersShow();
+            break;
+          case "upload":
+            await cmdPapersUpload();
+            break;
+          case "remove":
+            cmdPapersRemove();
+            break;
+          case "stats":
+            cmdPapersStats();
+            break;
+          default:
+            die(`Unknown papers command: ${sub}\nTry: list, show, upload, remove, stats`);
         }
         break;
 
@@ -1326,22 +1434,42 @@ async function main(): Promise<void> {
 
       case "query":
         switch (sub) {
-          case "list": cmdQueryList(); break;
-          case "show": cmdQueryShow(); break;
-          case "events": cmdQueryEvents(); break;
-          default: die(`Unknown query command: ${sub}\nTry: list, show, events`);
+          case "list":
+            cmdQueryList();
+            break;
+          case "show":
+            cmdQueryShow();
+            break;
+          case "events":
+            cmdQueryEvents();
+            break;
+          default:
+            die(`Unknown query command: ${sub}\nTry: list, show, events`);
         }
         break;
 
       case "settings":
         switch (sub) {
-          case "show": cmdSettingsShow(); break;
-          case "get": cmdSettingsGet(); break;
-          case "set": cmdSettingsSet(); break;
-          case "preset": cmdSettingsPreset(); break;
-          case "env": cmdSettingsEnv(); break;
-          case "reset": cmdSettingsReset(); break;
-          default: die(`Unknown settings command: ${sub}\nTry: show, get, set, preset, env, reset`);
+          case "show":
+            cmdSettingsShow();
+            break;
+          case "get":
+            cmdSettingsGet();
+            break;
+          case "set":
+            cmdSettingsSet();
+            break;
+          case "preset":
+            cmdSettingsPreset();
+            break;
+          case "env":
+            cmdSettingsEnv();
+            break;
+          case "reset":
+            cmdSettingsReset();
+            break;
+          default:
+            die(`Unknown settings command: ${sub}\nTry: show, get, set, preset, env, reset`);
         }
         break;
 
