@@ -28,6 +28,9 @@ export class CandidateCache {
         s2Id: p.s2Id,
         impactFactor: p.quality?.impactFactor ?? null,
         quartile: p.quality?.sciQuartile ?? null,
+        isRetracted: p.isRetracted,
+        paperType: p.paperType ?? null,
+        isOpenAccess: p.isOpenAccess ?? false,
       };
     });
   }

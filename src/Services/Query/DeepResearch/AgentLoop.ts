@@ -7,6 +7,7 @@ import {
   type OnTextChunk,
   type OnReasoningChunk,
 } from "@/Providers/LLM";
+import { z } from "zod";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/ModelCapabilities";
 import type { SseWriter } from "@/Lib/SSE";
@@ -81,8 +82,8 @@ export interface AgentLoopResult {
  * Generic tool-calling agent loop shared by all 4 DR roles.
  *
  * Runs chatWithTools in a loop until:
- * - A terminal tool is called (legacy: report_status, report_evaluation)
- * - TodoState.isComplete() returns true (todo-based termination)
+ * - A terminal tool is called (via terminalTools list)
+ * - TodoState.isComplete() returns true (todo-based termination, followed by a summary step)
  * - The LLM stops calling tools (text-only response)
  * - maxSteps is reached
  *
@@ -333,7 +334,7 @@ export async function runAgentLoop(opts: {
         // Tool error → feed back to LLM as error message, let agent decide next action
         const message = err instanceof Error ? err.message : String(err);
         console.warn(`[AgentLoop] ${ctx.agentId} tool ${call.name} failed: ${message}`);
-        result = `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
+        result = formatToolError(call, err);
       }
       const toolMs = Date.now() - toolStart;
       console.log(
@@ -408,13 +409,13 @@ export async function runAgentLoop(opts: {
       }
     }
 
-    // Todo-complete auto-termination: all items done/skipped → exit
+    // Todo-complete auto-termination: all items done/skipped → summary step → exit
     if (ctx.todoState != null && ctx.todoState.isComplete()) {
       if (ctx.todoState.skipRatio() > 0.5) {
         console.warn(`[AgentLoop] ${ctx.agentId} skipped ${(ctx.todoState.skipRatio() * 100).toFixed(0)}% of tasks`);
       }
-      ctx.emitDrEvent?.flush();
-      stats.totalDurationMs = Date.now() - loopStart;
+
+      // Record timing for the step that completed the last todo item
       stats.stepTimings.push({
         step: step + 1,
         tool: toolNames.join("+"),
@@ -422,8 +423,63 @@ export async function runAgentLoop(opts: {
         inputTokens,
         outputTokens,
       });
+
+      // Final summary step: one more LLM turn without tools for free-text handoff to next agent
+      let summaryResp = resp;
+      try {
+        const summaryStart = Date.now();
+        messages.push({
+          role: "user",
+          content:
+            "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
+            "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
+            "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.",
+        });
+        await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
+        const emitSummary = ctx.emitDrEvent ?? ctx.write;
+        const onSummaryChunk: OnTextChunk = (text) => emitSummary("dr_agent_thinking", { agentId: ctx.agentId, text });
+        const onSummaryReasoning: OnReasoningChunk = (text) =>
+          emitSummary("dr_agent_reasoning", { agentId: ctx.agentId, text });
+        summaryResp = await chatWithTools(messages, [], config, ctx.signal, onSummaryChunk, onSummaryReasoning);
+
+        // Track summary step usage
+        const sIn = summaryResp.usage?.inputTokens ?? 0;
+        const sOut = summaryResp.usage?.outputTokens ?? 0;
+        stats.steps++;
+        stats.totalInputTokens += sIn;
+        stats.totalOutputTokens += sOut;
+        stats.cachedInputTokens += summaryResp.usage?.cachedInputTokens ?? 0;
+        stats.cacheCreationTokens += summaryResp.usage?.cacheCreationTokens ?? 0;
+        if (contextWindow != null && sIn > 0) {
+          const utilization = sIn / contextWindow;
+          if (stats.peakUtilization == null || utilization > stats.peakUtilization) {
+            stats.peakUtilization = utilization;
+          }
+        }
+        messages.push({ role: "assistant", content: summaryResp.text });
+        stats.stepTimings.push({
+          step: stats.steps,
+          tool: "(summary)",
+          durationMs: Date.now() - summaryStart,
+          inputTokens: sIn,
+          outputTokens: sOut,
+        });
+        console.log(
+          `[AgentLoop] ${ctx.agentId} summary step: ${sIn.toLocaleString()} in + ${sOut.toLocaleString()} out`,
+        );
+      } catch (err) {
+        // Summary is non-critical — propagate abort, swallow others
+        if (ctx.signal?.aborted) throw err;
+        console.warn(
+          `[AgentLoop] ${ctx.agentId} summary step failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+
+      ctx.emitDrEvent?.flush();
+      stats.totalDurationMs = Date.now() - loopStart;
+      finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats);
-      return { messages, lastResponse: resp, reason: "todo_complete", stats, todoState: ctx.todoState };
+      return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
     }
 
     // Flush buffered thinking/delta events to DB at step end
@@ -443,6 +499,25 @@ export async function runAgentLoop(opts: {
   finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats);
   return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
+}
+
+// ── Error formatting ─────────────────────────────────────
+
+/** Format tool errors for LLM consumption — ZodError gets special treatment with actionable hints. */
+function formatToolError(call: ToolCall, err: unknown): string {
+  if (err instanceof z.ZodError) {
+    const issues = err.issues
+      .map((issue) => {
+        const path = issue.path.length > 0 ? issue.path.join(".") : "(root)";
+        return `- ${path}: ${issue.message}`;
+      })
+      .join("\n");
+    // Show what the agent actually sent (truncated) so it can spot typos
+    const input = call.arguments.length > 300 ? call.arguments.slice(0, 300) + "..." : call.arguments;
+    return `ERROR: Invalid parameters for ${call.name}.\nYour input: ${input}\nValidation errors:\n${issues}\nFix the parameters and retry.`;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
 }
 
 // ── Todo helpers ──────────────────────────────────────────

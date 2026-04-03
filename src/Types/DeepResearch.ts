@@ -27,6 +27,9 @@ export const searchCandidateSchema = z.object({
   s2Id: z.string().optional(),
   impactFactor: z.number().nullable(),
   quartile: z.string().nullable(),
+  isRetracted: z.boolean(),
+  paperType: z.string().nullable(),
+  isOpenAccess: z.boolean(),
 });
 export type SearchCandidate = z.infer<typeof searchCandidateSchema>;
 
@@ -48,7 +51,7 @@ export type IngestPapersParams = z.infer<typeof ingestPapersParamsSchema>;
 
 export const getReferencesParamsSchema = z.object({
   paperId: z.string().min(1),
-  direction: z.enum(["references", "citations"]),
+  direction: z.enum(["references", "citations"]).default("references"),
   limit: z.number().int().positive().default(20),
 });
 export type GetReferencesParams = z.infer<typeof getReferencesParamsSchema>;
@@ -66,12 +69,21 @@ export const searchLibraryParamsSchema = z.object({
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 
-export const readPaperParamsSchema = z.object({
-  paperIds: z.array(z.string()).min(1),
-  topK: z.number().int().positive().default(50),
-  startPage: z.number().optional(),
-  endPage: z.number().optional(),
-});
+export const readPaperParamsSchema = z
+  .object({
+    paperIds: z.union([z.array(z.string()).min(1), z.string().transform((s) => [s])]).optional(),
+    paperId: z.string().optional(),
+    topK: z.number().int().positive().default(50),
+    startPage: z.number().optional(),
+    endPage: z.number().optional(),
+  })
+  .transform((v) => ({
+    // Accept both paperId (string) and paperIds (array) — LLM may use either
+    paperIds: v.paperIds ?? (v.paperId != null ? [v.paperId] : []),
+    topK: v.topK,
+    startPage: v.startPage,
+    endPage: v.endPage,
+  }));
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 
 export const getPaperDetailsParamsSchema = z.object({
@@ -92,14 +104,18 @@ export const removePaperParamsSchema = z.object({
 // ── ask_user Tool ───────────────────────────────────────────
 
 export const askUserParamsSchema = z.object({
-  header: z.string().max(50),
+  header: z.string().max(50).default("Question"),
   question: z.string().min(1),
   options: z
     .array(
-      z.object({
-        label: z.string(),
-        description: z.string(),
-      }),
+      z.union([
+        z.object({
+          label: z.string(),
+          description: z.string().optional(),
+        }),
+        // LLM may pass plain strings instead of objects
+        z.string().transform((s) => ({ label: s, description: undefined })),
+      ]),
     )
     .min(2)
     .max(4),

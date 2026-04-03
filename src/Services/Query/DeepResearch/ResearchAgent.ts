@@ -30,10 +30,14 @@ export async function runResearchAgent(
     executeTool,
   });
 
-  // Primary: extract status from todo completedOutputs
+  // Primary: extract status from todo completedOutputs + free-text summary
   if (result.todoState != null) {
     const status = extractResearchStatus(task, result.todoState);
     if (status != null) {
+      // Use agent's free-text summary if available (richer than concatenated findings)
+      if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
+        status.summary = result.lastResponse.text;
+      }
       emit("dr_agent_done", {
         agentId: ctx.agentId,
         papersIngested: status.papersIngested,

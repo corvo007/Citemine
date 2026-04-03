@@ -793,12 +793,11 @@ function formatWriterTask(question: string, evaluation: EvaluationResult, prefil
       `NOTE: ${prefillCount} evidence chunks from Evaluator-verified papers are already pre-loaded. Focus on SUPPLEMENTARY searches for gaps — do not re-search what's already available.`,
     );
   }
-  parts.push(`1. Use get_corpus_overview to understand what papers are available`);
-  parts.push(`2. Use search_library with targeted queries to gather evidence for each planned section`);
-  parts.push(`3. Use get_paper_details for citation metadata (authors, journal, DOI, year)`);
-  parts.push(
-    `4. When you have enough evidence (≥3 chunks per planned section, or half your step budget used), stop calling tools`,
-  );
+  parts.push(`1. manage_todo(plan) with one item per report section`);
+  parts.push(`2. get_corpus_overview to understand what papers are available`);
+  parts.push(`3. search_library with targeted queries per section — use batch_execute`);
+  parts.push(`4. get_paper_details for citation metadata (authors, journal, DOI, year)`);
+  parts.push(`5. manage_todo(check) each section when you have ≥3 evidence chunks for it`);
 
   return parts.join("\n");
 }

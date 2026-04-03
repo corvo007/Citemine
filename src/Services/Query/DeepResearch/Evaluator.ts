@@ -31,10 +31,14 @@ export async function runEvaluator(
     executeTool,
   });
 
-  // Primary: extract evaluation from todo completedOutputs
+  // Primary: extract evaluation from todo completedOutputs + free-text assessment
   if (result.todoState != null) {
     const evaluation = extractEvaluation(result.todoState);
     if (evaluation != null) {
+      // Use agent's free-text assessment if available (richer than code-generated summary)
+      if (result.lastResponse?.text != null && result.lastResponse.text.length > 0) {
+        evaluation.overallAssessment = result.lastResponse.text;
+      }
       emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
       emit("dr_evaluation", {
         sufficient: evaluation.sufficient,
@@ -152,10 +156,10 @@ function formatEvaluatorTask(question: string, statuses: ResearchStatus[]): stri
   const parts = [`# Research Question\n${question}\n`, `# Research Agent Reports\n`];
   for (const s of statuses) {
     parts.push(`## ${s.subQuestion}`);
-    parts.push(`Papers ingested: ${s.papersIngested}, Confidence: ${s.confidence}`);
-    parts.push(`Summary: ${s.summary}`);
+    parts.push(`Papers: ${s.papersIngested}, Confidence: ${s.confidence}`);
+    if (s.keyPaperIds.length > 0) parts.push(`Key papers: ${s.keyPaperIds.join(", ")}`);
     if (s.openQuestions.length > 0) parts.push(`Open questions: ${s.openQuestions.join("; ")}`);
-    parts.push("");
+    parts.push(`\n### Agent Summary\n${s.summary}\n`);
   }
   parts.push(`# Your Task`);
   parts.push(`Create a todo plan with one item per sub-question. For each item:`);

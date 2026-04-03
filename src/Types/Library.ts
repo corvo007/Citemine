@@ -57,6 +57,12 @@ export const paperMetadataSchema = z.object({
   citationCount: z.number().nullable(),
   abstract: z.string().nullable(),
   fullTextAvailable: z.boolean(),
+  isRetracted: z.boolean(),
+  paperType: z.string().nullable(),
+  // Citation formatting fields (Writer needs these for reference lists)
+  volume: z.string().nullable(),
+  issue: z.string().nullable(),
+  pages: z.string().nullable(),
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 

@@ -30,9 +30,12 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
         ? `${label} ${authorStr} (${r.year}). "${r.paperTitle}". ${journal}${ifStr}`
         : `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
     const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
-    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page} | score=${r.score.toFixed(2)}`;
-    const contentPreview = r.content;
-    return `${header}\n${contentPreview}\n${source}`;
+    // Chunk quality flags: type (table/figure/abstract), DOI, full-text status
+    const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
+    const doiStr = r.doi != null ? ` | DOI:${r.doi}` : "";
+    const ftTag = r.fullTextAvailable ? "" : " | abstract-only";
+    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
+    return `${header}\n${r.content}\n${source}`;
   });
 
   return (

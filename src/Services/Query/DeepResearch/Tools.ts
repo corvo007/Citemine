@@ -249,17 +249,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      const lines = candidates.map(
-        (c) =>
-          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract}` : ""),
-      );
-      return {
-        result:
-          lines.join("\n") +
-          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
-        isTerminal: false,
-      };
+      return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
@@ -276,17 +266,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      const refLines = candidates.map(
-        (c) =>
-          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract}` : ""),
-      );
-      return {
-        result:
-          refLines.join("\n") +
-          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
-        isTerminal: false,
-      };
+      return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "find_similar": {
       const params = findSimilarParamsSchema.parse(args);
@@ -297,17 +277,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      const simLines = candidates.map(
-        (c) =>
-          `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}` +
-          (c.abstract ? `\n  ${c.abstract}` : ""),
-      );
-      return {
-        result:
-          simLines.join("\n") +
-          `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`,
-        isTerminal: false,
-      };
+      return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "search_library": {
       const params = searchLibraryParamsSchema.parse(args);
@@ -330,7 +300,12 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       }
       const paper = chunks[0]!;
       const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal} | DOI:${paper.doi ?? "n/a"}\n---`;
-      const body = chunks.map((c) => `[${c.objectId}] p.${c.pageNumber ?? "?"}\n${c.content}`).join("\n\n");
+      const body = chunks
+        .map((c) => {
+          const typeTag = c.chunkType !== "text" ? ` [${c.chunkType}]` : "";
+          return `[${c.objectId}] p.${c.pageNumber ?? "?"}${typeTag}\n${c.content}`;
+        })
+        .join("\n\n");
       return { result: `${header}\n${body}`, isTerminal: false };
     }
     case "get_paper_details": {
@@ -399,13 +374,28 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         isTerminal: false,
       };
     }
-    case "report_status":
-      return { result: "Status reported.", isTerminal: true };
-    case "report_evaluation":
-      return { result: "Evaluation reported.", isTerminal: true };
     default:
       throw new InternalError(`Unknown tool: ${call.name}`);
   }
+}
+
+// ── Candidate Formatting ────────────────────────────────────
+
+/** Format SearchCandidate[] for agent consumption — includes quality signals for decision-making. */
+function formatCandidateList(candidates: SearchCandidate[]): string {
+  const lines = candidates.map((c) => {
+    const flags: string[] = [];
+    if (c.isRetracted) flags.push("⚠RETRACTED");
+    if (c.paperType != null && c.paperType !== "article") flags.push(c.paperType);
+    if (c.isOpenAccess) flags.push("OA");
+    const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
+    const line = `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}${flagStr}`;
+    return c.abstract ? `${line}\n  ${c.abstract}` : line;
+  });
+  return (
+    lines.join("\n") +
+    `\n\n${candidates.length} candidates. Use ingest_papers with candidateIds to add papers to library.`
+  );
 }
 
 // ── Tool Implementations ────────────────────────────────────
@@ -458,7 +448,13 @@ async function executeIngestPapers(
 ): Promise<string> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
   const papers = ctx.candidateCache.getCandidates(params.candidateIds);
-  if (papers.length === 0) return "No valid candidates found for the given IDs.";
+  if (papers.length === 0) {
+    return (
+      `No valid candidates found for IDs: ${params.candidateIds.slice(0, 3).join(", ")}${params.candidateIds.length > 3 ? "..." : ""}. ` +
+      `Candidate IDs come from search_online/get_references/find_similar results (e.g. "cand-abc123"), NOT from paperId or objectId. ` +
+      `They expire after the search that produced them — re-run search_online if needed.`
+    );
+  }
   const result = await ingestPapers(
     papers,
     ctx.libraryId,
@@ -467,8 +463,17 @@ async function executeIngestPapers(
     ctx.signal,
   );
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
-  const summary = ingestedPapers.map((p) => `${p.paperId}: "${p.title}" (${p.journal ?? "?"})`).join("\n");
-  return `Ingested ${result.ingested.length}/${papers.length} papers:\n${summary}\n\nUse search_library to find evidence within these papers.`;
+  const summary = ingestedPapers
+    .map((p) => {
+      const ftTag = p.fullTextAvailable ? "full-text" : "abstract-only";
+      return `${p.paperId}: "${p.title}" (${p.journal ?? "?"}, ${p.year ?? "?"}) [${ftTag}]`;
+    })
+    .join("\n");
+  const ftCount = ingestedPapers.filter((p) => p.fullTextAvailable).length;
+  return (
+    `Ingested ${result.ingested.length}/${papers.length} papers (${ftCount} full-text, ${ingestedPapers.length - ftCount} abstract-only):\n` +
+    `${summary}\n\nUse search_library to find evidence within these papers.`
+  );
 }
 
 async function executeGetReferences(
@@ -502,7 +507,12 @@ async function executeGetReferences(
 
   // Cache miss — call S2 API
   const s2Id = getWorkS2Id(params.paperId);
-  if (s2Id == null) return [];
+  if (s2Id == null) {
+    throw new BadRequestError(
+      `Paper "${params.paperId}" has no Semantic Scholar ID or DOI — cannot look up references. ` +
+        `Try search_online to find related papers instead.`,
+    );
+  }
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
@@ -541,7 +551,12 @@ async function executeFindSimilar(
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
   const s2Id = getWorkS2Id(params.paperId);
-  if (s2Id == null) return [];
+  if (s2Id == null) {
+    throw new BadRequestError(
+      `Paper "${params.paperId}" has no Semantic Scholar ID or DOI — cannot find similar papers. ` +
+        `Try search_online with the paper's topic instead.`,
+    );
+  }
 
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
@@ -689,7 +704,7 @@ async function executeBatchExecute(
   params: z.infer<typeof batchExecuteParamsSchema>,
   ctx: ToolContext,
 ): Promise<BatchResultItem[]> {
-  const FORBIDDEN = new Set(["batch_execute", "report_status", "report_evaluation", "manage_todo"]);
+  const FORBIDDEN = new Set(["batch_execute", "manage_todo"]);
   for (const call of params.calls) {
     if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
     // Enforce role-based tool access: batch_execute cannot bypass role restrictions

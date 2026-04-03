@@ -1211,11 +1211,31 @@ function cmdSettingsPreset(): void {
     case "save": {
       const name = arg(5);
       if (name == null) die("Usage: cli settings preset save <name>");
-      // Save current settings as a preset
+      // Save current settings as a preset — extract modelId strings from resolved LlmProvider objects
       const s = getSettings();
-      savePreset(name, { llm: s.llm, retrieval: s.retrieval, onlineSearch: s.onlineSearch } as Parameters<
-        typeof savePreset
-      >[1]);
+      savePreset(name, {
+        llm: {
+          planner: s.llm.planner.model,
+          answer: s.llm.answer.model,
+          summarizer: s.llm.summarizer.model,
+          deepResearch: {
+            coordinator: s.llm.deepResearch.coordinator.model,
+            researcher: s.llm.deepResearch.researcher.model,
+            evaluator: s.llm.deepResearch.evaluator.model,
+            writer: s.llm.deepResearch.writer.model,
+          },
+        },
+        retrieval: { maxCandidates: s.retrieval.maxCandidates },
+        onlineSearch: {
+          maxResults: s.onlineSearch.maxResults,
+          overFetchMultiplier: s.onlineSearch.overFetchMultiplier,
+          targetIngested: s.onlineSearch.targetIngested,
+          initialConcurrency: s.onlineSearch.initialConcurrency,
+          maxConcurrency: s.onlineSearch.maxConcurrency,
+          stallThresholdMs: s.onlineSearch.stallThresholdMs,
+          topCandidates: s.onlineSearch.topCandidates,
+        },
+      });
       console.log(`${G}Saved preset: ${name}${X}`);
       break;
     }

@@ -51,6 +51,11 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
     citationCount: work.citationCount ?? null,
     abstract: work.abstract ?? null,
     fullTextAvailable: work.embeddingStatus === "ready",
+    isRetracted: work.isRetracted === 1,
+    paperType: work.paperType ?? null,
+    volume: work.volume ?? null,
+    issue: work.issue ?? null,
+    pages: work.pages ?? null,
   };
 }
 
@@ -65,7 +70,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
     const missing = paperIds.filter((id) => !result.has(id));
     if (missing.length === 0) break;
 
-    const BATCH = Math.floor(900 / 12); // 12 columns in projection, stay under SQLITE_MAX_VARIABLE_NUMBER
+    const BATCH = Math.floor(900 / 17); // 17 columns in projection, stay under SQLITE_MAX_VARIABLE_NUMBER
     for (let i = 0; i < missing.length; i += BATCH) {
       const batch = missing.slice(i, i + BATCH);
       const rows = db
@@ -81,6 +86,11 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
           abstract: works.abstract,
           authors: works.authors,
           embeddingStatus: works.embeddingStatus,
+          isRetracted: works.isRetracted,
+          paperType: works.paperType,
+          volume: works.volume,
+          issue: works.issue,
+          pages: works.pages,
         })
         .from(works)
         .where(and(inArray(works.id, batch), eq(works.libraryId, libId)))
@@ -129,6 +139,11 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
           citationCount: w.citationCount ?? null,
           abstract: w.abstract ?? null,
           fullTextAvailable: w.embeddingStatus === "ready",
+          isRetracted: w.isRetracted === 1,
+          paperType: w.paperType ?? null,
+          volume: w.volume ?? null,
+          issue: w.issue ?? null,
+          pages: w.pages ?? null,
         });
       }
     }
@@ -282,6 +297,11 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
       abstract: works.abstract,
       authors: works.authors,
       embeddingStatus: works.embeddingStatus,
+      isRetracted: works.isRetracted,
+      paperType: works.paperType,
+      volume: works.volume,
+      issue: works.issue,
+      pages: works.pages,
     })
     .from(works)
     .where(eq(works.libraryId, libraryId))
@@ -307,6 +327,11 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
         citationCount: w.citationCount ?? null,
         abstract: w.abstract ?? null,
         fullTextAvailable: w.embeddingStatus === "ready",
+        isRetracted: w.isRetracted === 1,
+        paperType: w.paperType ?? null,
+        volume: w.volume ?? null,
+        issue: w.issue ?? null,
+        pages: w.pages ?? null,
       };
     });
 }
