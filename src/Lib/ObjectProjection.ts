@@ -36,8 +36,16 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     }
   }
 
-  // Caption (if present and not already the main content — avoid duplicate embedding)
-  if (region.caption !== null && region.caption.length > 0 && region.caption !== region.content) {
+  // Caption as separate view — only for non-text regions (table/chart/image/diagram).
+  // For text regions, the caption (section heading) is already prepended to lexical_text
+  // via buildContextPrefix, so a separate caption_text view would be redundant and pollute
+  // retrieval results with short heading-only chunks.
+  if (
+    region.type !== "text" &&
+    region.caption !== null &&
+    region.caption.length > 0 &&
+    region.caption !== region.content
+  ) {
     views.push({ viewType: "caption_text", content: region.caption, metadata: null });
   }
 
