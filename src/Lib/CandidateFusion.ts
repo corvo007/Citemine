@@ -1,7 +1,7 @@
 import { effectiveScore } from "@/Lib/Evidence";
 import type { CandidateEvidence } from "@/Types/Query";
 
-const MAX_PER_WORK = 3;
+const MAX_PER_WORK = 2;
 
 /** Pre-reranker dedup: pick the highest-scoring view per objectId */
 export function bestViewPerObject(candidates: CandidateEvidence[]): CandidateEvidence[] {

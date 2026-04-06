@@ -20,7 +20,7 @@ import {
 } from "@/Services/Query/LocalRetrieval";
 import { rrfFuse } from "@/Lib/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates, bestViewPerObject } from "@/Lib/CandidateFusion";
+import { fuseCandidates } from "@/Lib/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
@@ -195,18 +195,16 @@ export async function executeQuery(
         return;
       }
 
-      // ③ Rerank
+      // ③ Dedup + diversity cap BEFORE reranking — reduces reranker input and
+      // prevents one paper from dominating top-K slots
       ctx.checkAbort();
-      const dedupedCandidates = bestViewPerObject(localCandidates);
-      ctx.progress.stage("reranking", "start", `Reranking ${dedupedCandidates.length} candidates`);
+      const diverseCandidates = fuseCandidates(localCandidates);
+      ctx.progress.stage("reranking", "start", `Reranking ${diverseCandidates.length} candidates`);
       progress.step = "reranking";
       ctx.startTimer("reranking");
-      const reranked = await rerank(question, dedupedCandidates, signal);
+      const topK = await rerank(question, diverseCandidates, signal);
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
-
-      // ④ Fuse
-      const topK = fuseCandidates(reranked);
 
       // ⑤ Build evidence + SSE push
       ctx.progress.stage("evidence", "start", "Building evidence");

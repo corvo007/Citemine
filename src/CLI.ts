@@ -518,10 +518,11 @@ async function cmdSearch(): Promise<void> {
         const cid = d.contextId ? `${D}[${d.contextId}]${X}` : "";
         const year = d.docYear ? ` (${d.docYear})` : "";
         out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${score} ${cid}`);
-        // Show first 120 chars of the evidence snippet so user can see what was matched
+        // Show first 120 chars of evidence content (strip contextual prefix "Title > Heading: ")
         if (d.summary) {
-          const snippet = d.summary.replaceAll("\n", " ").slice(0, 120);
-          out(`    ${D}${snippet}${snippet.length < d.summary.length ? "..." : ""}${X}`);
+          const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
+          const snippet = body.replaceAll("\n", " ").trimStart().slice(0, 120);
+          out(`    ${D}${snippet}${snippet.length < body.length ? "..." : ""}${X}`);
         }
         break;
       }
