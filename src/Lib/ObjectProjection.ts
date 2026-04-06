@@ -1,5 +1,5 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
-import { isLikelyHeading } from "@/Lib/ChunkFilter";
+import { isLikelyHeading, isNonEvidenceSection } from "@/Lib/ChunkFilter";
 
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
 export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
@@ -31,7 +31,10 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     // Skip heading-only chunks for text regions — these pollute retrieval with
     // section titles like "3.4. Methods" or "Polymeric nanoparticles". The heading
     // is already included as a contextual prefix on the next substantive chunk.
-    if (ftsContent.length > 0 && !(region.type === "text" && isLikelyHeading(ftsContent))) {
+    if (
+      ftsContent.length > 0 &&
+      !(region.type === "text" && (isLikelyHeading(ftsContent) || isNonEvidenceSection(ftsContent)))
+    ) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
       // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).
       const captionForPrefix = region.caption !== null && region.caption !== ftsContent ? region.caption : null;

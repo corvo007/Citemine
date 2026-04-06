@@ -1,7 +1,7 @@
 /**
- * Shared heuristics for detecting section headings vs substantive content.
+ * Shared heuristics for detecting non-evidence chunks (headings, reference lists).
  * Used by both:
- *   - Retrieval (post-search filter to remove heading chunks from results)
+ *   - Retrieval (post-search filter to remove junk from results)
  *   - Ingestion (ObjectProjection to avoid creating standalone heading views)
  */
 
@@ -51,4 +51,15 @@ export function isLikelyHeading(text: string): boolean {
   if (!hasSentencePunct && trimmed.length < 150) return true;
 
   return false;
+}
+
+/** Non-evidence section patterns: reference lists, keywords, bibliography */
+const NON_EVIDENCE_RE = /^(?:References|参考文献|Bibliography|Keywords|关键词)\s*[：:]/i;
+
+/**
+ * Heuristic: is this chunk a reference list, keyword list, or bibliography?
+ * These contain citation metadata or keyword enumerations, not substantive findings.
+ */
+export function isNonEvidenceSection(text: string): boolean {
+  return NON_EVIDENCE_RE.test(text.trimStart());
 }

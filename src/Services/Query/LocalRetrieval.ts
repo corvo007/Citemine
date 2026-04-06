@@ -448,7 +448,7 @@ function applyFiltersWithRelaxation(
 
 // --- Chunk quality filter ---
 
-import { isLikelyHeading } from "@/Lib/ChunkFilter";
+import { isLikelyHeading, isNonEvidenceSection } from "@/Lib/ChunkFilter";
 
 const MIN_TABLE_CHARS = 20;
 
@@ -481,9 +481,10 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
       return !isLikelyHeading(c.content);
     }
 
-    // lexical_text: strip contextual prefix then check for heading patterns
+    // lexical_text: strip contextual prefix then check for heading / reference patterns
     const body = stripContextPrefix(c.content);
     if (isLikelyHeading(body)) return false;
+    if (isNonEvidenceSection(body)) return false;
 
     return true;
   });
