@@ -5,6 +5,7 @@ import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Lib/Evidence"
 import type { SseWriter } from "@/Lib/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { inArray } from "drizzle-orm";
+import { log } from "@/Lib/Logger";
 
 export interface DocMeta {
   title: string | null;
@@ -201,7 +202,7 @@ export function persistAndStreamEvidence(
   try {
     insertContexts();
   } catch (err) {
-    console.warn(`[EvidenceBuilder] DB persistence failed: ${(err as Error).message}`);
+    log.warn({ module: "EvidenceBuilder" }, `DB persistence failed: ${(err as Error).message}`);
   }
 }
 

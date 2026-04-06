@@ -7,6 +7,7 @@ import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { log } from "@/Lib/Logger";
 
 export { normalizeS2Paper };
 export type { NormalizedPaper };
@@ -51,10 +52,10 @@ export function streamSearchProviders(
     try {
       const papers = await searchProvider(config, plan, fetchLimit);
       onBatch(papers, config.provider);
-      console.log(`[Search] ${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
+      log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
       onError?.(config.provider, err);
-      console.warn(`[Search] ${config.provider} failed: ${err}`);
+      log.warn({ module: "Search" }, `${config.provider} failed: ${err}`);
     } finally {
       resolved++;
     }
@@ -100,9 +101,9 @@ export async function enrichPapers(
         if (paper.pdfUrl == null && s2.openAccessPdf?.url != null) paper.pdfUrl = s2.openAccessPdf.url;
         if (paper.citationCount == null && s2.citationCount != null) paper.citationCount = s2.citationCount;
       }
-      console.log(`[Search] S2 batch enriched ${enriched.length}/${needEnrich.length} papers`);
+      log.info({ module: "Search" }, `S2 batch enriched ${enriched.length}/${needEnrich.length} papers`);
     } catch (err) {
-      console.warn(`[Search] S2 batch enrichment failed: ${err}`);
+      log.warn({ module: "Search" }, `S2 batch enrichment failed: ${err}`);
     }
   }
 

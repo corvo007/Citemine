@@ -38,13 +38,16 @@ import { getS2References, getS2Citations, getS2Recommendations } from "@/Provide
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Lib/LlmHelpers";
+import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
 function toParams(schema: z.ZodTypeAny): Record<string, unknown> {
-  const jsonSchema = schema.toJSONSchema() as Record<string, unknown>;
+  // io: "input" extracts the input type, ignoring .transform()/.pipe() output types.
+  // unrepresentable: "any" handles edge cases where transforms can't be expressed.
+  const jsonSchema = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
   return sanitizeForGemini(jsonSchema);
 }
 
@@ -226,7 +229,7 @@ export const WRITER_TOOLS: ToolSpec[] = [
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   // Enforce role-based tool access — reject tools not in this role's tool set
   if (ctx.allowedTools != null && !ctx.allowedTools.has(call.name)) {
-    console.warn(`[executeTool] ${ctx.agentId} tried to call "${call.name}" which is not in its tool set`);
+    log.warn({ module: "DR" }, `${ctx.agentId} tried to call "${call.name}" which is not in its tool set`);
     return {
       result: `ERROR: Tool "${call.name}" is not available to you. Your available tools are: ${[...ctx.allowedTools].join(", ")}. Use only these tools.`,
       isTerminal: false,
@@ -416,7 +419,7 @@ async function executeSearchOnline(
     .join("|");
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
   if (cached != null) {
-    console.log(`[DR] search_online cache hit for "${queryHash.slice(0, 80)}"`);
+    log.debug({ module: "DR" }, `search_online cache hit for "${queryHash.slice(0, 80)}"`);
     return cached;
   }
 
@@ -587,7 +590,7 @@ async function executeSearchLibrary(
   ].join("|");
   const cached = searchLibraryCache.get(cacheKey);
   if (cached != null) {
-    console.log(`[DR] search_library cache hit for "${params.query.slice(0, 60)}"`);
+    log.debug({ module: "DR" }, `search_library cache hit for "${params.query.slice(0, 60)}"`);
     return cached;
   }
 
@@ -683,7 +686,7 @@ async function executeAddToLibrary(params: z.infer<typeof addToLibraryParamsSche
 
 function executeRemovePaper(params: z.infer<typeof removePaperParamsSchema>, ctx: ToolContext): void {
   removePaperFromLibrary(params.paperId, ctx.libraryId);
-  console.log(`[DR] Removed paper ${params.paperId}: ${params.reason}`);
+  log.info({ module: "DR" }, `Removed paper ${params.paperId}: ${params.reason}`);
 }
 
 async function executeAskUser(params: z.infer<typeof askUserParamsSchema>, ctx: ToolContext): Promise<AskUserResponse> {

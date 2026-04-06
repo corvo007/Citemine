@@ -4,6 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
+import { log } from "@/Lib/Logger";
 
 const vllmScoreResponseSchema = z
   .object({
@@ -36,7 +37,7 @@ export class VLLMScoreReranker implements RerankerProvider {
         const msg = (err as Error).message;
         if (msg.includes("maximum context length") && charLimit > 500) {
           charLimit = Math.floor(charLimit * 0.6); // reduce by 40% and retry
-          console.warn(`[Reranker] Token limit hit, reducing to ${charLimit} chars and retrying`);
+          log.warn({ module: "Reranker" }, `Token limit hit, reducing to ${charLimit} chars and retrying`);
           continue;
         }
         throw err;

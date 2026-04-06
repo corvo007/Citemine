@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 import type { SseWriter } from "./SSE";
-import { shouldLog, type LogLevel } from "./Logger";
+import { shouldLog, type LogLevel, log } from "./Logger";
 
 // ─── Progress Event Schema ───────────────────────────────────────────────────
 
@@ -107,11 +107,11 @@ function logProgress(event: ProgressEvent): void {
   const output = `[${level}]${elapsed} ${prefix}${event.message}${errorMsg}`;
 
   if (level === "ERROR") {
-    console.error(output);
+    log.error({ module: "progress" }, output);
   } else if (level === "WARN") {
-    console.warn(output);
+    log.warn({ module: "progress" }, output);
   } else {
-    console.log(output);
+    log.info({ module: "progress" }, output);
   }
 }
 

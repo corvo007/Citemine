@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { log } from "@/Lib/Logger";
 
 const LOCAL_PATH = "presets/model_capabilities.json";
 const REMOTE_URL = "https://openrouter.ai/api/v1/models";
@@ -124,16 +125,19 @@ function ensureLoaded(): Map<string, ModelCapabilities> {
       const raw = JSON.parse(readFileSync(LOCAL_PATH, "utf-8")) as { data?: unknown[] };
       if (Array.isArray(raw.data)) {
         cache = buildIndex(raw.data);
-        console.log(`[ModelCapabilities] Loaded ${cache.size} models from ${LOCAL_PATH}`);
+        log.info({ module: "ModelCapabilities" }, `Loaded ${cache.size} models from ${LOCAL_PATH}`);
         return cache;
       }
     } catch (err) {
-      console.warn(`[ModelCapabilities] Failed to parse ${LOCAL_PATH}: ${err instanceof Error ? err.message : err}`);
+      log.warn(
+        { module: "ModelCapabilities" },
+        `Failed to parse ${LOCAL_PATH}: ${err instanceof Error ? err.message : err}`,
+      );
     }
   }
 
   cache = new Map(Object.entries(FALLBACK));
-  console.warn(`[ModelCapabilities] Using hardcoded fallback (${cache.size} models)`);
+  log.warn({ module: "ModelCapabilities" }, `Using hardcoded fallback (${cache.size} models)`);
   return cache;
 }
 
@@ -153,10 +157,10 @@ export async function refreshModelCapabilities(): Promise<void> {
     if (newIndex.size > 50) {
       writeFileSync(LOCAL_PATH, text, "utf-8");
       cache = newIndex;
-      console.log(`[ModelCapabilities] Updated ${LOCAL_PATH} (${newIndex.size} models from OpenRouter)`);
+      log.info({ module: "ModelCapabilities" }, `Updated ${LOCAL_PATH} (${newIndex.size} models from OpenRouter)`);
     }
   } catch (err) {
-    console.warn(`[ModelCapabilities] OpenRouter refresh failed: ${err instanceof Error ? err.message : err}`);
+    log.warn({ module: "ModelCapabilities" }, `OpenRouter refresh failed: ${err instanceof Error ? err.message : err}`);
   }
 }
 

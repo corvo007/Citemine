@@ -8,6 +8,7 @@ import { InternalError } from "@/Lib/ApiError";
 import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
+import { log } from "@/Lib/Logger";
 
 const EMBED_BATCH_SIZE = 64;
 
@@ -60,7 +61,10 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       "document",
     );
     const embedMs = Date.now() - embedStart;
-    console.log(`[Embed] Batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}: ${slice.length} texts, ${embedMs}ms`);
+    log.debug(
+      { module: "Embed" },
+      `Batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}: ${slice.length} texts, ${embedMs}ms`,
+    );
 
     if (vectors.length !== slice.length) {
       throw new InternalError(`Embedding count mismatch: expected ${slice.length}, got ${vectors.length}`);
@@ -123,7 +127,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       if (result.status === "fulfilled" && result.value != null) {
         allRecords.push(result.value);
       } else if (result.status === "rejected") {
-        console.warn(`[Embed] Visual embedding failed: ${(result.reason as Error).message}`);
+        log.warn({ module: "Embed" }, `Visual embedding failed: ${(result.reason as Error).message}`);
       }
     }
   }
@@ -141,7 +145,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
   const liveRecords = allRecords.filter((r) => liveWorkIds.has(r.workId));
   if (liveRecords.length === 0) return;
   if (liveRecords.length < allRecords.length) {
-    console.warn(`[Embed] Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
+    log.warn({ module: "Embed" }, `Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
   }
 
   // Per-library LanceDB write lock — prevents concurrent index corruption
@@ -172,7 +176,7 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
       },
       { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
     );
-    console.log(`[Embed] LanceDB write: ${liveRecords.length} records, ${Date.now() - lanceWriteStart}ms`);
+    log.debug({ module: "Embed" }, `LanceDB write: ${liveRecords.length} records, ${Date.now() - lanceWriteStart}ms`);
 
     // Mark works as embedding-ready after successful LanceDB write
     const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
@@ -214,10 +218,13 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
       const inClause = safe.map((id) => `'${id}'`).join(", ");
       await table.delete(`id IN (${inClause})`);
     }
-    console.log(`[Ingestion] Cleaned ${viewIds.length} orphan LanceDB vectors for ${workIds.length} failed works`);
+    log.info(
+      { module: "Embed" },
+      `Cleaned ${viewIds.length} orphan LanceDB vectors for ${workIds.length} failed works`,
+    );
   } catch (err) {
     // Best-effort — startup orphan cleanup will catch anything we miss
-    console.warn(`[Ingestion] LanceDB orphan cleanup failed: ${(err as Error).message}`);
+    log.warn({ module: "Embed" }, `LanceDB orphan cleanup failed: ${(err as Error).message}`);
   }
 }
 

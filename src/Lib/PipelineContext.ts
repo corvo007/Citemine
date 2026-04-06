@@ -2,6 +2,7 @@ import type { RuntimeSettings } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { createProgressReporter } from "@/Lib/ProgressReporter";
+import { runWithLogContext } from "@/Lib/Logger";
 
 /** Thrown when the pipeline detects an abort signal. */
 export class AbortError extends Error {
@@ -90,4 +91,15 @@ export function createPipelineContext(opts: {
       return { ...timings };
     },
   };
+}
+
+type PipelineContextOpts = Parameters<typeof createPipelineContext>[0];
+
+/**
+ * Create a PipelineContext AND inject queryId/libraryId into AsyncLocalStorage.
+ * All downstream `log.*()` calls within `fn` automatically include these fields.
+ */
+export function runInPipelineContext<T>(opts: PipelineContextOpts, fn: (ctx: PipelineContext) => T): T {
+  const ctx = createPipelineContext(opts);
+  return runWithLogContext({ queryId: opts.queryId, libraryId: opts.libraryId }, () => fn(ctx));
 }

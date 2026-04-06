@@ -3,6 +3,7 @@ import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 
 /**
  * Parse a PDF using configured providers.
@@ -47,7 +48,7 @@ async function race(
 
   try {
     const winner = await Promise.any(promises);
-    console.log(`[OCR] Race winner: ${winner.provider} for ${pdfPath}`);
+    log.info({ module: "OCR" }, `Race winner: ${winner.provider} for ${pdfPath}`);
     return winner.regions;
   } catch (err) {
     // All providers failed — AggregateError
@@ -74,7 +75,7 @@ async function fallback(
     try {
       const regions = await callProvider(config, pdfPath);
       if (i > 0) {
-        console.log(`[OCR] Fallback to ${config.provider} succeeded for ${pdfPath}`);
+        log.info({ module: "OCR" }, `Fallback to ${config.provider} succeeded for ${pdfPath}`);
         onDegradation?.(`OCR fallback: primary provider failed, using ${config.provider}`);
       }
       return regions;
@@ -85,7 +86,7 @@ async function fallback(
       if (isLast) throw lastError;
       if (isPermanentFailure(lastError)) throw lastError;
 
-      console.warn(`[OCR] ${config.provider} failed, trying next provider: ${lastError.message}`);
+      log.warn({ module: "OCR" }, `${config.provider} failed, trying next provider: ${lastError.message}`);
       onDegradation?.(`OCR: ${config.provider} failed, trying next provider`);
     }
   }

@@ -2,6 +2,7 @@ import type { PdfSourceProviderConfig } from "@/Types/Settings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
+import { log } from "@/Lib/Logger";
 
 /**
  * Resolve a paper to a downloadable PDF URL.
@@ -37,15 +38,15 @@ export async function resolvePdfUrl(
       // Unpaywall: iterate all locations (repository > publisher)
       const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
       if (result.ok) return result.data;
-      console.warn(`[PdfSource] unpaywall: ${result.error.message}`);
+      log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
     } else {
       const result = await tryProvider(cfg, paper.doi, validate, tried);
       if (result.ok) return result.data;
-      console.warn(`[PdfSource] ${cfg.provider}: ${result.error.message}`);
+      log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
     }
   }
 
-  console.warn(`[PdfSource] All providers exhausted for DOI ${paper.doi} — no PDF URL found`);
+  log.warn({ module: "PdfSource" }, `All providers exhausted for DOI ${paper.doi} — no PDF URL found`);
   return null;
 }
 

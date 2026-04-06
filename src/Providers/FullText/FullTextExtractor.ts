@@ -13,6 +13,7 @@ import { http } from "@/Lib/HttpClient";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
 import { z } from "zod";
+import { log } from "@/Lib/Logger";
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
 async function resolveDoiUrl(url: string | null): Promise<string | null> {
@@ -69,7 +70,7 @@ export async function tryExtractFullText(
     try {
       validateDownloadUrl(landingUrl);
     } catch {
-      console.warn(`[FullText] SSRF blocked: ${landingUrl}`);
+      log.warn({ module: "FullText" }, `SSRF blocked: ${landingUrl}`);
       landingUrl = null;
     }
   }
@@ -93,7 +94,7 @@ export async function tryExtractFullText(
       if (strategy.type === "api" && paper.doi) {
         const config = providerMap.get(strategy.providerType);
         if (config == null) {
-          console.warn(`[FullText] API provider "${strategy.providerType}" not configured — skipping`);
+          log.warn({ module: "FullText" }, `API provider "${strategy.providerType}" not configured — skipping`);
           continue;
         }
 
@@ -101,7 +102,7 @@ export async function tryExtractFullText(
       } else if (strategy.type === "html" && landingUrl != null) {
         const scraperConfig = providerMap.get("html_scraper");
         if (scraperConfig == null) {
-          console.warn("[FullText] html_scraper provider not configured — skipping HTML strategy");
+          log.warn({ module: "FullText" }, "html_scraper provider not configured — skipping HTML strategy");
           continue;
         }
 
@@ -113,12 +114,13 @@ export async function tryExtractFullText(
       }
 
       if (result?.success && isValidContent(result.content)) {
-        console.log(`[FullText] Success via ${strategy.type} for "${paper.title.slice(0, 50)}"`);
+        log.info({ module: "FullText" }, `Success via ${strategy.type} for "${paper.title.slice(0, 50)}"`);
         return result.content;
       }
     } catch (err) {
-      console.warn(
-        `[FullText] ${strategy.type} failed for "${paper.title.slice(0, 50)}": ${err instanceof Error ? err.message : String(err)}`,
+      log.warn(
+        { module: "FullText" },
+        `${strategy.type} failed for "${paper.title.slice(0, 50)}": ${err instanceof Error ? err.message : String(err)}`,
       );
       continue;
     }
@@ -129,13 +131,13 @@ export async function tryExtractFullText(
   if (pmcid != null || paper.doi != null) {
     const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
     if (pmcResult != null) {
-      console.log(`[FullText] PMC fallback success for "${paper.title.slice(0, 50)}"`);
+      log.info({ module: "FullText" }, `PMC fallback success for "${paper.title.slice(0, 50)}"`);
       return pmcResult;
     }
   }
 
   if (globalConfig.fallbackToPdf) {
-    console.log(`[FullText] All strategies failed, falling back to PDF for "${paper.title.slice(0, 50)}"`);
+    log.info({ module: "FullText" }, `All strategies failed, falling back to PDF for "${paper.title.slice(0, 50)}"`);
   }
 
   return null;
@@ -212,7 +214,7 @@ async function tryPmcFallback(
     if (pmcid == null) return null;
 
     const pmcUrl = `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmcid}/`;
-    console.log(`[FullText] Found PMC version: ${pmcid}, extracting HTML`);
+    log.info({ module: "FullText" }, `Found PMC version: ${pmcid}, extracting HTML`);
 
     const capsolverApiKey =
       scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
@@ -229,7 +231,7 @@ async function tryPmcFallback(
     if (result.success && isValidContent(result.content)) return result.content;
     return null;
   } catch (err) {
-    console.warn(`[FullText] PMC fallback failed: ${err instanceof Error ? err.message : String(err)}`);
+    log.warn({ module: "FullText" }, `PMC fallback failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 }

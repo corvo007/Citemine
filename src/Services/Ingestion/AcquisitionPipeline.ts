@@ -15,6 +15,7 @@ import type {
   DownloadProviderConfig,
 } from "@/Types/Settings";
 import { existsSync, mkdirSync } from "node:fs";
+import { log } from "@/Lib/Logger";
 
 export interface AcquisitionConfig {
   fullText: FullTextGlobalConfig;
@@ -64,7 +65,7 @@ export async function acquirePapers(
       downloadSem.max++;
       downloadSem.release();
       lastDownloadProgress = Date.now();
-      console.log(`[AcquisitionPipeline] Download stall → concurrency expanded to ${downloadSem.max}`);
+      log.info({ module: "Acquisition" }, `Download stall → concurrency expanded to ${downloadSem.max}`);
     }
   }, 5_000);
 
@@ -77,8 +78,9 @@ export async function acquirePapers(
         await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal);
         lastDownloadProgress = Date.now();
       } catch (err) {
-        console.error(
-          `[AcquisitionPipeline] Unexpected error for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
+        log.error(
+          { module: "Acquisition" },
+          `Unexpected error for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
         );
         onFallback?.(paper);
         stats.fallback++;
@@ -142,7 +144,10 @@ async function processPaper(
   if (paper.doi != null) {
     const crossLib = findCrossLibraryContent(paper.doi);
     if (crossLib != null && hasContentFile(crossLib.contentHash)) {
-      console.log(`[Acquisition] Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`);
+      log.debug(
+        { module: "Acquisition" },
+        `Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`,
+      );
       trace.push({ provider: "cross_library", success: true });
       await onAcquired({
         input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },

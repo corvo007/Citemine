@@ -2,6 +2,7 @@ import { getBrowser, closeBrowser } from "@/Lib/Browser";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { readFile, writeFile } from "node:fs/promises";
 import type { DownloadAdapter } from "./types";
+import { log } from "@/Lib/Logger";
 
 export const adapter: DownloadAdapter = { download: downloadWithBrowser };
 
@@ -55,8 +56,9 @@ export async function downloadWithBrowser(
     try {
       response = await page.goto(url, { timeout: timeoutMs, waitUntil: "domcontentloaded" });
     } catch (err) {
-      console.warn(
-        `[BrowserDownload] Navigation error (may be download-triggered): ${err instanceof Error ? err.message : err}`,
+      log.warn(
+        { module: "BrowserDownload" },
+        `Navigation error (may be download-triggered): ${err instanceof Error ? err.message : err}`,
       );
     }
 
@@ -87,7 +89,7 @@ export async function downloadWithBrowser(
     const pdfUrl = await findPdfLinkInPage(page);
     if (pdfUrl != null) {
       validateDownloadUrl(pdfUrl); // SSRF check on second-hop URL
-      console.log(`[BrowserDownload] Found embedded PDF link: ${pdfUrl.slice(0, 80)}`);
+      log.debug({ module: "BrowserDownload" }, `Found embedded PDF link: ${pdfUrl.slice(0, 80)}`);
       const pdfResponse = await page.goto(pdfUrl, { timeout: timeoutMs, waitUntil: "load" });
       if (pdfResponse != null) {
         const body = await pdfResponse.body();

@@ -13,6 +13,7 @@ import { pipeline } from "node:stream/promises";
 import { join, basename } from "node:path";
 import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
+import { log } from "@/Lib/Logger";
 
 const PAPERS_DIR = "data/papers";
 const OCR_CACHE_DIR = "data/ocr-cache";
@@ -41,7 +42,10 @@ export function ensureContentAddressed(sourcePath: string, contentHash: string):
     try {
       unlinkSync(sourcePath);
     } catch (err) {
-      console.warn(`[ContentStore] Failed to remove duplicate source ${sourcePath}: ${(err as Error).message}`);
+      log.warn(
+        { module: "ContentStore" },
+        `Failed to remove duplicate source ${sourcePath}: ${(err as Error).message}`,
+      );
     }
     return canonical;
   }
@@ -54,7 +58,10 @@ export function ensureContentAddressed(sourcePath: string, contentHash: string):
     try {
       unlinkSync(sourcePath);
     } catch (err) {
-      console.warn(`[ContentStore] Failed to remove source after copy ${sourcePath}: ${(err as Error).message}`);
+      log.warn(
+        { module: "ContentStore" },
+        `Failed to remove source after copy ${sourcePath}: ${(err as Error).message}`,
+      );
     }
   }
   return canonical;
@@ -115,15 +122,17 @@ export function getOcrCache(contentHash: string): ContentRegion[] | null {
     const data = JSON.parse(readFileSync(metaPath, "utf-8")) as unknown;
     const envelope = ocrCacheEnvelopeSchema.parse(data);
     if (envelope.version !== CACHE_VERSION) {
-      console.log(
-        `[ContentStore] Cache version mismatch (${envelope.version} vs ${CACHE_VERSION}) for ${contentHash.slice(0, 12)}, will re-OCR`,
+      log.info(
+        { module: "ContentStore" },
+        `Cache version mismatch (${envelope.version} vs ${CACHE_VERSION}) for ${contentHash.slice(0, 12)}, will re-OCR`,
       );
       return null;
     }
     return envelope.processed;
   } catch (err) {
-    console.warn(
-      `[ContentStore] Corrupt OCR cache for ${contentHash.slice(0, 12)}, will re-OCR: ${(err as Error).message}`,
+    log.warn(
+      { module: "ContentStore" },
+      `Corrupt OCR cache for ${contentHash.slice(0, 12)}, will re-OCR: ${(err as Error).message}`,
     );
     return null;
   }
@@ -141,7 +150,7 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): void
     try {
       if (!existsSync(cachedImg)) copyFileSync(r.imagePath, cachedImg);
     } catch (err) {
-      console.warn(`[ContentStore] Image cache copy failed for ${imgName}: ${(err as Error).message}`);
+      log.warn({ module: "ContentStore" }, `Image cache copy failed for ${imgName}: ${(err as Error).message}`);
       return { ...r, imagePath: null };
     }
     return { ...r, imagePath: cachedImg };

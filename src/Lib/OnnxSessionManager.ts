@@ -7,6 +7,7 @@
 import * as ort from "onnxruntime-node";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { log } from "@/Lib/Logger";
 
 // Suppress ONNX Runtime warnings (EP not available, shape mismatch, etc.)
 ort.env.logLevel = "error";
@@ -86,7 +87,7 @@ async function loadSession(
 ): Promise<ort.InferenceSession> {
   if (!existsSync(path)) throw new Error(`${label} ONNX model not found: ${path}`);
   const session = await ort.InferenceSession.create(path, options);
-  console.log(`[OnnxSessionManager] ${label} loaded from ${path}`);
+  log.info({ module: "Onnx" }, `${label} loaded from ${path}`);
   return session;
 }
 

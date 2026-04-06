@@ -1,104 +1,153 @@
-import { createWriteStream, mkdirSync, existsSync, readdirSync, unlinkSync, statSync } from "node:fs";
-import { join } from "node:path";
+/**
+ * Structured logging with pino + AsyncLocalStorage context propagation.
+ *
+ * Exports:
+ *   initLogger()        — call once at startup (Entry.ts or CLI.ts)
+ *   log                 — ALS-aware proxy logger (auto-injects requestId/queryId)
+ *   out(text)           — data output to stdout + log file (not affected by --quiet/--silent)
+ *   runWithLogContext()  — run a function with additional ALS-bound context
+ *   logContext           — raw AsyncLocalStorage (for middleware integration)
+ *
+ * Backward-compat (used by ProgressReporter until Phase 5 migration):
+ *   shouldLog, LogLevel, MIN_LOG_LEVEL
+ */
 
-const LOG_DIR = "data/logs";
-const MAX_LOG_FILES = 7; // keep 7 days
+import pino from "pino";
+import type { Logger, DestinationStream } from "pino";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createSplitStream } from "./SplitTransport";
 
-/** Log level shared across Logger and ProgressReporter. */
+// ─── AsyncLocalStorage ─────────────────────────────────────────────────────────
+
+export const logContext = new AsyncLocalStorage<Map<string, unknown>>();
+
+// ─── Logger instances ──────────────────────────────────────────────────────────
+
+// Default: stderr-only pino so code running before initLogger() doesn't crash.
+// initLogger() replaces these with the full multistream setup.
+let baseLogger: Logger = pino({ level: "info" }, pino.destination(2));
+let outputLogger: Logger = baseLogger;
+let initialized = false;
+
+// ─── Backward-compat exports (ProgressReporter) ────────────────────────────────
+
 export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
 
-const LOG_LEVELS: Record<LogLevel, number> = {
-  DEBUG: 0,
-  INFO: 1,
-  WARN: 2,
-  ERROR: 3,
-};
+const LOG_LEVELS: Record<LogLevel, number> = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
 
-/** Minimum log level (from env, default INFO). Applies to DEBUG/INFO/WARN filtering. */
-export const MIN_LOG_LEVEL: LogLevel = (process.env.LOG_LEVEL as LogLevel) || "INFO";
+export const MIN_LOG_LEVEL: LogLevel = (process.env["LOG_LEVEL"] as LogLevel) || "INFO";
 
-/** Check whether a given level passes the configured threshold. */
 export function shouldLog(level: LogLevel): boolean {
   return LOG_LEVELS[level] >= LOG_LEVELS[MIN_LOG_LEVEL];
 }
 
+// ─── Transport setup ───────────────────────────────────────────────────────────
+
+async function createFileStream(logDir: string): Promise<DestinationStream> {
+  const pinoRoll = await import("pino-roll");
+  return pinoRoll.default({
+    file: `${logDir}/app`,
+    frequency: "daily",
+    dateFormat: "yyyy-MM-dd",
+    mkdir: true,
+    limit: { count: 7 },
+  });
+}
+
+// ─── initLogger ────────────────────────────────────────────────────────────────
+
+export async function initLogger(opts: {
+  mode: "api" | "cli";
+  level?: string; // 'debug' | 'info' | 'warn' | 'error' | 'silent'
+  logDir?: string; // default: 'data/logs'
+}): Promise<void> {
+  const level = opts.level ?? "info";
+  const logDir = opts.logDir ?? "data/logs";
+
+  // Terminal stream: pino-pretty → stderr (skips output-flagged messages)
+  const terminalStream = createSplitStream();
+
+  // File stream: JSON, daily rotation, keeps 7 days
+  const fileStream = await createFileStream(logDir);
+
+  // Multistream: both terminal and file receive all messages.
+  // baseLogger level is 'debug' so the file captures everything;
+  // terminal stream filtering is handled by SplitTransport + pino-pretty.
+  const streams = pino.multistream([
+    { stream: terminalStream, level: level as pino.Level },
+    { stream: fileStream, level: "debug" as pino.Level },
+  ]);
+
+  baseLogger = pino(
+    {
+      // Keep at 'debug' — the first gate must pass everything through.
+      // Per-stream levels in multistream do the actual filtering:
+      //   terminal stream: user-specified level (info/warn/silent)
+      //   file stream: debug (captures everything)
+      level: "debug",
+      timestamp: pino.stdTimeFunctions.isoTime,
+    },
+    streams,
+  );
+
+  // outputLogger: same level as baseLogger (debug) — out() always reaches file stream
+  outputLogger = baseLogger;
+  initialized = true;
+}
+
+// ─── ALS Proxy Logger ──────────────────────────────────────────────────────────
+
 /**
- * Override console.log/warn/error/debug to tee output to a daily log file.
- * Call once at app startup (Entry.ts). All existing console.log calls
- * automatically get persisted without any code changes.
+ * Module-level logger that automatically returns the request-scoped child
+ * logger from AsyncLocalStorage, or falls back to baseLogger.
  *
- * Log level filtering is applied based on LOG_LEVEL env var.
+ * Usage: `import { log } from "@/Lib/Logger"; log.info("msg");`
  */
-export function setupLogging(): void {
-  if (!existsSync(LOG_DIR)) mkdirSync(LOG_DIR, { recursive: true });
+export const log: Logger = new Proxy({} as Logger, {
+  get(_target, prop, _receiver) {
+    const store = logContext.getStore();
+    const contextLogger = store?.get("logger") as Logger | undefined;
+    const target = contextLogger ?? baseLogger;
+    return Reflect.get(target, prop, target);
+  },
+});
 
-  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-  const logPath = join(LOG_DIR, `${today}.log`);
-  const stream = createWriteStream(logPath, { flags: "a" });
+// ─── Context injection ─────────────────────────────────────────────────────────
 
-  const origLog = console.log.bind(console);
-  const origWarn = console.warn.bind(console);
-  const origError = console.error.bind(console);
-  const origDebug = console.debug?.bind(console) ?? console.log.bind(console);
-
-  const ts = () => new Date().toISOString().slice(11, 23); // HH:mm:ss.SSS
-
-  console.debug = (...args: unknown[]) => {
-    if (!shouldLog("DEBUG")) return;
-    origDebug(...args);
-    stream.write(`${ts()} [DEBUG] ${formatArgs(args)}\n`);
-  };
-
-  console.log = (...args: unknown[]) => {
-    if (!shouldLog("INFO")) return;
-    origLog(...args);
-    stream.write(`${ts()} [INFO] ${formatArgs(args)}\n`);
-  };
-
-  console.warn = (...args: unknown[]) => {
-    if (!shouldLog("WARN")) return;
-    origWarn(...args);
-    stream.write(`${ts()} [WARN] ${formatArgs(args)}\n`);
-  };
-
-  // ERROR is never filtered — Node.js internals, third-party libs, and
-  // unhandled-rejection handlers all rely on console.error being unconditional.
-  console.error = (...args: unknown[]) => {
-    origError(...args);
-    stream.write(`${ts()} [ERROR] ${formatArgs(args)}\n`);
-  };
-
-  // Rotate: delete old log files beyond MAX_LOG_FILES
-  cleanOldLogs();
-
-  origLog(`[Logger] Writing to ${logPath} (level: ${MIN_LOG_LEVEL})`);
-}
-
-function formatArgs(args: unknown[]): string {
-  return args
-    .map((a) => {
-      if (typeof a === "string") return a;
-      if (a instanceof Error) return `${a.message}\n${a.stack ?? ""}`;
-      try {
-        return JSON.stringify(a);
-      } catch {
-        return String(a);
-      }
-    })
-    .join(" ");
-}
-
-function cleanOldLogs(): void {
-  try {
-    const files = readdirSync(LOG_DIR)
-      .filter((f) => f.endsWith(".log"))
-      .map((f) => ({ name: f, mtime: statSync(join(LOG_DIR, f)).mtimeMs }))
-      .sort((a, b) => b.mtime - a.mtime);
-
-    for (const file of files.slice(MAX_LOG_FILES)) {
-      unlinkSync(join(LOG_DIR, file.name));
-    }
-  } catch {
-    // ignore cleanup errors
+/**
+ * Run a function with additional context bound to the ALS logger.
+ * Nests: if already inside a context, creates a child of the current logger.
+ */
+export function runWithLogContext<T>(bindings: Record<string, unknown>, fn: () => T): T {
+  const parent = (logContext.getStore()?.get("logger") as Logger | undefined) ?? baseLogger;
+  // Filter out bindings the parent already has to avoid duplicate keys in JSON output
+  const parentBindings = "bindings" in parent ? (parent.bindings() as Record<string, unknown>) : {};
+  const newBindings: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(bindings)) {
+    if (parentBindings[k] !== v) newBindings[k] = v;
   }
+  const child = Object.keys(newBindings).length > 0 ? parent.child(newBindings) : parent;
+  const store = new Map<string, unknown>();
+  store.set("logger", child);
+  return logContext.run(store, fn);
+}
+
+// ─── Data output ───────────────────────────────────────────────────────────────
+
+/**
+ * Write user-facing data to stdout (always visible, even with --silent).
+ * Also writes to the log file for post-mortem analysis.
+ *
+ * Use for: search results, tables, DR reports, command confirmations.
+ * Do NOT use for: progress messages, diagnostics, errors.
+ */
+export function out(text: string): void {
+  process.stdout.write(text + "\n");
+  // Only write to log file after initLogger() — before that there's no file stream
+  if (initialized) outputLogger.info({ output: true }, text);
+}
+
+/** Flush pino's async buffers. Call before process.exit() in CLI. */
+export function flushLogger(): void {
+  baseLogger.flush();
 }

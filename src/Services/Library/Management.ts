@@ -2,6 +2,7 @@ import { db, getLanceDb } from "@/DB/Client";
 import { libraries, works, queries } from "@/DB/Schema";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 import { eq, and, inArray } from "drizzle-orm";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
@@ -22,14 +23,14 @@ export function initActiveLibrary(): void {
 
   if (activeRows.length === 0) {
     // Zero active — activate default
-    console.warn("[Library] No active library found, activating default");
+    log.warn({ module: "Library" }, "No active library found, activating default");
     db.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, "default")).run();
     activeLibraryId = "default";
     return;
   }
 
   // Multi-active — keep first, deactivate rest (single transaction to avoid crash leaving zero-active)
-  console.warn(`[Library] ${activeRows.length} active libraries found, repairing to single-active`);
+  log.warn({ module: "Library" }, `${activeRows.length} active libraries found, repairing to single-active`);
   const first = activeRows[0];
   const keepId = first != null ? first.id : "default";
   db.transaction((tx) => {
@@ -142,7 +143,7 @@ export async function deleteLibrary(id: string) {
       await table.delete(`libraryId = '${assertSafeLibraryId(id)}'`);
     }
   } catch (err) {
-    console.warn(`[Library] LanceDB cleanup failed for library ${id}: ${(err as Error).message}`);
+    log.warn({ module: "Library" }, `LanceDB cleanup failed for library ${id}: ${(err as Error).message}`);
   }
 }
 

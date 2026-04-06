@@ -6,6 +6,7 @@ import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
+import { log } from "@/Lib/Logger";
 
 export interface DownloadInput {
   paper: NormalizedPaper;
@@ -70,7 +71,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     // Attempt 1: the initially resolved URL
     const r1 = await safeAwait(downloadPdf(initialUrl, savePath, downloadProviders, signal));
     if (r1.ok) return true;
-    console.warn(`[DownloadStep] Primary URL failed: ${r1.error.message}`);
+    log.warn({ module: "DownloadStep" }, `Primary URL failed: ${r1.error.message}`);
 
     // Attempt 2: DOI re-resolve (only when initial was a direct pdfUrl from search results)
     if (paper.pdfUrl != null && paper.pdfUrl === initialUrl && paper.doi != null) {
@@ -78,7 +79,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
       if (doiUrl != null && doiUrl !== initialUrl) {
         const r2 = await safeAwait(downloadPdf(doiUrl, savePath, downloadProviders, signal));
         if (r2.ok) return true;
-        console.warn(`[DownloadStep] DOI fallback failed: ${r2.error.message}`);
+        log.warn({ module: "DownloadStep" }, `DOI fallback failed: ${r2.error.message}`);
       }
     }
 

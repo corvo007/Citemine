@@ -10,6 +10,7 @@ import { z } from "zod";
 import { getBrowserContext } from "@/Lib/Browser";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
+import { log } from "@/Lib/Logger";
 
 const capsCreateResponseSchema = z
   .object({
@@ -61,7 +62,7 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
 
     await page
       .waitForSelector(selectors.body.join(", "), { timeout: 10000 })
-      .catch(() => console.warn(`[HtmlExtractor] Body selector not found within 10s for ${url.slice(0, 80)}`));
+      .catch(() => log.warn({ module: "HtmlExtractor" }, `Body selector not found within 10s for ${url.slice(0, 80)}`));
     await scrollForContent(page);
 
     // String template — avoids closure capture + DOM type errors in Node.js tsc
@@ -115,7 +116,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
   `)) as string | null;
 
   if (!sitekey) {
-    console.warn("[HtmlExtractor] CF Turnstile sitekey not found, falling back to wait");
+    log.warn({ module: "HtmlExtractor" }, "CF Turnstile sitekey not found, falling back to wait");
     return waitForCloudflare(page, 60000);
   }
 
@@ -131,7 +132,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
   });
   const createData = capsCreateResponseSchema.parse(await createRes.json());
   if (!createData.taskId) {
-    console.warn(`[HtmlExtractor] CapSolver createTask failed: ${createData.errorCode ?? "unknown"}`);
+    log.warn({ module: "HtmlExtractor" }, `CapSolver createTask failed: ${createData.errorCode ?? "unknown"}`);
     return waitForCloudflare(page, 60000);
   }
 
@@ -162,7 +163,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
     }
   }
 
-  console.warn("[HtmlExtractor] CapSolver timed out");
+  log.warn({ module: "HtmlExtractor" }, "CapSolver timed out");
   return false;
 }
 

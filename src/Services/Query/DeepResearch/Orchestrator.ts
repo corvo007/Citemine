@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { runWithLogContext, log } from "@/Lib/Logger";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { createLibrary, listLibraries } from "@/Services/Library";
@@ -95,196 +96,137 @@ export async function deepResearchExecute(
   write: SseWriter,
   signal?: AbortSignal,
 ): Promise<void> {
-  const settings = getSettings();
-  const drLlm = settings.llm.deepResearch;
-  const summarizer = settings.llm.summarizer;
-  const drConfig = loadDrConfig();
+  return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
+    const settings = getSettings();
+    const drLlm = settings.llm.deepResearch;
+    const summarizer = settings.llm.summarizer;
+    const drConfig = loadDrConfig();
 
-  updateQueryStatus(queryId, "searching");
+    updateQueryStatus(queryId, "searching");
 
-  const candidateCache = new CandidateCache();
-  const userInteraction = new UserInteractionRegistry();
-  const emitDrEvent = createDrEventEmitter(queryId, write);
-  const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
-  registerUserInteraction(queryId, userInteraction);
+    const candidateCache = new CandidateCache();
+    const userInteraction = new UserInteractionRegistry();
+    const emitDrEvent = createDrEventEmitter(queryId, write);
+    const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
+    registerUserInteraction(queryId, userInteraction);
 
-  try {
-    // ① Create research library
-    const libraryId = `dr-${queryId}`;
-    createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
-    emitDrEvent("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
+    try {
+      // ① Create research library
+      const libraryId = `dr-${queryId}`;
+      createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
+      emitDrEvent("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
 
-    const allLibraryIds = listLibraries().map((l) => l.id);
+      const allLibraryIds = listLibraries().map((l) => l.id);
 
-    // ② Coordinator: warm-up + decompose
-    const tasks = await runCoordinator(
-      question,
-      libraryId,
-      drLlm.coordinator,
-      write,
-      signal,
-      drConfig,
-      allLibraryIds,
-      candidateCache,
-      userInteraction,
-      summarizer,
-      emitDrEvent,
-      filters,
-      queryId,
-    );
-    emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
-
-    // ② Checkpoint: let user review decomposition before committing resources
-    const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
-      header: "Research Plan",
-      question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
-      options: ["Proceed as planned", "I'll modify the plan"],
-      timeoutMs: 60_000,
-      defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
-    });
-    // If user provided modifications, try to incorporate them
-    if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
-      console.log(`[DR] User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
-      // Re-decompose with user feedback
-      const userGuidedTasks = await redecompose(
-        question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
-        [],
-        { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
-        drLlm.coordinator,
-      );
-      if (userGuidedTasks.length > 0) {
-        tasks.length = 0;
-        tasks.push(...userGuidedTasks);
-        emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
-      }
-    }
-
-    let allStatuses: ResearchStatus[] = [];
-
-    for (let round = 0; round < drConfig.maxRounds; round++) {
-      if (signal?.aborted) {
-        const err = new Error("Deep Research aborted");
-        err.name = "AbortError";
-        throw err;
-      }
-
-      // ③ Research Agents: parallel
-      emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
-      emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
-
-      const roundStatuses = await pMap(
-        tasks,
-        async (task, i) => {
-          try {
-            return await runResearchAgent(
-              task,
-              drLlm.researcher,
-              {
-                libraryId,
-                queryId,
-                agentId: `agent-r${round + 1}-${i + 1}`,
-                write,
-                progress,
-                signal,
-                candidateCache,
-                userInteraction,
-                summarizer,
-                emitDrEvent,
-                userFilters: filters,
-              },
-              drConfig,
-            );
-          } catch (err) {
-            // Only propagate if user actually cancelled — internal timeouts should degrade gracefully
-            if (signal?.aborted) throw err;
-            console.warn(
-              `[DR] Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
-            );
-            return {
-              subQuestion: task.subQuestion,
-              papersIngested: 0,
-              confidence: "low" as const,
-              summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
-              openQuestions: [task.subQuestion],
-              keyPaperIds: [],
-            };
-          }
-        },
-        { concurrency: drConfig.maxParallelAgents, stopOnError: false },
-      );
-      allStatuses = [...allStatuses, ...roundStatuses];
-
-      // ④ Evaluator
-      emitDrEvent("dr_role_handoff", { from: "researcher", to: "evaluator", round: round + 1 });
-      const evaluation = await runEvaluator(
+      // ② Coordinator: warm-up + decompose
+      const tasks = await runCoordinator(
         question,
-        allStatuses,
-        drLlm.evaluator,
-        {
-          libraryId,
-          queryId,
-          agentId: "evaluator",
-          write,
-          progress,
-          signal,
-          candidateCache,
-          summarizer,
-          emitDrEvent,
-          userFilters: filters,
-        },
+        libraryId,
+        drLlm.coordinator,
+        write,
+        signal,
         drConfig,
+        allLibraryIds,
+        candidateCache,
+        userInteraction,
+        summarizer,
+        emitDrEvent,
+        filters,
+        queryId,
       );
+      emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
-      if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
-        // ⑤ Writer — pre-populate with Evaluator's verified evidence
-        const prefilledEvidence = collectEvaluatorEvidence(evaluation, libraryId);
-        const fullAnswer = await runWriter(
-          question,
-          evaluation,
-          drLlm.writer,
-          {
-            libraryId,
-            queryId,
-            agentId: "writer",
-            write,
-            progress,
-            signal,
-            candidateCache,
-            summarizer,
-            emitDrEvent,
-            userFilters: filters,
-          },
-          drConfig,
-          signal,
-          prefilledEvidence,
-        );
-
-        updateQueryAnswer(queryId, fullAnswer);
-        updateQueryStatus(queryId, "done");
-        return;
-      }
-
-      // ⑤b Checkpoint: let user decide whether to research gaps or proceed to writing
-      const gapSummary = evaluation.gaps.map((g) => g.subQuestion).join("; ");
-      const gapReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
-        header: "Evidence Gaps Found",
-        question: `Evaluator found ${evaluation.gaps.length} gap(s): ${gapSummary}\n\nShould I research these gaps or write with current evidence?`,
-        options: ["Research the gaps", "Write with current evidence"],
+      // ② Checkpoint: let user review decomposition before committing resources
+      const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+        header: "Research Plan",
+        question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
+        options: ["Proceed as planned", "I'll modify the plan"],
         timeoutMs: 60_000,
-        defaultResponse: { selectedOptions: ["Research the gaps"], freeText: "" },
+        defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
       });
-      if (gapReview.selectedOptions.includes("Write with current evidence")) {
-        // User wants to skip gap research — proceed to writer
-        evaluation.sufficient = true;
-        const prefilledEvidence2 = collectEvaluatorEvidence(evaluation, libraryId);
-        const fullAnswer = await runWriter(
+      // If user provided modifications, try to incorporate them
+      if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
+        log.info({ module: "DR" }, `User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
+        // Re-decompose with user feedback
+        const userGuidedTasks = await redecompose(
+          question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
+          [],
+          { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
+          drLlm.coordinator,
+        );
+        if (userGuidedTasks.length > 0) {
+          tasks.length = 0;
+          tasks.push(...userGuidedTasks);
+          emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+        }
+      }
+
+      let allStatuses: ResearchStatus[] = [];
+
+      for (let round = 0; round < drConfig.maxRounds; round++) {
+        if (signal?.aborted) {
+          const err = new Error("Deep Research aborted");
+          err.name = "AbortError";
+          throw err;
+        }
+
+        // ③ Research Agents: parallel
+        emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
+        emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
+
+        const roundStatuses = await pMap(
+          tasks,
+          async (task, i) => {
+            try {
+              return await runResearchAgent(
+                task,
+                drLlm.researcher,
+                {
+                  libraryId,
+                  queryId,
+                  agentId: `agent-r${round + 1}-${i + 1}`,
+                  write,
+                  progress,
+                  signal,
+                  candidateCache,
+                  userInteraction,
+                  summarizer,
+                  emitDrEvent,
+                  userFilters: filters,
+                },
+                drConfig,
+              );
+            } catch (err) {
+              // Only propagate if user actually cancelled — internal timeouts should degrade gracefully
+              if (signal?.aborted) throw err;
+              log.warn(
+                { module: "DR" },
+                `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
+              );
+              return {
+                subQuestion: task.subQuestion,
+                papersIngested: 0,
+                confidence: "low" as const,
+                summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
+                openQuestions: [task.subQuestion],
+                keyPaperIds: [],
+              };
+            }
+          },
+          { concurrency: drConfig.maxParallelAgents, stopOnError: false },
+        );
+        allStatuses = [...allStatuses, ...roundStatuses];
+
+        // ④ Evaluator
+        emitDrEvent("dr_role_handoff", { from: "researcher", to: "evaluator", round: round + 1 });
+        const evaluation = await runEvaluator(
           question,
-          evaluation,
-          drLlm.writer,
+          allStatuses,
+          drLlm.evaluator,
           {
             libraryId,
             queryId,
-            agentId: "writer",
+            agentId: "evaluator",
             write,
             progress,
             signal,
@@ -294,39 +236,101 @@ export async function deepResearchExecute(
             userFilters: filters,
           },
           drConfig,
-          signal,
-          prefilledEvidence2,
         );
-        updateQueryAnswer(queryId, fullAnswer);
-        updateQueryStatus(queryId, "done");
-        return;
-      }
 
-      // ⑥ Re-decompose gaps + unverified claims
-      emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
-      tasks.length = 0;
-      const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
-      // Extended CoVe: add tasks for unverified claims (if any)
-      const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
-        researchTaskSchema.parse({
-          subQuestion: `Verify: ${uc.claim}`,
-          searchQueries: [uc.verificationQuery ?? uc.claim],
-        }),
-      );
-      tasks.push(...gapTasks, ...unverifiedTasks);
+        if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
+          // ⑤ Writer — pre-populate with Evaluator's verified evidence
+          const prefilledEvidence = collectEvaluatorEvidence(evaluation, libraryId);
+          const fullAnswer = await runWriter(
+            question,
+            evaluation,
+            drLlm.writer,
+            {
+              libraryId,
+              queryId,
+              agentId: "writer",
+              write,
+              progress,
+              signal,
+              candidateCache,
+              summarizer,
+              emitDrEvent,
+              userFilters: filters,
+            },
+            drConfig,
+            signal,
+            prefilledEvidence,
+          );
+
+          updateQueryAnswer(queryId, fullAnswer);
+          updateQueryStatus(queryId, "done");
+          return;
+        }
+
+        // ⑤b Checkpoint: let user decide whether to research gaps or proceed to writing
+        const gapSummary = evaluation.gaps.map((g) => g.subQuestion).join("; ");
+        const gapReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+          header: "Evidence Gaps Found",
+          question: `Evaluator found ${evaluation.gaps.length} gap(s): ${gapSummary}\n\nShould I research these gaps or write with current evidence?`,
+          options: ["Research the gaps", "Write with current evidence"],
+          timeoutMs: 60_000,
+          defaultResponse: { selectedOptions: ["Research the gaps"], freeText: "" },
+        });
+        if (gapReview.selectedOptions.includes("Write with current evidence")) {
+          // User wants to skip gap research — proceed to writer
+          evaluation.sufficient = true;
+          const prefilledEvidence2 = collectEvaluatorEvidence(evaluation, libraryId);
+          const fullAnswer = await runWriter(
+            question,
+            evaluation,
+            drLlm.writer,
+            {
+              libraryId,
+              queryId,
+              agentId: "writer",
+              write,
+              progress,
+              signal,
+              candidateCache,
+              summarizer,
+              emitDrEvent,
+              userFilters: filters,
+            },
+            drConfig,
+            signal,
+            prefilledEvidence2,
+          );
+          updateQueryAnswer(queryId, fullAnswer);
+          updateQueryStatus(queryId, "done");
+          return;
+        }
+
+        // ⑥ Re-decompose gaps + unverified claims
+        emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
+        tasks.length = 0;
+        const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
+        // Extended CoVe: add tasks for unverified claims (if any)
+        const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
+          researchTaskSchema.parse({
+            subQuestion: `Verify: ${uc.claim}`,
+            searchQueries: [uc.verificationQuery ?? uc.claim],
+          }),
+        );
+        tasks.push(...gapTasks, ...unverifiedTasks);
+      }
+    } catch (err) {
+      if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
+        finalizeQueryAbort(queryId);
+        return; // don't re-throw — SSE handler will close cleanly
+      }
+      setQueryError(queryId, (err as Error).message);
+      throw err;
+    } finally {
+      userInteraction.clear();
+      unregisterUserInteraction(queryId);
+      clearSearchLibraryCache();
     }
-  } catch (err) {
-    if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
-      finalizeQueryAbort(queryId);
-      return; // don't re-throw — SSE handler will close cleanly
-    }
-    setQueryError(queryId, (err as Error).message);
-    throw err;
-  } finally {
-    userInteraction.clear();
-    unregisterUserInteraction(queryId);
-    clearSearchLibraryCache();
-  }
+  }); // runWithLogContext
 }
 
 /** Expose the UserInteractionRegistry so the Route can submit responses. */
@@ -438,7 +442,7 @@ async function runCoordinator(
     }
   }
 
-  console.warn("[Coordinator] Decomposition parse failed, using single sub-question");
+  log.warn({ module: "Coordinator" }, "Decomposition parse failed, using single sub-question");
   return [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })];
 }
 
@@ -457,8 +461,9 @@ function extractCoordinatorTasks(todoState: TodoState): ResearchTask[] {
         }),
       );
     } else {
-      console.warn(
-        `[Coordinator] Failed to parse todo output for item "${item.id}": ${parsed.error.message.slice(0, 100)}`,
+      log.warn(
+        { module: "Coordinator" },
+        `Failed to parse todo output for item "${item.id}": ${parsed.error.message.slice(0, 100)}`,
       );
     }
   }
@@ -505,14 +510,17 @@ async function redecompose(
     if (toolCall != null) {
       const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(toolCall.arguments)));
       if (parsed.success) return parsed.data.subQuestions;
-      console.warn(`[Redecompose] Tool call schema validation failed: ${parsed.error.message.slice(0, 100)}`);
+      log.warn(
+        { module: "DR" },
+        `Redecompose tool call schema validation failed: ${parsed.error.message.slice(0, 100)}`,
+      );
     }
   } catch (err) {
-    console.warn(`[Redecompose] Failed: ${(err as Error).message.slice(0, 100)}`);
+    log.warn({ module: "DR" }, `Redecompose failed: ${(err as Error).message.slice(0, 100)}`);
   }
 
   // Fallback: create tasks from evaluation gaps directly
-  console.warn("[Redecompose] Using gap-based fallback tasks");
+  log.warn({ module: "DR" }, "Redecompose using gap-based fallback tasks");
   return evaluation.gaps.map((g) =>
     researchTaskSchema.parse({ subQuestion: g.subQuestion, searchQueries: [g.subQuestion] }),
   );

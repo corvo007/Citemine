@@ -17,6 +17,7 @@ import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
+import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
 
@@ -104,7 +105,7 @@ export async function runIngestionPipeline(
       ocrSem.max++;
       ocrSem.release();
       lastProgressTime = Date.now();
-      console.log(`[Pipeline] Stall → OCR concurrency expanded to ${ocrSem.max}`);
+      log.info({ module: "Pipeline" }, `Stall → OCR concurrency expanded to ${ocrSem.max}`);
     }
   }, STALL_CHECK_MS);
 
@@ -250,7 +251,7 @@ export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Pr
     try {
       await batchEmbedChunk(batch);
     } catch (err) {
-      console.error(`[Pipeline] Embed flusher error, closing queue: ${(err as Error).message}`);
+      log.error({ module: "Pipeline" }, `Embed flusher error, closing queue: ${(err as Error).message}`);
       queue.close();
       throw err;
     }

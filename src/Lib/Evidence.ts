@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CandidateEvidence } from "@/Types/Query";
+import { log } from "@/Lib/Logger";
 
 /** Context ID for full-text evidence — shared by EvidenceBuilder and AnswerPrompt. Idempotent: already-prefixed IDs pass through unchanged. */
 export function ctxId(objectId: string): string {
@@ -25,7 +26,7 @@ export function safeParseAuthors(authors: string | null | undefined): string[] |
   try {
     return z.array(z.string()).parse(JSON.parse(authors));
   } catch {
-    console.warn(`[Evidence] Malformed authors JSON: ${authors.slice(0, 100)}`);
+    log.warn({ module: "Evidence" }, `Malformed authors JSON: ${authors.slice(0, 100)}`);
     return null;
   }
 }

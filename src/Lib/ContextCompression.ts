@@ -13,6 +13,7 @@
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
+import { log } from "@/Lib/Logger";
 
 // ── Compaction prompt ─────────────────────────────────────
 
@@ -86,7 +87,10 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   // Don't compact if we're under the threshold or missing a summarizer
   if (utilization == null || utilization < COMPACTION_THRESHOLD) return;
   if (opts.summarizer == null) {
-    console.warn("[Compaction] Context at %.0f%% but no summarizer configured — skipping", utilization * 100);
+    log.warn(
+      { module: "Compaction" },
+      `Context at ${(utilization * 100).toFixed(0)}% but no summarizer configured — skipping`,
+    );
     return;
   }
   // Need enough messages to make compaction worthwhile
@@ -97,8 +101,9 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   const toSummarize = messages.slice(2, keepFrom); // skip system + initial user
   if (toSummarize.length < 4) return;
 
-  console.log(
-    `[Compaction] Context at ${(utilization * 100).toFixed(0)}%% — compacting ${toSummarize.length} messages, keeping ${KEEP_RECENT_MESSAGES} recent`,
+  log.info(
+    { module: "Compaction" },
+    `Context at ${(utilization * 100).toFixed(0)}% — compacting ${toSummarize.length} messages, keeping ${KEEP_RECENT_MESSAGES} recent`,
   );
 
   // Format old messages for the summarizer
@@ -120,7 +125,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   try {
     const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer);
     if (summary.length === 0 || summary.length > historyText.length) {
-      console.warn("[Compaction] Summary empty or longer than input — skipping");
+      log.warn({ module: "Compaction" }, "Summary empty or longer than input — skipping");
       return;
     }
 
@@ -142,11 +147,12 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       ...recentMessages,
     );
 
-    console.log(
-      `[Compaction] Done: ${toSummarize.length} messages → ${summary.length} chars summary, ${messages.length} messages total`,
+    log.info(
+      { module: "Compaction" },
+      `Done: ${toSummarize.length} messages → ${summary.length} chars summary, ${messages.length} messages total`,
     );
   } catch (err) {
     // Compaction failure is non-critical — agent continues with full context
-    console.warn(`[Compaction] Failed, keeping original: ${err instanceof Error ? err.message : err}`);
+    log.warn({ module: "Compaction" }, `Failed, keeping original: ${err instanceof Error ? err.message : err}`);
   }
 }

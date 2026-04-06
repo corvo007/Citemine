@@ -1,4 +1,5 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { log } from "@/Lib/Logger";
 
 /** Dual search: run structured + plain queries concurrently, merge and normalize results. */
 export async function dualSearchHelper<T>(
@@ -9,8 +10,8 @@ export async function dualSearchHelper<T>(
   const [r1, r2] = await Promise.allSettled([structured(), plain()]);
   const papers: NormalizedPaper[] = [];
   if (r1.status === "fulfilled") papers.push(...r1.value.map(normalize));
-  else console.warn(`[Search] Structured query failed: ${r1.reason}`);
+  else log.warn({ module: "Search" }, `Structured query failed: ${r1.reason}`);
   if (r2.status === "fulfilled") papers.push(...r2.value.map(normalize));
-  else console.warn(`[Search] Plain query failed: ${r2.reason}`);
+  else log.warn({ module: "Search" }, `Plain query failed: ${r2.reason}`);
   return papers;
 }

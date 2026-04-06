@@ -5,6 +5,7 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildEvaluatorPrompt } from "./Prompts";
 import { TodoState } from "./TodoState";
+import { log } from "@/Lib/Logger";
 
 export async function runEvaluator(
   question: string,
@@ -51,7 +52,7 @@ export async function runEvaluator(
 
   emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
   // Fail-safe: treat as insufficient (triggers re-search)
-  console.warn("[Evaluator] Did not produce structured evaluation, treating as insufficient");
+  log.warn({ module: "Evaluator" }, "Did not produce structured evaluation, treating as insufficient");
   return {
     sufficient: false,
     coverage: {},
@@ -86,7 +87,10 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
 
     const parsed = evaluatorTodoOutputSchema.safeParse(item.output);
     if (!parsed.success) {
-      console.warn(`[Evaluator] Failed to parse todo output for "${item.id}": ${parsed.error.message.slice(0, 100)}`);
+      log.warn(
+        { module: "Evaluator" },
+        `Failed to parse todo output for "${item.id}": ${parsed.error.message.slice(0, 100)}`,
+      );
       continue;
     }
     parsedCount++;

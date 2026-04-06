@@ -1,4 +1,5 @@
 import { ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 
 /** Retry with exponential backoff */
 export async function withRetry<T>(
@@ -27,8 +28,9 @@ export async function withRetry<T>(
       if (signal != null && signal.aborted) throw makeAbortError(label);
 
       const delay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
-      console.warn(
-        `[Retry] ${label} failed (attempt ${i + 1}/${attempts}), retrying in ${delay.toFixed(0)}ms: ${error.message}`,
+      log.warn(
+        { module: "Retry" },
+        `${label} failed (attempt ${i + 1}/${attempts}), retrying in ${delay.toFixed(0)}ms: ${error.message}`,
       );
       await abortableSleep(delay, signal);
     }

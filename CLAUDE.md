@@ -6,6 +6,9 @@
 
 以下原则从 29 条架构教训中归纳而来，是所有具体规则的根源。遇到新场景时先对照这些原则判断方向。
 
+**0. 先问"该不该做"，再问"怎么做"**
+任何功能、重构、新模块启动前，过三关：(1) 解决什么问题？(2) 有没有已有方案已经解决了？(3) 我们的差异化在哪？过不了这三关就不启动。AI 降低的是执行成本，不是思考成本——"能做"不等于"该做"。调研的首要价值是确认方向正确，其次是排除死路，最后才是借鉴细节。深度优于广度：一个做透的方案 > 十个半成品。（详见 `docs/research/2026-04-06-depth-vs-breadth-reflections.md`）
+
 **1. 修根因，不治表面**
 遇到问题先排查根因架构问题（如 N+1 查询、抽象泄漏、管线重复），不做表面修复（如限制结果数量、加 try/catch 吞错误、硬编码特殊情况）。提出修复方案前，先说明根因是什么。如果不确定根因，先调查再动手。
 
@@ -59,7 +62,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。下一步：前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造设计完成（2026-04-06）：pino + ALS + SplitTransport，5 阶段实施路线。下一步：前端开发 + 日志改造实施。
 
 ## 产品哲学
 
@@ -150,20 +153,18 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| Settings 前端 | `docs/plans/2026-03-26-settings-redesign.md` | 后端完成，前端设置页面待开发 |
-| 前端技术选型 | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），待开发 |
-| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成，待实施（前置：核心引擎 + 前端完成） |
-| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端完成） |
-| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端完成） |
+| **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发 |
+| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
+| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
+| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端 + CLI 完成） |
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
 | **全文获取优化** | — | 待实施：acquisition trace + per-provider 成功率 + PDF→HTML fallback + Elsevier insttoken + browser fallback 链 |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
-| **表格提取 TATR fallback** | — | 待实施：SLANet 失败时 fallback 到 TATR（代码已有，未接入 fallback 链） |
-| **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端完成 |
+| **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端 + CLI 完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
-| **业务日志缺请求上下文** | — | `Services/` 内 96 处 `console.warn/log/error` 无 requestId / queryId，并发时无法区分来源。方案：给 PipelineContext 加 `log(level, msg)` 方法自动注入 queryId，逐步替换裸 console 调用 |
+| **日志系统改造** | `docs/plans/2026-04-06-logging-redesign.md` | 设计完成：pino + ALS proxy + SplitTransport，5 阶段待实施（可与前端并行） |
 | **CLI 打磨 + TUI 向导 + MCP/Skill 发布** | — | Agent 线：CLI（`src/CLI.ts`）打磨 + TUI 配置向导（inquirer/readline）→ 发布为 MCP server 或 Agent Skill。与 Web 前端并行，共享 Settings API |
 
 ### 搁置
@@ -202,6 +203,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - DR 成本优化：LLM 缓存命中率（阈值 compaction，25% → 85%+ 命中率）
 - DR E2E 修复：`docs/plans/2026-03-30-dr-e2e-fixes.md`（10 项 + DOI 格式 + Evaluator lenient schema）
 - DR 下一轮改进：`docs/plans/2026-03-30-dr-next-improvements.md`（13 项全部实施）
+- 表格提取 TATR：`TatrTableRecognizer.ts` 实现 + Settings 可选 slanet/tatr，SLANet 失败回退原文文本
 - Pipeline 可观测性：acquisition trace + search funnel + cost estimation
 - CLI 工具：`src/CLI.ts`（library/zotero/papers/search/dr/query/settings 全命令）
 - 后台任务架构：TaskRegistry + Observer SSE，页面刷新不取消任务（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.8）

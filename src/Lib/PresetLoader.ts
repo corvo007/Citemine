@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { log } from "@/Lib/Logger";
 import type { RuntimeSettings, PresetData, ProvidersFile, LlmRoles, LlmProvider } from "@/Types/Settings";
 import {
   runtimeSettingsSchema,
@@ -32,8 +33,9 @@ export function loadAndMergePreset(presetName: string): RuntimeSettings {
   const llm = resolveAllRoles(preset.llm, providers.llmProviders);
 
   if (defaults.contactEmail.length === 0) {
-    console.warn(
-      "[Config] contactEmail is empty — CrossRef/OpenAlex will use default rate limits. Set via CLI: settings set contactEmail you@example.com",
+    log.warn(
+      { module: "Config" },
+      "contactEmail is empty — CrossRef/OpenAlex will use default rate limits. Set via CLI: settings set contactEmail you@example.com",
     );
   }
 
@@ -99,8 +101,9 @@ export function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmPro
         };
       }
     }
-    console.warn(
-      `[Settings] Model ${curRole.model} (${curRole.provider}) not found in updated providers — keeping stale config`,
+    log.warn(
+      { module: "Config" },
+      `Model ${curRole.model} (${curRole.provider}) not found in updated providers — keeping stale config`,
     );
     return curRole;
   };
@@ -149,7 +152,7 @@ function validateProviderCredentials(prov: ProvidersFile): void {
 
     if (missing.length > 0 && p.enabled !== false) {
       p.enabled = false;
-      console.warn(`[Config] ${p.provider} disabled — missing: ${missing.join(", ")}`);
+      log.warn({ module: "Config" }, `${p.provider} disabled — missing: ${missing.join(", ")}`);
     }
   }
 }

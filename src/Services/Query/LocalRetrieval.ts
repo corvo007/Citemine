@@ -8,6 +8,7 @@ import { rrfFuse } from "@/Lib/RRF";
 import { withRetry } from "@/Lib/Retry";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
+import { log } from "@/Lib/Logger";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
@@ -47,9 +48,9 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
         label: "query embedding",
         signal,
       });
-      console.log(`[Retrieval] Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
+      log.debug({ module: "Retrieval" }, `Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
     } catch (err) {
-      console.warn(`[Retrieval] Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
+      log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
       onDegradation?.("Query embedding failed, using FTS-only results");
     }
   }
@@ -65,10 +66,10 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (annResult.status === "fulfilled") {
     allAnn.push(annResult.value);
   } else {
-    console.warn(`[Retrieval] ANN search failed, degrading to FTS-only: ${annResult.reason}`);
+    log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${annResult.reason}`);
     onDegradation?.("ANN search failed, using FTS-only results");
   }
-  console.log(`[Retrieval] FTS+ANN across ${libraryIds.length} libs: ${Date.now() - searchStart}ms`);
+  log.debug({ module: "Retrieval" }, `FTS+ANN across ${libraryIds.length} libs: ${Date.now() - searchStart}ms`);
 
   const fuseStart = Date.now();
   const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, [
@@ -83,7 +84,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     const min = c.objectType === "table" || c.viewType === "caption_text" ? MIN_TABLE_CHARS : MIN_TEXT_CHARS;
     return c.content.replace(/[\s|.\-:]/g, "").length >= min;
   });
-  console.log(`[Retrieval] RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
+  log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Paper ID filtering
   if (paperIds != null && paperIds.length > 0) {
@@ -154,7 +155,7 @@ function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]):
     try {
       rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, ...libraryIds, limit));
     } catch (err) {
-      console.warn(`[Retrieval] FTS query failed for "${trimmed}": ${(err as Error).message}`);
+      log.warn({ module: "Retrieval" }, `FTS query failed for "${trimmed}": ${(err as Error).message}`);
       continue;
     }
 
@@ -275,7 +276,7 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
     if (content !== undefined) {
       c.content = content;
     } else {
-      console.warn(`[Retrieval] Missing content for viewId=${c.viewId}, candidate will be excluded`);
+      log.warn({ module: "Retrieval" }, `Missing content for viewId=${c.viewId}, candidate will be excluded`);
       // content stays "" → caller filters out empty-content candidates
     }
   }

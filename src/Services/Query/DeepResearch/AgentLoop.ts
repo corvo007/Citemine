@@ -19,6 +19,7 @@ import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
+import { log } from "@/Lib/Logger";
 
 export interface ToolContext {
   libraryId: string;
@@ -155,8 +156,9 @@ export async function runAgentLoop(opts: {
     const lastInputTokens =
       stats.stepTimings.length > 0 ? stats.stepTimings[stats.stepTimings.length - 1]!.inputTokens : 0;
     if (tokenBudget != null && lastInputTokens > tokenBudget) {
-      console.warn(
-        `[AgentLoop] ${ctx.agentId} hit token budget (last step ${lastInputTokens.toLocaleString()} input > ${tokenBudget.toLocaleString()}), forcing output`,
+      log.warn(
+        { module: "AgentLoop" },
+        `${ctx.agentId} hit token budget (last step ${lastInputTokens.toLocaleString()} input > ${tokenBudget.toLocaleString()}), forcing output`,
       );
       if (terminalTools.length > 0) {
         messages.push({
@@ -264,8 +266,9 @@ export async function runAgentLoop(opts: {
 
     // Log LLM call timing
     const toolSummary = resp.toolCalls.length > 0 ? resp.toolCalls.map((tc) => tc.name).join("+") : "(text)";
-    console.log(
-      `[AgentLoop] ${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
+    log.info(
+      { module: "AgentLoop" },
+      `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
     );
 
     messages.push({
@@ -313,7 +316,7 @@ export async function runAgentLoop(opts: {
       if (!terminalTools.includes(call.name)) {
         const sig = `${call.name}:${call.arguments}`;
         if (seenToolCalls.has(sig)) {
-          console.warn(`[AgentLoop] ${ctx.agentId} duplicate tool call: ${call.name}`);
+          log.warn({ module: "AgentLoop" }, `${ctx.agentId} duplicate tool call: ${call.name}`);
           result = `ERROR: You already made this exact call. Try different parameters or report your findings.`;
           toolNames.push(call.name);
           stats.toolCalls++;
@@ -333,12 +336,13 @@ export async function runAgentLoop(opts: {
         if (ctx.signal?.aborted) throw err;
         // Tool error → feed back to LLM as error message, let agent decide next action
         const message = err instanceof Error ? err.message : String(err);
-        console.warn(`[AgentLoop] ${ctx.agentId} tool ${call.name} failed: ${message}`);
+        log.warn({ module: "AgentLoop" }, `${ctx.agentId} tool ${call.name} failed: ${message}`);
         result = formatToolError(call, err);
       }
       const toolMs = Date.now() - toolStart;
-      console.log(
-        `[AgentLoop] ${ctx.agentId}   └ ${call.name} ${(toolMs / 1000).toFixed(1)}s (${(result.length / 1024).toFixed(1)}KB result)`,
+      log.debug(
+        { module: "AgentLoop" },
+        `${ctx.agentId}   └ ${call.name} ${(toolMs / 1000).toFixed(1)}s (${(result.length / 1024).toFixed(1)}KB result)`,
       );
 
       toolNames.push(call.name);
@@ -412,7 +416,10 @@ export async function runAgentLoop(opts: {
     // Todo-complete auto-termination: all items done/skipped → summary step → exit
     if (ctx.todoState != null && ctx.todoState.isComplete()) {
       if (ctx.todoState.skipRatio() > 0.5) {
-        console.warn(`[AgentLoop] ${ctx.agentId} skipped ${(ctx.todoState.skipRatio() * 100).toFixed(0)}% of tasks`);
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} skipped ${(ctx.todoState.skipRatio() * 100).toFixed(0)}% of tasks`,
+        );
       }
 
       // Record timing for the step that completed the last todo item
@@ -464,14 +471,16 @@ export async function runAgentLoop(opts: {
           inputTokens: sIn,
           outputTokens: sOut,
         });
-        console.log(
-          `[AgentLoop] ${ctx.agentId} summary step: ${sIn.toLocaleString()} in + ${sOut.toLocaleString()} out`,
+        log.debug(
+          { module: "AgentLoop" },
+          `${ctx.agentId} summary step: ${sIn.toLocaleString()} in + ${sOut.toLocaleString()} out`,
         );
       } catch (err) {
         // Summary is non-critical — propagate abort, swallow others
         if (ctx.signal?.aborted) throw err;
-        console.warn(
-          `[AgentLoop] ${ctx.agentId} summary step failed: ${err instanceof Error ? err.message : String(err)}`,
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} summary step failed: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
 
@@ -495,7 +504,7 @@ export async function runAgentLoop(opts: {
   }
 
   stats.totalDurationMs = Date.now() - loopStart;
-  console.warn(`[AgentLoop] ${ctx.agentId} hit maxSteps=${maxSteps}`);
+  log.warn({ module: "AgentLoop" }, `${ctx.agentId} hit maxSteps=${maxSteps}`);
   finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats);
   return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
@@ -579,8 +588,9 @@ function logStats(agentId: string, stats: AgentLoopStats): void {
       ? `, cache hit ${((stats.cachedInputTokens / stats.totalInputTokens) * 100).toFixed(0)}% (${stats.cachedInputTokens.toLocaleString()} cached, ${stats.cacheCreationTokens.toLocaleString()} created)`
       : "";
   const costStr = stats.estimatedCost != null ? `, ~$${stats.estimatedCost.toFixed(4)}` : "";
-  console.log(
-    `[AgentLoop] ${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
+  log.info(
+    { module: "AgentLoop" },
+    `${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
       `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
       `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
   );

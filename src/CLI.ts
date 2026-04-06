@@ -15,13 +15,15 @@ process.env["ORT_LOG_LEVEL"] = "ERROR";
  *   settings  show | get | set | preset | env | reset
  *
  * Global flags:  --verbose / -v    Show detailed output (DR thinking, request logs)
+ *                --quiet / -q     Suppress info/debug logs (only warnings + errors)
+ *                --silent         Suppress all logs (only data output)
  */
 
 import { initializeDatabase } from "@/DB/Seed";
 import { db, sqlite } from "@/DB/Client";
 import { queries, works } from "@/DB/Schema";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
-import { setupLogging } from "@/Lib/Logger";
+import { initLogger, runWithLogContext, log, out, flushLogger } from "@/Lib/Logger";
 import {
   createLibrary,
   switchLibrary,
@@ -37,7 +39,7 @@ import {
 } from "@/Services/Library";
 import { getZoteroStatus, listZoteroCollections, importFromZotero, syncFromZotero } from "@/Services/Zotero";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
-import { listQueries, getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { listQueries, getQueryWithContexts, cleanupOrphanQueriesOnStartup } from "@/Services/Query/QueryRepository";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
@@ -67,7 +69,7 @@ import { count, eq } from "drizzle-orm";
 const globalAbort = new AbortController();
 
 process.on("SIGINT", () => {
-  console.log(`\n${Y}Interrupted — aborting...${X}`);
+  log.warn({ module: "CLI" }, "Interrupted — aborting...");
   globalAbort.abort();
   // Give in-flight ops 2s to clean up, then force exit
   // .unref() so this timer doesn't keep the process alive if everything else finishes
@@ -87,7 +89,6 @@ const C = "\x1b[36m"; // cyan
 const G = "\x1b[32m"; // green
 const Y = "\x1b[33m"; // yellow
 const R = "\x1b[31m"; // red
-const M = "\x1b[35m"; // magenta
 const B = "\x1b[1m"; // bold
 const D = "\x1b[2m"; // dim
 const X = "\x1b[0m"; // reset
@@ -171,7 +172,7 @@ function cleanup(): void {
 }
 
 function die(msg: string): never {
-  console.error(`${R}Error:${X} ${msg}`);
+  log.error({ module: "CLI" }, `Error: ${msg}`);
   cleanup();
   process.exit(1);
 }
@@ -190,7 +191,7 @@ function resolveLibrary(f: Map<string, string>): string {
   // Doesn't exist — create it
   try {
     createLibrary(id, lib);
-    console.log(`${G}Created library:${X} "${lib}" (${id})`);
+    out(`${G}Created library:${X} "${lib}" (${id})`);
   } catch (err) {
     if (!(err instanceof ConflictError)) throw err;
   }
@@ -208,18 +209,16 @@ function cmdLibraryList(): void {
   const libs = listLibraries();
   const active = getCurrentLibraryId();
 
-  console.log(`\n  ${B}Libraries${X} (${libs.length})\n`);
-  console.log(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers  Active`);
-  console.log("  " + "─".repeat(75));
+  out(`\n  ${B}Libraries${X} (${libs.length})\n`);
+  out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers  Active`);
+  out("  " + "─".repeat(75));
 
   for (const lib of libs) {
     const paperCount = db.select({ n: count() }).from(works).where(eq(works.libraryId, lib.id)).get()?.n ?? 0;
     const isActive = lib.id === active ? `${G}  ★${X}` : "";
-    console.log(
-      `  ${lib.id.padEnd(24)} ${(lib.displayName ?? "").padEnd(30)} ${String(paperCount).padStart(6)}${isActive}`,
-    );
+    out(`  ${lib.id.padEnd(24)} ${(lib.displayName ?? "").padEnd(30)} ${String(paperCount).padStart(6)}${isActive}`);
   }
-  console.log();
+  out("");
 }
 
 function cmdLibraryCreate(): void {
@@ -229,7 +228,7 @@ function cmdLibraryCreate(): void {
 
   const id = slugify(name);
   createLibrary(id, name, desc);
-  console.log(`${G}Created:${X} "${name}" (${id})`);
+  out(`${G}Created:${X} "${name}" (${id})`);
 }
 
 function cmdLibrarySwitch(): void {
@@ -237,7 +236,7 @@ function cmdLibrarySwitch(): void {
   if (id == null) die("Usage: cli library switch <id>");
 
   switchLibrary(id);
-  console.log(`${G}Switched to:${X} ${id}`);
+  out(`${G}Switched to:${X} ${id}`);
 }
 
 async function cmdLibraryDelete(): Promise<void> {
@@ -245,7 +244,7 @@ async function cmdLibraryDelete(): Promise<void> {
   if (id == null) die("Usage: cli library delete <id>");
 
   await deleteLibrary(id);
-  console.log(`${G}Deleted:${X} ${id}`);
+  out(`${G}Deleted:${X} ${id}`);
 }
 
 function cmdLibraryRename(): void {
@@ -254,7 +253,7 @@ function cmdLibraryRename(): void {
   if (id == null || name == null) die("Usage: cli library rename <id> <newName>");
 
   renameLibrary(id, name);
-  console.log(`${G}Renamed:${X} ${id} → "${name}"`);
+  out(`${G}Renamed:${X} ${id} → "${name}"`);
 }
 
 function cmdLibraryStats(libraryIdOverride?: string): void {
@@ -262,21 +261,21 @@ function cmdLibraryStats(libraryIdOverride?: string): void {
   const lib = getLibrary(id);
   const overview = getCorpusOverview(id);
 
-  console.log(`\n  ${B}Library: ${lib.displayName}${X} (${id})`);
-  console.log(`  Papers: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+  out(`\n  ${B}Library: ${lib.displayName}${X} (${id})`);
+  out(`  Papers: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
 
   if (overview.byYear != null && Object.keys(overview.byYear).length > 0) {
     const years = Object.entries(overview.byYear).sort((a, b) => a[0].localeCompare(b[0]));
-    console.log(`  Years: ${years.map(([y, n]) => `${y}(${n})`).join(" ")}`);
+    out(`  Years: ${years.map(([y, n]) => `${y}(${n})`).join(" ")}`);
   }
-  console.log();
+  out("");
 }
 
 // ─── zotero ───
 
 async function cmdZoteroStatus(): Promise<void> {
   const status = await getZoteroStatus();
-  console.log(status.available ? `${G}Zotero is running${X}` : `${R}Zotero is not running${X}`);
+  out(status.available ? `${G}Zotero is running${X}` : `${R}Zotero is not running${X}`);
 }
 
 async function cmdZoteroCollections(): Promise<void> {
@@ -285,18 +284,18 @@ async function cmdZoteroCollections(): Promise<void> {
 
   const collections = await listZoteroCollections();
   if (collections.length === 0) {
-    console.log("No collections found.");
+    out("No collections found.");
     return;
   }
 
-  console.log(`\n  ${B}Zotero Collections${X} (${collections.length})\n`);
-  console.log(`  ${"Key".padEnd(12)} ${"Items".padStart(5)}  Name`);
-  console.log("  " + "─".repeat(50));
+  out(`\n  ${B}Zotero Collections${X} (${collections.length})\n`);
+  out(`  ${"Key".padEnd(12)} ${"Items".padStart(5)}  Name`);
+  out("  " + "─".repeat(50));
   for (const c of collections) {
     const indent = c.parentKey ? "└ " : "";
-    console.log(`  ${c.key.padEnd(12)} ${String(c.itemCount).padStart(5)}  ${indent}${c.name}`);
+    out(`  ${c.key.padEnd(12)} ${String(c.itemCount).padStart(5)}  ${indent}${c.name}`);
   }
-  console.log(`\n  Use: ${D}cli zotero import --collection <key>${X}`);
+  out(`\n  Use: ${D}cli zotero import --collection <key>${X}`);
 }
 
 async function cmdZoteroImport(): Promise<void> {
@@ -309,20 +308,20 @@ async function cmdZoteroImport(): Promise<void> {
 
   const lib = getLibrary(libraryId);
   const collLabel = collectionKey ? ` (collection: ${collectionKey})` : " (all items)";
-  console.log(`\n${B}Importing from Zotero${X} → "${lib.displayName}"${collLabel}\n`);
+  log.info({ module: "CLI" }, `Importing from Zotero → "${lib.displayName}"${collLabel}`);
 
   const t0 = Date.now();
   const result = await importFromZotero(collectionKey, libraryId);
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
 
-  console.log(`\n  ${B}Import Complete${X} (${elapsed}s)`);
-  console.log(`  Imported: ${G}${result.imported}${X}`);
-  console.log(`  Skipped:  ${Y}${result.skipped}${X} (existing / no PDF / duplicate)`);
-  console.log(`  Failed:   ${result.failed > 0 ? R : ""}${result.failed}${X}`);
-  console.log(`  Total:    ${result.total} academic items\n`);
+  out(`\n  ${B}Import Complete${X} (${elapsed}s)`);
+  out(`  Imported: ${G}${result.imported}${X}`);
+  out(`  Skipped:  ${Y}${result.skipped}${X} (existing / no PDF / duplicate)`);
+  out(`  Failed:   ${result.failed > 0 ? R : ""}${result.failed}${X}`);
+  out(`  Total:    ${result.total} academic items\n`);
 
   if (result.failed > 0) {
-    console.log(`  ${D}Check logs in data/logs/ for failure details.${X}`);
+    log.info({ module: "CLI" }, "Check logs in data/logs/ for failure details.");
   }
 }
 
@@ -334,11 +333,11 @@ async function cmdZoteroSync(): Promise<void> {
   const libraryId = resolveLibrary(f);
   const collectionKey = f.get("collection");
 
-  console.log(`Syncing from Zotero → ${libraryId}...`);
+  log.info({ module: "CLI" }, `Syncing from Zotero → ${libraryId}...`);
   const result = await syncFromZotero(collectionKey, libraryId);
 
-  console.log(`\n  ${B}Sync Complete${X}`);
-  console.log(
+  out(`\n  ${B}Sync Complete${X}`);
+  out(
     `  Imported: ${G}${result.imported}${X}  Updated: ${C}${result.updated}${X}  Skipped: ${Y}${result.skipped}${X}  Failed: ${result.failed > 0 ? R : ""}${result.failed}${X}`,
   );
 }
@@ -350,10 +349,10 @@ function cmdPapersList(): void {
   const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
   const papers = listLibraryPapers(libraryId);
 
-  console.log(`\n  ${B}Papers in ${libraryId}${X} (${papers.length})\n`);
+  out(`\n  ${B}Papers in ${libraryId}${X} (${papers.length})\n`);
 
   if (papers.length === 0) {
-    console.log("  (empty)\n");
+    out("  (empty)\n");
     return;
   }
 
@@ -363,11 +362,11 @@ function cmdPapersList(): void {
     const doi = p.doi != null ? ` ${D}doi:${p.doi}${X}` : "";
     const emb = p.fullTextAvailable ? `${G}●${X}` : `${R}○${X}`;
     const title = p.title ?? "Untitled";
-    console.log(`  ${emb} ${D}${p.paperId}${X}  ${title} ${year}${doi}`);
-    console.log(`    ${D}${p.journal ?? ""}${X}`);
+    out(`  ${emb} ${D}${p.paperId}${X}  ${title} ${year}${doi}`);
+    out(`    ${D}${p.journal ?? ""}${X}`);
   }
-  console.log(`\n  ${G}●${X} embedded  ${R}○${X} not embedded`);
-  console.log();
+  out(`\n  ${G}●${X} embedded  ${R}○${X} not embedded`);
+  out("");
 }
 
 function cmdPapersShow(): void {
@@ -379,20 +378,20 @@ function cmdPapersShow(): void {
   const p = getPaperMetadata(paperId, libraryId);
   if (p == null) die(`Paper not found: ${paperId} (library: ${libraryId})`);
 
-  console.log(`\n  ${B}${p.title}${X}`);
-  console.log(`  ${D}ID: ${p.paperId}${X}`);
-  if (p.authors.length > 0) console.log(`  Authors: ${p.authors.join(", ")}`);
-  if (p.journal) console.log(`  Journal: ${p.journal}`);
-  if (p.year) console.log(`  Year: ${p.year}`);
-  if (p.doi) console.log(`  DOI: ${p.doi}`);
-  if (p.impactFactor != null) console.log(`  IF: ${p.impactFactor}  Quartile: ${p.quartile ?? "?"}`);
-  if (p.citationCount != null) console.log(`  Citations: ${p.citationCount}`);
-  console.log(`  Full text: ${p.fullTextAvailable ? `${G}yes${X}` : `${R}no${X}`}`);
+  out(`\n  ${B}${p.title}${X}`);
+  out(`  ${D}ID: ${p.paperId}${X}`);
+  if (p.authors.length > 0) out(`  Authors: ${p.authors.join(", ")}`);
+  if (p.journal) out(`  Journal: ${p.journal}`);
+  if (p.year) out(`  Year: ${p.year}`);
+  if (p.doi) out(`  DOI: ${p.doi}`);
+  if (p.impactFactor != null) out(`  IF: ${p.impactFactor}  Quartile: ${p.quartile ?? "?"}`);
+  if (p.citationCount != null) out(`  Citations: ${p.citationCount}`);
+  out(`  Full text: ${p.fullTextAvailable ? `${G}yes${X}` : `${R}no${X}`}`);
   if (p.abstract) {
-    console.log(`\n  ${B}Abstract:${X}`);
-    console.log(`  ${p.abstract}`);
+    out(`\n  ${B}Abstract:${X}`);
+    out(`  ${p.abstract}`);
   }
-  console.log();
+  out("");
 }
 
 async function cmdPapersUpload(): Promise<void> {
@@ -415,7 +414,7 @@ async function cmdPapersUpload(): Promise<void> {
     return { input: { workId, pdfPath: savePath, sourceMode: "local" as const } };
   });
 
-  console.log(`Ingesting ${items.length} PDF(s) into ${libraryId}...\n`);
+  log.info({ module: "CLI" }, `Ingesting ${items.length} PDF(s) into ${libraryId}...`);
   const t0 = Date.now();
   const results = await runIngestionPipeline(items, { libraryId });
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
@@ -424,17 +423,15 @@ async function cmdPapersUpload(): Promise<void> {
   const dup = results.filter((r) => r.status === "duplicate").length;
   const failed = results.filter((r) => r.status === "failed").length;
 
-  console.log(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
-  console.log(
-    `  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`,
-  );
+  out(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
+  out(`  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`);
 
   for (const r of results) {
     if (r.status === "failed") {
-      console.log(`  ${R}✗${X} ${r.error ?? "unknown error"}`);
+      out(`  ${R}✗${X} ${r.error ?? "unknown error"}`);
     }
   }
-  console.log();
+  out("");
 }
 
 function cmdPapersRemove(): void {
@@ -448,7 +445,7 @@ function cmdPapersRemove(): void {
   if (paper == null) die(`Paper not found: ${paperId} (library: ${libraryId})`);
 
   removePaperFromLibrary(paperId, libraryId);
-  console.log(`${G}Removed:${X} ${paper.title ?? paperId}`);
+  out(`${G}Removed:${X} ${paper.title ?? paperId}`);
 }
 
 function cmdPapersStats(): void {
@@ -465,8 +462,8 @@ function cmdPapersStats(): void {
     .all();
 
   if (sources.length > 0) {
-    console.log(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.n})`).join(", ")}`);
-    console.log();
+    out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.n})`).join(", ")}`);
+    out("");
   }
 }
 
@@ -486,9 +483,9 @@ async function cmdSearch(): Promise<void> {
   const mode = modeRaw as "local" | "online" | "hybrid";
   const queryId = `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-  console.log(`\n${B}Quick Search${X} (${mode})`);
-  console.log(`${D}Library: ${libraryId} | Query: ${queryId}${X}`);
-  console.log(`${C}Q:${X} ${question}\n`);
+  log.info({ module: "CLI" }, `Quick Search (${mode})`);
+  log.info({ module: "CLI" }, `Library: ${libraryId} | Query: ${queryId}`);
+  out(`${C}Q:${X} ${question}\n`);
 
   // Insert query row
   db.insert(queries).values({ id: queryId, question, searchMode: mode, libraryId, status: "queued" }).run();
@@ -501,17 +498,31 @@ async function cmdSearch(): Promise<void> {
     switch (event) {
       case "status": {
         const d = data as { step: string; detail: unknown; elapsedMs?: number };
-        const ts = d.elapsedMs != null ? `${D}[${(d.elapsedMs / 1000).toFixed(1)}s]${X}` : "";
+        const ts = d.elapsedMs != null ? `[${(d.elapsedMs / 1000).toFixed(1)}s]` : "";
         const detail = typeof d.detail === "object" ? JSON.stringify(d.detail) : String(d.detail);
-        console.log(`  ${ts} ${d.step}: ${detail}`);
+        log.info({ module: "Search" }, `${ts} ${d.step}: ${detail}`);
         break;
       }
       case "evidence": {
         evidenceCount++;
-        const d = data as { title?: string; objectId?: string; score?: number; fullTextAvailable?: boolean };
+        const d = data as {
+          contextId?: string;
+          docTitle?: string;
+          docYear?: number;
+          score?: number;
+          fullTextAvailable?: boolean;
+          summary?: string;
+        };
         const ft = d.fullTextAvailable ? `${G}FT${X}` : `${D}AB${X}`;
         const score = d.score != null ? ` ${D}(${d.score.toFixed(3)})${X}` : "";
-        console.log(`  ${C}[${evidenceCount}]${X} ${ft} ${d.title ?? ""}${score}`);
+        const cid = d.contextId ? `${D}[${d.contextId}]${X}` : "";
+        const year = d.docYear ? ` (${d.docYear})` : "";
+        out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${score} ${cid}`);
+        // Show first 120 chars of the evidence snippet so user can see what was matched
+        if (d.summary) {
+          const snippet = d.summary.replaceAll("\n", " ").slice(0, 120);
+          out(`    ${D}${snippet}${snippet.length < d.summary.length ? "..." : ""}${X}`);
+        }
         break;
       }
       case "answer_delta": {
@@ -526,7 +537,7 @@ async function cmdSearch(): Promise<void> {
       }
       case "error": {
         const d = data as { message?: string };
-        console.error(`  ${R}Error: ${d.message ?? JSON.stringify(d)}${X}`);
+        log.error({ module: "Search" }, `Error: ${d.message ?? JSON.stringify(d)}`);
         break;
       }
       default:
@@ -535,13 +546,15 @@ async function cmdSearch(): Promise<void> {
   };
 
   try {
-    await executeQuery(queryId, question, mode, undefined, undefined, write, libraryId, globalAbort.signal);
+    await runWithLogContext({ queryId, libraryId }, () =>
+      executeQuery(queryId, question, mode, undefined, undefined, write, libraryId, globalAbort.signal),
+    );
   } catch (err) {
-    console.error(`\n${R}Search failed:${X} ${(err as Error).message}`);
+    log.error({ module: "CLI" }, `Search failed: ${(err as Error).message}`);
   }
 
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`\n${D}── ${evidenceCount} evidence | ${answer.length} chars | ${elapsed}s ──${X}\n`);
+  out(`\n${D}── ${evidenceCount} evidence | ${answer.length} chars | ${elapsed}s ──${X}\n`);
 }
 
 // ─── dr (deep research) ───
@@ -555,22 +568,14 @@ async function cmdDr(): Promise<void> {
   const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
   const queryId = `dr-cli-${Date.now()}`;
 
-  console.log(`\n${B}Deep Research${X}`);
-  console.log(`${D}Library: ${libraryId} | Query: ${queryId}${X}`);
-  console.log(`${C}Q:${X} ${question}\n`);
+  log.info({ module: "CLI" }, "Deep Research");
+  log.info({ module: "CLI" }, `Library: ${libraryId} | Query: ${queryId}`);
+  out(`${C}Q:${X} ${question}\n`);
 
   db.insert(queries).values({ id: queryId, question, searchMode: "deep_research", libraryId, status: "queued" }).run();
 
   const t0 = Date.now();
   const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
-
-  const tag = (agentId: string): string => {
-    if (agentId.startsWith("agent-r")) return `${C}[${agentId}]${X}`;
-    if (agentId === "coordinator") return `${M}[coordinator]${X}`;
-    if (agentId === "evaluator") return `${Y}[evaluator]${X}`;
-    if (agentId === "writer") return `${G}[writer]${X}`;
-    return `[${agentId}]`;
-  };
 
   // Interactive readline for ask_user
   const isInteractive = process.stdin.isTTY === true;
@@ -581,20 +586,20 @@ async function cmdDr(): Promise<void> {
       const registry = getUserInteraction(queryId);
       if (registry != null) {
         registry.submitResponse(interactionId, response);
-        console.log(`${G}Response submitted${X}`);
+        out(`${G}Response submitted${X}`);
       }
     };
 
     if (rl == null) {
       setTimeout(() => {
-        console.log(`${D}(Non-interactive: auto-proceeding)${X}`);
+        log.info({ module: "CLI" }, "(Non-interactive: auto-proceeding)");
         submit({ selectedOptions: options.length > 0 ? [options[0]!] : [], freeText: "" });
       }, 1000);
       return;
     }
 
     const timeout = setTimeout(() => {
-      console.log(`${D}(Auto-proceeding)${X}`);
+      log.info({ module: "CLI" }, "(Auto-proceeding)");
       submit({ selectedOptions: options.length > 0 ? [options[0]!] : [], freeText: "" });
     }, 60_000);
 
@@ -619,46 +624,44 @@ async function cmdDr(): Promise<void> {
     switch (event) {
       case "dr_library_created": {
         const d = data as { libraryId: string };
-        console.log(`${D}[${t}]${X} ${G}Library: ${d.libraryId}${X}`);
+        log.info({ module: "DR" }, `[${t}] Library: ${d.libraryId}`);
         break;
       }
       case "dr_decomposed": {
         const d = data as { subQuestions: string[] };
-        console.log(`${D}[${t}]${X} ${B}Decomposed (${d.subQuestions.length}):${X}`);
+        out(`${D}[${t}]${X} ${B}Decomposed (${d.subQuestions.length}):${X}`);
         for (const sq of d.subQuestions) {
           const text = typeof sq === "string" ? sq : (sq as { subQuestion: string }).subQuestion;
-          console.log(`  ${C}→${X} ${text}`);
+          out(`  ${C}→${X} ${text}`);
         }
         break;
       }
       case "dr_agent_start": {
         const d = data as { agentId: string; role?: string };
         const role = d.role != null ? ` (${d.role})` : "";
-        console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${C}started${role}${X}`);
+        log.info({ module: "DR" }, `[${t}] ${d.agentId} started${role}`);
         break;
       }
       case "dr_agent_tool": {
         const d = data as { agentId: string; tool: string; summary?: string; detail?: string };
         const info = d.summary ?? d.detail ?? "";
         const suffix = info.length > 0 ? `: ${info}` : "";
-        console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${Y}${d.tool}${X}${suffix}`);
+        log.info({ module: "DR" }, `[${t}] ${d.agentId} ${d.tool}${suffix}`);
         break;
       }
       case "dr_agent_thinking": {
-        if (!verbose) break;
         const d = data as { agentId: string; text: string };
         const buf = (thinkingBuffers.get(d.agentId) ?? "") + d.text;
         const lines = buf.split("\n");
         thinkingBuffers.set(d.agentId, lines.pop() ?? "");
         for (const line of lines) {
           if (line.trim().length > 0) {
-            console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${D}💭 ${line}${X}`);
+            log.debug({ module: "DR" }, `[${t}] ${d.agentId} thinking: ${line}`);
           }
         }
         break;
       }
       case "dr_agent_reasoning": {
-        if (!verbose) break;
         const d = data as { agentId: string; text: string };
         const key = `r-${d.agentId}`;
         const buf = (thinkingBuffers.get(key) ?? "") + d.text;
@@ -666,7 +669,7 @@ async function cmdDr(): Promise<void> {
         thinkingBuffers.set(key, lines.pop() ?? "");
         for (const line of lines) {
           if (line.trim().length > 0) {
-            console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${D}🧠 ${line}${X}`);
+            log.debug({ module: "DR" }, `[${t}] ${d.agentId} reasoning: ${line}`);
           }
         }
         break;
@@ -685,19 +688,20 @@ async function cmdDr(): Promise<void> {
               ? ` cache=${((s.cachedInputTokens / (s.totalInputTokens as number)) * 100).toFixed(0)}%`
               : "";
           const cost = typeof s.estimatedCost === "number" ? ` ~$${(s.estimatedCost as number).toFixed(4)}` : "";
-          console.log(
-            `${D}[${t}]${X} ${tag(d.agentId)} ${G}done${X} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${cached}${cost}`,
+          log.info(
+            { module: "DR" },
+            `[${t}] ${d.agentId} done ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${cached}${cost}`,
           );
         } else {
-          console.log(`${D}[${t}]${X} ${tag(d.agentId)} ${G}done${X}`);
+          log.info({ module: "DR" }, `[${t}] ${d.agentId} done`);
         }
         break;
       }
       case "dr_evaluation": {
         const d = data as { sufficient?: boolean; gaps?: unknown[] };
-        const status = d.sufficient ? `${G}sufficient${X}` : `${R}insufficient${X}`;
+        const status = d.sufficient ? "sufficient" : "insufficient";
         const gaps = d.gaps != null ? ` (${d.gaps.length} gaps)` : "";
-        console.log(`${D}[${t}]${X} ${Y}Evaluation: ${status}${gaps}${X}`);
+        log.info({ module: "DR" }, `[${t}] Evaluation: ${status}${gaps}`);
         break;
       }
       case "dr_ask_user": {
@@ -707,39 +711,39 @@ async function cmdDr(): Promise<void> {
           question: string;
           options?: string[];
         };
-        console.log(`\n${B}${Y}══ ${d.header ?? "Question"} ══${X}`);
-        console.log(`${Y}  ${d.question}${X}`);
+        out(`\n${B}${Y}══ ${d.header ?? "Question"} ══${X}`);
+        out(`${Y}  ${d.question}${X}`);
         if (d.options != null) {
           for (let i = 0; i < d.options.length; i++) {
-            console.log(`  ${B}[${i + 1}]${X} ${d.options[i]}`);
+            out(`  ${B}[${i + 1}]${X} ${d.options[i]}`);
           }
         }
-        console.log(`${D}  (Type a number or free text. Auto-proceed in 60s)${X}\n`);
+        out(`${D}  (Type a number or free text. Auto-proceed in 60s)${X}\n`);
         promptUser(d.interactionId, d.options ?? []);
         break;
       }
       case "dr_role_handoff": {
         const d = data as { from: string; to: string; round?: number };
         const round = d.round != null ? ` (round ${d.round})` : "";
-        console.log(`${D}[${t}]${X} ${B}${d.from} → ${d.to}${round}${X}`);
+        log.info({ module: "DR" }, `[${t}] ${d.from} → ${d.to}${round}`);
         break;
       }
       case "dr_writing_outline": {
         const d = data as { sections: Array<{ title: string }> };
-        console.log(`${D}[${t}]${X} ${G}Outline: ${d.sections.length} sections${X}`);
-        for (const s of d.sections) console.log(`  ${C}→${X} ${s.title}`);
+        out(`${D}[${t}]${X} ${G}Outline: ${d.sections.length} sections${X}`);
+        for (const s of d.sections) out(`  ${C}→${X} ${s.title}`);
         break;
       }
       case "dr_writing_facts": {
         const d = data as { sections: Array<{ sectionId: string; factCount: number; deduplicatedFrom: number }> };
         const total = d.sections.reduce((a, s) => a + s.factCount, 0);
         const from = d.sections.reduce((a, s) => a + s.deduplicatedFrom, 0);
-        console.log(`${D}[${t}]${X} ${G}Facts: ${total} extracted (from ${from} evidence chunks)${X}`);
+        log.info({ module: "DR" }, `[${t}] Facts: ${total} extracted (from ${from} evidence chunks)`);
         break;
       }
       case "dr_writing_section": {
         const d = data as { title: string };
-        console.log(`${D}[${t}]${X} ${G}Writing: ${d.title}${X}`);
+        log.info({ module: "DR" }, `[${t}] Writing: ${d.title}`);
         break;
       }
       case "dr_evidence_audit": {
@@ -751,16 +755,16 @@ async function cmdDr(): Promise<void> {
           totalEvidence: number;
         };
         const pct = (d.coverageRatio * 100).toFixed(0);
-        console.log(
-          `${D}[${t}]${X} ${G}Audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.citedEvidence}/${d.totalEvidence} chunks (${pct}%)${X}`,
+        log.info(
+          { module: "DR" },
+          `[${t}] Audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.citedEvidence}/${d.totalEvidence} chunks (${pct}%)`,
         );
         break;
       }
       case "dr_todo_update": {
-        if (!verbose) break;
         const d = data as { agentId: string; action: string; itemId?: string };
         const icon = d.action === "plan" ? "plan" : d.action === "check" ? "done" : "skip";
-        console.log(`${D}[${t}]${X} ${tag(d.agentId)} todo:${icon}${d.itemId ? " " + d.itemId : ""}`);
+        log.debug({ module: "DR" }, `[${t}] ${d.agentId} todo:${icon}${d.itemId ? " " + d.itemId : ""}`);
         break;
       }
       case "dr_progress": {
@@ -768,7 +772,7 @@ async function cmdDr(): Promise<void> {
         const phase = String(d.phase ?? "");
         const round = d.round != null ? ` round=${d.round}` : "";
         const agents = d.agents != null ? ` agents=${d.agents}` : "";
-        console.log(`${D}[${t}]${X} ${Y}▸ ${phase}${round}${agents}${X}`);
+        log.info({ module: "DR" }, `[${t}] ${phase}${round}${agents}`);
         break;
       }
       case "answer_delta": {
@@ -783,13 +787,15 @@ async function cmdDr(): Promise<void> {
       }
       case "error": {
         const d = data as { message?: string };
-        console.error(`${D}[${t}]${X} ${R}Error: ${d.message ?? JSON.stringify(d)}${X}`);
+        log.error({ module: "DR" }, `[${t}] Error: ${d.message ?? JSON.stringify(d)}`);
         break;
       }
       case "progress": {
         const d = data as { level: string; message: string };
-        if (d.level === "stage" || (verbose && d.level === "request")) {
-          console.log(`${D}[${t}] [${d.level}] ${d.message}${X}`);
+        if (d.level === "stage") {
+          log.info({ module: "DR" }, `[${t}] [${d.level}] ${d.message}`);
+        } else if (d.level === "request") {
+          log.debug({ module: "DR" }, `[${t}] [${d.level}] ${d.message}`);
         }
         break;
       }
@@ -799,21 +805,21 @@ async function cmdDr(): Promise<void> {
   };
 
   try {
-    await deepResearchExecute(queryId, question, undefined, write, globalAbort.signal);
+    await runWithLogContext({ queryId }, () =>
+      deepResearchExecute(queryId, question, undefined, write, globalAbort.signal),
+    );
   } catch (err) {
-    console.error(`\n${R}DR failed:${X} ${(err as Error).message}`);
+    log.error({ module: "CLI" }, `DR failed: ${(err as Error).message}`);
   }
 
   rl?.close();
 
-  // Flush remaining thinking buffers (only if verbose — buffers are empty otherwise)
-  if (verbose) {
-    for (const [key, buf] of thinkingBuffers) {
-      if (buf.trim().length > 0) {
-        const id = key.startsWith("r-") ? key.slice(2) : key;
-        const icon = key.startsWith("r-") ? "🧠" : "💭";
-        console.log(`${D}${tag(id)} ${icon} ${buf}${X}`);
-      }
+  // Flush remaining thinking buffers
+  for (const [key, buf] of thinkingBuffers) {
+    if (buf.trim().length > 0) {
+      const id = key.startsWith("r-") ? key.slice(2) : key;
+      const label = key.startsWith("r-") ? "reasoning" : "thinking";
+      log.debug({ module: "DR" }, `${id} ${label}: ${buf}`);
     }
   }
 
@@ -821,10 +827,10 @@ async function cmdDr(): Promise<void> {
   const drLibId = `dr-${queryId}`;
   const paperCount = db.select({ n: count() }).from(works).where(eq(works.libraryId, drLibId)).get()?.n ?? 0;
 
-  console.log(`\n${B}══════════════════════════════════════════════════════${X}`);
-  console.log(`  ${B}Deep Research Complete — ${elapsed()}${X}`);
-  console.log(`  Papers: ${paperCount} | Answer: ${answerLength} chars`);
-  console.log(`${B}══════════════════════════════════════════════════════${X}\n`);
+  out(`\n${B}══════════════════════════════════════════════════════${X}`);
+  out(`  ${B}Deep Research Complete — ${elapsed()}${X}`);
+  out(`  Papers: ${paperCount} | Answer: ${answerLength} chars`);
+  out(`${B}══════════════════════════════════════════════════════${X}\n`);
 
   // Save report
   const row = sqlite.prepare("SELECT answer FROM queries WHERE id = ?").get(queryId) as
@@ -833,7 +839,7 @@ async function cmdDr(): Promise<void> {
   if (row?.answer != null) {
     const reportPath = `data/dr-cli-report-${Date.now()}.md`;
     writeFileSync(reportPath, row.answer);
-    console.log(`  Report saved: ${reportPath}\n`);
+    out(`  Report saved: ${reportPath}\n`);
   }
 }
 
@@ -844,10 +850,10 @@ function cmdQueryList(): void {
   const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
   const list = listQueries(libraryId);
 
-  console.log(`\n  ${B}Queries in ${libraryId}${X} (${list.length})\n`);
+  out(`\n  ${B}Queries in ${libraryId}${X} (${list.length})\n`);
 
   if (list.length === 0) {
-    console.log("  (none)\n");
+    out("  (none)\n");
     return;
   }
 
@@ -861,10 +867,10 @@ function cmdQueryList(): void {
           : `${Y}${q.status}${X}`;
     const dur = q.duration != null ? `${(q.duration / 1000).toFixed(1)}s` : "—";
     const date = q.createdAt != null ? q.createdAt.slice(0, 16) : "";
-    console.log(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
-    console.log(`    ${D}${q.id}${X}`);
+    out(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
+    out(`    ${D}${q.id}${X}`);
   }
-  console.log();
+  out("");
 }
 
 function cmdQueryShow(): void {
@@ -884,10 +890,10 @@ function cmdQueryShow(): void {
 
   if (result == null) die(`Query not found: ${queryId}`);
 
-  console.log(`\n  ${B}Query: ${result.question}${X}`);
-  console.log(`  Mode: ${result.searchMode} | Status: ${result.status}`);
+  out(`\n  ${B}Query: ${result.question}${X}`);
+  out(`  Mode: ${result.searchMode} | Status: ${result.status}`);
   if (result.timings != null) {
-    console.log(
+    out(
       `  Timings: ${Object.entries(result.timings)
         .map(([k, v]) => `${k}=${typeof v === "number" ? (v / 1000).toFixed(1) + "s" : v}`)
         .join(", ")}`,
@@ -895,7 +901,7 @@ function cmdQueryShow(): void {
   }
 
   if (result.contexts.length > 0) {
-    console.log(`\n  ${B}Evidence (${result.contexts.length}):${X}`);
+    out(`\n  ${B}Evidence (${result.contexts.length}):${X}`);
     for (const ctx of result.contexts) {
       const authors =
         ctx.docAuthors != null && ctx.docAuthors.length > 0
@@ -907,21 +913,21 @@ function cmdQueryShow(): void {
       const page = ctx.pageNum != null ? ` ${D}p.${ctx.pageNum}${X}` : "";
       const objType = ctx.objectType != null ? `[${ctx.objectType}]` : "";
 
-      console.log(`    ${C}[${ctx.rank}]${X} ${ctx.id} ${objType} score=${ctx.score}`);
-      console.log(`      ${authors} ${year}. ${ctx.docTitle ?? "Untitled"}${journal}${doi}${page}`);
+      out(`    ${C}[${ctx.rank}]${X} ${ctx.id} ${objType} score=${ctx.score}`);
+      out(`      ${authors} ${year}. ${ctx.docTitle ?? "Untitled"}${journal}${doi}${page}`);
       if (ctx.sourceText != null) {
-        console.log(`      ${D}─── Evidence Text ───${X}`);
-        console.log(`      ${ctx.sourceText}`);
+        out(`      ${D}─── Evidence Text ───${X}`);
+        out(`      ${ctx.sourceText}`);
       }
-      console.log();
+      out("");
     }
   }
 
   if (result.answer != null) {
-    console.log(`\n  ${B}Answer:${X}\n`);
-    console.log(result.answer);
+    out(`\n  ${B}Answer:${X}\n`);
+    out(result.answer);
   }
-  console.log();
+  out("");
 }
 
 function cmdQueryEvents(): void {
@@ -935,11 +941,11 @@ function cmdQueryEvents(): void {
 
   const events = getDrEvents(queryId, afterSeq);
   if (events.length === 0) {
-    console.log(`No DR events found for query: ${queryId}`);
+    out(`No DR events found for query: ${queryId}`);
     return;
   }
 
-  console.log(`\n  ${B}DR Events for ${queryId}${X} (${events.length})\n`);
+  out(`\n  ${B}DR Events for ${queryId}${X} (${events.length})\n`);
 
   for (const ev of events) {
     const ts = ev.createdAt != null ? ev.createdAt.slice(11, 19) : "??:??:??";
@@ -980,63 +986,59 @@ function cmdQueryEvents(): void {
         : ev.eventType.includes("tool")
           ? Y
           : C;
-    console.log(`  ${D}[${ev.seq}] ${ts}${X}  ${typeColor}${ev.eventType}${X}  ${summary}`);
+    out(`  ${D}[${ev.seq}] ${ts}${X}  ${typeColor}${ev.eventType}${X}  ${summary}`);
   }
-  console.log();
+  out("");
 }
 
 // ─── settings ───
 
 function cmdSettingsShow(): void {
   const s = getSettings();
-  console.log(`\n${B}═══ Settings ═══${X}\n`);
+  out(`\n${B}═══ Settings ═══${X}\n`);
 
-  console.log(`${B}LLM:${X}`);
+  out(`${B}LLM:${X}`);
   for (const [role, cfg] of Object.entries(s.llm) as [
     string,
     { model: string; provider: string; temperature: number; maxTokens: number },
   ][]) {
-    console.log(`  ${role}: ${cfg.model} (${cfg.provider}, t=${cfg.temperature}, max=${cfg.maxTokens})`);
+    out(`  ${role}: ${cfg.model} (${cfg.provider}, t=${cfg.temperature}, max=${cfg.maxTokens})`);
   }
 
-  console.log(`\n${B}Embedding:${X} ${s.embedding.model} @ ${s.embedding.baseUrl}`);
-  console.log(`  dims=${s.embedding.dimensions}, maxChars=${s.embedding.maxInputChars}`);
+  out(`\n${B}Embedding:${X} ${s.embedding.model} @ ${s.embedding.baseUrl}`);
+  out(`  dims=${s.embedding.dimensions}, maxChars=${s.embedding.maxInputChars}`);
 
-  console.log(`\n${B}Reranker:${X} ${s.reranker.model} @ ${s.reranker.baseUrl}`);
-  console.log(`  topN=${s.reranker.topN}, maxChars=${s.reranker.maxInputChars}`);
+  out(`\n${B}Reranker:${X} ${s.reranker.model} @ ${s.reranker.baseUrl}`);
+  out(`  topN=${s.reranker.topN}, maxChars=${s.reranker.maxInputChars}`);
 
-  console.log(`\n${B}OCR:${X} mode=${s.ocr.ocrMode}`);
+  out(`\n${B}OCR:${X} mode=${s.ocr.ocrMode}`);
   for (const p of s.ocr.providers) {
     switch (p.provider) {
       case "mineru":
-        console.log(`  mineru: ${p.modelVersion} @ ${p.apiUrl}`);
+        out(`  mineru: ${p.modelVersion} @ ${p.apiUrl}`);
         break;
       case "paddleocr":
-        console.log(`  paddleocr: ${p.serviceUrl}`);
+        out(`  paddleocr: ${p.serviceUrl}`);
         break;
       case "glm_ocr":
-        console.log(`  glm_ocr: enabled=${p.enabled}`);
+        out(`  glm_ocr: enabled=${p.enabled}`);
         break;
       case "local_docling":
-        console.log(`  local_docling: enabled=${p.enabled}, table=${p.tableRecognizer}`);
+        out(`  local_docling: enabled=${p.enabled}, table=${p.tableRecognizer}`);
         break;
       default:
-        console.log(`  ${(p as { provider: string }).provider}: (unknown type)`);
+        out(`  ${(p as { provider: string }).provider}: (unknown type)`);
     }
   }
 
-  console.log(
-    `\n${B}Retrieval:${X} fts=${s.retrieval.ftsWeight} ann=${s.retrieval.annWeight} rrfK=${s.retrieval.rrfK}`,
-  );
+  out(`\n${B}Retrieval:${X} fts=${s.retrieval.ftsWeight} ann=${s.retrieval.annWeight} rrfK=${s.retrieval.rrfK}`);
 
-  console.log(`\n${B}Online Search:${X}`);
-  console.log(`  maxResults=${s.onlineSearch.maxResults}, target=${s.onlineSearch.targetIngested}`);
-  console.log(`  Search: ${s.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
-  console.log(`  PDF: ${s.onlineSearch.pdfSourceProviders.map((p) => p.provider).join(" → ")}`);
-  console.log(
-    `  Download: ${s.onlineSearch.downloadProviders.map((p) => `${p.provider}(${p.timeoutMs}ms)`).join(" → ")}`,
-  );
-  console.log();
+  out(`\n${B}Online Search:${X}`);
+  out(`  maxResults=${s.onlineSearch.maxResults}, target=${s.onlineSearch.targetIngested}`);
+  out(`  Search: ${s.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
+  out(`  PDF: ${s.onlineSearch.pdfSourceProviders.map((p) => p.provider).join(" → ")}`);
+  out(`  Download: ${s.onlineSearch.downloadProviders.map((p) => `${p.provider}(${p.timeoutMs}ms)`).join(" → ")}`);
+  out("");
 }
 
 /** Writable section names for set commands. */
@@ -1081,7 +1083,7 @@ function cmdSettingsGet(): void {
   }
   const s = getSettings();
   const data = getSettingsSection(s, section);
-  console.log(JSON.stringify(data, null, 2));
+  out(JSON.stringify(data, null, 2));
 }
 
 /** Parse a string value into the appropriate JS type. */
@@ -1171,10 +1173,10 @@ function cmdSettingsSet(): void {
     die(`Failed to save ${section}: ${msg}`);
   }
 
-  console.log(`${G}Updated:${X} ${section}`);
+  out(`${G}Updated:${X} ${section}`);
   // Show the new value
   const updated = getSettings();
-  console.log(JSON.stringify(getSettingsSection(updated, section), null, 2));
+  out(JSON.stringify(getSettingsSection(updated, section), null, 2));
 }
 
 function cmdSettingsPreset(): void {
@@ -1186,16 +1188,16 @@ function cmdSettingsPreset(): void {
   switch (action) {
     case "list": {
       const names = listPresets();
-      console.log(`\n  ${B}Presets${X} (${names.length})\n`);
-      for (const n of names) console.log(`  - ${n}`);
-      console.log();
+      out(`\n  ${B}Presets${X} (${names.length})\n`);
+      for (const n of names) out(`  - ${n}`);
+      out("");
       break;
     }
     case "get": {
       const name = arg(5);
       if (name == null) die("Usage: cli settings preset get <name>");
       const preset = getPreset(name);
-      console.log(JSON.stringify(preset, null, 2));
+      out(JSON.stringify(preset, null, 2));
       break;
     }
     case "apply": {
@@ -1203,9 +1205,9 @@ function cmdSettingsPreset(): void {
       if (name == null) die("Usage: cli settings preset apply <name>");
       const preset = getPreset(name);
       const after = applyPreset(preset);
-      console.log(`${G}Applied preset: ${name}${X}`);
-      console.log(`  LLM answer: ${after.llm.answer.model}`);
-      console.log(`  Reranker topN: ${after.reranker.topN}`);
+      out(`${G}Applied preset: ${name}${X}`);
+      out(`  LLM answer: ${after.llm.answer.model}`);
+      out(`  Reranker topN: ${after.reranker.topN}`);
       break;
     }
     case "save": {
@@ -1236,14 +1238,14 @@ function cmdSettingsPreset(): void {
           topCandidates: s.onlineSearch.topCandidates,
         },
       });
-      console.log(`${G}Saved preset: ${name}${X}`);
+      out(`${G}Saved preset: ${name}${X}`);
       break;
     }
     case "delete": {
       const name = arg(5);
       if (name == null) die("Usage: cli settings preset delete <name>");
       deletePreset(name);
-      console.log(`${G}Deleted preset: ${name}${X}`);
+      out(`${G}Deleted preset: ${name}${X}`);
       break;
     }
     default:
@@ -1262,13 +1264,13 @@ function cmdSettingsEnv(): void {
     ["PORT", "Server port"],
   ];
 
-  console.log(`\n${B}═══ Environment Variables ═══${X}\n`);
+  out(`\n${B}═══ Environment Variables ═══${X}\n`);
   for (const [key, desc] of envKeys) {
     const val = process.env[key!];
     const display = val != null && val.length > 0 ? `${G}${val.slice(0, 12)}...${X}` : `${R}NOT SET${X}`;
-    console.log(`  ${key}: ${display} (${desc})`);
+    out(`  ${key}: ${display} (${desc})`);
   }
-  console.log();
+  out("");
 }
 
 function cmdSettingsReset(): void {
@@ -1277,9 +1279,9 @@ function cmdSettingsReset(): void {
     unlinkSync(dbPath);
     if (existsSync(dbPath + "-wal")) unlinkSync(dbPath + "-wal");
     if (existsSync(dbPath + "-shm")) unlinkSync(dbPath + "-shm");
-    console.log(`${G}Database deleted.${X} Run yarn dev to reinitialize.`);
+    out(`${G}Database deleted.${X} Run yarn dev to reinitialize.`);
   } else {
-    console.log("No database found.");
+    out("No database found.");
   }
 }
 
@@ -1288,7 +1290,7 @@ function cmdSettingsReset(): void {
 // ══════════════════════════════════════════════════════════════
 
 function printHelp(): void {
-  console.log(`
+  out(`
 ${B}CiteMine CLI${X} — debug & headless operation tool
 
 ${B}Usage:${X}  npx tsx src/CLI.ts <command> [subcommand] [args...]
@@ -1369,11 +1371,21 @@ async function main(): Promise<void> {
 
   // Initialize (except for help & settings reset)
   if (!(command === "settings" && sub === "reset")) {
-    if (verbose) console.log(`${D}Initializing...${X}`);
-    setupLogging();
+    const cliLevel = process.argv.includes("--silent")
+      ? "silent"
+      : process.argv.includes("--quiet") || process.argv.includes("-q")
+        ? "warn"
+        : verbose
+          ? "debug"
+          : "info";
+    await initLogger({ mode: "cli", level: cliLevel });
+    log.debug({ module: "CLI" }, "Initializing...");
     await initializeDatabase();
     registerAllProviders();
-    if (verbose) console.log(`${D}Ready.${X}`);
+    // Clean up queries orphaned by previous CLI crashes (e.g. SIGPIPE from piped output)
+    const orphaned = cleanupOrphanQueriesOnStartup();
+    if (orphaned > 0) log.info({ module: "CLI" }, `Cleaned ${orphaned} orphan query(s) from previous session`);
+    log.debug({ module: "CLI" }, "Ready.");
   }
 
   try {
@@ -1502,9 +1514,14 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => process.exit(0))
+  .then(() => {
+    flushLogger();
+    // Give pino's async stream a moment to flush before exit
+    setTimeout(() => process.exit(0), 50);
+  })
   .catch((err) => {
-    console.error(`${R}Fatal:${X}`, err);
+    log.error({ module: "CLI" }, `Fatal: ${(err as Error).message ?? err}`);
+    flushLogger();
     cleanup();
-    process.exit(1);
+    setTimeout(() => process.exit(1), 50);
   });

@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { SseEventType } from "@/Types/Query";
+import { log } from "@/Lib/Logger";
 
 /** Writer function passed to query pipeline — queued internally, no await needed by callers. */
 export type SseWriter = (event: SseEventType, data: unknown) => void;
@@ -34,7 +35,7 @@ export function createSseResponse(
     const write: SseWriter = (event, data) => {
       if (disconnected || ac.signal.aborted) return;
       if (queuedEvents >= MAX_QUEUED_EVENTS) {
-        console.warn(`[SSE] Backpressure limit reached (${MAX_QUEUED_EVENTS} queued events), aborting`);
+        log.warn({ module: "SSE" }, `Backpressure limit reached (${MAX_QUEUED_EVENTS} queued events), aborting`);
         disconnected = true;
         ac.abort(SSE_WRITE_ERROR);
         return;
@@ -109,7 +110,7 @@ export function createObserverSseResponse(
     const write: SseWriter = (event, data) => {
       if (disconnected) return;
       if (queuedEvents >= MAX_QUEUED_EVENTS) {
-        console.warn(`[SSE] Observer backpressure limit reached, detaching`);
+        log.warn({ module: "SSE" }, "Observer backpressure limit reached, detaching");
         disconnected = true;
         onDisconnect();
         releaseKeepAlive();

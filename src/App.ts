@@ -25,6 +25,7 @@ import {
 } from "@/Lib/ApiError";
 import { requestLoggerMiddleware } from "@/Lib/RequestLogger";
 import { formatZodError } from "@/Lib/Validator";
+import { log } from "@/Lib/Logger";
 
 // Type declaration for Hono context variables
 type Variables = {
@@ -125,7 +126,7 @@ app.onError((err, c) => {
   }
 
   // 6. Catch-all — unknown errors surface as 500
-  console.error("[UNHANDLED ERROR]", err.name, err.message, err.stack);
+  log.error({ module: "App", errName: err.name, stack: err.stack }, err.message);
   const internalErr = new InternalError("Internal server error");
   return c.json(internalErr.toJSON(requestId), internalErr.status);
 });

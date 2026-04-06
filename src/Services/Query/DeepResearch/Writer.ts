@@ -10,6 +10,7 @@ import { chatComplete, streamChatWithHistory, type ChatMessage } from "@/Provide
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
 import type { RetrieveResult } from "@/Types/Library";
+import { log } from "@/Lib/Logger";
 
 /**
  * Writer agent: multi-phase pipeline.
@@ -45,7 +46,10 @@ export async function runWriter(
   if (prefilledEvidence != null && prefilledEvidence.length > 0) {
     for (const e of prefilledEvidence) evidenceRegistry.set(e.objectId, e);
     const papers = new Set(prefilledEvidence.map((e) => e.paperId)).size;
-    console.log(`[Writer] Pre-filled ${prefilledEvidence.length} evidence chunks from ${papers} verified papers`);
+    log.info(
+      { module: "Writer" },
+      `Pre-filled ${prefilledEvidence.length} evidence chunks from ${papers} verified papers`,
+    );
   }
 
   const prefillCount = evidenceRegistry.size;
@@ -91,8 +95,9 @@ export async function runWriter(
 
   // Global evidence threshold: refuse only when truly nothing found
   if (totalEvidence < 5 || uniqueSourcePapers < 2) {
-    console.warn(
-      `[Writer] Insufficient evidence: ${totalEvidence} chunks from ${uniqueSourcePapers} papers — refusing to write`,
+    log.warn(
+      { module: "Writer" },
+      `Insufficient evidence: ${totalEvidence} chunks from ${uniqueSourcePapers} papers — refusing to write`,
     );
     const refusal =
       `# ${question}\n\n` +
@@ -129,8 +134,9 @@ export async function runWriter(
       const seen = new Set(existing.map((e) => e.objectId));
       const additional = allEvidence.filter((e) => !seen.has(e.objectId));
       evidenceMap.set(synthId, [...existing, ...additional]);
-      console.log(
-        `[Writer] Enriched synthesis section "${sections[i]!.title}" with ${additional.length} additional evidence (${existing.length} → ${existing.length + additional.length})`,
+      log.debug(
+        { module: "Writer" },
+        `Enriched synthesis section "${sections[i]!.title}" with ${additional.length} additional evidence (${existing.length} → ${existing.length + additional.length})`,
       );
     }
   }
@@ -151,7 +157,7 @@ export async function runWriter(
 
     // Only topic sections with 0 evidence get placeholder — intro/synthesis can write without dedicated evidence
     if (evidence.length === 0 && isTopicSection) {
-      console.log(`[Writer] Section "${section.title}" — 0 evidence (topic section), inserting placeholder`);
+      log.info({ module: "Writer" }, `Section "${section.title}" — 0 evidence (topic section), inserting placeholder`);
       return {
         title: section.title,
         text: `## ${section.title}\n\nInsufficient evidence was found in the research corpus to address this topic. Further literature search is recommended.`,
@@ -159,8 +165,9 @@ export async function runWriter(
     }
 
     const evidenceLimited = isTopicSection && evidence.length > 0 && evidence.length < 3;
-    console.log(
-      `[Writer] Section "${section.title}" — ${evidence.length} evidence chunks, generating (${mode})${evidenceLimited ? " [evidence-limited]" : ""}...`,
+    log.info(
+      { module: "Writer" },
+      `Section "${section.title}" — ${evidence.length} evidence chunks, generating (${mode})${evidenceLimited ? " [evidence-limited]" : ""}...`,
     );
     const text = await generateSection(
       question,
@@ -183,7 +190,7 @@ export async function runWriter(
 
   // Phase 3b: Body sections (parallel — independent, self-contained evidence)
   if (bodySections.length > 0) {
-    console.log(`[Writer] Phase 3b: writing ${bodySections.length} body sections in parallel...`);
+    log.info({ module: "Writer" }, `Phase 3b: writing ${bodySections.length} body sections in parallel...`);
     const bodyResults = await Promise.all(
       bodySections.map((section, i) => writeOne(section, bodyStart + i, [], "standalone")),
     );
@@ -210,8 +217,9 @@ export async function runWriter(
 
     if (citationRate < CITATION_REWRITE_THRESHOLD) {
       const missed = allocated.filter((e) => !sectionCited.has(e.objectId));
-      console.warn(
-        `[Writer] Section "${writtenSections[i]!.title}" cited ${sectionCited.size}/${allocated.length} (${(citationRate * 100).toFixed(0)}%) — rewriting with ${missed.length} missed evidence`,
+      log.warn(
+        { module: "Writer" },
+        `Section "${writtenSections[i]!.title}" cited ${sectionCited.size}/${allocated.length} (${(citationRate * 100).toFixed(0)}%) — rewriting with ${missed.length} missed evidence`,
       );
       // Rewrite with ALL evidence (original + missed) and a hint about what was missed
       const rewriteEvidence = [...allocated]; // full set, not just missed
@@ -232,21 +240,22 @@ export async function runWriter(
   }
 
   // ── Phase 4: Abstract (written last) ──
-  console.log(`[Writer] Phase 4: generating abstract...`);
+  log.info({ module: "Writer" }, `Phase 4: generating abstract...`);
   emit("dr_progress", { phase: "writing_abstract" });
   const abstract = await generateAbstract(question, writtenSections, config, signal);
-  console.log(`[Writer] Phase 4: abstract done (${abstract.length} chars)`);
+  log.info({ module: "Writer" }, `Phase 4: abstract done (${abstract.length} chars)`);
 
   // ── Phase 4.5: Coherence review (non-critical — fall back to original if LLM/network fails) ──
-  console.log(`[Writer] Phase 4.5: coherence review...`);
+  log.info({ module: "Writer" }, `Phase 4.5: coherence review...`);
   emit("dr_progress", { phase: "writing_coherence" });
   let revisedSections = writtenSections;
   try {
     revisedSections = await reviewCoherence(question, writtenSections, abstract, config, signal);
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
-    console.warn(
-      `[Writer] Coherence review failed, keeping original sections: ${err instanceof Error ? err.message : err}`,
+    log.warn(
+      { module: "Writer" },
+      `Coherence review failed, keeping original sections: ${err instanceof Error ? err.message : err}`,
     );
   }
 
@@ -268,8 +277,9 @@ export async function runWriter(
     missedCitations.map((id) => allEvidence.find((e) => e.objectId === id)?.paperId).filter(Boolean),
   );
   if (missedCitations.length > 0) {
-    console.warn(
-      `[Writer] Citation gap: ${actuallyCited}/${allocatedCount} evidence chunks actually cited in text, ${missedPapers.size} papers with unused evidence`,
+    log.warn(
+      { module: "Writer" },
+      `Citation gap: ${actuallyCited}/${allocatedCount} evidence chunks actually cited in text, ${missedPapers.size} papers with unused evidence`,
     );
   }
 
@@ -278,11 +288,12 @@ export async function runWriter(
   const extendedAudit = { ...audit, actuallyCitedChunks: actuallyCited, missedChunks: missedCitations.length };
   emit("dr_evidence_audit", extendedAudit);
   if (audit.coverageRatio < 0.3 && audit.totalPapers > 0) {
-    console.error(
-      `[Writer] CRITICAL: Evidence coverage ${(audit.coverageRatio * 100).toFixed(0)}% — report may contain unsupported claims`,
+    log.error(
+      { module: "Writer" },
+      `CRITICAL: Evidence coverage ${(audit.coverageRatio * 100).toFixed(0)}% — report may contain unsupported claims`,
     );
   } else if (audit.coverageRatio < 0.8) {
-    console.warn(`[Writer] Evidence coverage ratio ${(audit.coverageRatio * 100).toFixed(0)}% < 80%`);
+    log.warn({ module: "Writer" }, `Evidence coverage ratio ${(audit.coverageRatio * 100).toFixed(0)}% < 80%`);
   }
 
   emit("answer_delta", { text: fullReport });
@@ -344,13 +355,19 @@ async function generateOutline(
     const json = JSON.parse(repaired);
     const parsed = writerOutlineSchema.safeParse(json);
     if (parsed.success) return parsed.data;
-    console.warn("[Writer] Outline Zod validation failed:", JSON.stringify(parsed.error.issues).slice(0, 300));
+    log.warn(
+      { module: "Writer" },
+      `Outline Zod validation failed: ${JSON.stringify(parsed.error.issues).slice(0, 300)}`,
+    );
   } catch (err) {
-    console.warn("[Writer] Outline JSON parse failed:", (err as Error).message, "Response:", resp.slice(0, 200));
+    log.warn(
+      { module: "Writer" },
+      `Outline JSON parse failed: ${(err as Error).message} Response: ${resp.slice(0, 200)}`,
+    );
   }
 
   // Fallback: minimal outline
-  console.warn("[Writer] Outline parse failed, using minimal outline");
+  log.warn({ module: "Writer" }, "Outline parse failed, using minimal outline");
   return {
     sections: [
       { title: "Introduction", keyPoints: ["Background and context"], evidenceIds: [] },
@@ -414,8 +431,9 @@ function allocateEvidence(sections: OutlineSection[], allEvidence: EvidenceChunk
     const synthStart = Math.max(bodyStart, sections.length - 2);
     const bodySectionIds = Array.from({ length: synthStart - bodyStart }, (_, i) => `section-${bodyStart + i + 1}`);
     if (bodySectionIds.length > 0) {
-      console.log(
-        `[Writer] ${unallocated.length}/${allEvidence.length} evidence chunks unallocated, redistributing to ${bodySectionIds.length} body sections`,
+      log.debug(
+        { module: "Writer" },
+        `${unallocated.length}/${allEvidence.length} evidence chunks unallocated, redistributing to ${bodySectionIds.length} body sections`,
       );
       bodySectionIds.sort((a, b) => (result.get(a)?.length ?? 0) - (result.get(b)?.length ?? 0));
       for (let i = 0; i < unallocated.length; i++) {
@@ -653,8 +671,9 @@ async function reviewCoherence(
   const sameStructure =
     matches.length === sections.length && matches.every((m, i) => m.title.trim() === sections[i]?.title.trim());
   if (!sameStructure) {
-    console.warn(
-      `[Writer] Coherence review: structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
+    log.warn(
+      { module: "Writer" },
+      `Coherence review: structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
     );
     return sections;
   }
@@ -672,11 +691,11 @@ async function reviewCoherence(
   const revisedCitations = new Set([...revisedText.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0]));
   const droppedCitations = [...originalCitations].filter((c) => !revisedCitations.has(c));
   if (droppedCitations.length > 0) {
-    console.warn(`[Writer] Coherence review dropped ${droppedCitations.length} citations — keeping original`);
+    log.warn({ module: "Writer" }, `Coherence review dropped ${droppedCitations.length} citations — keeping original`);
     return sections;
   }
 
-  console.log(`[Writer] Coherence review: revised ${revised.length} sections`);
+  log.debug({ module: "Writer" }, `Coherence review: revised ${revised.length} sections`);
   return revised;
 }
 

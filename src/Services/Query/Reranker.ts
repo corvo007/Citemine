@@ -2,6 +2,7 @@ import { getRerankerProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
 import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
+import { log } from "@/Lib/Logger";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */
 export async function rerank(
@@ -40,8 +41,9 @@ export async function rerank(
   const max = allScores[0] ?? 0;
   const median = allScores[Math.floor(allScores.length / 2)] ?? 0;
   const threshold = result.length > 0 ? result[result.length - 1]!.rerankScore : 0;
-  console.log(
-    `[Reranker] ${valid.length} in → ${result.length} out, ${rerankMs}ms | scores: min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)} cutoff=${threshold.toFixed(3)}`,
+  log.debug(
+    { module: "Reranker" },
+    `${valid.length} in → ${result.length} out, ${rerankMs}ms | scores: min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)} cutoff=${threshold.toFixed(3)}`,
   );
 
   return result;

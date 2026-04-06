@@ -5,6 +5,7 @@
 
 import { Worker } from "node:worker_threads";
 import { join } from "node:path";
+import { log } from "@/Lib/Logger";
 
 interface TextLine {
   text: string;
@@ -70,7 +71,7 @@ export class PdfRenderPool {
       },
     );
     worker.on("error", (err) => {
-      console.error(`[PdfRenderPool] Worker ${index} crashed: ${err.message}`);
+      log.error({ module: "PdfRenderPool" }, `Worker ${index} crashed: ${err.message}`);
       for (const [id, req] of this.pending) {
         if (req.workerIndex !== index) continue;
         req.reject(new Error(`Worker ${index} crashed: ${err.message}`));
@@ -78,9 +79,9 @@ export class PdfRenderPool {
       }
       try {
         this.workers[index] = this.spawnWorker(index);
-        console.log(`[PdfRenderPool] Worker ${index} respawned`);
+        log.info({ module: "PdfRenderPool" }, `Worker ${index} respawned`);
       } catch (respawnErr) {
-        console.error(`[PdfRenderPool] Failed to respawn worker ${index}: ${(respawnErr as Error).message}`);
+        log.error({ module: "PdfRenderPool" }, `Failed to respawn worker ${index}: ${(respawnErr as Error).message}`);
       }
     });
     return worker;

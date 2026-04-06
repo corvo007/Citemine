@@ -4,6 +4,7 @@ import { safeParseAuthors } from "@/Lib/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
 import { eq, desc, and, asc, inArray } from "drizzle-orm";
+import { log } from "@/Lib/Logger";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -154,7 +155,10 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
         })
         .where(eq(queries.id, q.id))
         .run();
-      console.warn(`[OrphanCleanup] Cancelled stale query ${q.id} (${q.searchMode}, ${Math.round(ageMin)} min old)`);
+      log.warn(
+        { module: "OrphanCleanup" },
+        `Cancelled stale query ${q.id} (${q.searchMode}, ${Math.round(ageMin)} min old)`,
+      );
       cleaned++;
     }
   }

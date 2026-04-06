@@ -1,0 +1,60 @@
+/**
+ * Split transport for pino: routes diagnostic logs to stderr (pino-pretty)
+ * and skips output-flagged messages (those go directly to stdout via out()).
+ *
+ * Used with pino.multistream() — runs in the main thread (no worker thread
+ * issues with tsx or Electron asar).
+ */
+
+import type { DestinationStream } from "pino";
+import PinoPretty from "pino-pretty";
+
+export interface SplitTransportOptions {
+  /** pino-pretty options override */
+  prettyOptions?: PinoPretty.PrettyOptions;
+}
+
+/**
+ * Create a writable stream that:
+ * - Skips messages with `"output":true` (already written to stdout by out())
+ * - Pipes everything else through pino-pretty to stderr
+ */
+export function createSplitStream(opts: SplitTransportOptions = {}): DestinationStream {
+  const pretty = PinoPretty({
+    destination: 2, // stderr
+    colorize: true,
+    translateTime: "SYS:HH:mm:ss.l",
+    ignore: "pid,hostname,output,module,queryId,libraryId,requestId,taskId,method,path,status,durationMs,mode,err",
+    messageFormat: (log: Record<string, unknown>, messageKey: string) => {
+      const parts: string[] = [];
+
+      // Module prefix: [DB], [Retrieval], [DR], etc.
+      if (log["module"]) parts.push(`[${log["module"] as string}]`);
+
+      // Query context: shortened queryId for tracing concurrent queries
+      const qid = (log["queryId"] ?? log["taskId"]) as string | undefined;
+      if (qid) {
+        // Show last 6 chars: "q-1775127129671-arhp0m" → "arhp0m"
+        const short = qid.length > 6 ? qid.slice(-6) : qid;
+        parts.push(`q:${short}`);
+      }
+
+      // The actual message
+      parts.push(log[messageKey] as string);
+
+      return parts.join(" ");
+    },
+    ...opts.prettyOptions,
+  });
+
+  // Wrap: filter out output-flagged messages before they reach pino-pretty
+  const stream: DestinationStream = {
+    write(chunk: string) {
+      // pino writes JSON lines; check for "output":true before parsing
+      if (chunk.includes('"output":true')) return;
+      return pretty.write(chunk);
+    },
+  };
+
+  return stream;
+}

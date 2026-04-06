@@ -2,6 +2,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { getSettings } from "@/Services/Settings";
 import { z } from "zod";
+import { log } from "@/Lib/Logger";
 
 /** OpenAlex source summary stats */
 export interface OpenAlexSourceStats {
@@ -65,7 +66,7 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
 
       // Validate: OpenAlex search is fuzzy — reject if display_name doesn't match input
       if (!isSimilarJournalName(journalName, first.display_name)) {
-        console.warn(`[OpenAlex] Rejected fuzzy match: "${journalName}" → "${first.display_name}"`);
+        log.warn({ module: "OpenAlex" }, `Rejected fuzzy match: "${journalName}" → "${first.display_name}"`);
         return null;
       }
 

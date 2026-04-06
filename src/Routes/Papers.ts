@@ -10,6 +10,7 @@ import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
 import { createProgressReporter } from "@/Lib/ProgressReporter";
+import { runWithLogContext } from "@/Lib/Logger";
 import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskKnown } from "@/Lib/TaskRegistry";
 
 const UPLOAD_DIR = "data/papers/local";
@@ -84,31 +85,33 @@ papersRoute.post(
     logOperation("Ingestion", "start", { taskId, fileCount: files.length, libraryId });
 
     // Run ingestion in background
-    startBackgroundTask(taskId, async (write, signal) => {
-      write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
+    startBackgroundTask(taskId, async (write, signal) =>
+      runWithLogContext({ taskId, libraryId }, async () => {
+        write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
 
-      const progress = createProgressReporter({
-        sseWriter: write,
-        sseLevel: "paper",
-      });
+        const progress = createProgressReporter({
+          sseWriter: write,
+          sseLevel: "paper",
+        });
 
-      const results = await runIngestionPipeline(items, { libraryId, signal, progress });
+        const results = await runIngestionPipeline(items, { libraryId, signal, progress });
 
-      const summary = {
-        total: results.length,
-        ingested: results.filter((r) => r.status === "ingested").length,
-        duplicates: results.filter((r) => r.status === "duplicate").length,
-        failed: results.filter((r) => r.status === "failed").length,
-      };
+        const summary = {
+          total: results.length,
+          ingested: results.filter((r) => r.status === "ingested").length,
+          duplicates: results.filter((r) => r.status === "duplicate").length,
+          failed: results.filter((r) => r.status === "failed").length,
+        };
 
-      if (summary.failed > 0) {
-        logOperation("Ingestion", "error", summary);
-      } else {
-        logOperation("Ingestion", "success", summary);
-      }
+        if (summary.failed > 0) {
+          logOperation("Ingestion", "error", summary);
+        } else {
+          logOperation("Ingestion", "success", summary);
+        }
 
-      write("upload_result", { ...summary, results });
-    });
+        write("upload_result", { ...summary, results });
+      }),
+    );
 
     // Return SSE as first observer
     let observerWrite: SseWriter | undefined;

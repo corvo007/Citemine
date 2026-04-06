@@ -21,6 +21,7 @@ import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 import {
   SEARCH_DEADLINE_MS,
   EMBED_FLUSH_SIZE,
@@ -90,7 +91,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
         allPapers.push(...novel);
         if (novel.length > 0) progress?.provider("s2_recommendations", "done", `+${novel.length} papers`);
       } catch (err) {
-        console.warn(`[searchOnly] S2 recommendations failed: ${err}`);
+        log.warn({ module: "Library" }, `S2 recommendations failed: ${err}`);
       }
     }
   }
@@ -386,8 +387,9 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
     // Mark as ready after successful vector copy
     db.update(works).set({ embeddingStatus: "ready" }).where(eq(works.id, newWorkId)).run();
   } catch (err) {
-    console.warn(
-      `[ContentStore] LanceDB copy failed for ${sourceWorkId}, rolling back SQLite: ${(err as Error).message}`,
+    log.warn(
+      { module: "Library" },
+      `LanceDB copy failed for ${sourceWorkId}, rolling back SQLite: ${(err as Error).message}`,
     );
     // Roll back SQLite rows — work stuck in "pending" with no vectors is unrecoverable
     db.transaction((tx) => {

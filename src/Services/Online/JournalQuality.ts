@@ -5,6 +5,7 @@ import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Meta
 import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
+import { log } from "@/Lib/Logger";
 import { and, gt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
@@ -70,8 +71,9 @@ export async function batchLookupJournalQuality(
     }
   }
 
-  console.log(
-    `[JournalQuality] Resolved ${uncached.length} journals (cached=${unique.length - uncached.length}, ` +
+  log.debug(
+    { module: "JournalQuality" },
+    `Resolved ${uncached.length} journals (cached=${unique.length - uncached.length}, ` +
       `easyScholar=${useEasyScholar ? "on" : "off"})`,
   );
 
@@ -233,9 +235,9 @@ async function resolveJournalSerial(
       writeCache(name, quality, rank);
       return quality;
     }
-    console.log(`[JournalQuality] easyScholar miss for "${name}" — falling back to OpenAlex`);
+    log.debug({ module: "JournalQuality" }, `easyScholar miss for "${name}" — falling back to OpenAlex`);
   } catch (err) {
-    console.warn(`[JournalQuality] easyScholar failed for "${name}": ${(err as Error).message}`);
+    log.warn({ module: "JournalQuality" }, `easyScholar failed for "${name}": ${(err as Error).message}`);
   }
 
   return resolveOpenAlexOnly(name, tierThresholds);
@@ -254,7 +256,7 @@ async function resolveOpenAlexOnly(
       return quality;
     }
   } catch (err) {
-    console.warn(`[JournalQuality] OpenAlex failed for "${name}": ${(err as Error).message}`);
+    log.warn({ module: "JournalQuality" }, `OpenAlex failed for "${name}": ${(err as Error).message}`);
   }
   return DEFAULT_QUALITY;
 }

@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
+import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"glm_ocr"> = {
   parse(config, pdfPath) {
@@ -63,14 +64,14 @@ export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeou
   // Prefer markdown output (already paragraph-merged by the API)
   if (result.markdown != null) {
     const regions = markdownToRegions(result.markdown, new Map());
-    console.log(`[GLM-OCR] ${regions.length} regions from markdown (${basename(pdfPath)})`);
+    log.debug({ module: "GLM-OCR" }, `${regions.length} regions from markdown (${basename(pdfPath)})`);
     return regions;
   }
 
   // Fallback: structured layout_details
-  console.log(`[GLM-OCR] Parsed ${result.pages.length} pages from ${basename(pdfPath)}`);
+  log.debug({ module: "GLM-OCR" }, `Parsed ${result.pages.length} pages from ${basename(pdfPath)}`);
   const regions = await convertToRegions(result.pages, pdfPath);
-  console.log(`[GLM-OCR] Extracted ${regions.length} regions`);
+  log.debug({ module: "GLM-OCR" }, `Extracted ${regions.length} regions`);
   return regions;
 }
 
@@ -238,7 +239,7 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
     );
     return localPath;
   } catch (err) {
-    console.warn(`[GLM-OCR] Failed to download image: ${err instanceof Error ? err.message : err}`);
+    log.warn({ module: "GLM-OCR" }, `Failed to download image: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }

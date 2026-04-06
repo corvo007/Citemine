@@ -5,6 +5,7 @@ import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
+import { log } from "@/Lib/Logger";
 
 const DEFAULT_CONCURRENCY = 16;
 
@@ -66,7 +67,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
       );
     } catch (err) {
       // Fallback to text-only on visual embedding failure
-      console.warn(`[VLLMEmbedding] Visual embedding failed, falling back to text: ${(err as Error).message}`);
+      log.warn({ module: "VLLMEmbedding" }, `Visual embedding failed, falling back to text: ${(err as Error).message}`);
       const vectors = await this.embedBatch([text], "document", signal);
       const vec = vectors[0];
       if (vec == null) throw new ProviderError("vllm-embedding: empty fallback vector", "vllm-embedding");

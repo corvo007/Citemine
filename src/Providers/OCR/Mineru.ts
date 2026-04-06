@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { z } from "zod";
+import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"mineru"> = {
   parse(config, pdfPath) {
@@ -80,7 +81,7 @@ export async function parsePdfWithMineru(
 
   // 2. Upload PDF binary
   await uploadFile(uploadUrl, pdfPath);
-  console.log(`[MinerU] Uploaded ${pdfPath}, batch_id=${batch_id}`);
+  log.debug({ module: "MinerU" }, `Uploaded ${pdfPath}, batch_id=${batch_id}`);
 
   // 3. Poll for completion
   const result = await pollUntilDone(apiUrl, token, batch_id);
@@ -90,7 +91,7 @@ export async function parsePdfWithMineru(
 
   // 4. Download ZIP and extract markdown + images
   const { markdown, imageMap } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath);
-  console.log(`[MinerU] Got ${markdown.length} chars markdown, ${imageMap.size} images`);
+  log.debug({ module: "MinerU" }, `Got ${markdown.length} chars markdown, ${imageMap.size} images`);
 
   // 5. Convert markdown to ContentRegion[] (paragraph-level chunking)
   return markdownToRegions(markdown, imageMap);

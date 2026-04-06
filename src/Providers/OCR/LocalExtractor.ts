@@ -36,6 +36,7 @@ import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync, existsSync } from "node:fs";
+import { log } from "@/Lib/Logger";
 
 // ── Detection → ContentRegion Mapping ───────────────────────
 
@@ -632,8 +633,9 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             tableMarkdown = await recognizeTableSlanet(tableSession!, imgBuf, tBox, tLines);
           }
         } catch (err) {
-          console.warn(
-            `[LocalExtractor] Table recognition failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`,
+          log.warn(
+            { module: "LocalExtractor" },
+            `Table recognition failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`,
           );
         }
 

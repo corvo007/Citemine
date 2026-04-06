@@ -10,6 +10,7 @@ import {
   type CachedReference,
   type CacheReferenceInput,
 } from "@/Types/Library";
+import { log } from "@/Lib/Logger";
 
 // ── Single paper metadata ───────────────────────────────────
 
@@ -226,7 +227,9 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
         await table.delete(`workId = '${paperId.replace(/'/g, "''")}'`);
       }
     })
-    .catch((err) => console.warn(`[Library] LanceDB cleanup failed for ${paperId}: ${(err as Error).message}`));
+    .catch((err) =>
+      log.warn({ module: "Library" }, `LanceDB cleanup failed for ${paperId}: ${(err as Error).message}`),
+    );
 }
 
 // ── Full text read (page-ordered chunks) ────────────────────

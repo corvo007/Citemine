@@ -35,6 +35,7 @@ import { eq, and, inArray, isNull } from "drizzle-orm";
 import { mkdirSync, existsSync, copyFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 
 const ZOTERO_PDF_DIR = "data/papers/zotero";
 
@@ -66,10 +67,10 @@ export async function importFromZotero(collectionKey?: string, libraryId?: strin
   const libId = libraryId ?? getCurrentLibraryId();
 
   const envelopes = await fetchZoteroItems(collectionKey);
-  console.log(`[Zotero] Fetched ${envelopes.length} items`);
+  log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
 
   const academic = filterAcademic(envelopes);
-  console.log(`[Zotero] ${academic.length} academic items (of ${envelopes.length} total)`);
+  log.info({ module: "Zotero" }, `${academic.length} academic items (of ${envelopes.length} total)`);
 
   const existingKeys = getExistingZoteroKeys(
     academic.map((e) => e.key),
@@ -77,7 +78,7 @@ export async function importFromZotero(collectionKey?: string, libraryId?: strin
   );
   const newItems = academic.filter((e) => !existingKeys.has(e.key));
   const skipped = academic.length - newItems.length;
-  console.log(`[Zotero] ${newItems.length} new, ${skipped} already imported`);
+  log.info({ module: "Zotero" }, `${newItems.length} new, ${skipped} already imported`);
 
   if (newItems.length === 0) {
     return { imported: 0, skipped, failed: 0, total: academic.length };
@@ -152,11 +153,11 @@ export async function exportToZotero(
       const parsed = z.object({ key: z.string() }).parse(raw);
       pendingUpdates.push({ workId: row.id, zoteroKey: parsed.key });
       exported++;
-      console.log(`[Zotero Export] "${row.title}" → ${parsed.key}`);
+      log.debug({ module: "Zotero" }, `Export: "${row.title}" → ${parsed.key}`);
     } catch (err) {
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
       failed++;
-      console.error(`[Zotero Export] Failed "${row.title}": ${(err as Error).message}`);
+      log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
     }
   }
 
@@ -169,7 +170,7 @@ export async function exportToZotero(
     });
   }
 
-  console.log(`[Zotero Export] Done: ${exported} exported, ${skipped} skipped, ${failed} failed`);
+  log.info({ module: "Zotero" }, `Export done: ${exported} exported, ${skipped} skipped, ${failed} failed`);
   return { exported, skipped, failed, total };
 }
 
@@ -184,7 +185,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   // Fetch items (incremental — since=0 on first sync captures the version header)
   const sinceVersion = syncVersion ?? 0;
   const { items: envelopes, libraryVersion: newVersion } = await fetchZoteroItemsSince(sinceVersion, collectionKey);
-  console.log(`[Zotero Sync] since=v${sinceVersion}: ${envelopes.length} items, library v${newVersion}`);
+  log.info({ module: "Zotero" }, `Sync since=v${sinceVersion}: ${envelopes.length} items, library v${newVersion}`);
 
   if (envelopes.length === 0) {
     setSyncVersion(libId, newVersion);
@@ -211,7 +212,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
     } catch (err) {
       // Intentional batch-continuation: log + count, don't re-throw (other items should still sync)
       updateFailed++;
-      console.warn(`[Zotero Sync] Failed to update ${env.key}: ${(err as Error).message}`);
+      log.warn({ module: "Zotero" }, `Sync failed to update ${env.key}: ${(err as Error).message}`);
     }
   }
 
@@ -233,15 +234,19 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   if (failed === 0 && updateFailed === 0) {
     setSyncVersion(libId, newVersion);
   } else {
-    console.warn(
-      `[Zotero Sync] ${failed + updateFailed} failures (${failed} import, ${updateFailed} update) — cursor NOT advanced`,
+    log.warn(
+      { module: "Zotero" },
+      `Sync: ${failed + updateFailed} failures (${failed} import, ${updateFailed} update) — cursor NOT advanced`,
     );
   }
 
   const total = academic.length;
   const skipped = academic.length - toUpdate.length - toImport.length + noPdf + duplicates;
 
-  console.log(`[Zotero Sync] Done: ${imported} imported, ${updated} updated, ${skipped} skipped, ${failed} failed`);
+  log.info(
+    { module: "Zotero" },
+    `Sync done: ${imported} imported, ${updated} updated, ${skipped} skipped, ${failed} failed`,
+  );
   return { imported, updated, skipped, failed, total };
 }
 
@@ -263,7 +268,7 @@ async function importNewItems(
     const pdf = await findPdfAttachment(env.key);
 
     if (pdf == null) {
-      console.warn(`[Zotero] No PDF for "${itemData.title}" (${env.key}), skipping`);
+      log.warn({ module: "Zotero" }, `No PDF for "${itemData.title}" (${env.key}), skipping`);
       noPdf++;
       continue;
     }
@@ -291,7 +296,7 @@ async function importNewItems(
     });
   }
 
-  console.log(`[Zotero] ${pipelineItems.length} items with PDF, ${noPdf} without`);
+  log.info({ module: "Zotero" }, `${pipelineItems.length} items with PDF, ${noPdf} without`);
 
   if (pipelineItems.length === 0) {
     return { imported: 0, noPdf, duplicates: 0, failed: 0 };
@@ -318,7 +323,7 @@ async function importNewItems(
   const duplicates = results.filter((r) => r.status === "duplicate").length;
   const failed = results.filter((r) => r.status === "failed").length;
 
-  console.log(`[Zotero] Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
+  log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
   return { imported, noPdf, duplicates, failed };
 }
 

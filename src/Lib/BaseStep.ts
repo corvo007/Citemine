@@ -1,4 +1,5 @@
 import type { Semaphore } from "@/Lib/Semaphore";
+import { log } from "@/Lib/Logger";
 
 /** Context passed to every step execution */
 export interface StepContext {
@@ -70,7 +71,7 @@ export abstract class BaseStep<TInput, TOutput> {
 
       const fallback = this.getFallback(input, err as Error);
       if (fallback !== undefined) {
-        console.warn(`[${this.name}] Fallback: ${(err as Error).message}`);
+        log.warn({ module: this.name }, `Fallback: ${(err as Error).message}`);
         ctx.onProgress?.(this.name, "failed");
         return { output: fallback, status: "failed", durationMs: Date.now() - start };
       }

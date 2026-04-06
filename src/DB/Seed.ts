@@ -5,6 +5,7 @@ import { runtimeSettingsSchema } from "@/Types/Settings";
 import { initActiveLibrary } from "@/Services/Library";
 import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
+import { log } from "@/Lib/Logger";
 
 const DEFAULT_PRESET = "balanced";
 
@@ -32,14 +33,14 @@ export async function initializeDatabase(): Promise<void> {
   // Defer orphan cleanup to after server ready — avoids blocking startup on large DBs
   setTimeout(() => {
     ensureCrossStoreConsistency().catch((err) =>
-      console.warn(`[DB] Cross-store consistency check failed: ${(err as Error).message}`),
+      log.warn({ module: "DB" }, `Cross-store consistency check failed: ${(err as Error).message}`),
     );
   }, 5_000);
 
   // 7. Recover stale pending works from crashed sessions
   recoverStalePendingWorks();
 
-  console.log("[DB] SQLite + LanceDB initialized");
+  log.info({ module: "DB" }, "SQLite + LanceDB initialized");
 
   // 8. Set active library (must run after tables exist)
   initActiveLibrary();
@@ -339,7 +340,7 @@ function seedDefaultLibrary(): void {
   const existing = db.select().from(libraries).where(eq(libraries.id, "default")).get();
   if (existing == null) {
     db.insert(libraries).values({ id: "default", displayName: "Default", isActive: 1 }).run();
-    console.log("[DB] Created default library");
+    log.info({ module: "DB" }, "Created default library");
   }
 }
 
@@ -350,13 +351,13 @@ function seedSettings(): void {
     db.insert(settings)
       .values({ id: 1, payload: JSON.stringify(preset), reindexRequired: 0 })
       .run();
-    console.log(`[DB] Seeded settings from preset: ${DEFAULT_PRESET}`);
+    log.info({ module: "DB" }, `Seeded settings from preset: ${DEFAULT_PRESET}`);
   } else {
     // Validate existing payload — re-seed if corrupted
     try {
       runtimeSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
-      console.warn(`[DB] Settings payload invalid, re-seeding: ${(err as Error).message}`);
+      log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
       const preset = loadAndMergePreset(DEFAULT_PRESET);
       db.update(settings)
         .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
@@ -377,7 +378,7 @@ function seedPresets(): void {
       const payload = readFileSync(`presets/${file}`, "utf-8");
       db.insert(presets).values({ name, payload }).run();
     }
-    if (presetFiles.length > 0) console.log(`[DB] Seeded ${presetFiles.length} presets`);
+    if (presetFiles.length > 0) log.info({ module: "DB" }, `Seeded ${presetFiles.length} presets`);
   }
 }
 
@@ -391,7 +392,7 @@ async function ensureCrossStoreConsistency(): Promise<void> {
   // If SQLite is empty but LanceDB has data → drop stale embeddings
   if (worksCount === 0 && tableNames.includes("embeddings")) {
     await lanceDb.dropTable("embeddings");
-    console.log("[DB] Dropped stale LanceDB embeddings table (SQLite was reset)");
+    log.info({ module: "DB" }, "Dropped stale LanceDB embeddings table (SQLite was reset)");
   }
 
   // Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
@@ -428,7 +429,7 @@ function recoverStalePendingWorks(): void {
     }
   }
 
-  console.log(`[DB] Cleaned ${pendingWorks.length} stale pending works`);
+  log.info({ module: "DB" }, `Cleaned ${pendingWorks.length} stale pending works`);
 }
 
 /** Remove LanceDB embeddings whose viewId no longer exists in SQLite retrieval_views */
@@ -455,7 +456,7 @@ async function cleanupOrphanEmbeddings(lanceDb: Awaited<ReturnType<typeof getLan
     await table.delete(`id IN (${inClause})`);
   }
 
-  console.log(`[DB] Cleaned ${orphanIds.length} orphan embeddings from LanceDB`);
+  log.info({ module: "DB" }, `Cleaned ${orphanIds.length} orphan embeddings from LanceDB`);
 }
 
 // Allow direct execution

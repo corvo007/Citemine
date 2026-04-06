@@ -12,6 +12,7 @@ import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } fr
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
 import { EMBED_FLUSH_SIZE, ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/PipelineConstants";
+import { log } from "@/Lib/Logger";
 
 const METADATA_FALLBACK_MIN = 5;
 
@@ -88,7 +89,7 @@ export async function onlineSearch(
         }
       } catch (err) {
         ingestedCount--; // Release reservation on thrown error
-        console.warn(`[OnlineSearch] Ingestion failed: ${err instanceof Error ? err.message : err}`);
+        log.warn({ module: "OnlineSearch" }, `Ingestion failed: ${err instanceof Error ? err.message : err}`);
       }
     },
     (paper) => collectFallback(metadataFallbacks, paper, plan),

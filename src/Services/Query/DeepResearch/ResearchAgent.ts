@@ -5,6 +5,7 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
 import { TodoState } from "./TodoState";
+import { log } from "@/Lib/Logger";
 
 export async function runResearchAgent(
   task: ResearchTask,
@@ -50,7 +51,7 @@ export async function runResearchAgent(
 
   // Fallback: agent didn't use todo properly
   emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
-  console.warn(`[ResearchAgent] ${ctx.agentId} ended with reason=${result.reason}, no valid todo outputs`);
+  log.warn({ module: "ResearchAgent" }, `${ctx.agentId} ended with reason=${result.reason}, no valid todo outputs`);
   return fallbackStatus(task, ctx);
 }
 

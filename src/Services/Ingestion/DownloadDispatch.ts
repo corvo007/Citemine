@@ -3,6 +3,7 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait } from "@/Lib/Result";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
@@ -34,7 +35,7 @@ export async function downloadPdf(
 
     if (result.ok) {
       if (errors.length > 0) {
-        console.log(`[Download] Fallback to ${config.provider} succeeded for ${url}`);
+        log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
       }
       return;
     }
@@ -43,7 +44,7 @@ export async function downloadPdf(
     if (isPermanentFailure(result.error)) throw result.error;
 
     errors.push(result.error);
-    console.warn(`[Download] ${config.provider} failed, trying next: ${result.error.message}`);
+    log.warn({ module: "Download" }, `${config.provider} failed, trying next: ${result.error.message}`);
   }
 
   throw errors[errors.length - 1] ?? new Error("[Download] No enabled providers");

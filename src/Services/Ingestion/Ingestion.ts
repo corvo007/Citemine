@@ -15,6 +15,7 @@ import {
   setOcrCache,
   contentPath,
 } from "@/Services/Ingestion/ContentStore";
+import { log } from "@/Lib/Logger";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -41,8 +42,9 @@ export async function ingestPaper(input: IngestionInput): Promise<string> {
     result.timings["embed"] = Date.now() - t;
   }
 
-  console.log(
-    `[Ingestion] Done: ${input.pdfPath} → ${result.objectCount} objects, ` +
+  log.info(
+    { module: "Ingestion" },
+    `Done: ${input.pdfPath} → ${result.objectCount} objects, ` +
       `${result.pendingEmbeddings.length} embeddings | ` +
       Object.entries(result.timings)
         .map(([k, v]) => `${k}=${v}ms`)
@@ -76,13 +78,13 @@ export async function ingestPaperCore(
     .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
     .get();
   if (existing !== undefined) {
-    console.log(`[Ingestion] Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
+    log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
-    console.log(`[Ingestion] In-flight duplicate skipped: ${canonicalPath}`);
+    log.debug({ module: "Ingestion" }, `In-flight duplicate skipped: ${canonicalPath}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   activeHashes.set(hashKey, workId);
@@ -95,11 +97,14 @@ export async function ingestPaperCore(
     let regions;
     if (cachedRegions != null) {
       regions = cachedRegions;
-      console.log(`[Ingestion] OCR cache hit: ${contentHash.slice(0, 12)} (${cachedRegions.length} regions)`);
+      log.debug(
+        { module: "Ingestion" },
+        `OCR cache hit: ${contentHash.slice(0, 12)} (${cachedRegions.length} regions)`,
+      );
     } else {
       regions = await parsePdf(canonicalPath, onDegradation, signal);
       setOcrCache(contentHash, regions);
-      console.log(`[Ingestion] OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
+      log.debug({ module: "Ingestion" }, `OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
     }
     timings["ocr"] = Date.now() - t;
 
@@ -190,14 +195,14 @@ export async function ingestFromFullText(
     .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
     .get();
   if (existing !== undefined) {
-    console.log(`[Ingestion] Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
+    log.debug({ module: "Ingestion" }, `Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
 
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
-    console.log(`[Ingestion] In-flight duplicate skipped (fulltext): ${workId}`);
+    log.debug({ module: "Ingestion" }, `In-flight duplicate skipped (fulltext): ${workId}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   activeHashes.set(hashKey, workId);
@@ -275,14 +280,14 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
     try {
       if (existsSync(canonical)) unlinkSync(canonical);
     } catch (err) {
-      console.warn(`[Ingestion] Failed to delete content file ${canonical}: ${(err as Error).message}`);
+      log.warn({ module: "Ingestion" }, `Failed to delete content file ${canonical}: ${(err as Error).message}`);
     }
   } else if (resolvedHash == null) {
     // Hash unknown (ensureContentAddressed never ran) — use original path
     try {
       if (existsSync(filePath)) unlinkSync(filePath);
     } catch (err) {
-      console.warn(`[Ingestion] Failed to delete source file ${filePath}: ${(err as Error).message}`);
+      log.warn({ module: "Ingestion" }, `Failed to delete source file ${filePath}: ${(err as Error).message}`);
     }
   }
   // resolvedHash != null && isContentShared → shared file, don't delete
@@ -293,7 +298,7 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
     rmSync(mediaDir, { recursive: true, force: true });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-      console.warn(`[Ingestion] Media dir cleanup failed: ${(err as Error).message}`);
+      log.warn({ module: "Ingestion" }, `Media dir cleanup failed: ${(err as Error).message}`);
     }
   }
 }
