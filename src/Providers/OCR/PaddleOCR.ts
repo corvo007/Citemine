@@ -8,6 +8,7 @@ import type { OcrAdapter } from "./types";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
   parse(config, pdfPath) {
@@ -34,7 +35,7 @@ export async function parsePdfWithPaddleOcr(
       return !(msg.includes("failed: 400") || msg.includes("failed: 500"));
     },
   });
-  console.log(`[PaddleOCR] Parsed ${pages.length} pages`);
+  log.debug({ module: "PaddleOCR" }, `Parsed ${pages.length} pages`);
 
   // Prefer markdown output (already paragraph-merged by PaddleOCR)
   const fullMarkdown = pages.map((p) => p.markdownText).join("\n\n");
@@ -47,13 +48,13 @@ export async function parsePdfWithPaddleOcr(
       for (const [ref, path] of localImages) imageMap.set(ref, path);
     }
     const regions = markdownToRegions(fullMarkdown, imageMap);
-    console.log(`[PaddleOCR] ${regions.length} regions from markdown`);
+    log.debug({ module: "PaddleOCR" }, `${regions.length} regions from markdown`);
     return regions;
   }
 
   // Fallback: structured block parsing
   const regions = await convertToRegions(pages, pdfPath);
-  console.log(`[PaddleOCR] Extracted ${regions.length} regions`);
+  log.debug({ module: "PaddleOCR" }, `Extracted ${regions.length} regions`);
   return regions;
 }
 
@@ -183,7 +184,7 @@ const warnedLabels = new Set<string>();
 function warnUnknownLabel(label: string): void {
   if (warnedLabels.has(label)) return;
   warnedLabels.add(label);
-  console.warn(`[PaddleOCR] Unknown block label: ${label}`);
+  log.warn({ module: "PaddleOCR" }, `Unknown block label: ${label}`);
 }
 
 function blockLabelToType(label: string): ObjectType | null {
@@ -272,7 +273,7 @@ async function saveImages(
       }
     } catch (err) {
       // Skip failed images — don't interrupt the entire paper's OCR
-      console.warn(`[PaddleOCR] Image save failed for ${refPath}, skipping: ${(err as Error).message}`);
+      log.warn({ module: "PaddleOCR" }, `Image save failed for ${refPath}, skipping: ${(err as Error).message}`);
     }
   }
 
