@@ -68,16 +68,16 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
       if (kw.length > 0) {
         views.push({ viewType: "keywords", content: kw, metadata: null });
       }
-    } else if (views.length === 0) {
-      // No content, no caption — emit placeholder so the region gets embedded and is discoverable
-      views.push({ viewType: "caption_text", content: `[Figure on page ${region.pageNum + 1}]`, metadata: null });
     }
+    // No caption → skip text views. A "[Figure on page X]" placeholder
+    // has no semantic content and wastes embedding storage without being discoverable.
+    // The image can still be found via visual_embedding (below) if imagePath exists.
 
     // Visual embedding view — will be embedded with image+text multimodal API
     if (region.imagePath !== null && region.imagePath.length > 0) {
       views.push({
         viewType: "visual_embedding",
-        content: region.caption ?? `[Figure on page ${region.pageNum + 1}]`,
+        content: region.caption ?? "",
         metadata: JSON.stringify({ imagePath: region.imagePath }),
       });
     }
