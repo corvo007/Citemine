@@ -77,13 +77,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
-  const MIN_TEXT_CHARS = 50;
-  const MIN_TABLE_CHARS = 20;
-  let results = fused.filter((c) => {
-    if (c.content.length === 0) return false;
-    const min = c.objectType === "table" || c.viewType === "caption_text" ? MIN_TABLE_CHARS : MIN_TEXT_CHARS;
-    return c.content.replace(/[\s|.\-:]/g, "").length >= min;
-  });
+  let results = filterShortChunks(fused);
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Paper ID filtering
@@ -443,4 +437,24 @@ function applyFiltersWithRelaxation(
 
   onDegradation?.("No results even after filter relaxation");
   return [];
+}
+
+// --- Short chunk filter ---
+
+const MIN_TEXT_CHARS = 50;
+const MIN_TABLE_CHARS = 20;
+
+/**
+ * Remove chunks too short to be useful evidence (section headings, single-word labels).
+ * Tables use a lower threshold (table markdown can be terse but still informative).
+ * caption_text with objectType !== "table" uses the text threshold — these are often
+ * section headings misclassified as captions during layout analysis.
+ * Exported so QueryExecutor can reuse without duplicating the logic.
+ */
+export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvidence[] {
+  return candidates.filter((c) => {
+    if (c.content.length === 0) return false;
+    const min = c.objectType === "table" ? MIN_TABLE_CHARS : MIN_TEXT_CHARS;
+    return c.content.replace(/[\s|.\-:]/g, "").length >= min;
+  });
 }

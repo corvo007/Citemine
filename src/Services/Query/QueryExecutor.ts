@@ -15,6 +15,7 @@ import {
   ftsSearch,
   annSearch,
   fillContent,
+  filterShortChunks,
   applyFiltersWithRelaxation,
 } from "@/Services/Query/LocalRetrieval";
 import { rrfFuse } from "@/Lib/RRF";
@@ -143,7 +144,7 @@ export async function executeQuery(
 
         const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
         await fillContent(fused);
-        const withContent = fused.filter((c) => c.content.length > 0);
+        const withContent = filterShortChunks(fused);
         localCandidates =
           mergedFilters !== undefined
             ? applyFiltersWithRelaxation(withContent, mergedFilters, notifyDegradation)
