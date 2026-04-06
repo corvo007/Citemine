@@ -446,22 +446,38 @@ function applyFiltersWithRelaxation(
   return [];
 }
 
-// --- Short chunk filter ---
+// --- Chunk quality filter ---
 
-const MIN_TEXT_CHARS = 50;
+import { isLikelyHeading } from "@/Lib/ChunkFilter";
+
 const MIN_TABLE_CHARS = 20;
 
 /**
- * Remove chunks too short to be useful evidence (section headings, single-word labels).
- * Tables use a lower threshold (table markdown can be terse but still informative).
- * caption_text with objectType !== "table" uses the text threshold — these are often
- * section headings misclassified as captions during layout analysis.
+ * Strip the contextual prefix ("Paper Title > Section Heading: ") added by buildContextPrefix.
+ */
+function stripContextPrefix(content: string): string {
+  const idx = content.lastIndexOf("> ");
+  return idx >= 0 ? content.slice(idx + 2).trimStart() : content;
+}
+
+/**
+ * Remove chunks that are not useful evidence: empty, too short, or section headings.
+ * Tables use a lower size threshold (table markdown can be terse but still informative).
  * Exported so QueryExecutor can reuse without duplicating the logic.
  */
 export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvidence[] {
   return candidates.filter((c) => {
     if (c.content.length === 0) return false;
-    const min = c.objectType === "table" ? MIN_TABLE_CHARS : MIN_TEXT_CHARS;
-    return c.content.replace(/[\s|.\-:]/g, "").length >= min;
+
+    // Tables: only filter by minimum size
+    if (c.objectType === "table") {
+      return c.content.replace(/[\s|.\-:]/g, "").length >= MIN_TABLE_CHARS;
+    }
+
+    // Text: strip prefix and check for heading patterns
+    const body = stripContextPrefix(c.content);
+    if (isLikelyHeading(body)) return false;
+
+    return true;
   });
 }
