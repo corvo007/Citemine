@@ -53,8 +53,9 @@ export function isLikelyHeading(text: string): boolean {
   return false;
 }
 
-/** Non-evidence section patterns: reference lists, keywords, bibliography, article metadata */
-const NON_EVIDENCE_RE = /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info)\s*[：:]/i;
+/** Non-evidence section patterns: reference lists, keywords, acknowledgments, author info, etc. */
+const NON_EVIDENCE_RE =
+  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding|基金|Received|Accepted|收稿|修订)\s*[：:]/i;
 
 /**
  * Heuristic: is this chunk a reference list, keyword list, or bibliography?
