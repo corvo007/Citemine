@@ -142,8 +142,15 @@ function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]):
     const trimmed = phrase.trim();
     if (trimmed.length === 0) continue;
 
-    // Escape FTS5 special characters, wrap in quotes for phrase match
-    const ftsQuery = `"${trimmed.replace(/"/g, '""')}"`;
+    // Build FTS5 query: each word quoted + joined with OR.
+    // AND is too strict (requires all words in one chunk), phrase match even stricter.
+    // OR + BM25 ranking naturally promotes chunks with more matching terms.
+    const words = trimmed
+      .split(/\s+/)
+      .filter((w) => w.length > 0)
+      .map((w) => `"${w.replace(/"/g, '""')}"`);
+    if (words.length === 0) continue;
+    const ftsQuery = words.join(" OR ");
 
     let rows: FtsRow[];
     try {
