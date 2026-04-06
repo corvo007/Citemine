@@ -164,7 +164,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
 | **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端 + CLI 完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
-| **日志系统改造** | `docs/plans/2026-04-06-logging-redesign.md` | 设计完成：pino + ALS proxy + SplitTransport，5 阶段待实施（可与前端并行） |
+| **日志系统改造** | `docs/plans/2026-04-06-logging-redesign.md` | 已实施：pino + ALS proxy + SplitTransport，全 5 阶段完成。额外修复：FTS5 OR 查询、heading/reference 过滤、per-work 多样性、evidence snippet |
+| **跨语言召回优化** | — | 待调研：英文查询搜不到中文全文论文。问题：(1) planner 英文查询不生成中文 rewrites (2) reranker 偏好通用英文论文。需设计库语言感知的双语查询扩展方案 |
 | **CLI 打磨 + TUI 向导 + MCP/Skill 发布** | — | Agent 线：CLI（`src/CLI.ts`）打磨 + TUI 配置向导（inquirer/readline）→ 发布为 MCP server 或 Agent Skill。与 Web 前端并行，共享 Settings API |
 
 ### 搁置
