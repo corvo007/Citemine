@@ -474,7 +474,14 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
       return c.content.replace(/[\s|.\-:]/g, "").length >= MIN_TABLE_CHARS;
     }
 
-    // Text: strip prefix and check for heading patterns
+    // caption_text from text regions are almost always section headings
+    // (8000+ in a typical library). Table/chart/image captions are kept —
+    // they contain useful info like "Figure 3: Dose-response curve...".
+    if (c.viewType === "caption_text" && c.objectType === "text") {
+      return !isLikelyHeading(c.content);
+    }
+
+    // lexical_text: strip contextual prefix then check for heading patterns
     const body = stripContextPrefix(c.content);
     if (isLikelyHeading(body)) return false;
 

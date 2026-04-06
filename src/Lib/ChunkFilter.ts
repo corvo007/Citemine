@@ -5,8 +5,12 @@
  *   - Ingestion (ObjectProjection to avoid creating standalone heading views)
  */
 
-/** Numbered section heading: "3. Title", "3.4. Title", "28.3.4.2 Title" (requires at least one dot) */
-const SECTION_NUM_RE = /^\d+\.(\d+\.?)*\s/;
+/**
+ * Numbered section heading: "3. Title", "3.4. Title", "28.3.4.2 Title".
+ * Requires the dot to be followed by a space or another digit (not a letter),
+ * to avoid matching decimals like "10.5 patients".
+ */
+const SECTION_NUM_RE = /^\d+\.(?:\d+\.?)*\s(?!\d)/;
 
 /** Sentence-level punctuation (Latin + CJK) — indicates structured prose, not just a heading */
 const SENTENCE_PUNCT_RE = /[.!?。！？：]\s|[.!?。！？：]$|:\s/;
@@ -26,13 +30,24 @@ export function isLikelyHeading(text: string): boolean {
   const hasNumber = SECTION_NUM_RE.test(trimmed);
   const hasSentencePunct = SENTENCE_PUNCT_RE.test(trimmed);
 
-  // Numbered prefix + no sentence punctuation → heading ("3.4. Methods")
-  if (hasNumber && !hasSentencePunct) return true;
+  // If numbered, check if there's substantive content after the heading part.
+  // "1.1 试验材料: 氟苯尼考由浙江万方..." has real content after the colon → NOT a heading.
+  // "3. Results and discussion" has no content after the heading → IS a heading.
+  if (hasNumber) {
+    // Find where the heading title ends: after first colon/period-space
+    const colonIdx = trimmed.search(/[：:]\s/);
+    if (colonIdx >= 0) {
+      const afterColon = trimmed.slice(colonIdx + 2).trim();
+      // Substantial content after colon → not just a heading
+      if (afterColon.length > 20) return false;
+    }
+    // No colon, or nothing after it → short numbered text is a heading
+    if (!hasSentencePunct) return true;
+    if (trimmed.length < 80) return true;
+    return false;
+  }
 
-  // Numbered prefix + has punctuation but very short → still heading ("3.4. Methods.")
-  if (hasNumber && trimmed.length < 80) return true;
-
-  // No number but no sentence punctuation + short → unnamed heading ("Polymeric nanoparticles")
+  // No number: no sentence punctuation + short → unnamed heading ("Polymeric nanoparticles")
   if (!hasSentencePunct && trimmed.length < 150) return true;
 
   return false;
