@@ -46,7 +46,7 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
         sort: "relevance_score:desc",
         filter: "type:article|review|preprint",
         select:
-          "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted",
+          "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
       });
 
       const email = getSettings().contactEmail || "dev@example.com";
