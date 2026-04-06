@@ -69,6 +69,8 @@
 |------|------|------|
 | [蒸馏知识 vs 实现差距分析](./2026-04-05-distillation-gap-analysis.md) | **5 agent 并行对比**：发现 1 个 bug（OpenAlex select 排除 pmid/pmcid 字段）。P0 bug fix + P1 四条 prompt 改动（AI去味/argument-driven/parenthetical citation/PICO）= 最高 ROI（30min 零架构改动）。P2 GRADE/PRISMA/拒稿checklist 融入 Writer/Evaluator。P3 代码改动（evidence honesty/MeSH/rate limiting/citation verification）。Domain DB 0/18 实现（符合预期）。 | 2026-04-05 |
 | [开源项目领域知识蒸馏](./2026-04-05-domain-knowledge-distillation.md) | **15+ 开源项目 SKILL.md 领域知识提取**，按 CiteMine 组件分类：Writer（综述理念/引用技法/去AI味词汇黑名单/section模板/Abstract公式）、Evaluator（证据层级/GRADE/RoB2/统计决策树/效应量benchmark/拒稿原因）、Researcher（搜索优先级/fallback链/rate limits/PubMed MeSH技巧/雪球协议/任务阈值表）、Domain DB（ClinicalTrials.gov v2字段路径/Open Targets 7证据类型/ChEMBL pchembl_value/PubChem async polling/跨库ID bridge map/DTI证据三级制/ADR四源/CPIC levels/drug-likeness rules） | 2026-04-05 |
+| [opendataloader-pdf 评估](./2026-04-06-opendataloader-pdf-evaluation.md) | **不建议集成**。Fast mode 有词合并 bug（FTS 致命），Hybrid mode = Docling 封装多一层 Java 无增值。当前管线（MuPDF+YOLO+SLANet）读序 402 篇验证 0 interleaving，无引入必要。 | 2026-04-06 |
+| [Docling 补充评估](./2026-04-06-docling-evaluation.md) | 与 3/25 横评交叉验证，结论一致。新增 GPU 基准（RTX 5070 0.24s/页）。TableFormer 表格质量仍优于 SLANet+，但社区 ONNX 模型仍是占位（`[1,10] int64` dummy）。ONNX 世界无更好选择，SLANet+（7MB/105ms/0.846 TEDS）仍是约束下帕累托最优。 | 2026-04-06 |
 
 ## 技术选型
 
