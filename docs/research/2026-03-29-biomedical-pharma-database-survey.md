@@ -15,7 +15,7 @@
 | **PubChem** | **Completely free** | REST (PUG REST) | None | 5 req/s, 400 req/min | **Core** — compounds, bioassays |
 | **RxNorm/RxNav** | **Completely free** | REST | None | Not specified | **Medium** — drug name normalization |
 | **MeSH** | **Completely free** | REST + SPARQL | None | Not specified | **High** — term hierarchy for search |
-| **Cochrane** | Subscription (free in 100+ countries) | **No public API** | N/A | N/A | **High** — systematic reviews (gold standard) |
+| **Cochrane** | 摘要免费；全文 12 月 embargo 后 PMC 免费 | 内部 API 不对外；**走 PMC E-utilities** | PMC efetch | 无（PMC 限制） | **High** — Level I 证据，走 PMC 管线可集成 |
 | **FAERS/openFDA** | **Completely free** | REST | API key (free) | 240 req/min (with key) | **High** — adverse events, safety signals |
 | **Patents (EPO OPS)** | Free tier available | REST | OAuth 2.0 | 4GB/week (free) | **Medium** — drug patent landscape |
 | **Patents (USPTO)** | **Completely free** | REST | Registration | Fair use | **Medium** — US patent data |
@@ -333,27 +333,30 @@ Gold standard for systematic reviews in healthcare. Contains:
 - **Clinical Answers**: point-of-care summaries
 
 ### API Availability
-**No public API exists.** Cochrane Library is published by Wiley. Access methods:
-- Web browsing (subscription or free in 100+ countries via IP recognition)
-- PICO search (web-based, not API)
-- Monthly updates to CENTRAL
-- No documented REST API, SPARQL endpoint, or bulk download for end users
 
-### Community Workarounds
-- R package `cochrane` can scrape/parse study data from Cochrane reviews
-- PubMed indexes Cochrane review abstracts (searchable via PubMed API)
-- CENTRAL records are partially available through PubMed's clinical trials filter
+> **2026-04-06 更正**：原文写"No public API exists"，实际情况更复杂。详见 `docs/research/2026-04-06-cochrane-campbell-ecosystem-survey.md`。
+
+**ReviewDB API** (`api.cochrane.org`) 存在但是**内部 API**——需要 Cochrane Archie 作者账号 OAuth2 认证，无公开注册入口，仅限综述作者访问其参与的综述数据。不可用于第三方产品。
+
+**实际可行的接入路径**：
+1. **PMC 全文**（最佳路径）：Cochrane 综述 12 个月 embargo 后全文进 PMC，Gold OA 即时进 PMC。通过现有 PubMed/PMC E-utilities (`efetch db=pmc`) 即可免费获取
+2. **Crossref + 摘要**：embargo 期内可获取 DOI 元数据 + 摘要 + Plain Language Summary（始终免费）
+3. **Cochrane Crowd 开放数据**：280K+ RCT 分类标签（XML，每日更新），非商业免费。`crowd.cochrane.org/DownloadData.php`
+4. **PICO Ontology**：`data.cochrane.org/ontologies/pico/` 可免费下载 schema（JSON-LD/TTL），但 CC BY-NC-ND 许可（不可嵌入商业产品）
+
+**不可行路径**：
+- Wiley TDM API 需机构订阅 + 非商业限定
+- PICO 标注数据无公开 SPARQL 端点
+- CENTRAL 无独立 API（已被 PubMed + ClinicalTrials.gov 覆盖）
 
 ### Access Costs
-- Free in 100+ low/middle-income countries
-- Institutional subscription required elsewhere (pricing via Wiley)
-- Individual access: pay-per-view or subscription
+- 摘要 + Plain Language Summary：**全球免费**
+- Protocols：**CC-BY 4.0 开放获取**（2024 年底起）
+- 全文综述：Green OA 12 个月后免费；Gold OA 即时免费；100+ 低中收入国家免费；UK/Ireland/Scandinavia/NZ/Australia/India 等国家级采购免费
+- CENTRAL + Clinical Answers：需订阅
 
 ### Relevance to Pharma Research
-**High (but not integrable).** Cochrane systematic reviews are the highest level of evidence in evidence-based medicine. For pharmaceutical research, knowing whether a Cochrane review exists on a topic is extremely valuable. However, without an API, integration is limited to:
-1. Searching PubMed for Cochrane review abstracts
-2. Linking to Cochrane Library web pages
-3. Noting Cochrane review existence in DR reports
+**High，且可集成。** Cochrane 系统综述是 Level I 证据（最高级别）。接入方案：PMC 全文（12 个月后）+ Crossref 摘要（即时）。无需专用 Cochrane API——走现有 PubMed/PMC 管线即可。CiteMine 可在 DR 报告中标注"Cochrane 系统综述存在/不存在"作为证据确定性的额外信号。
 
 ---
 

@@ -32,6 +32,8 @@
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
 | [ScholarAIO 竞品分析](./2026-04-02-scholaraio-competitive-analysis.md) | Python 开源学术工具（258 ★），定位"coding agent 知识基础设施"。26 个 agent skills + BERTopic + 引用图谱。检索仅 title+abstract 级——persistent notes / L1-L4 分层阅读都是弱检索补偿方案。不同赛道，威胁低。验证了 CiteMine 段落级检索的产品判断。 | 2026-04-02 |
 | [开源学术 AI 工具全景调研](./2026-03-30-open-source-landscape-survey.md) | **30 个 GitHub 项目代码级审查**：4 个有真东西（AI-Scientist-v2/hermes-agent/AI-Researcher/AutoResearchClaw）、12 个不可燃垃圾（prompt 集合/空壳）。可迁移改进：P1 compaction 4 项细节优化（hermes-agent）、P2 DR Gate/Rollback 机制（AutoResearchClaw）、P3 bioRxiv/SSRN 搜索源扩展。行业趋势：LangChain 生态过时、prompt engineering 被 harness engineering 吸收、垂直 App 是唯一可持续路径。 | 2026-03-30 |
+| [OpenClaw 生态系统调研](./2026-04-04-openclaw-ecosystem-survey.md) | **OpenClaw 生态 + 前 OpenClaw 独立项目 10 个代码级审查**。Tier S: DrugClaw（57 pharma skills，evidence scoring，RetrievalResult 通用契约）。Tier A: OrigeneMCP（470+ MCP tools，ClinicalTrials.gov v2 生产级 wrapper，OpenTargets 71 GraphQL tools）、InnoClaw（TS+Drizzle 最像 CiteMine，evidence honesty 检测，但 JS cosine O(n)）。核心发现：**无项目做全文段落级检索**（CiteMine 护城河确认），FAERS 无人实现（差异化机会），prompt-only 约束普遍但无效（教训 #12 验证）。P0 改进：DomainDbResult 通用接口 + evidence kind taxonomy + ClinicalTrials.gov/OpenFDA/ChEMBL 集成参考。 | 2026-04-04 |
+| [商业竞品全景调研](./2026-04-06-commercial-competitive-landscape.md) | **49 个商业/SaaS 学术 AI 工具全面梳理**，按用户量排序。Critical：Undermind（$500K YC，最直接竞品，abstract 级检索）+ ChatGPT/Gemini DR（通用型）+ Elicit（$33M/$100M val，结构化提取）。核心发现：**无商业工具做全文段落级检索**（护城河再确认）、中文学术 DR 市场空白、DR 市场正分裂为通用型 vs 学术型。含融资对比、市场分层、定位建议。 | 2026-04-06 |
 
 待调研（优先级排序）：
 
@@ -53,12 +55,20 @@
 | [EPO OPS API 评估](./2026-03-30-epo-ops-api-evaluation.md) | EPO Open Patent Services v3.2 API 完整评估：OAuth2 认证、26 个 CQL 搜索字段、7 大服务端点、药学专利分类（A61K/A61P/C07D）、3.5GB/周免费额度、专利全文/家族/法律状态数据 | 2026-03-30 |
 | [专利数据库接入调研](./2026-03-30-patent-database-survey.md) | **综合报告**：Lens.org（论文-专利双向桥梁，P0）、FDA Orange Book（药物→专利映射，P0）、EPO OPS（通用专利 API，P1）、USPTO PatentsView（美国专利，P2）、WIPO PATENTSCOPE（跳过）。含跨库关联架构和 Provider 设计 | 2026-03-30 |
 | [专利-药学交叉关联调研](./2026-03-30-patent-pharma-linkage-survey.md) | 子报告：Orange Book 数据结构、NPL 引用解析策略（Lens vs PatCit vs Reliance on Science）、PTE/Para IV 数据源、CPC/IPC 药学分类体系 | 2026-03-30 |
+| [Cochrane & Campbell 生态系统调研](./2026-04-06-cochrane-campbell-ecosystem-survey.md) | **修正前次调研**：Cochrane 有 ReviewDB API（65+ REST 端点，JSON/XML/CSV，OAuth2，published reviews 可公开读取）+ Review Document API（JATS XML）。CDSR ~9,000 reviews 含结构化 meta-analysis/RoB/PICO 数据。CENTRAL（2M+ trials）无独立 API。Campbell（社科 SR ~638 篇）与 CiteMine 药学方向不相关。P1：Cochrane ReviewDB Provider（Domain DB 阶段）。 | 2026-04-06 |
 
 ## Agent 架构调研
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
 | [Claude Code 架构调研](./2026-04-01-claude-code-architecture-survey.md) | **Anthropic 官方 coding agent 源码级分析**：三层 compaction（micro/auto/snip，micro 因破坏 cache 不可借鉴）、streaming tool execution、fork cache sharing、coordinator mode、session memory。改进建议：P1 streaming tool exec + compaction 熔断器、P2 累积性 ID 注册表分离 + 摘要结构优化、P3 reactive compaction + 并行 Research Agent。 | 2026-04-01 |
+
+## 领域知识蒸馏
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [蒸馏知识 vs 实现差距分析](./2026-04-05-distillation-gap-analysis.md) | **5 agent 并行对比**：发现 1 个 bug（OpenAlex select 排除 pmid/pmcid 字段）。P0 bug fix + P1 四条 prompt 改动（AI去味/argument-driven/parenthetical citation/PICO）= 最高 ROI（30min 零架构改动）。P2 GRADE/PRISMA/拒稿checklist 融入 Writer/Evaluator。P3 代码改动（evidence honesty/MeSH/rate limiting/citation verification）。Domain DB 0/18 实现（符合预期）。 | 2026-04-05 |
+| [开源项目领域知识蒸馏](./2026-04-05-domain-knowledge-distillation.md) | **15+ 开源项目 SKILL.md 领域知识提取**，按 CiteMine 组件分类：Writer（综述理念/引用技法/去AI味词汇黑名单/section模板/Abstract公式）、Evaluator（证据层级/GRADE/RoB2/统计决策树/效应量benchmark/拒稿原因）、Researcher（搜索优先级/fallback链/rate limits/PubMed MeSH技巧/雪球协议/任务阈值表）、Domain DB（ClinicalTrials.gov v2字段路径/Open Targets 7证据类型/ChEMBL pchembl_value/PubChem async polling/跨库ID bridge map/DTI证据三级制/ADR四源/CPIC levels/drug-likeness rules） | 2026-04-05 |
 
 ## 技术选型
 
@@ -85,3 +95,110 @@
 | [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | 从桌面端主力转向 Cloud-first，三仓库架构（core/providers-pro/cloud），provider 闭源保护，转化漏斗设计 | 2026-03-29 |
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
 | [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |
+
+---
+
+## 已调研项目完整清单
+
+> 后续调研新项目前先查此表，避免重复。截至 2026-04-04 共调研 **90+ 项目**。
+
+### 代码级深研（21 个）
+
+> 📌 **一句话结论**分两部分：CiteMine 参考价值 + **🔬 个人科研参考**（实验设计/写作/方法论等）
+
+| 项目 | GitHub | ★ | 调研文档 | 一句话结论 |
+|------|--------|---|---------|-----------|
+| AI-Scientist-v2 | SakanaAI/AI-Scientist-v2 | 4K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | Journal 树 + BFTS 实验搜索。🔬 自动化 ML 实验设计（4 阶段树搜索）、VLM 审稿、structured output 决策 |
+| hermes-agent | NousResearch/hermes-agent | 18K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | compaction 4 项改进可迁移。🔬 agent context 管理最佳实践（cheap pre-pass + iterative summary） |
+| AI-Researcher | HKUDS/AI-Researcher | 5K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | fn_call_converter 降级适配。🔬 per-section LaTeX 论文写作模板（Introduction/Methodology/Related Work）、writing template style transfer |
+| AutoResearchClaw | aiming-lab/AutoResearchClaw | 9.6K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 23 阶段状态机 + Gate/Rollback。🔬 **完整科研管线**（文献→假设→实验→分析→写作→同行评审→修改）、citation verification cascade（0.80/0.50 阈值）、diagnostic signal injection |
+| ScholarAIO | scholAIO/ScholarAIO | 258 | [ScholarAIO 分析](./2026-04-02-scholaraio-competitive-analysis.md) | coding agent 知识基础设施，不同赛道 |
+| PageIndex | VectifyAI/PageIndex | 23.7K | [PageIndex 分析](./2026-04-03-pageindex-vectorless-rag-analysis.md) | 层次化树索引，仅限单篇长文档 |
+| DrugClaw | QSong-github/DrugClaw | 130 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | **Tier S** — 57 pharma skills + evidence scoring。🔬 **药学全领域知识**：DTI 证据分级、ADR 五源（FAERS/SIDER/nSIDES/ADReCS/VigiAccess）、DDI PK/PD 机制分类、CPIC PGx 级别、drug repurposing 证据分层、毒理 4 源、药物本体（ATC/ChEBI/NDF-RT/RxNorm） |
+| OriGene | GENTEL-lab/OriGene | 201 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | deep research 管线 + tool selector。🔬 embedding-based 工具选择（23 种生物实体类型 → KG → 工具匹配） |
+| OrigeneMCP | GENTEL-lab/OrigeneMCP | 35 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | 470+ MCP tools。🔬 **生物医学 API 百科**：ClinicalTrials.gov v2（AREA 语法/嵌套路径）、ChEMBL（27 resource types）、PubChem（async polling/CAS 提取）、Open Targets（71 GraphQL tools/7 证据类型）、FDA label（155 tools 双向查询） |
+| InnoClaw | SpectrAI-Initiative/InnoClaw | 369 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | TS+Drizzle 架构最像 CiteMine。🔬 evidence honesty 5 检查、synthesizer claim 强度 4 级（Strong/Moderate/Weak/Unsupported）、6 不变量系统 |
+| ResearchClaw | ymx10086/ResearchClaw | 238 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | claim/evidence graph 数据模型。🔬 9 阶段研究工作流（文献→阅读→综合→假设→实验→分析→写作→评审→跟进）、11 种证据类型分类 |
+| BioAgents | bio-xyz/BioAgents | 119 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | discovery-evidence 分离。🔬 3 种研究模式（steering/semi-auto/fully-auto）、论文生成管线（discoveries→LaTeX+BibTeX） |
+| AIAgents4Pharma | VirtualPatientEngine/AIAgents4Pharma | 75 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | PrimeKG + PCST 子图提取。🔬 **知识图谱驱动药物发现**：PrimeKG 生物医学 KG + PCST 算法子图提取 + Milvus 向量检索 + SBML 生物模型模拟 |
+| RD-Agent | microsoft/RD-Agent | 12.2K | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | MCTS 假设调度 + Trace DAG。🔬 **R&D 自动化循环**：propose→implement→evaluate、MCTS 假设空间搜索（把科研当搜索树问题）、CoSTEER 进化循环（知识库复用成功实现） |
+| OpenLens AI | jarrycyx/openlens-ai | 258 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | 文献综述浅。🔬 OpenHands 集成做代码沙箱执行 + VLM 图表评估循环 + 多节 LaTeX 论文自动生成 |
+| ScienceClaw (beita) | beita6969/ScienceClaw | 558 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | 100% prompt-based。🔬 **学术方法论百科**：搜索 fallback 链、rate limits、PICO 框架、MeSH 搜索技巧、ScholarEval 8 维评分、meta-analysis 解读（I² 异质性）、systematic review PRISMA 7 步、fact verification 6 级判定、203 个学科 skills |
+| ScienceClaw (TaichuAI) | AgentTeam-TaichuAI/ScienceClaw | 398 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | OpenClaw fork + 285 SKILL.md。🔬 **数据库查询百科**：ClinicalTrials.gov 字段路径、Open Targets 7 证据类型、ChEMBL pchembl_value、PubMed MeSH 子标题、KEGG 跨库转换、UniProt 双级质量 |
+| Claude Code | anthropics/claude-code | — | [Claude Code 架构](./2026-04-01-claude-code-architecture-survey.md) | 三层 compaction + streaming tool exec |
+| PaperQA2 | Future-House/paper-qa | — | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | RCS 双输出 + citation traversal。🔬 假设驱动检索（Patience 系统）、RCS 上下文摘要+评分双输出、citation traversal 自动触发 |
+| BabelDOC | funstory-ai/BabelDOC | — | [BabelDOC 分析](./2026-04-01-babeldoc-architecture-analysis.md) | ParagraphFinder R-tree，Node.js 无等价实现 |
+| DeepScientist | ResearAI/DeepScientist | 1.4K | [DeepScientist 分析](./2026-04-06-deepscientist-analysis.md) | ICLR 2026，Codex CLI harness。🔬 **最高质量科研 prompt**（8905 行/13 skills）：evidence-first 写作、outline-as-evidence-contract、3 Morandi 色板图表美学、Review≠Write≠Rebuttal 三分离、idea 评估（novelty+feasibility+defensibility）、experiment 设计、rebuttal 写作、finalization gate |
+
+### 快扫 / 竞品矩阵（26 个）
+
+| 项目 | 调研文档 | 一句话结论 |
+|------|---------|-----------|
+| AMiner | [AMiner 分析](./2026-03-24-aminer-competitive-analysis.md) | 1.3 亿论文库，安全极差 |
+| Noah AI | [Noah AI 分析](./2026-03-30-noah-ai-competitive-analysis.md) | 药物管线 DB 是护城河 |
+| Undermind | 竞品矩阵（待深研） | 头号竞品，付费全文 |
+| Elicit | 竞品矩阵（待深研） | Synthesis 聚类功能 |
+| Consensus | 竞品矩阵（待深研） | Consensus Meter 共识度量 |
+| 秘塔AI | 竞品矩阵（待深研） | 中文学术搜索标杆 |
+| ChatGPT Deep Research | 竞品矩阵 | 通用 DR 标杆，速度最慢 |
+| Gemini Deep Research | 竞品矩阵 | 速度/质量平衡好 |
+| Grok 3 Deep Search | 竞品矩阵 | 偶尔编造 |
+| Perplexity Deep Search | 竞品矩阵 | 一般 |
+| DeepSeek-R1 | 竞品矩阵 | 不稳定 |
+| ScienceDirect AI | 竞品矩阵 | 含付费全文，一般 |
+| Storm AI | 竞品矩阵 | 较详细 |
+| ReadPaper | 竞品矩阵（待调研） | 学术论文阅读+搜索 |
+| Paper2Any | [全景调研](./2026-03-30-open-source-landscape-survey.md) | SAM3 + MinerU，赛道不同 |
+| gstack | [全景调研](./2026-03-30-open-source-landscape-survey.md) | YC 总裁光环，SKILL.md |
+| DeepTutor | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 可组合 RAG，标准 |
+| Idea2Paper | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 三路召回 + 粗精排 |
+| edict | [全景调研](./2026-03-30-open-source-landscape-survey.md) | Redis Streams 事件总线 |
+| papersgpt-for-zotero | [全景调研](./2026-03-30-open-source-landscape-survey.md) | Zotero AI 插件 |
+| OpenMAIC | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 多 Agent 课堂模拟 |
+| research-idea-explorer | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 13 Provider（bioRxiv/SSRN 可参考）。🔬 **idea 评估框架**：7 字段强制结构（Object/Puzzle/Claim/Contrast/Evidence/Scope/Stakes）、6 种创意 persona、Gap 识别 5 类别、anchored review scoring |
+| Idea2Paper | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 三路召回 + 粗精排。🔬 anchored review scoring（相对比较而非任意 1-10 打分） |
+| Paper2Any | [全景调研](./2026-03-30-open-source-landscape-survey.md) | SAM3 + MinerU。🔬 论文 → 图表/PPT/海报自动分解 |
+| EvoScientist | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 平庸 |
+| scientify / ClawPhD / PaperFlow / claude-scientific-writer / research-superpower | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 平庸 |
+| Patience | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | 🔬 **假设驱动检索**：生成 3 个竞争性答案假设→每个独立生成检索词→验证+多样化二次检索，LitQA2 精度 90.3%（超 PaperQA2 的 85.2%） |
+| Aviary | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | 5 环境 agent 评测框架 |
+
+### 代码无价值但 prompt/领域知识已蒸馏的（6 个）
+
+> 以下项目代码价值为零（纯 SKILL.md / prompt 集合），但领域知识已提取到 [蒸馏文档](./2026-04-05-domain-knowledge-distillation.md)。
+
+| 项目 | GitHub | ★ | 🔬 个人科研参考价值 |
+|------|--------|---|------------------|
+| awesome-ai-research-writing | Leey21/awesome-ai-research-writing | 14.8K | **学术写作方法论**：Gopen & Swan 7 原则、AI 去味词汇黑名单（中英文）、Farquhar abstract 公式、reviewer 阅读优先级、图表美学 |
+| LabClaw | wu-yc/LabClaw | 897 | **实验方法论百科**：证据层级 I-VII、RoB 2/ROBINS-I/GRADE 评估框架、统计检验决策树+效应量 benchmark、报告指南选择（CONSORT/STROBE/PRISMA 等 10 个）、拒稿 Top 8 原因、临床试验设计可行性 6 维评分、同行评审结构化流程 |
+| MedgeClaw | xjtulyc/MedgeClaw | 927 | 临床研究方法论（与 LabClaw 互补） |
+| Research-Paper-Writing-Skills | Master-cai/Research-Paper-Writing-Skills | 947 | **彭思达论文写作方法论**：Introduction 4 变体 + Pipeline 4 变体、Abstract 3 模板、paragraph 清晰度自检、claim-evidence 对齐、5 维拒稿标准 |
+| lit-review (Bethww) | Bethww/lit-review | 7 | **文献综述写作**：argument-driven 核心理念、parenthetical citation 技法、journal tiering、过渡即论证、section 结构模板 |
+| ClawBio | ClawBio/ClawBio | 580 | **生信方法论**：PGx 12 基因管线（CYP2D6/CYP2C19 等 × 51 药物 × 4 级推荐）、靶点验证 5 维评分（GO/NO_GO）、联邦基因组查询跨 9 DB、GWAS 证据加权 |
+
+### 已排除：不可燃垃圾（10 个，来自全景调研）
+
+dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome-prompt (1.2K★), Telos (1.3K★, danielmiessler 品牌), 及其他 6 个 — 零代码零领域知识
+
+### 已排除：OpenClaw 生态不相关项目（~50 个，来自 OpenClaw 调研）
+
+**Runtime 重写**（与 CiteMine 无关）：FastClaw, IronClaw, NemoClaw, PicoClaw, NanoBot (34.6K★), MicroClaw, EdgeClaw, PythonClaw, NullClaw, NanoClaw, ZeroClaw
+
+**编排框架**：MetaClaw (3.5K★), ClawTeam (592★), OpenSpace (1.5K★), Clawith (2.5K★), TinyClaw (3.1K★), HiClaw (Alibaba), ClawX, ArgusBot
+
+**湿实验/计算工具**（零文献检索，但部分有科研参考价值）：
+- CRISPR-GPT (151★) — 🔬 CRISPR 实验设计（knockout/base editing/prime editing/sgRNA 选择）
+- Virtual Lab (Stanford Zou group, 655★) — 🔬 多 agent 协作科研讨论（Nature 2025 nanobody design）
+- Biomni (Stanford SNAP, 2.9K★) — 🔬 20+ 生物学子领域工具（pharmacology/genomics/cell biology）
+- BioDiscoveryAgent (Stanford SNAP, 102★) — 🔬 bioRxiv 爬虫 + 文献综述→实验设计闭环
+- AutoBA (224★), CellVoyager (191★), SpatialAgent (Genentech, 157★), MDCrow (234★), ChemGraph (Argonne, 89★), BioMaster (89★) — 纯计算工具
+
+**太早期/太薄**：BioClaw (未确认), OmicsClaw (113★), MedClaw (57★), MolClaw (15★), DrugClaw-Rust (54★)
+
+**CiteMine 参考有限但有科研价值**：
+- OpenClaw-Medical-Skills (1.8K★) — **临床指南查询**（41 tools 跨 NICE/WHO/ADA/AHA/NCCN/CPIC——属于 Domain DB 路线图，论文+试验+指南三角验证）+ 🔬 Safety Signal Score 0-100、药物警戒 PRR/ROR
+- EurekaClaw (648★) — 🔬 research 5 维评估（formal correctness 35%/novelty 25%/experimental 15%/depth 15%/citation 10%）、clean BaseTool 架构
+- Dr. Claw (786★) — 🔬 100+ skills 研究工作区（Survey→Publication pipeline）、NIH/NSF/NSFC grant 评审模拟、Abstraction Ladder 构思法、differential-evidence reviewer persona
+- ResearchClaw-syr (108★) — 🔬 **DNL 7-section 论文阅读框架**（Metadata/Why-read/CRGP/Figures/Experiments/Insights/Next-steps）、论文评分系统（质量 0-2 + 相关性 0-2）
+- DATAGEN (1.6K★) — 🔬 PheroPath 信息素通信协议（agents 留"信息素"在文件上协调）
+- CitationClaw (246★), DrClaw (154★, 微内核), OpenAGS (50★), SR-Scientist (36★, Symbolic Regression), STELLA (仅论文无代码), Prismer (946★, LaTeX + arXiv reader) — 参考有限

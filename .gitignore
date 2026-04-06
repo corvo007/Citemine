@@ -42,6 +42,9 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
+# Reference repos (cloned for domain knowledge extraction, local only)
+docs/research/refs/*/
+
 # Benchmark data (local only)
 OHR-Bench/
 realworld/pdf
