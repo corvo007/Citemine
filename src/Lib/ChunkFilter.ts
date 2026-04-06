@@ -53,8 +53,8 @@ export function isLikelyHeading(text: string): boolean {
   return false;
 }
 
-/** Non-evidence section patterns: reference lists, keywords, bibliography */
-const NON_EVIDENCE_RE = /^(?:References|参考文献|Bibliography|Keywords|关键词)\s*[：:]/i;
+/** Non-evidence section patterns: reference lists, keywords, bibliography, article metadata */
+const NON_EVIDENCE_RE = /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info)\s*[：:]/i;
 
 /**
  * Heuristic: is this chunk a reference list, keyword list, or bibliography?
