@@ -213,15 +213,20 @@ function createTables(): void {
       object_type TEXT,
       page_num INTEGER,
       rank INTEGER,
+      rrf_score REAL,
+      rerank_score REAL,
+      strategy TEXT,
       PRIMARY KEY (query_id, id)
     )
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
-  // Additive column for existing DBs
-  try {
-    sqlite.exec("ALTER TABLE contexts ADD COLUMN page_num INTEGER");
-  } catch {
-    /* already exists */
+  // Additive columns for existing DBs
+  for (const col of ["page_num INTEGER", "rrf_score REAL", "rerank_score REAL", "strategy TEXT"]) {
+    try {
+      sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
+    } catch {
+      /* already exists */
+    }
   }
 
   sqlite.exec(`

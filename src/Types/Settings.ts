@@ -126,6 +126,9 @@ export const retrievalConfigSchema = z.object({
   annWeight: z.number().positive().default(1.0),
   rrfK: z.number().int().positive().default(60),
   maxCandidates: z.number().int().positive().default(50),
+  /** Skip image extraction and visual embedding entirely. Saves time + API calls.
+   *  Also auto-skipped when the embedding model doesn't support multimodal input. */
+  skipImages: z.boolean().default(false),
 });
 export type RetrievalConfig = z.infer<typeof retrievalConfigSchema>;
 

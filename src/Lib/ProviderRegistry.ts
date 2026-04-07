@@ -59,7 +59,12 @@ export type DownloadProviderFactory = (
   signal?: AbortSignal,
 ) => Promise<void>;
 
-export type OcrProviderFactory = (config: OcrProviderConfig, pdfPath: string) => Promise<ContentRegion[]>;
+import type { OcrParseOptions } from "@/Providers/OCR/types";
+export type OcrProviderFactory = (
+  config: OcrProviderConfig,
+  pdfPath: string,
+  options?: OcrParseOptions,
+) => Promise<ContentRegion[]>;
 
 export type HtmlExtractorFactory = (input: HtmlExtractionInput) => Promise<FullTextResult>;
 

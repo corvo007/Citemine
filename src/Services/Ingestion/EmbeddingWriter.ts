@@ -34,7 +34,8 @@ function getLanceWriteLock(libraryId: string): Semaphore {
  */
 export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<void> {
   const provider = getEmbeddingProvider();
-  const maxChars = getSettings().embedding.maxInputChars;
+  const settings = getSettings();
+  const maxChars = settings.embedding.maxInputChars;
 
   // Separate visual embeddings from text embeddings
   const textEmbeddings = embeddings.filter((e) => e.viewType !== "visual_embedding");
@@ -91,24 +92,19 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
     }
   }
 
-  // Visual embeddings — best-effort parallel (failures silently skipped).
-  // Text embeddings are sufficient for retrieval; visual embedding is additive.
-  if (visualEmbeddings.length > 0) {
+  // Visual embeddings — skip entirely when:
+  // - skipImages setting is on (user opted out of image processing)
+  // - embedding provider doesn't support multimodal (no point embedding images)
+  // Text embeddings via caption_text/keywords views are sufficient for text-based retrieval.
+  const skipImages = settings.retrieval.skipImages;
+  if (visualEmbeddings.length > 0 && !skipImages && provider.supportsVisual) {
     const visualResults = await Promise.allSettled(
       visualEmbeddings.map(async (emb) => {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
         if (imagePath == null) return null;
 
-        let vector: number[];
-        if (provider.supportsVisual && provider.embedVisual != null) {
-          vector = await provider.embedVisual(emb.text, imagePath);
-        } else {
-          const vecs = await provider.embedBatch([emb.text], "document");
-          const v = vecs[0];
-          if (v == null) return null;
-          vector = v;
-        }
+        const vector = await provider.embedVisual!(emb.text, imagePath);
         return {
           id: emb.viewId,
           vector,

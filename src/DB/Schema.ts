@@ -188,6 +188,9 @@ export const contexts = sqliteTable(
     objectType: text("object_type"),
     pageNum: integer("page_num"),
     rank: integer("rank"),
+    rrfScore: real("rrf_score"),
+    rerankScore: real("rerank_score"),
+    strategy: text("strategy"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

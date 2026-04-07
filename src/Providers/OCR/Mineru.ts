@@ -11,8 +11,8 @@ import { z } from "zod";
 import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"mineru"> = {
-  parse(config, pdfPath) {
-    return parsePdfWithMineru(pdfPath, config.token, config.modelVersion, config.apiUrl);
+  parse(config, pdfPath, options) {
+    return parsePdfWithMineru(pdfPath, config.token, config.modelVersion, config.apiUrl, options?.skipImages);
   },
 };
 
@@ -71,6 +71,7 @@ export async function parsePdfWithMineru(
   token: string,
   modelVersion: string,
   apiUrl: string = "https://mineru.net/api/v4",
+  skipImages?: boolean,
 ): Promise<ContentRegion[]> {
   // 1. Request upload URL
   const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion);
@@ -94,7 +95,8 @@ export async function parsePdfWithMineru(
   log.debug({ module: "MinerU" }, `Got ${markdown.length} chars markdown, ${imageMap.size} images`);
 
   // 5. Convert markdown to ContentRegion[] (paragraph-level chunking)
-  return markdownToRegions(markdown, imageMap);
+  // When skipImages, pass empty imageMap — markdownToRegions will produce imagePath: null for image refs
+  return markdownToRegions(markdown, skipImages ? new Map() : imageMap);
 }
 
 // --- API Calls ---

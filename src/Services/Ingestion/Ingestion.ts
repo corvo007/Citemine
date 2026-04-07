@@ -16,6 +16,7 @@ import {
   contentPath,
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
+import { getSettings } from "@/Services/Settings";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -107,6 +108,13 @@ export async function ingestPaperCore(
       log.debug({ module: "Ingestion" }, `OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
     }
     timings["ocr"] = Date.now() - t;
+
+    // Strip image paths when skipImages is enabled — prevents visual_embedding views
+    // and downstream visual embedding API calls. OCR cache retains full data so
+    // toggling the setting doesn't require re-OCR.
+    if (getSettings().retrieval.skipImages) {
+      for (const r of regions) r.imagePath = null;
+    }
 
     // 3. Object projection (with title for contextual chunk headers)
     t = Date.now();

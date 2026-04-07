@@ -70,14 +70,17 @@ export interface LocalDoclingConfig {
   enableTableRecognition?: boolean;
   /** Table structure recognizer: "slanet" (7MB, fast) or "tatr" (113MB, better accuracy). */
   tableRecognizer?: "slanet" | "tatr";
+  /** Skip image extraction (sharp crop) — saves CPU + disk I/O. */
+  skipImages?: boolean;
 }
 
 export const adapter: OcrAdapter<"local_docling"> = {
-  parse(config, pdfPath) {
+  parse(config, pdfPath, options) {
     return extractWithLocalDocling(pdfPath, {
       confidenceThreshold: config.confidenceThreshold,
       enableTableRecognition: config.enableTableRecognition,
       tableRecognizer: config.tableRecognizer,
+      skipImages: options?.skipImages,
     });
   },
 };
@@ -443,6 +446,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
   const tableRecognizer = config?.tableRecognizer ?? "slanet";
+  const skipImages = config?.skipImages ?? false;
   const PREFETCH = 3;
 
   const layoutSession = await getLayoutSession();
@@ -669,26 +673,43 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         }
       } else if (ct === "image") {
         // ── Phase 7: Handle figure detections (crop PNG) ──
-        const imgPath = await extractImage(
-          pageData.pngBuffer,
-          { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
-          contentHash,
-          pageNum,
-          imgIdx++,
-          pageData.width,
-          pageData.height,
-        );
-        if (imgPath != null) {
-          allRegions.push({
-            type: "image",
+        const caption = captionMap.get(det) ?? null;
+        if (skipImages) {
+          // Skip sharp crop — emit caption-only region
+          if (caption != null && caption.length > 0) {
+            allRegions.push({
+              type: "image",
+              pageNum,
+              content: caption,
+              caption,
+              imagePath: null,
+              bbox: { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
+              layoutLabel: det.label,
+              lines: [],
+            });
+          }
+        } else {
+          const imgPath = await extractImage(
+            pageData.pngBuffer,
+            { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
+            contentHash,
             pageNum,
-            content: captionMap.get(det) ?? "",
-            caption: captionMap.get(det) ?? null,
-            imagePath: imgPath,
-            bbox: { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
-            layoutLabel: det.label,
-            lines: [],
-          });
+            imgIdx++,
+            pageData.width,
+            pageData.height,
+          );
+          if (imgPath != null) {
+            allRegions.push({
+              type: "image",
+              pageNum,
+              content: caption ?? "",
+              caption,
+              imagePath: imgPath,
+              bbox: { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] },
+              layoutLabel: det.label,
+              lines: [],
+            });
+          }
         }
       }
     }

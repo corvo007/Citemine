@@ -10,8 +10,8 @@ import { z } from "zod";
 import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"glm_ocr"> = {
-  parse(config, pdfPath) {
-    return parsePdfWithGlmOcr(config.apiKey, pdfPath, config.timeoutMs);
+  parse(config, pdfPath, options) {
+    return parsePdfWithGlmOcr(config.apiKey, pdfPath, config.timeoutMs, options?.skipImages);
   },
 };
 
@@ -50,7 +50,12 @@ const glmOcrResponseSchema = z
  *   - image/chart: downloaded crop image + caption attached
  *   - formula mapped to text with LaTeX content
  */
-export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): Promise<ContentRegion[]> {
+export async function parsePdfWithGlmOcr(
+  apiKey: string,
+  pdfPath: string,
+  timeoutMs: number,
+  skipImages?: boolean,
+): Promise<ContentRegion[]> {
   const result = await withRetry(() => callGlmOcr(apiKey, pdfPath, timeoutMs), {
     label: "GLM-OCR parse",
     attempts: 2,
@@ -70,7 +75,7 @@ export async function parsePdfWithGlmOcr(apiKey: string, pdfPath: string, timeou
 
   // Fallback: structured layout_details
   log.debug({ module: "GLM-OCR" }, `Parsed ${result.pages.length} pages from ${basename(pdfPath)}`);
-  const regions = await convertToRegions(result.pages, pdfPath);
+  const regions = await convertToRegions(result.pages, pdfPath, skipImages);
   log.debug({ module: "GLM-OCR" }, `Extracted ${regions.length} regions`);
   return regions;
 }
@@ -129,7 +134,11 @@ async function callGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): P
 // native_labels to skip entirely (references clutter RAG retrieval)
 const SKIP_NATIVE_LABELS = new Set(["reference_content", "header_image", "vision_footnote"]);
 
-async function convertToRegions(pages: PageElements[], pdfPath: string): Promise<ContentRegion[]> {
+async function convertToRegions(
+  pages: PageElements[],
+  pdfPath: string,
+  skipImages?: boolean,
+): Promise<ContentRegion[]> {
   const mediaDir = deriveMediaDir(pdfPath);
   const regions: ContentRegion[] = [];
 
@@ -160,7 +169,7 @@ async function convertToRegions(pages: PageElements[], pdfPath: string): Promise
       if (content.length === 0 && !isVisualType(objType)) continue;
 
       let imagePath: string | null = null;
-      if (isVisualType(objType) && content.startsWith("http")) {
+      if (!skipImages && isVisualType(objType) && content.startsWith("http")) {
         imagePath = await downloadImage(content, mediaDir, page.pageNum, el.index);
       }
 

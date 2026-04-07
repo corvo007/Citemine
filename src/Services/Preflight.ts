@@ -10,14 +10,18 @@ interface PreflightError {
  * Validate that required provider categories have at least one enabled provider
  * before starting a query. Throws with a descriptive error listing all issues.
  */
-export function preflightCheck(settings: RuntimeSettings, searchMode: "local" | "online" | "hybrid"): void {
+export function preflightCheck(
+  settings: RuntimeSettings,
+  searchMode: "local" | "online" | "hybrid",
+  options?: { listOnly?: boolean },
+): void {
   const errors: PreflightError[] = [];
 
-  // LLM roles: planner + answer always required
+  // LLM roles: planner always required; answer only when not list-only mode
   if (settings.llm.planner.apiKey.length === 0) {
     errors.push({ category: "LLM (planner)", message: "API key not configured" });
   }
-  if (settings.llm.answer.apiKey.length === 0) {
+  if (options?.listOnly !== true && settings.llm.answer.apiKey.length === 0) {
     errors.push({ category: "LLM (answer)", message: "API key not configured" });
   }
 

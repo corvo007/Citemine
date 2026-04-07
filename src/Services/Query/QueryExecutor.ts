@@ -41,6 +41,7 @@ export async function executeQuery(
   write: SseWriter,
   libraryId: string,
   signal?: AbortSignal,
+  listOnly?: boolean,
 ): Promise<void> {
   return runWithLogContext({ queryId, libraryId }, async () => {
     const startedAt = Date.now();
@@ -59,7 +60,7 @@ export async function executeQuery(
       const settings = getSettings();
 
       // Preflight: fail fast if required providers are missing/disabled
-      preflightCheck(settings, searchMode);
+      preflightCheck(settings, searchMode, { listOnly });
 
       const ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
 
@@ -182,13 +183,15 @@ export async function executeQuery(
 
       // Early stop: no evidence found after all retrieval + filter relaxation
       if (localCandidates.length === 0) {
-        const noResultMsg =
-          searchMode === "local"
-            ? "No relevant evidence found in this library. Try adding papers or switching to online search."
-            : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
-        write("answer_delta", { text: noResultMsg });
-        write("answer", { text: noResultMsg });
-        updateQueryAnswer(queryId, noResultMsg);
+        if (listOnly !== true) {
+          const noResultMsg =
+            searchMode === "local"
+              ? "No relevant evidence found in this library. Try adding papers or switching to online search."
+              : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
+          write("answer_delta", { text: noResultMsg });
+          write("answer", { text: noResultMsg });
+          updateQueryAnswer(queryId, noResultMsg);
+        }
         const finalTimings = ctx.getTimings();
         finalTimings["total"] = Date.now() - startedAt;
         finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
@@ -218,49 +221,51 @@ export async function executeQuery(
       );
       persistAndStreamEvidence(queryId, topK, docMeta, worthyFallbacks, write);
 
-      // ⑥ Answer generation (streaming)
-      ctx.checkAbort();
-      ctx.progress.stage("answering", "start", "Generating answer");
-      progress.step = "answering";
-      progress.status = "answering";
-      updateQueryStatus(queryId, "answering");
+      // ⑥ Answer generation (streaming) — skip in list-only mode
+      if (listOnly !== true) {
+        ctx.checkAbort();
+        ctx.progress.stage("answering", "start", "Generating answer");
+        progress.step = "answering";
+        progress.status = "answering";
+        updateQueryStatus(queryId, "answering");
 
-      ctx.startTimer("answering");
-      const systemPrompt = buildSystemPrompt(customPrompt);
-      const searchContext: SearchContext = {
-        searchMode,
-        filters: mergedFilters,
-        localPaperCount: getLibraryWorkCount(libraryId),
-      };
-      const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
+        ctx.startTimer("answering");
+        const systemPrompt = buildSystemPrompt(customPrompt);
+        const searchContext: SearchContext = {
+          searchMode,
+          filters: mergedFilters,
+          localPaperCount: getLibraryWorkCount(libraryId),
+        };
+        const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
 
-      let fullAnswer = "";
-      let lastAnswerPersistLen = 0;
-      const ANSWER_PERSIST_INTERVAL = 2000; // chars — persist partial answer for reconnection (not for live display)
-      // Compose client abort signal with a server-side answer timeout (5 min watchdog).
-      // Prevents query from staying in "answering" forever if LLM stream stalls.
-      const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
-      const answerSignal =
-        signal != null
-          ? AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)])
-          : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
-      for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal)) {
-        fullAnswer += delta;
-        write("answer_delta", { text: delta });
-        // Periodically persist partial answer so reconnecting clients see progress
-        if (fullAnswer.length - lastAnswerPersistLen >= ANSWER_PERSIST_INTERVAL) {
-          updateQueryAnswer(queryId, fullAnswer);
-          lastAnswerPersistLen = fullAnswer.length;
+        let fullAnswer = "";
+        let lastAnswerPersistLen = 0;
+        const ANSWER_PERSIST_INTERVAL = 2000; // chars — persist partial answer for reconnection (not for live display)
+        // Compose client abort signal with a server-side answer timeout (5 min watchdog).
+        // Prevents query from staying in "answering" forever if LLM stream stalls.
+        const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
+        const answerSignal =
+          signal != null
+            ? AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)])
+            : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
+        for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal)) {
+          fullAnswer += delta;
+          write("answer_delta", { text: delta });
+          // Periodically persist partial answer so reconnecting clients see progress
+          if (fullAnswer.length - lastAnswerPersistLen >= ANSWER_PERSIST_INTERVAL) {
+            updateQueryAnswer(queryId, fullAnswer);
+            lastAnswerPersistLen = fullAnswer.length;
+          }
         }
+        ctx.stopTimer("answering");
+        progress.timings = ctx.getTimings();
+
+        // If stream ended because of abort (not natural completion), don't persist truncated answer
+        ctx.checkAbort();
+
+        write("answer", { text: fullAnswer });
+        updateQueryAnswer(queryId, fullAnswer);
       }
-      ctx.stopTimer("answering");
-      progress.timings = ctx.getTimings();
-
-      // If stream ended because of abort (not natural completion), don't persist truncated answer
-      ctx.checkAbort();
-
-      write("answer", { text: fullAnswer });
-      updateQueryAnswer(queryId, fullAnswer);
 
       // Finalize
       const finalTimings = ctx.getTimings();

@@ -9,7 +9,7 @@ process.env["ORT_LOG_LEVEL"] = "ERROR";
  *   library   list | create | switch | delete | rename | stats
  *   zotero    status | collections | import | sync
  *   papers    list | show | upload | remove | stats
- *   search    <question> [--mode local|online|hybrid] [--library <id>]
+ *   search    <question> [--mode local|online|hybrid] [--library <id>] [--list]
  *   dr        <question> [--library <id>] [--verbose]
  *   query     list | show | events
  *   settings  show | get | set | preset | env | reset
@@ -473,7 +473,7 @@ async function cmdSearch(): Promise<void> {
   const f = flags(3);
   const pos = positionals(3);
   const question = pos[0];
-  if (question == null) die("Usage: cli search <question> [--mode local|online|hybrid] [--library <id>]");
+  if (question == null) die("Usage: cli search <question> [--mode local|online|hybrid] [--library <id>] [--list]");
 
   const libraryId = resolveLibrary(f);
   const modeRaw = f.get("mode") ?? "hybrid";
@@ -481,9 +481,10 @@ async function cmdSearch(): Promise<void> {
     die(`Invalid mode: "${modeRaw}". Must be: local, online, or hybrid`);
   }
   const mode = modeRaw as "local" | "online" | "hybrid";
+  const listOnly = f.has("list");
   const queryId = `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-  log.info({ module: "CLI" }, `Quick Search (${mode})`);
+  log.info({ module: "CLI" }, `Quick Search (${mode}${listOnly ? ", list-only" : ""})`);
   log.info({ module: "CLI" }, `Library: ${libraryId} | Query: ${queryId}`);
   out(`${C}Q:${X} ${question}\n`);
 
@@ -509,20 +510,31 @@ async function cmdSearch(): Promise<void> {
           contextId?: string;
           docTitle?: string;
           docYear?: number;
+          docJournal?: string;
+          sourceQuality?: number;
+          citationCount?: number;
           score?: number;
+          rrfScore?: number;
+          rerankScore?: number | null;
+          strategy?: string;
           fullTextAvailable?: boolean;
           summary?: string;
         };
         const ft = d.fullTextAvailable ? `${G}FT${X}` : `${D}AB${X}`;
-        const score = d.score != null ? ` ${D}(${d.score.toFixed(3)})${X}` : "";
+        const rerank = d.rerankScore != null ? d.rerankScore.toFixed(3) : "-";
+        const rrf = d.rrfScore != null ? d.rrfScore.toFixed(4) : "-";
+        const strat = d.strategy ?? "-";
         const cid = d.contextId ? `${D}[${d.contextId}]${X}` : "";
-        const year = d.docYear ? ` (${d.docYear})` : "";
-        out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${score} ${cid}`);
-        // Show first 120 chars of evidence content (strip contextual prefix "Title > Heading: ")
+        const year = d.docYear ? `(${d.docYear})` : "";
+        const journal = d.docJournal ? ` ${D}${d.docJournal}${X}` : "";
+        const qualityTier = d.sourceQuality != null ? ` Q${d.sourceQuality}` : "";
+        const cites = d.citationCount != null ? ` ${D}cited:${d.citationCount}${X}` : "";
+        out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${journal}${qualityTier}${cites} ${cid}`);
+        out(`    ${D}rerank=${rerank} rrf=${rrf} strategy=${strat}${X}`);
+        // Show full evidence content (strip contextual prefix "Title > Heading: ")
         if (d.summary) {
           const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
-          const snippet = body.replaceAll("\n", " ").trimStart().slice(0, 120);
-          out(`    ${D}${snippet}${snippet.length < body.length ? "..." : ""}${X}`);
+          out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
         }
         break;
       }
@@ -548,7 +560,7 @@ async function cmdSearch(): Promise<void> {
 
   try {
     await runWithLogContext({ queryId, libraryId }, () =>
-      executeQuery(queryId, question, mode, undefined, undefined, write, libraryId, globalAbort.signal),
+      executeQuery(queryId, question, mode, undefined, undefined, write, libraryId, globalAbort.signal, listOnly),
     );
   } catch (err) {
     log.error({ module: "CLI" }, `Search failed: ${(err as Error).message}`);

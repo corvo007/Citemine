@@ -70,6 +70,9 @@ export const queryBodySchema = z.object({
   searchMode: searchModeSchema.default("local"),
   filters: queryFiltersSchema.optional(),
   customPrompt: z.string().trim().min(1).optional(),
+  /** List mode: return evidence only, skip LLM answer generation.
+   *  Only applies to local/online/hybrid modes — ignored for deep_research. */
+  listOnly: z.boolean().default(false),
 });
 export type QueryBody = z.infer<typeof queryBodySchema>;
 
@@ -181,11 +184,17 @@ export const sseEvidenceEventSchema = z.object({
   contextId: z.string(),
   summary: z.string(),
   score: z.number(),
+  rrfScore: z.number().nullable().optional(),
+  rerankScore: z.number().nullable().optional(),
+  strategy: z.string().nullable().optional(),
   sourceText: z.string().nullable(),
   objectType: z.string().optional(),
   docTitle: z.string().nullable(),
   docAuthors: z.array(z.string()).nullable(),
   docYear: z.number().nullable(),
+  docJournal: z.string().nullable().optional(),
+  sourceQuality: z.number().nullable().optional(),
+  citationCount: z.number().nullable().optional(),
   fullTextAvailable: z.boolean(),
   media: z.array(
     z.object({

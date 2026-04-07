@@ -73,6 +73,7 @@ queriesRoute.post(
           write,
           libraryId,
           signal,
+          body.listOnly,
         );
       }
     });
@@ -260,11 +261,17 @@ function replayFromDatabase(
         contextId: ctx.id,
         summary: ctx.summary,
         score: ctx.score,
+        rrfScore: ctx.rrfScore ?? null,
+        rerankScore: ctx.rerankScore ?? null,
+        strategy: ctx.strategy ?? null,
         sourceText: ctx.sourceText,
         objectType: ctx.objectType,
         docTitle: ctx.docTitle,
         docAuthors: ctx.docAuthors,
         docYear: ctx.docYear,
+        docJournal: ctx.docJournal ?? null,
+        sourceQuality: ctx.docSourceQuality ?? null,
+        citationCount: ctx.docCitationCount ?? null,
         fullTextAvailable: ctx.fullTextAvailable === 1,
         media: ctx.media,
       });

@@ -20,7 +20,9 @@ export async function parsePdf(
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  const { ocr } = getSettings();
+  const settings = getSettings();
+  const { ocr } = settings;
+  const skipImages = settings.retrieval.skipImages;
   const active = ocr.providers.filter((p) => p.enabled);
 
   if (active.length === 0) {
@@ -28,9 +30,9 @@ export async function parsePdf(
   }
 
   if (ocr.ocrMode === "race" && active.length >= 2) {
-    return race(active, pdfPath, onDegradation, signal);
+    return race(active, pdfPath, onDegradation, signal, skipImages);
   }
-  return fallback(active, pdfPath, onDegradation, signal);
+  return fallback(active, pdfPath, onDegradation, signal, skipImages);
 }
 
 /** Race mode: run all providers concurrently, first success wins. */
@@ -39,10 +41,11 @@ async function race(
   pdfPath: string,
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
+  skipImages?: boolean,
 ): Promise<ContentRegion[]> {
   if (signal?.aborted) throw new Error("OCR aborted");
   const promises = active.map(async (config) => {
-    const regions = await callProvider(config, pdfPath);
+    const regions = await callProvider(config, pdfPath, skipImages);
     return { regions, provider: config.provider };
   });
 
@@ -67,13 +70,14 @@ async function fallback(
   pdfPath: string,
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
+  skipImages?: boolean,
 ): Promise<ContentRegion[]> {
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
     if (signal?.aborted) throw new Error("OCR aborted");
     try {
-      const regions = await callProvider(config, pdfPath);
+      const regions = await callProvider(config, pdfPath, skipImages);
       if (i > 0) {
         log.info({ module: "OCR" }, `Fallback to ${config.provider} succeeded for ${pdfPath}`);
         onDegradation?.(`OCR fallback: primary provider failed, using ${config.provider}`);
@@ -95,8 +99,12 @@ async function fallback(
 }
 
 /** Dispatch to the appropriate provider implementation */
-async function callProvider(config: OcrProviderConfig, pdfPath: string): Promise<ContentRegion[]> {
-  return getOcrProvider(config.provider)(config, pdfPath);
+async function callProvider(
+  config: OcrProviderConfig,
+  pdfPath: string,
+  skipImages?: boolean,
+): Promise<ContentRegion[]> {
+  return getOcrProvider(config.provider)(config, pdfPath, skipImages ? { skipImages } : undefined);
 }
 
 /** 400 = bad format — won't succeed on any provider */

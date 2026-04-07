@@ -67,7 +67,7 @@ export function persistAndStreamEvidence(
 
   const insertContexts = sqlite.transaction(() => {
     // Collect all context rows for batch insert
-    const contextValues = topK.map((candidate, rank) => {
+    const contextValues: Array<typeof contexts.$inferInsert> = topK.map((candidate, rank) => {
       const doc = docMeta.get(candidate.workId);
       const score = Math.round(effectiveScore(candidate) * 10000);
       return {
@@ -88,6 +88,9 @@ export function persistAndStreamEvidence(
         docCitationCount: doc?.citationCount ?? null,
         docIsRetracted: doc?.isRetracted ?? null,
         fullTextAvailable: 1,
+        rrfScore: candidate.rrfScore,
+        rerankScore: candidate.rerankScore ?? null,
+        strategy: candidate.strategy,
       };
     });
 
@@ -110,11 +113,14 @@ export function persistAndStreamEvidence(
         docCitationCount: null,
         docIsRetracted: null,
         fullTextAvailable: 0,
+        rrfScore: null,
+        rerankScore: null,
+        strategy: null,
       });
     }
 
-    // Batch insert contexts (16 cols × 50 rows = 800 params < 999)
-    const CTX_BATCH = 50;
+    // Batch insert contexts (20 cols × 45 rows = 900 params < 999)
+    const CTX_BATCH = 45;
     for (let i = 0; i < contextValues.length; i += CTX_BATCH) {
       db.insert(contexts)
         .values(contextValues.slice(i, i + CTX_BATCH))
@@ -168,11 +174,17 @@ export function persistAndStreamEvidence(
       contextId: ctxId(candidate.objectId),
       summary: candidate.content,
       score: effectiveScore(candidate),
+      rrfScore: candidate.rrfScore,
+      rerankScore: candidate.rerankScore,
+      strategy: candidate.strategy,
       sourceText: candidate.content,
       objectType: candidate.objectType,
       docTitle: doc?.title ?? null,
       docAuthors: safeParseAuthors(doc?.authors),
       docYear: doc?.year ?? null,
+      docJournal: doc?.journal ?? null,
+      sourceQuality: doc?.sourceQuality ?? null,
+      citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
       media: mi.map((m) => ({
         mediaType: m.type,

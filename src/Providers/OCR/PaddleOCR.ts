@@ -11,8 +11,8 @@ import { basename, join } from "node:path";
 import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
-  parse(config, pdfPath) {
-    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath);
+  parse(config, pdfPath, options) {
+    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath, options?.skipImages);
   },
 };
 
@@ -25,6 +25,7 @@ export async function parsePdfWithPaddleOcr(
   serviceUrl: string,
   token: string,
   pdfPath: string,
+  skipImages?: boolean,
 ): Promise<ContentRegion[]> {
   const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath), {
     label: "OCR restructure",
@@ -40,12 +41,14 @@ export async function parsePdfWithPaddleOcr(
   // Prefer markdown output (already paragraph-merged by PaddleOCR)
   const fullMarkdown = pages.map((p) => p.markdownText).join("\n\n");
   if (fullMarkdown.trim().length > 0) {
-    // Save images for markdown image references
+    // Save images for markdown image references (skip when skipImages)
     const imageMap = new Map<string, string>();
-    const mediaDir = deriveMediaDir(pdfPath);
-    for (const [pageNum, page] of pages.entries()) {
-      const localImages = await saveImages(page.images, mediaDir, pageNum);
-      for (const [ref, path] of localImages) imageMap.set(ref, path);
+    if (!skipImages) {
+      const mediaDir = deriveMediaDir(pdfPath);
+      for (const [pageNum, page] of pages.entries()) {
+        const localImages = await saveImages(page.images, mediaDir, pageNum);
+        for (const [ref, path] of localImages) imageMap.set(ref, path);
+      }
     }
     const regions = markdownToRegions(fullMarkdown, imageMap);
     log.debug({ module: "PaddleOCR" }, `${regions.length} regions from markdown`);
@@ -53,7 +56,7 @@ export async function parsePdfWithPaddleOcr(
   }
 
   // Fallback: structured block parsing
-  const regions = await convertToRegions(pages, pdfPath);
+  const regions = await convertToRegions(pages, pdfPath, skipImages);
   log.debug({ module: "PaddleOCR" }, `Extracted ${regions.length} regions`);
   return regions;
 }
@@ -101,12 +104,12 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
 
 // --- Block → ContentRegion Conversion ---
 
-async function convertToRegions(pages: PageResult[], pdfPath: string): Promise<ContentRegion[]> {
-  const mediaDir = deriveMediaDir(pdfPath);
+async function convertToRegions(pages: PageResult[], pdfPath: string, skipImages?: boolean): Promise<ContentRegion[]> {
+  const mediaDir = skipImages ? "" : deriveMediaDir(pdfPath);
   const regions: ContentRegion[] = [];
 
   for (const [pageNum, page] of pages.entries()) {
-    const localImages = await saveImages(page.images, mediaDir, pageNum);
+    const localImages = skipImages ? new Map<string, string>() : await saveImages(page.images, mediaDir, pageNum);
     const pageRegions = parseBlocksForPage(page.prunedResult, localImages, pageNum);
     regions.push(...pageRegions);
   }
