@@ -559,6 +559,9 @@ function applyFiltersWithRelaxation(
 import { isLikelyHeading, isNonEvidenceSection } from "@/Lib/ChunkFilter";
 
 const MIN_TABLE_CHARS = 20;
+/** Minimum body length (after stripping context prefix) for text chunks.
+ *  Catches table cell fragments ("TABLE 1.: 21"), orphaned numbers, etc. */
+const MIN_TEXT_BODY_CHARS = 30;
 
 /**
  * Strip the contextual prefix ("Paper Title > Section Heading: ") added by buildContextPrefix.
@@ -591,6 +594,7 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
 
     // lexical_text: strip contextual prefix then check for heading / reference patterns
     const body = stripContextPrefix(c.content);
+    if (body.length < MIN_TEXT_BODY_CHARS) return false;
     if (isLikelyHeading(body)) return false;
     if (isNonEvidenceSection(body)) return false;
 
