@@ -108,6 +108,8 @@ export const queryPlanSchema = z.object({
   nativeRewrites: z.array(z.string()).optional(),
   /** Source-language keyphrases for FTS5 search; undefined when source is English */
   nativeKeyphrases: z.array(z.string()).optional(),
+  /** Source-language core entities for entity-only FTS; undefined when source is English */
+  nativeCoreEntities: z.array(z.string()).optional(),
 });
 export type QueryPlan = z.infer<typeof queryPlanSchema>;
 

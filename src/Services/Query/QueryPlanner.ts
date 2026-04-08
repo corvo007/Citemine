@@ -22,6 +22,7 @@ const llmPlanSchema = z
     sourceLanguage: z.string().optional(),
     nativeRewrites: z.array(z.string()).optional(),
     nativeKeyphrases: z.array(z.string()).optional(),
+    nativeCoreEntities: z.array(z.string()).optional(),
   })
   .passthrough();
 
@@ -105,6 +106,11 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
       ? dedupStrings(llm.nativeKeyphrases?.filter((s) => s.length > 0) ?? []).slice(0, MAX_KEYPHRASES)
       : undefined;
 
+  const nativeCoreEntities =
+    sourceLanguage != null
+      ? dedupStrings(llm.nativeCoreEntities?.filter((s) => s.length > 0) ?? []).slice(0, MAX_ENTITIES)
+      : undefined;
+
   return {
     originalQuestion: question,
     cleanedQuestion,
@@ -117,6 +123,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
     sourceLanguage,
     nativeRewrites: nativeRewrites != null && nativeRewrites.length > 0 ? nativeRewrites : undefined,
     nativeKeyphrases: nativeKeyphrases != null && nativeKeyphrases.length > 0 ? nativeKeyphrases : undefined,
+    nativeCoreEntities: nativeCoreEntities != null && nativeCoreEntities.length > 0 ? nativeCoreEntities : undefined,
   };
 }
 

@@ -55,7 +55,7 @@ export function isLikelyHeading(text: string): boolean {
 
 /** Non-evidence section patterns: reference lists, keywords, acknowledgments, author info, etc. */
 const NON_EVIDENCE_RE =
-  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Address)\s*[：:]/i;
+  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Address)\s*[：:]/i;
 
 /** PubMed/PMC author affiliation blocks: "Name: 1Department of...\nFind articles by Name" */
 const AUTHOR_AFFIL_RE =

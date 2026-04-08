@@ -27,6 +27,8 @@ Analyze the research question and produce a structured query plan as JSON.
   Example: "CRISPR off-target effects in gene therapy" → coreEntities: ["CRISPR", "CRISPR-Cas9"]
   Example: "comparing PD-1 and CTLA-4 immunotherapy" → coreEntities: ["PD-1", "CTLA-4"]
   Example: "recent advances in cancer immunotherapy" → coreEntities: [] (no specific entity, broad topic)
+- When sourceLanguage is set and coreEntities are identified, also produce nativeCoreEntities: the same entities translated to the source language. Use the standard academic term in that language, not a literal translation.
+  Example: coreEntities: ["apoferritin"] + sourceLanguage: "zh" → nativeCoreEntities: ["去铁铁蛋白", "脱铁铁蛋白"]
 - Generate 2-3 semantically different search query rewrites.
 - Extract 3-5 multi-word academic keyphrases for full-text search.
 - Extract 5-8 single-term keywords for broad recall.

@@ -149,12 +149,11 @@ export async function executeQuery(
         }
 
         // Entity-only FTS: separate retrieval path for cross-language recall.
-        // When entities like "apoferritin" exist in title prefixes of Chinese papers,
-        // the AND query (entity AND context_words) fails because context words are English
-        // but content is Chinese. This standalone entity search ensures entity-matching
-        // chunks enter RRF as an independent high-ranked list.
+        // Searches both English coreEntities and nativeCoreEntities (if available)
+        // to handle papers with either English or native-language title prefixes.
         if (plan.coreEntities != null && plan.coreEntities.length > 0) {
-          const entityFts = ftsEntitySearch(plan.coreEntities, limit, libraryId);
+          const allEntities = [...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])];
+          const entityFts = ftsEntitySearch(allEntities, limit, libraryId);
           if (entityFts.length > 0) {
             lists.push(entityFts);
             weights.push(ftsWeight);
@@ -230,7 +229,18 @@ export async function executeQuery(
       ctx.progress.stage("reranking", "start", `Reranking ${diverseCandidates.length} candidates`);
       progress.step = "reranking";
       ctx.startTimer("reranking");
-      const reranked = await rerank(question, diverseCandidates, signal);
+      let reranked: CandidateEvidence[];
+      try {
+        reranked = await rerank(question, diverseCandidates, signal);
+      } catch (err) {
+        // Reranker is optional — degrade to RRF-only ranking when unavailable
+        if (err instanceof Error && err.name === "AbortError") throw err;
+        const msg = err instanceof Error ? err.message : String(err);
+        const cause = err instanceof Error && err.cause ? ` (${(err.cause as Error).message ?? err.cause})` : "";
+        log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
+        notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
+        reranked = diverseCandidates;
+      }
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
 
