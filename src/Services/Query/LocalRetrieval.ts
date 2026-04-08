@@ -58,7 +58,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   // Single-pass search across all libraries (FTS + ANN in parallel)
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
-    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds)),
+    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities)),
     sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, libraryIds) : Promise.resolve([]),
   ]);
   const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
@@ -96,7 +96,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
 
 // --- Exported building blocks for overlapped pipeline ---
 
-export { ftsSearch, annSearch, fillContent, applyFilters, applyFiltersWithRelaxation };
+export { ftsSearch, ftsEntitySearch, annSearch, fillContent, applyFilters, applyFiltersWithRelaxation };
 
 // --- FTS5 ---
 
@@ -115,12 +115,59 @@ const ftsRowSchema = z.object({
 type FtsRow = z.infer<typeof ftsRowSchema>;
 const ftsRowArraySchema = z.array(ftsRowSchema);
 
-function ftsSearch(phrases: string[], limit: number, libraryId: string): CandidateEvidence[] {
-  return ftsSearchMulti(phrases, limit, [libraryId]);
+function ftsSearch(phrases: string[], limit: number, libraryId: string, coreEntities?: string[]): CandidateEvidence[] {
+  return ftsSearchMulti(phrases, limit, [libraryId], coreEntities);
+}
+
+/**
+ * Build an FTS5 query with entity-aware AND/OR logic.
+ * When coreEntities are provided, uses: (entity1 AND entity2) AND (context1 OR context2 OR ...)
+ * Falls back to pure OR when no entities match or none provided.
+ */
+function buildFtsQuery(words: string[], coreEntities?: string[]): string {
+  if (words.length === 0) return "";
+
+  if (coreEntities == null || coreEntities.length === 0) {
+    return words.join(" OR ");
+  }
+
+  // Expand multi-word entities into individual tokens for matching.
+  // "CRISPR-Cas9" → {"crispr-cas9"}, "PD-1 inhibitor" → {"pd-1", "inhibitor"}
+  const entityTokenSet = new Set(
+    coreEntities.flatMap((e) =>
+      e
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((t) => t.length > 0),
+    ),
+  );
+
+  const entityWords: string[] = [];
+  const contextWords: string[] = [];
+
+  for (const w of words) {
+    // Strip FTS5 quoting to compare against entity tokens
+    const clean = w.replace(/"/g, "").toLowerCase();
+    if (entityTokenSet.has(clean)) {
+      entityWords.push(w);
+    } else {
+      contextWords.push(w);
+    }
+  }
+
+  if (entityWords.length === 0) return words.join(" OR ");
+  if (contextWords.length === 0) return entityWords.join(" AND ");
+
+  return `(${entityWords.join(" AND ")}) AND (${contextWords.join(" OR ")})`;
 }
 
 /** FTS search across multiple libraries in a single query */
-function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]): CandidateEvidence[] {
+function ftsSearchMulti(
+  phrases: string[],
+  limit: number,
+  libraryIds: string[],
+  coreEntities?: string[],
+): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
   const placeholders = libraryIds.map(() => "?").join(",");
   const stmt = sqlite.prepare(`
@@ -142,15 +189,14 @@ function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]):
     const trimmed = phrase.trim();
     if (trimmed.length === 0) continue;
 
-    // Build FTS5 query: each word quoted + joined with OR.
-    // AND is too strict (requires all words in one chunk), phrase match even stricter.
-    // OR + BM25 ranking naturally promotes chunks with more matching terms.
     const words = trimmed
       .split(/\s+/)
       .filter((w) => w.length > 0)
       .map((w) => `"${w.replace(/"/g, '""')}"`);
     if (words.length === 0) continue;
-    const ftsQuery = words.join(" OR ");
+
+    // Entity-aware AND/OR: core entities use AND, context words use OR
+    const ftsQuery = buildFtsQuery(words, coreEntities);
 
     let rows: FtsRow[];
     try {
@@ -158,6 +204,20 @@ function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]):
     } catch (err) {
       log.warn({ module: "Retrieval" }, `FTS query failed for "${trimmed}": ${(err as Error).message}`);
       continue;
+    }
+
+    // AND→OR fallback: if AND query returned 0 results, retry with pure OR
+    if (rows.length === 0 && coreEntities != null && coreEntities.length > 0) {
+      const fallbackQuery = words.join(" OR ");
+      try {
+        rows = ftsRowArraySchema.parse(stmt.all(fallbackQuery, ...libraryIds, limit));
+        if (rows.length > 0) {
+          log.debug({ module: "Retrieval" }, `FTS AND→OR fallback for "${trimmed}": ${rows.length} results`);
+        }
+      } catch {
+        // Fallback also failed — skip this phrase
+        continue;
+      }
     }
 
     for (const [i, row] of rows.entries()) {
@@ -180,6 +240,54 @@ function ftsSearchMulti(phrases: string[], limit: number, libraryIds: string[]):
   }
 
   return results;
+}
+
+/**
+ * Standalone coreEntities FTS search — a separate retrieval path for cross-language recall.
+ * When a user searches for "apoferritin drug delivery in cancer therapy" and the library
+ * contains Chinese papers with English titles, the AND query fails because context words
+ * (drug, delivery, cancer) don't match Chinese text. This function searches for just the
+ * entity names, producing an independent ranked list for RRF fusion.
+ */
+function ftsEntitySearch(entities: string[], limit: number, libraryId: string): CandidateEvidence[] {
+  if (entities.length === 0) return [];
+
+  const entityQuery = entities.map((e) => `"${e.replace(/"/g, '""')}"`).join(" AND ");
+  const stmt = sqlite.prepare(`
+    SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
+           rv.view_type, rv.content, rv.page_num,
+           eo.caption, w.source_mode
+    FROM retrieval_views_fts fts
+    JOIN retrieval_views rv ON rv.rowid = fts.rowid
+    JOIN evidence_objects eo ON eo.id = rv.object_id
+    JOIN works w ON w.id = rv.work_id
+    WHERE retrieval_views_fts MATCH ?
+      AND w.library_id = ?
+    ORDER BY rank
+    LIMIT ?
+  `);
+
+  try {
+    const rows = ftsRowArraySchema.parse(stmt.all(entityQuery, libraryId, limit));
+    return rows.map((row, i) => ({
+      viewId: row.id,
+      objectId: row.object_id,
+      workId: row.work_id,
+      objectType: row.object_type,
+      viewType: row.view_type,
+      content: row.content,
+      pageNum: row.page_num,
+      caption: row.caption,
+      sourceMode: row.source_mode,
+      strategy: "fts" as const,
+      rank: i + 1,
+      rrfScore: 0,
+      rerankScore: null,
+    }));
+  } catch (err) {
+    log.warn({ module: "Retrieval" }, `FTS entity-only search failed: ${(err as Error).message}`);
+    return [];
+  }
 }
 
 // --- ANN (LanceDB) ---

@@ -8,11 +8,12 @@ import {
   finalizeQueryAbort,
   setQueryError,
 } from "@/Services/Query/QueryRepository";
-import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
+import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import {
   localRetrieval,
   ftsSearch,
+  ftsEntitySearch,
   annSearch,
   fillContent,
   filterShortChunks,
@@ -98,6 +99,9 @@ export async function executeQuery(
           return [] as CandidateEvidence[];
         });
         try {
+          // Early FTS runs without coreEntities (plan not available yet) — uses pure OR.
+          // This is acceptable: expanded FTS with AND/OR runs after planning, and early FTS
+          // is just an optimization to overlap retrieval with the planner LLM call.
           earlyFts = ftsSearch([question], limit, libraryId);
         } catch (err) {
           log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
@@ -105,7 +109,8 @@ export async function executeQuery(
         }
       }
 
-      const plan = await planQuery(question, settings.llm.planner, signal);
+      const libraryLanguages = getLanguageDistribution(libraryId);
+      const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages);
       ctx.stopTimer("planning");
       progress.timings = ctx.getTimings();
 
@@ -125,7 +130,7 @@ export async function executeQuery(
         const expandedFtsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
         const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
         const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
-          Promise.resolve(ftsSearch(expandedFtsQueries, limit, libraryId)),
+          Promise.resolve(ftsSearch(expandedFtsQueries, limit, libraryId, plan.coreEntities)),
           annSearch(expandedAnnQueries, limit, libraryId, signal),
         ]);
 
@@ -141,6 +146,19 @@ export async function executeQuery(
           weights.push(annWeight);
         } else {
           log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${expandedAnnResult.reason}`);
+        }
+
+        // Entity-only FTS: separate retrieval path for cross-language recall.
+        // When entities like "apoferritin" exist in title prefixes of Chinese papers,
+        // the AND query (entity AND context_words) fails because context words are English
+        // but content is Chinese. This standalone entity search ensures entity-matching
+        // chunks enter RRF as an independent high-ranked list.
+        if (plan.coreEntities != null && plan.coreEntities.length > 0) {
+          const entityFts = ftsEntitySearch(plan.coreEntities, limit, libraryId);
+          if (entityFts.length > 0) {
+            lists.push(entityFts);
+            weights.push(ftsWeight);
+          }
         }
 
         const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
@@ -202,12 +220,25 @@ export async function executeQuery(
       // prevents one paper from dominating top-K slots
       ctx.checkAbort();
       const diverseCandidates = fuseCandidates(localCandidates);
+
+      // Record RRF rank for each candidate BEFORE reranking — used for position-aware blending
+      const rrfRankMap = new Map<string, number>();
+      for (const [i, c] of diverseCandidates.entries()) {
+        rrfRankMap.set(c.objectId, i + 1);
+      }
+
       ctx.progress.stage("reranking", "start", `Reranking ${diverseCandidates.length} candidates`);
       progress.step = "reranking";
       ctx.startTimer("reranking");
-      const topK = await rerank(question, diverseCandidates, signal);
+      const reranked = await rerank(question, diverseCandidates, signal);
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
+
+      // ④ Position-aware blending: mix normalized RRF score with reranker score
+      // based on the candidate's pre-reranker position. Top RRF positions trust
+      // retrieval more (BM25 IDF signal preserved), tail trusts reranker more.
+      // Truncation to topN happens here (moved from reranker — reranker now scores only).
+      const topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
 
       // ⑤ Build evidence + SSE push
       ctx.progress.stage("evidence", "start", "Building evidence");
@@ -333,4 +364,56 @@ function stricterQuartile(
   if (a === undefined) return b;
   if (b === undefined) return a;
   return a <= b ? a : b; // "Q1" < "Q2" lexically, and stricter
+}
+
+/**
+ * Position-aware score blending with min-max RRF normalization.
+ *
+ * Previous approach used saturation normalization x/(1+x) which mapped
+ * RRF scores (~0.01-0.16) to ~0.01-0.14, making them negligible vs
+ * reranker scores (0-1). This caused the reranker to completely dominate,
+ * eliminating cross-language results that had top RRF ranks but low
+ * reranker scores (Chinese content for English queries).
+ *
+ * Fix: min-max normalize RRF scores to [0,1] within the candidate set,
+ * so RRF signal competes fairly with reranker signal.
+ *
+ * Blending weights by pre-reranker RRF rank:
+ * - RRF rank 1-5:  60% normalized RRF + 40% reranker (trust retrieval signal)
+ * - RRF rank 6-15: 40/60
+ * - RRF rank 16+:  20% RRF + 80% reranker (trust reranker for tail)
+ */
+function blendAndSort(
+  candidates: CandidateEvidence[],
+  rrfRankMap: Map<string, number>,
+  topN: number,
+): CandidateEvidence[] {
+  if (candidates.length === 0) return candidates;
+
+  // Min-max normalize RRF scores to [0,1]
+  let minRrf = Infinity;
+  let maxRrf = -Infinity;
+  for (const c of candidates) {
+    if (c.rrfScore < minRrf) minRrf = c.rrfScore;
+    if (c.rrfScore > maxRrf) maxRrf = c.rrfScore;
+  }
+  const rrfRange = maxRrf - minRrf;
+
+  const total = candidates.length;
+  const scored = candidates.map((c) => {
+    if (c.rerankScore == null) return { c, score: c.rrfScore };
+
+    const rrfRank = rrfRankMap.get(c.objectId) ?? total;
+    const normRrf = rrfRange > 0 ? (c.rrfScore - minRrf) / rrfRange : 0.5;
+
+    let rrfWeight: number;
+    if (rrfRank <= 5) rrfWeight = 0.6;
+    else if (rrfRank <= 15) rrfWeight = 0.4;
+    else rrfWeight = 0.2;
+
+    return { c, score: rrfWeight * normRrf + (1 - rrfWeight) * c.rerankScore };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topN).map((s) => s.c);
 }

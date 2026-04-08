@@ -3,6 +3,7 @@ import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/D
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
+import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type { IngestionInput, PendingEmbedding, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
@@ -125,6 +126,10 @@ export async function ingestPaperCore(
       throw new InternalError(`OCR produced zero usable regions for ${pdfPath}`);
     }
 
+    // 3b. Detect language from text content
+    const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
+    const detectedLang = detectLanguageFromChunks(textChunks);
+
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
     t = Date.now();
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
@@ -148,6 +153,7 @@ export async function ingestPaperCore(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
+      language: detectedLang !== "other" ? detectedLang : null,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -231,6 +237,10 @@ export async function ingestFromFullText(
       throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 
+    // 3b. Detect language from text content
+    const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
+    const detectedLang = detectLanguageFromChunks(textChunks);
+
     // 4. SQLite writes (transactional)
     t = Date.now();
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
@@ -254,6 +264,7 @@ export async function ingestFromFullText(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
+      language: detectedLang !== "other" ? detectedLang : null,
     });
     timings["sqlite"] = Date.now() - t;
 

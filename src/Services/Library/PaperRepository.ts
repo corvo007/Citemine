@@ -16,7 +16,24 @@ import { log } from "@/Lib/Logger";
 
 export function getPaperMetadata(paperId: string, libraryId: string): PaperMetadata | null {
   const work = db
-    .select()
+    .select({
+      id: works.id,
+      title: works.title,
+      journal: works.journal,
+      year: works.year,
+      doi: works.doi,
+      impactFactor: works.impactFactor,
+      sciQuartile: works.sciQuartile,
+      citationCount: works.citationCount,
+      abstract: works.abstract,
+      authors: works.authors,
+      embeddingStatus: works.embeddingStatus,
+      isRetracted: works.isRetracted,
+      paperType: works.paperType,
+      volume: works.volume,
+      issue: works.issue,
+      pages: works.pages,
+    })
     .from(works)
     .where(and(eq(works.id, paperId), eq(works.libraryId, libraryId)))
     .get();
@@ -25,7 +42,10 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
   const jq =
     work.journal != null
       ? db
-          .select()
+          .select({
+            impactFactor: journalQualityCache.impactFactor,
+            sciQuartile: journalQualityCache.sciQuartile,
+          })
           .from(journalQualityCache)
           .where(eq(journalQualityCache.journalName, work.journal.toLowerCase().trim()))
           .get()
@@ -197,6 +217,24 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
     topJournals: journalRows.slice(0, 10).map((r) => r.journal ?? ""),
     recentSearchQueries: [],
   };
+}
+
+// ── Language distribution ──────────────────────────────────
+
+/** Get the language distribution of papers in a library. Returns e.g. { en: 50, zh: 30 } */
+export function getLanguageDistribution(libraryId: string): Record<string, number> {
+  const rows = db
+    .select({ language: works.language, n: count() })
+    .from(works)
+    .where(eq(works.libraryId, libraryId))
+    .groupBy(works.language)
+    .all();
+
+  const result: Record<string, number> = {};
+  for (const r of rows) {
+    result[r.language ?? "unknown"] = r.n;
+  }
+  return result;
 }
 
 // ── Remove paper from library ───────────────────────────────

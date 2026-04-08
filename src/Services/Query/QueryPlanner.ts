@@ -13,6 +13,7 @@ import { queryFiltersSchema, queryIntentSchema } from "@/Types/Query";
 const llmPlanSchema = z
   .object({
     cleanedQuestion: z.string().optional(),
+    coreEntities: z.array(z.string()).optional(),
     rewrites: z.array(z.string()).optional(),
     keyphrases: z.array(z.string()).optional(),
     keywords: z.array(z.string()).optional(),
@@ -29,13 +30,14 @@ export async function planQuery(
   question: string,
   plannerConfig?: LlmProvider,
   signal?: AbortSignal,
+  libraryLanguages?: Record<string, number>,
 ): Promise<QueryPlan> {
   return withRetry(
     async () => {
       const planner = plannerConfig ?? getSettings().llm.planner;
 
       // Use chatComplete — dispatches to OpenAI/Anthropic/Gemini based on provider
-      const content = await chatComplete(buildPlannerSystemPrompt(), question, planner, signal);
+      const content = await chatComplete(buildPlannerSystemPrompt(libraryLanguages), question, planner, signal);
 
       let parsed: unknown;
       try {
@@ -71,7 +73,9 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const MAX_REWRITES = 5;
   const MAX_KEYPHRASES = 8;
   const MAX_KEYWORDS = 15;
+  const MAX_ENTITIES = 5;
 
+  const coreEntities = dedupStrings(llm.coreEntities?.filter((s) => s.length > 0) ?? []).slice(0, MAX_ENTITIES);
   const rewrites = dedupStrings(llm.rewrites?.filter((s) => s.length > 0) ?? [question]).slice(0, MAX_REWRITES);
   const keyphrases = dedupStrings(llm.keyphrases?.filter((s) => s.length > 0) ?? [question]).slice(0, MAX_KEYPHRASES);
   const keywords = dedupStrings(llm.keywords?.filter((s) => s.length > 0) ?? []).slice(0, MAX_KEYWORDS);
@@ -104,6 +108,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   return {
     originalQuestion: question,
     cleanedQuestion,
+    coreEntities: coreEntities.length > 0 ? coreEntities : undefined,
     rewrites,
     keyphrases,
     keywords,

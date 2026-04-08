@@ -32,19 +32,20 @@ export async function rerank(
     return { ...c, rerankScore: Number.isFinite(raw) ? raw : 0 };
   });
 
+  // Sort by reranker score but do NOT truncate here — the position-aware blending
+  // in QueryExecutor needs to see ALL scored candidates (including cross-language ones
+  // that reranker scores low but RRF ranked high). Truncation happens after blending.
   const sorted = scored.sort((a, b) => b.rerankScore - a.rerankScore);
-  const result = sorted.slice(0, reranker.topN);
 
   // Observability: log input/output count, score distribution, latency
   const allScores = sorted.map((s) => s.rerankScore);
   const min = allScores[allScores.length - 1] ?? 0;
   const max = allScores[0] ?? 0;
   const median = allScores[Math.floor(allScores.length / 2)] ?? 0;
-  const threshold = result.length > 0 ? result[result.length - 1]!.rerankScore : 0;
   log.debug(
     { module: "Reranker" },
-    `${valid.length} in → ${result.length} out, ${rerankMs}ms | scores: min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)} cutoff=${threshold.toFixed(3)}`,
+    `${valid.length} scored, ${rerankMs}ms | scores: min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)}`,
   );
 
-  return result;
+  return sorted;
 }

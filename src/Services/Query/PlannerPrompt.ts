@@ -1,9 +1,11 @@
 /**
- * Build the planner system prompt with current year injected at call time.
+ * Build the planner system prompt with current year and library language info injected at call time.
  * Uses ## Markdown sections (cross-provider compatible) + JSON example.
+ * @param libraryLanguages — language distribution of the target library, e.g. { en: 50, zh: 30 }
  */
-export function buildPlannerSystemPrompt(): string {
+export function buildPlannerSystemPrompt(libraryLanguages?: Record<string, number>): string {
   const year = new Date().getFullYear();
+  const langSection = buildLanguageSection(libraryLanguages);
   return `You are a search query expansion assistant for academic papers.
 
 ## Task
@@ -18,8 +20,13 @@ Analyze the research question and produce a structured query plan as JSON.
   - sourceLanguage: the ISO 639-1 code (e.g. "zh", "ja", "ko", "de", "fr")
   - nativeRewrites: 2-3 search query rewrites in the original language (parallel to the English rewrites but phrased naturally in that language, NOT literal translations)
   - nativeKeyphrases: 3-5 multi-word academic keyphrases in the original language
-- If the input is in English, omit sourceLanguage, nativeRewrites, and nativeKeyphrases entirely.
+- If the input is in English and the library contains ONLY English content, omit sourceLanguage, nativeRewrites, and nativeKeyphrases entirely.${langSection.length > 0 ? `\n${langSection}` : ""}
 - Strip ALL filtering/quality/source instructions from the question (e.g. "只看顶刊", "from Nature only", "recent papers") — keep only the pure research question in cleanedQuestion.
+- Extract coreEntities: the specific compounds, genes, proteins, methods, diseases, or named concepts that the user is actually searching for. These are the "what" of the query, not the "about what" context. Usually 1-3 terms. Include synonyms and abbreviations.
+  Example: "apoferritin drug delivery in cancer" → coreEntities: ["apoferritin"]
+  Example: "CRISPR off-target effects in gene therapy" → coreEntities: ["CRISPR", "CRISPR-Cas9"]
+  Example: "comparing PD-1 and CTLA-4 immunotherapy" → coreEntities: ["PD-1", "CTLA-4"]
+  Example: "recent advances in cancer immunotherapy" → coreEntities: [] (no specific entity, broad topic)
 - Generate 2-3 semantically different search query rewrites.
 - Extract 3-5 multi-word academic keyphrases for full-text search.
 - Extract 5-8 single-term keywords for broad recall.
@@ -41,6 +48,7 @@ Respond with ONLY a JSON object matching this structure:
 \`\`\`json
 {
   "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
+  "coreEntities": [],
   "rewrites": ["autophagy mechanisms in tumor progression", "role of autophagic pathways in oncogenesis"],
   "keyphrases": ["autophagy mechanism", "cancer cell survival", "autophagic flux"],
   "keywords": ["autophagy", "cancer", "apoptosis", "mitophagy", "tumor"],
@@ -55,6 +63,7 @@ Respond with ONLY a JSON object matching this structure:
 ## Field Types
 
 - cleanedQuestion (string): question with filtering instructions removed
+- coreEntities (string[]): 0-3 specific named entities the user is searching for. Empty array if the query is a broad topic.
 - rewrites (string[]): 2-3 semantically different search queries
 - keyphrases (string[]): 3-5 multi-word academic phrases
 - keywords (string[]): 5-8 single-term keywords
@@ -64,7 +73,34 @@ Respond with ONLY a JSON object matching this structure:
   - maxYear (integer): latest year
   - minSourceQuality (integer 1-4): 1=top journals, 2=high quality, 3=medium, 4=low
   - excludeRetracted (boolean): exclude retracted papers
-- sourceLanguage (string, optional): ISO 639-1 code of the input language. Omit if input is English.
-- nativeRewrites (string[], optional): 2-3 source-language search queries. Omit if input is English.
-- nativeKeyphrases (string[], optional): 3-5 source-language academic keyphrases. Omit if input is English.`;
+- sourceLanguage (string, optional): ISO 639-1 code of the input language. Omit if input is English and library is English-only.
+- nativeRewrites (string[], optional): 2-3 source-language search queries. Required when sourceLanguage is set.
+- nativeKeyphrases (string[], optional): 3-5 source-language academic keyphrases. Required when sourceLanguage is set.`;
+}
+
+const LANG_NAMES: Record<string, string> = { zh: "Chinese", ja: "Japanese", ko: "Korean", en: "English" };
+
+/**
+ * Build a prompt section instructing the planner to generate cross-language rewrites
+ * when the library contains non-English content. Returns empty string when not needed.
+ */
+function buildLanguageSection(libraryLanguages?: Record<string, number>): string {
+  if (libraryLanguages == null) return "";
+
+  // Filter out "unknown" and "en", count only non-English identified languages
+  const nonEnglish = Object.entries(libraryLanguages).filter(([lang]) => lang !== "en" && lang !== "unknown");
+  if (nonEnglish.length === 0) return "";
+
+  const total = Object.values(libraryLanguages).reduce((a, b) => a + b, 0);
+  if (total === 0) return "";
+
+  const langParts = Object.entries(libraryLanguages)
+    .filter(([lang]) => lang !== "unknown")
+    .sort((a, b) => b[1] - a[1])
+    .map(([lang, n]) => `${LANG_NAMES[lang] ?? lang} (${Math.round((n / total) * 100)}%)`)
+    .join(", ");
+
+  const targetLangs = nonEnglish.map(([lang]) => LANG_NAMES[lang] ?? lang).join(" and ");
+
+  return `- This library contains content in: ${langParts}. Even for English input, also set sourceLanguage to the dominant non-English language and produce nativeRewrites and nativeKeyphrases in ${targetLangs} to ensure cross-language recall.`;
 }
