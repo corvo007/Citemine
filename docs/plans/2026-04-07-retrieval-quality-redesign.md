@@ -520,3 +520,215 @@ function blendedScore(candidate: CandidateEvidence, rrfRank: number): number {
 - "学术搜索肯定是核心术语+修饰或限定词的结构，所以确实很关键" — 用户确认这是核心场景，不是边缘情况
 - "中文效果好是因为库中同一篇英文论文的翻译版，那要是没有翻译版，纯英文召回效果很差" — 用户发现问题本质不在跨语言而在英文检索本身
 - "为什么没有产品使用显式实体提取呢，是因为并没有一个 LLM Planner 吗" — 用户洞察驱动了对替代方案的深入分析，确认 LLM planner 方案的合理性
+
+---
+
+### Session 2 [2026-04-08]
+
+> 延续上次设计，本次为实施 + 端到端验证 + 架构修正 + 经验沉淀。实施过程中发现设计文档的三个关键盲点，导致三项架构级修正（非 patch）。
+
+## S2.1 实施过程中的根因发现链
+
+设计文档（Session 1）的方案是：coreEntities + FTS AND/OR + top-rank bonus + position-aware blending + 跨语言 planner。实施后端到端测试，英文查询 "apoferritin drug delivery in cancer therapy" 仍然 **0/10** 命中。
+
+以下是逐层排查的完整链条：
+
+### S2.1.1 第一层：Language 回填缺失
+
+**现象**：`getLanguageDistribution` 返回 `{ unknown: 177 }`，跨语言 planner 指令不生效。
+
+**根因**：test-final 库的 177 篇论文在新代码之前导入，`works.language` 列全为 null。`buildLanguageSection` 过滤掉 "unknown" 后返回空字符串，planner 收不到跨语言指令。
+
+**修复**：编写 `scripts/backfill-language.ts`，对已有论文的 chunks 采样检测语言并回填。test-final：145 en + 32 zh。全库：447 en + 57 zh。
+
+**教训**：**新特性依赖的数据字段在旧数据上为空是常见盲点。** 需要同时提供回填脚本和新数据入库逻辑。设计文档只写了"入库时检测"，忽略了存量数据。
+
+### S2.1.2 第二层：FTS AND 跨语言失败
+
+回填后重测，planner 正确生成 `coreEntities: ["apoferritin"]` 和中文 nativeRewrites，但英文查询仍然 0/10。
+
+**Debug 脚本确认**：594 条 FTS 记录包含 "apoferritin"（来自英文 title prefix），但 FTS AND 查询返回 0 条 apoferritin 结果。
+
+**根因**：AND 查询 `("apoferritin") AND ("drug" OR "delivery" OR "cancer")` 要求文档同时包含 entity 和 context words。apoferritin 论文的 content 是中文，title prefix 有 "apoferritin" 匹配，但 "drug"/"delivery"/"cancer" 在中文正文中不存在 → AND 失败。
+
+**修复**：新增 `ftsEntitySearch` 函数——仅搜索 coreEntities，不附加 context words，作为**独立的 RRF 列表**进入融合。这不是 patch——FTS AND 解决英文内英文实体场景，entity-only FTS 解决跨语言实体场景，两者互补。
+
+**教训**：**FTS AND/OR 是单语言工具，不能跨语言。** 设计文档假设 "apoferritin" 出现在 content 中就能 AND 匹配，没考虑到 title prefix 和 content body 可能不同语言。跨语言检索必须绕过 FTS 的词级匹配限制。
+
+### S2.1.3 第三层：Reranker 硬截断（设计盲点 #1）
+
+entity-only FTS 加入后，apoferritin chunks 在 RRF 阶段占据 #1-#4（score 0.16），但最终结果仍然 0/10。
+
+**编写 `scripts/debug-pipeline.ts` 逐层追踪**，发现：
+
+```
+Stage 2 (RRF):     49 apo chunks, 占 top-4 位置 ✓
+Stage 3 (Dedup):   6 apo chunks 存活
+Stage 3 (Rerank):  0 apo chunks ← 全部被淘汰
+Stage 4 (Blend):   无 apo chunks 可操作
+```
+
+**根因**：`Reranker.ts` 在 L36 执行 `sorted.slice(0, reranker.topN)`。Reranker 用英文 query 对中文 content 打分，apoferritin chunks 得分低（~0.3-0.4），全部低于 topN cutoff。**Position-aware blending 永远看不到这些候选——它们在到达 blending 之前就被截断了。**
+
+这是设计文档没有预见的关键错误：设计了 blending 来保护 RRF 信号，但在 blending 之前 reranker 已经把需要保护的候选丢掉了。
+
+**修复**：Reranker 只打分不截断（移除 `.slice(0, topN)`），截断责任移到 `blendAndSort`。Reranker 的职责从"评分 + 筛选"变为纯"评分"。
+
+**教训 → CLAUDE.md 教训 #43**：**截断必须在最终排序之后，不能在中间步骤。** 中间步骤的截断等于在信息不完整时做最终决策——后续步骤（如 blending）的设计再精巧也无法挽救已经丢失的候选。类比：数据库查询不应该在 JOIN 之前 LIMIT，因为 LIMIT 可能丢弃 JOIN 需要的行。
+
+### S2.1.4 第四层：RRF 归一化公式（设计盲点 #2）
+
+移除 reranker 截断后，blending 能看到所有候选，但英文 apoferritin 查询仍然 0/10。
+
+**数值分析**：设计文档选择了 `x/(1+x)` saturation normalization（§3.5 方案 A，理由"RRF 分数 bounded，足够"）。实测：
+
+```
+apoferritin chunk: rrfScore=0.16 → normRrf=0.16/1.16=0.14
+                   rrfWeight=0.60（rank 1-5 bracket）
+                   rerankScore=0.35（跨语言低分）
+                   blended = 0.60×0.14 + 0.40×0.35 = 0.084 + 0.14 = 0.224
+
+English chunk:     rrfScore=0.01 → normRrf=0.01/1.01=0.01
+                   rrfWeight=0.20（rank 16+ bracket）
+                   rerankScore=0.92
+                   blended = 0.20×0.01 + 0.80×0.92 = 0.002 + 0.736 = 0.738
+```
+
+**0.224 vs 0.738**——RRF rank-1 的 apoferritin chunk 输给 RRF rank-44 的无关英文 chunk。原因：`x/(1+x)` 把 RRF 0.16 映射到 0.14，和 reranker 0.92 不在同一 scale。即使 60% 权重也只有 0.084，远低于 reranker 40% × 0.35 = 0.14。
+
+**设计文档的错误**：§3.5 评估归一化方案时，只比较了"简单度"和"理论性质"，没有**代入实际数值验证**。saturation 函数对 [0,1] 范围的输入近似恒等映射（x/(1+x) ≈ x when x<<1），但 RRF 分数恰好在 0.01-0.16 这个范围——归一化后几乎没变。
+
+**修复**：改为 min-max 归一化，RRF 分数在候选集内线性映射到 [0,1]。
+
+**教训 → CLAUDE.md 教训 #44**：**归一化方案必须代入实际数值验证，不能只看理论性质。** 数学上"正确"的归一化在实际数据的 scale 下可能完全无效。特别是当两个信号的原始 scale 差一个量级时（RRF ~0.01-0.16 vs reranker ~0.3-0.95），归一化方法的选择直接决定哪个信号有话语权。
+
+### S2.1.5 发现链总结
+
+```
+Language null → 跨语言 planner 不生效 → 回填
+                                         ↓
+FTS AND 跨语言失败 → entity-only FTS 独立召回
+                                         ↓
+Reranker 截断在 blending 前 → 移除截断，scores only
+                                         ↓
+saturation 归一化 scale 不匹配 → min-max 归一化
+                                         ↓
+                                   英文查询 3/3 命中 ✓
+```
+
+四层问题，每一层独立看都"正确"，合在一起完全失效。**只有端到端测试 + 逐层 debug 才能发现。** 任何单元测试、代码审查、理论分析都无法捕捉这种跨层交互故障。
+
+## S2.2 Chunk 噪声过滤
+
+端到端测试验证通过后，审查 15 组查询结果（9 个查询 × 不同库），发现以下噪声模式通过了现有 ChunkFilter：
+
+**新增过滤模式（ChunkFilter.ts NON_EVIDENCE_RE）：**
+- 利益冲突：`Conflicts? of interest`、`Competing interests?`、`利益冲突`、`声明`、`Disclosure statement`
+- 数据声明：`Data Availability`、`Data Sharing`、`数据可用性`
+- 元数据：`Abbreviations?`、`缩略词`、`Accepted Manuscript`、`About the authors?`、`Explore related subjects`、`Address`、`Funding Information`
+
+**新增结构化检测：**
+- PubMed 作者机构块：`Name: NInstitution` 正则 + `"Find articles by"` 子串检测
+- 期刊模板：`Submit your article`、`Find articles by`
+
+**新增最小 body 长度（LocalRetrieval.ts）：**
+- `MIN_TEXT_BODY_CHARS = 30`：对 lexical_text view 在 stripContextPrefix 后检查 body 长度
+- 解决表格碎片问题："TABLE 1.: 21"（prefix 80 chars + body 12 chars）通过了 heading 检测（`:` 被误判为句子标点），但 body 太短无证据价值
+
+## S2.3 pino-pretty 时间戳 Bug
+
+**现象**：所有日志时间戳显示 `13:04:xx`——"分钟"永远是 04。
+
+**根因**：`dateformat` 库的约定和 `strftime`/`moment` 相反——**小写 `mm` = 月份，大写 `MM` = 分钟**。`SYS:HH:mm:ss.l` 显示的是 `小时:月份:秒.毫秒`。4 月 → `:04:`。
+
+**隐蔽性**：日志系统 4 月 6 日上线，到 4 月 8 日才发现——因为 `04` 看起来像合理的分钟数。到 5 月会变成 `:05:`，更明显。
+
+**修复**：`SYS:HH:mm:ss.l` → `SYS:HH:MM:ss.l`。
+
+**教训**：时间格式化库的 `m`/`M` 约定不统一（dateformat vs moment vs strftime），使用前必须实测验证。
+
+## S2.4 架构教训提炼
+
+以下教训应追加到 CLAUDE.md：
+
+**教训 #43：中间步骤不做最终截断——截断必须在所有信号融合之后**
+
+Reranker topN 截断在 position-aware blending 之前执行，导致 blending 永远看不到跨语言候选。设计了精巧的 blending 公式来保护 RRF 信号，但需要保护的候选在 blending 之前就被丢弃了。
+
+规则：多信号融合管线中，每个中间步骤只做评分/标注，不做淘汰。最终截断在所有信号合并后执行一次。如果中间步骤需要减少候选量（性能原因），截断阈值必须远大于最终输出量（如 3× topN），且必须端到端验证截断不丢失目标候选。
+
+**教训 #44：归一化公式必须代入实际数据验证——理论性质不等于实际效果**
+
+`x/(1+x)` saturation 在理论上是"simple, parameter-free, query-independent"的好选择，但在实际 RRF 分数范围（0.01-0.16）下近似恒等映射，归一化后仍然和 reranker 分数（0.3-0.95）差一个量级。60% 权重 × 0.14 = 0.084，无法对抗 40% × 0.92 = 0.368。
+
+规则：选择归一化方案后，代入实际数据的 min/max/median 计算，验证两个信号归一化后的数值范围重叠度。如果 signal_A 归一化后 max < signal_B 归一化后 median，说明 A 永远没有话语权。
+
+**教训 #45：每个组件"正确"不等于系统正确——通用方案的交互效应只有领域数据能验证**
+
+本次修复的四个问题——language null、FTS AND 跨语言、reranker 截断、saturation 归一化——每一个单独看都是"教科书正确"的工程决策：
+
+- null 字段不影响查询（查询不 crash）✓
+- FTS AND 提高精度（信息检索标准做法）✓
+- Reranker topN 减少下游计算（性能优化）✓
+- `x/(1+x)` 无参数归一化（数学简洁）✓
+
+但四个"正确"叠在一起 = 英文查询对中文论文的召回率为零。**这种跨层交互故障无法通过代码审查、类型检查、或单组件测试发现——只有在真实领域数据上端到端运行才暴露。**
+
+推论：检索管线的质量验证不能依赖组件级正确性，必须建立端到端回归测试（固定查询集 + 预期结果 + 自动化比对）。这也是为什么这套引擎的调参经验本身就是竞争壁垒——代码可以 fork，但"知道 saturation 归一化在这个 scale 下是坏的"这个判断来自 debug 过程，不来自代码。
+
+## S2.5 产品策略洞察
+
+### S2.5.1 检索引擎作为竞争壁垒
+
+用户在验证完 15 组查询后表示"不太想开源这套引擎了"。原因：
+
+- coreEntities + entity-only FTS 是学术检索特有的（通用 RAG 不需要实体锚定）
+- RRF/reranker 信号平衡是从具体跨语言失败案例逆向推导的（不是理论推演）
+- ChunkFilter 的 20+ 模式是从 OCR 学术 PDF 逐条发现的（非学术场景不会有）
+- 跨语言 planner 动态感知库内语言分布——竞品都是固定单语言
+
+单独看每条都不难，但**知道该做哪些、做到什么程度**是打磨出来的。
+
+### S2.5.2 三仓库边界重新思考
+
+原设计：provider = 私有壁垒，检索引擎 = 公开框架。实际：**检索引擎的质量壁垒可能高于 provider。** Provider 是脏活（反爬、API 对接），检索引擎是判断力。
+
+建议边界调整：
+- 公开：框架 + 前端 + 基础检索（简单 FTS+ANN+基础 RRF，无 entity-aware、无 blending、基础 ChunkFilter）
+- 私有：高级检索引擎 + DR Agent + 商业 Provider + Cloud
+
+连接方式：`RetrievalEngine` 接口 + `@citemine/engine` 私有 npm 包（optionalDependencies）。
+
+### S2.5.3 DR 降级策略
+
+完整 DR 不直接开源。基础版只需砍两样：
+1. **todo 工具**：从 tool 列表移除 `manage_todo`，agent 从"按清单执行"变"凭感觉做"
+2. **Writer 单阶段**：从 outline → per-section → abstract 变成一次性生成
+
+代码 diff ~20 行，架构完全相同，四个角色都在，看代码觉得是完整版。但跑出来覆盖度靠运气、引用不精确、结构散。
+
+**最致命的单一阉割**：RRF 归一化公式。把 `min-max` 换回 `x/(1+x)`（一行改动），entity-aware FTS、跨语言召回、blending 权重——所有功能静默失效。代码都在，功能都跑，就是没用。而且 `x/(1+x)` 是教科书标准做法，看代码不会觉得有问题。
+
+## S2.6 验证结果
+
+15 组查询（跨 4 个库、中英双语、6 个领域）全部验证通过。
+
+| 查询 | 库 | 论文数 | 改动前 | 改动后 |
+|------|---|---:|------|------|
+| apoferritin drug delivery (EN) | test-final | 177 | **0/3** 命中 | **3/3** 命中 (#2,#5,#7) |
+| 去铁铁蛋白药物递送 (ZH) | test-final | 177 | 4/3 散布 | **6/3** top-6 集中 |
+| CRISPR delivery (EN) | test-final | 177 | — | 精准，#1 apoferritin CRISPR |
+| 铁死亡肿瘤治疗 (ZH) | test-final | 177 | — | 精准，top-4 核心论文 |
+| ferritin nanocage (EN) | test-final | 177 | — | 跨语言命中 (#3 中文 apoferritin) |
+| nanodiamond poly glycerol (EN) | test-final | 177 | — | 8/10 精准命中 |
+| cancer nanomedicine (EN, 宽泛) | test-final | 177 | — | 综述论文，合理 |
+| encapsulin protein cage (EN) | test-final | 177 | — | #1-#2 目标论文 |
+| calcium overload (EN) | test-final | 177 | — | top-6 核心论文 |
+| CRISPR off-target (EN) | CRISPR库 | 39 | — | top-10 全部 CRISPR |
+| GLP-1 cardiovascular (EN) | GLP-1库 | 51 | — | top-10 全 Q1 期刊 |
+| 去铁铁蛋白靶向递送 (ZH) | apoferritin库 | 28 | — | 核心论文 + ferritin review |
+| PROTAC degradation (EN) | PROTAC库 | 15 | — | top-10 全 PROTAC |
+| taste masking pediatric (EN) | test-final | 177 | — | top-10 全 taste masking |
+| GLP-1 肾脏保护 (ZH) | GLP-1库 | 51 | — | FLOW 试验 + 肾脏机制 |
+
+噪声审查：利益冲突声明、作者信息块、表格碎片、缩略词表——全部过滤。残余噪声仅 1-2 个 reranker 语义误判（taste masking 出现在 BBB 结果中），属于 reranker 能力局限而非过滤缺失。

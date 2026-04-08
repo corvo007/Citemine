@@ -62,7 +62,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造设计完成（2026-04-06）：pino + ALS + SplitTransport，5 阶段实施路线。下一步：前端开发 + 日志改造实施。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。下一步：前端开发。
 
 ## 产品哲学
 
@@ -164,8 +164,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
 | **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端 + CLI 完成 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
-| **日志系统改造** | `docs/plans/2026-04-06-logging-redesign.md` | 已实施：pino + ALS proxy + SplitTransport，全 5 阶段完成。额外修复：FTS5 OR 查询、heading/reference 过滤、per-work 多样性、evidence snippet |
-| **检索质量重设计** | `docs/plans/2026-04-07-retrieval-quality-redesign.md` | Stage 1-3 已实施：coreEntities + FTS AND/OR + RRF top-rank bonus + position-aware blending + 语言检测 + 跨语言 planner。待办：三语 nativeRewrites 扩展（开放问题 #6）、blending 权重调参、回归验证 |
+| **检索质量重设计** | `docs/plans/2026-04-07-retrieval-quality-redesign.md` | 已实施（2026-04-08）：entity-aware FTS + RRF min-max 归一化 + reranker 不截断 + position-aware blending + 跨语言 planner + chunk 噪声过滤扩展 + language 回填。9 组查询验证通过。待办：三语 nativeRewrites 扩展（开放问题 #6） |
 | **CLI 打磨 + TUI 向导 + MCP/Skill 发布** | — | Agent 线：CLI（`src/CLI.ts`）打磨 + TUI 配置向导（inquirer/readline）→ 发布为 MCP server 或 Agent Skill。与 Web 前端并行，共享 Settings API |
 
 ### 搁置
@@ -208,6 +207,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - Pipeline 可观测性：acquisition trace + search funnel + cost estimation
 - CLI 工具：`src/CLI.ts`（library/zotero/papers/search/dr/query/settings 全命令）
 - 后台任务架构：TaskRegistry + Observer SSE，页面刷新不取消任务（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.8）
+- 日志系统改造：pino + ALS proxy + SplitTransport，全 5 阶段（`docs/plans/2026-04-06-logging-redesign.md`）
+- 检索质量重设计：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤（`docs/plans/2026-04-07-retrieval-quality-redesign.md`）
 
 ## 架构约束
 
@@ -220,7 +221,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 ### 检索管线
 
 ```
-用户问题 → 多查询扩展 → FTS + ANN 双路召回 → RRF 融合 → Reranker 精排 → Evidence → 流式回答
+用户问题 → Planner（coreEntities + 跨语言 rewrites）→ FTS(AND/OR + entity-only) + ANN 双路召回 → RRF 融合 → Reranker 打分（不截断）→ Position-aware Blending（min-max RRF + reranker）→ Evidence → 流式回答
 ```
 
 ### 依赖方向
@@ -537,6 +538,20 @@ CLI 中论文标题截断 60 字符、query 问题截断 60 字符；`Tools.ts` 
 **42. 总结不是压缩——丢失细节的总结是信息失真**
 `summarizeSection` 用手写正则把 2000 字 section 压成"前 2 句 + 最后 1 句"再截断 400 字符，喂给 LLM 写后续 section 和 Abstract。结果：Discussion 3 个关键发现只保留 1 个，后续 section 重复讨论已覆盖的内容。同理，回复用户时把具体的文件名、行号、函数名、前后对比压缩成模糊描述也是信息失真。
 **规则：需要传递已有内容给 LLM 时，优先全量传入，让模型自己判断哪些重要。如果 token 预算确实不够，用 LLM compaction（教训 #18/#27）而非手写规则丢信息。手写摘要（正则/截断/取首尾句）永远比 LLM 理解差。对用户的回复同理——宁可不总结，也不要丢细节的总结。**
+
+> 以下来自 2026-04-08 检索质量重设计实施
+
+**43. 中间步骤不做最终截断——截断必须在所有信号融合之后**
+Reranker `sorted.slice(0, topN)` 在 position-aware blending 之前执行，导致 blending 永远看不到跨语言候选。设计了精巧的 blending 公式来保护 RRF 信号，但需要保护的候选在 blending 之前就被丢弃了。
+**规则：多信号融合管线中，每个中间步骤只做评分/标注，不做淘汰。最终截断在所有信号合并后执行一次。如果中间步骤需要减少候选量（性能原因），截断阈值必须远大于最终输出量（如 3× topN），且必须端到端验证截断不丢失目标候选。**
+
+**44. 归一化公式必须代入实际数据验证——理论性质不等于实际效果**
+`x/(1+x)` saturation 在理论上是"simple, parameter-free"的好选择，但 RRF 分数范围 0.01-0.16 → 归一化后 0.01-0.14，和 reranker 0.3-0.95 差一个量级。60% 权重 × 0.14 = 0.084，无法对抗 40% × 0.92 = 0.368。min-max 归一化后 RRF 信号才有实际话语权。
+**规则：选择归一化方案后，代入实际数据的 min/max/median 计算，验证两个信号归一化后的数值范围重叠度。如果 signal_A 归一化后 max < signal_B 归一化后 median，说明 A 永远没有话语权——归一化方案无效。**
+
+**45. 每个组件"正确"不等于系统正确——通用方案的交互效应只有领域数据能验证**
+检索管线四个问题——language null 不生效、FTS AND 跨语言失败、reranker 截断丢候选、saturation 归一化 scale 不匹配——每个单独看都是教科书正确的工程决策（null 不 crash、AND 提精度、topN 减计算、无参数归一化）。四个"正确"叠在一起 = 英文查询对中文论文召回率为零。
+**规则：检索/排序管线的质量不能依赖组件级正确性验证。必须建立端到端回归测试（固定查询集 + 预期命中 + 自动化比对）。每次修改排序/融合/归一化逻辑后，跑完整查询集确认无退化。**
 
 ## 编辑纪律
 
