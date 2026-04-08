@@ -212,12 +212,24 @@ export async function rankPapers(
     const qScore = paperQualityScore(p, maxCitations, maxIF);
     if (relevanceScores != null) {
       const rScore = (relevanceScores[i] ?? 0) / maxRelevance;
-      return { paper: p, score: RELEVANCE_WEIGHT * rScore + (1 - RELEVANCE_WEIGHT) * qScore };
+      return { paper: p, score: RELEVANCE_WEIGHT * rScore + (1 - RELEVANCE_WEIGHT) * qScore, rScore, qScore };
     }
-    return { paper: p, score: qScore };
+    return { paper: p, score: qScore, rScore: 0, qScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
+
+  // Log top candidates and tail for debugging ranking decisions
+  const topN = Math.min(15, scored.length);
+  for (let i = 0; i < topN; i++) {
+    const s = scored[i]!;
+    const rel = relevanceScores?.[papers.indexOf(s.paper)] ?? null;
+    log.debug(
+      { module: "Search" },
+      `rank #${i + 1}: combined=${s.score.toFixed(3)} rel=${s.rScore.toFixed(3)}(raw=${rel?.toFixed(3) ?? "n/a"}) qual=${s.qScore.toFixed(3)} | ${s.paper.title.slice(0, 70)}`,
+    );
+  }
+
   return scored.map((s) => s.paper);
 }
 

@@ -68,6 +68,14 @@ export async function onlineSearch(
 
   progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
 
+  // Log ranked candidates for debugging online search quality
+  for (const [i, p] of ranked.entries()) {
+    log.debug(
+      { module: "OnlineSearch" },
+      `candidate #${i + 1}: ${p.doi ?? "no-doi"} | ${p.quality?.sciQuartile ?? "?"} | citations=${p.citationCount ?? 0} | ${p.title.slice(0, 60)}`,
+    );
+  }
+
   await acquirePapers(
     ranked,
     libraryId,
