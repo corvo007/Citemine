@@ -23,7 +23,7 @@ export function createSplitStream(opts: SplitTransportOptions = {}): Destination
   const pretty = PinoPretty({
     destination: 2, // stderr
     colorize: true,
-    translateTime: "SYS:HH:mm:ss.l",
+    translateTime: "SYS:HH:MM:ss.l",
     ignore: "pid,hostname,output,module,queryId,libraryId,requestId,taskId,method,path,status,durationMs,mode,err",
     messageFormat: (log: Record<string, unknown>, messageKey: string) => {
       const parts: string[] = [];
