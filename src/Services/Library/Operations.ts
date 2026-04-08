@@ -142,8 +142,14 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
 
 // ── Paper ranking (relevance + quality) ─────────────────────
 
-/** Weight for relevance vs quality in combined score (0 = pure quality, 1 = pure relevance) */
-const RELEVANCE_WEIGHT = 0.6;
+/**
+ * Relevance gate: papers below this normalized relevance threshold are penalized
+ * so that quality alone cannot push irrelevant papers into top-K.
+ * Without this, a Q1 high-citation physics paper (quality ≈ 1.0) can outrank
+ * a relevant but low-citation PROTAC paper when using linear combination.
+ */
+const RELEVANCE_GATE = 0.3;
+const RELEVANCE_WEIGHT = 0.75;
 
 /** Quartile → normalized score [0, 1] */
 const QUARTILE_NORM: Record<string, number> = { Q1: 1.0, Q2: 0.75, Q3: 0.5, Q4: 0.25 };
@@ -212,7 +218,11 @@ export async function rankPapers(
     const qScore = paperQualityScore(p, maxCitations, maxIF);
     if (relevanceScores != null) {
       const rScore = (relevanceScores[i] ?? 0) / maxRelevance;
-      return { paper: p, score: RELEVANCE_WEIGHT * rScore + (1 - RELEVANCE_WEIGHT) * qScore, rScore, qScore };
+      // Relevance gate: below threshold, quality contributes almost nothing.
+      // This prevents high-quality but irrelevant papers from ranking above
+      // relevant but low-quality papers (relevance is a hard gate, quality is tiebreaker).
+      const gatedQuality = rScore >= RELEVANCE_GATE ? qScore : qScore * 0.1;
+      return { paper: p, score: RELEVANCE_WEIGHT * rScore + (1 - RELEVANCE_WEIGHT) * gatedQuality, rScore, qScore };
     }
     return { paper: p, score: qScore, rScore: 0, qScore };
   });
