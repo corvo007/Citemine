@@ -158,7 +158,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端 + CLI 完成） |
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **全文获取优化** | — | 待实施：acquisition trace + per-provider 成功率 + PDF→HTML fallback + Elsevier insttoken + browser fallback 链 |
+| **全文获取优化** | — | 待实施：(1) HTML 正文提取用 Readability.js 或 CSS selector 过滤 nav/aside/推荐区（当前把整个网页当论文内容）(2) acquisition trace + per-provider 成功率 (3) PDF→HTML fallback + Elsevier insttoken + browser fallback 链 (4) 按查询领域动态选择搜索 provider（如药学不搜 arXiv）(5) 论文生命周期日志统一 paper-id（当前部分日志缺 workId/doi，无法追踪搜索→排序→下载→OCR→入库完整链路）|
+| **日志系统遗留清理** | — | 待实施：`Logger.ts:38` 的 `MIN_LOG_LEVEL` 是旧日志系统遗留，pino 不读它。清理或让 `initLogger` 默认读 `process.env.LOG_LEVEL` |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
