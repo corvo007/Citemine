@@ -55,12 +55,25 @@ export function isLikelyHeading(text: string): boolean {
 
 /** Non-evidence section patterns: reference lists, keywords, acknowledgments, author info, etc. */
 const NON_EVIDENCE_RE =
-  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding|基金|Received|Accepted|收稿|修订)\s*[：:]/i;
+  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Address)\s*[：:]/i;
+
+/** PubMed/PMC author affiliation blocks: "Name: 1Department of...\nFind articles by Name" */
+const AUTHOR_AFFIL_RE =
+  /^[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}:\s*\d+\s*(?:Department|Institute|Center|Centre|School|College|Faculty|Laboratory|University|Hospital)/i;
+
+/** Journal boilerplate that slips through OCR */
+const BOILERPLATE_RE = /^(?:Submit\s*your\s*article|Find\s*articles\s*by\b)/i;
 
 /**
- * Heuristic: is this chunk a reference list, keyword list, or bibliography?
- * These contain citation metadata or keyword enumerations, not substantive findings.
+ * Heuristic: is this chunk a reference list, keyword list, bibliography, author block, or boilerplate?
+ * These contain citation metadata, keyword enumerations, or non-research content.
  */
 export function isNonEvidenceSection(text: string): boolean {
-  return NON_EVIDENCE_RE.test(text.trimStart());
+  const trimmed = text.trimStart();
+  if (NON_EVIDENCE_RE.test(trimmed)) return true;
+  if (AUTHOR_AFFIL_RE.test(trimmed)) return true;
+  if (BOILERPLATE_RE.test(trimmed)) return true;
+  // "Find articles by X" anywhere in chunk (PMC author blocks)
+  if (trimmed.includes("Find articles by")) return true;
+  return false;
 }
