@@ -14,6 +14,7 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
+import { extractHtmlViaHttp } from "@/Lib/HtmlContentExtractor";
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
 async function resolveDoiUrl(url: string | null): Promise<string | null> {
@@ -100,17 +101,35 @@ export async function tryExtractFullText(
 
         result = await tryExtractFromApi(paper.doi, strategy, config);
       } else if (strategy.type === "html" && landingUrl != null) {
-        const scraperConfig = providerMap.get("html_scraper");
-        if (scraperConfig == null) {
-          log.warn({ module: "FullText" }, "html_scraper provider not configured — skipping HTML strategy");
-          continue;
+        // Layer 1+2: HTTP + Defuddle (fast, no browser)
+        const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0]);
+        if (httpContent != null) {
+          result = {
+            success: true,
+            content: {
+              title: httpContent.title,
+              abstract: "",
+              sections: httpContent.sections,
+              figures: [],
+              references: [],
+              source: "html",
+              sourceUrl: landingUrl,
+            },
+          };
         }
 
-        const capsolverApiKey =
-          scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
-            ? scraperConfig.capsolverApiKey
-            : undefined;
-        result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
+        // Layer 3: Patchright browser fallback (JS rendering / Cloudflare)
+        if (result == null || !result.success || !isValidContent(result.content)) {
+          result = null;
+          const scraperConfig = providerMap.get("html_scraper");
+          if (scraperConfig != null) {
+            const capsolverApiKey =
+              scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
+                ? scraperConfig.capsolverApiKey
+                : undefined;
+            result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
+          }
+        }
       }
 
       if (result?.success && isValidContent(result.content)) {

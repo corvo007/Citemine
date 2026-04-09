@@ -206,6 +206,16 @@ const EXTRACT_FN = `function(sels) {
     if (el && el.textContent && el.textContent.length > 500) { bodyEl = el; break; }
   }
   if (bodyEl) {
+    var junk = bodyEl.querySelectorAll(
+      'nav, aside, [role="complementary"], [role="navigation"], ' +
+      'div[class*="c-article-recommendations"], ' +
+      'div[class*="c-article-supplementary"], ' +
+      'div[class*="c-article-figshare"], ' +
+      'div[class*="figshare_widget"], ' +
+      'div[class*="hum-recommendation"], ' +
+      'div[class*="recommend"], div[class*="related-content"], div[class*="similar-content"]'
+    );
+    for (var k = 0; k < junk.length; k++) junk[k].remove();
     var hs = bodyEl.querySelectorAll("h2, h3");
     for (var j = 0; j < hs.length; j++) {
       var heading = (hs[j].textContent || "").trim();
