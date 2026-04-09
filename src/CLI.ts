@@ -101,7 +101,7 @@ function arg(index: number): string | undefined {
 }
 
 /** Boolean flags that don't consume a next-arg value. */
-const BOOL_FLAGS = new Set(["--verbose", "--help", "-v", "-h"]);
+const BOOL_FLAGS = new Set(["--verbose", "--help", "--quiet", "--silent", "--list", "-v", "-h", "-q"]);
 
 /** Parse named flags from argv. Returns map of --flag → value (or "true" for boolean flags). */
 function flags(startIndex: number): Map<string, string> {
@@ -1302,6 +1302,76 @@ function cmdSettingsReset(): void {
 // ROUTER
 // ══════════════════════════════════════════════════════════════
 
+const COMMAND_HELP: Record<string, string> = {
+  library: `${B}library${X} — manage paper libraries
+
+  library list                          List all libraries
+  library create <name> [description]   Create a new library
+  library switch <id>                   Switch active library
+  library delete <id>                   Delete a library
+  library rename <id> <name>            Rename a library
+  library stats [id]                    Show library statistics`,
+
+  zotero: `${B}zotero${X} — Zotero integration
+
+  zotero status                         Check if Zotero is running
+  zotero collections                    List Zotero collections
+  zotero import [options]               Import from Zotero
+  zotero sync [options]                 Incremental sync from Zotero
+    --library <name>                    Target library (created if needed)
+    --collection <key>                  Zotero collection key`,
+
+  papers: `${B}papers${X} — manage papers in a library
+
+  papers list [--library <id>]          List papers
+  papers show <paperId>                 Show full paper metadata + abstract
+  papers upload <pdf...>                Upload local PDFs
+  papers remove <paperId>               Remove a paper from library
+  papers stats [--library <id>]         Paper statistics`,
+
+  search: `${B}search${X} — quick search (local + online)
+
+  search "<question>"                   Quick search (hybrid by default)
+    --mode local|online|hybrid          Search mode (default: hybrid)
+    --library <id>                      Target library
+    --list                              List papers only (no answer generation)
+    --verbose, -v                       Show detailed output`,
+
+  dr: `${B}dr${X} — deep research
+
+  dr "<question>"                       Start deep research
+    --library <id>                      Target library
+    --verbose, -v                       Show agent thinking + tool calls`,
+
+  query: `${B}query${X} — inspect past queries
+
+  query list [--library <id>]           List recent queries
+  query show <id>                       Show query details + evidence + answer
+  query events <id> [--after <seq>]     Show DR event log (agent steps, tools, evals)`,
+
+  settings: `${B}settings${X} — configuration management
+
+  settings show                         Show current configuration
+  settings get <section>                Dump section as JSON
+  settings set <section> <key> <value>  Modify a single setting
+  settings set <section> --file <path>  Replace section from JSON file
+  settings preset list|apply|get|save|delete <name>
+  settings env                          Show environment variables
+  settings reset                        Delete database (fresh start)
+
+  ${D}Writable sections: providers, embedding, reranker, search, retrieval, ocr${X}
+  ${D}Read-only sections: llm, onlineSearch${X}`,
+};
+
+function printCommandHelp(command: string): void {
+  const help = COMMAND_HELP[command];
+  if (help != null) {
+    out(`\n${help}\n`);
+  } else {
+    out(`Unknown command: ${command}\nRun with --help to see available commands.\n`);
+  }
+}
+
 function printHelp(): void {
   out(`
 ${B}CiteMine CLI${X} — debug & headless operation tool
@@ -1379,6 +1449,12 @@ async function main(): Promise<void> {
 
   if (command == null || command === "help" || command === "--help" || command === "-h") {
     printHelp();
+    process.exit(0);
+  }
+
+  // Per-command --help: `search --help`, `library --help`, etc.
+  if (sub === "--help" || sub === "-h" || process.argv.includes("--help") || process.argv.includes("-h")) {
+    printCommandHelp(command);
     process.exit(0);
   }
 
