@@ -62,7 +62,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。下一步：前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。Online 管线修复完成（2026-04-09）：HTML Defuddle 三层 fallback + 领域路由（Planner domain + 静态权重矩阵）+ 3 家出版商 selector 更新（Wiley/Frontiers/IEEE）+ EXTRACT_FN 垃圾清理 + 日志遗留清理 + paperId 生命周期追踪，4 领域 E2E 验证通过。下一步：前端开发。
 
 ## 产品哲学
 
@@ -158,8 +158,9 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端 + CLI 完成） |
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **全文获取优化** | `docs/plans/2026-04-08-online-search-issues.md` | 待实施：(1) HTML 正文提取用 Readability.js 或 CSS selector 过滤 nav/aside/推荐区（当前把整个网页当论文内容）(2) acquisition trace + per-provider 成功率 (3) PDF→HTML fallback + Elsevier insttoken + browser fallback 链 (4) 按查询领域动态选择搜索 provider（如药学不搜 arXiv）(5) 论文生命周期日志统一 paper-id（当前部分日志缺 workId/doi，无法追踪搜索→排序→下载→OCR→入库完整链路）|
-| **日志系统遗留清理** | — | 待实施：`Logger.ts:38` 的 `MIN_LOG_LEVEL` 是旧日志系统遗留，pino 不读它。清理或让 `initLogger` 默认读 `process.env.LOG_LEVEL` |
+| **Chunk 质量：参考文献/版权声明混入** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P1 | E2E 测试发现：PDF OCR 路径的 chunks 包含参考文献列表和版权声明，reranker 给中等分。需 MarkdownToRegions 识别 References section + ChunkFilter 模式匹配 |
+| **arXiv API 搜索效果差** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P2 | CS/ML 查询 arXiv API 返回 0 篇。S2 已聚合 arXiv 内容，arXiv API 边际价值有限 |
+| **同一论文 evidence 占比过高** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P3 | evidence 去重不限制同一论文数量，建议 per-paper 上限 2 条 |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
@@ -207,6 +208,8 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - 表格提取 TATR：`TatrTableRecognizer.ts` 实现 + Settings 可选 slanet/tatr，SLANet 失败回退原文文本
 - Pipeline 可观测性：acquisition trace + search funnel + cost estimation
 - CLI 工具：`src/CLI.ts`（library/zotero/papers/search/dr/query/settings 全命令）
+- Online 管线修复（5 项）：`docs/plans/2026-04-09-online-search-pipeline-fixes.md`（HTML Defuddle 三层 fallback + 领域路由 + EXTRACT_FN 垃圾清理 + 3 家 selector 更新 + 日志遗留清理 + paperId 生命周期追踪 + CLI --help）
+- 日志系统遗留清理：删除 MIN_LOG_LEVEL/shouldLog + initLogger 读 env fallback
 - 后台任务架构：TaskRegistry + Observer SSE，页面刷新不取消任务（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.8）
 - 日志系统改造：pino + ALS proxy + SplitTransport，全 5 阶段（`docs/plans/2026-04-06-logging-redesign.md`）
 - 检索质量重设计：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤（`docs/plans/2026-04-07-retrieval-quality-redesign.md`）
