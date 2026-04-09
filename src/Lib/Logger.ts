@@ -7,9 +7,6 @@
  *   out(text)           — data output to stdout + log file (not affected by --quiet/--silent)
  *   runWithLogContext()  — run a function with additional ALS-bound context
  *   logContext           — raw AsyncLocalStorage (for middleware integration)
- *
- * Backward-compat (used by ProgressReporter until Phase 5 migration):
- *   shouldLog, LogLevel, MIN_LOG_LEVEL
  */
 
 import pino from "pino";
@@ -28,18 +25,6 @@ export const logContext = new AsyncLocalStorage<Map<string, unknown>>();
 let baseLogger: Logger = pino({ level: "info" }, pino.destination(2));
 let outputLogger: Logger = baseLogger;
 let initialized = false;
-
-// ─── Backward-compat exports (ProgressReporter) ────────────────────────────────
-
-export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
-
-const LOG_LEVELS: Record<LogLevel, number> = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
-
-export const MIN_LOG_LEVEL: LogLevel = (process.env["LOG_LEVEL"] as LogLevel) || "INFO";
-
-export function shouldLog(level: LogLevel): boolean {
-  return LOG_LEVELS[level] >= LOG_LEVELS[MIN_LOG_LEVEL];
-}
 
 // ─── Transport setup ───────────────────────────────────────────────────────────
 
@@ -61,7 +46,7 @@ export async function initLogger(opts: {
   level?: string; // 'debug' | 'info' | 'warn' | 'error' | 'silent'
   logDir?: string; // default: 'data/logs'
 }): Promise<void> {
-  const level = opts.level ?? "info";
+  const level = opts.level ?? process.env["LOG_LEVEL"] ?? "info";
   const logDir = opts.logDir ?? "data/logs";
 
   // Terminal stream: pino-pretty → stderr (skips output-flagged messages)

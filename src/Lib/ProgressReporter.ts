@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 import type { SseWriter } from "./SSE";
-import { shouldLog, type LogLevel, log } from "./Logger";
+import { log } from "./Logger";
 
 // ─── Progress Event Schema ───────────────────────────────────────────────────
 
@@ -90,26 +90,16 @@ function formatLogPrefix(event: ProgressEvent): string {
   return parts.length > 0 ? `[${parts.join("] [")}] ` : "";
 }
 
-function getLogLevelForEvent(event: ProgressEvent): LogLevel {
-  if (event.status === "failed") return "ERROR";
-  if (event.status === "start") return "DEBUG";
-  return "INFO";
-}
-
 function logProgress(event: ProgressEvent): void {
-  const level = getLogLevelForEvent(event);
-  if (!shouldLog(level)) return;
-
   const prefix = formatLogPrefix(event);
   const elapsed = event.elapsedMs !== undefined && event.elapsedMs > 0 ? ` [${formatMs(event.elapsedMs)}]` : "";
   const errorMsg = event.error !== undefined && event.error !== "" ? ` — ${event.error}` : "";
+  const output = `${elapsed} ${prefix}${event.message}${errorMsg}`;
 
-  const output = `[${level}]${elapsed} ${prefix}${event.message}${errorMsg}`;
-
-  if (level === "ERROR") {
+  if (event.status === "failed") {
     log.error({ module: "progress" }, output);
-  } else if (level === "WARN") {
-    log.warn({ module: "progress" }, output);
+  } else if (event.status === "start") {
+    log.debug({ module: "progress" }, output);
   } else {
     log.info({ module: "progress" }, output);
   }
