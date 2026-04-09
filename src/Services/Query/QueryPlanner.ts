@@ -7,7 +7,7 @@ import { ProviderError } from "@/Lib/ApiError";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
-import { queryFiltersSchema, queryIntentSchema } from "@/Types/Query";
+import { queryFiltersSchema, queryIntentSchema, queryDomainSchema } from "@/Types/Query";
 
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
 const llmPlanSchema = z
@@ -23,6 +23,7 @@ const llmPlanSchema = z
     nativeRewrites: z.array(z.string()).optional(),
     nativeKeyphrases: z.array(z.string()).optional(),
     nativeCoreEntities: z.array(z.string()).optional(),
+    domain: z.string().optional(),
   })
   .passthrough();
 
@@ -92,6 +93,9 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const intentResult = queryIntentSchema.safeParse(llm.queryIntent);
   const queryIntent = intentResult.success ? intentResult.data : "other";
 
+  const domainResult = queryDomainSchema.safeParse(llm.domain);
+  const domain = domainResult.success ? domainResult.data : undefined;
+
   // Native (source-language) fields — only present for non-English input
   const sourceLanguage =
     typeof llm.sourceLanguage === "string" && llm.sourceLanguage.length > 0 ? llm.sourceLanguage : undefined;
@@ -124,6 +128,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
     nativeRewrites: nativeRewrites != null && nativeRewrites.length > 0 ? nativeRewrites : undefined,
     nativeKeyphrases: nativeKeyphrases != null && nativeKeyphrases.length > 0 ? nativeKeyphrases : undefined,
     nativeCoreEntities: nativeCoreEntities != null && nativeCoreEntities.length > 0 ? nativeCoreEntities : undefined,
+    domain,
   };
 }
 

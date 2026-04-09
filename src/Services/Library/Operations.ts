@@ -22,6 +22,7 @@ import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
+import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
 import {
   SEARCH_DEADLINE_MS,
   EMBED_FLUSH_SIZE,
@@ -62,7 +63,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
   const pushPromises: Promise<boolean>[] = [];
 
-  const searchStream = streamSearchProviders(config.searchProviders, plan, fetchLimit, (papers, providerName) => {
+  const filteredProviders = filterProvidersByDomain(config.searchProviders, plan.domain);
+  const searchStream = streamSearchProviders(filteredProviders, plan, fetchLimit, (papers, providerName) => {
     const novel = dedup(papers, seenDoi, seenTitle);
     progress?.provider(providerName, "done", `+${novel.length} papers`);
     for (const p of novel) pushPromises.push(paperQueue.push(p));

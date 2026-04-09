@@ -89,6 +89,18 @@ export const queryIntentSchema = z.enum([
 ]);
 export type QueryIntent = z.infer<typeof queryIntentSchema>;
 
+export const queryDomainSchema = z.enum([
+  "biomedical", // medicine, pharmacology, clinical, drug discovery, public health
+  "life_sciences", // biology, ecology, genetics, molecular biology, neuroscience
+  "chemistry", // chemistry, materials science, chemical engineering
+  "physics", // physics, astronomy, earth science
+  "cs_math", // computer science, mathematics, statistics, AI/ML
+  "engineering", // electrical, mechanical, civil, aerospace
+  "social_humanities", // social science, humanities, economics, law
+  "interdisciplinary", // clearly spans multiple domains
+]);
+export type QueryDomain = z.infer<typeof queryDomainSchema>;
+
 export const queryPlanSchema = z.object({
   originalQuestion: z.string(),
   /** Question with filtering instructions stripped (safe for answer LLM) */
@@ -110,6 +122,8 @@ export const queryPlanSchema = z.object({
   nativeKeyphrases: z.array(z.string()).optional(),
   /** Source-language core entities for entity-only FTS; undefined when source is English */
   nativeCoreEntities: z.array(z.string()).optional(),
+  /** Inferred academic domain — drives search provider selection */
+  domain: queryDomainSchema.optional(),
 });
 export type QueryPlan = z.infer<typeof queryPlanSchema>;
 

@@ -34,6 +34,16 @@ Analyze the research question and produce a structured query plan as JSON.
 - Extract 5-8 single-term keywords for broad recall.
 - Extract filtering intent ONLY when the user explicitly implies a filter. Set suggestedFilters to null if no filtering intent is detected.
 - Current year: ${year}. Use this for relative time expressions (e.g. "recent papers" → minYear = ${year - 3}).
+- Infer domain from the query topic. This determines which academic databases to search. Examples (not exhaustive):
+  - "biomedical": e.g. medicine, pharmacology, clinical research, drug discovery, public health, nursing, epidemiology
+  - "life_sciences": e.g. biology, ecology, genetics, molecular biology, neuroscience, zoology, botany
+  - "chemistry": e.g. chemistry, materials science, chemical engineering, catalysis, polymers, nanotechnology
+  - "physics": e.g. physics, astronomy, astrophysics, earth science, geophysics, optics
+  - "cs_math": e.g. computer science, AI/ML, mathematics, statistics, information theory, cryptography
+  - "engineering": e.g. electrical, mechanical, civil, aerospace, environmental engineering, robotics
+  - "social_humanities": e.g. social science, humanities, economics, law, psychology, education, linguistics
+  - "interdisciplinary": clearly spans multiple domains (e.g., "computational drug design", "bioinformatics", "medical AI")
+  When in doubt, prefer "interdisciplinary" over guessing a single domain.
 - Infer queryIntent from the question type:
   - "comparison": X vs Y, pros and cons, comparing methods/approaches (e.g. "RLHF vs DPO", "优缺点")
   - "survey": broad overview, advances in X, impact of X on Y (e.g. "What are the advances in...", "How has X impacted...")
@@ -51,6 +61,7 @@ Respond with ONLY a JSON object matching this structure:
 {
   "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
   "coreEntities": [],
+  "domain": "biomedical",
   "rewrites": ["autophagy mechanisms in tumor progression", "role of autophagic pathways in oncogenesis"],
   "keyphrases": ["autophagy mechanism", "cancer cell survival", "autophagic flux"],
   "keywords": ["autophagy", "cancer", "apoptosis", "mitophagy", "tumor"],
@@ -65,6 +76,7 @@ Respond with ONLY a JSON object matching this structure:
 ## Field Types
 
 - cleanedQuestion (string): question with filtering instructions removed
+- domain (string): one of "biomedical" | "life_sciences" | "chemistry" | "physics" | "cs_math" | "engineering" | "social_humanities" | "interdisciplinary"
 - coreEntities (string[]): 0-3 specific named entities the user is searching for. Empty array if the query is a broad topic.
 - rewrites (string[]): 2-3 semantically different search queries
 - keyphrases (string[]): 3-5 multi-word academic phrases
