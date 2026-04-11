@@ -6,7 +6,7 @@
 
 import type { Context, Next } from "hono";
 import { isApiError } from "./ApiError";
-import { logContext, log } from "./Logger";
+import { logContext, log, getBaseLogger } from "./Logger";
 
 function generateRequestId(): string {
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -20,7 +20,7 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
   const requestId = generateRequestId();
   c.set("requestId", requestId);
 
-  const child = log.child({ requestId, method: c.req.method, path: c.req.path });
+  const child = getBaseLogger().child({ requestId, method: c.req.method, path: c.req.path });
   const store = new Map<string, unknown>();
   store.set("logger", child);
 

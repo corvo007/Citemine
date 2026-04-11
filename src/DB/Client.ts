@@ -4,7 +4,7 @@ import * as lancedb from "@lancedb/lancedb";
 import * as schema from "@/DB/Schema";
 import { mkdirSync, existsSync } from "node:fs";
 
-const DATA_DIR = "data";
+const DATA_DIR = process.env["CITEMINE_DATA_DIR"] ?? "data";
 const DB_PATH = `${DATA_DIR}/app.db`;
 const LANCE_DIR = `${DATA_DIR}/lancedb`;
 

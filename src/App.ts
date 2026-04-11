@@ -148,6 +148,28 @@ app.get(
   (c) => c.json({ status: "ok" }),
 );
 
+// Shutdown callback — injected by Daemon.ts via setShutdownCallback()
+let shutdownCallback: (() => Promise<void>) | null = null;
+
+export function setShutdownCallback(cb: () => Promise<void>): void {
+  shutdownCallback = cb;
+}
+
+app.post(
+  "/shutdown",
+  describeRoute({
+    tags: ["System"],
+    summary: "优雅关闭 daemon",
+    responses: { 200: { description: "{ ok: true }" } },
+  }),
+  (c) => {
+    if (shutdownCallback == null) return c.json({ error: "No shutdown handler registered" }, 503);
+    log.info({ module: "Daemon" }, "Received /shutdown request");
+    setImmediate(() => void shutdownCallback?.());
+    return c.json({ ok: true });
+  },
+);
+
 // ─── OpenAPI Documentation ───
 
 app.get(

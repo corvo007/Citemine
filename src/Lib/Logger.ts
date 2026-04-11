@@ -2,7 +2,7 @@
  * Structured logging with pino + AsyncLocalStorage context propagation.
  *
  * Exports:
- *   initLogger()        — call once at startup (Entry.ts or CLI.ts)
+ *   initLogger()        — call once at startup (Daemon.ts or CLI.ts)
  *   log                 — ALS-aware proxy logger (auto-injects requestId/queryId)
  *   out(text)           — data output to stdout + log file (not affected by --quiet/--silent)
  *   runWithLogContext()  — run a function with additional ALS-bound context
@@ -93,6 +93,7 @@ export const log: Logger = new Proxy({} as Logger, {
     const store = logContext.getStore();
     const contextLogger = store?.get("logger") as Logger | undefined;
     const target = contextLogger ?? baseLogger;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- Proxy delegation to real pino Logger
     return Reflect.get(target, prop, target);
   },
 });
@@ -135,4 +136,13 @@ export function out(text: string): void {
 /** Flush pino's async buffers. Call before process.exit() in CLI. */
 export function flushLogger(): void {
   baseLogger.flush();
+}
+
+/**
+ * Get the real pino Logger (not the ALS Proxy).
+ * Use this when you need to call `.child()` — calling `.child()` on the Proxy
+ * creates a child with the Proxy in its prototype chain, causing infinite recursion.
+ */
+export function getBaseLogger(): Logger {
+  return baseLogger;
 }
