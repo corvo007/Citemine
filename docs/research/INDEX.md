@@ -20,6 +20,7 @@
 | 秘塔AI | 真实 | 较高 | 一般 | 几十至100+ | 3分钟 | 较详细 | 免费无限量 |
 | Storm AI | 真实 | 较高 | 一般 | ≤15 | 3分钟 | 较详细 | 免费无限量 |
 | AMiner（智谱） | 真实 | 较高 | 高（1.3亿论文库） | 几十至100+ | 3-5分钟 | 较详细 | 免费 2次/天智能搜索 + 10次/天沉思 / ¥48月 / ¥268年 |
+| **氢离子 (Ali-Doctor)** | 真实 | 较高（指南+论文+药品） | 较高（4000万文献） | ≤10 | 5-8秒 | 一般（快速问答，非 DR） | VIP 订阅（价格未知） |
 | ReadPaper | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 |
 
 调研时关注：UI/UX 设计、交互流程、结果展示、引用溯源体验、进度反馈机制。
@@ -31,6 +32,7 @@
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
 | [ScholarAIO 竞品分析](./2026-04-02-scholaraio-competitive-analysis.md) | Python 开源学术工具（258 ★），定位"coding agent 知识基础设施"。26 个 agent skills + BERTopic + 引用图谱。检索仅 title+abstract 级——persistent notes / L1-L4 分层阅读都是弱检索补偿方案。不同赛道，威胁低。验证了 CiteMine 段落级检索的产品判断。 | 2026-04-02 |
+| [氢离子（Ali-Doctor）竞品分析](./2026-04-09-ali-doctor-competitive-analysis.md) | 阿里健康医学垂直 AI 助手。4000万文献 + 3万+ 指南 + 6万+ 药品说明书。中文自然语言→英文文献 + 段落级引用溯源 + PICO 提取 + JCR/中科院分区。定位：中国版 UpToDate with AI（临床决策），**不是学术 DR 工具**。验证了领域数据库策略和跨语言检索方向。借鉴点：引用溯源浮层 UI、JCR/中科院分区标签、研究类型 tag。 | 2026-04-09 |
 | [开源学术 AI 工具全景调研](./2026-03-30-open-source-landscape-survey.md) | **30 个 GitHub 项目代码级审查**：4 个有真东西（AI-Scientist-v2/hermes-agent/AI-Researcher/AutoResearchClaw）、12 个不可燃垃圾（prompt 集合/空壳）。可迁移改进：P1 compaction 4 项细节优化（hermes-agent）、P2 DR Gate/Rollback 机制（AutoResearchClaw）、P3 bioRxiv/SSRN 搜索源扩展。行业趋势：LangChain 生态过时、prompt engineering 被 harness engineering 吸收、垂直 App 是唯一可持续路径。 | 2026-03-30 |
 | [OpenClaw 生态系统调研](./2026-04-04-openclaw-ecosystem-survey.md) | **OpenClaw 生态 + 前 OpenClaw 独立项目 10 个代码级审查**。Tier S: DrugClaw（57 pharma skills，evidence scoring，RetrievalResult 通用契约）。Tier A: OrigeneMCP（470+ MCP tools，ClinicalTrials.gov v2 生产级 wrapper，OpenTargets 71 GraphQL tools）、InnoClaw（TS+Drizzle 最像 CiteMine，evidence honesty 检测，但 JS cosine O(n)）。核心发现：**无项目做全文段落级检索**（CiteMine 护城河确认），FAERS 无人实现（差异化机会），prompt-only 约束普遍但无效（教训 #12 验证）。P0 改进：DomainDbResult 通用接口 + evidence kind taxonomy + ClinicalTrials.gov/OpenFDA/ChEMBL 集成参考。 | 2026-04-04 |
 | [商业竞品全景调研](./2026-04-06-commercial-competitive-landscape.md) | **49 个商业/SaaS 学术 AI 工具全面梳理**，按用户量排序。Critical：Undermind（$500K YC，最直接竞品，abstract 级检索）+ ChatGPT/Gemini DR（通用型）+ Elicit（$33M/$100M val，结构化提取）。核心发现：**无商业工具做全文段落级检索**（护城河再确认）、中文学术 DR 市场空白、DR 市场正分裂为通用型 vs 学术型。含融资对比、市场分层、定位建议。 | 2026-04-06 |
@@ -93,8 +95,10 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
-| [产品路线图](../plans/2026-03-21-product-roadmap.md) | 商业模式（Open Core + ML API）、定价策略、两条产品线、基础设施演进、获客渠道。**部分内容已被下文修正** | 2026-03-21 |
-| [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | 从桌面端主力转向 Cloud-first，三仓库架构（core/providers-pro/cloud），provider 闭源保护，转化漏斗设计 | 2026-03-29 |
+| [产品路线图](../plans/2026-03-21-product-roadmap.md) | ~~商业模式（Open Core + ML API）、定价策略~~ — **废弃**，成本估算和用户画像仍可参考 | 2026-03-21 |
+| [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | ~~摩擦转化漏斗~~ — **废弃**；技术架构 + 部署方案 **2026-04-10 恢复参考** | 2026-03-29 |
+| [**战略转向：纯开源 + 自用驱动**](./2026-04-09-strategic-pivot-open-source.md) | 推翻 Cloud/Open Core/商业化全部策略。纯开源，药学垂直，自用驱动。含完整推理链和商业可行性调研数据。**→ 2026-04-10 部分修正** | 2026-04-09 |
+| [**商业模式修正：代码开源、服务分层**](./2026-04-10-commercial-model-revision.md) | 修正 4/9 纯开源决策。核心代码仍开源，高级 provider + 期刊数据闭源（法律隔离 + 维护成本 + 策展数据）。全文获取对批量流程有真实价值（非伪需求）。开源版含 OA provider（arXiv/PMC）。托管服务 = 未来商业路径。AI 产品经济学分析（边际成本不趋零）。触发：Poke vs OpenClaw 对比。 | 2026-04-10 |
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
 | [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |
 
@@ -149,6 +153,7 @@
 | DeepSeek-R1 | 竞品矩阵 | 不稳定 |
 | ScienceDirect AI | 竞品矩阵 | 含付费全文，一般 |
 | Storm AI | 竞品矩阵 | 较详细 |
+| 氢离子 (Ali-Doctor) | [氢离子分析](./2026-04-09-ali-doctor-competitive-analysis.md) | 阿里健康医学 AI，面向临床医生不面向研究者，中国版 UpToDate with AI |
 | ReadPaper | 竞品矩阵（待调研） | 学术论文阅读+搜索 |
 | Paper2Any | [全景调研](./2026-03-30-open-source-landscape-survey.md) | SAM3 + MinerU，赛道不同 |
 | gstack | [全景调研](./2026-03-30-open-source-landscape-survey.md) | YC 总裁光环，SKILL.md |

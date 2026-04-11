@@ -50,8 +50,8 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 ## 项目概况
 
-**CiteMine** — 研究者证据平台（论文 + 领域数据库交叉检索）。TypeScript 重写阶段（Hono + Drizzle + SQLite + LanceDB）。
-运行时：Node.js（tsx）+ Electron（桌面分发），业务代码共享。包管理器：**yarn**。
+**CiteMine** — 药学研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动。TypeScript（Hono + Drizzle + SQLite + LanceDB）。
+运行时：Node.js（tsx）。包管理器：**yarn**。
 
 核心文档：
 - 实施总计划：`docs/plans/2026-03-13-implementation-plan.md`（Phase 索引、文件清单）
@@ -73,7 +73,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 2. **检索已有文献**——段落级语义检索、证据溯源、跨文献知识提取
 3. **跨源证据交叉验证**——论文 + 临床试验 + 监管数据 + 药物信息，多维度佐证
 
-**SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 的 Open Core 模式让用户完全控制检索范围、输出语言、研究深度、LLM 选择。
+**SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 全开源，用户完全控制检索范围、输出语言、研究深度、LLM 选择。
 
 **DR 的核心价值是帮用户建立领域认知：** 不只是"搜索+回答"——批量提取论文中的关键发现、方法演进、学术争议、未解决问题，让不懂该领域的人在几分钟内获得 domain knowledge。
 
@@ -85,46 +85,44 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 3. 用户要的是可控性（语言、深度、范围、LLM），不是黑盒
 4. DR 的目标是帮用户建立领域认知，不只是回答问题
 5. 检索基础设施做模块化，为未来产品（AI 科研写作助手）留接口
-6. 领域数据库是增值层——深耕药学（我们做），开放框架（社区做），引擎是壁垒
+6. 聚焦药学/生医垂直领域，跨源关联（论文 + 临床试验 + 监管数据）是核心差异化
+7. 代码开源 + 服务分层——核心代码开源（信任），高级 provider + 期刊数据闭源（法律 + 维护 + 策展），托管版卖便利性不卖代码
+8. 不在 0 用户阶段实施商业化——先用起来，有真实需求再启动
 
 ## 产品定位
 
-**目标：做 Undermind 的开源竞品，后续商业化。走 Undermind 路线——专注 Deep Research 做深，不横向铺功能。** 通过领域数据库（FDA/临床试验/药物信息）交叉检索超越纯论文搜索，对标 Cortellis/Evaluate 的功能、十分之一的价格。
+**目标：药学/生医研究者的跨源证据检索引擎。** 纯开源，自用驱动，专注 Deep Research + 快速搜索。通过领域数据库（FDA/ClinicalTrials.gov/PubChem/ChEMBL）交叉检索超越纯论文搜索。
 
-**商业模式：Open Core + 全托管云服务**（搜索 + OCR / Embedding / Reranker / LLM 全包），自建用户可自选 LLM + 基础 provider。类比 GitLab / Supabase。
+**运营模式：代码开源 + 服务分层**（2026-04-09 纯开源 → 2026-04-10 修正，详见 `docs/research/2026-04-10-commercial-model-revision.md`）
+- 核心代码 100% 开源（信任 + 社区 + 声誉）
+- 高级全文 Provider（SciHub/Unpaywall/Elsevier XML/Wiley TDM）+ 期刊数据 = 闭源（法律隔离 + 维护成本 + 策展数据）
+- 开源版包含 OA 全文 Provider（arXiv + PMC），完整可用，不是阉割版
+- 托管服务 = 未来商业化路径（卖便利性，不卖代码），但不在 0 用户阶段实施
+- SiliconFlow 为默认 provider（一个 key 跑通 LLM + Embedding + Reranker）
+- 开源用户和商业用户是两条独立获客渠道，不指望互相转化
 
-**产品策略：Cloud-First（2026-03-29 修正）**
-- **网页版**（主力获客）：零安装，纯浏览器访问 citemine.cloud
-- **桌面开源版**（引流）：Electron App，框架开源 + 基础 provider，社区生态入口
-- **桌面云端版**：Electron 前端切换到 cloud API，兼顾离线/Zotero 本地集成
-- 详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md`
+**商业策略文档状态：**
+- `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` — 技术架构**部分恢复**参考价值；摩擦转化漏斗**仍废弃**
+- `docs/plans/2026-03-30-go-to-market-strategy.md` — 多渠道分发**部分恢复**参考价值；数据飞轮**仍废弃**
+- ~~`docs/plans/2026-03-21-product-roadmap.md`~~ — API Gateway、定价均不再有效（成本估算、用户画像仍可参考）
 
-**三仓库架构：**
-- `citemine/citemine`（公开）：框架 + 前端 + 基础 provider（OpenAlex/CrossRef/PubMed）
-- `citemine/providers-pro`（私有）：商业 provider（出版商 API 集成、反爬策略、全文解析）
-- `citemine/citemine-cloud`（私有）：Auth + 计费 + 多租户
-
-**差异化：**
-- 全文段落级检索（OCR + HTML 提取，不只搜摘要）——**核心卖点**
-- 多源聚合（Semantic Scholar + CrossRef + OpenAlex + Unpaywall + 出版商 API）
+**差异化（2026-04-09 修正）：**
+- 全文段落级检索（OCR + HTML 提取，不只搜摘要）
+- 药学/生医垂直：PubMed/PMC + S2 + CrossRef + OpenAlex 为核心数据源
 - **领域数据库交叉检索**（FDA/ClinicalTrials.gov/PubChem/ChEMBL/EMA 等）——论文 + 监管 + 临床试验三角验证
 - Deep Research 报告引用可溯源到原文段落
-- 开源框架 + 可自建部署（隐私敏感机构）+ **社区贡献领域 Provider**
-- 可定制 LLM（自建版）/ 全包体验（云版）
+- 全开源 + 可自建 + 可定制 LLM
 
-**竞争壁垒：**
-1. 非 arXiv 全文获取管线（provider 闭源）——竞品全做 arXiv 检索，传统学科（药学/生物/临床）的全文检索无人覆盖
-2. 跨源证据关联——没有学术搜索工具能把论文证据与 FDA 审批、临床试验数据、药物信息放在同一个检索空间做交叉验证
-3. 开源飞轮——社区贡献 Provider（覆盖更多领域），引擎闭源（DR agent + 交叉验证能力）
+**真正的壁垒（2026-04-10 修正）：**
+1. PDF 提取和清洗质量——MuPDF + DocLayout-YOLO 混合管线，几个月打磨，竞品看代码能学但需要时间复现
+2. 跨源关联智能——论文 + FDA + 临床试验 + 药物信息放在同一个检索空间，需要同时懂药学和工程
+3. 检索引擎质量——entity-aware FTS + RRF + Reranker + position-aware blending，经过多轮调优
+4. 高级全文 Provider + 期刊数据——持续维护成本（网站改版→修）+ 策展数据（23,442 本期刊），对非技术用户构成真实价值差
 
-**用户画像：**
-- **学术研究者**（主力）：写综述、做 meta-analysis，论文 + 临床试验数据交叉验证
-- **药企研发/注册**：立项调研、竞品分析、IND/NDA 申报材料，论文 + 审批 + 专利 + 管线
-- **轻量用户**：OpenClaw Skill 导流，聊天里搜文献 → 体验后转化到网页版
-- **桌面用户**：开源版开发者 / 隐私需求用户
-- **团队用户**（未来）：云托管版，协作 Library + 分享报告
-
-竞品分析详见 `docs/research/INDEX.md`。产品路线图见 `docs/plans/2026-03-21-product-roadmap.md`（部分内容已被 `2026-03-29-cloud-first-strategy-pivot.md` 修正）。
+**用户画像（简化）：**
+- **自己**（主力）：药学背景，读博期间自用，最严格的测试者
+- **实验室同学**：相同痛点，前 5 个真实用户
+- **开源社区**：有动手能力，会提 issue 和 PR
 
 **本地 PDF 版面解析参考**：`PDFMathTranslate-next/`（本仓库同级目录）— 可选的本地 PDF 版面解析 + OCR 方案，待评估是否替代或补充当前 vLLM OCR 管线。
 
@@ -136,14 +134,22 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 **与 CiteMine 的关系：** 自然上下游——CiteMine 的论文库 + 段落级检索作为写作产品的文献引擎，用户不用重新搜文献。因此 CiteMine 的检索能力需保持模块化，可被未来产品作为 API 消费。
 
-## 短期聚焦（2026-03-24 确认）
+## 短期聚焦（2026-04-09 修正）
 
-**只打两个点：Deep Research + 快速搜索。**
+**药学垂直 + 自用驱动。只打两个点：Deep Research + 快速搜索。**
+
+**做的事（按优先级）：**
+1. MCP server（自用，读博时 IDE 内搜文献）
+2. 收窄定位（聚焦 PubMed/PMC/S2/CrossRef/OpenAlex）
+3. ClinicalTrials.gov 接入（第一个跨源能力，药学差异化）
+4. 期刊推荐（自用，数据已就绪）
+5. 最小前端（开源时别人能用）
 
 **不做的事：**
-- 功能层面：AI 单篇阅读（通用 LLM 已解决）、论文 Feed、学者画像、引用可视化（核心打出口碑再考虑）
-- 产品层面：通用 RAG 平台、多用户 SaaS（近期）、论文写作助手（未来独立产品）、千万级规模
-- 工程层面：不参考 Python 旧实现（God Class / Any 泛滥 / SimpleNamespace 嵌套），以 `docs/plans/` 文档为唯一权威来源
+- 功能层面：AI 单篇阅读（通用 LLM 已解决）、论文 Feed、学者画像、引用可视化
+- 产品层面：~~摩擦转化漏斗~~、~~数据飞轮~~、~~防刷/风控~~（仍废弃）；Cloud 托管 + 服务分层 = 未来路径但不在 0 用户阶段实施
+- 商业层面：路径已明确（代码开源 + 服务分层），但不在 0 用户阶段实施——先用起来，有真实需求再启动
+- 工程层面：不参考 Python 旧实现，以 `docs/plans/` 文档为唯一权威来源
 
 ## 计划状态追踪
 
@@ -153,31 +159,33 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发 |
-| **Cloud-First 战略转向** | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
-| **Go-to-Market 策略** | `docs/plans/2026-03-30-go-to-market-strategy.md` | 设计完成，待实施（前置：前端 + CLI 完成） |
-| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估，待实施（前置：前端 + CLI 完成） |
+| **Daemon + CLI + MCP** | `docs/plans/2026-04-09-distribution-design.md` | 已实施（2026-04-10）：Daemon 提取（`Lib/Daemon.ts` 自动拉起/空闲退出/端口文件）+ CLI 重写为 HTTP 薄客户端（commander + `Lib/DaemonClient.ts`）+ MCP server 4 工具（`MCP.ts`）+ `CITEMINE_API_KEY` SiliconFlow 一键配置 + `--config` deep merge + reindex 检测拦截。待做：SKILL.md、DR 异步命令（`dr start/status/result`） |
+| **重索引命令** | `docs/plans/2026-04-10-reindex-handoff.md` | 已有基础设施（reindexRequired flag + 查询拦截 503 + settings 警告）。待设计：原子性（双表切换 vs 清空重建）、中途失败恢复、重索引期间查询策略。详见 handoff 文档 |
+| **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发。开源时需要最小前端 |
+| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估。ClinicalTrials.gov 优先（REST API，最简单）|
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
 | **Chunk 质量：参考文献/版权声明混入** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P1 | E2E 测试发现：PDF OCR 路径的 chunks 包含参考文献列表和版权声明，reranker 给中等分。需 MarkdownToRegions 识别 References section + ChunkFilter 模式匹配 |
 | **arXiv API 搜索效果差** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P2 | CS/ML 查询 arXiv API 返回 0 篇。S2 已聚合 arXiv 内容，arXiv API 边际价值有限 |
 | **同一论文 evidence 占比过高** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P3 | evidence 去重不限制同一论文数量，建议 per-paper 上限 2 条 |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
-| **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → Docker（云）→ SEA（桌面） |
-| **Provider 插件化** | `docs/research/2026-04-01-provider-plugin-architecture.md` | 调研完成：Factory + Typed Contract + Config Resolve 方案（Rollup/Medusa 混合）。迁移路径 5 步，预估 4-5 天。前置：前端 + CLI 完成 |
+| **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → npm publish → SEA（桌面） |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 | **检索质量重设计** | `docs/plans/2026-04-07-retrieval-quality-redesign.md` | 已实施（2026-04-08）：entity-aware FTS + RRF min-max 归一化 + reranker 不截断 + position-aware blending + 跨语言 planner + chunk 噪声过滤扩展 + language 回填。9 组查询验证通过。待办：三语 nativeRewrites 扩展（开放问题 #6） |
-| **CLI 打磨 + TUI 向导 + MCP/Skill 发布** | — | Agent 线：CLI（`src/CLI.ts`）打磨 + TUI 配置向导（inquirer/readline）→ 发布为 MCP server 或 Agent Skill。与 Web 前端并行，共享 Settings API |
+| **Online 快搜速度优化** | — | 实测 60s~240s，SLO 目标 ≤ 60s。瓶颈：全文下载/OCR 阻塞。方向：提高并发度、provider 优先级优化、缓存命中率、渐进式结果展示 |
 
 ### 搁置
 
 | 计划 | 文档 | 原因 |
 |------|------|------|
+| Cloud-First 战略 | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 2026-04-10 修正：技术架构部分恢复参考价值；摩擦转化漏斗仍废弃（详见 `docs/research/2026-04-10-commercial-model-revision.md`） |
+| Go-to-Market 策略 | `docs/plans/2026-03-30-go-to-market-strategy.md` | 2026-04-10 修正：多渠道分发（npm/MCP/OpenClaw/Docker）恢复参考价值；数据飞轮仍废弃 |
+| Provider 插件化 | `docs/research/2026-04-01-provider-plugin-architecture.md` | 2026-04-10 修正：不做 Open Core，但高级 provider 独立包/仓库（法律隔离 + 维护成本），核心代码单仓库开源 |
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
 | Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 调研完成，待 DR 质量优化后实施评测 |
 | Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后；打包方案见单文件打包调研 |
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
-| 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），等 DR 核心打磨完后实施 |
+| 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 
 ### 已完成（仅保留参考文档路径）
@@ -300,6 +308,16 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 ### 性能 SLO
 
 首条证据 < 5s (p95)，Local 完成 ≤ 30s，Online 完成 ≤ 60s，证据展示不被回答生成阻塞。
+
+**实测性能（2026-04-09）vs 目标：**
+
+| 模式 | 当前实测 | SLO 目标 | 差距 | 瓶颈 |
+|------|---------|---------|------|------|
+| Local 快搜 | ≤ 30s | ≤ 30s | 达标 | — |
+| Online 快搜 | 60s ~ 240s | ≤ 60s | **严重超标** | 全文下载/OCR 阻塞，取决于论文获取成功率和速度 |
+| Deep Research | 30 ~ 60 min | 未定义 | — | 大量下载 + 多 Agent + 多步骤，符合预期但仍需优化 |
+
+**竞品参考**：氢离子（阿里健康）预建 4000 万篇全文库，段落级检索 + 可溯源回答在 5-8 秒内完成。CiteMine 按需获取全文的路径决定了无法达到同等速度，但 Online 快搜 240s 仍然过慢——需要优化全文获取管线（并发度、缓存命中、provider 优先级）和渐进式结果展示（先出已有结果，后台继续获取）。
 
 ### Electron 运行时约束
 
