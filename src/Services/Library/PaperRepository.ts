@@ -438,3 +438,21 @@ export function cacheReferences(workId: string, refs: CacheReferenceInput[], sou
     }
   });
 }
+
+// ── Source breakdown (for stats) ─────────────────────────────
+
+export function getPaperSourceBreakdown(libraryId: string): Array<{ mode: string | null; count: number }> {
+  return db
+    .select({ mode: works.sourceMode, count: count() })
+    .from(works)
+    .where(eq(works.libraryId, libraryId))
+    .groupBy(works.sourceMode)
+    .all();
+}
+
+// ── Paper count per library (for library list) ──────────────
+
+export function getPaperCountByLibrary(): Map<string, number> {
+  const rows = db.select({ libraryId: works.libraryId, count: count() }).from(works).groupBy(works.libraryId).all();
+  return new Map(rows.map((r) => [r.libraryId, r.count]));
+}

@@ -3,6 +3,7 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import {
   getSettings,
+  isReindexRequired,
   saveLlmProviders,
   saveEmbedding,
   saveReranker,
@@ -14,6 +15,7 @@ import {
   applyPreset,
   savePreset,
   deletePreset,
+  resetSettings,
 } from "@/Services/Settings";
 import {
   llmProvidersBodySchema,
@@ -36,7 +38,7 @@ settingsRoute.get(
     summary: "获取完整设置",
     responses: { 200: { description: "完整 RuntimeSettings 对象" } },
   }),
-  (c) => c.json(getSettings()),
+  (c) => c.json({ ...getSettings(), reindexRequired: isReindexRequired() }),
 );
 
 // ─── Per-page POST endpoints ───
@@ -60,7 +62,10 @@ settingsRoute.post(
     responses: { 200: { description: "保存成功" } },
   }),
   zValidator("json", embeddingBodySchema),
-  (c) => c.json(saveEmbedding(c.req.valid("json"))),
+  (c) => {
+    const result = saveEmbedding(c.req.valid("json"));
+    return c.json({ ...result, reindexRequired: isReindexRequired() });
+  },
 );
 
 settingsRoute.post(
@@ -105,6 +110,95 @@ settingsRoute.post(
   }),
   zValidator("json", ocrBodySchema),
   (c) => c.json(saveOcr(c.req.valid("json"))),
+);
+
+// ─── Summary (formatted config overview) ───
+
+settingsRoute.get(
+  "/summary",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "配置摘要（结构化，供 CLI 格式化展示）",
+    responses: { 200: { description: "配置摘要" } },
+  }),
+  (c) => {
+    const s = getSettings();
+
+    // Build role → provider+model mapping
+    const roles: Record<string, { provider: string; model: string }> = {
+      planner: { provider: s.llm.planner.baseUrl, model: s.llm.planner.model },
+      answer: { provider: s.llm.answer.baseUrl, model: s.llm.answer.model },
+      summarizer: { provider: s.llm.summarizer.baseUrl, model: s.llm.summarizer.model },
+      "dr:coordinator": {
+        provider: s.llm.deepResearch.coordinator.baseUrl,
+        model: s.llm.deepResearch.coordinator.model,
+      },
+      "dr:researcher": { provider: s.llm.deepResearch.researcher.baseUrl, model: s.llm.deepResearch.researcher.model },
+      "dr:evaluator": { provider: s.llm.deepResearch.evaluator.baseUrl, model: s.llm.deepResearch.evaluator.model },
+      "dr:writer": { provider: s.llm.deepResearch.writer.baseUrl, model: s.llm.deepResearch.writer.model },
+    };
+
+    return c.json({
+      llmProviders: s.llmProviders.map((p) => ({
+        name: p.name,
+        type: p.type,
+        apiHost: p.apiHost,
+        hasApiKey: p.apiKey != null && p.apiKey.length > 0,
+        apiKeyPreview: p.apiKey && p.apiKey.length > 0 ? `${p.apiKey.slice(0, 6)}...${p.apiKey.slice(-4)}` : null,
+        enabled: p.enabled !== false,
+        models: p.models.map((m) => m.model),
+        roles: Object.entries(roles)
+          .filter(([, cfg]) => cfg.provider === p.apiHost && p.models.some((m) => m.model === cfg.model))
+          .map(([role]) => role),
+      })),
+      embedding: {
+        model: s.embedding.model,
+        baseUrl: s.embedding.baseUrl,
+        dimensions: s.embedding.dimensions,
+        hasApiKey: s.embedding.apiKey != null && s.embedding.apiKey.length > 0,
+        apiKeyPreview:
+          s.embedding.apiKey && s.embedding.apiKey.length > 0
+            ? `${s.embedding.apiKey.slice(0, 6)}...${s.embedding.apiKey.slice(-4)}`
+            : null,
+      },
+      reranker: {
+        model: s.reranker.model,
+        baseUrl: s.reranker.baseUrl,
+        hasApiKey: s.reranker.apiKey != null && s.reranker.apiKey.length > 0,
+        apiKeyPreview:
+          s.reranker.apiKey && s.reranker.apiKey.length > 0
+            ? `${s.reranker.apiKey.slice(0, 6)}...${s.reranker.apiKey.slice(-4)}`
+            : null,
+      },
+      search: {
+        enabled: s.onlineSearch.searchProviders.filter((p) => p.enabled !== false).map((p) => p.provider),
+        disabled: s.onlineSearch.searchProviders.filter((p) => p.enabled === false).map((p) => p.provider),
+      },
+      ocr: {
+        mode: s.ocr.ocrMode,
+        providers: s.ocr.providers.map((p) => ({ provider: p.provider, enabled: p.enabled !== false })),
+      },
+      retrieval: {
+        ftsWeight: s.retrieval.ftsWeight,
+        annWeight: s.retrieval.annWeight,
+        rrfK: s.retrieval.rrfK,
+        maxCandidates: s.retrieval.maxCandidates,
+      },
+      reindexRequired: isReindexRequired(),
+    });
+  },
+);
+
+// ─── Reset ───
+
+settingsRoute.post(
+  "/reset",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "重置设置为 balanced 预设（保留论文和查询）",
+    responses: { 200: { description: "重置后的设置摘要" } },
+  }),
+  (c) => c.json(resetSettings()),
 );
 
 // ─── Presets ───

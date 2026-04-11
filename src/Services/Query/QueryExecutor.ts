@@ -26,8 +26,9 @@ import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
-import { getSettings } from "@/Services/Settings";
+import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
+import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/SSE";
@@ -59,6 +60,15 @@ export async function executeQuery(
     try {
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
+
+      // Block queries if embedding model changed and corpus needs re-indexing
+      if (isReindexRequired()) {
+        throw new ServiceUnavailableError(
+          "Embedding model changed — re-index required before querying. " +
+            "Existing vectors are incompatible with the new model. " +
+            "Run re-indexing to rebuild embeddings (text is cached, no re-OCR needed).",
+        );
+      }
 
       // Preflight: fail fast if required providers are missing/disabled
       preflightCheck(settings, searchMode, { listOnly });
@@ -236,7 +246,8 @@ export async function executeQuery(
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof Error && err.name === "AbortError") throw err;
         const msg = err instanceof Error ? err.message : String(err);
-        const cause = err instanceof Error && err.cause ? ` (${(err.cause as Error).message ?? err.cause})` : "";
+        const cause =
+          err instanceof Error && err.cause != null ? ` (${(err.cause as Error).message ?? err.cause})` : "";
         log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
         notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
         reranked = diverseCandidates;

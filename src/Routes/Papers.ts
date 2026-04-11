@@ -1,7 +1,15 @@
+import { z } from "zod";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
-import { listLibraryPapers } from "@/Services/Library/PaperRepository";
+import {
+  listLibraryPapers,
+  getPaperMetadata,
+  removePaperFromLibrary,
+  getCorpusOverview,
+  getPaperSourceBreakdown,
+} from "@/Services/Library/PaperRepository";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
@@ -28,6 +36,64 @@ papersRoute.get(
   (c) => {
     const libraryId = getCurrentLibraryId();
     return c.json(listLibraryPapers(libraryId));
+  },
+);
+
+/** GET /api/papers/stats — corpus overview + source breakdown */
+papersRoute.get(
+  "/stats",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "论文统计（语料概览 + 来源分布）",
+    responses: { 200: { description: "overview + sources" } },
+  }),
+  (c) => {
+    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const overview = getCorpusOverview(libraryId);
+    const sources = getPaperSourceBreakdown(libraryId);
+    return c.json({ overview, sources });
+  },
+);
+
+/** GET /api/papers/:id — single paper metadata */
+papersRoute.get(
+  "/:id",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "获取单篇论文元数据",
+    responses: {
+      200: { description: "论文元数据" },
+      404: { description: "论文不存在" },
+    },
+  }),
+  (c) => {
+    const paperId = c.req.param("id");
+    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const paper = getPaperMetadata(paperId, libraryId);
+    if (paper == null) throw new NotFoundError(`Paper not found: ${paperId}`);
+    return c.json(paper);
+  },
+);
+
+/** POST /api/papers/remove — remove paper from library */
+papersRoute.post(
+  "/remove",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "从 library 中移除论文",
+    responses: {
+      200: { description: "已移除" },
+      404: { description: "论文不存在" },
+    },
+  }),
+  zValidator("json", z.object({ paperId: z.string().min(1), libraryId: z.string().optional() })),
+  (c) => {
+    const body = c.req.valid("json");
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const paper = getPaperMetadata(body.paperId, libraryId);
+    if (paper == null) throw new NotFoundError(`Paper not found: ${body.paperId}`);
+    removePaperFromLibrary(body.paperId, libraryId);
+    return c.json({ removed: body.paperId });
   },
 );
 

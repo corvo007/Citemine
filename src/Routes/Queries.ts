@@ -127,7 +127,8 @@ queriesRoute.get(
     responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
   }),
   (c) => {
-    const queries = listQueries(getCurrentLibraryId());
+    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const queries = listQueries(libraryId);
     // Annotate each query with whether it's still running in memory
     return c.json(queries.map((q) => ({ ...q, isRunning: isTaskRunning(q.id) })));
   },

@@ -10,6 +10,7 @@ import {
   switchLibrary,
   deleteLibrary,
   renameLibrary,
+  getPaperCountByLibrary,
 } from "@/Services/Library";
 
 export const librariesRoute = new Hono();
@@ -31,8 +32,12 @@ librariesRoute.post(
     const body = c.req.valid("json");
 
     switch (body.action) {
-      case "list":
-        return c.json({ libraries: listLibraries(), currentLibrary: getCurrentLibraryId() });
+      case "list": {
+        const libs = listLibraries();
+        const counts = getPaperCountByLibrary();
+        const enriched = libs.map((lib) => ({ ...lib, paperCount: counts.get(lib.id) ?? 0 }));
+        return c.json({ libraries: enriched, currentLibrary: getCurrentLibraryId() });
+      }
 
       case "create":
         return c.json(createLibrary(body.id, body.displayName, body.description), 201);

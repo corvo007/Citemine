@@ -12,7 +12,7 @@ import {
   type RetrievalBody,
   type OcrConfig,
 } from "@/Types/Settings";
-import { reResolveLlmRoles, applyPresetToSettings } from "@/Lib/PresetLoader";
+import { reResolveLlmRoles, applyPresetToSettings, loadAndMergePreset } from "@/Lib/PresetLoader";
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
 import { randomUUID } from "node:crypto";
@@ -26,6 +26,17 @@ export function getSettings(): RuntimeSettings {
   return runtimeSettingsSchema.parse(JSON.parse(row.payload));
 }
 
+/** Check if embedding model was changed and corpus needs re-indexing. */
+export function isReindexRequired(): boolean {
+  const row = db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get();
+  return row?.r === 1;
+}
+
+/** Clear the reindex flag (call after re-indexing completes). */
+export function clearReindexFlag(): void {
+  db.update(settings).set({ reindexRequired: 0 }).where(eq(settings.id, 1)).run();
+}
+
 function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
@@ -37,10 +48,16 @@ function getSettingsWithVersion(): { settings: RuntimeSettings; version: number 
 
 function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): RuntimeSettings {
   const current = getSettingsWithVersion();
+  // Only model + dimensions matter — same model on different hosts produces identical vectors
   const embeddingChanged =
-    current.settings.embedding.baseUrl !== validated.embedding.baseUrl ||
     current.settings.embedding.model !== validated.embedding.model ||
     current.settings.embedding.dimensions !== validated.embedding.dimensions;
+
+  // Preserve existing reindex flag — only set to 1 on embedding change, never clear it
+  // (clearing is done explicitly via clearReindexFlag() after re-indexing completes)
+  const prevReindex =
+    db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get()?.r === 1;
+  const nextReindex = prevReindex || embeddingChanged ? 1 : 0;
 
   if (expectedVersion != null) {
     const result = db
@@ -48,7 +65,7 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
       .set({
         payload: JSON.stringify(validated),
         version: sql`version + 1`,
-        reindexRequired: embeddingChanged ? 1 : 0,
+        reindexRequired: nextReindex,
         updatedAt: new Date().toISOString(),
       })
       .where(and(eq(settings.id, 1), eq(settings.version, expectedVersion)))
@@ -61,7 +78,7 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
       .set({
         payload: JSON.stringify(validated),
         version: sql`version + 1`,
-        reindexRequired: embeddingChanged ? 1 : 0,
+        reindexRequired: nextReindex,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(settings.id, 1))
@@ -69,6 +86,12 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
   }
 
   return validated;
+}
+
+/** Reset settings to fresh "balanced" preset from disk. Preserves papers, queries, libraries. */
+export function resetSettings(): RuntimeSettings {
+  const preset = loadAndMergePreset("balanced");
+  return replaceSettings(preset);
 }
 
 // ─── Per-page save functions ───
