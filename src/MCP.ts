@@ -37,14 +37,13 @@ server.tool(
   async ({ question, mode }) => {
     await ensureDaemon();
 
-    // Collect results from SSE stream
+    // Collect evidence list (listOnly=true, no answer generation)
     const evidence: unknown[] = [];
-    let answer = "";
     let error: string | undefined;
 
     await daemonSSE(
       "/api/queries",
-      { question, searchMode: mode },
+      { question, searchMode: mode, listOnly: true },
       {
         evidence: (data) => {
           const d = data as Record<string, unknown>;
@@ -57,9 +56,6 @@ server.tool(
             score: d.score,
             text: d.summary,
           });
-        },
-        answer_delta: (data) => {
-          answer += (data as { text: string }).text;
         },
         error: (data) => {
           error = (data as { message?: string }).message ?? JSON.stringify(data);
@@ -78,15 +74,15 @@ server.tool(
         const authors = Array.isArray(ev.authors) ? ` — ${(ev.authors as string[]).slice(0, 3).join(", ")}` : "";
         const year = ev.year != null ? ` (${ev.year as number})` : "";
         const journal = ev.journal != null ? `, ${ev.journal as string}` : "";
-        return `[${i + 1}] ${(ev.title as string) ?? ""}${authors}${year}${journal}\n${(ev.text as string) ?? ""}`;
+        const doi = ev.doi != null ? ` doi:${ev.doi as string}` : "";
+        const score = ev.score != null ? ` [score: ${(ev.score as number).toFixed(3)}]` : "";
+        return `[${i + 1}] ${(ev.title as string) ?? ""}${authors}${year}${journal}${doi}${score}\n${(ev.text as string) ?? ""}`;
       })
       .join("\n\n");
 
-    const text = answer
-      ? `${answer}\n\n---\nEvidence (${evidence.length} passages):\n\n${evidenceText}`
-      : `Found ${evidence.length} relevant passages:\n\n${evidenceText}`;
-
-    return { content: [{ type: "text" as const, text }] };
+    return {
+      content: [{ type: "text" as const, text: `${evidence.length} evidence passages found:\n\n${evidenceText}` }],
+    };
   },
 );
 

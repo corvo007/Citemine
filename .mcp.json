@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "citemine": {
+      "command": "npx",
+      "args": ["tsx", "src/CLI.ts", "--mcp"],
+      "cwd": "D:\\onedrive\\codelab\\paper-qa-ui"
+    }
+  }
+}
