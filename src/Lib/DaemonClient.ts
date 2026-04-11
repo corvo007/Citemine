@@ -1,0 +1,246 @@
+/**
+ * DaemonClient — HTTP thin client for CLI → daemon communication.
+ *
+ * Provides:
+ *   getDaemonUrl()    — resolve daemon URL from port file / env / default
+ *   ensureDaemon()    — health check + auto-start daemon if not running
+ *   daemonFetch<T>()  — typed JSON fetch with error handling
+ *   daemonSSE()       — POST + consume SSE stream with typed handlers
+ *   daemonUploadSSE() — multipart POST + consume SSE stream
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// ─── Error class ───
+
+export class DaemonError extends Error {
+  constructor(
+    public status: number,
+    public body: string,
+  ) {
+    super(`Daemon responded ${status}: ${body.slice(0, 200)}`);
+    this.name = "DaemonError";
+  }
+}
+
+// ─── Port discovery ───
+
+function resolveDataDir(): string {
+  return process.env["CITEMINE_DATA_DIR"] ?? "data";
+}
+
+function resolvePort(): number {
+  // 1. Port file (written by daemon on startup)
+  const portFile = join(resolveDataDir(), "daemon.port");
+  if (existsSync(portFile)) {
+    const parsed = Number(readFileSync(portFile, "utf8").trim());
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  // 2. Env var
+  const envPort = process.env["CITEMINE_PORT"] ?? process.env["PORT"];
+  if (envPort != null) {
+    const parsed = Number(envPort);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  // 3. Default
+  return 3000;
+}
+
+export function getDaemonUrl(): string {
+  return `http://127.0.0.1:${resolvePort()}`;
+}
+
+// ─── ensureDaemon ───
+
+/**
+ * Ensure daemon is running. Auto-starts if not.
+ * Prints a message to stderr if daemon needs starting.
+ */
+export async function ensureDaemon(opts?: { port?: number }): Promise<number> {
+  const port = opts?.port ?? resolvePort();
+  const url = `http://127.0.0.1:${port}`;
+
+  // Health check — already running?
+  try {
+    const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+    if (res.ok) return port;
+  } catch {
+    /* not running */
+  }
+
+  // Fork daemon
+  process.stderr.write("Starting CiteMine daemon...\n");
+  const { spawn } = await import("node:child_process");
+  const daemonEntry = join(import.meta.dirname, "..", "Daemon.ts");
+  const child = spawn(process.execPath, ["--import", "tsx/esm", daemonEntry], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+    env: { ...process.env, CITEMINE_DATA_DIR: resolveDataDir(), PORT: String(port) },
+  });
+  child.unref();
+
+  // Poll health (max 10s)
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1000) });
+      if (res.ok) {
+        process.stderr.write("Daemon ready.\n");
+        return port;
+      }
+    } catch {
+      /* still starting */
+    }
+  }
+
+  throw new Error(`Daemon did not start within 10s on port ${port}. Check logs at ${join(resolveDataDir(), "logs")}`);
+}
+
+// ─── daemonFetch ───
+
+/**
+ * Typed fetch to daemon. Throws DaemonError on non-2xx.
+ * Default method: GET if no body, POST if body provided.
+ */
+export async function daemonFetch<T = unknown>(
+  path: string,
+  opts?: { method?: string; body?: unknown; signal?: AbortSignal },
+): Promise<T> {
+  const url = getDaemonUrl();
+  const method = opts?.method ?? (opts?.body != null ? "POST" : "GET");
+
+  const res = await fetch(`${url}${path}`, {
+    method,
+    headers: opts?.body != null ? { "Content-Type": "application/json" } : undefined,
+    body: opts?.body != null ? JSON.stringify(opts.body) : undefined,
+    signal: opts?.signal,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new DaemonError(res.status, text);
+  }
+
+  // 204 No Content — no body to parse
+  if (res.status === 204) return undefined as T;
+
+  return (await res.json()) as T;
+}
+
+// ─── SSE handling ───
+
+export type SseHandlers = {
+  [event: string]: ((data: unknown) => void) | undefined;
+};
+
+/**
+ * Parse an SSE text stream. Handles chunk boundaries correctly.
+ * Calls the matching handler for each complete event.
+ */
+async function consumeSseStream(
+  body: ReadableStream<Uint8Array>,
+  handlers: SseHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const decoder = new TextDecoder();
+  let buf = "";
+
+  for await (const chunk of body) {
+    if (signal?.aborted === true) break;
+    buf += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, "\n");
+
+    // Split on double newline — SSE event boundary
+    const parts = buf.split("\n\n");
+    // Last part is incomplete — keep in buffer
+    buf = parts.pop() ?? "";
+
+    for (const block of parts) {
+      let event = "message";
+      let data = "";
+
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) {
+          event = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          data += (data.length > 0 ? "\n" : "") + line.slice(5).trim();
+        }
+      }
+
+      if (event === "done") {
+        handlers["done"]?.(data ? tryParseJson(data) : {});
+        return; // Stream complete
+      }
+
+      if (event === "error") {
+        handlers["error"]?.(tryParseJson(data));
+        continue;
+      }
+
+      handlers[event]?.(tryParseJson(data));
+    }
+  }
+}
+
+function tryParseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * POST JSON to daemon, consume SSE response.
+ * For: search, dr, zotero import/sync.
+ */
+export async function daemonSSE(
+  path: string,
+  body: unknown,
+  handlers: SseHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const url = getDaemonUrl();
+  const res = await fetch(`${url}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new DaemonError(res.status, text);
+  }
+
+  if (res.body == null) throw new Error("No response body for SSE stream");
+  await consumeSseStream(res.body, handlers, signal);
+}
+
+/**
+ * POST multipart FormData to daemon, consume SSE response.
+ * For: papers upload.
+ */
+export async function daemonUploadSSE(
+  path: string,
+  formData: FormData,
+  handlers: SseHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const url = getDaemonUrl();
+  const res = await fetch(`${url}${path}`, {
+    method: "POST",
+    body: formData,
+    signal,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new DaemonError(res.status, text);
+  }
+
+  if (res.body == null) throw new Error("No response body for SSE stream");
+  await consumeSseStream(res.body, handlers, signal);
+}

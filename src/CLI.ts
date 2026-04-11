@@ -1,9 +1,8 @@
 import "dotenv/config";
-process.env["ORT_LOG_LEVEL"] = "ERROR";
 /**
- * CiteMine CLI — debug & headless operation tool.
+ * CiteMine CLI — thin HTTP client for the daemon.
  *
- * Usage:  npx tsx src/CLI.ts <command> [subcommand] [args...]
+ * Usage:  citemine <command> [subcommand] [args...]
  *
  * Commands:
  *   library   list | create | switch | delete | rename | stats
@@ -12,76 +11,15 @@ process.env["ORT_LOG_LEVEL"] = "ERROR";
  *   search    <question> [--mode local|online|hybrid] [--library <id>] [--list]
  *   dr        <question> [--library <id>] [--verbose]
  *   query     list | show | events
- *   settings  show | get | set | preset | env | reset
- *
- * Global flags:  --verbose / -v    Show detailed output (DR thinking, request logs)
- *                --quiet / -q     Suppress info/debug logs (only warnings + errors)
- *                --silent         Suppress all logs (only data output)
+ *   settings  show | get | set | preset | reset
+ *   serve     [--daemon] [--port <n>]
+ *   stop
  */
 
-import { initializeDatabase } from "@/DB/Seed";
-import { db, sqlite } from "@/DB/Client";
-import { queries, works } from "@/DB/Schema";
-import { registerAllProviders } from "@/Lib/ProviderRegistry";
-import { initLogger, runWithLogContext, log, out, flushLogger } from "@/Lib/Logger";
-import {
-  createLibrary,
-  switchLibrary,
-  listLibraries,
-  deleteLibrary,
-  renameLibrary,
-  getCurrentLibraryId,
-  getLibrary,
-  getCorpusOverview,
-  listLibraryPapers,
-  removePaperFromLibrary,
-  getPaperMetadata,
-} from "@/Services/Library";
-import { getZoteroStatus, listZoteroCollections, importFromZotero, syncFromZotero } from "@/Services/Zotero";
-import { executeQuery } from "@/Services/Query/QueryExecutor";
-import { listQueries, getQueryWithContexts, cleanupOrphanQueriesOnStartup } from "@/Services/Query/QueryRepository";
-import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
-import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
-import {
-  getSettings,
-  applyPreset,
-  getPreset,
-  listPresets,
-  savePreset,
-  deletePreset,
-  saveLlmProviders,
-  saveEmbedding,
-  saveReranker,
-  saveSearch,
-  saveRetrieval,
-  saveOcr,
-} from "@/Services/Settings";
-import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
-import { ConflictError } from "@/Lib/ApiError";
-import type { SseWriter } from "@/Lib/SSE";
-import { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync } from "node:fs";
+import { Command } from "commander";
+import { ensureDaemon, daemonFetch, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { count, eq } from "drizzle-orm";
-
-// ─── Global abort ───
-
-const globalAbort = new AbortController();
-
-process.on("SIGINT", () => {
-  log.warn({ module: "CLI" }, "Interrupted — aborting...");
-  globalAbort.abort();
-  // Give in-flight ops 2s to clean up, then force exit
-  // .unref() so this timer doesn't keep the process alive if everything else finishes
-  setTimeout(() => {
-    cleanup();
-    process.exit(130);
-  }, 2000).unref();
-});
-
-// ─── Global flags ───
-
-const verbose = process.argv.includes("--verbose") || process.argv.includes("-v");
 
 // ─── ANSI colors ───
 
@@ -93,65 +31,26 @@ const B = "\x1b[1m"; // bold
 const D = "\x1b[2m"; // dim
 const X = "\x1b[0m"; // reset
 
-// ─── Arg helpers ───
+// ─── Output helpers ───
 
-/** Get argv starting after the subcommand: e.g. `cli library create ...` → index 4 */
-function arg(index: number): string | undefined {
-  return process.argv[index];
+function out(text: string): void {
+  process.stdout.write(text + "\n");
 }
 
-/** Boolean flags that don't consume a next-arg value. */
-const BOOL_FLAGS = new Set(["--verbose", "--help", "--quiet", "--silent", "--list", "-v", "-h", "-q"]);
-
-/** Parse named flags from argv. Returns map of --flag → value (or "true" for boolean flags). */
-function flags(startIndex: number): Map<string, string> {
-  const map = new Map<string, string>();
-  for (let i = startIndex; i < process.argv.length; i++) {
-    const a = process.argv[i];
-    if (a == null) continue;
-    if (BOOL_FLAGS.has(a)) {
-      map.set(a.replace(/^-+/, ""), "true");
-    } else if (a.startsWith("--")) {
-      const next = process.argv[i + 1];
-      // next is a flag (not a value) if it starts with "--" or is a known short flag
-      const nextIsFlag =
-        next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
-      if (!nextIsFlag) {
-        map.set(a.slice(2), next);
-        i++;
-      } else {
-        map.set(a.slice(2), "true");
-      }
-    } else if (a === "-l") {
-      map.set("library", process.argv[++i] ?? "");
-    } else if (a === "-m") {
-      map.set("mode", process.argv[++i] ?? "");
-    }
-  }
-  return map;
+function die(msg: string): never {
+  process.stderr.write(`Error: ${msg}\n`);
+  process.exit(1);
 }
 
-/** Collect positional args (non-flag) starting from index. */
-function positionals(startIndex: number): string[] {
-  const result: string[] = [];
-  for (let i = startIndex; i < process.argv.length; i++) {
-    const a = process.argv[i];
-    if (a == null) continue;
-    if (a.startsWith("-")) {
-      // Boolean flags: skip only the flag itself, not the next arg
-      // Value flags (--key val, -l val, -m val): also skip the value
-      if (!BOOL_FLAGS.has(a) && (a.startsWith("--") || a === "-l" || a === "-m")) {
-        const next = process.argv[i + 1];
-        const nextIsFlag =
-          next == null || next.startsWith("--") || BOOL_FLAGS.has(next) || next === "-l" || next === "-m";
-        if (!nextIsFlag) i++; // skip flag value
-      }
-      continue;
-    }
-    result.push(a);
-  }
-  return result;
-}
+// ─── Global abort ───
+
+const globalAbort = new AbortController();
+process.on("SIGINT", () => {
+  globalAbort.abort();
+  setTimeout(() => process.exit(130), 2000).unref();
+});
+
+// ─── Utility ───
 
 function slugify(name: string): string {
   return name
@@ -161,906 +60,943 @@ function slugify(name: string): string {
     .slice(0, 64);
 }
 
-/** Clean up DB resources. Does NOT call process.exit — caller decides exit code. */
-function cleanup(): void {
-  try {
-    sqlite.exec("PRAGMA optimize");
-    sqlite.close();
-  } catch {
-    /* best-effort */
+/** Resolve --library flag: create + switch if name provided, return libraryId. */
+async function resolveLibrary(libraryId?: string): Promise<string> {
+  if (libraryId == null) {
+    const cur = await daemonFetch<{ id: string }>("/api/libraries/current");
+    return cur.id;
   }
-}
-
-function die(msg: string): never {
-  log.error({ module: "CLI" }, `Error: ${msg}`);
-  cleanup();
-  process.exit(1);
-}
-
-/** Resolve --library flag to a library ID. Creates + switches if name provided. */
-function resolveLibrary(f: Map<string, string>): string {
-  const lib = f.get("library");
-  if (lib == null) return getCurrentLibraryId();
-
-  const id = slugify(lib);
-  const existing = listLibraries().find((l) => l.id === id);
-  if (existing != null) {
-    switchLibrary(id);
-    return id;
+  const id = slugify(libraryId);
+  const { libraries } = await daemonFetch<{ libraries: Array<{ id: string }> }>("/api/libraries", {
+    body: { action: "list" },
+  });
+  const existing = libraries.find((l) => l.id === id);
+  if (existing == null) {
+    try {
+      await daemonFetch("/api/libraries", { body: { action: "create", id, displayName: libraryId } });
+      out(`${G}Created library:${X} "${libraryId}" (${id})`);
+    } catch (err) {
+      if (!(err instanceof DaemonError && err.status === 409)) throw err;
+    }
   }
-  // Doesn't exist — create it
-  try {
-    createLibrary(id, lib);
-    out(`${G}Created library:${X} "${lib}" (${id})`);
-  } catch (err) {
-    if (!(err instanceof ConflictError)) throw err;
-  }
-  switchLibrary(id);
+  await daemonFetch("/api/libraries", { body: { action: "switch", id } });
   return id;
 }
 
+/** Parse a string value into appropriate JS type. */
+function parseValue(v: string): unknown {
+  if (v === "true") return true;
+  if (v === "false") return false;
+  if (v === "null") return null;
+  const n = Number(v);
+  if (!isNaN(n) && v.trim().length > 0) return n;
+  return v;
+}
+
+/** Deep-set a dot-path key: "a.b.c" → obj.a.b.c = value */
+function deepSet(obj: Record<string, unknown>, path: string, value: unknown): void {
+  const keys = path.split(".");
+  let cur: Record<string, unknown> = obj;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const k = keys[i] as string;
+    if (cur[k] == null || typeof cur[k] !== "object") cur[k] = {};
+    cur = cur[k] as Record<string, unknown>;
+  }
+  cur[keys[keys.length - 1] as string] = value;
+}
+
 // ══════════════════════════════════════════════════════════════
-// COMMANDS
+// MCP MODE (intercept before commander — MCP takes over stdio)
 // ══════════════════════════════════════════════════════════════
+
+if (process.argv.includes("--mcp")) {
+  // Dynamic import to avoid loading MCP SDK in normal CLI mode
+  await import("@/MCP");
+  // MCP server runs until the client disconnects — never reaches commander
+  await new Promise(() => {}); // block forever
+}
+
+// ══════════════════════════════════════════════════════════════
+// PROGRAM
+// ══════════════════════════════════════════════════════════════
+
+const program = new Command();
+program.name("citemine").description("Pharma-focused cross-source evidence retrieval engine").version("0.1.0");
+
+// ─── serve / stop ───
+
+program
+  .command("serve")
+  .description("Start daemon (foreground by default)")
+  .option("--daemon", "Run in background")
+  .option("--port <n>", "Port number")
+  .option("--config <path>", "JSON config file for deep merge into settings")
+  .action(async (opts: { daemon?: boolean; port?: string; config?: string }) => {
+    if (opts.daemon === true) {
+      const port = await ensureDaemon(opts.port != null ? { port: Number(opts.port) } : undefined);
+      out(`Daemon running on port ${port}`);
+    } else {
+      // Foreground: import and run startServer directly
+      const { startServer } = await import("@/Lib/Daemon");
+      await startServer({
+        port: opts.port != null ? Number(opts.port) : undefined,
+        idleTimeoutMs: 0,
+        configPath: opts.config,
+      });
+    }
+  });
+
+program
+  .command("stop")
+  .description("Stop the daemon")
+  .action(async () => {
+    try {
+      await daemonFetch("/shutdown", { method: "POST", body: {} });
+      out("Daemon stopped.");
+    } catch {
+      out("Daemon is not running.");
+    }
+  });
 
 // ─── library ───
 
-function cmdLibraryList(): void {
-  const libs = listLibraries();
-  const active = getCurrentLibraryId();
+const lib = program.command("library").description("Library management");
 
-  out(`\n  ${B}Libraries${X} (${libs.length})\n`);
+lib.command("list").action(async () => {
+  await ensureDaemon();
+  const { libraries, currentLibrary } = await daemonFetch<{
+    libraries: Array<{ id: string; displayName?: string; paperCount: number }>;
+    currentLibrary: string;
+  }>("/api/libraries", { body: { action: "list" } });
+
+  out(`\n  ${B}Libraries${X} (${libraries.length})\n`);
   out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers  Active`);
   out("  " + "─".repeat(75));
-
-  for (const lib of libs) {
-    const paperCount = db.select({ n: count() }).from(works).where(eq(works.libraryId, lib.id)).get()?.n ?? 0;
-    const isActive = lib.id === active ? `${G}  ★${X}` : "";
-    out(`  ${lib.id.padEnd(24)} ${(lib.displayName ?? "").padEnd(30)} ${String(paperCount).padStart(6)}${isActive}`);
+  for (const l of libraries) {
+    const isActive = l.id === currentLibrary ? `${G}  ★${X}` : "";
+    out(`  ${l.id.padEnd(24)} ${(l.displayName ?? "").padEnd(30)} ${String(l.paperCount).padStart(6)}${isActive}`);
   }
   out("");
-}
+});
 
-function cmdLibraryCreate(): void {
-  const name = arg(4);
-  const desc = arg(5);
-  if (name == null) die("Usage: cli library create <name> [description]");
+lib
+  .command("create")
+  .argument("<name>")
+  .argument("[description]")
+  .action(async (name: string, desc?: string) => {
+    await ensureDaemon();
+    const id = slugify(name);
+    await daemonFetch("/api/libraries", { body: { action: "create", id, displayName: name, description: desc } });
+    out(`${G}Created:${X} "${name}" (${id})`);
+  });
 
-  const id = slugify(name);
-  createLibrary(id, name, desc);
-  out(`${G}Created:${X} "${name}" (${id})`);
-}
+lib
+  .command("switch")
+  .argument("<id>")
+  .action(async (id: string) => {
+    await ensureDaemon();
+    await daemonFetch("/api/libraries", { body: { action: "switch", id } });
+    out(`${G}Switched to:${X} ${id}`);
+  });
 
-function cmdLibrarySwitch(): void {
-  const id = arg(4);
-  if (id == null) die("Usage: cli library switch <id>");
+lib
+  .command("delete")
+  .argument("<id>")
+  .action(async (id: string) => {
+    await ensureDaemon();
+    await daemonFetch("/api/libraries", { body: { action: "delete", id } });
+    out(`${G}Deleted:${X} ${id}`);
+  });
 
-  switchLibrary(id);
-  out(`${G}Switched to:${X} ${id}`);
-}
+lib
+  .command("rename")
+  .argument("<id>")
+  .argument("<newName>")
+  .action(async (id: string, newName: string) => {
+    await ensureDaemon();
+    await daemonFetch("/api/libraries", { body: { action: "rename", id, displayName: newName } });
+    out(`${G}Renamed:${X} ${id} → "${newName}"`);
+  });
 
-async function cmdLibraryDelete(): Promise<void> {
-  const id = arg(4);
-  if (id == null) die("Usage: cli library delete <id>");
+lib
+  .command("stats")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : undefined;
+    const libraryParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+    const { overview, sources } = await daemonFetch<{
+      overview: { totalPapers: number; fullText: number; byYear?: Record<string, number> };
+      sources: Array<{ mode: string | null; count: number }>;
+    }>(`/api/papers/stats${libraryParam}`);
 
-  await deleteLibrary(id);
-  out(`${G}Deleted:${X} ${id}`);
-}
+    out(`\n  ${B}Library: ${libraryId ?? "current"}${X}`);
+    out(`  Papers: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+    if (overview.byYear != null && Object.keys(overview.byYear).length > 0) {
+      const years = Object.entries(overview.byYear).sort((a, b) => a[0].localeCompare(b[0]));
+      out(`  Years: ${years.map(([y, n]) => `${y}(${n})`).join(" ")}`);
+    }
+    if (sources.length > 0) {
+      out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.count})`).join(", ")}`);
+    }
+    out("");
+  });
 
-function cmdLibraryRename(): void {
-  const id = arg(4);
-  const name = arg(5);
-  if (id == null || name == null) die("Usage: cli library rename <id> <newName>");
+// ─── papers ───
 
-  renameLibrary(id, name);
-  out(`${G}Renamed:${X} ${id} → "${name}"`);
-}
+const papers = program.command("papers").description("Paper management");
 
-function cmdLibraryStats(libraryIdOverride?: string): void {
-  const id = libraryIdOverride ?? arg(4) ?? getCurrentLibraryId();
-  const lib = getLibrary(id);
-  const overview = getCorpusOverview(id);
+papers
+  .command("list")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+    const paperList = await daemonFetch<
+      Array<{
+        paperId: string;
+        title?: string;
+        year?: number;
+        doi?: string;
+        journal?: string;
+        fullTextAvailable: boolean;
+      }>
+    >(`/api/papers?libraryId=${libraryId}`);
 
-  out(`\n  ${B}Library: ${lib.displayName}${X} (${id})`);
-  out(`  Papers: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+    out(`\n  ${B}Papers in ${libraryId}${X} (${paperList.length})\n`);
+    if (paperList.length === 0) {
+      out("  (empty)\n");
+      return;
+    }
+    for (const p of paperList) {
+      const year = p.year != null ? `(${p.year})` : "";
+      const doi = p.doi != null ? ` ${D}doi:${p.doi}${X}` : "";
+      const emb = p.fullTextAvailable ? `${G}●${X}` : `${R}○${X}`;
+      out(`  ${emb} ${D}${p.paperId}${X}  ${p.title ?? "Untitled"} ${year}${doi}`);
+      out(`    ${D}${p.journal ?? ""}${X}`);
+    }
+    out(`\n  ${G}●${X} embedded  ${R}○${X} not embedded\n`);
+  });
 
-  if (overview.byYear != null && Object.keys(overview.byYear).length > 0) {
-    const years = Object.entries(overview.byYear).sort((a, b) => a[0].localeCompare(b[0]));
-    out(`  Years: ${years.map(([y, n]) => `${y}(${n})`).join(" ")}`);
-  }
-  out("");
-}
+papers
+  .command("show")
+  .argument("<paperId>")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (paperId: string, opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+    const p = await daemonFetch<{
+      title?: string;
+      paperId: string;
+      authors: string[];
+      journal?: string;
+      year?: number;
+      doi?: string;
+      impactFactor?: number;
+      quartile?: string;
+      citationCount?: number;
+      fullTextAvailable: boolean;
+      abstract?: string;
+    }>(`/api/papers/${paperId}?libraryId=${libraryId}`);
+
+    out(`\n  ${B}${p.title}${X}`);
+    out(`  ${D}ID: ${p.paperId}${X}`);
+    if (p.authors.length > 0) out(`  Authors: ${p.authors.join(", ")}`);
+    if (p.journal != null) out(`  Journal: ${p.journal}`);
+    if (p.year != null) out(`  Year: ${p.year}`);
+    if (p.doi != null) out(`  DOI: ${p.doi}`);
+    if (p.impactFactor != null) out(`  IF: ${p.impactFactor}  Quartile: ${p.quartile ?? "?"}`);
+    if (p.citationCount != null) out(`  Citations: ${p.citationCount}`);
+    out(`  Full text: ${p.fullTextAvailable ? `${G}yes${X}` : `${R}no${X}`}`);
+    if (p.abstract != null) {
+      out(`\n  ${B}Abstract:${X}`);
+      out(`  ${p.abstract}`);
+    }
+    out("");
+  });
+
+papers
+  .command("upload")
+  .argument("<files...>")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (files: string[], opts: { library?: string }) => {
+    await ensureDaemon();
+    await resolveLibrary(opts.library);
+
+    const formData = new FormData();
+    for (const f of files) {
+      const absPath = resolve(f);
+      if (!existsSync(absPath)) die(`File not found: ${absPath}`);
+      const buf = readFileSync(absPath);
+      formData.append("file", new Blob([buf], { type: "application/pdf" }), basename(absPath));
+    }
+
+    let ingested = 0;
+    let failed = 0;
+    const t0 = Date.now();
+
+    await daemonUploadSSE("/api/papers/upload", formData, {
+      status: () => {},
+      progress: () => {},
+      upload_result: (data) => {
+        const d = data as { ingested: number; duplicates: number; failed: number; total: number };
+        ingested = d.ingested;
+        failed = d.failed;
+        const dup = d.duplicates;
+        const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+        out(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
+        out(`  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`);
+      },
+      done: () => {},
+      error: (data) => {
+        const d = data as { message?: string };
+        out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+      },
+    });
+    out("");
+  });
+
+papers
+  .command("remove")
+  .argument("<paperId>")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (paperId: string, opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+    await daemonFetch("/api/papers/remove", { body: { paperId, libraryId } });
+    out(`${G}Removed:${X} ${paperId}`);
+  });
+
+papers
+  .command("stats")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+    const { overview, sources } = await daemonFetch<{
+      overview: { totalPapers: number; fullText: number; byYear?: Record<string, number> };
+      sources: Array<{ mode: string | null; count: number }>;
+    }>(`/api/papers/stats?libraryId=${libraryId}`);
+
+    out(`\n  ${B}Papers in ${libraryId}${X}`);
+    out(`  Total: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+    if (sources.length > 0) {
+      out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.count})`).join(", ")}`);
+    }
+    out("");
+  });
+
+// ─── search ───
+
+program
+  .command("search")
+  .description("Quick search")
+  .argument("<question>")
+  .option("-m, --mode <mode>", "Search mode: local|online|hybrid", "hybrid")
+  .option("-l, --library <id>", "Library ID")
+  .option("--list", "List-only mode (no answer generation)")
+  .action(async (question: string, opts: { mode: string; library?: string; list?: boolean }) => {
+    if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+
+    out(`${C}Q:${X} ${question}\n`);
+    const t0 = Date.now();
+    let evidenceCount = 0;
+    let answerLen = 0;
+
+    await daemonSSE(
+      "/api/queries",
+      { question, searchMode: opts.mode, libraryId, listOnly: opts.list },
+      {
+        status: () => {},
+        evidence: (data) => {
+          evidenceCount++;
+          const d = data as {
+            contextId?: string;
+            docTitle?: string;
+            docYear?: number;
+            docJournal?: string;
+            rerankScore?: number | null;
+            rrfScore?: number | null;
+            strategy?: string;
+            fullTextAvailable?: boolean;
+            sourceQuality?: number;
+            citationCount?: number;
+            summary?: string;
+          };
+          const ft = d.fullTextAvailable === true ? `${G}FT${X}` : `${D}AB${X}`;
+          const rerank = d.rerankScore != null ? d.rerankScore.toFixed(3) : "-";
+          const rrf = d.rrfScore != null ? d.rrfScore.toFixed(4) : "-";
+          const cid = d.contextId != null ? `${D}[${d.contextId}]${X}` : "";
+          const year = d.docYear != null ? `(${d.docYear})` : "";
+          const journal = d.docJournal != null ? ` ${D}${d.docJournal}${X}` : "";
+          out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${journal} ${cid}`);
+          out(`    ${D}rerank=${rerank} rrf=${rrf} strategy=${d.strategy ?? "-"}${X}`);
+          if (d.summary != null) {
+            const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
+            out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
+          }
+        },
+        answer_delta: (data) => {
+          const d = data as { text: string };
+          process.stdout.write(d.text);
+          answerLen += d.text.length;
+        },
+        answer: () => {
+          process.stdout.write("\n");
+        },
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
+        done: () => {},
+      },
+      globalAbort.signal,
+    );
+
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+    out(`\n${D}── ${evidenceCount} evidence | ${answerLen} chars | ${elapsed}s ──${X}\n`);
+  });
+
+// ─── dr ───
+
+const drCmd = program.command("dr").description("Deep Research");
+
+// dr start <question> — launch in background, return taskId immediately
+drCmd
+  .command("start")
+  .description("Start DR in background (returns taskId)")
+  .argument("<question>")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (question: string, opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+
+    // POST to create query, capture taskId from first SSE event, then disconnect
+    let taskId: string | undefined;
+    const ac = new AbortController();
+
+    await daemonSSE(
+      "/api/queries",
+      { question, searchMode: "deep_research", libraryId },
+      {
+        status: (data) => {
+          const d = data as { queryId?: string };
+          if (d.queryId != null) {
+            taskId = d.queryId;
+            ac.abort(); // got taskId, disconnect (task continues in daemon)
+          }
+        },
+        done: () => {},
+      },
+      ac.signal,
+    ).catch(() => {}); // AbortError expected
+
+    if (taskId != null) {
+      out(`${G}DR started:${X} ${taskId}`);
+      out(`${D}Check progress: citemine dr status ${taskId}${X}`);
+      out(`${D}Get result:     citemine dr result ${taskId}${X}`);
+    } else {
+      die("Failed to start Deep Research");
+    }
+  });
+
+// dr status <taskId> — check progress
+drCmd
+  .command("status")
+  .description("Check DR progress")
+  .argument("<taskId>")
+  .action(async (taskId: string) => {
+    await ensureDaemon();
+    const q = await daemonFetch<{
+      status: string;
+      question: string;
+      searchMode: string;
+      timings?: Record<string, number>;
+    }>(`/api/queries/${taskId}`);
+
+    const statusColor = q.status === "completed" || q.status === "done" ? G : q.status === "error" ? R : Y;
+    out(`${B}Query:${X} ${q.question}`);
+    out(`${B}Status:${X} ${statusColor}${q.status}${X}`);
+
+    if (q.timings) {
+      out(
+        `${B}Timings:${X} ${Object.entries(q.timings)
+          .map(([k, v]) => `${k}=${(v / 1000).toFixed(1)}s`)
+          .join(", ")}`,
+      );
+    }
+
+    // Show recent DR events
+    try {
+      const events = await daemonFetch<Array<{ seq: number; eventType: string; data: string; createdAt?: string }>>(
+        `/api/queries/${taskId}/events`,
+      );
+      const recent = events.slice(-5);
+      if (recent.length > 0) {
+        out(`\n${B}Recent events:${X}`);
+        for (const ev of recent) {
+          const ts = ev.createdAt?.slice(11, 19) ?? "";
+          let summary = "";
+          try {
+            const d = JSON.parse(ev.data) as Record<string, unknown>;
+            if (ev.eventType === "dr_agent_tool")
+              summary = `${(d.tool as string) ?? ""}${d.summary != null ? ": " + (d.summary as string) : ""}`;
+            else if (ev.eventType === "dr_agent_start")
+              summary = `${d.agentId as string} (${(d.role as string) ?? ""})`;
+            else if (ev.eventType === "dr_role_handoff") summary = `${d.from as string} → ${d.to as string}`;
+            else if (ev.eventType === "dr_writing_section") summary = (d.title as string) ?? "";
+            else summary = JSON.stringify(d).slice(0, 100);
+          } catch {
+            summary = ev.data.slice(0, 100);
+          }
+          out(`  ${D}[${ev.seq}] ${ts}${X}  ${C}${ev.eventType}${X}  ${summary}`);
+        }
+      }
+    } catch {
+      /* events endpoint may not exist for non-DR queries */
+    }
+  });
+
+// dr result <taskId> — get final report
+drCmd
+  .command("result")
+  .description("Get DR result and save report")
+  .argument("<taskId>")
+  .option("-o, --output <path>", "Output file path")
+  .action(async (taskId: string, opts: { output?: string }) => {
+    await ensureDaemon();
+    const q = await daemonFetch<{
+      status: string;
+      question: string;
+      answer?: string;
+    }>(`/api/queries/${taskId}`);
+
+    if (q.status !== "completed" && q.status !== "done") {
+      out(`${Y}DR is still ${q.status}. Check progress with: citemine dr status ${taskId}${X}`);
+      return;
+    }
+
+    if (q.answer != null) {
+      // Print answer
+      out(q.answer);
+
+      // Save to file
+      const reportPath = opts.output ?? `data/dr-report-${taskId}.md`;
+      writeFileSync(reportPath, q.answer);
+      out(`\n${G}Report saved:${X} ${reportPath}`);
+    } else {
+      out(`${Y}No answer found for query ${taskId}${X}`);
+    }
+  });
+
+// dr <question> — foreground streaming (original behavior, default subcommand)
+drCmd
+  .command("run", { isDefault: true })
+  .description("Run DR in foreground with streaming output")
+  .argument("<question>")
+  .option("-l, --library <id>", "Library ID")
+  .option("-v, --verbose", "Show thinking/reasoning output")
+  .action(async (question: string, opts: { library?: string; verbose?: boolean }) => {
+    await ensureDaemon();
+    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : await resolveLibrary();
+
+    out(`${C}Q:${X} ${question}\n`);
+    const t0 = Date.now();
+    const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+    let answerLength = 0;
+    let queryId: string | undefined;
+
+    await daemonSSE(
+      "/api/queries",
+      { question, searchMode: "deep_research", libraryId },
+      {
+        status: (data) => {
+          const d = data as { step: string; queryId?: string };
+          if (d.queryId != null) queryId = d.queryId;
+        },
+        dr_decomposed: (data) => {
+          const d = data as { subQuestions: string[] };
+          out(`${D}[${elapsed()}]${X} ${B}Decomposed (${d.subQuestions.length}):${X}`);
+          for (const sq of d.subQuestions) {
+            const text = typeof sq === "string" ? sq : (sq as { subQuestion: string }).subQuestion;
+            out(`  ${C}→${X} ${text}`);
+          }
+        },
+        dr_agent_start: (data) => {
+          const d = data as { agentId: string; role?: string };
+          out(`${D}[${elapsed()}]${X} ${d.agentId} started${d.role != null ? ` (${d.role})` : ""}`);
+        },
+        dr_agent_tool: (data) => {
+          const d = data as { agentId: string; tool: string; summary?: string };
+          out(`${D}[${elapsed()}]${X} ${d.agentId} ${d.tool}${d.summary != null ? `: ${d.summary}` : ""}`);
+        },
+        dr_agent_thinking: (data) => {
+          if (opts.verbose !== true) return;
+          const d = data as { text: string };
+          process.stderr.write(d.text);
+        },
+        dr_agent_reasoning: (data) => {
+          if (opts.verbose !== true) return;
+          const d = data as { text: string };
+          process.stderr.write(d.text);
+        },
+        dr_agent_done: (data) => {
+          const d = data as { agentId: string; stats?: Record<string, unknown> };
+          const s = d.stats;
+          if (s != null) {
+            const steps = s.steps ?? "?";
+            const tools = s.toolCalls ?? "?";
+            const inTok = typeof s.totalInputTokens === "number" ? `${(s.totalInputTokens / 1000).toFixed(1)}K` : "?";
+            const outTok =
+              typeof s.totalOutputTokens === "number" ? `${(s.totalOutputTokens / 1000).toFixed(1)}K` : "?";
+            const dur = typeof s.totalDurationMs === "number" ? `${(s.totalDurationMs / 1000).toFixed(1)}s` : "?";
+            const cached =
+              typeof s.cachedInputTokens === "number" && s.cachedInputTokens > 0
+                ? ` cache=${((s.cachedInputTokens / (s.totalInputTokens as number)) * 100).toFixed(0)}%`
+                : "";
+            const cost = typeof s.estimatedCost === "number" ? ` ~$${(s.estimatedCost as number).toFixed(4)}` : "";
+            out(
+              `${D}[${elapsed()}]${X} ${d.agentId} done ${steps} steps, ${tools} tools, ${inTok}+${outTok}, ${dur}${cached}${cost}`,
+            );
+          } else {
+            out(`${D}[${elapsed()}]${X} ${d.agentId} done`);
+          }
+        },
+        dr_evaluation: (data) => {
+          const d = data as { sufficient?: boolean; gaps?: unknown[] };
+          out(
+            `${D}[${elapsed()}]${X} Evaluation: ${d.sufficient === true ? "sufficient" : "insufficient"}${d.gaps != null ? ` (${d.gaps.length} gaps)` : ""}`,
+          );
+        },
+        dr_ask_user: (data) => {
+          const d = data as { interactionId: string; header?: string; question: string; options?: string[] };
+          out(`${D}[${elapsed()}]${X} ${Y}ask_user: ${d.question}${X} → auto-proceeding with default`);
+          if (queryId != null) {
+            daemonFetch(`/api/queries/${queryId}/respond`, {
+              body: {
+                interactionId: d.interactionId,
+                response: { selectedOptions: d.options?.slice(0, 1) ?? [], freeText: "" },
+              },
+            }).catch(() => {});
+          }
+        },
+        dr_role_handoff: (data) => {
+          const d = data as { from: string; to: string; round?: number };
+          out(`${D}[${elapsed()}]${X} ${d.from} → ${d.to}${d.round != null ? ` (round ${d.round})` : ""}`);
+        },
+        dr_writing_outline: (data) => {
+          const d = data as { sections: Array<{ title: string }> };
+          out(`${D}[${elapsed()}]${X} ${G}Outline: ${d.sections.length} sections${X}`);
+          for (const s of d.sections) out(`  ${C}→${X} ${s.title}`);
+        },
+        dr_writing_section: (data) => {
+          const d = data as { title: string };
+          out(`${D}[${elapsed()}]${X} Writing: ${d.title}`);
+        },
+        dr_evidence_audit: (data) => {
+          const d = data as { coverageRatio: number; citedPapers: number; totalPapers: number };
+          out(
+            `${D}[${elapsed()}]${X} Audit: ${d.citedPapers}/${d.totalPapers} papers (${(d.coverageRatio * 100).toFixed(0)}%)`,
+          );
+        },
+        dr_progress: (data) => {
+          const d = data as { phase?: string; round?: number };
+          out(`${D}[${elapsed()}]${X} ${d.phase ?? ""}${d.round != null ? ` round=${d.round}` : ""}`);
+        },
+        answer_delta: (data) => {
+          const d = data as { text: string };
+          process.stdout.write(d.text);
+          answerLength += d.text.length;
+        },
+        answer: () => {
+          process.stdout.write("\n");
+        },
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
+        done: () => {},
+      },
+      globalAbort.signal,
+    );
+
+    out(`\n${B}══════════════════════════════════════════════════════${X}`);
+    out(`  ${B}Deep Research Complete — ${elapsed()}${X}`);
+    out(`  Answer: ${answerLength} chars`);
+    out(`${B}══════════════════════════════════════════════════════${X}\n`);
+
+    if (queryId != null) {
+      try {
+        const q = await daemonFetch<{ answer?: string }>(`/api/queries/${queryId}`);
+        if (q.answer != null) {
+          const reportPath = `data/dr-cli-report-${Date.now()}.md`;
+          writeFileSync(reportPath, q.answer);
+          out(`  Report saved: ${reportPath}\n`);
+        }
+      } catch {
+        /* query may not exist yet */
+      }
+    }
+  });
+
+// ─── query ───
+
+const query = program.command("query").description("Query history");
+
+query
+  .command("list")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { library?: string }) => {
+    await ensureDaemon();
+    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : undefined;
+    const libraryParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+    const list = await daemonFetch<
+      Array<{
+        id: string;
+        question: string;
+        searchMode: string;
+        status: string;
+        duration?: number;
+        createdAt?: string;
+      }>
+    >(`/api/queries${libraryParam}`);
+
+    out(`\n  ${B}Queries${X} (${list.length})\n`);
+    if (list.length === 0) {
+      out("  (none)\n");
+      return;
+    }
+    for (const q of list) {
+      const mode = q.searchMode.padEnd(14);
+      const status =
+        q.status === "completed"
+          ? `${G}${q.status}${X}`
+          : q.status === "error"
+            ? `${R}${q.status}${X}`
+            : `${Y}${q.status}${X}`;
+      const dur = q.duration != null ? `${(q.duration / 1000).toFixed(1)}s` : "—";
+      const date = q.createdAt != null ? q.createdAt.slice(0, 16) : "";
+      out(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
+      out(`    ${D}${q.id}${X}`);
+    }
+    out("");
+  });
+
+query
+  .command("show")
+  .argument("<queryId>")
+  .action(async (queryId: string) => {
+    await ensureDaemon();
+    const result = await daemonFetch<{
+      question: string;
+      searchMode: string;
+      status: string;
+      answer?: string;
+      timings?: Record<string, unknown>;
+      contexts: Array<{
+        id: string;
+        rank: number;
+        score: number;
+        docTitle?: string;
+        docAuthors?: string[];
+        docYear?: number;
+        docJournal?: string;
+        docDoi?: string;
+        pageNum?: number;
+        objectType?: string;
+        sourceText?: string;
+      }>;
+    }>(`/api/queries/${queryId}`);
+
+    out(`\n  ${B}Query: ${result.question}${X}`);
+    out(`  Mode: ${result.searchMode} | Status: ${result.status}`);
+    if (result.timings != null) {
+      out(
+        `  Timings: ${Object.entries(result.timings)
+          .map(([k, v]) => `${k}=${typeof v === "number" ? (v / 1000).toFixed(1) + "s" : v}`)
+          .join(", ")}`,
+      );
+    }
+    if (result.contexts.length > 0) {
+      out(`\n  ${B}Evidence (${result.contexts.length}):${X}`);
+      for (const ctx of result.contexts) {
+        const authors =
+          ctx.docAuthors != null && ctx.docAuthors.length > 0
+            ? `${ctx.docAuthors[0]}${ctx.docAuthors.length > 1 ? " et al." : ""}`
+            : "";
+        const year = ctx.docYear != null ? `(${ctx.docYear})` : "";
+        out(`    ${C}[${ctx.rank}]${X} ${ctx.id} score=${ctx.score}`);
+        out(`      ${authors} ${year}. ${ctx.docTitle ?? "Untitled"}`);
+        if (ctx.sourceText != null) {
+          out(`      ${D}─── Evidence Text ───${X}`);
+          out(`      ${ctx.sourceText}`);
+        }
+        out("");
+      }
+    }
+    if (result.answer != null) {
+      out(`\n  ${B}Answer:${X}\n`);
+      out(result.answer);
+    }
+    out("");
+  });
+
+query
+  .command("events")
+  .argument("<queryId>")
+  .option("--after <seq>", "Events after sequence number")
+  .action(async (queryId: string, opts: { after?: string }) => {
+    await ensureDaemon();
+    const afterParam = opts.after != null ? `?after=${opts.after}` : "";
+    const events = await daemonFetch<Array<{ seq: number; eventType: string; data: string; createdAt?: string }>>(
+      `/api/queries/${queryId}/events${afterParam}`,
+    );
+
+    if (events.length === 0) {
+      out(`No DR events found for query: ${queryId}`);
+      return;
+    }
+    out(`\n  ${B}DR Events for ${queryId}${X} (${events.length})\n`);
+    for (const ev of events) {
+      const ts = ev.createdAt != null ? ev.createdAt.slice(11, 19) : "??:??:??";
+      let summary = "";
+      try {
+        const d = JSON.parse(ev.data) as Record<string, unknown>;
+        if (ev.eventType === "dr_agent_tool")
+          summary = `${(d.tool as string) ?? ""}${d.summary != null ? ": " + (d.summary as string) : ""}`;
+        else if (ev.eventType === "dr_agent_start")
+          summary = `${(d.agentId as string) ?? ""} (${(d.role as string) ?? ""})`;
+        else if (ev.eventType === "dr_agent_done") {
+          const stats = d.stats as Record<string, unknown> | undefined;
+          summary = stats != null ? `${(stats.steps as number | undefined) ?? "?"} steps` : "";
+        } else if (ev.eventType === "dr_evaluation") summary = d.sufficient === true ? "sufficient" : "insufficient";
+        else if (ev.eventType === "dr_decomposed")
+          summary = `${(d.subQuestions as unknown[] | undefined)?.length ?? 0} sub-questions`;
+        else if (ev.eventType === "dr_role_handoff") summary = `${d.from as string} → ${d.to as string}`;
+        else if (ev.eventType === "dr_writing_section") summary = (d.title as string) ?? "";
+        else summary = JSON.stringify(d).slice(0, 200);
+      } catch {
+        summary = ev.data.slice(0, 200);
+      }
+      const typeColor = ev.eventType.includes("error")
+        ? R
+        : ev.eventType.includes("done")
+          ? G
+          : ev.eventType.includes("tool")
+            ? Y
+            : C;
+      out(`  ${D}[${ev.seq}] ${ts}${X}  ${typeColor}${ev.eventType}${X}  ${summary}`);
+    }
+    out("");
+  });
 
 // ─── zotero ───
 
-async function cmdZoteroStatus(): Promise<void> {
-  const status = await getZoteroStatus();
-  out(status.available ? `${G}Zotero is running${X}` : `${R}Zotero is not running${X}`);
-}
+const zotero = program.command("zotero").description("Zotero integration");
 
-async function cmdZoteroCollections(): Promise<void> {
-  const status = await getZoteroStatus();
-  if (!status.available) die("Zotero is not running");
+zotero.command("status").action(async () => {
+  await ensureDaemon();
+  const result = await daemonFetch<{ available: boolean }>("/api/zotero", { body: { action: "status" } });
+  out(result.available ? `${G}Zotero is running${X}` : `${R}Zotero is not running${X}`);
+});
 
-  const collections = await listZoteroCollections();
+zotero.command("collections").action(async () => {
+  await ensureDaemon();
+  const collections = await daemonFetch<Array<{ key: string; name: string; itemCount: number; parentKey?: string }>>(
+    "/api/zotero",
+    { body: { action: "collections" } },
+  );
   if (collections.length === 0) {
     out("No collections found.");
     return;
   }
-
   out(`\n  ${B}Zotero Collections${X} (${collections.length})\n`);
   out(`  ${"Key".padEnd(12)} ${"Items".padStart(5)}  Name`);
   out("  " + "─".repeat(50));
   for (const c of collections) {
-    const indent = c.parentKey ? "└ " : "";
+    const indent = c.parentKey != null ? "└ " : "";
     out(`  ${c.key.padEnd(12)} ${String(c.itemCount).padStart(5)}  ${indent}${c.name}`);
   }
-  out(`\n  Use: ${D}cli zotero import --collection <key>${X}`);
-}
+  out(`\n  Use: ${D}citemine zotero import --collection <key>${X}`);
+});
 
-async function cmdZoteroImport(): Promise<void> {
-  const status = await getZoteroStatus();
-  if (!status.available) die("Zotero is not running. Start Zotero desktop first.");
+zotero
+  .command("import")
+  .option("--collection <key>", "Collection key")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { collection?: string; library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+    const t0 = Date.now();
 
-  const f = flags(4);
-  const libraryId = resolveLibrary(f);
-  const collectionKey = f.get("collection");
-
-  const lib = getLibrary(libraryId);
-  const collLabel = collectionKey ? ` (collection: ${collectionKey})` : " (all items)";
-  log.info({ module: "CLI" }, `Importing from Zotero → "${lib.displayName}"${collLabel}`);
-
-  const t0 = Date.now();
-  const result = await importFromZotero(collectionKey, libraryId);
-  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-
-  out(`\n  ${B}Import Complete${X} (${elapsed}s)`);
-  out(`  Imported: ${G}${result.imported}${X}`);
-  out(`  Skipped:  ${Y}${result.skipped}${X} (existing / no PDF / duplicate)`);
-  out(`  Failed:   ${result.failed > 0 ? R : ""}${result.failed}${X}`);
-  out(`  Total:    ${result.total} academic items\n`);
-
-  if (result.failed > 0) {
-    log.info({ module: "CLI" }, "Check logs in data/logs/ for failure details.");
-  }
-}
-
-async function cmdZoteroSync(): Promise<void> {
-  const status = await getZoteroStatus();
-  if (!status.available) die("Zotero is not running");
-
-  const f = flags(4);
-  const libraryId = resolveLibrary(f);
-  const collectionKey = f.get("collection");
-
-  log.info({ module: "CLI" }, `Syncing from Zotero → ${libraryId}...`);
-  const result = await syncFromZotero(collectionKey, libraryId);
-
-  out(`\n  ${B}Sync Complete${X}`);
-  out(
-    `  Imported: ${G}${result.imported}${X}  Updated: ${C}${result.updated}${X}  Skipped: ${Y}${result.skipped}${X}  Failed: ${result.failed > 0 ? R : ""}${result.failed}${X}`,
-  );
-}
-
-// ─── papers ───
-
-function cmdPapersList(): void {
-  const f = flags(4);
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-  const papers = listLibraryPapers(libraryId);
-
-  out(`\n  ${B}Papers in ${libraryId}${X} (${papers.length})\n`);
-
-  if (papers.length === 0) {
-    out("  (empty)\n");
-    return;
-  }
-
-  // Compact table — show paperId so user can pass it to `papers show/remove`
-  for (const p of papers) {
-    const year = p.year != null ? `(${p.year})` : "";
-    const doi = p.doi != null ? ` ${D}doi:${p.doi}${X}` : "";
-    const emb = p.fullTextAvailable ? `${G}●${X}` : `${R}○${X}`;
-    const title = p.title ?? "Untitled";
-    out(`  ${emb} ${D}${p.paperId}${X}  ${title} ${year}${doi}`);
-    out(`    ${D}${p.journal ?? ""}${X}`);
-  }
-  out(`\n  ${G}●${X} embedded  ${R}○${X} not embedded`);
-  out("");
-}
-
-function cmdPapersShow(): void {
-  const f = flags(4);
-  const paperId = positionals(4)[0];
-  if (paperId == null) die("Usage: cli papers show <paperId> [--library <id>]");
-
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-  const p = getPaperMetadata(paperId, libraryId);
-  if (p == null) die(`Paper not found: ${paperId} (library: ${libraryId})`);
-
-  out(`\n  ${B}${p.title}${X}`);
-  out(`  ${D}ID: ${p.paperId}${X}`);
-  if (p.authors.length > 0) out(`  Authors: ${p.authors.join(", ")}`);
-  if (p.journal) out(`  Journal: ${p.journal}`);
-  if (p.year) out(`  Year: ${p.year}`);
-  if (p.doi) out(`  DOI: ${p.doi}`);
-  if (p.impactFactor != null) out(`  IF: ${p.impactFactor}  Quartile: ${p.quartile ?? "?"}`);
-  if (p.citationCount != null) out(`  Citations: ${p.citationCount}`);
-  out(`  Full text: ${p.fullTextAvailable ? `${G}yes${X}` : `${R}no${X}`}`);
-  if (p.abstract) {
-    out(`\n  ${B}Abstract:${X}`);
-    out(`  ${p.abstract}`);
-  }
-  out("");
-}
-
-async function cmdPapersUpload(): Promise<void> {
-  const f = flags(4);
-  const pdfPaths = positionals(4);
-  if (pdfPaths.length === 0) die("Usage: cli papers upload <pdf-path...> [--library <id>]");
-
-  const libraryId = resolveLibrary(f);
-  const uploadDir = "data/papers/local";
-  if (!existsSync(uploadDir)) mkdirSync(uploadDir, { recursive: true });
-
-  const items = pdfPaths.map((p) => {
-    const absPath = resolve(p);
-    if (!existsSync(absPath)) die(`File not found: ${absPath}`);
-    const workId = crypto.randomUUID();
-    const savePath = `${uploadDir}/${workId}-${basename(absPath)}`;
-    // Copy file to data dir
-    const buf = readFileSync(absPath);
-    writeFileSync(savePath, buf);
-    return { input: { workId, pdfPath: savePath, sourceMode: "local" as const } };
+    await daemonSSE(
+      "/api/zotero",
+      { action: "import", collectionKey: opts.collection, libraryId },
+      {
+        status: () => {},
+        progress: () => {},
+        zotero_result: (data) => {
+          const d = data as { imported: number; skipped: number; failed: number; total: number };
+          const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+          out(`\n  ${B}Import Complete${X} (${elapsed}s)`);
+          out(
+            `  Imported: ${G}${d.imported}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}  Total: ${d.total}`,
+          );
+        },
+        done: () => {},
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
+      },
+      globalAbort.signal,
+    );
+    out("");
   });
 
-  log.info({ module: "CLI" }, `Ingesting ${items.length} PDF(s) into ${libraryId}...`);
-  const t0 = Date.now();
-  const results = await runIngestionPipeline(items, { libraryId });
-  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+zotero
+  .command("sync")
+  .option("--collection <key>", "Collection key")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { collection?: string; library?: string }) => {
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
 
-  const ingested = results.filter((r) => r.status === "ingested").length;
-  const dup = results.filter((r) => r.status === "duplicate").length;
-  const failed = results.filter((r) => r.status === "failed").length;
-
-  out(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
-  out(`  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`);
-
-  for (const r of results) {
-    if (r.status === "failed") {
-      out(`  ${R}✗${X} ${r.error ?? "unknown error"}`);
-    }
-  }
-  out("");
-}
-
-function cmdPapersRemove(): void {
-  const f = flags(4);
-  const paperId = positionals(4)[0];
-  if (paperId == null) die("Usage: cli papers remove <paperId> [--library <id>]");
-
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-
-  const paper = getPaperMetadata(paperId, libraryId);
-  if (paper == null) die(`Paper not found: ${paperId} (library: ${libraryId})`);
-
-  removePaperFromLibrary(paperId, libraryId);
-  out(`${G}Removed:${X} ${paper.title ?? paperId}`);
-}
-
-function cmdPapersStats(): void {
-  const f = flags(4);
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-  cmdLibraryStats(libraryId);
-
-  // Show source mode breakdown
-  const sources = db
-    .select({ mode: works.sourceMode, n: count() })
-    .from(works)
-    .where(eq(works.libraryId, libraryId))
-    .groupBy(works.sourceMode)
-    .all();
-
-  if (sources.length > 0) {
-    out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.n})`).join(", ")}`);
-    out("");
-  }
-}
-
-// ─── search (quick search) ───
-
-async function cmdSearch(): Promise<void> {
-  const f = flags(3);
-  const pos = positionals(3);
-  const question = pos[0];
-  if (question == null) die("Usage: cli search <question> [--mode local|online|hybrid] [--library <id>] [--list]");
-
-  const libraryId = resolveLibrary(f);
-  const modeRaw = f.get("mode") ?? "hybrid";
-  if (!["local", "online", "hybrid"].includes(modeRaw)) {
-    die(`Invalid mode: "${modeRaw}". Must be: local, online, or hybrid`);
-  }
-  const mode = modeRaw as "local" | "online" | "hybrid";
-  const listOnly = f.has("list");
-  const queryId = `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-  log.info({ module: "CLI" }, `Quick Search (${mode}${listOnly ? ", list-only" : ""})`);
-  log.info({ module: "CLI" }, `Library: ${libraryId} | Query: ${queryId}`);
-  out(`${C}Q:${X} ${question}\n`);
-
-  // Insert query row
-  db.insert(queries).values({ id: queryId, question, searchMode: mode, libraryId, status: "queued" }).run();
-
-  const t0 = Date.now();
-  let answer = "";
-  let evidenceCount = 0;
-
-  const write: SseWriter = (event, data) => {
-    switch (event) {
-      case "status": {
-        const d = data as { step: string; detail: unknown; elapsedMs?: number };
-        const ts = d.elapsedMs != null ? `[${(d.elapsedMs / 1000).toFixed(1)}s]` : "";
-        const detail = typeof d.detail === "object" ? JSON.stringify(d.detail) : String(d.detail);
-        log.info({ module: "Search" }, `${ts} ${d.step}: ${detail}`);
-        break;
-      }
-      case "evidence": {
-        evidenceCount++;
-        const d = data as {
-          contextId?: string;
-          docTitle?: string;
-          docYear?: number;
-          docJournal?: string;
-          sourceQuality?: number;
-          citationCount?: number;
-          score?: number;
-          rrfScore?: number;
-          rerankScore?: number | null;
-          strategy?: string;
-          fullTextAvailable?: boolean;
-          summary?: string;
-        };
-        const ft = d.fullTextAvailable ? `${G}FT${X}` : `${D}AB${X}`;
-        const rerank = d.rerankScore != null ? d.rerankScore.toFixed(3) : "-";
-        const rrf = d.rrfScore != null ? d.rrfScore.toFixed(4) : "-";
-        const strat = d.strategy ?? "-";
-        const cid = d.contextId ? `${D}[${d.contextId}]${X}` : "";
-        const year = d.docYear ? `(${d.docYear})` : "";
-        const journal = d.docJournal ? ` ${D}${d.docJournal}${X}` : "";
-        const qualityTier = d.sourceQuality != null ? ` Q${d.sourceQuality}` : "";
-        const cites = d.citationCount != null ? ` ${D}cited:${d.citationCount}${X}` : "";
-        out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${journal}${qualityTier}${cites} ${cid}`);
-        out(`    ${D}rerank=${rerank} rrf=${rrf} strategy=${strat}${X}`);
-        // Show full evidence content (strip contextual prefix "Title > Heading: ")
-        if (d.summary) {
-          const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
-          out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
-        }
-        break;
-      }
-      case "answer_delta": {
-        const d = data as { text: string };
-        process.stdout.write(d.text);
-        answer += d.text;
-        break;
-      }
-      case "answer": {
-        process.stdout.write("\n");
-        break;
-      }
-      case "error": {
-        const d = data as { message?: string };
-        log.error({ module: "Search" }, `Error: ${d.message ?? JSON.stringify(d)}`);
-        break;
-      }
-      default:
-        break;
-    }
-  };
-
-  try {
-    await runWithLogContext({ queryId, libraryId }, () =>
-      executeQuery(queryId, question, mode, undefined, undefined, write, libraryId, globalAbort.signal, listOnly),
-    );
-  } catch (err) {
-    log.error({ module: "CLI" }, `Search failed: ${(err as Error).message}`);
-  }
-
-  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-  out(`\n${D}── ${evidenceCount} evidence | ${answer.length} chars | ${elapsed}s ──${X}\n`);
-}
-
-// ─── dr (deep research) ───
-
-async function cmdDr(): Promise<void> {
-  const f = flags(3);
-  const pos = positionals(3);
-  const question = pos[0];
-  if (question == null) die("Usage: cli dr <question> [--library <id>]");
-
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-  const queryId = `dr-cli-${Date.now()}`;
-
-  log.info({ module: "CLI" }, "Deep Research");
-  log.info({ module: "CLI" }, `Library: ${libraryId} | Query: ${queryId}`);
-  out(`${C}Q:${X} ${question}\n`);
-
-  db.insert(queries).values({ id: queryId, question, searchMode: "deep_research", libraryId, status: "queued" }).run();
-
-  const t0 = Date.now();
-  const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
-
-  // Interactive readline for ask_user
-  const isInteractive = process.stdin.isTTY === true;
-  const rl = isInteractive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-
-  function promptUser(interactionId: string, options: string[]): void {
-    const submit = (response: { selectedOptions: string[]; freeText: string }) => {
-      const registry = getUserInteraction(queryId);
-      if (registry != null) {
-        registry.submitResponse(interactionId, response);
-        out(`${G}Response submitted${X}`);
-      }
-    };
-
-    if (rl == null) {
-      setTimeout(() => {
-        log.info({ module: "CLI" }, "(Non-interactive: auto-proceeding)");
-        submit({ selectedOptions: options.length > 0 ? [options[0]!] : [], freeText: "" });
-      }, 1000);
-      return;
-    }
-
-    const timeout = setTimeout(() => {
-      log.info({ module: "CLI" }, "(Auto-proceeding)");
-      submit({ selectedOptions: options.length > 0 ? [options[0]!] : [], freeText: "" });
-    }, 60_000);
-
-    rl.question(`${C}> ${X}`, (answer) => {
-      clearTimeout(timeout);
-      const idx = parseInt(answer.trim(), 10);
-      if (!isNaN(idx) && idx >= 1 && idx <= options.length) {
-        submit({ selectedOptions: [options[idx - 1]!], freeText: "" });
-      } else {
-        submit({ selectedOptions: [], freeText: answer.trim() });
-      }
-    });
-  }
-
-  let answerLength = 0;
-  // Buffer thinking/reasoning chunks — flush on newlines for readable output
-  const thinkingBuffers = new Map<string, string>();
-
-  const write: SseWriter = (event, data) => {
-    const t = elapsed();
-
-    switch (event) {
-      case "dr_library_created": {
-        const d = data as { libraryId: string };
-        log.info({ module: "DR" }, `[${t}] Library: ${d.libraryId}`);
-        break;
-      }
-      case "dr_decomposed": {
-        const d = data as { subQuestions: string[] };
-        out(`${D}[${t}]${X} ${B}Decomposed (${d.subQuestions.length}):${X}`);
-        for (const sq of d.subQuestions) {
-          const text = typeof sq === "string" ? sq : (sq as { subQuestion: string }).subQuestion;
-          out(`  ${C}→${X} ${text}`);
-        }
-        break;
-      }
-      case "dr_agent_start": {
-        const d = data as { agentId: string; role?: string };
-        const role = d.role != null ? ` (${d.role})` : "";
-        log.info({ module: "DR" }, `[${t}] ${d.agentId} started${role}`);
-        break;
-      }
-      case "dr_agent_tool": {
-        const d = data as { agentId: string; tool: string; summary?: string; detail?: string };
-        const info = d.summary ?? d.detail ?? "";
-        const suffix = info.length > 0 ? `: ${info}` : "";
-        log.info({ module: "DR" }, `[${t}] ${d.agentId} ${d.tool}${suffix}`);
-        break;
-      }
-      case "dr_agent_thinking": {
-        const d = data as { agentId: string; text: string };
-        const buf = (thinkingBuffers.get(d.agentId) ?? "") + d.text;
-        const lines = buf.split("\n");
-        thinkingBuffers.set(d.agentId, lines.pop() ?? "");
-        for (const line of lines) {
-          if (line.trim().length > 0) {
-            log.debug({ module: "DR" }, `[${t}] ${d.agentId} thinking: ${line}`);
-          }
-        }
-        break;
-      }
-      case "dr_agent_reasoning": {
-        const d = data as { agentId: string; text: string };
-        const key = `r-${d.agentId}`;
-        const buf = (thinkingBuffers.get(key) ?? "") + d.text;
-        const lines = buf.split("\n");
-        thinkingBuffers.set(key, lines.pop() ?? "");
-        for (const line of lines) {
-          if (line.trim().length > 0) {
-            log.debug({ module: "DR" }, `[${t}] ${d.agentId} reasoning: ${line}`);
-          }
-        }
-        break;
-      }
-      case "dr_agent_done": {
-        const d = data as { agentId: string; stats?: Record<string, unknown> };
-        const s = d.stats;
-        if (s != null) {
-          const steps = s.steps ?? "?";
-          const tools = s.toolCalls ?? "?";
-          const inTok = typeof s.totalInputTokens === "number" ? `${(s.totalInputTokens / 1000).toFixed(1)}K` : "?";
-          const outTok = typeof s.totalOutputTokens === "number" ? `${(s.totalOutputTokens / 1000).toFixed(1)}K` : "?";
-          const dur = typeof s.totalDurationMs === "number" ? `${(s.totalDurationMs / 1000).toFixed(1)}s` : "?";
-          const cached =
-            typeof s.cachedInputTokens === "number" && s.cachedInputTokens > 0
-              ? ` cache=${((s.cachedInputTokens / (s.totalInputTokens as number)) * 100).toFixed(0)}%`
-              : "";
-          const cost = typeof s.estimatedCost === "number" ? ` ~$${(s.estimatedCost as number).toFixed(4)}` : "";
-          log.info(
-            { module: "DR" },
-            `[${t}] ${d.agentId} done ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${cached}${cost}`,
+    await daemonSSE(
+      "/api/zotero",
+      { action: "sync", collectionKey: opts.collection, libraryId },
+      {
+        status: () => {},
+        progress: () => {},
+        zotero_result: (data) => {
+          const d = data as { imported: number; updated: number; skipped: number; failed: number };
+          out(`\n  ${B}Sync Complete${X}`);
+          out(
+            `  Imported: ${G}${d.imported}${X}  Updated: ${C}${d.updated}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}`,
           );
-        } else {
-          log.info({ module: "DR" }, `[${t}] ${d.agentId} done`);
-        }
-        break;
-      }
-      case "dr_evaluation": {
-        const d = data as { sufficient?: boolean; gaps?: unknown[] };
-        const status = d.sufficient ? "sufficient" : "insufficient";
-        const gaps = d.gaps != null ? ` (${d.gaps.length} gaps)` : "";
-        log.info({ module: "DR" }, `[${t}] Evaluation: ${status}${gaps}`);
-        break;
-      }
-      case "dr_ask_user": {
-        const d = data as {
-          interactionId: string;
-          header?: string;
-          question: string;
-          options?: string[];
-        };
-        out(`\n${B}${Y}══ ${d.header ?? "Question"} ══${X}`);
-        out(`${Y}  ${d.question}${X}`);
-        if (d.options != null) {
-          for (let i = 0; i < d.options.length; i++) {
-            out(`  ${B}[${i + 1}]${X} ${d.options[i]}`);
-          }
-        }
-        out(`${D}  (Type a number or free text. Auto-proceed in 60s)${X}\n`);
-        promptUser(d.interactionId, d.options ?? []);
-        break;
-      }
-      case "dr_role_handoff": {
-        const d = data as { from: string; to: string; round?: number };
-        const round = d.round != null ? ` (round ${d.round})` : "";
-        log.info({ module: "DR" }, `[${t}] ${d.from} → ${d.to}${round}`);
-        break;
-      }
-      case "dr_writing_outline": {
-        const d = data as { sections: Array<{ title: string }> };
-        out(`${D}[${t}]${X} ${G}Outline: ${d.sections.length} sections${X}`);
-        for (const s of d.sections) out(`  ${C}→${X} ${s.title}`);
-        break;
-      }
-      case "dr_writing_facts": {
-        const d = data as { sections: Array<{ sectionId: string; factCount: number; deduplicatedFrom: number }> };
-        const total = d.sections.reduce((a, s) => a + s.factCount, 0);
-        const from = d.sections.reduce((a, s) => a + s.deduplicatedFrom, 0);
-        log.info({ module: "DR" }, `[${t}] Facts: ${total} extracted (from ${from} evidence chunks)`);
-        break;
-      }
-      case "dr_writing_section": {
-        const d = data as { title: string };
-        log.info({ module: "DR" }, `[${t}] Writing: ${d.title}`);
-        break;
-      }
-      case "dr_evidence_audit": {
-        const d = data as {
-          coverageRatio: number;
-          citedPapers: number;
-          totalPapers: number;
-          citedEvidence: number;
-          totalEvidence: number;
-        };
-        const pct = (d.coverageRatio * 100).toFixed(0);
-        log.info(
-          { module: "DR" },
-          `[${t}] Audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.citedEvidence}/${d.totalEvidence} chunks (${pct}%)`,
-        );
-        break;
-      }
-      case "dr_todo_update": {
-        const d = data as { agentId: string; action: string; itemId?: string };
-        const icon = d.action === "plan" ? "plan" : d.action === "check" ? "done" : "skip";
-        log.debug({ module: "DR" }, `[${t}] ${d.agentId} todo:${icon}${d.itemId ? " " + d.itemId : ""}`);
-        break;
-      }
-      case "dr_progress": {
-        const d = data as Record<string, unknown>;
-        const phase = String(d.phase ?? "");
-        const round = d.round != null ? ` round=${d.round}` : "";
-        const agents = d.agents != null ? ` agents=${d.agents}` : "";
-        log.info({ module: "DR" }, `[${t}] ${phase}${round}${agents}`);
-        break;
-      }
-      case "answer_delta": {
-        const d = data as { text: string };
-        process.stdout.write(d.text);
-        answerLength += d.text.length;
-        break;
-      }
-      case "answer": {
-        process.stdout.write("\n");
-        break;
-      }
-      case "error": {
-        const d = data as { message?: string };
-        log.error({ module: "DR" }, `[${t}] Error: ${d.message ?? JSON.stringify(d)}`);
-        break;
-      }
-      case "progress": {
-        const d = data as { level: string; message: string };
-        if (d.level === "stage") {
-          log.info({ module: "DR" }, `[${t}] [${d.level}] ${d.message}`);
-        } else if (d.level === "request") {
-          log.debug({ module: "DR" }, `[${t}] [${d.level}] ${d.message}`);
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  };
-
-  try {
-    await runWithLogContext({ queryId }, () =>
-      deepResearchExecute(queryId, question, undefined, write, globalAbort.signal),
+        },
+        done: () => {},
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
+      },
+      globalAbort.signal,
     );
-  } catch (err) {
-    log.error({ module: "CLI" }, `DR failed: ${(err as Error).message}`);
-  }
-
-  rl?.close();
-
-  // Flush remaining thinking buffers
-  for (const [key, buf] of thinkingBuffers) {
-    if (buf.trim().length > 0) {
-      const id = key.startsWith("r-") ? key.slice(2) : key;
-      const label = key.startsWith("r-") ? "reasoning" : "thinking";
-      log.debug({ module: "DR" }, `${id} ${label}: ${buf}`);
-    }
-  }
-
-  // Summary
-  const drLibId = `dr-${queryId}`;
-  const paperCount = db.select({ n: count() }).from(works).where(eq(works.libraryId, drLibId)).get()?.n ?? 0;
-
-  out(`\n${B}══════════════════════════════════════════════════════${X}`);
-  out(`  ${B}Deep Research Complete — ${elapsed()}${X}`);
-  out(`  Papers: ${paperCount} | Answer: ${answerLength} chars`);
-  out(`${B}══════════════════════════════════════════════════════${X}\n`);
-
-  // Save report
-  const row = sqlite.prepare("SELECT answer FROM queries WHERE id = ?").get(queryId) as
-    | { answer: string | null }
-    | undefined;
-  if (row?.answer != null) {
-    const reportPath = `data/dr-cli-report-${Date.now()}.md`;
-    writeFileSync(reportPath, row.answer);
-    out(`  Report saved: ${reportPath}\n`);
-  }
-}
-
-// ─── query ───
-
-function cmdQueryList(): void {
-  const f = flags(4);
-  const libraryId = f.get("library") ? resolveLibrary(f) : getCurrentLibraryId();
-  const list = listQueries(libraryId);
-
-  out(`\n  ${B}Queries in ${libraryId}${X} (${list.length})\n`);
-
-  if (list.length === 0) {
-    out("  (none)\n");
-    return;
-  }
-
-  for (const q of list) {
-    const mode = q.searchMode.padEnd(14);
-    const status =
-      q.status === "completed"
-        ? `${G}${q.status}${X}`
-        : q.status === "error"
-          ? `${R}${q.status}${X}`
-          : `${Y}${q.status}${X}`;
-    const dur = q.duration != null ? `${(q.duration / 1000).toFixed(1)}s` : "—";
-    const date = q.createdAt != null ? q.createdAt.slice(0, 16) : "";
-    out(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
-    out(`    ${D}${q.id}${X}`);
-  }
-  out("");
-}
-
-function cmdQueryShow(): void {
-  const queryId = arg(4);
-  if (queryId == null) die("Usage: cli query show <queryId>");
-
-  const libraryId = getCurrentLibraryId();
-  // Try all libraries since we don't know which one the query belongs to
-  let result = getQueryWithContexts(queryId, libraryId);
-  if (result == null) {
-    const libs = listLibraries();
-    for (const lib of libs) {
-      result = getQueryWithContexts(queryId, lib.id);
-      if (result != null) break;
-    }
-  }
-
-  if (result == null) die(`Query not found: ${queryId}`);
-
-  out(`\n  ${B}Query: ${result.question}${X}`);
-  out(`  Mode: ${result.searchMode} | Status: ${result.status}`);
-  if (result.timings != null) {
-    out(
-      `  Timings: ${Object.entries(result.timings)
-        .map(([k, v]) => `${k}=${typeof v === "number" ? (v / 1000).toFixed(1) + "s" : v}`)
-        .join(", ")}`,
-    );
-  }
-
-  if (result.contexts.length > 0) {
-    out(`\n  ${B}Evidence (${result.contexts.length}):${X}`);
-    for (const ctx of result.contexts) {
-      const authors =
-        ctx.docAuthors != null && ctx.docAuthors.length > 0
-          ? `${ctx.docAuthors[0]}${ctx.docAuthors.length > 1 ? " et al." : ""}`
-          : "";
-      const year = ctx.docYear != null ? `(${ctx.docYear})` : "";
-      const journal = ctx.docJournal != null ? `, ${ctx.docJournal}` : "";
-      const doi = ctx.docDoi != null ? ` ${D}doi:${ctx.docDoi}${X}` : "";
-      const page = ctx.pageNum != null ? ` ${D}p.${ctx.pageNum}${X}` : "";
-      const objType = ctx.objectType != null ? `[${ctx.objectType}]` : "";
-
-      out(`    ${C}[${ctx.rank}]${X} ${ctx.id} ${objType} score=${ctx.score}`);
-      out(`      ${authors} ${year}. ${ctx.docTitle ?? "Untitled"}${journal}${doi}${page}`);
-      if (ctx.sourceText != null) {
-        out(`      ${D}─── Evidence Text ───${X}`);
-        out(`      ${ctx.sourceText}`);
-      }
-      out("");
-    }
-  }
-
-  if (result.answer != null) {
-    out(`\n  ${B}Answer:${X}\n`);
-    out(result.answer);
-  }
-  out("");
-}
-
-function cmdQueryEvents(): void {
-  const queryId = arg(4);
-  if (queryId == null) die("Usage: cli query events <queryId> [--after <seq>]");
-
-  const f = flags(4);
-  const afterRaw = f.get("after");
-  const afterSeq = afterRaw != null ? parseInt(afterRaw, 10) : undefined;
-  if (afterSeq != null && isNaN(afterSeq)) die("--after must be a number (event sequence number)");
-
-  const events = getDrEvents(queryId, afterSeq);
-  if (events.length === 0) {
-    out(`No DR events found for query: ${queryId}`);
-    return;
-  }
-
-  out(`\n  ${B}DR Events for ${queryId}${X} (${events.length})\n`);
-
-  for (const ev of events) {
-    const ts = ev.createdAt != null ? ev.createdAt.slice(11, 19) : "??:??:??";
-    let summary = "";
-    try {
-      const d = JSON.parse(ev.data);
-      // Extract useful summary from event data based on event type
-      if (ev.eventType === "dr_agent_tool") {
-        summary = `${d.tool ?? ""}${d.summary ? ": " + d.summary : ""}`;
-      } else if (ev.eventType === "dr_agent_start") {
-        summary = `${d.agentId ?? ""} (${d.role ?? ""})`;
-      } else if (ev.eventType === "dr_agent_done") {
-        const s = d.stats;
-        summary = s ? `${s.steps ?? "?"} steps, ${s.toolCalls ?? "?"} tools` : "";
-      } else if (ev.eventType === "dr_evaluation") {
-        summary = d.sufficient ? "sufficient" : `insufficient (${d.gaps?.length ?? 0} gaps)`;
-      } else if (ev.eventType === "dr_decomposed") {
-        summary = `${d.subQuestions?.length ?? 0} sub-questions`;
-      } else if (ev.eventType === "dr_role_handoff") {
-        summary = `${d.from} → ${d.to}`;
-      } else if (ev.eventType === "dr_writing_section") {
-        summary = d.title ?? "";
-      } else if (ev.eventType === "dr_evidence_audit") {
-        summary = `${d.citedPapers}/${d.totalPapers} papers, ${(d.coverageRatio * 100).toFixed(0)}%`;
-      } else {
-        // Generic: full data in verbose, preview otherwise
-        const str = JSON.stringify(d);
-        summary = verbose ? str : str.length > 300 ? str.slice(0, 300) + "…" : str;
-      }
-    } catch {
-      summary = verbose ? ev.data : ev.data.length > 300 ? ev.data.slice(0, 300) + "…" : ev.data;
-    }
-
-    const typeColor = ev.eventType.includes("error")
-      ? R
-      : ev.eventType.includes("done")
-        ? G
-        : ev.eventType.includes("tool")
-          ? Y
-          : C;
-    out(`  ${D}[${ev.seq}] ${ts}${X}  ${typeColor}${ev.eventType}${X}  ${summary}`);
-  }
-  out("");
-}
+    out("");
+  });
 
 // ─── settings ───
 
-function cmdSettingsShow(): void {
-  const s = getSettings();
-  out(`\n${B}═══ Settings ═══${X}\n`);
+const settings = program.command("settings").description("Settings management");
 
-  out(`${B}LLM:${X}`);
-  for (const [role, cfg] of Object.entries(s.llm) as [
-    string,
-    { model: string; provider: string; temperature: number; maxTokens: number },
-  ][]) {
-    out(`  ${role}: ${cfg.model} (${cfg.provider}, t=${cfg.temperature}, max=${cfg.maxTokens})`);
-  }
-
-  out(`\n${B}Embedding:${X} ${s.embedding.model} @ ${s.embedding.baseUrl}`);
-  out(`  dims=${s.embedding.dimensions}, maxChars=${s.embedding.maxInputChars}`);
-
-  out(`\n${B}Reranker:${X} ${s.reranker.model} @ ${s.reranker.baseUrl}`);
-  out(`  topN=${s.reranker.topN}, maxChars=${s.reranker.maxInputChars}`);
-
-  out(`\n${B}OCR:${X} mode=${s.ocr.ocrMode}`);
-  for (const p of s.ocr.providers) {
-    switch (p.provider) {
-      case "mineru":
-        out(`  mineru: ${p.modelVersion} @ ${p.apiUrl}`);
-        break;
-      case "paddleocr":
-        out(`  paddleocr: ${p.serviceUrl}`);
-        break;
-      case "glm_ocr":
-        out(`  glm_ocr: enabled=${p.enabled}`);
-        break;
-      case "local_docling":
-        out(`  local_docling: enabled=${p.enabled}, table=${p.tableRecognizer}`);
-        break;
-      default:
-        out(`  ${(p as { provider: string }).provider}: (unknown type)`);
-    }
-  }
-
-  out(`\n${B}Retrieval:${X} fts=${s.retrieval.ftsWeight} ann=${s.retrieval.annWeight} rrfK=${s.retrieval.rrfK}`);
-
-  out(`\n${B}Online Search:${X}`);
-  out(`  maxResults=${s.onlineSearch.maxResults}, target=${s.onlineSearch.targetIngested}`);
-  out(`  Search: ${s.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
-  out(`  PDF: ${s.onlineSearch.pdfSourceProviders.map((p) => p.provider).join(" → ")}`);
-  out(`  Download: ${s.onlineSearch.downloadProviders.map((p) => `${p.provider}(${p.timeoutMs}ms)`).join(" → ")}`);
-  out("");
-}
-
-/** Writable section names for set commands. */
 const WRITABLE_SECTIONS = ["providers", "embedding", "reranker", "search", "retrieval", "ocr"] as const;
-/** All section names for get commands (writable + read-only derived). */
 const SETTINGS_SECTIONS = [...WRITABLE_SECTIONS, "llm", "onlineSearch"] as const;
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
-function getSettingsSection(s: ReturnType<typeof getSettings>, section: SettingsSection): unknown {
+function getSettingsSection(s: Record<string, unknown>, section: SettingsSection): unknown {
   switch (section) {
     case "providers":
       return s.llmProviders;
@@ -1070,11 +1006,11 @@ function getSettingsSection(s: ReturnType<typeof getSettings>, section: Settings
       return s.reranker;
     case "search":
       return {
-        searchProviders: s.onlineSearch.searchProviders,
-        pdfSourceProviders: s.onlineSearch.pdfSourceProviders,
-        downloadProviders: s.onlineSearch.downloadProviders,
-        fullTextProviders: s.onlineSearch.fullTextProviders,
-        fullText: s.onlineSearch.fullText,
+        searchProviders: (s.onlineSearch as Record<string, unknown>)?.searchProviders,
+        pdfSourceProviders: (s.onlineSearch as Record<string, unknown>)?.pdfSourceProviders,
+        downloadProviders: (s.onlineSearch as Record<string, unknown>)?.downloadProviders,
+        fullTextProviders: (s.onlineSearch as Record<string, unknown>)?.fullTextProviders,
+        fullText: (s.onlineSearch as Record<string, unknown>)?.fullText,
       };
     case "retrieval":
       return { retrieval: s.retrieval, journalQuality: s.journalQuality };
@@ -1089,528 +1025,324 @@ function getSettingsSection(s: ReturnType<typeof getSettings>, section: Settings
   }
 }
 
-function cmdSettingsGet(): void {
-  const section = arg(4) as SettingsSection | undefined;
-  if (section == null || !SETTINGS_SECTIONS.includes(section)) {
-    die(`Usage: cli settings get <section>\nSections: ${SETTINGS_SECTIONS.join(", ")}`);
-  }
-  const s = getSettings();
-  const data = getSettingsSection(s, section);
-  out(JSON.stringify(data, null, 2));
-}
+settings
+  .command("show")
+  .option("--json", "Output raw JSON instead of formatted view")
+  .action(async (opts: { json?: boolean }) => {
+    await ensureDaemon();
+    const s = await daemonFetch<Record<string, unknown>>("/api/settings");
 
-/** Parse a string value into the appropriate JS type. */
-function parseValue(v: string): unknown {
-  if (v === "true") return true;
-  if (v === "false") return false;
-  if (v === "null") return null;
-  const n = Number(v);
-  if (!isNaN(n) && v.trim().length > 0) return n;
-  return v;
-}
+    if (opts.json === true) {
+      out(JSON.stringify(s, null, 2));
+      return;
+    }
 
-/** Deep-set a dot-path key on an object: "a.b.c" → obj.a.b.c = value */
-function deepSet(obj: Record<string, unknown>, path: string, value: unknown): void {
-  const keys = path.split(".");
-  let cur: Record<string, unknown> = obj;
-  for (let i = 0; i < keys.length - 1; i++) {
-    const k = keys[i]!;
-    if (cur[k] == null || typeof cur[k] !== "object") cur[k] = {};
-    cur = cur[k] as Record<string, unknown>;
-  }
-  cur[keys[keys.length - 1]!] = value;
-}
+    const mask = (key?: string) =>
+      key != null && key.length > 0 ? `${key.slice(0, 6)}...${key.slice(-4)}` : `${R}not set${X}`;
+    const icon = (ok: boolean) => (ok ? `${G}✓${X}` : `${R}✗${X}`);
+    const providers = s.llmProviders as Array<Record<string, unknown>>;
+    const emb = s.embedding as Record<string, unknown>;
+    const rr = s.reranker as Record<string, unknown>;
+    const ocr = s.ocr as Record<string, unknown>;
+    const ret = s.retrieval as Record<string, unknown>;
+    const os = s.onlineSearch as Record<string, unknown>;
+    const jq = s.journalQuality as Record<string, unknown>;
+    const llm = s.llm as Record<string, Record<string, unknown>>;
+    const dr = (llm.deepResearch ?? {}) as Record<string, Record<string, unknown>>;
 
-function cmdSettingsSet(): void {
-  const section = arg(4) as SettingsSection | undefined;
-  if (section == null || !(WRITABLE_SECTIONS as readonly string[]).includes(section)) {
-    const readOnly = section === "llm" || section === "onlineSearch";
-    const hint = readOnly ? `\nSection "${section}" is read-only (derived from other settings).` : "";
-    die(
-      `Usage: cli settings set <section> <key> <value>  (leaf value)\n       cli settings set <section> --file <path>    (full JSON)\nWritable sections: ${WRITABLE_SECTIONS.join(", ")}${hint}`,
+    out(`\n${B}═══ Configuration ═══${X}\n`);
+
+    // Contact email
+    out(
+      `${B}Contact Email:${X} ${(s.contactEmail as string) || `${R}(not set — CrossRef/OpenAlex use default rate limits)${X}`}\n`,
     );
-  }
 
-  const f = flags(4);
-  const filePath = f.get("file");
-  const s = getSettings();
-
-  let newData: unknown;
-
-  if (filePath != null) {
-    // Full object replacement from JSON file
-    if (!existsSync(filePath)) die(`File not found: ${filePath}`);
-    newData = JSON.parse(readFileSync(filePath, "utf-8"));
-  } else {
-    // Key-value pairs: settings set <section> <key> <value>
-    const key = arg(5);
-    const val = arg(6);
-    if (key == null || val == null) {
-      die(
-        `Usage: cli settings set <section> <key> <value>\nExample: cli settings set embedding baseUrl http://localhost:8080`,
-      );
+    // LLM Providers
+    out(`${B}LLM Providers:${X}`);
+    for (const p of providers) {
+      const hasKey = (p.apiKey as string)?.length > 0;
+      const enabled = p.enabled !== false;
+      const status = enabled && hasKey ? `${G}✓${X}` : !hasKey ? `${R}✗${X}` : `${Y}○${X}`;
+      const reason = !hasKey
+        ? `${R}[no apiKey]${X}`
+        : !enabled
+          ? `${Y}[disabled]${X}`
+          : `[key: ${mask(p.apiKey as string)}]`;
+      out(`  ${status} ${(p.name as string).padEnd(20)} ${D}${p.apiHost}${X}  ${reason}`);
+      const models = p.models as Array<Record<string, unknown>>;
+      for (const m of models) {
+        out(`    ${D}${m.model}  maxTokens=${m.maxTokens}  temp=${m.temperature}${X}`);
+      }
     }
-    // Get current section data, merge the key
-    const current = getSettingsSection(s, section) as Record<string, unknown>;
-    const merged = JSON.parse(JSON.stringify(current)); // deep clone
-    deepSet(merged, key, parseValue(val));
-    newData = merged;
-  }
 
-  // Save to the appropriate backend function (Zod validates inside save*)
-  try {
-    switch (section) {
-      case "providers":
-        saveLlmProviders(newData as Parameters<typeof saveLlmProviders>[0]);
-        break;
-      case "embedding":
-        saveEmbedding(newData as Parameters<typeof saveEmbedding>[0]);
-        break;
-      case "reranker":
-        saveReranker(newData as Parameters<typeof saveReranker>[0]);
-        break;
-      case "search":
-        saveSearch(newData as Parameters<typeof saveSearch>[0]);
-        break;
-      case "retrieval":
-        saveRetrieval(newData as Parameters<typeof saveRetrieval>[0]);
-        break;
-      case "ocr":
-        saveOcr(newData as Parameters<typeof saveOcr>[0]);
-        break;
-      default:
-        die(`Unknown section: ${section}`);
+    // LLM Role assignments
+    out(`\n${B}LLM Role Assignments:${X}`);
+    const roles = [
+      ["planner", llm.planner],
+      ["answer", llm.answer],
+      ["summarizer", llm.summarizer],
+      ["dr:coordinator", dr.coordinator],
+      ["dr:researcher", dr.researcher],
+      ["dr:evaluator", dr.evaluator],
+      ["dr:writer", dr.writer],
+    ] as Array<[string, Record<string, unknown> | undefined]>;
+    for (const [role, cfg] of roles) {
+      if (cfg) out(`  ${role.padEnd(18)} → ${cfg.model}  ${D}@ ${cfg.baseUrl}${X}`);
     }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    die(`Failed to save ${section}: ${msg}`);
-  }
 
-  out(`${G}Updated:${X} ${section}`);
-  // Show the new value
-  const updated = getSettings();
-  out(JSON.stringify(getSettingsSection(updated, section), null, 2));
-}
+    // Embedding
+    out(`\n${B}Embedding:${X}`);
+    out(
+      `  ${icon((emb.apiKey as string)?.length > 0)} ${emb.model}  dims=${emb.dimensions}  maxChars=${emb.maxInputChars}  timeout=${emb.timeoutMs}ms`,
+    );
+    out(
+      `    ${D}${emb.baseUrl}  [key: ${mask(emb.apiKey as string)}]  concurrency=${emb.concurrency ?? "default"}${X}`,
+    );
 
-function cmdSettingsPreset(): void {
-  const action = arg(4);
-  if (action == null) {
-    die("Usage: cli settings preset <list|apply|get|save|delete> [name]");
-  }
+    // Reranker
+    out(`\n${B}Reranker:${X}`);
+    out(
+      `  ${icon((rr.apiKey as string)?.length > 0)} ${rr.model}  topN=${rr.topN}  maxChars=${rr.maxInputChars}  timeout=${rr.timeoutMs}ms`,
+    );
+    out(`    ${D}${rr.baseUrl}  [key: ${mask(rr.apiKey as string)}]${X}`);
 
-  switch (action) {
-    case "list": {
-      const names = listPresets();
-      out(`\n  ${B}Presets${X} (${names.length})\n`);
-      for (const n of names) out(`  - ${n}`);
-      out("");
-      break;
+    // Retrieval
+    out(`\n${B}Retrieval:${X}`);
+    out(
+      `  ftsWeight=${ret.ftsWeight}  annWeight=${ret.annWeight}  rrfK=${ret.rrfK}  maxCandidates=${ret.maxCandidates}  skipImages=${ret.skipImages}`,
+    );
+
+    // Online Search
+    out(`\n${B}Online Search:${X}`);
+    out(`  maxResults=${os.maxResults}  targetIngested=${os.targetIngested}  topCandidates=${os.topCandidates}`);
+    out(
+      `  concurrency=${os.initialConcurrency}-${os.maxConcurrency}  stallThreshold=${os.stallThresholdMs}ms  overFetch=${os.overFetchMultiplier}x`,
+    );
+
+    // Search providers
+    const searchProviders = os.searchProviders as Array<Record<string, unknown>>;
+    out(`\n  ${B}Search Providers:${X}`);
+    for (const sp of searchProviders) {
+      const on = sp.enabled !== false;
+      const key = sp.apiKey as string | undefined;
+      const keyInfo = key != null ? ` [key: ${mask(key)}]` : "";
+      out(`    ${icon(on)} ${(sp.provider as string).padEnd(25)} timeout=${sp.timeoutMs}ms${keyInfo}`);
     }
-    case "get": {
-      const name = arg(5);
-      if (name == null) die("Usage: cli settings preset get <name>");
-      const preset = getPreset(name);
-      out(JSON.stringify(preset, null, 2));
-      break;
+
+    // PDF sources
+    const pdfSources = os.pdfSourceProviders as Array<Record<string, unknown>>;
+    out(`\n  ${B}PDF Sources:${X}`);
+    for (const ps of pdfSources) {
+      const on = ps.enabled !== false;
+      let detail = `timeout=${ps.timeoutMs}ms`;
+      if (ps.mirror != null) detail += `  mirror=${ps.mirror}`;
+      if (ps.email != null) detail += `  email=${ps.email}`;
+      if (ps.token != null) detail += `  [token: ${mask(ps.token as string)}]`;
+      out(`    ${icon(on)} ${(ps.provider as string).padEnd(15)} ${detail}`);
     }
-    case "apply": {
-      const name = arg(5);
-      if (name == null) die("Usage: cli settings preset apply <name>");
-      const preset = getPreset(name);
-      const after = applyPreset(preset);
-      out(`${G}Applied preset: ${name}${X}`);
-      out(`  LLM answer: ${after.llm.answer.model}`);
-      out(`  Reranker topN: ${after.reranker.topN}`);
-      break;
+
+    // Download providers
+    const dlProviders = os.downloadProviders as Array<Record<string, unknown>>;
+    out(`\n  ${B}Download:${X}`);
+    for (const dp of dlProviders) {
+      out(`    ${icon(dp.enabled !== false)} ${(dp.provider as string).padEnd(15)} timeout=${dp.timeoutMs}ms`);
     }
-    case "save": {
-      const name = arg(5);
-      if (name == null) die("Usage: cli settings preset save <name>");
-      // Save current settings as a preset — extract modelId strings from resolved LlmProvider objects
-      const s = getSettings();
-      savePreset(name, {
-        llm: {
-          planner: s.llm.planner.model,
-          answer: s.llm.answer.model,
-          summarizer: s.llm.summarizer.model,
-          deepResearch: {
-            coordinator: s.llm.deepResearch.coordinator.model,
-            researcher: s.llm.deepResearch.researcher.model,
-            evaluator: s.llm.deepResearch.evaluator.model,
-            writer: s.llm.deepResearch.writer.model,
+
+    // Full-text providers
+    const ftProviders = os.fullTextProviders as Array<Record<string, unknown>>;
+    const ftGlobal = os.fullText as Record<string, unknown>;
+    out(
+      `\n  ${B}Full-text:${X} ${ftGlobal.enabled === true ? "enabled" : `${R}disabled${X}`}  fallbackToPdf=${String(ftGlobal.fallbackToPdf)}`,
+    );
+    for (const ft of ftProviders) {
+      const on = ft.enabled !== false;
+      let detail = `timeout=${ft.timeoutMs}ms`;
+      if (ft.apiKey != null) detail += `  [key: ${mask(ft.apiKey as string)}]`;
+      if (ft.insttoken != null) detail += `  [insttoken: ${mask(ft.insttoken as string)}]`;
+      out(`    ${icon(on)} ${(ft.provider as string).padEnd(15)} ${detail}`);
+    }
+
+    // OCR
+    out(`\n${B}OCR:${X} mode=${ocr.ocrMode}`);
+    const ocrProviders = ocr.providers as Array<Record<string, unknown>>;
+    for (const op of ocrProviders) {
+      const on = op.enabled !== false;
+      let detail = "";
+      if (op.serviceUrl != null) detail += `url=${op.serviceUrl as string}  `;
+      if (op.token != null) detail += `[token: ${mask(op.token as string)}]  `;
+      if (op.apiKey != null) detail += `[key: ${mask(op.apiKey as string)}]  `;
+      if (op.apiUrl != null) detail += `url=${op.apiUrl as string}  `;
+      if (op.modelVersion != null) detail += `version=${op.modelVersion as string}  `;
+      if (op.tableRecognizer != null) detail += `table=${op.tableRecognizer as string}  `;
+      if (op.confidenceThreshold != null) detail += `confidence=${op.confidenceThreshold as number}  `;
+      if (op.timeoutMs != null) detail += `timeout=${op.timeoutMs as number}ms`;
+      out(`  ${icon(on)} ${(op.provider as string).padEnd(15)} ${detail.trim()}`);
+    }
+
+    // Journal Quality
+    out(`\n${B}Journal Quality:${X}`);
+    const es = (jq?.easyScholar ?? {}) as Record<string, unknown>;
+    out(
+      `  easyScholar: ${es.enabled === true ? `${G}enabled${X}` : "disabled"}  [key: ${mask(es.secretKey as string)}]`,
+    );
+    out(
+      `  cacheTtlDays=${jq?.cacheTtlDays}  tiers: T1≥${(jq?.tierThresholds as Record<string, unknown>)?.tier1MinIf} T2≥${(jq?.tierThresholds as Record<string, unknown>)?.tier2MinIf} T3≥${(jq?.tierThresholds as Record<string, unknown>)?.tier3MinIf}`,
+    );
+
+    // Reindex
+    if (s.reindexRequired === true) {
+      out(`\n${Y}⚠ Re-index required — embedding model changed (text cached, no re-OCR needed)${X}`);
+    }
+    out("");
+  });
+
+settings
+  .command("get")
+  .argument("<section>")
+  .action(async (section: string) => {
+    if (!SETTINGS_SECTIONS.includes(section as SettingsSection)) {
+      die(`Unknown section: ${section}\nSections: ${SETTINGS_SECTIONS.join(", ")}`);
+    }
+    await ensureDaemon();
+    const s = await daemonFetch<Record<string, unknown>>("/api/settings");
+    const data = getSettingsSection(s, section as SettingsSection);
+    out(JSON.stringify(data, null, 2));
+  });
+
+settings
+  .command("set")
+  .argument("<section>")
+  .argument("[key]")
+  .argument("[value]")
+  .option("--file <path>", "JSON file for full section replacement")
+  .action(async (section: string, key?: string, value?: string, opts?: { file?: string }) => {
+    if (!(WRITABLE_SECTIONS as readonly string[]).includes(section)) {
+      die(`Section "${section}" is not writable.\nWritable sections: ${WRITABLE_SECTIONS.join(", ")}`);
+    }
+    await ensureDaemon();
+
+    let newData: unknown;
+    if (opts?.file != null) {
+      if (!existsSync(opts.file)) die(`File not found: ${opts.file}`);
+      newData = JSON.parse(readFileSync(opts.file, "utf-8"));
+    } else {
+      if (key == null || value == null) die(`Usage: citemine settings set <section> <key> <value>`);
+      const s = await daemonFetch<Record<string, unknown>>("/api/settings");
+      const current = getSettingsSection(s, section as SettingsSection) as Record<string, unknown>;
+      const merged = JSON.parse(JSON.stringify(current));
+      deepSet(merged, key, parseValue(value));
+      newData = merged;
+    }
+
+    await daemonFetch(`/api/settings/${section}`, { body: newData });
+    out(`${G}Updated:${X} ${section}`);
+    // Show new value
+    const updated = await daemonFetch<Record<string, unknown>>("/api/settings");
+    out(JSON.stringify(getSettingsSection(updated, section as SettingsSection), null, 2));
+  });
+
+const preset = settings.command("preset").description("Preset management");
+
+preset.command("list").action(async () => {
+  await ensureDaemon();
+  const names = await daemonFetch<string[]>("/api/settings/presets", { body: { action: "list" } });
+  out(`\n  ${B}Presets${X} (${names.length})\n`);
+  for (const n of names) out(`  - ${n}`);
+  out("");
+});
+
+preset
+  .command("get")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await ensureDaemon();
+    const data = await daemonFetch("/api/settings/presets", { body: { action: "get", name } });
+    out(JSON.stringify(data, null, 2));
+  });
+
+preset
+  .command("apply")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await ensureDaemon();
+    // Get preset data first, then apply
+    const presetData = await daemonFetch("/api/settings/presets", { body: { action: "get", name } });
+    await daemonFetch("/api/settings/presets", { body: { action: "apply", name, data: presetData } });
+    out(`${G}Applied preset: ${name}${X}`);
+  });
+
+preset
+  .command("save")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await ensureDaemon();
+    // Get current settings and extract preset-relevant fields
+    const s = await daemonFetch<Record<string, unknown>>("/api/settings");
+    const llm = s.llm as Record<string, Record<string, unknown>>;
+    const dr = llm.deepResearch as Record<string, Record<string, unknown>>;
+    const os = s.onlineSearch as Record<string, unknown>;
+
+    await daemonFetch("/api/settings/presets", {
+      body: {
+        action: "save",
+        name,
+        data: {
+          llm: {
+            planner: (llm.planner as Record<string, unknown>).model,
+            answer: (llm.answer as Record<string, unknown>).model,
+            summarizer: (llm.summarizer as Record<string, unknown>).model,
+            deepResearch: {
+              coordinator: dr?.coordinator?.model,
+              researcher: dr?.researcher?.model,
+              evaluator: dr?.evaluator?.model,
+              writer: dr?.writer?.model,
+            },
+          },
+          retrieval: { maxCandidates: (s.retrieval as Record<string, unknown>).maxCandidates },
+          onlineSearch: {
+            maxResults: os.maxResults,
+            overFetchMultiplier: os.overFetchMultiplier,
+            targetIngested: os.targetIngested,
+            initialConcurrency: os.initialConcurrency,
+            maxConcurrency: os.maxConcurrency,
+            stallThresholdMs: os.stallThresholdMs,
+            topCandidates: os.topCandidates,
           },
         },
-        retrieval: { maxCandidates: s.retrieval.maxCandidates },
-        onlineSearch: {
-          maxResults: s.onlineSearch.maxResults,
-          overFetchMultiplier: s.onlineSearch.overFetchMultiplier,
-          targetIngested: s.onlineSearch.targetIngested,
-          initialConcurrency: s.onlineSearch.initialConcurrency,
-          maxConcurrency: s.onlineSearch.maxConcurrency,
-          stallThresholdMs: s.onlineSearch.stallThresholdMs,
-          topCandidates: s.onlineSearch.topCandidates,
-        },
-      });
-      out(`${G}Saved preset: ${name}${X}`);
-      break;
-    }
-    case "delete": {
-      const name = arg(5);
-      if (name == null) die("Usage: cli settings preset delete <name>");
-      deletePreset(name);
-      out(`${G}Deleted preset: ${name}${X}`);
-      break;
-    }
-    default:
-      die(`Unknown preset action: ${action}\nTry: list, apply, get, save, delete`);
-  }
-}
-
-function cmdSettingsEnv(): void {
-  const envKeys = [
-    ["CORE_API_KEY", "CORE search"],
-    ["S2_API_KEY", "Semantic Scholar"],
-    ["UNPAYWALL_EMAIL", "Unpaywall"],
-    ["OCR_TOKEN", "PaddleOCR"],
-    ["MINEU_TOKEN", "MinerU"],
-    ["LLM_API_KEY", "LLM"],
-    ["PORT", "Server port"],
-  ];
-
-  out(`\n${B}═══ Environment Variables ═══${X}\n`);
-  for (const [key, desc] of envKeys) {
-    const val = process.env[key!];
-    const display = val != null && val.length > 0 ? `${G}${val.slice(0, 12)}...${X}` : `${R}NOT SET${X}`;
-    out(`  ${key}: ${display} (${desc})`);
-  }
-  out("");
-}
-
-function cmdSettingsReset(): void {
-  const dbPath = "data/app.db";
-  if (existsSync(dbPath)) {
-    unlinkSync(dbPath);
-    if (existsSync(dbPath + "-wal")) unlinkSync(dbPath + "-wal");
-    if (existsSync(dbPath + "-shm")) unlinkSync(dbPath + "-shm");
-    out(`${G}Database deleted.${X} Run yarn dev to reinitialize.`);
-  } else {
-    out("No database found.");
-  }
-}
-
-// ══════════════════════════════════════════════════════════════
-// ROUTER
-// ══════════════════════════════════════════════════════════════
-
-const COMMAND_HELP: Record<string, string> = {
-  library: `${B}library${X} — manage paper libraries
-
-  library list                          List all libraries
-  library create <name> [description]   Create a new library
-  library switch <id>                   Switch active library
-  library delete <id>                   Delete a library
-  library rename <id> <name>            Rename a library
-  library stats [id]                    Show library statistics`,
-
-  zotero: `${B}zotero${X} — Zotero integration
-
-  zotero status                         Check if Zotero is running
-  zotero collections                    List Zotero collections
-  zotero import [options]               Import from Zotero
-  zotero sync [options]                 Incremental sync from Zotero
-    --library <name>                    Target library (created if needed)
-    --collection <key>                  Zotero collection key`,
-
-  papers: `${B}papers${X} — manage papers in a library
-
-  papers list [--library <id>]          List papers
-  papers show <paperId>                 Show full paper metadata + abstract
-  papers upload <pdf...>                Upload local PDFs
-  papers remove <paperId>               Remove a paper from library
-  papers stats [--library <id>]         Paper statistics`,
-
-  search: `${B}search${X} — quick search (local + online)
-
-  search "<question>"                   Quick search (hybrid by default)
-    --mode local|online|hybrid          Search mode (default: hybrid)
-    --library <id>                      Target library
-    --list                              List papers only (no answer generation)
-    --verbose, -v                       Show detailed output`,
-
-  dr: `${B}dr${X} — deep research
-
-  dr "<question>"                       Start deep research
-    --library <id>                      Target library
-    --verbose, -v                       Show agent thinking + tool calls`,
-
-  query: `${B}query${X} — inspect past queries
-
-  query list [--library <id>]           List recent queries
-  query show <id>                       Show query details + evidence + answer
-  query events <id> [--after <seq>]     Show DR event log (agent steps, tools, evals)`,
-
-  settings: `${B}settings${X} — configuration management
-
-  settings show                         Show current configuration
-  settings get <section>                Dump section as JSON
-  settings set <section> <key> <value>  Modify a single setting
-  settings set <section> --file <path>  Replace section from JSON file
-  settings preset list|apply|get|save|delete <name>
-  settings env                          Show environment variables
-  settings reset                        Delete database (fresh start)
-
-  ${D}Writable sections: providers, embedding, reranker, search, retrieval, ocr${X}
-  ${D}Read-only sections: llm, onlineSearch${X}`,
-};
-
-function printCommandHelp(command: string): void {
-  const help = COMMAND_HELP[command];
-  if (help != null) {
-    out(`\n${help}\n`);
-  } else {
-    out(`Unknown command: ${command}\nRun with --help to see available commands.\n`);
-  }
-}
-
-function printHelp(): void {
-  out(`
-${B}CiteMine CLI${X} — debug & headless operation tool
-
-${B}Usage:${X}  npx tsx src/CLI.ts <command> [subcommand] [args...]
-
-${B}Global flags:${X}
-  --verbose, -v                         Show detailed output (DR thinking, request logs)
-
-${B}Library:${X}
-  library list                          List all libraries
-  library create <name> [description]   Create a new library
-  library switch <id>                   Switch active library
-  library delete <id>                   Delete a library
-  library rename <id> <name>            Rename a library
-  library stats [id]                    Show library statistics
-
-${B}Zotero:${X}
-  zotero status                         Check if Zotero is running
-  zotero collections                    List Zotero collections
-  zotero import [options]               Import from Zotero
-  zotero sync [options]                 Incremental sync from Zotero
-    --library <name>                    Target library (created if needed)
-    --collection <key>                  Zotero collection key
-
-${B}Papers:${X}
-  papers list [--library <id>]          List papers (shows paperId for use in show/remove)
-  papers show <paperId>                 Show full paper metadata + abstract
-  papers upload <pdf...>                Upload local PDFs
-  papers remove <paperId>               Remove a paper from library
-  papers stats [--library <id>]         Paper statistics
-
-${B}Search:${X}
-  search "<question>"                   Quick search (hybrid by default)
-    --mode local|online|hybrid          Search mode
-    --library <id>                      Target library
-
-${B}Deep Research:${X}
-  dr "<question>"                       Start deep research
-    --library <id>                      Target library
-
-${B}Queries:${X}
-  query list [--library <id>]           List recent queries
-  query show <id>                       Show query details + evidence + answer
-  query events <id> [--after <seq>]     Show DR event log (agent steps, tools, evals)
-
-${B}Settings:${X}
-  settings show                         Show current configuration (human-readable)
-  settings get <section>                Dump section as JSON
-  settings set <section> <key> <value>  Modify a single setting field
-  settings set <section> --file <path>  Replace section from JSON file
-  settings preset list                  List all presets
-  settings preset apply <name>          Apply a preset
-  settings preset get <name>            Dump preset as JSON
-  settings preset save <name>           Save current settings as preset
-  settings preset delete <name>         Delete a preset
-  settings env                          Show environment variables
-  settings reset                        Delete database (fresh start)
-
-  ${D}Writable: providers, embedding, reranker, search, retrieval, ocr${X}
-  ${D}Read-only (use 'get'): llm, onlineSearch${X}
-  ${D}Examples:${X}
-    ${D}settings set embedding baseUrl http://localhost:8080${X}
-    ${D}settings set retrieval ftsWeight 0.6${X}
-    ${D}settings set reranker topN 20${X}
-    ${D}settings set providers --file my-providers.json${X}
-  ${D}Note: 'set' works for leaf values (strings, numbers, booleans).${X}
-  ${D}For arrays/objects, use --file with a JSON file.${X}
-`);
-}
-
-async function main(): Promise<void> {
-  const command = arg(2);
-  const sub = arg(3);
-
-  if (command == null || command === "help" || command === "--help" || command === "-h") {
-    printHelp();
-    process.exit(0);
-  }
-
-  // Per-command --help: `search --help`, `library --help`, etc.
-  if (sub === "--help" || sub === "-h" || process.argv.includes("--help") || process.argv.includes("-h")) {
-    printCommandHelp(command);
-    process.exit(0);
-  }
-
-  // Initialize (except for help & settings reset)
-  if (!(command === "settings" && sub === "reset")) {
-    const cliLevel = process.argv.includes("--silent")
-      ? "silent"
-      : process.argv.includes("--quiet") || process.argv.includes("-q")
-        ? "warn"
-        : verbose
-          ? "debug"
-          : "info";
-    await initLogger({ mode: "cli", level: cliLevel });
-    log.debug({ module: "CLI" }, "Initializing...");
-    await initializeDatabase();
-    registerAllProviders();
-    // Clean up queries orphaned by previous CLI crashes (e.g. SIGPIPE from piped output)
-    const orphaned = cleanupOrphanQueriesOnStartup();
-    if (orphaned > 0) log.info({ module: "CLI" }, `Cleaned ${orphaned} orphan query(s) from previous session`);
-    log.debug({ module: "CLI" }, "Ready.");
-  }
-
-  try {
-    switch (command) {
-      case "library":
-        switch (sub) {
-          case "list":
-            cmdLibraryList();
-            break;
-          case "create":
-            cmdLibraryCreate();
-            break;
-          case "switch":
-            cmdLibrarySwitch();
-            break;
-          case "delete":
-            await cmdLibraryDelete();
-            break;
-          case "rename":
-            cmdLibraryRename();
-            break;
-          case "stats":
-            cmdLibraryStats();
-            break;
-          default:
-            die(`Unknown library command: ${sub}\nTry: list, create, switch, delete, rename, stats`);
-        }
-        break;
-
-      case "zotero":
-        switch (sub) {
-          case "status":
-            await cmdZoteroStatus();
-            break;
-          case "collections":
-            await cmdZoteroCollections();
-            break;
-          case "import":
-            await cmdZoteroImport();
-            break;
-          case "sync":
-            await cmdZoteroSync();
-            break;
-          default:
-            die(`Unknown zotero command: ${sub}\nTry: status, collections, import, sync`);
-        }
-        break;
-
-      case "papers":
-        switch (sub) {
-          case "list":
-            cmdPapersList();
-            break;
-          case "show":
-            cmdPapersShow();
-            break;
-          case "upload":
-            await cmdPapersUpload();
-            break;
-          case "remove":
-            cmdPapersRemove();
-            break;
-          case "stats":
-            cmdPapersStats();
-            break;
-          default:
-            die(`Unknown papers command: ${sub}\nTry: list, show, upload, remove, stats`);
-        }
-        break;
-
-      case "search":
-        await cmdSearch();
-        break;
-
-      case "dr":
-        await cmdDr();
-        break;
-
-      case "query":
-        switch (sub) {
-          case "list":
-            cmdQueryList();
-            break;
-          case "show":
-            cmdQueryShow();
-            break;
-          case "events":
-            cmdQueryEvents();
-            break;
-          default:
-            die(`Unknown query command: ${sub}\nTry: list, show, events`);
-        }
-        break;
-
-      case "settings":
-        switch (sub) {
-          case "show":
-            cmdSettingsShow();
-            break;
-          case "get":
-            cmdSettingsGet();
-            break;
-          case "set":
-            cmdSettingsSet();
-            break;
-          case "preset":
-            cmdSettingsPreset();
-            break;
-          case "env":
-            cmdSettingsEnv();
-            break;
-          case "reset":
-            cmdSettingsReset();
-            break;
-          default:
-            die(`Unknown settings command: ${sub}\nTry: show, get, set, preset, env, reset`);
-        }
-        break;
-
-      default:
-        die(`Unknown command: ${command}\nRun with --help to see available commands.`);
-    }
-  } finally {
-    cleanup();
-  }
-}
-
-main()
-  .then(() => {
-    flushLogger();
-    // Give pino's async stream a moment to flush before exit
-    setTimeout(() => process.exit(0), 50);
-  })
-  .catch((err) => {
-    log.error({ module: "CLI" }, `Fatal: ${(err as Error).message ?? err}`);
-    flushLogger();
-    cleanup();
-    setTimeout(() => process.exit(1), 50);
+      },
+    });
+    out(`${G}Saved preset: ${name}${X}`);
   });
+
+preset
+  .command("delete")
+  .argument("<name>")
+  .action(async (name: string) => {
+    await ensureDaemon();
+    await daemonFetch("/api/settings/presets", { body: { action: "delete", name } });
+    out(`${G}Deleted preset: ${name}${X}`);
+  });
+
+settings.command("reset").action(async () => {
+  await ensureDaemon();
+  const s = await daemonFetch<Record<string, unknown>>("/api/settings/reset", { method: "POST" });
+  const llm = s.llm as Record<string, Record<string, unknown>>;
+  out(`${G}Settings reset to "balanced" preset.${X} Papers and queries are preserved.`);
+  out(`  LLM answer: ${(llm.answer as Record<string, unknown>).model}`);
+  out(`  Embedding: ${(s.embedding as Record<string, unknown>).model}`);
+  out(`  Reranker: ${(s.reranker as Record<string, unknown>).model}`);
+});
+
+// ─── Parse and execute ───
+
+program.parseAsync(process.argv).catch((err) => {
+  if (err instanceof DaemonError) {
+    try {
+      const body = JSON.parse(err.body) as Record<string, unknown>;
+      die(((body.error ?? body.message) as string) ?? err.message);
+    } catch {
+      die(err.message);
+    }
+  }
+  die(err instanceof Error ? err.message : String(err));
+});
