@@ -32,9 +32,15 @@ export function isReindexRequired(): boolean {
   return row?.r === 1;
 }
 
-/** Clear the reindex flag (call after re-indexing completes). */
-export function clearReindexFlag(): void {
-  db.update(settings).set({ reindexRequired: 0 }).where(eq(settings.id, 1)).run();
+/**
+ * Clear the reindex flag and record the model used for embedding.
+ * Call after re-indexing completes, or on first DB seed.
+ */
+export function clearReindexFlag(model?: string, dimensions?: number): void {
+  const update: Record<string, unknown> = { reindexRequired: 0 };
+  if (model != null) update.embeddedWithModel = model;
+  if (dimensions != null) update.embeddedWithDimensions = dimensions;
+  db.update(settings).set(update).where(eq(settings.id, 1)).run();
 }
 
 function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
@@ -48,16 +54,23 @@ function getSettingsWithVersion(): { settings: RuntimeSettings; version: number 
 
 function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): RuntimeSettings {
   const current = getSettingsWithVersion();
-  // Only model + dimensions matter — same model on different hosts produces identical vectors
-  const embeddingChanged =
-    current.settings.embedding.model !== validated.embedding.model ||
-    current.settings.embedding.dimensions !== validated.embedding.dimensions;
 
-  // Preserve existing reindex flag — only set to 1 on embedding change, never clear it
-  // (clearing is done explicitly via clearReindexFlag() after re-indexing completes)
-  const prevReindex =
-    db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get()?.r === 1;
-  const nextReindex = prevReindex || embeddingChanged ? 1 : 0;
+  // Compare new embedding config against what's ACTUALLY in LanceDB (embeddedWith),
+  // not against previous settings. This correctly handles A→B→A (switch back = no reindex).
+  const row = db
+    .select({
+      embeddedWithModel: settings.embeddedWithModel,
+      embeddedWithDimensions: settings.embeddedWithDimensions,
+    })
+    .from(settings)
+    .where(eq(settings.id, 1))
+    .get();
+
+  // If embeddedWith is not recorded yet (first run / pre-migration), fall back to current settings
+  const actualModel = row?.embeddedWithModel ?? current.settings.embedding.model;
+  const actualDims = row?.embeddedWithDimensions ?? current.settings.embedding.dimensions;
+
+  const needsReindex = validated.embedding.model !== actualModel || validated.embedding.dimensions !== actualDims;
 
   if (expectedVersion != null) {
     const result = db
@@ -65,7 +78,7 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
       .set({
         payload: JSON.stringify(validated),
         version: sql`version + 1`,
-        reindexRequired: nextReindex,
+        reindexRequired: needsReindex ? 1 : 0,
         updatedAt: new Date().toISOString(),
       })
       .where(and(eq(settings.id, 1), eq(settings.version, expectedVersion)))
@@ -78,7 +91,7 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
       .set({
         payload: JSON.stringify(validated),
         version: sql`version + 1`,
-        reindexRequired: nextReindex,
+        reindexRequired: needsReindex ? 1 : 0,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(settings.id, 1))
@@ -143,6 +156,13 @@ export function saveSearch(body: SearchBody): SearchBody {
         downloadProviders: body.downloadProviders,
         fullTextProviders: body.fullTextProviders,
         fullText: body.fullText,
+        ...(body.maxResults != null && { maxResults: body.maxResults }),
+        ...(body.overFetchMultiplier != null && { overFetchMultiplier: body.overFetchMultiplier }),
+        ...(body.targetIngested != null && { targetIngested: body.targetIngested }),
+        ...(body.initialConcurrency != null && { initialConcurrency: body.initialConcurrency }),
+        ...(body.maxConcurrency != null && { maxConcurrency: body.maxConcurrency }),
+        ...(body.stallThresholdMs != null && { stallThresholdMs: body.stallThresholdMs }),
+        ...(body.topCandidates != null && { topCandidates: body.topCandidates }),
       },
     }),
     version,
@@ -157,6 +177,7 @@ export function saveRetrieval(body: RetrievalBody): RetrievalBody {
       ...current,
       retrieval: body.retrieval,
       journalQuality: body.journalQuality,
+      ...(body.contactEmail != null && { contactEmail: body.contactEmail }),
     }),
     version,
   );

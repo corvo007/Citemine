@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BadRequestError } from "@/Lib/ApiError";
 
 // ── LLM Provider Config (Cherry Studio style: connection + models in one entity) ──
 
@@ -375,7 +376,12 @@ export function findModelEntry(
     const model = prov.models.find((m) => m.id === modelId);
     if (model != null) return { provider: prov, model };
   }
-  throw new Error(`Unknown model: ${modelId}`);
+  const available = providers
+    .filter((p) => p.enabled !== false)
+    .flatMap((p) => p.models.map((m) => `${p.name}/${m.model} (id: ${m.id})`));
+  throw new BadRequestError(
+    `Unknown model: "${modelId}". Available models: ${available.join(", ") || "(none — no enabled providers)"}`,
+  );
 }
 
 /** Resolve a model ID to a flat LlmProvider config for business logic */
@@ -489,6 +495,14 @@ export const searchBodySchema = z.object({
   downloadProviders: z.array(downloadProviderSchema),
   fullTextProviders: z.array(fullTextProviderSchema),
   fullText: fullTextGlobalConfigSchema,
+  /** Online search global params (optional — omit to keep current values) */
+  maxResults: z.number().int().positive().optional(),
+  overFetchMultiplier: z.number().min(1).optional(),
+  targetIngested: z.number().int().positive().optional(),
+  initialConcurrency: z.number().int().positive().optional(),
+  maxConcurrency: z.number().int().positive().optional(),
+  stallThresholdMs: z.number().int().positive().optional(),
+  topCandidates: z.number().int().positive().optional(),
 });
 export type SearchBody = z.infer<typeof searchBodySchema>;
 
@@ -496,6 +510,8 @@ export type SearchBody = z.infer<typeof searchBodySchema>;
 export const retrievalBodySchema = z.object({
   retrieval: retrievalConfigSchema,
   journalQuality: journalQualityConfigSchema,
+  /** Contact email for CrossRef/OpenAlex polite pools (optional — omit to keep current) */
+  contactEmail: z.string().optional(),
 });
 export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 

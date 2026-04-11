@@ -244,6 +244,8 @@ export const settings = sqliteTable("settings", {
   payload: text("payload").notNull().default("{}"),
   version: integer("version").notNull().default(0),
   reindexRequired: integer("reindex_required").default(0),
+  embeddedWithModel: text("embedded_with_model"),
+  embeddedWithDimensions: integer("embedded_with_dimensions"),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
 

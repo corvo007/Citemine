@@ -299,9 +299,23 @@ function createTables(): void {
       payload TEXT NOT NULL DEFAULT '{}',
       version INTEGER NOT NULL DEFAULT 0,
       reindex_required INTEGER DEFAULT 0,
+      embedded_with_model TEXT,
+      embedded_with_dimensions INTEGER,
       updated_at TEXT DEFAULT (datetime('now'))
     )
   `);
+
+  // Migration: add embedded_with columns if missing
+  try {
+    sqlite.exec(`ALTER TABLE settings ADD COLUMN embedded_with_model TEXT`);
+  } catch {
+    /* already exists */
+  }
+  try {
+    sqlite.exec(`ALTER TABLE settings ADD COLUMN embedded_with_dimensions INTEGER`);
+  } catch {
+    /* already exists */
+  }
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS presets (
@@ -354,7 +368,13 @@ function seedSettings(): void {
   if (existing == null) {
     const preset = loadAndMergePreset(DEFAULT_PRESET);
     db.insert(settings)
-      .values({ id: 1, payload: JSON.stringify(preset), reindexRequired: 0 })
+      .values({
+        id: 1,
+        payload: JSON.stringify(preset),
+        reindexRequired: 0,
+        embeddedWithModel: preset.embedding.model,
+        embeddedWithDimensions: preset.embedding.dimensions,
+      })
       .run();
     log.info({ module: "DB" }, `Seeded settings from preset: ${DEFAULT_PRESET}`);
   } else {
@@ -366,6 +386,14 @@ function seedSettings(): void {
       const preset = loadAndMergePreset(DEFAULT_PRESET);
       db.update(settings)
         .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
+        .where(eq(settings.id, 1))
+        .run();
+    }
+    // Backfill embeddedWith columns for pre-migration DBs
+    if (existing.embeddedWithModel == null) {
+      const s = runtimeSettingsSchema.parse(JSON.parse(existing.payload));
+      db.update(settings)
+        .set({ embeddedWithModel: s.embedding.model, embeddedWithDimensions: s.embedding.dimensions })
         .where(eq(settings.id, 1))
         .run();
     }

@@ -2,7 +2,8 @@
 set -euo pipefail
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+# Extract command from JSON without jq — grep for tool_input.command value
+COMMAND=$(echo "$INPUT" | grep -oP '"command"\s*:\s*"\K[^"]*' | head -1)
 
 BLOCKED_PATTERNS=(
   "git stash"
@@ -14,15 +15,15 @@ BLOCKED_PATTERNS=(
 
 for pattern in "${BLOCKED_PATTERNS[@]}"; do
   if echo "$COMMAND" | grep -qF "$pattern"; then
-    jq -n \
-      --arg reason "Blocked destructive git command: '$pattern'. Use 'git switch' (branch) / 'git restore' (file) instead of checkout. See CLAUDE.md Git 安全纪律." \
-      '{
-        hookSpecificOutput: {
-          hookEventName: "PreToolUse",
-          permissionDecision: "deny",
-          permissionDecisionReason: $reason
-        }
-      }'
+    cat <<DENY
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Blocked destructive git command: '$pattern'. Use 'git switch' (branch) / 'git restore' (file) instead of checkout. See CLAUDE.md Git 安全纪律."
+  }
+}
+DENY
     exit 0
   fi
 done
