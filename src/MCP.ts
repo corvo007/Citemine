@@ -33,42 +33,80 @@ server.tool(
       .enum(["local", "hybrid"])
       .default("hybrid")
       .describe("Search mode: local (library only) or hybrid (library + online fallback)"),
+    maxResults: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(15)
+      .describe("Maximum number of evidence passages to return (default 15)"),
   },
-  async ({ question, mode }) => {
+  async ({ question, mode, maxResults }, extra) => {
     await ensureDaemon();
 
     // Collect evidence list (listOnly=true, no answer generation)
     const evidence: unknown[] = [];
     let error: string | undefined;
+    let queryId: string | undefined;
+    let abortedBeforeId = false;
 
-    await daemonSSE(
-      "/api/queries",
-      { question, searchMode: mode, listOnly: true },
-      {
-        evidence: (data) => {
-          const d = data as Record<string, unknown>;
-          evidence.push({
-            title: d.docTitle,
-            authors: d.docAuthors,
-            year: d.docYear,
-            journal: d.docJournal,
-            doi: d.docDoi,
-            score: d.score,
-            text: d.summary,
-          });
+    // Cancel daemon task on MCP abort (user interrupted tool call)
+    const onAbort = () => {
+      if (queryId != null) {
+        daemonFetch(`/api/queries/${queryId}/cancel`, { method: "POST" }).catch(() => {});
+      } else {
+        abortedBeforeId = true;
+      }
+    };
+    extra.signal.addEventListener("abort", onAbort, { once: true });
+
+    try {
+      await daemonSSE(
+        "/api/queries",
+        { question, searchMode: mode, listOnly: true },
+        {
+          status: (data) => {
+            const d = data as { queryId?: string };
+            if (d.queryId != null) {
+              queryId = d.queryId;
+              if (abortedBeforeId) {
+                daemonFetch(`/api/queries/${queryId}/cancel`, { method: "POST" }).catch(() => {});
+              }
+            }
+          },
+          evidence: (data) => {
+            const d = data as Record<string, unknown>;
+            evidence.push({
+              title: d.docTitle,
+              authors: d.docAuthors,
+              year: d.docYear,
+              journal: d.docJournal,
+              doi: d.docDoi,
+              score: d.score,
+              text: d.summary,
+            });
+          },
+          error: (data) => {
+            error = (data as { message?: string }).message ?? JSON.stringify(data);
+          },
+          done: () => {},
         },
-        error: (data) => {
-          error = (data as { message?: string }).message ?? JSON.stringify(data);
-        },
-        done: () => {},
-      },
-    );
+        extra.signal,
+      );
+    } finally {
+      extra.signal.removeEventListener("abort", onAbort);
+    }
 
     if (error != null) {
       return { content: [{ type: "text" as const, text: `Error: ${error}` }], isError: true };
     }
 
-    const evidenceText = evidence
+    // Cap per-passage text to catch accidentally included full-text (normal summaries are 200-800 chars)
+    const TEXT_CAP = 2000;
+    const top = evidence.slice(0, maxResults);
+    const total = evidence.length;
+
+    const evidenceText = top
       .map((e, i) => {
         const ev = e as Record<string, unknown>;
         const authors = Array.isArray(ev.authors) ? ` — ${(ev.authors as string[]).slice(0, 3).join(", ")}` : "";
@@ -76,12 +114,19 @@ server.tool(
         const journal = ev.journal != null ? `, ${ev.journal as string}` : "";
         const doi = ev.doi != null ? ` doi:${ev.doi as string}` : "";
         const score = ev.score != null ? ` [score: ${(ev.score as number).toFixed(3)}]` : "";
-        return `[${i + 1}] ${(ev.title as string) ?? ""}${authors}${year}${journal}${doi}${score}\n${(ev.text as string) ?? ""}`;
+        let text = (ev.text as string) ?? "";
+        if (text.length > TEXT_CAP) text = text.slice(0, TEXT_CAP) + "…";
+        return `[${i + 1}] ${(ev.title as string) ?? ""}${authors}${year}${journal}${doi}${score}\n${text}`;
       })
       .join("\n\n");
 
+    const header =
+      total > top.length
+        ? `Showing top ${top.length} of ${total} evidence passages:\n\n`
+        : `${total} evidence passages found:\n\n`;
+
     return {
-      content: [{ type: "text" as const, text: `${evidence.length} evidence passages found:\n\n${evidenceText}` }],
+      content: [{ type: "text" as const, text: `${header}${evidenceText}` }],
     };
   },
 );
@@ -94,7 +139,7 @@ server.tool(
   {
     question: z.string().describe("The research question to search for"),
   },
-  async ({ question }) => {
+  async ({ question }, extra) => {
     await ensureDaemon();
 
     // Start the query and capture taskId from the first SSE event, then disconnect
@@ -102,28 +147,47 @@ server.tool(
     let error: string | undefined;
     const ac = new AbortController();
 
-    await daemonSSE(
-      "/api/queries",
-      { question, searchMode: "online" },
-      {
-        status: (data) => {
-          const d = data as { queryId?: string };
-          if (d.queryId != null) {
-            taskId = d.queryId;
-            // Got the taskId — abort the SSE stream (task continues in daemon)
-            ac.abort();
-          }
+    // If MCP client aborts, cancel our SSE too + cancel daemon task
+    let abortedBeforeId = false;
+    const onAbort = () => {
+      ac.abort();
+      if (taskId != null) {
+        daemonFetch(`/api/queries/${taskId}/cancel`, { method: "POST" }).catch(() => {});
+      } else {
+        abortedBeforeId = true;
+      }
+    };
+    extra.signal.addEventListener("abort", onAbort, { once: true });
+
+    try {
+      await daemonSSE(
+        "/api/queries",
+        { question, searchMode: "online" },
+        {
+          status: (data) => {
+            const d = data as { queryId?: string };
+            if (d.queryId != null) {
+              taskId = d.queryId;
+              if (abortedBeforeId) {
+                daemonFetch(`/api/queries/${taskId}/cancel`, { method: "POST" }).catch(() => {});
+              }
+              // Got the taskId — abort the SSE stream (task continues in daemon)
+              ac.abort();
+            }
+          },
+          error: (data) => {
+            error = (data as { message?: string }).message ?? JSON.stringify(data);
+            ac.abort(); // abort early on error
+          },
+          done: () => {},
         },
-        error: (data) => {
-          error = (data as { message?: string }).message ?? JSON.stringify(data);
-          ac.abort(); // abort early on error
-        },
-        done: () => {},
-      },
-      ac.signal,
-    ).catch(() => {
-      // AbortError is expected — we deliberately disconnected after getting taskId
-    });
+        ac.signal,
+      ).catch(() => {
+        // AbortError is expected — we deliberately disconnected after getting taskId
+      });
+    } finally {
+      extra.signal.removeEventListener("abort", onAbort);
+    }
 
     if (error != null) {
       return { content: [{ type: "text" as const, text: `Error: ${error}` }], isError: true };
@@ -152,7 +216,7 @@ server.tool(
   {
     taskId: z.string().describe("The taskId returned by search_online"),
   },
-  async ({ taskId }) => {
+  async ({ taskId }, extra) => {
     await ensureDaemon();
 
     try {
@@ -168,7 +232,7 @@ server.tool(
           score?: number;
           sourceText?: string;
         }>;
-      }>(`/api/queries/${taskId}`);
+      }>(`/api/queries/${taskId}`, { signal: extra.signal });
 
       if (query.status === "completed" || query.status === "done") {
         const evidence = (query.contexts ?? [])

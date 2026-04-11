@@ -45,8 +45,16 @@ function die(msg: string): never {
 // ─── Global abort ───
 
 const globalAbort = new AbortController();
+/** Track active background task so Ctrl+C can cancel it in the daemon */
+let activeCancel: { taskId: string; path: string } | undefined;
+
 process.on("SIGINT", () => {
   globalAbort.abort();
+  if (activeCancel != null) {
+    const { taskId, path } = activeCancel;
+    daemonFetch(`${path}/${taskId}/cancel`, { method: "POST" }).catch(() => {});
+    activeCancel = undefined;
+  }
   setTimeout(() => process.exit(130), 2000).unref();
 });
 
@@ -335,24 +343,35 @@ papers
     let failed = 0;
     const t0 = Date.now();
 
-    await daemonUploadSSE("/api/papers/upload", formData, {
-      status: () => {},
-      progress: () => {},
-      upload_result: (data) => {
-        const d = data as { ingested: number; duplicates: number; failed: number; total: number };
-        ingested = d.ingested;
-        failed = d.failed;
-        const dup = d.duplicates;
-        const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-        out(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
-        out(`  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`);
+    await daemonUploadSSE(
+      "/api/papers/upload",
+      formData,
+      {
+        status: (data) => {
+          const d = data as { taskId?: string };
+          if (d.taskId != null) activeCancel = { taskId: d.taskId, path: "/api/papers/tasks" };
+        },
+        progress: () => {},
+        upload_result: (data) => {
+          const d = data as { ingested: number; duplicates: number; failed: number; total: number };
+          ingested = d.ingested;
+          failed = d.failed;
+          const dup = d.duplicates;
+          const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+          out(`\n  ${B}Upload Complete${X} (${elapsed}s)`);
+          out(
+            `  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`,
+          );
+        },
+        done: () => {},
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
       },
-      done: () => {},
-      error: (data) => {
-        const d = data as { message?: string };
-        out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
-      },
-    });
+      globalAbort.signal,
+    );
+    activeCancel = undefined;
     out("");
   });
 
@@ -409,7 +428,10 @@ program
       "/api/queries",
       { question, searchMode: opts.mode, libraryId, listOnly: opts.list },
       {
-        status: () => {},
+        status: (data) => {
+          const d = data as { queryId?: string };
+          if (d.queryId != null) activeCancel = { taskId: d.queryId, path: "/api/queries" };
+        },
         evidence: (data) => {
           evidenceCount++;
           const d = data as {
@@ -454,6 +476,7 @@ program
       },
       globalAbort.signal,
     );
+    activeCancel = undefined;
 
     const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
     out(`\n${D}── ${evidenceCount} evidence | ${answerLen} chars | ${elapsed}s ──${X}\n`);
@@ -614,7 +637,10 @@ drCmd
       {
         status: (data) => {
           const d = data as { step: string; queryId?: string };
-          if (d.queryId != null) queryId = d.queryId;
+          if (d.queryId != null) {
+            queryId = d.queryId;
+            activeCancel = { taskId: d.queryId, path: "/api/queries" };
+          }
         },
         dr_decomposed: (data) => {
           const d = data as { subQuestions: string[] };
@@ -721,6 +747,7 @@ drCmd
       },
       globalAbort.signal,
     );
+    activeCancel = undefined;
 
     out(`\n${B}══════════════════════════════════════════════════════${X}`);
     out(`  ${B}Deep Research Complete — ${elapsed()}${X}`);
@@ -935,7 +962,10 @@ zotero
       "/api/zotero",
       { action: "import", collectionKey: opts.collection, libraryId },
       {
-        status: () => {},
+        status: (data) => {
+          const d = data as { taskId?: string };
+          if (d.taskId != null) activeCancel = { taskId: d.taskId, path: "/api/zotero/tasks" };
+        },
         progress: () => {},
         zotero_result: (data) => {
           const d = data as { imported: number; skipped: number; failed: number; total: number };
@@ -953,6 +983,7 @@ zotero
       },
       globalAbort.signal,
     );
+    activeCancel = undefined;
     out("");
   });
 
@@ -968,7 +999,10 @@ zotero
       "/api/zotero",
       { action: "sync", collectionKey: opts.collection, libraryId },
       {
-        status: () => {},
+        status: (data) => {
+          const d = data as { taskId?: string };
+          if (d.taskId != null) activeCancel = { taskId: d.taskId, path: "/api/zotero/tasks" };
+        },
         progress: () => {},
         zotero_result: (data) => {
           const d = data as { imported: number; updated: number; skipped: number; failed: number };
@@ -985,6 +1019,7 @@ zotero
       },
       globalAbort.signal,
     );
+    activeCancel = undefined;
     out("");
   });
 
