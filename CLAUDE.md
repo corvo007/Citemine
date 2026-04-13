@@ -159,12 +159,11 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **Daemon + CLI + MCP** | `docs/plans/2026-04-09-distribution-design.md` | 已实施（2026-04-10）：Daemon 提取（`Lib/Daemon.ts` 自动拉起/空闲退出/端口文件）+ CLI 重写为 HTTP 薄客户端（commander + `Lib/DaemonClient.ts`）+ MCP server 4 工具（`MCP.ts`）+ `CITEMINE_API_KEY` SiliconFlow 一键配置 + `--config` deep merge + reindex 检测拦截。待做：SKILL.md、DR 异步命令（`dr start/status/result`） |
 | **重索引命令** | `docs/plans/2026-04-10-reindex-handoff.md` | 已有基础设施（reindexRequired flag + 查询拦截 503 + settings 警告）。待设计：原子性（双表切换 vs 清空重建）、中途失败恢复、重索引期间查询策略。详见 handoff 文档 |
 | **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发。开源时需要最小前端 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估。ClinicalTrials.gov 优先（REST API，最简单）|
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **Chunk 质量：参考文献/版权声明混入** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P1 | E2E 测试发现：PDF OCR 路径的 chunks 包含参考文献列表和版权声明，reranker 给中等分。需 MarkdownToRegions 识别 References section + ChunkFilter 模式匹配 |
+| **Chunk 质量：参考文献/版权声明/CSS 混入** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P1 | E2E 测试发现：PDF OCR 路径的 chunks 包含参考文献列表和版权声明，reranker 给中等分。2026-04-11 MCP 测试追加：Paywall 页面 HTML 提取混入大量 CSS 样式代码（Nature），evidence text 是纯垃圾。需 MarkdownToRegions 识别 References section + ChunkFilter 模式匹配 + HTML 提取后 CSS/script 清理 |
 | **arXiv API 搜索效果差** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P2 | CS/ML 查询 arXiv API 返回 0 篇。S2 已聚合 arXiv 内容，arXiv API 边际价值有限 |
 | **同一论文 evidence 占比过高** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P3 | evidence 去重不限制同一论文数量，建议 per-paper 上限 2 条 |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
@@ -221,6 +220,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 - 后台任务架构：TaskRegistry + Observer SSE，页面刷新不取消任务（详见 `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` §4.8）
 - 日志系统改造：pino + ALS proxy + SplitTransport，全 5 阶段（`docs/plans/2026-04-06-logging-redesign.md`）
 - 检索质量重设计：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤（`docs/plans/2026-04-07-retrieval-quality-redesign.md`）
+- Daemon + CLI + MCP：4 工具 + abort signal 端到端穿透 + DR 异步命令 + SKILL.md（`docs/plans/2026-04-09-distribution-design.md`）
 
 ## 架构约束
 
