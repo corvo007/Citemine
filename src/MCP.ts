@@ -258,12 +258,32 @@ server.tool(
         };
       }
 
-      // Still running
+      // Still running — return partial results if evidence has been collected
+      const partialCount = query.contexts?.length ?? 0;
+      if (partialCount > 0) {
+        const partial = query
+          .contexts!.map((c, i) => {
+            const authors = c.docAuthors != null ? ` — ${c.docAuthors.slice(0, 3).join(", ")}` : "";
+            const year = c.docYear != null ? ` (${c.docYear})` : "";
+            return `[${i + 1}] ${c.docTitle ?? ""}${authors}${year}\n${c.sourceText ?? ""}`;
+          })
+          .join("\n\n");
+
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Search in progress (status: ${query.status}). ${partialCount} evidence passages collected so far — final answer still generating.\n\nPartial evidence:\n\n${partial}\n\nCall get_search_result again to check for completion.`,
+            },
+          ],
+        };
+      }
+
       return {
         content: [
           {
             type: "text" as const,
-            text: `Search is still running (status: ${query.status}). Call get_search_result again in a few seconds.`,
+            text: `Search is still running (status: ${query.status}). No evidence collected yet. Call get_search_result again in a few seconds.`,
           },
         ],
       };
