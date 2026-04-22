@@ -1,5 +1,7 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Lib/MarkdownToRegions";
+import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./types";
@@ -90,13 +92,24 @@ export async function parsePdfWithMineru(
     throw new Error("[MinerU] No zip URL in completed result");
   }
 
-  // 4. Download ZIP and extract markdown + images
-  const { markdown, imageMap } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath);
-  log.debug({ module: "MinerU" }, `Got ${markdown.length} chars markdown, ${imageMap.size} images`);
+  // 4. Download ZIP and extract markdown + images + metadata
+  const { markdown, imageMap, metadata } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath);
+  log.debug(
+    { module: "MinerU" },
+    `Got ${markdown.length} chars markdown, ${imageMap.size} images, ${metadata.pageCount} pages`,
+  );
 
-  // 5. Convert markdown to ContentRegion[] (paragraph-level chunking)
-  // When skipImages, pass empty imageMap — markdownToRegions will produce imagePath: null for image refs
-  return markdownToRegions(markdown, skipImages ? new Map() : imageMap);
+  // 5. Convert markdown to ContentRegion[]
+  let regions = markdownToRegions(markdown, skipImages ? new Map() : imageMap);
+
+  // 6. Annotate with metadata: pageNum + reference_list filtering
+  if (metadata.pageCount > 0) {
+    regions = annotateWithMetadata(regions, markdown, metadata.anchors, metadata.refSnippets);
+  }
+
+  regions = postProcessOnlineRegions(regions, Math.max(1, metadata.pageCount));
+  log.debug({ module: "MinerU" }, `${regions.length} regions from ${metadata.pageCount} pages`);
+  return regions;
 }
 
 // --- API Calls ---
@@ -196,9 +209,39 @@ async function pollUntilDone(
 
 // --- ZIP Extraction (Markdown-first) ---
 
+interface ContentListV2Page {
+  type: string;
+  content: Record<string, unknown>;
+  bbox?: number[];
+}
+
+interface ZipMetadata {
+  pageCount: number;
+  anchors: Array<{ page: number; text: string }>;
+  refSnippets: Set<string>;
+}
+
 interface ZipMarkdownResult {
   markdown: string;
   imageMap: Map<string, string>;
+  metadata: ZipMetadata;
+}
+
+function extractTextFromV2Element(el: ContentListV2Page): string {
+  const c = el.content;
+  for (const key of [
+    "paragraph_content",
+    "title_content",
+    "page_header_content",
+    "page_footer_content",
+    "page_number_content",
+  ]) {
+    const arr = c[key] as Array<{ content?: string }> | undefined;
+    if (arr?.[0]?.content) return arr[0].content;
+  }
+  const items = (c as { list_items?: Array<{ item_content?: Array<{ content?: string }> }> }).list_items;
+  if (items?.[0]?.item_content?.[0]?.content) return items[0].item_content[0].content;
+  return "";
 }
 
 async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Promise<ZipMarkdownResult> {
@@ -240,7 +283,64 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
   const mdBytes = files[mdKey];
   if (mdBytes == null) throw new Error("[MinerU] .md file is empty");
 
-  return { markdown: new TextDecoder().decode(mdBytes), imageMap };
+  const markdown = new TextDecoder().decode(mdBytes);
+
+  // Parse content_list_v2.json for page boundaries + reference detection
+  const metadata: ZipMetadata = { pageCount: 0, anchors: [], refSnippets: new Set() };
+  const clv2Key = Object.keys(files).find((n) => n.includes("content_list_v2"));
+  if (clv2Key != null && files[clv2Key] != null && files[clv2Key]!.length > 0) {
+    try {
+      const raw = JSON.parse(new TextDecoder().decode(files[clv2Key]!)) as Record<string, unknown>;
+      if (typeof raw !== "object" || raw === null) throw new Error("not an object");
+      const pageKeys = Object.keys(raw)
+        .filter((k) => /^\d+$/.test(k))
+        .sort((a, b) => Number(a) - Number(b));
+      metadata.pageCount = pageKeys.length;
+
+      for (const pageKey of pageKeys) {
+        const pageNum = Number(pageKey);
+        const elements = raw[pageKey];
+        if (!Array.isArray(elements)) continue;
+        let firstText: string | null = null;
+
+        for (const el of elements as ContentListV2Page[]) {
+          const c = el.content;
+          if (typeof c !== "object" || c === null) continue;
+
+          // reference_list detection
+          const listType = (c as Record<string, unknown>).list_type;
+          if (listType === "reference_list") {
+            const items = (c as Record<string, unknown>).list_items;
+            if (Array.isArray(items)) {
+              for (const item of items as Array<Record<string, unknown>>) {
+                const ic = item.item_content;
+                const text = String(
+                  Array.isArray(ic) && ic.length > 0 ? ((ic[0] as Record<string, unknown>).content ?? "") : "",
+                );
+                if (text.length > 10) metadata.refSnippets.add(text.trim().slice(0, 50));
+              }
+            }
+            continue;
+          }
+
+          if (el.type === "page_header" || el.type === "page_footer" || el.type === "page_number") continue;
+
+          if (firstText === null && (el.type === "paragraph" || el.type === "title")) {
+            const text = extractTextFromV2Element(el);
+            if (text.length > 10) firstText = text;
+          }
+        }
+        if (firstText !== null) metadata.anchors.push({ page: pageNum, text: firstText });
+      }
+    } catch (err) {
+      log.warn(
+        { module: "MinerU" },
+        `Failed to parse content_list_v2.json: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  }
+
+  return { markdown, imageMap, metadata };
 }
 
 // --- Markdown → ContentRegion[] ─────────────────────────────

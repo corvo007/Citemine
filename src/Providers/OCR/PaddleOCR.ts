@@ -1,6 +1,8 @@
-import { ZERO_BBOX, type ContentRegion, type ObjectType } from "@/Types/Retrieval";
+import type { ContentRegion } from "@/Types/Retrieval";
+import type { PagePrunedResult } from "@/Types/PaddleOCR";
 import { markdownToRegions } from "@/Lib/MarkdownToRegions";
-import type { PagePrunedResult, ParsingBlock } from "@/Types/PaddleOCR";
+import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { postProcessOnlineRegions } from "./PostProcessor";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
@@ -38,26 +40,51 @@ export async function parsePdfWithPaddleOcr(
   });
   log.debug({ module: "PaddleOCR" }, `Parsed ${pages.length} pages`);
 
-  // Prefer markdown output (already paragraph-merged by PaddleOCR)
   const fullMarkdown = pages.map((p) => p.markdownText).join("\n\n");
-  if (fullMarkdown.trim().length > 0) {
-    // Save images for markdown image references (skip when skipImages)
-    const imageMap = new Map<string, string>();
-    if (!skipImages) {
-      const mediaDir = deriveMediaDir(pdfPath);
-      for (const [pageNum, page] of pages.entries()) {
-        const localImages = await saveImages(page.images, mediaDir, pageNum);
-        for (const [ref, path] of localImages) imageMap.set(ref, path);
-      }
-    }
-    const regions = markdownToRegions(fullMarkdown, imageMap);
-    log.debug({ module: "PaddleOCR" }, `${regions.length} regions from markdown`);
-    return regions;
+  if (fullMarkdown.trim().length === 0) {
+    throw new Error("[PaddleOCR] API returned empty markdown");
   }
 
-  // Fallback: structured block parsing
-  const regions = await convertToRegions(pages, pdfPath, skipImages);
-  log.debug({ module: "PaddleOCR" }, `Extracted ${regions.length} regions`);
+  // Save images for markdown image references
+  const imageMap = new Map<string, string>();
+  if (!skipImages) {
+    const mediaDir = deriveMediaDir(pdfPath);
+    for (const [pageNum, page] of pages.entries()) {
+      const localImages = await saveImages(page.images, mediaDir, pageNum);
+      for (const [ref, path] of localImages) imageMap.set(ref, path);
+    }
+  }
+
+  let regions = markdownToRegions(fullMarkdown, imageMap);
+
+  // Annotate with metadata: pageNum + reference_content filtering
+  const anchors: Array<{ page: number; text: string }> = [];
+  const refSnippets = new Set<string>();
+  for (const [pageNum, page] of pages.entries()) {
+    let firstText: string | null = null;
+    for (const block of page.prunedResult.parsing_res_list) {
+      if (block.block_label === "reference_content") {
+        refSnippets.add(block.block_content.trim().slice(0, 50));
+        continue;
+      }
+      if (
+        firstText === null &&
+        block.block_label !== "header" &&
+        block.block_label !== "footer" &&
+        block.block_label !== "header_image" &&
+        block.block_label !== "footer_image" &&
+        block.block_content.trim().length > 10
+      ) {
+        firstText = block.block_content;
+      }
+    }
+    if (firstText !== null) anchors.push({ page: pageNum, text: firstText });
+  }
+
+  regions = annotateWithMetadata(regions, fullMarkdown, anchors, refSnippets);
+
+  regions = postProcessOnlineRegions(regions, pages.length);
+  log.debug({ module: "PaddleOCR" }, `${regions.length} regions from ${pages.length} pages`);
   return regions;
 }
 
@@ -100,143 +127,6 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
     markdownText: layout.markdown.text,
     images: layout.markdown.images,
   }));
-}
-
-// --- Block → ContentRegion Conversion ---
-
-async function convertToRegions(pages: PageResult[], pdfPath: string, skipImages?: boolean): Promise<ContentRegion[]> {
-  const mediaDir = skipImages ? "" : deriveMediaDir(pdfPath);
-  const regions: ContentRegion[] = [];
-
-  for (const [pageNum, page] of pages.entries()) {
-    const localImages = skipImages ? new Map<string, string>() : await saveImages(page.images, mediaDir, pageNum);
-    const pageRegions = parseBlocksForPage(page.prunedResult, localImages, pageNum);
-    regions.push(...pageRegions);
-  }
-
-  return regions;
-}
-
-/** Convert prunedResult blocks into ContentRegions with caption attachment */
-function parseBlocksForPage(
-  prunedResult: PagePrunedResult,
-  localImages: Map<string, string>,
-  pageNum: number,
-): ContentRegion[] {
-  const blocks = prunedResult.parsing_res_list;
-  const regions: ContentRegion[] = [];
-  let pendingCaption: string | null = null;
-
-  for (const block of blocks) {
-    if (block.block_label === "figure_title") {
-      const caption = block.block_content.trim();
-      if (caption.length === 0) continue;
-      const prev = regions[regions.length - 1];
-      if (prev !== undefined && isVisualType(prev.type)) {
-        prev.caption = caption;
-      } else {
-        pendingCaption = caption;
-      }
-      continue;
-    }
-
-    const objType = blockLabelToType(block.block_label);
-    if (objType === null) continue;
-
-    const content = block.block_content.trim();
-    if (content.length === 0 && objType !== "image" && objType !== "chart") continue;
-
-    const imagePath = isVisualType(objType) ? findImageForBlock(block, localImages) : null;
-
-    let caption: string | null = null;
-    if (pendingCaption !== null && isVisualType(objType)) {
-      caption = pendingCaption;
-      pendingCaption = null;
-    }
-
-    const [bx1, by1, bx2, by2] = block.block_bbox;
-    regions.push({
-      type: objType,
-      pageNum,
-      content,
-      caption,
-      imagePath,
-      bbox: { x1: bx1, y1: by1, x2: bx2, y2: by2 },
-      layoutLabel: block.block_label,
-      lines: [],
-    });
-  }
-
-  if (pendingCaption !== null) {
-    regions.push({
-      type: "text",
-      pageNum,
-      content: pendingCaption,
-      caption: null,
-      imagePath: null,
-      bbox: ZERO_BBOX,
-      layoutLabel: "figure_title",
-      lines: [],
-    });
-  }
-
-  return regions;
-}
-
-const warnedLabels = new Set<string>();
-function warnUnknownLabel(label: string): void {
-  if (warnedLabels.has(label)) return;
-  warnedLabels.add(label);
-  log.warn({ module: "PaddleOCR" }, `Unknown block label: ${label}`);
-}
-
-function blockLabelToType(label: string): ObjectType | null {
-  switch (label) {
-    case "reference_content":
-      return null; // skip references — clutter RAG retrieval
-    case "text":
-    case "abstract":
-    case "aside_text":
-    case "footnote":
-    case "footer":
-    case "header":
-    case "number":
-    case "formula_number":
-    case "algorithm":
-    case "display_formula":
-    case "inline_formula":
-    case "paragraph_title":
-    case "doc_title":
-      return "text";
-    case "table":
-      return "table";
-    case "chart":
-      return "chart";
-    case "image":
-      return "image";
-    case "figure_title":
-    case "header_image":
-    case "footer_image":
-      return null;
-    case "vision_footnote":
-      return "text";
-    default:
-      warnUnknownLabel(label);
-      return "text";
-  }
-}
-
-function isVisualType(type: ObjectType): boolean {
-  return type === "image" || type === "chart" || type === "table";
-}
-
-function findImageForBlock(block: ParsingBlock, localImages: Map<string, string>): string | null {
-  const [x1, y1, x2, y2] = block.block_bbox;
-  const bboxPattern = `_${x1}_${y1}_${x2}_${y2}`;
-  for (const [ref, localPath] of localImages) {
-    if (ref.includes(bboxPattern)) return localPath;
-  }
-  return null;
 }
 
 // --- Image Handling ---

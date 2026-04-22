@@ -1,5 +1,8 @@
-import { ZERO_BBOX, type ContentRegion, type ObjectType } from "@/Types/Retrieval";
+import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Lib/MarkdownToRegions";
+import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { querySelectorAllAttr } from "@/Lib/HtmlParser";
+import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./types";
@@ -66,17 +69,59 @@ export async function parsePdfWithGlmOcr(
     },
   });
 
-  // Prefer markdown output (already paragraph-merged by the API)
-  if (result.markdown != null) {
-    const regions = markdownToRegions(result.markdown, new Map());
-    log.debug({ module: "GLM-OCR" }, `${regions.length} regions from markdown (${basename(pdfPath)})`);
-    return regions;
+  if (result.markdown == null) {
+    throw new Error("[GLM-OCR] API returned no markdown (md_results is null)");
   }
 
-  // Fallback: structured layout_details
-  log.debug({ module: "GLM-OCR" }, `Parsed ${result.pages.length} pages from ${basename(pdfPath)}`);
-  const regions = await convertToRegions(result.pages, pdfPath, skipImages);
-  log.debug({ module: "GLM-OCR" }, `Extracted ${regions.length} regions`);
+  // Download images from markdown and build imageMap
+  const imageMap = new Map<string, string>();
+  if (!skipImages) {
+    const mediaDir = deriveMediaDir(pdfPath);
+    // Extract HTML <img src> URLs via linkedom + Markdown ![](url) via regex
+    const htmlUrls = querySelectorAllAttr(result.markdown, "img[src]", "src");
+    const mdUrls = [...result.markdown.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
+    const allUrls = [...new Set([...htmlUrls, ...mdUrls])];
+    for (const [i, url] of allUrls.entries()) {
+      if (!url.startsWith("http")) continue;
+      const localPath = await downloadImage(url, mediaDir, 0, i);
+      if (localPath !== null) {
+        imageMap.set(url, localPath);
+      }
+    }
+  }
+
+  let regions = markdownToRegions(result.markdown, imageMap);
+
+  // Annotate with metadata: pageNum + reference_content filtering
+  const anchors: Array<{ page: number; text: string }> = [];
+  const refSnippets = new Set<string>();
+  for (const page of result.pages) {
+    let firstText: string | null = null;
+    for (const el of page.elements) {
+      const nativeLabel = el.native_label ?? "";
+      if (nativeLabel === "reference_content") {
+        refSnippets.add(el.content.trim().slice(0, 50));
+        continue;
+      }
+      if (
+        firstText === null &&
+        nativeLabel !== "header_image" &&
+        nativeLabel !== "vision_footnote" &&
+        el.content.trim().length > 10
+      ) {
+        firstText = el.content;
+      }
+    }
+    if (firstText !== null) anchors.push({ page: page.pageNum, text: firstText });
+  }
+
+  regions = annotateWithMetadata(regions, result.markdown, anchors, refSnippets);
+
+  regions = postProcessOnlineRegions(regions, Math.max(1, result.pages.length));
+  log.debug(
+    { module: "GLM-OCR" },
+    `${regions.length} regions from ${result.pages.length} pages (${basename(pdfPath)})`,
+  );
   return regions;
 }
 
@@ -127,102 +172,6 @@ async function callGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): P
   }
 
   return { markdown, pages };
-}
-
-// --- Conversion ---
-
-// native_labels to skip entirely (references clutter RAG retrieval)
-const SKIP_NATIVE_LABELS = new Set(["reference_content", "header_image", "vision_footnote"]);
-
-async function convertToRegions(
-  pages: PageElements[],
-  pdfPath: string,
-  skipImages?: boolean,
-): Promise<ContentRegion[]> {
-  const mediaDir = deriveMediaDir(pdfPath);
-  const regions: ContentRegion[] = [];
-
-  for (const page of pages) {
-    let pendingCaption: string | null = null;
-
-    for (const el of page.elements) {
-      const nativeLabel = el.native_label ?? "";
-
-      // figure_title / table_title → attach as caption to previous visual or next visual
-      if (nativeLabel === "figure_title" || nativeLabel === "table_title") {
-        const caption = el.content.trim();
-        if (caption.length === 0) continue;
-        const prev = regions[regions.length - 1];
-        if (prev !== undefined && isVisualType(prev.type)) {
-          prev.caption = caption;
-        } else {
-          pendingCaption = caption;
-        }
-        continue;
-      }
-
-      // Skip noise labels
-      if (SKIP_NATIVE_LABELS.has(nativeLabel)) continue;
-
-      const objType = labelToType(el.label, nativeLabel);
-      const content = el.content.trim();
-      if (content.length === 0 && !isVisualType(objType)) continue;
-
-      let imagePath: string | null = null;
-      if (!skipImages && isVisualType(objType) && content.startsWith("http")) {
-        imagePath = await downloadImage(content, mediaDir, page.pageNum, el.index);
-      }
-
-      let caption: string | null = null;
-      if (pendingCaption !== null && isVisualType(objType)) {
-        caption = pendingCaption;
-        pendingCaption = null;
-      }
-
-      const bbox =
-        el.bbox_2d != null ? { x1: el.bbox_2d[0], y1: el.bbox_2d[1], x2: el.bbox_2d[2], y2: el.bbox_2d[3] } : ZERO_BBOX;
-      regions.push({
-        type: objType,
-        pageNum: page.pageNum,
-        content: imagePath != null ? "" : content,
-        caption,
-        imagePath,
-        bbox,
-        layoutLabel: el.native_label ?? el.label,
-        lines: [],
-      });
-    }
-
-    // Orphaned caption with no following visual → emit as text
-    if (pendingCaption !== null) {
-      regions.push({
-        type: "text",
-        pageNum: page.pageNum,
-        content: pendingCaption,
-        caption: null,
-        imagePath: null,
-        bbox: ZERO_BBOX,
-        layoutLabel: "text",
-        lines: [],
-      });
-      pendingCaption = null;
-    }
-  }
-
-  return regions;
-}
-
-function labelToType(label: string, nativeLabel: string): ObjectType {
-  if (label === "table") return "table";
-  if (label === "image") {
-    return nativeLabel === "chart" ? "chart" : "image";
-  }
-  // formula → text (LaTeX content preserved in content field)
-  return "text";
-}
-
-function isVisualType(type: ObjectType): boolean {
-  return type === "image" || type === "chart" || type === "table";
 }
 
 // --- Image download ---

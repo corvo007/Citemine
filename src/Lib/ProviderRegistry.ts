@@ -33,7 +33,7 @@ import { adapter as core } from "@/Providers/Search/Core";
 import { adapter as fetchDownload } from "@/Providers/Download/FetchDownload";
 import { adapter as browserDownload } from "@/Providers/Download/BrowserDownload";
 import { adapter as paddleOcr } from "@/Providers/OCR/PaddleOCR";
-import { adapter as mineru } from "@/Providers/OCR/Mineru";
+import { adapter as mineru } from "@/Providers/OCR/MinerU";
 import { adapter as glmOcr } from "@/Providers/OCR/GlmOcr";
 import { adapter as localDocling } from "@/Providers/OCR/LocalExtractor";
 import { extractFromHtml } from "@/Providers/FullText/HtmlExtractor";

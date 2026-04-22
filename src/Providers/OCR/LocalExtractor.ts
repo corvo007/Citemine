@@ -27,7 +27,7 @@ import { getLayoutSession, getSlanetSession, getTatrSession } from "@/Lib/OnnxSe
 import { detectLayout, type Detection } from "./LayoutDetector";
 import { recognizeTableSlanet } from "./SlanetTableRecognizer";
 import { recognizeTableTatr } from "./TatrTableRecognizer";
-import { postProcessRegions } from "./PostProcessor";
+import { postProcessLocalRegions } from "./PostProcessor";
 import { extractStructuredPage, getPageCount, type StructuredBlock, type StructuredPage } from "@/Lib/PdfTextExtractor";
 import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
 import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
@@ -470,7 +470,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   let sampleChars = 0;
   for (let p = 0; p < samplePages; p++) sampleChars += structuredPages[p]!.totalChars;
   const sampleAvgChars = sampleChars / samplePages;
-  if (sampleAvgChars < 500) {
+  if (sampleAvgChars < 300) {
     throw new Error(
       `PDF appears to be scanned or low-quality (sample avg ${sampleAvgChars.toFixed(0)} chars/page, need ≥500). Use OCR API instead.`,
     );
@@ -718,7 +718,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // Post-process: cross-page table merging → ParaSplit → text assembly → filtering
   const merged = mergeCrossPageTables(allRegions);
   const pageWidth = structuredPages[0]?.pageSize.width ?? 595;
-  return postProcessRegions(merged, realPageCount, pageWidth);
+  return postProcessLocalRegions(merged, realPageCount, pageWidth);
 }
 
 // ── Helpers for hybrid extraction ──────────────────────────

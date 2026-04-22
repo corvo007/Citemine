@@ -15,9 +15,10 @@ import {
 } from "./TextAssembler";
 
 /**
- * Apply all post-processing steps to extracted regions.
+ * Full post-processing for LocalExtractor regions (MuPDF raw output).
+ * Includes paraSplit + text assembly which are only needed for raw line-level input.
  */
-export function postProcessRegions(
+export function postProcessLocalRegions(
   regions: ContentRegion[],
   pageCount: number,
   defaultPageWidth?: number,
@@ -30,6 +31,21 @@ export function postProcessRegions(
   result = paraSplit(result, defaultPageWidth);
   result = assembleAllRegionTexts(result);
   result = splitOversizedRegions(result);
+  result = filterShortRegions(result);
+  result = filterEmptyTables(result);
+  result = removeDuplicateRegions(result);
+  result = detectAbstract(result);
+  return result;
+}
+
+/**
+ * Lightweight post-processing for online OCR regions (PaddleOCR/GLM-OCR/MinerU).
+ * Skips paraSplit + text assembly + line numbers (already handled by OCR API markdown).
+ */
+export function postProcessOnlineRegions(regions: ContentRegion[], pageCount: number): ContentRegion[] {
+  let result = regions;
+  result = removeEmptyRegions(result);
+  result = removeWatermarks(result, pageCount);
   result = filterShortRegions(result);
   result = filterEmptyTables(result);
   result = removeDuplicateRegions(result);
@@ -198,9 +214,9 @@ function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentR
       }
     }
 
-    const threshold = pageCount * 0.4;
+    const threshold = Math.max(3, pageCount * 0.15);
     for (const [norm, pages] of linePageSets) {
-      if (pages.size > threshold) {
+      if (pages.size >= threshold) {
         watermarkNormalized.add(norm);
       }
     }
