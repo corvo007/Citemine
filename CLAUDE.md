@@ -71,7 +71,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。Online 管线修复完成（2026-04-09）：HTML Defuddle 三层 fallback + 领域路由（Planner domain + 静态权重矩阵）+ 3 家出版商 selector 更新（Wiley/Frontiers/IEEE）+ EXTRACT_FN 垃圾清理 + 日志遗留清理 + paperId 生命周期追踪，4 领域 E2E 验证通过。Chunk 质量修复 Stage 1+2 完成（2026-04-22）：OCR 元数据增强（文本锚点分页 + reference_content/reference_list 过滤）、fallback 路径删除、PostProcessor 拆分（local/online）、HTML 提取清理（style strip + Nature DOM selectors）、ChunkFilter 扩展（+13 pattern + isReferenceContent density heuristic + 80 char 下限）、水印阈值 40%→15%、preflight 500→300。下一步：前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。Online 管线修复完成（2026-04-09）：HTML Defuddle 三层 fallback + 领域路由（Planner domain + 静态权重矩阵）+ 3 家出版商 selector 更新（Wiley/Frontiers/IEEE）+ EXTRACT_FN 垃圾清理 + 日志遗留清理 + paperId 生命周期追踪，4 领域 E2E 验证通过。Chunk 质量修复 Stage 1+2 完成（2026-04-22）：OCR 元数据增强（文本锚点分页 + reference_content/reference_list 过滤）、fallback 路径删除、PostProcessor 拆分（local/online）、HTML 提取清理（style strip + Nature DOM selectors）、ChunkFilter 扩展（+13 pattern + isReferenceContent density heuristic + 80 char 下限）、水印阈值 40%→15%、preflight 500→300。Embedding 重索引机制完成（2026-04-22）：交替表名（embeddings ↔ embeddings_shadow）零停机切换 + FTS-only 查询降级 + SQLite checkpoint 断点恢复 + EmbeddingTableRouter 统一 16 处表名引用 + CLI `citemine reindex` + API `POST /api/reindex`，5 reviewer 审查修复 10+ issue。下一步：前端开发。
 
 ## 产品哲学
 
@@ -168,8 +168,11 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **重索引命令** | `docs/plans/2026-04-10-reindex-handoff.md` | 已有基础设施（reindexRequired flag + 查询拦截 503 + settings 警告）。待设计：原子性（双表切换 vs 清空重建）、中途失败恢复、重索引期间查询策略。详见 handoff 文档 |
+| **重索引命令** | `docs/plans/2026-04-22-reindex-mechanism-design.md` | **实现完成（2026-04-22）**：交替表名 + FTS-only 降级 + SQLite checkpoint 断点恢复 + 全局重索引。5 阶段管线。CLI `citemine reindex` / `--status` / `--cancel` + API `POST /api/reindex`。5 reviewer（3 feature-dev + superpowers + Codex）审查，修复 10+ issue（含 1 data-loss、1 SIGINT bug）。待 E2E 验证 |
+| **Pipeline Tracing** | `docs/plans/2026-04-22-pipeline-tracing-design.md` | **实现完成（2026-04-22→04-23）**：Tracer.ts ~290 行 + 15 个文件修改。5 PID 全覆盖 + 19/19 事件 + 12 PID=1 子 span + per-provider sub-span（ft:api/html/browser、resolve:scihub/unpaywall、dl:fetch/browser、ocr:mineru/docling）。`--trace` daemon 启动 flag。6 次查询验证 + 性能分析报告 `docs/research/2026-04-22-pipeline-performance-analysis.md`。3 轮 review（Claude ×3 + Codex）修复 10+ issue |
+| **Acquisition 管线优化** | `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md` | **部分实施（2026-04-23）**：SciHub 3 镜像轮转（mk/vg/ru，避开 DDoS-Guard）+ 并发 3→6 + browser timeout 60→20s + mineru timeout 180→60s + stall 阈值 15→10s。待实施：域名级 UA 切换、低置信度 DOI 跳过、challenge/paywall 快速检测、出版商 URL 转换规则（参考 scihub-cli） |
 | **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发。开源时需要最小前端 |
+| **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成（2026-04-22）：方案 B — 后端发 `{ key, params }` 结构化消息，CLI + Web 共享翻译表（`locales/en.json` + `zh.json`），react-i18next。~113 个字符串（SSE ~25 + API ~18 + CLI ~70）。随前端开发一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估。ClinicalTrials.gov 优先（REST API，最简单）|
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
 | **Chunk 质量修复（5 项）** | `docs/plans/2026-04-18-chunk-quality-redesign.md` | **Fix 1-5 全部实施（2026-04-22）**。Fix 1: OCR 元数据增强——文本锚点分页 + reference 过滤 + fallback 删除 + PostProcessor 拆分 + 水印 40%→15% + preflight 500→300。Fix 2: GLM-OCR imageMap（合并到 Fix 1）。Fix 3: MarkdownToRegions HTML table/img/div 识别 + linkedom 替换全部 HTML 正则（ObjectProjection/SciHub/HtmlContentExtractor/GlmOcr）。Fix 4: HTML style/script 清除（linkedom DOM API）+ Nature DOM selectors。Fix 5: isNonEvidenceSection 扩展 + isReferenceContent（22 pattern + 80% 字符密度）+ isLikelyHeading 从 ingestion gate 移除（仅保留 retrieval 层软兜底）。待验证：重入库测试 |
@@ -179,8 +182,12 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md`、`docs/research/2026-04-17-bun-runtime-compatibility.md` | 调研完成：Node.js SEA 可行。2026-04-17 Bun 1.3.12 重新评估：5/7 native addon 通过、bun:sqlite + Drizzle 完全兼容、WebView 弹窗可绕过。**当前不迁移**（前端优先），结论存档 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 | **检索质量重设计** | `docs/plans/2026-04-07-retrieval-quality-redesign.md` | 已实施（2026-04-08）：entity-aware FTS + RRF min-max 归一化 + reranker 不截断 + position-aware blending + 跨语言 planner + chunk 噪声过滤扩展 + language 回填。9 组查询验证通过。待办：三语 nativeRewrites 扩展（开放问题 #6） |
-| **Online 快搜速度优化** | `docs/research/2026-04-15-online-search-competitive-analysis.md` | 实测 60s~240s，SLO 目标 ≤ 60s。2026-04-15 竞品分析结论：S2 snippet search 可作为 optional fast path（有 key 才启用，2s 返回），全文管线主要服务 DR + 本地库建设。渐进式展示（先快后深）待前端 |
+| **Online 快搜速度优化** | `docs/research/2026-04-15-online-search-competitive-analysis.md`、`docs/research/2026-04-22-pipeline-performance-analysis.md` | 实测 60s~276s，SLO 目标 ≤ 60s。2026-04-22 Tracing 分析：瓶颈 = acquisition 排队（sem_wait 40-80%）+ download 失败浪费（85% 时间）+ OCR（单篇 95s）。2026-04-23 优化：并发 3→6、browser timeout 60→20s、mineru 180→60s、SciHub 镜像修复。待验证优化效果。渐进式展示（先快后深）待前端 |
 | **Browser Download（Zotero 模式）** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | 优先级因 API key 摩擦分析提升：开源用户默认只有 OA，S2/Wiley/Elsevier key 均有申请摩擦。Browser download 是唯一不依赖 API key 的全文获取路径 |
+| **Settings reset 丢失 API key** | — | `settings reset` / `settings preset apply` 会用 preset 文件覆盖 DB 中的 provider 配置。如果 preset 文件里没有 API key（之前默认为空），reset 后所有 key 丢失。临时修复：把 key 写进 preset 文件。正确修复：reset 只覆盖模型映射和参数，不覆盖 credentials（apiKey/token/email）|
+| **CLI `settings set` 不支持 onlineSearch 子字段** | — | `settings set onlineSearch.initialConcurrency 6` 报错 "not writable"。需要通过 API POST /api/settings/search 完整 body 才能改，或直接改 DB |
+| **`serve --config` 只接受 JSON** | — | `serve --config .env` 报 "not valid JSON"。应支持 .env 格式或至少给清晰报错 |
+| **Daemon 不热重载 settings** | — | 直接改 SQLite payload 后 daemon 不会重新读取 settings，必须重启。对于 API 修改（POST /api/settings/*）是正常的（API 内部会更新缓存），但 DB 直接修改不触发刷新 |
 | **works.language 标注不准确** | — | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
 ### 持续
 
@@ -592,6 +599,24 @@ Reranker `sorted.slice(0, topN)` 在 position-aware blending 之前执行，导�
 **45. 每个组件"正确"不等于系统正确——通用方案的交互效应只有领域数据能验证**
 检索管线四个问题——language null 不生效、FTS AND 跨语言失败、reranker 截断丢候选、saturation 归一化 scale 不匹配——每个单独看都是教科书正确的工程决策（null 不 crash、AND 提精度、topN 减计算、无参数归一化）。四个"正确"叠在一起 = 英文查询对中文论文召回率为零。
 **规则：检索/排序管线的质量不能依赖组件级正确性验证。必须建立端到端回归测试（固定查询集 + 预期命中 + 自动化比对）。每次修改排序/融合/归一化逻辑后，跑完整查询集确认无退化。**
+
+> 以下来自 2026-04-22 ~ 2026-04-23 Pipeline Tracing 实施 + 性能优化
+
+**46. "感觉慢"不是诊断——用 tracing 量化每一步，再决定优化方向**
+Online 查询 60-276s，团队共识是"OCR 太慢"。Tracing 数据显示：OCR 只占 7-42%，真正的瓶颈是信号量排队（40-80%）+ download 失败等待（85% 时间浪费）。如果凭直觉优化 OCR，ROI 远不如提升并发度。
+**规则：性能优化前必须先用 `--trace` 跑一次，用数据定位瓶颈。Perfetto 瀑布图 + trace-analysis.json 的 stageBreakdown/slowestSpans 是诊断依据，不是"我觉得慢"。**
+
+**47. 绕过障碍比突破障碍成本低——优先换路径，不搞对抗**
+SciHub DDoS-Guard 调研花了大量时间尝试 TLS 指纹伪装（impit impersonate、@ossiana/node-libcurl、curl_cffi），最终发现 `sci-hub.mk` 等镜像完全没有 DDoS-Guard，普通 HTTP 请求就能用。从 scihub-cli 项目学到镜像分 EASY/HARD 两层。同理：PMC fallback 在 browser 之前尝试（8s 成功 vs 18s 失败），OCR race 模式让 local_docling 7s 抢赢 mineru 86s。
+**规则：遇到外部服务的反爬/限流，第一反应不是"怎么绕过"，而是"有没有不需要绕过的替代路径"。查竞品项目的配置/mirror list 往往比研究 TLS 指纹更高效。**
+
+**48. 配置值的默认值必须经过实测验证——不能拍脑袋**
+`initialConcurrency: 3` 导致 10 篇论文的 sem_wait 累计 215s（占管线 40-80%），`browser timeoutMs: 60000` 让每次失败等满 62s，`mineru timeoutMs: 180000` 让一次 OCR 超时等 185s。这些默认值都是最初"保守起见"拍的，从未用真实数据验证过。Tracing 后一次性改了 5 个配置值（并发 3→6、browser 60→20s、mineru 180→60s、stall 15→10s、OCR fallback→race），Online 查询从 276s 降到 89s。
+**规则：性能相关的配置值（并发度、超时、队列大小、flush 阈值）必须有实测数据支撑。新增配置值时在注释里写明"基于什么场景选择这个值"。定期用 tracing 验证这些值是否仍然合理。**
+
+**49. Settings reset 不能覆盖用户凭证——区分"配置"和"凭证"**
+`settings reset` / `preset apply` 用 preset 文件覆盖整个 settings 对象，包括所有 API key。如果 preset 里 key 为空（默认），reset 后全部 provider 不可用。用户需要重新配置所有 key。
+**规则：区分"可 reset 的配置"（模型映射、参数、阈值）和"不可 reset 的凭证"（apiKey、token、email）。Reset 时保留凭证字段不覆盖，或至少在覆盖前备份。**
 
 ## 编辑纪律
 
