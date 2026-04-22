@@ -556,7 +556,7 @@ function applyFiltersWithRelaxation(
 
 // --- Chunk quality filter ---
 
-import { isLikelyHeading, isNonEvidenceSection } from "@/Lib/ChunkFilter";
+import { isLikelyHeading, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 
 const MIN_TABLE_CHARS = 20;
 /** Minimum body length (after stripping context prefix) for text chunks.
@@ -597,6 +597,7 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
     if (body.length < MIN_TEXT_BODY_CHARS) return false;
     if (isLikelyHeading(body)) return false;
     if (isNonEvidenceSection(body)) return false;
+    if (isReferenceContent(body)) return false;
 
     return true;
   });

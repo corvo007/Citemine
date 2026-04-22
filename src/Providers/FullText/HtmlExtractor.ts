@@ -206,6 +206,8 @@ const EXTRACT_FN = `function(sels) {
     if (el && el.textContent && el.textContent.length > 500) { bodyEl = el; break; }
   }
   if (bodyEl) {
+    var scripts = bodyEl.querySelectorAll('style, script');
+    for (var k = 0; k < scripts.length; k++) scripts[k].remove();
     var junk = bodyEl.querySelectorAll(
       'nav, aside, [role="complementary"], [role="navigation"], ' +
       'div[class*="c-article-recommendations"], ' +
@@ -213,7 +215,24 @@ const EXTRACT_FN = `function(sels) {
       'div[class*="c-article-figshare"], ' +
       'div[class*="figshare_widget"], ' +
       'div[class*="hum-recommendation"], ' +
-      'div[class*="recommend"], div[class*="related-content"], div[class*="similar-content"]'
+      'div[class*="recommend"], div[class*="related-content"], div[class*="similar-content"], ' +
+      'section[data-title="References"], ' +
+      'section[data-title="Rights and permissions"], ' +
+      'section[data-title="Acknowledgements"], ' +
+      'section[data-title="Author information"], ' +
+      'section[data-title="Ethics declarations"], ' +
+      'section[data-title="Additional information"], ' +
+      'section[data-title="Supplementary information"], ' +
+      'section[data-title="About this article"], ' +
+      'section[data-title="Inline Recommendations"], ' +
+      'section[data-title="Similar content being viewed by others"], ' +
+      'section[data-title="Further reading"], ' +
+      '#rightslink-section, ' +
+      '.sprcom-buybox-articleDarwin, ' +
+      '.c-article-access-provider, ' +
+      '.c-article-metrics, ' +
+      '.c-article-footer, ' +
+      '#article-comments-section'
     );
     for (var k = 0; k < junk.length; k++) junk[k].remove();
     var hs = bodyEl.querySelectorAll("h2, h3");
