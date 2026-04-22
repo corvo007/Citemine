@@ -4,6 +4,10 @@
       "command": "npx",
       "args": ["tsx", "src/CLI.ts", "--mcp"],
       "cwd": "D:\\onedrive\\codelab\\paper-qa-ui"
+    },
+    "google-scholar": {
+      "command": "C:\\Users\\oscar\\.codex\\mcp\\academic\\.venv311\\Scripts\\python.exe",
+      "args": ["C:\\Users\\oscar\\.codex\\mcp\\academic\\Google-Scholar-MCP-Server\\google_scholar_server.py"]
     }
   }
 }

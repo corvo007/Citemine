@@ -13,7 +13,14 @@
       "Bash(pdftoppm -png -f 1 -l 1 -r 150 \"D:/onedrive/codelab/paper-qa-ui/data/papers/3b93fc724b447187a862371c5a7f02c7c4f04c7edd719e3ebcf373ee5f11e478.pdf\" /tmp/pdf_preview_1)",
       "Bash(pdftoppm -png -f 1 -l 1 -r 150 \"D:/onedrive/codelab/paper-qa-ui/data/papers/2b2c6163c31666d5233603987e5ee80516786ec8328dd32da50b328c3c53071b.pdf\" /tmp/pdf_preview_2)",
       "Bash(pdftoppm -png -f 1 -l 1 -r 150 \"D:/onedrive/codelab/paper-qa-ui/data/papers/1b6405a782356b5b00ffc715f771b045cc978a48e67c3c5caeab3b9185f6e40d.pdf\" /tmp/pdf_preview_3)",
-      "Bash(pdftoppm -png -f 1 -l 1 -r 150 \"D:/onedrive/codelab/paper-qa-ui/data/papers/04d907b54eaaa86cbc0015a730fa38ec99f1beff38364e405b7a4760f0641d4c.pdf\" /tmp/pdf_preview_4)"
+      "Bash(pdftoppm -png -f 1 -l 1 -r 150 \"D:/onedrive/codelab/paper-qa-ui/data/papers/04d907b54eaaa86cbc0015a730fa38ec99f1beff38364e405b7a4760f0641d4c.pdf\" /tmp/pdf_preview_4)",
+      "Bash(python:*)",
+      "Bash(node -e \"const p = require\\('./package.json'\\); console.log\\('type:', p.type\\)\")",
+      "WebFetch(domain:www.nature.com)",
+      "WebFetch(domain:onlinelibrary.wiley.com)",
+      "WebFetch(domain:academic.oup.com)",
+      "Bash(ls:*)",
+      "Bash(npx tsx:*)"
     ]
   }
 }

@@ -3,7 +3,7 @@ set -euo pipefail
 
 INPUT=$(cat)
 # Extract command from JSON without jq — grep for tool_input.command value
-COMMAND=$(echo "$INPUT" | grep -oP '"command"\s*:\s*"\K[^"]*' | head -1)
+COMMAND=$(echo "$INPUT" | sed -n 's/.*"command"\s*:\s*"\([^"]*\)".*/\1/p' | head -1)
 
 BLOCKED_PATTERNS=(
   "git stash"
