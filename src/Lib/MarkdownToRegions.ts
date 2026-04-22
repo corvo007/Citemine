@@ -8,21 +8,31 @@
  */
 
 import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
+import { htmlToText, querySelectorAttr } from "@/Lib/HtmlParser";
 import { basename } from "node:path";
 
 const MAX_REGION_CHARS = 3000;
 
 export function markdownToRegions(md: string, imageMap: Map<string, string>): ContentRegion[] {
   const regions: ContentRegion[] = [];
-  const lines = md.split("\n");
+  const lines = md.replace(/\n{3,}/g, "\n\n").split("\n");
 
   let currentHeading: string | null = null;
   let currentParagraphs: string[] = [];
   let currentTable: string[] = [];
+  let currentHtmlTable: string[] = [];
   let pageNum = 0;
 
   const flushText = () => {
-    const text = currentParagraphs.join("\n\n").trim();
+    let text = currentParagraphs.join("\n\n").trim();
+    if (text.length === 0) {
+      currentParagraphs = [];
+      return;
+    }
+    // Strip residual HTML tags (e.g. <div style>) from text content, preserving plain text
+    if (text.includes("<") && /<[a-z][^>]*>/i.test(text)) {
+      text = htmlToText(text);
+    }
     if (text.length > 0) {
       regions.push({
         type: "text",
@@ -55,7 +65,31 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     currentTable = [];
   };
 
+  const flushHtmlTable = () => {
+    const tableContent = currentHtmlTable.join("\n").trim();
+    if (tableContent.length > 0) {
+      regions.push({
+        type: "table",
+        pageNum,
+        content: tableContent,
+        caption: currentHeading,
+        imagePath: null,
+        bbox: ZERO_BBOX,
+        layoutLabel: "Table",
+        lines: [],
+      });
+    }
+    currentHtmlTable = [];
+  };
+
   for (const line of lines) {
+    // HTML table collection mode
+    if (currentHtmlTable.length > 0) {
+      currentHtmlTable.push(line);
+      if (line.includes("</table>")) flushHtmlTable();
+      continue;
+    }
+
     // Heading — start a new section
     if (/^#{1,6}\s/.test(line)) {
       flushTable();
@@ -64,17 +98,46 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       continue;
     }
 
-    // Table row
+    // Markdown table row
     if (line.startsWith("|") || /^\+[-=+]+\+$/.test(line)) {
       if (currentParagraphs.length > 0) flushText();
       currentTable.push(line);
       continue;
     }
 
-    // End of table
+    // End of markdown table
     if (currentTable.length > 0) flushTable();
 
-    // Image reference: ![caption](path)
+    // HTML table start
+    if (line.includes("<table")) {
+      flushText();
+      currentHtmlTable.push(line);
+      if (line.includes("</table>")) flushHtmlTable();
+      continue;
+    }
+
+    // HTML image: <img src="..."> or <div><img src="..."></div>
+    if (line.includes("<img") && line.includes("src")) {
+      flushText();
+      const src = querySelectorAttr(line, "img[src]", "src");
+      if (src != null) {
+        const imagePath = imageMap.get(src) ?? imageMap.get(basename(src)) ?? null;
+        const alt = querySelectorAttr(line, "img[alt]", "alt");
+        regions.push({
+          type: "image",
+          pageNum,
+          content: alt ?? "",
+          caption: alt,
+          imagePath,
+          bbox: ZERO_BBOX,
+          layoutLabel: "Picture",
+          lines: [],
+        });
+        continue;
+      }
+    }
+
+    // Markdown image: ![caption](path)
     const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
     if (imgMatch != null) {
       flushText();
@@ -107,6 +170,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
   }
 
   flushTable();
+  flushHtmlTable();
   flushText();
 
   // Split oversized regions at paragraph boundaries

@@ -11,6 +11,7 @@
  */
 
 import { http } from "@/Lib/HttpClient";
+import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 
 const MIN_WORD_COUNT = 200;
@@ -45,6 +46,12 @@ export async function extractHtmlViaHttp(
 
   // Cloudflare challenge pages are very short HTML with JS challenge
   if (html.length < 2000 && /challenge|Checking your browser/i.test(html)) return null;
+
+  // Pre-sanitize: remove <style> and <script> tags via linkedom DOM API.
+  // Previously only <style> was stripped (via regex). Now using linkedom which handles
+  // nesting correctly for both. Section removal (Nature data-title) is still only done
+  // in Layer 3 (EXTRACT_FN) because it requires publisher-specific selectors.
+  html = removeElements(html, "style, script");
 
   // Lazy-import Defuddle (ESM, heavy deps — only load when needed)
   const { Defuddle } = await import("defuddle/node");

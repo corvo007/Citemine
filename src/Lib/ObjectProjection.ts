@@ -1,5 +1,6 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
-import { isLikelyHeading, isNonEvidenceSection } from "@/Lib/ChunkFilter";
+import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
+import { htmlToText, parseHtmlTable } from "@/Lib/HtmlParser";
 
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
 export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
@@ -33,7 +34,7 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     // is already included as a contextual prefix on the next substantive chunk.
     if (
       ftsContent.length > 0 &&
-      !(region.type === "text" && (isLikelyHeading(ftsContent) || isNonEvidenceSection(ftsContent)))
+      !(region.type === "text" && (isNonEvidenceSection(ftsContent) || isReferenceContent(ftsContent)))
     ) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
       // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).
@@ -122,34 +123,9 @@ function generateTableViews(region: ContentRegion): ProjectedObject["views"] {
 /** Parse table content into rows (header prepended to each data row). Handles both HTML and Markdown. */
 function parseTableRows(content: string): string[] {
   if (content.includes("<table") || content.includes("<tr")) {
-    return parseHtmlTableRows(content);
+    return parseHtmlTable(content);
   }
   return parseMarkdownTableRows(content);
-}
-
-// Pre-compiled regexes for HTML table parsing (avoid re-creation per call)
-const TR_RE = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
-const CELL_RE = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
-
-/** Parse HTML <table> into "header | row" strings */
-function parseHtmlTableRows(html: string): string[] {
-  TR_RE.lastIndex = 0;
-  const rows: string[][] = [];
-  let match;
-  while ((match = TR_RE.exec(html)) !== null) {
-    CELL_RE.lastIndex = 0;
-    const cells: string[] = [];
-    let cellMatch;
-    while ((cellMatch = CELL_RE.exec(match[1]!)) !== null) {
-      cells.push(stripHtmlTags(cellMatch[1]!).trim());
-    }
-    if (cells.length > 0) rows.push(cells);
-  }
-
-  if (rows.length <= 1) return [];
-
-  const header = rows[0]!.join(" | ");
-  return rows.slice(1).map((row) => `${header} | ${row.join(" | ")}`);
 }
 
 /** Parse Markdown pipe-table into "header | row" strings */
@@ -164,17 +140,9 @@ function parseMarkdownTableRows(content: string): string[] {
   return dataLines.slice(1).map((row) => `${header} | ${row}`);
 }
 
-/** Strip HTML tags, decode common entities, collapse whitespace */
+/** Strip HTML tags, decode all entities, collapse whitespace. Backed by linkedom. */
 function stripHtmlTags(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#?\w+;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return htmlToText(html);
 }
 
 const STOP_WORDS = new Set([

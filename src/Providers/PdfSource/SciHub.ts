@@ -1,5 +1,6 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
+import { querySelectorAttr } from "@/Lib/HtmlParser";
 import type { PdfSourceAdapter } from "./types";
 
 export const adapter: PdfSourceAdapter<"scihub"> = {
@@ -43,23 +44,15 @@ export async function getScihubPdfUrl(doi: string, mirror: string): Promise<stri
 
 /** Extract the direct PDF URL from Sci-Hub HTML */
 function extractPdfUrl(html: string, mirror: string): string | null {
-  // Pattern 1: <iframe id="pdf" src="..."> (classic Sci-Hub)
-  const iframeIdMatch = html.match(/<iframe[^>]+id\s*=\s*["']pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
-  if (iframeIdMatch?.[1] != null) return normalizeUrl(iframeIdMatch[1], mirror);
+  // DOM-based extraction (attribute order independent)
+  const src =
+    querySelectorAttr(html, "iframe#pdf", "src") ??
+    querySelectorAttr(html, 'iframe[src*=".pdf"]', "src") ??
+    querySelectorAttr(html, 'embed[type="application/pdf"]', "src") ??
+    querySelectorAttr(html, 'meta[name="citation_pdf_url"]', "content");
+  if (src != null) return normalizeUrl(src, mirror);
 
-  // Pattern 2: <iframe src="...pdf..."> without id (Sci-Net / newer Sci-Hub)
-  const iframeSrcMatch = html.match(/<iframe[^>]+src\s*=\s*["']([^"']*\.pdf[^"']*?)["']/i);
-  if (iframeSrcMatch?.[1] != null) return normalizeUrl(iframeSrcMatch[1], mirror);
-
-  // Pattern 3: <embed type="application/pdf" src="...">
-  const embedMatch = html.match(/<embed[^>]+type\s*=\s*["']application\/pdf["'][^>]+src\s*=\s*["']([^"']+)["']/i);
-  if (embedMatch?.[1] != null) return normalizeUrl(embedMatch[1], mirror);
-
-  // Pattern 4: <meta name="citation_pdf_url" content="...">
-  const metaMatch = html.match(/<meta[^>]+name\s*=\s*["']citation_pdf_url["'][^>]+content\s*=\s*["']([^"']+)["']/i);
-  if (metaMatch?.[1] != null) return normalizeUrl(metaMatch[1], mirror);
-
-  // Pattern 5: <button onclick="location.href='...pdf...'">
+  // JS fallback (not HTML — regex is appropriate)
   const buttonMatch = html.match(/location\.href\s*=\s*['"]([^'"]*\.pdf[^'"]*)['"]/i);
   if (buttonMatch?.[1] != null) return normalizeUrl(buttonMatch[1], mirror);
 
