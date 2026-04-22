@@ -48,6 +48,15 @@ LLM 是概率性的——二值不变量（格式校验、资源限制、空数�
 **13. 外部数据先全收，再按需用——丢弃数据的隐性成本是额外的网络往返**
 normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下游每次需要该字段都要再发一次 API 请求恢复。典型案例：PubMed 直接返回 pmcid 但被丢弃 → FullTextExtractor 每次都要额外查 DOI→PMCID；Unpaywall 返回 4 个 oa_locations 但只取 best → 被 CF 拦截后整条链路失败。外部 API 返回的结构化数据用 standard library 解析（XML 用 `fast-xml-parser`，JSON 用 Zod），不手写正则。NormalizedPaper 用 optional 并集承载差异化字段——optional 字段零成本，网络往返不是。（教训 #30, #31, #32）
 
+**14. 看到连锁修补就追溯第一个决策——补丁螺旋 = 地基错了**
+如果一个系统里有一串"功能"，每个都在修上一个的副作用，说明第一个架构决策就错了。诊断方法：假设去掉第一个决策，后面的"功能"是否全部不需要存在？如果是，第一个决策就是 bug。CiteMine 案例：Online 搜索管线如果不断叠加加速补丁（缓存层 → 预取层 → 优先级队列 → 超时启发式 → 渐进展示），就该问"是不是按需获取全文这个前提本身需要重新审视"。外部案例：OfficeCLI 选了 CLI 封装 → 太慢加 Resident Server → 看不到结果加 Watch Server → 容易拼错加 Levenshtein → tool call 太多加 Batch → 表达力不够加 Raw 层。6 个"功能"全是在擦第一个决策的屁股，10 万行代码里 1.6 万行是纯架构补丁。（教训来源：OfficeCLI 竞品调研）
+
+**15. 在约束框内评估，不在真空中比较——SOTA 违反一条硬约束就等于零**
+评估方案前先画约束框（成本、延迟、依赖、用户硬件、部署形态），框内帕累托最优才是答案。CiteMine 的约束框：零 Python 依赖（随 Electron 分发）、CPU-only（用户没有独显）、体积 < 250MB、速度 < 1s/页、离线可用。在这个框内：Docling 表格 SOTA 100% → 但 500MB + Python → 出局；MinerU 2.5 OmniDocBench 90.67% → 但需要 GPU → 一句话出局；Marker CPU 模式 7 页中文论文 10 分钟强制终止 → 出局。最终选 MuPDF + DocLayout-YOLO + SLANet/TATR：82MB、20ms/页、表格 95.8%——任何 benchmark 论文里都找不到这个解，因为没有 benchmark 测这组约束。同理：DR 模型选型必须考虑每次研究的总成本（30-60min × 多 agent × 多步骤）；Embedding/Reranker 选型必须考虑自部署 vLLM 的显存约束。无约束的 benchmark 是真空中的球形鸡。（教训来源：PDF 提取 benchmark `docs/research/2026-03-25-pdf-extraction-benchmark.md`、Docling 评估 `docs/research/2026-04-06-docling-evaluation.md`）
+
+**16. 积累领域知识，不积累工具知识——选能教你领域的方案**
+选技术方案时，优先选让你在使用过程中积累可迁移的领域知识的方案，而不是积累工具特有的 workaround。判断标准：如果换掉这个工具，你踩过的坑还有价值吗？CiteMine 案例：学习 PubMed API 的 MeSH 术语体系、S2 的 citation graph 语义、RRF 融合理论、BM25 参数调优——这些是检索领域的知识，换任何工具都能用。反例：如果选了某个封装好的学术搜索框架，踩的坑是"这个框架的 config 参数 X 和 Y 冲突"——换框架就废了。同理：理解 OpenXML 的 numbering 模型是领域知识，理解某个 CLI 的 `--prop field=page` 会静默失败是工具知识。投入时间学前者，不学后者。（教训来源：OfficeCLI 竞品调研——其 pitfalls 文档 20+ 条全是工具特定 bug，officedit 的 pitfalls 全是 OpenXML 结构知识）
+
 ## 项目概况
 
 **CiteMine** — 药学研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动。TypeScript（Hono + Drizzle + SQLite + LanceDB）。
@@ -62,7 +71,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **阶段：核心引擎完成（快搜 + DR + CLI + 后台任务），待前端开发**
 
-DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。Online 管线修复完成（2026-04-09）：HTML Defuddle 三层 fallback + 领域路由（Planner domain + 静态权重矩阵）+ 3 家出版商 selector 更新（Wiley/Frontiers/IEEE）+ EXTRACT_FN 垃圾清理 + 日志遗留清理 + paperId 生命周期追踪，4 领域 E2E 验证通过。下一步：前端开发。
+DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compaction、evidence handoff、coherence 全文重写。CLI 工具完成（2026-04-01）：`src/CLI.ts` 覆盖 library/zotero/papers/search/dr/query/settings 全命令，支持无前端调试。PDF 提取管线重构完成（2026-04-01）：MuPDF 文本 + DocLayout-YOLO 混合管线，ParaSplit 6 个 bug 修复，402 篇 PDF 验证通过（97% 成功率，avg 737 chars/region）。后台任务架构完成（2026-04-02）：TaskRegistry + Observer SSE，页面刷新不取消任务，查询/上传/Zotero 全覆盖。竞品调研完成（2026-04-06）：90+ 开源项目 + 49 SaaS 筛选，领域知识蒸馏。日志系统改造完成（2026-04-07）：pino + ALS + SplitTransport，全 5 阶段实施。检索质量重设计完成（2026-04-08）：entity-aware FTS + RRF/reranker 架构修正 + 跨语言 planner + chunk 噪声过滤扩展，9 组查询验证无退化。Online 管线修复完成（2026-04-09）：HTML Defuddle 三层 fallback + 领域路由（Planner domain + 静态权重矩阵）+ 3 家出版商 selector 更新（Wiley/Frontiers/IEEE）+ EXTRACT_FN 垃圾清理 + 日志遗留清理 + paperId 生命周期追踪，4 领域 E2E 验证通过。Chunk 质量修复 Stage 1+2 完成（2026-04-22）：OCR 元数据增强（文本锚点分页 + reference_content/reference_list 过滤）、fallback 路径删除、PostProcessor 拆分（local/online）、HTML 提取清理（style strip + Nature DOM selectors）、ChunkFilter 扩展（+13 pattern + isReferenceContent density heuristic + 80 char 下限）、水印阈值 40%→15%、preflight 500→300。下一步：前端开发。
 
 ## 产品哲学
 
@@ -163,15 +172,23 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md`、`docs/plans/2026-03-26-settings-redesign.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），Settings 后端完成，待开发。开源时需要最小前端 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | 调研完成：20+ 数据源评估。ClinicalTrials.gov 优先（REST API，最简单）|
 | DR 成本优化：按角色分模型 | — | 待实施：Researcher/Writer 换 V3/Flash，Coordinator 保留 R1，Evaluator 用 2.5 Flash |
-| **Chunk 质量：参考文献/版权声明/CSS 混入** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P1 | E2E 测试发现：PDF OCR 路径的 chunks 包含参考文献列表和版权声明，reranker 给中等分。2026-04-11 MCP 测试追加：Paywall 页面 HTML 提取混入大量 CSS 样式代码（Nature），evidence text 是纯垃圾。需 MarkdownToRegions 识别 References section + ChunkFilter 模式匹配 + HTML 提取后 CSS/script 清理 |
+| **Chunk 质量修复（5 项）** | `docs/plans/2026-04-18-chunk-quality-redesign.md` | **Fix 1-5 全部实施（2026-04-22）**。Fix 1: OCR 元数据增强——文本锚点分页 + reference 过滤 + fallback 删除 + PostProcessor 拆分 + 水印 40%→15% + preflight 500→300。Fix 2: GLM-OCR imageMap（合并到 Fix 1）。Fix 3: MarkdownToRegions HTML table/img/div 识别 + linkedom 替换全部 HTML 正则（ObjectProjection/SciHub/HtmlContentExtractor/GlmOcr）。Fix 4: HTML style/script 清除（linkedom DOM API）+ Nature DOM selectors。Fix 5: isNonEvidenceSection 扩展 + isReferenceContent（22 pattern + 80% 字符密度）+ isLikelyHeading 从 ingestion gate 移除（仅保留 retrieval 层软兜底）。待验证：重入库测试 |
 | **arXiv API 搜索效果差** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P2 | CS/ML 查询 arXiv API 返回 0 篇。S2 已聚合 arXiv 内容，arXiv API 边际价值有限 |
-| **同一论文 evidence 占比过高** | `docs/plans/2026-04-09-online-pipeline-handoff.md` §P3 | evidence 去重不限制同一论文数量，建议 per-paper 上限 2 条 |
 | **Compaction 改进（4 项）** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / 尾部按 token 预算保护 / summary budget 比例化 / iterative summary update |
 | **DR Gate/Rollback 机制** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：Evaluator 区分三种回退路径（重搜/重写/补引用），`MAX_RETRY = 2` |
-| **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md` | 调研完成：Node.js SEA 可行，需先 esbuild bundle + native 瘦身。路线：esbuild → npm publish → SEA（桌面） |
+| **单文件打包** | `docs/research/2026-04-01-single-executable-packaging.md`、`docs/research/2026-04-17-bun-runtime-compatibility.md` | 调研完成：Node.js SEA 可行。2026-04-17 Bun 1.3.12 重新评估：5/7 native addon 通过、bun:sqlite + Drizzle 完全兼容、WebView 弹窗可绕过。**当前不迁移**（前端优先），结论存档 |
 | **性能审计修复** | `docs/research/2026-04-01-unified-performance-ranking.md` | 42 条发现（Claude 31 + Codex 11），已实施 25 条，剩余：#37 prompt slim（待遥测）、#26 provider 懒加载（并入插件化） |
 | **检索质量重设计** | `docs/plans/2026-04-07-retrieval-quality-redesign.md` | 已实施（2026-04-08）：entity-aware FTS + RRF min-max 归一化 + reranker 不截断 + position-aware blending + 跨语言 planner + chunk 噪声过滤扩展 + language 回填。9 组查询验证通过。待办：三语 nativeRewrites 扩展（开放问题 #6） |
-| **Online 快搜速度优化** | — | 实测 60s~240s，SLO 目标 ≤ 60s。瓶颈：全文下载/OCR 阻塞。方向：提高并发度、provider 优先级优化、缓存命中率、渐进式结果展示 |
+| **Online 快搜速度优化** | `docs/research/2026-04-15-online-search-competitive-analysis.md` | 实测 60s~240s，SLO 目标 ≤ 60s。2026-04-15 竞品分析结论：S2 snippet search 可作为 optional fast path（有 key 才启用，2s 返回），全文管线主要服务 DR + 本地库建设。渐进式展示（先快后深）待前端 |
+| **Browser Download（Zotero 模式）** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | 优先级因 API key 摩擦分析提升：开源用户默认只有 OA，S2/Wiley/Elsevier key 均有申请摩擦。Browser download 是唯一不依赖 API key 的全文获取路径 |
+| **works.language 标注不准确** | — | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
+### 持续
+
+> 没有"完成"状态的长期任务。周期性执行，每轮结果追加到对应文档。
+
+| 计划 | 文档 | 节奏与方法 |
+|------|------|-----------|
+| **社媒痛点调研** | `docs/research/2026-04-14-social-media-pain-point-research.md` | **触发**：每次功能上线前搜一轮（验证命中 + 收集新痛点）。**方法**：浏览器直接访问平台（小红书/知乎用 chrome MCP，Reddit 用 Playwright old.reddit.com），截图 + JS 提取 + 实时分析。**当前进度**：第一轮 8 篇（2026-04-14），核心发现：引用幻觉三层模型（L1 纯幻觉/L2 移花接木/L3 正确）、中英文社区态度鸿沟、学科痛点递增。**下一轮目标**：扩到 50 篇量化痛点提及率，覆盖药学子领域（药理/临床/药剂/药化），详见文档内模板和平台评估表 |
 
 ### 搁置
 
@@ -186,6 +203,7 @@ DR 管线大改造完成（2026-03-30）：fact extraction 删除、阈值 compa
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
+| Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
 
 ### 已完成（仅保留参考文档路径）
 

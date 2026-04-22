@@ -21,10 +21,22 @@ export interface GoogleScholarResult {
 /**
  * Search Google Scholar via browser (Patchright).
  *
- * Google Scholar has no official API and aggressively blocks automated requests.
- * Uses a real browser to navigate the search page and extracts results via
- * Patchright locators (avoids needing DOM types in server-side TypeScript).
- * May encounter CAPTCHAs on repeated use.
+ * ⚠️ DISABLED (2026-04-15) — Google Scholar 无官方 API，所有自动化方案均不可靠：
+ *   - HTTP 请求（requests/impit/curl）：页面是客户端 JS 渲染，服务端返回空壳 HTML，
+ *     无论 TLS 指纹/headers 多真实都拿不到搜索结果。
+ *   - Headless 浏览器（Patchright）：能执行 JS，但 Google 基于 IP 频率 + 行为分析
+ *     弹 reCAPTCHA，persistent context cookie 也无法绕过。
+ *   - 真实浏览器（用户的 Chrome + Google 登录态）：唯一可用方案，但依赖用户登录态，
+ *     不适合作为后台自动化 provider。
+ *
+ * 结论：Google Scholar 搜索结果与 S2 + CrossRef + OpenAlex + PubMed 高度重叠，
+ * 边际收益不值得维护一个不可靠的爬虫。保持 disabled。
+ *
+ * 如需恢复，可行方向：
+ *   1. SerpAPI/ScraperAPI 等付费代理（~$50/月）
+ *   2. 用户浏览器连接模式（类似 Zotero Connector，用户的真实登录态）
+ *
+ * 详见 docs/research/2026-04-15-google-scholar-investigation.md
  */
 export async function searchGoogleScholar(
   query: string,
