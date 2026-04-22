@@ -13,6 +13,7 @@ import { http } from "@/Lib/HttpClient";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
 import { z } from "zod";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Lib/HtmlContentExtractor";
 
@@ -51,6 +52,7 @@ export async function tryExtractFullText(
   paper: NormalizedPaper,
   globalConfig: FullTextGlobalConfig,
   providers: FullTextProviderConfig[],
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ExtractedFullText | null> {
   if (!globalConfig.enabled) return null;
 
@@ -99,9 +101,24 @@ export async function tryExtractFullText(
           continue;
         }
 
+        const sp = traceOpts?.tracer?.startSpan(`ft:api:${strategy.providerType}`, {
+          kind: "tool",
+          pid: traceOpts.pid,
+          tid: traceOpts.tid,
+          attrs: { doi: paper.doi },
+        });
         result = await tryExtractFromApi(paper.doi, strategy, config);
+        sp?.setAttr("success", result?.success ?? false);
+        sp?.setStatus(result?.success === true ? "ok" : "error");
+        sp?.end();
       } else if (strategy.type === "html" && landingUrl != null) {
         // Layer 1+2: HTTP + Defuddle (fast, no browser)
+        const httpSpan = traceOpts?.tracer?.startSpan("ft:html:http", {
+          kind: "tool",
+          pid: traceOpts.pid,
+          tid: traceOpts.tid,
+          attrs: { url: landingUrl.slice(0, 80) },
+        });
         const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0]);
         if (httpContent != null) {
           result = {
@@ -117,8 +134,32 @@ export async function tryExtractFullText(
             },
           };
         }
+        httpSpan?.setAttr("success", result?.success ?? false);
+        httpSpan?.setStatus(result?.success === true && isValidContent(result.content) ? "ok" : "error");
+        httpSpan?.end();
 
-        // Layer 3: Patchright browser fallback (JS rendering / Cloudflare)
+        // Layer 3: PMC fallback BEFORE browser — PMC is fast (8-9s, ~100% success)
+        // while browser is slow (18s+) and often fails. Try PMC first.
+        if (result == null || !result.success || !isValidContent(result.content)) {
+          const pmcid = paper.pmcid ?? null;
+          if (pmcid != null || paper.doi != null) {
+            const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", {
+              kind: "tool",
+              pid: traceOpts?.pid,
+              tid: traceOpts?.tid,
+            });
+            const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+            pmcSpan?.setAttr("success", pmcResult != null);
+            pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
+            pmcSpan?.end();
+            if (pmcResult != null) {
+              log.info({ module: "FullText" }, `PMC success for "${paper.title.slice(0, 50)}"`);
+              return pmcResult;
+            }
+          }
+        }
+
+        // Layer 4: Patchright browser fallback (JS rendering / Cloudflare) — last resort
         if (result == null || !result.success || !isValidContent(result.content)) {
           result = null;
           const scraperConfig = providerMap.get("html_scraper");
@@ -127,7 +168,16 @@ export async function tryExtractFullText(
               scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
                 ? scraperConfig.capsolverApiKey
                 : undefined;
+            const brSpan = traceOpts?.tracer?.startSpan("ft:html:browser", {
+              kind: "tool",
+              pid: traceOpts?.pid,
+              tid: traceOpts?.tid,
+              attrs: { url: landingUrl.slice(0, 80) },
+            });
             result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
+            brSpan?.setAttr("success", result?.success ?? false);
+            brSpan?.setStatus(result?.success === true ? "ok" : "error");
+            brSpan?.end();
           }
         }
       }
@@ -145,10 +195,14 @@ export async function tryExtractFullText(
     }
   }
 
-  // PMC fallback: use pmcid directly if available, otherwise look up via DOI
+  // Final PMC attempt for papers that had no html strategy (e.g. API-only publishers)
   const pmcid = paper.pmcid ?? null;
   if (pmcid != null || paper.doi != null) {
+    const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", { kind: "tool", pid: traceOpts?.pid, tid: traceOpts?.tid });
     const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+    pmcSpan?.setAttr("success", pmcResult != null);
+    pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
+    pmcSpan?.end();
     if (pmcResult != null) {
       log.info({ module: "FullText" }, `PMC fallback success for "${paper.title.slice(0, 50)}"`);
       return pmcResult;

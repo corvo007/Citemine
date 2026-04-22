@@ -27,8 +27,9 @@ class FullTextStepImpl extends BaseStep<FullTextInput, FullTextOutput | null> {
     return null;
   }
 
-  protected async execute(input: FullTextInput, _ctx: StepContext): Promise<FullTextOutput | null> {
-    const fullText = await tryExtractFullText(input.paper, input.globalConfig, input.providers);
+  protected async execute(input: FullTextInput, ctx: StepContext): Promise<FullTextOutput | null> {
+    const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
+    const fullText = await tryExtractFullText(input.paper, input.globalConfig, input.providers, traceOpts);
     if (fullText == null) return null;
     return { fullText };
   }

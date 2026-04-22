@@ -13,6 +13,8 @@
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 // ── Compaction prompt ─────────────────────────────────────
@@ -61,6 +63,7 @@ export interface CompactOptions {
   utilization?: number | null;
   /** LLM config for generating compaction summary */
   summarizer?: LlmProvider;
+  tracer?: Tracer;
 }
 
 /** How many recent messages to keep intact after compaction (≈3 complete tool rounds) */
@@ -101,6 +104,10 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   const toSummarize = messages.slice(2, keepFrom); // skip system + initial user
   if (toSummarize.length < 4) return;
 
+  opts.tracer?.event("dr_compaction_triggered", {
+    pid: PID.DR_AGENTS,
+    attrs: { utilization, threshold: COMPACTION_THRESHOLD, messagesToCompact: toSummarize.length },
+  });
   log.info(
     { module: "Compaction" },
     `Context at ${(utilization * 100).toFixed(0)}% — compacting ${toSummarize.length} messages, keeping ${KEEP_RECENT_MESSAGES} recent`,
@@ -122,12 +129,22 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
     })
     .join("\n\n");
 
+  const compactSpan = opts.tracer?.startSpan("compaction", {
+    kind: "llm",
+    pid: PID.DR_AGENTS,
+    attrs: { beforeMessages: toSummarize.length },
+  });
   try {
     const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer);
     if (summary.length === 0 || summary.length > historyText.length) {
+      compactSpan?.setStatus("degraded");
+      compactSpan?.end();
       log.warn({ module: "Compaction" }, "Summary empty or longer than input — skipping");
       return;
     }
+
+    compactSpan?.setAttr("summaryChars", summary.length);
+    compactSpan?.end();
 
     // Replace: keep [system, user] + insert summary + keep recent messages
     const recentMessages = messages.slice(keepFrom);
@@ -152,6 +169,8 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       `Done: ${toSummarize.length} messages → ${summary.length} chars summary, ${messages.length} messages total`,
     );
   } catch (err) {
+    compactSpan?.setStatus("error");
+    compactSpan?.end();
     // Compaction failure is non-critical — agent continues with full context
     log.warn({ module: "Compaction" }, `Failed, keeping original: ${err instanceof Error ? err.message : err}`);
   }

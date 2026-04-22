@@ -439,6 +439,7 @@ async function executeSearchOnline(
     maxResults: DR_MAX_SEARCH_RESULTS,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     s2Recommendations: true,
+    tracer: ctx.tracer,
   });
   const candidates = ctx.candidateCache.addCandidates(papers);
   ctx.candidateCache.setCachedQuery(queryHash, candidates);
@@ -464,6 +465,7 @@ async function executeIngestPapers(
     (detail) =>
       (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", detail }),
     ctx.signal,
+    ctx.tracer,
   );
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers

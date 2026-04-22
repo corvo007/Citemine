@@ -36,9 +36,10 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
   protected async execute(input: DownloadInput, ctx: StepContext): Promise<DownloadOutput | null> {
     const { paper, savePath, pdfSourceProviders, downloadProviders } = input;
     const signal = ctx.signal;
+    const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
 
     // Phase 1: Resolve URL (resolvePdfUrl returns null on all failures, never throws)
-    const resolvedUrl = await resolvePdfUrl(paper, pdfSourceProviders, headCheckPdfUrl, signal);
+    const resolvedUrl = await resolvePdfUrl(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
     if (resolvedUrl == null || resolvedUrl.length === 0) return null;
 
     // Phase 2: Download with DOI re-resolve retry
@@ -49,6 +50,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
       pdfSourceProviders,
       downloadProviders,
       signal,
+      traceOpts,
     );
     if (!downloaded) return null;
 
@@ -67,17 +69,24 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     pdfSourceProviders: PdfSourceProviderConfig[],
     downloadProviders: DownloadProviderConfig[],
     signal?: AbortSignal,
+    traceOpts?: { tracer?: import("@/Lib/Tracer").Tracer; pid?: number; tid?: number },
   ): Promise<boolean> {
     // Attempt 1: the initially resolved URL
-    const r1 = await safeAwait(downloadPdf(initialUrl, savePath, downloadProviders, signal));
+    const r1 = await safeAwait(downloadPdf(initialUrl, savePath, downloadProviders, signal, traceOpts));
     if (r1.ok) return true;
     log.warn({ module: "DownloadStep" }, `Primary URL failed: ${r1.error.message}`);
 
     // Attempt 2: DOI re-resolve (only when initial was a direct pdfUrl from search results)
     if (paper.pdfUrl != null && paper.pdfUrl === initialUrl && paper.doi != null) {
-      const doiUrl = await resolvePdfUrl({ pdfUrl: null, doi: paper.doi }, pdfSourceProviders, headCheckPdfUrl, signal);
+      const doiUrl = await resolvePdfUrl(
+        { pdfUrl: null, doi: paper.doi },
+        pdfSourceProviders,
+        headCheckPdfUrl,
+        signal,
+        traceOpts,
+      );
       if (doiUrl != null && doiUrl !== initialUrl) {
-        const r2 = await safeAwait(downloadPdf(doiUrl, savePath, downloadProviders, signal));
+        const r2 = await safeAwait(downloadPdf(doiUrl, savePath, downloadProviders, signal, traceOpts));
         if (r2.ok) return true;
         log.warn({ module: "DownloadStep" }, `DOI fallback failed: ${r2.error.message}`);
       }

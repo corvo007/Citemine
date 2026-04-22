@@ -19,9 +19,12 @@ import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
+import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
 import {
   SEARCH_DEADLINE_MS,
@@ -42,6 +45,7 @@ export interface SearchOptions {
   filters?: QueryFilters;
   /** Enable S2 recommendation expansion (seeds from top-cited results). Default: false */
   s2Recommendations?: boolean;
+  tracer?: Tracer;
 }
 
 /**
@@ -51,7 +55,7 @@ export interface SearchOptions {
  * Optional features: S2 recommendations, metadata filters, progress reporting.
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
-  const { progress, signal, maxResults, filters, s2Recommendations } = opts;
+  const { progress, signal, maxResults, filters, s2Recommendations, tracer } = opts;
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -62,15 +66,33 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const seenTitle = new Set<string>();
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
   const pushPromises: Promise<boolean>[] = [];
+  const searchStart = Date.now();
 
   const filteredProviders = filterProvidersByDomain(config.searchProviders, plan.domain);
   const searchStream = streamSearchProviders(filteredProviders, plan, fetchLimit, (papers, providerName) => {
+    const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
+    tracer?.addCompletedSpan(`search:${providerName}`, searchStart, Date.now() - searchStart, {
+      kind: "retriever",
+      pid: PID.SEARCH,
+      tid,
+      attrs: { resultCount: papers.length },
+    });
     const novel = dedup(papers, seenDoi, seenTitle);
     progress?.provider(providerName, "done", `+${novel.length} papers`);
     for (const p of novel) pushPromises.push(paperQueue.push(p));
   });
 
   await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
+  if (searchStream.resolved < searchStream.total) {
+    tracer?.event("search_deadline", {
+      pid: PID.SEARCH,
+      attrs: {
+        resolvedProviders: searchStream.resolved,
+        totalProviders: searchStream.total,
+        deadlineMs: SEARCH_DEADLINE_MS,
+      },
+    });
+  }
   paperQueue.close();
   await Promise.allSettled(pushPromises);
   progress?.stage("search", "progress", `Search complete: ${searchStream.resolved}/${searchStream.total} providers`);
@@ -84,15 +106,28 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
       .slice(0, 5)
       .map((p) => p.s2Id);
-    if (s2Seeds.length > 0) {
+    if (s2Seeds.length === 0) {
+      tracer?.event("s2_recommendations_skip", { pid: PID.SEARCH, attrs: { reason: "no_s2_seeds" } });
+    } else {
+      const s2Tid = tracer?.allocateTid(PID.SEARCH, "s2_recommendations") ?? 0;
+      const s2Span = tracer?.startSpan("search:s2_recommendations", {
+        kind: "retriever",
+        pid: PID.SEARCH,
+        tid: s2Tid,
+        attrs: { seedCount: s2Seeds.length },
+      });
       try {
         const s2Config = config.searchProviders.find((p) => p.provider === "semantic_scholar");
         const s2Key = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
         const recs = await getS2Recommendations(s2Seeds, [], 20, s2Key);
         const novel = dedup(recs.map(normalizeS2Paper), seenDoi, seenTitle);
         allPapers.push(...novel);
+        s2Span?.setAttr("resultCount", novel.length);
+        s2Span?.end();
         if (novel.length > 0) progress?.provider("s2_recommendations", "done", `+${novel.length} papers`);
       } catch (err) {
+        s2Span?.setStatus("error");
+        s2Span?.end();
         log.warn({ module: "Library" }, `S2 recommendations failed: ${err}`);
       }
     }
@@ -103,7 +138,14 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const funnelRaw = allPapers.length;
   const dedupedPapers = deduplicateByDoi(allPapers);
   const funnelDeduped = dedupedPapers.length;
+  const enrichSpan = tracer?.startSpan("enrich", {
+    kind: "tool",
+    pid: PID.SEARCH,
+    tid: 99,
+    attrs: { paperCount: dedupedPapers.length },
+  });
   await enrichPapers(dedupedPapers, config.searchProviders);
+  enrichSpan?.end();
   progress?.stage("search", "progress", `Found ${dedupedPapers.length} papers`);
 
   // Metadata filters (user-specified year, journal, etc.)
@@ -127,8 +169,16 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // Rank by relevance + quality
   const queries = [plan.cleanedQuestion, ...plan.rewrites];
   progress?.stage("filter", "start", `Ranking ${filteredPapers.length} papers by relevance + quality`);
+  const rankSpan = tracer?.startSpan("reranker_scoring", {
+    kind: "reranker",
+    pid: PID.SEARCH,
+    tid: 99,
+    attrs: { inputCount: filteredPapers.length },
+  });
   const ranked =
     filteredPapers.length > 1 ? await rankPapers(filteredPapers, queries, signal, progress) : filteredPapers;
+  rankSpan?.setAttr("outputCount", ranked.length);
+  rankSpan?.end();
 
   const result = maxResults != null && ranked.length > maxResults ? ranked.slice(0, maxResults) : ranked;
   progress?.report({
@@ -254,12 +304,14 @@ export async function ingestPapers(
   libraryId: string,
   onProgress?: (detail: string) => void,
   signal?: AbortSignal,
+  tracer?: Tracer,
 ): Promise<{ ingested: string[]; embedFailed?: boolean }> {
   const config = getSettings().onlineSearch;
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
   const embedDone = runEmbedFlusher(embedQueue);
   const ingested: string[] = [];
+  const paperTidMap = new Map<string, number>();
 
   const acqConfig: AcquisitionConfig = {
     fullText: config.fullText,
@@ -270,6 +322,8 @@ export async function ingestPapers(
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
     onlineDir: ONLINE_DIR,
+    tracer,
+    paperTidMap,
   };
 
   await acquirePapers(
@@ -277,7 +331,7 @@ export async function ingestPapers(
     libraryId,
     acqConfig,
     async (item) => {
-      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal });
+      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, tracer, paperTidMap });
       if (result.status === "ingested") {
         ingested.push(result.workId);
         onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
@@ -368,9 +422,11 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
   // ② Copy LanceDB vectors (query source vectors, re-add with new workId + libraryId)
   try {
     const lanceDb = await getLanceDb();
+    const readTable = getReadTableName();
+    const writeTable = getWriteTableName();
     const tableNames = await lanceDb.tableNames();
-    if (tableNames.includes("embeddings")) {
-      const table = await lanceDb.openTable("embeddings");
+    if (tableNames.includes(readTable)) {
+      const table = await lanceDb.openTable(readTable);
       // Use query() (no vector search) to fetch all rows for this workId
       const srcVectors = await table
         .query()
@@ -405,7 +461,8 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
             sourceMode: parsed.sourceMode,
           };
         });
-        await table.add(newVectors);
+        const destTable = writeTable === readTable ? table : await lanceDb.openTable(writeTable);
+        await destTable.add(newVectors);
       }
     }
     // Mark as ready after successful vector copy

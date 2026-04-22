@@ -3,6 +3,7 @@ import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -19,6 +20,7 @@ export async function parsePdf(
   pdfPath: string,
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
   const settings = getSettings();
   const { ocr } = settings;
@@ -30,9 +32,9 @@ export async function parsePdf(
   }
 
   if (ocr.ocrMode === "race" && active.length >= 2) {
-    return race(active, pdfPath, onDegradation, signal, skipImages);
+    return race(active, pdfPath, onDegradation, signal, skipImages, traceOpts);
   }
-  return fallback(active, pdfPath, onDegradation, signal, skipImages);
+  return fallback(active, pdfPath, onDegradation, signal, skipImages, traceOpts);
 }
 
 /** Race mode: run all providers concurrently, first success wins. */
@@ -42,10 +44,18 @@ async function race(
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
   skipImages?: boolean,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
   if (signal?.aborted) throw new Error("OCR aborted");
   const promises = active.map(async (config) => {
+    const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
+      kind: "tool",
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+    });
     const regions = await callProvider(config, pdfPath, skipImages);
+    sp?.setAttr("regionCount", regions.length);
+    sp?.end();
     return { regions, provider: config.provider };
   });
 
@@ -71,19 +81,29 @@ async function fallback(
   onDegradation?: (msg: string) => void,
   signal?: AbortSignal,
   skipImages?: boolean,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
     if (signal?.aborted) throw new Error("OCR aborted");
+    const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
+      kind: "tool",
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+    });
     try {
       const regions = await callProvider(config, pdfPath, skipImages);
+      sp?.setAttr("regionCount", regions.length);
+      sp?.end();
       if (i > 0) {
         log.info({ module: "OCR" }, `Fallback to ${config.provider} succeeded for ${pdfPath}`);
         onDegradation?.(`OCR fallback: primary provider failed, using ${config.provider}`);
       }
       return regions;
     } catch (err) {
+      sp?.setStatus("error");
+      sp?.end();
       lastError = err instanceof Error ? err : new Error(String(err));
       const isLast = i === active.length - 1;
 

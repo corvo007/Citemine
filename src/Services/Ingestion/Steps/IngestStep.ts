@@ -15,6 +15,7 @@ export interface IngestOutput {
   contentHash: string;
   pendingEmbeddings: PendingEmbedding[];
   isDuplicate: boolean;
+  timings?: Record<string, number>;
 }
 
 /** OCR + projection + SQLite write for a single paper */
@@ -40,6 +41,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       undefined,
       ctx.libraryId,
       ctx.signal,
+      ctx.tracer != null ? { tracer: ctx.tracer, tid: ctx.tracerTid } : undefined,
     );
 
     return {
@@ -47,6 +49,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       contentHash: result.contentHash,
       pendingEmbeddings: result.pendingEmbeddings,
       isDuplicate: result.isDuplicate,
+      timings: result.timings,
     };
   }
 }

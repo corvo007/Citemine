@@ -18,6 +18,8 @@ import {
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -64,6 +66,7 @@ export async function ingestPaperCore(
   onDegradation?: (msg: string) => void,
   libraryId?: string,
   signal?: AbortSignal,
+  traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
   const { workId, pdfPath, sourceMode, metadata } = input;
   const timings: Record<string, number> = {};
@@ -79,13 +82,21 @@ export async function ingestPaperCore(
     .from(works)
     .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
     .get();
+  const _t = traceOpts?.tracer;
+  const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
+    _t?.event("duplicate_skipped", {
+      pid: PID.INGESTION,
+      tid: _tid,
+      attrs: { workId, contentHash: contentHash.slice(0, 12) },
+    });
     log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
+    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped: ${canonicalPath}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
@@ -99,12 +110,22 @@ export async function ingestPaperCore(
     let regions;
     if (cachedRegions != null) {
       regions = cachedRegions;
+      _t?.event("ocr_cache_hit", {
+        pid: PID.INGESTION,
+        tid: _tid,
+        attrs: { contentHash: contentHash.slice(0, 12), regionCount: cachedRegions.length },
+      });
       log.debug(
         { module: "Ingestion" },
         `OCR cache hit: ${contentHash.slice(0, 12)} (${cachedRegions.length} regions)`,
       );
     } else {
-      regions = await parsePdf(canonicalPath, onDegradation, signal);
+      regions = await parsePdf(
+        canonicalPath,
+        onDegradation,
+        signal,
+        traceOpts != null ? { tracer: traceOpts.tracer, pid: PID.INGESTION, tid: _tid } : undefined,
+      );
       setOcrCache(contentHash, regions);
       log.debug({ module: "Ingestion" }, `OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
     }
@@ -123,6 +144,7 @@ export async function ingestPaperCore(
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
+      _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId, pdfPath } });
       throw new InternalError(`OCR produced zero usable regions for ${pdfPath}`);
     }
 
@@ -191,11 +213,14 @@ export async function ingestFromFullText(
     };
   },
   libraryId?: string,
+  traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
   const { workId, content, sourceMode, metadata } = input;
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
   const fingerprint = computeTitleFingerprint(metadata?.title, metadata?.authors, metadata?.year);
+  const _t = traceOpts?.tracer;
+  const _tid = traceOpts?.tid ?? 0;
 
   // 1. Content hash dedup (exact text match)
   let t = Date.now();
@@ -209,6 +234,11 @@ export async function ingestFromFullText(
     .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
     .get();
   if (existing !== undefined) {
+    _t?.event("duplicate_skipped", {
+      pid: PID.INGESTION,
+      tid: _tid,
+      attrs: { workId, contentHash: contentHash.slice(0, 12) },
+    });
     log.debug({ module: "Ingestion" }, `Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
@@ -216,6 +246,7 @@ export async function ingestFromFullText(
   const hashKey = `${libId}:${contentHash}`;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
+    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped (fulltext): ${workId}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
@@ -234,6 +265,7 @@ export async function ingestFromFullText(
     timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
+      _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });
       throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 

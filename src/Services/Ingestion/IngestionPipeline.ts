@@ -16,6 +16,8 @@ import type { StepContext } from "@/Lib/BaseStep";
 import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
 import { log } from "@/Lib/Logger";
 
@@ -67,6 +69,7 @@ export interface PipelineConfig {
   onMetadataFallback?: (paper: { title: string; abstract: string | null }) => void;
   /** Progress reporter for paper-level tracking */
   progress?: ProgressReporter;
+  tracer?: Tracer;
 }
 
 /**
@@ -105,6 +108,7 @@ export async function runIngestionPipeline(
       ocrSem.max++;
       ocrSem.release();
       lastProgressTime = Date.now();
+      config?.tracer?.event("stall_ocr", { pid: PID.INGESTION, attrs: { newConcurrency: ocrSem.max } });
       log.info({ module: "Pipeline" }, `Stall → OCR concurrency expanded to ${ocrSem.max}`);
     }
   }, STALL_CHECK_MS);
@@ -114,6 +118,10 @@ export async function runIngestionPipeline(
     async (item): Promise<PipelineResult> => {
       // Quota check: skip remaining items once target reached
       if (config?.targetIngested != null && ingestedCount >= config.targetIngested) {
+        config.tracer?.event("quota_reached", {
+          pid: PID.INGESTION,
+          attrs: { target: config.targetIngested, current: ingestedCount },
+        });
         return { workId: item.input.workId, status: "skipped", error: "quota_reached" };
       }
       if (config?.signal?.aborted) {
@@ -242,15 +250,28 @@ export interface EmbedFlusherStats {
 }
 
 /** Background embed flusher — drains queue in batches, writes to LanceDB */
-export async function runEmbedFlusher(queue: BoundedQueue<PendingEmbedding>): Promise<EmbedFlusherStats> {
+export async function runEmbedFlusher(
+  queue: BoundedQueue<PendingEmbedding>,
+  tracer?: Tracer,
+): Promise<EmbedFlusherStats> {
   let total = 0;
   let batches = 0;
   while (!queue.isClosed || queue.length > 0) {
     const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
     if (batch.length === 0) continue;
+    const flushSpan = tracer?.startSpan("embed_flush", {
+      kind: "embedding",
+      pid: PID.INGESTION,
+      tid: 99,
+      attrs: { batchSize: batch.length, batchIndex: batches },
+    });
     try {
       await batchEmbedChunk(batch);
+      flushSpan?.end();
     } catch (err) {
+      flushSpan?.setStatus("error");
+      flushSpan?.end();
+      tracer?.event("embed_flusher_error", { pid: PID.INGESTION, attrs: { error: (err as Error).message } });
       log.error({ module: "Pipeline" }, `Embed flusher error, closing queue: ${(err as Error).message}`);
       queue.close();
       throw err;
@@ -270,6 +291,8 @@ interface ItemContext {
   libraryId?: string;
   signal?: AbortSignal;
   progress?: ProgressReporter;
+  tracer?: Tracer;
+  paperTidMap?: Map<string, number>;
 }
 
 async function runSingleItem(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
@@ -293,6 +316,8 @@ export async function ingestSingleItem(
     libraryId?: string;
     signal?: AbortSignal;
     progress?: ProgressReporter;
+    tracer?: Tracer;
+    paperTidMap?: Map<string, number>;
   },
 ): Promise<PipelineResult> {
   return runSingleItem(item, {
@@ -302,6 +327,8 @@ export async function ingestSingleItem(
     libraryId: ctx.libraryId,
     signal: ctx.signal,
     progress: ctx.progress,
+    tracer: ctx.tracer,
+    paperTidMap: ctx.paperTidMap,
   });
 }
 
@@ -315,10 +342,14 @@ async function runFullTextPath(
   const title = input.metadata?.title ?? "Unknown";
   ctx.progress?.paper(input.workId, "fulltext", "start", "Extracting content from full text", title);
 
+  const tid = ctx.paperTidMap?.get(input.workId) ?? 0;
   const stepCtx: StepContext = {
     paperId: input.workId,
     libraryId: ctx.libraryId,
     signal: ctx.signal,
+    tracer: ctx.tracer,
+    tracerPid: PID.INGESTION,
+    tracerTid: tid,
     onProgress: (stepName, status) => {
       ctx.progress?.paper(input.workId, stepName, mapStepStatus(status), `${stepName}: ${status}`, title);
     },
@@ -347,7 +378,16 @@ async function runFullTextPath(
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
 
+    const ingestEndWall = Date.now();
+    emitIngestionPhaseSpans(ctx, input.workId, result.output.timings, ingestEndWall);
+    const eqSpan = ctx.tracer?.startSpan("embed_enqueue", {
+      kind: "tool",
+      pid: PID.INGESTION,
+      tid,
+      attrs: { pendingCount: result.output.pendingEmbeddings.length },
+    });
     await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+    eqSpan?.end();
     updateAcquisitionMetadata(result.output.workId, fulltextSource ?? "html_api", acquisitionTrace);
     ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
     return {
@@ -366,6 +406,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
   const title = item.input.metadata?.title ?? "Unknown";
   ctx.progress?.paper(item.input.workId, "pdf_ocr", "start", "Processing PDF with OCR", title);
 
+  const tid = ctx.paperTidMap?.get(item.input.workId) ?? 0;
   const stepCtx: StepContext = {
     paperId: item.input.workId,
     semaphores: { ingest: ctx.ocrSem },
@@ -374,6 +415,9 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     },
     libraryId: ctx.libraryId,
     signal: ctx.signal,
+    tracer: ctx.tracer,
+    tracerPid: PID.INGESTION,
+    tracerTid: tid,
   };
 
   try {
@@ -392,7 +436,16 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
 
+    const ingestEndWall = Date.now();
+    emitIngestionPhaseSpans(ctx, item.input.workId, result.output.timings, ingestEndWall);
+    const eqSpan = ctx.tracer?.startSpan("embed_enqueue", {
+      kind: "tool",
+      pid: PID.INGESTION,
+      tid,
+      attrs: { pendingCount: result.output.pendingEmbeddings.length },
+    });
     await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+    eqSpan?.end();
     updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
     ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
     return {
@@ -420,6 +473,28 @@ const dummyNormalizedPaper: NormalizedPaper = {
   journal: null,
   abstract: null,
 };
+
+/** Reconstruct per-phase ingestion spans from post-hoc timing data. */
+function emitIngestionPhaseSpans(
+  ctx: ItemContext,
+  workId: string,
+  timings: Record<string, number> | undefined,
+  anchorWallMs?: number,
+): void {
+  if (ctx.tracer == null || timings == null) return;
+  const tid = ctx.paperTidMap?.get(workId) ?? 0;
+  const sumMs = Object.values(timings).reduce((a, b) => a + b, 0);
+  let wallOffset = (anchorWallMs ?? Date.now()) - sumMs;
+  for (const [phase, ms] of Object.entries(timings)) {
+    ctx.tracer.addCompletedSpan(phase, wallOffset, ms, {
+      kind: "tool",
+      pid: PID.INGESTION,
+      tid,
+      attrs: { workId, durationMs: ms },
+    });
+    wallOffset += ms;
+  }
+}
 
 /** Map BaseStep status to ProgressReporter status */
 function mapStepStatus(status: "waiting" | "processing" | "done" | "failed"): "start" | "progress" | "done" | "failed" {

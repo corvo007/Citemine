@@ -12,6 +12,7 @@ import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } fr
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
 import { EMBED_FLUSH_SIZE, ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/PipelineConstants";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 const METADATA_FALLBACK_MIN = 5;
@@ -27,6 +28,7 @@ export async function onlineSearch(
   libraryId: string,
   signal?: AbortSignal,
   onlineConfig?: OnlineSearchConfig,
+  tracer?: Tracer,
 ): Promise<OnlineSearchResult> {
   const config = onlineConfig ?? getSettings().onlineSearch;
   const TARGET_INGESTED = config.targetIngested;
@@ -37,6 +39,8 @@ export async function onlineSearch(
     sseLevel: "paper",
   });
 
+  const paperTidMap = new Map<string, number>();
+
   // ① Search + enrich + rank → top papers
   const ranked = await searchOnly(plan, {
     progress,
@@ -44,13 +48,14 @@ export async function onlineSearch(
     maxResults: config.topCandidates,
     filters,
     s2Recommendations: true,
+    tracer,
   });
   if (ranked.length === 0 || signal?.aborted) return { ingested: [], metadataFallbacks: [] };
 
   // ② Streaming acquire → ingest (no batch boundary)
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue);
+  const embedDone = runEmbedFlusher(embedQueue, tracer);
   const metadataFallbacks: MetadataFallback[] = [];
   const ingested: string[] = [];
   let ingestedCount = 0;
@@ -64,6 +69,8 @@ export async function onlineSearch(
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
     onlineDir: ONLINE_DIR,
+    tracer,
+    paperTidMap,
   };
 
   progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
@@ -85,7 +92,15 @@ export async function onlineSearch(
       // Reserve slot BEFORE await to prevent TOCTOU race under concurrent workers
       ingestedCount++;
       try {
-        const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, progress });
+        const result = await ingestSingleItem(item, {
+          ocrSem,
+          embedQueue,
+          libraryId,
+          signal,
+          progress,
+          tracer,
+          paperTidMap,
+        });
         if (result.status === "ingested" || result.status === "duplicate") {
           ingested.push(result.workId);
         } else {

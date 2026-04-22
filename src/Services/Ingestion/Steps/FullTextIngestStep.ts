@@ -32,6 +32,7 @@ class FullTextIngestStepImpl extends BaseStep<FullTextIngestInput, IngestCoreRes
         metadata: input.metadata,
       },
       ctx.libraryId,
+      ctx.tracer != null ? { tracer: ctx.tracer, tid: ctx.tracerTid } : undefined,
     );
   }
 }

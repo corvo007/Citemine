@@ -3,6 +3,7 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait } from "@/Lib/Result";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -14,6 +15,7 @@ export async function downloadPdf(
   savePath: string,
   providers: DownloadProviderConfig[],
   signal?: AbortSignal,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<void> {
   validateDownloadUrl(url);
   const active = providers.filter((p) => p.enabled);
@@ -31,14 +33,25 @@ export async function downloadPdf(
       throw err;
     }
 
+    const sp = traceOpts?.tracer?.startSpan(`dl:${config.provider}`, {
+      kind: "tool",
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { url: url.slice(0, 80) },
+    });
     const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
 
     if (result.ok) {
+      sp?.end();
       if (errors.length > 0) {
         log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
       }
       return;
     }
+
+    sp?.setStatus("error");
+    sp?.setAttr("error", result.error.message.slice(0, 120));
+    sp?.end();
 
     // 404 = permanent failure — content doesn't exist on any mirror
     if (isPermanentFailure(result.error)) throw result.error;

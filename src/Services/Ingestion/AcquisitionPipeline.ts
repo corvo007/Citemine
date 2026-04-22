@@ -14,6 +14,8 @@ import type {
   PdfSourceProviderConfig,
   DownloadProviderConfig,
 } from "@/Types/Settings";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 import { existsSync, mkdirSync } from "node:fs";
 import { log, runWithLogContext } from "@/Lib/Logger";
 
@@ -26,6 +28,8 @@ export interface AcquisitionConfig {
   downloadConcurrency: number;
   pMapConcurrency: number;
   onlineDir: string;
+  tracer?: Tracer;
+  paperTidMap?: Map<string, number>;
 }
 
 export interface AcquisitionStats {
@@ -65,6 +69,7 @@ export async function acquirePapers(
       downloadSem.max++;
       downloadSem.release();
       lastDownloadProgress = Date.now();
+      config.tracer?.event("stall_detected", { pid: PID.ACQUISITION, attrs: { newConcurrency: downloadSem.max } });
       log.info({ module: "Acquisition" }, `Download stall → concurrency expanded to ${downloadSem.max}`);
     }
   }, 5_000);
@@ -106,19 +111,38 @@ async function processPaper(
   signal?: AbortSignal,
 ): Promise<void> {
   // 1. DB dedup
+  const dedupTid = config.tracer?.allocateTid(PID.ACQUISITION, paper.title.slice(0, 60)) ?? 0;
+  const dedupSpan = config.tracer?.startSpan("dedup_check", {
+    kind: "tool",
+    pid: PID.ACQUISITION,
+    tid: dedupTid,
+    attrs: { doi: paper.doi },
+  });
   const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
   if (findExistingWork(paper.doi ?? null, fp, libraryId) != null) {
+    dedupSpan?.setAttr("result", "skip");
+    dedupSpan?.end();
+    config.tracer?.event("paper_skipped_dedup", {
+      pid: PID.ACQUISITION,
+      tid: dedupTid,
+      attrs: { doi: paper.doi, fingerprint: fp },
+    });
     stats.skipped++;
     return;
   }
+  dedupSpan?.setAttr("result", "new");
+  dedupSpan?.end();
 
   const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const paperId = paper.doi ?? workId;
+  const tracer = config.tracer;
+  const tid = dedupTid;
+  config.paperTidMap?.set(workId, tid);
 
   // Bind paperId to all downstream log calls via ALS
   return runWithLogContext({ paperId }, async () => {
     const metadata = buildMetadata(paper);
-    const ctx = buildStepCtx(workId, libraryId, semaphores, signal);
+    const ctx = buildStepCtx(workId, libraryId, semaphores, signal, tracer, tid);
     const trace: AcquisitionTraceEntry[] = [];
 
     // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
@@ -132,6 +156,12 @@ async function processPaper(
       if (ftResult.output != null) {
         const src = ftResult.output.fullText.sourceUrl ?? "unknown";
         trace.push({ provider: `fulltext:${src}`, success: true, durationMs: ftMs });
+        tracer?.addCompletedSpan("fulltext", ftStart, ftMs, {
+          kind: "tool",
+          pid: PID.ACQUISITION,
+          tid,
+          attrs: { paperId: workId, success: true, source: src },
+        });
         await onAcquired({
           input: { workId, pdfPath: "", sourceMode: "online", metadata },
           fullText: ftResult.output.fullText,
@@ -142,6 +172,14 @@ async function processPaper(
         return;
       }
       trace.push({ provider: "fulltext", success: false, durationMs: ftMs });
+      tracer
+        ?.addCompletedSpan("fulltext", ftStart, ftMs, {
+          kind: "tool",
+          pid: PID.ACQUISITION,
+          tid,
+          attrs: { paperId: workId, success: false },
+        })
+        .setStatus("error");
     }
 
     // 3. Cross-library reuse (via Repository — no direct db.*)
@@ -153,6 +191,12 @@ async function processPaper(
           `Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`,
         );
         trace.push({ provider: "cross_library", success: true });
+        tracer?.addCompletedSpan("cross_library", Date.now(), 0, {
+          kind: "tool",
+          pid: PID.ACQUISITION,
+          tid,
+          attrs: { doi: paper.doi, success: true },
+        });
         await onAcquired({
           input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },
           fulltextSource: "cross_library",
@@ -174,6 +218,12 @@ async function processPaper(
 
     if (dlResult.output != null) {
       trace.push({ provider: "download", success: true, durationMs: dlMs });
+      tracer?.addCompletedSpan("download", dlStart, dlMs, {
+        kind: "tool",
+        pid: PID.ACQUISITION,
+        tid,
+        attrs: { paperId: workId, success: true },
+      });
       await onAcquired({
         input: {
           workId,
@@ -188,8 +238,21 @@ async function processPaper(
       return;
     }
     trace.push({ provider: "download", success: false, durationMs: dlMs, error: "all_providers_failed" });
+    tracer
+      ?.addCompletedSpan("download", dlStart, dlMs, {
+        kind: "tool",
+        pid: PID.ACQUISITION,
+        tid,
+        attrs: { paperId: workId, success: false, error: "all_providers_failed" },
+      })
+      .setStatus("error");
 
     // 5. Metadata fallback
+    tracer?.event("paper_fallback_metadata", {
+      pid: PID.ACQUISITION,
+      tid,
+      attrs: { paperId: workId, title: paper.title.slice(0, 60) },
+    });
     onFallback?.(paper);
     stats.fallback++;
   }); // end runWithLogContext
@@ -220,6 +283,8 @@ function buildStepCtx(
   libraryId: string,
   semaphores: Record<string, Semaphore>,
   signal?: AbortSignal,
+  tracer?: Tracer,
+  tid?: number,
 ): StepContext {
-  return { paperId: workId, libraryId, semaphores, signal };
+  return { paperId: workId, libraryId, semaphores, signal, tracer, tracerPid: PID.ACQUISITION, tracerTid: tid };
 }

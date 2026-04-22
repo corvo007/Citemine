@@ -19,6 +19,8 @@ import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
+import type { Tracer } from "@/Lib/Tracer";
+import { PID } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 export interface ToolContext {
@@ -43,6 +45,7 @@ export interface ToolContext {
   todoState?: TodoState;
   /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
   evidenceRegistry?: Map<string, RetrieveResult>;
+  tracer?: Tracer;
 }
 
 export interface ToolExecutor {
@@ -174,7 +177,7 @@ export async function runAgentLoop(opts: {
       if (step >= maxSteps - 1) {
         stats.totalDurationMs = Date.now() - loopStart;
         finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats);
+        logStats(ctx.agentId, stats, ctx.tracer);
         return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
       }
     }
@@ -240,7 +243,11 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
+    await compactMessages(messages, {
+      utilization: stats.peakUtilization,
+      summarizer: ctx.summarizer,
+      tracer: ctx.tracer,
+    });
     const emit = ctx.emitDrEvent ?? ctx.write;
     const onChunk: OnTextChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
     const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_reasoning", { agentId: ctx.agentId, text });
@@ -301,7 +308,7 @@ export async function runAgentLoop(opts: {
         outputTokens,
       });
       finalizeStats(stats, modelCaps);
-      logStats(ctx.agentId, stats);
+      logStats(ctx.agentId, stats, ctx.tracer);
       return { messages, lastResponse: resp, reason: "no_tools", stats, todoState: ctx.todoState };
     }
     consecutiveTextSteps = 0; // Reset on tool usage
@@ -347,6 +354,10 @@ export async function runAgentLoop(opts: {
 
       toolNames.push(call.name);
       stats.toolCalls++;
+      ctx.tracer?.event("dr_tool_call", {
+        pid: PID.DR_AGENTS,
+        attrs: { role: ctx.agentId, tool: call.name, durationMs: toolMs },
+      });
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
 
       // Flush buffered events after each tool call (crash safety — ensures events survive process death)
@@ -383,7 +394,7 @@ export async function runAgentLoop(opts: {
           outputTokens,
         });
         finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats);
+        logStats(ctx.agentId, stats, ctx.tracer);
         return {
           messages,
           terminalCall: call,
@@ -442,7 +453,11 @@ export async function runAgentLoop(opts: {
             "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
             "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.",
         });
-        await compactMessages(messages, { utilization: stats.peakUtilization, summarizer: ctx.summarizer });
+        await compactMessages(messages, {
+          utilization: stats.peakUtilization,
+          summarizer: ctx.summarizer,
+          tracer: ctx.tracer,
+        });
         const emitSummary = ctx.emitDrEvent ?? ctx.write;
         const onSummaryChunk: OnTextChunk = (text) => emitSummary("dr_agent_thinking", { agentId: ctx.agentId, text });
         const onSummaryReasoning: OnReasoningChunk = (text) =>
@@ -487,7 +502,7 @@ export async function runAgentLoop(opts: {
       ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
-      logStats(ctx.agentId, stats);
+      logStats(ctx.agentId, stats, ctx.tracer);
       return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
     }
 
@@ -506,7 +521,7 @@ export async function runAgentLoop(opts: {
   stats.totalDurationMs = Date.now() - loopStart;
   log.warn({ module: "AgentLoop" }, `${ctx.agentId} hit maxSteps=${maxSteps}`);
   finalizeStats(stats, modelCaps);
-  logStats(ctx.agentId, stats);
+  logStats(ctx.agentId, stats, ctx.tracer);
   return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
 }
 
@@ -576,7 +591,7 @@ function finalizeStats(stats: AgentLoopStats, caps: { inputCostPer1k: number; ou
   }
 }
 
-function logStats(agentId: string, stats: AgentLoopStats): void {
+function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer): void {
   const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
   const utilStr =
     stats.peakUtilization != null
@@ -594,4 +609,31 @@ function logStats(agentId: string, stats: AgentLoopStats): void {
       `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
       `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
   );
+
+  if (tracer != null && stats.stepTimings.length > 0) {
+    const loopEnd = Date.now();
+    const loopStart = loopEnd - stats.totalDurationMs;
+    const tid = tracer.allocateTid(PID.DR_AGENTS, agentId);
+    tracer.addCompletedSpan(`dr:${agentId}`, loopStart, stats.totalDurationMs, {
+      kind: "chain",
+      pid: PID.DR_AGENTS,
+      tid,
+      attrs: {
+        steps: stats.steps,
+        toolCalls: stats.toolCalls,
+        totalInputTokens: stats.totalInputTokens,
+        estimatedCost: stats.estimatedCost,
+      },
+    });
+    let offset = 0;
+    for (const st of stats.stepTimings) {
+      tracer.addCompletedSpan(`dr:${agentId}:step_${st.step}`, loopStart + offset, st.durationMs, {
+        kind: "llm",
+        pid: PID.DR_AGENTS,
+        tid,
+        attrs: { tool: st.tool, inputTokens: st.inputTokens, outputTokens: st.outputTokens },
+      });
+      offset += st.durationMs;
+    }
+  }
 }

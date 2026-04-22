@@ -2,6 +2,7 @@ import type { PdfSourceProviderConfig } from "@/Types/Settings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -20,6 +21,7 @@ export async function resolvePdfUrl(
   providers: PdfSourceProviderConfig[],
   validate?: (url: string) => Promise<boolean>,
   signal?: AbortSignal,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<string | null> {
   // 1. Direct URL from search results — trust it (browser can handle 403s that HEAD can't)
   if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
@@ -34,14 +36,31 @@ export async function resolvePdfUrl(
   for (const cfg of active) {
     if (signal?.aborted) return null;
 
+    const sp = traceOpts?.tracer?.startSpan(`resolve:${cfg.provider}`, {
+      kind: "tool",
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { doi: paper.doi },
+    });
     if (cfg.provider === "unpaywall") {
-      // Unpaywall: iterate all locations (repository > publisher)
       const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
-      if (result.ok) return result.data;
+      if (result.ok) {
+        sp?.end();
+        return result.data;
+      }
+      sp?.setStatus("error");
+      sp?.setAttr("error", result.error.message.slice(0, 100));
+      sp?.end();
       log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
     } else {
       const result = await tryProvider(cfg, paper.doi, validate, tried);
-      if (result.ok) return result.data;
+      if (result.ok) {
+        sp?.end();
+        return result.data;
+      }
+      sp?.setStatus("error");
+      sp?.setAttr("error", result.error.message.slice(0, 100));
+      sp?.end();
       log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
     }
   }

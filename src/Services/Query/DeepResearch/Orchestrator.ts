@@ -40,6 +40,8 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
+import type { Tracer } from "@/Lib/Tracer";
+import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles } from "@/Lib/Tracer";
 
 /** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
 function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
@@ -108,6 +110,7 @@ export async function deepResearchExecute(
     const userInteraction = new UserInteractionRegistry();
     const emitDrEvent = createDrEventEmitter(queryId, write);
     const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
+    const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
 
     try {
@@ -133,6 +136,7 @@ export async function deepResearchExecute(
         emitDrEvent,
         filters,
         queryId,
+        tracer,
       );
       emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -171,6 +175,7 @@ export async function deepResearchExecute(
         }
 
         // ③ Research Agents: parallel
+        tracer.event("dr_round", { pid: 5, attrs: { round: round + 1, taskCount: tasks.length } });
         emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
         emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
@@ -193,6 +198,7 @@ export async function deepResearchExecute(
                   summarizer,
                   emitDrEvent,
                   userFilters: filters,
+                  tracer,
                 },
                 drConfig,
               );
@@ -234,6 +240,7 @@ export async function deepResearchExecute(
             summarizer,
             emitDrEvent,
             userFilters: filters,
+            tracer,
           },
           drConfig,
         );
@@ -256,6 +263,7 @@ export async function deepResearchExecute(
               summarizer,
               emitDrEvent,
               userFilters: filters,
+              tracer,
             },
             drConfig,
             signal,
@@ -295,6 +303,7 @@ export async function deepResearchExecute(
               summarizer,
               emitDrEvent,
               userFilters: filters,
+              tracer,
             },
             drConfig,
             signal,
@@ -326,6 +335,7 @@ export async function deepResearchExecute(
       setQueryError(queryId, (err as Error).message);
       throw err;
     } finally {
+      writeTraceFiles(queryId, tracer);
       userInteraction.clear();
       unregisterUserInteraction(queryId);
       clearSearchLibraryCache();
@@ -364,6 +374,7 @@ async function runCoordinator(
   emitDrEvent: DrEventEmitter,
   userFilters: QueryFilters | undefined,
   queryId: string,
+  drTracer?: Tracer,
 ): Promise<ResearchTask[]> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
@@ -382,6 +393,7 @@ async function runCoordinator(
     emitDrEvent,
     userFilters,
     todoState,
+    tracer: drTracer,
   };
 
   // Check if existing libraries have papers to seed from
