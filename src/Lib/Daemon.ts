@@ -42,6 +42,8 @@ export interface StartServerOpts {
   registerSignals?: boolean;
   /** Path to JSON config file for deep merge into settings. */
   configPath?: string;
+  /** Enable pipeline tracing. Writes trace files to data/traces/. Default: env TRACE ?? false */
+  trace?: boolean;
 }
 
 // ─── startServer ───
@@ -52,6 +54,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   const logLevel = opts?.logLevel ?? process.env["LOG_LEVEL"] ?? "info";
   const idleTimeoutMs = opts?.idleTimeoutMs ?? 10 * 60 * 1000;
   const registerSignals = opts?.registerSignals ?? true;
+
+  if (opts?.trace === true) process.env["TRACE"] = "1";
 
   // Set data dir for DB/Client.ts. NOTE: DB/Client.ts reads this env var at import time
   // (static import, module-scope singleton). For forked daemon processes this works because

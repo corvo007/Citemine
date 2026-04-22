@@ -17,7 +17,15 @@ import "dotenv/config";
  */
 
 import { Command } from "commander";
-import { ensureDaemon, daemonFetch, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
+import {
+  ensureDaemon,
+  daemonFetch,
+  daemonSSE,
+  daemonUploadSSE,
+  DaemonError,
+  getDaemonUrl,
+  consumeSseStream,
+} from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
@@ -139,9 +147,10 @@ program
   .option("--daemon", "Run in background")
   .option("--port <n>", "Port number")
   .option("--config <path>", "JSON config file for deep merge into settings")
-  .action(async (opts: { daemon?: boolean; port?: string; config?: string }) => {
+  .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
+  .action(async (opts: { daemon?: boolean; port?: string; config?: string; trace?: boolean }) => {
     if (opts.daemon === true) {
-      const port = await ensureDaemon(opts.port != null ? { port: Number(opts.port) } : undefined);
+      const port = await ensureDaemon(opts.port != null ? { port: Number(opts.port) } : undefined, opts.trace);
       out(`Daemon running on port ${port}`);
     } else {
       // Foreground: import and run startServer directly
@@ -150,6 +159,7 @@ program
         port: opts.port != null ? Number(opts.port) : undefined,
         idleTimeoutMs: 0,
         configPath: opts.config,
+        trace: opts.trace,
       });
     }
   });
@@ -1021,6 +1031,113 @@ zotero
     );
     activeCancel = undefined;
     out("");
+  });
+
+// ─── reindex ───
+
+program
+  .command("reindex")
+  .description("Re-embed all text after embedding model change")
+  .option("--status", "Show reindex progress (if running)")
+  .option("--cancel", "Cancel a running reindex")
+  .action(async (opts: { status?: boolean; cancel?: boolean }) => {
+    await ensureDaemon();
+
+    if (opts.cancel) {
+      try {
+        await daemonFetch("/api/reindex/tasks/reindex/cancel", { method: "POST" });
+        out(`${Y}Reindex cancelled.${X} Checkpoint preserved — run \`citemine reindex\` to resume.`);
+      } catch {
+        out("No reindex task running.");
+      }
+      return;
+    }
+
+    if (opts.status) {
+      const url = getDaemonUrl();
+      try {
+        const res = await fetch(`${url}/api/reindex/tasks/reindex/stream`, { signal: globalAbort.signal });
+        if (!res.ok) {
+          out("No reindex task running.");
+          return;
+        }
+        out(`${C}Reindex in progress — streaming updates (Ctrl+C to detach):${X}\n`);
+        if (res.body != null) {
+          const handlers: Record<string, (data: unknown) => void> = {
+            progress: (data) => {
+              const d = data as { processed?: number; total?: number; speed?: string; eta?: string };
+              process.stdout.write(
+                `\r  ${C}Progress:${X} ${d.processed ?? 0}/${d.total ?? "?"} | ${d.speed ?? "-"} | ETA: ${d.eta ?? "-"}    `,
+              );
+            },
+            status: (data) => {
+              const d = data as { step?: string; detail?: string };
+              out(`  ${D}[${d.step}]${X} ${d.detail ?? ""}`);
+            },
+            reindex_result: (data) => {
+              const d = data as { processed?: number; failed?: number; duration?: string };
+              process.stdout.write("\n");
+              out(
+                `\n${G}Reindex complete!${X} ${d.processed ?? 0} chunks, ${d.failed ?? 0} failed, ${d.duration ?? "-"}`,
+              );
+            },
+            done: () => {},
+          };
+          await consumeSseStream(res.body, handlers, globalAbort.signal);
+        }
+      } catch {
+        out("No reindex task running.");
+      }
+      return;
+    }
+
+    // Start reindex
+    out(`${C}Starting reindex...${X}\n`);
+    const t0 = Date.now();
+    activeCancel = { taskId: "reindex", path: "/api/reindex/tasks" };
+
+    try {
+      await daemonSSE(
+        "/api/reindex",
+        {},
+        {
+          status: (data) => {
+            const d = data as { step?: string; detail?: string };
+            out(`  ${D}[${d.step}]${X} ${d.detail ?? ""}`);
+          },
+          progress: (data) => {
+            const d = data as { processed?: number; failed?: number; total?: number; speed?: string; eta?: string };
+            const failStr = d.failed != null && d.failed > 0 ? ` ${R}(${d.failed} failed)${X}` : "";
+            process.stdout.write(
+              `\r  ${C}Progress:${X} ${d.processed ?? 0}/${d.total ?? "?"}${failStr} | ${d.speed ?? "-"} | ETA: ${d.eta ?? "-"}    `,
+            );
+          },
+          reindex_result: (data) => {
+            const d = data as { processed?: number; failed?: number; duration?: string };
+            process.stdout.write("\n");
+            out(
+              `\n${G}Reindex complete!${X} ${d.processed ?? 0} chunks, ${d.failed ?? 0} failed, ${d.duration ?? "-"}`,
+            );
+          },
+          error: (data) => {
+            const d = data as { message?: string };
+            out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+          },
+          done: () => {},
+        },
+        globalAbort.signal,
+      );
+    } catch (err) {
+      if ((err as Error).name === "AbortError") {
+        out(`\n${Y}Cancelled.${X} Checkpoint preserved — run \`citemine reindex\` to resume.`);
+      } else {
+        throw err;
+      }
+    }
+
+    activeCancel = undefined;
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+    out(`${D}── ${elapsed}s ──${X}\n`);
   });
 
 // ─── settings ───

@@ -57,7 +57,7 @@ export function getDaemonUrl(): string {
  * Ensure daemon is running. Auto-starts if not.
  * Prints a message to stderr if daemon needs starting.
  */
-export async function ensureDaemon(opts?: { port?: number }): Promise<number> {
+export async function ensureDaemon(opts?: { port?: number }, trace?: boolean): Promise<number> {
   const port = opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
 
@@ -77,7 +77,12 @@ export async function ensureDaemon(opts?: { port?: number }): Promise<number> {
     detached: true,
     stdio: "ignore",
     windowsHide: true,
-    env: { ...process.env, CITEMINE_DATA_DIR: resolveDataDir(), PORT: String(port) },
+    env: {
+      ...process.env,
+      CITEMINE_DATA_DIR: resolveDataDir(),
+      PORT: String(port),
+      ...(trace === true ? { TRACE: "1" } : {}),
+    },
   });
   child.unref();
 
@@ -140,7 +145,7 @@ export type SseHandlers = {
  * Parse an SSE text stream. Handles chunk boundaries correctly.
  * Calls the matching handler for each complete event.
  */
-async function consumeSseStream(
+export async function consumeSseStream(
   body: ReadableStream<Uint8Array>,
   handlers: SseHandlers,
   signal?: AbortSignal,
