@@ -28,10 +28,11 @@ import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
-import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { writeTraceFiles, PID } from "@/Lib/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/SSE";
+import type { PipelineContext } from "@/Lib/PipelineContext";
 
 /** Execute a local-mode query (Phase 5 extends to online/hybrid) */
 export async function executeQuery(
@@ -57,23 +58,25 @@ export async function executeQuery(
       startedAt,
       timings,
     };
+    let ctx: PipelineContext | null = null;
     try {
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
 
-      // Block queries if embedding model changed and corpus needs re-indexing
-      if (isReindexRequired()) {
-        throw new ServiceUnavailableError(
-          "Embedding model changed — re-index required before querying. " +
-            "Existing vectors are incompatible with the new model. " +
-            "Run re-indexing to rebuild embeddings (text is cached, no re-OCR needed).",
-        );
+      // FTS-only degradation during reindex (instead of hard 503 block)
+      const ftsOnly = isReindexRequired();
+      if (ftsOnly) {
+        write("status", {
+          step: "degradation",
+          detail: "Reindex in progress — using keyword search only (no vector similarity).",
+        });
       }
 
       // Preflight: fail fast if required providers are missing/disabled
-      preflightCheck(settings, searchMode, { listOnly });
+      preflightCheck(settings, searchMode, { listOnly, ftsOnly });
 
-      const ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
+      ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
+      if (ftsOnly) ctx.tracer.event("fts_only_degradation", { attrs: { reason: "reindex_in_progress" } });
 
       // Persist query record (status=searching) — row already exists with status "queued" from route
       updateQueryStatus(queryId, "searching");
@@ -91,28 +94,29 @@ export async function executeQuery(
       const limit = retrievalConfig.maxCandidates;
 
       const notifyDegradation = (msg: string): void => {
-        ctx.updateStep("degradation", msg);
+        if (ctx != null) ctx.updateStep("degradation", msg);
       };
 
       // Launch early retrieval during planning (local/hybrid only)
       let earlyAnnPromise: Promise<CandidateEvidence[]> | null = null;
+      let earlyAnnSpan: ReturnType<typeof ctx.tracer.startSpan> | null = null;
       let earlyFts: CandidateEvidence[] = [];
       if (searchMode !== "online") {
-        earlyAnnPromise = annSearch([question], limit, libraryId, signal).catch((err) => {
-          // Abort → return empty silently. This promise floats until awaited at ②;
-          // re-throwing here would create an unhandled rejection if the await
-          // hasn't been reached yet (e.g. planQuery is still in-flight).
-          // The abort will be detected by ctx.checkAbort() before results are used.
-          if (signal != null && signal.aborted) return [] as CandidateEvidence[];
-          log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
-          notifyDegradation(`Early ANN search failed, using FTS-only results`);
-          return [] as CandidateEvidence[];
-        });
+        if (!ftsOnly) {
+          earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
+          earlyAnnPromise = annSearch([question], limit, libraryId, signal).catch((err) => {
+            if (signal != null && signal.aborted) return [] as CandidateEvidence[];
+            log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
+            earlyAnnSpan?.setStatus("degraded");
+            notifyDegradation(`Early ANN search failed, using FTS-only results`);
+            return [] as CandidateEvidence[];
+          });
+        }
         try {
-          // Early FTS runs without coreEntities (plan not available yet) — uses pure OR.
-          // This is acceptable: expanded FTS with AND/OR runs after planning, and early FTS
-          // is just an optimization to overlap retrieval with the planner LLM call.
+          const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
           earlyFts = ftsSearch([question], limit, libraryId);
+          efSpan.setAttr("resultCount", earlyFts.length);
+          efSpan.end();
         } catch (err) {
           log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
           notifyDegradation("Early FTS search failed, using ANN-only results");
@@ -136,26 +140,47 @@ export async function executeQuery(
         ctx.startTimer("retrieval");
 
         const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
+        if (earlyAnnSpan != null) {
+          earlyAnnSpan.setAttr("resultCount", earlyAnn.length);
+          earlyAnnSpan.end();
+        }
         ctx.checkAbort();
         const expandedFtsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
-        const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
-        const [expandedFtsResult, expandedAnnResult] = await Promise.allSettled([
-          Promise.resolve(ftsSearch(expandedFtsQueries, limit, libraryId, plan.coreEntities)),
-          annSearch(expandedAnnQueries, limit, libraryId, signal),
-        ]);
-
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
-        if (expandedFtsResult.status === "fulfilled") {
-          lists.push(expandedFtsResult.value);
-          weights.push(ftsWeight);
-        }
-        if (expandedAnnResult.status === "fulfilled") {
-          lists.push(expandedAnnResult.value);
-          weights.push(annWeight);
-        } else {
-          log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${expandedAnnResult.reason}`);
+
+        const exFtsSpan = ctx.tracer.startSpan("expanded_fts", {
+          kind: "retriever",
+          pid: PID.PIPELINE,
+          tid: 1,
+          attrs: { queryCount: expandedFtsQueries.length },
+        });
+        const expandedFtsResult = ftsSearch(expandedFtsQueries, limit, libraryId, plan.coreEntities);
+        exFtsSpan.setAttr("resultCount", expandedFtsResult.length);
+        exFtsSpan.end();
+        lists.push(expandedFtsResult);
+        weights.push(ftsWeight);
+
+        if (!ftsOnly) {
+          const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
+          const exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
+            kind: "retriever",
+            pid: PID.PIPELINE,
+            tid: 1,
+            attrs: { queryCount: expandedAnnQueries.length },
+          });
+          const expandedAnnResult = await annSearch(expandedAnnQueries, limit, libraryId, signal).catch((err) => {
+            log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
+            exAnnSpan.setStatus("degraded");
+            return [] as CandidateEvidence[];
+          });
+          exAnnSpan.setAttr("resultCount", expandedAnnResult.length);
+          exAnnSpan.end();
+          if (expandedAnnResult.length > 0) {
+            lists.push(expandedAnnResult);
+            weights.push(annWeight);
+          }
         }
 
         // Entity-only FTS: separate retrieval path for cross-language recall.
@@ -163,20 +188,50 @@ export async function executeQuery(
         // to handle papers with either English or native-language title prefixes.
         if (plan.coreEntities != null && plan.coreEntities.length > 0) {
           const allEntities = [...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])];
+          const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
           const entityFts = ftsEntitySearch(allEntities, limit, libraryId);
+          entSpan.setAttr("resultCount", entityFts.length);
+          entSpan.end();
           if (entityFts.length > 0) {
             lists.push(entityFts);
             weights.push(ftsWeight);
           }
         }
 
+        const rrfSpan = ctx.tracer.startSpan("rrf_fuse", {
+          kind: "chain",
+          pid: PID.PIPELINE,
+          tid: 1,
+          attrs: { listCount: lists.length },
+        });
         const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
+        rrfSpan.setAttr("outputCount", fused.length);
+        rrfSpan.end();
+        const fillSpan = ctx.tracer.startSpan("fill_content", { kind: "tool", pid: PID.PIPELINE, tid: 1 });
         await fillContent(fused);
+        fillSpan.end();
+        const filterSpan = ctx.tracer.startSpan("filter_short_chunks", {
+          kind: "chain",
+          pid: PID.PIPELINE,
+          tid: 1,
+          attrs: { inputCount: fused.length },
+        });
         const withContent = filterShortChunks(fused);
-        localCandidates =
-          mergedFilters !== undefined
-            ? applyFiltersWithRelaxation(withContent, mergedFilters, notifyDegradation)
-            : withContent;
+        filterSpan.setAttr("outputCount", withContent.length);
+        filterSpan.end();
+        if (mergedFilters !== undefined) {
+          const afSpan = ctx.tracer.startSpan("apply_filters", {
+            kind: "chain",
+            pid: PID.PIPELINE,
+            tid: 1,
+            attrs: { inputCount: withContent.length },
+          });
+          localCandidates = applyFiltersWithRelaxation(withContent, mergedFilters, notifyDegradation);
+          afSpan.setAttr("outputCount", localCandidates.length);
+          afSpan.end();
+        } else {
+          localCandidates = withContent;
+        }
         ctx.stopTimer("retrieval");
         progress.timings = ctx.getTimings();
       }
@@ -188,7 +243,15 @@ export async function executeQuery(
         ctx.progress.stage("online_search", "start", "Searching online databases");
         progress.step = "online_search";
         ctx.startTimer("online_search");
-        const onlineResult = await onlineSearch(plan, mergedFilters, write, libraryId, signal, settings.onlineSearch);
+        const onlineResult = await onlineSearch(
+          plan,
+          mergedFilters,
+          write,
+          libraryId,
+          signal,
+          settings.onlineSearch,
+          ctx.tracer,
+        );
         metadataFallbacks = onlineResult.metadataFallbacks;
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
@@ -202,6 +265,7 @@ export async function executeQuery(
           libraryIds: [libraryId],
           retrievalConfig: settings.retrieval,
           signal,
+          ftsOnly,
         });
         ctx.stopTimer("retrieval_expanded");
         progress.timings = ctx.getTimings();
@@ -210,6 +274,7 @@ export async function executeQuery(
 
       // Early stop: no evidence found after all retrieval + filter relaxation
       if (localCandidates.length === 0) {
+        ctx.tracer.event("no_evidence", { attrs: { searchMode } });
         if (listOnly !== true) {
           const noResultMsg =
             searchMode === "local"
@@ -222,13 +287,22 @@ export async function executeQuery(
         const finalTimings = ctx.getTimings();
         finalTimings["total"] = Date.now() - startedAt;
         finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
+        writeTraceFiles(queryId, ctx.tracer);
         return;
       }
 
       // ③ Dedup + diversity cap BEFORE reranking — reduces reranker input and
       // prevents one paper from dominating top-K slots
       ctx.checkAbort();
+      const fuseSpan = ctx.tracer.startSpan("candidate_fusion", {
+        kind: "chain",
+        pid: PID.PIPELINE,
+        tid: 1,
+        attrs: { inputCount: localCandidates.length },
+      });
       const diverseCandidates = fuseCandidates(localCandidates);
+      fuseSpan.setAttr("outputCount", diverseCandidates.length);
+      fuseSpan.end();
 
       // Record RRF rank for each candidate BEFORE reranking — used for position-aware blending
       const rrfRankMap = new Map<string, number>();
@@ -249,6 +323,7 @@ export async function executeQuery(
         const cause =
           err instanceof Error && err.cause != null ? ` (${(err.cause as Error).message ?? err.cause})` : "";
         log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
+        ctx.tracer.event("reranker_degradation", { attrs: { reason: msg } });
         notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
         reranked = diverseCandidates;
       }
@@ -259,12 +334,21 @@ export async function executeQuery(
       // based on the candidate's pre-reranker position. Top RRF positions trust
       // retrieval more (BM25 IDF signal preserved), tail trusts reranker more.
       // Truncation to topN happens here (moved from reranker — reranker now scores only).
+      const blendSpan = ctx.tracer.startSpan("blending", {
+        kind: "chain",
+        pid: PID.PIPELINE,
+        tid: 1,
+        attrs: { inputCount: reranked.length, topN: settings.reranker.topN },
+      });
       const topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
+      blendSpan.setAttr("outputCount", topK.length);
+      blendSpan.end();
 
       // ⑤ Build evidence + SSE push
       ctx.progress.stage("evidence", "start", "Building evidence");
       progress.step = "evidence";
 
+      const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(topK);
       const MIN_KEYWORD_SCORE = 3;
       const MAX_QUALITY_TIER = 2;
@@ -272,6 +356,9 @@ export async function executeQuery(
         (fb) => fb.keywordScore >= MIN_KEYWORD_SCORE || (fb.qualityTier != null && fb.qualityTier <= MAX_QUALITY_TIER),
       );
       persistAndStreamEvidence(queryId, topK, docMeta, worthyFallbacks, write);
+      evidenceSpan.setAttr("evidenceCount", topK.length);
+      evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
+      evidenceSpan.end();
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {
@@ -333,9 +420,16 @@ export async function executeQuery(
         })),
       });
       progress.timings = finalTimings;
+      writeTraceFiles(queryId, ctx.tracer);
 
       progress.status = "done";
     } catch (err) {
+      if (ctx != null) {
+        if (err instanceof AbortError || (signal != null && signal.aborted)) {
+          ctx.tracer.event("abort", { attrs: { elapsedMs: Date.now() - startedAt } });
+        }
+        writeTraceFiles(queryId, ctx.tracer);
+      }
       if (err instanceof AbortError || (signal != null && signal.aborted)) {
         finalizeQueryAbort(queryId);
         progress.status = "cancelled";

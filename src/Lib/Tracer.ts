@@ -1,0 +1,452 @@
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { log } from "@/Lib/Logger";
+
+// ─── Constants ────────────────────────────────────────────────
+
+export const PID = {
+  PIPELINE: 1,
+  SEARCH: 2,
+  ACQUISITION: 3,
+  INGESTION: 4,
+  DR_AGENTS: 5,
+} as const;
+
+const PID_NAMES: Record<number, string> = {
+  [PID.PIPELINE]: "Pipeline",
+  [PID.SEARCH]: "Search",
+  [PID.ACQUISITION]: "Acquisition",
+  [PID.INGESTION]: "Ingestion",
+  [PID.DR_AGENTS]: "Deep Research",
+};
+
+// ─── Types ────────────────────────────────────────────────────
+
+export type SpanKind = "chain" | "llm" | "retriever" | "reranker" | "embedding" | "tool";
+
+export interface TraceSpan {
+  id: string;
+  parentId: string | null;
+  name: string;
+  kind: SpanKind;
+  startMs: number;
+  endMs: number | null;
+  durationMs: number | null;
+  status: "ok" | "error" | "degraded";
+  attrs: Record<string, unknown>;
+  pid: number;
+  tid: number;
+}
+
+export interface SpanOpts {
+  kind: SpanKind;
+  parentId?: string;
+  pid?: number;
+  tid?: number;
+  attrs?: Record<string, unknown>;
+}
+
+export interface SpanHandle {
+  readonly id: string;
+  setAttr(key: string, value: unknown): void;
+  setStatus(status: "ok" | "error" | "degraded"): void;
+  end(): void;
+}
+
+export interface TraceAnalysis {
+  queryId: string;
+  totalDurationMs: number;
+  generatedAt: string;
+  stageBreakdown: Array<{ stage: string; durationMs: number; pct: number }>;
+  slowestSpans: Array<{ name: string; pid: number; tid: number; durationMs: number; paper?: string }>;
+  acquisitionSummary: {
+    totalPapers: number;
+    successCount: number;
+    byProvider: Array<{ provider: string; attempts: number; successes: number; avgMs: number }>;
+  };
+  ingestionSummary: {
+    totalPapers: number;
+    byPhase: Array<{ phase: string; avgMs: number; totalMs: number }>;
+  };
+  searchSummary: {
+    providers: Array<{ name: string; durationMs: number; resultCount: number }>;
+  };
+  concurrency: {
+    maxParallelAcquisitions: number;
+    maxParallelIngestions: number;
+  };
+  bottleneckAnalysis: { primaryBottleneck: string; reason: string } | null;
+}
+
+export interface Tracer {
+  startSpan(name: string, opts: SpanOpts): SpanHandle;
+  endSpanByName(name: string, pid?: number, tid?: number): void;
+  addCompletedSpan(name: string, wallStartMs: number, durationMs: number, opts: SpanOpts): SpanHandle;
+  event(name: string, opts?: { attrs?: Record<string, unknown>; pid?: number; tid?: number }): void;
+  allocateTid(pid: number, label?: string): number;
+  nameTid(pid: number, tid: number, label: string): void;
+  exportPerfetto(): { traceEvents: unknown[] };
+  exportAnalysis(): TraceAnalysis;
+  getSpans(): readonly TraceSpan[];
+}
+
+// ─── Null tracer (zero allocation, frozen) ────────────────────
+
+const nullSpanHandle: SpanHandle = Object.freeze({
+  id: "",
+  setAttr() {},
+  setStatus() {},
+  end() {},
+});
+
+const NULL_PERFETTO: { traceEvents: unknown[] } = { traceEvents: [] };
+const NULL_ANALYSIS: TraceAnalysis = {
+  queryId: "",
+  totalDurationMs: 0,
+  generatedAt: "",
+  stageBreakdown: [],
+  slowestSpans: [],
+  acquisitionSummary: { totalPapers: 0, successCount: 0, byProvider: [] },
+  ingestionSummary: { totalPapers: 0, byPhase: [] },
+  searchSummary: { providers: [] },
+  concurrency: { maxParallelAcquisitions: 0, maxParallelIngestions: 0 },
+  bottleneckAnalysis: null,
+};
+
+export const nullTracer: Tracer = Object.freeze({
+  startSpan() {
+    return nullSpanHandle;
+  },
+  endSpanByName() {},
+  addCompletedSpan() {
+    return nullSpanHandle;
+  },
+  event() {},
+  allocateTid() {
+    return 0;
+  },
+  nameTid() {},
+  exportPerfetto() {
+    return NULL_PERFETTO;
+  },
+  exportAnalysis() {
+    return NULL_ANALYSIS;
+  },
+  getSpans() {
+    return [];
+  },
+});
+
+// ─── Real tracer ──────────────────────────────────────────────
+
+export function createTracer(traceId: string): Tracer {
+  const epochWall = Date.now();
+  const spans: TraceSpan[] = [];
+  const activeSpans = new Map<string, TraceSpan>();
+  const tidCounters = new Map<number, number>();
+  const tidLabels = new Map<string, string>();
+
+  function rel(): number {
+    return Date.now() - epochWall;
+  }
+
+  function makeSpan(name: string, startMs: number, opts: SpanOpts): TraceSpan {
+    return {
+      id: `sp-${randomBytes(6).toString("hex")}`,
+      parentId: opts.parentId ?? null,
+      name,
+      kind: opts.kind,
+      startMs,
+      endMs: null,
+      durationMs: null,
+      status: "ok",
+      attrs: { ...(opts.attrs ?? {}) },
+      pid: opts.pid ?? PID.PIPELINE,
+      tid: opts.tid ?? 1,
+    };
+  }
+
+  function makeHandle(span: TraceSpan): SpanHandle {
+    let ended = false;
+    return {
+      get id() {
+        return span.id;
+      },
+      setAttr(k, v) {
+        span.attrs[k] = v;
+      },
+      setStatus(s) {
+        span.status = s;
+      },
+      end() {
+        if (ended) return;
+        ended = true;
+        const now = rel();
+        span.endMs = now;
+        span.durationMs = now - span.startMs;
+        const key = `${span.pid}:${span.tid}:${span.name}`;
+        if (activeSpans.get(key) === span) activeSpans.delete(key);
+      },
+    };
+  }
+
+  return {
+    startSpan(name, opts) {
+      const span = makeSpan(name, rel(), opts);
+      spans.push(span);
+      activeSpans.set(`${span.pid}:${span.tid}:${span.name}`, span);
+      return makeHandle(span);
+    },
+
+    endSpanByName(name, pid = PID.PIPELINE, tid = 1) {
+      const key = `${pid}:${tid}:${name}`;
+      const span = activeSpans.get(key);
+      if (span == null) return;
+      span.endMs = rel();
+      span.durationMs = span.endMs - span.startMs;
+      activeSpans.delete(key);
+    },
+
+    addCompletedSpan(name, wallStartMs, durationMs, opts) {
+      const span = makeSpan(name, wallStartMs - epochWall, opts);
+      span.endMs = span.startMs + durationMs;
+      span.durationMs = durationMs;
+      spans.push(span);
+      return makeHandle(span);
+    },
+
+    event(name, opts) {
+      const ts = rel();
+      spans.push({
+        id: `ev-${randomBytes(4).toString("hex")}`,
+        parentId: null,
+        name,
+        kind: "tool",
+        startMs: ts,
+        endMs: ts,
+        durationMs: 0,
+        status: "ok",
+        attrs: { ...(opts?.attrs ?? {}), _event: true },
+        pid: opts?.pid ?? PID.PIPELINE,
+        tid: opts?.tid ?? 1,
+      });
+    },
+
+    allocateTid(pid, label) {
+      const tid = (tidCounters.get(pid) ?? 0) + 1;
+      tidCounters.set(pid, tid);
+      if (label != null) tidLabels.set(`${pid}:${tid}`, label);
+      return tid;
+    },
+
+    nameTid(pid, tid, label) {
+      tidLabels.set(`${pid}:${tid}`, label);
+    },
+
+    exportPerfetto() {
+      const events: unknown[] = [];
+      const usedPids = new Set(spans.map((s) => s.pid));
+
+      for (const [pidStr, name] of Object.entries(PID_NAMES)) {
+        if (!usedPids.has(Number(pidStr))) continue;
+        events.push({ ph: "M", pid: Number(pidStr), name: "process_name", args: { name } });
+      }
+      for (const [key, label] of tidLabels) {
+        const [p, t] = key.split(":");
+        events.push({ ph: "M", pid: Number(p), tid: Number(t), name: "thread_name", args: { name: label } });
+      }
+
+      for (const s of spans) {
+        const attrs = filterInternal(s.attrs);
+        if (s.attrs["_event"] === true) {
+          events.push({
+            ph: "i",
+            pid: s.pid,
+            tid: s.tid,
+            name: s.name,
+            cat: s.kind,
+            ts: s.startMs * 1000,
+            s: "t",
+            args: attrs,
+          });
+        } else if (s.durationMs != null) {
+          events.push({
+            ph: "X",
+            pid: s.pid,
+            tid: s.tid,
+            name: s.name,
+            cat: s.kind,
+            ts: s.startMs * 1000,
+            dur: s.durationMs * 1000,
+            args: { ...attrs, status: s.status },
+          });
+        } else {
+          events.push({
+            ph: "B",
+            pid: s.pid,
+            tid: s.tid,
+            name: s.name,
+            cat: s.kind,
+            ts: s.startMs * 1000,
+            args: { ...attrs, status: "incomplete" },
+          });
+        }
+      }
+      return { traceEvents: events };
+    },
+
+    exportAnalysis() {
+      return buildAnalysis(traceId, rel(), spans, tidLabels);
+    },
+
+    getSpans: () => spans,
+  };
+}
+
+// ─── Analysis builder ─────────────────────────────────────────
+
+type CompletedSpan = TraceSpan & { durationMs: number };
+
+function buildAnalysis(
+  queryId: string,
+  totalMs: number,
+  spans: readonly TraceSpan[],
+  tidLabels: ReadonlyMap<string, string>,
+): TraceAnalysis {
+  const real = spans.filter((s): s is CompletedSpan => s.attrs["_event"] !== true && s.durationMs != null);
+
+  const pipelineSpans = real.filter((s) => s.pid === PID.PIPELINE);
+  const stageBreakdown = pipelineSpans.map((s) => ({
+    stage: s.name,
+    durationMs: s.durationMs,
+    pct: totalMs > 0 ? Math.round((s.durationMs / totalMs) * 1000) / 10 : 0,
+  }));
+
+  const sorted = [...real].sort((a, b) => b.durationMs - a.durationMs);
+  const slowestSpans = sorted.slice(0, 10).map((s) => ({
+    name: s.name,
+    pid: s.pid,
+    tid: s.tid,
+    durationMs: s.durationMs,
+    paper: tidLabels.get(`${s.pid}:${s.tid}`),
+  }));
+
+  const acqSpans = real.filter((s) => s.pid === PID.ACQUISITION && !s.name.startsWith("sem_wait:"));
+  const provMap = new Map<string, { attempts: number; successes: number; totalMs: number }>();
+  for (const s of acqSpans) {
+    const e = provMap.get(s.name) ?? { attempts: 0, successes: 0, totalMs: 0 };
+    e.attempts++;
+    if (s.status !== "error") e.successes++;
+    e.totalMs += s.durationMs;
+    provMap.set(s.name, e);
+  }
+  const acqTids = new Set(acqSpans.map((s) => s.tid));
+  const successTids = new Set(acqSpans.filter((s) => s.status !== "error").map((s) => s.tid));
+
+  const ingSpans = real.filter((s) => s.pid === PID.INGESTION);
+  const phaseMap = new Map<string, { totalMs: number; count: number }>();
+  for (const s of ingSpans) {
+    const e = phaseMap.get(s.name) ?? { totalMs: 0, count: 0 };
+    e.totalMs += s.durationMs;
+    e.count++;
+    phaseMap.set(s.name, e);
+  }
+
+  const bottleneck =
+    stageBreakdown.length > 0 ? stageBreakdown.reduce((a, b) => (a.durationMs > b.durationMs ? a : b)) : null;
+
+  return {
+    queryId,
+    totalDurationMs: totalMs,
+    generatedAt: new Date().toISOString(),
+    stageBreakdown,
+    slowestSpans,
+    acquisitionSummary: {
+      totalPapers: acqTids.size,
+      successCount: successTids.size,
+      byProvider: [...provMap].map(([provider, e]) => ({
+        provider,
+        attempts: e.attempts,
+        successes: e.successes,
+        avgMs: e.attempts > 0 ? Math.round(e.totalMs / e.attempts) : 0,
+      })),
+    },
+    ingestionSummary: {
+      totalPapers: new Set(ingSpans.map((s) => s.tid)).size,
+      byPhase: [...phaseMap].map(([phase, e]) => ({
+        phase,
+        totalMs: e.totalMs,
+        avgMs: e.count > 0 ? Math.round(e.totalMs / e.count) : 0,
+      })),
+    },
+    searchSummary: {
+      providers: real
+        .filter((s) => s.pid === PID.SEARCH && s.name.startsWith("search:"))
+        .map((s) => ({
+          name: s.name.replace("search:", ""),
+          durationMs: s.durationMs,
+          resultCount: (s.attrs["resultCount"] as number) ?? 0,
+        })),
+    },
+    concurrency: {
+      maxParallelAcquisitions: computeMaxParallel(real.filter((s) => s.pid === PID.ACQUISITION)),
+      maxParallelIngestions: computeMaxParallel(real.filter((s) => s.pid === PID.INGESTION)),
+    },
+    bottleneckAnalysis:
+      bottleneck != null
+        ? {
+            primaryBottleneck: bottleneck.stage,
+            reason: `"${bottleneck.stage}" accounts for ${bottleneck.pct}% of total time (${bottleneck.durationMs}ms / ${totalMs}ms).`,
+          }
+        : null,
+  };
+}
+
+function computeMaxParallel(spans: readonly CompletedSpan[]): number {
+  if (spans.length === 0) return 0;
+  const events: Array<{ ms: number; delta: number }> = [];
+  for (const s of spans) {
+    events.push({ ms: s.startMs, delta: 1 });
+    events.push({ ms: s.startMs + s.durationMs, delta: -1 });
+  }
+  events.sort((a, b) => a.ms - b.ms || a.delta - b.delta);
+  let max = 0;
+  let cur = 0;
+  for (const e of events) {
+    cur += e.delta;
+    if (cur > max) max = cur;
+  }
+  return max;
+}
+
+function filterInternal(attrs: Record<string, unknown>): Record<string, unknown> {
+  const { _event: _, ...rest } = attrs;
+  return rest;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────
+
+export function isTracingEnabled(): boolean {
+  return process.env["TRACE"] === "1";
+}
+
+export function inferPipelineKind(name: string): SpanKind {
+  if (name === "planning" || name === "answering") return "llm";
+  if (name === "reranking") return "reranker";
+  if (name.includes("retrieval") || name.includes("fts") || name.includes("ann")) return "retriever";
+  return "chain";
+}
+
+export function writeTraceFiles(queryId: string, tracer: Tracer): void {
+  if (tracer.getSpans().length === 0) return;
+  try {
+    mkdirSync("data/traces", { recursive: true });
+    const perfetto = JSON.stringify(tracer.exportPerfetto(), null, 2);
+    const analysis = JSON.stringify(tracer.exportAnalysis(), null, 2);
+    writeFileSync(`data/traces/${queryId}.trace.json`, perfetto);
+    writeFileSync(`data/traces/${queryId}.trace-analysis.json`, analysis);
+    log.info({ module: "Tracer" }, `Trace files written: data/traces/${queryId}.trace*.json`);
+  } catch (err) {
+    log.warn({ module: "Tracer" }, `Failed to write trace files: ${(err as Error).message}`);
+  }
+}

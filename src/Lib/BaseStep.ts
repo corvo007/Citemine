@@ -1,4 +1,5 @@
 import type { Semaphore } from "@/Lib/Semaphore";
+import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 /** Context passed to every step execution */
@@ -8,6 +9,9 @@ export interface StepContext {
   signal?: AbortSignal;
   onProgress?: (stepName: string, status: "waiting" | "processing" | "done" | "failed") => void;
   semaphores?: Record<string, Semaphore>;
+  tracer?: Tracer;
+  tracerPid?: number;
+  tracerTid?: number;
 }
 
 /** Result returned by BaseStep.run() */
@@ -56,7 +60,19 @@ export abstract class BaseStep<TInput, TOutput> {
     try {
       if (sem != null) {
         ctx.onProgress?.(this.name, "waiting");
+        const waitStart = Date.now();
         await sem.acquire(ctx.signal);
+        if (ctx.tracer != null) {
+          const waitMs = Date.now() - waitStart;
+          if (waitMs > 0) {
+            ctx.tracer.addCompletedSpan(`sem_wait:${this.name}`, waitStart, waitMs, {
+              kind: "tool",
+              pid: ctx.tracerPid,
+              tid: ctx.tracerTid,
+              attrs: { waitMs },
+            });
+          }
+        }
       }
 
       if (ctx.signal?.aborted) throw new StepCancelledError(this.name);

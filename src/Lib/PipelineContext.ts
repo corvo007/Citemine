@@ -3,6 +3,8 @@ import type { SseWriter } from "@/Lib/SSE";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import { createProgressReporter } from "@/Lib/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
+import type { Tracer } from "@/Lib/Tracer";
+import { isTracingEnabled, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Tracer";
 
 /** Thrown when the pipeline detects an abort signal. */
 export class AbortError extends Error {
@@ -23,6 +25,8 @@ export interface PipelineContext {
   write: SseWriter;
   /** Unified progress reporter for logging and SSE */
   progress: ProgressReporter;
+  /** Pipeline tracer (real when TRACE=1, no-op otherwise) */
+  readonly tracer: Tracer;
 
   /** @deprecated Use ctx.progress.stage() instead */
   updateStep(step: string, detail: string): void;
@@ -46,6 +50,7 @@ export function createPipelineContext(opts: {
   const startedAt = Date.now();
   const timings: Record<string, number> = {};
   const timerStarts: Record<string, number> = {};
+  const tracer = isTracingEnabled() ? createTracer(opts.queryId) : nullTracer;
 
   // Create progress reporter that pushes to SSE
   const progress = createProgressReporter({
@@ -62,6 +67,7 @@ export function createPipelineContext(opts: {
     startedAt,
     write: opts.write,
     progress,
+    tracer,
 
     updateStep(step: string, detail: string) {
       // Legacy: also push status event for backward compatibility
@@ -76,6 +82,7 @@ export function createPipelineContext(opts: {
 
     startTimer(name: string) {
       timerStarts[name] = Date.now();
+      tracer.startSpan(name, { kind: inferPipelineKind(name), pid: PID.PIPELINE, tid: 1 });
     },
 
     stopTimer(name: string): number {
@@ -84,6 +91,7 @@ export function createPipelineContext(opts: {
       const elapsed = Date.now() - start;
       timings[name] = elapsed;
       delete timerStarts[name];
+      tracer.endSpanByName(name, PID.PIPELINE, 1);
       return elapsed;
     },
 
