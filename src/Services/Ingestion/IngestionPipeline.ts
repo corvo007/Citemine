@@ -18,7 +18,6 @@ import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import type { Tracer } from "@/Lib/Tracer";
 import { PID } from "@/Lib/Tracer";
-import { EMBED_FLUSH_SIZE } from "@/Lib/PipelineConstants";
 import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
@@ -92,10 +91,11 @@ export async function runIngestionPipeline(
   const maxConcurrency = config?.maxConcurrency ?? onlineSearch.maxConcurrency;
   const stallThresholdMs = config?.stallThresholdMs ?? onlineSearch.stallThresholdMs;
 
+  const embedBatchSize = settings.embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(concurrency);
   const downloadSem = config?.downloadConcurrency != null ? new Semaphore(config.downloadConcurrency) : null;
-  const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue);
+  const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
+  const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
 
   let lastProgressTime = Date.now();
   let ingestedCount = 0;
@@ -252,12 +252,13 @@ export interface EmbedFlusherStats {
 /** Background embed flusher — drains queue in batches, writes to LanceDB */
 export async function runEmbedFlusher(
   queue: BoundedQueue<PendingEmbedding>,
+  flushSize: number,
   tracer?: Tracer,
 ): Promise<EmbedFlusherStats> {
   let total = 0;
   let batches = 0;
   while (!queue.isClosed || queue.length > 0) {
-    const batch = await queue.waitForDrain(EMBED_FLUSH_SIZE);
+    const batch = await queue.waitForDrain(flushSize);
     if (batch.length === 0) continue;
     const flushSpan = tracer?.startSpan("embed_flush", {
       kind: "embedding",
@@ -266,7 +267,7 @@ export async function runEmbedFlusher(
       attrs: { batchSize: batch.length, batchIndex: batches },
     });
     try {
-      await batchEmbedChunk(batch);
+      await batchEmbedChunk(batch, tracer);
       flushSpan?.end();
     } catch (err) {
       flushSpan?.setStatus("error");

@@ -9,8 +9,9 @@ import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { log } from "@/Lib/Logger";
-
-const EMBED_BATCH_SIZE = 64;
+import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
+import { PID, type Tracer } from "@/Lib/Tracer";
+import { Index } from "@lancedb/lancedb";
 
 /**
  * Per-library LanceDB write lock. LanceDB add() is not transactional —
@@ -32,7 +33,7 @@ function getLanceWriteLock(libraryId: string): Semaphore {
  * Embed a batch of candidates and write to LanceDB.
  * Handles candidates from multiple papers (mixed workIds).
  */
-export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<void> {
+export async function batchEmbedChunk(embeddings: PendingEmbedding[], tracer?: Tracer): Promise<void> {
   const provider = getEmbeddingProvider();
   const settings = getSettings();
   const maxChars = settings.embedding.maxInputChars;
@@ -53,26 +54,26 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
 
   const allRecords: EmbeddingRecord[] = [];
 
-  // Text embeddings (batched)
-  for (let i = 0; i < expanded.length; i += EMBED_BATCH_SIZE) {
-    const slice = expanded.slice(i, i + EMBED_BATCH_SIZE);
-    const embedStart = Date.now();
+  // Embed all texts in one call — provider handles batching + concurrency internally
+  if (expanded.length > 0) {
+    const embedSpan = tracer?.startSpan("embed_api", {
+      kind: "embedding",
+      pid: PID.INGESTION,
+      tid: 99,
+      attrs: { textCount: expanded.length },
+    });
     const vectors = await provider.embedBatch(
-      slice.map((e) => e.text),
+      expanded.map((e) => e.text),
       "document",
     );
-    const embedMs = Date.now() - embedStart;
-    log.debug(
-      { module: "Embed" },
-      `Batch ${Math.floor(i / EMBED_BATCH_SIZE) + 1}: ${slice.length} texts, ${embedMs}ms`,
-    );
+    embedSpan?.end();
 
-    if (vectors.length !== slice.length) {
-      throw new InternalError(`Embedding count mismatch: expected ${slice.length}, got ${vectors.length}`);
+    if (vectors.length !== expanded.length) {
+      throw new InternalError(`Embedding count mismatch: expected ${expanded.length}, got ${vectors.length}`);
     }
 
-    for (let j = 0; j < slice.length; j++) {
-      const item = slice[j];
+    for (let j = 0; j < expanded.length; j++) {
+      const item = expanded[j];
       const vector = vectors[j];
       if (item === undefined || vector === undefined) {
         throw new InternalError(`Embedding batch mismatch at index ${j}`);
@@ -150,14 +151,19 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
   for (const lock of locks) await lock.acquire();
 
   try {
-    const lanceWriteStart = Date.now();
+    const lanceSpan = tracer?.startSpan("lance_write", {
+      kind: "tool",
+      pid: PID.INGESTION,
+      tid: 99,
+      attrs: { recordCount: liveRecords.length },
+    });
     await withRetry(
       async () => {
         const lanceDb = await getLanceDb();
+        const tableName = getWriteTableName();
         const tableNames = await lanceDb.tableNames();
-        if (tableNames.includes("embeddings")) {
-          const table = await lanceDb.openTable("embeddings");
-          // mergeInsert: dedup by viewId — retry-safe (no duplicate vectors on retry)
+        if (tableNames.includes(tableName)) {
+          const table = await lanceDb.openTable(tableName);
           await table
             .mergeInsert("id")
             .whenMatchedUpdateAll()
@@ -165,14 +171,14 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
             .execute(liveRecords.map((r) => ({ ...r })));
         } else {
           await lanceDb.createTable(
-            "embeddings",
+            tableName,
             liveRecords.map((r) => ({ ...r })),
           );
         }
       },
       { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
     );
-    log.debug({ module: "Embed" }, `LanceDB write: ${liveRecords.length} records, ${Date.now() - lanceWriteStart}ms`);
+    lanceSpan?.end();
 
     // Mark works as embedding-ready after successful LanceDB write
     const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
@@ -181,6 +187,46 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[]): Promise<v
     }
   } finally {
     for (const lock of locks) lock.release();
+  }
+
+  maybeRebuildIndex().catch((err) =>
+    log.warn({ module: "Embed" }, `Background index rebuild failed: ${(err as Error).message}`),
+  );
+}
+
+const UNINDEXED_RATIO_THRESHOLD = 0.2;
+let _indexRebuildInProgress = false;
+
+async function maybeRebuildIndex(): Promise<void> {
+  if (_indexRebuildInProgress) return;
+  const lanceDb = await getLanceDb();
+  const tableName = getWriteTableName();
+  const tableNames = await lanceDb.tableNames();
+  if (!tableNames.includes(tableName)) return;
+
+  const table = await lanceDb.openTable(tableName);
+  const indices = await table.listIndices();
+  const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
+  if (vectorIndex == null) return;
+
+  const stats = await table.indexStats(vectorIndex.name);
+  if (stats == null) return;
+  const total = stats.numIndexedRows + stats.numUnindexedRows;
+  if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
+
+  _indexRebuildInProgress = true;
+  log.info(
+    { module: "Embed" },
+    `${stats.numUnindexedRows}/${total} unindexed (${((stats.numUnindexedRows / total) * 100).toFixed(0)}%) — rebuilding HNSW index in background`,
+  );
+  try {
+    await table.createIndex("vector", {
+      config: Index.hnswSq({ distanceType: "cosine" }),
+      replace: true,
+    });
+    log.info({ module: "Embed" }, "Background HNSW index rebuild complete");
+  } finally {
+    _indexRebuildInProgress = false;
   }
 }
 
@@ -204,15 +250,21 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
   try {
     const lanceDb = await getLanceDb();
     const tableNames = await lanceDb.tableNames();
-    if (!tableNames.includes("embeddings")) return;
+    // Clean both active and shadow tables during reindex
+    const tablesToClean = [getReadTableName(), getWriteTableName()].filter(
+      (t, i, arr) => tableNames.includes(t) && arr.indexOf(t) === i,
+    );
+    if (tablesToClean.length === 0) return;
 
-    const table = await lanceDb.openTable("embeddings");
-    const BATCH_SIZE = 500;
-    for (let i = 0; i < viewIds.length; i += BATCH_SIZE) {
-      const safe = viewIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
-      if (safe.length === 0) continue;
-      const inClause = safe.map((id) => `'${id}'`).join(", ");
-      await table.delete(`id IN (${inClause})`);
+    for (const tblName of tablesToClean) {
+      const table = await lanceDb.openTable(tblName);
+      const BATCH_SIZE = 500;
+      for (let i = 0; i < viewIds.length; i += BATCH_SIZE) {
+        const safe = viewIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
+        if (safe.length === 0) continue;
+        const inClause = safe.map((id) => `'${id}'`).join(", ");
+        await table.delete(`id IN (${inClause})`);
+      }
     }
     log.info(
       { module: "Embed" },

@@ -6,6 +6,8 @@ import { initActiveLibrary } from "@/Services/Library";
 import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
+import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
+import { Index } from "@lancedb/lancedb";
 
 const DEFAULT_PRESET = "balanced";
 
@@ -42,7 +44,10 @@ export async function initializeDatabase(): Promise<void> {
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
 
-  // 8. Set active library (must run after tables exist)
+  // 8. Initialize embedding table router from DB (must run after settings exist)
+  initFromDb();
+
+  // 9. Set active library (must run after tables exist)
   initActiveLibrary();
 }
 
@@ -316,6 +321,16 @@ function createTables(): void {
   } catch {
     /* already exists */
   }
+  try {
+    sqlite.exec(`ALTER TABLE settings ADD COLUMN active_embedding_table TEXT DEFAULT 'embeddings'`);
+  } catch {
+    /* already exists */
+  }
+  try {
+    sqlite.exec(`ALTER TABLE settings ADD COLUMN reindex_checkpoint TEXT`);
+  } catch {
+    /* already exists */
+  }
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS presets (
@@ -421,16 +436,20 @@ async function ensureCrossStoreConsistency(): Promise<void> {
   const lanceDb = await getLanceDb();
   const worksCount = db.select({ n: count() }).from(works).get()?.n ?? 0;
   const tableNames = await lanceDb.tableNames();
+  const activeTable = getReadTableName();
 
-  // If SQLite is empty but LanceDB has data → drop stale embeddings
-  if (worksCount === 0 && tableNames.includes("embeddings")) {
-    await lanceDb.dropTable("embeddings");
-    log.info({ module: "DB" }, "Dropped stale LanceDB embeddings table (SQLite was reset)");
+  // If SQLite is empty but LanceDB has data → drop all embedding tables
+  if (worksCount === 0) {
+    for (const tbl of tableNames.filter((t) => t === "embeddings" || t === "embeddings_shadow")) {
+      await lanceDb.dropTable(tbl);
+      log.info({ module: "DB" }, `Dropped stale LanceDB table '${tbl}' (SQLite was reset)`);
+    }
   }
 
-  // Incremental orphan cleanup: remove LanceDB rows with no matching SQLite retrieval_view
-  if (worksCount > 0 && tableNames.includes("embeddings")) {
-    await cleanupOrphanEmbeddings(lanceDb);
+  // Incremental orphan cleanup on the active table only (shadow table is mid-backfill during reindex)
+  if (worksCount > 0 && tableNames.includes(activeTable)) {
+    await cleanupOrphanEmbeddings(lanceDb, activeTable);
+    await ensureVectorIndex(lanceDb, activeTable);
   }
 }
 
@@ -465,9 +484,33 @@ function recoverStalePendingWorks(): void {
   log.info({ module: "DB" }, `Cleaned ${pendingWorks.length} stale pending works`);
 }
 
+/** Build HNSW-SQ vector index if the table has none */
+async function ensureVectorIndex(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
+  const table = await lanceDb.openTable(tableName);
+  const indices = await table.listIndices();
+  const hasVectorIndex = indices.some((idx) => idx.columns.includes("vector"));
+  if (hasVectorIndex) return;
+
+  const rowCount = await table.countRows();
+  if (rowCount < 256) return;
+
+  log.info({ module: "DB" }, `Building HNSW-SQ vector index on '${tableName}' (${rowCount} rows)...`);
+  try {
+    await table.createIndex("vector", {
+      config: Index.hnswSq({ distanceType: "cosine" }),
+    });
+    log.info({ module: "DB" }, `Vector index built successfully on '${tableName}'`);
+  } catch (err) {
+    log.warn({ module: "DB" }, `Vector index build failed: ${(err as Error).message}`);
+  }
+}
+
 /** Remove LanceDB embeddings whose viewId no longer exists in SQLite retrieval_views */
-async function cleanupOrphanEmbeddings(lanceDb: Awaited<ReturnType<typeof getLanceDb>>): Promise<void> {
-  const table = await lanceDb.openTable("embeddings");
+async function cleanupOrphanEmbeddings(
+  lanceDb: Awaited<ReturnType<typeof getLanceDb>>,
+  tableName: string,
+): Promise<void> {
+  const table = await lanceDb.openTable(tableName);
   const lanceRows = (await table.query().select(["id"]).toArray()) as Array<{ id: string }>;
   if (lanceRows.length === 0) return;
 

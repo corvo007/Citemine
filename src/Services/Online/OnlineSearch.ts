@@ -11,7 +11,7 @@ import { createProgressReporter } from "@/Lib/ProgressReporter";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/SSE";
-import { EMBED_FLUSH_SIZE, ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/PipelineConstants";
+import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/PipelineConstants";
 import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
@@ -53,9 +53,10 @@ export async function onlineSearch(
   if (ranked.length === 0 || signal?.aborted) return { ingested: [], metadataFallbacks: [] };
 
   // ② Streaming acquire → ingest (no batch boundary)
+  const embedBatchSize = getSettings().embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(config.initialConcurrency);
-  const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue, tracer);
+  const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
+  const embedDone = runEmbedFlusher(embedQueue, embedBatchSize, tracer);
   const metadataFallbacks: MetadataFallback[] = [];
   const ingested: string[] = [];
   let ingestedCount = 0;

@@ -26,13 +26,7 @@ import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
-import {
-  SEARCH_DEADLINE_MS,
-  EMBED_FLUSH_SIZE,
-  ACQUISITION_CONCURRENCY,
-  ONLINE_DIR,
-  sleep,
-} from "@/Lib/PipelineConstants";
+import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 
 export interface SearchOptions {
@@ -306,10 +300,12 @@ export async function ingestPapers(
   signal?: AbortSignal,
   tracer?: Tracer,
 ): Promise<{ ingested: string[]; embedFailed?: boolean }> {
-  const config = getSettings().onlineSearch;
+  const settings = getSettings();
+  const config = settings.onlineSearch;
+  const embedBatchSize = settings.embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(config.initialConcurrency);
-  const embedQueue = new BoundedQueue<PendingEmbedding>(EMBED_FLUSH_SIZE * 3);
-  const embedDone = runEmbedFlusher(embedQueue);
+  const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
+  const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
   const ingested: string[] = [];
   const paperTidMap = new Map<string, number>();
 

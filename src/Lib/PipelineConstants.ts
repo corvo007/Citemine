@@ -3,9 +3,6 @@
 /** Maximum time to wait for search providers before proceeding with available results */
 export const SEARCH_DEADLINE_MS = 10_000;
 
-/** Number of embeddings to flush in a single batch */
-export const EMBED_FLUSH_SIZE = 32;
-
 /** PDF page rendering zoom factor (2x = 144 DPI). Used by mupdf and coordinate conversion. */
 export const PDF_RENDER_ZOOM = 2.0;
 
