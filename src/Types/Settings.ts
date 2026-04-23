@@ -46,7 +46,7 @@ export type LlmProvider = z.infer<typeof llmProviderSchema>;
 // ── Embedding config (self-contained, no connectionId) ──
 
 export const embeddingConfigSchema = z.object({
-  provider: z.enum(["openai", "vllm"]),
+  provider: z.enum(["openai", "vllm", "siliconflow"]),
   baseUrl: z.string().url(),
   apiKey: z.string().default(""),
   model: z.string().min(1),
@@ -61,13 +61,14 @@ export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
 // ── Reranker config (self-contained, no connectionId) ──
 
 export const rerankerConfigSchema = z.object({
-  provider: z.enum(["vllm", "openai"]),
+  provider: z.enum(["vllm", "openai", "siliconflow"]),
   baseUrl: z.string().url(),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   topN: z.number().int().positive().default(10),
   maxInputChars: z.number().int().positive().default(4000),
   timeoutMs: z.number().int().positive().default(30000),
+  instruction: z.string().optional(),
 });
 export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;
 
@@ -127,9 +128,8 @@ export const retrievalConfigSchema = z.object({
   annWeight: z.number().positive().default(1.0),
   rrfK: z.number().int().positive().default(60),
   maxCandidates: z.number().int().positive().default(50),
-  /** Skip image extraction and visual embedding entirely. Saves time + API calls.
-   *  Also auto-skipped when the embedding model doesn't support multimodal input. */
   skipImages: z.boolean().default(false),
+  minRerankScore: z.number().min(0).max(1).default(0.05),
 });
 export type RetrievalConfig = z.infer<typeof retrievalConfigSchema>;
 
