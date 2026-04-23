@@ -107,10 +107,16 @@ export async function tryExtractFullText(
           tid: traceOpts.tid,
           attrs: { doi: paper.doi },
         });
-        result = await tryExtractFromApi(paper.doi, strategy, config);
-        sp?.setAttr("success", result?.success ?? false);
-        sp?.setStatus(result?.success === true ? "ok" : "error");
-        sp?.end();
+        try {
+          result = await tryExtractFromApi(paper.doi, strategy, config);
+          sp?.setAttr("success", result?.success ?? false);
+          sp?.setStatus(result?.success === true ? "ok" : "error");
+        } catch (err) {
+          sp?.setStatus("error");
+          throw err;
+        } finally {
+          sp?.end();
+        }
       } else if (strategy.type === "html" && landingUrl != null) {
         // Layer 1+2: HTTP + Defuddle (fast, no browser)
         const httpSpan = traceOpts?.tracer?.startSpan("ft:html:http", {
@@ -119,24 +125,30 @@ export async function tryExtractFullText(
           tid: traceOpts.tid,
           attrs: { url: landingUrl.slice(0, 80) },
         });
-        const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0]);
-        if (httpContent != null) {
-          result = {
-            success: true,
-            content: {
-              title: httpContent.title,
-              abstract: "",
-              sections: httpContent.sections,
-              figures: [],
-              references: [],
-              source: "html",
-              sourceUrl: landingUrl,
-            },
-          };
+        try {
+          const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0]);
+          if (httpContent != null) {
+            result = {
+              success: true,
+              content: {
+                title: httpContent.title,
+                abstract: "",
+                sections: httpContent.sections,
+                figures: [],
+                references: [],
+                source: "html",
+                sourceUrl: landingUrl,
+              },
+            };
+          }
+          httpSpan?.setAttr("success", result?.success ?? false);
+          httpSpan?.setStatus(result?.success === true && isValidContent(result.content) ? "ok" : "error");
+        } catch (err) {
+          httpSpan?.setStatus("error");
+          throw err;
+        } finally {
+          httpSpan?.end();
         }
-        httpSpan?.setAttr("success", result?.success ?? false);
-        httpSpan?.setStatus(result?.success === true && isValidContent(result.content) ? "ok" : "error");
-        httpSpan?.end();
 
         // Layer 3: PMC fallback BEFORE browser — PMC is fast (8-9s, ~100% success)
         // while browser is slow (18s+) and often fails. Try PMC first.
@@ -148,13 +160,19 @@ export async function tryExtractFullText(
               pid: traceOpts?.pid,
               tid: traceOpts?.tid,
             });
-            const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
-            pmcSpan?.setAttr("success", pmcResult != null);
-            pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
-            pmcSpan?.end();
-            if (pmcResult != null) {
-              log.info({ module: "FullText" }, `PMC success for "${paper.title.slice(0, 50)}"`);
-              return pmcResult;
+            try {
+              const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+              pmcSpan?.setAttr("success", pmcResult != null);
+              pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
+              if (pmcResult != null) {
+                log.info({ module: "FullText" }, `PMC success for "${paper.title.slice(0, 50)}"`);
+                return pmcResult;
+              }
+            } catch (err) {
+              pmcSpan?.setStatus("error");
+              throw err;
+            } finally {
+              pmcSpan?.end();
             }
           }
         }
@@ -174,10 +192,16 @@ export async function tryExtractFullText(
               tid: traceOpts?.tid,
               attrs: { url: landingUrl.slice(0, 80) },
             });
-            result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
-            brSpan?.setAttr("success", result?.success ?? false);
-            brSpan?.setStatus(result?.success === true ? "ok" : "error");
-            brSpan?.end();
+            try {
+              result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
+              brSpan?.setAttr("success", result?.success ?? false);
+              brSpan?.setStatus(result?.success === true ? "ok" : "error");
+            } catch (err) {
+              brSpan?.setStatus("error");
+              throw err;
+            } finally {
+              brSpan?.end();
+            }
           }
         }
       }
@@ -199,13 +223,19 @@ export async function tryExtractFullText(
   const pmcid = paper.pmcid ?? null;
   if (pmcid != null || paper.doi != null) {
     const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", { kind: "tool", pid: traceOpts?.pid, tid: traceOpts?.tid });
-    const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
-    pmcSpan?.setAttr("success", pmcResult != null);
-    pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
-    pmcSpan?.end();
-    if (pmcResult != null) {
-      log.info({ module: "FullText" }, `PMC fallback success for "${paper.title.slice(0, 50)}"`);
-      return pmcResult;
+    try {
+      const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+      pmcSpan?.setAttr("success", pmcResult != null);
+      pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
+      if (pmcResult != null) {
+        log.info({ module: "FullText" }, `PMC fallback success for "${paper.title.slice(0, 50)}"`);
+        return pmcResult;
+      }
+    } catch (err) {
+      pmcSpan?.setStatus("error");
+      throw err;
+    } finally {
+      pmcSpan?.end();
     }
   }
 

@@ -13,48 +13,64 @@ const rerankResponseSchema = z
 
 /**
  * OpenAI-compatible reranker (Jina /v1/rerank format).
- * Also covers Gemini reranker (same endpoint shape).
+ * Also covers Gemini reranker and SiliconFlow (same endpoint shape,
+ * with optional `instruction` for Qwen3-Reranker and `top_n`).
  */
 export class OpenAICompatibleReranker implements RerankerProvider {
   private readonly config: RerankerConfig;
+  private readonly serviceName: string;
 
-  constructor(config: RerankerConfig) {
+  constructor(config: RerankerConfig, serviceName = "openai-reranker") {
     this.config = config;
+    this.serviceName = serviceName;
   }
 
   async rerank(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
-    return withRetry(() => this.request(query, documents, signal), { label: "openai-reranker", signal });
+    return withRetry(() => this.request(query, documents, signal), {
+      label: this.serviceName,
+      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+      signal,
+    });
   }
 
   private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
     const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
+
+    const body: Record<string, unknown> = {
+      model: this.config.model,
+      query,
+      documents: truncated,
+      top_n: documents.length,
+    };
+    // instruction is Qwen3-Reranker exclusive — sending it to other models causes errors
+    if (
+      this.config.instruction != null &&
+      this.config.instruction.length > 0 &&
+      this.config.model.includes("Qwen3-Reranker")
+    ) {
+      body.instruction = this.config.instruction;
+    }
 
     const response = await http.fetch(`${this.config.baseUrl}/rerank`, {
       method: "POST",
       headers: this.authHeaders(),
       timeout: this.config.timeoutMs,
       signal,
-      body: JSON.stringify({
-        model: this.config.model,
-        query,
-        documents: truncated,
-      }),
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {
-      const body = await response.text();
-      this.throwForStatus(response.status, body);
+      const text = await response.text();
+      this.throwForStatus(response.status, text);
     }
 
     const parsed = rerankResponseSchema.parse(await response.json());
-    if (parsed.results.length !== documents.length) {
-      throw new ProviderError(
-        `openai-reranker: expected ${documents.length} scores, got ${parsed.results.length}`,
-        "openai-reranker",
-      );
+    // Fill missing indices with 0 — handles servers that return fewer results than requested
+    const scores = new Array<number>(documents.length).fill(0);
+    for (const r of parsed.results) {
+      if (r.index < scores.length) scores[r.index] = r.relevance_score;
     }
-    // Return scores in original document order
-    return parsed.results.sort((a, b) => a.index - b.index).map((d) => d.relevance_score);
+    return scores;
   }
 
   private authHeaders(): Record<string, string> {
@@ -64,7 +80,7 @@ export class OpenAICompatibleReranker implements RerankerProvider {
   }
 
   private throwForStatus(status: number, body: string): never {
-    const svc = "openai-reranker";
+    const svc = this.serviceName;
     if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);

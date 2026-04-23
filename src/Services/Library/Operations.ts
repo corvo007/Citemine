@@ -138,8 +138,14 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     tid: 99,
     attrs: { paperCount: dedupedPapers.length },
   });
-  await enrichPapers(dedupedPapers, config.searchProviders);
-  enrichSpan?.end();
+  try {
+    await enrichPapers(dedupedPapers, config.searchProviders);
+  } catch (err) {
+    enrichSpan?.setStatus("error");
+    throw err;
+  } finally {
+    enrichSpan?.end();
+  }
   progress?.stage("search", "progress", `Found ${dedupedPapers.length} papers`);
 
   // Metadata filters (user-specified year, journal, etc.)
@@ -169,10 +175,16 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     tid: 99,
     attrs: { inputCount: filteredPapers.length },
   });
-  const ranked =
-    filteredPapers.length > 1 ? await rankPapers(filteredPapers, queries, signal, progress) : filteredPapers;
-  rankSpan?.setAttr("outputCount", ranked.length);
-  rankSpan?.end();
+  let ranked: NormalizedPaper[];
+  try {
+    ranked = filteredPapers.length > 1 ? await rankPapers(filteredPapers, queries, signal, progress) : filteredPapers;
+    rankSpan?.setAttr("outputCount", ranked.length);
+  } catch (err) {
+    rankSpan?.setStatus("error");
+    throw err;
+  } finally {
+    rankSpan?.end();
+  }
 
   const result = maxResults != null && ranked.length > maxResults ? ranked.slice(0, maxResults) : ranked;
   progress?.report({
@@ -416,50 +428,53 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
   });
 
   // ② Copy LanceDB vectors (query source vectors, re-add with new workId + libraryId)
+  // During reindex, source vectors may be in the shadow (write) table if the paper was ingested mid-reindex.
+  // Try read table first, fall back to write table.
   try {
     const lanceDb = await getLanceDb();
     const readTable = getReadTableName();
     const writeTable = getWriteTableName();
     const tableNames = await lanceDb.tableNames();
+    const whereClause = `workId = '${sourceWorkId.replace(/'/g, "''")}'`;
+    let srcVectors: Record<string, unknown>[] = [];
     if (tableNames.includes(readTable)) {
       const table = await lanceDb.openTable(readTable);
-      // Use query() (no vector search) to fetch all rows for this workId
-      const srcVectors = await table
-        .query()
-        .where(`workId = '${sourceWorkId.replace(/'/g, "''")}'`)
-        .limit(10000)
-        .toArray();
+      srcVectors = await table.query().where(whereClause).limit(10000).toArray();
+    }
+    if (srcVectors.length === 0 && writeTable !== readTable && tableNames.includes(writeTable)) {
+      const shadowTable = await lanceDb.openTable(writeTable);
+      srcVectors = await shadowTable.query().where(whereClause).limit(10000).toArray();
+    }
 
-      if (srcVectors.length > 0) {
-        // Build view ID remap: old LanceDB id (= old viewId) → new view ID in SQLite
-        const viewIdMap = new Map<string, string>();
-        for (const view of srcViews) {
-          viewIdMap.set(view.id, `${newWorkId}-view-${view.id.slice(-8)}`);
-        }
-
-        // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
-        const newVectors = srcVectors.map((row) => {
-          // LanceDB returns Arrow FixedSizeList for vector — convert to plain array before Zod parse
-          const rawRow = row as Record<string, unknown>;
-          const vec = rawRow.vector;
-          const plainVector = Array.isArray(vec) ? vec : Array.from(vec as Iterable<number>);
-          const parsed = embeddingRecordSchema.parse({ ...rawRow, vector: plainVector });
-          return {
-            id: viewIdMap.get(parsed.id) ?? `${newWorkId}-v-${parsed.id.slice(-8)}`,
-            vector: parsed.vector,
-            objectId: objectIdMap.get(parsed.objectId) ?? parsed.objectId,
-            workId: newWorkId,
-            libraryId: targetLibraryId,
-            viewType: parsed.viewType,
-            objectType: parsed.objectType,
-            pageNum: parsed.pageNum,
-            caption: parsed.caption,
-            sourceMode: parsed.sourceMode,
-          };
-        });
-        const destTable = writeTable === readTable ? table : await lanceDb.openTable(writeTable);
-        await destTable.add(newVectors);
+    if (srcVectors.length > 0) {
+      // Build view ID remap: old LanceDB id (= old viewId) → new view ID in SQLite
+      const viewIdMap = new Map<string, string>();
+      for (const view of srcViews) {
+        viewIdMap.set(view.id, `${newWorkId}-view-${view.id.slice(-8)}`);
       }
+
+      // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
+      const newVectors = srcVectors.map((row) => {
+        // LanceDB returns Arrow FixedSizeList for vector — convert to plain array before Zod parse
+        const rawRow = row as Record<string, unknown>;
+        const vec = rawRow.vector;
+        const plainVector = Array.isArray(vec) ? vec : Array.from(vec as Iterable<number>);
+        const parsed = embeddingRecordSchema.parse({ ...rawRow, vector: plainVector });
+        return {
+          id: viewIdMap.get(parsed.id) ?? `${newWorkId}-v-${parsed.id.slice(-8)}`,
+          vector: parsed.vector,
+          objectId: objectIdMap.get(parsed.objectId) ?? parsed.objectId,
+          workId: newWorkId,
+          libraryId: targetLibraryId,
+          viewType: parsed.viewType,
+          objectType: parsed.objectType,
+          pageNum: parsed.pageNum,
+          caption: parsed.caption,
+          sourceMode: parsed.sourceMode,
+        };
+      });
+      const destTbl = await lanceDb.openTable(writeTable);
+      await destTbl.add(newVectors);
     }
     // Mark as ready after successful vector copy
     db.update(works).set({ embeddingStatus: "ready" }).where(eq(works.id, newWorkId)).run();

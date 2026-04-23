@@ -34,6 +34,8 @@ export interface PipelineContext {
 
   startTimer(name: string): void;
   stopTimer(name: string): number;
+  /** End all active timer spans (for error cleanup). Safe to call even if no timers are running. */
+  stopAllTimers(): void;
   getTimings(): Record<string, number>;
 }
 
@@ -93,6 +95,17 @@ export function createPipelineContext(opts: {
       delete timerStarts[name];
       tracer.endSpanByName(name, PID.PIPELINE, 1);
       return elapsed;
+    },
+
+    stopAllTimers() {
+      for (const name of Object.keys(timerStarts)) {
+        const start = timerStarts[name];
+        if (start != null) {
+          timings[name] = Date.now() - start;
+          delete timerStarts[name];
+          tracer.endSpanByName(name, PID.PIPELINE, 1);
+        }
+      }
     },
 
     getTimings() {

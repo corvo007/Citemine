@@ -387,8 +387,14 @@ async function runFullTextPath(
       tid,
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
-    await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
-    eqSpan?.end();
+    try {
+      await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+    } catch (err) {
+      eqSpan?.setStatus("error");
+      throw err;
+    } finally {
+      eqSpan?.end();
+    }
     updateAcquisitionMetadata(result.output.workId, fulltextSource ?? "html_api", acquisitionTrace);
     ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
     return {
@@ -445,8 +451,14 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       tid,
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
-    await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
-    eqSpan?.end();
+    try {
+      await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+    } catch (err) {
+      eqSpan?.setStatus("error");
+      throw err;
+    } finally {
+      eqSpan?.end();
+    }
     updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
     ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
     return {

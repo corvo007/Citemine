@@ -276,9 +276,11 @@ export async function runAgentLoop(opts: {
       { module: "AgentLoop" },
       `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
     );
-    ctx.tracer?.event("dr_llm_call", {
+    ctx.tracer?.addCompletedSpan("dr_llm_call", llmStart, llmMs, {
+      kind: "llm",
       pid: PID.DR_AGENTS,
-      attrs: { role: ctx.agentId, step: step + 1, durationMs: llmMs, inputTokens, outputTokens, tools: toolSummary },
+      tid: 0,
+      attrs: { role: ctx.agentId, step: step + 1, inputTokens, outputTokens, tools: toolSummary },
     });
 
     messages.push({
@@ -357,9 +359,11 @@ export async function runAgentLoop(opts: {
 
       toolNames.push(call.name);
       stats.toolCalls++;
-      ctx.tracer?.event("dr_tool_call", {
+      ctx.tracer?.addCompletedSpan("dr_tool_call", toolStart, toolMs, {
+        kind: "tool",
         pid: PID.DR_AGENTS,
-        attrs: { role: ctx.agentId, tool: call.name, durationMs: toolMs },
+        tid: 0,
+        attrs: { role: ctx.agentId, tool: call.name },
       });
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
 
@@ -628,6 +632,9 @@ function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer): void
         estimatedCost: stats.estimatedCost,
       },
     });
+    // Note: steps are placed adjacently via offset accumulation. Inter-step overhead
+    // (compaction, abort checks, todo injections) is NOT measured, so the sum of
+    // child step spans will be less than the parent dr:{agentId} span. This is expected.
     let offset = 0;
     for (const st of stats.stepTimings) {
       tracer.addCompletedSpan(`dr:${agentId}:step_${st.step}`, loopStart + offset, st.durationMs, {

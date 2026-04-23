@@ -315,7 +315,11 @@ function buildAnalysis(
 ): TraceAnalysis {
   const real = spans.filter((s): s is CompletedSpan => s.attrs["_event"] !== true && s.durationMs != null);
 
-  const pipelineSpans = real.filter((s) => s.pid === PID.PIPELINE);
+  // Exclude sub-spans that are children of other PID.PIPELINE spans to avoid
+  // double-counting in the breakdown (e.g. ann_embed/ann_lance inside early_ann,
+  // rerank_api inside reranking). Only top-level pipeline stages are included.
+  const SUB_SPANS = new Set(["ann_embed", "ann_lance", "rerank_api"]);
+  const pipelineSpans = real.filter((s) => s.pid === PID.PIPELINE && !SUB_SPANS.has(s.name));
   const stageBreakdown = pipelineSpans.map((s) => ({
     stage: s.name,
     durationMs: s.durationMs,

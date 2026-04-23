@@ -327,11 +327,18 @@ async function annSearch(
     tid: 1,
     attrs: { queryCount: trimmed.length },
   });
-  const vectors = await withRetry(() => getEmbeddingProvider().embedBatch(trimmed, "query", signal), {
-    label: "batch embedding",
-    signal,
-  });
-  embedSpan.end();
+  let vectors: number[][];
+  try {
+    vectors = await withRetry(() => getEmbeddingProvider().embedBatch(trimmed, "query", signal), {
+      label: "batch embedding",
+      signal,
+    });
+  } catch (err) {
+    embedSpan.setStatus("error");
+    throw err;
+  } finally {
+    embedSpan.end();
+  }
 
   const lanceSpan = t.startSpan("ann_lance", {
     kind: "retriever",
@@ -339,10 +346,16 @@ async function annSearch(
     tid: 1,
     attrs: { queryCount: trimmed.length },
   });
-  const results = await annSearchWithVectors(vectors, limit, [libraryId]);
-  lanceSpan.setAttr("resultCount", results.length);
-  lanceSpan.end();
-  return results;
+  try {
+    const results = await annSearchWithVectors(vectors, limit, [libraryId]);
+    lanceSpan.setAttr("resultCount", results.length);
+    return results;
+  } catch (err) {
+    lanceSpan.setStatus("error");
+    throw err;
+  } finally {
+    lanceSpan.end();
+  }
 }
 
 /** ANN search with pre-computed vectors across multiple libraries in one pass */

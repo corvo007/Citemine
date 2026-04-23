@@ -42,26 +42,29 @@ export async function resolvePdfUrl(
       tid: traceOpts.tid,
       attrs: { doi: paper.doi },
     });
-    if (cfg.provider === "unpaywall") {
-      const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
-      if (result.ok) {
-        sp?.end();
-        return result.data;
+    try {
+      if (cfg.provider === "unpaywall") {
+        const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
+        if (result.ok) {
+          return result.data;
+        }
+        sp?.setStatus("error");
+        sp?.setAttr("error", result.error.message.slice(0, 100));
+        log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
+      } else {
+        const result = await tryProvider(cfg, paper.doi, validate, tried);
+        if (result.ok) {
+          return result.data;
+        }
+        sp?.setStatus("error");
+        sp?.setAttr("error", result.error.message.slice(0, 100));
+        log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
       }
+    } catch (err) {
       sp?.setStatus("error");
-      sp?.setAttr("error", result.error.message.slice(0, 100));
+      throw err;
+    } finally {
       sp?.end();
-      log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
-    } else {
-      const result = await tryProvider(cfg, paper.doi, validate, tried);
-      if (result.ok) {
-        sp?.end();
-        return result.data;
-      }
-      sp?.setStatus("error");
-      sp?.setAttr("error", result.error.message.slice(0, 100));
-      sp?.end();
-      log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
     }
   }
 

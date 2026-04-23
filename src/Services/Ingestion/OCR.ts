@@ -53,10 +53,16 @@ async function race(
       pid: traceOpts.pid,
       tid: traceOpts.tid,
     });
-    const regions = await callProvider(config, pdfPath, skipImages);
-    sp?.setAttr("regionCount", regions.length);
-    sp?.end();
-    return { regions, provider: config.provider };
+    try {
+      const regions = await callProvider(config, pdfPath, skipImages);
+      sp?.setAttr("regionCount", regions.length);
+      return { regions, provider: config.provider };
+    } catch (err) {
+      sp?.setStatus("error");
+      throw err;
+    } finally {
+      sp?.end();
+    }
   });
 
   try {

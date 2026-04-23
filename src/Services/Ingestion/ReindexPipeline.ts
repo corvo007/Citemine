@@ -1,7 +1,7 @@
 import { db, sqlite, getLanceDb } from "@/DB/Client";
 import { settings } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
-import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
+import { batchEmbedChunk, acquireIndexBuildLock, releaseIndexBuildLock } from "@/Services/Ingestion/EmbeddingWriter";
 import { Index } from "@lancedb/lancedb";
 import { getSettings, isReindexRequired, clearReindexFlag } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
@@ -199,7 +199,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       if (batch.length === 0) break;
 
       try {
-        await batchEmbedChunk(batch);
+        await batchEmbedChunk(batch, undefined, signal);
         consecutiveFailures = 0;
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") throw err;
@@ -279,7 +279,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
           .all(...ids) as BatchRow[];
         if (retryRows.length === 0) continue;
         try {
-          await batchEmbedChunk(retryRows);
+          await batchEmbedChunk(retryRows, undefined, signal);
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
           permanentlyFailed += retryRows.length;
@@ -296,8 +296,8 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
 
     // Gate: refuse cutover if too many items permanently failed
     const failRate = checkpoint.totalViews > 0 ? permanentlyFailed / checkpoint.totalViews : 0;
-    if (failRate > 0.05) {
-      const msg = `Reindex aborted before cutover: ${permanentlyFailed}/${checkpoint.totalViews} items failed (${(failRate * 100).toFixed(1)}% > 5% threshold). Checkpoint preserved.`;
+    if (failRate >= 0.05) {
+      const msg = `Reindex aborted before cutover: ${permanentlyFailed}/${checkpoint.totalViews} items failed (${(failRate * 100).toFixed(1)}% >= 5% threshold). Checkpoint preserved.`;
       log.error({ module: "Reindex" }, msg);
       write("error", { message: msg });
       rollback();
@@ -326,6 +326,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       detail: "Building HNSW vector index (queries available, speed improves when done)...",
     });
     const indexStart = Date.now();
+    acquireIndexBuildLock(); // force acquire — Phase 6 takes priority
     try {
       const lanceDb = await getLanceDb();
       const activeTable = await lanceDb.openTable(getReadTableName());
@@ -346,6 +347,8 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         step: "indexing",
         detail: `Index build failed: ${(indexErr as Error).message}. Search will use brute-force.`,
       });
+    } finally {
+      releaseIndexBuildLock();
     }
 
     const sessionDuration = Math.round((Date.now() - startTime) / 1000);

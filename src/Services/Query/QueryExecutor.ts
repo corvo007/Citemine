@@ -112,14 +112,18 @@ export async function executeQuery(
             return [] as CandidateEvidence[];
           });
         }
-        try {
+        {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          earlyFts = ftsSearch([question], limit, libraryId);
-          efSpan.setAttr("resultCount", earlyFts.length);
-          efSpan.end();
-        } catch (err) {
-          log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
-          notifyDegradation("Early FTS search failed, using ANN-only results");
+          try {
+            earlyFts = ftsSearch([question], limit, libraryId);
+            efSpan.setAttr("resultCount", earlyFts.length);
+          } catch (err) {
+            efSpan.setStatus("error");
+            log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
+            notifyDegradation("Early FTS search failed, using ANN-only results");
+          } finally {
+            efSpan.end();
+          }
         }
       }
 
@@ -139,10 +143,15 @@ export async function executeQuery(
         progress.step = "retrieval";
         ctx.startTimer("retrieval");
 
-        const earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
-        if (earlyAnnSpan != null) {
-          earlyAnnSpan.setAttr("resultCount", earlyAnn.length);
-          earlyAnnSpan.end();
+        let earlyAnn: CandidateEvidence[];
+        try {
+          earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
+          earlyAnnSpan?.setAttr("resultCount", earlyAnn.length);
+        } catch (err) {
+          earlyAnnSpan?.setStatus("error");
+          throw err;
+        } finally {
+          earlyAnnSpan?.end();
         }
         ctx.checkAbort();
         const expandedFtsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
@@ -210,8 +219,14 @@ export async function executeQuery(
         rrfSpan.setAttr("outputCount", fused.length);
         rrfSpan.end();
         const fillSpan = ctx.tracer.startSpan("fill_content", { kind: "tool", pid: PID.PIPELINE, tid: 1 });
-        await fillContent(fused);
-        fillSpan.end();
+        try {
+          await fillContent(fused);
+        } catch (err) {
+          fillSpan.setStatus("error");
+          throw err;
+        } finally {
+          fillSpan.end();
+        }
         const filterSpan = ctx.tracer.startSpan("filter_short_chunks", {
           kind: "chain",
           pid: PID.PIPELINE,
@@ -344,9 +359,17 @@ export async function executeQuery(
       });
       let topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
 
-      const minScore = retrievalConfig.minRerankScore ?? 0.05;
+      const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
       topK = topK.filter((c) => c.rerankScore == null || c.rerankScore >= minScore);
+      if (topK.length === 0 && beforeFilter > 0) {
+        topK = blendAndSort(reranked, rrfRankMap, 1);
+        if (ctx != null)
+          ctx.updateStep(
+            "degradation",
+            `All ${beforeFilter} candidates scored below minRerankScore=${minScore}, using top-ranked result`,
+          );
+      }
       blendSpan.setAttr("outputCount", topK.length);
       if (topK.length < beforeFilter) {
         blendSpan.setAttr("filteredByRerank", beforeFilter - topK.length);
@@ -434,6 +457,7 @@ export async function executeQuery(
       progress.status = "done";
     } catch (err) {
       if (ctx != null) {
+        ctx.stopAllTimers();
         if (err instanceof AbortError || (signal != null && signal.aborted)) {
           ctx.tracer.event("abort", { attrs: { elapsedMs: Date.now() - startedAt } });
         }

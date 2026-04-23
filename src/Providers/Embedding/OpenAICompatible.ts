@@ -15,17 +15,19 @@ const embeddingResponseSchema = z
   })
   .passthrough();
 
-/** Handles OpenAI-compatible batch embedding (input: string[]). Covers OpenAI, Voyage, Jina. */
+/** Handles OpenAI-compatible batch embedding (input: string[]). Covers OpenAI, Voyage, Jina, SiliconFlow. */
 export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   readonly supportsVisual = false;
   private readonly config: EmbeddingConfig;
   private readonly batchSize: number;
   private readonly concurrency: number;
+  private readonly serviceName: string;
 
-  constructor(config: EmbeddingConfig) {
+  constructor(config: EmbeddingConfig, serviceName = "openai-embedding") {
     this.config = config;
     this.batchSize = config.batchSize ?? DEFAULT_BATCH_SIZE;
     this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
+    this.serviceName = serviceName;
   }
 
   async embedBatch(texts: string[], _mode: "query" | "document", signal?: AbortSignal): Promise<number[][]> {
@@ -38,7 +40,8 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
       batches,
       (batch, idx) =>
         withRetry(() => this.requestBatch(batch, signal), {
-          label: `openai-embedding batch ${idx + 1}/${batches.length}`,
+          label: `${this.serviceName} batch ${idx + 1}/${batches.length}`,
+          shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
           signal,
         }),
       { concurrency: this.concurrency, stopOnError: true },
@@ -68,8 +71,8 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
     const parsed = embeddingResponseSchema.parse(await response.json());
     if (parsed.data.length !== texts.length) {
       throw new ProviderError(
-        `openai-embedding: expected ${texts.length} embeddings, got ${parsed.data.length}`,
-        "openai-embedding",
+        `${this.serviceName}: expected ${texts.length} embeddings, got ${parsed.data.length}`,
+        this.serviceName,
       );
     }
     // Sort by index to ensure original order (OpenAI may reorder)
@@ -83,7 +86,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   }
 
   private throwForStatus(status: number, body: string): never {
-    const svc = "openai-embedding";
+    const svc = this.serviceName;
     if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);

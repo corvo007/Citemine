@@ -2,7 +2,7 @@ import { db } from "@/DB/Client";
 import { getLanceDb } from "@/DB/Client";
 import { works, retrievalViews } from "@/DB/Schema";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
-import { getSettings } from "@/Services/Settings";
+import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { InternalError } from "@/Lib/ApiError";
 import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
@@ -33,7 +33,11 @@ function getLanceWriteLock(libraryId: string): Semaphore {
  * Embed a batch of candidates and write to LanceDB.
  * Handles candidates from multiple papers (mixed workIds).
  */
-export async function batchEmbedChunk(embeddings: PendingEmbedding[], tracer?: Tracer): Promise<void> {
+export async function batchEmbedChunk(
+  embeddings: PendingEmbedding[],
+  tracer?: Tracer,
+  signal?: AbortSignal,
+): Promise<void> {
   const provider = getEmbeddingProvider();
   const settings = getSettings();
   const maxChars = settings.embedding.maxInputChars;
@@ -62,11 +66,19 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[], tracer?: T
       tid: 99,
       attrs: { textCount: expanded.length },
     });
-    const vectors = await provider.embedBatch(
-      expanded.map((e) => e.text),
-      "document",
-    );
-    embedSpan?.end();
+    let vectors: number[][];
+    try {
+      vectors = await provider.embedBatch(
+        expanded.map((e) => e.text),
+        "document",
+        signal,
+      );
+    } catch (err) {
+      embedSpan?.setStatus("error");
+      throw err;
+    } finally {
+      embedSpan?.end();
+    }
 
     if (vectors.length !== expanded.length) {
       throw new InternalError(`Embedding count mismatch: expected ${expanded.length}, got ${vectors.length}`);
@@ -157,28 +169,34 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[], tracer?: T
       tid: 99,
       attrs: { recordCount: liveRecords.length },
     });
-    await withRetry(
-      async () => {
-        const lanceDb = await getLanceDb();
-        const tableName = getWriteTableName();
-        const tableNames = await lanceDb.tableNames();
-        if (tableNames.includes(tableName)) {
-          const table = await lanceDb.openTable(tableName);
-          await table
-            .mergeInsert("id")
-            .whenMatchedUpdateAll()
-            .whenNotMatchedInsertAll()
-            .execute(liveRecords.map((r) => ({ ...r })));
-        } else {
-          await lanceDb.createTable(
-            tableName,
-            liveRecords.map((r) => ({ ...r })),
-          );
-        }
-      },
-      { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
-    );
-    lanceSpan?.end();
+    try {
+      await withRetry(
+        async () => {
+          const lanceDb = await getLanceDb();
+          const tableName = getWriteTableName();
+          const tableNames = await lanceDb.tableNames();
+          if (tableNames.includes(tableName)) {
+            const table = await lanceDb.openTable(tableName);
+            await table
+              .mergeInsert("id")
+              .whenMatchedUpdateAll()
+              .whenNotMatchedInsertAll()
+              .execute(liveRecords.map((r) => ({ ...r })));
+          } else {
+            await lanceDb.createTable(
+              tableName,
+              liveRecords.map((r) => ({ ...r })),
+            );
+          }
+        },
+        { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
+      );
+    } catch (err) {
+      lanceSpan?.setStatus("error");
+      throw err;
+    } finally {
+      lanceSpan?.end();
+    }
 
     // Mark works as embedding-ready after successful LanceDB write
     const embeddedWorkIds = [...new Set(liveRecords.map((r) => r.workId))];
@@ -197,8 +215,19 @@ export async function batchEmbedChunk(embeddings: PendingEmbedding[], tracer?: T
 const UNINDEXED_RATIO_THRESHOLD = 0.2;
 let _indexRebuildInProgress = false;
 
+export function acquireIndexBuildLock(): boolean {
+  if (_indexRebuildInProgress) return false;
+  _indexRebuildInProgress = true;
+  return true;
+}
+
+export function releaseIndexBuildLock(): void {
+  _indexRebuildInProgress = false;
+}
+
 async function maybeRebuildIndex(): Promise<void> {
   if (_indexRebuildInProgress) return;
+  if (isReindexRequired()) return; // skip during reindex — Phase 6 builds the index after cutover
   const lanceDb = await getLanceDb();
   const tableName = getWriteTableName();
   const tableNames = await lanceDb.tableNames();

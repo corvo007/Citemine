@@ -41,7 +41,7 @@ import type { AskUserResponse } from "@/Types/DeepResearch";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
 import type { Tracer } from "@/Lib/Tracer";
-import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles } from "@/Lib/Tracer";
+import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Tracer";
 
 /** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
 function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
@@ -175,7 +175,7 @@ export async function deepResearchExecute(
         }
 
         // ③ Research Agents: parallel
-        tracer.event("dr_round", { pid: 5, attrs: { round: round + 1, taskCount: tasks.length } });
+        tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: tasks.length } });
         emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
         emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 

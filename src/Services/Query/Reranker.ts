@@ -25,24 +25,30 @@ export async function rerank(
     tid: 1,
     attrs: { candidateCount: valid.length },
   });
-  const scores = await getRerankerProvider().rerank(query, documents, signal);
+  try {
+    const scores = await getRerankerProvider().rerank(query, documents, signal);
 
-  if (scores.length !== valid.length) {
-    throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
+    if (scores.length !== valid.length) {
+      throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);
+    }
+
+    const scored = valid.map((c, i) => {
+      const raw = scores[i] ?? 0;
+      return { ...c, rerankScore: Number.isFinite(raw) ? raw : 0 };
+    });
+
+    const sorted = scored.sort((a, b) => b.rerankScore - a.rerankScore);
+
+    const allScores = sorted.map((s) => s.rerankScore);
+    span?.setAttr("scoreMin", allScores[allScores.length - 1] ?? 0);
+    span?.setAttr("scoreMax", allScores[0] ?? 0);
+    span?.setAttr("scoreMedian", allScores[Math.floor(allScores.length / 2)] ?? 0);
+
+    return sorted;
+  } catch (err) {
+    span?.setStatus("error");
+    throw err;
+  } finally {
+    span?.end();
   }
-
-  const scored = valid.map((c, i) => {
-    const raw = scores[i] ?? 0;
-    return { ...c, rerankScore: Number.isFinite(raw) ? raw : 0 };
-  });
-
-  const sorted = scored.sort((a, b) => b.rerankScore - a.rerankScore);
-
-  const allScores = sorted.map((s) => s.rerankScore);
-  span?.setAttr("scoreMin", allScores[allScores.length - 1] ?? 0);
-  span?.setAttr("scoreMax", allScores[0] ?? 0);
-  span?.setAttr("scoreMedian", allScores[Math.floor(allScores.length / 2)] ?? 0);
-  span?.end();
-
-  return sorted;
 }

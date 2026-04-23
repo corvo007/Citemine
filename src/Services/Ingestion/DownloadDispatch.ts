@@ -1,7 +1,7 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
-import { safeAwait } from "@/Lib/Result";
+import { safeAwait, type Result } from "@/Lib/Result";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { Tracer } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
@@ -39,19 +39,25 @@ export async function downloadPdf(
       tid: traceOpts.tid,
       attrs: { url: url.slice(0, 80) },
     });
-    const result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
+    let result: Result<void>;
+    try {
+      result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
 
-    if (result.ok) {
-      sp?.end();
-      if (errors.length > 0) {
-        log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
+      if (result.ok) {
+        if (errors.length > 0) {
+          log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
+        }
+        return;
       }
-      return;
-    }
 
-    sp?.setStatus("error");
-    sp?.setAttr("error", result.error.message.slice(0, 120));
-    sp?.end();
+      sp?.setStatus("error");
+      sp?.setAttr("error", result.error.message.slice(0, 120));
+    } catch (err) {
+      sp?.setStatus("error");
+      throw err;
+    } finally {
+      sp?.end();
+    }
 
     // 404 = permanent failure — content doesn't exist on any mirror
     if (isPermanentFailure(result.error)) throw result.error;
