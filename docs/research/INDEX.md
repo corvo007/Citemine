@@ -59,6 +59,14 @@
 | [专利-药学交叉关联调研](./2026-03-30-patent-pharma-linkage-survey.md) | 子报告：Orange Book 数据结构、NPL 引用解析策略（Lens vs PatCit vs Reliance on Science）、PTE/Para IV 数据源、CPC/IPC 药学分类体系 | 2026-03-30 |
 | [Cochrane & Campbell 生态系统调研](./2026-04-06-cochrane-campbell-ecosystem-survey.md) | **修正前次调研**：Cochrane 有 ReviewDB API（65+ REST 端点，JSON/XML/CSV，OAuth2，published reviews 可公开读取）+ Review Document API（JATS XML）。CDSR ~9,000 reviews 含结构化 meta-analysis/RoB/PICO 数据。CENTRAL（2M+ trials）无独立 API。Campbell（社科 SR ~638 篇）与 CiteMine 药学方向不相关。P1：Cochrane ReviewDB Provider（Domain DB 阶段）。 | 2026-04-06 |
 
+## Deep Research / Agent
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [DR 报告生成调研](./2026-03-26-dr-report-generation-research.md) | DR 报告质量优化方向 | 2026-03-26 |
+| [Coding Agent Plan Mode 调研](./2026-03-29-coding-agent-plan-mode-survey.md) | Claude Code/Cursor/Windsurf 等 plan mode 对比 | 2026-03-29 |
+| [Agent 自我进化调研与 Akari 复盘](./2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md) | Agent 自进化方向 + Akari 系统复盘 | 2026-04-16 |
+
 ## Agent 架构调研
 
 | 文档 | 内容 | 日期 |
@@ -73,6 +81,28 @@
 | [开源项目领域知识蒸馏](./2026-04-05-domain-knowledge-distillation.md) | **15+ 开源项目 SKILL.md 领域知识提取**，按 CiteMine 组件分类：Writer（综述理念/引用技法/去AI味词汇黑名单/section模板/Abstract公式）、Evaluator（证据层级/GRADE/RoB2/统计决策树/效应量benchmark/拒稿原因）、Researcher（搜索优先级/fallback链/rate limits/PubMed MeSH技巧/雪球协议/任务阈值表）、Domain DB（ClinicalTrials.gov v2字段路径/Open Targets 7证据类型/ChEMBL pchembl_value/PubChem async polling/跨库ID bridge map/DTI证据三级制/ADR四源/CPIC levels/drug-likeness rules） | 2026-04-05 |
 | [opendataloader-pdf 评估](./2026-04-06-opendataloader-pdf-evaluation.md) | **不建议集成**。Fast mode 有词合并 bug（FTS 致命），Hybrid mode = Docling 封装多一层 Java 无增值。当前管线（MuPDF+YOLO+SLANet）读序 402 篇验证 0 interleaving，无引入必要。 | 2026-04-06 |
 | [Docling 补充评估](./2026-04-06-docling-evaluation.md) | 与 3/25 横评交叉验证，结论一致。新增 GPU 基准（RTX 5070 0.24s/页）。TableFormer 表格质量仍优于 SLANet+，但社区 ONNX 模型仍是占位（`[1,10] int64` dummy）。ONNX 世界无更好选择，SLANet+（7MB/105ms/0.846 TEDS）仍是约束下帕累托最优。 | 2026-04-06 |
+
+## 性能 / 质量优化
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [性能审计发现](./2026-04-01-performance-audit-findings.md) | Claude + Codex 双审计原始发现 | 2026-04-01 |
+| [统一性能排名](./2026-04-01-unified-performance-ranking.md) | 42 条发现合并排序，25 条已实施 | 2026-04-01 |
+| [Codex 性能审查](./2026-04-01-codex-performance-review.md) | Codex CLI 审查 11 条发现 | 2026-04-01 |
+| [Online 搜索竞品速度分析](./2026-04-15-online-search-competitive-analysis.md) | Online 搜索 60-276s，SLO 目标 ≤60s，竞品速度对比，Browser Download 方案 | 2026-04-15 |
+| [Pipeline 性能分析](./2026-04-22-pipeline-performance-analysis.md) | Pipeline Tracing 实测数据：5 PID 瀑布图分析，Local/Online/Hybrid 各阶段耗时 | 2026-04-22 |
+| [SciHub DDoS-Guard 与 Acquisition 优化](./2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md) | SciHub 镜像轮转 + 并发优化 + timeout 调优 | 2026-04-23 |
+| [**Reranker 分数区分度问题**](./2026-04-23-reranker-score-discrimination.md) | Qwen3-Reranker-0.6B→8B 切换，`minRerankScore` 阈值，Local 58s→7s 全链路优化 | 2026-04-23 |
+
+## PDF 提取 / OCR
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [PDF 提取 Benchmark](./2026-03-25-pdf-extraction-benchmark.md) | MuPDF/PyMuPDF/Marker/Docling/MinerU 横评 | 2026-03-25 |
+| [本地 vs 在线 OCR 评估](./2026-03-25-local-vs-online-ocr-evaluation.md) | 本地 OCR 方案对比 | 2026-03-25 |
+| [最终 PDF 提取评估](./2026-03-26-final-pdf-extraction-evaluation.md) | MuPDF + DocLayout-YOLO 方案确定 | 2026-03-26 |
+| [本地 OCR 模型调研](./2026-03-28-local-ocr-model-survey.md) | DocLayout-YOLO / SLANet / TATR 等模型 | 2026-03-28 |
+| [Phase 1 验证结果](./2026-03-25-phase1-validation-results.md) | 402 篇 PDF 提取验证 | 2026-03-25 |
 
 ## 技术选型
 
@@ -91,6 +121,25 @@
 | [文档后处理算法深度调研](./2026-04-01-document-post-processing-algorithms.md) | **跨库算法提取**：MinerU/Marker/Docling/GROBID/MuPDF/Poppler 的段落合并、阅读顺序、去连字符、跨页续接算法。含 XY-Cut++ 论文解析、Docstrum 启发式、Freiburg 去连字符三层算法。Rust 生态评估（napi-rs + pdf_oxide + xycut-plus-plus + oar-ocr）。结论：TypeScript 后处理优先（段落合并 5 信号 + 去连字符 3 层 + 跨页续接），Rust addon 作为 Phase 4 统一方案。 | 2026-04-01 |
 | [RAG Chunk Quality & Provenance 调研](./2026-04-01-rag-chunk-quality-survey.md) | paper-qa/LlamaIndex/LangChain/Docling/Unstructured/Chonkie/RAGFlow 的短文本过滤、跨 view 去重、分块策略、页码追踪。结论：无库有完美段落合并，CiteMine 多 view 架构已是业界做法，需加最小 chunk 长度（text:50/table:20） | 2026-04-01 |
 | [BabelDOC 架构分析](./2026-04-01-babeldoc-architecture-analysis.md) | **BabelDOC 源码级分析**：ParagraphFinder（R-tree 字符分组→行→段落）、DetectScannedFile（SSIM 比较）、IL 数据模型。**Node.js 生态无等价实现**（pdf2json/unpdf/LibPDF 均无段落检测）。CiteMine MuPDF+ParaSplit 在 Node.js 中独一无二。结论：born-digital 用 MuPDF 直接提取，scanned 扔在线 OCR。 | 2026-04-01 |
+
+## 用户调研
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [社媒痛点调研](./2026-04-14-social-media-pain-point-research.md) | 小红书/知乎/Reddit 学术 AI 痛点，引用幻觉三层模型 | 2026-04-14 |
+
+## 搜索源评估
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [Google Scholar 自动化调查](./2026-04-15-google-scholar-investigation.md) | 所有方案不可靠（JS 渲染 + reCAPTCHA），边际价值低，代码保留但禁用 | 2026-04-15 |
+| [Provider 插件化架构](./2026-04-01-provider-plugin-architecture.md) | 高级 provider 独立包/仓库（法律隔离），核心代码单仓库 | 2026-04-01 |
+
+## 产品反思
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [深度 vs 广度反思](./2026-04-06-depth-vs-breadth-reflections.md) | 调研首要价值是确认方向，深度优于广度 | 2026-04-06 |
 
 ## 产品战略
 
