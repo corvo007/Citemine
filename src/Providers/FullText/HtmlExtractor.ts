@@ -187,7 +187,7 @@ function resolveFigureUrls(
   });
 }
 /** Browser-side extraction — plain JS string, no closures, no TS types */
-/* eslint-disable max-len */
+
 const EXTRACT_FN = `function(sels) {
   var title = "";
   for (var i = 0; i < sels.title.length; i++) {
@@ -268,4 +268,3 @@ const EXTRACT_FN = `function(sels) {
   }
   return { title: title, abstract: abstract, sections: sections, figureUrls: figureUrls, references: references };
 }`;
-/* eslint-enable max-len */

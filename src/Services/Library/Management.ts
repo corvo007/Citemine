@@ -3,6 +3,7 @@ import { libraries, works, queries } from "@/DB/Schema";
 import { assertSafeLibraryId } from "@/Types/Library";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
+import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { eq, and, inArray } from "drizzle-orm";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
@@ -135,12 +136,15 @@ export async function deleteLibrary(id: string) {
   });
 
   // 2. LanceDB cleanup (best-effort — orphan cleaner handles failures on next startup)
+  //    Clean both active and shadow tables during reindex to prevent ghost vectors after cutover.
   try {
     const lanceDb = await getLanceDb();
     const tableNames = await lanceDb.tableNames();
-    if (tableNames.includes("embeddings")) {
-      const table = await lanceDb.openTable("embeddings");
-      await table.delete(`libraryId = '${assertSafeLibraryId(id)}'`);
+    const safeId = assertSafeLibraryId(id);
+    for (const tbl of [getReadTableName(), getWriteTableName()]) {
+      if (!tableNames.includes(tbl)) continue;
+      const table = await lanceDb.openTable(tbl);
+      await table.delete(`libraryId = '${safeId}'`);
     }
   } catch (err) {
     log.warn({ module: "Library" }, `LanceDB cleanup failed for library ${id}: ${(err as Error).message}`);

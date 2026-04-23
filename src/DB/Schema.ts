@@ -246,6 +246,8 @@ export const settings = sqliteTable("settings", {
   reindexRequired: integer("reindex_required").default(0),
   embeddedWithModel: text("embedded_with_model"),
   embeddedWithDimensions: integer("embedded_with_dimensions"),
+  activeEmbeddingTable: text("active_embedding_table").default("embeddings"),
+  reindexCheckpoint: text("reindex_checkpoint"),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
 

@@ -13,7 +13,7 @@ interface PreflightError {
 export function preflightCheck(
   settings: RuntimeSettings,
   searchMode: "local" | "online" | "hybrid",
-  options?: { listOnly?: boolean },
+  options?: { listOnly?: boolean; ftsOnly?: boolean },
 ): void {
   const errors: PreflightError[] = [];
 
@@ -25,8 +25,8 @@ export function preflightCheck(
     errors.push({ category: "LLM (answer)", message: "API key not configured" });
   }
 
-  // Embedding + reranker base URLs
-  if (settings.embedding.baseUrl.length === 0) {
+  // Embedding not needed in FTS-only mode (reindex in progress)
+  if (options?.ftsOnly !== true && settings.embedding.baseUrl.length === 0) {
     errors.push({ category: "Embedding", message: "baseUrl not configured" });
   }
   if (settings.reranker.baseUrl.length === 0) {

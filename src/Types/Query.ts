@@ -39,6 +39,8 @@ export const sseEventTypeSchema = z.enum([
   "dr_writing_facts",
   "dr_writing_section",
   "dr_evidence_audit",
+  // Reindex events
+  "reindex_result",
 ]);
 export type SseEventType = z.infer<typeof sseEventTypeSchema>;
 

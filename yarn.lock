@@ -750,6 +750,44 @@
     zod "^3.25 || ^4.0"
     zod-to-json-schema "^3.25.1"
 
+"@ossiana/node-libcurl-darwin-arm64@1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl-darwin-arm64/-/node-libcurl-darwin-arm64-1.8.6.tgz#77149d7891343b6529394be915e1203bcf2d1a81"
+  integrity sha512-RuYjBh1IQSJePQe7q/nn3sA7B3ecNpWBltdVwzxLyRm8c4sePZW+d2g9jTQXps59/1TsGZxX60DLaiyoY7bTKg==
+
+"@ossiana/node-libcurl-darwin-x64@1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl-darwin-x64/-/node-libcurl-darwin-x64-1.8.6.tgz#169b784aac97ef520dbc7484065dd7812ea2842d"
+  integrity sha512-59Ytwud4W4GekDJx3JdddsA3M+bgPDl8b5TwT06xZwaON1yVVgIZpPIWg2tkavFtQjFM94RQ9o3VGujsXGQYwQ==
+
+"@ossiana/node-libcurl-linux-arm64-gnu@1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl-linux-arm64-gnu/-/node-libcurl-linux-arm64-gnu-1.8.6.tgz#852200ef37be9a4ac61327bee14dfe6659bceb78"
+  integrity sha512-2jq/8jVe+bbIRoghgeTWEq0MwF/Cx6UV0nZ8zzXydqB0Z9GfkE5WNYtRaLl2xhU/DvKxvroBSE89IVc4HBtgRA==
+
+"@ossiana/node-libcurl-linux-x64-gnu@1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl-linux-x64-gnu/-/node-libcurl-linux-x64-gnu-1.8.6.tgz#7687a3179477273bcf70f1a467e7768c037b3302"
+  integrity sha512-3//2ngl8KOgroDQuLkuV+h8hk8COXSgRGtSBj0uIrK7OB+cRSwmCNO4GIcpsRFc6c92iJYYtrK7udKly9u3zaA==
+
+"@ossiana/node-libcurl-win32-x64-msvc@1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl-win32-x64-msvc/-/node-libcurl-win32-x64-msvc-1.8.6.tgz#26dfab9af183b098912e6a0a8faa9858ccc94a32"
+  integrity sha512-NjQQGCyeZ14wHtz1As1O3qAkIXKJ6baz+Pkd72XkezpNJaElzLSumwM7YTybSbIFqlLSjG8GlpY60CBxeyyzKw==
+
+"@ossiana/node-libcurl@^1.8.6":
+  version "1.8.6"
+  resolved "https://registry.npmmirror.com/@ossiana/node-libcurl/-/node-libcurl-1.8.6.tgz#b7f4b5a70357963d02568c0f050163f5c6f48e2f"
+  integrity sha512-TbYQKOXOR8RAfSFj1qNWaoewE3Kj0C2AdnPaFy8wn3IKdDn4eau9urOvIVLxrQycVgRTN6Bp+oIOsrtuDoFSAQ==
+  dependencies:
+    node-addon-api "^8.5.0"
+  optionalDependencies:
+    "@ossiana/node-libcurl-darwin-arm64" "1.8.6"
+    "@ossiana/node-libcurl-darwin-x64" "1.8.6"
+    "@ossiana/node-libcurl-linux-arm64-gnu" "1.8.6"
+    "@ossiana/node-libcurl-linux-x64-gnu" "1.8.6"
+    "@ossiana/node-libcurl-win32-x64-msvc" "1.8.6"
+
 "@pinojs/redact@^0.4.0":
   version "0.4.0"
   resolved "https://registry.npmmirror.com/@pinojs/redact/-/redact-0.4.0.tgz#c3de060dd12640dcc838516aa2a6803cc7b2e9d6"
@@ -2680,6 +2718,11 @@ node-abi@^3.3.0:
   integrity sha512-At6b4UqIEVudaqPsXjmUO1r/N5BUr4yhDGs5PkBE8/oG5+TfLPhFechiskFsnT6Ql0VfUXbalUUCbfXxtj7K+w==
   dependencies:
     semver "^7.3.5"
+
+node-addon-api@^8.5.0:
+  version "8.7.0"
+  resolved "https://registry.npmmirror.com/node-addon-api/-/node-addon-api-8.7.0.tgz#f64f8413456ecbe900221305a3f883c37666473f"
+  integrity sha512-9MdFxmkKaOYVTV+XVRG8ArDwwQ77XIgIPyKASB1k3JPq3M8fGQQQE3YpMOrKm6g//Ktx8ivZr8xo1Qmtqub+GA==
 
 node-domexception@^1.0.0:
   version "1.0.0"

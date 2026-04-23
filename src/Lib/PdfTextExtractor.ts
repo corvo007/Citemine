@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * PDF rendering and text extraction using mupdf (Node.js N-API binding).
  * Zero Python dependency — replaces both PyMuPDF subprocess and pdfjs-dist.

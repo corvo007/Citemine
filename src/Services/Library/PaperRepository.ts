@@ -11,6 +11,7 @@ import {
   type CacheReferenceInput,
 } from "@/Types/Library";
 import { log } from "@/Lib/Logger";
+import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 
 // ── Single paper metadata ───────────────────────────────────
 
@@ -256,13 +257,16 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
   });
 
   // Best-effort LanceDB cleanup — validate paperId format to prevent filter injection
+  // Clean both active and shadow tables during reindex to prevent ghost vectors after cutover.
   if (!/^[\w-]+$/.test(paperId)) return;
   getLanceDb()
     .then(async (lanceDb) => {
       const tableNames = await lanceDb.tableNames();
-      if (tableNames.includes("embeddings")) {
-        const table = await lanceDb.openTable("embeddings");
-        await table.delete(`workId = '${paperId.replace(/'/g, "''")}'`);
+      const safePaperId = paperId.replace(/'/g, "''");
+      for (const tbl of [getReadTableName(), getWriteTableName()]) {
+        if (!tableNames.includes(tbl)) continue;
+        const table = await lanceDb.openTable(tbl);
+        await table.delete(`workId = '${safePaperId}'`);
       }
     })
     .catch((err) =>
