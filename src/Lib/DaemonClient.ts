@@ -199,6 +199,23 @@ function tryParseJson(text: string): unknown {
 }
 
 /**
+ * GET SSE stream from daemon.
+ * For: reconnecting to running tasks (reindex --status, query stream, etc.).
+ */
+export async function daemonGetSSE(path: string, handlers: SseHandlers, signal?: AbortSignal): Promise<void> {
+  const url = getDaemonUrl();
+  const res = await fetch(`${url}${path}`, { signal });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new DaemonError(res.status, text);
+  }
+
+  if (res.body == null) throw new Error("No response body for SSE stream");
+  await consumeSseStream(res.body, handlers, signal);
+}
+
+/**
  * POST JSON to daemon, consume SSE response.
  * For: search, dr, zotero import/sync.
  */

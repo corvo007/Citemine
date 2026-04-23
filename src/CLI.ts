@@ -17,15 +17,7 @@ import "dotenv/config";
  */
 
 import { Command } from "commander";
-import {
-  ensureDaemon,
-  daemonFetch,
-  daemonSSE,
-  daemonUploadSSE,
-  DaemonError,
-  getDaemonUrl,
-  consumeSseStream,
-} from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
@@ -1078,16 +1070,11 @@ program
     }
 
     if (opts.status === true) {
-      const url = getDaemonUrl();
       try {
-        const res = await fetch(`${url}/api/reindex/tasks/reindex/stream`, { signal: globalAbort.signal });
-        if (!res.ok) {
-          out("No reindex task running.");
-          return;
-        }
         out(`${C}Reindex in progress — streaming updates (Ctrl+C to detach):${X}\n`);
-        if (res.body != null) {
-          const handlers: Record<string, (data: unknown) => void> = {
+        await daemonGetSSE(
+          "/api/reindex/tasks/reindex/stream",
+          {
             progress: (data) => {
               const d = data as { processed?: number; total?: number; speed?: string; eta?: string };
               process.stdout.write(
@@ -1106,9 +1093,9 @@ program
               );
             },
             done: () => {},
-          };
-          await consumeSseStream(res.body, handlers, globalAbort.signal);
-        }
+          },
+          globalAbort.signal,
+        );
       } catch {
         out("No reindex task running.");
       }
