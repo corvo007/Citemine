@@ -66,6 +66,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 - 实施总计划：`docs/plans/2026-03-13-implementation-plan.md`（Phase 索引、文件清单）
 - 初始设计：`docs/plans/2026-03-12-initial-design-document.md`
 - 调研报告：`docs/research/INDEX.md`
+- 最近一轮优化 handoff：`docs/plans/2026-04-23-performance-optimization-handoff.md`
 
 ## 当前进展
 
@@ -191,6 +192,8 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **`serve --config` 只接受 JSON** | `serve --config .env` 报 "not valid JSON"。应支持 .env 格式或至少给清晰报错 |
 | **Daemon 不热重载 settings** | 直接改 SQLite payload 后 daemon 不会重新读取 settings，必须重启。对于 API 修改（POST /api/settings/*）是正常的（API 内部会更新缓存），但 DB 直接修改不触发刷新 |
 | **works.language 标注不准确** | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
+| **Trace: early_fts 视觉嵌套** | `early_fts` 在 Perfetto 里显示为 `early_ann` 的子 span（实际是兄弟，并行执行）。原因：同 tid=1 且 early_fts 在 early_ann 未 end 时 start+end。修法：规划 pipeline span 的 tid 分配策略，并行 span 用不同 tid |
+| **Trace: search provider 起始时间不准** | 所有 provider span 从 `searchStart` 起算，丢失每个 provider 实际请求起始时间。修法：`streamSearchProviders` 传出 per-provider startTime |
 ### 持续
 
 > 没有"完成"状态的长期任务。周期性执行，每轮结果追加到对应文档。
