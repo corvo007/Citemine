@@ -1,4 +1,5 @@
 import { z } from "zod";
+import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
@@ -6,6 +7,7 @@ import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./types";
 
 const DEFAULT_BATCH_SIZE = 64;
+const DEFAULT_CONCURRENCY = 4;
 
 const embeddingResponseSchema = z
   .object({
@@ -18,24 +20,31 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   readonly supportsVisual = false;
   private readonly config: EmbeddingConfig;
   private readonly batchSize: number;
+  private readonly concurrency: number;
 
   constructor(config: EmbeddingConfig) {
     this.config = config;
     this.batchSize = config.batchSize ?? DEFAULT_BATCH_SIZE;
+    this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
   }
 
   async embedBatch(texts: string[], _mode: "query" | "document", signal?: AbortSignal): Promise<number[][]> {
-    const results: number[][] = [];
-    // Sequential batches — already batch requests, QPS is low
+    const batches: string[][] = [];
     for (let i = 0; i < texts.length; i += this.batchSize) {
-      const batch = texts.slice(i, i + this.batchSize);
-      const vectors = await withRetry(() => this.requestBatch(batch, signal), {
-        label: `openai-embedding batch ${Math.floor(i / this.batchSize) + 1}`,
-        signal,
-      });
-      results.push(...vectors);
+      batches.push(texts.slice(i, i + this.batchSize));
     }
-    return results;
+
+    const batchResults = await pMap(
+      batches,
+      (batch, idx) =>
+        withRetry(() => this.requestBatch(batch, signal), {
+          label: `openai-embedding batch ${idx + 1}/${batches.length}`,
+          signal,
+        }),
+      { concurrency: this.concurrency, stopOnError: true },
+    );
+
+    return batchResults.flat();
   }
 
   private async requestBatch(texts: string[], signal?: AbortSignal): Promise<number[][]> {
