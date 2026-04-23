@@ -13,8 +13,8 @@
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 // ── Compaction prompt ─────────────────────────────────────

@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import { extractDomain } from "@/Lib/DomainUtils";
+import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { buildEuropePmcQuery } from "@/Lib/QueryBuilder";
-import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import { buildEuropePmcQuery } from "@/Providers/Search/QueryBuilder";
+import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 const EuropePmcResultSchema = z

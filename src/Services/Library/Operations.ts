@@ -18,15 +18,15 @@ import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
-import type { ProgressReporter } from "@/Lib/ProgressReporter";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID, TID_BACKGROUND } from "@/Lib/Tracer";
+import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
-import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/PipelineConstants";
+import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 
 export interface SearchOptions {
@@ -53,7 +53,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
-  if (signal?.aborted) return [];
+  if (signal?.aborted === true) return [];
   progress?.stage("search", "start", "Searching academic databases");
 
   const seenDoi = new Set<string>();
@@ -127,6 +127,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
   if (signal?.aborted) return [];
 
   const funnelRaw = allPapers.length;
@@ -290,6 +291,7 @@ export async function rankPapers(
   // Log top candidates and tail for debugging ranking decisions
   const topN = Math.min(15, scored.length);
   for (let i = 0; i < topN; i++) {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const s = scored[i]!;
     const rel = relevanceScores?.[papers.indexOf(s.paper)] ?? null;
     log.debug(

@@ -29,11 +29,11 @@ export function createSplitStream(opts: SplitTransportOptions = {}): Destination
       const parts: string[] = [];
 
       // Module prefix: [DB], [Retrieval], [DR], etc.
-      if (log["module"]) parts.push(`[${log["module"] as string}]`);
+      if (log["module"] != null) parts.push(`[${log["module"] as string}]`);
 
       // Query context: shortened queryId for tracing concurrent queries
       const qid = (log["queryId"] ?? log["taskId"]) as string | undefined;
-      if (qid) {
+      if (qid != null && qid !== "") {
         // Show last 6 chars: "q-1775127129671-arhp0m" → "arhp0m"
         const short = qid.length > 6 ? qid.slice(-6) : qid;
         parts.push(`q:${short}`);

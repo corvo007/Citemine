@@ -1,10 +1,10 @@
 import type { RuntimeSettings } from "@/Types/Settings";
-import type { SseWriter } from "@/Lib/SSE";
-import type { ProgressReporter } from "@/Lib/ProgressReporter";
-import { createProgressReporter } from "@/Lib/ProgressReporter";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
+import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
-import type { Tracer } from "@/Lib/Tracer";
-import { isTracingEnabled, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { isTracingEnabled, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Pipeline/Tracer";
 
 /** Thrown when the pipeline detects an abort signal. */
 export class AbortError extends Error {

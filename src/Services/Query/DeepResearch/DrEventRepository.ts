@@ -1,7 +1,7 @@
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
 import { eq, gt, and, desc, max } from "drizzle-orm";
-import type { SseWriter } from "@/Lib/SSE";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 
 // ── Per-query seq counters (recovered from DB on cache miss) ─

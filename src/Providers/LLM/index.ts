@@ -14,7 +14,7 @@ import { wrapLlmError } from "./Errors";
 import { adapter as openai } from "./OpenAI";
 import { adapter as anthropic } from "./Anthropic";
 import { adapter as gemini } from "./Gemini";
-import type { ChatMessage, ToolSpec, LlmToolResponse, OnTextChunk, OnReasoningChunk, LlmAdapter } from "./Types";
+import type { ChatMessage, ToolSpec, LlmToolResponse, OnTextChunk, OnReasoningChunk, LlmAdapter } from "./types";
 
 // Re-export everything consumers need
 export { wrapLlmError } from "./Errors";
@@ -32,7 +32,7 @@ export {
   tokenUsageSchema,
   llmToolResponseSchema,
   chatMessageSchema,
-} from "./Types";
+} from "./types";
 
 // ── Provider dispatch ─────────────────────────────────────────
 

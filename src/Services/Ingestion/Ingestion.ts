@@ -5,7 +5,13 @@ import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
-import type { IngestionInput, PendingEmbedding, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
+import type {
+  IngestionInput,
+  PendingEmbedding,
+  IngestCoreResult,
+  SourceMode,
+  ProjectedObject,
+} from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
 
@@ -18,8 +24,8 @@ import {
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -366,7 +372,7 @@ function isContentShared(contentHash: string, excludeWorkId: string): boolean {
 
 /** Shared SQLite transaction: insert work + objects + views, collect pending embeddings */
 function writeProjectedToSqlite(
-  projected: import("@/Types/Retrieval").ProjectedObject[],
+  projected: ProjectedObject[],
   workRow: {
     id: string;
     fileLocation: string;
@@ -422,7 +428,7 @@ function writeProjectedToSqlite(
         sourceQuality: lookupCachedTier(workRow.journal ?? undefined),
         abstract: workRow.abstract ?? null,
         citationCount: workRow.citationCount ?? null,
-        isRetracted: workRow.isRetracted ? 1 : 0,
+        isRetracted: workRow.isRetracted === true ? 1 : 0,
         s2Id: workRow.s2Id ?? null,
         landingPageUrl: workRow.landingPageUrl ?? null,
         publisherDomain: workRow.publisherDomain ?? null,
@@ -435,7 +441,7 @@ function writeProjectedToSqlite(
         issue: workRow.issue ?? null,
         pages: workRow.pages ?? null,
         paperType: workRow.paperType ?? null,
-        isOpenAccess: workRow.isOpenAccess ? 1 : 0,
+        isOpenAccess: workRow.isOpenAccess === true ? 1 : 0,
         language: workRow.language ?? null,
         publisher: workRow.publisher ?? null,
         primaryCategory: workRow.primaryCategory ?? null,

@@ -1,11 +1,12 @@
-import { BaseStep } from "@/Lib/BaseStep";
-import type { StepContext } from "@/Lib/BaseStep";
+import { BaseStep } from "@/Lib/Pipeline/BaseStep";
+import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { safeAwait } from "@/Lib/Result";
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 export interface DownloadInput {
@@ -69,7 +70,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     pdfSourceProviders: PdfSourceProviderConfig[],
     downloadProviders: DownloadProviderConfig[],
     signal?: AbortSignal,
-    traceOpts?: { tracer?: import("@/Lib/Tracer").Tracer; pid?: number; tid?: number },
+    traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
   ): Promise<boolean> {
     // Attempt 1: the initially resolved URL
     const r1 = await safeAwait(downloadPdf(initialUrl, savePath, downloadProviders, signal, traceOpts));

@@ -43,9 +43,9 @@ export async function batchLookupJournalQuality(
     // Staggered parallel: each request starts after index * delay, maintaining ~2 req/s rate limit
     // but pipelining instead of serial await (e.g. 50 journals: serial=27s, staggered≈last_start+rtt)
     const promises = uncached.map((name, i) => {
-      if (signal?.aborted) return Promise.resolve([name, null] as const);
+      if (signal?.aborted === true) return Promise.resolve([name, null] as const);
       return delay(i * EASYSCHOLAR_DELAY_MS).then(async () => {
-        if (signal?.aborted) return [name, null] as const;
+        if (signal?.aborted === true) return [name, null] as const;
         const quality = await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds);
         return [name, quality] as const;
       });
@@ -58,7 +58,7 @@ export async function batchLookupJournalQuality(
     }
   } else {
     // Parallel: OpenAlex-only has no strict rate limit
-    if (!signal?.aborted) {
+    if (signal?.aborted !== true) {
       const entries = await Promise.all(
         uncached.map(async (name) => {
           const quality = await resolveOpenAlexOnly(name, config.tierThresholds);

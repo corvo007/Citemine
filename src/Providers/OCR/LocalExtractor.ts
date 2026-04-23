@@ -23,15 +23,20 @@
 
 import type { ContentRegion, TextLine } from "@/Types/Retrieval";
 import type { OcrAdapter } from "./types";
-import { getLayoutSession, getSlanetSession, getTatrSession } from "@/Lib/OnnxSessionManager";
+import { getLayoutSession, getSlanetSession, getTatrSession } from "@/Providers/OCR/OnnxSessionManager";
 import { detectLayout, type Detection } from "./LayoutDetector";
 import { recognizeTableSlanet } from "./SlanetTableRecognizer";
 import { recognizeTableTatr } from "./TatrTableRecognizer";
 import { postProcessLocalRegions } from "./PostProcessor";
-import { extractStructuredPage, getPageCount, type StructuredBlock, type StructuredPage } from "@/Lib/PdfTextExtractor";
-import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
-import { getRenderPool, type PageRenderResult } from "@/Lib/PdfRenderPool";
-import type { BBox } from "@/Lib/ImagePreprocess";
+import {
+  extractStructuredPage,
+  getPageCount,
+  type StructuredBlock,
+  type StructuredPage,
+} from "@/Providers/OCR/PdfTextExtractor";
+import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
+import { getRenderPool, type PageRenderResult } from "@/Providers/OCR/PdfRenderPool";
+import type { BBox } from "@/Providers/OCR/ImagePreprocess";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { join } from "node:path";

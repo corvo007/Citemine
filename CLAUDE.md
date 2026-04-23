@@ -194,6 +194,8 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **works.language 标注不准确** | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
 | **Trace: early_fts 视觉嵌套** | `early_fts` 在 Perfetto 里显示为 `early_ann` 的子 span（实际是兄弟，并行执行）。原因：同 tid=1 且 early_fts 在 early_ann 未 end 时 start+end。修法：规划 pipeline span 的 tid 分配策略，并行 span 用不同 tid |
 | **Trace: search provider 起始时间不准** | 所有 provider span 从 `searchStart` 起算，丢失每个 provider 实际请求起始时间。修法：`streamSearchProviders` 传出 per-provider startTime |
+| **本地 PDF 导入无元数据补全** | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。需讨论：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
+
 ### 持续
 
 > 没有"完成"状态的长期任务。周期性执行，每轮结果追加到对应文档。

@@ -111,9 +111,9 @@ export function getStrategiesForDomain(domain: string): PublisherStrategy[] {
   if (exact) return [...exact].sort((a, b) => a.priority - b.priority);
 
   // Pattern match for subdomains (e.g., advanced.onlinelibrary.wiley.com)
-  for (const [_key, strategies] of PUBLISHER_STRATEGIES.entries()) {
+  for (const strategies of PUBLISHER_STRATEGIES.values()) {
     const htmlStrategy = strategies.find((s) => s.type === "html") as HtmlStrategy | undefined;
-    if (htmlStrategy?.domainPattern?.test(domain)) {
+    if (htmlStrategy?.domainPattern?.test(domain) === true) {
       return [...strategies].sort((a, b) => a.priority - b.priority);
     }
   }

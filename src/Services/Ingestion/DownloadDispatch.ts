@@ -3,7 +3,7 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait, type Result } from "@/Lib/Result";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
-import type { Tracer } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -27,7 +27,7 @@ export async function downloadPdf(
   const errors: Error[] = [];
 
   for (const config of active) {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       const err = new Error("Download aborted");
       err.name = "AbortError";
       throw err;

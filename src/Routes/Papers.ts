@@ -16,10 +16,16 @@ import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
-import { createProgressReporter } from "@/Lib/ProgressReporter";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
+import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
-import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskKnown } from "@/Lib/TaskRegistry";
+import {
+  startBackgroundTask,
+  attachObserver,
+  detachObserver,
+  cancelTask,
+  isTaskKnown,
+} from "@/Lib/Pipeline/TaskRegistry";
 
 const UPLOAD_DIR = "data/papers/local";
 

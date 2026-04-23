@@ -1,5 +1,5 @@
 import type { Semaphore } from "@/Lib/Semaphore";
-import type { Tracer } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 /** Context passed to every step execution */
@@ -75,7 +75,7 @@ export abstract class BaseStep<TInput, TOutput> {
         }
       }
 
-      if (ctx.signal?.aborted) throw new StepCancelledError(this.name);
+      if (ctx.signal?.aborted === true) throw new StepCancelledError(this.name);
 
       ctx.onProgress?.(this.name, "processing");
       const output = await this.execute(input, ctx);
@@ -83,7 +83,7 @@ export abstract class BaseStep<TInput, TOutput> {
 
       return { output, status: "success", durationMs: Date.now() - start };
     } catch (err) {
-      if (ctx.signal?.aborted) throw new StepCancelledError(this.name);
+      if (ctx.signal?.aborted === true) throw new StepCancelledError(this.name);
 
       const fallback = this.getFallback(input, err as Error);
       if (fallback !== undefined) {

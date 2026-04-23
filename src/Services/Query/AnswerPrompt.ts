@@ -1,6 +1,6 @@
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
-import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Lib/Evidence";
+import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
 
 /** Search context passed to prompt builder for empty-result guidance */
 export interface SearchContext {

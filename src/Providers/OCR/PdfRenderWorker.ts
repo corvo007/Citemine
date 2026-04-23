@@ -86,8 +86,10 @@ if (parentPort != null) {
   parentPort.on("message", (req: RenderRequest) => {
     try {
       const result = renderPage(req.pdfPath, req.pageNum);
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       parentPort!.postMessage({ id: req.id, ...result }, [result.pngBuffer.buffer]);
     } catch (err) {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       parentPort!.postMessage({ id: req.id, error: (err as Error).message });
     }
   });

@@ -2,7 +2,7 @@ import type { PdfSourceProviderConfig } from "@/Types/Settings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
-import type { Tracer } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -34,7 +34,7 @@ export async function resolvePdfUrl(
   const tried = new Set<string>();
 
   for (const cfg of active) {
-    if (signal?.aborted) return null;
+    if (signal?.aborted === true) return null;
 
     const sp = traceOpts?.tracer?.startSpan(`resolve:${cfg.provider}`, {
       kind: "tool",
@@ -112,6 +112,7 @@ async function tryUnpaywallMulti(
     for (const u of untried) tried.add(u);
 
     if (config.skipHeadValidation || validate == null) {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       if (untried.length > 0) return ok(untried[0]!);
       return fail(new Error("no untried Unpaywall locations"));
     }

@@ -5,7 +5,7 @@ import { findExistingWork, findCrossLibraryContent } from "@/Services/Ingestion/
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
 import { Semaphore } from "@/Lib/Semaphore";
-import type { StepContext } from "@/Lib/BaseStep";
+import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
 import type { NormalizedPaper, IngestionMetadata } from "@/Types/Retrieval";
 import type {
@@ -14,8 +14,8 @@ import type {
   PdfSourceProviderConfig,
   DownloadProviderConfig,
 } from "@/Types/Settings";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
 import { existsSync, mkdirSync } from "node:fs";
 import { log, runWithLogContext } from "@/Lib/Logger";
 
@@ -77,7 +77,7 @@ export async function acquirePapers(
   await pMap(
     papers,
     async (paper) => {
-      if (signal?.aborted) return;
+      if (signal?.aborted === true) return;
 
       try {
         await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal);

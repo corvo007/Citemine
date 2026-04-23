@@ -1,5 +1,5 @@
-import { BaseStep } from "@/Lib/BaseStep";
-import type { StepContext } from "@/Lib/BaseStep";
+import { BaseStep } from "@/Lib/Pipeline/BaseStep";
+import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { ingestPaperCore, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { NormalizedPaper, SourceMode } from "@/Types/Retrieval";
 

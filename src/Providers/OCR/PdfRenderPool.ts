@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Pool of PDF rendering workers.
  * Pre-renders pages ahead of ONNX inference to keep the GPU/CPU fed.
@@ -122,9 +123,7 @@ export class PdfRenderPool {
 let globalPool: PdfRenderPool | null = null;
 
 export function getRenderPool(numWorkers = 2): PdfRenderPool {
-  if (globalPool == null) {
-    globalPool = new PdfRenderPool(numWorkers);
-  }
+  globalPool ??= new PdfRenderPool(numWorkers);
   return globalPool;
 }
 

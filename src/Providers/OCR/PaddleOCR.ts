@@ -1,7 +1,7 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { PagePrunedResult } from "@/Types/PaddleOCR";
-import { markdownToRegions } from "@/Lib/MarkdownToRegions";
-import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
+import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
@@ -47,7 +47,7 @@ export async function parsePdfWithPaddleOcr(
 
   // Save images for markdown image references
   const imageMap = new Map<string, string>();
-  if (!skipImages) {
+  if (skipImages !== true) {
     const mediaDir = deriveMediaDir(pdfPath);
     for (const [pageNum, page] of pages.entries()) {
       const localImages = await saveImages(page.images, mediaDir, pageNum);

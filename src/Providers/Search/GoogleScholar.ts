@@ -1,9 +1,9 @@
 import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
-import { extractDomain } from "@/Lib/DomainUtils";
+import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { buildGoogleScholarQuery } from "@/Lib/QueryBuilder";
-import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import { buildGoogleScholarQuery } from "@/Providers/Search/QueryBuilder";
+import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /** Raw result scraped from Google Scholar DOM */

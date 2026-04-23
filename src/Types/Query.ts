@@ -227,7 +227,7 @@ export const sseEvidenceEventSchema = z.object({
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 
-// --- Progress Event (re-export from ProgressReporter) ---
+// --- Progress Event ---
 
 export {
   progressEventSchema,
@@ -236,4 +236,4 @@ export {
   type ProgressEvent,
   type ProgressLevel,
   type ProgressStatus,
-} from "@/Lib/ProgressReporter";
+} from "@/Types/Progress";

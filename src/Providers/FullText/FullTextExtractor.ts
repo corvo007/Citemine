@@ -13,9 +13,9 @@ import { http } from "@/Lib/HttpClient";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
 import { z } from "zod";
-import type { Tracer } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
-import { extractHtmlViaHttp } from "@/Lib/HtmlContentExtractor";
+import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
 async function resolveDoiUrl(url: string | null): Promise<string | null> {
@@ -79,7 +79,8 @@ export async function tryExtractFullText(
   }
   const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
 
-  const strategies = landingUrl ? getStrategiesForUrl(landingUrl) : domain ? getStrategiesForDomain(domain) : [];
+  const strategies =
+    landingUrl != null ? getStrategiesForUrl(landingUrl) : domain != null ? getStrategiesForDomain(domain) : [];
 
   if (strategies.length === 0) return null;
 
@@ -94,7 +95,7 @@ export async function tryExtractFullText(
     try {
       let result: FullTextResult | null = null;
 
-      if (strategy.type === "api" && paper.doi) {
+      if (strategy.type === "api" && paper.doi != null && paper.doi !== "") {
         const config = providerMap.get(strategy.providerType);
         if (config == null) {
           log.warn({ module: "FullText" }, `API provider "${strategy.providerType}" not configured — skipping`);
@@ -206,7 +207,7 @@ export async function tryExtractFullText(
         }
       }
 
-      if (result?.success && isValidContent(result.content)) {
+      if (result?.success === true && isValidContent(result.content)) {
         log.info({ module: "FullText" }, `Success via ${strategy.type} for "${paper.title.slice(0, 50)}"`);
         return result.content;
       }
@@ -280,8 +281,10 @@ function isValidContent(content: ExtractedFullText): boolean {
 
 /** Check if a paper has potential full-text extraction support */
 export function canExtractFullText(paper: NormalizedPaper): boolean {
-  if (paper.landingPageUrl) return getStrategiesForUrl(paper.landingPageUrl).length > 0;
-  if (paper.publisherDomain) return getStrategiesForDomain(paper.publisherDomain).length > 0;
+  if (paper.landingPageUrl != null && paper.landingPageUrl !== "")
+    return getStrategiesForUrl(paper.landingPageUrl).length > 0;
+  if (paper.publisherDomain != null && paper.publisherDomain !== "")
+    return getStrategiesForDomain(paper.publisherDomain).length > 0;
   return false;
 }
 

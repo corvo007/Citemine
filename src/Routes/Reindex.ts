@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError, ConflictError } from "@/Lib/ApiError";
 import {
   startBackgroundTask,
@@ -9,7 +9,7 @@ import {
   cancelTask,
   isTaskKnown,
   isTaskRunning,
-} from "@/Lib/TaskRegistry";
+} from "@/Lib/Pipeline/TaskRegistry";
 import { runReindex } from "@/Services/Ingestion/ReindexPipeline";
 
 const REINDEX_TASK_ID = "reindex";

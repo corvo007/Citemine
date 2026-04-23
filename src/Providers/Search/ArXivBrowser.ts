@@ -2,8 +2,8 @@ import type { ArxivEntry } from "@/Providers/Search/ArXiv";
 import { normalizeArxivEntry } from "@/Providers/Search/ArXiv";
 import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
-import { buildArxivQuery } from "@/Lib/QueryBuilder";
-import { dualSearchHelper } from "@/Lib/SearchHelpers";
+import { buildArxivQuery } from "@/Providers/Search/QueryBuilder";
+import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /**

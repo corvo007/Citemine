@@ -8,7 +8,7 @@
 import * as mupdf from "mupdf";
 import { readFileSync } from "node:fs";
 import type { BBox } from "./ImagePreprocess";
-import { PDF_RENDER_ZOOM } from "./PipelineConstants";
+import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 
 // ── Document cache ──────────────────────────────────────────
 

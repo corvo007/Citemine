@@ -37,7 +37,7 @@ import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Lib/LlmHelpers";
+import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Services/Query/DeepResearch/LlmHelpers";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
@@ -301,6 +301,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       if (chunks.length === 0) {
         return { result: "No chunks found for the given paper/page range.", isTerminal: false };
       }
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const paper = chunks[0]!;
       const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal} | DOI:${paper.doi ?? "n/a"}\n---`;
       const body = chunks
@@ -393,7 +394,7 @@ function formatCandidateList(candidates: SearchCandidate[]): string {
     if (c.isOpenAccess) flags.push("OA");
     const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
     const line = `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}${flagStr}`;
-    return c.abstract ? `${line}\n  ${c.abstract}` : line;
+    return c.abstract != null && c.abstract !== "" ? `${line}\n  ${c.abstract}` : line;
   });
   return (
     lines.join("\n") +

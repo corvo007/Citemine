@@ -3,8 +3,8 @@ import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { retrievalViews, works, journalQualityCache } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { assertSafeLibraryId } from "@/Types/Library";
-import { TIER_LABELS } from "@/Lib/Evidence";
-import { rrfFuse } from "@/Lib/RRF";
+import { TIER_LABELS } from "@/Services/Query/Evidence";
+import { rrfFuse } from "@/Services/Query/RRF";
 import { withRetry } from "@/Lib/Retry";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
@@ -12,7 +12,7 @@ import { log } from "@/Lib/Logger";
 import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
-import { nullTracer, PID, type Tracer } from "@/Lib/Tracer";
+import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
@@ -372,7 +372,8 @@ async function annSearchWithVectors(
   const table = await lanceDb.openTable(tableName);
   const filter =
     libraryIds.length === 1
-      ? `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`
+      ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`
       : `libraryId IN (${libraryIds.map((id) => `'${assertSafeLibraryId(id)}'`).join(",")})`;
   const perVector = await Promise.all(
     vectors.map((vector) => table.search(vector).where(filter).limit(limit).toArray()),

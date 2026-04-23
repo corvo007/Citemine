@@ -16,7 +16,7 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from "@/Types/Settings";
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
-import { getRunningTaskIds } from "@/Lib/TaskRegistry";
+import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings, saveLlmProviders, saveEmbedding, saveReranker, isReindexRequired } from "@/Services/Settings";
 import app, { setShutdownCallback } from "@/App";
 

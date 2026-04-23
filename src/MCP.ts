@@ -261,6 +261,7 @@ server.tool(
       // Still running — return partial results if evidence has been collected
       const partialCount = query.contexts?.length ?? 0;
       if (partialCount > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const partial = query
           .contexts!.map((c, i) => {
             const authors = c.docAuthors != null ? ` — ${c.docAuthors.slice(0, 3).join(", ")}` : "";

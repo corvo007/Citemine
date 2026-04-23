@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-non-null-assertion */
 /**
  * HTML parsing utilities backed by linkedom.
  * Replaces regex-based HTML manipulation across the codebase (CLAUDE.md lesson #31).

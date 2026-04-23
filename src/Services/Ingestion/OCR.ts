@@ -3,7 +3,7 @@ import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
-import type { Tracer } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -46,7 +46,7 @@ async function race(
   skipImages?: boolean,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
-  if (signal?.aborted) throw new Error("OCR aborted");
+  if (signal?.aborted === true) throw new Error("OCR aborted");
   const promises = active.map(async (config) => {
     const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
       kind: "tool",
@@ -92,7 +92,7 @@ async function fallback(
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
-    if (signal?.aborted) throw new Error("OCR aborted");
+    if (signal?.aborted === true) throw new Error("OCR aborted");
     const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
       kind: "tool",
       pid: traceOpts.pid,
@@ -130,7 +130,7 @@ async function callProvider(
   pdfPath: string,
   skipImages?: boolean,
 ): Promise<ContentRegion[]> {
-  return getOcrProvider(config.provider)(config, pdfPath, skipImages ? { skipImages } : undefined);
+  return getOcrProvider(config.provider)(config, pdfPath, skipImages === true ? { skipImages } : undefined);
 }
 
 /** 400 = bad format — won't succeed on any provider */

@@ -11,7 +11,7 @@ export class Semaphore {
   }
 
   async acquire(signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       const err = new Error("Semaphore acquire aborted");
       err.name = "AbortError";
       throw err;

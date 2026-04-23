@@ -3,7 +3,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { getSettings } from "@/Services/Settings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { extractDomain } from "@/Lib/DomainUtils";
+import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { SearchAdapter } from "./types";
 
 const CrossRefWorkSchema = z

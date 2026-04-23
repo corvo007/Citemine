@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { z } from "zod";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, executeTool } from "./Tools";

@@ -1,5 +1,5 @@
-import { BaseStep } from "@/Lib/BaseStep";
-import type { StepContext } from "@/Lib/BaseStep";
+import { BaseStep } from "@/Lib/Pipeline/BaseStep";
+import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { tryExtractFullText } from "@/Providers/FullText";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { NormalizedPaper } from "@/Types/Retrieval";

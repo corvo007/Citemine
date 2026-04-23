@@ -6,12 +6,18 @@ import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
-import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
 import { askUserResponseSchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
-import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskRunning } from "@/Lib/TaskRegistry";
+import {
+  startBackgroundTask,
+  attachObserver,
+  detachObserver,
+  cancelTask,
+  isTaskRunning,
+} from "@/Lib/Pipeline/TaskRegistry";
 
 export const queriesRoute = new Hono();
 

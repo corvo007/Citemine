@@ -1,4 +1,4 @@
-import { AbortError, createPipelineContext } from "@/Lib/PipelineContext";
+import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -19,20 +19,20 @@ import {
   filterShortChunks,
   applyFiltersWithRelaxation,
 } from "@/Services/Query/LocalRetrieval";
-import { rrfFuse } from "@/Lib/RRF";
+import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates } from "@/Lib/CandidateFusion";
+import { fuseCandidates } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
-import { writeTraceFiles, PID } from "@/Lib/Tracer";
+import { writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
-import type { SseWriter } from "@/Lib/SSE";
-import type { PipelineContext } from "@/Lib/PipelineContext";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 
 /** Execute a local-mode query (Phase 5 extends to online/hybrid) */
 export async function executeQuery(

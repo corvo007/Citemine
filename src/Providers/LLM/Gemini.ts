@@ -1,8 +1,8 @@
 import { GoogleGenAI, type Part } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import { jsonrepair } from "jsonrepair";
-import type { ChatMessage, ToolCall, LlmAdapter } from "./Types";
-import { toolArgsSchema } from "./Types";
+import type { ChatMessage, ToolCall, LlmAdapter } from "./types";
+import { toolArgsSchema } from "./types";
 
 // ── Message conversion (shared) ───────────────────────────────
 

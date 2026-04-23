@@ -10,9 +10,15 @@ import {
   syncFromZotero,
 } from "@/Services/Zotero";
 import { getCurrentLibraryId } from "@/Services/Library";
-import { type SseWriter, createObserverSseResponse } from "@/Lib/SSE";
+import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
-import { startBackgroundTask, attachObserver, detachObserver, cancelTask, isTaskKnown } from "@/Lib/TaskRegistry";
+import {
+  startBackgroundTask,
+  attachObserver,
+  detachObserver,
+  cancelTask,
+  isTaskKnown,
+} from "@/Lib/Pipeline/TaskRegistry";
 
 export const zoteroRoute = new Hono();
 

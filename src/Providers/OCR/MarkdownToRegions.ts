@@ -159,6 +159,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
 
     // Empty line — paragraph separator
     if (line.trim().length === 0) {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       if (currentParagraphs.length > 0 && currentParagraphs[currentParagraphs.length - 1]!.trim().length > 0) {
         currentParagraphs.push("");
       }

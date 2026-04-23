@@ -1,6 +1,6 @@
 import type { ContentRegion } from "@/Types/Retrieval";
-import { markdownToRegions } from "@/Lib/MarkdownToRegions";
-import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
+import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { querySelectorAllAttr } from "@/Lib/HtmlParser";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
@@ -75,10 +75,11 @@ export async function parsePdfWithGlmOcr(
 
   // Download images from markdown and build imageMap
   const imageMap = new Map<string, string>();
-  if (!skipImages) {
+  if (skipImages !== true) {
     const mediaDir = deriveMediaDir(pdfPath);
     // Extract HTML <img src> URLs via linkedom + Markdown ![](url) via regex
     const htmlUrls = querySelectorAllAttr(result.markdown, "img[src]", "src");
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const mdUrls = [...result.markdown.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
     const allUrls = [...new Set([...htmlUrls, ...mdUrls])];
     for (const [i, url] of allUrls.entries()) {

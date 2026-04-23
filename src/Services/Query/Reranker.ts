@@ -2,7 +2,7 @@ import { getRerankerProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
 import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
-import { PID, type Tracer } from "@/Lib/Tracer";
+import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */

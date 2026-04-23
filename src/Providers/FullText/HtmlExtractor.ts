@@ -10,6 +10,7 @@ import { z } from "zod";
 import { getBrowserContext } from "@/Lib/Browser";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
+import type { Page } from "patchright";
 import { log } from "@/Lib/Logger";
 
 const capsCreateResponseSchema = z
@@ -54,9 +55,10 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
 
     const title = await page.title();
     if (isCloudflareChallenge(title)) {
-      const passed = capsolverApiKey
-        ? await solveWithCapsolver(page, url, capsolverApiKey)
-        : await waitForCloudflare(page, 15000);
+      const passed =
+        capsolverApiKey != null && capsolverApiKey !== ""
+          ? await solveWithCapsolver(page, url, capsolverApiKey)
+          : await waitForCloudflare(page, 15000);
       if (!passed) return { success: false, error: "Cloudflare challenge not resolved" };
     }
 
@@ -88,7 +90,7 @@ function isCloudflareChallenge(title: string): boolean {
   return /请稍候|Just a moment|Checking|Attention Required/i.test(title);
 }
 
-async function waitForCloudflare(page: import("patchright").Page, maxWaitMs: number): Promise<boolean> {
+async function waitForCloudflare(page: Page, maxWaitMs: number): Promise<boolean> {
   const interval = 2000;
   const attempts = Math.floor(maxWaitMs / interval);
   for (let i = 0; i < attempts; i++) {
@@ -100,7 +102,7 @@ async function waitForCloudflare(page: import("patchright").Page, maxWaitMs: num
 }
 
 /** Solve Cloudflare Turnstile via CapSolver API, inject token, wait for page to pass */
-async function solveWithCapsolver(page: import("patchright").Page, pageUrl: string, apiKey: string): Promise<boolean> {
+async function solveWithCapsolver(page: Page, pageUrl: string, apiKey: string): Promise<boolean> {
   // Extract sitekey from Turnstile iframe src
   const sitekey = (await page.evaluate(`
     (() => {
@@ -115,7 +117,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
     })()
   `)) as string | null;
 
-  if (!sitekey) {
+  if (sitekey == null || sitekey === "") {
     log.warn({ module: "HtmlExtractor" }, "CF Turnstile sitekey not found, falling back to wait");
     return waitForCloudflare(page, 60000);
   }
@@ -131,7 +133,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
     timeout: 10000,
   });
   const createData = capsCreateResponseSchema.parse(await createRes.json());
-  if (!createData.taskId) {
+  if (createData.taskId == null || createData.taskId === "") {
     log.warn({ module: "HtmlExtractor" }, `CapSolver createTask failed: ${createData.errorCode ?? "unknown"}`);
     return waitForCloudflare(page, 60000);
   }
@@ -147,7 +149,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
       timeout: 10000,
     });
     const result = capsResultResponseSchema.parse(await resultRes.json());
-    if (result.status === "ready" && result.solution?.token) {
+    if (result.status === "ready" && result.solution?.token != null) {
       const token = result.solution.token;
       // Inject token into the hidden textarea CF uses
       await page.evaluate(
@@ -167,7 +169,7 @@ async function solveWithCapsolver(page: import("patchright").Page, pageUrl: stri
   return false;
 }
 
-async function scrollForContent(page: import("patchright").Page): Promise<void> {
+async function scrollForContent(page: Page): Promise<void> {
   await page.evaluate("window.scrollTo(0, document.body.scrollHeight / 3)");
   await page.waitForTimeout(1500);
   await page.evaluate("window.scrollTo(0, document.body.scrollHeight * 2 / 3)");

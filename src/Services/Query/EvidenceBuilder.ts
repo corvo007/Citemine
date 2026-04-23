@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { db, sqlite } from "@/DB/Client";
 import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
-import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Lib/Evidence";
-import type { SseWriter } from "@/Lib/SSE";
+import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Services/Query/Evidence";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";

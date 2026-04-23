@@ -13,9 +13,9 @@ import {
   dropShadowTable,
   getReadTableName,
 } from "@/Lib/EmbeddingTableRouter";
-import { getRunningTaskIds } from "@/Lib/TaskRegistry";
+import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { log } from "@/Lib/Logger";
-import type { SseWriter } from "@/Lib/SSE";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 import * as arrow from "apache-arrow";
 import { z } from "zod";

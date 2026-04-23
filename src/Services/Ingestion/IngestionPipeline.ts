@@ -12,12 +12,12 @@ import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
-import type { StepContext } from "@/Lib/BaseStep";
+import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
-import type { ProgressReporter } from "@/Lib/ProgressReporter";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID, TID_BACKGROUND } from "@/Lib/Tracer";
+import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
@@ -124,7 +124,7 @@ export async function runIngestionPipeline(
         });
         return { workId: item.input.workId, status: "skipped", error: "quota_reached" };
       }
-      if (config?.signal?.aborted) {
+      if (config?.signal?.aborted === true) {
         return { workId: item.input.workId, status: "failed", error: "aborted" };
       }
 

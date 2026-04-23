@@ -47,6 +47,7 @@ function assignPageNumbers(
     if (snippet.length < 5) continue;
     const pos = markdown.indexOf(snippet);
     if (pos < 0) continue;
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     let page = boundaries[0]!.page;
     for (const b of boundaries) {
       if (b.pos <= pos) page = b.page;

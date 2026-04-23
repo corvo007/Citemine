@@ -14,7 +14,7 @@ export class BoundedQueue<T> {
   /** Push a single item. Awaits if queue is full. Returns false if closed or aborted. */
   async push(item: T, signal?: AbortSignal): Promise<boolean> {
     while (this.buf.length >= this.maxSize && !this._closed) {
-      if (signal?.aborted) return false;
+      if (signal?.aborted === true) return false;
       const settled = await new Promise<"woken" | "aborted">((resolve) => {
         const waiter = () => {
           if (signal != null) signal.removeEventListener("abort", onAbort);
@@ -59,7 +59,7 @@ export class BoundedQueue<T> {
   /** Block until data is available, queue is closed, or signal is aborted. Returns drained batch. */
   async waitForDrain(batchSize: number, signal?: AbortSignal): Promise<T[]> {
     while (this.buf.length === 0 && !this._closed) {
-      if (signal?.aborted) return [];
+      if (signal?.aborted === true) return [];
       const settled = await new Promise<"woken" | "aborted">((resolve) => {
         const waiter = () => {
           if (signal != null) signal.removeEventListener("abort", onAbort);

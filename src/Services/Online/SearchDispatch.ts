@@ -88,6 +88,7 @@ export async function enrichPapers(
   const needEnrich = papers.filter((p) => p.abstract == null && p.doi != null);
   if (s2Config != null && needEnrich.length > 0) {
     const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const ids = needEnrich.map((p) => `DOI:${p.doi!.replace(/^https?:\/\/doi\.org\//i, "")}`);
     try {
       const enriched = await batchLookupS2(ids, undefined, s2ApiKey);

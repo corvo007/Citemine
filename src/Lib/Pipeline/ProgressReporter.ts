@@ -8,42 +8,9 @@
  * This decouples business logic from logging/presentation concerns.
  */
 
-import { z } from "zod";
 import type { SseWriter } from "./SSE";
-import { log } from "./Logger";
-
-// ─── Progress Event Schema ───────────────────────────────────────────────────
-
-export const progressLevelSchema = z.enum(["request", "stage", "paper", "tool", "provider"]);
-export type ProgressLevel = z.infer<typeof progressLevelSchema>;
-
-export const progressStatusSchema = z.enum(["start", "progress", "done", "failed"]);
-export type ProgressStatus = z.infer<typeof progressStatusSchema>;
-
-export const progressEventSchema = z.object({
-  level: progressLevelSchema,
-
-  // Common fields
-  status: progressStatusSchema,
-  message: z.string(),
-  elapsedMs: z.number().optional(),
-  error: z.string().optional(),
-
-  // Level-specific fields (used based on level)
-  stage: z.string().optional(),
-  workId: z.string().optional(),
-  paperTitle: z.string().optional(),
-  paperStep: z.string().optional(),
-  toolName: z.string().optional(),
-  toolCallId: z.string().optional(),
-  provider: z.string().optional(),
-  attempt: z.number().optional(),
-
-  // Structured metrics (machine-readable, not in message string)
-  metrics: z.record(z.string(), z.unknown()).optional(),
-});
-
-export type ProgressEvent = z.infer<typeof progressEventSchema>;
+import { log } from "@/Lib/Logger";
+import type { ProgressLevel, ProgressStatus, ProgressEvent } from "@/Types/Progress";
 
 // ─── Reporter Configuration ──────────────────────────────────────────────────
 

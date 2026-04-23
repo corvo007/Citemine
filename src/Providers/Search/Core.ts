@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { extractDomain } from "@/Lib/DomainUtils";
+import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { SearchAdapter } from "./types";
 
 const CoreWorkSchema = z

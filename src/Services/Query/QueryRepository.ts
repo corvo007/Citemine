@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { queries, queryFilters, contexts, media } from "@/DB/Schema";
-import { safeParseAuthors } from "@/Lib/Evidence";
+import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
 import { eq, desc, and, asc, inArray } from "drizzle-orm";

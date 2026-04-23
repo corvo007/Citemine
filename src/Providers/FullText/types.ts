@@ -144,7 +144,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
       pageNum: pageNum++,
       content: figure.caption,
       caption: figure.caption,
-      imagePath: figure.localPath || null,
+      imagePath: figure.localPath ?? null,
       bbox: ZERO_BBOX,
       layoutLabel: "Picture",
       lines: [],

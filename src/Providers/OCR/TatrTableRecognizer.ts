@@ -9,8 +9,8 @@
 
 import * as ort from "onnxruntime-node";
 import sharp from "sharp";
-import type { BBox } from "@/Lib/ImagePreprocess";
-import { PDF_RENDER_ZOOM } from "@/Lib/PipelineConstants";
+import type { BBox } from "@/Providers/OCR/ImagePreprocess";
+import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 
 const TATR_INPUT_SIZE = 800;
 

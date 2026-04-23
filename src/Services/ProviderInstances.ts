@@ -8,16 +8,12 @@ let embeddingProvider: EmbeddingProvider | null = null;
 let rerankerProvider: RerankerProvider | null = null;
 
 export function getEmbeddingProvider(): EmbeddingProvider {
-  if (embeddingProvider == null) {
-    embeddingProvider = createEmbeddingProvider(getSettings().embedding);
-  }
+  embeddingProvider ??= createEmbeddingProvider(getSettings().embedding);
   return embeddingProvider;
 }
 
 export function getRerankerProvider(): RerankerProvider {
-  if (rerankerProvider == null) {
-    rerankerProvider = createRerankerProvider(getSettings().reranker);
-  }
+  rerankerProvider ??= createRerankerProvider(getSettings().reranker);
   return rerankerProvider;
 }
 

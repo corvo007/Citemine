@@ -1,6 +1,6 @@
 import type { ContentRegion } from "@/Types/Retrieval";
-import { markdownToRegions } from "@/Lib/MarkdownToRegions";
-import { annotateWithMetadata } from "@/Lib/OcrMetadataAnnotator";
+import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
+import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
@@ -100,7 +100,7 @@ export async function parsePdfWithMineru(
   );
 
   // 5. Convert markdown to ContentRegion[]
-  let regions = markdownToRegions(markdown, skipImages ? new Map() : imageMap);
+  let regions = markdownToRegions(markdown, skipImages === true ? new Map() : imageMap);
 
   // 6. Annotate with metadata: pageNum + reference_list filtering
   if (metadata.pageCount > 0) {
@@ -168,7 +168,7 @@ async function pollUntilDone(
   signal?: AbortSignal,
 ): Promise<ExtractResult> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       const err = new Error("MinerU polling aborted");
       err.name = "AbortError";
       throw err;
@@ -237,10 +237,10 @@ function extractTextFromV2Element(el: ContentListV2Page): string {
     "page_number_content",
   ]) {
     const arr = c[key] as Array<{ content?: string }> | undefined;
-    if (arr?.[0]?.content) return arr[0].content;
+    if (arr?.[0]?.content != null) return arr[0].content;
   }
   const items = (c as { list_items?: Array<{ item_content?: Array<{ content?: string }> }> }).list_items;
-  if (items?.[0]?.item_content?.[0]?.content) return items[0].item_content[0].content;
+  if (items?.[0]?.item_content?.[0]?.content != null) return items[0].item_content[0].content;
   return "";
 }
 
@@ -288,8 +288,10 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
   // Parse content_list_v2.json for page boundaries + reference detection
   const metadata: ZipMetadata = { pageCount: 0, anchors: [], refSnippets: new Set() };
   const clv2Key = Object.keys(files).find((n) => n.includes("content_list_v2"));
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   if (clv2Key != null && files[clv2Key] != null && files[clv2Key]!.length > 0) {
     try {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const raw = JSON.parse(new TextDecoder().decode(files[clv2Key]!)) as Record<string, unknown>;
       if (typeof raw !== "object" || raw === null) throw new Error("not an object");
       const pageKeys = Object.keys(raw)

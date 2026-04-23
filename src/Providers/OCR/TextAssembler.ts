@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * CJK-aware text assembly + dehyphenation — ported from MinerU's _merge_para_text / _join_rendered_span.
  *

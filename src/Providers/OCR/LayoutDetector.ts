@@ -10,7 +10,7 @@
  */
 
 import type * as ort from "onnxruntime-node";
-import { preprocessForLayout, preprocessBatchForLayout } from "@/Lib/ImagePreprocess";
+import { preprocessForLayout, preprocessBatchForLayout } from "@/Providers/OCR/ImagePreprocess";
 
 // ── Label Map (from DocLayout-YOLO metadata) ─────────────────
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Paragraph splitting and merging — ported from MinerU's para_split.py (Apache 2.0).
  *

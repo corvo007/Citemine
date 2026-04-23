@@ -1067,7 +1067,7 @@ program
   .action(async (opts: { status?: boolean; cancel?: boolean }) => {
     await ensureDaemon();
 
-    if (opts.cancel) {
+    if (opts.cancel === true) {
       try {
         await daemonFetch("/api/reindex/tasks/reindex/cancel", { method: "POST" });
         out(`${Y}Reindex cancelled.${X} Checkpoint preserved — run \`citemine reindex\` to resume.`);
@@ -1077,7 +1077,7 @@ program
       return;
     }
 
-    if (opts.status) {
+    if (opts.status === true) {
       const url = getDaemonUrl();
       try {
         const res = await fetch(`${url}/api/reindex/tasks/reindex/stream`, { signal: globalAbort.signal });

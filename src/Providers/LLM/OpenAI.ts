@@ -1,5 +1,5 @@
 import OpenAISDK from "openai";
-import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./Types";
+import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./types";
 
 // ── Message conversion (shared) ───────────────────────────────
 

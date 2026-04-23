@@ -2,6 +2,7 @@ import { getBrowser, closeBrowser } from "@/Lib/Browser";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { readFile, writeFile } from "node:fs/promises";
 import type { DownloadAdapter } from "./types";
+import type { Page } from "patchright";
 import { log } from "@/Lib/Logger";
 
 export const adapter: DownloadAdapter = { download: downloadWithBrowser };
@@ -23,7 +24,7 @@ export async function downloadWithBrowser(
   signal?: AbortSignal,
 ): Promise<void> {
   if (url.length === 0) throw new Error("Empty URL");
-  if (signal?.aborted) throw new Error("Download aborted");
+  if (signal?.aborted === true) throw new Error("Download aborted");
 
   const browser = await getBrowser();
   const context = await browser.newContext({
@@ -106,7 +107,7 @@ export async function downloadWithBrowser(
 }
 
 /** Search the rendered page for PDF links (iframe src, meta redirect, download buttons) */
-async function findPdfLinkInPage(page: import("patchright").Page): Promise<string | null> {
+async function findPdfLinkInPage(page: Page): Promise<string | null> {
   return page.evaluate(`(() => {
     const iframe = document.querySelector('iframe[src*=".pdf"], iframe[src*="pdf"]');
     if (iframe && iframe.src && iframe.src.length > 0) return iframe.src;

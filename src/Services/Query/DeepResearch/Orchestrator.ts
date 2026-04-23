@@ -29,8 +29,8 @@ import {
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
 import { InternalError } from "@/Lib/ApiError";
-import type { SseWriter } from "@/Lib/SSE";
-import { createProgressReporter } from "@/Lib/ProgressReporter";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
@@ -40,8 +40,8 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
-import type { Tracer } from "@/Lib/Tracer";
-import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 
 /** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
 function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
@@ -168,7 +168,7 @@ export async function deepResearchExecute(
       let allStatuses: ResearchStatus[] = [];
 
       for (let round = 0; round < drConfig.maxRounds; round++) {
-        if (signal?.aborted) {
+        if (signal?.aborted === true) {
           const err = new Error("Deep Research aborted");
           err.name = "AbortError";
           throw err;
@@ -203,8 +203,8 @@ export async function deepResearchExecute(
                 drConfig,
               );
             } catch (err) {
-              // Only propagate if user actually cancelled — internal timeouts should degrade gracefully
-              if (signal?.aborted) throw err;
+              // Only propagate if user actually cancelled ��� internal timeouts should degrade gracefully
+              if (signal?.aborted === true) throw err;
               log.warn(
                 { module: "DR" },
                 `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,

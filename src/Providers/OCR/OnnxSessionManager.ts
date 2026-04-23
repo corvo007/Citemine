@@ -92,23 +92,17 @@ async function loadSession(
 }
 
 export function getLayoutSession(): Promise<ort.InferenceSession> {
-  if (layoutPromise == null) {
-    layoutPromise = loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "DocLayout-YOLO");
-  }
+  layoutPromise ??= loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "DocLayout-YOLO");
   return layoutPromise;
 }
 
 export function getTatrSession(): Promise<ort.InferenceSession> {
-  if (tatrPromise == null) {
-    tatrPromise = loadSession(tatrModelPath(), CPU_SESSION_OPTIONS, "TATR table structure");
-  }
+  tatrPromise ??= loadSession(tatrModelPath(), CPU_SESSION_OPTIONS, "TATR table structure");
   return tatrPromise;
 }
 
 export function getSlanetSession(): Promise<ort.InferenceSession> {
-  if (slanetPromise == null) {
-    slanetPromise = loadSession(slanetModelPath(), CPU_SESSION_OPTIONS, "SLANet+ table structure");
-  }
+  slanetPromise ??= loadSession(slanetModelPath(), CPU_SESSION_OPTIONS, "SLANet+ table structure");
   return slanetPromise;
 }
 

@@ -10,17 +10,17 @@ import {
 import { z } from "zod";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/ModelCapabilities";
-import type { SseWriter } from "@/Lib/SSE";
-import type { ProgressReporter } from "@/Lib/ProgressReporter";
-import { compactMessages } from "@/Lib/ContextCompression";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
+import { compactMessages } from "@/Services/Query/DeepResearch/ContextCompression";
 import type { CandidateCache } from "./CandidateCache";
 import type { UserInteractionRegistry } from "./UserInteraction";
 import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
-import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 export interface ToolContext {
@@ -149,7 +149,7 @@ export async function runAgentLoop(opts: {
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
 
   for (let step = 0; step < maxSteps; step++) {
-    if (ctx.signal?.aborted) {
+    if (ctx.signal?.aborted === true) {
       const err = new Error(`Agent ${ctx.agentId} aborted`);
       err.name = "AbortError";
       throw err;
@@ -157,6 +157,7 @@ export async function runAgentLoop(opts: {
 
     // Token budget: force output when last step's input tokens approach context window limit
     const lastInputTokens =
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       stats.stepTimings.length > 0 ? stats.stepTimings[stats.stepTimings.length - 1]!.inputTokens : 0;
     if (tokenBudget != null && lastInputTokens > tokenBudget) {
       log.warn(
@@ -345,6 +346,7 @@ export async function runAgentLoop(opts: {
         isTerminal = outcome.isTerminal;
       } catch (err) {
         // Abort errors must propagate — user cancelled, not a tool failure
+        // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
         if (ctx.signal?.aborted) throw err;
         // Tool error → feed back to LLM as error message, let agent decide next action
         const message = err instanceof Error ? err.message : String(err);
@@ -378,7 +380,9 @@ export async function runAgentLoop(opts: {
       }
       // After 3 consecutive errors: force the agent to stop retrying and move on
       if (consecutiveErrors.length >= 3) {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const toolName = consecutiveErrors[consecutiveErrors.length - 1]!.tool;
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const errorSample = consecutiveErrors[consecutiveErrors.length - 1]!.error;
         messages.push({
           role: "user",
@@ -499,6 +503,7 @@ export async function runAgentLoop(opts: {
         );
       } catch (err) {
         // Summary is non-critical — propagate abort, swallow others
+        // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
         if (ctx.signal?.aborted) throw err;
         log.warn(
           { module: "AgentLoop" },

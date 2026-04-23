@@ -1,5 +1,5 @@
 import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
-import { scoreByKeywords } from "@/Lib/OnlineFilter";
+import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
@@ -7,12 +7,12 @@ import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
-import { createProgressReporter } from "@/Lib/ProgressReporter";
+import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
 import type { OnlineSearchConfig } from "@/Types/Settings";
-import type { SseWriter } from "@/Lib/SSE";
-import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/PipelineConstants";
-import type { Tracer } from "@/Lib/Tracer";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineConstants";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
 const METADATA_FALLBACK_MIN = 5;
@@ -50,7 +50,7 @@ export async function onlineSearch(
     s2Recommendations: true,
     tracer,
   });
-  if (ranked.length === 0 || signal?.aborted) return { ingested: [], metadataFallbacks: [] };
+  if (ranked.length === 0 || signal?.aborted === true) return { ingested: [], metadataFallbacks: [] };
 
   // ② Streaming acquire → ingest (no batch boundary)
   const embedBatchSize = getSettings().embedding.batchSize ?? 64;

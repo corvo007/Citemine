@@ -10,7 +10,7 @@ import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { log } from "@/Lib/Logger";
 import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
-import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Tracer";
+import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { Index } from "@lancedb/lancedb";
 
 /**
@@ -117,6 +117,7 @@ export async function batchEmbedChunk(
         const imagePath = meta?.imagePath;
         if (imagePath == null) return null;
 
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         const vector = await provider.embedVisual!(emb.text, imagePath);
         return {
           id: emb.viewId,
@@ -388,6 +389,7 @@ function splitSentences(text: string): string[] {
   for (const s of abbrevMerged) {
     if (
       result.length > 0 &&
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       (s.trim().length < MIN_SENTENCE_LEN || result[result.length - 1]!.trim().length < MIN_SENTENCE_LEN)
     ) {
       result[result.length - 1] += s;

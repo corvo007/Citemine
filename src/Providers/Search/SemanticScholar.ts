@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import { extractDomain } from "@/Lib/DomainUtils";
+import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { SearchAdapter } from "./types";
 
@@ -293,7 +293,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     abstract: p.abstract,
     s2Id: p.paperId,
     pmid: p.externalIds?.PubMed ?? null,
-    pmcid: p.externalIds?.PubMedCentral ? `PMC${p.externalIds.PubMedCentral}` : null,
+    pmcid: p.externalIds?.PubMedCentral != null ? `PMC${p.externalIds.PubMedCentral}` : null,
     arxivId: p.externalIds?.ArXiv ?? null,
     volume: p.journal?.volume ?? null,
     pages: p.journal?.pages ?? null,
