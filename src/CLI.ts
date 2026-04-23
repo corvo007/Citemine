@@ -148,21 +148,45 @@ program
   .option("--port <n>", "Port number")
   .option("--config <path>", "JSON config file for deep merge into settings")
   .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
-  .action(async (opts: { daemon?: boolean; port?: string; config?: string; trace?: boolean }) => {
-    if (opts.daemon === true) {
-      const port = await ensureDaemon(opts.port != null ? { port: Number(opts.port) } : undefined, opts.trace);
-      out(`Daemon running on port ${port}`);
-    } else {
-      // Foreground: import and run startServer directly
-      const { startServer } = await import("@/Lib/Daemon");
-      await startServer({
-        port: opts.port != null ? Number(opts.port) : undefined,
-        idleTimeoutMs: 0,
-        configPath: opts.config,
-        trace: opts.trace,
-      });
-    }
-  });
+  .option("--debug", "Enable debug-level logging")
+  .option("--data-dir <path>", "Data directory (default: data)")
+  .option("--api-key <key>", "API key for HTTP authentication")
+  .option("--models-dir <path>", "ONNX models directory")
+  .action(
+    async (opts: {
+      daemon?: boolean;
+      port?: string;
+      config?: string;
+      trace?: boolean;
+      debug?: boolean;
+      dataDir?: string;
+      apiKey?: string;
+      modelsDir?: string;
+    }) => {
+      if (opts.dataDir != null) process.env["CITEMINE_DATA_DIR"] = opts.dataDir;
+      if (opts.apiKey != null) process.env["CITEMINE_API_KEY"] = opts.apiKey;
+      if (opts.modelsDir != null) process.env["CITEMINE_MODELS_DIR"] = opts.modelsDir;
+
+      if (opts.daemon === true) {
+        const port = await ensureDaemon(
+          opts.port != null ? { port: Number(opts.port) } : undefined,
+          opts.trace,
+          opts.debug,
+        );
+        out(`Daemon running on port ${port}`);
+      } else {
+        const { startServer } = await import("@/Lib/Daemon");
+        await startServer({
+          port: opts.port != null ? Number(opts.port) : undefined,
+          idleTimeoutMs: 0,
+          configPath: opts.config,
+          trace: opts.trace,
+          logLevel: opts.debug === true ? "debug" : undefined,
+          dataDir: opts.dataDir,
+        });
+      }
+    },
+  );
 
 program
   .command("stop")

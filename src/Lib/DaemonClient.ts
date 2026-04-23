@@ -57,7 +57,7 @@ export function getDaemonUrl(): string {
  * Ensure daemon is running. Auto-starts if not.
  * Prints a message to stderr if daemon needs starting.
  */
-export async function ensureDaemon(opts?: { port?: number }, trace?: boolean): Promise<number> {
+export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, debug?: boolean): Promise<number> {
   const port = opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
 
@@ -82,6 +82,7 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean): P
       CITEMINE_DATA_DIR: resolveDataDir(),
       PORT: String(port),
       ...(trace === true ? { TRACE: "1" } : {}),
+      ...(debug === true ? { LOG_LEVEL: "debug" } : {}),
     },
   });
   child.unref();
