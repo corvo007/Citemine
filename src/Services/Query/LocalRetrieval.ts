@@ -9,8 +9,10 @@ import { withRetry } from "@/Lib/Retry";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
 import { log } from "@/Lib/Logger";
+import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
+import { nullTracer, PID, type Tracer } from "@/Lib/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 
@@ -25,6 +27,8 @@ export interface LocalRetrievalOptions {
   paperIds?: string[];
   /** Max results to return */
   topK?: number;
+  /** Skip ANN, use FTS only (e.g. during reindex) */
+  ftsOnly?: boolean;
 }
 
 /** Dual-path local retrieval: FTS5 + LanceDB ANN → RRF fusion */
@@ -41,7 +45,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   // Embed queries once, reuse vectors for all libraries
   const annQueryTexts = annQueries.map((t) => t.trim()).filter((t) => t.length > 0);
   let sharedVectors: number[][] | null = null;
-  if (annQueryTexts.length > 0) {
+  if (annQueryTexts.length > 0 && opts.ftsOnly !== true) {
     try {
       const embedStart = Date.now();
       sharedVectors = await withRetry(() => getEmbeddingProvider().embedBatch(annQueryTexts, "query", signal), {
@@ -311,15 +315,34 @@ async function annSearch(
   limit: number,
   libraryId: string,
   signal?: AbortSignal,
+  tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
 
+  const t = tracer ?? nullTracer;
+  const embedSpan = t.startSpan("ann_embed", {
+    kind: "embedding",
+    pid: PID.PIPELINE,
+    tid: 1,
+    attrs: { queryCount: trimmed.length },
+  });
   const vectors = await withRetry(() => getEmbeddingProvider().embedBatch(trimmed, "query", signal), {
     label: "batch embedding",
     signal,
   });
-  return annSearchWithVectors(vectors, limit, [libraryId]);
+  embedSpan.end();
+
+  const lanceSpan = t.startSpan("ann_lance", {
+    kind: "retriever",
+    pid: PID.PIPELINE,
+    tid: 1,
+    attrs: { queryCount: trimmed.length },
+  });
+  const results = await annSearchWithVectors(vectors, limit, [libraryId]);
+  lanceSpan.setAttr("resultCount", results.length);
+  lanceSpan.end();
+  return results;
 }
 
 /** ANN search with pre-computed vectors across multiple libraries in one pass */
@@ -329,10 +352,11 @@ async function annSearchWithVectors(
   libraryIds: string[],
 ): Promise<CandidateEvidence[]> {
   const lanceDb = await getLanceDb();
+  const tableName = getReadTableName();
   const tableNames = await lanceDb.tableNames();
-  if (!tableNames.includes("embeddings")) return [];
+  if (!tableNames.includes(tableName)) return [];
 
-  const table = await lanceDb.openTable("embeddings");
+  const table = await lanceDb.openTable(tableName);
   const filter =
     libraryIds.length === 1
       ? `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`

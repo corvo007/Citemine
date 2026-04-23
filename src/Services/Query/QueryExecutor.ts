@@ -104,7 +104,7 @@ export async function executeQuery(
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          earlyAnnPromise = annSearch([question], limit, libraryId, signal).catch((err) => {
+          earlyAnnPromise = annSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
             log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
             earlyAnnSpan?.setStatus("degraded");
@@ -170,11 +170,13 @@ export async function executeQuery(
             tid: 1,
             attrs: { queryCount: expandedAnnQueries.length },
           });
-          const expandedAnnResult = await annSearch(expandedAnnQueries, limit, libraryId, signal).catch((err) => {
-            log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
-            exAnnSpan.setStatus("degraded");
-            return [] as CandidateEvidence[];
-          });
+          const expandedAnnResult = await annSearch(expandedAnnQueries, limit, libraryId, signal, ctx.tracer).catch(
+            (err) => {
+              log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
+              exAnnSpan.setStatus("degraded");
+              return [] as CandidateEvidence[];
+            },
+          );
           exAnnSpan.setAttr("resultCount", expandedAnnResult.length);
           exAnnSpan.end();
           if (expandedAnnResult.length > 0) {
@@ -315,7 +317,7 @@ export async function executeQuery(
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
       try {
-        reranked = await rerank(question, diverseCandidates, signal);
+        reranked = await rerank(question, diverseCandidates, signal, ctx.tracer);
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof Error && err.name === "AbortError") throw err;
@@ -340,8 +342,15 @@ export async function executeQuery(
         tid: 1,
         attrs: { inputCount: reranked.length, topN: settings.reranker.topN },
       });
-      const topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
+      let topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
+
+      const minScore = retrievalConfig.minRerankScore ?? 0.05;
+      const beforeFilter = topK.length;
+      topK = topK.filter((c) => c.rerankScore == null || c.rerankScore >= minScore);
       blendSpan.setAttr("outputCount", topK.length);
+      if (topK.length < beforeFilter) {
+        blendSpan.setAttr("filteredByRerank", beforeFilter - topK.length);
+      }
       blendSpan.end();
 
       // ⑤ Build evidence + SSE push

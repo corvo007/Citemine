@@ -271,12 +271,15 @@ export async function runAgentLoop(opts: {
       }
     }
 
-    // Log LLM call timing
     const toolSummary = resp.toolCalls.length > 0 ? resp.toolCalls.map((tc) => tc.name).join("+") : "(text)";
     log.info(
       { module: "AgentLoop" },
       `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
     );
+    ctx.tracer?.event("dr_llm_call", {
+      pid: PID.DR_AGENTS,
+      attrs: { role: ctx.agentId, step: step + 1, durationMs: llmMs, inputTokens, outputTokens, tools: toolSummary },
+    });
 
     messages.push({
       role: "assistant",
