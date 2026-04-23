@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
@@ -33,20 +34,11 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
   }
 
   async embedBatch(texts: string[], _mode: "query" | "document", signal?: AbortSignal): Promise<number[][]> {
-    const results: number[][] = new Array(texts.length);
-    // Process in concurrent rounds
-    for (let i = 0; i < texts.length; i += this.concurrency) {
-      const batch = texts.slice(i, i + this.concurrency);
-      const vectors = await Promise.all(
-        batch.map((text, j) =>
-          withRetry(() => this.embedText(text, signal), { label: `vllm-embedding ${i + j}`, signal }),
-        ),
-      );
-      for (let j = 0; j < vectors.length; j++) {
-        results[i + j] = vectors[j] as number[];
-      }
-    }
-    return results;
+    return pMap(
+      texts,
+      (text, idx) => withRetry(() => this.embedText(text, signal), { label: `vllm-embedding ${idx}`, signal }),
+      { concurrency: this.concurrency, stopOnError: true },
+    );
   }
 
   async embedVisual(text: string, imagePath: string, signal?: AbortSignal): Promise<number[]> {
