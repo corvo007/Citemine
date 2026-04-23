@@ -20,7 +20,7 @@ import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import { PID, TID_BACKGROUND } from "@/Lib/Tracer";
 import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
@@ -135,7 +135,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const enrichSpan = tracer?.startSpan("enrich", {
     kind: "tool",
     pid: PID.SEARCH,
-    tid: 99,
+    tid: TID_BACKGROUND,
     attrs: { paperCount: dedupedPapers.length },
   });
   try {
@@ -172,7 +172,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const rankSpan = tracer?.startSpan("reranker_scoring", {
     kind: "reranker",
     pid: PID.SEARCH,
-    tid: 99,
+    tid: TID_BACKGROUND,
     attrs: { inputCount: filteredPapers.length },
   });
   let ranked: NormalizedPaper[];

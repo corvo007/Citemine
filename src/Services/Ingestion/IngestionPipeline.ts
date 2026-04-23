@@ -17,7 +17,7 @@ import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/ProgressReporter";
 import type { Tracer } from "@/Lib/Tracer";
-import { PID } from "@/Lib/Tracer";
+import { PID, TID_BACKGROUND } from "@/Lib/Tracer";
 import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
@@ -263,7 +263,7 @@ export async function runEmbedFlusher(
     const flushSpan = tracer?.startSpan("embed_flush", {
       kind: "embedding",
       pid: PID.INGESTION,
-      tid: 99,
+      tid: TID_BACKGROUND,
       attrs: { batchSize: batch.length, batchIndex: batches },
     });
     try {

@@ -3,6 +3,7 @@ import { getSettings } from "@/Services/Settings";
 import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import { PID, type Tracer } from "@/Lib/Tracer";
+import { log } from "@/Lib/Logger";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */
 export async function rerank(
@@ -40,9 +41,16 @@ export async function rerank(
     const sorted = scored.sort((a, b) => b.rerankScore - a.rerankScore);
 
     const allScores = sorted.map((s) => s.rerankScore);
-    span?.setAttr("scoreMin", allScores[allScores.length - 1] ?? 0);
-    span?.setAttr("scoreMax", allScores[0] ?? 0);
-    span?.setAttr("scoreMedian", allScores[Math.floor(allScores.length / 2)] ?? 0);
+    const min = allScores[allScores.length - 1] ?? 0;
+    const max = allScores[0] ?? 0;
+    const median = allScores[Math.floor(allScores.length / 2)] ?? 0;
+    span?.setAttr("scoreMin", min);
+    span?.setAttr("scoreMax", max);
+    span?.setAttr("scoreMedian", median);
+    log.debug(
+      { module: "Reranker" },
+      `${valid.length} scored | min=${min.toFixed(3)} med=${median.toFixed(3)} max=${max.toFixed(3)}`,
+    );
 
     return sorted;
   } catch (err) {

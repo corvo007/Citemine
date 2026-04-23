@@ -12,6 +12,9 @@ export const PID = {
   DR_AGENTS: 5,
 } as const;
 
+/** Reserved TID for background embed flusher / enrichment (not tied to a specific paper) */
+export const TID_BACKGROUND = 99;
+
 const PID_NAMES: Record<number, string> = {
   [PID.PIPELINE]: "Pipeline",
   [PID.SEARCH]: "Search",

@@ -53,7 +53,7 @@ reindexRoute.post(
   },
 );
 
-/** GET /api/reindex/stream — Reconnect to a running reindex task */
+/** GET /api/reindex/tasks/:id/stream — Reconnect to a running reindex task */
 reindexRoute.get(
   "/tasks/:id/stream",
   describeRoute({
@@ -65,6 +65,7 @@ reindexRoute.get(
     },
   }),
   (c) => {
+    if (c.req.param("id") !== REINDEX_TASK_ID) throw new NotFoundError("Unknown task ID");
     if (!isTaskKnown(REINDEX_TASK_ID)) throw new NotFoundError("No reindex task running");
 
     let observerWrite: SseWriter | undefined;
@@ -81,7 +82,7 @@ reindexRoute.get(
   },
 );
 
-/** POST /api/reindex/cancel — Cancel the running reindex task */
+/** POST /api/reindex/tasks/:id/cancel — Cancel the running reindex task */
 reindexRoute.post(
   "/tasks/:id/cancel",
   describeRoute({
@@ -93,6 +94,7 @@ reindexRoute.post(
     },
   }),
   (c) => {
+    if (c.req.param("id") !== REINDEX_TASK_ID) throw new NotFoundError("Unknown task ID");
     if (!cancelTask(REINDEX_TASK_ID)) throw new NotFoundError("No reindex task running or already completed");
     return c.body(null, 204);
   },

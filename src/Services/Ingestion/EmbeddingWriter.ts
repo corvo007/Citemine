@@ -10,7 +10,7 @@ import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { log } from "@/Lib/Logger";
 import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
-import { PID, type Tracer } from "@/Lib/Tracer";
+import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Tracer";
 import { Index } from "@lancedb/lancedb";
 
 /**
@@ -63,7 +63,7 @@ export async function batchEmbedChunk(
     const embedSpan = tracer?.startSpan("embed_api", {
       kind: "embedding",
       pid: PID.INGESTION,
-      tid: 99,
+      tid: TID_BACKGROUND,
       attrs: { textCount: expanded.length },
     });
     let vectors: number[][];
@@ -158,7 +158,7 @@ export async function batchEmbedChunk(
   }
 
   // Per-library LanceDB write lock — prevents concurrent index corruption
-  const libraryIds = [...new Set(liveRecords.map((r) => r.libraryId))];
+  const libraryIds = [...new Set(liveRecords.map((r) => r.libraryId))].sort();
   const locks = libraryIds.map((lid) => getLanceWriteLock(lid));
   for (const lock of locks) await lock.acquire();
 
@@ -166,7 +166,7 @@ export async function batchEmbedChunk(
     const lanceSpan = tracer?.startSpan("lance_write", {
       kind: "tool",
       pid: PID.INGESTION,
-      tid: 99,
+      tid: TID_BACKGROUND,
       attrs: { recordCount: liveRecords.length },
     });
     try {
@@ -212,6 +212,7 @@ export async function batchEmbedChunk(
   );
 }
 
+// Trigger background HNSW rebuild when >20% of rows are unindexed (new writes since last build)
 const UNINDEXED_RATIO_THRESHOLD = 0.2;
 let _indexRebuildInProgress = false;
 
