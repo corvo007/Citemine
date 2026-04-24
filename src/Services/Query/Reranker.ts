@@ -24,7 +24,7 @@ export async function rerank(
     kind: "reranker",
     pid: PID.PIPELINE,
     tid: 1,
-    attrs: { candidateCount: valid.length },
+    attrs: { candidateCount: valid.length, model: reranker.model },
   });
   try {
     const scores = await getRerankerProvider().rerank(query, documents, signal);

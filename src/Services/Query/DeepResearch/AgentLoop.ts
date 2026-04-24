@@ -109,6 +109,7 @@ export async function runAgentLoop(opts: {
   // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
   ctx.allowedTools = new Set(tools.map((t) => t.name));
   const loopStart = Date.now();
+  const agentTid = ctx.tracer?.allocateTid(PID.DR_AGENTS, ctx.agentId) ?? 0;
   const contextWindow = await getContextWindow(config.model, config.baseModel);
 
   const messages: ChatMessage[] = [
@@ -178,7 +179,7 @@ export async function runAgentLoop(opts: {
       if (step >= maxSteps - 1) {
         stats.totalDurationMs = Date.now() - loopStart;
         finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats, ctx.tracer);
+        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
         return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
       }
     }
@@ -280,7 +281,7 @@ export async function runAgentLoop(opts: {
     ctx.tracer?.addCompletedSpan("dr_llm_call", llmStart, llmMs, {
       kind: "llm",
       pid: PID.DR_AGENTS,
-      tid: 0,
+      tid: agentTid,
       attrs: { role: ctx.agentId, step: step + 1, inputTokens, outputTokens, tools: toolSummary },
     });
 
@@ -314,7 +315,7 @@ export async function runAgentLoop(opts: {
         outputTokens,
       });
       finalizeStats(stats, modelCaps);
-      logStats(ctx.agentId, stats, ctx.tracer);
+      logStats(ctx.agentId, stats, ctx.tracer, agentTid);
       return { messages, lastResponse: resp, reason: "no_tools", stats, todoState: ctx.todoState };
     }
     consecutiveTextSteps = 0; // Reset on tool usage
@@ -364,7 +365,7 @@ export async function runAgentLoop(opts: {
       ctx.tracer?.addCompletedSpan("dr_tool_call", toolStart, toolMs, {
         kind: "tool",
         pid: PID.DR_AGENTS,
-        tid: 0,
+        tid: agentTid,
         attrs: { role: ctx.agentId, tool: call.name },
       });
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
@@ -405,7 +406,7 @@ export async function runAgentLoop(opts: {
           outputTokens,
         });
         finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats, ctx.tracer);
+        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
         return {
           messages,
           terminalCall: call,
@@ -514,7 +515,7 @@ export async function runAgentLoop(opts: {
       ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
-      logStats(ctx.agentId, stats, ctx.tracer);
+      logStats(ctx.agentId, stats, ctx.tracer, agentTid);
       return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
     }
 
@@ -533,7 +534,7 @@ export async function runAgentLoop(opts: {
   stats.totalDurationMs = Date.now() - loopStart;
   log.warn({ module: "AgentLoop" }, `${ctx.agentId} hit maxSteps=${maxSteps}`);
   finalizeStats(stats, modelCaps);
-  logStats(ctx.agentId, stats, ctx.tracer);
+  logStats(ctx.agentId, stats, ctx.tracer, agentTid);
   return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
 }
 
@@ -603,7 +604,7 @@ function finalizeStats(stats: AgentLoopStats, caps: { inputCostPer1k: number; ou
   }
 }
 
-function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer): void {
+function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer, tid?: number): void {
   const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
   const utilStr =
     stats.peakUtilization != null
@@ -622,10 +623,9 @@ function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer): void
       `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
   );
 
-  if (tracer != null && stats.stepTimings.length > 0) {
+  if (tracer != null && stats.stepTimings.length > 0 && tid != null) {
     const loopEnd = Date.now();
     const loopStart = loopEnd - stats.totalDurationMs;
-    const tid = tracer.allocateTid(PID.DR_AGENTS, agentId);
     tracer.addCompletedSpan(`dr:${agentId}`, loopStart, stats.totalDurationMs, {
       kind: "chain",
       pid: PID.DR_AGENTS,

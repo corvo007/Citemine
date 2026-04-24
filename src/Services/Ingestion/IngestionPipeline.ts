@@ -380,7 +380,15 @@ async function runFullTextPath(
     }
 
     const ingestEndWall = Date.now();
-    emitIngestionPhaseSpans(ctx, input.workId, result.output.timings, ingestEndWall);
+    const chunkTexts = result.output.pendingEmbeddings.map((e) => e.text);
+    const totalChars = chunkTexts.reduce((sum, t) => sum + t.length, 0);
+    emitIngestionPhaseSpans(ctx, input.workId, result.output.timings, ingestEndWall, {
+      sqlite: {
+        chunk_count: result.output.objectCount,
+        avg_chunk_chars: chunkTexts.length > 0 ? Math.round(totalChars / chunkTexts.length) : 0,
+        rows_written: result.output.objectCount,
+      },
+    });
     const eqSpan = ctx.tracer?.startSpan("embed_enqueue", {
       kind: "tool",
       pid: PID.INGESTION,
@@ -444,7 +452,16 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     }
 
     const ingestEndWall = Date.now();
-    emitIngestionPhaseSpans(ctx, item.input.workId, result.output.timings, ingestEndWall);
+    const pdfChunkTexts = result.output.pendingEmbeddings.map((e) => e.text);
+    const pdfTotalChars = pdfChunkTexts.reduce((sum, t) => sum + t.length, 0);
+    const pdfChunkCount = result.output.pendingEmbeddings.length;
+    emitIngestionPhaseSpans(ctx, item.input.workId, result.output.timings, ingestEndWall, {
+      sqlite: {
+        chunk_count: pdfChunkCount,
+        avg_chunk_chars: pdfChunkCount > 0 ? Math.round(pdfTotalChars / pdfChunkCount) : 0,
+        rows_written: pdfChunkCount,
+      },
+    });
     const eqSpan = ctx.tracer?.startSpan("embed_enqueue", {
       kind: "tool",
       pid: PID.INGESTION,
@@ -493,17 +510,19 @@ function emitIngestionPhaseSpans(
   workId: string,
   timings: Record<string, number> | undefined,
   anchorWallMs?: number,
+  phaseAttrs?: Record<string, Record<string, unknown>>,
 ): void {
   if (ctx.tracer == null || timings == null) return;
   const tid = ctx.paperTidMap?.get(workId) ?? 0;
   const sumMs = Object.values(timings).reduce((a, b) => a + b, 0);
   let wallOffset = (anchorWallMs ?? Date.now()) - sumMs;
   for (const [phase, ms] of Object.entries(timings)) {
+    const extra = phaseAttrs?.[phase] ?? {};
     ctx.tracer.addCompletedSpan(phase, wallOffset, ms, {
       kind: "tool",
       pid: PID.INGESTION,
       tid,
-      attrs: { workId, durationMs: ms },
+      attrs: { workId, durationMs: ms, ...extra },
     });
     wallOffset += ms;
   }

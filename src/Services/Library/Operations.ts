@@ -170,11 +170,12 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // Rank by relevance + quality
   const queries = [plan.cleanedQuestion, ...plan.rewrites];
   progress?.stage("filter", "start", `Ranking ${filteredPapers.length} papers by relevance + quality`);
+  const rerankerConfig = getSettings().reranker;
   const rankSpan = tracer?.startSpan("reranker_scoring", {
     kind: "reranker",
     pid: PID.SEARCH,
     tid: TID_BACKGROUND,
-    attrs: { inputCount: filteredPapers.length },
+    attrs: { candidateCount: filteredPapers.length, model: rerankerConfig.model },
   });
   let ranked: NormalizedPaper[];
   try {
