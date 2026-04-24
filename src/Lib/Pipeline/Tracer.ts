@@ -58,23 +58,24 @@ export interface SpanHandle {
 
 export interface TraceAnalysis {
   queryId: string;
+  mode: "local" | "online" | "hybrid" | "unknown";
   totalDurationMs: number;
   generatedAt: string;
   stageBreakdown: Array<{ stage: string; durationMs: number; pct: number }>;
   slowestSpans: Array<{ name: string; pid: number; tid: number; durationMs: number; paper?: string }>;
-  acquisitionSummary: {
+  acquisitionSummary?: {
     totalPapers: number;
     successCount: number;
     byProvider: Array<{ provider: string; attempts: number; successes: number; avgMs: number }>;
   };
-  ingestionSummary: {
+  ingestionSummary?: {
     totalPapers: number;
     byPhase: Array<{ phase: string; avgMs: number; totalMs: number }>;
   };
-  searchSummary: {
+  searchSummary?: {
     providers: Array<{ name: string; durationMs: number; resultCount: number }>;
   };
-  concurrency: {
+  concurrency?: {
     maxParallelAcquisitions: number;
     maxParallelIngestions: number;
   };
@@ -105,14 +106,11 @@ const nullSpanHandle: SpanHandle = Object.freeze({
 const NULL_PERFETTO: { traceEvents: unknown[] } = { traceEvents: [] };
 const NULL_ANALYSIS: TraceAnalysis = {
   queryId: "",
+  mode: "unknown",
   totalDurationMs: 0,
   generatedAt: "",
   stageBreakdown: [],
   slowestSpans: [],
-  acquisitionSummary: { totalPapers: 0, successCount: 0, byProvider: [] },
-  ingestionSummary: { totalPapers: 0, byPhase: [] },
-  searchSummary: { providers: [] },
-  concurrency: { maxParallelAcquisitions: 0, maxParallelIngestions: 0 },
   bottleneckAnalysis: null,
 };
 
@@ -318,16 +316,19 @@ function buildAnalysis(
 ): TraceAnalysis {
   const real = spans.filter((s): s is CompletedSpan => s.attrs["_event"] !== true && s.durationMs != null);
 
+  // Detect pipeline mode from span presence
+  const spanNames = new Set(real.map((s) => s.name));
+  const hasOnline = spanNames.has("online_search");
+  const hasLocal = spanNames.has("planning") || spanNames.has("retrieval");
+  const mode: TraceAnalysis["mode"] =
+    hasOnline && hasLocal ? "hybrid" : hasOnline ? "online" : hasLocal ? "local" : "unknown";
+
   // Exclude sub-spans that are children of other PID.PIPELINE spans to avoid
   // double-counting in the breakdown (e.g. ann_embed/ann_lance inside early_ann,
   // rerank_api inside reranking). Only top-level pipeline stages are included.
   const SUB_SPANS = new Set(["ann_embed", "ann_lance", "rerank_api"]);
   const pipelineSpans = real.filter((s) => s.pid === PID.PIPELINE && !SUB_SPANS.has(s.name));
-  const stageBreakdown = pipelineSpans.map((s) => ({
-    stage: s.name,
-    durationMs: s.durationMs,
-    pct: totalMs > 0 ? Math.round((s.durationMs / totalMs) * 1000) / 10 : 0,
-  }));
+  const stageBreakdown = computeStageBreakdown(pipelineSpans, totalMs);
 
   const sorted = [...real].sort((a, b) => b.durationMs - a.durationMs);
   const slowestSpans = sorted.slice(0, 10).map((s) => ({
@@ -362,43 +363,13 @@ function buildAnalysis(
   const bottleneck =
     stageBreakdown.length > 0 ? stageBreakdown.reduce((a, b) => (a.durationMs > b.durationMs ? a : b)) : null;
 
-  return {
+  const analysis: TraceAnalysis = {
     queryId,
+    mode,
     totalDurationMs: totalMs,
     generatedAt: new Date().toISOString(),
     stageBreakdown,
     slowestSpans,
-    acquisitionSummary: {
-      totalPapers: acqTids.size,
-      successCount: successTids.size,
-      byProvider: [...provMap].map(([provider, e]) => ({
-        provider,
-        attempts: e.attempts,
-        successes: e.successes,
-        avgMs: e.attempts > 0 ? Math.round(e.totalMs / e.attempts) : 0,
-      })),
-    },
-    ingestionSummary: {
-      totalPapers: new Set(ingSpans.map((s) => s.tid)).size,
-      byPhase: [...phaseMap].map(([phase, e]) => ({
-        phase,
-        totalMs: e.totalMs,
-        avgMs: e.count > 0 ? Math.round(e.totalMs / e.count) : 0,
-      })),
-    },
-    searchSummary: {
-      providers: real
-        .filter((s) => s.pid === PID.SEARCH && s.name.startsWith("search:"))
-        .map((s) => ({
-          name: s.name.replace("search:", ""),
-          durationMs: s.durationMs,
-          resultCount: (s.attrs["resultCount"] as number) ?? 0,
-        })),
-    },
-    concurrency: {
-      maxParallelAcquisitions: computeMaxParallel(real.filter((s) => s.pid === PID.ACQUISITION)),
-      maxParallelIngestions: computeMaxParallel(real.filter((s) => s.pid === PID.INGESTION)),
-    },
     bottleneckAnalysis:
       bottleneck != null
         ? {
@@ -407,6 +378,114 @@ function buildAnalysis(
           }
         : null,
   };
+
+  // Only include online-specific sections when relevant data exists
+  if (acqTids.size > 0) {
+    analysis.acquisitionSummary = {
+      totalPapers: acqTids.size,
+      successCount: successTids.size,
+      byProvider: [...provMap].map(([provider, e]) => ({
+        provider,
+        attempts: e.attempts,
+        successes: e.successes,
+        avgMs: e.attempts > 0 ? Math.round(e.totalMs / e.attempts) : 0,
+      })),
+    };
+  }
+
+  if (ingSpans.length > 0) {
+    analysis.ingestionSummary = {
+      totalPapers: new Set(ingSpans.map((s) => s.tid)).size,
+      byPhase: [...phaseMap].map(([phase, e]) => ({
+        phase,
+        totalMs: e.totalMs,
+        avgMs: e.count > 0 ? Math.round(e.totalMs / e.count) : 0,
+      })),
+    };
+  }
+
+  const searchSpans = real.filter((s) => s.pid === PID.SEARCH && s.name.startsWith("search:"));
+  if (searchSpans.length > 0) {
+    analysis.searchSummary = {
+      providers: searchSpans.map((s) => ({
+        name: s.name.replace("search:", ""),
+        durationMs: s.durationMs,
+        resultCount: (s.attrs["resultCount"] as number) ?? 0,
+      })),
+    };
+  }
+
+  if (acqTids.size > 0 || ingSpans.length > 0) {
+    analysis.concurrency = {
+      maxParallelAcquisitions: computeMaxParallel(real.filter((s) => s.pid === PID.ACQUISITION)),
+      maxParallelIngestions: computeMaxParallel(real.filter((s) => s.pid === PID.INGESTION)),
+    };
+  }
+
+  return analysis;
+}
+
+/**
+ * Compute stage breakdown with parallel overlap handling.
+ * Overlapping spans form a group whose wall-time contribution is the group's
+ * coverage (union of intervals), not the sum of individual durations.
+ * Each span's pct reflects its own duration / totalMs (for "which stage is slowest"),
+ * but the sum of all pct values will be ≤ 100% because parallel groups are merged.
+ */
+function computeStageBreakdown(
+  spans: readonly CompletedSpan[],
+  totalMs: number,
+): Array<{ stage: string; durationMs: number; pct: number }> {
+  if (spans.length === 0 || totalMs <= 0) return [];
+
+  // Sort by start time to detect overlap groups
+  const sorted = [...spans].sort((a, b) => a.startMs - b.startMs);
+
+  // Group overlapping spans, compute each group's wall-time coverage
+  const result: Array<{ stage: string; durationMs: number; pct: number }> = [];
+  const first = sorted[0] as CompletedSpan;
+  let groupStart = first.startMs;
+  let groupEnd = first.startMs + first.durationMs;
+  let group: CompletedSpan[] = [first];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const s = sorted[i] as CompletedSpan;
+    if (s.startMs < groupEnd) {
+      // Overlaps with current group
+      group.push(s);
+      const sEnd = s.startMs + s.durationMs;
+      if (sEnd > groupEnd) groupEnd = sEnd;
+    } else {
+      // No overlap — flush current group
+      flushGroup(group, groupEnd - groupStart, totalMs, result);
+      group = [s];
+      groupStart = s.startMs;
+      groupEnd = s.startMs + s.durationMs;
+    }
+  }
+  flushGroup(group, groupEnd - groupStart, totalMs, result);
+
+  return result;
+}
+
+function flushGroup(
+  group: CompletedSpan[],
+  wallMs: number,
+  totalMs: number,
+  out: Array<{ stage: string; durationMs: number; pct: number }>,
+): void {
+  if (group.length === 1) {
+    // Single span — use its own duration
+    const s = group[0] as CompletedSpan;
+    out.push({ stage: s.name, durationMs: s.durationMs, pct: Math.round((s.durationMs / totalMs) * 1000) / 10 });
+  } else {
+    // Parallel group — each span gets proportional share of wall time
+    const sumDuration = group.reduce((sum, s) => sum + s.durationMs, 0);
+    for (const s of group) {
+      const share = sumDuration > 0 ? (s.durationMs / sumDuration) * wallMs : wallMs / group.length;
+      out.push({ stage: s.name, durationMs: s.durationMs, pct: Math.round((share / totalMs) * 1000) / 10 });
+    }
+  }
 }
 
 function computeMaxParallel(spans: readonly CompletedSpan[]): number {

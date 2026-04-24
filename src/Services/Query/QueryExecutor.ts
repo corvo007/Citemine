@@ -76,6 +76,9 @@ export async function executeQuery(
       preflightCheck(settings, searchMode, { listOnly, ftsOnly });
 
       ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
+      ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
+      ctx.tracer.nameTid(PID.PIPELINE, 2, "early_ann");
+      ctx.tracer.nameTid(PID.PIPELINE, 3, "early_fts");
       if (ftsOnly) ctx.tracer.event("fts_only_degradation", { attrs: { reason: "reindex_in_progress" } });
 
       // Persist query record (status=searching) — row already exists with status "queued" from route
@@ -103,7 +106,7 @@ export async function executeQuery(
       let earlyFts: CandidateEvidence[] = [];
       if (searchMode !== "online") {
         if (!ftsOnly) {
-          earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
+          earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
           earlyAnnPromise = annSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
             log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
@@ -113,7 +116,7 @@ export async function executeQuery(
           });
         }
         {
-          const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
+          const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
           try {
             earlyFts = ftsSearch([question], limit, libraryId);
             efSpan.setAttr("resultCount", earlyFts.length);
@@ -144,6 +147,10 @@ export async function executeQuery(
         ctx.startTimer("retrieval");
 
         let earlyAnn: CandidateEvidence[];
+        const waitSpan =
+          earlyAnnPromise !== null
+            ? ctx.tracer.startSpan("wait_for_early_ann", { kind: "chain", pid: PID.PIPELINE, tid: 1 })
+            : null;
         try {
           earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
           earlyAnnSpan?.setAttr("resultCount", earlyAnn.length);
@@ -151,6 +158,7 @@ export async function executeQuery(
           earlyAnnSpan?.setStatus("error");
           throw err;
         } finally {
+          waitSpan?.end();
           earlyAnnSpan?.end();
         }
         ctx.checkAbort();
@@ -209,15 +217,7 @@ export async function executeQuery(
           }
         }
 
-        const rrfSpan = ctx.tracer.startSpan("rrf_fuse", {
-          kind: "chain",
-          pid: PID.PIPELINE,
-          tid: 1,
-          attrs: { listCount: lists.length },
-        });
         const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
-        rrfSpan.setAttr("outputCount", fused.length);
-        rrfSpan.end();
         const fillSpan = ctx.tracer.startSpan("fill_content", { kind: "tool", pid: PID.PIPELINE, tid: 1 });
         try {
           await fillContent(fused);
@@ -227,15 +227,7 @@ export async function executeQuery(
         } finally {
           fillSpan.end();
         }
-        const filterSpan = ctx.tracer.startSpan("filter_short_chunks", {
-          kind: "chain",
-          pid: PID.PIPELINE,
-          tid: 1,
-          attrs: { inputCount: fused.length },
-        });
         const withContent = filterShortChunks(fused);
-        filterSpan.setAttr("outputCount", withContent.length);
-        filterSpan.end();
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",
@@ -311,15 +303,7 @@ export async function executeQuery(
       // ③ Dedup + diversity cap BEFORE reranking — reduces reranker input and
       // prevents one paper from dominating top-K slots
       ctx.checkAbort();
-      const fuseSpan = ctx.tracer.startSpan("candidate_fusion", {
-        kind: "chain",
-        pid: PID.PIPELINE,
-        tid: 1,
-        attrs: { inputCount: localCandidates.length },
-      });
       const diverseCandidates = fuseCandidates(localCandidates);
-      fuseSpan.setAttr("outputCount", diverseCandidates.length);
-      fuseSpan.end();
 
       // Record RRF rank for each candidate BEFORE reranking — used for position-aware blending
       const rrfRankMap = new Map<string, number>();
@@ -351,12 +335,6 @@ export async function executeQuery(
       // based on the candidate's pre-reranker position. Top RRF positions trust
       // retrieval more (BM25 IDF signal preserved), tail trusts reranker more.
       // Truncation to topN happens here (moved from reranker — reranker now scores only).
-      const blendSpan = ctx.tracer.startSpan("blending", {
-        kind: "chain",
-        pid: PID.PIPELINE,
-        tid: 1,
-        attrs: { inputCount: reranked.length, topN: settings.reranker.topN },
-      });
       let topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
 
       const minScore = retrievalConfig.minRerankScore;
@@ -370,11 +348,6 @@ export async function executeQuery(
             `All ${beforeFilter} candidates scored below minRerankScore=${minScore}, using top-ranked result`,
           );
       }
-      blendSpan.setAttr("outputCount", topK.length);
-      if (topK.length < beforeFilter) {
-        blendSpan.setAttr("filteredByRerank", beforeFilter - topK.length);
-      }
-      blendSpan.end();
 
       // ⑤ Build evidence + SSE push
       ctx.progress.stage("evidence", "start", "Building evidence");

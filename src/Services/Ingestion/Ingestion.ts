@@ -144,10 +144,9 @@ export async function ingestPaperCore(
       for (const r of regions) r.imagePath = null;
     }
 
-    // 3. Object projection (with title for contextual chunk headers)
+    // 3. Object projection + SQLite writes (timing merged — projection is pure memory, < 3ms)
     t = Date.now();
     const projected = projectRegions(regions, metadata?.title);
-    timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId, pdfPath } });
@@ -159,7 +158,6 @@ export async function ingestPaperCore(
     const detectedLang = detectLanguageFromChunks(textChunks);
 
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
-    t = Date.now();
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
       id: workId,
       fileLocation: canonicalPath,
@@ -260,27 +258,21 @@ export async function ingestFromFullText(
   timings["hash"] = Date.now() - t;
 
   try {
-    // 2. Convert ExtractedFullText → ContentRegion[]
+    // 2-4. Convert + project + SQLite writes (timing merged — convert/projection are pure memory, < 3ms)
     t = Date.now();
     const regions = convertToContentRegions(content);
-    timings["convert"] = Date.now() - t;
-
-    // 3. Object projection (with title for contextual chunk headers)
-    t = Date.now();
     const projected = projectRegions(regions, metadata?.title ?? content.title);
-    timings["projection"] = Date.now() - t;
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });
       throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 
-    // 3b. Detect language from text content
+    // Detect language from text content
     const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
     const detectedLang = detectLanguageFromChunks(textChunks);
 
-    // 4. SQLite writes (transactional)
-    t = Date.now();
+    // SQLite writes (transactional)
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
       id: workId,
       fileLocation: metadata?.sourceUrl ?? content.sourceUrl,
