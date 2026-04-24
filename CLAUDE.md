@@ -183,16 +183,20 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **DR Gate/Rollback** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施 |
 | **Browser Download** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | 唯一不依赖 API key 的全文获取路径 |
 | ~~Trace 可观测性重设计~~ | `docs/plans/2026-04-23-trace-observability-redesign.md` | **已完成**（2026-04-24）。M3-M14 全部修复，4 Phase 实施 + 5 reviewer 审查。待后续：cost 在分析层后处理 |
+| **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 
 ### 已知问题
 
 | 问题 | 说明 |
 |------|------|
+| **PDF source 无出版商路由** | `PdfSourceDispatch` 对所有 DOI 尝试所有 provider，导致 wiley_tdm 对非 Wiley DOI 白跑 24 次/查询（100% 失败）。修法：DOI prefix 前置检查——`10.1002/` → Wiley，`10.1016/` → Elsevier，其他不调。同理 Elsevier insttoken 也应该只对 `10.1016/` 调用。预估省 1-2s/查询 |
+|------|------|
 | **Settings reset 丢失 API key** | `settings reset` / `settings preset apply` 会用 preset 文件覆盖 DB 中的 provider 配置。如果 preset 文件里没有 API key（之前默认为空），reset 后所有 key 丢失。临时修复：把 key 写进 preset 文件。正确修复：reset 只覆盖模型映射和参数，不覆盖 credentials（apiKey/token/email） |
 | **CLI `settings set` 不支持 onlineSearch 子字段** | `settings set onlineSearch.initialConcurrency 6` 报错 "not writable"。需要通过 API POST /api/settings/search 完整 body 才能改，或直接改 DB |
 | **`serve --config` 只接受 JSON** | `serve --config .env` 报 "not valid JSON"。应支持 .env 格式或至少给清晰报错 |
 | **Daemon 不热重载 settings** | 直接改 SQLite payload 后 daemon 不会重新读取 settings，必须重启。对于 API 修改（POST /api/settings/*）是正常的（API 内部会更新缓存），但 DB 直接修改不触发刷新 |
+| **MinerU token 过期导致全局 429 阻断** | MinerU API token 过期后返回 401，触发"多次无效 token"的 429 冷却（120s）。问题：即使 OCR settings 里 disable 了 MinerU，fulltext extraction 阶段可能仍在调用 MinerU API（token 共享）。一个组件的 401 触发全局 429 冷却，阻断整个 online 管线。需排查：(1) fulltext extraction 是否独立于 OCR settings 使用 MinerU (2) token 过期时应 fail fast + disable，不触发全局冷却 (3) 考虑 per-provider 独立的 token/credential 失效检测 |
 | **works.language 标注不准确** | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
 | **本地 PDF 导入无元数据补全** | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。需讨论：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 
