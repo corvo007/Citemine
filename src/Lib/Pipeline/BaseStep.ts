@@ -61,17 +61,14 @@ export abstract class BaseStep<TInput, TOutput> {
       if (sem != null) {
         ctx.onProgress?.(this.name, "waiting");
         const waitStart = Date.now();
-        await sem.acquire(ctx.signal);
-        if (ctx.tracer != null) {
-          const waitMs = Date.now() - waitStart;
-          if (waitMs > 0) {
-            ctx.tracer.addCompletedSpan(`sem_wait:${this.name}`, waitStart, waitMs, {
-              kind: "tool",
-              pid: ctx.tracerPid,
-              tid: ctx.tracerTid,
-              attrs: { waitMs },
-            });
-          }
+        const semWaitMs = await sem.acquire(ctx.signal);
+        if (ctx.tracer != null && semWaitMs > 0) {
+          ctx.tracer.addCompletedSpan(`sem_wait:${this.name}`, waitStart, semWaitMs, {
+            kind: "tool",
+            pid: ctx.tracerPid,
+            tid: ctx.tracerTid,
+            attrs: { semaphore_wait_ms: semWaitMs },
+          });
         }
       }
 
