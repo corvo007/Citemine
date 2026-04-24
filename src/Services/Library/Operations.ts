@@ -60,21 +60,25 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const seenTitle = new Set<string>();
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
   const pushPromises: Promise<boolean>[] = [];
-  const searchStart = Date.now();
 
   const filteredProviders = filterProvidersByDomain(config.searchProviders, plan.domain);
-  const searchStream = streamSearchProviders(filteredProviders, plan, fetchLimit, (papers, providerName) => {
-    const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
-    tracer?.addCompletedSpan(`search:${providerName}`, searchStart, Date.now() - searchStart, {
-      kind: "retriever",
-      pid: PID.SEARCH,
-      tid,
-      attrs: { resultCount: papers.length },
-    });
-    const novel = dedup(papers, seenDoi, seenTitle);
-    progress?.provider(providerName, "done", `+${novel.length} papers`);
-    for (const p of novel) pushPromises.push(paperQueue.push(p));
-  });
+  const searchStream = streamSearchProviders(
+    filteredProviders,
+    plan,
+    fetchLimit,
+    (papers, providerName, wallStartMs, durationMs) => {
+      const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
+      tracer?.addCompletedSpan(`search:${providerName}`, wallStartMs, durationMs, {
+        kind: "retriever",
+        pid: PID.SEARCH,
+        tid,
+        attrs: { resultCount: papers.length },
+      });
+      const novel = dedup(papers, seenDoi, seenTitle);
+      progress?.provider(providerName, "done", `+${novel.length} papers`);
+      for (const p of novel) pushPromises.push(paperQueue.push(p));
+    },
+  );
 
   await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
   if (searchStream.resolved < searchStream.total) {

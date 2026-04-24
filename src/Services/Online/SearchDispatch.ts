@@ -39,7 +39,7 @@ export function streamSearchProviders(
   providers: SearchProviderConfig[],
   plan: QueryPlan,
   fetchLimit: number,
-  onBatch: (papers: NormalizedPaper[], providerName: string) => void,
+  onBatch: (papers: NormalizedPaper[], providerName: string, wallStartMs: number, durationMs: number) => void,
   onError?: (providerName: string, error: unknown) => void,
 ): SearchStream {
   const active = providers.filter((p) => p.enabled);
@@ -49,9 +49,10 @@ export function streamSearchProviders(
   const startTime = Date.now();
 
   const providerPromises = active.map(async (config) => {
+    const reqStart = Date.now();
     try {
       const papers = await searchProvider(config, plan, fetchLimit);
-      onBatch(papers, config.provider);
+      onBatch(papers, config.provider, reqStart, Date.now() - reqStart);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
       onError?.(config.provider, err);
