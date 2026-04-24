@@ -14,6 +14,7 @@ import {
   getReadTableName,
 } from "@/Lib/EmbeddingTableRouter";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
+import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PendingEmbedding } from "@/Types/Retrieval";
@@ -117,6 +118,9 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
   }
 
   const embeddingConfig = getSettings().embedding;
+  const traceId = `reindex-${Date.now()}`;
+  const tracer = isTracingEnabled() ? createTracer(traceId) : nullTracer;
+  const rootSpan = tracer.startSpan("reindex", { kind: "chain", pid: PID.INGESTION, tid: 1 });
 
   const shadowName = getShadowTableName();
   const oldTable = getReadTableName();
@@ -186,6 +190,12 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     // ── Phase 3: BACKFILL ──
     write("status", { step: "backfill", detail: "Re-embedding all text..." });
     const startTime = Date.now();
+    const reEmbedSpan = tracer.startSpan("re_embed", {
+      kind: "chain",
+      pid: PID.INGESTION,
+      tid: 1,
+      attrs: { total_chunks: checkpoint.totalViews },
+    });
     let lastProgressReport = 0;
     let lastProgressCount = checkpoint.processedCount;
     let lastProgressTime = startTime;
@@ -199,7 +209,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       if (batch.length === 0) break;
 
       try {
-        await batchEmbedChunk(batch, undefined, signal);
+        await batchEmbedChunk(batch, tracer, signal);
         consecutiveFailures = 0;
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") throw err;
@@ -247,6 +257,9 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         });
       }
     }
+    reEmbedSpan.setAttr("batches_sent", Math.ceil(checkpoint.processedCount / SQL_BATCH_SIZE));
+    reEmbedSpan.setAttr("total_vectors", checkpoint.processedCount);
+    reEmbedSpan.end();
 
     // ── Phase 4: RECONCILIATION ──
     if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
@@ -279,7 +292,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
           .all(...ids) as BatchRow[];
         if (retryRows.length === 0) continue;
         try {
-          await batchEmbedChunk(retryRows, undefined, signal);
+          await batchEmbedChunk(retryRows, tracer, signal);
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
           permanentlyFailed += retryRows.length;
@@ -326,6 +339,12 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       detail: "Building HNSW vector index (queries available, speed improves when done)...",
     });
     const indexStart = Date.now();
+    const hnswSpan = tracer.startSpan("hnsw_rebuild", {
+      kind: "tool",
+      pid: PID.INGESTION,
+      tid: 1,
+      attrs: { vector_count: checkpoint.processedCount },
+    });
     acquireIndexBuildLock(); // force acquire — Phase 6 takes priority
     try {
       const lanceDb = await getLanceDb();
@@ -334,11 +353,13 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         config: Index.hnswSq({ distanceType: "cosine" }),
         replace: true,
       });
+      hnswSpan.setAttr("build_time_ms", Date.now() - indexStart);
       log.info(
         { module: "Reindex" },
         `HNSW-SQ vector index built in ${((Date.now() - indexStart) / 1000).toFixed(1)}s`,
       );
     } catch (indexErr) {
+      hnswSpan.setStatus("error");
       log.warn(
         { module: "Reindex" },
         `Vector index build failed (search still works, just slower): ${(indexErr as Error).message}`,
@@ -348,6 +369,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         detail: `Index build failed: ${(indexErr as Error).message}. Search will use brute-force.`,
       });
     } finally {
+      hnswSpan.end();
       releaseIndexBuildLock();
     }
 
@@ -364,7 +386,14 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       failed: checkpoint.failedIds.length,
       duration: sessionStr,
     });
+    rootSpan.setAttr("total_chunks", checkpoint.processedCount);
+    rootSpan.setAttr("failed_count", checkpoint.failedIds.length);
+    rootSpan.end();
+    writeTraceFiles(traceId, tracer);
   } catch (err) {
+    rootSpan.setStatus("error");
+    rootSpan.end();
+    writeTraceFiles(traceId, tracer);
     // Rollback on failure: restore write target to the active read table
     rollback();
     if (err instanceof Error && err.name === "AbortError") {
