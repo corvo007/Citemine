@@ -202,64 +202,67 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     let consecutiveFailures = 0;
     const MAX_CONSECUTIVE_FAILURES = 3;
 
-    while (true) {
-      if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
+    try {
+      while (true) {
+        if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
 
-      const batch = queryBatch(checkpoint.lastProcessedRowId);
-      if (batch.length === 0) break;
+        const batch = queryBatch(checkpoint.lastProcessedRowId);
+        if (batch.length === 0) break;
 
-      try {
-        await batchEmbedChunk(batch, tracer, signal);
-        consecutiveFailures = 0;
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") throw err;
-        consecutiveFailures++;
-        log.warn(
-          { module: "Reindex" },
-          `Batch failed (${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}): ${(err as Error).message}`,
-        );
-        for (const item of batch) {
-          checkpoint.failedIds.push(item.viewId);
+        try {
+          await batchEmbedChunk(batch, tracer, signal);
+          consecutiveFailures = 0;
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          consecutiveFailures++;
+          log.warn(
+            { module: "Reindex" },
+            `Batch failed (${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}): ${(err as Error).message}`,
+          );
+          for (const item of batch) {
+            checkpoint.failedIds.push(item.viewId);
+          }
+          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+            saveCheckpoint(checkpoint);
+            const msg = `Reindex aborted: ${MAX_CONSECUTIVE_FAILURES} consecutive batch failures. Last error: ${(err as Error).message}`;
+            log.error({ module: "Reindex" }, msg);
+            write("error", { message: msg });
+            reEmbedSpan.setStatus("error");
+            rollback();
+            return;
+          }
         }
-        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          saveCheckpoint(checkpoint);
-          const msg = `Reindex aborted: ${MAX_CONSECUTIVE_FAILURES} consecutive batch failures. Last error: ${(err as Error).message}`;
-          log.error({ module: "Reindex" }, msg);
-          write("error", { message: msg });
-          rollback();
-          return;
+
+        const lastRow = batch[batch.length - 1];
+        if (lastRow != null) checkpoint.lastProcessedRowId = lastRow.rowid;
+        checkpoint.processedCount += batch.length;
+        saveCheckpoint(checkpoint);
+
+        const now = Date.now();
+        if (now - lastProgressReport > 500) {
+          const windowElapsed = (now - lastProgressTime) / 1000;
+          const windowCount = checkpoint.processedCount - lastProgressCount;
+          const speed = windowElapsed > 0 ? windowCount / windowElapsed : 0;
+          lastProgressReport = now;
+          lastProgressTime = now;
+          lastProgressCount = checkpoint.processedCount;
+          const remaining = checkpoint.totalViews - checkpoint.processedCount;
+          const eta = speed > 0 ? Math.round(remaining / speed) : 0;
+          write("progress", {
+            phase: "backfill",
+            processed: checkpoint.processedCount,
+            failed: checkpoint.failedIds.length,
+            total: checkpoint.totalViews,
+            speed: `${Math.round(speed)} chunks/s`,
+            eta: eta > 60 ? `${Math.floor(eta / 60)}m ${eta % 60}s` : `${eta}s`,
+          });
         }
       }
-
-      const lastRow = batch[batch.length - 1];
-      if (lastRow != null) checkpoint.lastProcessedRowId = lastRow.rowid;
-      checkpoint.processedCount += batch.length;
-      saveCheckpoint(checkpoint);
-
-      // Report progress at most every 500ms
-      const now = Date.now();
-      if (now - lastProgressReport > 500) {
-        const windowElapsed = (now - lastProgressTime) / 1000;
-        const windowCount = checkpoint.processedCount - lastProgressCount;
-        const speed = windowElapsed > 0 ? windowCount / windowElapsed : 0;
-        lastProgressReport = now;
-        lastProgressTime = now;
-        lastProgressCount = checkpoint.processedCount;
-        const remaining = checkpoint.totalViews - checkpoint.processedCount;
-        const eta = speed > 0 ? Math.round(remaining / speed) : 0;
-        write("progress", {
-          phase: "backfill",
-          processed: checkpoint.processedCount,
-          failed: checkpoint.failedIds.length,
-          total: checkpoint.totalViews,
-          speed: `${Math.round(speed)} chunks/s`,
-          eta: eta > 60 ? `${Math.floor(eta / 60)}m ${eta % 60}s` : `${eta}s`,
-        });
-      }
+      reEmbedSpan.setAttr("batches_sent", Math.ceil(checkpoint.processedCount / SQL_BATCH_SIZE));
+      reEmbedSpan.setAttr("total_vectors", checkpoint.processedCount);
+    } finally {
+      reEmbedSpan.end();
     }
-    reEmbedSpan.setAttr("batches_sent", Math.ceil(checkpoint.processedCount / SQL_BATCH_SIZE));
-    reEmbedSpan.setAttr("total_vectors", checkpoint.processedCount);
-    reEmbedSpan.end();
 
     // ── Phase 4: RECONCILIATION ──
     if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");

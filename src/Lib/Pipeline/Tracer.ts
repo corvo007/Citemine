@@ -450,7 +450,7 @@ function computeStageBreakdown(
 
   for (let i = 1; i < sorted.length; i++) {
     const s = sorted[i] as CompletedSpan;
-    if (s.startMs < groupEnd) {
+    if (s.startMs <= groupEnd) {
       // Overlaps with current group
       group.push(s);
       const sEnd = s.startMs + s.durationMs;

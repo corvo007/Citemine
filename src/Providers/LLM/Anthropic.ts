@@ -1,6 +1,6 @@
 import AnthropicSDK from "@anthropic-ai/sdk";
 import { jsonrepair } from "jsonrepair";
-import type { ChatMessage, ToolCall, LlmAdapter } from "./types";
+import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./types";
 import { toolArgsSchema } from "./types";
 
 // ── Message conversion (shared) ───────────────────────────────
@@ -48,6 +48,19 @@ function splitSystem(messages: ChatMessage[]): { system: string; nonSystem: Chat
   return { system: systemMsg?.content ?? "", nonSystem: messages.filter((m) => m.role !== "system") };
 }
 
+// ── Helpers ──────────────────────────────────────────────────
+
+function emitStreamUsage(event: AnthropicSDK.MessageStreamEvent, onUsage: OnUsage): void {
+  if (event.type !== "message_delta") return;
+  const u = event.usage;
+  onUsage({
+    inputTokens: u.input_tokens ?? 0,
+    outputTokens: u.output_tokens,
+    ...(u.cache_read_input_tokens != null ? { cachedInputTokens: u.cache_read_input_tokens } : {}),
+    ...(u.cache_creation_input_tokens != null ? { cacheCreationTokens: u.cache_creation_input_tokens } : {}),
+  });
+}
+
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
@@ -66,20 +79,7 @@ export const adapter: LlmAdapter = {
     for await (const event of stream) {
       if (signal != null && signal.aborted) return;
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
-      if (onUsage != null && event.type === "message_delta") {
-        const raw = event as unknown as Record<string, unknown>;
-        const usage = raw.usage as Record<string, number> | undefined;
-        if (usage != null) {
-          onUsage({
-            inputTokens: usage.input_tokens ?? 0,
-            outputTokens: usage.output_tokens ?? 0,
-            ...(usage.cache_read_input_tokens != null ? { cachedInputTokens: usage.cache_read_input_tokens } : {}),
-            ...(usage.cache_creation_input_tokens != null
-              ? { cacheCreationTokens: usage.cache_creation_input_tokens }
-              : {}),
-          });
-        }
-      }
+      if (onUsage != null) emitStreamUsage(event, onUsage);
     }
   },
 
@@ -99,20 +99,7 @@ export const adapter: LlmAdapter = {
     for await (const event of stream) {
       if (signal != null && signal.aborted) return;
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
-      if (onUsage != null && event.type === "message_delta") {
-        const raw = event as unknown as Record<string, unknown>;
-        const usage = raw.usage as Record<string, number> | undefined;
-        if (usage != null) {
-          onUsage({
-            inputTokens: usage.input_tokens ?? 0,
-            outputTokens: usage.output_tokens ?? 0,
-            ...(usage.cache_read_input_tokens != null ? { cachedInputTokens: usage.cache_read_input_tokens } : {}),
-            ...(usage.cache_creation_input_tokens != null
-              ? { cacheCreationTokens: usage.cache_creation_input_tokens }
-              : {}),
-          });
-        }
-      }
+      if (onUsage != null) emitStreamUsage(event, onUsage);
     }
   },
 

@@ -24,11 +24,11 @@ import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
-import { streamChat, type TokenUsage } from "@/Providers/LLM";
+import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
-import { writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
+import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -59,6 +59,7 @@ export async function executeQuery(
       timings,
     };
     let ctx: PipelineContext | null = null;
+    let earlyAnnSpan: SpanHandle | null = null;
     try {
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
@@ -92,7 +93,7 @@ export async function executeQuery(
       // Start FTS+ANN with original question immediately while LLM generates rewrites
       ctx.checkAbort();
       ctx.progress.stage("planning", "start", "Analyzing question");
-      ctx.startTimer("planning");
+      const planSpan = ctx.tracer.startSpan("planning", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
       const { retrieval: retrievalConfig } = settings;
       const limit = retrievalConfig.maxCandidates;
 
@@ -102,7 +103,6 @@ export async function executeQuery(
 
       // Launch early retrieval during planning (local/hybrid only)
       let earlyAnnPromise: Promise<CandidateEvidence[]> | null = null;
-      let earlyAnnSpan: ReturnType<typeof ctx.tracer.startSpan> | null = null;
       let earlyFts: CandidateEvidence[] = [];
       if (searchMode !== "online") {
         if (!ftsOnly) {
@@ -131,24 +131,14 @@ export async function executeQuery(
       }
 
       const libraryLanguages = getLanguageDistribution(libraryId);
-      let planningUsage: TokenUsage | undefined;
       const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages, (u) => {
-        planningUsage = u;
+        planSpan.setAttr("model", settings.llm.planner.model);
+        planSpan.setAttr("input_tokens", u.inputTokens);
+        planSpan.setAttr("output_tokens", u.outputTokens);
+        if (u.cachedInputTokens != null) planSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
+        if (u.cacheCreationTokens != null) planSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
       });
-      ctx.stopTimer("planning");
-      if (planningUsage != null) {
-        const planSpans = ctx.tracer.getSpans().filter((s) => s.name === "planning" && s.pid === PID.PIPELINE);
-        const planSpanData = planSpans[planSpans.length - 1];
-        if (planSpanData != null) {
-          planSpanData.attrs["model"] = settings.llm.planner.model;
-          planSpanData.attrs["input_tokens"] = planningUsage.inputTokens;
-          planSpanData.attrs["output_tokens"] = planningUsage.outputTokens;
-          if (planningUsage.cachedInputTokens != null)
-            planSpanData.attrs["cache_read_tokens"] = planningUsage.cachedInputTokens;
-          if (planningUsage.cacheCreationTokens != null)
-            planSpanData.attrs["cache_creation_tokens"] = planningUsage.cacheCreationTokens;
-        }
-      }
+      planSpan.end();
       progress.timings = ctx.getTimings();
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -389,7 +379,7 @@ export async function executeQuery(
         progress.status = "answering";
         updateQueryStatus(queryId, "answering");
 
-        ctx.startTimer("answering");
+        const ansSpan = ctx.tracer.startSpan("answering", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
         const systemPrompt = buildSystemPrompt(customPrompt);
         const searchContext: SearchContext = {
           searchMode,
@@ -400,19 +390,20 @@ export async function executeQuery(
 
         let fullAnswer = "";
         let lastAnswerPersistLen = 0;
-        const ANSWER_PERSIST_INTERVAL = 2000; // chars — persist partial answer for reconnection (not for live display)
-        // Compose client abort signal with a server-side answer timeout (5 min watchdog).
-        // Prevents query from staying in "answering" forever if LLM stream stalls.
+        const ANSWER_PERSIST_INTERVAL = 2000;
         const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
         const answerSignal =
           signal != null
             ? AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)])
             : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
-        let answerUsage: TokenUsage | undefined;
         const answerStartMs = Date.now();
         let ttftMs: number | undefined;
+        ansSpan.setAttr("model", settings.llm.answer.model);
         for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal, (u) => {
-          answerUsage = u;
+          ansSpan.setAttr("input_tokens", u.inputTokens);
+          ansSpan.setAttr("output_tokens", u.outputTokens);
+          if (u.cachedInputTokens != null) ansSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
+          if (u.cacheCreationTokens != null) ansSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
         })) {
           if (ttftMs == null && delta.length > 0) ttftMs = Date.now() - answerStartMs;
           fullAnswer += delta;
@@ -422,23 +413,8 @@ export async function executeQuery(
             lastAnswerPersistLen = fullAnswer.length;
           }
         }
-        ctx.stopTimer("answering");
-        if (answerUsage != null || ttftMs != null) {
-          const ansSpans = ctx.tracer.getSpans().filter((s) => s.name === "answering" && s.pid === PID.PIPELINE);
-          const ansSpanData = ansSpans[ansSpans.length - 1];
-          if (ansSpanData != null) {
-            ansSpanData.attrs["model"] = settings.llm.answer.model;
-            if (ttftMs != null) ansSpanData.attrs["ttft_ms"] = ttftMs;
-            if (answerUsage != null) {
-              ansSpanData.attrs["input_tokens"] = answerUsage.inputTokens;
-              ansSpanData.attrs["output_tokens"] = answerUsage.outputTokens;
-              if (answerUsage.cachedInputTokens != null)
-                ansSpanData.attrs["cache_read_tokens"] = answerUsage.cachedInputTokens;
-              if (answerUsage.cacheCreationTokens != null)
-                ansSpanData.attrs["cache_creation_tokens"] = answerUsage.cacheCreationTokens;
-            }
-          }
-        }
+        if (ttftMs != null) ansSpan.setAttr("ttft_ms", ttftMs);
+        ansSpan.end();
         progress.timings = ctx.getTimings();
 
         // If stream ended because of abort (not natural completion), don't persist truncated answer
@@ -466,6 +442,7 @@ export async function executeQuery(
 
       progress.status = "done";
     } catch (err) {
+      earlyAnnSpan?.end();
       if (ctx != null) {
         ctx.stopAllTimers();
         if (err instanceof AbortError || (signal != null && signal.aborted)) {
