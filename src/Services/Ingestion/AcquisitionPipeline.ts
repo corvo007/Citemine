@@ -160,7 +160,12 @@ async function processPaper(
           kind: "tool",
           pid: PID.ACQUISITION,
           tid,
-          attrs: { paperId: workId, success: true, source: src },
+          attrs: {
+            paperId: workId,
+            success: true,
+            source: src,
+            output_chars: ftResult.output.fullText.sections.reduce((sum, s) => sum + s.text.length, 0),
+          },
         });
         await onAcquired({
           input: { workId, pdfPath: "", sourceMode: "online", metadata },
@@ -222,7 +227,12 @@ async function processPaper(
         kind: "tool",
         pid: PID.ACQUISITION,
         tid,
-        attrs: { paperId: workId, success: true },
+        attrs: {
+          paperId: workId,
+          success: true,
+          providers_attempted: trace.map((t) => t.provider),
+          provider_succeeded: "download",
+        },
       });
       await onAcquired({
         input: {
@@ -243,7 +253,12 @@ async function processPaper(
         kind: "tool",
         pid: PID.ACQUISITION,
         tid,
-        attrs: { paperId: workId, success: false, error: "all_providers_failed" },
+        attrs: {
+          paperId: workId,
+          success: false,
+          error: "all_providers_failed",
+          providers_attempted: trace.map((t) => t.provider),
+        },
       })
       .setStatus("error");
 

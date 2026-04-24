@@ -56,9 +56,14 @@ async function race(
     try {
       const regions = await callProvider(config, pdfPath, skipImages);
       sp?.setAttr("regionCount", regions.length);
+      sp?.setAttr(
+        "output_chars",
+        regions.reduce((sum, r) => sum + r.content.length, 0),
+      );
       return { regions, provider: config.provider };
     } catch (err) {
       sp?.setStatus("error");
+      sp?.setAttr("error.type", err instanceof Error ? err.constructor.name : "unknown");
       throw err;
     } finally {
       sp?.end();
@@ -101,6 +106,10 @@ async function fallback(
     try {
       const regions = await callProvider(config, pdfPath, skipImages);
       sp?.setAttr("regionCount", regions.length);
+      sp?.setAttr(
+        "output_chars",
+        regions.reduce((sum, r) => sum + r.content.length, 0),
+      );
       sp?.end();
       if (i > 0) {
         log.info({ module: "OCR" }, `Fallback to ${config.provider} succeeded for ${pdfPath}`);
@@ -109,6 +118,7 @@ async function fallback(
       return regions;
     } catch (err) {
       sp?.setStatus("error");
+      sp?.setAttr("error.type", err instanceof Error ? err.constructor.name : "unknown");
       sp?.end();
       lastError = err instanceof Error ? err : new Error(String(err));
       const isLast = i === active.length - 1;
