@@ -2,7 +2,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
-import type { DownloadAdapter } from "./types";
+import type { DownloadAdapter, DownloadMeta } from "./types";
 
 export const adapter: DownloadAdapter = { download: downloadWithFetch };
 
@@ -53,7 +53,7 @@ export async function downloadWithFetch(
   savePath: string,
   timeoutMs: number,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<DownloadMeta> {
   if (isPdfUrlBlacklisted(url)) throw new Error(`Blacklisted PDF host: ${new URL(url).hostname}`);
   return withRetry(
     async () => {
@@ -76,6 +76,7 @@ export async function downloadWithFetch(
       }
 
       await writeFile(savePath, Buffer.from(buffer));
+      return { httpStatus: response.status, bodySize: buffer.byteLength };
     },
     {
       label: "PDF download",

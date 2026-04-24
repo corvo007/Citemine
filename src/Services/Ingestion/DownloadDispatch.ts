@@ -1,4 +1,5 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
+import type { DownloadMeta } from "@/Providers/Download/types";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait, type Result } from "@/Lib/Result";
@@ -39,12 +40,17 @@ export async function downloadPdf(
       tid: traceOpts.tid,
       attrs: { url: url.slice(0, 80) },
     });
-    let result: Result<void>;
+    let result: Result<DownloadMeta | void>;
     try {
       result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
 
       if (result.ok) {
         sp?.setAttr("success", true);
+        const meta = result.data;
+        if (meta != null) {
+          if (meta.httpStatus != null) sp?.setAttr("http.status_code", meta.httpStatus);
+          if (meta.bodySize != null) sp?.setAttr("http.response.body_size", meta.bodySize);
+        }
         if (errors.length > 0) {
           log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
         }

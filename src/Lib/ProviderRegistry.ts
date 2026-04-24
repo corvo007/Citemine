@@ -57,7 +57,7 @@ export type DownloadProviderFactory = (
   savePath: string,
   timeoutMs: number,
   signal?: AbortSignal,
-) => Promise<void>;
+) => Promise<{ httpStatus?: number; bodySize?: number } | void>;
 
 import type { OcrParseOptions } from "@/Providers/OCR/types";
 export type OcrProviderFactory = (
