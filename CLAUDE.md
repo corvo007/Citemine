@@ -176,12 +176,11 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），待开发 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/research/2026-04-22-pipeline-performance-analysis.md` | Online 97s（SLO 60s），瓶颈在 acquisition（下载+OCR），渐进式展示待前端 |
-| **Acquisition 管线优化** | `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md` | 部分实施。待：UA 切换、低置信 DOI 跳过、challenge 快速检测 |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线建立**（2026-04-24）：禁用 browser 后 p50=45s（达 SLO 60s），但 p95=195s。剩余瓶颈按 ROI：(P2) S2 recommendations 10.7s 浪费 (P3) DOI prefix 前置过滤 (P4) S2 enrich 跳过已有摘要 (P5) fulltext 并发槽 (P7) ft:pmc 超时 |
+| **Acquisition 管线优化** | `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md` | 部分实施。待：UA 切换、低置信 DOI 跳过、challenge 快速检测。新增：(P6) bioRxiv OA 下载失败排查——6 篇预印本不应失败，可能需直接构造 PDF URL |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **Compaction 改进** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / summary 优化 |
 | **DR Gate/Rollback** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施 |
-| **Browser Download** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | 唯一不依赖 API key 的全文获取路径 |
 | ~~Trace 可观测性重设计~~ | `docs/plans/2026-04-23-trace-observability-redesign.md` | **已完成**（2026-04-24）。M3-M14 全部修复，4 Phase 实施 + 5 reviewer 审查。待后续：cost 在分析层后处理 |
 | **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
@@ -222,6 +221,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 | Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
+| **Browser Download** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | Zotero Connector 模式：连接用户已登录浏览器，利用机构认证 session 下载付费论文。唯一不依赖 API key 的全文获取路径。注意：与 dl:browser（已禁用的 headless 抓取）完全不同 |
 
 ### 已完成（仅保留参考文档路径，完整清单见 `docs/plans/completed-archive.md`）
 
@@ -325,15 +325,18 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 首条证据 < 5s (p95)，Local 完成 ≤ 30s，Online 完成 ≤ 60s，证据展示不被回答生成阻塞。
 
-**实测性能（2026-04-23）vs 目标：**
+**实测性能（2026-04-24 更新，10 次 Online 基线）vs 目标：**
 
 | 模式 | 当前实测 | SLO 目标 | 差距 | 瓶颈 |
 |------|---------|---------|------|------|
-| Local 快搜 | **7.4s** | ≤ 30s | **达标 4x** | planning 4s（Step-2-Mini） |
-| Online 快搜 | 97s | ≤ 60s | 超标 1.6x | acquisition（下载+OCR+嵌入），渐进式展示待前端 |
+| Local 快搜 | **9.1s** (p50) | ≤ 30s | **达标 3x** | planning 4.5s + reranking 3.1s |
+| Online 快搜 | **45.2s** (禁用 browser 后) | ≤ 60s | **达标** | acquisition（下载+全文提取+嵌入） |
+| Online 快搜 | 88.7s (p50, 10 次基线) | ≤ 60s | 超标 1.5x | S2 rec 10.7s + enrich 13.8s + reranker scoring 10.9s |
 | Deep Research | 30 ~ 60 min | 未定义 | — | 符合预期 |
 
 **Local 优化历程**：58s → 14s（HNSW 索引 + SiliconFlow 8B reranker）→ 7.4s（Step-2-Mini planner）。详见 `docs/research/2026-04-23-reranker-score-discrimination.md`。
+
+**Online 优化历程**：97s → 88.7s（禁用 browser -36% wall time）→ 45.2s 最佳单次。p95=195s 仍需优化。详见 `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5。
 
 ### Electron 运行时约束
 

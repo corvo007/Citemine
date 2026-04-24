@@ -172,17 +172,71 @@
 
 ## 5. 优化路线图
 
-按 ROI 排序：
+按 ROI 排序。每项包含问题描述、调查方向、解决方案。
 
-| 优先级 | 优化 | 预估收益 | 实施难度 |
-|--------|------|---------|---------|
-| 1 | ~~禁用 browser~~（已完成） | -25s/查询 | 配置变更 |
-| 2 | 禁用 S2 recommendations | -10s/查询 | 配置变更 |
-| 3 | DOI prefix 前置过滤（wiley_tdm/elsevier） | -2s/查询 | 低（DOI 前缀映射） |
-| 4 | 跳过已有摘要的 S2 enrich | -5~10s/查询 | 中（enrichPapers 逻辑） |
-| 5 | 增加 fulltext 并发槽 | 减少 sem_wait p95 16s | 配置变更 |
-| 6 | bioRxiv 下载失败排查 | 修复 6 篇 OA 论文获取 | 排查 |
-| 7 | ft:pmc 超时优化（失败时 18s） | -5~10s | 降低 timeout |
+### P1. ~~禁用 Browser~~（已完成）
+
+**问题**：dl:browser 58 次尝试 18% 成功率、平均 23s，ft:html:browser 15 次 0% 成功率。93% 的浏览器时间浪费。占着并发槽阻塞更快的 provider。
+
+**解决**：禁用 dl:browser、ft:html:browser（html_scraper）、s2_browser、arxiv_browser。配置变更，无代码改动。
+
+**效果**：Online 70.8s → 45.2s（-36%），首次达 SLO 60s。
+
+### P2. S2 Recommendations ROI 低
+
+**问题**：10 次查询平均 10.7s、最高 31.5s，总计浪费 107s。只额外返回 17 篇/查询，且与已有 7 源结果高度重叠（dedup 后可能只剩 2-3 篇新论文）。是搜索阶段 wall time 的瓶颈——其他 6 providers 并行 6.2s 完成，但 s2_recommendations 要等 S2 API 拿 seeds 再请求 recommendations endpoint，串行两步。
+
+**调查方向**：(1) 统计 s2_recommendations 返回的论文有多少通过了 dedup 存活（如果 < 5 篇/查询则价值极低）(2) 检查 recommendations 返回的论文是否有更高的 citation count（如果是高引论文则有独特价值）
+
+**解决方案**：短期——配置禁用，省 10s/查询。长期——改为异步后台执行，不阻塞主搜索 deadline。搜索先用 6 providers 结果往下走，s2_recommendations 结果到了再追加入库。
+
+### P3. DOI Prefix 前置过滤
+
+**问题**：PdfSourceDispatch 对所有 DOI 盲目尝试所有 resolve provider。wiley_tdm 24 次调用 23 次是非 Wiley DOI（`10.1016/`、`10.1021/` 等），100% 必然失败。同理 Elsevier insttoken 对非 Elsevier DOI 也必然失败。每次浪费 ~1s 网络往返。
+
+**调查方向**：(1) 建立 DOI prefix → 出版商映射表：`10.1002/` → Wiley，`10.1016/` → Elsevier，`10.1038/` → Nature/Springer，`10.1021/` → ACS 等 (2) 评估覆盖率——CrossRef API 可以查 DOI prefix 对应的出版商，但实时查询太慢。用静态映射表（top 50 prefix 覆盖 90%+ 论文）
+
+**解决方案**：在 `PdfSourceDispatch.ts` 的 provider 循环前加 DOI prefix 检查：
+
+```typescript
+// 只对匹配出版商的 DOI 调用对应 provider
+if (cfg.provider === "wiley_tdm" && !doi.startsWith("10.1002/")) continue;
+if (cfg.provider === "elsevier" && !doi.startsWith("10.1016/")) continue;
+```
+
+预估 -2s/查询，改动 < 20 行。
+
+### P4. S2 Enrich 跳过已有摘要
+
+**问题**：enrichPapers 对所有缺 abstract 的论文调 S2 batch API 补全。p50=13.8s，max=25.9s。但很多搜索 provider（PubMed、OpenAlex）已经返回了 abstract，不需要再查 S2。
+
+**调查方向**：(1) 统计各 provider 返回论文的 abstract 覆盖率 (2) 统计 enrich 后新增 abstract 的论文数（如果大部分已有 abstract，enrich 是浪费）
+
+**解决方案**：`enrichPapers` 里 `needEnrich` 已经过滤了 `abstract == null`。但当前过滤条件是 `abstract == null && doi != null`——如果搜索返回了 abstract，就不会进 needEnrich。问题可能是某些 provider 的 normalize 逻辑丢弃了 abstract。排查各 provider 的 normalize 函数是否正确传递 abstract 字段。
+
+### P5. 增加 Fulltext 并发槽
+
+**问题**：sem_wait:fulltext p50=3.8s，p95=16.2s，max=20.3s。69 次等待，严重阻塞 acquisition。当前 initialConcurrency=6，被慢请求（PMC 10s、browser 16s）占满后新论文排队。
+
+**调查方向**：(1) 禁用 browser 后 sem_wait 是否已改善（browser 不再占槽）(2) 当前 stall 检测是否生效——7 次 stall event 说明在动态扩容，但扩容速度可能不够
+
+**解决方案**：短期——配置 `initialConcurrency` 从 6 提到 10（browser 禁用后慢请求减少，更高并发不会 stall）。长期——按 provider 类型分独立信号量：fulltext API（快，高并发）和 PDF download（慢，低并发）分开管理，互不阻塞。
+
+### P6. bioRxiv 下载失败排查
+
+**问题**：`10.1101/` DOI 有 6 次下载失败。bioRxiv/medRxiv 是预印本平台，论文全部 OA，不应该失败。
+
+**调查方向**：(1) 查看具体失败的 DOI 和错误信息——是 PDF URL 解析失败还是下载失败？(2) bioRxiv PDF URL 格式是 `https://www.biorxiv.org/content/10.1101/...v1.full.pdf`，可能是版本号（v1/v2）问题 (3) 检查 Unpaywall 是否返回了正确的 bioRxiv PDF URL
+
+**解决方案**：可能需要在 search provider normalize 时直接构造 bioRxiv PDF URL（DOI → URL 转换是确定性的），跳过 resolve 阶段。对于 `10.1101/` 开头的 DOI：`https://www.biorxiv.org/content/${doi}.full.pdf`。
+
+### P7. ft:pmc 超时优化
+
+**问题**：ft:pmc 成功时 6-8s（合理），失败时最高 18s（超时等待）。28 次调用 28% 成功率——大部分论文没有 PMC 全文。
+
+**调查方向**：(1) PMC 对没有全文的 DOI 返回什么？如果是 404 fast response 则不需要改；如果是 timeout 则需要降低 (2) 检查是否可以先查 PMC ID 存在性（NCBI eutils idconv），再决定是否请求全文
+
+**解决方案**：短期——降低 ft:pmc 的 timeout 从当前值到 8s（成功都在 8s 内，超过大概率是无全文）。长期——在 search 阶段就记录论文的 PMCID（PubMed 返回的结果里有），有 PMCID 的才调 ft:pmc，没有的跳过。
 
 ## 6. 已记录的新已知问题
 
