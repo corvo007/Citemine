@@ -80,6 +80,7 @@ export async function executeQuery(
       ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
       ctx.tracer.nameTid(PID.PIPELINE, 2, "early_ann");
       ctx.tracer.nameTid(PID.PIPELINE, 3, "early_fts");
+      ctx.tracer.event("pipeline_mode", { attrs: { searchMode } });
       if (ftsOnly) ctx.tracer.event("fts_only_degradation", { attrs: { reason: "reindex_in_progress" } });
 
       // Persist query record (status=searching) — row already exists with status "queued" from route

@@ -316,12 +316,18 @@ function buildAnalysis(
 ): TraceAnalysis {
   const real = spans.filter((s): s is CompletedSpan => s.attrs["_event"] !== true && s.durationMs != null);
 
-  // Detect pipeline mode from span presence
-  const spanNames = new Set(real.map((s) => s.name));
-  const hasOnline = spanNames.has("online_search");
-  const hasLocal = spanNames.has("planning") || spanNames.has("retrieval");
-  const mode: TraceAnalysis["mode"] =
-    hasOnline && hasLocal ? "hybrid" : hasOnline ? "online" : hasLocal ? "local" : "unknown";
+  // Read pipeline mode from explicit event (set by QueryExecutor), fall back to span inference
+  const modeEvent = spans.find((s) => s.name === "pipeline_mode" && s.attrs["_event"] === true);
+  const explicitMode = modeEvent?.attrs["searchMode"] as string | undefined;
+  let mode: TraceAnalysis["mode"] = "unknown";
+  if (explicitMode === "local" || explicitMode === "online" || explicitMode === "hybrid") {
+    mode = explicitMode;
+  } else {
+    const spanNames = new Set(real.map((s) => s.name));
+    const hasOnline = spanNames.has("online_search");
+    const hasLocal = spanNames.has("retrieval");
+    mode = hasOnline && hasLocal ? "hybrid" : hasOnline ? "online" : hasLocal ? "local" : "unknown";
+  }
 
   // Exclude sub-spans that are children of other PID.PIPELINE spans to avoid
   // double-counting in the breakdown (e.g. ann_embed/ann_lance inside early_ann,
