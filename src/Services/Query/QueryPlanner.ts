@@ -2,7 +2,7 @@ import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
-import { chatComplete } from "@/Providers/LLM";
+import { chatComplete, type OnUsage } from "@/Providers/LLM";
 import { ProviderError } from "@/Lib/ApiError";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
@@ -33,13 +33,19 @@ export async function planQuery(
   plannerConfig?: LlmProvider,
   signal?: AbortSignal,
   libraryLanguages?: Record<string, number>,
+  onUsage?: OnUsage,
 ): Promise<QueryPlan> {
   return withRetry(
     async () => {
       const planner = plannerConfig ?? getSettings().llm.planner;
 
-      // Use chatComplete — dispatches to OpenAI/Anthropic/Gemini based on provider
-      const content = await chatComplete(buildPlannerSystemPrompt(libraryLanguages), question, planner, signal);
+      const content = await chatComplete(
+        buildPlannerSystemPrompt(libraryLanguages),
+        question,
+        planner,
+        signal,
+        onUsage,
+      );
 
       let parsed: unknown;
       try {

@@ -59,6 +59,8 @@ export type ChatMessage = z.infer<typeof chatMessageSchema>;
 export type OnTextChunk = (text: string) => void;
 /** Called for each reasoning/thinking chunk during streaming. */
 export type OnReasoningChunk = (text: string) => void;
+/** Called once at stream end with token usage data. */
+export type OnUsage = (usage: TokenUsage) => void;
 
 // ── Provider adapter interface ────────────────────────────────
 
@@ -72,12 +74,14 @@ export interface LlmAdapter {
     user: string,
     config: LlmProvider,
     signal?: AbortSignal,
+    onUsage?: OnUsage,
   ): AsyncGenerator<string, void, undefined>;
   /** Full message history streaming (Writer agent final report) */
   streamHistory(
     messages: ChatMessage[],
     config: LlmProvider,
     signal?: AbortSignal,
+    onUsage?: OnUsage,
   ): AsyncGenerator<string, void, undefined>;
   /** Single tool-calling attempt (retry handled by caller) */
   chatWithTools(

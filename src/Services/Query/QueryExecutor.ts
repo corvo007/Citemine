@@ -24,7 +24,7 @@ import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
-import { streamChat } from "@/Providers/LLM";
+import { streamChat, type TokenUsage } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
@@ -131,8 +131,24 @@ export async function executeQuery(
       }
 
       const libraryLanguages = getLanguageDistribution(libraryId);
-      const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages);
+      let planningUsage: TokenUsage | undefined;
+      const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages, (u) => {
+        planningUsage = u;
+      });
       ctx.stopTimer("planning");
+      if (planningUsage != null) {
+        const planSpans = ctx.tracer.getSpans().filter((s) => s.name === "planning" && s.pid === PID.PIPELINE);
+        const planSpanData = planSpans[planSpans.length - 1];
+        if (planSpanData != null) {
+          planSpanData.attrs["model"] = settings.llm.planner.model;
+          planSpanData.attrs["input_tokens"] = planningUsage.inputTokens;
+          planSpanData.attrs["output_tokens"] = planningUsage.outputTokens;
+          if (planningUsage.cachedInputTokens != null)
+            planSpanData.attrs["cache_read_tokens"] = planningUsage.cachedInputTokens;
+          if (planningUsage.cacheCreationTokens != null)
+            planSpanData.attrs["cache_creation_tokens"] = planningUsage.cacheCreationTokens;
+        }
+      }
       progress.timings = ctx.getTimings();
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -392,16 +408,37 @@ export async function executeQuery(
           signal != null
             ? AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)])
             : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
-        for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal)) {
+        let answerUsage: TokenUsage | undefined;
+        const answerStartMs = Date.now();
+        let ttftMs: number | undefined;
+        for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal, (u) => {
+          answerUsage = u;
+        })) {
+          if (ttftMs == null && delta.length > 0) ttftMs = Date.now() - answerStartMs;
           fullAnswer += delta;
           write("answer_delta", { text: delta });
-          // Periodically persist partial answer so reconnecting clients see progress
           if (fullAnswer.length - lastAnswerPersistLen >= ANSWER_PERSIST_INTERVAL) {
             updateQueryAnswer(queryId, fullAnswer);
             lastAnswerPersistLen = fullAnswer.length;
           }
         }
         ctx.stopTimer("answering");
+        if (answerUsage != null || ttftMs != null) {
+          const ansSpans = ctx.tracer.getSpans().filter((s) => s.name === "answering" && s.pid === PID.PIPELINE);
+          const ansSpanData = ansSpans[ansSpans.length - 1];
+          if (ansSpanData != null) {
+            ansSpanData.attrs["model"] = settings.llm.answer.model;
+            if (ttftMs != null) ansSpanData.attrs["ttft_ms"] = ttftMs;
+            if (answerUsage != null) {
+              ansSpanData.attrs["input_tokens"] = answerUsage.inputTokens;
+              ansSpanData.attrs["output_tokens"] = answerUsage.outputTokens;
+              if (answerUsage.cachedInputTokens != null)
+                ansSpanData.attrs["cache_read_tokens"] = answerUsage.cachedInputTokens;
+              if (answerUsage.cacheCreationTokens != null)
+                ansSpanData.attrs["cache_creation_tokens"] = answerUsage.cacheCreationTokens;
+            }
+          }
+        }
         progress.timings = ctx.getTimings();
 
         // If stream ended because of abort (not natural completion), don't persist truncated answer

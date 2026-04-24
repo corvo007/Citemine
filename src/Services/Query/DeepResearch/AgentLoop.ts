@@ -278,11 +278,22 @@ export async function runAgentLoop(opts: {
       { module: "AgentLoop" },
       `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
     );
+    const cachedIn = resp.usage?.cachedInputTokens ?? 0;
+    const cacheCreation = resp.usage?.cacheCreationTokens ?? 0;
     ctx.tracer?.addCompletedSpan("dr_llm_call", llmStart, llmMs, {
       kind: "llm",
       pid: PID.DR_AGENTS,
       tid: agentTid,
-      attrs: { role: ctx.agentId, step: step + 1, inputTokens, outputTokens, tools: toolSummary },
+      attrs: {
+        role: ctx.agentId,
+        step: step + 1,
+        model: config.model,
+        inputTokens,
+        outputTokens,
+        tools: toolSummary,
+        ...(cachedIn > 0 ? { cache_read_tokens: cachedIn } : {}),
+        ...(cacheCreation > 0 ? { cache_creation_tokens: cacheCreation } : {}),
+      },
     });
 
     messages.push({
@@ -634,6 +645,9 @@ function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer, tid?:
         steps: stats.steps,
         toolCalls: stats.toolCalls,
         totalInputTokens: stats.totalInputTokens,
+        totalOutputTokens: stats.totalOutputTokens,
+        ...(stats.cachedInputTokens > 0 ? { cacheReadTokens: stats.cachedInputTokens } : {}),
+        ...(stats.cacheCreationTokens > 0 ? { cacheCreationTokens: stats.cacheCreationTokens } : {}),
         estimatedCost: stats.estimatedCost,
       },
     });

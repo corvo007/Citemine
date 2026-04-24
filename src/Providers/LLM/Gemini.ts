@@ -38,7 +38,7 @@ function splitSystem(messages: ChatMessage[]): { system: string; nonSystem: Chat
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
-  async *stream(system, user, config, signal) {
+  async *stream(system, user, config, signal, onUsage) {
     const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
     const response = await ai.models.generateContentStream({
       model: config.model,
@@ -50,13 +50,18 @@ export const adapter: LlmAdapter = {
         abortSignal: signal,
       },
     });
+    let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
     for await (const chunk of response) {
       if (signal != null && signal.aborted) return;
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
+      if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
+    }
+    if (onUsage != null && lastUsage != null) {
+      onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
   },
 
-  async *streamHistory(messages, config, signal) {
+  async *streamHistory(messages, config, signal, onUsage) {
     const { system, nonSystem } = splitSystem(messages);
     const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
     const response = await ai.models.generateContentStream({
@@ -69,9 +74,14 @@ export const adapter: LlmAdapter = {
         abortSignal: signal,
       },
     });
+    let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
     for await (const chunk of response) {
       if (signal != null && signal.aborted) return;
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
+      if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
+    }
+    if (onUsage != null && lastUsage != null) {
+      onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
   },
 

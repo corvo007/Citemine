@@ -12,7 +12,7 @@
 
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
-import { chatComplete } from "@/Providers/LLM";
+import { chatComplete, type TokenUsage } from "@/Providers/LLM";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -132,10 +132,13 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   const compactSpan = opts.tracer?.startSpan("compaction", {
     kind: "llm",
     pid: PID.DR_AGENTS,
-    attrs: { beforeMessages: toSummarize.length },
+    attrs: { beforeMessages: toSummarize.length, model: opts.summarizer.model },
   });
   try {
-    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer);
+    let compactUsage: TokenUsage | undefined;
+    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer, undefined, (u) => {
+      compactUsage = u;
+    });
     if (summary.length === 0 || summary.length > historyText.length) {
       compactSpan?.setStatus("degraded");
       compactSpan?.end();
@@ -144,6 +147,10 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
     }
 
     compactSpan?.setAttr("summaryChars", summary.length);
+    if (compactUsage != null) {
+      compactSpan?.setAttr("input_tokens", compactUsage.inputTokens);
+      compactSpan?.setAttr("output_tokens", compactUsage.outputTokens);
+    }
     compactSpan?.end();
 
     // Replace: keep [system, user] + insert summary + keep recent messages

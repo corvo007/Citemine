@@ -20,10 +20,24 @@ function toOpenAIMessages(messages: ChatMessage[]): OpenAISDK.ChatCompletionMess
   });
 }
 
+// ── Helpers ──────────────────────────────────────────────────
+
+function parseUsage(raw: Record<string, unknown>, promptTokens: number, completionTokens: number): TokenUsage {
+  const details = raw.prompt_tokens_details as Record<string, number> | undefined;
+  const cachedInputTokens = (raw.prompt_cache_hit_tokens as number | undefined) ?? details?.cached_tokens;
+  const cacheCreationTokens = raw.prompt_cache_miss_tokens as number | undefined;
+  return {
+    inputTokens: promptTokens,
+    outputTokens: completionTokens,
+    ...(cachedInputTokens != null ? { cachedInputTokens } : {}),
+    ...(cacheCreationTokens != null ? { cacheCreationTokens } : {}),
+  };
+}
+
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
-  async *stream(system, user, config, signal) {
+  async *stream(system, user, config, signal, onUsage) {
     const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
@@ -35,6 +49,7 @@ export const adapter: LlmAdapter = {
         max_tokens: config.maxTokens,
         temperature: config.temperature,
         stream: true,
+        ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
       },
       { signal },
     );
@@ -42,10 +57,19 @@ export const adapter: LlmAdapter = {
       if (signal != null && signal.aborted) return;
       const delta = chunk.choices[0]?.delta?.content;
       if (delta != null) yield delta;
+      if (onUsage != null && chunk.usage != null) {
+        onUsage(
+          parseUsage(
+            chunk.usage as unknown as Record<string, unknown>,
+            chunk.usage.prompt_tokens,
+            chunk.usage.completion_tokens,
+          ),
+        );
+      }
     }
   },
 
-  async *streamHistory(messages, config, signal) {
+  async *streamHistory(messages, config, signal, onUsage) {
     const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
@@ -54,6 +78,7 @@ export const adapter: LlmAdapter = {
         max_tokens: config.maxTokens,
         temperature: config.temperature,
         stream: true,
+        ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
       },
       { signal },
     );
@@ -61,6 +86,15 @@ export const adapter: LlmAdapter = {
       if (signal != null && signal.aborted) return;
       const delta = chunk.choices[0]?.delta?.content;
       if (delta != null) yield delta;
+      if (onUsage != null && chunk.usage != null) {
+        onUsage(
+          parseUsage(
+            chunk.usage as unknown as Record<string, unknown>,
+            chunk.usage.prompt_tokens,
+            chunk.usage.completion_tokens,
+          ),
+        );
+      }
     }
   },
 
@@ -108,16 +142,11 @@ export const adapter: LlmAdapter = {
       }
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (chunk.usage) {
-        const raw = chunk.usage as unknown as Record<string, unknown>;
-        const details = raw.prompt_tokens_details as Record<string, number> | undefined;
-        const cachedInputTokens = (raw.prompt_cache_hit_tokens as number | undefined) ?? details?.cached_tokens;
-        const cacheCreationTokens = raw.prompt_cache_miss_tokens as number | undefined;
-        usage = {
-          inputTokens: chunk.usage.prompt_tokens,
-          outputTokens: chunk.usage.completion_tokens,
-          ...(cachedInputTokens != null ? { cachedInputTokens } : {}),
-          ...(cacheCreationTokens != null ? { cacheCreationTokens } : {}),
-        };
+        usage = parseUsage(
+          chunk.usage as unknown as Record<string, unknown>,
+          chunk.usage.prompt_tokens,
+          chunk.usage.completion_tokens,
+        );
       }
     }
 

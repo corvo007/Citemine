@@ -14,7 +14,15 @@ import { wrapLlmError } from "./Errors";
 import { adapter as openai } from "./OpenAI";
 import { adapter as anthropic } from "./Anthropic";
 import { adapter as gemini } from "./Gemini";
-import type { ChatMessage, ToolSpec, LlmToolResponse, OnTextChunk, OnReasoningChunk, LlmAdapter } from "./types";
+import type {
+  ChatMessage,
+  ToolSpec,
+  LlmToolResponse,
+  OnTextChunk,
+  OnReasoningChunk,
+  OnUsage,
+  LlmAdapter,
+} from "./types";
 
 // Re-export everything consumers need
 export { wrapLlmError } from "./Errors";
@@ -26,6 +34,7 @@ export {
   type LlmToolResponse,
   type OnTextChunk,
   type OnReasoningChunk,
+  type OnUsage,
   type LlmAdapter,
   toolSpecSchema,
   toolCallSchema,
@@ -54,9 +63,10 @@ export async function chatComplete(
   userMessage: string,
   config: LlmProvider,
   signal?: AbortSignal,
+  onUsage?: OnUsage,
 ): Promise<string> {
   const chunks: string[] = [];
-  for await (const chunk of streamChat(systemPrompt, userMessage, config, signal)) {
+  for await (const chunk of streamChat(systemPrompt, userMessage, config, signal, onUsage)) {
     chunks.push(chunk);
   }
   return chunks.join("");
@@ -69,11 +79,12 @@ export async function* streamChat(
   userMessage: string,
   config: LlmProvider,
   signal?: AbortSignal,
+  onUsage?: OnUsage,
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(300_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
-    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined);
+    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage);
   } catch (err) {
     throw wrapLlmError(err, config.provider);
   }
@@ -85,11 +96,12 @@ export async function* streamChatWithHistory(
   messages: ChatMessage[],
   config: LlmProvider,
   signal?: AbortSignal,
+  onUsage?: OnUsage,
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(300_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
-    yield* getAdapter(config.provider).streamHistory(messages, config, combined);
+    yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage);
   } catch (err) {
     throw wrapLlmError(err, config.provider);
   }
