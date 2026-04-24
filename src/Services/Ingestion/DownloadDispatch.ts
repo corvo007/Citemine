@@ -44,6 +44,7 @@ export async function downloadPdf(
       result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
 
       if (result.ok) {
+        sp?.setAttr("success", true);
         if (errors.length > 0) {
           log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
         }
@@ -52,6 +53,7 @@ export async function downloadPdf(
 
       sp?.setStatus("error");
       sp?.setAttr("error", result.error.message.slice(0, 120));
+      sp?.setAttr("error.type", result.error.constructor.name);
     } catch (err) {
       sp?.setStatus("error");
       throw err;

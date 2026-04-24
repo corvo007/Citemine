@@ -46,6 +46,7 @@ export async function resolvePdfUrl(
       if (cfg.provider === "unpaywall") {
         const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
         if (result.ok) {
+          sp?.setAttr("resolved_url", result.data.slice(0, 100));
           return result.data;
         }
         sp?.setStatus("error");
@@ -54,6 +55,7 @@ export async function resolvePdfUrl(
       } else {
         const result = await tryProvider(cfg, paper.doi, validate, tried);
         if (result.ok) {
+          sp?.setAttr("resolved_url", result.data.slice(0, 100));
           return result.data;
         }
         sp?.setStatus("error");

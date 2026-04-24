@@ -64,7 +64,7 @@ export async function batchEmbedChunk(
       kind: "embedding",
       pid: PID.INGESTION,
       tid: TID_BACKGROUND,
-      attrs: { textCount: expanded.length },
+      attrs: { textCount: expanded.length, model: settings.embedding.model, batch_size: settings.embedding.batchSize },
     });
     let vectors: number[][];
     try {
@@ -168,7 +168,7 @@ export async function batchEmbedChunk(
       kind: "tool",
       pid: PID.INGESTION,
       tid: TID_BACKGROUND,
-      attrs: { recordCount: liveRecords.length },
+      attrs: { vectors_written: liveRecords.length },
     });
     try {
       await withRetry(
