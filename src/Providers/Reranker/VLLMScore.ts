@@ -27,13 +27,23 @@ export class VLLMScoreReranker implements RerankerProvider {
     query: string,
     documents: string[],
     signal?: AbortSignal,
-    _onUsage?: (usage: { inputTokens: number }) => void,
+    onUsage?: (usage: { inputTokens: number }) => void,
   ): Promise<number[]> {
-    return withRetry(() => this.request(query, documents, signal), { label: "vllm-reranker", signal });
+    return withRetry(
+      async () => {
+        const { scores, inputTokens } = await this.request(query, documents, signal);
+        if (onUsage != null && inputTokens > 0) onUsage({ inputTokens });
+        return scores;
+      },
+      { label: "vllm-reranker", signal, shouldRetry: (err) => err.name !== "AbortError" },
+    );
   }
 
-  private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
-    // Adaptive truncation: if maxInputChars causes token limit errors, reduce progressively
+  private async request(
+    query: string,
+    documents: string[],
+    signal?: AbortSignal,
+  ): Promise<{ scores: number[]; inputTokens: number }> {
     let charLimit = this.config.maxInputChars;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -41,7 +51,7 @@ export class VLLMScoreReranker implements RerankerProvider {
       } catch (err) {
         const msg = (err as Error).message;
         if (msg.includes("maximum context length") && charLimit > 500) {
-          charLimit = Math.floor(charLimit * 0.6); // reduce by 40% and retry
+          charLimit = Math.floor(charLimit * 0.6);
           log.warn({ module: "Reranker" }, `Token limit hit, reducing to ${charLimit} chars and retrying`);
           continue;
         }
@@ -56,7 +66,7 @@ export class VLLMScoreReranker implements RerankerProvider {
     documents: string[],
     charLimit: number,
     signal?: AbortSignal,
-  ): Promise<number[]> {
+  ): Promise<{ scores: number[]; inputTokens: number }> {
     const truncated = documents.map((d) => d.slice(0, charLimit));
 
     const response = await http.fetch(`${this.config.baseUrl}/score`, {
@@ -83,7 +93,10 @@ export class VLLMScoreReranker implements RerankerProvider {
         "vllm-reranker",
       );
     }
-    return parsed.data.sort((a, b) => a.index - b.index).map((d) => d.score);
+    const scores = parsed.data.sort((a, b) => a.index - b.index).map((d) => d.score);
+    const raw = parsed as unknown as Record<string, unknown>;
+    const usage = raw.usage as Record<string, number> | undefined;
+    return { scores, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {

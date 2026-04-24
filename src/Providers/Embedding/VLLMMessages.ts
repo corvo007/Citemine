@@ -37,13 +37,24 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     texts: string[],
     _mode: "query" | "document",
     signal?: AbortSignal,
-    _onUsage?: (usage: { inputTokens: number }) => void,
+    onUsage?: (usage: { inputTokens: number }) => void,
   ): Promise<number[][]> {
-    return pMap(
+    let totalInputTokens = 0;
+    const vectors = await pMap(
       texts,
-      (text, idx) => withRetry(() => this.embedText(text, signal), { label: `vllm-embedding ${idx}`, signal }),
+      (text, idx) =>
+        withRetry(
+          async () => {
+            const { vector, inputTokens } = await this.embedWithContent([{ type: "text", text }], signal);
+            totalInputTokens += inputTokens;
+            return vector;
+          },
+          { label: `vllm-embedding ${idx}`, signal },
+        ),
       { concurrency: this.concurrency, stopOnError: true },
     );
+    if (onUsage != null && totalInputTokens > 0) onUsage({ inputTokens: totalInputTokens });
+    return vectors;
   }
 
   async embedVisual(text: string, imagePath: string, signal?: AbortSignal): Promise<number[]> {
@@ -51,7 +62,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
       const imageBuffer = await readFile(imagePath);
       const base64 = imageBuffer.toString("base64");
       const dataUrl = `data:image/png;base64,${base64}`;
-      return await withRetry(
+      const result = await withRetry(
         () =>
           this.embedWithContent(
             [
@@ -62,6 +73,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
           ),
         { label: "vllm-visual-embedding", signal },
       );
+      return result.vector;
     } catch (err) {
       // Fallback to text-only on visual embedding failure
       log.warn({ module: "VLLMEmbedding" }, `Visual embedding failed, falling back to text: ${(err as Error).message}`);
@@ -72,11 +84,10 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     }
   }
 
-  private async embedText(text: string, signal?: AbortSignal): Promise<number[]> {
-    return this.embedWithContent([{ type: "text", text }], signal);
-  }
-
-  private async embedWithContent(content: ContentPart[], signal?: AbortSignal): Promise<number[]> {
+  private async embedWithContent(
+    content: ContentPart[],
+    signal?: AbortSignal,
+  ): Promise<{ vector: number[]; inputTokens: number }> {
     const response = await http.fetch(`${this.config.baseUrl}/embeddings`, {
       method: "POST",
       headers: this.authHeaders(),
@@ -96,7 +107,9 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     const parsed = vllmEmbeddingResponseSchema.parse(await response.json());
     const vec = parsed.data[0]?.embedding;
     if (vec == null) throw new ProviderError("vllm-embedding: missing embedding in response", "vllm-embedding");
-    return vec;
+    const raw = parsed as unknown as Record<string, unknown>;
+    const usage = raw.usage as Record<string, number> | undefined;
+    return { vector: vec, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {
