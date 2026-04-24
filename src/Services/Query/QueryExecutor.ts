@@ -348,12 +348,27 @@ export async function executeQuery(
       const beforeFilter = topK.length;
       topK = topK.filter((c) => c.rerankScore == null || c.rerankScore >= minScore);
       if (topK.length === 0 && beforeFilter > 0) {
-        topK = blendAndSort(reranked, rrfRankMap, 1);
-        if (ctx != null)
-          ctx.updateStep(
-            "degradation",
-            `All ${beforeFilter} candidates scored below minRerankScore=${minScore}, using top-ranked result`,
-          );
+        ctx.tracer.event("all_below_threshold", {
+          attrs: { beforeFilter, minRerankScore: minScore },
+        });
+      }
+
+      if (topK.length === 0) {
+        ctx.tracer.event("no_evidence_after_rerank", { attrs: { searchMode, beforeFilter } });
+        if (listOnly !== true) {
+          const noResultMsg =
+            searchMode === "local"
+              ? "No relevant evidence found in this library. Try adding papers or switching to online search."
+              : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
+          write("answer_delta", { text: noResultMsg });
+          write("answer", { text: noResultMsg });
+          updateQueryAnswer(queryId, noResultMsg);
+        }
+        const finalTimings = ctx.getTimings();
+        finalTimings["total"] = Date.now() - startedAt;
+        finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
+        writeTraceFiles(queryId, ctx.tracer);
+        return;
       }
 
       // ⑤ Build evidence + SSE push
