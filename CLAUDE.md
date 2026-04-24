@@ -190,6 +190,12 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | 问题 | 说明 |
 |------|------|
 | **PDF source 无出版商路由** | `PdfSourceDispatch` 对所有 DOI 尝试所有 provider，导致 wiley_tdm 对非 Wiley DOI 白跑 24 次/查询（100% 失败）。修法：DOI prefix 前置检查——`10.1002/` → Wiley，`10.1016/` → Elsevier，其他不调。同理 Elsevier insttoken 也应该只对 `10.1016/` 调用。预估省 1-2s/查询 |
+| **S2 Recommendations ROI 低** | 10 次查询平均 10.7s、最高 31.5s，总计浪费 107s。只额外返回 17 篇/查询，与已有 7 源高度重叠。是搜索阶段 wall time 瓶颈——其他 6 providers 并行 6.2s 完成，s2_rec 串行两步拖后腿。短期：配置禁用省 10s/查询。长期：改为异步后台执行不阻塞主 deadline。详见 handoff §5 P2 |
+| **S2 Enrich 耗时过长** | `enrichPapers` S2 batch lookup p50=13.8s、max=25.9s。对所有缺 abstract 的论文调 S2 API 补全，但很多 provider（PubMed/OpenAlex）已返回 abstract。需排查：(1) 各 provider 的 abstract 覆盖率 (2) normalize 函数是否正确传递 abstract。详见 handoff §5 P4 |
+| **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s，69 次等待。当前 initialConcurrency=6，被慢请求占满。禁用 browser 后应改善，可考虑提到 10 或按 provider 类型分独立信号量。详见 handoff §5 P5 |
+| **bioRxiv 下载失败** | `10.1101/` DOI 有 6 次下载失败，bioRxiv/medRxiv 全部 OA 不应失败。可能是 Unpaywall 返回的 URL 有问题或版本号 v1/v2 不匹配。修法：对 `10.1101/` 直接构造 PDF URL `https://www.biorxiv.org/content/${doi}.full.pdf` 跳过 resolve。详见 handoff §5 P6 |
+| **ft:pmc 失败超时过长** | 成功 6-8s（合理），失败最高 18s（超时等待）。28 次调用 28% 成功率。短期：降 timeout 到 8s。长期：search 阶段记录 PMCID，有 PMCID 才调 ft:pmc。详见 handoff §5 P7 |
+| **Elsevier 论文获取率低** | 10 次查询中 `10.1016/` DOI 有 16 次下载失败——Elsevier 付费墙最严，无 insttoken 无法获取全文。待 `reference_elsevier_insttoken.md` 里的 insttoken 申请完成 |
 |------|------|
 | **Settings reset 丢失 API key** | `settings reset` / `settings preset apply` 会用 preset 文件覆盖 DB 中的 provider 配置。如果 preset 文件里没有 API key（之前默认为空），reset 后所有 key 丢失。临时修复：把 key 写进 preset 文件。正确修复：reset 只覆盖模型映射和参数，不覆盖 credentials（apiKey/token/email） |
 | **CLI `settings set` 不支持 onlineSearch 子字段** | `settings set onlineSearch.initialConcurrency 6` 报错 "not writable"。需要通过 API POST /api/settings/search 完整 body 才能改，或直接改 DB |
