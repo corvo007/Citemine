@@ -329,10 +329,13 @@ async function annSearch(
   });
   let vectors: number[][];
   try {
-    vectors = await withRetry(() => getEmbeddingProvider().embedBatch(trimmed, "query", signal), {
-      label: "batch embedding",
-      signal,
-    });
+    vectors = await withRetry(
+      () =>
+        getEmbeddingProvider().embedBatch(trimmed, "query", signal, (usage) => {
+          embedSpan.setAttr("input_tokens", usage.inputTokens);
+        }),
+      { label: "batch embedding", signal },
+    );
   } catch (err) {
     embedSpan.setStatus("error");
     throw err;

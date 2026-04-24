@@ -72,6 +72,7 @@ export async function batchEmbedChunk(
         expanded.map((e) => e.text),
         "document",
         signal,
+        (usage) => embedSpan?.setAttr("input_tokens", usage.inputTokens),
       );
     } catch (err) {
       embedSpan?.setStatus("error");

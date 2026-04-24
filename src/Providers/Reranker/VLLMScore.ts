@@ -23,7 +23,12 @@ export class VLLMScoreReranker implements RerankerProvider {
     this.config = config;
   }
 
-  async rerank(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
+  async rerank(
+    query: string,
+    documents: string[],
+    signal?: AbortSignal,
+    _onUsage?: (usage: { inputTokens: number }) => void,
+  ): Promise<number[]> {
     return withRetry(() => this.request(query, documents, signal), { label: "vllm-reranker", signal });
   }
 

@@ -27,7 +27,9 @@ export async function rerank(
     attrs: { candidateCount: valid.length, model: reranker.model },
   });
   try {
-    const scores = await getRerankerProvider().rerank(query, documents, signal);
+    const scores = await getRerankerProvider().rerank(query, documents, signal, (usage) => {
+      span?.setAttr("input_tokens", usage.inputTokens);
+    });
 
     if (scores.length !== valid.length) {
       throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);

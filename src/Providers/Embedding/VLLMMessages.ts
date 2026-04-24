@@ -33,7 +33,12 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
   }
 
-  async embedBatch(texts: string[], _mode: "query" | "document", signal?: AbortSignal): Promise<number[][]> {
+  async embedBatch(
+    texts: string[],
+    _mode: "query" | "document",
+    signal?: AbortSignal,
+    _onUsage?: (usage: { inputTokens: number }) => void,
+  ): Promise<number[][]> {
     return pMap(
       texts,
       (text, idx) => withRetry(() => this.embedText(text, signal), { label: `vllm-embedding ${idx}`, signal }),

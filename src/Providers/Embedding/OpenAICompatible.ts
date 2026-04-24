@@ -4,7 +4,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
-import type { EmbeddingProvider } from "./types";
+import type { EmbeddingProvider, EmbeddingUsage } from "./types";
 
 const DEFAULT_BATCH_SIZE = 64;
 const DEFAULT_CONCURRENCY = 4;
@@ -30,27 +30,44 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
     this.serviceName = serviceName;
   }
 
-  async embedBatch(texts: string[], _mode: "query" | "document", signal?: AbortSignal): Promise<number[][]> {
+  async embedBatch(
+    texts: string[],
+    _mode: "query" | "document",
+    signal?: AbortSignal,
+    onUsage?: (usage: EmbeddingUsage) => void,
+  ): Promise<number[][]> {
     const batches: string[][] = [];
     for (let i = 0; i < texts.length; i += this.batchSize) {
       batches.push(texts.slice(i, i + this.batchSize));
     }
 
+    let totalInputTokens = 0;
     const batchResults = await pMap(
       batches,
       (batch, idx) =>
-        withRetry(() => this.requestBatch(batch, signal), {
-          label: `${this.serviceName} batch ${idx + 1}/${batches.length}`,
-          shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
-          signal,
-        }),
+        withRetry(
+          async () => {
+            const { vectors, inputTokens } = await this.requestBatch(batch, signal);
+            totalInputTokens += inputTokens;
+            return vectors;
+          },
+          {
+            label: `${this.serviceName} batch ${idx + 1}/${batches.length}`,
+            shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+            signal,
+          },
+        ),
       { concurrency: this.concurrency, stopOnError: true },
     );
 
+    if (onUsage != null && totalInputTokens > 0) onUsage({ inputTokens: totalInputTokens });
     return batchResults.flat();
   }
 
-  private async requestBatch(texts: string[], signal?: AbortSignal): Promise<number[][]> {
+  private async requestBatch(
+    texts: string[],
+    signal?: AbortSignal,
+  ): Promise<{ vectors: number[][]; inputTokens: number }> {
     const response = await http.fetch(`${this.config.baseUrl}/embeddings`, {
       method: "POST",
       headers: this.authHeaders(),
@@ -75,8 +92,11 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
         this.serviceName,
       );
     }
+    const raw = parsed as unknown as Record<string, unknown>;
+    const usage = raw.usage as Record<string, number> | undefined;
+    const inputTokens = usage?.prompt_tokens ?? usage?.total_tokens ?? 0;
     // Sort by index to ensure original order (OpenAI may reorder)
-    return parsed.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
+    return { vectors: parsed.data.sort((a, b) => a.index - b.index).map((d) => d.embedding), inputTokens };
   }
 
   private authHeaders(): Record<string, string> {

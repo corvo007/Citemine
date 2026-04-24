@@ -25,15 +25,31 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     this.serviceName = serviceName;
   }
 
-  async rerank(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
-    return withRetry(() => this.request(query, documents, signal), {
-      label: this.serviceName,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
-      signal,
-    });
+  async rerank(
+    query: string,
+    documents: string[],
+    signal?: AbortSignal,
+    onUsage?: (usage: { inputTokens: number }) => void,
+  ): Promise<number[]> {
+    return withRetry(
+      async () => {
+        const { scores, inputTokens } = await this.request(query, documents, signal);
+        if (onUsage != null && inputTokens > 0) onUsage({ inputTokens });
+        return scores;
+      },
+      {
+        label: this.serviceName,
+        shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+        signal,
+      },
+    );
   }
 
-  private async request(query: string, documents: string[], signal?: AbortSignal): Promise<number[]> {
+  private async request(
+    query: string,
+    documents: string[],
+    signal?: AbortSignal,
+  ): Promise<{ scores: number[]; inputTokens: number }> {
     const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
 
     const body: Record<string, unknown> = {
@@ -65,12 +81,13 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     }
 
     const parsed = rerankResponseSchema.parse(await response.json());
-    // Fill missing indices with 0 — handles servers that return fewer results than requested
     const scores = new Array<number>(documents.length).fill(0);
     for (const r of parsed.results) {
       if (r.index < scores.length) scores[r.index] = r.relevance_score;
     }
-    return scores;
+    const raw = parsed as unknown as Record<string, unknown>;
+    const usage = raw.usage as Record<string, number> | undefined;
+    return { scores, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {
