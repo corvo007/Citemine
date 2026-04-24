@@ -182,6 +182,8 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **Compaction 改进** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / summary 优化 |
 | **DR Gate/Rollback** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施 |
 | **Browser Download** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | 唯一不依赖 API key 的全文获取路径 |
+| ~~Trace 可观测性重设计~~ | `docs/plans/2026-04-23-trace-observability-redesign.md` | **已完成**（2026-04-24）。M3-M14 全部修复，4 Phase 实施 + 5 reviewer 审查。待后续：cost 在分析层后处理 |
+| **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 
 ### 已知问题
 
@@ -192,8 +194,6 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **`serve --config` 只接受 JSON** | `serve --config .env` 报 "not valid JSON"。应支持 .env 格式或至少给清晰报错 |
 | **Daemon 不热重载 settings** | 直接改 SQLite payload 后 daemon 不会重新读取 settings，必须重启。对于 API 修改（POST /api/settings/*）是正常的（API 内部会更新缓存），但 DB 直接修改不触发刷新 |
 | **works.language 标注不准确** | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
-| **Trace: early_fts 视觉嵌套** | `early_fts` 在 Perfetto 里显示为 `early_ann` 的子 span（实际是兄弟，并行执行）。原因：同 tid=1 且 early_fts 在 early_ann 未 end 时 start+end。修法：规划 pipeline span 的 tid 分配策略，并行 span 用不同 tid |
-| **Trace: search provider 起始时间不准** | 所有 provider span 从 `searchStart` 起算，丢失每个 provider 实际请求起始时间。修法：`streamSearchProviders` 传出 per-provider startTime |
 | **本地 PDF 导入无元数据补全** | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。需讨论：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 
 ### 持续
@@ -232,6 +232,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 - SiliconFlow provider（2026-04-23）：embedding 并发 batch + reranker instruction
 - 检索速度优化（2026-04-23）：Local 58s→7s（HNSW + 8B reranker + Step-2-Mini planner）
 - Reranker 分数区分度（2026-04-23）：0.6B→8B + minRerankScore 阈值（`docs/research/2026-04-23-reranker-score-discrimination.md`）
+- Trace 可观测性重设计（2026-04-24）：M3-M14 全部修复、LLM onUsage callback、Embedding/Reranker usage、Reindex tracer、span 安全审查修复（`docs/plans/2026-04-23-trace-observability-redesign.md`）
 
 ## 架构约束
 
