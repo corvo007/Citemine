@@ -355,7 +355,10 @@ function buildAnalysis(
     provMap.set(s.name, e);
   }
   const acqTids = new Set(acqSpans.map((s) => s.tid));
-  const successTids = new Set(acqSpans.filter((s) => s.status !== "error").map((s) => s.tid));
+  const OUTCOME_SPANS = new Set(["download", "fulltext", "cross_library"]);
+  const successTids = new Set(
+    acqSpans.filter((s) => OUTCOME_SPANS.has(s.name) && s.attrs["success"] === true).map((s) => s.tid),
+  );
 
   const ingSpans = real.filter((s) => s.pid === PID.INGESTION);
   const phaseMap = new Map<string, { totalMs: number; count: number }>();
