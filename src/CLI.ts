@@ -11,7 +11,7 @@ import "dotenv/config";
  *   search    <question> [--mode local|online|hybrid] [--library <id>] [--list]
  *   dr        <question> [--library <id>] [--verbose]
  *   query     list | show | events
- *   settings  show | get | set | preset | reset
+ *   settings  show | get | set | preset | reset | reload
  *   serve     [--daemon] [--port <n>]
  *   stop
  */
@@ -1155,9 +1155,35 @@ program
 
 const settings = program.command("settings").description("Settings management");
 
-const WRITABLE_SECTIONS = ["providers", "embedding", "reranker", "search", "retrieval", "ocr"] as const;
-const SETTINGS_SECTIONS = [...WRITABLE_SECTIONS, "llm", "onlineSearch"] as const;
+const WRITABLE_SECTIONS = [
+  "providers",
+  "embedding",
+  "reranker",
+  "search",
+  "retrieval",
+  "ocr",
+  "onlineSearch",
+  "contactEmail",
+] as const;
+const SETTINGS_SECTIONS = [...WRITABLE_SECTIONS, "llm"] as const;
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/**
+ * Maps a CLI section name to the API endpoint that accepts its body.
+ * `onlineSearch` and `contactEmail` are sub-views that share endpoints
+ * with `search` and `retrieval` respectively (see Routes/Settings.ts).
+ */
+const SECTION_TO_API: Record<SettingsSection, string> = {
+  providers: "providers",
+  embedding: "embedding",
+  reranker: "reranker",
+  search: "search",
+  retrieval: "retrieval",
+  ocr: "ocr",
+  llm: "llm",
+  onlineSearch: "search",
+  contactEmail: "retrieval",
+};
 
 function getSettingsSection(s: Record<string, unknown>, section: SettingsSection): unknown {
   switch (section) {
@@ -1183,6 +1209,8 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
       return s.llm;
     case "onlineSearch":
       return s.onlineSearch;
+    case "contactEmail":
+      return s.contactEmail ?? "";
     default:
       return null;
   }
@@ -1382,26 +1410,53 @@ settings
     if (!(WRITABLE_SECTIONS as readonly string[]).includes(section)) {
       die(`Section "${section}" is not writable.\nWritable sections: ${WRITABLE_SECTIONS.join(", ")}`);
     }
+    const sec = section as SettingsSection;
     await ensureDaemon();
 
-    let newData: unknown;
+    const apiPath = `/api/settings/${SECTION_TO_API[sec]}`;
+    let newBody: unknown;
+    let displayValue: unknown;
+
     if (opts?.file != null) {
       if (!existsSync(opts.file)) die(`File not found: ${opts.file}`);
-      newData = JSON.parse(readFileSync(opts.file, "utf-8"));
+      newBody = JSON.parse(readFileSync(opts.file, "utf-8"));
+      displayValue = newBody;
+    } else if (sec === "contactEmail") {
+      // Scalar section: first positional arg is the value (no key concept)
+      const email = key;
+      if (email == null) die(`Usage: citemine settings set contactEmail <email>`);
+      const s = await daemonFetch<Record<string, unknown>>("/api/settings");
+      newBody = { retrieval: s.retrieval, journalQuality: s.journalQuality, contactEmail: email };
+      displayValue = email;
+    } else if (sec === "onlineSearch") {
+      // Sub-view of /api/settings/search: must POST full search body shape.
+      // Read full onlineSearch, deepSet, send entire body so Zod validates the
+      // required provider arrays in addition to the scalar field being changed.
+      if (key == null || value == null) die(`Usage: citemine settings set onlineSearch <key> <value>`);
+      const s = await daemonFetch<Record<string, unknown>>("/api/settings");
+      const merged = JSON.parse(JSON.stringify(s.onlineSearch ?? {})) as Record<string, unknown>;
+      deepSet(merged, key, parseValue(value));
+      newBody = merged;
+      displayValue = merged;
     } else {
       if (key == null || value == null) die(`Usage: citemine settings set <section> <key> <value>`);
       const s = await daemonFetch<Record<string, unknown>>("/api/settings");
-      const current = getSettingsSection(s, section as SettingsSection) as Record<string, unknown>;
+      const current = getSettingsSection(s, sec) as Record<string, unknown>;
       const merged = JSON.parse(JSON.stringify(current));
       deepSet(merged, key, parseValue(value));
-      newData = merged;
+      newBody = merged;
+      displayValue = merged;
     }
 
-    await daemonFetch(`/api/settings/${section}`, { body: newData });
+    await daemonFetch(apiPath, { body: newBody });
     out(`${G}Updated:${X} ${section}`);
-    // Show new value
-    const updated = await daemonFetch<Record<string, unknown>>("/api/settings");
-    out(JSON.stringify(getSettingsSection(updated, section as SettingsSection), null, 2));
+    // Show new value (re-fetch for contactEmail to confirm persisted; otherwise echo body)
+    if (sec === "contactEmail") {
+      const updated = await daemonFetch<Record<string, unknown>>("/api/settings");
+      out(`contactEmail = ${updated.contactEmail as string}`);
+    } else {
+      out(typeof displayValue === "string" ? displayValue : JSON.stringify(displayValue, null, 2));
+    }
   });
 
 const preset = settings.command("preset").description("Preset management");
@@ -1495,6 +1550,15 @@ settings.command("reset").action(async () => {
   out(`  Embedding: ${(s.embedding as Record<string, unknown>).model}`);
   out(`  Reranker: ${(s.reranker as Record<string, unknown>).model}`);
 });
+
+settings
+  .command("reload")
+  .description("Force reload provider caches after direct DB edits (dev tool)")
+  .action(async () => {
+    await ensureDaemon();
+    await daemonFetch("/api/settings/reload", { method: "POST" });
+    out(`${G}Provider caches invalidated.${X} Next request will re-read embedding/reranker config from DB.`);
+  });
 
 // ─── Parse and execute ───
 

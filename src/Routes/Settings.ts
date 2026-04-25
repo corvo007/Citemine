@@ -17,6 +17,7 @@ import {
   deletePreset,
   resetSettings,
 } from "@/Services/Settings";
+import { invalidateProviders } from "@/Services/ProviderInstances";
 import {
   llmProvidersBodySchema,
   embeddingBodySchema,
@@ -199,6 +200,25 @@ settingsRoute.post(
     responses: { 200: { description: "重置后的设置摘要" } },
   }),
   (c) => c.json(resetSettings()),
+);
+
+// ─── Reload (dev tool: re-resolve cached provider instances after direct DB edits) ───
+
+settingsRoute.post(
+  "/reload",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "重载 provider 实例缓存（dev 工具）",
+    description:
+      "API 修改 settings 时已自动失效缓存；本 endpoint 用于直接编辑 SQLite 后强制 daemon " +
+      "重读 embedding/reranker provider 配置。getSettings() 本来就每次现读 DB，所以只需失效 " +
+      "模块级 provider 实例缓存。",
+    responses: { 200: { description: "{ reloaded: true }" } },
+  }),
+  (c) => {
+    invalidateProviders();
+    return c.json({ reloaded: true });
+  },
 );
 
 // ─── Presets ───
