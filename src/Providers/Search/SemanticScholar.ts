@@ -281,6 +281,9 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
   const journal = p.journal?.name ?? null;
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
   const primaryField = p.s2FieldsOfStudy?.find((f) => f.source === "s2-fos-model")?.category ?? null;
+  // Note: S2 API does not return a language field in the paper schema
+  // (verified — `?fields=language` returns "Unrecognized or unsupported fields").
+  // Language stays undefined here and falls back to LanguageDetect at ingestion time.
   return {
     doi,
     title: p.title,

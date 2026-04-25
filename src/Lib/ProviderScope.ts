@@ -45,11 +45,16 @@ export function isScopeMismatch(provider: string, publisher: string | null): boo
 }
 
 /**
- * Startup validation: every publisher referenced in PROVIDER_SCOPE must exist
- * in the doi-prefixes registry. Catches drift when PROVIDER_SCOPE is updated
- * without a matching prefix entry (or vice versa).
+ * Startup validation:
+ * (1) Every publisher referenced in PROVIDER_SCOPE must exist in the
+ *     doi-prefixes registry — catches drift when PROVIDER_SCOPE adds a
+ *     publisher without a matching prefix entry.
+ * (2) Every registered provider name (passed in by the caller) must have a
+ *     PROVIDER_SCOPE entry — catches drift when a new provider is added but
+ *     forgotten in PROVIDER_SCOPE (which would silently default to universal,
+ *     missing the chance to declare publisher-specificity).
  */
-export function validateProviderScope(knownPublishers: Set<string>): void {
+export function validateProviderScope(knownPublishers: Set<string>, registeredProviders: Set<string>): void {
   for (const [provider, scope] of Object.entries(PROVIDER_SCOPE)) {
     if (scope.type !== "publisher") continue;
     for (const pub of scope.publishers) {
@@ -60,6 +65,15 @@ export function validateProviderScope(knownPublishers: Set<string>): void {
             `prefixes or remove the reference.`,
         );
       }
+    }
+  }
+  for (const provider of registeredProviders) {
+    if (PROVIDER_SCOPE[provider] == null) {
+      throw new Error(
+        `Registered provider "${provider}" has no PROVIDER_SCOPE entry. ` +
+          `Add it to src/Lib/ProviderScope.ts as either { type: "universal" } ` +
+          `or { type: "publisher", publishers: [...] }.`,
+      );
     }
   }
 }

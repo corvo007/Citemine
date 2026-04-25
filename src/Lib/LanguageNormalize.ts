@@ -61,9 +61,8 @@ export function normalizeLanguageCode(lang: string | null | undefined): string |
   if (base.length === 0) return null;
 
   // 3-letter ISO 639-2 → 2-letter ISO 639-1
-  if (base.length === 3 && ISO_639_2_TO_1[base] != null) {
-    return ISO_639_2_TO_1[base] ?? null;
-  }
+  const mapped = ISO_639_2_TO_1[base];
+  if (base.length === 3 && mapped != null) return mapped;
 
   // Already 2-letter ISO 639-1
   if (/^[a-z]{2}$/.test(base)) return base;

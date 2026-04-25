@@ -12,12 +12,9 @@ import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { pmcSelectors } from "./selectors/pmc";
-import { z } from "zod";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
-import { getPublisherByDoi } from "@/Lib/DoiPrefix";
-import { isScopeMismatch } from "@/Lib/ProviderScope";
 
 /**
  * PMC fetches succeed in 6-8s; failures stretch to 18s+ waiting for timeout.
@@ -111,25 +108,6 @@ export async function tryExtractFullText(
           continue;
         }
 
-        // Skip API providers that can't handle this DOI's publisher (e.g.
-        // skip elsevier_api for a 10.1002/ Wiley DOI). Domain-based strategy
-        // selection is usually correct, but acts as a safety net when the
-        // landing URL/publisherDomain was misclassified.
-        const publisher = getPublisherByDoi(paper.doi);
-        if (isScopeMismatch(strategy.providerType, publisher)) {
-          traceOpts?.tracer?.event("provider_skip", {
-            pid: traceOpts.pid,
-            tid: traceOpts.tid,
-            attrs: {
-              provider: strategy.providerType,
-              reason: "publisher_mismatch",
-              doi_publisher: publisher,
-              doi_prefix: paper.doi.split("/")[0] ?? "",
-            },
-          });
-          continue;
-        }
-
         const sp = traceOpts?.tracer?.startSpan(`ft:api:${strategy.providerType}`, {
           kind: "tool",
           pid: traceOpts.pid,
@@ -181,16 +159,19 @@ export async function tryExtractFullText(
 
         // Layer 3: PMC fallback BEFORE browser — PMC is fast (8-9s, ~100% success)
         // while browser is slow (18s+) and often fails. Try PMC first.
+        // Only attempt when PMCID is known from search (PubMed/Europe PMC return
+        // it directly). Skipping the idconv DOI→PMCID lookup avoids ~1-5s waste
+        // on the majority of papers that have no PMC version.
         if (result == null || !result.success || !isValidContent(result.content)) {
-          const pmcid = paper.pmcid ?? null;
-          if (pmcid != null || paper.doi != null) {
+          if (paper.pmcid != null) {
             const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", {
               kind: "tool",
               pid: traceOpts?.pid,
               tid: traceOpts?.tid,
+              attrs: { pmcid: paper.pmcid },
             });
             try {
-              const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+              const pmcResult = await tryPmcFallback(paper.pmcid, providers);
               pmcSpan?.setAttr("success", pmcResult != null);
               pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
               if (pmcResult != null) {
@@ -203,6 +184,12 @@ export async function tryExtractFullText(
             } finally {
               pmcSpan?.end();
             }
+          } else {
+            traceOpts?.tracer?.event("ft:pmc:skip", {
+              pid: traceOpts.pid,
+              tid: traceOpts.tid,
+              attrs: { reason: "no_pmcid", doi: paper.doi },
+            });
           }
         }
 
@@ -248,12 +235,18 @@ export async function tryExtractFullText(
     }
   }
 
-  // Final PMC attempt for papers that had no html strategy (e.g. API-only publishers)
-  const pmcid = paper.pmcid ?? null;
-  if (pmcid != null || paper.doi != null) {
-    const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", { kind: "tool", pid: traceOpts?.pid, tid: traceOpts?.tid });
+  // Final PMC attempt for papers that had no html strategy (e.g. API-only publishers).
+  // Same PMCID-only gating: skip the DOI→PMCID idconv lookup, since most papers
+  // here lack PMC content and idconv adds 1-5s of waste per query.
+  if (paper.pmcid != null) {
+    const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", {
+      kind: "tool",
+      pid: traceOpts?.pid,
+      tid: traceOpts?.tid,
+      attrs: { pmcid: paper.pmcid },
+    });
     try {
-      const pmcResult = await tryPmcFallback(pmcid, paper.doi, providers);
+      const pmcResult = await tryPmcFallback(paper.pmcid, providers);
       pmcSpan?.setAttr("success", pmcResult != null);
       pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
       if (pmcResult != null) {
@@ -266,6 +259,12 @@ export async function tryExtractFullText(
     } finally {
       pmcSpan?.end();
     }
+  } else if (paper.doi != null) {
+    traceOpts?.tracer?.event("ft:pmc:skip", {
+      pid: traceOpts?.pid,
+      tid: traceOpts?.tid,
+      attrs: { reason: "no_pmcid", doi: paper.doi },
+    });
   }
 
   if (globalConfig.fallbackToPdf) {
@@ -318,37 +317,22 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
 
 // ── PMC fallback ──────────────────────────────────────────────────
 
-const pmcIdConvSchema = z.object({
-  records: z.array(z.object({ pmcid: z.string().optional() }).passthrough()),
-});
-
-/** Extract via PMC: use provided pmcid, or look up via DOI if not available */
-async function tryPmcFallback(
-  knownPmcid: string | null,
-  doi: string | null,
-  providers: FullTextProviderConfig[],
-): Promise<ExtractedFullText | null> {
+/**
+ * Extract via PMC HTML using a known PMCID (from search providers).
+ * Returns null if no html_scraper provider is configured or extraction fails.
+ *
+ * Note: caller must pre-filter for paper.pmcid != null. We removed the
+ * historic DOI→PMCID idconv lookup because most papers lack PMC content and
+ * the lookup added 1-5s of waste per query. PubMed/Europe PMC search results
+ * already include the pmcid field directly.
+ */
+async function tryPmcFallback(pmcid: string, providers: FullTextProviderConfig[]): Promise<ExtractedFullText | null> {
   const scraperConfig = providers.find((p) => p.provider === "html_scraper" && p.enabled);
   if (scraperConfig == null) return null;
 
   try {
-    let pmcid = knownPmcid;
-
-    // If no pmcid provided, look up via DOI
-    if (pmcid == null && doi != null) {
-      const resp = await http.fetch(
-        `https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?ids=${encodeURIComponent(doi)}&format=json`,
-        { timeout: 5000 },
-      );
-      if (!resp.ok) return null;
-      const data = pmcIdConvSchema.parse(await resp.json());
-      pmcid = data.records[0]?.pmcid ?? null;
-    }
-
-    if (pmcid == null) return null;
-
     const pmcUrl = `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmcid}/`;
-    log.info({ module: "FullText" }, `Found PMC version: ${pmcid}, extracting HTML`);
+    log.info({ module: "FullText" }, `Extracting PMC HTML: ${pmcid}`);
 
     const capsolverApiKey =
       scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey

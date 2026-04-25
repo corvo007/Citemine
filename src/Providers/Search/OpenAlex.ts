@@ -19,10 +19,18 @@ const OpenAlexWorkSchema = z
     open_access: z.object({ is_oa: z.boolean(), oa_url: z.string().nullable() }).passthrough(),
     abstract_inverted_index: z.record(z.string(), z.array(z.number())).nullable(),
     primary_location: z
-      .object({ source: z.object({ display_name: z.string() }).passthrough().nullable() })
+      .object({
+        source: z
+          .object({ display_name: z.string(), publisher: z.string().nullable().optional() })
+          .passthrough()
+          .nullable(),
+      })
       .passthrough()
       .nullable(),
     is_retracted: z.boolean(),
+    ids: z.object({ pmid: z.string().optional(), pmcid: z.string().optional() }).passthrough().optional(),
+    type: z.string().nullable().optional(),
+    language: z.string().nullable().optional(),
   })
   .passthrough();
 
@@ -93,10 +101,6 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
   const doi = p.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
   const journal = p.primary_location?.source?.display_name ?? null;
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.open_access.oa_url ?? null);
-  const raw = p as Record<string, unknown>;
-  const ids = raw.ids as Record<string, string> | undefined;
-  const pmidUrl = ids?.pmid as string | undefined;
-  const pmcidUrl = ids?.pmcid as string | undefined;
   return {
     doi,
     title: p.title,
@@ -109,16 +113,12 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     publisherDomain: extractDomain(landingPageUrl),
     journal,
     abstract: invertAbstract(p.abstract_inverted_index),
-    pmid: pmidUrl?.match(/\/(\d+)$/)?.[1] ?? null,
-    pmcid: pmcidUrl?.match(/(PMC\d+)/)?.[1] ?? null,
+    pmid: p.ids?.pmid?.match(/\/(\d+)$/)?.[1] ?? null,
+    pmcid: p.ids?.pmcid?.match(/(PMC\d+)/)?.[1] ?? null,
     isOpenAccess: p.open_access.is_oa,
-    paperType: typeof raw.type === "string" ? raw.type : null,
-    language: typeof raw.language === "string" ? normalizeLanguageCode(raw.language) : null,
-    publisher:
-      typeof (raw.primary_location as Record<string, unknown>)?.source === "object"
-        ? ((((raw.primary_location as Record<string, unknown>).source as Record<string, unknown>)
-            ?.publisher as string) ?? null)
-        : null,
+    paperType: p.type ?? null,
+    language: normalizeLanguageCode(p.language),
+    publisher: p.primary_location?.source?.publisher ?? null,
   };
 }
 

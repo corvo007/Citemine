@@ -29,19 +29,20 @@ export function getPreprintPdfUrl(doi: string | null, journal: string | null): s
     return `https://${host}/content/${doi}.full.pdf`;
   }
 
-  // arXiv — DOI suffix encodes arxiv_id as "arXiv.{id}"
-  if (doi.startsWith("10.48550/arXiv.")) {
-    const arxivId = doi.substring("10.48550/arXiv.".length);
-    if (arxivId.length > 0) {
-      return `https://arxiv.org/pdf/${arxivId}`;
-    }
+  // arXiv — DOI suffix encodes arxiv_id as "arXiv.{id}" (case-insensitive per DOI spec)
+  const arxivMatch = /^10\.48550\/arxiv\.(.+)$/i.exec(doi);
+  if (arxivMatch?.[1] != null && arxivMatch[1].length > 0) {
+    return `https://arxiv.org/pdf/${arxivMatch[1]}`;
   }
 
-  // Research Square — DOI suffix is "rs.3.rs-{id}/v{N}" or similar
+  // Research Square — DOI suffix is "rs.3.rs-{id}/v{N}" or just "rs-{id}".
+  // Version is optional; default to v1 when absent.
   if (doi.startsWith("10.21203/")) {
-    const match = /\b(rs-\d+)\/v(\d+)\b/.exec(doi);
-    if (match != null) {
-      return `https://www.researchsquare.com/article/${match[1]}/v${match[2]}.pdf`;
+    const idMatch = /\b(rs-\d+)\b/i.exec(doi);
+    if (idMatch != null) {
+      const vMatch = /\/v(\d+)\b/i.exec(doi);
+      const v = vMatch?.[1] ?? "1";
+      return `https://www.researchsquare.com/article/${idMatch[1]?.toLowerCase()}/v${v}.pdf`;
     }
   }
 
