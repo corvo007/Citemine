@@ -70,7 +70,11 @@ export type HtmlExtractorFactory = (input: HtmlExtractionInput) => Promise<FullT
 
 export type ApiExtractorFactory = (input: ApiExtractionInput) => Promise<FullTextResult>;
 
-export type PdfSourceProviderFactory = (config: PdfSourceProviderConfig, doi: string) => Promise<string | null>;
+export type PdfSourceProviderFactory = (
+  config: PdfSourceProviderConfig,
+  doi: string,
+  signal?: AbortSignal,
+) => Promise<string | null>;
 
 // ── Registries ──
 

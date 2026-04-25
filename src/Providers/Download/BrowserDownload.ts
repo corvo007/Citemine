@@ -1,5 +1,7 @@
 import { getBrowser, closeBrowser } from "@/Lib/Browser";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import { sniffContent } from "@/Lib/ContentSniff";
+import { classifyHtmlBytes } from "@/Lib/HtmlChallengeDetector";
 import { readFile, writeFile } from "node:fs/promises";
 import type { DownloadAdapter } from "./types";
 import type { Page } from "patchright";
@@ -137,10 +139,10 @@ function validatePdfBuffer(buffer: Uint8Array, url: string): void {
   if (buffer.byteLength === 0) {
     throw new Error(`PDF download empty: ${url}`);
   }
-  const header = buffer.slice(0, 5);
-  const magic = String.fromCharCode(...header);
-  if (!magic.startsWith("%PDF")) {
-    throw new Error(`Downloaded file is not a PDF (got "${magic.slice(0, 10)}"): ${url}`);
+  const sniffed = sniffContent(buffer);
+  if (sniffed !== "pdf") {
+    const tag = sniffed === "html" ? classifyHtmlBytes(buffer, url) : sniffed;
+    throw new Error(`Downloaded content is not a PDF (${tag}): ${url}`);
   }
 }
 

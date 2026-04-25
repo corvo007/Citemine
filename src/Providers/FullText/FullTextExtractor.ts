@@ -197,7 +197,8 @@ export async function tryExtractFullText(
         if (result == null || !result.success || !isValidContent(result.content)) {
           result = null;
           const scraperConfig = providerMap.get("html_scraper");
-          if (scraperConfig != null) {
+          const browserEnabled = scraperConfig?.provider === "html_scraper" && scraperConfig.browserFallback === true;
+          if (scraperConfig != null && browserEnabled) {
             const capsolverApiKey =
               scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
                 ? scraperConfig.capsolverApiKey

@@ -1,56 +1,134 @@
-import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { querySelectorAttr } from "@/Lib/HtmlParser";
 import type { PdfSourceAdapter } from "./types";
 import { log } from "@/Lib/Logger";
 
-const FALLBACK_MIRRORS = ["https://sci-hub.mk", "https://sci-hub.vg", "https://sci-hub.ru"];
+/**
+ * Active mirrors as of 2026-04-25 probe. Layout intentionally splits two
+ * fronting infras to spread single-point-of-failure risk:
+ *   - DDG fronts (sci-hub.ru/.se/.box) all 302 to sci-hub.jp; first request
+ *     receives DDG cookies without a JS challenge, and the shared cookie jar
+ *     reuses them across calls to lower challenge-trigger probability.
+ *   - CF fronts (sci-hub.ee/.ren/.vg) serve real Sci-Hub HTML directly with no
+ *     CF challenge in the "easy tier" (matches scihub-cli mirror config).
+ * sci-hub.mk dropped (CiteMine historical failure rate too high).
+ */
+const FALLBACK_MIRRORS = [
+  "https://sci-hub.ru",
+  "https://sci-hub.se",
+  "https://sci-hub.box",
+  "https://sci-hub.ee",
+  "https://sci-hub.ren",
+  "https://sci-hub.vg",
+];
+
+// ─── Cooldown state (module-level, ephemeral across daemon restarts) ───
+//
+// Two-tier: per-mirror cooldown isolates a single bad mirror without taking
+// the whole provider offline; global cooldown with exponential backoff kicks
+// in when every mirror failed in one sweep (network outage / DDG escalation).
+// Either tier short-circuits the dispatch loop without making HTTP calls.
+
+const PER_MIRROR_COOLDOWN_MS = 60_000;
+const GLOBAL_COOLDOWN_BASE_MS = 300_000;
+const GLOBAL_COOLDOWN_MAX_MS = 1_800_000;
+
+const perMirrorCooldownUntil = new Map<string, number>();
+let globalCooldownUntil = 0;
+let globalFailureCount = 0;
+
+function isMirrorOnCooldown(mirror: string, now: number): boolean {
+  const until = perMirrorCooldownUntil.get(mirror);
+  return until != null && now < until;
+}
+
+function recordMirrorBlocked(mirror: string, now: number): void {
+  perMirrorCooldownUntil.set(mirror, now + PER_MIRROR_COOLDOWN_MS);
+}
+
+function recordAllMirrorsFailed(now: number): void {
+  const ms = Math.min(GLOBAL_COOLDOWN_BASE_MS * 2 ** globalFailureCount, GLOBAL_COOLDOWN_MAX_MS);
+  globalCooldownUntil = now + ms;
+  globalFailureCount++;
+  log.warn(
+    { module: "SciHub" },
+    `All mirrors failed — global cooldown ${Math.round(ms / 1000)}s (failure count=${globalFailureCount})`,
+  );
+}
+
+function recordSuccess(): void {
+  globalFailureCount = 0;
+  globalCooldownUntil = 0;
+}
 
 export const adapter: PdfSourceAdapter<"scihub"> = {
-  resolve(config, doi) {
-    return getScihubPdfUrl(doi, config.mirror);
+  resolve(config, doi, signal) {
+    return getScihubPdfUrl(doi, config.mirror, signal);
   },
 };
 
 /**
  * Resolve a DOI to a direct PDF URL via Sci-Hub.
  *
- * Tries the configured mirror first, then falls back through known-good mirrors
- * that don't require DDoS-Guard bypass (no Cloudflare/JS challenge).
+ * Tries the configured mirror first, then falls back through known-good mirrors.
+ * Mirrors that recently failed (network error / 5xx / DDG block) are skipped
+ * for `PER_MIRROR_COOLDOWN_MS`; if every mirror failed in one sweep, the whole
+ * provider enters a global cooldown with exponential backoff.
  */
-export async function getScihubPdfUrl(doi: string, mirror: string): Promise<string | null> {
+export async function getScihubPdfUrl(doi: string, mirror: string, signal?: AbortSignal): Promise<string | null> {
   if (shouldSkipDoi(doi)) {
     log.debug({ module: "SciHub" }, `Skipping low-value DOI: ${doi}`);
     return null;
   }
 
+  const now = Date.now();
+  if (now < globalCooldownUntil) {
+    log.debug(
+      { module: "SciHub" },
+      `Global cooldown active for ${Math.round((globalCooldownUntil - now) / 1000)}s — skipping`,
+    );
+    return null;
+  }
+
   const mirrors = [mirror, ...FALLBACK_MIRRORS.filter((m) => m !== mirror)];
+  let attemptedAny = false;
+  let allFailed = true;
 
   for (const m of mirrors) {
-    const result = await tryMirror(doi, m);
-    if (result != null) return result;
+    if (signal?.aborted === true) return null;
+    if (isMirrorOnCooldown(m, now)) continue;
+    attemptedAny = true;
+    const outcome = await tryMirror(doi, m, signal);
+    if (outcome.kind === "success") {
+      recordSuccess();
+      return outcome.url;
+    }
+    if (outcome.kind === "not_found") {
+      // Mirror is alive, just doesn't have this DOI — neither cooldown nor failure
+      allFailed = false;
+      continue;
+    }
+    // outcome.kind === "blocked"
+    recordMirrorBlocked(m, Date.now());
   }
+
+  if (attemptedAny && allFailed) recordAllMirrorsFailed(Date.now());
   return null;
 }
 
 /**
- * Skip DOIs that SciHub is unlikely to have.
- * Adapted from scihub-cli (Oxidane-bot) — validated patterns with near-zero recovery.
+ * Skip DOIs that SciHub specifically doesn't mirror.
+ * Generic format / quality checks are in Lib/DoiQuality.ts (called by PdfSourceDispatch
+ * before any provider), so this only contains SciHub-specific coverage knowledge.
  */
 function shouldSkipDoi(doi: string): boolean {
   const lower = doi.toLowerCase();
-  if (!lower.startsWith("10.")) return true;
-  if (!lower.includes("/")) return true;
-
-  const suffix = lower.split("/", 2)[1] ?? "";
-  if (suffix.length < 4) return true;
-  if (suffix.includes(".pdf")) return true;
-  if (suffix.includes("978-")) return true;
 
   // Preprint servers — already OA, SciHub doesn't mirror them
   if (lower.startsWith("10.26434/")) return true; // chemRxiv
   if (lower.startsWith("10.1101/")) return true; // bioRxiv/medRxiv
   if (lower.startsWith("10.48550/")) return true; // arXiv
+  if (lower.startsWith("10.21203/")) return true; // Research Square
 
   // Conference abstracts — very short, SciHub rarely has them
   if (lower.includes("supplement") || lower.includes("abstract") || lower.includes("meeting")) return true;
@@ -58,32 +136,29 @@ function shouldSkipDoi(doi: string): boolean {
   return false;
 }
 
-async function tryMirror(doi: string, mirror: string): Promise<string | null> {
+type MirrorOutcome =
+  | { kind: "success"; url: string }
+  | { kind: "not_found" } // mirror reachable but doesn't have this DOI / empty page
+  | { kind: "blocked"; reason: string }; // mirror unreachable / 5xx / blocked → record cooldown
+
+async function tryMirror(doi: string, mirror: string, signal?: AbortSignal): Promise<MirrorOutcome> {
   try {
-    return await withRetry(
-      async () => {
-        const pageUrl = `${mirror.replace(/\/+$/, "")}/${doi}`;
-        const response = await http.fetch(pageUrl, { redirect: "follow", timeout: 10_000 });
+    const pageUrl = `${mirror.replace(/\/+$/, "")}/${doi}`;
+    const response = await http.fetch(pageUrl, { redirect: "follow", timeout: 10_000, signal: signal ?? undefined });
 
-        if (response.status === 404) return null;
-        if (!response.ok) {
-          throw new Error(`Sci-Hub error: ${response.status} ${response.statusText}`);
-        }
+    if (response.status === 404) return { kind: "not_found" };
+    if (!response.ok) {
+      return { kind: "blocked", reason: `${response.status} ${response.statusText}` };
+    }
 
-        const html = await response.text();
-        if (html.length < 500) return null;
-        return extractPdfUrl(html, mirror, response.url);
-      },
-      {
-        label: `Sci-Hub ${new URL(mirror).hostname}`,
-        attempts: 1,
-        baseDelayMs: 0,
-        shouldRetry: () => false,
-      },
-    );
+    const html = await response.text();
+    if (html.length < 500) return { kind: "not_found" };
+    const url = extractPdfUrl(html, mirror, response.url);
+    return url != null ? { kind: "success", url } : { kind: "not_found" };
   } catch (err) {
-    log.debug({ module: "SciHub" }, `${mirror} failed for ${doi}: ${err instanceof Error ? err.message : String(err)}`);
-    return null;
+    const reason = err instanceof Error ? err.message : String(err);
+    log.debug({ module: "SciHub" }, `${mirror} failed for ${doi}: ${reason}`);
+    return { kind: "blocked", reason };
   }
 }
 

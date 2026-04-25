@@ -2,6 +2,9 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import { sniffContent } from "@/Lib/ContentSniff";
+import { classifyHtmlBytes } from "@/Lib/HtmlChallengeDetector";
+import { isFastFailHost } from "@/Lib/PaywallHosts";
 import type { DownloadAdapter, DownloadMeta } from "./types";
 
 export const adapter: DownloadAdapter = { download: downloadWithFetch };
@@ -55,6 +58,12 @@ export async function downloadWithFetch(
   signal?: AbortSignal,
 ): Promise<DownloadMeta> {
   if (isPdfUrlBlacklisted(url)) throw new Error(`Blacklisted PDF host: ${new URL(url).hostname}`);
+  // Hosts gated by TLS fingerprint + institutional token — fetch path always
+  // fails. Throw fast so DownloadDispatch can fall through to the Browser
+  // provider (which uses the user's authenticated session).
+  if (isFastFailHost(url)) {
+    throw new Error(`Fast-fail host (no fetch bypass): ${new URL(url).hostname}`);
+  }
   return withRetry(
     async () => {
       const response = await http.fetch(url, {
@@ -69,10 +78,11 @@ export async function downloadWithFetch(
       if (buffer.byteLength === 0) {
         throw new Error(`PDF download empty: ${url}`);
       }
-      const header = new Uint8Array(buffer, 0, Math.min(5, buffer.byteLength));
-      const magic = String.fromCharCode(...header);
-      if (!magic.startsWith("%PDF")) {
-        throw new Error(`Downloaded file is not a PDF (got "${magic.slice(0, 10)}"): ${url}`);
+      const bytes = new Uint8Array(buffer);
+      const sniffed = sniffContent(bytes);
+      if (sniffed !== "pdf") {
+        const tag = sniffed === "html" ? classifyHtmlBytes(bytes, url, response.headers) : sniffed;
+        throw new Error(`Downloaded content is not a PDF (${tag}): ${url}`);
       }
 
       await writeFile(savePath, Buffer.from(buffer));

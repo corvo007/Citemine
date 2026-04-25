@@ -5,6 +5,7 @@ import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait, type Result } from "@/Lib/Result";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -58,10 +59,12 @@ export async function downloadPdf(
       }
 
       sp?.setStatus("error");
-      sp?.setAttr("error", result.error.message.slice(0, 120));
+      sp?.setAttr("error", shortErrorDetail(result.error));
       sp?.setAttr("error.type", result.error.constructor.name);
+      sp?.setAttr("error.category", classifyError(result.error));
     } catch (err) {
       sp?.setStatus("error");
+      sp?.setAttr("error.category", classifyError(err));
       throw err;
     } finally {
       sp?.end();

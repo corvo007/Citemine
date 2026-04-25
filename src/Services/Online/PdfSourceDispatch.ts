@@ -3,9 +3,11 @@ import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
 import { log } from "@/Lib/Logger";
 import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { isScopeMismatch } from "@/Lib/ProviderScope";
+import { validateDoi } from "@/Lib/DoiQuality";
 
 /**
  * Resolve a paper to a downloadable PDF URL.
@@ -32,6 +34,28 @@ export async function resolvePdfUrl(
 
   // 2. DOI-based providers
   if (paper.doi == null) return null;
+
+  // Skip provider iteration entirely for malformed DOIs — every provider would
+  // 404. low_confidence still falls through (some providers self-filter, others
+  // may resolve via publisher-specific paths).
+  const quality = validateDoi(paper.doi);
+  if (quality === "invalid") {
+    traceOpts?.tracer?.event("provider_skip", {
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { provider: "all", reason: "doi_invalid", doi: paper.doi.slice(0, 80) },
+    });
+    log.debug({ module: "PdfSource" }, `Skipping DOI providers — invalid DOI: ${paper.doi.slice(0, 80)}`);
+    return null;
+  }
+  if (quality === "low_confidence") {
+    traceOpts?.tracer?.event("provider_skip", {
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { provider: "all", reason: "doi_low_confidence", doi: paper.doi.slice(0, 80) },
+    });
+  }
+
   const active = providers.filter((p) => p.enabled);
   const tried = new Set<string>();
   const publisher = getPublisherByDoi(paper.doi);
@@ -69,20 +93,23 @@ export async function resolvePdfUrl(
           return result.data;
         }
         sp?.setStatus("error");
-        sp?.setAttr("error", result.error.message.slice(0, 100));
+        sp?.setAttr("error", shortErrorDetail(result.error, 100));
+        sp?.setAttr("error.category", classifyError(result.error));
         log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
       } else {
-        const result = await tryProvider(cfg, paper.doi, validate, tried);
+        const result = await tryProvider(cfg, paper.doi, validate, tried, signal);
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
           return result.data;
         }
         sp?.setStatus("error");
-        sp?.setAttr("error", result.error.message.slice(0, 100));
+        sp?.setAttr("error", shortErrorDetail(result.error, 100));
+        sp?.setAttr("error.category", classifyError(result.error));
         log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
       }
     } catch (err) {
       sp?.setStatus("error");
+      sp?.setAttr("error.category", classifyError(err));
       throw err;
     } finally {
       sp?.end();
@@ -99,9 +126,10 @@ async function tryProvider(
   doi: string,
   validate: ((url: string) => Promise<boolean>) | undefined,
   tried: Set<string>,
+  signal?: AbortSignal,
 ): Promise<Result<string>> {
   try {
-    const url = await getPdfSourceProvider(config.provider)(config, doi);
+    const url = await getPdfSourceProvider(config.provider)(config, doi, signal);
     if (url == null || url.length === 0) return fail(new Error("returned null"));
     if (tried.has(url)) return fail(new Error(`duplicate URL: ${url.slice(0, 60)}`));
     tried.add(url);
