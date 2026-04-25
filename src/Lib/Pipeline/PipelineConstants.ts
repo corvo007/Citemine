@@ -1,5 +1,8 @@
 /** Shared pipeline constants and helpers used by OnlineSearch and Library Operations. */
 
+import { join } from "node:path";
+import { DATA_DIR } from "@/DB/Client";
+
 /** Maximum time to wait for search providers before proceeding with available results */
 export const SEARCH_DEADLINE_MS = 10_000;
 
@@ -10,7 +13,7 @@ export const PDF_RENDER_ZOOM = 2.0;
 export const ACQUISITION_CONCURRENCY = 15;
 
 /** Default output directory for downloaded online papers */
-export const ONLINE_DIR = "data/papers/online";
+export const ONLINE_DIR = join(DATA_DIR, "papers", "online");
 
 /** Promise-based sleep helper */
 export function sleep(ms: number): Promise<void> {

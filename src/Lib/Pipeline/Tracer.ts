@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+
+const TRACES_DIR = join(DATA_DIR, "traces");
 
 // ─── Constants ────────────────────────────────────────────────
 
@@ -535,12 +539,12 @@ export function inferPipelineKind(name: string): SpanKind {
 export function writeTraceFiles(queryId: string, tracer: Tracer): void {
   if (tracer.getSpans().length === 0) return;
   try {
-    mkdirSync("data/traces", { recursive: true });
+    mkdirSync(TRACES_DIR, { recursive: true });
     const perfetto = JSON.stringify(tracer.exportPerfetto(), null, 2);
     const analysis = JSON.stringify(tracer.exportAnalysis(), null, 2);
-    writeFileSync(`data/traces/${queryId}.trace.json`, perfetto);
-    writeFileSync(`data/traces/${queryId}.trace-analysis.json`, analysis);
-    log.info({ module: "Tracer" }, `Trace files written: data/traces/${queryId}.trace*.json`);
+    writeFileSync(join(TRACES_DIR, `${queryId}.trace.json`), perfetto);
+    writeFileSync(join(TRACES_DIR, `${queryId}.trace-analysis.json`), analysis);
+    log.info({ module: "Tracer" }, `Trace files written: ${TRACES_DIR}/${queryId}.trace*.json`);
   } catch (err) {
     log.warn({ module: "Tracer" }, `Failed to write trace files: ${(err as Error).message}`);
   }

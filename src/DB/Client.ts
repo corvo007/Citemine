@@ -4,7 +4,13 @@ import * as lancedb from "@lancedb/lancedb";
 import * as schema from "@/DB/Schema";
 import { mkdirSync, existsSync } from "node:fs";
 
-const DATA_DIR = process.env["CITEMINE_DATA_DIR"] ?? "data";
+/**
+ * Single source of truth for runtime data location. All persistent state
+ * (SQLite, LanceDB, traces, OCR cache, papers, logs, model_capabilities cache,
+ * user presets) lives under this directory. Bundle resources (DOI prefixes,
+ * english-words, model_capabilities snapshot) ship in `resources/` instead.
+ */
+export const DATA_DIR = process.env["CITEMINE_DATA_DIR"] ?? "data";
 const DB_PATH = `${DATA_DIR}/app.db`;
 const LANCE_DIR = `${DATA_DIR}/lancedb`;
 

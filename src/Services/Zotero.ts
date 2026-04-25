@@ -33,11 +33,12 @@ import {
 } from "@/Types/Zotero";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { mkdirSync, existsSync, copyFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, resolve, join } from "node:path";
 import { ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
+import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 
-const ZOTERO_PDF_DIR = "data/papers/zotero";
+const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
 
 // ─── Public API ───
 

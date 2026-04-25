@@ -13,10 +13,11 @@ import { pipeline } from "node:stream/promises";
 import { join, basename } from "node:path";
 import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
+import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 
-const PAPERS_DIR = "data/papers";
-const OCR_CACHE_DIR = "data/ocr-cache";
+const PAPERS_DIR = join(DATA_DIR, "papers");
+const OCR_CACHE_DIR = join(DATA_DIR, "ocr-cache");
 
 /** SHA-256 hash of file contents, hex-encoded */
 export async function computeFileHash(filePath: string): Promise<string> {

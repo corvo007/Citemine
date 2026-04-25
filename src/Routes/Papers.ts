@@ -15,10 +15,11 @@ import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
+import { DATA_DIR } from "@/DB/Client";
 import {
   startBackgroundTask,
   attachObserver,
@@ -27,7 +28,7 @@ import {
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
 
-const UPLOAD_DIR = "data/papers/local";
+const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
 
 export const papersRoute = new Hono();
 
