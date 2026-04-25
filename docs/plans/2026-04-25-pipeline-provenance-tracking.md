@@ -457,3 +457,115 @@ core              | 2015     | 30% | 50        | 60%                      | 45%
 - #6 bioRxiv 下载失败（A3 失败分类）
 - #7 Elsevier 获取率低（A3 失败分类）
 - 长期：core / s2_recommendations / 各 provider 的配置裁剪
+
+## 8. 实施前修订记录（2026-04-25）
+
+实施前对原设计做最后一次审查，修订如下。原设计章节保持不变，本节为权威覆盖。
+
+### 8.1 Death state 分类补充（§4.2 修订）
+
+原设计 6 种 `death` 值漏掉 3 种关键场景：
+
+```ts
+death:
+  | "metadata_filter"
+  | "rank_below_topN"
+  | "early_termination"      // 新增：排名靠后但 TARGET_INGESTED 已达，从未尝试
+  | "db_dedup_skip"          // 新增：DB 中已存在（重复查询常见，~30% 命中）
+  | "acquisition_failed"     // 仅指真正尝试下载/全文获取后失败
+  | "ingest_failed"          // 新增：acquisition 成功但 OCR/chunks/embed 失败
+  | "no_chunks_retrieved"
+  | "rerank_below_threshold"
+  | "survived_to_evidence"
+  | null;
+```
+
+同步拆分 `acquisitionStatus`：
+
+```ts
+acquisitionStatus: "success" | "failed" | "db_skipped" | "quota_skipped" | null;
+```
+
+不分开会污染失败率统计——比如 quota_skipped 当作 failed 会让 provider 看起来"失败"，实际是被排队挤掉。
+
+### 8.2 rankPosition 语义明确（§4.2 修订）
+
+```ts
+/** 全列表排名（1-based，从最高分开始数）；可能 > topCandidates */
+rankPosition: number | null;
+/** rankPosition <= topCandidates 的派生布尔，便于 SQL/JSON 直接查 */
+inTopCandidates: boolean;
+```
+
+必须是全列表名次，不是 topN 内名次。要回答"biorxiv 论文是不是大部分卡在 #26-200"必须有完整名次。
+
+### 8.3 Provider 列表动态化（§2 + §4.4 修订）
+
+原文档开头硬编码"7 provider"。实际代码注册了 10 个：`semantic_scholar / semantic_scholar_browser / crossref / openalex / arxiv / arxiv_browser / pubmed / biorxiv / google_scholar / core`，加 `s2_recommendations`（特殊，不走 registry）。
+
+修订：funnel 接受任意 provider 字符串，分析脚本按运行时 trace 中实际出现的 provider 聚合，**不预设白名单**。表 1 列数和行数都是动态的。
+
+### 8.4 Per-provider 元数据来源跟踪（§4.2 + §4.3 新增字段）
+
+原设计 `hadAbstractFromSearch: boolean` / `hadFulltextUrl: boolean` 是合并后的状态。但已知问题 #3（"S2 enrich 跳过已有摘要"）要回答的是 **"PubMed 提供的摘要质量如何？OpenAlex 的呢？"** —— 一旦 dedup 合并，谁先供给的信息就丢了。
+
+新增字段：
+
+```ts
+/** 哪些 provider 在 dedup 合并前都提供了 abstract */
+abstractFromProviders: string[];
+/** 哪些 provider 在 dedup 合并前都提供了 fulltext URL（pdfUrl 或 landingPageUrl） */
+fulltextUrlFromProviders: string[];
+```
+
+实施方式：在 `NormalizedPaper` 上加同名字段（每个 provider 的 normalize 函数初始化为 `[providerName]` 或 `[]`），dedup 时 union 合并，与 `sources` 同步推进。
+
+### 8.5 Quality null vs low 区分（§4.2 修订）
+
+原设计 `qualityScore: number | null` 把"无 quality 数据"（biorxiv 预印本）和"低分 Q4 期刊"混为一谈。新增：
+
+```ts
+/** true = quality 数据缺失（如预印本无 quartile）；false = 有数据但分低 */
+qualityDataMissing: boolean;
+```
+
+分析"biorxiv 是相关性问题还是质量数据缺失问题"时直接看这个字段。
+
+### 8.6 byProvider 计数语义（§4.3 修订）
+
+原设计的 `byProvider: { ... }` 没明确多源论文（`sources = ["pubmed", "openalex"]`）算 1 次还是 2 次。
+
+**统一规则**：每个 source 都计 1 次（multi-count），sum 可能 > totalPapers。原因：survival% 必须以"该 provider 自己返回的论文数"为分母才有意义。
+
+字段名调整避免歧义：`byProvider` → `byProviderMultiCount`。同时保留 `uniqueByProvider`（独家论文数，sources.length === 1）。
+
+### 8.7 Local / Zotero 上传的 sources 语义
+
+非搜索路径（`papers/upload`、Zotero import）创建的 work，`sources` 字段写入 `[]`（空数组）。Cross-library reuse 时 sources 来自当前搜索（"本次查询哪些 provider 找到了它"），**不**反映该论文历史上首次被哪些 provider 提供。这是有意设计——funnel 是"本次查询的 provider 价值评估"，不是论文谱系。
+
+DB 读取代码（如 `EvidenceBuilder.loadDocMetadata`）必须容忍 `sources = null`（旧数据）和 `sources = '[]'`（非搜索路径）。
+
+### 8.8 Phase 顺序调整
+
+原 1→2→3→4→5→6 改为：
+
+| 阶段 | 内容 | 行数 |
+|------|------|------|
+| Phase 1 | sources 字段 + per-provider 元数据来源字段 + dedup 合并 + DB 列 | ~120（+10）|
+| Phase 2 | PaperFunnel + provider span 属性扩展 | ~140 |
+| Phase 3 | 6 道闸门事件 + provenance:funnel dump（合并原 Phase 6 的 dump 部分） | ~140（+20）|
+| Phase 4 | Acquisition 失败分类 + ErrorClassifier | ~70 |
+| Phase 5 | 分析脚本（消费已稳定的 funnel 格式） | ~150 |
+| Phase 6 | 实测验收（跑 10-20 次 Online，跑分析脚本，sanity check） | ~10 |
+
+**总计 ~630 行**（原估 440，加上 §8.4-§8.5 新字段、§8.1 拆分、Phase 重排实测开销，比原估多 ~200 行）。预计 2 天。
+
+### 8.9 实施层架构决策
+
+- **Funnel 状态位置**：`PipelineContext` 接口已经有 `tracer: Tracer`（line 29），funnel 同样作为 cross-cutting 观测设施加入：`PipelineContext.funnel?: PaperFunnel`，与 tracer 同生命周期同条件（`isTracingEnabled()` 关闭时为 undefined）
+- **searchOnly / onlineSearch / QueryExecutor 接收方式**：因当前签名只接受 `tracer?: Tracer` 不接受完整 ctx，funnel 沿用相同 opts 透传方式。后续若整体重构再统一改成 ctx
+- **Funnel key**：`doi ?? titleFingerprint(title, authors, year)`，复用 `Ingestion.computeTitleFingerprint`
+- **TRACE=1 关闭时**：funnel 完全不构建（zero cost），所有写入点 `ctx.funnel?.recordXxx(...)` 自然 no-op
+- **rankPapers 分数捕获**：加可选 `onScored?: (entries: ScoredEntry[]) => void` 回调，不改返回类型
+- **DB 写入位置**：`Ingestion.ts:407` 初始 INSERT 直接带上 `sources`，不走 `updateAcquisitionMetadata` UPDATE
+- **AcquisitionTraceEntry**：现有 DB JSON 结构追加 `category?: string` 字段（同源数据，DB 给人看，span attr 给脚本读）

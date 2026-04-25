@@ -200,6 +200,10 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
 
 **总计 ~4 小时**。
 
+## 4.5 已知后续工作
+
+- **`BUNDLE_PATH` 打包路径** — `ModelCapabilities.ts` 已切到 `fileURLToPath(new URL("../../resources/...", import.meta.url))`，dev 模式正确。打包/分发阶段（CLAUDE.md "打包与分发"任务）需要把 `resources/` 放到与编译产物同样的相对深度，或在 Electron 下用 `app.getAppPath()` 拼接。Phase 1 不解决，仅做 dev-friendly 准备。
+
 ## 5. 开放问题
 
 1. **`DATA_DIR` 默认值是否改成跨平台用户目录？**

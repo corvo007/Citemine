@@ -65,6 +65,13 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `fallback`（先走 OA/SciHub/API 管线，Extension 兜底，因为 Extension 引入 IP/账号封禁风险）；云端版默认 `primary`（Extension 优先，省运营方 API quota）。同理：用户的 API key 优先于系统共享 key；用户本地 vLLM 优先于云端 API；用户自己的 PDF 库优先于远程下载。判断 checklist：(1) 用户已有什么条件？(2) 用这条件有什么额外风险？(3) 代价归属在哪一边？三问之后才能定默认值。（教训来源：Browser Download 设计，用户洞察 "云端模式优先用用户下载，本地版应该先尝试现有管线"，详见 `docs/plans/2026-04-24-browser-download-design.md` §3.8）
 
+**18. 能力矩阵判断法——独占某格才有理由存在，否则就是造轮子**
+引入新依赖、新 provider、新内核、新模式之前，先画矩阵：(1) 列出当前已有方案（A、B、C），(2) 列出场景维度（用例 / 约束 / 失败模式），(3) 每格填"能/不能"，(4) 候选放进矩阵看是否独占至少一格。独占 → 有理由存在；非独占 → 造轮子。这套方法不依赖领域知识——不需要懂浏览器内核就能判断 Lightpanda 是造轮子，只问"fetch/Patchright 能拿的它有没有额外价值，它们不能拿的它能不能拿"。也抗营销话术——benchmark 数字漂亮的项目放进矩阵会暴露：这数字测的是哪一格？该格已有方案是什么？CiteMine 案例（2026-04-25 反检测浏览器评测）：Lightpanda 的"能"格子（静态 HTML / SPA 渲染）全被 fetch/Patchright 覆盖 → 造轮子；Camoufox 独占 DataDome + CF Bot Mgmt 中等档（Booking/NYT/WSJ/G2 实测）→ 有理由存在但 CiteMine 用不上（学术主战场是 CF Turnstile + 机构鉴权，不在 Camoufox 独占格子里）。适用范围：选 Provider、选 ORM、选 reranker、选 OCR 模型、选 search source、选 infra primitive、甚至开启新项目都先画矩阵。详见 `docs/research/2026-04-25-anti-detect-browser-evaluation.md` §6。
+
+**19. 伪需求三问——独占的格子里需求得真实存在**
+矩阵判断法只看"是否独占某格"，但独占的格子里可能是伪需求。引入工具/库/项目前再问三问：(1) 它号称解决的"问题"，是不是用户系统/工作流的**正常状态**，被重新贴上贬义标签？(2) 解决方案本身的复杂度（依赖、磁盘、维护成本、锁定）**是不是比原"问题"还大**？(3) 真正经验丰富的从业者（资深开发、运维、领域专家）会不会觉得这个"问题"是问题？三问全部 yes/yes/no → 营销陷阱，拒绝。CiteMine 案例：HolyClaude（Docker 化 Claude Code 工作站）独占"Docker + 浏览器 web UI + 50 工具预配"格子，但三问全跪——"装多个工具"是开发机正常状态、Docker Desktop 5GB+ 比 brew install 重 10 倍、资深开发不觉得这是污染。同理 CiteMine 自己评估每个新模块时也要过三问：比如"我们要不要做 LLM token 用量分析仪表盘"？(1) 用户在 OpenRouter/SiliconFlow 后台已经能看 → 是正常状态，(2) 自己实现要存 metrics + 画图 + 维护 → 比直接看 dashboard 重，(3) 资深 ML 工程师不会专门用第三方工具看 token 用量 → 伪需求。**矩阵判断法 + 伪需求三问必须配对使用**：独占格子 + 伪需求 = 营销陷阱（HolyClaude 模式），独占格子 + 真需求 = 值得引入（Camoufox 模式），非独占 = 造轮子（Lightpanda 模式，不必再问需求真伪）。配置/部署/管理类工具的额外启发：解决方案是"封装"（容器/镜像/打包）还是"延伸已有协议"（SSH/Git/HTTP）？前者有保质期（依赖更新就失效），后者永久有效——VS Code Remote SSH 是后者范式，HolyClaude 是前者反例。详见 `docs/research/2026-04-25-anti-detect-browser-evaluation.md` §5-6。
+
+
 ## 项目概况
 
 **CiteMine** — 药学研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动。TypeScript（Hono + Drizzle + SQLite + LanceDB）。
@@ -75,6 +82,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - 初始设计：`docs/plans/2026-03-12-initial-design-document.md`
 - 调研报告：`docs/research/INDEX.md`
 - 最近一轮优化 handoff：`docs/plans/2026-04-23-performance-optimization-handoff.md`
+- Preset 重构 + 测试 handoff：`docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`
 
 ## 当前进展
 
@@ -87,10 +95,13 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - 2026-04-24：禁用 browser provider（dl:browser/ft:html:browser/s2_browser/arxiv_browser，ROI < 18%）。Online 70.8s → 45.2s（首次达 SLO 60s）。Trace 可观测性重设计（M3-M14）。
 - 2026-04-25 清理批：DOI publisher routing（消除 wiley_tdm 0% 命中浪费）+ 预印本直接 URL 构造（bioRxiv/medRxiv/arXiv/Research Square）+ 语言代码规范化（ISO 639-2/locale → 639-1）+ PMC timeout 上限 10s + CLI settings reload + onlineSearch/contactEmail 可写。**已知问题表 7 项（#1/#5/#6/#7/#9/#11/#13）resolved**。
 
+**最近完成（2026-04-25 ~ 2026-04-26）：**
+- 2026-04-25→26：Preset / 配置源重构（详见 `docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`）
+- 2026-04-26：Pipeline Provenance 追踪（详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`）。NormalizedPaper.sources + dedup merge + PaperFunnel + 7 provenance events + ErrorClassifier + analyze script。24 次 trace / 3994 篇论文漏斗数据。**关键发现**：enrich 是隐藏瓶颈（p50=9.3s, p95=31.4s）；s2_recommendations 0.2% survival（建议禁用）；crossref 只 37% 有 abstract 但排名最好。
+
 **下一步：**
-1. Preset / 配置源重构（见进行中表，修 #8 + #12 根因）
-2. Pipeline Provenance 追踪（见进行中表，为 #2/#3/#4 决策提供数据）
-3. 最小前端（React 19/Vite/shadcn）
+1. 基于 provenance 数据执行优化决策（禁用 s2_rec + enrich 跳过已有 abstract + acquisition timeout 收紧）→ 预期 p50 从 97s → 60s
+2. 最小前端（React 19/Vite/shadcn）
 
 ## 产品哲学
 
@@ -196,7 +207,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **Why**：Online p50=45s 勉强达 SLO（60s）但 p95=195s 严重超标且不稳定。**清理批 7 项已完成**（DOI 路由消除 wiley_tdm 浪费 + 预印本直接 URL 跳过 6/6 失败的 Unpaywall 路径 + PMC 超时收紧 + 语言识别用 provider 数据 + CLI 改进）。剩余优化（#2/#3/#4）需要 provenance 数据驱动决策，#8+#12 需要 Preset 重构修根因，**这两项做完之后转前端，不再无限调优**。前端上线后的真实使用反馈 > 闭门调 tracing 数据。
 
-**How to apply**：当前剩余顺序：(1) Preset/配置源重构（修 #8+#12 + 配置层架构清理）→ (2) Pipeline Provenance 追踪（埋点 + 跑 20 次基线 + 决策 #2/#3/#4）→ (3) 前端开发。每项完成后跑一次 Online 基线对比，确认 p50/p95 改善后转下一项。
+**How to apply**：Preset 重构 + Pipeline Provenance 均已完成（2026-04-25→26）。**剩余顺序**：(1) 执行 provenance 驱动的 3 项优化决策（禁用 s2_rec / enrich 跳过 / timeout 收紧，~30 行，预期 p50: 97s → 60s）→ (2) 前端开发。前端开发中发现的 IF/quartile JOIN 方案、Elsevier 子域名路由、cross-contamination 等**只记录不修**（除非阻断前端功能）。
 
 ### 进行中
 
@@ -205,10 +216,10 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **前端开发** | `docs/plans/2026-03-18-frontend-preliminary.md` | 选型完成（React 19/Vite/shadcn/Tailwind v4/Zustand），待开发 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线建立**（2026-04-24）：禁用 browser 后 p50=45s（达 SLO 60s），但 p95=195s。**2026-04-25 清理批**完成 P3（DOI prefix 路由）+ P7（ft:pmc 超时收紧），未复测基线。剩余瓶颈：(P2) S2 recommendations 10.7s 浪费 — 等 provenance 数据决策 (P4) S2 enrich 跳过已有摘要 — 等 provenance A4 abstract 覆盖率 (P5) fulltext 并发槽 — 等 browser-disabled 复测 + provenance A3 失败分类 |
-| **Acquisition 管线优化** | `docs/plans/2026-04-25-acquisition-optimization-roadmap.md`（实施路线图）+ `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md`（源调研）| **路线图整理完成**（2026-04-25）。7 项优化按 ROI 分 4 批：第 1 批 §2.1/2.5/2.7（独立可做），第 2 批 §2.2/2.4（DOI publisher routing 已落地，可启动），第 3 批 §2.3（依赖 provenance 埋点 + 测试集），§2.6 搁置（等 3 个月运维数据）。**当前清理批不做**，等 provenance 落地后启动 |
-| **Preset / 配置源重构** | `docs/plans/2026-04-25-preset-and-config-refactor.md` | **设计完成**（2026-04-25），待实施。把 5 个 `presets/*.json` 文件从 git 删除，空模板内嵌为 `src/Lib/DefaultSettings.ts` 的 `DEFAULT_RUNTIME_SETTINGS` 常量；用户 preset 存到 `${DATA_DIR}/presets/`；`deep_research.json` 运行时读取的 bug 顺手修（合并到 `runtimeSettings.deepResearch`）；`model_capabilities.json` 挪到 `resources/` 作 bundle fallback + `${DATA_DIR}/` 作 cache。修 #8（settings reset 丢 API key）+ #12（MinerU 全局 429——根因实为 preset apply 覆盖 LLM baseUrl 指向了 MinerU endpoint，不是 OCR 问题）。3 个 commit，~300 行 |
-| **Pipeline Provenance 追踪** | `docs/plans/2026-04-25-pipeline-provenance-tracking.md` | **设计完成**（2026-04-25），待实施。在 `NormalizedPaper` 加 `sources: string[]`，dedup 时合并而非丢弃；6 道闸门（dedup/filter/rank/ingest/recall/evidence）发 provenance event 记录 per-provider 存活；PaperFunnel dump 到 trace 文件 + 分析脚本输出 3 张表（漏斗 / 失败原因 / 论文特征）。Phase 1-6 共 ~440 行。完成后跑 20 次 Online 查询采集基线，**为 #2 (s2_recommendations) / #3 (S2 enrich) / #4 (fulltext 信号量) 决策提供数据** |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **66 次查询基线（2026-04-26）**：p50=97s, p95=263s, avg=117s。SLO 60s 达标率 ~5%。时间构成：acquisition 31% + planning 24%（旧数据，新查询 4.5s）+ enrich 12% + search 12% + reranker 7%。**provenance 数据已就绪**，3 项可立即执行：(1) 禁用 s2_rec (2) enrich 跳过已有 abstract (3) acquisition timeout 收紧 15s/paper。预期 p50: 97s → 60s |
+| **Acquisition 管线优化** | `docs/plans/2026-04-25-acquisition-optimization-roadmap.md`（实施路线图）+ `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md`（源调研）| **路线图设计完成**（2026-04-25，§2.4 放弃 + §2.8 新增 → 共 7 项 + §2.6 搁置）。第 1 批独立可做（§2.1/2.5/2.7/2.8，~135 行）：UA 三档 + MDPI 反向白名单 / `%PDF-` magic 嗅探手写 / SciHub 镜像更新（mk/vg/ru → ru/se/box/ee/ren/vg）+ 60s/300s 指数退避 / fast-fail hosts（Elsevier/Wiley/T&F 等 6 个）。第 2 批（§2.2 + §2.3，~100 行）：v1 基于 scihub-cli `challenge_detection.py` 移植，不前置测试集。**当前不做**，前端开发优先 |
+| ~~Preset / 配置源重构~~ | `docs/plans/2026-04-25-preset-and-config-refactor.md` | **已完成**（2026-04-25→26）。详见 handoff：`docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`。Phase 1-3 + 两轮 review + E2E 验证。额外修复：DOI 去重大小写、预印本 quality floor、S2 enrich 补 journal、browserFallback 开关、DATA_DIR 统一 8 处 |
+| ~~Pipeline Provenance 追踪~~ | `docs/plans/2026-04-25-pipeline-provenance-tracking.md` | **已完成**（2026-04-26）。详见 handoff：`docs/plans/2026-04-26-provenance-tracking-handoff.md`。Phase 1-6 实施 + 4 轮 review（14 个修复）+ 24 次 trace 采集 + 分析。决策数据就绪 |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 | **paperType 过滤（排除预印本/会议/其他）** | — | `NormalizedPaper.paperType` 字段每个 provider 都收集了（S2 / Europe PMC / OpenAlex / CrossRef），但 `applyMetadataFilters`（`SearchDispatch.ts:211`）完全没用它。用户当前无法只搜期刊文章——预印本、会议、数据集、book-chapter 全混在一起返回。**待实施**：(1) `queryFiltersSchema` 加 `excludePaperTypes: string[]` / `includePaperTypes: string[]`（2) 各 provider 的 paperType 值 normalize 到统一 taxonomy（`article` / `review` / `preprint` / `conference` / `dataset` / `book-chapter` / `editorial` / `letter`）(3) 默认值：是否默认排除预印本？（保守：默认全包含，UI 提供 toggle）。优先级：随前端一并实施 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
@@ -227,10 +238,21 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 | 问题 | 说明 |
 |------|------|
-| **S2 Recommendations ROI 低** | 10 次查询平均 10.7s、最高 31.5s，总计浪费 107s。只额外返回 17 篇/查询，与已有 7 源高度重叠。**待 provenance 数据决策**：禁用 vs 改异步后台。看 17 篇里实际进 evidence 的命中率定方案。详见 handoff §5 P2 |
-| **S2 Enrich 耗时过长** | `enrichPapers` S2 batch lookup p50=13.8s、max=25.9s。对所有缺 abstract 的论文调 S2 API 补全，但很多 provider（PubMed/OpenAlex）已返回 abstract。**待 provenance 数据**（A4 abstract 覆盖率统计）。详见 handoff §5 P4 |
-| **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s，69 次等待。当前 initialConcurrency=6，被慢请求占满。禁用 browser 后应改善，**待复测 + provenance**（A3 失败分类区分 timeout/paywall）。详见 handoff §5 P5 |
-| **Settings reset / preset apply 覆盖 credentials** | `settings reset` / `settings preset apply` 用 preset 文件覆盖 DB 中的 provider 配置。preset 文件可能含过期或污染的 baseUrl/apiKey（2026-04-24 实例：preset 的 "yunwu.ai" 实际指向 MinerU endpoint，apply 后 planner 调用打到 MinerU 触发 401→429 冷却，看似"全局阻断 online 管线"，实际是 preset 污染）。**根因修复合并到 Preset/配置源重构**（见进行中表）：删除 git 里的 preset 文件、嵌入 `DEFAULT_RUNTIME_SETTINGS` 到代码、用户 preset 存到 `${DATA_DIR}/`。原 #8 + #12 合并为本条 |
+| **S2 Recommendations ROI 低** | **Provenance 数据已确认（2026-04-26）**：24 次查询、459 篇、仅 1 篇进 evidence（0.2% survival）、总耗时 81s。**决策：禁用**。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md` §3.1 |
+| **S2 Enrich 耗时过长** | **Provenance 数据已确认（2026-04-26）**：enrich p50=9.3s p95=31.4s，是隐藏瓶颈（占 online_search 的 12%）。PubMed 92% / OpenAlex 80% 已有 abstract → 跳过这些 provider 来源论文可砍 50-80% enrich 时间。**决策：跳过已有 abstract 的论文**。预期 -5~15s |
+| **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s。Provenance Table 2 显示 Elsevier 27 次失败（最大 paywall 源）、MDPI 7 次（OA 但 403）。per-span error.category 已就位，**下一步**：跑 10 次新 trace 分析 per-step timeout vs paywall 分布 |
+| ~~Settings reset / preset apply 覆盖 credentials~~ | **已修复**（2026-04-25 Preset/配置源重构）：preset 文件从 git 删除，`DEFAULT_RUNTIME_SETTINGS` 嵌入代码，用户 preset 存 `${DATA_DIR}/presets/`，apply = 完整覆盖 + `disableMissingCredentials` 校验 |
+| **Elsevier 子域名 FullText API 缺口** | `PublisherStrategies.ts` 只注册 `sciencedirect.com` + `cell.com` → Elsevier API 策略。`kireports.org`（Kidney International Reports）、`thelancet.com` 等 Elsevier 子品牌域名走不到 API。**修法**：用 DOI prefix `10.1016` 作为 fallback 路由，域名匹配不到时按 DOI prefix 查 `doi-prefixes.json` → 匹配 publisher → 选 API 策略。发现于 2026-04-25 trace 分析 |
+| **SciHub 镜像可达性** | 2026-04-25 实测（中国大陆网络）：`sci-hub.se` DNS 失败、`sci-hub.ee`/`sci-hub.ren` 403、`sci-hub.ru`/`sci-hub.box` 302→`sci-hub.jp`（跟跳后可用）、`sci-hub.vg` 200 但返回 HTML 搜索页。当前配置 `sci-hub.se` 不可达，需更新 |
+| **works 表 IF/quartile 缺失** | `works.impact_factor` / `works.sci_quartile` 全 null（`source_quality` tier 有值）。**根因**：ingestion 写 works 时只从 `NormalizedPaper.quality` 取（通常 null），没查 `journal_quality_cache`。**修法**：读 IF/quartile 时 JOIN `journal_quality_cache` 表（运行时查、不写死），保证数据随 easyScholar 刷新而更新。影响：ranking 公式 `paperQualityScore` 的 quartile/IF 两项、前端期刊标签展示、DR 报告引用质量标注 |
+| **DOI 去重大小写** | 已修复（2026-04-25）：`SearchDispatch.ts` dedup 用 `doi.toLowerCase()` 做 key |
+| **OpenAlex 期刊元数据错误** | OpenAlex search API 返回 DOI `10.22038/nmj.2019.06.000002` 时 journal = "SHILAP Revista de lepidopterología"（蛾蝶学期刊），实际应为 "Nanomedicine Journal"。**已缓解**：S2 enrich 阶段加 `paper.journal ??= s2.journal?.name` 回填正确值。根因是 OpenAlex 上游 ISSN 映射错误，无法从 CiteMine 侧彻底修复 |
+| **MDPI PDF 403** | MDPI 是 OA 期刊但 PDF 下载返回 403——MDPI 反向 UA 白名单（拦浏览器 UA、放 curl UA）。待 Acquisition 优化路线图 §2.1 UA 三档策略实施 |
+| **Step-2-Mini Planner 偶发幻觉** | CS 查询 "transformer architecture" 被 planner 输出为 biomedical domain + PROTAC/KRAS rewrites（完全无关）。发生率 ~1/3。详见 handoff §3.5 |
+| **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
+| **Reranker 细粒度语义区分不足** | Qwen3-Reranker-8B 无法区分 "base editing" vs "genome editing"（CRISPR 查询）、无关计量经济学论文拿到 rr=0.999（社科查询）。影响：偏弱领域的 evidence 质量。**待评估**：(1) 换更大 reranker（代价：延迟+成本）vs (2) query-specific negative examples vs (3) 接受现状（8/10 领域质量 OK）|
+| **同一论文多 chunk 重复出现** | ann + fts 两路召回命中同一篇论文不同 chunk → evidence 里同一论文占 2-3 条。blending 层应限制 per-paper max evidence 数。**待实施**：`candidateFusion` 加 per-workId 去重或 cap |
+| **Embed 背压导致 enqueue 等待** | Medical 查询 embed_enqueue avg=14.6s，SocSci avg=8.8s — embed_flush 3s/batch 跟不上入库速度。**根因**：embedding API 吞吐受限。**待评估**：(1) 增大 batchSize (2) embedding 并发 (3) 异步 embed（先返回 evidence，后台补 embed）|
 | **`serve --config` 只接受 JSON** | `serve --config .env` 报 "not valid JSON"。**已排除**（dev-only 场景，自己转 JSON 即可），保留记录避免重复讨论 |
 
 ### 持续
@@ -283,6 +305,8 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
   - **预印本直接 URL + 语言代码规范化**：`Lib/PreprintUrls.ts` 覆盖 bioRxiv/medRxiv（10.1101 by journal）/ arXiv（10.48550）/ Research Square（10.21203）；`Lib/LanguageNormalize.ts` ISO 639-2/locale → ISO 639-1（25+ 语种）；wired into 5 search providers（PubMed/S2/OpenAlex/CrossRef/Core）；`IngestionInput.metadata.language` + `resolveLanguage()` provider 优先 heuristic 兜底。修 bioRxiv 6/6 失败 + Chinese thesis with English abstract 误标 en
   - **PMC 超时上限 10s**：`FullTextExtractor.ts` `Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS)` 失败快速失败，尊重用户更紧的 timeout
   - **Settings reload + writable section 扩展**：`POST /api/settings/reload` + `citemine settings reload`（dev 工具）；CLI `WRITABLE_SECTIONS` 加 `onlineSearch` / `contactEmail`；`SECTION_TO_API` 映射处理 onlineSearch → search 和 contactEmail → retrieval body composition
+- Preset / 配置源重构（2026-04-25→26）：`DEFAULT_RUNTIME_SETTINGS` 嵌入代码，preset 文件从 git 删除，用户 preset 存 `${DATA_DIR}/presets/`。详见 `docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`
+- **Pipeline Provenance 追踪**（2026-04-26）：NormalizedPaper.sources + dedup merge + PaperFunnel 类 + 7 provenance events（plan/dedup/filter/rank/ingest/evidence/funnel）+ ErrorClassifier（12 分类）+ analyze-provenance.ts 分析脚本。24 次 trace / 3994 篇论文采集。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`
 
 ## 架构约束
 
@@ -316,15 +340,21 @@ Lib/ ← Providers/ ← Services/ ← Routes/
 
 Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内嵌 models[]。Embedding / Reranker 自包含（无 connectionId 间接引用）。
 
-三层配置 + DB 运行时：
+配置源分层（2026-04-25 重构后）：
 
-| 层 | 文件 | 内容 | 何时读取 |
+| 层 | 位置 | 内容 | 何时读取 |
 |---|------|------|---------|
-| 通用设置 | `presets/defaults.json` | retrieval 权重、journalQuality、OCR 模式 | 仅初始化 |
-| Provider 设置 | `presets/providers.json` | LLM providers[]（含 models）、embedding、reranker、OCR、搜索、PDF 源 | 仅初始化 |
-| 预设 | `presets/balanced.json` 等 | 质量调优（maxResults/topCandidates）+ 角色→模型 ID 映射 | 仅初始化（种入 DB） |
+| 空模板 | `src/Lib/DefaultSettings.ts` `DEFAULT_RUNTIME_SETTINGS` | schema 完整、credentials 全空 | 仅 seed / `settings reset` |
+| 运行时数据 | DB `settings` 表 | 用户实际配置（含 credentials） | 每次 `getSettings()` |
+| 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整 RuntimeSettings 快照（含 credentials） | `preset apply` / `preset save` |
+| Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
 
-初始化后 DB 是唯一数据源，运行时不读写文件。模型能力（context window / pricing）从 `presets/model_capabilities.json`（LiteLLM 数据）查询，启动时后台更新。
+**强制约束：**
+- 运行时代码禁止直接读 JSON 文件，**例外**：`ModelCapabilities.ts` 的 cache→bundle 加载、`preset apply --file <path>` 用户主动触发
+- 所有组件通过 `getSettings()` 读取运行参数
+- Git 不追踪 `presets/`（在 `.gitignore`）；用户预设文件含凭证，永远只在用户磁盘上
+
+模型能力（context window / pricing）三层加载：`${DATA_DIR}/model_capabilities.json` cache → `resources/model_capabilities.json` bundle → 代码内 12 个常用模型 FALLBACK。启动时后台从 OpenRouter 刷新 cache。
 
 ### API 设计原则
 
@@ -341,7 +371,9 @@ POST /api/settings/reranker     重排模型配置
 POST /api/settings/search       搜索引擎 + PDF 源 + 下载 + 全文获取
 POST /api/settings/retrieval    检索参数 + 期刊质量
 POST /api/settings/ocr          OCR 配置
-POST /api/settings/presets      预设 CRUD（body = { action, name?, data? }）
+POST /api/settings/llm          LLM 角色分配（planner/answer/summarizer/dr.*）
+POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
+POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快照，存到 ${DATA_DIR}/presets/）
 ```
 
 ### 后台任务（TaskRegistry + Observer SSE）
@@ -371,18 +403,18 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 首条证据 < 5s (p95)，Local 完成 ≤ 30s，Online 完成 ≤ 60s，证据展示不被回答生成阻塞。
 
-**实测性能（2026-04-24 更新，10 次 Online 基线）vs 目标：**
+**实测性能（2026-04-26 更新，66 次 Online 查询统计）vs 目标：**
 
 | 模式 | 当前实测 | SLO 目标 | 差距 | 瓶颈 |
 |------|---------|---------|------|------|
 | Local 快搜 | **9.1s** (p50) | ≤ 30s | **达标 3x** | planning 4.5s + reranking 3.1s |
-| Online 快搜 | **45.2s** (禁用 browser 后) | ≤ 60s | **达标** | acquisition（下载+全文提取+嵌入） |
-| Online 快搜 | 88.7s (p50, 10 次基线) | ≤ 60s | 超标 1.5x | S2 rec 10.7s + enrich 13.8s + reranker scoring 10.9s |
+| Online 快搜 | **97.3s** (p50, 66 次) | ≤ 60s | **超标 1.6x** | acquisition 31% + enrich 12% + search 12% |
+| Online 快搜 | **263.1s** (p95, 66 次) | ≤ 60s | 超标 4.4x | 长尾 acquisition + 旧数据慢 planning |
 | Deep Research | 30 ~ 60 min | 未定义 | — | 符合预期 |
 
-**Local 优化历程**：58s → 14s（HNSW 索引 + SiliconFlow 8B reranker）→ 7.4s（Step-2-Mini planner）。详见 `docs/research/2026-04-23-reranker-score-discrimination.md`。
+**Local 优化历程**：58s → 14s（HNSW 索引 + SiliconFlow 8B reranker）→ 7.4s（Step-2-Mini planner）。
 
-**Online 优化历程**：97s → 88.7s（禁用 browser -36% wall time）→ 45.2s 最佳单次。p95=195s 仍需优化。详见 `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5。
+**Online 优化历程**：97s → 88.7s（禁用 browser）→ 45.2s 最佳单次 → p50=97.3s（66 次基线）。**下一步**：禁用 s2_rec + enrich 跳过 + timeout 收紧 → 预期 p50: 60s。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md` §4。
 
 ### Electron 运行时约束
 

@@ -126,13 +126,13 @@ CiteMine is designed for self-hosting. All data stays local — the only externa
 
 ### Configuration
 
-Configuration lives in `presets/` and is loaded into SQLite on first run. After initialization, the database is the single source of truth.
+On first run, the database is seeded from `src/Lib/DefaultSettings.ts` (empty template — schema-complete, credentials blank). Configure via CLI (`citemine settings set`) or apply a saved preset (`citemine settings preset apply <name>`). After initialization, the database is the single source of truth.
 
-| File | Purpose |
-|------|---------|
-| `presets/defaults.json` | Retrieval weights, journal quality settings, OCR mode |
-| `presets/providers.json` | LLM providers (connection + models), embedding, reranker, OCR |
-| `presets/balanced.json` | Quality presets (result limits, role-to-model mapping) |
+| Source | Purpose |
+|--------|---------|
+| `src/Lib/DefaultSettings.ts` | Empty-template defaults (used for seed / reset) |
+| `${DATA_DIR}/presets/<name>.json` | User-saved config snapshots (full RuntimeSettings) |
+| `resources/model_capabilities.json` | Bundled OpenRouter model registry (fallback) |
 
 ### Architecture
 
@@ -200,7 +200,7 @@ Deep Research runs a **multi-agent loop with 50–100+ LLM calls**, each requiri
 | OpenAI | GPT-4o | ~$0.20–0.50 | Very good |
 | Anthropic | Claude Sonnet 4 | ~$0.30–0.80 | Excellent |
 
-**Hybrid approach** (recommended for privacy-conscious users): Use local models for Quick Search (data never leaves your machine), switch to a cloud API only for Deep Research. Configure per-role models in `presets/providers.json`.
+**Hybrid approach** (recommended for privacy-conscious users): Use local models for Quick Search (data never leaves your machine), switch to a cloud API only for Deep Research. Configure per-role models via `citemine settings set llm` or `citemine settings set providers --file <config.json>`.
 
 > **Why not local for DR?** We tested Qwen2.5-32B and Llama 3.1 70B as DR agents. Both showed >30% tool-call failure rates in multi-step loops, resulting in reports significantly shorter and less accurate than cloud API outputs. When local models improve their function calling reliability, this recommendation will change. We track this in our [benchmark evaluations](docs/research/).
 

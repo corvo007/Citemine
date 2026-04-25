@@ -160,6 +160,7 @@
 | [**代码保护与分发策略**](./2026-04-24-code-protection-and-distribution-strategy.md) | **TS 骨架 + Rust 核心模块架构**。检索管线（RRF/ChunkFilter/blending ~400 行纯函数）+ OCR 管线（ort/mupdf-rs/image）+ 文本处理迁移 Rust napi-rs .node。三层保护：L1 Rust strip+LTO（核心算法）、L2 V8 bytecode + JS 标准混淆（Provider）、L3 AES 加密（prompts/数据）。VMProtect 对 CiteMine 不必要（无激活逻辑）。初期零成本。本地优先 + 服务端卖 API。调研含 JS 混淆/V8 bytecode/Electron 防护/VMProtect/Rust ONNX 生态全景。 | 2026-04-24 |
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
 | [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |
+| [**反检测浏览器评测：Obscura/Lightpanda/Camoufox**](./2026-04-25-anti-detect-browser-evaluation.md) | **3 个反检测浏览器 × 14 站点 × 5 客户端实测矩阵**。学术站（T&F/Wiley/SD）+ 新闻站（NYT/WSJ/Verge）+ 高难通用站（Amazon/Booking/Airbnb/LinkedIn/Zillow/G2）。Camofox 独占 DataDome+CF Bot Mgmt 中等档（Booking/NYT/WSJ/G2），Patchright 等也过不去；T&F/Wiley CF Turnstile + PerimeterX 全员阵亡。Obscura/Lightpanda 纯造轮子（fetch 能拿的它能拿，fetch 不能拿的它也不能拿）。三个项目全部不入 CiteMine（学术主战场是 CF Turnstile+机构鉴权，浏览器内核解决不了）。**提炼"能力矩阵判断法"作为通用流程**：列已有方案 × 场景维度，候选项目放进矩阵看是否独占某格——独占则有理由存在，非独占即造轮子。 | 2026-04-25 |
 
 ---
 
