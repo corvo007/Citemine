@@ -5,6 +5,8 @@ import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildEuropePmcQuery } from "@/Providers/Search/QueryBuilder";
 import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
+import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
+import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import type { SearchAdapter } from "./types";
 
 const EuropePmcResultSchema = z
@@ -151,6 +153,7 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
 export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
   // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
   const doi = p.doi ?? null;
+  const journal = p.journalTitle ?? null;
   const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
   return {
@@ -160,10 +163,10 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
     isRetracted: false,
-    pdfUrl: null,
+    pdfUrl: getPreprintPdfUrl(doi, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journalTitle ?? null,
+    journal,
     abstract: p.abstractText ?? null,
     pmid: p.pmid,
     pmcid: p.pmcid,
@@ -171,7 +174,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     issue: p.journalIssueId,
     pages: p.pageInfo,
     isOpenAccess: p.isOpenAccess === "Y",
-    language: p.language,
+    language: normalizeLanguageCode(p.language),
     paperType: p.pubType,
   };
 }

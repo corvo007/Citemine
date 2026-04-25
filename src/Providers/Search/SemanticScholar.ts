@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { SearchAdapter } from "./types";
 
@@ -277,6 +278,7 @@ export async function getS2Recommendations(
 /** Convert S2 API result to NormalizedPaper (single source of truth) */
 export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
   const doi = p.externalIds?.DOI ?? null;
+  const journal = p.journal?.name ?? null;
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
   const primaryField = p.s2FieldsOfStudy?.find((f) => f.source === "s2-fos-model")?.category ?? null;
   return {
@@ -286,10 +288,10 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     year: p.year,
     citationCount: p.citationCount,
     isRetracted: p.isRetracted,
-    pdfUrl: p.openAccessPdf?.url ?? null,
+    pdfUrl: p.openAccessPdf?.url ?? getPreprintPdfUrl(doi, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journal?.name ?? null,
+    journal,
     abstract: p.abstract,
     s2Id: p.paperId,
     pmid: p.externalIds?.PubMed ?? null,

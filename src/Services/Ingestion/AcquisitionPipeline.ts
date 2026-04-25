@@ -290,6 +290,7 @@ function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
     publisherDomain: paper.publisherDomain ?? undefined,
     impactFactor: paper.quality?.impactFactor ?? undefined,
     sciQuartile: paper.quality?.sciQuartile ?? undefined,
+    language: paper.language ?? undefined,
   };
 }
 

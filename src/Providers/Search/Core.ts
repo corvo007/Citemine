@@ -3,6 +3,8 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
+import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import type { SearchAdapter } from "./types";
 
 const CoreWorkSchema = z
@@ -42,6 +44,13 @@ const CoreWorkSchema = z
       .array(z.object({ title: z.string().nullable(), identifiers: z.array(z.string()) }).passthrough())
       .optional()
       .default([]),
+    /** Language as { code, name } object per CORE API */
+    language: z
+      .object({ code: z.string().optional(), name: z.string().optional() })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
   })
   .passthrough();
 
@@ -96,6 +105,7 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
 /** Normalize CORE result to NormalizedPaper. */
 export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
   const doi = p.doi;
+  const journal = p.journals?.[0]?.title ?? null;
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
   return {
     doi,
@@ -104,12 +114,13 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
     year: p.yearPublished,
     citationCount: p.citationCount,
     isRetracted: false,
-    pdfUrl: p.sourceFulltextUrls?.[0] ?? null,
+    pdfUrl: p.sourceFulltextUrls?.[0] ?? getPreprintPdfUrl(doi, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
-    journal: p.journals?.[0]?.title ?? null,
+    journal,
     abstract: p.abstract,
     isOpenAccess: true,
+    language: normalizeLanguageCode(p.language?.code),
   };
 }
 

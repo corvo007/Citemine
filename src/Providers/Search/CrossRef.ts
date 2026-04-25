@@ -4,6 +4,8 @@ import { http } from "@/Lib/HttpClient";
 import { getSettings } from "@/Services/Settings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
+import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import type { SearchAdapter } from "./types";
 
 const CrossRefWorkSchema = z
@@ -73,6 +75,7 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
 export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
   const landingPageUrl = `https://doi.org/${p.DOI}`;
   const raw = p as Record<string, unknown>;
+  const journal = p["container-title"]?.[0] ?? null;
   return {
     doi: p.DOI,
     title: p.title?.[0] ?? "Untitled",
@@ -80,16 +83,16 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
     citationCount: p["is-referenced-by-count"],
     isRetracted: false,
-    pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? null,
+    pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? getPreprintPdfUrl(p.DOI, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
-    journal: p["container-title"]?.[0] ?? null,
+    journal,
     abstract: p.abstract ?? null,
     volume: typeof raw.volume === "string" ? raw.volume : null,
     issue: typeof raw.issue === "string" ? raw.issue : null,
     pages: typeof raw.page === "string" ? raw.page : null,
     paperType: typeof raw.type === "string" ? raw.type : null,
-    language: typeof raw.language === "string" ? raw.language : null,
+    language: typeof raw.language === "string" ? normalizeLanguageCode(raw.language) : null,
     publisher: typeof raw.publisher === "string" ? raw.publisher : null,
   };
 }

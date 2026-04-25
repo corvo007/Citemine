@@ -144,6 +144,8 @@ export const ingestionInputSchema = z.object({
       publisherDomain: z.string().optional(),
       impactFactor: z.number().optional(),
       sciQuartile: z.string().optional(),
+      /** Language from search provider API; falls back to chunk-based heuristic if absent */
+      language: z.string().optional(),
     })
     .optional(),
 });

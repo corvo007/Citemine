@@ -153,9 +153,11 @@ export async function ingestPaperCore(
       throw new InternalError(`OCR produced zero usable regions for ${pdfPath}`);
     }
 
-    // 3b. Detect language from text content
+    // 3b. Resolve language: prefer provider-supplied (already normalized to ISO 639-1
+    // by search provider normalize functions), fall back to chunk-based heuristic.
+    // Heuristic only covers zh/ja/ko/en — provider data covers French/German/etc.
     const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
-    const detectedLang = detectLanguageFromChunks(textChunks);
+    const language = resolveLanguage(metadata?.language, textChunks);
 
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
@@ -179,7 +181,7 @@ export async function ingestPaperCore(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
-      language: detectedLang !== "other" ? detectedLang : null,
+      language,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -214,6 +216,7 @@ export async function ingestFromFullText(
       publisherDomain?: string;
       impactFactor?: number;
       sciQuartile?: string;
+      language?: string;
     };
   },
   libraryId?: string,
@@ -268,9 +271,9 @@ export async function ingestFromFullText(
       throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 
-    // Detect language from text content
+    // Resolve language: provider-supplied (normalized) takes precedence over heuristic.
     const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
-    const detectedLang = detectLanguageFromChunks(textChunks);
+    const language = resolveLanguage(metadata?.language, textChunks);
 
     // SQLite writes (transactional)
     const pendingEmbeddings = writeProjectedToSqlite(projected, {
@@ -294,7 +297,7 @@ export async function ingestFromFullText(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
-      language: detectedLang !== "other" ? detectedLang : null,
+      language,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -539,6 +542,22 @@ function generateId(): string {
   // Short ctx-prefixed IDs: LLM-friendly citation tags, matches prompt [ctx-N] format
   // 12 hex chars = 48-bit entropy → birthday collision ~1% at 600K IDs (safe for single-node SQLite)
   return `ctx-${randomBytes(6).toString("hex")}`;
+}
+
+/**
+ * Resolve final language code for storage. Provider-supplied language (already
+ * normalized to ISO 639-1 by search provider normalizers) takes precedence;
+ * fall back to chunk-based heuristic only when provider didn't supply.
+ *
+ * Trust order rationale: provider data covers languages the heuristic can't
+ * (French/German/Spanish etc), and the heuristic itself was unreliable on
+ * mixed-language papers (e.g. Chinese thesis with English abstract was being
+ * classified as English).
+ */
+function resolveLanguage(providerLang: string | undefined, textChunks: string[]): string | null {
+  if (providerLang != null && providerLang.length > 0) return providerLang;
+  const detected = detectLanguageFromChunks(textChunks);
+  return detected !== "other" ? detected : null;
 }
 
 /** Read quality tier from cache (populated during online search). No API call. */
