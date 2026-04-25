@@ -135,6 +135,14 @@
 | [Google Scholar 自动化调查](./2026-04-15-google-scholar-investigation.md) | 所有方案不可靠（JS 渲染 + reCAPTCHA），边际价值低，代码保留但禁用 | 2026-04-15 |
 | [Provider 插件化架构](./2026-04-01-provider-plugin-architecture.md) | 高级 provider 独立包/仓库（法律隔离），核心代码单仓库 | 2026-04-01 |
 
+## 全文获取与浏览器下载
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [**浏览器下载机构认证比较分析**](./2026-04-24-browser-download-comparative-analysis.md) | **10 个工具比较分析**：Zotero/EndNote Click/Mendeley/Paperpile/LibKey/Lean Library/Unpaywall/Google Scholar/Sci-Hub/OpenClaw。4 种架构模式：EZProxy URL 重写、DOI→Holdings API、浏览器 Session Piggybacking、CDP Relay。推荐：Phase 1 EZProxy 集成 → Phase 2 CDP Relay 扩展 → Phase 3 完整 Connector。Chrome Web Store 政策分析（机构授权访问 = 合规）。 | 2026-04-24 |
+| [**浏览器下载技术方案对比**](./2026-04-24-browser-download-technical-options.md) | **6 种技术方案深度对比**：Chrome Extension + HTTP / CDP / Native Messaging / Local Proxy / Cookie 提取 / Browser Profile 复制。Chrome 136+ breaking change 导致 CDP 方案失效。Cookie 提取等同于 malware 技术禁用。**推荐 Extension + HTTP（Zotero 模式）**，MV3 完全兼容，跨浏览器。 | 2026-04-24 |
+| [**Browser Download 设计文档 ↗**](../plans/2026-04-24-browser-download-design.md) | **架构设计 + PoC 验证完成**。核心抽象：Extension = session-agnostic 浏览器借用通道。PoC 5 轮迭代，7 出版商 PDF 测试覆盖 5/7（Nature/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA）。技术栈：MV3 Extension + WebSocket + DNR 注入 Referer + 指数退避重试。速率控制 opt-in。Elsevier/T&F 因 Akamai/CF bot detection 短期搁置。| 2026-04-24 |
+
 ## 产品反思
 
 | 文档 | 内容 | 日期 |
@@ -149,6 +157,7 @@
 | [Cloud-First 战略转向](../plans/2026-03-29-cloud-first-strategy-pivot.md) | ~~摩擦转化漏斗~~ — **废弃**；技术架构 + 部署方案 **2026-04-10 恢复参考** | 2026-03-29 |
 | [**战略转向：纯开源 + 自用驱动**](./2026-04-09-strategic-pivot-open-source.md) | 推翻 Cloud/Open Core/商业化全部策略。纯开源，药学垂直，自用驱动。含完整推理链和商业可行性调研数据。**→ 2026-04-10 部分修正** | 2026-04-09 |
 | [**商业模式修正：代码开源、服务分层**](./2026-04-10-commercial-model-revision.md) | 修正 4/9 纯开源决策。核心代码仍开源，高级 provider + 期刊数据闭源（法律隔离 + 维护成本 + 策展数据）。全文获取对批量流程有真实价值（非伪需求）。开源版含 OA provider（arXiv/PMC）。托管服务 = 未来商业路径。AI 产品经济学分析（边际成本不趋零）。触发：Poke vs OpenClaw 对比。 | 2026-04-10 |
+| [**代码保护与分发策略**](./2026-04-24-code-protection-and-distribution-strategy.md) | **TS 骨架 + Rust 核心模块架构**。检索管线（RRF/ChunkFilter/blending ~400 行纯函数）+ OCR 管线（ort/mupdf-rs/image）+ 文本处理迁移 Rust napi-rs .node。三层保护：L1 Rust strip+LTO（核心算法）、L2 V8 bytecode + JS 标准混淆（Provider）、L3 AES 加密（prompts/数据）。VMProtect 对 CiteMine 不必要（无激活逻辑）。初期零成本。本地优先 + 服务端卖 API。调研含 JS 混淆/V8 bytecode/Electron 防护/VMProtect/Rust ONNX 生态全景。 | 2026-04-24 |
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
 | [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |
 

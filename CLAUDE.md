@@ -57,6 +57,14 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 **16. 积累领域知识，不积累工具知识——选能教你领域的方案**
 选技术方案时，优先选让你在使用过程中积累可迁移的领域知识的方案，而不是积累工具特有的 workaround。判断标准：如果换掉这个工具，你踩过的坑还有价值吗？CiteMine 案例：学习 PubMed API 的 MeSH 术语体系、S2 的 citation graph 语义、RRF 融合理论、BM25 参数调优——这些是检索领域的知识，换任何工具都能用。反例：如果选了某个封装好的学术搜索框架，踩的坑是"这个框架的 config 参数 X 和 Y 冲突"——换框架就废了。同理：理解 OpenXML 的 numbering 模型是领域知识，理解某个 CLI 的 `--prop field=page` 会静默失败是工具知识。投入时间学前者，不学后者。（教训来源：OfficeCLI 竞品调研——其 pitfalls 文档 20+ 条全是工具特定 bug，officedit 的 pitfalls 全是 OpenXML 结构知识）
 
+**17. 能用用户已有条件就优先用——默认值按"谁付代价"决定**
+如果某个操作可以利用用户已经具备的资源（浏览器 session、机构订阅、个人 API key、本地存储、本地算力、已登录的账号等），优先走这条路径而非系统侧兜一份。用户的资源对用户本人是"免费"的（他已经付过代价），系统替他走同样的事意味着系统付额外代价（API quota、带宽、法律/合规风险）。但这个原则的**默认优先级必须按部署形态（谁付代价）决定**：
+- **用户付代价的场景**（本地开源版）：即使能利用用户条件，也要评估是否引入新风险（封账号、封 IP、触发反爬）。有风险时 opt-in + 默认兜底（先走安全路径，失败才用用户条件）
+- **系统付代价的场景**（云端托管）：用户条件优先（用户已授权即代表愿意承担代价），系统资源兜底
+同一功能在两种场景下的默认配置可以完全相反。
+
+CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `fallback`（先走 OA/SciHub/API 管线，Extension 兜底，因为 Extension 引入 IP/账号封禁风险）；云端版默认 `primary`（Extension 优先，省运营方 API quota）。同理：用户的 API key 优先于系统共享 key；用户本地 vLLM 优先于云端 API；用户自己的 PDF 库优先于远程下载。判断 checklist：(1) 用户已有什么条件？(2) 用这条件有什么额外风险？(3) 代价归属在哪一边？三问之后才能定默认值。（教训来源：Browser Download 设计，用户洞察 "云端模式优先用用户下载，本地版应该先尝试现有管线"，详见 `docs/plans/2026-04-24-browser-download-design.md` §3.8）
+
 ## 项目概况
 
 **CiteMine** — 药学研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动。TypeScript（Hono + Drizzle + SQLite + LanceDB）。
@@ -169,6 +177,17 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
+### 当前决策（2026-04-24）
+
+**清理已知问题 → 转向前端。**
+
+1. **先清后端** — 把"已知问题"表里的阻断性 bug（#8/#11/#12）+ 性能优化（#1+#7/#2/#5/#6/#3/#4）+ CLI 小修（#9/#10）+ #13 language 回填全部修完。#14 本地 PDF 元数据补全跳过，等前端真实使用后再评估
+2. **转向前端**，不再回头优化后端
+3. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。避免再次陷入"测试→发现问题→修问题→又发现新问题"的循环——tracing 永远能暴露新数据点，但用户能用起来比压低 p95 重要
+
+**Why**：Online p50=45s 勉强达 SLO（60s）但 p95=195s 严重超标且不稳定，剩余 P2-P7 优化确实该做——这批清完预期 p50→30s / p95→80s。但清完之后不再无限调优，每轮 tracing 都能发现新瓶颈，前端不能无限期押后。前端上线后的真实使用反馈 > 闭门调 tracing 数据。
+**How to apply**：新 session 按"当前决策"执行，顺序详见"已知问题"表。分批 commit（阻断 bug → 性能 → CLI → language）。性能批改完跑一次 Online 基线对比（10 次），确认 p50/p95 改善后结束后端工作转前端。
+
 ### 进行中
 
 | 计划 | 文档 | 状态 |
@@ -177,13 +196,17 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线建立**（2026-04-24）：禁用 browser 后 p50=45s（达 SLO 60s），但 p95=195s。剩余瓶颈按 ROI：(P2) S2 recommendations 10.7s 浪费 (P3) DOI prefix 前置过滤 (P4) S2 enrich 跳过已有摘要 (P5) fulltext 并发槽 (P7) ft:pmc 超时 |
-| **Acquisition 管线优化** | `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md` | 部分实施。待：UA 切换、低置信 DOI 跳过、challenge 快速检测。新增：(P6) bioRxiv OA 下载失败排查——6 篇预印本不应失败，可能需直接构造 PDF URL |
+| **Acquisition 管线优化** | `docs/plans/2026-04-25-acquisition-optimization-roadmap.md`（实施路线图）+ `docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md`（源调研）| **路线图整理完成**（2026-04-25）。7 项优化按 ROI 分 4 批：第 1 批 §2.1/2.5/2.7（独立可做），第 2 批 §2.2/2.4（依赖 DOI publisher routing），第 3 批 §2.3（依赖 provenance 埋点 + 测试集），§2.6 搁置（等 3 个月运维数据）。**当前清理批不做**，等 DOI routing + provenance 落地后启动 |
+| **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
+| **paperType 过滤（排除预印本/会议/其他）** | — | `NormalizedPaper.paperType` 字段每个 provider 都收集了（S2 / Europe PMC / OpenAlex / CrossRef），但 `applyMetadataFilters`（`SearchDispatch.ts:211`）完全没用它。用户当前无法只搜期刊文章——预印本、会议、数据集、book-chapter 全混在一起返回。**待实施**：(1) `queryFiltersSchema` 加 `excludePaperTypes: string[]` / `includePaperTypes: string[]`（2) 各 provider 的 paperType 值 normalize 到统一 taxonomy（`article` / `review` / `preprint` / `conference` / `dataset` / `book-chapter` / `editorial` / `letter`）(3) 默认值：是否默认排除预印本？（保守：默认全包含，UI 提供 toggle）。优先级：随前端一并实施 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **Compaction 改进** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施：tool output pruning / summary 优化 |
 | **DR Gate/Rollback** | `docs/research/2026-03-30-open-source-landscape-survey.md` | 待实施 |
-| ~~Trace 可观测性重设计~~ | `docs/plans/2026-04-23-trace-observability-redesign.md` | **已完成**（2026-04-24）。M3-M14 全部修复，4 Phase 实施 + 5 reviewer 审查。待后续：cost 在分析层后处理 |
 | **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
+| **代码保护 + Rust 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 设计完成（2026-04-24）。TS 骨架 + Rust napi-rs .node（检索管线 + OCR + 文本处理）。三层保护：L1 Rust strip+LTO / L2 V8 bytecode + JS 混淆 / L3 AES 加密。初期零成本。实施在前端之后、打包之前 |
+| **商业模式与分发形态再评估** | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` | **待调研**（2026-04-24 提出）。需重新评估：(1) 本地优先 vs 云端 vs 混合——存储成本（单用户 ~8GB）vs 云端去重可行性 (2) 向量压缩方案——当前 LanceDB HNSW-SQ 原始 float32 占 1.7GB，IVF_PQ/RaBitQ 可压缩 16-32x (3) media 可丢弃（纯文本 embedding）、PDF 可压缩入库 (4) 完全开源 vs 部分开源（TS 骨架开源 + .node 闭源）vs 完全闭源 (5) 获客渠道（B站/小红书/知乎 + 免费 API 额度）(6) 云端多租户去重架构（PDF/OCR/chunks/vectors 共享层 + 用户薄层）的工程复杂度 vs 收益。**（2026-04-24 更新）**：三种部署形态定义 + 默认值分层见 `docs/plans/2026-04-24-deployment-forms-and-defaults.md`——初期目标形态 ②（本地 + 运营方 API 代理，一揽子订阅）实施清单已列出 |
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
+| **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）|
 
 ### 已知问题
 
@@ -195,15 +218,13 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s，69 次等待。当前 initialConcurrency=6，被慢请求占满。禁用 browser 后应改善，可考虑提到 10 或按 provider 类型分独立信号量。详见 handoff §5 P5 |
 | **bioRxiv 下载失败** | `10.1101/` DOI 有 6 次下载失败，bioRxiv/medRxiv 全部 OA 不应失败。可能是 Unpaywall 返回的 URL 有问题或版本号 v1/v2 不匹配。修法：对 `10.1101/` 直接构造 PDF URL `https://www.biorxiv.org/content/${doi}.full.pdf` 跳过 resolve。详见 handoff §5 P6 |
 | **ft:pmc 失败超时过长** | 成功 6-8s（合理），失败最高 18s（超时等待）。28 次调用 28% 成功率。短期：降 timeout 到 8s。长期：search 阶段记录 PMCID，有 PMCID 才调 ft:pmc。详见 handoff §5 P7 |
-| **Elsevier 论文获取率低** | 10 次查询中 `10.1016/` DOI 有 16 次下载失败——Elsevier 付费墙最严，无 insttoken 无法获取全文。待 `reference_elsevier_insttoken.md` 里的 insttoken 申请完成 |
-|------|------|
+| **Elsevier 论文获取率低** | 10 次查询中 `10.1016/` DOI 有 16 次下载失败。**insttoken 已拿到**并配置在 `presets/providers.json`（2026-04-24）。剩余工作合并到 #1 DOI prefix 路由——让 Elsevier API + insttoken 只对 `10.1016/` 调用，同时让非 Elsevier DOI 不再白跑 Elsevier。修完后期望成功率显著提升。Browser Download PoC 证实 Elsevier SW fetch 被 Akamai 拦截，API 路径是唯一可行方案 |
 | **Settings reset 丢失 API key** | `settings reset` / `settings preset apply` 会用 preset 文件覆盖 DB 中的 provider 配置。如果 preset 文件里没有 API key（之前默认为空），reset 后所有 key 丢失。临时修复：把 key 写进 preset 文件。正确修复：reset 只覆盖模型映射和参数，不覆盖 credentials（apiKey/token/email） |
 | **CLI `settings set` 不支持 onlineSearch 子字段** | `settings set onlineSearch.initialConcurrency 6` 报错 "not writable"。需要通过 API POST /api/settings/search 完整 body 才能改，或直接改 DB |
 | **`serve --config` 只接受 JSON** | `serve --config .env` 报 "not valid JSON"。应支持 .env 格式或至少给清晰报错 |
 | **Daemon 不热重载 settings** | 直接改 SQLite payload 后 daemon 不会重新读取 settings，必须重启。对于 API 修改（POST /api/settings/*）是正常的（API 内部会更新缓存），但 DB 直接修改不触发刷新 |
 | **MinerU token 过期导致全局 429 阻断** | MinerU API token 过期后返回 401，触发"多次无效 token"的 429 冷却（120s）。问题：即使 OCR settings 里 disable 了 MinerU，fulltext extraction 阶段可能仍在调用 MinerU API（token 共享）。一个组件的 401 触发全局 429 冷却，阻断整个 online 管线。需排查：(1) fulltext extraction 是否独立于 OCR settings 使用 MinerU (2) token 过期时应 fail fast + disable，不触发全局冷却 (3) 考虑 per-provider 独立的 token/credential 失效检测 |
 | **works.language 标注不准确** | 2026-04-22 chunk 质量测试中发现：中文学位论文标为 `en`，英文论文标为 `zh`。`language` 字段影响跨语言检索（Planner 的 nativeRewrites）和 chunk 过滤阈值。当前来源：搜索 provider normalize 时从 API 响应提取（S2/CrossRef/PubMed），缺失时无回填。需要：(1) 排查各 provider 的 language 提取逻辑 (2) 对已入库论文做 language 检测回填（可用标题/摘要的 CJK 字符占比启发式）(3) 考虑是否需要在 ingestion 层基于全文内容自动检测 |
-| **本地 PDF 导入无元数据补全** | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。需讨论：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 
 ### 持续
 
@@ -221,13 +242,19 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 | Go-to-Market 策略 | `docs/plans/2026-03-30-go-to-market-strategy.md` | 2026-04-10 修正：多渠道分发（npm/MCP/OpenClaw/Docker）恢复参考价值；数据飞轮仍废弃 |
 | Provider 插件化 | `docs/research/2026-04-01-provider-plugin-architecture.md` | 2026-04-10 修正：不做 Open Core，但高级 provider 独立包/仓库（法律隔离 + 维护成本），核心代码单仓库开源 |
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
-| Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 调研完成，待 DR 质量优化后实施评测 |
 | Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后；打包方案见单文件打包调研 |
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 | Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
-| **Browser Download** | `docs/research/2026-04-15-online-search-competitive-analysis.md` §3.2 | Zotero Connector 模式：连接用户已登录浏览器，利用机构认证 session 下载付费论文。唯一不依赖 API key 的全文获取路径。注意：与 dl:browser（已禁用的 headless 抓取）完全不同 |
+
+### 放弃
+
+> 明确不做。记录原因避免未来（包括未来的自己）重新考虑。
+
+| 计划 | 文档 | 放弃原因 |
+|------|------|---------|
+| Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | **2026-04-24 确认放弃**。类目错配：这些 benchmark 测单问题-单答案的事实 QA，CiteMine 的价值在多段叙事构建 + 可溯源 + 跨源关联，没有标准答案可判分。在这些 benchmark 上跑赢 Undermind 0.5 分不说明 CiteMine 在药学叙事综述场景有优势——CS benchmark 不包含传统学科需要的约束（详见第一原则 #15「在约束框内评估」）。**实际能评估 CiteMine 的三件事**：(1) 自用信号——写综述顺不顺手；(2) 小范围盲评——实验室同学对比 CiteMine 生成的 introduction vs 手写；(3) 固定回归集——20-30 query top-10 命中防退化（教训 #45）。这三个够了，不需要 benchmark |
 
 ### 已完成（仅保留参考文档路径，完整清单见 `docs/plans/completed-archive.md`）
 
@@ -243,6 +270,7 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 - 检索速度优化（2026-04-23）：Local 58s→7s（HNSW + 8B reranker + Step-2-Mini planner）
 - Reranker 分数区分度（2026-04-23）：0.6B→8B + minRerankScore 阈值（`docs/research/2026-04-23-reranker-score-discrimination.md`）
 - Trace 可观测性重设计（2026-04-24）：M3-M14 全部修复、LLM onUsage callback、Embedding/Reranker usage、Reindex tracer、span 安全审查修复（`docs/plans/2026-04-23-trace-observability-redesign.md`）
+- Browser Download 架构设计 + PoC 验证（2026-04-24）：MV3 Extension + WebSocket + DNR；5/7 出版商覆盖；设计文档 `docs/plans/2026-04-24-browser-download-design.md`——实施（代码）待前端完成后启动
 
 ## 架构约束
 
