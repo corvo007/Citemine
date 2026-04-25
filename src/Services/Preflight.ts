@@ -17,12 +17,17 @@ export function preflightCheck(
 ): void {
   const errors: PreflightError[] = [];
 
-  // LLM roles: planner always required; answer only when not list-only mode
-  if (settings.llm.planner.apiKey.length === 0) {
-    errors.push({ category: "LLM (planner)", message: "API key not configured" });
+  // LLM roles: planner always required; answer only when not list-only mode.
+  // Check both apiKey AND baseUrl — empty baseUrl on OpenAI SDK silently falls
+  // back to api.openai.com, masking the unconfigured state with a generic 401.
+  if (settings.llm.planner.apiKey.length === 0 || settings.llm.planner.baseUrl.length === 0) {
+    errors.push({ category: "LLM (planner)", message: "API key or baseUrl not configured" });
   }
-  if (options?.listOnly !== true && settings.llm.answer.apiKey.length === 0) {
-    errors.push({ category: "LLM (answer)", message: "API key not configured" });
+  if (
+    options?.listOnly !== true &&
+    (settings.llm.answer.apiKey.length === 0 || settings.llm.answer.baseUrl.length === 0)
+  ) {
+    errors.push({ category: "LLM (answer)", message: "API key or baseUrl not configured" });
   }
 
   // Embedding not needed in FTS-only mode (reindex in progress)
@@ -53,6 +58,8 @@ export function preflightCheck(
 
   if (errors.length > 0) {
     const detail = errors.map((e) => `  - ${e.category}: ${e.message}`).join("\n");
-    throw new BadRequestError(`Cannot start query:\n${detail}`);
+    throw new BadRequestError(
+      `Cannot start query:\n${detail}\n\nRun 'citemine settings set <section>' or 'citemine settings preset apply <name>' to configure.`,
+    );
   }
 }

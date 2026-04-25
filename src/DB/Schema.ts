@@ -59,7 +59,8 @@ export const works = sqliteTable(
     primaryCategory: text("primary_category"),
     // Observability: how was content acquired?
     fulltextSource: text("fulltext_source"), // 'html_api' | 'pdf_ocr' | 'cross_library' | 'abstract_only'
-    acquisitionTrace: text("acquisition_trace"), // JSON: [{provider,success,error?,durationMs}]
+    acquisitionTrace: text("acquisition_trace"), // JSON: [{provider,success,error?,durationMs,category?}]
+    sources: text("sources"), // JSON array of search provider names that returned this paper (provenance, search-side only)
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
@@ -251,14 +252,7 @@ export const settings = sqliteTable("settings", {
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
 
-// --- Presets ---
-
-export const presets = sqliteTable("presets", {
-  name: text("name").primaryKey(),
-  payload: text("payload").notNull(),
-  createdAt: text("created_at").default(sql`(datetime('now'))`),
-  updatedAt: text("updated_at").default(sql`(datetime('now'))`),
-});
+// Presets are stored as files at ${DATA_DIR}/presets/<name>.json — no DB table.
 
 // --- Paper References (lazy-loaded from S2 API or HTML scraping) ---
 

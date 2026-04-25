@@ -1,18 +1,27 @@
 /**
  * Model capability lookup powered by OpenRouter's /api/v1/models endpoint.
  *
- * Loading strategy:
- * 1. Startup: load from local file (presets/model_capabilities.json)
- * 2. Background: fetch latest from OpenRouter, overwrite local file if newer
- * 3. Fallback: hardcoded defaults for common models
+ * Loading strategy (first hit wins):
+ * 1. ${DATA_DIR}/model_capabilities.json — user-writable cache, refreshed in
+ *    background from OpenRouter at startup
+ * 2. resources/model_capabilities.json — bundled snapshot, ships with the
+ *    code so first launch / offline operation has a usable model registry
+ * 3. Hardcoded FALLBACK below — last-resort safety net for models the project
+ *    actively uses
  */
 
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 
-const LOCAL_PATH = "presets/model_capabilities.json";
+const CACHE_PATH = join(DATA_DIR, "model_capabilities.json");
+// Resolve bundle relative to this module, not process.cwd() — the daemon
+// spawns with arbitrary cwd and packaging will move the binary out of repo root.
+const BUNDLE_PATH = fileURLToPath(new URL("../../resources/model_capabilities.json", import.meta.url));
 const REMOTE_URL = "https://openrouter.ai/api/v1/models";
 
 const openRouterModelSchema = z.object({
@@ -22,17 +31,19 @@ const openRouterModelSchema = z.object({
   pricing: z.object({ prompt: z.string().optional(), completion: z.string().optional() }).optional(),
 });
 
-export interface ModelCapabilities {
-  contextWindow: number;
-  maxOutputTokens: number;
-  inputCostPer1k: number;
-  outputCostPer1k: number;
-  provider: string;
-}
+const modelCapabilitiesSchema = z.object({
+  contextWindow: z.number(),
+  maxOutputTokens: z.number(),
+  inputCostPer1k: z.number(),
+  outputCostPer1k: z.number(),
+  provider: z.string(),
+});
+export type ModelCapabilities = z.infer<typeof modelCapabilitiesSchema>;
 
 // ── Hardcoded fallback for common models ────────────────────
 
 const FALLBACK: Record<string, ModelCapabilities> = {
+  // OpenAI / proxies
   "gpt-5.4": {
     contextWindow: 1_050_000,
     maxOutputTokens: 128_000,
@@ -47,6 +58,7 @@ const FALLBACK: Record<string, ModelCapabilities> = {
     outputCostPer1k: 0.01,
     provider: "openai",
   },
+  // StepFun (project default planner)
   "step-3.5-flash": {
     contextWindow: 262_144,
     maxOutputTokens: 262_144,
@@ -54,6 +66,14 @@ const FALLBACK: Record<string, ModelCapabilities> = {
     outputCostPer1k: 0.0003,
     provider: "stepfun",
   },
+  "step-2-mini": {
+    contextWindow: 32_768,
+    maxOutputTokens: 8_192,
+    inputCostPer1k: 0.0001,
+    outputCostPer1k: 0.0002,
+    provider: "stepfun",
+  },
+  // DeepSeek
   "deepseek-chat": {
     contextWindow: 131_072,
     maxOutputTokens: 8_192,
@@ -68,6 +88,7 @@ const FALLBACK: Record<string, ModelCapabilities> = {
     outputCostPer1k: 0.00219,
     provider: "deepseek",
   },
+  // Qwen
   "qwen-max": {
     contextWindow: 131_072,
     maxOutputTokens: 8_192,
@@ -75,6 +96,7 @@ const FALLBACK: Record<string, ModelCapabilities> = {
     outputCostPer1k: 0.0064,
     provider: "qwen",
   },
+  // Google Gemini
   "gemini-2.5-pro-preview": {
     contextWindow: 1_000_000,
     maxOutputTokens: 65_536,
@@ -82,6 +104,35 @@ const FALLBACK: Record<string, ModelCapabilities> = {
     outputCostPer1k: 0.01,
     provider: "google",
   },
+  "gemini-3-pro-preview": {
+    contextWindow: 1_000_000,
+    maxOutputTokens: 65_536,
+    inputCostPer1k: 0.0015,
+    outputCostPer1k: 0.012,
+    provider: "google",
+  },
+  "gemini-3.1-pro-preview": {
+    contextWindow: 1_000_000,
+    maxOutputTokens: 65_536,
+    inputCostPer1k: 0.0015,
+    outputCostPer1k: 0.012,
+    provider: "google",
+  },
+  "gemini-3-flash-preview": {
+    contextWindow: 1_000_000,
+    maxOutputTokens: 32_768,
+    inputCostPer1k: 0.000075,
+    outputCostPer1k: 0.0003,
+    provider: "google",
+  },
+  "gemini-3.1-flash-lite-preview": {
+    contextWindow: 1_000_000,
+    maxOutputTokens: 8_192,
+    inputCostPer1k: 0.0000375,
+    outputCostPer1k: 0.00015,
+    provider: "google",
+  },
+  // Anthropic
   "claude-sonnet-4-20250514": {
     contextWindow: 200_000,
     maxOutputTokens: 64_000,
@@ -116,28 +167,31 @@ export async function getContextWindow(model: string, baseModel?: string): Promi
 
 // ── Loading ─────────────────────────────────────────────────
 
-/** Load from local file synchronously (fast, no network) */
+/** Load synchronously, preferring DATA_DIR cache → bundled snapshot → FALLBACK */
 function ensureLoaded(): Map<string, ModelCapabilities> {
   if (cache != null) return cache;
 
-  if (existsSync(LOCAL_PATH)) {
+  let bundleCorrupt = false;
+  for (const path of [CACHE_PATH, BUNDLE_PATH]) {
+    if (!existsSync(path)) continue;
     try {
-      const raw = JSON.parse(readFileSync(LOCAL_PATH, "utf-8")) as { data?: unknown[] };
+      const raw = JSON.parse(readFileSync(path, "utf-8")) as { data?: unknown[] };
       if (Array.isArray(raw.data)) {
         cache = buildIndex(raw.data);
-        log.info({ module: "ModelCapabilities" }, `Loaded ${cache.size} models from ${LOCAL_PATH}`);
+        log.info({ module: "ModelCapabilities" }, `Loaded ${cache.size} models from ${path}`);
         return cache;
       }
+      log.warn({ module: "ModelCapabilities" }, `${path} has no .data array — skipping`);
+      if (path === BUNDLE_PATH) bundleCorrupt = true;
     } catch (err) {
-      log.warn(
-        { module: "ModelCapabilities" },
-        `Failed to parse ${LOCAL_PATH}: ${err instanceof Error ? err.message : err}`,
-      );
+      log.warn({ module: "ModelCapabilities" }, `Failed to parse ${path}: ${err instanceof Error ? err.message : err}`);
+      if (path === BUNDLE_PATH) bundleCorrupt = true;
     }
   }
 
   cache = new Map(Object.entries(FALLBACK));
-  log.warn({ module: "ModelCapabilities" }, `Using hardcoded fallback (${cache.size} models)`);
+  const reason = bundleCorrupt ? "bundle unreadable" : "no cache or bundle present";
+  log.warn({ module: "ModelCapabilities" }, `Using hardcoded fallback (${cache.size} models) — ${reason}`);
   return cache;
 }
 
@@ -155,9 +209,10 @@ export async function refreshModelCapabilities(): Promise<void> {
     const newIndex = buildIndex(json.data);
 
     if (newIndex.size > 50) {
-      writeFileSync(LOCAL_PATH, text, "utf-8");
+      mkdirSync(dirname(CACHE_PATH), { recursive: true });
+      writeFileSync(CACHE_PATH, text, "utf-8");
       cache = newIndex;
-      log.info({ module: "ModelCapabilities" }, `Updated ${LOCAL_PATH} (${newIndex.size} models from OpenRouter)`);
+      log.info({ module: "ModelCapabilities" }, `Updated ${CACHE_PATH} (${newIndex.size} models from OpenRouter)`);
     }
   } catch (err) {
     log.warn({ module: "ModelCapabilities" }, `OpenRouter refresh failed: ${err instanceof Error ? err.message : err}`);
@@ -174,13 +229,13 @@ function buildIndex(data: unknown[]): Map<string, ModelCapabilities> {
     const m = parsed.data;
     if (m.context_length <= 0) continue;
 
-    const caps: ModelCapabilities = {
+    const caps = modelCapabilitiesSchema.parse({
       contextWindow: m.context_length,
       maxOutputTokens: m.top_provider?.max_completion_tokens ?? 4096,
       inputCostPer1k: parseFloat(m.pricing?.prompt ?? "0") * 1000,
       outputCostPer1k: parseFloat(m.pricing?.completion ?? "0") * 1000,
       provider: m.id.split("/")[0] ?? "",
-    };
+    });
 
     index.set(m.id, caps);
     const stripped = m.id.replace(/^[^/]+\//, "");

@@ -7,6 +7,10 @@ data/
 *.db-journal
 *.db-wal
 
+# User presets and OpenRouter cache live under DATA_DIR but presets/ may be
+# regenerated locally during dev — never commit it.
+presets/
+
 # Build output
 dist/
 drizzle/
@@ -54,3 +58,4 @@ journal_data/
 PDFMathTranslate-next/
 models/
 .venv-bench/
+scripts/extension-poc/

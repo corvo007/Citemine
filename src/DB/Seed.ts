@@ -1,15 +1,13 @@
 import { sqlite, db, getLanceDb } from "@/DB/Client";
-import { settings, presets, works, retrievalViews, libraries } from "@/DB/Schema";
-import { loadAndMergePreset } from "@/Lib/PresetLoader";
+import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { runtimeSettingsSchema } from "@/Types/Settings";
+import { DEFAULT_RUNTIME_SETTINGS } from "@/Lib/DefaultSettings";
 import { initActiveLibrary } from "@/Services/Library";
-import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
-
-const DEFAULT_PRESET = "balanced";
 
 /**
  * Initialize database: create tables, seed settings, ensure cross-store consistency.
@@ -25,13 +23,10 @@ export async function initializeDatabase(): Promise<void> {
   // 3. Seed default library
   seedDefaultLibrary();
 
-  // 4. Seed settings from preset (if empty)
+  // 4. Seed settings from DEFAULT_RUNTIME_SETTINGS (if empty)
   seedSettings();
 
-  // 5. Seed presets from files (if empty)
-  seedPresets();
-
-  // 6. Cross-store consistency (SQLite ↔ LanceDB)
+  // 5. Cross-store consistency (SQLite ↔ LanceDB)
   // Defer orphan cleanup to after server ready — avoids blocking startup on large DBs
   setTimeout(() => {
     ensureCrossStoreConsistency().catch((err) =>
@@ -39,15 +34,15 @@ export async function initializeDatabase(): Promise<void> {
     );
   }, 5_000);
 
-  // 7. Recover stale pending works from crashed sessions
+  // 6. Recover stale pending works from crashed sessions
   recoverStalePendingWorks();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
 
-  // 8. Initialize embedding table router from DB (must run after settings exist)
+  // 7. Initialize embedding table router from DB (must run after settings exist)
   initFromDb();
 
-  // 9. Set active library (must run after tables exist)
+  // 8. Set active library (must run after tables exist)
   initActiveLibrary();
 }
 
@@ -106,11 +101,12 @@ function createTables(): void {
       primary_category TEXT,
       fulltext_source TEXT,
       acquisition_trace TEXT,
+      sources TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     )
   `);
   // Additive columns — safe to ALTER on existing DBs (no migration needed)
-  for (const col of ["fulltext_source TEXT", "acquisition_trace TEXT"]) {
+  for (const col of ["fulltext_source TEXT", "acquisition_trace TEXT", "sources TEXT"]) {
     try {
       sqlite.exec(`ALTER TABLE works ADD COLUMN ${col}`);
     } catch {
@@ -332,14 +328,8 @@ function createTables(): void {
     /* already exists */
   }
 
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS presets (
-      name TEXT PRIMARY KEY,
-      payload TEXT NOT NULL,
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
+  // Drop legacy presets table if it exists (presets now live as files at ${DATA_DIR}/presets/)
+  sqlite.exec(`DROP TABLE IF EXISTS presets`);
 }
 
 // ─── FTS5 ───
@@ -381,26 +371,31 @@ function seedDefaultLibrary(): void {
 function seedSettings(): void {
   const existing = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (existing == null) {
-    const preset = loadAndMergePreset(DEFAULT_PRESET);
+    const fresh = runtimeSettingsSchema.parse(DEFAULT_RUNTIME_SETTINGS);
     db.insert(settings)
       .values({
         id: 1,
-        payload: JSON.stringify(preset),
+        payload: JSON.stringify(fresh),
         reindexRequired: 0,
-        embeddedWithModel: preset.embedding.model,
-        embeddedWithDimensions: preset.embedding.dimensions,
+        embeddedWithModel: fresh.embedding.model,
+        embeddedWithDimensions: fresh.embedding.dimensions,
       })
       .run();
-    log.info({ module: "DB" }, `Seeded settings from preset: ${DEFAULT_PRESET}`);
+    log.info({ module: "DB" }, "Seeded settings from DEFAULT_RUNTIME_SETTINGS");
   } else {
     // Validate existing payload — re-seed if corrupted
     try {
       runtimeSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
       log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
-      const preset = loadAndMergePreset(DEFAULT_PRESET);
+      const fresh = runtimeSettingsSchema.parse(DEFAULT_RUNTIME_SETTINGS);
       db.update(settings)
-        .set({ payload: JSON.stringify(preset), updatedAt: new Date().toISOString() })
+        .set({
+          payload: JSON.stringify(fresh),
+          embeddedWithModel: fresh.embedding.model,
+          embeddedWithDimensions: fresh.embedding.dimensions,
+          updatedAt: new Date().toISOString(),
+        })
         .where(eq(settings.id, 1))
         .run();
     }
@@ -412,21 +407,6 @@ function seedSettings(): void {
         .where(eq(settings.id, 1))
         .run();
     }
-  }
-}
-
-function seedPresets(): void {
-  const presetCount = db.select({ n: count() }).from(presets).get()?.n ?? 0;
-  if (presetCount === 0 && existsSync("presets")) {
-    const presetFiles = readdirSync("presets").filter(
-      (f) => f.endsWith(".json") && !["providers.json", "defaults.json"].includes(f),
-    );
-    for (const file of presetFiles) {
-      const name = file.replace(".json", "");
-      const payload = readFileSync(`presets/${file}`, "utf-8");
-      db.insert(presets).values({ name, payload }).run();
-    }
-    if (presetFiles.length > 0) log.info({ module: "DB" }, `Seeded ${presetFiles.length} presets`);
   }
 }
 

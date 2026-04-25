@@ -18,6 +18,7 @@ import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings, saveLlmProviders, saveEmbedding, saveReranker, isReindexRequired } from "@/Services/Settings";
+import { setContactEmail } from "@/Lib/HttpClient";
 import app, { setShutdownCallback } from "@/App";
 
 // ─── Types ───
@@ -83,6 +84,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   const orphaned = cleanupOrphanQueriesOnStartup();
   if (orphaned > 0) log.info({ module: "Startup" }, `Cancelled ${orphaned} orphan query(s) from previous session`);
+
+  // ── Inject contact email into HttpClient for polite-pool UA ──
+  setContactEmail(getSettings().contactEmail);
 
   // ── CITEMINE_API_KEY: create/update SiliconFlow provider + Embedding + Reranker ──
 

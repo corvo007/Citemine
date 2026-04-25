@@ -21,6 +21,9 @@ import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, Da
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
+// CLI resolves DATA_DIR inline (importing from DB/Client would trigger SQLite init)
+const cliDataDir = (): string => process.env["CITEMINE_DATA_DIR"] ?? "data";
+
 // ─── ANSI colors ───
 
 const C = "\x1b[36m"; // cyan
@@ -632,7 +635,7 @@ drCmd
       out(q.answer);
 
       // Save to file
-      const reportPath = opts.output ?? `data/dr-report-${taskId}.md`;
+      const reportPath = opts.output ?? `${cliDataDir()}/dr-report-${taskId}.md`;
       writeFileSync(reportPath, q.answer);
       out(`\n${G}Report saved:${X} ${reportPath}`);
     } else {
@@ -784,7 +787,7 @@ drCmd
       try {
         const q = await daemonFetch<{ answer?: string }>(`/api/queries/${queryId}`);
         if (q.answer != null) {
-          const reportPath = `data/dr-cli-report-${Date.now()}.md`;
+          const reportPath = `${cliDataDir()}/dr-cli-report-${Date.now()}.md`;
           writeFileSync(reportPath, q.answer);
           out(`  Report saved: ${reportPath}\n`);
         }
@@ -1162,10 +1165,12 @@ const WRITABLE_SECTIONS = [
   "search",
   "retrieval",
   "ocr",
+  "llm",
+  "deepResearch",
   "onlineSearch",
   "contactEmail",
 ] as const;
-const SETTINGS_SECTIONS = [...WRITABLE_SECTIONS, "llm"] as const;
+const SETTINGS_SECTIONS = WRITABLE_SECTIONS;
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
@@ -1181,6 +1186,7 @@ const SECTION_TO_API: Record<SettingsSection, string> = {
   retrieval: "retrieval",
   ocr: "ocr",
   llm: "llm",
+  deepResearch: "deepResearch",
   onlineSearch: "search",
   contactEmail: "retrieval",
 };
@@ -1207,12 +1213,16 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
       return s.ocr;
     case "llm":
       return s.llm;
+    case "deepResearch":
+      return s.deepResearch;
     case "onlineSearch":
       return s.onlineSearch;
     case "contactEmail":
       return s.contactEmail ?? "";
-    default:
-      return null;
+    default: {
+      const _exhaustive: never = section;
+      return _exhaustive;
+    }
   }
 }
 
@@ -1480,13 +1490,23 @@ preset
 
 preset
   .command("apply")
-  .argument("<name>")
-  .action(async (name: string) => {
+  .argument("[name]", "Preset name (omit when using --file)")
+  .option("--file <path>", "Read preset from a local JSON file instead of ${DATA_DIR}/presets/<name>.json")
+  .action(async (name: string | undefined, opts: { file?: string }) => {
     await ensureDaemon();
-    // Get preset data first, then apply
-    const presetData = await daemonFetch("/api/settings/presets", { body: { action: "get", name } });
-    await daemonFetch("/api/settings/presets", { body: { action: "apply", name, data: presetData } });
-    out(`${G}Applied preset: ${name}${X}`);
+    let data: unknown;
+    let label: string;
+    if (opts.file != null) {
+      if (!existsSync(opts.file)) die(`File not found: ${opts.file}`);
+      data = JSON.parse(readFileSync(opts.file, "utf-8"));
+      label = opts.file;
+    } else {
+      if (name == null) die("Usage: citemine settings preset apply <name> | --file <path>");
+      data = await daemonFetch("/api/settings/presets", { body: { action: "get", name } });
+      label = name;
+    }
+    await daemonFetch("/api/settings/presets", { body: { action: "apply", name: name ?? "(file)", data } });
+    out(`${G}Applied preset: ${label}${X}`);
   });
 
 preset
@@ -1494,41 +1514,11 @@ preset
   .argument("<name>")
   .action(async (name: string) => {
     await ensureDaemon();
-    // Get current settings and extract preset-relevant fields
+    // Snapshot the full RuntimeSettings (incl. credentials) into ${DATA_DIR}/presets/<name>.json
     const s = await daemonFetch<Record<string, unknown>>("/api/settings");
-    const llm = s.llm as Record<string, Record<string, unknown>>;
-    const dr = llm.deepResearch as Record<string, Record<string, unknown>>;
-    const os = s.onlineSearch as Record<string, unknown>;
-
-    await daemonFetch("/api/settings/presets", {
-      body: {
-        action: "save",
-        name,
-        data: {
-          llm: {
-            planner: (llm.planner as Record<string, unknown>).model,
-            answer: (llm.answer as Record<string, unknown>).model,
-            summarizer: (llm.summarizer as Record<string, unknown>).model,
-            deepResearch: {
-              coordinator: dr?.coordinator?.model,
-              researcher: dr?.researcher?.model,
-              evaluator: dr?.evaluator?.model,
-              writer: dr?.writer?.model,
-            },
-          },
-          retrieval: { maxCandidates: (s.retrieval as Record<string, unknown>).maxCandidates },
-          onlineSearch: {
-            maxResults: os.maxResults,
-            overFetchMultiplier: os.overFetchMultiplier,
-            targetIngested: os.targetIngested,
-            initialConcurrency: os.initialConcurrency,
-            maxConcurrency: os.maxConcurrency,
-            stallThresholdMs: os.stallThresholdMs,
-            topCandidates: os.topCandidates,
-          },
-        },
-      },
-    });
+    // /api/settings adds a top-level reindexRequired — strip before saving
+    const { reindexRequired: _, ...payload } = s;
+    await daemonFetch("/api/settings/presets", { body: { action: "save", name, data: payload } });
     out(`${G}Saved preset: ${name}${X}`);
   });
 
@@ -1543,12 +1533,9 @@ preset
 
 settings.command("reset").action(async () => {
   await ensureDaemon();
-  const s = await daemonFetch<Record<string, unknown>>("/api/settings/reset", { method: "POST" });
-  const llm = s.llm as Record<string, Record<string, unknown>>;
-  out(`${G}Settings reset to "balanced" preset.${X} Papers and queries are preserved.`);
-  out(`  LLM answer: ${(llm.answer as Record<string, unknown>).model}`);
-  out(`  Embedding: ${(s.embedding as Record<string, unknown>).model}`);
-  out(`  Reranker: ${(s.reranker as Record<string, unknown>).model}`);
+  await daemonFetch("/api/settings/reset", { method: "POST" });
+  out(`${G}Settings reset to defaults.${X} Papers and queries are preserved.`);
+  out(`  Configure providers via 'citemine settings preset apply <name>' or 'citemine settings set <section>'.`);
 });
 
 settings

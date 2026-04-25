@@ -5,11 +5,13 @@ import {
   getSettings,
   isReindexRequired,
   saveLlmProviders,
+  saveLlm,
   saveEmbedding,
   saveReranker,
   saveSearch,
   saveRetrieval,
   saveOcr,
+  saveDeepResearch,
   listPresets,
   getPreset,
   applyPreset,
@@ -20,11 +22,13 @@ import {
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import {
   llmProvidersBodySchema,
+  llmBodySchema,
   embeddingBodySchema,
   rerankerBodySchema,
   searchBodySchema,
   retrievalBodySchema,
   ocrBodySchema,
+  deepResearchBodySchema,
   presetActionSchema,
 } from "@/Types/Settings";
 
@@ -113,6 +117,28 @@ settingsRoute.post(
   (c) => c.json(saveOcr(c.req.valid("json"))),
 );
 
+settingsRoute.post(
+  "/llm",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存 LLM 角色分配",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", llmBodySchema),
+  (c) => c.json(saveLlm(c.req.valid("json"))),
+);
+
+settingsRoute.post(
+  "/deepResearch",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "保存 Deep Research 步数限制",
+    responses: { 200: { description: "保存成功" } },
+  }),
+  zValidator("json", deepResearchBodySchema),
+  (c) => c.json(saveDeepResearch(c.req.valid("json"))),
+);
+
 // ─── Summary (formatted config overview) ───
 
 settingsRoute.get(
@@ -196,7 +222,7 @@ settingsRoute.post(
   "/reset",
   describeRoute({
     tags: ["Settings"],
-    summary: "重置设置为 balanced 预设（保留论文和查询）",
+    summary: "重置设置为空模板默认值（保留论文和查询）",
     responses: { 200: { description: "重置后的设置摘要" } },
   }),
   (c) => c.json(resetSettings()),

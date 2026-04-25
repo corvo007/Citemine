@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
 
-// ── Deep Research Config (loaded from presets/deep_research.json) ────
+// ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
 export const deepResearchConfigSchema = z.object({
   maxRounds: z.number().int().positive().default(2),
-  maxStepsPerAgent: z.number().int().positive().default(15),
+  maxStepsPerAgent: z.number().int().positive().default(18),
   maxCoordinatorSteps: z.number().int().positive().default(20),
   maxWriterSteps: z.number().int().positive().default(20),
-  maxEvaluatorSteps: z.number().int().positive().default(15),
-  maxParallelAgents: z.number().int().positive().default(3),
+  maxEvaluatorSteps: z.number().int().positive().default(25),
+  maxParallelAgents: z.number().int().positive().default(5),
 });
 export type DeepResearchConfig = z.infer<typeof deepResearchConfigSchema>;
 

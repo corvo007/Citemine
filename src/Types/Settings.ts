@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BadRequestError } from "@/Lib/ApiError";
+import { deepResearchConfigSchema } from "@/Types/DeepResearch";
 
 // ── LLM Provider Config (Cherry Studio style: connection + models in one entity) ──
 
@@ -33,7 +34,8 @@ export type LlmProviderConfig = z.infer<typeof llmProviderConfigSchema>;
 // --- Resolved LLM config (used by business logic, flattened from provider + model) ---
 export const llmProviderSchema = z.object({
   provider: z.enum(["openai", "anthropic", "gemini"]),
-  baseUrl: z.string().url(),
+  /** Resolved from llmProviderConfigSchema.apiHost; "" only valid in DEFAULT_RUNTIME_SETTINGS until a provider is configured. Preflight blocks queries while empty. */
+  baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   /** Actual model name for capability lookup. Falls back to model if not set. */
@@ -47,7 +49,8 @@ export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
 export const embeddingConfigSchema = z.object({
   provider: z.enum(["openai", "vllm", "siliconflow"]),
-  baseUrl: z.string().url(),
+  /** "" only valid in DEFAULT_RUNTIME_SETTINGS until configured; Preflight blocks queries while empty. */
+  baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   dimensions: z.number().int().positive().default(1024),
@@ -62,7 +65,8 @@ export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
 
 export const rerankerConfigSchema = z.object({
   provider: z.enum(["vllm", "openai", "siliconflow"]),
-  baseUrl: z.string().url(),
+  /** "" only valid in DEFAULT_RUNTIME_SETTINGS until configured; Preflight blocks queries while empty. */
+  baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   topN: z.number().int().positive().default(10),
@@ -286,6 +290,8 @@ export const htmlScraperFullTextProviderSchema = z.object({
   enabled: z.boolean().default(true),
   timeoutMs: z.number().int().positive().default(30000),
   capsolverApiKey: z.string().default(""),
+  /** When false, skip Patchright browser fallback (Layer 4) — HTTP extraction (Layer 2) still runs. */
+  browserFallback: z.boolean().default(false),
 });
 
 export const fullTextProviderSchema = z.discriminatedUnion("provider", [
@@ -321,7 +327,7 @@ export const onlineSearchConfigSchema = z.object({
   fullTextProviders: z.array(fullTextProviderSchema).default([
     { provider: "elsevier_api" as const, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 },
     { provider: "springer_api" as const, enabled: true, apiKey: "", timeoutMs: 30000 },
-    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000, capsolverApiKey: "" },
+    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
 });
@@ -421,62 +427,6 @@ export function resolveAllRoles(
   };
 }
 
-// --- Preset data schema (role → modelId mapping + tuning params) ---
-
-export const presetDataSchema = z.object({
-  llm: z.object({
-    planner: z.string().min(1),
-    answer: z.string().min(1),
-    summarizer: z.string().min(1),
-    deepResearch: z.object({
-      coordinator: z.string().min(1),
-      researcher: z.string().min(1),
-      evaluator: z.string().min(1),
-      writer: z.string().min(1),
-    }),
-  }),
-  retrieval: z.object({ maxCandidates: z.number().int().positive() }),
-  onlineSearch: z.object({
-    maxResults: z.number().int().positive(),
-    overFetchMultiplier: z.number().min(1),
-    targetIngested: z.number().int().positive(),
-    initialConcurrency: z.number().int().positive(),
-    maxConcurrency: z.number().int().positive(),
-    stallThresholdMs: z.number().int().positive(),
-    topCandidates: z.number().int().positive(),
-  }),
-});
-export type PresetData = z.infer<typeof presetDataSchema>;
-
-// --- File schemas (used by init-time PresetLoader) ---
-
-export const defaultsFileSchema = z.object({
-  /** Contact email for API polite pools (CrossRef, OpenAlex). Required for production use. */
-  contactEmail: z.string().default(""),
-  retrieval: z.object({
-    ftsWeight: z.number().positive(),
-    annWeight: z.number().positive(),
-    rrfK: z.number().int().positive(),
-  }),
-  journalQuality: journalQualityConfigSchema,
-  ocr: z.object({ ocrMode: z.enum(["fallback", "race"]) }),
-  fullText: fullTextGlobalConfigSchema.optional(),
-});
-export type DefaultsFile = z.infer<typeof defaultsFileSchema>;
-
-export const providersFileSchema = z.object({
-  /** LLM providers (connection + embedded models) */
-  llmProviders: z.array(llmProviderConfigSchema),
-  embedding: embeddingConfigSchema,
-  reranker: rerankerConfigSchema,
-  ocr: z.object({ providers: z.array(ocrProviderSchema) }),
-  search: z.array(searchProviderSchema),
-  download: z.array(downloadProviderSchema),
-  pdfSources: z.array(pdfSourceProviderSchema),
-  fullText: z.array(fullTextProviderSchema).optional(),
-});
-export type ProvidersFile = z.infer<typeof providersFileSchema>;
-
 // --- Per-page POST body schemas (Settings routes) ---
 
 /** POST /api/settings/providers — LLM provider list (full replacement) */
@@ -518,6 +468,12 @@ export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 /** POST /api/settings/ocr */
 export const ocrBodySchema = ocrConfigSchema;
 
+/** POST /api/settings/llm — full LLM role assignments (resolved configs) */
+export const llmBodySchema = llmRolesSchema;
+
+/** POST /api/settings/deepResearch — DR step/round limits */
+export const deepResearchBodySchema = deepResearchConfigSchema;
+
 // ── Required credentials per provider ──────────────────────
 // Maps provider name → fields that must be non-empty for the provider to function.
 // Used by validateProviderCredentials() to auto-disable misconfigured providers.
@@ -556,16 +512,6 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   browser: [],
 };
 
-/** POST /api/settings/presets body (action-based CRUD) */
-export const presetActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("list") }),
-  z.object({ action: z.literal("get"), name: z.string().min(1) }),
-  z.object({ action: z.literal("apply"), name: z.string().min(1), data: presetDataSchema }),
-  z.object({ action: z.literal("save"), name: z.string().min(1), data: presetDataSchema }),
-  z.object({ action: z.literal("delete"), name: z.string().min(1) }),
-]);
-export type PresetAction = z.infer<typeof presetActionSchema>;
-
 // --- Full RuntimeSettings ---
 export const runtimeSettingsSchema = z.object({
   /** Contact email for API polite pools (CrossRef, OpenAlex) */
@@ -585,5 +531,20 @@ export const runtimeSettingsSchema = z.object({
     tierThresholds: { tier1MinIf: 10, tier2MinIf: 5, tier3MinIf: 2 },
   }),
   onlineSearch: onlineSearchConfigSchema,
+  deepResearch: deepResearchConfigSchema,
 });
 export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>;
+
+/**
+ * POST /api/settings/presets body (action-based CRUD).
+ * `data` is a full RuntimeSettings snapshot — preset = complete config the
+ * user wants to restore. Stored at ${DATA_DIR}/presets/<name>.json.
+ */
+export const presetActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("list") }),
+  z.object({ action: z.literal("get"), name: z.string().min(1) }),
+  z.object({ action: z.literal("apply"), name: z.string().min(1), data: runtimeSettingsSchema }),
+  z.object({ action: z.literal("save"), name: z.string().min(1), data: runtimeSettingsSchema }),
+  z.object({ action: z.literal("delete"), name: z.string().min(1) }),
+]);
+export type PresetAction = z.infer<typeof presetActionSchema>;

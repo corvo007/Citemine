@@ -1,8 +1,0 @@
-{
-  "maxRounds": 2,
-  "maxStepsPerAgent": 18,
-  "maxCoordinatorSteps": 20,
-  "maxWriterSteps": 20,
-  "maxEvaluatorSteps": 25,
-  "maxParallelAgents": 5
-}

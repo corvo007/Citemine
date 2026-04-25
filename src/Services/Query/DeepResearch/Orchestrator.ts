@@ -1,4 +1,3 @@
-import { readFileSync, existsSync } from "node:fs";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
@@ -18,7 +17,6 @@ import { runEvaluator } from "./Evaluator";
 import { runWriter } from "./Writer";
 import { buildCoordinatorPrompt } from "./Prompts";
 import {
-  deepResearchConfigSchema,
   decompositionResultSchema,
   researchTaskSchema,
   coordinatorTodoOutputSchema,
@@ -28,7 +26,6 @@ import {
   type EvaluationResult,
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
-import { InternalError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
@@ -85,12 +82,6 @@ function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: strin
   });
 }
 
-function loadDrConfig(): DeepResearchConfig {
-  const path = "presets/deep_research.json";
-  if (!existsSync(path)) throw new InternalError("Missing presets/deep_research.json — required for Deep Research");
-  return deepResearchConfigSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
-}
-
 export async function deepResearchExecute(
   queryId: string,
   question: string,
@@ -102,7 +93,7 @@ export async function deepResearchExecute(
     const settings = getSettings();
     const drLlm = settings.llm.deepResearch;
     const summarizer = settings.llm.summarizer;
-    const drConfig = loadDrConfig();
+    const drConfig = settings.deepResearch;
 
     updateQueryStatus(queryId, "searching");
 
