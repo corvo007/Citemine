@@ -4,6 +4,8 @@ import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywa
 import { type Result, ok, fail } from "@/Lib/Result";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import { getPublisherByDoi } from "@/Lib/DoiPrefix";
+import { isScopeMismatch } from "@/Lib/ProviderScope";
 
 /**
  * Resolve a paper to a downloadable PDF URL.
@@ -32,9 +34,26 @@ export async function resolvePdfUrl(
   if (paper.doi == null) return null;
   const active = providers.filter((p) => p.enabled);
   const tried = new Set<string>();
+  const publisher = getPublisherByDoi(paper.doi);
 
   for (const cfg of active) {
     if (signal?.aborted === true) return null;
+
+    // Skip publisher-specific providers that can't handle this DOI's publisher.
+    // Universal providers and unknown-scope providers are never skipped.
+    if (isScopeMismatch(cfg.provider, publisher)) {
+      traceOpts?.tracer?.event("provider_skip", {
+        pid: traceOpts.pid,
+        tid: traceOpts.tid,
+        attrs: {
+          provider: cfg.provider,
+          reason: "publisher_mismatch",
+          doi_publisher: publisher,
+          doi_prefix: paper.doi.split("/")[0] ?? "",
+        },
+      });
+      continue;
+    }
 
     const sp = traceOpts?.tracer?.startSpan(`resolve:${cfg.provider}`, {
       kind: "tool",

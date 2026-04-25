@@ -89,6 +89,8 @@ let apiExtractor: ApiExtractorFactory | null = null;
 import type { SearchAdapter } from "@/Providers/Search/types";
 import type { OcrAdapter } from "@/Providers/OCR/types";
 import type { PdfSourceAdapter } from "@/Providers/PdfSource/types";
+import { listKnownPublishers } from "@/Lib/DoiPrefix";
+import { validateProviderScope } from "@/Lib/ProviderScope";
 
 function registerSearch<P extends SearchProviderConfig["provider"]>(name: P, adapter: SearchAdapter<P>): void {
   searchRegistry.set(name, adapter.search as SearchProviderFactory);
@@ -162,6 +164,7 @@ export function registerAllProviders(): void {
   registerOcrProviders();
   registerFullTextExtractors();
   registerPdfSourceProviders();
+  validateProviderScope(listKnownPublishers());
 }
 
 // ── Search providers ──

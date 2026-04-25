@@ -16,6 +16,15 @@ import { z } from "zod";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
+import { getPublisherByDoi } from "@/Lib/DoiPrefix";
+import { isScopeMismatch } from "@/Lib/ProviderScope";
+
+/**
+ * PMC fetches succeed in 6-8s; failures stretch to 18s+ waiting for timeout.
+ * Cap PMC requests tighter than the general html_scraper timeout (30s default)
+ * since slow PMC responses overwhelmingly indicate "no PMC version".
+ */
+const PMC_TIMEOUT_MS = 10000;
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
 async function resolveDoiUrl(url: string | null): Promise<string | null> {
@@ -99,6 +108,25 @@ export async function tryExtractFullText(
         const config = providerMap.get(strategy.providerType);
         if (config == null) {
           log.warn({ module: "FullText" }, `API provider "${strategy.providerType}" not configured — skipping`);
+          continue;
+        }
+
+        // Skip API providers that can't handle this DOI's publisher (e.g.
+        // skip elsevier_api for a 10.1002/ Wiley DOI). Domain-based strategy
+        // selection is usually correct, but acts as a safety net when the
+        // landing URL/publisherDomain was misclassified.
+        const publisher = getPublisherByDoi(paper.doi);
+        if (isScopeMismatch(strategy.providerType, publisher)) {
+          traceOpts?.tracer?.event("provider_skip", {
+            pid: traceOpts.pid,
+            tid: traceOpts.tid,
+            attrs: {
+              provider: strategy.providerType,
+              reason: "publisher_mismatch",
+              doi_publisher: publisher,
+              doi_prefix: paper.doi.split("/")[0] ?? "",
+            },
+          });
           continue;
         }
 
@@ -330,7 +358,7 @@ async function tryPmcFallback(
     const result = await getHtmlExtractor()({
       url: pmcUrl,
       selectors: pmcSelectors,
-      timeoutMs: scraperConfig.timeoutMs,
+      timeoutMs: Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS),
       capsolverApiKey,
     });
 
