@@ -81,6 +81,14 @@ export const normalizedPaperSchema = z.object({
   publisher: z.string().nullable().optional(),
   /** arXiv primary category (e.g. "cs.AI") or S2 field */
   primaryCategory: z.string().nullable().optional(),
+
+  // === Provenance (search-side only — set by streamSearchProviders, merged by dedup) ===
+  /** Search providers that returned this paper (1+, accumulated through dedup). Empty for non-search ingest paths (upload/Zotero). */
+  sources: z.array(z.string()).optional(),
+  /** Subset of sources that supplied a non-empty abstract before enrichment */
+  abstractFromProviders: z.array(z.string()).optional(),
+  /** Subset of sources that supplied a pdfUrl or landingPageUrl */
+  fulltextUrlFromProviders: z.array(z.string()).optional(),
 });
 export type NormalizedPaper = z.infer<typeof normalizedPaperSchema>;
 
@@ -146,6 +154,8 @@ export const ingestionInputSchema = z.object({
       sciQuartile: z.string().optional(),
       /** Language from search provider API; falls back to chunk-based heuristic if absent */
       language: z.string().optional(),
+      /** Search providers that supplied this paper (provenance) */
+      sources: z.array(z.string()).optional(),
     })
     .optional(),
 });

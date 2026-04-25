@@ -13,6 +13,8 @@ import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineConstants";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
+import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { log } from "@/Lib/Logger";
 
 const METADATA_FALLBACK_MIN = 5;
@@ -29,6 +31,7 @@ export async function onlineSearch(
   signal?: AbortSignal,
   onlineConfig?: OnlineSearchConfig,
   tracer?: Tracer,
+  funnel?: PaperFunnel,
 ): Promise<OnlineSearchResult> {
   const config = onlineConfig ?? getSettings().onlineSearch;
   const TARGET_INGESTED = config.targetIngested;
@@ -49,6 +52,7 @@ export async function onlineSearch(
     filters,
     s2Recommendations: true,
     tracer,
+    funnel,
   });
   if (ranked.length === 0 || signal?.aborted === true) return { ingested: [], metadataFallbacks: [] };
 
@@ -71,6 +75,7 @@ export async function onlineSearch(
     pMapConcurrency: ACQUISITION_CONCURRENCY,
     onlineDir: ONLINE_DIR,
     tracer,
+    funnel,
     paperTidMap,
   };
 
@@ -89,7 +94,10 @@ export async function onlineSearch(
     libraryId,
     acqConfig,
     async (item) => {
-      if (ingestedCount >= TARGET_INGESTED) return;
+      if (ingestedCount >= TARGET_INGESTED) {
+        funnel?.overrideAcquisitionByWorkId(item.input.workId, "quota_skipped");
+        return;
+      }
       // Reserve slot BEFORE await to prevent TOCTOU race under concurrent workers
       ingestedCount++;
       try {
@@ -100,6 +108,7 @@ export async function onlineSearch(
           signal,
           progress,
           tracer,
+          funnel,
           paperTidMap,
         });
         if (result.status === "ingested" || result.status === "duplicate") {
@@ -149,9 +158,49 @@ export async function onlineSearch(
     message: `Ingested ${ingested.length}/${TARGET_INGESTED} papers from ${ranked.length} candidates${embedFailed ? " (⚠ embedding failed)" : ""}`,
     metrics: { candidates: ranked.length, ingested: ingested.length, fallback: metadataFallbacks.length, embedFailed },
   });
+
+  if (funnel != null) {
+    emitIngestEvent(tracer, funnel, ranked.length, ingested.length, metadataFallbacks.length);
+  }
+
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
   const fallbackCap = Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - ingested.length));
   return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap), embedFailed };
+}
+
+function emitIngestEvent(
+  tracer: Tracer | undefined,
+  funnel: PaperFunnel,
+  attempted: number,
+  succeeded: number,
+  fallback: number,
+): void {
+  if (tracer == null) return;
+  // Aggregate per-provider acquisition outcomes from funnel entries
+  const succeededByProvider: Record<string, number> = {};
+  const failedByProvider: Record<string, number> = {};
+  const failureCategories: Record<string, number> = {};
+  for (const entry of funnel.list()) {
+    if (entry.acquisitionStatus === "success") {
+      for (const s of entry.sources) succeededByProvider[s] = (succeededByProvider[s] ?? 0) + 1;
+    } else if (entry.acquisitionStatus === "failed") {
+      for (const s of entry.sources) failedByProvider[s] = (failedByProvider[s] ?? 0) + 1;
+      const cat = entry.acquisitionErrorCategory ?? "unknown";
+      failureCategories[cat] = (failureCategories[cat] ?? 0) + 1;
+    }
+  }
+  tracer.event("provenance:ingest", {
+    pid: PID.PIPELINE,
+    attrs: {
+      attempted,
+      succeeded,
+      failed: attempted - succeeded,
+      fallback,
+      succeededByProviderMultiCount: succeededByProvider,
+      failedByProviderMultiCount: failedByProvider,
+      failureCategories,
+    },
+  });
 }
 
 // ─── Helpers ───

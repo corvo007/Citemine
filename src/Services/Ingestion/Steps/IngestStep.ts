@@ -15,6 +15,8 @@ export interface IngestOutput {
   contentHash: string;
   pendingEmbeddings: PendingEmbedding[];
   isDuplicate: boolean;
+  /** Number of evidence objects (chunks-as-objects) created — comparable across PDF and fulltext paths. */
+  objectCount: number;
   timings?: Record<string, number>;
 }
 
@@ -36,6 +38,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
           year: paper.year ?? undefined,
           journal: paper.journal ?? undefined,
           pdfUrl: paper.pdfUrl ?? undefined,
+          sources: paper.sources,
         },
       },
       undefined,
@@ -49,6 +52,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       contentHash: result.contentHash,
       pendingEmbeddings: result.pendingEmbeddings,
       isDuplicate: result.isDuplicate,
+      objectCount: result.objectCount,
       timings: result.timings,
     };
   }

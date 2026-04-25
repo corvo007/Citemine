@@ -182,6 +182,7 @@ export async function ingestPaperCore(
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
       language,
+      sources: metadata?.sources ?? null,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -217,6 +218,7 @@ export async function ingestFromFullText(
       impactFactor?: number;
       sciQuartile?: string;
       language?: string;
+      sources?: string[];
     };
   },
   libraryId?: string,
@@ -298,6 +300,7 @@ export async function ingestFromFullText(
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
       language,
+      sources: metadata?.sources ?? null,
     });
     timings["sqlite"] = Date.now() - t;
 
@@ -400,9 +403,12 @@ function writeProjectedToSqlite(
     language?: string | null;
     publisher?: string | null;
     primaryCategory?: string | null;
+    sources?: string[] | null;
   },
 ): PendingEmbedding[] {
   const pendingEmbeddings: PendingEmbedding[] = [];
+
+  const cachedQ = lookupCachedQuality(workRow.journal ?? undefined);
 
   db.transaction((tx) => {
     tx.insert(works)
@@ -420,7 +426,7 @@ function writeProjectedToSqlite(
         journal: workRow.journal,
         pdfUrl: workRow.pdfUrl,
         titleFingerprint: workRow.titleFingerprint ?? null,
-        sourceQuality: lookupCachedTier(workRow.journal ?? undefined),
+        sourceQuality: cachedQ.tier,
         abstract: workRow.abstract ?? null,
         citationCount: workRow.citationCount ?? null,
         isRetracted: workRow.isRetracted === true ? 1 : 0,
@@ -440,6 +446,7 @@ function writeProjectedToSqlite(
         language: workRow.language ?? null,
         publisher: workRow.publisher ?? null,
         primaryCategory: workRow.primaryCategory ?? null,
+        sources: workRow.sources != null && workRow.sources.length > 0 ? JSON.stringify(workRow.sources) : null,
       })
       .run();
 
@@ -561,12 +568,24 @@ function resolveLanguage(providerLang: string | undefined, textChunks: string[])
 }
 
 /** Read quality tier from cache (populated during online search). No API call. */
-function lookupCachedTier(journal: string | undefined): number | null {
-  if (journal === undefined) return null;
+function lookupCachedQuality(journal: string | undefined): {
+  tier: number | null;
+  impactFactor: number | null;
+  sciQuartile: string | null;
+} {
+  if (journal === undefined) return { tier: null, impactFactor: null, sciQuartile: null };
   const row = db
-    .select({ qualityTier: journalQualityCache.qualityTier })
+    .select({
+      qualityTier: journalQualityCache.qualityTier,
+      impactFactor: journalQualityCache.impactFactor,
+      sciQuartile: journalQualityCache.sciQuartile,
+    })
     .from(journalQualityCache)
     .where(eq(journalQualityCache.journalName, journal.toLowerCase().trim()))
     .get();
-  return row?.qualityTier ?? null;
+  return {
+    tier: row?.qualityTier ?? null,
+    impactFactor: row?.impactFactor ?? null,
+    sciQuartile: row?.sciQuartile ?? null,
+  };
 }

@@ -4,6 +4,7 @@ import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -52,6 +53,7 @@ export function streamSearchProviders(
     const reqStart = Date.now();
     try {
       const papers = await searchProvider(config, plan, fetchLimit);
+      annotateProvenance(papers, config.provider);
       onBatch(papers, config.provider, reqStart, Date.now() - reqStart);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
@@ -100,6 +102,7 @@ export async function enrichPapers(
         if (s2 == null) continue;
         if (s2.abstract != null) paper.abstract = s2.abstract;
         paper.s2Id ??= s2.paperId;
+        paper.journal ??= s2.journal?.name ?? null;
         if (paper.pdfUrl == null && s2.openAccessPdf?.url != null) paper.pdfUrl = s2.openAccessPdf.url;
         if (paper.citationCount == null && s2.citationCount != null) paper.citationCount = s2.citationCount;
       }
@@ -143,6 +146,24 @@ async function searchProvider(
   }
 }
 
+// --- Provenance helpers ---
+
+/** Stamp sources/abstractFromProviders/fulltextUrlFromProviders on freshly-returned provider papers. */
+export function annotateProvenance(papers: NormalizedPaper[], providerName: string): void {
+  for (const p of papers) {
+    p.sources = [providerName];
+    p.abstractFromProviders = p.abstract != null && p.abstract.length > 0 ? [providerName] : [];
+    p.fulltextUrlFromProviders = p.pdfUrl != null || p.landingPageUrl != null ? [providerName] : [];
+  }
+}
+
+/** Merge per-provider tracking arrays from `source` into `target` (target is mutated). */
+function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void {
+  target.sources = unionStrings(target.sources, source.sources);
+  target.abstractFromProviders = unionStrings(target.abstractFromProviders, source.abstractFromProviders);
+  target.fulltextUrlFromProviders = unionStrings(target.fulltextUrlFromProviders, source.fulltextUrlFromProviders);
+}
+
 // --- Dedup + filters ---
 
 export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
@@ -152,9 +173,15 @@ export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
 
   for (const paper of papers) {
     if (paper.doi !== null) {
-      const existing = seenDoi.get(paper.doi);
-      if (existing === undefined || (paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
-        seenDoi.set(paper.doi, paper);
+      const doiKey = paper.doi.toLowerCase();
+      const existing = seenDoi.get(doiKey);
+      if (existing === undefined) {
+        seenDoi.set(doiKey, paper);
+      } else if ((paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
+        mergeProvenance(paper, existing);
+        seenDoi.set(doiKey, paper);
+      } else {
+        mergeProvenance(existing, paper);
       }
     } else {
       const normTitle = normalizeTitle(paper.title);
@@ -163,8 +190,13 @@ export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
         continue;
       }
       const existing = seenTitle.get(normTitle);
-      if (existing === undefined || (paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
+      if (existing === undefined) {
         seenTitle.set(normTitle, paper);
+      } else if ((paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
+        mergeProvenance(paper, existing);
+        seenTitle.set(normTitle, paper);
+      } else {
+        mergeProvenance(existing, paper);
       }
     }
   }
@@ -173,19 +205,35 @@ export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
 }
 
 /**
- * Streaming dedup: filter papers against already-seen DOI/title sets.
+ * Streaming dedup: drops duplicates against already-seen DOI/title maps and merges their
+ * provenance into the previously-stored paper object (mutates the kept paper in place).
  * Used by both OnlineSearch and Library/Operations for incremental dedup.
  */
-export function dedup(papers: NormalizedPaper[], seenDoi: Set<string>, seenTitle: Set<string>): NormalizedPaper[] {
+export function dedup(
+  papers: NormalizedPaper[],
+  seenDoi: Map<string, NormalizedPaper>,
+  seenTitle: Map<string, NormalizedPaper>,
+): NormalizedPaper[] {
   const novel: NormalizedPaper[] = [];
   for (const p of papers) {
     if (p.doi != null) {
-      if (seenDoi.has(p.doi)) continue;
-      seenDoi.add(p.doi);
+      const doiKey = p.doi.toLowerCase();
+      const existing = seenDoi.get(doiKey);
+      if (existing != null) {
+        mergeProvenance(existing, p);
+        continue;
+      }
+      seenDoi.set(doiKey, p);
     } else {
       const norm = p.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-      if (norm.length > 0 && seenTitle.has(norm)) continue;
-      if (norm.length > 0) seenTitle.add(norm);
+      if (norm.length > 0) {
+        const existing = seenTitle.get(norm);
+        if (existing != null) {
+          mergeProvenance(existing, p);
+          continue;
+        }
+        seenTitle.set(norm, p);
+      }
     }
     novel.push(p);
   }

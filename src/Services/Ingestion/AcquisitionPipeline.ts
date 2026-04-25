@@ -16,6 +16,7 @@ import type {
 } from "@/Types/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
+import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { existsSync, mkdirSync } from "node:fs";
 import { log, runWithLogContext } from "@/Lib/Logger";
 
@@ -29,6 +30,7 @@ export interface AcquisitionConfig {
   pMapConcurrency: number;
   onlineDir: string;
   tracer?: Tracer;
+  funnel?: PaperFunnel;
   paperTidMap?: Map<string, number>;
 }
 
@@ -98,6 +100,9 @@ export async function acquirePapers(
   return stats;
 }
 
+/** Monotonic counter for workId uniqueness — guarantees no collision under concurrent pMap. */
+let workIdCounter = 0;
+
 // ─── Per-paper processing ───
 
 async function processPaper(
@@ -127,17 +132,19 @@ async function processPaper(
       tid: dedupTid,
       attrs: { doi: paper.doi, fingerprint: fp },
     });
+    config.funnel?.recordAcquisition(paper, "db_skipped");
     stats.skipped++;
     return;
   }
   dedupSpan?.setAttr("result", "new");
   dedupSpan?.end();
 
-  const workId = `online-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const workId = `online-${Date.now()}-${(workIdCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const paperId = paper.doi ?? workId;
   const tracer = config.tracer;
   const tid = dedupTid;
   config.paperTidMap?.set(workId, tid);
+  config.funnel?.bindWorkId(workId, paper);
 
   // Bind paperId to all downstream log calls via ALS
   return runWithLogContext({ paperId }, async () => {
@@ -156,6 +163,7 @@ async function processPaper(
       if (ftResult.output != null) {
         const src = ftResult.output.fullText.sourceUrl ?? "unknown";
         trace.push({ provider: `fulltext:${src}`, success: true, durationMs: ftMs });
+        config.funnel?.recordAcquisition(paper, "success");
         tracer?.addCompletedSpan("fulltext", ftStart, ftMs, {
           kind: "tool",
           pid: PID.ACQUISITION,
@@ -176,7 +184,7 @@ async function processPaper(
         stats.acquired++;
         return;
       }
-      trace.push({ provider: "fulltext", success: false, durationMs: ftMs });
+      trace.push({ provider: "fulltext", success: false, durationMs: ftMs, category: "no_fulltext" });
       tracer
         ?.addCompletedSpan("fulltext", ftStart, ftMs, {
           kind: "tool",
@@ -196,6 +204,7 @@ async function processPaper(
           `Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`,
         );
         trace.push({ provider: "cross_library", success: true });
+        config.funnel?.recordAcquisition(paper, "success");
         tracer?.addCompletedSpan("cross_library", Date.now(), 0, {
           kind: "tool",
           pid: PID.ACQUISITION,
@@ -223,6 +232,7 @@ async function processPaper(
 
     if (dlResult.output != null) {
       trace.push({ provider: "download", success: true, durationMs: dlMs });
+      config.funnel?.recordAcquisition(paper, "success");
       tracer?.addCompletedSpan("download", dlStart, dlMs, {
         kind: "tool",
         pid: PID.ACQUISITION,
@@ -247,7 +257,13 @@ async function processPaper(
       stats.acquired++;
       return;
     }
-    trace.push({ provider: "download", success: false, durationMs: dlMs, error: "all_providers_failed" });
+    trace.push({
+      provider: "download",
+      success: false,
+      durationMs: dlMs,
+      error: "all_providers_failed",
+      category: "all_providers_failed",
+    });
     tracer
       ?.addCompletedSpan("download", dlStart, dlMs, {
         kind: "tool",
@@ -267,6 +283,14 @@ async function processPaper(
       pid: PID.ACQUISITION,
       tid,
       attrs: { paperId: workId, title: paper.title.slice(0, 60) },
+    });
+    const lastFailure = trace.filter((t) => !t.success).at(-1);
+    config.funnel?.recordAcquisition(paper, "failed", {
+      category: lastFailure?.category ?? "all_providers_failed",
+      detail: trace
+        .filter((t) => !t.success)
+        .map((t) => `${t.provider}:${t.category ?? "?"}`)
+        .join(", "),
     });
     onFallback?.(paper);
     stats.fallback++;
@@ -291,6 +315,7 @@ function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
     impactFactor: paper.quality?.impactFactor ?? undefined,
     sciQuartile: paper.quality?.sciQuartile ?? undefined,
     language: paper.language ?? undefined,
+    sources: paper.sources != null && paper.sources.length > 0 ? paper.sources : undefined,
   };
 }
 

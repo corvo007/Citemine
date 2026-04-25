@@ -16,6 +16,8 @@ export interface DocMeta {
   sourceQuality: number | null;
   citationCount: number | null;
   isRetracted: number | null;
+  /** JSON-encoded string[] of search providers that returned this paper (provenance) */
+  sources: string | null;
 }
 
 export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, DocMeta> {
@@ -33,6 +35,7 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
       sourceQuality: works.sourceQuality,
       citationCount: works.citationCount,
       isRetracted: works.isRetracted,
+      sources: works.sources,
     })
     .from(works)
     .where(inArray(works.id, workIds))
@@ -50,6 +53,7 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
         sourceQuality: r.sourceQuality,
         citationCount: r.citationCount,
         isRetracted: r.isRetracted,
+        sources: r.sources,
       },
     ]),
   );

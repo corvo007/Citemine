@@ -5,6 +5,7 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Pipeline/Tracer";
+import { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 
 /** Thrown when the pipeline detects an abort signal. */
 export class AbortError extends Error {
@@ -27,6 +28,8 @@ export interface PipelineContext {
   progress: ProgressReporter;
   /** Pipeline tracer (real when TRACE=1, no-op otherwise) */
   readonly tracer: Tracer;
+  /** Per-paper provenance funnel (Online search only). undefined when TRACE != "1". */
+  readonly funnel?: PaperFunnel;
 
   /** @deprecated Use ctx.progress.stage() instead */
   updateStep(step: string, detail: string): void;
@@ -52,7 +55,9 @@ export function createPipelineContext(opts: {
   const startedAt = Date.now();
   const timings: Record<string, number> = {};
   const timerStarts: Record<string, number> = {};
-  const tracer = isTracingEnabled() ? createTracer(opts.queryId) : nullTracer;
+  const tracingOn = isTracingEnabled();
+  const tracer = tracingOn ? createTracer(opts.queryId) : nullTracer;
+  const funnel = tracingOn ? new PaperFunnel() : undefined;
 
   // Create progress reporter that pushes to SSE
   const progress = createProgressReporter({
@@ -70,6 +75,7 @@ export function createPipelineContext(opts: {
     write: opts.write,
     progress,
     tracer,
+    funnel,
 
     updateStep(step: string, detail: string) {
       // Legacy: also push status event for backward compatibility

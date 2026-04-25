@@ -267,6 +267,7 @@ export async function executeQuery(
           signal,
           settings.onlineSearch,
           ctx.tracer,
+          ctx.funnel,
         );
         metadataFallbacks = onlineResult.metadataFallbacks;
         ctx.stopTimer("online_search");
@@ -386,6 +387,69 @@ export async function executeQuery(
       evidenceSpan.setAttr("evidenceCount", topK.length);
       evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
       evidenceSpan.end();
+
+      // Provenance: record evidence chunk counts back to funnel + emit aggregate event
+      if (ctx.funnel != null) {
+        const perWorkChunks = new Map<string, { count: number; maxScore: number }>();
+        for (const c of topK) {
+          const e = perWorkChunks.get(c.workId) ?? { count: 0, maxScore: 0 };
+          e.count++;
+          if (c.rerankScore != null && c.rerankScore > e.maxScore) e.maxScore = c.rerankScore;
+          perWorkChunks.set(c.workId, e);
+        }
+        for (const [workId, agg] of perWorkChunks) {
+          ctx.funnel.recordEvidence(workId, agg.count, agg.maxScore > 0 ? agg.maxScore : null);
+        }
+
+        // provenance:evidence event — per-provider evidence chunk count
+        const byProviderEvidenceChunks: Record<string, number> = {};
+        const evidencePapers: Array<{
+          doi: string | null;
+          title: string;
+          sources: string[];
+          chunkCount: number;
+          maxRerankScore: number | null;
+        }> = [];
+        for (const [workId, agg] of perWorkChunks) {
+          const meta = docMeta.get(workId);
+          let sources: string[] = [];
+          if (meta?.sources != null) {
+            try {
+              const parsed: unknown = JSON.parse(meta.sources);
+              if (Array.isArray(parsed)) sources = parsed.filter((s): s is string => typeof s === "string");
+            } catch {
+              /* malformed JSON, skip */
+            }
+          }
+          for (const s of sources) byProviderEvidenceChunks[s] = (byProviderEvidenceChunks[s] ?? 0) + agg.count;
+          evidencePapers.push({
+            doi: meta?.doi ?? null,
+            title: (meta?.title ?? "").slice(0, 120),
+            sources,
+            chunkCount: agg.count,
+            maxRerankScore: agg.maxScore > 0 ? agg.maxScore : null,
+          });
+        }
+        ctx.tracer.event("provenance:evidence", {
+          pid: PID.PIPELINE,
+          attrs: {
+            evidenceChunkCount: topK.length,
+            uniquePaperCount: perWorkChunks.size,
+            byProviderEvidenceChunks,
+            evidencePapers,
+          },
+        });
+
+        // Final provenance:funnel dump — full per-paper journey
+        ctx.funnel.finalize();
+        ctx.tracer.event("provenance:funnel", {
+          pid: PID.PIPELINE,
+          attrs: {
+            entryCount: ctx.funnel.size(),
+            entries: ctx.funnel.list(),
+          },
+        });
+      }
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {

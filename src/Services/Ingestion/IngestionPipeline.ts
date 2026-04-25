@@ -18,6 +18,7 @@ import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
+import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
@@ -27,6 +28,8 @@ export interface AcquisitionTraceEntry {
   provider: string; // 'fulltext:pmc' | 'fulltext:unpaywall' | 'cross_library' | 'download:fetch' | ...
   success: boolean;
   error?: string;
+  /** Classified failure category (see Lib/ErrorClassifier) — set only on failures. */
+  category?: string;
   durationMs?: number;
 }
 
@@ -293,6 +296,7 @@ interface ItemContext {
   signal?: AbortSignal;
   progress?: ProgressReporter;
   tracer?: Tracer;
+  funnel?: PaperFunnel;
   paperTidMap?: Map<string, number>;
 }
 
@@ -318,6 +322,7 @@ export async function ingestSingleItem(
     signal?: AbortSignal;
     progress?: ProgressReporter;
     tracer?: Tracer;
+    funnel?: PaperFunnel;
     paperTidMap?: Map<string, number>;
   },
 ): Promise<PipelineResult> {
@@ -329,6 +334,7 @@ export async function ingestSingleItem(
     signal: ctx.signal,
     progress: ctx.progress,
     tracer: ctx.tracer,
+    funnel: ctx.funnel,
     paperTidMap: ctx.paperTidMap,
   });
 }
@@ -368,6 +374,7 @@ async function runFullTextPath(
           authors: input.metadata?.authors,
           year: input.metadata?.year,
           journal: input.metadata?.journal,
+          sources: input.metadata?.sources,
           sourceUrl: fullText.sourceUrl,
         },
       },
@@ -375,6 +382,7 @@ async function runFullTextPath(
     );
 
     if (result.output.isDuplicate) {
+      ctx.funnel?.recordIngestDuplicate(input.workId);
       ctx.progress?.paper(input.workId, "fulltext", "done", "Duplicate detected, skipped", title);
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
@@ -404,6 +412,7 @@ async function runFullTextPath(
       eqSpan?.end();
     }
     updateAcquisitionMetadata(result.output.workId, fulltextSource ?? "html_api", acquisitionTrace);
+    ctx.funnel?.recordIngestion(result.output.workId, result.output.objectCount);
     ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
     return {
       workId: result.output.workId,
@@ -412,6 +421,7 @@ async function runFullTextPath(
       timings: { ingestMs: result.durationMs },
     };
   } catch (err) {
+    ctx.funnel?.recordIngestFailure(input.workId);
     ctx.progress?.paper(input.workId, "fulltext", "failed", (err as Error).message, title);
     throw err;
   }
@@ -447,6 +457,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     );
 
     if (result.output.isDuplicate) {
+      ctx.funnel?.recordIngestDuplicate(item.input.workId);
       ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Duplicate detected, skipped", title);
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
@@ -477,6 +488,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       eqSpan?.end();
     }
     updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
+    ctx.funnel?.recordIngestion(result.output.workId, result.output.objectCount);
     ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
     return {
       workId: result.output.workId,
@@ -485,6 +497,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       timings: { ingestMs: result.durationMs },
     };
   } catch (err) {
+    ctx.funnel?.recordIngestFailure(item.input.workId);
     ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", (err as Error).message, title);
     throw err;
   }
