@@ -66,6 +66,7 @@
 | [DR 报告生成调研](./2026-03-26-dr-report-generation-research.md) | DR 报告质量优化方向 | 2026-03-26 |
 | [Coding Agent Plan Mode 调研](./2026-03-29-coding-agent-plan-mode-survey.md) | Claude Code/Cursor/Windsurf 等 plan mode 对比 | 2026-03-29 |
 | [Agent 自我进化调研与 Akari 复盘](./2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md) | Agent 自进化方向 + Akari 系统复盘 | 2026-04-16 |
+| [审稿人评估标准调研](./2026-04-28-peer-review-criteria-for-review-articles.md) | **SANRA/AMSTAR 2 量表 + Nature Reviews/Chemical Reviews 审稿标准 + 8 维度合成 rubric + 6 项一票否决标志**。"descriptive rather than analytical"导致 21% 综述退稿。AI 内容红旗清单。为 DR 独立 Reviewer agent 设计提供评估框架 | 2026-04-28 |
 
 ## Agent 架构调研
 
@@ -269,3 +270,8 @@ dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome
 - ResearchClaw-syr (108★) — 🔬 **DNL 7-section 论文阅读框架**（Metadata/Why-read/CRGP/Figures/Experiments/Insights/Next-steps）、论文评分系统（质量 0-2 + 相关性 0-2）
 - DATAGEN (1.6K★) — 🔬 PheroPath 信息素通信协议（agents 留"信息素"在文件上协调）
 - CitationClaw (246★), DrClaw (154★, 微内核), OpenAGS (50★), SR-Scientist (36★, Symbolic Regression), STELLA (仅论文无代码), Prismer (946★, LaTeX + arXiv reader) — 参考有限
+
+### 反爬 / 数据获取
+
+- **S2 内部 API 逆向** — [`2026-04-27-s2-internal-api-reverse-engineering.md`](./2026-04-27-s2-internal-api-reverse-engineering.md)：S2 网页版 `/api/1/search` 完整逆向（29 字段/result + 聚合统计）。AWS WAF bandwidth challenge 纯 TS 求解（impit + Node.js crypto，~150ms）。根因：WAF 端点 `/inputs` 和 `/mp_verify` 缺浏览器 headers（`sec-ch-ua`/`sec-fetch-*`），非 TLS 指纹问题。参考 solver：xKiian/awswaf (310★) + jonathanyly/awswaf-solver-api (50★)
+- **反检测浏览器评测** — [`2026-04-25-anti-detect-browser-evaluation.md`](./2026-04-25-anti-detect-browser-evaluation.md)
