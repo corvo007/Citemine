@@ -83,6 +83,17 @@
 | [opendataloader-pdf 评估](./2026-04-06-opendataloader-pdf-evaluation.md) | **不建议集成**。Fast mode 有词合并 bug（FTS 致命），Hybrid mode = Docling 封装多一层 Java 无增值。当前管线（MuPDF+YOLO+SLANet）读序 402 篇验证 0 interleaving，无引入必要。 | 2026-04-06 |
 | [Docling 补充评估](./2026-04-06-docling-evaluation.md) | 与 3/25 横评交叉验证，结论一致。新增 GPU 基准（RTX 5070 0.24s/页）。TableFormer 表格质量仍优于 SLANet+，但社区 ONNX 模型仍是占位（`[1,10] int64` dummy）。ONNX 世界无更好选择，SLANet+（7MB/105ms/0.846 TEDS）仍是约束下帕累托最优。 | 2026-04-06 |
 
+## 综述写作参考范文
+
+> 4 篇高被引综述的完整 Markdown 文本，用于对比 DR 产出质量、提取写作手法、确定差距。存放于 `docs/research/refs/`。
+
+| 文档 | 说明 | 可学习的 | 局限 |
+|------|------|---------|------|
+| [Hou 2021](./refs/hou-2021-lnp-mRNA-NatRevMat.md) | Lipid nanoparticles for mRNA delivery. *Nature Reviews Materials*, 4800+ 引用。DR 测试题目的直接对标 | **图表丰富**（Timeline、化学结构图、barrier 示意图、clinical trial 表）、**引用密度极高**（200+） | 偏目录式（按 lipid 类型逐个介绍），缺少矛盾裁决和跨研究综合 |
+| [Pardi 2018](./refs/pardi-2018-mRNA-vaccines-NatRevDrugDiscov.md) | mRNA vaccines — a new era in vaccinology. *Nature Reviews Drug Discovery*, 6000+ 引用 | **漏斗 Introduction 精准**、**矛盾呈现+裁决**（"In contrast... discrepancies may have arisen from..."）、**长短句交替**、**平实语言无夸张修饰** | — |
+| [Mitchell 2021](./refs/mitchell-2021-precision-NPs-NatRevDrugDiscov.md) | Engineering precision nanoparticles for drug delivery. *Nature Reviews Drug Discovery* | **单一主线贯穿全文**（precision vs one-size-fits-all）、**丰富的整合表格**（FDA-approved + precision medicine NPs）、**术语 margin notes 定义** | 前半部分仍偏目录式 |
+| [Lazebnik 2002](./refs/lazebnik-2002-radio-CancerCell.md) | Can a biologist fix a radio? *Cancer Cell*, 2000+ 引用。用修收音机的比喻论证系统生物学方法论 | **类比构建认知框架**、**叙事节奏完美**、**幽默和人味**、**勇于表达观点** | 非传统综述格式，AI 难以模仿其叙事风格 |
+
 ## 性能 / 质量优化
 
 | 文档 | 内容 | 日期 |

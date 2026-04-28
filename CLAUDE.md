@@ -118,7 +118,11 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 全开源，用户完全控制检索范围、输出语言、研究深度、LLM 选择。
 
-**DR 的核心价值是帮用户建立领域认知：** 不只是"搜索+回答"——批量提取论文中的关键发现、方法演进、学术争议、未解决问题，让不懂该领域的人在几分钟内获得 domain knowledge。
+**快搜与 DR 的定位差异：**
+- **快搜 = 搜索与整理**——帮用户找到、筛选、汇集信息。产出是 evidence list + 简短回答，像搜索引擎。用户已经知道要找什么，需要的是高效检索。
+- **DR = 帮用户理解一个领域**——帮不懂该领域的人在一小时内建立领域认知框架。产出是叙事综述：识别核心争论、裁决矛盾、加权证据、连接跨主题关系、指出未解决问题。不是信息堆砌，而是认知构建——读完后用户理解"为什么"而非只知道"是什么"。
+
+**DR 写作质量参考基线：** 4 篇高被引人类综述存放于 `docs/research/refs/`（Hou 2021 NatRevMat / Pardi 2018 NatRevDrugDiscov / Mitchell 2021 NatRevDrugDiscov / Lazebnik 2002 CancerCell）。评估 DR 产出质量时，对照这些范文确定差距——不是要求 AI 达到同等水平，而是识别哪些写作手法可以通过 prompt 改进、哪些超出了当前 AI 的能力边界。详见 `docs/research/INDEX.md` "综述写作参考范文"。
 
 **创始人视角：** 药学本硕背景（生命科学），编程是业余爱好。产品洞察来自亲身经历——湿实验、脏数据、一年投稿周期、可复现性差、论文核心是从噪声数据中构建叙事。CS 背景的人做学术工具会觉得"搜几篇做个问答"就够了，因为 CS 的学术生态就是这样；但占学术界 90% 的传统学科需要的是**深度文献综述构建叙事脉络**，不是参考文献列表。CiteMine 的设计决策由领域痛点驱动，不由技术可行性驱动。
 
@@ -222,7 +226,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **66 次查询基线（2026-04-26）**：p50=97s, p95=263s, avg=117s。SLO 60s 达标率 ~5%。时间构成：acquisition 31% + planning 24%（旧数据，新查询 4.5s）+ enrich 12% + search 12% + reranker 7%。**provenance 数据已就绪**，3 项可立即执行：(1) 禁用 s2_rec (2) enrich 跳过已有 abstract (3) acquisition timeout 收紧 15s/paper。预期 p50: 97s → 60s |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
-| **paperType 过滤（排除预印本/会议/其他）** | — | `NormalizedPaper.paperType` 字段每个 provider 都收集了（S2 / Europe PMC / OpenAlex / CrossRef），但 `applyMetadataFilters`（`SearchDispatch.ts:211`）完全没用它。用户当前无法只搜期刊文章——预印本、会议、数据集、book-chapter 全混在一起返回。**待实施**：(1) `queryFiltersSchema` 加 `excludePaperTypes: string[]` / `includePaperTypes: string[]`（2) 各 provider 的 paperType 值 normalize 到统一 taxonomy（`article` / `review` / `preprint` / `conference` / `dataset` / `book-chapter` / `editorial` / `letter`）(3) 默认值：是否默认排除预印本？（保守：默认全包含，UI 提供 toggle）。优先级：随前端一并实施 |
+| **搜索过滤能力缺口** | `docs/plans/2026-04-28-search-filter-gap-analysis.md` | **2026-04-28 完整审计**。核心缺口：(1) paperType 5 个 provider 各自命名法，无归一化，过滤器未接入（P0）(2) search_library 零过滤参数——DR Writer agent 无法按年份/质量/类型过滤本地库（P1）(3) search_online 的 `databases` 和 `maxResultsPerQuery` 参数定义了但执行忽略（幽灵参数，P2）(4) language 字段已归一化存储但无过滤器（P3）。随前端一并实施 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **DR Writer Pipeline 重设计** | `docs/plans/2026-04-28-writer-pipeline-redesign.md` | **设计完成（2026-04-28）**。替代原 P0 引用映射修复 + 模拟审稿闭环。5 stages：(1) Coordinator prompt 分析性分解 (2) 串行写作 + (Author,Year) + 6 条综合规则 (3) Evaluator handoff (4) 独立 Reviewer (rubric 6 维度) + targeted revision (5) Assembly 重写。去掉 3 个补丁阶段（Phase 1 evidence loop / Phase 3.5 citation gap / Phase 4.5 coherence review），新增 3 个（code checks / reviewer / revision）。净增 ~280 行。**待实施** |
 | **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
@@ -252,6 +256,9 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **DR Writer Phase 2-5 非流式** | Writer 的 outline/fact extraction/section generation/coherence review 4 个阶段用 `chatComplete`（非流式），前端无法看到实时写作进度。Phase 3（section generation）改流式收益最大——输出是纯 markdown，每段 10-30s 用户等待无反馈。其他 3 个阶段输出是 structured JSON，流式解析复杂且每次调用只有几秒，优先级低。**待评估**：Phase 3 改用 streaming chatComplete + `dr_writing_section_delta` SSE event 推送 |
 | **CLI `dr status` UX 差** | `dr status` 输出不直观：(1) 状态标签太笼统（`searching`/`error`），看不到当前阶段（coordinator/researcher/evaluator/writer）、轮次、步数；(2) 无进度百分比、无已入库论文数、无耗时；(3) recent events 是原始 JSON，不可读；(4) 无 `--verbose` 选项。长时间 DR（maxStepsPerAgent=999）下只能读 DB 或日志才能判断进度。**优先级低**：前端上线后 CLI 监控需求消失 |
 | **DR Writer "引而不论" + 绝对性判断** | **2026-04-28 Writer Pipeline 重设计已覆盖**。根因重新诊断：不只是 prompt 问题，是架构层面（并行写作 + evidence 预分配 + 自审自改三个第一决策的补丁螺旋）。新设计：串行写作 + 6 条综合规则编码 + 独立 Reviewer rubric D6 检查 hedging calibration + 绝对断言。详见 `docs/plans/2026-04-28-writer-pipeline-redesign.md` |
+| **DR answer_delta 重复输出** | Writer Phase 2 串行写 section 时每个 section 完成后发 `answer_delta`；Phase 7 Assembly 后又发一次完整报告的 `answer_delta` + `answer`。SSE 重连或历史回放时用户会看到文本重复（先逐段、再完整）。**修法**：Phase 2 的 section 输出改用 `dr_writing_section_content` 等专用事件（不走 `answer_delta`），只在 Phase 7 Assembly 完成后发一次 `answer_delta` + `answer`。或者前端根据 `dr_progress` phase 区分是中间输出还是最终输出 |
+| **paperType / isOpenAccess 入库时未写入** | `NormalizedPaper` 上有 `paperType` 和 `isOpenAccess` 字段，各 provider normalizer 也填了值，但 `ingestPaper()` 写入 works 表时没有映射这两个字段。结果：1202 篇论文 paperType 全 NULL、isOpenAccess 全 0（默认值）。language 字段正常（99.9% 填充）。**影响**：paperType 过滤器（gap analysis P0）即使实现了也无数据可过滤；isOpenAccess 统计不可信。**修法**：在 ingestion 写入 works 的代码中补上 `paperType` 和 `isOpenAccess` 字段映射。已有论文需要 backfill（从 S2/OpenAlex enrich 回填，或 reindex 时修复） |
+| **acquisitionTrace 记录不完整 + provider 未归一化** | 两个问题：(1) **记录时机不对**——`acquisitionTrace` 只记录了 fulltext HTML API 这一步的尝试，PDF 下载阶段的 provider 级联（SciHub → PMC PDF → DOI direct → Unpaywall 等）的逐步成功/失败没有记录到 trace 里，只出现在日志中。所以 `download: 279, 100%` 是假象——实际 PDF 下载过程中 SciHub 返回 null、PMC 403、Elsevier paywall 等失败都被 fallback 链吞掉了。(2) **provider 名称未归一化**——`provider` 字段存具体 URL（`fulltext:https://api.springernature.com/...`）而非 provider 名称（`springernature_api`）。**修法**：(a) PDF 下载的 provider 级联链也写入 `acquisitionTrace`，每步记录 provider 名称 + 成功/失败 + error category + 耗时 (b) 归一化 provider 名称 (c) 失败时必须填写 error category。`scripts/provider-stats.ts` 已有临时清洗逻辑可参考 |
 
 ### 持续
 
