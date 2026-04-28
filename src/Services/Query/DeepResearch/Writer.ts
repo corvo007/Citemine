@@ -1,300 +1,161 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { z } from "zod";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { WRITER_TOOLS, executeTool } from "./Tools";
-import type { EvaluationResult, DeepResearchConfig, OutlineSection } from "@/Types/DeepResearch";
+import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
+import type { DeepResearchConfig, OutlineSection, WriterHandoff } from "@/Types/DeepResearch";
 import { writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { SseEventType } from "@/Types/Query";
-import { buildWriterEvidenceGatheringPrompt } from "./Prompts";
-import { chatComplete, streamChatWithHistory, type ChatMessage } from "@/Providers/LLM";
+import { buildWriterSectionPrompt, buildReviewerPrompt } from "./Prompts";
+import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
 import type { RetrieveResult } from "@/Types/Library";
 import { log } from "@/Lib/Logger";
 
 /**
- * Writer agent: multi-phase pipeline.
+ * Writer agent: multi-phase pipeline (redesigned 2026-04-28).
  *
- * Phase 1:   Evidence gathering (AgentLoop with tools, prefilled from Evaluator)
- * Phase 2:   Outline generation + evidence allocation (redistribute unallocated)
- * Phase 3:   Section generation (intro serial → body parallel → synth serial)
- * Phase 3.5: Citation gap check → rewrite low-citation sections
- * Phase 4:   Abstract (written last, from body summaries)
- * Phase 4.5: Coherence review (academic editor, full text revision)
- * Phase 5:   Assembly (citation remap [ctx-xxx]→[N], References) + audit
+ * Phase 1:   Light outline generation (section titles + argument direction, no evidence pre-allocation)
+ * Phase 2:   Sequential section writing (independent agent loop per section, search-as-you-write)
+ * Phase 3:   Abstract (written last, from body content)
+ * Phase 4:   Code-level hard checks (hallucination detection, coverage stats, zero-citation paragraphs)
+ * Phase 5:   Independent Reviewer (4-dimension rubric, structured feedback)
+ * Phase 6:   Targeted revision (only flagged sections/paragraphs)
+ * Phase 7:   Assembly ((Author, Year) → [N], References) + audit
  */
 export async function runWriter(
   question: string,
-  evaluation: EvaluationResult,
+  handoff: WriterHandoff,
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
-  prefilledEvidence?: RetrieveResult[],
 ): Promise<string> {
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "writing" });
 
-  // ── Phase 1: Evidence gathering ──
-  const todoState = new TodoState();
-  ctx.todoState = todoState;
-  // Initialize evidence registry — search_library/read_paper write structured data here
+  // Initialize evidence registry — search_library/read_paper write structured data here during section agent loops
   const evidenceRegistry = new Map<string, RetrieveResult>();
   ctx.evidenceRegistry = evidenceRegistry;
 
-  // Pre-populate with Evaluator's verified evidence (evidence handoff — avoids redundant searches)
-  if (prefilledEvidence != null && prefilledEvidence.length > 0) {
-    for (const e of prefilledEvidence) evidenceRegistry.set(e.objectId, e);
-    const papers = new Set(prefilledEvidence.map((e) => e.paperId)).size;
-    log.info(
-      { module: "Writer" },
-      `Pre-filled ${prefilledEvidence.length} evidence chunks from ${papers} verified papers`,
-    );
-  }
-
-  const prefillCount = evidenceRegistry.size;
-  const phase1Result = await runAgentLoop({
-    systemPrompt: buildWriterEvidenceGatheringPrompt(),
-    userMessage: formatWriterTask(question, evaluation, prefillCount),
-    tools: WRITER_TOOLS,
-    config,
-    ctx,
-    maxSteps: drConfig.maxWriterSteps, // Phase 2-5 don't use AgentLoop, so no need to reserve budget
-    terminalTools: [],
-    executeTool,
-  });
-
-  // Read evidence from structured registry (populated by search_library/read_paper during Phase 1)
-  const allEvidence = evidenceRegistryToChunks(evidenceRegistry);
-
-  if (allEvidence.length === 0) {
-    throw new Error(
-      `Writer evidence registry is empty after Phase 1 (${phase1Result.messages.length} messages). ` +
-        `search_library/read_paper should populate ctx.evidenceRegistry during execution.`,
-    );
-  }
-
-  // ── Phase 2: Outline generation ──
+  // ── Phase 1: Light outline generation ──
   emit("dr_progress", { phase: "writing_outline" });
-  const outline = await generateOutline(question, allEvidence, phase1Result.messages, config, signal);
+  const outline = await generateOutline(question, handoff, config, signal);
   emit("dr_writing_outline", { sections: outline.sections });
+  log.info({ module: "Writer" }, `Phase 1: outline with ${outline.sections.length} sections`);
 
-  // Allocate evidence to sections (with unallocated redistribution)
-  const evidenceMap = allocateEvidence(outline.sections, allEvidence);
+  // ── Phase 2: Sequential section writing (independent agent loop per section) ──
+  emit("dr_progress", { phase: "writing_sections" });
+  const sections = outline.sections;
+  const writtenSections: Array<{ title: string; text: string }> = [];
+
+  for (let i = 0; i < sections.length; i++) {
+    const section = sections[i]!;
+    emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
+    log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
+
+    const sectionText = await writeSectionWithAgentLoop(
+      question,
+      handoff,
+      outline,
+      writtenSections,
+      section,
+      config,
+      ctx,
+      drConfig,
+      signal,
+      emit,
+    );
+
+    writtenSections.push({ title: section.title, text: sectionText });
+    emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+  }
 
   // Evidence statistics for refusal threshold
-  const totalEvidence = [...evidenceMap.values()].reduce((sum, ev) => sum + ev.length, 0);
+  const allEvidence = evidenceRegistryToChunks(evidenceRegistry);
   const uniqueSourcePapers = new Set(allEvidence.map((e) => e.paperId)).size;
-  emit("dr_writing_facts", {
-    sections: outline.sections.map((_, i) => ({
-      sectionId: `section-${i + 1}`,
-      factCount: evidenceMap.get(`section-${i + 1}`)?.length ?? 0,
-      deduplicatedFrom: evidenceMap.get(`section-${i + 1}`)?.length ?? 0,
-    })),
-  });
-
-  // Global evidence threshold: refuse only when truly nothing found
-  if (totalEvidence < 5 || uniqueSourcePapers < 2) {
+  if (allEvidence.length < 5 || uniqueSourcePapers < 2) {
     log.warn(
       { module: "Writer" },
-      `Insufficient evidence: ${totalEvidence} chunks from ${uniqueSourcePapers} papers — refusing to write`,
+      `Insufficient evidence: ${allEvidence.length} chunks from ${uniqueSourcePapers} papers — refusing to write`,
     );
     const refusal =
       `# ${question}\n\n` +
       `## Evidence Assessment\n\n` +
       `Insufficient evidence was found in the research corpus to produce a reliable report.\n\n` +
-      `- Evidence chunks: ${totalEvidence} (minimum: 5)\n` +
+      `- Evidence chunks: ${allEvidence.length} (minimum: 5)\n` +
       `- Unique papers: ${uniqueSourcePapers} (minimum: 2)\n\n` +
-      `Further literature search is recommended. The research library may not contain papers relevant to this question.`;
+      `Further literature search is recommended.`;
     emit("answer_delta", { text: refusal });
     emit("answer", { text: refusal });
     return refusal;
   }
 
-  // ── Phase 3: Section generation (parallel body + serial bookends) ──
-  //
-  // Structure: Introduction (serial) → Body sections (parallel) → Discussion + Conclusion (serial)
-  // Body sections are independent — each has its own evidence, no cross-references.
-  // Discussion/Conclusion see all prior sections for synthesis.
-  emit("dr_progress", { phase: "writing_sections" });
-  const sections = outline.sections.filter((s): s is OutlineSection => s != null);
-
-  // Classify sections: first = intro, last 2 = discussion+conclusion, middle = body (parallelizable)
-  const introSection = sections[0];
-  const bodyStart = 1;
-  const synthStart = Math.max(bodyStart, sections.length - 2); // last 2 sections are synthesis
-  const bodySections = sections.slice(bodyStart, synthStart);
-  const synthSections = sections.slice(synthStart);
-
-  // Enrich synthesis sections (Discussion/Conclusion) with ALL evidence for cross-section synthesis
-  for (let i = synthStart; i < sections.length; i++) {
-    const synthId = `section-${i + 1}`;
-    const existing = evidenceMap.get(synthId) ?? [];
-    if (existing.length < 5) {
-      const seen = new Set(existing.map((e) => e.objectId));
-      const additional = allEvidence.filter((e) => !seen.has(e.objectId));
-      evidenceMap.set(synthId, [...existing, ...additional]);
-      log.debug(
-        { module: "Writer" },
-        `Enriched synthesis section "${sections[i]!.title}" with ${additional.length} additional evidence (${existing.length} → ${existing.length + additional.length})`,
-      );
-    }
-  }
-
-  const writtenSections: Array<{ title: string; text: string }> = [];
-
-  // Helper: generate or placeholder
-  const writeOne = async (
-    section: OutlineSection,
-    idx: number,
-    prevSections: Array<{ title: string; text: string }>,
-    mode: "standalone" | "sequential",
-  ): Promise<{ title: string; text: string }> => {
-    const sectionId = `section-${idx + 1}`;
-    const evidence = evidenceMap.get(sectionId) ?? [];
-    const isTopicSection = idx > 0 && idx < synthStart;
-    emit("dr_writing_section", { sectionId, title: section.title });
-
-    // Only topic sections with 0 evidence get placeholder — intro/synthesis can write without dedicated evidence
-    if (evidence.length === 0 && isTopicSection) {
-      log.info({ module: "Writer" }, `Section "${section.title}" — 0 evidence (topic section), inserting placeholder`);
-      return {
-        title: section.title,
-        text: `## ${section.title}\n\nInsufficient evidence was found in the research corpus to address this topic. Further literature search is recommended.`,
-      };
-    }
-
-    const evidenceLimited = isTopicSection && evidence.length > 0 && evidence.length < 3;
-    log.info(
-      { module: "Writer" },
-      `Section "${section.title}" — ${evidence.length} evidence chunks, generating (${mode})${evidenceLimited ? " [evidence-limited]" : ""}...`,
-    );
-    const text = await generateSection(
-      question,
-      sections,
-      mode === "standalone" ? [] : prevSections,
-      section,
-      evidence,
-      config,
-      signal,
-      mode === "sequential" ? emit : undefined,
-      evidenceLimited,
-    );
-    return { title: section.title, text };
-  };
-
-  // Phase 3a: Introduction (serial — sets the stage)
-  if (introSection != null) {
-    writtenSections.push(await writeOne(introSection, 0, [], "sequential"));
-  }
-
-  // Phase 3b: Body sections (parallel — independent, self-contained evidence)
-  if (bodySections.length > 0) {
-    log.info({ module: "Writer" }, `Phase 3b: writing ${bodySections.length} body sections in parallel...`);
-    const bodyResults = await Promise.all(
-      bodySections.map((section, i) => writeOne(section, bodyStart + i, [], "standalone")),
-    );
-    writtenSections.push(...bodyResults);
-  }
-
-  // Phase 3c: Discussion + Conclusion (serial — synthesize all above)
-  for (let i = 0; i < synthSections.length; i++) {
-    const section = synthSections[i]!;
-    writtenSections.push(await writeOne(section, synthStart + i, writtenSections, "sequential"));
-  }
-
-  // ── Phase 3.5: Citation gap check — rewrite sections with low citation rate ──
-  const CITATION_REWRITE_THRESHOLD = 0.4; // rewrite if < 40% of allocated evidence cited
-  for (let i = 0; i < writtenSections.length; i++) {
-    const sectionId = `section-${i + 1}`;
-    const allocated = evidenceMap.get(sectionId) ?? [];
-    if (allocated.length < 3) continue; // too few evidence to judge
-
-    const sectionCited = new Set(
-      [...writtenSections[i]!.text.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0].slice(1, -1)),
-    );
-    const citationRate = sectionCited.size / allocated.length;
-
-    if (citationRate < CITATION_REWRITE_THRESHOLD) {
-      const missed = allocated.filter((e) => !sectionCited.has(e.objectId));
-      log.warn(
-        { module: "Writer" },
-        `Section "${writtenSections[i]!.title}" cited ${sectionCited.size}/${allocated.length} (${(citationRate * 100).toFixed(0)}%) — rewriting with ${missed.length} missed evidence`,
-      );
-      // Rewrite with ALL evidence (original + missed) and a hint about what was missed
-      const rewriteEvidence = [...allocated]; // full set, not just missed
-      const isTopicSection = i > 0 && i < synthStart;
-      const text = await generateSection(
-        question,
-        sections,
-        i > 0 ? writtenSections.slice(0, i) : [],
-        sections[i]!,
-        rewriteEvidence,
-        config,
-        signal,
-        undefined, // no streaming on rewrite (don't double-stream)
-        isTopicSection && rewriteEvidence.length < 3,
-      );
-      writtenSections[i] = { title: writtenSections[i]!.title, text };
-    }
-  }
-
-  // ── Phase 4: Abstract (written last) ──
-  log.info({ module: "Writer" }, `Phase 4: generating abstract...`);
+  // ── Phase 3: Abstract (written last) ──
+  log.info({ module: "Writer" }, `Phase 3: generating abstract...`);
   emit("dr_progress", { phase: "writing_abstract" });
   const abstract = await generateAbstract(question, writtenSections, config, signal);
-  log.info({ module: "Writer" }, `Phase 4: abstract done (${abstract.length} chars)`);
+  log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
 
-  // ── Phase 4.5: Coherence review (non-critical — fall back to original if LLM/network fails) ──
-  log.info({ module: "Writer" }, `Phase 4.5: coherence review...`);
-  emit("dr_progress", { phase: "writing_coherence" });
-  let revisedSections = writtenSections;
-  try {
-    revisedSections = await reviewCoherence(question, writtenSections, abstract, config, signal);
-  } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") throw err;
+  // ── Phase 4: Code-level hard checks ──
+  const hardCheckResults = runHardChecks(writtenSections, evidenceRegistry);
+  if (hardCheckResults.issues.length > 0) {
     log.warn(
       { module: "Writer" },
-      `Coherence review failed, keeping original sections: ${err instanceof Error ? err.message : err}`,
+      `Hard checks found ${hardCheckResults.issues.length} issues: ${hardCheckResults.issues.join("; ")}`,
     );
   }
 
-  // ── Phase 5: Assembly + Audit ──
-  // All evidence allocated to sections is considered "cited" (structural tracking, not regex on LLM output — lesson #38)
-  const citedObjectIds = new Set<string>();
-  for (const ev of evidenceMap.values()) {
-    for (const e of ev) citedObjectIds.add(e.objectId);
-  }
-  const fullReport = assembleReport(abstract, revisedSections, allEvidence, citedObjectIds);
-
-  // Post-hoc citation audit: compare allocated evidence vs actually cited in report text
-  // This is validation, not data flow — scanning final output to detect Writer omissions
-  const actualCitedIds = new Set([...fullReport.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0].slice(1, -1)));
-  const allocatedCount = citedObjectIds.size;
-  const actuallyCited = actualCitedIds.size;
-  const missedCitations = [...citedObjectIds].filter((id) => !actualCitedIds.has(id));
-  const missedPapers = new Set(
-    missedCitations.map((id) => allEvidence.find((e) => e.objectId === id)?.paperId).filter(Boolean),
+  // ── Phase 5: Independent Reviewer ──
+  emit("dr_progress", { phase: "reviewing" });
+  emit("dr_review_start", { phase: "review" });
+  log.info({ module: "Writer" }, "Phase 5: independent review...");
+  const reviewFeedback = await runReviewer(question, writtenSections, abstract, config, ctx, drConfig, signal);
+  emit("dr_review_feedback", {
+    scores: reviewFeedback.scores,
+    criticalCount: reviewFeedback.criticalCount,
+  });
+  log.info(
+    { module: "Writer" },
+    `Phase 5: review done — D1=${reviewFeedback.scores.D1} D2=${reviewFeedback.scores.D2} D3=${reviewFeedback.scores.D3} D4=${reviewFeedback.scores.D4}, ${reviewFeedback.criticalCount} critical`,
   );
-  if (missedCitations.length > 0) {
-    log.warn(
-      { module: "Writer" },
-      `Citation gap: ${actuallyCited}/${allocatedCount} evidence chunks actually cited in text, ${missedPapers.size} papers with unused evidence`,
-    );
+
+  // ── Phase 6: Targeted Revision ──
+  let revisedSections = writtenSections;
+  if (reviewFeedback.feedbackText.length > 100) {
+    emit("dr_progress", { phase: "revising" });
+    emit("dr_revision_start", { phase: "revision" });
+    log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
+    revisedSections = await runTargetedRevision(question, writtenSections, reviewFeedback.feedbackText, config, signal);
+    emit("dr_revision_done", { round: 1 });
+    log.info({ module: "Writer" }, `Phase 6: revision done`);
+
+    // Round 2: re-check stop flags after revision
+    if (hardCheckResults.stopFlags.length > 0) {
+      const round2Checks = runHardChecks(revisedSections, evidenceRegistry);
+      if (round2Checks.stopFlags.length > 0) {
+        log.warn(
+          { module: "Writer" },
+          `Round 2 hard checks still have ${round2Checks.stopFlags.length} stop flags after revision: ${round2Checks.stopFlags.join("; ")}`,
+        );
+      } else {
+        log.info({ module: "Writer" }, `Round 2 hard checks: all stop flags resolved`);
+      }
+    }
   }
 
-  const audit = auditEvidenceCoverage(allEvidence, citedObjectIds);
-  // Extend audit with actual citation data
-  const extendedAudit = { ...audit, actuallyCitedChunks: actuallyCited, missedChunks: missedCitations.length };
-  emit("dr_evidence_audit", extendedAudit);
+  // ── Phase 7: Assembly + Audit ──
+  const fullReport = assembleReport(abstract, revisedSections, evidenceRegistry);
+
+  // Audit: how much of the library is represented in evidence?
+  const audit = auditEvidenceCoverage(allEvidence, fullReport);
+  emit("dr_evidence_audit", audit);
   if (audit.coverageRatio < 0.3 && audit.totalPapers > 0) {
     log.error(
       { module: "Writer" },
       `CRITICAL: Evidence coverage ${(audit.coverageRatio * 100).toFixed(0)}% — report may contain unsupported claims`,
     );
-  } else if (audit.coverageRatio < 0.8) {
-    log.warn({ module: "Writer" }, `Evidence coverage ratio ${(audit.coverageRatio * 100).toFixed(0)}% < 80%`);
   }
 
   emit("answer_delta", { text: fullReport });
@@ -303,50 +164,74 @@ export async function runWriter(
   return fullReport;
 }
 
-// ── Phase 2: Outline ──────────────────────────────────────
+// ── Phase 1: Light Outline ──────────────────────────────────
 
 async function generateOutline(
   question: string,
-  evidence: EvidenceChunk[],
-  messages: ChatMessage[],
+  handoff: WriterHandoff,
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<z.infer<typeof writerOutlineSchema>> {
-  const evidenceSummary = evidence.map((e) => `[${e.objectId}] ${e.paperTitle} (${e.year}): ${e.content}`).join("\n");
+  const handoffSummary = [
+    `Sub-questions investigated:`,
+    ...handoff.subQuestions.map(
+      (sq) => `- [${sq.status}] ${sq.question}${sq.keyFindings.length > 0 ? `: ${sq.keyFindings.join("; ")}` : ""}`,
+    ),
+    handoff.conflicts.length > 0
+      ? `\nConflicts found:\n${handoff.conflicts.map((c) => `- ${c.topic}: ${c.positions.join(" vs ")}`).join("\n")}`
+      : "",
+    handoff.weakAreas.length > 0 ? `\nWeak areas: ${handoff.weakAreas.join("; ")}` : "",
+    `\nCorpus: ${handoff.corpusOverview.totalPapers} papers, ${(handoff.corpusOverview.fullTextRate * 100).toFixed(0)}% full-text, years ${handoff.corpusOverview.yearRange[0]}-${handoff.corpusOverview.yearRange[1]}`,
+    handoff.corpusOverview.topJournals.length > 0
+      ? `Top journals: ${handoff.corpusOverview.topJournals.join(", ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const prompt = [
-    `Based on your evidence gathering, create a detailed outline for a research report answering: "${question}"`,
+    `Create a lightweight outline for a narrative research review answering: "${question}"`,
     ``,
-    `Available evidence (${evidence.length} chunks):`,
-    evidenceSummary,
+    `## Research Landscape (from Evaluator)`,
+    handoffSummary,
     ``,
-    `Output a JSON object:`,
-    `{"sections":[{"title":"Section Title","keyPoints":["point 1","point 2"],"evidenceIds":["ctx-42","ctx-108"]}]}`,
+    `## Output Format`,
+    `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence argument direction for this section"}]}`,
     ``,
-    `Requirements:`,
-    `- 6-12 sections (do NOT include Abstract — it will be written separately)`,
-    `- Start with Introduction, end with Discussion then Conclusion`,
-    `- Each section should cite ≥3 different evidence chunks`,
-    `- Allocate ALL ${evidence.length} evidence chunks to sections — do NOT leave any unused`,
-    `- evidenceIds must use the objectId values from the evidence list above (e.g. ctx-1c317a75)`,
-    `- keyPoints should be specific enough to guide writing (not generic like "discuss findings")`,
-    `- Section titles should be in the SAME language as the research question`,
+    `## Structure: Funnel from broad to deep`,
+    `The outline MUST follow a funnel structure that guides a newcomer from zero knowledge to domain understanding:`,
+    ``,
+    `1. **Introduction / Big Picture** (1 section) — Why does this topic matter? What is the clinical/scientific context? Establish the landscape before diving into mechanisms. End with a scope statement: "In this review, we examine/discuss/focus on [specific scope], with emphasis on [angle]."`,
+    `2. **Foundations** (1-2 sections) — Core concepts the reader needs before understanding the debates. E.g., how the system works, key components, design parameters. NOT a textbook chapter — focus on what's needed to understand the tensions that follow.`,
+    `3. **Deep Analysis** (3-5 sections) — The analytical core. Organized around debates, paradoxes, tradeoffs, and unresolved questions. Each section should have a thesis, not just a topic.`,
+    `4. **Applications / Frontiers** (1-2 sections) — How does this translate to practice? What are the emerging directions? Connect mechanisms to real-world impact.`,
+    `5. **Discussion + Conclusion** (2 sections) — Discussion should make NEW cross-cutting connections not stated in earlier sections (how does theme A interact with theme B? what emergent patterns span the whole review?). It must NOT summarize or repeat section endings. Conclusion should be concise (1 page max): key takeaway + 3-4 specific future directions.`,
+    ``,
+    `A reader who knows nothing about this field should be able to read from top to bottom and build understanding progressively. Do NOT start with deep mechanistic analysis — start with context.`,
+    ``,
+    `## Requirements`,
+    `- 8-12 sections total`,
+    `- Sections should be organized around analytical THEMES (debates, tradeoffs, unresolved questions) in the Deep Analysis layer`,
+    `- NOT encyclopedic categories — avoid organizing by simple topic taxonomy`,
+    `- Each section's "direction" should state the analytical argument, not just "discuss X"`,
+    `- BAD direction: "Review LNP delivery methods"`,
+    `- GOOD direction: "Argue that LNP efficiency-safety tradeoff remains the central challenge, comparing ionizable lipid optimization against targeting limitations"`,
+    `- Do NOT include Abstract — it will be written separately`,
+    `- Do NOT pre-allocate evidence — the Writer will search for evidence during writing`,
+    `- Section titles in the SAME language as the research question`,
   ].join("\n");
 
-  // Use the existing conversation as context for better outline
-  const outlineMessages: ChatMessage[] = [
-    ...messages.slice(0, 2), // system + user
-    { role: "user", content: prompt },
-  ];
-  const resp = await chatComplete(outlineMessages[0]?.content ?? "", prompt, config, signal);
+  const resp = await chatComplete(
+    "You are a research outline planner. Create a thematic, argument-driven outline for a narrative review. Output valid JSON.",
+    prompt,
+    config,
+    signal,
+  );
 
   try {
-    // Extract JSON from response — LLM may wrap it in markdown, code fences, or preamble text
     let raw = resp;
-    // Try extracting from code fence first
     const fenceMatch = resp.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/);
     if (fenceMatch != null) raw = fenceMatch[1]!;
-    // Otherwise find the first { to last }
     else {
       const firstBrace = raw.indexOf("{");
       const lastBrace = raw.lastIndexOf("}");
@@ -371,15 +256,153 @@ async function generateOutline(
   log.warn({ module: "Writer" }, "Outline parse failed, using minimal outline");
   return {
     sections: [
-      { title: "Introduction", keyPoints: ["Background and context"], evidenceIds: [] },
-      { title: "Findings", keyPoints: ["Key results"], evidenceIds: evidence.map((e) => e.objectId) },
-      { title: "Discussion", keyPoints: ["Synthesis and limitations"], evidenceIds: [] },
-      { title: "Conclusion", keyPoints: ["Summary"], evidenceIds: [] },
+      {
+        title: "Introduction",
+        direction:
+          "Establish the clinical/scientific context, why this topic matters, and what questions remain unresolved",
+      },
+      {
+        title: "Foundations",
+        direction: "Core concepts and design parameters the reader needs to understand the debates that follow",
+      },
+      {
+        title: "Key Findings and Debates",
+        direction: "Synthesize the main evidence, identify contradictions, and adjudicate competing positions",
+      },
+      {
+        title: "Applications and Emerging Directions",
+        direction: "How findings translate to practice, and where the field is heading",
+      },
+      {
+        title: "Discussion",
+        direction: "Cross-cutting connections between themes, unresolved questions, and research priorities",
+      },
+      {
+        title: "Conclusion",
+        direction: "Concise takeaway: what the reader should remember and what to watch for next",
+      },
     ],
   };
 }
 
-// ── Evidence extraction & allocation ──────────────────────
+// ── Phase 2: Section writing with independent agent loop ────
+
+async function writeSectionWithAgentLoop(
+  question: string,
+  handoff: WriterHandoff,
+  outline: z.infer<typeof writerOutlineSchema>,
+  previousSections: Array<{ title: string; text: string }>,
+  currentSection: OutlineSection,
+  config: LlmProvider,
+  ctx: ToolContext,
+  drConfig: DeepResearchConfig,
+  signal?: AbortSignal,
+  emit?: (event: SseEventType, data: unknown) => void,
+): Promise<string> {
+  // Build the user message with outline context, previous sections, and current section direction
+  const outlineSummary = outline.sections
+    .map((s, i) => {
+      const done = previousSections.some((p) => p.title === s.title);
+      return `${done ? "[done]" : "[ ]"} ${i + 1}. ${s.title} — ${s.direction}`;
+    })
+    .join("\n");
+
+  const previousSectionText =
+    previousSections.length > 0
+      ? previousSections.map((s) => `### ${s.title}\n${s.text}`).join("\n\n")
+      : "(This is the first section)";
+
+  // Handoff map summary (concise — just key info for search guidance)
+  const handoffHints = [
+    handoff.conflicts.length > 0 ? `Conflicts to address: ${handoff.conflicts.map((c) => c.topic).join(", ")}` : "",
+    handoff.weakAreas.length > 0 ? `Areas with weak evidence: ${handoff.weakAreas.join(", ")}` : "",
+    `Library: ${handoff.corpusOverview.totalPapers} papers available`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const userMessage = [
+    `# Research Question`,
+    question,
+    ``,
+    `# Report Outline`,
+    outlineSummary,
+    ``,
+    `# Previously Written Sections`,
+    previousSectionText,
+    ``,
+    `# Your Task: Write "${currentSection.title}"`,
+    `Argument direction: ${currentSection.direction}`,
+    ``,
+    `# Research Context`,
+    handoffHints,
+    ``,
+    `# Reminder`,
+    `Search the library for evidence, then write this section using [ctx-objectId] citations.`,
+    `Write in the SAME language as the research question. Keep technical terms in English.`,
+    `Output ONLY the section prose starting with ## heading. No preamble, no meta-commentary.`,
+  ].join("\n");
+
+  // Create a fresh TodoState for this section's agent loop
+  const sectionTodoState = new TodoState();
+  const sectionCtx: ToolContext = {
+    ...ctx,
+    todoState: sectionTodoState,
+    agentId: `writer-section-${outline.sections.indexOf(currentSection) + 1}`,
+    signal,
+  };
+
+  const maxSectionSteps = drConfig.maxWriterSteps;
+  const result = await runAgentLoop({
+    systemPrompt: buildWriterSectionPrompt(),
+    userMessage,
+    tools: WRITER_TOOLS,
+    config,
+    ctx: sectionCtx,
+    maxSteps: maxSectionSteps,
+    terminalTools: [],
+    executeTool,
+  });
+
+  // Extract the section text from the agent's final response
+  let sectionText = result.lastResponse?.text ?? "";
+
+  // Fallback: look for the last assistant message with substantial text
+  if (sectionText.length === 0) {
+    for (let i = result.messages.length - 1; i >= 0; i--) {
+      const msg = result.messages[i];
+      if (msg?.role === "assistant" && typeof msg.content === "string" && msg.content.length > 200) {
+        sectionText = msg.content;
+        break;
+      }
+    }
+  }
+
+  // Strip preamble: LLM may output "Here is the section..." before the actual ## heading
+  const headingIdx = sectionText.indexOf("## ");
+  if (headingIdx > 0) {
+    sectionText = sectionText.slice(headingIdx);
+  }
+
+  // Stream the section text if we have an emitter
+  if (sectionText.length > 0 && emit != null) {
+    emit("answer_delta", { text: sectionText });
+  }
+
+  // Ensure section has a heading
+  if (!sectionText.startsWith("##")) {
+    sectionText = `## ${currentSection.title}\n\n${sectionText}`;
+  }
+
+  log.info(
+    { module: "Writer" },
+    `Section "${currentSection.title}" done: ${sectionText.length} chars, ${result.stats.steps} steps, ${result.stats.toolCalls} tool calls`,
+  );
+
+  return sectionText;
+}
+
+// ── Evidence extraction ─────────────────────────────────────
 
 interface EvidenceChunk {
   objectId: string;
@@ -393,7 +416,6 @@ interface EvidenceChunk {
   content: string;
 }
 
-/** Convert structured evidence registry to EvidenceChunk array for outline/fact extraction. */
 function evidenceRegistryToChunks(registry: Map<string, RetrieveResult>): EvidenceChunk[] {
   return [...registry.values()].map((r) => ({
     objectId: r.objectId,
@@ -408,176 +430,7 @@ function evidenceRegistryToChunks(registry: Map<string, RetrieveResult>): Eviden
   }));
 }
 
-/** Map section IDs → evidence chunks using outline's evidenceIds, then redistribute unallocated. */
-function allocateEvidence(sections: OutlineSection[], allEvidence: EvidenceChunk[]): Map<string, EvidenceChunk[]> {
-  const evidenceById = new Map(allEvidence.map((e) => [e.objectId, e]));
-  const result = new Map<string, EvidenceChunk[]>();
-  const allocated = new Set<string>();
-
-  for (let i = 0; i < sections.length; i++) {
-    const section = sections[i];
-    if (section == null) continue;
-    const sectionId = `section-${i + 1}`;
-    const sectionEvidence = section.evidenceIds
-      .map((id) => evidenceById.get(id))
-      .filter((e): e is EvidenceChunk => e != null);
-    for (const e of sectionEvidence) allocated.add(e.objectId);
-    result.set(sectionId, sectionEvidence);
-  }
-
-  // Redistribute unallocated evidence to body sections (not intro/synthesis)
-  const unallocated = allEvidence.filter((e) => !allocated.has(e.objectId));
-  if (unallocated.length > 0) {
-    const bodyStart = 1;
-    const synthStart = Math.max(bodyStart, sections.length - 2);
-    const bodySectionIds = Array.from({ length: synthStart - bodyStart }, (_, i) => `section-${bodyStart + i + 1}`);
-    if (bodySectionIds.length > 0) {
-      log.debug(
-        { module: "Writer" },
-        `${unallocated.length}/${allEvidence.length} evidence chunks unallocated, redistributing to ${bodySectionIds.length} body sections`,
-      );
-      bodySectionIds.sort((a, b) => (result.get(a)?.length ?? 0) - (result.get(b)?.length ?? 0));
-      for (let i = 0; i < unallocated.length; i++) {
-        const targetId = bodySectionIds[i % bodySectionIds.length]!;
-        result.get(targetId)!.push(unallocated[i]!);
-      }
-    }
-  }
-
-  return result;
-}
-
-// ── Evidence capping ──────────────────────────────────────
-
-/** Cap evidence to topN, prioritizing diversity (unique papers first, then by score). */
-function capEvidence(evidence: EvidenceChunk[], topN: number): EvidenceChunk[] {
-  if (evidence.length <= topN) return evidence;
-  // First pass: pick best chunk per paper (by content length as proxy for richness)
-  const byPaper = new Map<string, EvidenceChunk>();
-  for (const e of evidence) {
-    const existing = byPaper.get(e.paperId);
-    if (existing == null || e.content.length > existing.content.length) {
-      byPaper.set(e.paperId, e);
-    }
-  }
-  const diverse = [...byPaper.values()].slice(0, topN);
-  if (diverse.length >= topN) return diverse;
-  // Fill remaining slots with additional chunks
-  const used = new Set(diverse.map((e) => e.objectId));
-  for (const e of evidence) {
-    if (diverse.length >= topN) break;
-    if (!used.has(e.objectId)) {
-      diverse.push(e);
-      used.add(e.objectId);
-    }
-  }
-  return diverse;
-}
-
-// ── Phase 3: Section-by-section generation ────────────────
-
-async function generateSection(
-  question: string,
-  allSections: OutlineSection[],
-  previousSections: Array<{ title: string; text: string }>,
-  currentSection: OutlineSection,
-  evidence: EvidenceChunk[],
-  config: LlmProvider,
-  signal?: AbortSignal,
-  emit?: (event: SseEventType, data: unknown) => void,
-  evidenceLimited?: boolean,
-): Promise<string> {
-  const outlineSummary = allSections
-    .map((s, i) => {
-      const done = previousSections.some((p) => p.title === s.title);
-      return `${done ? "[x]" : "[ ]"} ${i + 1}. ${s.title}`;
-    })
-    .join("\n");
-
-  const isStandalone = previousSections.length === 0 && allSections.indexOf(currentSection) > 0;
-  const previousSummary = isStandalone
-    ? "(This section is written independently — do NOT reference other sections. Write as self-contained.)"
-    : previousSections.length > 0
-      ? previousSections.map((s) => `### ${s.title}\n${s.text}`).join("\n\n")
-      : "(This is the first section)";
-
-  // Pass evidence chunks directly — cap at top 15 by diversity (unique papers first)
-  const cappedEvidence = capEvidence(evidence, 20);
-  const evidenceText = cappedEvidence
-    .map((e, i) => {
-      const authorStr = e.authors.length > 0 ? `${e.authors[0]}${e.authors.length > 1 ? " et al." : ""}` : "";
-      const header =
-        authorStr.length > 0
-          ? `[E${i + 1}] ${authorStr} (${e.year}). "${e.paperTitle}". ${e.journal}`
-          : `[E${i + 1}] "${e.paperTitle}" (${e.year}). ${e.journal}`;
-      return `${header}\nobjectId: ${e.objectId}\n${e.content}`;
-    })
-    .join("\n\n");
-
-  // Detect quantitative data for table hint (regex on evidence text)
-  const quantPattern = /(?:HR|OR|RR|CI|hazard ratio|odds ratio|risk ratio|confidence interval|p\s*[=<])\s*[\d.]/i;
-  const quantEvidence = cappedEvidence.filter((e) => quantPattern.test(e.content));
-  const uniqueQuantPapers = new Set(quantEvidence.map((e) => e.paperId)).size;
-  const tableHint =
-    quantEvidence.length >= 3 && uniqueQuantPapers >= 3
-      ? `\n\n# TABLE REQUIRED\nThe evidence contains ${quantEvidence.length} sources with quantitative data (HR, OR, CI, p-values) from ${uniqueQuantPapers} different studies. You MUST include a Markdown comparison table (columns: Study, Key Metric, Result, 95% CI, p-value, [Citation]).`
-      : "";
-
-  const prompt = [
-    `# Research Question`,
-    question,
-    ``,
-    `# Report Outline`,
-    outlineSummary,
-    ``,
-    `# Previously Written Sections (summaries)`,
-    previousSummary,
-    ``,
-    `# Current Section: ${currentSection.title}`,
-    `Key points to cover: ${currentSection.keyPoints.join("; ")}`,
-    ``,
-    `# Evidence from Research Library (${cappedEvidence.length} chunks from ${new Set(cappedEvidence.map((e) => e.paperId)).size} papers)`,
-    evidenceText,
-    ``,
-    `# Writing Rules`,
-    `1. **Factual claims** (data, statistics, study results) MUST cite their source using [objectId] tags (e.g. [ctx-xxxxxxxx]). Do NOT invent citation tags.`,
-    `2. **Domain knowledge** (definitions, mechanisms, established facts) may be stated without citation — this is expected in academic writing.`,
-    `3. **Analysis and synthesis** (comparing studies, drawing inferences from cited data) is encouraged — this is the core value of a review.`,
-    `4. **Limitations** should be noted ONCE at the end of the section, not repeated after every claim. Write confidently when evidence supports the point.`,
-    `5. Do NOT fabricate data, study names, or citation tags not present in the evidence above.`,
-    ``,
-    `# Instructions`,
-    `Write this section in Markdown (## heading level).`,
-    ...(evidenceLimited === true
-      ? [
-          `NOTE: This section has limited evidence (${evidence.length} chunk${evidence.length === 1 ? "" : "s"}). Write a concise overview (150-250 words) of available findings and note that further research is needed.`,
-        ]
-      : [`Minimum 400 words (English) or 600 characters (Chinese/Japanese/Korean).`]),
-    `Synthesize across sources — compare, contrast, and evaluate. Do not list findings sequentially.`,
-    `Write in formal academic prose with flowing paragraphs.`,
-    `IMPORTANT: Write in the SAME language as the research question above. Keep technical terms and citations in English.`,
-    ...(tableHint.length > 0 ? [tableHint] : []),
-  ].join("\n");
-
-  const messages: ChatMessage[] = [
-    {
-      role: "system",
-      content:
-        "You are a scientific report writer. Write one section of a research report by synthesizing the provided evidence. Use formal academic prose. Cite factual claims using [objectId] tags. Domain knowledge and analytical synthesis are allowed without citation. Write in the same language as the research question.",
-    },
-    { role: "user", content: prompt },
-  ];
-
-  let sectionText = "";
-  for await (const delta of streamChatWithHistory(messages, config, signal)) {
-    sectionText += delta;
-    emit?.("answer_delta", { text: delta });
-  }
-
-  return sectionText;
-}
-
-// ── Phase 4: Abstract ─────────────────────────────────────
+// ── Phase 3: Abstract ───────────────────────────────────────
 
 async function generateAbstract(
   question: string,
@@ -593,12 +446,16 @@ async function generateAbstract(
     `The report contains these sections:`,
     bodySummary,
     ``,
-    `The abstract should:`,
-    `- State the research question and scope`,
-    `- Summarize key findings with quantitative data where available`,
-    `- State main conclusions and their confidence level`,
-    `- Note key limitations`,
-    `- IMPORTANT: Write in the SAME language as the research question. Keep technical terms in English.`,
+    `The abstract must cover 4 elements in order:`,
+    `1. What has been achieved/found? — Lead with the key insight, not background`,
+    `2. Why is this hard and important? — Position within the field`,
+    `3. How was it done? — Scope and approach of the review`,
+    `4. What is the most remarkable finding + confidence level? — Include specific numbers`,
+    ``,
+    `Rules:`,
+    `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
+    `- End with key limitations and confidence assessment`,
+    `- Write in the SAME language as the research question. Keep technical terms in English.`,
   ].join("\n");
 
   return chatComplete(
@@ -609,52 +466,176 @@ async function generateAbstract(
   );
 }
 
-// ── Phase 4.5: Coherence review ──────────────────────────
+// ── Phase 4: Code-level hard checks ──────────────────────────
 
-/**
- * Academic editor pass: receives full report, outputs revised full report.
- * Focuses on cross-section coherence — contradictions, redundancy, transitions.
- * No JSON diffs — just returns the edited manuscript directly.
- */
-async function reviewCoherence(
+interface HardCheckResult {
+  issues: string[];
+  stopFlags: string[];
+  zeroCitationParagraphRate: number;
+}
+
+function runHardChecks(
+  sections: Array<{ title: string; text: string }>,
+  evidenceRegistry: Map<string, RetrieveResult>,
+): HardCheckResult {
+  const issues: string[] = [];
+  const stopFlags: string[] = [];
+
+  const allText = sections.map((s) => s.text).join("\n");
+  const ctxPattern = /\[ctx-[a-f0-9]+\]/g;
+
+  // Check 1: Zero-citation paragraphs (> 30% → stop flag)
+  const paragraphs = allText
+    .split(/\n\n+/)
+    .filter((p) => p.trim().length > 100 && !p.trim().startsWith("##") && !p.trim().startsWith("|"));
+  const zeroCiteParagraphs = paragraphs.filter((p) => !ctxPattern.test(p));
+  ctxPattern.lastIndex = 0;
+  const zeroCiteRate = paragraphs.length > 0 ? zeroCiteParagraphs.length / paragraphs.length : 0;
+  if (zeroCiteRate > 0.3) {
+    stopFlags.push(`zero_citation_paragraphs: ${(zeroCiteRate * 100).toFixed(0)}%`);
+  }
+
+  // Check 2: Hallucination detection — [ctx-xxx] not in evidenceRegistry
+  const allCtxTags = [...allText.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0].slice(1, -1));
+  const unmatchedCitations = allCtxTags.filter((id) => !evidenceRegistry.has(id));
+  if (unmatchedCitations.length > 0) {
+    const unique = [...new Set(unmatchedCitations)];
+    stopFlags.push(`hallucinated_citations: ${unique.length} [ctx-xxx] tags not in evidence registry`);
+    issues.push(`Hallucinated citations: ${unique.slice(0, 5).join(", ")}`);
+  }
+
+  // Check 3: Library coverage — < 50% of registry papers cited in text
+  const citedPaperIds = new Set<string>();
+  for (const id of allCtxTags) {
+    const evidence = evidenceRegistry.get(id);
+    if (evidence != null) citedPaperIds.add(evidence.paperId);
+  }
+  const uniqueRegistryPapers = new Set([...evidenceRegistry.values()].map((e) => e.paperId)).size;
+  const coverageRate = uniqueRegistryPapers > 0 ? citedPaperIds.size / uniqueRegistryPapers : 1;
+  if (coverageRate < 0.5) {
+    stopFlags.push(`citation_coverage: ${(coverageRate * 100).toFixed(0)}% of library papers cited`);
+  }
+
+  return {
+    issues,
+    stopFlags,
+    zeroCitationParagraphRate: zeroCiteRate,
+  };
+}
+
+// ── Phase 5: Independent Reviewer ───────────────────────────
+
+interface ReviewFeedback {
+  feedbackText: string;
+  scores: { D1: number; D2: number; D3: number; D4: number };
+  criticalCount: number;
+}
+
+async function runReviewer(
   question: string,
   sections: Array<{ title: string; text: string }>,
   abstract: string,
+  config: LlmProvider,
+  ctx: ToolContext,
+  drConfig: DeepResearchConfig,
+  signal?: AbortSignal,
+): Promise<ReviewFeedback> {
+  const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text)].join("\n\n");
+
+  const userMessage = [
+    `# Research Question`,
+    question,
+    ``,
+    `# Full Report to Review (${sections.length} sections)`,
+    fullReport,
+    ``,
+    `# Reminder`,
+    `Review this report using the 4-dimension rubric (D1-D4) in your system prompt.`,
+    `Use get_corpus_overview to check library coverage. Cite specific sections and paragraphs for every issue.`,
+    `End with SCORES: D1=X D2=X D3=X D4=X and CRITICAL count: N.`,
+  ].join("\n");
+
+  const reviewerTodoState = new TodoState();
+  const reviewerCtx: ToolContext = {
+    ...ctx,
+    todoState: reviewerTodoState,
+    agentId: "reviewer",
+    signal,
+  };
+
+  const result = await runAgentLoop({
+    systemPrompt: buildReviewerPrompt(),
+    userMessage,
+    tools: REVIEWER_TOOLS,
+    config,
+    ctx: reviewerCtx,
+    maxSteps: drConfig.maxReviewerSteps,
+    terminalTools: [],
+    executeTool,
+  });
+
+  const feedbackText = result.lastResponse?.text ?? "";
+
+  // Extract only scores and critical count from text — rest passed as free text to Writer
+  const scores = { D1: 1, D2: 1, D3: 1, D4: 1 };
+  const scoresMatch = feedbackText.match(
+    /\*{0,2}SCORES:?\*{0,2}\s*D1\s*=\s*(\d)\s*D2\s*=\s*(\d)\s*D3\s*=\s*(\d)\s*D4\s*=\s*(\d)/,
+  );
+  if (scoresMatch != null) {
+    scores.D1 = parseInt(scoresMatch[1]!, 10);
+    scores.D2 = parseInt(scoresMatch[2]!, 10);
+    scores.D3 = parseInt(scoresMatch[3]!, 10);
+    scores.D4 = parseInt(scoresMatch[4]!, 10);
+  }
+
+  let criticalCount = 0;
+  const criticalMatch = feedbackText.match(/\*{0,2}CRITICAL count:?\*{0,2}\s*(\d+)/);
+  if (criticalMatch != null) criticalCount = parseInt(criticalMatch[1]!, 10);
+  // Also count CRITICAL occurrences in issue blocks as fallback
+  const criticalMentions = [...feedbackText.matchAll(/Severity:\s*CRITICAL/g)].length;
+  criticalCount = Math.max(criticalCount, criticalMentions);
+
+  return { feedbackText, scores, criticalCount };
+}
+
+// ── Phase 6: Targeted Revision ──────────────────────────────
+
+async function runTargetedRevision(
+  question: string,
+  sections: Array<{ title: string; text: string }>,
+  reviewerFeedback: string,
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<Array<{ title: string; text: string }>> {
   const fullDraft = sections.map((s) => s.text).join("\n\n");
 
   const prompt = [
-    `# Research Question`,
+    `# Task: Revise Report Based on Reviewer Feedback`,
+    ``,
+    `## Research Question`,
     question,
     ``,
-    `# Abstract`,
-    abstract,
-    ``,
-    `# Full Report Draft (${sections.length} sections)`,
+    `## Full Report Draft`,
     fullDraft,
     ``,
-    `# Your Role`,
-    `You are the academic editor for this report. Output the COMPLETE revised report.`,
+    `## Independent Reviewer Feedback`,
+    reviewerFeedback,
     ``,
-    `# Edit Priorities`,
-    `1. **Cross-section contradictions**: Same finding described differently in two sections — reconcile`,
-    `2. **Cross-section redundancy**: Same data point detailed in two sections — keep first, replace second with brief cross-reference`,
-    `3. **Transitions**: Body sections were written independently — add 1 connecting sentence at the start of each to link to the previous section`,
-    `4. **Academic polish**: Fix informal expressions, improve flow between paragraphs`,
-    ``,
-    `# Rules`,
+    `## Instructions`,
+    `Revise the report to address the reviewer's feedback. Rules:`,
+    `- Focus on CRITICAL and MAJOR issues — MINOR issues can be ignored`,
+    `- Only modify parts flagged by the reviewer — preserve everything else`,
+    `- Maintain (Author, Year) citation format`,
+    `- Keep all ## headings exactly as they are`,
+    `- Keep the same language as the original`,
     `- Output the COMPLETE revised report with ALL ${sections.length} sections`,
     `- Each section starts with its original ## heading`,
-    `- Preserve ALL citation tags [ctx-*] exactly — do NOT remove, add, or renumber any`,
-    `- Preserve ALL tables, numbers, and quantitative data exactly`,
-    `- Make only necessary edits — do not rewrite content that is already good`,
-    `- Write in the SAME language as the original report`,
   ].join("\n");
 
-  const resp = await chatComplete(
-    "You are an academic editor. Revise the report for coherence: fix contradictions, remove cross-section redundancy, add transitions between sections, and polish academic language. Output the complete revised report. Preserve all citations and data exactly.",
+  if (signal != null && signal.aborted) throw new DOMException("Aborted", "AbortError");
+
+  const revisedText = await chatComplete(
+    "You are revising a research review based on independent reviewer feedback. Address CRITICAL and MAJOR issues with targeted edits. Preserve all citations, headings, and content not flagged by the reviewer. Output the complete revised report.",
     prompt,
     config,
     signal,
@@ -663,18 +644,15 @@ async function reviewCoherence(
   // Parse revised sections by splitting on ## headings
   const sectionRegex = /^## .+$/gm;
   const matches: Array<{ title: string; index: number }> = [];
-  let match;
-  while ((match = sectionRegex.exec(resp)) != null) {
-    matches.push({ title: match[0].slice(3).trim(), index: match.index });
+  let m;
+  while ((m = sectionRegex.exec(revisedText)) != null) {
+    matches.push({ title: m[0].slice(3).trim(), index: m.index });
   }
 
-  // Guard: reject if section count changed OR titles were reordered/renamed
-  const sameStructure =
-    matches.length === sections.length && matches.every((m, i) => m.title.trim() === sections[i]?.title.trim());
-  if (!sameStructure) {
+  if (matches.length !== sections.length) {
     log.warn(
       { module: "Writer" },
-      `Coherence review: structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
+      `Revision structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
     );
     return sections;
   }
@@ -682,74 +660,80 @@ async function reviewCoherence(
   const revised: Array<{ title: string; text: string }> = [];
   for (let i = 0; i < matches.length; i++) {
     const start = matches[i]!.index;
-    const end = i + 1 < matches.length ? matches[i + 1]!.index : resp.length;
-    revised.push({ title: matches[i]!.title, text: resp.slice(start, end).trim() });
+    const end = i + 1 < matches.length ? matches[i + 1]!.index : revisedText.length;
+    revised.push({ title: matches[i]!.title, text: revisedText.slice(start, end).trim() });
   }
 
-  // Safety check: verify citations were preserved (not added or removed)
-  const originalCitations = new Set([...fullDraft.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0]));
-  const revisedText = revised.map((s) => s.text).join("\n");
-  const revisedCitations = new Set([...revisedText.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0]));
-  const droppedCitations = [...originalCitations].filter((c) => !revisedCitations.has(c));
-  if (droppedCitations.length > 0) {
-    log.warn({ module: "Writer" }, `Coherence review dropped ${droppedCitations.length} citations — keeping original`);
-    return sections;
-  }
-
-  log.debug({ module: "Writer" }, `Coherence review: revised ${revised.length} sections`);
+  log.info({ module: "Writer" }, `Revision: ${revised.length} sections revised`);
   return revised;
 }
 
-// ── Phase 5: Assembly ─────────────────────────────────────
+// ── Phase 7: Assembly ───────────────────────────────────────
 
 function assembleReport(
   abstract: string,
   sections: Array<{ title: string; text: string }>,
-  allEvidence: EvidenceChunk[],
-  citedObjectIds: Set<string>,
+  evidenceRegistry: Map<string, RetrieveResult>,
 ): string {
-  // Step 1: Group cited evidence by paperId (one reference per paper, not per chunk)
-  const paperMap = new Map<string, { paper: EvidenceChunk; objectIds: Set<string> }>();
-  for (const e of allEvidence) {
-    if (!citedObjectIds.has(e.objectId)) continue;
-    const existing = paperMap.get(e.paperId);
-    if (existing != null) {
-      existing.objectIds.add(e.objectId);
+  const fullText = [abstract, ...sections.map((s) => s.text)].join("\n\n");
+
+  // Step 1: Collect all [ctx-xxx] citations in order of first appearance
+  const ctxRegex = /\[ctx-[a-f0-9]+\]/g;
+  const seenObjectIds: string[] = [];
+  const seenSet = new Set<string>();
+  let match;
+  while ((match = ctxRegex.exec(fullText)) != null) {
+    const objectId = match[0].slice(1, -1); // strip [ ]
+    if (!seenSet.has(objectId)) {
+      seenSet.add(objectId);
+      seenObjectIds.push(objectId);
+    }
+  }
+
+  // Step 2: Group by paperId — one reference number per paper, not per chunk
+  const paperIdToNum = new Map<string, number>();
+  const objectIdToNum = new Map<string, number>();
+  const refList: Array<{ num: number; paperId: string; evidence: RetrieveResult }> = [];
+  let refCounter = 1;
+
+  for (const objectId of seenObjectIds) {
+    const evidence = evidenceRegistry.get(objectId);
+    if (evidence == null) {
+      // Hallucinated citation — no match in registry
+      objectIdToNum.set(objectId, 0); // will be left as [ctx-xxx] in output
+      continue;
+    }
+    const existingNum = paperIdToNum.get(evidence.paperId);
+    if (existingNum != null) {
+      // Same paper already has a reference number
+      objectIdToNum.set(objectId, existingNum);
     } else {
-      paperMap.set(e.paperId, { paper: e, objectIds: new Set([e.objectId]) });
+      paperIdToNum.set(evidence.paperId, refCounter);
+      objectIdToNum.set(objectId, refCounter);
+      refList.push({ num: refCounter, paperId: evidence.paperId, evidence });
+      refCounter++;
     }
   }
 
-  // Step 2: Assign numeric reference numbers and build objectId → refNum mapping
-  const papers = [...paperMap.values()];
-  const objectIdToRefNum = new Map<string, number>();
-  for (let i = 0; i < papers.length; i++) {
-    for (const oid of papers[i]!.objectIds) {
-      objectIdToRefNum.set(oid, i + 1);
-    }
-  }
-
-  // Step 3: Replace [ctx-xxx] citations with [N] in all text
+  // Step 3: Replace [ctx-xxx] with [N] in text — graceful degradation for unmatched
   const remapCitations = (text: string): string =>
-    text.replace(/\[ctx-[a-f0-9]+\]/g, (match) => {
-      const id = match.slice(1, -1);
-      const num = objectIdToRefNum.get(id);
-      return num != null ? `[${num}]` : match;
+    text.replace(/\[ctx-[a-f0-9]+\]/g, (tag) => {
+      const objectId = tag.slice(1, -1);
+      const num = objectIdToNum.get(objectId);
+      return num != null && num > 0 ? `[${num}]` : tag;
     });
 
   const remappedAbstract = remapCitations(abstract);
   const remappedSections = sections.map((s) => ({ ...s, text: remapCitations(s.text) }));
 
-  // Step 4: Format references with full metadata (authors, journal, DOI, quartile)
-  const references = papers
-    .map((entry, i) => {
-      const p = entry.paper;
-      const authorStr = p.authors.length > 0 ? `${p.authors[0]}${p.authors.length > 1 ? " et al." : ""}` : "";
-      const journal = p.quartile != null ? `*${p.journal}* (${p.quartile})` : `*${p.journal}*`;
-      const doi = p.doi != null ? ` DOI: ${p.doi}` : "";
-      return authorStr.length > 0
-        ? `[${i + 1}] ${authorStr}. "${p.paperTitle}." ${journal}, ${p.year}.${doi}`
-        : `[${i + 1}] "${p.paperTitle}." ${journal}, ${p.year}.${doi}`;
+  // Step 4: Build References list with full metadata
+  const references = refList
+    .map((ref) => {
+      const e = ref.evidence;
+      const authorStr = e.authors.length > 0 ? `${e.authors[0]}${e.authors.length > 1 ? " et al." : ""}` : "Unknown";
+      const journal = e.quartile != null ? `*${e.journal}* (${e.quartile})` : `*${e.journal}*`;
+      const doi = e.doi != null ? ` DOI: ${e.doi}` : "";
+      return `[${ref.num}] ${authorStr}. "${e.paperTitle}." ${journal}, ${e.year}.${doi}`;
     })
     .join("\n");
 
@@ -762,79 +746,43 @@ function assembleReport(
   return parts.join("\n\n");
 }
 
-// ── Evidence Audit ────────────────────────────────────────
+// ── Evidence Audit ──────────────────────────────────────────
 
 interface EvidenceAudit {
   totalEvidence: number;
-  citedEvidence: number;
-  uncitedEvidence: number;
   totalPapers: number;
   citedPapers: number;
   coverageRatio: number;
+  unmatchedCitations: number;
 }
 
-function auditEvidenceCoverage(allEvidence: EvidenceChunk[], citedObjectIds: Set<string>): EvidenceAudit {
+function auditEvidenceCoverage(allEvidence: EvidenceChunk[], reportText: string): EvidenceAudit {
   const uniquePapers = new Set(allEvidence.map((e) => e.paperId).filter((id) => id.length > 0));
-  const citedPapers = new Set(
-    allEvidence
-      .filter((e) => citedObjectIds.has(e.objectId))
-      .map((e) => e.paperId)
-      .filter((id) => id.length > 0),
-  );
+
+  // Count [N] references in body (exclude References section)
+  const refsStart = reportText.indexOf("## References");
+  const bodyText = refsStart >= 0 ? reportText.slice(0, refsStart) : reportText;
+  const numberedRefs = new Set([...bodyText.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
+  // Count [ctx-xxx] that weren't converted — hallucinated or unmatched
+  const unmatchedCitations = [...bodyText.matchAll(/\[ctx-[a-f0-9]+\]/g)].length;
 
   return {
     totalEvidence: allEvidence.length,
-    citedEvidence: citedObjectIds.size,
-    uncitedEvidence: allEvidence.length - citedObjectIds.size,
     totalPapers: uniquePapers.size,
-    citedPapers: citedPapers.size,
-    coverageRatio: uniquePapers.size > 0 ? citedPapers.size / uniquePapers.size : 1,
+    citedPapers: numberedRefs.size,
+    coverageRatio: uniquePapers.size > 0 ? Math.min(numberedRefs.size / uniquePapers.size, 1) : 1,
+    unmatchedCitations,
   };
 }
 
-// ── Helpers ───────────────────────────────────────────────
+// ── Helpers ─────────────────────────────────────────────────
 
-function formatWriterTask(question: string, evaluation: EvaluationResult, prefillCount: number): string {
-  const parts = [`# Research Question\n${question}\n`, `# Evaluator Assessment\n${evaluation.overallAssessment}\n`];
-
-  if (evaluation.conflicts.length > 0) {
-    parts.push(`# Conflicts to Address`);
-    for (const c of evaluation.conflicts) {
-      parts.push(
-        `- ${c.claim}: supported by [${c.supportingEvidence.join(",")}], contradicted by [${c.contradictingEvidence.join(",")}]`,
-      );
-    }
-    parts.push("");
-  }
-
-  parts.push(`# Instructions`);
-  if (prefillCount > 0) {
-    parts.push(
-      `NOTE: ${prefillCount} evidence chunks from Evaluator-verified papers are already pre-loaded. Focus on SUPPLEMENTARY searches for gaps — do not re-search what's already available.`,
-    );
-  }
-  parts.push(`1. manage_todo(plan) with one item per report section`);
-  parts.push(`2. get_corpus_overview to understand what papers are available`);
-  parts.push(`3. search_library with targeted queries per section — use batch_execute`);
-  parts.push(`4. get_paper_details for citation metadata (authors, journal, DOI, year)`);
-  parts.push(`5. manage_todo(check) each section when you have ≥3 evidence chunks for it`);
-
-  return parts.join("\n");
-}
-
-/**
- * Count words — handles both space-separated languages (English) and CJK (Chinese/Japanese/Korean).
- * CJK characters are counted individually (each character ≈ one word).
- * Mixed text (e.g. Chinese with English terms) counts both.
- */
 export function countWords(text: string): number {
-  // Count CJK characters (each one ≈ a word)
-  const cjkChars = text.match(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g);
+  // CJK Unified (4E00-9FFF), CJK Ext A (3400-4DBF), Hiragana (3040-309F), Katakana (30A0-30FF), Hangul (AC00-D7AF)
+  const cjkRegex = /[一-鿿㐀-䶿぀-ゟ゠-ヿ가-힯]/g;
+  const cjkChars = text.match(cjkRegex);
   const cjkCount = cjkChars?.length ?? 0;
-
-  // Remove CJK characters, then count space-separated words for the rest
-  const nonCjk = text.replace(/[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g, " ");
+  const nonCjk = text.replace(cjkRegex, " ");
   const wordCount = nonCjk.split(/\s+/).filter((w) => w.length > 0).length;
-
   return cjkCount + wordCount;
 }

@@ -106,10 +106,11 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
 
   deepResearch: {
     maxRounds: 2,
-    maxStepsPerAgent: 18,
-    maxCoordinatorSteps: 20,
-    maxWriterSteps: 20,
-    maxEvaluatorSteps: 25,
+    maxStepsPerAgent: 23,
+    maxCoordinatorSteps: 25,
+    maxWriterSteps: 25,
+    maxEvaluatorSteps: 30,
+    maxReviewerSteps: 25,
     maxParallelAgents: 5,
   },
 };

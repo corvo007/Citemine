@@ -224,6 +224,15 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_MANAGE_TODO,
 ];
 
+export const REVIEWER_TOOLS: ToolSpec[] = [
+  TOOL_SEARCH_LIBRARY,
+  TOOL_READ_PAPER,
+  TOOL_GET_PAPER_DETAILS,
+  TOOL_GET_CORPUS_OVERVIEW,
+  TOOL_BATCH_EXECUTE,
+  TOOL_MANAGE_TODO,
+];
+
 // ── Tool Execution ──────────────────────────────────────────
 
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {

@@ -1,6 +1,11 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { RESEARCH_AGENT_TOOLS, executeTool } from "./Tools";
-import { researcherTodoOutputSchema, type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
+import {
+  researcherTodoOutputSchema,
+  type StructuredFinding,
+  type ResearchTask,
+  type ResearchStatus,
+} from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
@@ -62,7 +67,7 @@ function extractResearchStatus(task: ResearchTask, todoState: TodoState): Resear
 
   // Aggregate across all completed todo items
   const allPaperIds: string[] = [];
-  const allFindings: string[] = [];
+  const allFindings: StructuredFinding[] = [];
   const allGaps: string[] = [];
   let worstConfidence: "high" | "medium" | "low" = "high";
   const confidenceOrder = { high: 0, medium: 1, low: 2 } as const;
@@ -84,7 +89,7 @@ function extractResearchStatus(task: ResearchTask, todoState: TodoState): Resear
     subQuestion: task.subQuestion,
     papersIngested: allPaperIds.length,
     keyPaperIds: [...new Set(allPaperIds)],
-    summary: allFindings.join("; "),
+    summary: allFindings.map((f) => f.finding).join("; "),
     confidence: worstConfidence,
     openQuestions: allGaps,
   };

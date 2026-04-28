@@ -24,6 +24,7 @@ import {
   type ResearchStatus,
   type ResearchTask,
   type EvaluationResult,
+  type WriterHandoff,
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -35,51 +36,57 @@ import { UserInteractionRegistry } from "./UserInteraction";
 import { createDrEventEmitter, type DrEventEmitter } from "./DrEventRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
-import { readPaperChunks, batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
-import type { RetrieveResult } from "@/Types/Library";
+import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 
-/** Collect evidence chunks for papers the Evaluator identified — pre-populate Writer's evidence registry. */
-function collectEvaluatorEvidence(evaluation: EvaluationResult, libraryId: string): RetrieveResult[] {
-  const paperIds = new Set<string>();
-  // keyPaperIds from evaluator todo outputs (all papers deemed important)
-  if (evaluation.keyPaperIds != null) {
-    for (const pid of evaluation.keyPaperIds) paperIds.add(pid);
-  }
-  // corroboratingPaperIds from CoVe verification
-  if (evaluation.verifiedClaims != null) {
-    for (const vc of evaluation.verifiedClaims) {
-      for (const pid of vc.corroboratingPaperIds) paperIds.add(pid);
-    }
-  }
-  if (paperIds.size === 0) return [];
+/** Build structured handoff for Writer from Evaluator + Researcher outputs. */
+function buildWriterHandoff(
+  question: string,
+  allStatuses: ResearchStatus[],
+  evaluation: EvaluationResult,
+  libraryId: string,
+): WriterHandoff {
+  const corpus = getCorpusOverview(libraryId);
+  const years = Object.keys(corpus.byYear)
+    .map(Number)
+    .filter((y) => y > 0)
+    .sort();
 
-  const ids = [...paperIds];
-  const chunks = readPaperChunks(ids, 50); // top chunks from evaluator-identified papers
-  if (chunks.length === 0) return [];
+  // Build sub-question status from gaps (reliable) rather than coverage map keys
+  // (coverage keys are Evaluator todo item.id, which may not match subQuestion text)
+  const gapSubQuestions = new Set(evaluation.gaps.map((g) => g.subQuestion));
+  const coverageValues = Object.values(evaluation.coverage);
+  const allAdequate = coverageValues.length > 0 && coverageValues.every((v) => v === "adequate");
 
-  const metaMap = batchGetPaperMetadata(ids, [libraryId]);
-  return chunks.map((c, i) => {
-    const meta = metaMap.get(c.workId);
-    return {
-      objectId: c.objectId,
-      paperId: c.workId ?? "",
-      chunkIndex: i,
-      content: c.content,
-      score: 0.9, // high score — evaluator-verified
-      paperTitle: meta?.title ?? c.workTitle ?? "Untitled",
-      authors: meta?.authors ?? [],
-      journal: meta?.journal ?? c.workJournal ?? "Unknown",
-      year: meta?.year ?? c.workYear ?? 0,
-      doi: meta?.doi ?? c.workDoi ?? null,
-      impactFactor: meta?.impactFactor ?? null,
-      quartile: meta?.quartile ?? null,
-      chunkType: (c.objectType ?? "text") as "text" | "table" | "figure_caption" | "abstract",
-      pageNumber: c.pageNum,
-      fullTextAvailable: true,
-    };
-  });
+  return {
+    question,
+    subQuestions: allStatuses.map((s) => ({
+      question: s.subQuestion,
+      status: gapSubQuestions.has(s.subQuestion)
+        ? ("weak" as const)
+        : allAdequate
+          ? ("covered" as const)
+          : ("partially_covered" as const),
+      keyPaperIds: s.keyPaperIds,
+      keyFindings: s.summary.split("; ").filter(Boolean),
+    })),
+    conflicts: evaluation.conflicts.map((c) => ({
+      topic: c.claim,
+      positions:
+        c.supportingEvidence.length > 0 && c.contradictingEvidence.length > 0
+          ? [`Supporting: ${c.supportingEvidence.join(", ")}`, `Contradicting: ${c.contradictingEvidence.join(", ")}`]
+          : [...c.supportingEvidence, ...c.contradictingEvidence],
+      paperIds: [], // actual paper IDs not available from Evaluator's free-text evidence descriptions
+    })),
+    weakAreas: evaluation.gaps.map((g) => `${g.subQuestion}: ${g.reason}`),
+    corpusOverview: {
+      totalPapers: corpus.totalPapers,
+      fullTextRate: corpus.totalPapers > 0 ? corpus.fullText / corpus.totalPapers : 0,
+      yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
+      topJournals: corpus.topJournals.slice(0, 5),
+    },
+  };
 }
 
 export async function deepResearchExecute(
@@ -237,11 +244,11 @@ export async function deepResearchExecute(
         );
 
         if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
-          // ⑤ Writer — pre-populate with Evaluator's verified evidence
-          const prefilledEvidence = collectEvaluatorEvidence(evaluation, libraryId);
+          // ⑤ Writer — build structured handoff from Evaluator + Researcher outputs
+          const handoff = buildWriterHandoff(question, allStatuses, evaluation, libraryId);
           const fullAnswer = await runWriter(
             question,
-            evaluation,
+            handoff,
             drLlm.writer,
             {
               libraryId,
@@ -255,10 +262,10 @@ export async function deepResearchExecute(
               emitDrEvent,
               userFilters: filters,
               tracer,
+              allLibraryIds,
             },
             drConfig,
             signal,
-            prefilledEvidence,
           );
 
           updateQueryAnswer(queryId, fullAnswer);
@@ -266,44 +273,8 @@ export async function deepResearchExecute(
           return;
         }
 
-        // ⑤b Checkpoint: let user decide whether to research gaps or proceed to writing
-        const gapSummary = evaluation.gaps.map((g) => g.subQuestion).join("; ");
-        const gapReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
-          header: "Evidence Gaps Found",
-          question: `Evaluator found ${evaluation.gaps.length} gap(s): ${gapSummary}\n\nShould I research these gaps or write with current evidence?`,
-          options: ["Research the gaps", "Write with current evidence"],
-          timeoutMs: 60_000,
-          defaultResponse: { selectedOptions: ["Research the gaps"], freeText: "" },
-        });
-        if (gapReview.selectedOptions.includes("Write with current evidence")) {
-          // User wants to skip gap research — proceed to writer
-          evaluation.sufficient = true;
-          const prefilledEvidence2 = collectEvaluatorEvidence(evaluation, libraryId);
-          const fullAnswer = await runWriter(
-            question,
-            evaluation,
-            drLlm.writer,
-            {
-              libraryId,
-              queryId,
-              agentId: "writer",
-              write,
-              progress,
-              signal,
-              candidateCache,
-              summarizer,
-              emitDrEvent,
-              userFilters: filters,
-              tracer,
-            },
-            drConfig,
-            signal,
-            prefilledEvidence2,
-          );
-          updateQueryAnswer(queryId, fullAnswer);
-          updateQueryStatus(queryId, "done");
-          return;
-        }
+        // ⑤b Evaluator found gaps — auto-redecompose without user checkpoint
+        // (Only one checkpoint exists: after Coordinator. All subsequent decisions are autonomous.)
 
         // ⑥ Re-decompose gaps + unverified claims
         emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });

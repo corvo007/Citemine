@@ -36,9 +36,12 @@ export const sseEventTypeSchema = z.enum([
   "dr_todo_update",
   "dr_role_handoff",
   "dr_writing_outline",
-  "dr_writing_facts",
   "dr_writing_section",
   "dr_evidence_audit",
+  "dr_review_start",
+  "dr_review_feedback",
+  "dr_revision_start",
+  "dr_revision_done",
   // Reindex events
   "reindex_result",
 ]);

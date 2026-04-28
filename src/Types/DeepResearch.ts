@@ -5,10 +5,11 @@ import { queryFiltersSchema } from "@/Types/Query";
 
 export const deepResearchConfigSchema = z.object({
   maxRounds: z.number().int().positive().default(2),
-  maxStepsPerAgent: z.number().int().positive().default(18),
-  maxCoordinatorSteps: z.number().int().positive().default(20),
-  maxWriterSteps: z.number().int().positive().default(20),
-  maxEvaluatorSteps: z.number().int().positive().default(25),
+  maxStepsPerAgent: z.number().int().positive().default(23),
+  maxCoordinatorSteps: z.number().int().positive().default(25),
+  maxWriterSteps: z.number().int().positive().default(25),
+  maxEvaluatorSteps: z.number().int().positive().default(30),
+  maxReviewerSteps: z.number().int().positive().default(25),
   maxParallelAgents: z.number().int().positive().default(5),
 });
 export type DeepResearchConfig = z.infer<typeof deepResearchConfigSchema>;
@@ -189,10 +190,18 @@ export const coordinatorTodoOutputSchema = z.object({
   coverageDimensions: z.array(z.string()).optional(),
 });
 
+/** Structured finding with optional stance and study type */
+const structuredFindingSchema = z.object({
+  finding: z.string(),
+  stance: z.enum(["supports", "contradicts", "neutral"]).optional(),
+  studyType: z.string().optional(),
+});
+export type StructuredFinding = z.infer<typeof structuredFindingSchema>;
+
 /** Researcher: one todo item per search direction */
 export const researcherTodoOutputSchema = z.object({
   paperIds: z.array(z.string()),
-  keyFindings: z.array(z.string()),
+  keyFindings: z.array(z.union([z.string().transform((s) => ({ finding: s })), structuredFindingSchema])),
   confidence: z.enum(["high", "medium", "low"]),
   searchQueries: z.array(z.string()),
   gaps: z.array(z.string()),
@@ -241,19 +250,11 @@ export const evaluatorTodoOutputSchema = z.object({
     .optional(),
 });
 
-/** Writer: one todo item per report section */
-export const writerTodoOutputSchema = z.object({
-  wordCount: z.number(),
-  citationIds: z.array(z.string()),
-  hasTables: z.boolean(),
-});
-
 // ── Writer Outline Schema ──────────────────────────────────
 
 export const outlineSectionSchema = z.object({
   title: z.string(),
-  keyPoints: z.array(z.string()),
-  evidenceIds: z.array(z.string()),
+  direction: z.string(),
 });
 
 export const writerOutlineSchema = z.object({
@@ -262,18 +263,29 @@ export const writerOutlineSchema = z.object({
 export type WriterOutline = z.infer<typeof writerOutlineSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 
-/** Extracted fact from evidence (used in Phase 2.5 dedup) */
-export const extractedFactSchema = z.object({
-  fact: z.string(),
-  objectId: z.string(),
-  quality: z.enum(["high", "medium", "low"]),
-  dataPoints: z.string().optional(),
-});
-export type ExtractedFact = z.infer<typeof extractedFactSchema>;
+// ── Writer Handoff (Evaluator → Writer) ────────────────────
 
-export const factExtractionResultSchema = z.object({
-  facts: z.array(extractedFactSchema),
-});
+export interface WriterHandoff {
+  question: string;
+  subQuestions: Array<{
+    question: string;
+    status: "covered" | "partially_covered" | "weak";
+    keyPaperIds: string[];
+    keyFindings: string[];
+  }>;
+  conflicts: Array<{
+    topic: string;
+    positions: string[];
+    paperIds: string[];
+  }>;
+  weakAreas: string[];
+  corpusOverview: {
+    totalPapers: number;
+    fullTextRate: number;
+    yearRange: [number, number];
+    topJournals: string[];
+  };
+}
 
 // ── Agent Communication Schemas ─────────────────────────────
 
