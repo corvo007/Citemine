@@ -324,7 +324,7 @@ async function generateOutline(
     `{"sections":[{"title":"Section Title","keyPoints":["point 1","point 2"],"evidenceIds":["ctx-42","ctx-108"]}]}`,
     ``,
     `Requirements:`,
-    `- 6-10 sections (do NOT include Abstract — it will be written separately)`,
+    `- 6-12 sections (do NOT include Abstract — it will be written separately)`,
     `- Start with Introduction, end with Discussion then Conclusion`,
     `- Each section should cite ≥3 different evidence chunks`,
     `- Allocate ALL ${evidence.length} evidence chunks to sections — do NOT leave any unused`,
@@ -502,7 +502,7 @@ async function generateSection(
       : "(This is the first section)";
 
   // Pass evidence chunks directly — cap at top 15 by diversity (unique papers first)
-  const cappedEvidence = capEvidence(evidence, 15);
+  const cappedEvidence = capEvidence(evidence, 20);
   const evidenceText = cappedEvidence
     .map((e, i) => {
       const authorStr = e.authors.length > 0 ? `${e.authors[0]}${e.authors.length > 1 ? " et al." : ""}` : "";

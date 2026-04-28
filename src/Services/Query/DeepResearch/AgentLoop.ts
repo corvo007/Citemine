@@ -111,14 +111,21 @@ export async function runAgentLoop(opts: {
   const loopStart = Date.now();
   const agentTid = ctx.tracer?.allocateTid(PID.DR_AGENTS, ctx.agentId) ?? 0;
   const contextWindow = await getContextWindow(config.model, config.baseModel);
+  const modelCaps = await getModelCapabilities(config.model, config.baseModel);
+  if (modelCaps == null) {
+    log.warn(
+      { module: "AgentLoop" },
+      `No model capabilities found for "${config.model}"${config.baseModel ? ` / "${config.baseModel}"` : ""}. ` +
+        `Token budget enforcement and cost estimation disabled for ${ctx.agentId}. ` +
+        `Set baseModel in LLM config or update resources/model_capabilities.json.`,
+    );
+  }
 
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt },
     { role: "user", content: userMessage },
   ];
   let lastTodoStateKey = "";
-
-  const modelCaps = await getModelCapabilities(config.model, config.baseModel);
 
   const stats: AgentLoopStats = {
     steps: 0,
@@ -145,6 +152,9 @@ export async function runAgentLoop(opts: {
 
   // Monologue detection: track consecutive text-only steps (no tool calls)
   let consecutiveTextSteps = 0;
+
+  // Circuit breaker: consecutive compaction failures disable further attempts
+  let compactionFailures = 0;
 
   // Token budget hard cap: 80% of context window to prevent runaway agents
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
@@ -245,11 +255,14 @@ export async function runAgentLoop(opts: {
     }
 
     const stepStart = Date.now();
-    await compactMessages(messages, {
+    const compacted = await compactMessages(messages, {
       utilization: stats.peakUtilization,
       summarizer: ctx.summarizer,
       tracer: ctx.tracer,
+      compactionFailures,
     });
+    if (compacted) compactionFailures = 0;
+    else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     const emit = ctx.emitDrEvent ?? ctx.write;
     const onChunk: OnTextChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
     const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_reasoning", { agentId: ctx.agentId, text });
@@ -384,22 +397,10 @@ export async function runAgentLoop(opts: {
       // Flush buffered events after each tool call (crash safety — ensures events survive process death)
       ctx.emitDrEvent?.flush();
 
-      // Track consecutive errors from the same tool
+      // Track consecutive errors (user injection deferred until after all tool responses)
       if (result.startsWith("ERROR:")) {
         consecutiveErrors.push({ tool: call.name, error: result.slice(0, 100) });
       } else {
-        consecutiveErrors.length = 0; // Reset on success
-      }
-      // After 3 consecutive errors: force the agent to stop retrying and move on
-      if (consecutiveErrors.length >= 3) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const toolName = consecutiveErrors[consecutiveErrors.length - 1]!.tool;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const errorSample = consecutiveErrors[consecutiveErrors.length - 1]!.error;
-        messages.push({
-          role: "user",
-          content: `SYSTEM: ${consecutiveErrors.length} consecutive errors from "${toolName}" (${errorSample}). You are repeating the same mistake. Do NOT call ${toolName} again with similar parameters. Read the error messages carefully — they contain hints. Proceed with the data you already have.`,
-        });
         consecutiveErrors.length = 0;
       }
 
@@ -427,6 +428,18 @@ export async function runAgentLoop(opts: {
           todoState: ctx.todoState,
         };
       }
+    }
+
+    // Deferred consecutive-error injection: must be AFTER all tool responses to avoid
+    // breaking the assistant(toolCalls) → tool response message sequence (LLM API requirement)
+    if (consecutiveErrors.length >= 3) {
+      const toolName = consecutiveErrors[consecutiveErrors.length - 1]!.tool;
+      const errorSample = consecutiveErrors[consecutiveErrors.length - 1]!.error;
+      messages.push({
+        role: "user",
+        content: `SYSTEM: ${consecutiveErrors.length} consecutive errors from "${toolName}" (${errorSample}). You are repeating the same mistake. Do NOT call ${toolName} again with similar parameters. Read the error messages carefully — they contain hints. Proceed with the data you already have.`,
+      });
+      consecutiveErrors.length = 0;
     }
 
     // ABAB oscillation detection: A-B-A-B-A-B pattern in last 6 calls
@@ -476,11 +489,14 @@ export async function runAgentLoop(opts: {
             "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
             "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.",
         });
-        await compactMessages(messages, {
+        const compacted2 = await compactMessages(messages, {
           utilization: stats.peakUtilization,
           summarizer: ctx.summarizer,
           tracer: ctx.tracer,
+          compactionFailures,
         });
+        if (compacted2) compactionFailures = 0;
+        else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
         const emitSummary = ctx.emitDrEvent ?? ctx.write;
         const onSummaryChunk: OnTextChunk = (text) => emitSummary("dr_agent_thinking", { agentId: ctx.agentId, text });
         const onSummaryReasoning: OnReasoningChunk = (text) =>

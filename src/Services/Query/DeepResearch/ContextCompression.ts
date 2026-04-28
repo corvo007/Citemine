@@ -2,22 +2,140 @@
  * Context compaction for agent message history.
  *
  * Strategy: append-only until context utilization exceeds threshold,
- * then full LLM compaction (summary + keep recent messages).
+ * then full LLM compaction (summary + keep recent turns).
  *
- * Why not sliding window compression:
- *   Sliding compression modifies one old message per step → breaks prefix cache every step → 25% hit rate.
- *   Full compaction: 0 modifications until threshold → 100% cache hit → one compaction → stable new prefix.
- *   See: "Don't Break the Cache" (arXiv:2601.06007) — system-prompt-only caching is optimal for agents.
+ * Key design decisions:
+ * - Turn-based slicing: messages are grouped into atomic "turns" (assistant + tool responses).
+ *   Compaction never splits a turn, preventing orphan tool messages that cause API 400 errors.
+ * - Post-compaction validation: validateMessageStructure() checks all three providers'
+ *   hard constraints (OpenAI, Anthropic, Gemini) before committing. Failure → revert.
+ * - Circuit breaker: consecutive compaction failures disable further attempts for the agent.
+ *
+ * Cache behavior:
+ *   Append-only until threshold → 100% prefix cache hit → one compaction → stable new prefix.
+ *   See: "Don't Break the Cache" (arXiv:2601.06007)
  */
 
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete, type TokenUsage } from "@/Providers/LLM";
+import { getContextWindow } from "@/Lib/ModelCapabilities";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 
-// ── Compaction prompt ─────────────────────────────────────
+// ── Turn: atomic unit of conversation ───────────────────────
+
+interface Turn {
+  startIdx: number;
+  endIdx: number; // exclusive
+  type: "assistant" | "tool_call" | "user";
+}
+
+/**
+ * Parse messages into atomic turns. A turn is the smallest unit that can be
+ * removed or kept without breaking message structure invariants.
+ *
+ * Turn types:
+ *   - assistant: single assistant message without tool_calls
+ *   - tool_call: assistant(toolCalls) + all corresponding tool response messages
+ *   - user: single user message (including todo injections)
+ *
+ * messages[0] (system) is skipped — it's always preserved separately.
+ */
+export function parseTurns(messages: ChatMessage[]): Turn[] {
+  const turns: Turn[] = [];
+  let i = messages[0]?.role === "system" ? 1 : 0;
+
+  while (i < messages.length) {
+    const msg = messages[i]!;
+
+    if (msg.role === "user") {
+      turns.push({ startIdx: i, endIdx: i + 1, type: "user" });
+      i++;
+    } else if (msg.role === "assistant") {
+      const hasToolCalls = msg.toolCalls != null && msg.toolCalls.length > 0;
+      if (!hasToolCalls) {
+        turns.push({ startIdx: i, endIdx: i + 1, type: "assistant" });
+        i++;
+      } else {
+        let j = i + 1;
+        while (j < messages.length && messages[j]!.role === "tool") j++;
+        turns.push({ startIdx: i, endIdx: j, type: "tool_call" });
+        i = j;
+      }
+    } else if (msg.role === "tool") {
+      // Orphan tool message — should not happen, but defensive: wrap as turn
+      let j = i;
+      while (j < messages.length && messages[j]!.role === "tool") j++;
+      turns.push({ startIdx: i, endIdx: j, type: "tool_call" });
+      i = j;
+    } else {
+      i++;
+    }
+  }
+  return turns;
+}
+
+// ── Message structure validation ────────────────────────────
+
+/**
+ * Validate that a messages array satisfies all three LLM API providers' hard constraints.
+ * Returns null if valid, or a human-readable error string describing the first violation.
+ *
+ * Rules enforced (violation = 400 from at least one provider):
+ * 1. Every tool message must have a preceding assistant with matching toolCallId
+ * 2. Every assistant+toolCalls must have all corresponding tool responses immediately after
+ * 3. No consecutive assistant messages (Anthropic/Gemini reject)
+ * 4. No consecutive user messages (Anthropic/Gemini reject)
+ */
+export function validateMessageStructure(messages: ChatMessage[]): string | null {
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]!;
+
+    if (msg.role === "tool") {
+      const toolCallId = msg.toolCallId;
+      let found = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const prev = messages[j]!;
+        if (prev.role === "assistant") {
+          if (prev.toolCalls?.some((c) => c.id === toolCallId)) found = true;
+          break;
+        }
+        if (prev.role !== "tool") break;
+      }
+      if (!found) {
+        return `Orphan tool message at index ${i}: toolCallId="${toolCallId}" has no matching assistant+toolCalls`;
+      }
+    }
+
+    if (msg.role === "assistant" && msg.toolCalls != null && msg.toolCalls.length > 0) {
+      const expectedIds = new Set(msg.toolCalls.map((c) => c.id));
+      let j = i + 1;
+      while (j < messages.length && messages[j]!.role === "tool") {
+        const toolMsg = messages[j]! as { role: "tool"; toolCallId: string };
+        expectedIds.delete(toolMsg.toolCallId);
+        j++;
+      }
+      if (expectedIds.size > 0) {
+        return `Assistant at index ${i} has unmatched toolCallIds: ${[...expectedIds].join(", ")}`;
+      }
+    }
+
+    if (i > 0) {
+      const prev = messages[i - 1]!;
+      if (msg.role === "assistant" && prev.role === "assistant") {
+        return `Consecutive assistant messages at index ${i - 1} and ${i}`;
+      }
+      if (msg.role === "user" && prev.role === "user") {
+        return `Consecutive user messages at index ${i - 1} and ${i}`;
+      }
+    }
+  }
+  return null;
+}
+
+// ── Compaction prompt ───────────────────────────────────────
 
 const COMPACTION_PROMPT = `Compress this autonomous research agent's tool-call history into a structured summary. The agent has no human interaction — all context comes from tool calls and their results. Optimize for the agent's ability to continue its research task without re-executing completed work.
 
@@ -56,83 +174,94 @@ Before summarizing, analyze:
 - Omit full paper text from read_paper (just: paperId + key finding)
 - If cutting, priority: failed calls > todo status > IDs > evidence > search history`;
 
-// ── Main compaction function ──────────────────────────────
+// ── Main compaction function ────────────────────────────────
 
 export interface CompactOptions {
-  /** Context utilization ratio (0-1) from last LLM response */
   utilization?: number | null;
-  /** LLM config for generating compaction summary */
   summarizer?: LlmProvider;
   tracer?: Tracer;
+  /** Circuit breaker: number of consecutive failures so far. Caller increments on failure, resets on success. */
+  compactionFailures?: number;
 }
 
-/** How many recent messages to keep intact after compaction (≈3 complete tool rounds) */
-const KEEP_RECENT_MESSAGES = 6;
-/** Context utilization threshold to trigger compaction */
+const KEEP_RECENT_TURNS = 3;
 const COMPACTION_THRESHOLD = 0.75;
-/** Minimum messages to make compaction worthwhile */
-const MIN_MESSAGES_TO_COMPACT = 8;
+const MIN_TURNS_TO_COMPACT = 4;
+const MAX_COMPACTION_FAILURES = 3;
 
 /**
- * Threshold-based full compaction: append-only until context is too large,
- * then replace old messages with LLM summary + keep recent messages.
+ * Turn-based full compaction: append-only until context is too large,
+ * then replace old turns with LLM summary + keep recent turns intact.
  *
- * Cache behavior:
- * - Before compaction: messages grow append-only → prefix 100% stable → full cache hits
- * - At compaction: old messages replaced with summary → prefix breaks once
- * - After compaction: new prefix (system + user + summary) stable → cache rebuilds
- *
- * Mutates `messages` in-place.
+ * Returns true if compaction was performed, false otherwise.
+ * On validation failure, restores original messages and returns false.
  */
-export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<void> {
+export async function compactMessages(messages: ChatMessage[], opts: CompactOptions = {}): Promise<boolean> {
   const utilization = opts.utilization ?? null;
 
-  // Don't compact if we're under the threshold or missing a summarizer
-  if (utilization == null || utilization < COMPACTION_THRESHOLD) return;
+  if (utilization == null || utilization < COMPACTION_THRESHOLD) return false;
   if (opts.summarizer == null) {
     log.warn(
       { module: "Compaction" },
       `Context at ${(utilization * 100).toFixed(0)}% but no summarizer configured — skipping`,
     );
-    return;
+    return false;
   }
-  // Need enough messages to make compaction worthwhile
-  // messages[0] = system, messages[1] = user, then tool rounds
-  if (messages.length < KEEP_RECENT_MESSAGES + MIN_MESSAGES_TO_COMPACT) return;
+  if ((opts.compactionFailures ?? 0) >= MAX_COMPACTION_FAILURES) {
+    log.warn({ module: "Compaction" }, "Circuit breaker open — skipping compaction");
+    return false;
+  }
 
-  const keepFrom = messages.length - KEEP_RECENT_MESSAGES;
-  const toSummarize = messages.slice(2, keepFrom); // skip system + initial user
-  if (toSummarize.length < 4) return;
+  // Parse into turns (skip system message at index 0)
+  const turns = parseTurns(messages);
+  if (turns.length < KEEP_RECENT_TURNS + MIN_TURNS_TO_COMPACT) return false;
+
+  const recentTurns = turns.slice(-KEEP_RECENT_TURNS);
+  let oldTurns = turns.slice(0, turns.length - KEEP_RECENT_TURNS);
+  // oldTurns[0] is the initial user prompt turn — skip it from summarization (it's preserved separately)
+  const initialUserTurn = oldTurns.length > 0 && oldTurns[0]!.type === "user" ? oldTurns.shift()! : null;
+
+  if (oldTurns.length < 2) return false;
 
   opts.tracer?.event("dr_compaction_triggered", {
     pid: PID.DR_AGENTS,
-    attrs: { utilization, threshold: COMPACTION_THRESHOLD, messagesToCompact: toSummarize.length },
+    attrs: {
+      utilization,
+      threshold: COMPACTION_THRESHOLD,
+      turnsToCompact: oldTurns.length,
+      recentTurns: KEEP_RECENT_TURNS,
+    },
   });
   log.info(
     { module: "Compaction" },
-    `Context at ${(utilization * 100).toFixed(0)}% — compacting ${toSummarize.length} messages, keeping ${KEEP_RECENT_MESSAGES} recent`,
+    `Context at ${(utilization * 100).toFixed(0)}% — compacting ${oldTurns.length} turns, keeping ${KEEP_RECENT_TURNS} recent`,
   );
 
-  // Format old messages for the summarizer
-  const historyText = toSummarize
-    .map((m) => {
-      if (m.role === "assistant") {
-        const toolHint =
-          m.toolCalls != null && m.toolCalls.length > 0
-            ? ` [calls: ${m.toolCalls.map((tc) => tc.name).join(", ")}]`
-            : "";
-        return `ASSISTANT${toolHint}: ${m.content.slice(0, 500)}`;
-      }
-      if (m.role === "tool") return `TOOL(${m.name}): ${m.content.slice(0, 800)}`;
-      if (m.role === "user") return `USER: ${m.content.slice(0, 300)}`;
-      return `${m.role}: ${m.content.slice(0, 200)}`;
-    })
-    .join("\n\n");
+  // Snapshot for rollback on validation failure
+  const snapshot = messages.map((m) => ({ ...m }));
+
+  // Serialize old turns for summarizer input
+  let historyText = serializeTurns(oldTurns, messages);
+
+  // Protect against summarizer context window overflow
+  const summarizerCtx = await getContextWindow(
+    opts.summarizer.model,
+    (opts.summarizer as { baseModel?: string }).baseModel,
+  );
+  if (summarizerCtx != null) {
+    const maxInputTokens = Math.floor(summarizerCtx * 0.8);
+    while (oldTurns.length > 1 && historyText.length / 4 > maxInputTokens) {
+      oldTurns.shift();
+      historyText = serializeTurns(oldTurns, messages);
+    }
+  } else {
+    log.warn({ module: "Compaction" }, "Cannot determine summarizer context window — skipping input truncation");
+  }
 
   const compactSpan = opts.tracer?.startSpan("compaction", {
     kind: "llm",
     pid: PID.DR_AGENTS,
-    attrs: { beforeMessages: toSummarize.length, model: opts.summarizer.model },
+    attrs: { turnsCompacted: oldTurns.length, model: opts.summarizer.model },
   });
   try {
     let compactUsage: TokenUsage | undefined;
@@ -143,7 +272,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       compactSpan?.setStatus("degraded");
       compactSpan?.end();
       log.warn({ module: "Compaction" }, "Summary empty or longer than input — skipping");
-      return;
+      return false;
     }
 
     compactSpan?.setAttr("summaryChars", summary.length);
@@ -153,32 +282,78 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
     }
     compactSpan?.end();
 
-    // Replace: keep [system, user] + insert summary + keep recent messages
-    const recentMessages = messages.slice(keepFrom);
-    messages.length = 2; // keep system + initial user
-    messages.push(
-      {
-        role: "assistant",
-        content: `[Context compacted — earlier tool calls summarized]\n\n${summary}`,
-      },
-      {
-        role: "user",
-        content:
-          "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
-          "All IDs (paperId, candidateId, objectId) are exact — use them directly in tool calls. " +
-          "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.",
-      },
-      ...recentMessages,
-    );
+    // Extract recent messages from turns
+    const keepFromIdx = recentTurns[0]!.startIdx;
+    const recentMessages = messages.slice(keepFromIdx);
+
+    // Assemble new messages array
+    const system = messages[0]!; // system prompt
+    const userInitial =
+      initialUserTurn != null ? messages.slice(initialUserTurn.startIdx, initialUserTurn.endIdx) : [messages[1]!];
+    const summaryAssistant: ChatMessage = {
+      role: "assistant",
+      content: `[Context compacted — earlier tool calls summarized]\n\n${summary}`,
+    };
+    const continueText =
+      "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
+      "All IDs (paperId, candidateId, objectId) are exact — use them directly in tool calls. " +
+      "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.";
+
+    messages.length = 0;
+    messages.push(system, ...userInitial, summaryAssistant);
+
+    // Handle role alternation: if recent starts with user, merge continueText into it
+    if (recentMessages[0]?.role === "user") {
+      recentMessages[0] = { role: "user", content: continueText + "\n\n" + recentMessages[0].content };
+      messages.push(...recentMessages);
+    } else {
+      messages.push({ role: "user", content: continueText }, ...recentMessages);
+    }
+
+    // Validate structure before committing
+    const error = validateMessageStructure(messages);
+    if (error != null) {
+      messages.length = 0;
+      messages.push(...snapshot);
+      log.warn({ module: "Compaction" }, `Validation failed: ${error} — reverted`);
+      return false;
+    }
 
     log.info(
       { module: "Compaction" },
-      `Done: ${toSummarize.length} messages → ${summary.length} chars summary, ${messages.length} messages total`,
+      `Done: ${oldTurns.length} turns → ${summary.length} chars summary, ${messages.length} messages total`,
     );
+    return true;
   } catch (err) {
     compactSpan?.setStatus("error");
     compactSpan?.end();
-    // Compaction failure is non-critical — agent continues with full context
+    // Restore original messages
+    messages.length = 0;
+    messages.push(...snapshot);
     log.warn({ module: "Compaction" }, `Failed, keeping original: ${err instanceof Error ? err.message : err}`);
+    return false;
   }
+}
+
+// ── Helpers ─────────────────────────────────────────────────
+
+function serializeTurns(turns: Turn[], messages: ChatMessage[]): string {
+  const parts: string[] = [];
+  for (const turn of turns) {
+    for (let i = turn.startIdx; i < turn.endIdx; i++) {
+      const m = messages[i]!;
+      if (m.role === "assistant") {
+        const toolHint =
+          m.toolCalls != null && m.toolCalls.length > 0
+            ? ` [calls: ${m.toolCalls.map((tc) => tc.name).join(", ")}]`
+            : "";
+        parts.push(`ASSISTANT${toolHint}: ${m.content.slice(0, 500)}`);
+      } else if (m.role === "tool") {
+        parts.push(`TOOL(${m.name}): ${m.content.slice(0, 800)}`);
+      } else if (m.role === "user") {
+        parts.push(`USER: ${m.content.slice(0, 300)}`);
+      }
+    }
+  }
+  return parts.join("\n\n");
 }

@@ -6,8 +6,9 @@
  *    background from OpenRouter at startup
  * 2. resources/model_capabilities.json — bundled snapshot, ships with the
  *    code so first launch / offline operation has a usable model registry
- * 3. Hardcoded FALLBACK below — last-resort safety net for models the project
- *    actively uses
+ *
+ * If neither file exists or is parseable, the cache is empty and callers
+ * get null — they must handle it gracefully (warn + skip dependent behavior).
  */
 
 import { z } from "zod";
@@ -40,106 +41,15 @@ const modelCapabilitiesSchema = z.object({
 });
 export type ModelCapabilities = z.infer<typeof modelCapabilitiesSchema>;
 
-// ── Hardcoded fallback for common models ────────────────────
-
-const FALLBACK: Record<string, ModelCapabilities> = {
-  // OpenAI / proxies
-  "gpt-5.4": {
-    contextWindow: 1_050_000,
-    maxOutputTokens: 128_000,
-    inputCostPer1k: 0.00275,
-    outputCostPer1k: 0.011,
-    provider: "openai",
-  },
-  "gpt-4o": {
-    contextWindow: 128_000,
-    maxOutputTokens: 16_384,
-    inputCostPer1k: 0.0025,
-    outputCostPer1k: 0.01,
-    provider: "openai",
-  },
-  // StepFun (project default planner)
-  "step-3.5-flash": {
-    contextWindow: 262_144,
-    maxOutputTokens: 262_144,
-    inputCostPer1k: 0.0001,
-    outputCostPer1k: 0.0003,
-    provider: "stepfun",
-  },
-  "step-2-mini": {
-    contextWindow: 32_768,
-    maxOutputTokens: 8_192,
-    inputCostPer1k: 0.0001,
-    outputCostPer1k: 0.0002,
-    provider: "stepfun",
-  },
-  // DeepSeek
-  "deepseek-chat": {
-    contextWindow: 131_072,
-    maxOutputTokens: 8_192,
-    inputCostPer1k: 0.00014,
-    outputCostPer1k: 0.00028,
-    provider: "deepseek",
-  },
-  "deepseek-reasoner": {
-    contextWindow: 131_072,
-    maxOutputTokens: 16_384,
-    inputCostPer1k: 0.00055,
-    outputCostPer1k: 0.00219,
-    provider: "deepseek",
-  },
-  // Qwen
-  "qwen-max": {
-    contextWindow: 131_072,
-    maxOutputTokens: 8_192,
-    inputCostPer1k: 0.0016,
-    outputCostPer1k: 0.0064,
-    provider: "qwen",
-  },
-  // Google Gemini
-  "gemini-2.5-pro-preview": {
-    contextWindow: 1_000_000,
-    maxOutputTokens: 65_536,
-    inputCostPer1k: 0.00125,
-    outputCostPer1k: 0.01,
-    provider: "google",
-  },
-  "gemini-3-pro-preview": {
-    contextWindow: 1_000_000,
-    maxOutputTokens: 65_536,
-    inputCostPer1k: 0.0015,
-    outputCostPer1k: 0.012,
-    provider: "google",
-  },
-  "gemini-3.1-pro-preview": {
-    contextWindow: 1_000_000,
-    maxOutputTokens: 65_536,
-    inputCostPer1k: 0.0015,
-    outputCostPer1k: 0.012,
-    provider: "google",
-  },
-  "gemini-3-flash-preview": {
-    contextWindow: 1_000_000,
-    maxOutputTokens: 32_768,
-    inputCostPer1k: 0.000075,
-    outputCostPer1k: 0.0003,
-    provider: "google",
-  },
-  "gemini-3.1-flash-lite-preview": {
-    contextWindow: 1_000_000,
-    maxOutputTokens: 8_192,
-    inputCostPer1k: 0.0000375,
-    outputCostPer1k: 0.00015,
-    provider: "google",
-  },
-  // Anthropic
-  "claude-sonnet-4-20250514": {
-    contextWindow: 200_000,
-    maxOutputTokens: 64_000,
-    inputCostPer1k: 0.003,
-    outputCostPer1k: 0.015,
-    provider: "anthropic",
-  },
+// ── Alias table: direct-API model names → OpenRouter stripped names ──
+// OpenRouter registers models as "provider/model-name", stripped to "model-name".
+// Direct-API users use different names for the same model (e.g. deepseek-reasoner
+// vs deepseek-r1). This table bridges the gap so capability lookup works either way.
+const MODEL_ALIASES: Record<string, string> = {
+  // Since 2026-04-24: deepseek-reasoner routes to v4-flash (thinking mode),
+  // deepseek-chat routes to v4-flash (non-thinking). Both retire 2026-07-24.
+  "deepseek-reasoner": "deepseek-v4-flash",
+  "deepseek-chat": "deepseek-v4-flash",
 };
 
 // ── In-memory cache ─────────────────────────────────────────
@@ -147,13 +57,14 @@ const FALLBACK: Record<string, ModelCapabilities> = {
 let cache: Map<string, ModelCapabilities> | null = null;
 
 /**
- * Get model capabilities by name. Tries baseModel first, falls back to model.
+ * Get model capabilities by name. Tries baseModel first, falls back to model,
+ * then checks MODEL_ALIASES for direct-API → OpenRouter name mapping.
  */
 export async function getModelCapabilities(model: string, baseModel?: string): Promise<ModelCapabilities | null> {
   const data = ensureLoaded();
   const candidates = baseModel != null ? [baseModel, model] : [model];
   for (const name of candidates) {
-    const found = data.get(name);
+    const found = data.get(name) ?? data.get(MODEL_ALIASES[name] ?? "");
     if (found != null) return found;
   }
   return null;
@@ -189,9 +100,12 @@ function ensureLoaded(): Map<string, ModelCapabilities> {
     }
   }
 
-  cache = new Map(Object.entries(FALLBACK));
+  cache = new Map();
   const reason = bundleCorrupt ? "bundle unreadable" : "no cache or bundle present";
-  log.warn({ module: "ModelCapabilities" }, `Using hardcoded fallback (${cache.size} models) — ${reason}`);
+  log.warn(
+    { module: "ModelCapabilities" },
+    `No model capability data available — ${reason}. Token budget and cost estimation disabled.`,
+  );
   return cache;
 }
 
@@ -242,10 +156,6 @@ function buildIndex(data: unknown[]): Map<string, ModelCapabilities> {
     if (stripped !== m.id && !index.has(stripped)) {
       index.set(stripped, caps);
     }
-  }
-
-  for (const [key, caps] of Object.entries(FALLBACK)) {
-    if (!index.has(key)) index.set(key, caps);
   }
 
   return index;

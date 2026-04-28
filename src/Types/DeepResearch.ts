@@ -257,7 +257,7 @@ export const outlineSectionSchema = z.object({
 });
 
 export const writerOutlineSchema = z.object({
-  sections: z.array(outlineSectionSchema).min(3).max(12),
+  sections: z.array(outlineSectionSchema).min(3).max(15),
 });
 export type WriterOutline = z.infer<typeof writerOutlineSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;

@@ -405,7 +405,7 @@ function formatCandidateList(candidates: SearchCandidate[]): string {
 // ── Tool Implementations ────────────────────────────────────
 
 /** Max candidates returned to agent per search_online call */
-const DR_MAX_SEARCH_RESULTS = 30;
+const DR_MAX_SEARCH_RESULTS = 40;
 
 async function executeSearchOnline(
   params: z.infer<typeof searchOnlineParamsSchema>,

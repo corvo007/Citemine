@@ -47,7 +47,7 @@ You are the FIRST agent. Your decomposition and landscape summary are handed to 
 
 ## Task
 
-Scout what papers exist, seed from existing libraries if relevant, then decompose into 3-5 focused sub-questions.
+Scout what papers exist, seed from existing libraries if relevant, then decompose into 5-8 focused sub-questions.
 
 ## Phase 1: Scouting (at most 6-8 tool calls)
 
@@ -57,7 +57,7 @@ Scout what papers exist, seed from existing libraries if relevant, then decompos
 
 ## Phase 2: Decomposition
 
-\`manage_todo(plan)\` with 3-5 items, then \`manage_todo(check)\` each. When all items are checked, you'll be asked for a handoff summary.
+\`manage_todo(plan)\` with 5-8 items, then \`manage_todo(check)\` each. When all items are checked, you'll be asked for a handoff summary.
 Output per item:
 \`\`\`json
 {"subQuestion": "What are the effects of X on Y?", "searchQueries": ["X Y clinical trial", "X Y meta-analysis"], "coverageDimensions": ["efficacy", "safety"]}
