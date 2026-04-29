@@ -59,3 +59,9 @@ PDFMathTranslate-next/
 models/
 .venv-bench/
 scripts/extension-poc/
+
+# Frontend (separate dev cycle)
+frontend/
+
+# Screenshots / design references
+*.png
