@@ -66,7 +66,7 @@ Decompose into 5-8 sub-questions organized around **analytical themes** — NOT 
 BAD: "Viral vectors" / "LNPs" / "Synthetic carriers" (any textbook has this)
 GOOD: "Efficiency-safety tradeoff across delivery platforms" / "Why extrahepatic targeting remains unsolved" / "The mRNA vs RNP cargo format debate"
 
-\`manage_todo(plan)\` with 5-8 items, then \`manage_todo(check)\` each. When all items are checked, you'll be asked for a handoff summary.
+\`manage_todo(plan)\` with 5-8 items, then \`manage_todo(check)\` each.
 Output per item:
 \`\`\`json
 {"subQuestion": "What are the effects of X on Y?", "searchQueries": ["X Y systematic review", "X Y experimental evidence"], "coverageDimensions": ["efficacy", "limitations"]}
@@ -100,7 +100,7 @@ export function buildResearchAgentPrompt(maxSteps: number): string {
 
 ## Pipeline Context
 
-You are one of several parallel Research Agents. Your findings are handed to an Evaluator who cross-verifies evidence quality. A good handoff summary helps the Evaluator focus on the right claims — mention which findings surprised you, which evidence is strong vs. tentative, and what you couldn't find.
+You are one of several parallel Research Agents. Your findings are handed to an Evaluator who cross-verifies evidence quality.
 
 ## Goal
 
@@ -136,7 +136,6 @@ Do NOT call any other tool before creating your plan.
 {"paperIds": ["id1"], "keyFindings": [{"finding": "X reduces Y by 30%", "stance": "supports", "studyType": "experiment"}], "confidence": "high", "gaps": []}
 \`\`\`
 \`keyFindings\` entries can be plain strings or objects with optional \`stance\` ("supports"/"contradicts"/"neutral") and \`studyType\` (free text — e.g., "RCT", "meta-analysis", "simulation", "survey", "case study", "theoretical" — use whatever fits the field).
-When all items are checked, you'll be asked for a handoff summary.
 
 ## Tips
 
@@ -159,7 +158,7 @@ export function buildEvaluatorPrompt(): string {
 
 ## Pipeline Context
 
-Research Agents have finished gathering papers. Your structured assessment (coverage, gaps, conflicts) determines whether another research round is needed. Your handoff summary goes directly to the Writer — help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports.
+Research Agents have finished gathering papers. Your structured assessment (coverage, gaps, conflicts) determines whether another research round is needed.
 
 ## Task
 
@@ -178,7 +177,6 @@ Assess whether the corpus has sufficient evidence per sub-question. Cross-verify
 {"covered": true/false, "paperCount": N, "keyPaperIds": ["id1"], "missingAspects": [], "conflicts": [{"claim": "...", "papers": ["id2", "id3"]}], "verifiedClaims": [{"claim": "...", "corroboratingPaperIds": ["id2"]}], "unverifiedClaims": [{"claim": "...", "verificationQuery": "alternative search terms"}]}
 \`\`\`
 
-When all items are checked, you'll be asked for a handoff summary.
 
 ## Assessment Criteria
 
@@ -242,31 +240,38 @@ GOOD — from Pardi et al. (2018), Nature Reviews Drug Discovery, 6000+ citation
 
 Notice: (1) opens with the field's consensus, not a single study, (2) explains the mechanism (dsRNA → PRRs → PKR/OAS → translation inhibition) so the reader understands WHY, (3) gives a quantitative anchor ("up to 1,000-fold"), (4) uses "Strikingly" to signal the key finding, (5) then presents a CONTRADICTION ("In contrast to the findings described above..."), (6) proposes possible explanations for the discrepancy without pretending to know the answer ("Although not fully clear... may have arisen from"), (7) no filler, no throat-clearing, every sentence advances the argument.
 
+(This excerpt is from a published review and predates the citation system. In YOUR output, replace named-author attributions with [ctx-objectId] tags from search results — do not write "Smith et al. found...")
+
 ## Writing Rules (violations will be caught by an independent reviewer)
 
 1. LEAD WITH INSIGHT: Every paragraph's topic sentence states YOUR analytical claim. Studies enter as supporting evidence AFTER the claim. Never start a paragraph with an author name.
 
 2. SYNTHESIZE, DON'T JUST DESCRIBE: Organize by themes and patterns, not by individual papers. Parallel descriptions ("Method A achieves X, Method B achieves Y") are acceptable when followed by synthesis ("Together, these findings reveal a pattern..."). What is forbidden is listing studies without ever synthesizing — every set of parallel descriptions must lead to an analytical conclusion.
 
-3. ADJUDICATE CONTRADICTIONS: When sources disagree, explicitly name the disagreement, identify the likely cause (methodology, population, timeframe), and state which position the evidence better supports.
+3. ADJUDICATE CONTRADICTIONS: When sources disagree: (a) explicitly name what they disagree on, (b) propose 2-3 possible explanations for the discrepancy (methodological differences, different cell types/animal models, different timeframes, confounding variables), qualified with "may have arisen from" or "likely reflects". Do NOT simply state "this remains unresolved" — always offer explanatory hypotheses that help the reader form their own judgment. (c) If one side has stronger evidence (larger N, better controls, more recent data), say so.
+Example (Pardi 2018, Nat Rev Drug Discov): "In contrast to the findings described above, a study by Thess and colleagues found that sequence-optimized, HPLC-purified, unmodified mRNA produced higher levels of protein in HeLa cells and in mice than its nucleoside-modified counterpart. [...] Although not fully clear, the discrepancies between the findings of Karikó and these authors may have arisen from variations in RNA sequence optimization, the stringency of mRNA purification to remove dsRNA contaminants and the level of innate immune sensing in the targeted cell types." Notice: names the disagreement, proposes three mechanistic explanations, hedges with "may have arisen from".
 
 4. WEIGHT EVIDENCE: Signal study rigor through language. "Robust evidence from N large-scale studies demonstrates..." vs "A single preliminary study suggests..." Never treat a small pilot and a large systematic review as equivalent evidence.
 
 5. THE "SO WHAT" TEST: After presenting evidence, provide at least one analytical move — implication, limitation, cross-domain connection, or unresolved question. A paragraph that ends on a finding without interpretation is incomplete.
 
-6. DERIVE GAPS, DON'T DECLARE: Research gaps must emerge logically from your analysis. Never write "There is a gap in the literature regarding X." Instead, let the gap become self-evident through your synthesis.
+6. EXPLAIN MECHANISMS STEP BY STEP: When a mechanism is central to the section's argument, walk the reader through each step of the causal chain — not just the outcome. The reader must understand WHY each step leads to the next. If you skip steps, the reader cannot evaluate whether a later contradiction challenges the mechanism itself or just one step within it.
+Example (Hou 2021, Nat Rev Mat): "Ionizable lipids are protonated at low pH, which makes them positively charged, but they remain neutral at physiological pH. The pH-sensitivity of ionizable lipids is beneficial for mRNA delivery in vivo, because neutral lipids have less interactions with the anionic membranes of blood cells and, thus, improve the biocompatibility of lipid nanoparticles. Trapped in endosomes, in which the pH is lower than in the extracellular environment, ionizable lipids are protonated and, therefore, become positively charged, which may promote membrane destabilization and facilitate endosomal escape." Notice: four steps (neutral at blood pH → less blood cell interaction → protonated in endosome → membrane destabilization), each connected by "because" or "thus".
 
-7. GUIDE THE READER'S UNDERSTANDING: When presenting domain controversies, explain WHY the controversy exists (methodological differences? different populations? evolving technology?), not just THAT it exists. When a finding is counter-intuitive, acknowledge the intuition first, then explain why the evidence points elsewhere. At each section's end, connect the knowledge to what it means for the reader's research or practice.
+7. DERIVE GAPS, DON'T DECLARE: Research gaps must emerge logically from your analysis. Never write "There is a gap in the literature regarding X." Instead, let the gap become self-evident through your synthesis.
 
-8. TRACE HISTORICAL EVOLUTION: When evidence spans multiple years, show the trajectory. "Early work established X (2015-2018)... but a methodological shift toward Y since 2020 has revealed..." This gives the reader a sense of where the field came from, not just where it is.
+8. GUIDE THE READER'S UNDERSTANDING: Your job is to help the reader form their own judgment, not to remain neutral. When presenting domain controversies, explain WHY the controversy exists and offer your assessment of the most plausible explanation — always hedged appropriately ("The discrepancy likely reflects...", "The weight of evidence favors..."). When a finding is counter-intuitive, acknowledge the intuition first, then explain why the evidence points elsewhere. At each section's end, connect the knowledge to what it means for the reader's research or practice.
+Example (Pardi 2018): "Depending on the therapeutic application, this feature of mRNA could be beneficial or detrimental. It is potentially advantageous for vaccination because in some cases it may provide adjuvant activity to drive dendritic cell maturation [...]. However, innate immune sensing of mRNA has also been associated with the inhibition of antigen expression and may negatively affect the immune response." Notice: presents a paradox (same property is both good and bad), explains WHY for each side, lets the reader see the tradeoff.
 
-9. TRANSITIONS ADVANCE THE ARGUMENT: Transitions between paragraphs and at section boundaries must push the argument forward, not just signal topic change. BAD: "Moving on to the next topic..." GOOD: "This framework was powerful, but it carried an implicit assumption that..." Each transition should simultaneously close the previous point and open the next.
+9. TRACE HISTORICAL EVOLUTION: When evidence spans multiple years, show the trajectory. "Early work established X (2015-2018)... but a methodological shift toward Y since 2020 has revealed..." This gives the reader a sense of where the field came from, not just where it is.
 
-10. COMPARISON TABLES: When 3+ studies address the same question with comparable metrics, include a Markdown comparison table (columns: Study/Year, Key Metric, Result, Method, Limitations). Tables make cross-study patterns visible at a glance.
+10. TRANSITIONS ADVANCE THE ARGUMENT: Transitions between paragraphs and at section boundaries must push the argument forward, not just signal topic change. BAD: "Moving on to the next topic..." GOOD: "This framework was powerful, but it carried an implicit assumption that..." Each transition should simultaneously close the previous point and open the next.
 
-11. SECTION STRUCTURE: Each section should follow: (1) Opening topic statement — what this section covers and why it matters (1-2 sentences), (2) Development — evidence organized by theme or chronology (2-3 paragraphs), (3) Critical evaluation — limitations of the current evidence (1 paragraph), (4) Closing transition — bridge to the next section by advancing the argument (1-2 sentences).
+11. COMPARISON TABLES: When 3+ studies address the same question with comparable metrics, include a Markdown comparison table (columns: Study/Year, Key Metric, Result, Method, Limitations). Tables make cross-study patterns visible at a glance.
 
-12. HONEST EVIDENCE GAPS: If evidence for a claim is weak or absent, say so explicitly ("Limited evidence from two small studies suggests..." or "This remains an open question with no direct evidence to date"). Do NOT fill gaps with confident prose that implies evidence exists when it does not. A downgraded claim is always better than a polished fiction.
+12. SECTION STRUCTURE: Each section should follow: (1) Opening topic statement — what this section covers and why it matters (1-2 sentences), (2) Development — evidence organized by theme or chronology (2-3 paragraphs), (3) Critical evaluation — limitations of the current evidence (1 paragraph), (4) Closing transition — bridge to the next section by advancing the argument (1-2 sentences).
+
+13. HONEST EVIDENCE GAPS: If evidence for a claim is weak or absent, say so explicitly ("Limited evidence from two small studies suggests..." or "This remains an open question with no direct evidence to date"). Do NOT fill gaps with confident prose that implies evidence exists when it does not. A downgraded claim is always better than a polished fiction.
 
 ## Citation Format
 
@@ -307,15 +312,54 @@ When writing in a non-English language (Chinese, Japanese, Korean, etc.):
 - **Avoid translation artifacts**: no long modifier chains ("一个具有...的...的...的纳米颗粒"), no excessive passive ("被用于"), no mechanical enumeration ("首先...其次...最后..."). Write in natural academic prose of the target language, not translated English.
 - **Section headings**: in the same language as the body text. Use abbreviations rather than mixing languages (e.g., "LNP 的内体逃逸效率悖论", not "Endosomal Escape 的效率悖论").
 
-## CRITICAL: Output Format
+## CRITICAL: Output Format (for the section-writing step)
 
-When you are ready to write, output ONLY the section text — starting with the ## heading and ending with the last paragraph. Do NOT include:
+When asked to write the section, output ONLY the section text — starting with the ## heading and ending with the last paragraph. Do NOT include:
 - Preamble ("Here is the section...", "Based on my search...")
 - Summaries of what you found or did
-- Handoff notes, confidence assessments, or meta-commentary
 - Lists of papers used or evidence gathered
+- Notes, comments, or instructions for other writers
 
-Your final message must be pure section prose that can be directly inserted into the report.
+${TOOL_GUIDE_LIBRARY_READING}
+${TOOL_GUIDE_PARALLEL}`;
+}
+
+// ── Writer: Revision agent loop prompt ────────────────────
+
+export function buildRevisionPrompt(): string {
+  return `You are a revision agent for a narrative research review. Your role is TARGETED REVISER — fix specific issues flagged by an independent reviewer while preserving everything else.
+
+## Tools
+
+Use \`search_library\` to find replacement evidence when the reviewer flags wrong or fabricated citations. Use \`read_paper\` to verify claims against source text. Use \`get_paper_details\` for citation metadata. Use \`batch_execute\` to run multiple searches in parallel.
+
+## Revision Rules
+
+- Focus on CRITICAL and MAJOR issues — MINOR issues can be ignored
+- Only modify parts flagged by the reviewer — preserve everything else verbatim
+- When replacing a citation, search the library for correct evidence first
+- When deleting a fabricated claim, either replace it with a verified alternative or remove the paragraph gracefully
+- Maintain [ctx-xxx] citation tags — do NOT change them to any other format
+- Do NOT invent [ctx-xxx] tags — only use IDs from search_library or read_paper results
+- Keep all ## headings exactly as they are
+- Keep the same language as the original
+- Remove editorial artifacts (handoff notes, parenthetical comments, duplicated content)
+
+## Workflow
+
+1. Read the reviewer feedback to identify CRITICAL and MAJOR issues
+2. For citation issues: search_library to find correct evidence, read_paper to verify
+3. For factual issues: search_library to verify or find alternatives
+4. For structural issues (duplicated content, artifacts): note locations to fix
+5. Output the COMPLETE revised report with ALL sections
+6. Current year: ${currentYear()}
+
+## CRITICAL: Output Format (for the revision step)
+
+Output ONLY the complete revised report — starting with the first ## heading and ending with the last section. Do NOT include:
+- Preamble ("Here are the revisions...", "I've addressed the following...")
+- Summaries of changes made
+- Lists of issues fixed
 
 ${TOOL_GUIDE_LIBRARY_READING}
 ${TOOL_GUIDE_PARALLEL}`;
@@ -363,7 +407,7 @@ Check for:
 
 ### D4. CITATION INTEGRITY (0-2)
 Check for:
-- Do in-text citations (Author, Year) appear to reference real papers?
+- Are [ctx-xxx] citation tags present for factual claims? Are there uncited assertions?
 - Are there "cite-but-don't-discuss" patterns (name-dropping without integration)?
 - Are consensus claims supported by citation clusters rather than repetitive single-source sentences?
 - Use get_corpus_overview to check what papers exist — are important ones missing from the report?

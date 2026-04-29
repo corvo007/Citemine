@@ -84,7 +84,13 @@ export const readPaperParamsSchema = z
     topK: v.topK,
     startPage: v.startPage,
     endPage: v.endPage,
-  }));
+  }))
+  .refine((v) => v.startPage != null && v.endPage != null, {
+    message: "read_paper: startPage and endPage are required. Specify the page range you need.",
+  })
+  .refine((v) => v.startPage == null || v.endPage == null || v.endPage - v.startPage <= 3, {
+    message: "read_paper: max 3 pages per call (endPage - startPage ≤ 3). Use multiple calls for more.",
+  });
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 
 export const getPaperDetailsParamsSchema = z.object({
@@ -138,7 +144,7 @@ export const batchCallSchema = z.object({
 });
 
 export const batchExecuteParamsSchema = z.object({
-  calls: z.array(batchCallSchema).min(1).max(10),
+  calls: z.array(batchCallSchema).min(1).max(20),
 });
 export type BatchExecuteParams = z.infer<typeof batchExecuteParamsSchema>;
 
@@ -264,21 +270,15 @@ export type WriterOutline = z.infer<typeof writerOutlineSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 
 // ── Writer Handoff (Evaluator → Writer) ────────────────────
+// Principle: structured for code control flow, free-text for LLM-to-LLM communication.
 
 export interface WriterHandoff {
   question: string;
-  subQuestions: Array<{
-    question: string;
-    status: "covered" | "partially_covered" | "weak";
-    keyPaperIds: string[];
-    keyFindings: string[];
-  }>;
-  conflicts: Array<{
-    topic: string;
-    positions: string[];
-    paperIds: string[];
-  }>;
-  weakAreas: string[];
+  /** Raw free-text summaries from each research agent — passed directly, no parsing. */
+  researchSummaries: string[];
+  /** Raw free-text assessment from the evaluator — narrative structure, conflicts, coverage. */
+  evaluatorAssessment: string;
+  /** Corpus stats from code (not LLM output). */
   corpusOverview: {
     totalPapers: number;
     fullTextRate: number;

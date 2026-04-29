@@ -22,6 +22,7 @@ import type { RetrieveResult } from "@/Types/Library";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import { ServiceDownError } from "@/Lib/ServiceHealth";
 
 export interface ToolContext {
   libraryId: string;
@@ -104,6 +105,11 @@ export async function runAgentLoop(opts: {
   maxSteps: number;
   terminalTools: string[];
   executeTool: ToolExecutor;
+  /** Extra LLM turn injected after todo-complete but BEFORE the summary step.
+   *  Use for section writers: ask the model to output prose before asking for handoff. */
+  preSummaryPrompt?: string;
+  /** Custom prompt for the final summary step. Set to `false` to skip summary entirely. */
+  summaryPrompt?: string | false;
 }): Promise<AgentLoopResult> {
   const { systemPrompt, userMessage, tools, config, ctx, maxSteps, terminalTools, executeTool } = opts;
   // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
@@ -140,6 +146,57 @@ export async function runAgentLoop(opts: {
     estimatedCost: null,
     stepTimings: [],
   };
+
+  const defaultSummaryPrompt =
+    "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
+    "The next agent will use your summary to understand what you found — mention which findings surprised you, " +
+    "which evidence is strong vs. tentative, and what you couldn't find. " +
+    "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
+    "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.";
+
+  /** Shared helper: one no-tools LLM call with usage tracking, compaction, and message push. */
+  async function runNoToolsStep(prompt: string, label: string, compact: boolean): Promise<LlmToolResponse> {
+    const stepStart = Date.now();
+    messages.push({ role: "user", content: prompt });
+    if (compact) {
+      const compacted = await compactMessages(messages, {
+        utilization: stats.peakUtilization,
+        summarizer: ctx.summarizer,
+        tracer: ctx.tracer,
+        compactionFailures,
+      });
+      if (compacted) compactionFailures = 0;
+      else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
+    }
+    const emitStep = ctx.emitDrEvent ?? ctx.write;
+    const onChunk: OnTextChunk = (text) => emitStep("dr_agent_text", { agentId: ctx.agentId, text });
+    const onReason: OnReasoningChunk = (text) => emitStep("dr_agent_thinking", { agentId: ctx.agentId, text });
+    const resp = await chatWithTools(messages, [], config, ctx.signal, onChunk, onReason);
+    messages.push({ role: "assistant", content: resp.text });
+    const tokIn = resp.usage?.inputTokens ?? 0;
+    const tokOut = resp.usage?.outputTokens ?? 0;
+    stats.steps++;
+    stats.totalInputTokens += tokIn;
+    stats.totalOutputTokens += tokOut;
+    stats.cachedInputTokens += resp.usage?.cachedInputTokens ?? 0;
+    stats.cacheCreationTokens += resp.usage?.cacheCreationTokens ?? 0;
+    if (contextWindow != null && tokIn > 0) {
+      const utilization = tokIn / contextWindow;
+      if (stats.peakUtilization == null || utilization > stats.peakUtilization) stats.peakUtilization = utilization;
+    }
+    stats.stepTimings.push({
+      step: stats.steps,
+      tool: label,
+      durationMs: Date.now() - stepStart,
+      inputTokens: tokIn,
+      outputTokens: tokOut,
+    });
+    log.debug(
+      { module: "AgentLoop" },
+      `${ctx.agentId} ${label}: ${tokIn.toLocaleString()} in + ${tokOut.toLocaleString()} out`,
+    );
+    return resp;
+  }
 
   // Duplicate detection: track tool call signatures to prevent loops
   const seenToolCalls = new Set<string>();
@@ -264,8 +321,8 @@ export async function runAgentLoop(opts: {
     if (compacted) compactionFailures = 0;
     else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     const emit = ctx.emitDrEvent ?? ctx.write;
-    const onChunk: OnTextChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
-    const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_reasoning", { agentId: ctx.agentId, text });
+    const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text });
+    const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
 
     const llmStart = Date.now();
     const resp = await chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning);
@@ -370,10 +427,8 @@ export async function runAgentLoop(opts: {
         result = outcome.result;
         isTerminal = outcome.isTerminal;
       } catch (err) {
-        // Abort errors must propagate — user cancelled, not a tool failure
-        // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
         if (ctx.signal?.aborted) throw err;
-        // Tool error → feed back to LLM as error message, let agent decide next action
+        if (err instanceof ServiceDownError) throw err;
         const message = err instanceof Error ? err.message : String(err);
         log.warn({ module: "AgentLoop" }, `${ctx.agentId} tool ${call.name} failed: ${message}`);
         result = formatToolError(call, err);
@@ -478,61 +533,48 @@ export async function runAgentLoop(opts: {
         outputTokens,
       });
 
-      // Final summary step: one more LLM turn without tools for free-text handoff to next agent
-      let summaryResp = resp;
-      try {
-        const summaryStart = Date.now();
-        messages.push({
-          role: "user",
-          content:
-            "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
-            "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
-            "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.",
-        });
-        const compacted2 = await compactMessages(messages, {
-          utilization: stats.peakUtilization,
-          summarizer: ctx.summarizer,
-          tracer: ctx.tracer,
-          compactionFailures,
-        });
-        if (compacted2) compactionFailures = 0;
-        else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
-        const emitSummary = ctx.emitDrEvent ?? ctx.write;
-        const onSummaryChunk: OnTextChunk = (text) => emitSummary("dr_agent_thinking", { agentId: ctx.agentId, text });
-        const onSummaryReasoning: OnReasoningChunk = (text) =>
-          emitSummary("dr_agent_reasoning", { agentId: ctx.agentId, text });
-        summaryResp = await chatWithTools(messages, [], config, ctx.signal, onSummaryChunk, onSummaryReasoning);
-
-        // Track summary step usage
-        const sIn = summaryResp.usage?.inputTokens ?? 0;
-        const sOut = summaryResp.usage?.outputTokens ?? 0;
-        stats.steps++;
-        stats.totalInputTokens += sIn;
-        stats.totalOutputTokens += sOut;
-        stats.cachedInputTokens += summaryResp.usage?.cachedInputTokens ?? 0;
-        stats.cacheCreationTokens += summaryResp.usage?.cacheCreationTokens ?? 0;
-        if (contextWindow != null && sIn > 0) {
-          const utilization = sIn / contextWindow;
-          if (stats.peakUtilization == null || utilization > stats.peakUtilization) {
-            stats.peakUtilization = utilization;
-          }
-        }
-        messages.push({ role: "assistant", content: summaryResp.text });
-        stats.stepTimings.push({
-          step: stats.steps,
-          tool: "(summary)",
-          durationMs: Date.now() - summaryStart,
-          inputTokens: sIn,
-          outputTokens: sOut,
-        });
-        log.debug(
-          { module: "AgentLoop" },
-          `${ctx.agentId} summary step: ${sIn.toLocaleString()} in + ${sOut.toLocaleString()} out`,
+      // Optional pre-summary step (e.g., section writer prose output).
+      // Skip if the agent already output prose in content during tool-calling steps.
+      // Heuristic: look for assistant messages with ## heading, >500 chars, and no toolCalls.
+      let preSummaryResp: LlmToolResponse | undefined;
+      const alreadyHasProse =
+        opts.preSummaryPrompt != null &&
+        messages.some(
+          (m) =>
+            m.role === "assistant" &&
+            typeof m.content === "string" &&
+            m.content.includes("## ") &&
+            m.content.length > 500 &&
+            m.toolCalls == null,
         );
+      if (opts.preSummaryPrompt != null && !alreadyHasProse) {
+        try {
+          preSummaryResp = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
+        } catch (err) {
+          if (ctx.signal?.aborted) throw err;
+          if (err instanceof ServiceDownError) throw err;
+          log.warn(
+            { module: "AgentLoop" },
+            `${ctx.agentId} prose step failed: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+
+      // Final summary step: one more LLM turn without tools for free-text handoff to next agent
+      let summaryResp = preSummaryResp ?? resp;
+      const finalSummaryPrompt = opts.summaryPrompt !== undefined ? opts.summaryPrompt : defaultSummaryPrompt;
+      if (finalSummaryPrompt === false) {
+        ctx.emitDrEvent?.flush();
+        stats.totalDurationMs = Date.now() - loopStart;
+        finalizeStats(stats, modelCaps);
+        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
+        return { messages, lastResponse: resp, reason: "todo_complete", stats, todoState: ctx.todoState };
+      }
+      try {
+        summaryResp = await runNoToolsStep(finalSummaryPrompt, "(summary)", true);
       } catch (err) {
-        // Summary is non-critical — propagate abort, swallow others
-        // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
         if (ctx.signal?.aborted) throw err;
+        if (err instanceof ServiceDownError) throw err;
         log.warn(
           { module: "AgentLoop" },
           `${ctx.agentId} summary step failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -558,11 +600,28 @@ export async function runAgentLoop(opts: {
     });
   }
 
-  stats.totalDurationMs = Date.now() - loopStart;
   log.warn({ module: "AgentLoop" }, `${ctx.agentId} hit maxSteps=${maxSteps}`);
+
+  // Run summary step even on maxSteps exit — agent still has useful findings to hand off
+  const maxStepsSummaryPrompt = opts.summaryPrompt !== undefined ? opts.summaryPrompt : defaultSummaryPrompt;
+  let maxStepsLastResp: LlmToolResponse | undefined;
+  if (maxStepsSummaryPrompt !== false) {
+    try {
+      maxStepsLastResp = await runNoToolsStep(maxStepsSummaryPrompt, "(summary)", true);
+    } catch (err) {
+      if (ctx.signal?.aborted) throw err;
+      if (err instanceof ServiceDownError) throw err;
+      log.warn(
+        { module: "AgentLoop" },
+        `${ctx.agentId} maxSteps summary failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  stats.totalDurationMs = Date.now() - loopStart;
   finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-  return { messages, reason: "max_steps", stats, todoState: ctx.todoState };
+  return { messages, lastResponse: maxStepsLastResp, reason: "max_steps", stats, todoState: ctx.todoState };
 }
 
 // ── Error formatting ─────────────────────────────────────
@@ -610,18 +669,11 @@ function formatTodoStatus(items: TodoItem[]): string {
   return `## Current Todo Status\n${lines.join("\n")}`;
 }
 
-/** Update or append a todo status reminder in messages (in-place for prefix cache stability). */
+/** Append todo status as a new tail message — never mutate earlier messages.
+ *  DeepSeek prefix cache is exact-match: mutating messages[i] invalidates all tokens from i onward.
+ *  Caller already deduplicates via lastTodoStateKey — this is only called when state changed. */
 function injectTodoReminder(messages: ChatMessage[], todoMsg: string): void {
-  const TAG = "SYSTEM: Todo Status";
-  // Find existing todo reminder to update in-place
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i];
-    if (msg != null && msg.role === "user" && typeof msg.content === "string" && msg.content.startsWith(TAG)) {
-      messages[i] = { role: "user", content: `${TAG}\n${todoMsg}` };
-      return;
-    }
-  }
-  messages.push({ role: "user", content: `${TAG}\n${todoMsg}` });
+  messages.push({ role: "user", content: `SYSTEM: Todo Status\n${todoMsg}` });
 }
 
 function finalizeStats(stats: AgentLoopStats, caps: { inputCostPer1k: number; outputCostPer1k: number } | null): void {

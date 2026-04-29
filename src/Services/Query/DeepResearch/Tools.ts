@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLM";
 import type { ToolContext } from "./AgentLoop";
 import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { checkHealth, ServiceDownError } from "@/Lib/ServiceHealth";
 import {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
@@ -124,7 +125,7 @@ const TOOL_SEARCH_LIBRARY: ToolSpec = {
 const TOOL_READ_PAPER: ToolSpec = {
   name: "read_paper",
   description:
-    "Read a paper's full content in page order. Returns chunks sequentially for deep reading. Use startPage/endPage to read specific sections.",
+    "Read a paper's content page-by-page (~2K tokens/page). Max 3 pages per call (endPage - startPage ≤ 3). Use only when search_library found a relevant chunk but you need surrounding context. Always specify startPage/endPage.",
   parameters: toParams(readPaperParamsSchema),
 };
 
@@ -166,7 +167,7 @@ const TOOL_ASK_USER: ToolSpec = {
 const TOOL_BATCH_EXECUTE: ToolSpec = {
   name: "batch_execute",
   description:
-    "Execute multiple independent tool calls in parallel. Each call runs independently — no data passing between calls. Use for fan-out scenarios like searching multiple queries or reading multiple papers simultaneously.",
+    "Execute multiple independent tool calls in parallel. Each call runs independently — no data passing between calls. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
   parameters: toParams(batchExecuteParamsSchema),
 };
 
@@ -460,6 +461,7 @@ async function executeIngestPapers(
   params: z.infer<typeof ingestPapersParamsSchema>,
   ctx: ToolContext,
 ): Promise<string> {
+  checkHealth("embedding");
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
   const papers = ctx.candidateCache.getCandidates(params.candidateIds);
   if (papers.length === 0) {
@@ -477,6 +479,9 @@ async function executeIngestPapers(
     ctx.signal,
     ctx.tracer,
   );
+  if (result.embedFailed) {
+    throw new ServiceDownError("embedding", result.embedError ?? "Embedding failed during ingestion");
+  }
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
@@ -594,6 +599,7 @@ async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
+  checkHealth("embedding");
   const cacheKey = [
     params.query.trim().toLowerCase(),
     (params.paperIds ?? []).sort().join(","),
@@ -720,6 +726,9 @@ async function executeBatchExecute(
   ctx: ToolContext,
 ): Promise<BatchResultItem[]> {
   const FORBIDDEN = new Set(["batch_execute", "manage_todo"]);
+  const LOCAL_READONLY = new Set(["get_paper_details", "get_corpus_overview", "read_paper", "search_library"]);
+  const nonLocalCount = params.calls.filter((c) => !LOCAL_READONLY.has(c.tool)).length;
+  if (nonLocalCount > 10) throw new BadRequestError(`batch_execute: max 10 non-local calls, got ${nonLocalCount}`);
   for (const call of params.calls) {
     if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
     // Enforce role-based tool access: batch_execute cannot bypass role restrictions
@@ -742,10 +751,10 @@ async function executeBatchExecute(
     }),
   );
 
-  // Propagate AbortError immediately — cancellation must not be swallowed
   for (const r of results) {
-    if (r.status === "rejected" && r.reason instanceof Error && r.reason.name === "AbortError") {
-      throw r.reason;
+    if (r.status === "rejected" && r.reason instanceof Error) {
+      if (r.reason.name === "AbortError") throw r.reason;
+      if (r.reason instanceof ServiceDownError) throw r.reason;
     }
   }
 

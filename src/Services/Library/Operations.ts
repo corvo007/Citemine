@@ -11,6 +11,9 @@ import {
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
+import { cleanupLanceDbForWorks, cleanupFailedWork } from "@/Services/Ingestion/Ingestion";
+import { generateId } from "@/Lib/IdGenerator";
+import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { db, getLanceDb } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
@@ -406,14 +409,14 @@ export async function ingestPapers(
   onProgress?: (detail: string) => void,
   signal?: AbortSignal,
   tracer?: Tracer,
-): Promise<{ ingested: string[]; embedFailed?: boolean }> {
+): Promise<{ ingested: string[]; embedFailed?: boolean; embedError?: string }> {
   const settings = getSettings();
   const config = settings.onlineSearch;
   const embedBatchSize = settings.embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(config.initialConcurrency);
   const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
-  const ingested: string[] = [];
+  let ingested: string[] = [];
   const paperTidMap = new Map<string, number>();
 
   const acqConfig: AcquisitionConfig = {
@@ -446,15 +449,23 @@ export async function ingestPapers(
 
   embedQueue.close();
   let embedFailed = false;
+  let embedError: string | undefined;
   try {
     const embedStats = await embedDone;
     onProgress?.(`Embedding done: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`);
   } catch (err) {
     embedFailed = true;
-    onProgress?.(`Embedding failed: ${(err as Error).message}`);
+    embedError = (err as Error).message;
+    onProgress?.(`Embedding failed: ${embedError}`);
+    const failedIds = ingested.filter((id) => getWorkEmbeddingStatus(id) !== "ready");
+    if (failedIds.length > 0) {
+      await cleanupLanceDbForWorks(failedIds);
+      for (const id of failedIds) cleanupFailedWork(id);
+    }
+    ingested = ingested.filter((id) => !failedIds.includes(id));
   }
 
-  return { ingested, embedFailed };
+  return { ingested, embedFailed, embedError };
 }
 
 /**
@@ -473,14 +484,13 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
   const srcObjects = db.select().from(evidenceObjects).where(eq(evidenceObjects.workId, sourceWorkId)).all();
   const srcViews = db.select().from(retrievalViews).where(eq(retrievalViews.workId, sourceWorkId)).all();
 
-  // Build ID remapping: old objectId → new objectId
+  // Build ID remappings once — shared between SQLite and LanceDB copies
   const objectIdMap = new Map<string, string>();
-  for (const obj of srcObjects) {
-    objectIdMap.set(obj.id, `${newWorkId}-obj-${obj.id.slice(-8)}`);
-  }
+  for (const obj of srcObjects) objectIdMap.set(obj.id, generateId());
+  const viewIdMap = new Map<string, string>();
+  for (const view of srcViews) viewIdMap.set(view.id, generateId());
 
   db.transaction((tx) => {
-    // Insert new work row
     tx.insert(works)
       .values({
         ...source,
@@ -490,7 +500,6 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
       })
       .run();
 
-    // Batch insert evidence objects with new IDs (7 cols × 100 = 700 < 999)
     if (srcObjects.length > 0) {
       const objValues = srcObjects.map((obj) => ({
         ...obj,
@@ -505,11 +514,10 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
       }
     }
 
-    // Batch insert retrieval views with remapped objectIds (8 cols × 100 = 800 < 999)
     if (srcViews.length > 0) {
       const viewValues = srcViews.map((view) => ({
         ...view,
-        id: `${newWorkId}-view-${view.id.slice(-8)}`,
+        id: viewIdMap.get(view.id) ?? view.id,
         workId: newWorkId,
         objectId: objectIdMap.get(view.objectId) ?? view.objectId,
       }));
@@ -542,12 +550,6 @@ export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: 
     }
 
     if (srcVectors.length > 0) {
-      // Build view ID remap: old LanceDB id (= old viewId) → new view ID in SQLite
-      const viewIdMap = new Map<string, string>();
-      for (const view of srcViews) {
-        viewIdMap.set(view.id, `${newWorkId}-view-${view.id.slice(-8)}`);
-      }
-
       // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
       const newVectors = srcVectors.map((row) => {
         // LanceDB returns Arrow FixedSizeList for vector — convert to plain array before Zod parse

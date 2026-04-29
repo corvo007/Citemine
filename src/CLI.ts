@@ -687,12 +687,12 @@ drCmd
           const d = data as { agentId: string; tool: string; summary?: string };
           out(`${D}[${elapsed()}]${X} ${d.agentId} ${d.tool}${d.summary != null ? `: ${d.summary}` : ""}`);
         },
-        dr_agent_thinking: (data) => {
+        dr_agent_text: (data) => {
           if (opts.verbose !== true) return;
           const d = data as { text: string };
           process.stderr.write(d.text);
         },
-        dr_agent_reasoning: (data) => {
+        dr_agent_thinking: (data) => {
           if (opts.verbose !== true) return;
           const d = data as { text: string };
           process.stderr.write(d.text);

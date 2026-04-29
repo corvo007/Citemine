@@ -5,8 +5,7 @@ import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
 import type { DeepResearchConfig, OutlineSection, WriterHandoff } from "@/Types/DeepResearch";
 import { writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
-import type { SseEventType } from "@/Types/Query";
-import { buildWriterSectionPrompt, buildReviewerPrompt } from "./Prompts";
+import { buildWriterSectionPrompt, buildRevisionPrompt, buildReviewerPrompt } from "./Prompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
@@ -22,7 +21,7 @@ import { log } from "@/Lib/Logger";
  * Phase 4:   Code-level hard checks (hallucination detection, coverage stats, zero-citation paragraphs)
  * Phase 5:   Independent Reviewer (4-dimension rubric, structured feedback)
  * Phase 6:   Targeted revision (only flagged sections/paragraphs)
- * Phase 7:   Assembly ((Author, Year) → [N], References) + audit
+ * Phase 7:   Assembly ([ctx-xxx] → [N], References) + audit
  */
 export async function runWriter(
   question: string,
@@ -49,13 +48,14 @@ export async function runWriter(
   emit("dr_progress", { phase: "writing_sections" });
   const sections = outline.sections;
   const writtenSections: Array<{ title: string; text: string }> = [];
+  let prevSectionHandoff = "";
 
   for (let i = 0; i < sections.length; i++) {
     const section = sections[i]!;
     emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
     log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
 
-    const sectionText = await writeSectionWithAgentLoop(
+    const result = await writeSectionWithAgentLoop(
       question,
       handoff,
       outline,
@@ -65,10 +65,11 @@ export async function runWriter(
       ctx,
       drConfig,
       signal,
-      emit,
+      prevSectionHandoff,
     );
 
-    writtenSections.push({ title: section.title, text: sectionText });
+    writtenSections.push({ title: section.title, text: result.text });
+    prevSectionHandoff = result.handoffNote;
     emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
   }
 
@@ -127,7 +128,15 @@ export async function runWriter(
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
-    revisedSections = await runTargetedRevision(question, writtenSections, reviewFeedback.feedbackText, config, signal);
+    revisedSections = await runTargetedRevision(
+      question,
+      writtenSections,
+      reviewFeedback.feedbackText,
+      config,
+      ctx,
+      drConfig,
+      signal,
+    );
     emit("dr_revision_done", { round: 1 });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
 
@@ -151,10 +160,15 @@ export async function runWriter(
   // Audit: how much of the library is represented in evidence?
   const audit = auditEvidenceCoverage(allEvidence, fullReport);
   emit("dr_evidence_audit", audit);
-  if (audit.coverageRatio < 0.3 && audit.totalPapers > 0) {
+  if (audit.citedPapers < 5) {
     log.error(
       { module: "Writer" },
-      `CRITICAL: Evidence coverage ${(audit.coverageRatio * 100).toFixed(0)}% — report may contain unsupported claims`,
+      `CRITICAL: Only ${audit.citedPapers} papers cited — report may lack sufficient evidence`,
+    );
+  } else if (audit.unmatchedCitations > 0) {
+    log.warn(
+      { module: "Writer" },
+      `${audit.unmatchedCitations} [ctx-xxx] citations not mapped to references — check assembly`,
     );
   }
 
@@ -172,28 +186,22 @@ async function generateOutline(
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<z.infer<typeof writerOutlineSchema>> {
-  const handoffSummary = [
-    `Sub-questions investigated:`,
-    ...handoff.subQuestions.map(
-      (sq) => `- [${sq.status}] ${sq.question}${sq.keyFindings.length > 0 ? `: ${sq.keyFindings.join("; ")}` : ""}`,
-    ),
-    handoff.conflicts.length > 0
-      ? `\nConflicts found:\n${handoff.conflicts.map((c) => `- ${c.topic}: ${c.positions.join(" vs ")}`).join("\n")}`
-      : "",
-    handoff.weakAreas.length > 0 ? `\nWeak areas: ${handoff.weakAreas.join("; ")}` : "",
-    `\nCorpus: ${handoff.corpusOverview.totalPapers} papers, ${(handoff.corpusOverview.fullTextRate * 100).toFixed(0)}% full-text, years ${handoff.corpusOverview.yearRange[0]}-${handoff.corpusOverview.yearRange[1]}`,
-    handoff.corpusOverview.topJournals.length > 0
-      ? `Top journals: ${handoff.corpusOverview.topJournals.join(", ")}`
-      : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const corpusLine =
+    `Corpus: ${handoff.corpusOverview.totalPapers} papers, ${(handoff.corpusOverview.fullTextRate * 100).toFixed(0)}% full-text, years ${handoff.corpusOverview.yearRange[0]}-${handoff.corpusOverview.yearRange[1]}` +
+    (handoff.corpusOverview.topJournals.length > 0
+      ? `. Top journals: ${handoff.corpusOverview.topJournals.join(", ")}`
+      : "");
 
   const prompt = [
     `Create a lightweight outline for a narrative research review answering: "${question}"`,
     ``,
-    `## Research Landscape (from Evaluator)`,
-    handoffSummary,
+    `## Evaluator Assessment`,
+    handoff.evaluatorAssessment.length > 0 ? handoff.evaluatorAssessment : "(No evaluator assessment available)",
+    ``,
+    `## Research Agent Summaries`,
+    ...handoff.researchSummaries.map((s, i) => `### Agent ${i + 1}\n${s}`),
+    ``,
+    corpusLine,
     ``,
     `## Output Format`,
     `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence argument direction for this section"}]}`,
@@ -297,8 +305,8 @@ async function writeSectionWithAgentLoop(
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
-  emit?: (event: SseEventType, data: unknown) => void,
-): Promise<string> {
+  prevSectionHandoff?: string,
+): Promise<{ text: string; handoffNote: string }> {
   // Build the user message with outline context, previous sections, and current section direction
   const outlineSummary = outline.sections
     .map((s, i) => {
@@ -312,35 +320,31 @@ async function writeSectionWithAgentLoop(
       ? previousSections.map((s) => `### ${s.title}\n${s.text}`).join("\n\n")
       : "(This is the first section)";
 
-  // Handoff map summary (concise — just key info for search guidance)
-  const handoffHints = [
-    handoff.conflicts.length > 0 ? `Conflicts to address: ${handoff.conflicts.map((c) => c.topic).join(", ")}` : "",
-    handoff.weakAreas.length > 0 ? `Areas with weak evidence: ${handoff.weakAreas.join(", ")}` : "",
-    `Library: ${handoff.corpusOverview.totalPapers} papers available`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
+  // Stable prefix first (shared across sections for cache reuse), variable suffix last
   const userMessage = [
+    // ── Stable across all sections ──
     `# Research Question`,
     question,
     ``,
-    `# Report Outline`,
-    outlineSummary,
-    ``,
-    `# Previously Written Sections`,
-    previousSectionText,
-    ``,
-    `# Your Task: Write "${currentSection.title}"`,
-    `Argument direction: ${currentSection.direction}`,
-    ``,
     `# Research Context`,
-    handoffHints,
+    `Library: ${handoff.corpusOverview.totalPapers} papers available.`,
     ``,
     `# Reminder`,
     `Search the library for evidence, then write this section using [ctx-objectId] citations.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
-    `Output ONLY the section prose starting with ## heading. No preamble, no meta-commentary.`,
+    ``,
+    // ── Variable per section (below this point, prefix cache diverges) ──
+    `# Report Outline`,
+    outlineSummary,
+    ``,
+    `# Your Task: Write "${currentSection.title}"`,
+    `Argument direction: ${currentSection.direction}`,
+    ``,
+    ...(prevSectionHandoff != null && prevSectionHandoff.length > 50
+      ? [`# Previous Section Writer's Notes`, prevSectionHandoff, ``]
+      : []),
+    `# Previously Written Sections`,
+    previousSectionText,
   ].join("\n");
 
   // Create a fresh TodoState for this section's agent loop
@@ -353,6 +357,16 @@ async function writeSectionWithAgentLoop(
   };
 
   const maxSectionSteps = drConfig.maxWriterSteps;
+  const sectionProsePrompt =
+    "SYSTEM: All research tasks complete. Now write the section. " +
+    "Output the full section text starting with the ## heading. " +
+    "Follow all writing rules from your system prompt. Cite evidence using [ctx-objectId] tags.";
+  const sectionSummaryPrompt =
+    "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. Include: " +
+    "(1) key cross-cutting themes that the next section should connect to, " +
+    "(2) any contradictions or surprises you encountered, " +
+    "(3) evidence gaps the next section or Discussion should address. " +
+    "Output ONLY the handoff note, NOT the section prose.";
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(),
     userMessage,
@@ -362,32 +376,52 @@ async function writeSectionWithAgentLoop(
     maxSteps: maxSectionSteps,
     terminalTools: [],
     executeTool,
+    preSummaryPrompt: sectionProsePrompt,
+    summaryPrompt: sectionSummaryPrompt,
   });
 
-  // Extract the section text from the agent's final response
-  let sectionText = result.lastResponse?.text ?? "";
-
-  // Fallback: look for the last assistant message with substantial text
-  if (sectionText.length === 0) {
-    for (let i = result.messages.length - 1; i >= 0; i--) {
-      const msg = result.messages[i];
-      if (msg?.role === "assistant" && typeof msg.content === "string" && msg.content.length > 200) {
-        sectionText = msg.content;
-        break;
-      }
+  // Extract section prose: find the last assistant message containing the section heading.
+  // The prose is in resp.text of a step where the model outputs content (with or without tool calls).
+  // lastResponse may be the handoff note from the summary step — do NOT use it as section text.
+  // Extract section prose: find the longest assistant message with a ## heading.
+  // Skip tool-calling steps (they have toolCalls) and short messages (<500 chars).
+  let sectionText = "";
+  let bestLength = 0;
+  for (let i = result.messages.length - 1; i >= 0; i--) {
+    const msg = result.messages[i];
+    if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
+    if (!msg.content.includes("## ") || msg.content.length < 500) continue;
+    const hIdx = msg.content.indexOf("## ");
+    const candidate = hIdx >= 0 ? msg.content.slice(hIdx) : msg.content;
+    if (candidate.length > bestLength) {
+      sectionText = candidate;
+      bestLength = candidate.length;
     }
   }
 
-  // Strip preamble: LLM may output "Here is the section..." before the actual ## heading
+  if (sectionText.length === 0) {
+    log.warn(
+      { module: "Writer" },
+      `Section "${currentSection.title}": no prose found in messages, using lastResponse fallback`,
+    );
+    const fallback = result.lastResponse?.text ?? "";
+    const hIdx = fallback.indexOf("## ");
+    if (hIdx >= 0 && fallback.length - hIdx > 200) sectionText = fallback.slice(hIdx);
+  }
+
+  // Extract handoff note: lastResponse is from the summary step (handoff), not the prose step.
+  // It's a handoff if it doesn't look like section prose (no ## heading).
+  const handoffNote = result.lastResponse?.text ?? "";
+  const isHandoff = handoffNote.length > 50 && !handoffNote.includes("## ");
+
+  // Strip preamble before heading
   const headingIdx = sectionText.indexOf("## ");
   if (headingIdx > 0) {
     sectionText = sectionText.slice(headingIdx);
   }
 
-  // Stream the section text if we have an emitter
-  if (sectionText.length > 0 && emit != null) {
-    emit("answer_delta", { text: sectionText });
-  }
+  // Section prose already streamed via dr_agent_text during the prose step.
+  // No separate emission needed — handoff is internal, not pushed to client.
 
   // Ensure section has a heading
   if (!sectionText.startsWith("##")) {
@@ -396,10 +430,12 @@ async function writeSectionWithAgentLoop(
 
   log.info(
     { module: "Writer" },
-    `Section "${currentSection.title}" done: ${sectionText.length} chars, ${result.stats.steps} steps, ${result.stats.toolCalls} tool calls`,
+    `Section "${currentSection.title}" done: ${sectionText.length} chars` +
+      (isHandoff ? `, handoff: ${handoffNote.length} chars` : "") +
+      `, ${result.stats.steps} steps, ${result.stats.toolCalls} tool calls`,
   );
 
-  return sectionText;
+  return { text: sectionText, handoffNote: isHandoff ? handoffNote : "" };
 }
 
 // ── Evidence extraction ─────────────────────────────────────
@@ -454,6 +490,7 @@ async function generateAbstract(
     ``,
     `Rules:`,
     `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
+    `- Do NOT include any citation tags ([1], [ctx-xxx], etc.) — the abstract is citation-free`,
     `- End with key limitations and confidence assessment`,
     `- Write in the SAME language as the research question. Keep technical terms in English.`,
   ].join("\n");
@@ -482,7 +519,7 @@ function runHardChecks(
   const stopFlags: string[] = [];
 
   const allText = sections.map((s) => s.text).join("\n");
-  const ctxPattern = /\[ctx-[a-f0-9]+\]/g;
+  const ctxPattern = /\[ctx-[a-f0-9-]+\]/g;
 
   // Check 1: Zero-citation paragraphs (> 30% → stop flag)
   const paragraphs = allText
@@ -496,7 +533,7 @@ function runHardChecks(
   }
 
   // Check 2: Hallucination detection — [ctx-xxx] not in evidenceRegistry
-  const allCtxTags = [...allText.matchAll(/\[ctx-[a-f0-9]+\]/g)].map((m) => m[0].slice(1, -1));
+  const allCtxTags = [...allText.matchAll(/\[ctx-[a-f0-9-]+\]/g)].map((m) => m[0].slice(1, -1));
   const unmatchedCitations = allCtxTags.filter((id) => !evidenceRegistry.has(id));
   if (unmatchedCitations.length > 0) {
     const unique = [...new Set(unmatchedCitations)];
@@ -600,16 +637,32 @@ async function runReviewer(
 
 // ── Phase 6: Targeted Revision ──────────────────────────────
 
+/** Find the longest assistant message containing ## headings (prose output from agent loop). */
+function extractProseFromMessages(messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>): string {
+  let best = "";
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
+    if (!msg.content.includes("## ") || msg.content.length < 500) continue;
+    const hIdx = msg.content.indexOf("## ");
+    const candidate = hIdx >= 0 ? msg.content.slice(hIdx) : msg.content;
+    if (candidate.length > best.length) best = candidate;
+  }
+  return best;
+}
+
 async function runTargetedRevision(
   question: string,
   sections: Array<{ title: string; text: string }>,
   reviewerFeedback: string,
   config: LlmProvider,
+  ctx: ToolContext,
+  drConfig: DeepResearchConfig,
   signal?: AbortSignal,
 ): Promise<Array<{ title: string; text: string }>> {
   const fullDraft = sections.map((s) => s.text).join("\n\n");
 
-  const prompt = [
+  const userMessage = [
     `# Task: Revise Report Based on Reviewer Feedback`,
     ``,
     `## Research Question`,
@@ -622,26 +675,46 @@ async function runTargetedRevision(
     reviewerFeedback,
     ``,
     `## Instructions`,
-    `Revise the report to address the reviewer's feedback. Rules:`,
-    `- Focus on CRITICAL and MAJOR issues — MINOR issues can be ignored`,
+    `1. Read the reviewer feedback carefully. Focus on CRITICAL and MAJOR issues.`,
+    `2. Use search_library / read_paper to find correct evidence when the reviewer flags wrong citations or fabricated claims.`,
+    `3. When done searching, output the COMPLETE revised report with ALL ${sections.length} sections.`,
     `- Only modify parts flagged by the reviewer — preserve everything else`,
-    `- Maintain (Author, Year) citation format`,
+    `- Cite evidence using [ctx-objectId] tags from search_library results`,
     `- Keep all ## headings exactly as they are`,
     `- Keep the same language as the original`,
-    `- Output the COMPLETE revised report with ALL ${sections.length} sections`,
-    `- Each section starts with its original ## heading`,
   ].join("\n");
 
-  if (signal != null && signal.aborted) throw new DOMException("Aborted", "AbortError");
-
-  const revisedText = await chatComplete(
-    "You are revising a research review based on independent reviewer feedback. Address CRITICAL and MAJOR issues with targeted edits. Preserve all citations, headings, and content not flagged by the reviewer. Output the complete revised report.",
-    prompt,
-    config,
+  const revisionCtx: ToolContext = {
+    ...ctx,
+    todoState: new TodoState(),
+    agentId: "revision",
     signal,
-  );
+  };
 
-  // Parse revised sections by splitting on ## headings
+  const prosePrompt =
+    "SYSTEM: Research complete. Now output the COMPLETE revised report. " +
+    `Include ALL ${sections.length} sections, each starting with its ## heading. ` +
+    "Only modify parts flagged by the reviewer. Cite evidence using [ctx-objectId] tags.";
+
+  const result = await runAgentLoop({
+    systemPrompt: buildRevisionPrompt(),
+    userMessage,
+    tools: WRITER_TOOLS,
+    config,
+    ctx: revisionCtx,
+    maxSteps: drConfig.maxWriterSteps,
+    terminalTools: [],
+    executeTool,
+    preSummaryPrompt: prosePrompt,
+    summaryPrompt: false,
+  });
+
+  const revisedText = extractProseFromMessages(result.messages);
+  if (revisedText.length === 0) {
+    log.warn({ module: "Writer" }, "Revision produced no output, keeping original");
+    return sections;
+  }
+
   const sectionRegex = /^## .+$/gm;
   const matches: Array<{ title: string; index: number }> = [];
   let m;
@@ -664,7 +737,10 @@ async function runTargetedRevision(
     revised.push({ title: matches[i]!.title, text: revisedText.slice(start, end).trim() });
   }
 
-  log.info({ module: "Writer" }, `Revision: ${revised.length} sections revised`);
+  log.info(
+    { module: "Writer" },
+    `Revision: ${revised.length} sections revised (agent loop, ${result.stats.toolCalls} tool calls)`,
+  );
   return revised;
 }
 
@@ -675,10 +751,11 @@ function assembleReport(
   sections: Array<{ title: string; text: string }>,
   evidenceRegistry: Map<string, RetrieveResult>,
 ): string {
-  const fullText = [abstract, ...sections.map((s) => s.text)].join("\n\n");
+  const cleanAbstract = abstract.replace(/\[ctx-[a-f0-9-]+\]/g, "").replace(/\[\d+\]/g, "");
+  const fullText = [cleanAbstract, ...sections.map((s) => s.text)].join("\n\n");
 
   // Step 1: Collect all [ctx-xxx] citations in order of first appearance
-  const ctxRegex = /\[ctx-[a-f0-9]+\]/g;
+  const ctxRegex = /\[ctx-[a-f0-9-]+\]/g;
   const seenObjectIds: string[] = [];
   const seenSet = new Set<string>();
   let match;
@@ -717,7 +794,7 @@ function assembleReport(
 
   // Step 3: Replace [ctx-xxx] with [N] in text — graceful degradation for unmatched
   const remapCitations = (text: string): string =>
-    text.replace(/\[ctx-[a-f0-9]+\]/g, (tag) => {
+    text.replace(/\[ctx-[a-f0-9-]+\]/g, (tag) => {
       const objectId = tag.slice(1, -1);
       const num = objectIdToNum.get(objectId);
       return num != null && num > 0 ? `[${num}]` : tag;
@@ -750,9 +827,13 @@ function assembleReport(
 
 interface EvidenceAudit {
   totalEvidence: number;
+  /** Unique papers in evidence registry (includes cross-library search results). */
   totalPapers: number;
+  /** Unique papers cited in the report body via [N] references. */
   citedPapers: number;
+  /** citedPapers / totalPapers — measures what fraction of searched papers were cited. */
   coverageRatio: number;
+  /** [ctx-xxx] tags that assembly failed to convert to [N] — indicates mapping failures. */
   unmatchedCitations: number;
 }
 
@@ -764,7 +845,7 @@ function auditEvidenceCoverage(allEvidence: EvidenceChunk[], reportText: string)
   const bodyText = refsStart >= 0 ? reportText.slice(0, refsStart) : reportText;
   const numberedRefs = new Set([...bodyText.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
   // Count [ctx-xxx] that weren't converted — hallucinated or unmatched
-  const unmatchedCitations = [...bodyText.matchAll(/\[ctx-[a-f0-9]+\]/g)].length;
+  const unmatchedCitations = [...bodyText.matchAll(/\[ctx-[a-f0-9-]+\]/g)].length;
 
   return {
     totalEvidence: allEvidence.length,

@@ -87,25 +87,25 @@ const write: SseWriter = (event, data) => {
       console.log(`${DIM}[${t}]${RESET} ${YELLOW}▸ ${phase}${round}${agents}${RESET}`);
       break;
     }
-    case "dr_agent_thinking": {
+    case "dr_agent_text": {
       const d = data as { agentId: string; text: string };
-      // Buffer thinking chunks and flush on newlines for readable output
+      // Buffer text chunks and flush on newlines for readable output
       const buf = (thinkingBuffers.get(d.agentId) ?? "") + d.text;
       const lines = buf.split("\n");
       // Keep last incomplete line in buffer
       thinkingBuffers.set(d.agentId, lines.pop() ?? "");
       for (const line of lines) {
         if (line.trim().length > 0) {
-          console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${DIM}💭 ${line.slice(0, 200)}${RESET}`);
+          console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${DIM}💬 ${line.slice(0, 200)}${RESET}`);
         }
       }
       break;
     }
-    case "dr_agent_reasoning": {
+    case "dr_agent_thinking": {
       const d = data as { agentId: string; text: string };
-      const buf = (thinkingBuffers.get(`r-${d.agentId}`) ?? "") + d.text;
+      const buf = (thinkingBuffers.get(`t-${d.agentId}`) ?? "") + d.text;
       const lines = buf.split("\n");
-      thinkingBuffers.set(`r-${d.agentId}`, lines.pop() ?? "");
+      thinkingBuffers.set(`t-${d.agentId}`, lines.pop() ?? "");
       for (const line of lines) {
         if (line.trim().length > 0) {
           console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${DIM}🧠 ${line.slice(0, 200)}${RESET}`);
@@ -627,8 +627,9 @@ try {
     { category: "Writer", name: "Review feedback emitted", pass: reviewEvents.length > 0, detail: reviewEvents.length > 0 ? `${(reviewEvents[0]!.data as { criticalCount: number }).criticalCount} critical` : "missing" },
 
     // Stage 5: Evidence audit
-    { category: "Audit", name: "Evidence audit emitted", pass: auditEvents.length > 0, detail: auditEvents.length > 0 ? `coverage=${(auditData!.coverageRatio * 100).toFixed(0)}%` : "missing" },
-    { category: "Audit", name: "Coverage ratio > 0", pass: auditData != null && auditData.coverageRatio > 0, detail: auditData != null ? `${auditData.citedPapers}/${auditData.totalPapers}` : "n/a" },
+    { category: "Audit", name: "Evidence audit emitted", pass: auditEvents.length > 0, detail: auditEvents.length > 0 ? `${auditData!.citedPapers} cited / ${auditData!.totalPapers} in registry` : "missing" },
+    { category: "Audit", name: "Cited papers ≥ 10", pass: auditData != null && auditData.citedPapers >= 10, detail: auditData != null ? `${auditData.citedPapers}` : "n/a" },
+    { category: "Audit", name: "Unmatched citations = 0", pass: auditData != null && (auditData as { unmatchedCitations?: number }).unmatchedCitations === 0, detail: auditData != null ? `${(auditData as { unmatchedCitations?: number }).unmatchedCitations ?? "?"}` : "n/a" },
 
     // Report quality
     { category: "Quality", name: "Has References section", pass: hasReferences, detail: hasReferences ? "yes" : "missing" },

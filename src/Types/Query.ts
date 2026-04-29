@@ -27,8 +27,8 @@ export const sseEventTypeSchema = z.enum([
   "dr_decomposed",
   "dr_agent_start",
   "dr_agent_tool",
+  "dr_agent_text",
   "dr_agent_thinking",
-  "dr_agent_reasoning",
   "dr_agent_done",
   "dr_evaluation",
   "dr_progress",
@@ -42,6 +42,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_review_feedback",
   "dr_revision_start",
   "dr_revision_done",
+  "dr_critical_error",
   // Reindex events
   "reindex_result",
 ]);

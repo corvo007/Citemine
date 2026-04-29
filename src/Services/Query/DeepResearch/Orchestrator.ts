@@ -1,8 +1,10 @@
 import { runWithLogContext, log } from "@/Lib/Logger";
+import { ServiceDownError } from "@/Lib/ServiceHealth";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
+import { preflightCheck } from "@/Services/Preflight";
 import {
   updateQueryStatus,
   updateQueryAnswer,
@@ -40,7 +42,7 @@ import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 
-/** Build structured handoff for Writer from Evaluator + Researcher outputs. */
+/** Build handoff for Writer: pass raw free-text from agents, structured only for code-computed data. */
 function buildWriterHandoff(
   question: string,
   allStatuses: ResearchStatus[],
@@ -53,33 +55,10 @@ function buildWriterHandoff(
     .filter((y) => y > 0)
     .sort();
 
-  // Build sub-question status from gaps (reliable) rather than coverage map keys
-  // (coverage keys are Evaluator todo item.id, which may not match subQuestion text)
-  const gapSubQuestions = new Set(evaluation.gaps.map((g) => g.subQuestion));
-  const coverageValues = Object.values(evaluation.coverage);
-  const allAdequate = coverageValues.length > 0 && coverageValues.every((v) => v === "adequate");
-
   return {
     question,
-    subQuestions: allStatuses.map((s) => ({
-      question: s.subQuestion,
-      status: gapSubQuestions.has(s.subQuestion)
-        ? ("weak" as const)
-        : allAdequate
-          ? ("covered" as const)
-          : ("partially_covered" as const),
-      keyPaperIds: s.keyPaperIds,
-      keyFindings: s.summary.split("; ").filter(Boolean),
-    })),
-    conflicts: evaluation.conflicts.map((c) => ({
-      topic: c.claim,
-      positions:
-        c.supportingEvidence.length > 0 && c.contradictingEvidence.length > 0
-          ? [`Supporting: ${c.supportingEvidence.join(", ")}`, `Contradicting: ${c.contradictingEvidence.join(", ")}`]
-          : [...c.supportingEvidence, ...c.contradictingEvidence],
-      paperIds: [], // actual paper IDs not available from Evaluator's free-text evidence descriptions
-    })),
-    weakAreas: evaluation.gaps.map((g) => `${g.subQuestion}: ${g.reason}`),
+    researchSummaries: allStatuses.map((s) => s.summary).filter((s) => s.length > 0),
+    evaluatorAssessment: evaluation.overallAssessment ?? "",
     corpusOverview: {
       totalPapers: corpus.totalPapers,
       fullTextRate: corpus.totalPapers > 0 ? corpus.fullText / corpus.totalPapers : 0,
@@ -103,6 +82,7 @@ export async function deepResearchExecute(
     const drConfig = settings.deepResearch;
 
     updateQueryStatus(queryId, "searching");
+    preflightCheck(settings, "online");
 
     const candidateCache = new CandidateCache();
     const userInteraction = new UserInteractionRegistry();
@@ -111,16 +91,16 @@ export async function deepResearchExecute(
     const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
 
+    const libraryId = `dr-${queryId}`;
     try {
       // ① Create research library
-      const libraryId = `dr-${queryId}`;
       createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
       emitDrEvent("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
 
       const allLibraryIds = listLibraries().map((l) => l.id);
 
       // ② Coordinator: warm-up + decompose
-      const tasks = await runCoordinator(
+      const { tasks, coordinatorHandoff } = await runCoordinator(
         question,
         libraryId,
         drLlm.coordinator,
@@ -199,10 +179,12 @@ export async function deepResearchExecute(
                   tracer,
                 },
                 drConfig,
+                coordinatorHandoff,
               );
             } catch (err) {
               // Only propagate if user actually cancelled ��� internal timeouts should degrade gracefully
               if (signal?.aborted === true) throw err;
+              if (err instanceof ServiceDownError) throw err;
               log.warn(
                 { module: "DR" },
                 `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -292,7 +274,15 @@ export async function deepResearchExecute(
     } catch (err) {
       if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
         finalizeQueryAbort(queryId);
-        return; // don't re-throw — SSE handler will close cleanly
+        return;
+      }
+      if (err instanceof ServiceDownError) {
+        const paperCount = getLibraryWorkCount(libraryId);
+        const msg = `Critical service unavailable (${err.service}). Research aborted. ${paperCount} papers preserved in research library.`;
+        setQueryError(queryId, msg);
+        emitDrEvent("dr_critical_error", { service: err.service, message: msg, papersPreserved: paperCount });
+        log.error({ module: "DR" }, msg);
+        return;
       }
       setQueryError(queryId, (err as Error).message);
       throw err;
@@ -337,7 +327,7 @@ async function runCoordinator(
   userFilters: QueryFilters | undefined,
   queryId: string,
   drTracer?: Tracer,
-): Promise<ResearchTask[]> {
+): Promise<{ tasks: ResearchTask[]; coordinatorHandoff: string }> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
   const todoState = new TodoState();
@@ -399,10 +389,12 @@ async function runCoordinator(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
 
+  const coordinatorHandoff = result.lastResponse?.text ?? "";
+
   // Primary path: extract tasks from todo completedOutputs
   if (result.todoState != null) {
     const tasks = extractCoordinatorTasks(result.todoState);
-    if (tasks.length > 0) return tasks;
+    if (tasks.length > 0) return { tasks, coordinatorHandoff };
   }
 
   // Fallback: parse decomposition from final text (strip markdown fences if present)
@@ -410,14 +402,17 @@ async function runCoordinator(
     const raw = stripMarkdownFences(result.lastResponse.text);
     try {
       const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
-      if (parsed.success) return parsed.data.subQuestions;
+      if (parsed.success) return { tasks: parsed.data.subQuestions, coordinatorHandoff };
     } catch {
       /* JSON parse failure, fall through */
     }
   }
 
   log.warn({ module: "Coordinator" }, "Decomposition parse failed, using single sub-question");
-  return [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })];
+  return {
+    tasks: [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })],
+    coordinatorHandoff,
+  };
 }
 
 /** Extract ResearchTask[] from Coordinator's todo completedOutputs. */

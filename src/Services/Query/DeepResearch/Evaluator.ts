@@ -21,6 +21,12 @@ export async function runEvaluator(
   const todoState = new TodoState();
   ctx.todoState = todoState;
 
+  const evaluatorSummaryPrompt =
+    "SYSTEM: All tasks complete. Write a synthesis readiness assessment for the Writer agent. " +
+    "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
+    "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
+    "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs.";
+
   const result = await runAgentLoop({
     systemPrompt: buildEvaluatorPrompt(),
     userMessage: formatEvaluatorTask(question, agentStatuses),
@@ -30,6 +36,7 @@ export async function runEvaluator(
     maxSteps: drConfig.maxEvaluatorSteps,
     terminalTools: [],
     executeTool,
+    summaryPrompt: evaluatorSummaryPrompt,
   });
 
   // Primary: extract evaluation from todo completedOutputs + free-text assessment
@@ -159,11 +166,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
 function formatEvaluatorTask(question: string, statuses: ResearchStatus[]): string {
   const parts = [`# Research Question\n${question}\n`, `# Research Agent Reports\n`];
   for (const s of statuses) {
-    parts.push(`## ${s.subQuestion}`);
-    parts.push(`Papers: ${s.papersIngested}, Confidence: ${s.confidence}`);
-    if (s.keyPaperIds.length > 0) parts.push(`Key papers: ${s.keyPaperIds.join(", ")}`);
-    if (s.openQuestions.length > 0) parts.push(`Open questions: ${s.openQuestions.join("; ")}`);
-    parts.push(`\n### Agent Summary\n${s.summary}\n`);
+    parts.push(`## ${s.subQuestion}\n${s.summary}\n`);
   }
   parts.push(`# Your Task`);
   parts.push(`Create a todo plan with one item per sub-question. For each item:`);

@@ -83,7 +83,7 @@ export function getLastDrEvent(
  *
  * Other events are written to DB immediately.
  */
-const BUFFERED_TYPES = new Set(["dr_agent_thinking", "dr_agent_reasoning", "answer_delta"]);
+const BUFFERED_TYPES = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta"]);
 
 export interface DrEventEmitter {
   /** Emit an event: SSE push (real-time) + DB insert (immediate or buffered). */
