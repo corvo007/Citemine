@@ -65,7 +65,6 @@ export async function planQuery(
       attempts: 2,
       baseDelayMs: 1000,
       signal,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

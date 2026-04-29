@@ -90,7 +90,6 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
       label: "S2 relevance search",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }
@@ -130,7 +129,6 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
       label: "S2 bulk search",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }
@@ -160,7 +158,6 @@ export async function batchLookupS2(ids: string[], fields?: string, apiKey?: str
       label: "S2 batch lookup",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }
@@ -209,7 +206,6 @@ export async function getS2References(paperId: string, limit: number = 10, apiKe
       label: "S2 references",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }
@@ -236,7 +232,6 @@ export async function getS2Citations(paperId: string, limit: number = 10, apiKey
       label: "S2 citations",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }
@@ -268,7 +263,6 @@ export async function getS2Recommendations(
       label: "S2 recommendations",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

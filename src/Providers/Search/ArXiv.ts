@@ -70,7 +70,6 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
       label: "arXiv search",
       attempts: 2,
       baseDelayMs: 3000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

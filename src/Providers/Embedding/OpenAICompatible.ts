@@ -53,7 +53,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
           },
           {
             label: `${this.serviceName} batch ${idx + 1}/${batches.length}`,
-            shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+            service: "embedding",
             signal,
           },
         ),
@@ -110,6 +110,6 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
     if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);
-    throw new ProviderError(`${svc} error: ${status} ${body}`, svc);
+    throw new ProviderError(`${svc} error: ${status} ${body}`, svc, status >= 500);
   }
 }

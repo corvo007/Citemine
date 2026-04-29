@@ -87,7 +87,6 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
       label: `easyScholar:${journalName}`,
       attempts: 2,
       baseDelayMs: 1000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

@@ -20,6 +20,7 @@ import {
   resetSettings,
 } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
+import { resetHealth } from "@/Lib/ServiceHealth";
 import {
   llmProvidersBodySchema,
   llmBodySchema,
@@ -243,6 +244,7 @@ settingsRoute.post(
   }),
   (c) => {
     invalidateProviders();
+    resetHealth();
     return c.json({ reloaded: true });
   },
 );

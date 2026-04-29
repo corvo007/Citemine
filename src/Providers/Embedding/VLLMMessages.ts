@@ -49,7 +49,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
             totalInputTokens += inputTokens;
             return vector;
           },
-          { label: `vllm-embedding ${idx}`, signal },
+          { label: `vllm-embedding ${idx}`, service: "embedding", signal },
         ),
       { concurrency: this.concurrency, stopOnError: true },
     );
@@ -71,7 +71,7 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
             ],
             signal,
           ),
-        { label: "vllm-visual-embedding", signal },
+        { label: "vllm-visual-embedding", service: "embedding", signal },
       );
       return result.vector;
     } catch (err) {
@@ -124,6 +124,6 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status === 400 || status === 422) throw new BadRequestError(`${svc}: ${body}`, { provider: svc });
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);
-    throw new ProviderError(`${svc} error: ${status} ${body}`, svc);
+    throw new ProviderError(`${svc} error: ${status} ${body}`, svc, status >= 500);
   }
 }

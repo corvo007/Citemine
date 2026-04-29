@@ -66,7 +66,6 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
       label: "CrossRef search",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

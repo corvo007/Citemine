@@ -140,8 +140,8 @@ export async function chatWithTools(
       attempts: 3,
       baseDelayMs: 1000,
       label: "chatWithTools",
+      service: "llm",
       signal,
-      shouldRetry: (err) => err.name !== "AbortError",
     },
   );
 }

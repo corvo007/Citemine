@@ -191,7 +191,7 @@ export async function batchEmbedChunk(
             );
           }
         },
-        { label: "LanceDB write", shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError") },
+        { label: "LanceDB write" },
       );
     } catch (err) {
       lanceSpan?.setStatus("error");

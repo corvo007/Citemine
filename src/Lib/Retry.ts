@@ -1,5 +1,12 @@
 import { ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
+import { checkHealth, recordFailure, recordSuccess } from "@/Lib/ServiceHealth";
+
+function defaultShouldRetry(err: Error): boolean {
+  if (err.name === "AbortError") return false;
+  if ("retryable" in err && (err as { retryable: boolean }).retryable === false) return false;
+  return true;
+}
 
 /** Retry with exponential backoff */
 export async function withRetry<T>(
@@ -10,19 +17,26 @@ export async function withRetry<T>(
     label?: string;
     shouldRetry?: (err: Error) => boolean;
     signal?: AbortSignal;
+    service?: string;
   } = {},
 ): Promise<T> {
-  const { attempts = 3, baseDelayMs = 500, label = "operation", shouldRetry, signal } = options;
+  const { attempts = 3, baseDelayMs = 500, label = "operation", shouldRetry, signal, service } = options;
+  const shouldRetryFn = shouldRetry ?? defaultShouldRetry;
+
+  if (service != null) checkHealth(service);
 
   for (let i = 0; i < attempts; i++) {
     if (signal != null && signal.aborted) throw makeAbortError(label);
     try {
-      return await fn();
+      const result = await fn();
+      if (service != null) recordSuccess(service);
+      return result;
     } catch (err) {
       const isLast = i === attempts - 1;
       const error = err instanceof Error ? err : new Error(String(err));
+      if (service != null) recordFailure(service, error);
 
-      if (isLast || (shouldRetry !== undefined && !shouldRetry(error))) {
+      if (isLast || !shouldRetryFn(error)) {
         throw isLast ? wrapFinalError(err, label) : err;
       }
       if (signal != null && signal.aborted) throw makeAbortError(label);

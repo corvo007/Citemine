@@ -1,5 +1,6 @@
 import type { RuntimeSettings } from "@/Types/Settings";
 import { BadRequestError } from "@/Lib/ApiError";
+import { getHealthStatus } from "@/Lib/ServiceHealth";
 
 interface PreflightError {
   category: string;
@@ -31,12 +32,18 @@ export function preflightCheck(
   }
 
   // Embedding not needed in FTS-only mode (reindex in progress)
-  if (options?.ftsOnly !== true && settings.embedding.baseUrl.length === 0) {
-    errors.push({ category: "Embedding", message: "baseUrl not configured" });
+  if (options?.ftsOnly !== true) {
+    if (settings.embedding.baseUrl.length === 0) {
+      errors.push({ category: "Embedding", message: "baseUrl not configured" });
+    }
+    const embDown = getHealthStatus("embedding");
+    if (embDown != null) errors.push({ category: "Embedding", message: `Service down: ${embDown}` });
   }
   if (settings.reranker.baseUrl.length === 0) {
     errors.push({ category: "Reranker", message: "baseUrl not configured" });
   }
+  const rrDown = getHealthStatus("reranker");
+  if (rrDown != null) errors.push({ category: "Reranker", message: `Service down: ${rrDown}` });
 
   // Online/hybrid modes need search + download + OCR
   if (searchMode === "online" || searchMode === "hybrid") {

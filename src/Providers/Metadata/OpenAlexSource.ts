@@ -83,7 +83,6 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       label: `OpenAlex source:${journalName}`,
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

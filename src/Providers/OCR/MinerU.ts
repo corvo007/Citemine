@@ -255,7 +255,6 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
       label: "MinerU ZIP download",
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 

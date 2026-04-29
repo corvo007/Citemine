@@ -209,24 +209,25 @@ export async function runIngestionPipeline(
     });
   }
 
-  // Cleanup failed (skip duplicates — their files may belong to the original work)
-  // When embed flusher failed, only clean works still in "pending" status —
-  // works already marked "ready" by earlier successful embed chunks should be preserved.
+  // Cleanup: iterate ALL results (path-independent), not just downloadedFiles.
+  // Works already marked "ready" by earlier successful embed chunks survive.
   const succeeded = new Set(results.filter((r) => r.status === "ingested").map((r) => r.workId));
   const duplicates = new Set(results.filter((r) => r.status === "duplicate").map((r) => r.workId));
   const failedWorkIds: string[] = [];
-  for (const { workId } of downloadedFiles) {
-    if (duplicates.has(workId)) continue;
-    if (embedFailed) {
-      const status = getWorkEmbeddingStatus(workId);
-      if (status !== "ready") failedWorkIds.push(workId);
-    } else if (!succeeded.has(workId)) {
-      failedWorkIds.push(workId);
+
+  if (embedFailed) {
+    for (const r of results) {
+      if (r.status !== "ingested") continue;
+      const status = getWorkEmbeddingStatus(r.workId);
+      if (status !== "ready") failedWorkIds.push(r.workId);
+    }
+  } else {
+    for (const { workId } of downloadedFiles) {
+      if (!duplicates.has(workId) && !succeeded.has(workId)) failedWorkIds.push(workId);
     }
   }
 
-  // Clean orphan LanceDB vectors BEFORE deleting SQLite rows (need viewIds for lookup)
-  if (embedFailed && failedWorkIds.length > 0) {
+  if (failedWorkIds.length > 0) {
     await cleanupLanceDbForWorks(failedWorkIds);
   }
 
@@ -234,12 +235,12 @@ export async function runIngestionPipeline(
   for (const { workId, path, contentHash } of downloadedFiles) {
     if (failedSet.has(workId)) cleanupFailedWork(workId, path, contentHash);
   }
+  for (const id of failedWorkIds) {
+    if (!downloadedFiles.some((d) => d.workId === id)) cleanupFailedWork(id);
+  }
 
-  if (embedFailed) {
-    // Mark only non-ready works as failed; works already "ready" survive
-    for (const r of results) {
-      if (r.status === "ingested" && failedSet.has(r.workId)) r.status = "failed";
-    }
+  for (const r of results) {
+    if (r.status === "ingested" && failedSet.has(r.workId)) r.status = "failed";
   }
 
   return results;

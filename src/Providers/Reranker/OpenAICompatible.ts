@@ -39,7 +39,7 @@ export class OpenAICompatibleReranker implements RerankerProvider {
       },
       {
         label: this.serviceName,
-        shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
+        service: "reranker",
         signal,
       },
     );
@@ -101,6 +101,6 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);
-    throw new ProviderError(`${svc} error: ${status} ${body}`, svc);
+    throw new ProviderError(`${svc} error: ${status} ${body}`, svc, status >= 500);
   }
 }

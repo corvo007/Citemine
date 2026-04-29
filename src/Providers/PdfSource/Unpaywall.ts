@@ -73,7 +73,6 @@ export async function getAllPdfUrls(doi: string, email: string): Promise<string[
       label: "Unpaywall lookup",
       attempts: 2,
       baseDelayMs: 1000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

@@ -16,7 +16,7 @@ export function wrapLlmError(err: unknown, provider: string): Error {
     if (status === 429) return new RateLimitError(err.message, provider);
     if (status === 400 || status === 422) return new BadRequestError(err.message, { provider });
     if (status >= 500) return new ServiceUnavailableError(err.message, provider);
-    return new ProviderError(err.message, provider, true);
+    return new ProviderError(err.message, provider, status >= 500);
   }
 
   if (err.message.includes("ECONNREFUSED") || err.message.includes("ENOTFOUND")) {

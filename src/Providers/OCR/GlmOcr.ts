@@ -193,7 +193,6 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
         label: `GLM-OCR image p${pageNum}_${index}`,
         attempts: 2,
         baseDelayMs: 1000,
-        shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
       },
     );
     return localPath;

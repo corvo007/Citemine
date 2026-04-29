@@ -35,7 +35,7 @@ export class VLLMScoreReranker implements RerankerProvider {
         if (onUsage != null && inputTokens > 0) onUsage({ inputTokens });
         return scores;
       },
-      { label: "vllm-reranker", signal, shouldRetry: (err) => err.name !== "AbortError" },
+      { label: "vllm-reranker", service: "reranker", signal },
     );
   }
 
@@ -110,6 +110,6 @@ export class VLLMScoreReranker implements RerankerProvider {
     if (status === 401 || status === 403) throw new AuthError(`${svc}: ${body}`, svc);
     if (status === 429) throw new RateLimitError(`${svc}: ${body}`, svc);
     if (status >= 500) throw new ServiceUnavailableError(`${svc}: ${body}`, svc);
-    throw new ProviderError(`${svc} error: ${status} ${body}`, svc);
+    throw new ProviderError(`${svc} error: ${status} ${body}`, svc, status >= 500);
   }
 }

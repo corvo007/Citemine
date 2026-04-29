@@ -142,7 +142,6 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
       label: `Europe PMC search (${source})`,
       attempts: 2,
       baseDelayMs: 2000,
-      shouldRetry: (err) => !(err instanceof Error && err.name === "AbortError"),
     },
   );
 }

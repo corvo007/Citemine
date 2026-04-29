@@ -31,7 +31,7 @@ export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
 import { eq, and, ne } from "drizzle-orm";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -316,7 +316,7 @@ export async function ingestFromFullText(
  * Remove partial DB records + file for a failed ingestion attempt.
  * Content-addressed files are only deleted if no other work references the same hash.
  */
-export function cleanupFailedWork(workId: string, filePath: string, contentHash?: string): void {
+export function cleanupFailedWork(workId: string, filePath?: string, contentHash?: string): void {
   // Resolve hash: prefer passed value, fall back to DB lookup
   const resolvedHash =
     contentHash ??
@@ -337,8 +337,7 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
     } catch (err) {
       log.warn({ module: "Ingestion" }, `Failed to delete content file ${canonical}: ${(err as Error).message}`);
     }
-  } else if (resolvedHash == null) {
-    // Hash unknown (ensureContentAddressed never ran) — use original path
+  } else if (resolvedHash == null && filePath != null) {
     try {
       if (existsSync(filePath)) unlinkSync(filePath);
     } catch (err) {
@@ -347,13 +346,14 @@ export function cleanupFailedWork(workId: string, filePath: string, contentHash?
   }
   // resolvedHash != null && isContentShared → shared file, don't delete
 
-  // Clean up extracted media directory (OCR images/tables)
-  const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
-  try {
-    rmSync(mediaDir, { recursive: true, force: true });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-      log.warn({ module: "Ingestion" }, `Media dir cleanup failed: ${(err as Error).message}`);
+  if (filePath != null) {
+    const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
+    try {
+      rmSync(mediaDir, { recursive: true, force: true });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        log.warn({ module: "Ingestion" }, `Media dir cleanup failed: ${(err as Error).message}`);
+      }
     }
   }
 }
@@ -545,11 +545,7 @@ export function computeTitleFingerprint(
     .slice(0, 24);
 }
 
-function generateId(): string {
-  // Short ctx-prefixed IDs: LLM-friendly citation tags, matches prompt [ctx-N] format
-  // 12 hex chars = 48-bit entropy → birthday collision ~1% at 600K IDs (safe for single-node SQLite)
-  return `ctx-${randomBytes(6).toString("hex")}`;
-}
+import { generateId } from "@/Lib/IdGenerator";
 
 /**
  * Resolve final language code for storage. Provider-supplied language (already
