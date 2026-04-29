@@ -3,6 +3,7 @@ import { db, sqlite } from "@/DB/Client";
 import { works } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
+import { generateId } from "@/Lib/IdGenerator";
 import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
 import {
   pingZotero,
@@ -274,7 +275,7 @@ async function importNewItems(
       continue;
     }
 
-    const workId = crypto.randomUUID();
+    const workId = generateId();
     const safeFilename = sanitizeFilename(pdf.filename ?? `${env.key}.pdf`);
     const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
 

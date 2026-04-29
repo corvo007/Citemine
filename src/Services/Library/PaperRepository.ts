@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db, getLanceDb } from "@/DB/Client";
+import { generateId } from "@/Lib/IdGenerator";
 import { works, evidenceObjects, retrievalViews, journalQualityCache, paperReferences } from "@/DB/Schema";
 import { eq, and, inArray, asc, gte, lte, count } from "drizzle-orm";
 import {
@@ -421,7 +422,7 @@ export function getCachedReferences(workId: string): CachedReference[] {
 export function cacheReferences(workId: string, refs: CacheReferenceInput[], source: string): void {
   if (refs.length === 0) return;
   const allValues = refs.map((ref, i) => ({
-    id: crypto.randomUUID(),
+    id: generateId(),
     workId,
     refIndex: ref.refIndex ?? i,
     citedDoi: ref.citedDoi ?? null,
