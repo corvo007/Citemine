@@ -53,7 +53,7 @@ function assignPageNumbers(
       if (b.pos <= pos) page = b.page;
       else break;
     }
-    r.pageNum = page;
+    r.pageNum = page + 1;
   }
 }
 

@@ -454,6 +454,7 @@ function writeProjectedToSqlite(
         workId: workRow.id,
         objectType: obj.objectType,
         pageNum: obj.pageNum,
+        sourcePage: obj.sourcePage,
         caption: obj.caption,
         semanticSummary: obj.semanticSummary,
         rawPayload: obj.rawPayload,

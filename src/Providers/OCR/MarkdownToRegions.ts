@@ -11,8 +11,6 @@ import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
 import { htmlToText, querySelectorAttr } from "@/Lib/HtmlParser";
 import { basename } from "node:path";
 
-const MAX_REGION_CHARS = 3000;
-
 export function markdownToRegions(md: string, imageMap: Map<string, string>): ContentRegion[] {
   const regions: ContentRegion[] = [];
   const lines = md.replace(/\n{3,}/g, "\n\n").split("\n");
@@ -21,7 +19,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
   let currentParagraphs: string[] = [];
   let currentTable: string[] = [];
   let currentHtmlTable: string[] = [];
-  let pageNum = 0;
+  let pageNum = 1;
 
   const flushText = () => {
     let text = currentParagraphs.join("\n\n").trim();
@@ -174,35 +172,10 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
   flushHtmlTable();
   flushText();
 
-  // Split oversized regions at paragraph boundaries
-  const result: ContentRegion[] = [];
-  for (const r of regions) {
-    if (r.type !== "text" || r.content.length <= MAX_REGION_CHARS) {
-      result.push(r);
-      continue;
-    }
-    const paragraphs = r.content.split(/\n\n+/);
-    let chunk = "";
-    for (const para of paragraphs) {
-      if (chunk.length > 0 && chunk.length + para.length > MAX_REGION_CHARS) {
-        result.push({ ...r, content: chunk.trim() });
-        chunk = para;
-      } else {
-        chunk += (chunk.length > 0 ? "\n\n" : "") + para;
-      }
-    }
-    if (chunk.trim().length > 0) {
-      result.push({ ...r, content: chunk.trim() });
-    }
-  }
-
-  // Filter boilerplate + noise from online provider output
-  return result.filter((r) => {
+  // Filter OCR-specific boilerplate (publisher notices on first pages)
+  return regions.filter((r) => {
     if (r.type !== "text") return true;
     const text = r.content.trim();
-    // Short noise (figure panel labels "A B", page numbers, etc.)
-    if (text.replace(/\s/g, "").length < 20) return false;
-    // Publisher boilerplate (first 2 pages only)
     if (r.pageNum <= 1 && text.length < 200 && BOILERPLATE_RE.some((p) => p.test(text))) return false;
     return true;
   });

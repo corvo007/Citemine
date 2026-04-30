@@ -96,6 +96,7 @@ export const evidenceObjects = sqliteTable(
       .references(() => works.id, { onDelete: "cascade" }),
     objectType: text("object_type").notNull(), // text|table|chart|diagram|image
     pageNum: integer("page_num"),
+    sourcePage: integer("source_page"),
     caption: text("caption"),
     semanticSummary: text("semantic_summary"),
     rawPayload: text("raw_payload"), // JSON

@@ -5,6 +5,10 @@
 
 import type { RetrieveResult } from "@/Types/Library";
 
+export function formatChunkLabel(pageNumber: number | null): string {
+  return pageNumber != null ? `chunk ${pageNumber}` : "";
+}
+
 // ── Evidence Block Formatting ──────────────────────────────
 
 /**
@@ -29,12 +33,12 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
       authorStr.length > 0
         ? `${label} ${authorStr} (${r.year}). "${r.paperTitle}". ${journal}${ifStr}`
         : `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
-    const page = r.pageNumber != null ? `, p.${r.pageNumber}` : "";
+    const chunk = r.pageNumber != null ? `, ${formatChunkLabel(r.pageNumber)}` : "";
     // Chunk quality flags: type (table/figure/abstract), DOI, full-text status
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
     const doiStr = r.doi != null ? ` | DOI:${r.doi}` : "";
     const ftTag = r.fullTextAvailable ? "" : " | abstract-only";
-    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${page}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
+    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${chunk}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
     return `${header}\n${r.content}\n${source}`;
   });
 

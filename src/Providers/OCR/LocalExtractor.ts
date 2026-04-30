@@ -604,7 +604,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
       allRegions.push({
         type: "text",
-        pageNum,
+        pageNum: pageNum + 1,
         content,
         caption: layoutLabel === "Title" || layoutLabel === "Section-header" ? content.slice(0, 200) : null,
         imagePath: null,
@@ -652,7 +652,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         if (tableMarkdown.includes("|") && tableMarkdown.includes("---")) {
           allRegions.push({
             type: "table",
-            pageNum,
+            pageNum: pageNum + 1,
             content: tableMarkdown,
             caption: captionMap.get(det) ?? null,
             imagePath: null,
@@ -666,7 +666,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           if (rawText.trim().length > 0) {
             allRegions.push({
               type: "text",
-              pageNum,
+              pageNum: pageNum + 1,
               content: rawText,
               caption: captionMap.get(det) ?? null,
               imagePath: null,
@@ -684,7 +684,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           if (caption != null && caption.length > 0) {
             allRegions.push({
               type: "image",
-              pageNum,
+              pageNum: pageNum + 1,
               content: caption,
               caption,
               imagePath: null,
@@ -706,7 +706,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           if (imgPath != null) {
             allRegions.push({
               type: "image",
-              pageNum,
+              pageNum: pageNum + 1,
               content: caption ?? "",
               caption,
               imagePath: imgPath,

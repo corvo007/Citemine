@@ -74,22 +74,21 @@ export const readPaperParamsSchema = z
   .object({
     paperIds: z.union([z.array(z.string()).min(1), z.string().transform((s) => [s])]).optional(),
     paperId: z.string().optional(),
-    topK: z.number().int().positive().default(50),
-    startPage: z.number().optional(),
-    endPage: z.number().optional(),
+    topK: z.number().int().positive().default(20),
+    start: z.number().optional(),
+    end: z.number().optional(),
   })
   .transform((v) => ({
-    // Accept both paperId (string) and paperIds (array) — LLM may use either
     paperIds: v.paperIds ?? (v.paperId != null ? [v.paperId] : []),
     topK: v.topK,
-    startPage: v.startPage,
-    endPage: v.endPage,
+    startChunk: v.start,
+    endChunk: v.end,
   }))
-  .refine((v) => v.startPage != null && v.endPage != null, {
-    message: "read_paper: startPage and endPage are required. Specify the page range you need.",
+  .refine((v) => v.startChunk != null && v.endChunk != null, {
+    message: "read_paper: start and end are required. Specify the chunk range you need.",
   })
-  .refine((v) => v.startPage == null || v.endPage == null || v.endPage - v.startPage <= 3, {
-    message: "read_paper: max 3 pages per call (endPage - startPage ≤ 3). Use multiple calls for more.",
+  .refine((v) => v.startChunk == null || v.endChunk == null || v.endChunk - v.startChunk <= 5, {
+    message: "read_paper: max 5 chunks per call (end - start ≤ 5). Use multiple calls for more.",
   });
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 

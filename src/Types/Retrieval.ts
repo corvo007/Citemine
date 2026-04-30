@@ -167,6 +167,7 @@ export type IngestionMetadata = NonNullable<IngestionInput["metadata"]>;
 export const projectedObjectSchema = z.object({
   objectType: objectTypeSchema,
   pageNum: z.number(),
+  sourcePage: z.number().nullable(),
   caption: z.string().nullable(),
   semanticSummary: z.string().nullable(),
   rawPayload: z.string(),

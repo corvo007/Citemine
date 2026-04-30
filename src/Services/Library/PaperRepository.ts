@@ -42,6 +42,7 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
       embeddingStatus: works.embeddingStatus,
       isRetracted: works.isRetracted,
       paperType: works.paperType,
+      fulltextSource: works.fulltextSource,
       volume: works.volume,
       issue: works.issue,
       pages: works.pages,
@@ -84,6 +85,7 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
     citationCount: work.citationCount ?? null,
     abstract: work.abstract ?? null,
     fullTextAvailable: work.embeddingStatus === "ready",
+    fulltextSource: work.fulltextSource ?? null,
     isRetracted: work.isRetracted === 1,
     paperType: work.paperType ?? null,
     volume: work.volume ?? null,
@@ -121,6 +123,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
           embeddingStatus: works.embeddingStatus,
           isRetracted: works.isRetracted,
           paperType: works.paperType,
+          fulltextSource: works.fulltextSource,
           volume: works.volume,
           issue: works.issue,
           pages: works.pages,
@@ -172,6 +175,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
           citationCount: w.citationCount ?? null,
           abstract: w.abstract ?? null,
           fullTextAvailable: w.embeddingStatus === "ready",
+          fulltextSource: w.fulltextSource ?? null,
           isRetracted: w.isRetracted === 1,
           paperType: w.paperType ?? null,
           volume: w.volume ?? null,
@@ -262,8 +266,8 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
 export function readPaperChunks(
   paperIds: string[],
   topK: number,
-  startPage?: number,
-  endPage?: number,
+  startChunk?: number,
+  endChunk?: number,
 ): FullTextReadRow[] {
   return db
     .select({
@@ -277,6 +281,7 @@ export function readPaperChunks(
       workJournal: works.journal,
       workYear: works.year,
       workDoi: works.doi,
+      fulltextSource: works.fulltextSource,
     })
     .from(retrievalViews)
     .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
@@ -284,8 +289,8 @@ export function readPaperChunks(
     .where(
       and(
         inArray(retrievalViews.workId, paperIds),
-        startPage != null ? gte(evidenceObjects.pageNum, startPage) : undefined,
-        endPage != null ? lte(evidenceObjects.pageNum, endPage) : undefined,
+        startChunk != null ? gte(evidenceObjects.pageNum, startChunk) : undefined,
+        endChunk != null ? lte(evidenceObjects.pageNum, endChunk) : undefined,
       ),
     )
     .orderBy(asc(evidenceObjects.pageNum))
@@ -327,6 +332,7 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
       embeddingStatus: works.embeddingStatus,
       isRetracted: works.isRetracted,
       paperType: works.paperType,
+      fulltextSource: works.fulltextSource,
       volume: works.volume,
       issue: works.issue,
       pages: works.pages,
@@ -355,6 +361,7 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
         citationCount: w.citationCount ?? null,
         abstract: w.abstract ?? null,
         fullTextAvailable: w.embeddingStatus === "ready",
+        fulltextSource: w.fulltextSource ?? null,
         isRetracted: w.isRetracted === 1,
         paperType: w.paperType ?? null,
         volume: w.volume ?? null,

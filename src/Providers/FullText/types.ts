@@ -110,32 +110,16 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
   }
 
   for (const section of extracted.sections) {
-    const paragraphs = section.text.split(/\n\n+/).filter((p) => p.trim().length > 0);
-    if (paragraphs.length <= 1 || section.text.length <= 4000) {
-      regions.push({
-        type: "text",
-        pageNum: pageNum++,
-        content: section.text,
-        caption: section.heading,
-        imagePath: null,
-        bbox: ZERO_BBOX,
-        layoutLabel: "Text",
-        lines: [],
-      });
-    } else {
-      for (const para of paragraphs) {
-        regions.push({
-          type: "text",
-          pageNum: pageNum++,
-          content: para,
-          caption: section.heading,
-          imagePath: null,
-          bbox: ZERO_BBOX,
-          layoutLabel: "Text",
-          lines: [],
-        });
-      }
-    }
+    regions.push({
+      type: "text",
+      pageNum: pageNum++,
+      content: section.text,
+      caption: section.heading,
+      imagePath: null,
+      bbox: ZERO_BBOX,
+      layoutLabel: "Text",
+      lines: [],
+    });
   }
 
   for (const figure of extracted.figures) {

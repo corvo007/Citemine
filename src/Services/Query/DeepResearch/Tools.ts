@@ -38,7 +38,7 @@ import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { sanitizeLlmArgs, formatEvidenceBlocks } from "@/Services/Query/DeepResearch/LlmHelpers";
+import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Services/Query/DeepResearch/LlmHelpers";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
@@ -125,7 +125,7 @@ const TOOL_SEARCH_LIBRARY: ToolSpec = {
 const TOOL_READ_PAPER: ToolSpec = {
   name: "read_paper",
   description:
-    "Read a paper's content page-by-page (~2K tokens/page). Max 3 pages per call (endPage - startPage ≤ 3). Use only when search_library found a relevant chunk but you need surrounding context. Always specify startPage/endPage.",
+    "Read chunks from a paper by chunk number range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start ≤ 5).",
   parameters: toParams(readPaperParamsSchema),
 };
 
@@ -317,7 +317,8 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const body = chunks
         .map((c) => {
           const typeTag = c.chunkType !== "text" ? ` [${c.chunkType}]` : "";
-          return `[${c.objectId}] p.${c.pageNumber ?? "?"}${typeTag}\n${c.content}`;
+          const cl = formatChunkLabel(c.pageNumber);
+          return `[${c.objectId}]${cl ? ` ${cl}` : ""}${typeTag}\n${c.content}`;
         })
         .join("\n\n");
       return { result: `${header}\n${body}`, isTerminal: false };
@@ -640,7 +641,7 @@ async function executeSearchLibrary(
 }
 
 function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: ToolContext): RetrieveResult[] {
-  const rows = readPaperChunks(params.paperIds, params.topK, params.startPage, params.endPage);
+  const rows = readPaperChunks(params.paperIds, params.topK, params.startChunk, params.endChunk);
 
   return rows.map((r, i) => ({
     objectId: r.objectId,
@@ -658,6 +659,7 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
     chunkType: "text" as const,
     pageNumber: r.pageNum,
     fullTextAvailable: true,
+    fulltextSource: r.fulltextSource ?? null,
   }));
 }
 
@@ -683,6 +685,7 @@ function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetad
           : "text",
     pageNumber: c.pageNum,
     fullTextAvailable: meta?.fullTextAvailable ?? true,
+    fulltextSource: meta?.fulltextSource ?? null,
   };
 }
 

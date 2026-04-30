@@ -2,16 +2,78 @@ import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlToText, parseHtmlTable } from "@/Lib/HtmlParser";
 
-/** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
-export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
-  return regions.map((r) => projectSingleRegion(r, title));
+const MAX_REGION_CHARS = 3000;
+const MIN_REGION_CHARS = 20;
+
+/** Split oversized text regions at paragraph boundaries, fallback to line boundaries. */
+function splitOversizedRegions(regions: ContentRegion[]): ContentRegion[] {
+  const result: ContentRegion[] = [];
+  for (const r of regions) {
+    if (r.type !== "text" || r.content.length <= MAX_REGION_CHARS) {
+      result.push(r);
+      continue;
+    }
+    const chunks = splitAtBoundaries(r.content, MAX_REGION_CHARS);
+    for (const chunk of chunks) {
+      result.push({ ...r, content: chunk });
+    }
+  }
+  return result;
 }
 
-function projectSingleRegion(region: ContentRegion, title?: string): ProjectedObject {
+const SENTENCE_END_RE = /(?<=[.!?。！？])\s+/;
+
+/**
+ * Greedy split: \n\n (paragraph) → \n (line) → sentence boundary.
+ * Each level is a fallback when the previous can't break the text below max.
+ */
+function splitAtBoundaries(text: string, max: number): string[] {
+  return greedySplit(text, /\n\n+/, max, (oversized) =>
+    greedySplit(oversized, /\n/, max, (oversizedLine) => greedySplit(oversizedLine, SENTENCE_END_RE, max)),
+  );
+}
+
+/** Generic greedy accumulate-and-flush. Returns remainder in last element. */
+function greedySplit(text: string, sep: RegExp, max: number, onOversized?: (chunk: string) => string[]): string[] {
+  const parts = text.split(sep);
+  const result: string[] = [];
+  let buf = "";
+  const joiner = sep.source === "\\n\\n+" ? "\n\n" : sep.source === "\\n" ? "\n" : " ";
+  for (const part of parts) {
+    if (buf.length > 0 && buf.length + part.length + joiner.length > max) {
+      result.push(buf.trim());
+      buf = "";
+    }
+    if (buf.length === 0 && part.length > max && onOversized != null) {
+      result.push(...onOversized(part));
+      continue;
+    }
+    buf += (buf.length > 0 ? joiner : "") + part;
+  }
+  if (buf.trim().length > 0) result.push(buf.trim());
+  return result;
+}
+
+/** Filter regions that are too short to be useful (panel labels, page numbers, etc.) */
+function filterNoise(regions: ContentRegion[]): ContentRegion[] {
+  return regions.filter((r) => {
+    if (r.type !== "text") return true;
+    return r.content.replace(/\s/g, "").length >= MIN_REGION_CHARS;
+  });
+}
+
+/** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
+export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
+  const processed = filterNoise(splitOversizedRegions(regions));
+  return processed.map((r, i) => projectSingleRegion({ ...r, pageNum: i + 1 }, title, r.pageNum));
+}
+
+function projectSingleRegion(region: ContentRegion, title?: string, originalPageNum?: number): ProjectedObject {
   const views = generateViews(region, title);
   return {
     objectType: region.type,
     pageNum: region.pageNum,
+    sourcePage: originalPageNum ?? null,
     caption: region.caption,
     semanticSummary: null,
     rawPayload: JSON.stringify({
@@ -34,7 +96,12 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     // is already included as a contextual prefix on the next substantive chunk.
     if (
       ftsContent.length > 0 &&
-      !(region.type === "text" && (isNonEvidenceSection(ftsContent) || isReferenceContent(ftsContent)))
+      !(
+        region.type === "text" &&
+        (isNonEvidenceSection(ftsContent) ||
+          isReferenceContent(ftsContent) ||
+          (region.caption != null && isNonEvidenceSection(region.caption)))
+      )
     ) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
       // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).

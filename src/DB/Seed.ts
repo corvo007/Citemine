@@ -137,6 +137,7 @@ function createTables(): void {
       work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
       object_type TEXT NOT NULL,
       page_num INTEGER,
+      source_page INTEGER,
       caption TEXT,
       semantic_summary TEXT,
       raw_payload TEXT
@@ -145,6 +146,11 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work ON evidence_objects(work_id)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_type ON evidence_objects(object_type)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work_page ON evidence_objects(work_id, page_num)");
+  try {
+    sqlite.exec("ALTER TABLE evidence_objects ADD COLUMN source_page INTEGER");
+  } catch {
+    /* already exists */
+  }
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS retrieval_views (

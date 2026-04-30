@@ -82,7 +82,7 @@ const batchQuery = sqlite.prepare<[number], BatchRow>(`
          w.source_mode AS sourceMode,
          rv.content AS text, rv.view_type AS viewType,
          COALESCE(rv.object_type, 'text') AS objectType,
-         COALESCE(rv.page_num, 0) AS pageNum,
+         COALESCE(rv.page_num, 1) AS pageNum,
          COALESCE(eo.caption, '') AS caption,
          rv.metadata
   FROM retrieval_views rv
@@ -283,7 +283,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
                   w.source_mode AS sourceMode,
                   rv.content AS text, rv.view_type AS viewType,
                   COALESCE(rv.object_type, 'text') AS objectType,
-                  COALESCE(rv.page_num, 0) AS pageNum,
+                  COALESCE(rv.page_num, 1) AS pageNum,
                   COALESCE(eo.caption, '') AS caption,
                   rv.metadata
            FROM retrieval_views rv

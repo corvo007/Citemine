@@ -30,7 +30,6 @@ export function postProcessLocalRegions(
   result = removePublisherBoilerplate(result);
   result = paraSplit(result, defaultPageWidth);
   result = assembleAllRegionTexts(result);
-  result = splitOversizedRegions(result);
   result = filterShortRegions(result);
   result = filterEmptyTables(result);
   result = removeDuplicateRegions(result);
@@ -109,52 +108,6 @@ function removeLineNumbers(regions: ContentRegion[]): ContentRegion[] {
 
   if (removeSet.size < 10) return regions;
   return regions.filter((r) => !removeSet.has(r));
-}
-
-// ── 1c. Split oversized text regions ──────────────────────
-
-const MAX_REGION_CHARS = 2000;
-const SENTENCE_END_RE = /[.!?。！？]\s/g;
-
-/**
- * Split text regions exceeding MAX_REGION_CHARS at sentence boundaries.
- * Prevents entire pages from becoming a single chunk (hurts retrieval precision).
- */
-function splitOversizedRegions(regions: ContentRegion[]): ContentRegion[] {
-  const result: ContentRegion[] = [];
-  for (const r of regions) {
-    if (r.type !== "text" || r.content.length <= MAX_REGION_CHARS) {
-      result.push(r);
-      continue;
-    }
-
-    // Find sentence boundaries
-    const text = r.content;
-    const splits: number[] = [];
-    let match;
-    while ((match = SENTENCE_END_RE.exec(text)) !== null) {
-      splits.push(match.index + match[0].length);
-    }
-
-    if (splits.length === 0) {
-      result.push(r); // no sentence boundary found, keep as-is
-      continue;
-    }
-
-    // Greedy split: accumulate sentences until exceeding limit
-    let start = 0;
-    for (const splitPos of splits) {
-      if (splitPos - start >= MAX_REGION_CHARS && start < splitPos) {
-        result.push({ ...r, content: text.slice(start, splitPos).trim(), lines: [] });
-        start = splitPos;
-      }
-    }
-    // Remainder
-    if (start < text.length) {
-      result.push({ ...r, content: text.slice(start).trim(), lines: [] });
-    }
-  }
-  return result;
 }
 
 // ── 2. Watermark / repeated header-footer detection ─────────

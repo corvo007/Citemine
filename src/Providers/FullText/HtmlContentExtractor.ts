@@ -99,7 +99,7 @@ function parseMarkdownSections(md: string): Array<{ heading: string; text: strin
   let currentText: string[] = [];
 
   for (const line of lines) {
-    const match = line.match(/^#{2,3}\s+(.+)/);
+    const match = line.match(/^#{1,3}\s+(.+)/);
     if (match) {
       if (currentHeading && currentText.length > 0) {
         const text = currentText.join("\n").trim();

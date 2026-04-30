@@ -57,6 +57,7 @@ export const paperMetadataSchema = z.object({
   citationCount: z.number().nullable(),
   abstract: z.string().nullable(),
   fullTextAvailable: z.boolean(),
+  fulltextSource: z.string().nullable(),
   isRetracted: z.boolean(),
   paperType: z.string().nullable(),
   // Citation formatting fields (Writer needs these for reference lists)
@@ -84,6 +85,7 @@ export const retrieveResultSchema = z.object({
   chunkType: z.enum(["text", "table", "figure_caption", "abstract"]),
   pageNumber: z.number().nullable(),
   fullTextAvailable: z.boolean(),
+  fulltextSource: z.string().nullable(),
 });
 export type RetrieveResult = z.infer<typeof retrieveResultSchema>;
 
@@ -113,6 +115,7 @@ export const fullTextReadRowSchema = z.object({
   workJournal: z.string().nullable(),
   workYear: z.number().nullable(),
   workDoi: z.string().nullable(),
+  fulltextSource: z.string().nullable(),
 });
 export type FullTextReadRow = z.infer<typeof fullTextReadRowSchema>;
 
