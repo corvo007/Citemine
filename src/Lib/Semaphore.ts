@@ -59,6 +59,24 @@ export class Semaphore {
     }
   }
 
+  /** Safely expand capacity and wake queued waiters without over-crediting. */
+  resize(newMax: number): void {
+    if (newMax <= this.max) return;
+    const added = newMax - this.max;
+    this.max = newMax;
+    // Wake queued waiters up to the number of new permits
+    let woken = 0;
+    while (woken < added && this.queue.length > 0) {
+      const next = this.queue.shift();
+      if (next != null) {
+        next();
+        woken++;
+      }
+    }
+    // Remaining permits go to available count
+    this.count += added - woken;
+  }
+
   get pending(): number {
     return this.queue.length;
   }

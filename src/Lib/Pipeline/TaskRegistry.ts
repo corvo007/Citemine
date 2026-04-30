@@ -42,6 +42,12 @@ export function startBackgroundTask(
   queryId: string,
   executor: (write: SseWriter, signal: AbortSignal) => Promise<void>,
 ): AbortSignal {
+  const existing = tasks.get(queryId);
+  if (existing != null && !existing.completed) {
+    existing.abortController.abort();
+    tasks.delete(queryId);
+  }
+
   const ac = new AbortController();
   const task: RunningTask = {
     queryId,

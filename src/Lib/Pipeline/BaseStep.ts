@@ -56,12 +56,14 @@ export abstract class BaseStep<TInput, TOutput> {
   async run(input: TInput, ctx: StepContext): Promise<StepResult<TOutput>> {
     const sem = this.getSemaphore(ctx);
     const start = Date.now();
+    let acquired = false;
 
     try {
       if (sem != null) {
         ctx.onProgress?.(this.name, "waiting");
         const waitStart = Date.now();
         const semWaitMs = await sem.acquire(ctx.signal);
+        acquired = true;
         if (ctx.tracer != null && semWaitMs > 0) {
           ctx.tracer.addCompletedSpan(`sem_wait:${this.name}`, waitStart, semWaitMs, {
             kind: "tool",
@@ -90,7 +92,7 @@ export abstract class BaseStep<TInput, TOutput> {
       }
       throw err;
     } finally {
-      if (sem != null) sem.release();
+      if (sem != null && acquired) sem.release();
     }
   }
 }

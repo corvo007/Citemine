@@ -73,19 +73,29 @@ export class PdfRenderPool {
     );
     worker.on("error", (err) => {
       log.error({ module: "PdfRenderPool" }, `Worker ${index} crashed: ${err.message}`);
-      for (const [id, req] of this.pending) {
-        if (req.workerIndex !== index) continue;
-        req.reject(new Error(`Worker ${index} crashed: ${err.message}`));
-        this.pending.delete(id);
-      }
-      try {
-        this.workers[index] = this.spawnWorker(index);
-        log.info({ module: "PdfRenderPool" }, `Worker ${index} respawned`);
-      } catch (respawnErr) {
-        log.error({ module: "PdfRenderPool" }, `Failed to respawn worker ${index}: ${(respawnErr as Error).message}`);
+      this.rejectPendingAndRespawn(index, `Worker ${index} crashed: ${err.message}`);
+    });
+    worker.on("exit", (code) => {
+      if (code !== 0 && code !== null) {
+        log.error({ module: "PdfRenderPool" }, `Worker ${index} exited with code ${code}`);
+        this.rejectPendingAndRespawn(index, `Worker ${index} exited with code ${code}`);
       }
     });
     return worker;
+  }
+
+  private rejectPendingAndRespawn(index: number, reason: string): void {
+    for (const [id, req] of this.pending) {
+      if (req.workerIndex !== index) continue;
+      req.reject(new Error(reason));
+      this.pending.delete(id);
+    }
+    try {
+      this.workers[index] = this.spawnWorker(index);
+      log.info({ module: "PdfRenderPool" }, `Worker ${index} respawned`);
+    } catch (respawnErr) {
+      log.error({ module: "PdfRenderPool" }, `Failed to respawn worker ${index}: ${(respawnErr as Error).message}`);
+    }
   }
 
   /** Render a page asynchronously. Distributes work across workers. */

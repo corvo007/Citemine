@@ -92,17 +92,35 @@ async function loadSession(
 }
 
 export function getLayoutSession(): Promise<ort.InferenceSession> {
-  layoutPromise ??= loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "DocLayout-YOLO");
+  if (layoutPromise == null) {
+    const p = loadSession(layoutModelPath(), GPU_SESSION_OPTIONS, "DocLayout-YOLO");
+    layoutPromise = p;
+    p.catch(() => {
+      if (layoutPromise === p) layoutPromise = null;
+    });
+  }
   return layoutPromise;
 }
 
 export function getTatrSession(): Promise<ort.InferenceSession> {
-  tatrPromise ??= loadSession(tatrModelPath(), CPU_SESSION_OPTIONS, "TATR table structure");
+  if (tatrPromise == null) {
+    const p = loadSession(tatrModelPath(), CPU_SESSION_OPTIONS, "TATR table structure");
+    tatrPromise = p;
+    p.catch(() => {
+      if (tatrPromise === p) tatrPromise = null;
+    });
+  }
   return tatrPromise;
 }
 
 export function getSlanetSession(): Promise<ort.InferenceSession> {
-  slanetPromise ??= loadSession(slanetModelPath(), CPU_SESSION_OPTIONS, "SLANet+ table structure");
+  if (slanetPromise == null) {
+    const p = loadSession(slanetModelPath(), CPU_SESSION_OPTIONS, "SLANet+ table structure");
+    slanetPromise = p;
+    p.catch(() => {
+      if (slanetPromise === p) slanetPromise = null;
+    });
+  }
   return slanetPromise;
 }
 

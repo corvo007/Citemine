@@ -35,6 +35,13 @@ let cachedDoc: mupdf.PDFDocument | null = null;
 
 function getDoc(pdfPath: string): mupdf.PDFDocument {
   if (cachedPath === pdfPath && cachedDoc != null) return cachedDoc;
+  if (cachedDoc != null) {
+    try {
+      cachedDoc.destroy();
+    } catch {
+      /* best effort */
+    }
+  }
   cachedPath = pdfPath;
   cachedDoc = mupdf.Document.openDocument(readFileSync(pdfPath), "application/pdf") as mupdf.PDFDocument;
   return cachedDoc;
