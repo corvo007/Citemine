@@ -71,6 +71,9 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 **19. 伪需求三问——独占的格子里需求得真实存在**
 矩阵判断法只看"是否独占某格"，但独占的格子里可能是伪需求。引入工具/库/项目前再问三问：(1) 它号称解决的"问题"，是不是用户系统/工作流的**正常状态**，被重新贴上贬义标签？(2) 解决方案本身的复杂度（依赖、磁盘、维护成本、锁定）**是不是比原"问题"还大**？(3) 真正经验丰富的从业者（资深开发、运维、领域专家）会不会觉得这个"问题"是问题？三问全部 yes/yes/no → 营销陷阱，拒绝。CiteMine 案例：HolyClaude（Docker 化 Claude Code 工作站）独占"Docker + 浏览器 web UI + 50 工具预配"格子，但三问全跪——"装多个工具"是开发机正常状态、Docker Desktop 5GB+ 比 brew install 重 10 倍、资深开发不觉得这是污染。同理 CiteMine 自己评估每个新模块时也要过三问：比如"我们要不要做 LLM token 用量分析仪表盘"？(1) 用户在 OpenRouter/SiliconFlow 后台已经能看 → 是正常状态，(2) 自己实现要存 metrics + 画图 + 维护 → 比直接看 dashboard 重，(3) 资深 ML 工程师不会专门用第三方工具看 token 用量 → 伪需求。**矩阵判断法 + 伪需求三问必须配对使用**：独占格子 + 伪需求 = 营销陷阱（HolyClaude 模式），独占格子 + 真需求 = 值得引入（Camoufox 模式），非独占 = 造轮子（Lightpanda 模式，不必再问需求真伪）。配置/部署/管理类工具的额外启发：解决方案是"封装"（容器/镜像/打包）还是"延伸已有协议"（SSH/Git/HTTP）？前者有保质期（依赖更新就失效），后者永久有效——VS Code Remote SSH 是后者范式，HolyClaude 是前者反例。详见 `docs/research/2026-04-25-anti-detect-browser-evaluation.md` §5-6。
 
+**20. 前提漂移检测——改变前提时必须追溯所有依赖该前提的下游决策**
+系统中的每个设计决策都隐式依赖某些前提。当前提被后续改动废除但下游决策没有同步更新时，系统处于"隐性不一致"状态——每个组件孤立看都正确，但组合产生非预期行为。这类 bug 极其隐蔽：不会在单次 code review 中被发现，只在时间维度上跨多个 commit 追溯时才能看到。**诊断方法**：当某个行为被修改（如搜索范围从"只搜本库"→"搜全库"），立刻 grep 全项目搜索所有依赖旧行为的代码和文档，逐条确认是否需要同步更新。**预防方法**：关键前提变更时在 commit message 或 PR 中显式列出"受影响的下游假设"清单。CiteMine 案例：search_library 从第一天起就搜全库（偏离了"只搜 DR library"的设计文档），但 per-library 物理复制、per-library metadata 查询、per-library corpus overview 都假设"只搜本库"——2 个月后以"38% 存储重复"和"Unknown 作者"的形式暴露。外部案例：Linux 内核 CVE-2025-0927（xint.io/blog/copy-fail-linux-distributions）——2011 年 AF_ALG splice 引用 page cache、2015 年 authencesn 写 scratch 到 dst、2017 年 src=dst 优化，三个独立正确的 commit 组合成提权漏洞，9 年后才暴露。维护者 Herbert Xu 的修复是**回退前提**（恢复 src≠dst），而非在错误前提上叠补丁——这是教训 #14 的正面教材。
+
 
 ## 项目概况
 
