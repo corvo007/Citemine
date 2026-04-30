@@ -1,6 +1,6 @@
 /**
  * Pure utility functions for LLM tool-calling agents.
- * No I/O, no state — belongs in Lib/ per coding principle #8.
+ * No I/O, no state.
  */
 
 import type { RetrieveResult } from "@/Types/Library";

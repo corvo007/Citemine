@@ -38,7 +38,7 @@ import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Services/Query/DeepResearch/LlmHelpers";
+import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
