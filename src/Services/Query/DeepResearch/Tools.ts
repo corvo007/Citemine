@@ -90,7 +90,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Use optional filters to narrow results (e.g. minYear: 2022 for recent papers only).",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Use optional filters to narrow results (e.g. minYear: 2022 for recent papers only).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -139,7 +139,7 @@ const TOOL_GET_PAPER_DETAILS: ToolSpec = {
 const TOOL_GET_CORPUS_OVERVIEW: ToolSpec = {
   name: "get_corpus_overview",
   description:
-    "Get statistical overview of the research corpus: total papers, full-text vs abstract-only, journal tier distribution, year distribution. Zero cost.",
+    "Get statistical overview of the current research library: total papers, full-text vs abstract-only, journal tier distribution, year distribution. Zero cost. Note: search_library searches across ALL libraries (including papers from prior queries), while this tool only counts papers explicitly added to the current research library.",
   parameters: toParams(z.object({})),
 };
 
