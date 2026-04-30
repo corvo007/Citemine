@@ -101,11 +101,14 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - 2026-04-26：Pipeline Provenance 追踪（详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`）。NormalizedPaper.sources + dedup merge + PaperFunnel + 7 provenance events + ErrorClassifier + analyze script。24 次 trace / 3994 篇论文漏斗数据。**关键发现**：enrich 是隐藏瓶颈（p50=9.3s, p95=31.4s）；s2_recommendations 0.2% survival（建议禁用）；crossref 只 37% 有 abstract 但排名最好。
 - 2026-04-27：Context Compaction 重设计 + DR 基线复测 + 模拟同行评审（详见 `docs/plans/2026-04-27-session-handoff.md`）。Turn-based compaction 修复 evaluator crash + ModelCapabilities 别名（deepseek-reasoner→v4-flash 1M）+ DR 复测达 22/22 checks（字数+71%、覆盖率 100%、成本-86%）。5 位模拟审稿人全票 Reject（36/100）——识别出引用映射断裂（P0）、文献覆盖不足（33 vs 100+）、无原创框架、pro-LNP 偏向。13 项改进清单见评估报告 §9.2。
 
+**最近完成（2026-04-30）：**
+- OCR/HTML 管线后处理统一（详见 `docs/plans/2026-04-30-session-handoff.md`）。chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点，消除 3 处重复。三层切分（段落→行→句子，≤3000）。per-chunk 编号体系 + sourcePage 列。read_paper 按 chunk 导航。排查过程见 `docs/research/2026-04-30-cache-hit-rate-investigation.md`
+
 **下一步：**
-1. DR 引用映射修复（P0，审稿全票 CRITICAL）→ 不修好 DR 报告不可用
-2. 基于 provenance 数据执行优化决策（禁用 s2_rec + enrich 跳过已有 abstract + acquisition timeout 收紧）→ 预期 p50: 97s → 60s
-3. 前端开发前置后端清理（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md` 批 1）
-4. 最小前端（React 19/Vite/shadcn）
+1. **存量 chunk 清洗方案设计**——现有 55 个巨型 chunk 需重投影，且清洗算法持续迭代需要 projection_version 机制。详见 `docs/plans/2026-04-30-session-handoff.md` §1
+2. provenance 驱动的 3 项优化（禁用 s2_rec + enrich 跳过已有 abstract + acquisition timeout 收紧）→ 预期 p50: 97s → 60s
+3. 后端批 1 清理（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）
+4. 前端开发继续
 
 ## 产品哲学
 
@@ -214,7 +217,10 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 6. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
 7. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
 
-**How to apply**：**剩余顺序**：(1) provenance 3 项优化 → (2) 后端批 1 → (3) 前端开发。
+8. ~~**OCR/HTML 管线后处理统一**~~ — **已完成**（2026-04-30）。chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection。三层切分（段落→行→句子，≤3000）。per-chunk 编号 + sourcePage。read_paper 按 chunk 导航。详见 `docs/plans/2026-04-30-session-handoff.md`
+9. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk 需重投影 + 清洗算法持续迭代需要 projection_version 机制。**待设计**。
+
+**How to apply**：**剩余顺序**：(1) 存量 chunk 清洗方案设计 → (2) provenance 3 项优化 → (3) 后端批 1 → (4) 前端开发。
 
 ### 进行中
 
