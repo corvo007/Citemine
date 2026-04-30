@@ -19,10 +19,10 @@ const llmPlanSchema = z
     keywords: z.array(z.string()).optional(),
     queryIntent: z.string().optional(),
     suggestedFilters: z.unknown().optional(),
-    sourceLanguage: z.string().optional(),
-    nativeRewrites: z.array(z.string()).optional(),
-    nativeKeyphrases: z.array(z.string()).optional(),
-    nativeCoreEntities: z.array(z.string()).optional(),
+    sourceLanguage: z.string().nullable().optional(),
+    nativeRewrites: z.array(z.string()).nullable().optional(),
+    nativeKeyphrases: z.array(z.string()).nullable().optional(),
+    nativeCoreEntities: z.array(z.string()).nullable().optional(),
     domain: z.string().optional(),
   })
   .passthrough();

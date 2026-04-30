@@ -3,7 +3,7 @@ import { queries, queryFilters, contexts, media } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
-import { eq, desc, and, asc, inArray } from "drizzle-orm";
+import { eq, desc, asc, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
@@ -167,8 +167,8 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
 }
 
 /** List recent queries for a library, ordered by createdAt desc. */
-export function listQueries(libraryId: string) {
-  return db
+export function listQueries(libraryId?: string) {
+  const q = db
     .select({
       id: queries.id,
       question: queries.question,
@@ -178,20 +178,16 @@ export function listQueries(libraryId: string) {
       completedAt: queries.completedAt,
       duration: queries.duration,
     })
-    .from(queries)
-    .where(eq(queries.libraryId, libraryId))
+    .from(queries);
+  return (libraryId != null ? q.where(eq(queries.libraryId, libraryId)) : q)
     .orderBy(desc(queries.createdAt))
     .limit(50)
     .all();
 }
 
 /** Retrieve a single query with its contexts and media. Returns null if not found. */
-export function getQueryWithContexts(queryId: string, libraryId: string) {
-  const row = db
-    .select()
-    .from(queries)
-    .where(and(eq(queries.id, queryId), eq(queries.libraryId, libraryId)))
-    .get();
+export function getQueryWithContexts(queryId: string) {
+  const row = db.select().from(queries).where(eq(queries.id, queryId)).get();
 
   if (row === undefined) return null;
 

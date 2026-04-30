@@ -41,7 +41,7 @@ papersRoute.get(
     responses: { 200: { description: "works 表全量记录" } },
   }),
   (c) => {
-    const libraryId = getCurrentLibraryId();
+    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
     return c.json(listLibraryPapers(libraryId));
   },
 );

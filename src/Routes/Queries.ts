@@ -113,7 +113,7 @@ queriesRoute.get(
   }),
   (c) => {
     const queryId = c.req.param("id");
-    const result = getQueryWithContexts(queryId, getCurrentLibraryId());
+    const result = getQueryWithContexts(queryId);
 
     if (result === null) {
       throw new NotFoundError(`Query not found: ${queryId}`);
@@ -133,8 +133,8 @@ queriesRoute.get(
     responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
   }),
   (c) => {
-    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
-    const queries = listQueries(libraryId);
+    const libraryId = c.req.query("libraryId");
+    const queries = listQueries(libraryId ?? undefined);
     // Annotate each query with whether it's still running in memory
     return c.json(queries.map((q) => ({ ...q, isRunning: isTaskRunning(q.id) })));
   },
@@ -173,8 +173,6 @@ queriesRoute.get(
   (c) => {
     const queryId = c.req.param("id");
     const afterSeq = Number(c.req.query("after") ?? 0);
-    const libraryId = getCurrentLibraryId();
-
     // Verify query exists
     const queryStatus = getQueryStatus(queryId);
     if (queryStatus == null) throw new NotFoundError(`Query not found: ${queryId}`);
@@ -186,7 +184,7 @@ queriesRoute.get(
         observerWrite = write;
 
         // ① Replay persisted state from database
-        replayFromDatabase(queryId, queryStatus, libraryId, afterSeq, write);
+        replayFromDatabase(queryId, queryStatus, afterSeq, write);
 
         // ② Attach as live observer if the task is still running
         if (isTaskRunning(queryId)) {
@@ -253,7 +251,6 @@ queriesRoute.get(
 function replayFromDatabase(
   queryId: string,
   queryStatus: { status: string | null; answer: string | null; searchMode: string | null },
-  libraryId: string,
   afterSeq: number,
   write: SseWriter,
 ): void {
@@ -261,7 +258,7 @@ function replayFromDatabase(
   write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
 
   // Replay evidence (contexts from DB)
-  const result = getQueryWithContexts(queryId, libraryId);
+  const result = getQueryWithContexts(queryId);
   if (result != null) {
     for (const ctx of result.contexts) {
       write("evidence", {
