@@ -247,6 +247,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 | 问题 | 说明 |
 |------|------|
+| **PubMed 论文 journal 字段缺失（93%）** | Europe PMC API 对大量论文返回 `journalTitle: null`（已验证：直接 curl API 确认上游数据缺失，非 normalizer bug）。这些论文没有 `s2_id`，S2 enrich 没跑过，所以 journal 永远为 NULL。**影响**：DR 报告 References 显示 `*Unknown*`；期刊质量评分缺失。**修法**：enrich 条件从"没有 abstract"扩展为"没有 abstract **或** 没有 journal"——用 DOI 查 S2 回填 journal + s2_id。预期覆盖率：S2 对有 DOI 论文的 journal 填充率 >95% |
 | **S2 Recommendations ROI 低** | **Provenance 数据已确认（2026-04-26）**：24 次查询、459 篇、仅 1 篇进 evidence（0.2% survival）、总耗时 81s。**决策：禁用**。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md` §3.1 |
 | **S2 Enrich 耗时过长** | **Provenance 数据已确认（2026-04-26）**：enrich p50=9.3s p95=31.4s，是隐藏瓶颈（占 online_search 的 12%）。PubMed 92% / OpenAlex 80% 已有 abstract → 跳过这些 provider 来源论文可砍 50-80% enrich 时间。**决策：跳过已有 abstract 的论文**。预期 -5~15s |
 | **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s。Provenance Table 2 显示 Elsevier 27 次失败（最大 paywall 源）、MDPI 7 次（OA 但 403）。per-span error.category 已就位，**下一步**：跑 10 次新 trace 分析 per-step timeout vs paywall 分布 |
