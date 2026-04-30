@@ -15,7 +15,7 @@ import { buildSystemPrompt, buildUserPrompt } from "@/Services/Query/AnswerPromp
 import { streamChat } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { db } from "@/DB/Client";
-import { libraries, works } from "@/DB/Schema";
+import { libraries, works, libraryWorks } from "@/DB/Schema";
 import { desc, sql } from "drizzle-orm";
 
 await initializeDatabase();
@@ -27,7 +27,8 @@ const settings = getSettings();
 const largestLib = db
   .select({ id: libraries.id, name: libraries.displayName, count: sql<number>`count(${works.id})` })
   .from(libraries)
-  .leftJoin(works, sql`${works.libraryId} = ${libraries.id}`)
+  .leftJoin(libraryWorks, eq(libraryWorks.libraryId, libraries.id))
+  .leftJoin(works, eq(works.id, libraryWorks.workId))
   .groupBy(libraries.id)
   .orderBy(desc(sql`count(${works.id})`))
   .limit(1)

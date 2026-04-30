@@ -1,13 +1,13 @@
 import { db } from "@/DB/Client";
-import { works } from "@/DB/Schema";
-import { eq } from "drizzle-orm";
+import { works, libraryWorks } from "@/DB/Schema";
+import { eq, inArray } from "drizzle-orm";
 import { writeFileSync } from "fs";
 
 const libId = "dr-dr-test-1777369116511";
 const all = db
   .select({ id: works.id, title: works.title, authors: works.authors, year: works.year })
   .from(works)
-  .where(eq(works.libraryId, libId))
+  .where(inArray(works.id, db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libId))))
   .all();
 
 const lines: string[] = [`TOTAL papers in ${libId}: ${all.length}`];

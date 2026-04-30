@@ -26,7 +26,7 @@ const libraryId = libIdx >= 0 ? process.argv[libIdx + 1]! : "test-final";
 
 // Find target paper workIds
 const targetWorks = (
-  db.all(sql`SELECT id, title, doi FROM works WHERE library_id = ${libraryId}`) as {
+  db.all(sql`SELECT w.id, w.title, w.doi FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ${libraryId}`) as {
     id: string;
     title: string | null;
     doi: string | null;

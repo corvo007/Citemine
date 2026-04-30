@@ -14,7 +14,7 @@ const libraryFilter = libIdx >= 0 ? args[libIdx + 1] : null;
 
 // Get all works with null language
 const worksToFix = (libraryFilter
-  ? db.all(sql`SELECT id, title FROM works WHERE language IS NULL AND library_id = ${libraryFilter}`)
+  ? db.all(sql`SELECT w.id, w.title FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE w.language IS NULL AND lw.library_id = ${libraryFilter}`)
   : db.all(sql`SELECT id, title FROM works WHERE language IS NULL`)
 ) as { id: string; title: string | null }[];
 
@@ -59,7 +59,7 @@ console.log("Language counts:", langCounts);
 
 // Show final distribution
 const dist = (libraryFilter
-  ? db.all(sql`SELECT language, COUNT(*) as n FROM works WHERE library_id = ${libraryFilter} GROUP BY language ORDER BY n DESC`)
+  ? db.all(sql`SELECT w.language, COUNT(*) as n FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ${libraryFilter} GROUP BY w.language ORDER BY n DESC`)
   : db.all(sql`SELECT language, COUNT(*) as n FROM works GROUP BY language ORDER BY n DESC`)
 ) as { language: string | null; n: number }[];
 console.log("\nFinal distribution:");

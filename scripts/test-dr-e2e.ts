@@ -334,13 +334,13 @@ try {
   // Count papers in DR library
   const drLibId = `dr-${queryId}`;
   const drLibRow = sqlite
-    .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ?")
+    .prepare("SELECT COUNT(*) as c FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ?")
     .get(drLibId) as { c: number } | undefined;
   const paperCount = drLibRow?.c ?? 0;
 
   // Content source breakdown: full-text (with chunks) vs abstract-only
   const fullTextRow = sqlite
-    .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ? AND embedding_status = 'ready'")
+    .prepare("SELECT COUNT(*) as c FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ? AND w.embedding_status = 'ready'")
     .get(drLibId) as { c: number } | undefined;
   const fullTextCount = fullTextRow?.c ?? 0;
   const abstractOnlyCount = paperCount - fullTextCount;
@@ -348,7 +348,7 @@ try {
   // Acquisition source breakdown (new observability columns)
   type SourceRow = { src: string | null; cnt: number };
   const sourceRows = sqlite
-    .prepare("SELECT fulltext_source as src, COUNT(*) as cnt FROM works WHERE library_id = ? GROUP BY fulltext_source")
+    .prepare("SELECT w.fulltext_source as src, COUNT(*) as cnt FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ? GROUP BY w.fulltext_source")
     .all(drLibId) as SourceRow[];
   const sourceBreakdown = new Map<string, number>();
   for (const row of sourceRows) sourceBreakdown.set(row.src ?? "unknown", row.cnt);
@@ -356,7 +356,7 @@ try {
   // Acquisition trace analysis: collect all traces to summarize provider success rates
   type TraceRow = { trace: string | null };
   const traceRows = sqlite
-    .prepare("SELECT acquisition_trace as trace FROM works WHERE library_id = ? AND acquisition_trace IS NOT NULL")
+    .prepare("SELECT w.acquisition_trace as trace FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ? AND w.acquisition_trace IS NOT NULL")
     .all(drLibId) as TraceRow[];
   const providerStats = new Map<string, { success: number; fail: number }>();
   for (const row of traceRows) {
@@ -378,7 +378,7 @@ try {
     .prepare(`
       SELECT eo.work_id as workId, MAX(eo.page_num) as maxPage, COUNT(*) as chunkCount
       FROM evidence_objects eo
-      JOIN works w ON w.id = eo.work_id AND w.library_id = ?
+      JOIN library_works lw ON lw.work_id = eo.work_id AND lw.library_id = ?
       GROUP BY eo.work_id
     `)
     .all(drLibId) as PageInfo[];
@@ -409,7 +409,7 @@ try {
 
   // Fulltext acquisition stats: ingested vs successfully embedded
   const failedEmbedRow = sqlite
-    .prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ? AND embedding_status = 'failed'")
+    .prepare("SELECT COUNT(*) as c FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ? AND w.embedding_status = 'failed'")
     .get(drLibId) as { c: number } | undefined;
   const failedCount = failedEmbedRow?.c ?? 0;
   const fulltextRate = paperCount > 0 ? ((fullTextCount / paperCount) * 100).toFixed(0) : "0";

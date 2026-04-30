@@ -17,7 +17,7 @@ const libraryId = "test-final";
 
 // Find apoferritin paper workIds for tracking
 const apoWorkIds = new Set(
-  (db.all(sql`SELECT id FROM works WHERE library_id = ${libraryId} AND lower(title) LIKE '%apoferritin%'`) as { id: string }[])
+  (db.all(sql`SELECT w.id FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ${libraryId} AND lower(w.title) LIKE '%apoferritin%'`) as { id: string }[])
     .map((r) => r.id)
 );
 console.log(`\nApoferritin papers: ${apoWorkIds.size} workIds`);

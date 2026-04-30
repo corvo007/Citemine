@@ -191,7 +191,7 @@ async function main(): Promise<void> {
   const settings = getSettings();
 
   const workCount = (
-    sqlite.prepare("SELECT COUNT(*) as c FROM works WHERE library_id = ?").get(libraryId) as { c: number }
+    sqlite.prepare("SELECT COUNT(*) as c FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ?").get(libraryId) as { c: number }
   ).c;
   console.log(`Library: ${libraryId} (${workCount} works)`);
   console.log(`Providers: ${settings.onlineSearch.searchProviders.map((p) => p.provider).join(", ")}`);
