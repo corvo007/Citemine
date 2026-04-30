@@ -490,8 +490,8 @@ function writeProjectedToSqlite(
       }
     }
 
-    // Batch insert with SQLite 999-variable guard (7 cols → 128 rows/batch)
-    const OBJ_BATCH = 128;
+    // Batch insert with SQLite 999-variable guard (8 cols → 112 rows/batch)
+    const OBJ_BATCH = 112;
     for (let i = 0; i < objValues.length; i += OBJ_BATCH) {
       tx.insert(evidenceObjects)
         .values(objValues.slice(i, i + OBJ_BATCH))

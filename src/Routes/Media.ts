@@ -3,16 +3,17 @@ import { z } from "zod";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { db } from "@/DB/Client";
+import { DATA_DIR } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { extname, resolve, relative } from "node:path";
 
 const mediaIdParamSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-const DATA_ROOT = resolve("data");
+const DATA_ROOT = resolve(DATA_DIR);
 
 const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -22,7 +23,6 @@ const MIME_TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".pdf": "application/pdf",
-  ".html": "text/html",
 };
 
 function guessMimeType(filePath: string): string {
@@ -57,14 +57,18 @@ mediaRoute.get(
 
     if (row.filePath !== null) {
       const absPath = resolve(row.filePath);
-      if (!absPath.startsWith(DATA_ROOT)) {
+      const rel = relative(DATA_ROOT, absPath);
+      if (rel.startsWith("..") || rel.includes("..")) {
         return c.json({ error: "Access denied: path outside data directory" }, 403);
       }
       const buffer = await readFile(absPath);
       const mimeType = row.mediaType === "table" ? "text/plain; charset=utf-8" : guessMimeType(row.filePath);
-      return new Response(buffer, {
-        headers: { "Content-Type": mimeType },
-      });
+      const headers: Record<string, string> = { "Content-Type": mimeType };
+      const ext = extname(row.filePath).toLowerCase();
+      if (ext === ".html" || ext === ".svg") {
+        headers["Content-Disposition"] = `attachment; filename="media${ext}"`;
+      }
+      return new Response(buffer, { headers });
     }
 
     return c.json(row);

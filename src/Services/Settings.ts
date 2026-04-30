@@ -143,6 +143,7 @@ export function resetSettings(): RuntimeSettings {
   disableMissingCredentials(fresh);
   const result = replaceSettings(fresh);
   invalidateProviders();
+  setContactEmail(result.contactEmail);
   return result;
 }
 
@@ -312,6 +313,7 @@ export function applyPreset(data: RuntimeSettings): RuntimeSettings {
   disableMissingCredentials(validated);
   const updated = replaceSettings(validated, version);
   invalidateProviders();
+  setContactEmail(updated.contactEmail);
   return updated;
 }
 

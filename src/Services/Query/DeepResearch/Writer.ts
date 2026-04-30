@@ -519,14 +519,12 @@ function runHardChecks(
   const stopFlags: string[] = [];
 
   const allText = sections.map((s) => s.text).join("\n");
-  const ctxPattern = /\[ctx-[a-f0-9-]+\]/g;
 
   // Check 1: Zero-citation paragraphs (> 30% → stop flag)
   const paragraphs = allText
     .split(/\n\n+/)
     .filter((p) => p.trim().length > 100 && !p.trim().startsWith("##") && !p.trim().startsWith("|"));
-  const zeroCiteParagraphs = paragraphs.filter((p) => !ctxPattern.test(p));
-  ctxPattern.lastIndex = 0;
+  const zeroCiteParagraphs = paragraphs.filter((p) => !/\[ctx-[a-f0-9-]+\]/.test(p));
   const zeroCiteRate = paragraphs.length > 0 ? zeroCiteParagraphs.length / paragraphs.length : 0;
   if (zeroCiteRate > 0.3) {
     stopFlags.push(`zero_citation_paragraphs: ${(zeroCiteRate * 100).toFixed(0)}%`);

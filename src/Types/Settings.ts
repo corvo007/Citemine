@@ -461,7 +461,7 @@ export const retrievalBodySchema = z.object({
   retrieval: retrievalConfigSchema,
   journalQuality: journalQualityConfigSchema,
   /** Contact email for CrossRef/OpenAlex polite pools (optional — omit to keep current) */
-  contactEmail: z.string().optional(),
+  contactEmail: z.string().email("Invalid email format").or(z.literal("")).optional(),
 });
 export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 

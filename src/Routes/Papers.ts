@@ -139,6 +139,15 @@ papersRoute.post(
     if (files.length === 0) {
       throw new BadRequestError("No PDF files uploaded");
     }
+    if (files.length > 50) {
+      throw new BadRequestError("Too many files (max 50 per upload)");
+    }
+    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        throw new BadRequestError(`File "${file.name}" exceeds 100 MB limit`);
+      }
+    }
 
     if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
 
