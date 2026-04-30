@@ -633,7 +633,7 @@ async function executeSearchLibrary(
   });
 
   const workIds = [...new Set(candidates.map((c) => c.workId))];
-  const metaMap = batchGetPaperMetadata(workIds, ctx.allLibraryIds ?? [ctx.libraryId]);
+  const metaMap = batchGetPaperMetadata(workIds);
 
   const results = candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
   searchLibraryCache.set(cacheKey, results);

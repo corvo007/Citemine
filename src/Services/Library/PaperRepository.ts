@@ -94,95 +94,88 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
   };
 }
 
-// ── Batch paper metadata (N+1 → 1 query per library) ──────
+// ── Batch paper metadata (single query, no library filter — papers are global) ──
 
-export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]): Map<string, PaperMetadata> {
+export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMetadata> {
   const result = new Map<string, PaperMetadata>();
   if (paperIds.length === 0) return result;
 
-  for (const libId of libraryIds) {
-    // Only look up IDs we haven't resolved yet
-    const missing = paperIds.filter((id) => !result.has(id));
-    if (missing.length === 0) break;
+  const BATCH = Math.floor(900 / 17);
+  for (let i = 0; i < paperIds.length; i += BATCH) {
+    const batch = paperIds.slice(i, i + BATCH);
+    const rows = db
+      .select({
+        id: works.id,
+        title: works.title,
+        journal: works.journal,
+        year: works.year,
+        doi: works.doi,
+        impactFactor: works.impactFactor,
+        sciQuartile: works.sciQuartile,
+        citationCount: works.citationCount,
+        abstract: works.abstract,
+        authors: works.authors,
+        embeddingStatus: works.embeddingStatus,
+        isRetracted: works.isRetracted,
+        paperType: works.paperType,
+        fulltextSource: works.fulltextSource,
+        volume: works.volume,
+        issue: works.issue,
+        pages: works.pages,
+      })
+      .from(works)
+      .where(inArray(works.id, batch))
+      .all();
 
-    const BATCH = Math.floor(900 / 17); // 17 columns in projection, stay under SQLITE_MAX_VARIABLE_NUMBER
-    for (let i = 0; i < missing.length; i += BATCH) {
-      const batch = missing.slice(i, i + BATCH);
-      const rows = db
+    const journalNames = [
+      ...new Set(
+        rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
+      ),
+    ];
+    const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
+    if (journalNames.length > 0) {
+      const jqRows = db
         .select({
-          id: works.id,
-          title: works.title,
-          journal: works.journal,
-          year: works.year,
-          doi: works.doi,
-          impactFactor: works.impactFactor,
-          sciQuartile: works.sciQuartile,
-          citationCount: works.citationCount,
-          abstract: works.abstract,
-          authors: works.authors,
-          embeddingStatus: works.embeddingStatus,
-          isRetracted: works.isRetracted,
-          paperType: works.paperType,
-          fulltextSource: works.fulltextSource,
-          volume: works.volume,
-          issue: works.issue,
-          pages: works.pages,
+          journalName: journalQualityCache.journalName,
+          impactFactor: journalQualityCache.impactFactor,
+          sciQuartile: journalQualityCache.sciQuartile,
         })
-        .from(works)
-        .where(and(inArray(works.id, batch), inArray(works.id, worksInLibrary(libId))))
+        .from(journalQualityCache)
+        .where(inArray(journalQualityCache.journalName, journalNames))
         .all();
+      for (const r of jqRows) jqMap.set(r.journalName, r);
+    }
 
-      // Batch-fetch journal quality for all journals in this chunk (avoid N+1)
-      const journalNames = [
-        ...new Set(
-          rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
-        ),
-      ];
-      const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
-      if (journalNames.length > 0) {
-        const jqRows = db
-          .select({
-            journalName: journalQualityCache.journalName,
-            impactFactor: journalQualityCache.impactFactor,
-            sciQuartile: journalQualityCache.sciQuartile,
-          })
-          .from(journalQualityCache)
-          .where(inArray(journalQualityCache.journalName, journalNames))
-          .all();
-        for (const r of jqRows) jqMap.set(r.journalName, r);
-      }
-
-      for (const w of rows) {
-        if (result.has(w.id)) continue;
-        let authors: string[] = [];
-        if (w.authors != null) {
-          try {
-            authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
-          } catch {
-            /* keep empty */
-          }
+    for (const w of rows) {
+      if (result.has(w.id)) continue;
+      let authors: string[] = [];
+      if (w.authors != null) {
+        try {
+          authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
+        } catch {
+          /* keep empty */
         }
-        const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
-        result.set(w.id, {
-          paperId: w.id,
-          title: w.title ?? "Untitled",
-          authors,
-          journal: w.journal ?? "Unknown",
-          year: w.year ?? 0,
-          doi: w.doi ?? null,
-          impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
-          quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
-          citationCount: w.citationCount ?? null,
-          abstract: w.abstract ?? null,
-          fullTextAvailable: w.embeddingStatus === "ready",
-          fulltextSource: w.fulltextSource ?? null,
-          isRetracted: w.isRetracted === 1,
-          paperType: w.paperType ?? null,
-          volume: w.volume ?? null,
-          issue: w.issue ?? null,
-          pages: w.pages ?? null,
-        });
       }
+      const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
+      result.set(w.id, {
+        paperId: w.id,
+        title: w.title ?? "Untitled",
+        authors,
+        journal: w.journal ?? "Unknown",
+        year: w.year ?? 0,
+        doi: w.doi ?? null,
+        impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
+        quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
+        citationCount: w.citationCount ?? null,
+        abstract: w.abstract ?? null,
+        fullTextAvailable: w.embeddingStatus === "ready",
+        fulltextSource: w.fulltextSource ?? null,
+        isRetracted: w.isRetracted === 1,
+        paperType: w.paperType ?? null,
+        volume: w.volume ?? null,
+        issue: w.issue ?? null,
+        pages: w.pages ?? null,
+      });
     }
   }
   return result;
