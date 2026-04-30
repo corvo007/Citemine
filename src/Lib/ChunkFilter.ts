@@ -147,7 +147,7 @@ function isReferenceLine(line: string): boolean {
  * Character density is more robust than line count: a few long citations mixed into
  * prose won't trigger, but a reference list where most text is citations will.
  */
-export function isReferenceContent(text: string): boolean {
+export function isReferenceContent(text: string, threshold = 0.8): boolean {
   const lines = text.split("\n").filter((l) => l.trim().length > 0);
   if (lines.length < 3) return false;
   let refChars = 0;
@@ -157,5 +157,5 @@ export function isReferenceContent(text: string): boolean {
     totalChars += len;
     if (isReferenceLine(line)) refChars += len;
   }
-  return totalChars > 0 && refChars / totalChars >= 0.8;
+  return totalChars > 0 && refChars / totalChars >= threshold;
 }

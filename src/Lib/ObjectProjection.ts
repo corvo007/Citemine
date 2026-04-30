@@ -100,7 +100,9 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
         region.type === "text" &&
         (isNonEvidenceSection(ftsContent) ||
           isReferenceContent(ftsContent) ||
-          (region.caption != null && isNonEvidenceSection(region.caption)))
+          (region.caption != null &&
+            isNonEvidenceSection(region.caption) &&
+            (ftsContent.length < 200 || isReferenceContent(ftsContent, 0.3))))
       )
     ) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
