@@ -19,10 +19,6 @@ export const works = sqliteTable(
   {
     id: text("id").primaryKey(),
     fileLocation: text("file_location").notNull(),
-    libraryId: text("library_id")
-      .notNull()
-      .default("default")
-      .references(() => libraries.id),
     title: text("title"),
     doi: text("doi"),
     authors: text("authors"), // JSON array
@@ -64,16 +60,30 @@ export const works = sqliteTable(
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
-    uniqueIndex("idx_works_doi_library").on(table.doi, table.libraryId),
-    uniqueIndex("idx_works_hash_library").on(table.contentHash, table.libraryId),
+    uniqueIndex("idx_works_doi").on(table.doi),
+    uniqueIndex("idx_works_hash").on(table.contentHash),
     index("idx_works_year").on(table.year),
     index("idx_works_citations").on(table.citationCount),
-    index("idx_works_library").on(table.libraryId),
-    index("idx_works_zotero_key").on(table.libraryId, table.zoteroItemKey),
-    index("idx_works_title_fp").on(table.titleFingerprint, table.libraryId),
-    index("idx_works_doi").on(table.doi),
-    index("idx_works_embed_status").on(table.libraryId, table.embeddingStatus),
-    // Note: idx_libraries_single_active is a partial index (only in Seed.ts) — Drizzle doesn't support partial indexes
+    index("idx_works_zotero_key").on(table.zoteroItemKey),
+    index("idx_works_title_fp").on(table.titleFingerprint),
+    index("idx_works_embed_status").on(table.embeddingStatus),
+  ],
+);
+
+export const libraryWorks = sqliteTable(
+  "library_works",
+  {
+    libraryId: text("library_id")
+      .notNull()
+      .references(() => libraries.id, { onDelete: "cascade" }),
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    addedAt: text("added_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.libraryId, table.workId] }),
+    index("idx_library_works_work").on(table.workId),
   ],
 );
 

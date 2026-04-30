@@ -14,20 +14,10 @@ import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { Index } from "@lancedb/lancedb";
 
 /**
- * Per-library LanceDB write lock. LanceDB add() is not transactional —
+ * Global LanceDB write lock. LanceDB add() is not transactional —
  * concurrent writes to the same table can corrupt the index.
- * Different libraries can write in parallel (separate lock per libraryId).
  */
-const lanceWriteLocks = new Map<string, Semaphore>();
-
-function getLanceWriteLock(libraryId: string): Semaphore {
-  let lock = lanceWriteLocks.get(libraryId);
-  if (lock == null) {
-    lock = new Semaphore(1);
-    lanceWriteLocks.set(libraryId, lock);
-  }
-  return lock;
-}
+const lanceWriteLock = new Semaphore(1);
 
 /**
  * Embed a batch of candidates and write to LanceDB.
@@ -96,7 +86,6 @@ export async function batchEmbedChunk(
         vector,
         objectId: item.emb.objectId,
         workId: item.emb.workId,
-        libraryId: item.emb.libraryId,
         viewType: item.emb.viewType,
         objectType: item.emb.objectType,
         pageNum: item.emb.pageNum,
@@ -125,7 +114,6 @@ export async function batchEmbedChunk(
           vector,
           objectId: emb.objectId,
           workId: emb.workId,
-          libraryId: emb.libraryId,
           viewType: emb.viewType,
           objectType: emb.objectType,
           pageNum: emb.pageNum,
@@ -159,10 +147,8 @@ export async function batchEmbedChunk(
     log.warn({ module: "Embed" }, `Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
   }
 
-  // Per-library LanceDB write lock — prevents concurrent index corruption
-  const libraryIds = [...new Set(liveRecords.map((r) => r.libraryId))].sort();
-  const locks = libraryIds.map((lid) => getLanceWriteLock(lid));
-  for (const lock of locks) await lock.acquire();
+  // Global LanceDB write lock — prevents concurrent index corruption
+  await lanceWriteLock.acquire();
 
   try {
     const lanceSpan = tracer?.startSpan("lance_write", {
@@ -206,7 +192,7 @@ export async function batchEmbedChunk(
       db.update(works).set({ embeddingStatus: "ready" }).where(inArray(works.id, embeddedWorkIds)).run();
     }
   } finally {
-    for (const lock of locks) lock.release();
+    lanceWriteLock.release();
   }
 
   maybeRebuildIndex().catch((err) =>

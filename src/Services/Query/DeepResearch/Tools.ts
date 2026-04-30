@@ -32,7 +32,7 @@ import {
   getCachedReferences,
   cacheReferences,
 } from "@/Services/Library/PaperRepository";
-import { copyPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
+import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
@@ -145,8 +145,7 @@ const TOOL_GET_CORPUS_OVERVIEW: ToolSpec = {
 
 const TOOL_ADD_TO_LIBRARY: ToolSpec = {
   name: "add_to_library",
-  description:
-    "Copy a paper from another library into the research library. Uses content-addressed storage (OCR cache hit = ~3s).",
+  description: "Tag a paper from another library into the research library. Instant operation — no data is copied.",
   parameters: toParams(addToLibraryParamsSchema),
 };
 
@@ -267,6 +266,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
       const result = await executeIngestPapers(params, ctx);
+      clearSearchLibraryCache();
       return { result, isTerminal: false };
     }
     case "get_references": {
@@ -333,12 +333,14 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "add_to_library": {
       const params = addToLibraryParamsSchema.parse(args);
-      await executeAddToLibrary(params, ctx);
-      return { result: `Paper ${params.sourceWorkId} copied to research library.`, isTerminal: false };
+      executeAddToLibrary(params, ctx);
+      clearSearchLibraryCache();
+      return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
       const params = removePaperParamsSchema.parse(args);
       executeRemovePaper(params, ctx);
+      clearSearchLibraryCache();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
     }
     case "ask_user": {
@@ -424,10 +426,14 @@ async function executeSearchOnline(
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
   // Query-level cache: avoid redundant external API calls for identical queries
-  const queryHash = params.queries
-    .map((q) => q.trim().toLowerCase())
-    .sort()
-    .join("|");
+  const mergedFilters = { ...params.filters, ...ctx.userFilters };
+  const queryHash = [
+    params.queries
+      .map((q) => q.trim().toLowerCase())
+      .sort()
+      .join("|"),
+    JSON.stringify(mergedFilters),
+  ].join("||");
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
   if (cached != null) {
     log.debug({ module: "DR" }, `search_online cache hit for "${queryHash.slice(0, 80)}"`);
@@ -442,8 +448,6 @@ async function executeSearchOnline(
     keywords: [],
     queryIntent: "survey",
   };
-  // Merge agent-specified filters with user-specified filters (user takes precedence)
-  const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
@@ -698,8 +702,8 @@ function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {
   return repoGetCorpusOverview(ctx.libraryId);
 }
 
-async function executeAddToLibrary(params: z.infer<typeof addToLibraryParamsSchema>, ctx: ToolContext): Promise<void> {
-  await copyPaperToLibrary(params.sourceWorkId, ctx.libraryId);
+function executeAddToLibrary(params: z.infer<typeof addToLibraryParamsSchema>, ctx: ToolContext): void {
+  addPaperToLibrary(params.sourceWorkId, ctx.libraryId);
 }
 
 function executeRemovePaper(params: z.infer<typeof removePaperParamsSchema>, ctx: ToolContext): void {

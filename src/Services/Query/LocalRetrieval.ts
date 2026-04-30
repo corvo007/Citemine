@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
-import { retrievalViews, works, journalQualityCache } from "@/DB/Schema";
+import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
-import { assertSafeLibraryId } from "@/Types/Library";
+import { eq, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { withRetry } from "@/Lib/Retry";
@@ -14,7 +14,25 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
-import { inArray } from "drizzle-orm";
+
+function getWorkIdsForLibrary(libraryId: string): Set<string> {
+  const rows = db
+    .select({ workId: libraryWorks.workId })
+    .from(libraryWorks)
+    .where(eq(libraryWorks.libraryId, libraryId))
+    .all();
+  return new Set(rows.map((r) => r.workId));
+}
+
+function getWorkIdsForLibraries(libraryIds: string[]): Set<string> {
+  if (libraryIds.length === 0) return new Set();
+  const rows = db
+    .select({ workId: libraryWorks.workId })
+    .from(libraryWorks)
+    .where(inArray(libraryWorks.libraryId, libraryIds))
+    .all();
+  return new Set(rows.map((r) => r.workId));
+}
 
 export interface LocalRetrievalOptions {
   filters?: QueryFilters;
@@ -63,7 +81,9 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
     Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities)),
-    sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, libraryIds) : Promise.resolve([]),
+    sharedVectors != null
+      ? annSearchWithVectors(sharedVectors, limit, getWorkIdsForLibraries(libraryIds))
+      : Promise.resolve([]),
   ]);
   const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
   const allAnn: CandidateEvidence[][] = [];
@@ -165,7 +185,7 @@ function buildFtsQuery(words: string[], coreEntities?: string[]): string {
   return `(${entityWords.join(" AND ")}) AND (${contextWords.join(" OR ")})`;
 }
 
-/** FTS search across multiple libraries in a single query */
+/** FTS search across libraries. libraryIds=[] means search all (no filter). */
 function ftsSearchMulti(
   phrases: string[],
   limit: number,
@@ -173,7 +193,10 @@ function ftsSearchMulti(
   coreEntities?: string[],
 ): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
-  const placeholders = libraryIds.map(() => "?").join(",");
+  const libraryFilter =
+    libraryIds.length > 0
+      ? `AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${libraryIds.map(() => "?").join(",")}))`
+      : "";
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -183,7 +206,7 @@ function ftsSearchMulti(
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      AND w.library_id IN (${placeholders})
+      ${libraryFilter}
     ORDER BY rank
     LIMIT ?
   `);
@@ -266,7 +289,7 @@ function ftsEntitySearch(entities: string[], limit: number, libraryId: string): 
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      AND w.library_id = ?
+      AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id = ?)
     ORDER BY rank
     LIMIT ?
   `);
@@ -350,7 +373,8 @@ async function annSearch(
     attrs: { queryCount: trimmed.length },
   });
   try {
-    const results = await annSearchWithVectors(vectors, limit, [libraryId]);
+    const workIds = getWorkIdsForLibrary(libraryId);
+    const results = await annSearchWithVectors(vectors, limit, workIds);
     lanceSpan.setAttr("resultCount", results.length);
     return results;
   } catch (err) {
@@ -361,11 +385,11 @@ async function annSearch(
   }
 }
 
-/** ANN search with pre-computed vectors across multiple libraries in one pass */
+/** ANN search with pre-computed vectors. Empty workIdFilter means search all. */
 async function annSearchWithVectors(
   vectors: number[][],
   limit: number,
-  libraryIds: string[],
+  workIdFilter: Set<string>,
 ): Promise<CandidateEvidence[]> {
   const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
@@ -373,14 +397,15 @@ async function annSearchWithVectors(
   if (!tableNames.includes(tableName)) return [];
 
   const table = await lanceDb.openTable(tableName);
-  const filter =
-    libraryIds.length === 1
-      ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        `libraryId = '${assertSafeLibraryId(libraryIds[0]!)}'`
-      : `libraryId IN (${libraryIds.map((id) => `'${assertSafeLibraryId(id)}'`).join(",")})`;
-  const perVector = await Promise.all(
-    vectors.map((vector) => table.search(vector).where(filter).limit(limit).toArray()),
-  );
+  const buildQuery = (vector: number[]) => {
+    const q = table.search(vector).limit(limit);
+    if (workIdFilter.size > 0) {
+      const ids = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+      return q.where(`workId IN (${ids})`);
+    }
+    return q;
+  };
+  const perVector = await Promise.all(vectors.map((vector) => buildQuery(vector).toArray()));
 
   const allResults: CandidateEvidence[] = [];
   for (const raw of perVector) {

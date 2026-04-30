@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db, sqlite } from "@/DB/Client";
-import { works } from "@/DB/Schema";
+import { works, libraryWorks } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { generateId } from "@/Lib/IdGenerator";
@@ -115,13 +115,17 @@ export async function exportToZotero(
       ? db
           .select()
           .from(works)
-          .where(and(eq(works.libraryId, libId), inArray(works.id, workIds)))
+          .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
+          .where(and(eq(libraryWorks.libraryId, libId), inArray(works.id, workIds)))
           .all()
+          .map((r) => r.works)
       : db
           .select()
           .from(works)
-          .where(and(eq(works.libraryId, libId), isNull(works.zoteroItemKey)))
-          .all();
+          .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
+          .where(and(eq(libraryWorks.libraryId, libId), isNull(works.zoteroItemKey)))
+          .all()
+          .map((r) => r.works);
 
   const total = rows.length;
   let exported = 0;
@@ -209,7 +213,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   let updateFailed = 0;
   for (const env of toUpdate) {
     try {
-      updateWorkMetadata(env, libId);
+      updateWorkMetadata(env);
       updated++;
     } catch (err) {
       // Intentional batch-continuation: log + count, don't re-throw (other items should still sync)
@@ -339,7 +343,7 @@ function filterAcademic(envelopes: ZoteroEnvelope[]): ZoteroEnvelope[] {
   });
 }
 
-/** Query existing zotero_item_key values from the current library */
+/** Query existing zotero_item_key values tagged to a specific library */
 function getExistingZoteroKeys(candidateKeys: string[], libraryId: string): Set<string> {
   if (candidateKeys.length === 0) return new Set();
 
@@ -350,7 +354,8 @@ function getExistingZoteroKeys(candidateKeys: string[], libraryId: string): Set<
     const rows = db
       .select({ zoteroItemKey: works.zoteroItemKey })
       .from(works)
-      .where(and(eq(works.libraryId, libraryId), inArray(works.zoteroItemKey, batch)))
+      .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
+      .where(and(eq(libraryWorks.libraryId, libraryId), inArray(works.zoteroItemKey, batch)))
       .all();
     for (const r of rows) {
       if (r.zoteroItemKey != null) existing.add(r.zoteroItemKey);
@@ -360,7 +365,7 @@ function getExistingZoteroKeys(candidateKeys: string[], libraryId: string): Set<
 }
 
 /** Update metadata fields on an existing work matched by zoteroItemKey */
-function updateWorkMetadata(env: ZoteroEnvelope, libraryId: string): void {
+function updateWorkMetadata(env: ZoteroEnvelope): void {
   const itemData = zoteroItemDataSchema.parse(env.data);
 
   db.update(works)
@@ -371,7 +376,7 @@ function updateWorkMetadata(env: ZoteroEnvelope, libraryId: string): void {
       year: mapZoteroYear(itemData.date),
       journal: extractJournal(itemData),
     })
-    .where(and(eq(works.libraryId, libraryId), eq(works.zoteroItemKey, env.key)))
+    .where(eq(works.zoteroItemKey, env.key))
     .run();
 }
 

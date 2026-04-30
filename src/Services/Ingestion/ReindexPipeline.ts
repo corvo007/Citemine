@@ -63,7 +63,6 @@ async function createShadowTable(shadowName: string, dimensions: number): Promis
     ),
     new arrow.Field("objectId", new arrow.Utf8(), false),
     new arrow.Field("workId", new arrow.Utf8(), false),
-    new arrow.Field("libraryId", new arrow.Utf8(), false),
     new arrow.Field("viewType", new arrow.Utf8(), false),
     new arrow.Field("objectType", new arrow.Utf8(), false),
     new arrow.Field("pageNum", new arrow.Int32(), true),
@@ -80,7 +79,7 @@ interface BatchRow extends PendingEmbedding {
 const batchQuery = sqlite.prepare<[number], BatchRow>(`
   SELECT rv.rowid AS rowid,
          rv.id AS viewId, rv.object_id AS objectId, rv.work_id AS workId,
-         w.library_id AS libraryId, w.source_mode AS sourceMode,
+         w.source_mode AS sourceMode,
          rv.content AS text, rv.view_type AS viewType,
          COALESCE(rv.object_type, 'text') AS objectType,
          COALESCE(rv.page_num, 0) AS pageNum,
@@ -281,7 +280,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
           .prepare<string[], BatchRow>(
             `SELECT rv.rowid AS rowid,
                   rv.id AS viewId, rv.object_id AS objectId, rv.work_id AS workId,
-                  w.library_id AS libraryId, w.source_mode AS sourceMode,
+                  w.source_mode AS sourceMode,
                   rv.content AS text, rv.view_type AS viewType,
                   COALESCE(rv.object_type, 'text') AS objectType,
                   COALESCE(rv.page_num, 0) AS pageNum,
@@ -356,10 +355,11 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         config: Index.hnswSq({ distanceType: "cosine" }),
         replace: true,
       });
+      await activeTable.createIndex("workId", { replace: true });
       hnswSpan.setAttr("build_time_ms", Date.now() - indexStart);
       log.info(
         { module: "Reindex" },
-        `HNSW-SQ vector index built in ${((Date.now() - indexStart) / 1000).toFixed(1)}s`,
+        `HNSW-SQ vector + workId scalar indexes built in ${((Date.now() - indexStart) / 1000).toFixed(1)}s`,
       );
     } catch (indexErr) {
       hnswSpan.setStatus("error");

@@ -1,9 +1,7 @@
-import { db, getLanceDb } from "@/DB/Client";
-import { libraries, works, queries } from "@/DB/Schema";
-import { assertSafeLibraryId } from "@/Types/Library";
+import { db } from "@/DB/Client";
+import { libraries, queries, libraryWorks } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { eq, and, inArray } from "drizzle-orm";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
@@ -74,23 +72,8 @@ export function switchLibrary(id: string) {
   // Verify library exists (outside transaction — read-only)
   getLibrary(id);
 
-  // Atomic: check active queries + switch is_active in one transaction.
-  // This prevents the race where a query INSERT (with status "queued"/"searching")
-  // lands between the check and the switch.
+  // Queries snapshot libraryId at creation — switching doesn't affect running queries.
   db.transaction((tx) => {
-    const activeQueries = tx
-      .select({ id: queries.id, status: queries.status })
-      .from(queries)
-      .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, activeLibraryId)))
-      .all();
-
-    // Any query with active DB status blocks the switch — don't consult progressMap.
-    // A "queued" row may not have a progressMap entry yet (race window between INSERT
-    // and progressMap.set), so checking only the DB status is the safe approach.
-    if (activeQueries.length > 0) {
-      throw new ConflictError(`Cannot switch library: ${activeQueries.length} active query(s) in current library`);
-    }
-
     tx.update(libraries).set({ isActive: 0 }).run();
     tx.update(libraries).set({ isActive: 1 }).where(eq(libraries.id, id)).run();
   });
@@ -126,29 +109,15 @@ export async function deleteLibrary(id: string) {
     switchLibrary("default");
   }
 
-  // 1. SQLite cascade delete (source of truth, atomic)
-  //    queries CASCADE → contexts + queryFilters + media
-  //    works CASCADE → evidenceObjects → retrievalViews
+  // 1. Remove library membership tags + library itself
+  //    queries CASCADE → contexts + queryFilters + media + drEvents
+  //    library_works ON DELETE CASCADE handles junction rows when library is deleted
+  //    Orphaned works (no remaining library tags) cleaned on next startup
   db.transaction((tx) => {
     tx.delete(queries).where(eq(queries.libraryId, id)).run();
-    tx.delete(works).where(eq(works.libraryId, id)).run();
+    tx.delete(libraryWorks).where(eq(libraryWorks.libraryId, id)).run();
     tx.delete(libraries).where(eq(libraries.id, id)).run();
   });
-
-  // 2. LanceDB cleanup (best-effort — orphan cleaner handles failures on next startup)
-  //    Clean both active and shadow tables during reindex to prevent ghost vectors after cutover.
-  try {
-    const lanceDb = await getLanceDb();
-    const tableNames = await lanceDb.tableNames();
-    const safeId = assertSafeLibraryId(id);
-    for (const tbl of [getReadTableName(), getWriteTableName()]) {
-      if (!tableNames.includes(tbl)) continue;
-      const table = await lanceDb.openTable(tbl);
-      await table.delete(`libraryId = '${safeId}'`);
-    }
-  } catch (err) {
-    log.warn({ module: "Library" }, `LanceDB cleanup failed for library ${id}: ${(err as Error).message}`);
-  }
 }
 
 /** Rename a library's display name */

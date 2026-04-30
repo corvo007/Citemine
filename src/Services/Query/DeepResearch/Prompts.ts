@@ -88,7 +88,7 @@ Current year: ${currentYear()}.
 ### Scouting (read-only — you do NOT ingest papers)
 - \`search_online\`: Search databases → candidates. Papers are NOT downloaded
 ${TOOL_GUIDE_LIBRARY_READING}
-- \`add_to_library\`: Copy paper from another library (~3s)
+- \`add_to_library\`: Tag a paper from another library into this library (instant)
 ${TOOL_GUIDE_PARALLEL}
 ${TOOL_GUIDE_ASK_USER}`;
 }

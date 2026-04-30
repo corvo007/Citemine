@@ -2,6 +2,8 @@ import pMap from "p-map";
 import { fullTextStep } from "@/Services/Ingestion/Steps/FullTextStep";
 import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
 import { findExistingWork, findCrossLibraryContent } from "@/Services/Ingestion/IngestionRepository";
+import { db } from "@/DB/Client";
+import { libraryWorks } from "@/DB/Schema";
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -124,8 +126,10 @@ async function processPaper(
     attrs: { doi: paper.doi },
   });
   const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
-  if (findExistingWork(paper.doi ?? null, fp, libraryId) != null) {
-    dedupSpan?.setAttr("result", "skip");
+  const existingWorkId = findExistingWork(paper.doi ?? null, fp);
+  if (existingWorkId != null) {
+    db.insert(libraryWorks).values({ libraryId, workId: existingWorkId }).onConflictDoNothing().run();
+    dedupSpan?.setAttr("result", "skip_tagged");
     dedupSpan?.end();
     config.tracer?.event("paper_skipped_dedup", {
       pid: PID.ACQUISITION,

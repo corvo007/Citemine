@@ -34,7 +34,10 @@ export async function initializeDatabase(): Promise<void> {
     );
   }, 5_000);
 
-  // 6. Recover stale pending works from crashed sessions
+  // 6. Clean orphan works (not tagged to any library — e.g. after deleteLibrary)
+  cleanupOrphanWorks();
+
+  // 7. Recover stale pending works from crashed sessions
   recoverStalePendingWorks();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
@@ -56,18 +59,23 @@ function createTables(): void {
       description TEXT,
       is_active INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
-      last_accessed_at TEXT DEFAULT (datetime('now'))
+      last_accessed_at TEXT DEFAULT (datetime('now')),
+      zotero_sync_version INTEGER
     )
   `);
   sqlite.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
   );
+  try {
+    sqlite.exec("ALTER TABLE libraries ADD COLUMN zotero_sync_version INTEGER");
+  } catch {
+    /* already exists */
+  }
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS works (
       id TEXT PRIMARY KEY,
       file_location TEXT NOT NULL,
-      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id),
       title TEXT,
       doi TEXT,
       authors TEXT,
@@ -105,23 +113,23 @@ function createTables(): void {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `);
-  // Additive columns — safe to ALTER on existing DBs (no migration needed)
-  for (const col of ["fulltext_source TEXT", "acquisition_trace TEXT", "sources TEXT"]) {
-    try {
-      sqlite.exec(`ALTER TABLE works ADD COLUMN ${col}`);
-    } catch {
-      /* already exists */
-    }
-  }
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi_library ON works(doi, library_id)");
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash_library ON works(content_hash, library_id)");
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi ON works(doi)");
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash ON works(content_hash)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_year ON works(year)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_citations ON works(citation_count)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_library ON works(library_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(library_id, zotero_item_key)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint, library_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_embed_status ON works(library_id, embedding_status)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_doi ON works(doi)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(zotero_item_key)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint)");
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_embed_status ON works(embedding_status)");
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS library_works (
+      library_id TEXT NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+      added_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (library_id, work_id)
+    )
+  `);
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_library_works_work ON library_works(work_id)");
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS evidence_objects (
@@ -430,6 +438,18 @@ async function ensureCrossStoreConsistency(): Promise<void> {
   if (worksCount > 0 && tableNames.includes(activeTable)) {
     await cleanupOrphanEmbeddings(lanceDb, activeTable);
     await ensureVectorIndex(lanceDb, activeTable);
+    await ensureScalarIndex(lanceDb, activeTable);
+    await compactTable(lanceDb, activeTable);
+  }
+}
+
+/** Delete works not tagged to any library (orphaned after deleteLibrary or removePaperFromLibrary) */
+function cleanupOrphanWorks(): void {
+  const result = sqlite
+    .prepare("DELETE FROM works WHERE NOT EXISTS (SELECT 1 FROM library_works WHERE library_works.work_id = works.id)")
+    .run();
+  if (result.changes > 0) {
+    log.info({ module: "DB" }, `Cleaned ${result.changes} orphan works (no library tags)`);
   }
 }
 
@@ -482,6 +502,40 @@ async function ensureVectorIndex(lanceDb: Awaited<ReturnType<typeof getLanceDb>>
     log.info({ module: "DB" }, `Vector index built successfully on '${tableName}'`);
   } catch (err) {
     log.warn({ module: "DB" }, `Vector index build failed: ${(err as Error).message}`);
+  }
+}
+
+/** Compact Lance fragments and clean old versions to reclaim disk space */
+async function compactTable(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
+  try {
+    const table = await lanceDb.openTable(tableName);
+    const stats = await table.optimize({ cleanupOlderThan: new Date() });
+    if (stats.compaction.filesRemoved > 0 || stats.prune.oldVersionsRemoved > 0) {
+      log.info(
+        { module: "DB" },
+        `Compacted '${tableName}': ${stats.compaction.filesRemoved} files merged, ${stats.prune.oldVersionsRemoved} old versions pruned`,
+      );
+    }
+  } catch (err) {
+    log.warn({ module: "DB" }, `LanceDB compaction failed for '${tableName}': ${(err as Error).message}`);
+  }
+}
+
+/** Build BTree scalar index on workId for efficient pre-filter in ANN search */
+async function ensureScalarIndex(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
+  const table = await lanceDb.openTable(tableName);
+  const indices = await table.listIndices();
+  if (indices.some((idx) => idx.columns.includes("workId"))) return;
+
+  const rowCount = await table.countRows();
+  if (rowCount < 256) return;
+
+  log.info({ module: "DB" }, `Building BTree scalar index on workId for '${tableName}' (${rowCount} rows)...`);
+  try {
+    await table.createIndex("workId");
+    log.info({ module: "DB" }, `Scalar index on workId built successfully on '${tableName}'`);
+  } catch (err) {
+    log.warn({ module: "DB" }, `Scalar index build failed: ${(err as Error).message}`);
   }
 }
 

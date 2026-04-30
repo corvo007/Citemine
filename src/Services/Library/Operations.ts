@@ -12,10 +12,9 @@ import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
 import { cleanupLanceDbForWorks, cleanupFailedWork } from "@/Services/Ingestion/Ingestion";
-import { generateId } from "@/Lib/IdGenerator";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
-import { db, getLanceDb } from "@/DB/Client";
-import { works, evidenceObjects, retrievalViews } from "@/DB/Schema";
+import { db } from "@/DB/Client";
+import { works, libraryWorks } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -26,10 +25,8 @@ import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
-import { embeddingRecordSchema } from "@/Types/Retrieval";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
 import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
@@ -469,127 +466,16 @@ export async function ingestPapers(
 }
 
 /**
- * Copy a paper from one library to another using content-addressed storage.
- * OCR cache hit → ~3s (skips OCR entirely). Returns the new workId.
+ * Tag a paper with a library. No data copy — papers are globally unique,
+ * libraries are tags (junction table). Returns the original workId.
  */
-export async function copyPaperToLibrary(sourceWorkId: string, targetLibraryId: string): Promise<string> {
+export function addPaperToLibrary(sourceWorkId: string, targetLibraryId: string): string {
   if (!/^[\w-]+$/.test(sourceWorkId)) throw new InternalError("Invalid sourceWorkId format");
-  const source = db.select().from(works).where(eq(works.id, sourceWorkId)).get();
+  const source = db.select({ id: works.id }).from(works).where(eq(works.id, sourceWorkId)).get();
   if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
-  if (source.contentHash == null) throw new InternalError(`Source work has no contentHash: ${sourceWorkId}`);
 
-  const newWorkId = `dr-copy-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-  // ① Copy SQLite rows (works + evidenceObjects + retrievalViews)
-  const srcObjects = db.select().from(evidenceObjects).where(eq(evidenceObjects.workId, sourceWorkId)).all();
-  const srcViews = db.select().from(retrievalViews).where(eq(retrievalViews.workId, sourceWorkId)).all();
-
-  // Build ID remappings once — shared between SQLite and LanceDB copies
-  const objectIdMap = new Map<string, string>();
-  for (const obj of srcObjects) objectIdMap.set(obj.id, generateId());
-  const viewIdMap = new Map<string, string>();
-  for (const view of srcViews) viewIdMap.set(view.id, generateId());
-
-  db.transaction((tx) => {
-    tx.insert(works)
-      .values({
-        ...source,
-        id: newWorkId,
-        libraryId: targetLibraryId,
-        embeddingStatus: "pending",
-      })
-      .run();
-
-    if (srcObjects.length > 0) {
-      const objValues = srcObjects.map((obj) => ({
-        ...obj,
-        id: objectIdMap.get(obj.id) ?? obj.id,
-        workId: newWorkId,
-      }));
-      const OBJ_BATCH = 100;
-      for (let i = 0; i < objValues.length; i += OBJ_BATCH) {
-        tx.insert(evidenceObjects)
-          .values(objValues.slice(i, i + OBJ_BATCH))
-          .run();
-      }
-    }
-
-    if (srcViews.length > 0) {
-      const viewValues = srcViews.map((view) => ({
-        ...view,
-        id: viewIdMap.get(view.id) ?? view.id,
-        workId: newWorkId,
-        objectId: objectIdMap.get(view.objectId) ?? view.objectId,
-      }));
-      const VIEW_BATCH = 100;
-      for (let i = 0; i < viewValues.length; i += VIEW_BATCH) {
-        tx.insert(retrievalViews)
-          .values(viewValues.slice(i, i + VIEW_BATCH))
-          .run();
-      }
-    }
-  });
-
-  // ② Copy LanceDB vectors (query source vectors, re-add with new workId + libraryId)
-  // During reindex, source vectors may be in the shadow (write) table if the paper was ingested mid-reindex.
-  // Try read table first, fall back to write table.
-  try {
-    const lanceDb = await getLanceDb();
-    const readTable = getReadTableName();
-    const writeTable = getWriteTableName();
-    const tableNames = await lanceDb.tableNames();
-    const whereClause = `workId = '${sourceWorkId.replace(/'/g, "''")}'`;
-    let srcVectors: Record<string, unknown>[] = [];
-    if (tableNames.includes(readTable)) {
-      const table = await lanceDb.openTable(readTable);
-      srcVectors = await table.query().where(whereClause).limit(10000).toArray();
-    }
-    if (srcVectors.length === 0 && writeTable !== readTable && tableNames.includes(writeTable)) {
-      const shadowTable = await lanceDb.openTable(writeTable);
-      srcVectors = await shadowTable.query().where(whereClause).limit(10000).toArray();
-    }
-
-    if (srcVectors.length > 0) {
-      // Explicitly pick fields — Arrow FixedSizeList (vector) carries internal metadata that breaks re-insert
-      const newVectors = srcVectors.map((row) => {
-        // LanceDB returns Arrow FixedSizeList for vector — convert to plain array before Zod parse
-        const rawRow = row as Record<string, unknown>;
-        const vec = rawRow.vector;
-        const plainVector = Array.isArray(vec) ? vec : Array.from(vec as Iterable<number>);
-        const parsed = embeddingRecordSchema.parse({ ...rawRow, vector: plainVector });
-        return {
-          id: viewIdMap.get(parsed.id) ?? `${newWorkId}-v-${parsed.id.slice(-8)}`,
-          vector: parsed.vector,
-          objectId: objectIdMap.get(parsed.objectId) ?? parsed.objectId,
-          workId: newWorkId,
-          libraryId: targetLibraryId,
-          viewType: parsed.viewType,
-          objectType: parsed.objectType,
-          pageNum: parsed.pageNum,
-          caption: parsed.caption,
-          sourceMode: parsed.sourceMode,
-        };
-      });
-      const destTbl = await lanceDb.openTable(writeTable);
-      await destTbl.add(newVectors);
-    }
-    // Mark as ready after successful vector copy
-    db.update(works).set({ embeddingStatus: "ready" }).where(eq(works.id, newWorkId)).run();
-  } catch (err) {
-    log.warn(
-      { module: "Library" },
-      `LanceDB copy failed for ${sourceWorkId}, rolling back SQLite: ${(err as Error).message}`,
-    );
-    // Roll back SQLite rows — work stuck in "pending" with no vectors is unrecoverable
-    db.transaction((tx) => {
-      tx.delete(retrievalViews).where(eq(retrievalViews.workId, newWorkId)).run();
-      tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, newWorkId)).run();
-      tx.delete(works).where(eq(works.id, newWorkId)).run();
-    });
-    throw new InternalError(`LanceDB copy failed for ${sourceWorkId}: ${(err as Error).message}`);
-  }
-
-  return newWorkId;
+  db.insert(libraryWorks).values({ libraryId: targetLibraryId, workId: sourceWorkId }).onConflictDoNothing().run();
+  return sourceWorkId;
 }
 
 // ── Provenance gate events ────────────────────────────────────

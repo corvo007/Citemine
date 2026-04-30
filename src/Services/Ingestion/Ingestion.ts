@@ -1,5 +1,5 @@
 import { db } from "@/DB/Client";
-import { works, evidenceObjects, retrievalViews, journalQualityCache } from "@/DB/Schema";
+import { works, evidenceObjects, retrievalViews, journalQualityCache, libraryWorks } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
@@ -83,14 +83,11 @@ export async function ingestPaperCore(
   const contentHash = await computeFileHash(pdfPath);
   const canonicalPath = ensureContentAddressed(pdfPath, contentHash);
 
-  const existing = db
-    .select()
-    .from(works)
-    .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
-    .get();
+  const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
+    db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
     _t?.event("duplicate_skipped", {
       pid: PID.INGESTION,
       tid: _tid,
@@ -99,9 +96,10 @@ export async function ingestPaperCore(
     log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
-  const hashKey = `${libId}:${contentHash}`;
+  const hashKey = contentHash;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
+    db.insert(libraryWorks).values({ libraryId: libId, workId: activeWorkId }).onConflictDoNothing().run();
     _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped: ${canonicalPath}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
@@ -160,10 +158,9 @@ export async function ingestPaperCore(
     const language = resolveLanguage(metadata?.language, textChunks);
 
     // 4. SQLite writes (transactional — all-or-nothing for works + objects + views)
-    const pendingEmbeddings = writeProjectedToSqlite(projected, {
+    const pendingEmbeddings = writeProjectedToSqlite(projected, libId, {
       id: workId,
       fileLocation: canonicalPath,
-      libraryId: libId,
       sourceMode,
       contentHash,
       title: metadata?.title ?? null,
@@ -188,7 +185,7 @@ export async function ingestPaperCore(
 
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
-    activeHashes.delete(`${libId}:${contentHash}`);
+    activeHashes.delete(contentHash);
   }
 }
 
@@ -237,12 +234,9 @@ export async function ingestFromFullText(
     .update(content.abstract + content.sections.map((s) => s.text).join(""))
     .digest("hex");
 
-  const existing = db
-    .select()
-    .from(works)
-    .where(and(eq(works.contentHash, contentHash), eq(works.libraryId, libId)))
-    .get();
+  const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
   if (existing !== undefined) {
+    db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
     _t?.event("duplicate_skipped", {
       pid: PID.INGESTION,
       tid: _tid,
@@ -252,9 +246,10 @@ export async function ingestFromFullText(
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
 
-  const hashKey = `${libId}:${contentHash}`;
+  const hashKey = contentHash;
   const activeWorkId = activeHashes.get(hashKey);
   if (activeWorkId != null) {
+    db.insert(libraryWorks).values({ libraryId: libId, workId: activeWorkId }).onConflictDoNothing().run();
     _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped (fulltext): ${workId}`);
     return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
@@ -278,10 +273,9 @@ export async function ingestFromFullText(
     const language = resolveLanguage(metadata?.language, textChunks);
 
     // SQLite writes (transactional)
-    const pendingEmbeddings = writeProjectedToSqlite(projected, {
+    const pendingEmbeddings = writeProjectedToSqlite(projected, libId, {
       id: workId,
       fileLocation: metadata?.sourceUrl ?? content.sourceUrl,
-      libraryId: libId,
       sourceMode,
       contentHash,
       title: metadata?.title ?? content.title ?? null,
@@ -368,13 +362,13 @@ function isContentShared(contentHash: string, excludeWorkId: string): boolean {
   return other != null;
 }
 
-/** Shared SQLite transaction: insert work + objects + views, collect pending embeddings */
+/** Shared SQLite transaction: insert work + objects + views + library tag, collect pending embeddings */
 function writeProjectedToSqlite(
   projected: ProjectedObject[],
+  libraryId: string,
   workRow: {
     id: string;
     fileLocation: string;
-    libraryId: string;
     sourceMode: SourceMode;
     contentHash: string;
     title: string | null;
@@ -415,7 +409,6 @@ function writeProjectedToSqlite(
       .values({
         id: workRow.id,
         fileLocation: workRow.fileLocation,
-        libraryId: workRow.libraryId,
         sourceMode: workRow.sourceMode,
         contentHash: workRow.contentHash,
         embeddingStatus: "pending",
@@ -484,7 +477,6 @@ function writeProjectedToSqlite(
             viewId,
             objectId,
             workId: workRow.id,
-            libraryId: workRow.libraryId,
             sourceMode: workRow.sourceMode,
             text: view.content,
             viewType: view.viewType,
@@ -510,6 +502,8 @@ function writeProjectedToSqlite(
         .values(viewValues.slice(i, i + VIEW_BATCH))
         .run();
     }
+
+    tx.insert(libraryWorks).values({ libraryId, workId: workRow.id }).onConflictDoNothing().run();
   });
 
   return pendingEmbeddings;

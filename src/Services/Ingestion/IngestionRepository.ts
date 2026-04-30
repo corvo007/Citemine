@@ -1,14 +1,15 @@
 import { db } from "@/DB/Client";
-import { works } from "@/DB/Schema";
-import { eq, and } from "drizzle-orm";
+import { works, libraryWorks } from "@/DB/Schema";
+import { eq, and, exists } from "drizzle-orm";
 
-/** Check if a work already exists by DOI or title fingerprint within a library */
-export function findExistingWork(doi: string | null, fingerprint: string | null, libraryId: string): string | null {
+/** Check if a work already exists globally by DOI or title fingerprint (excludes orphans) */
+export function findExistingWork(doi: string | null, fingerprint: string | null): string | null {
+  const hasLibrary = exists(db.select().from(libraryWorks).where(eq(libraryWorks.workId, works.id)));
   if (doi != null) {
     const existing = db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.doi, doi), eq(works.libraryId, libraryId)))
+      .where(and(eq(works.doi, doi), hasLibrary))
       .get();
     if (existing != null) return existing.id;
   }
@@ -16,7 +17,7 @@ export function findExistingWork(doi: string | null, fingerprint: string | null,
     const existing = db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.titleFingerprint, fingerprint), eq(works.libraryId, libraryId)))
+      .where(and(eq(works.titleFingerprint, fingerprint), hasLibrary))
       .get();
     if (existing != null) return existing.id;
   }

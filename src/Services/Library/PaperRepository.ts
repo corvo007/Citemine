@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { db, getLanceDb } from "@/DB/Client";
+import { db } from "@/DB/Client";
 import { generateId } from "@/Lib/IdGenerator";
-import { works, evidenceObjects, retrievalViews, journalQualityCache, paperReferences } from "@/DB/Schema";
+import {
+  works,
+  evidenceObjects,
+  retrievalViews,
+  journalQualityCache,
+  paperReferences,
+  libraryWorks,
+} from "@/DB/Schema";
 import { eq, and, inArray, asc, gte, lte, count } from "drizzle-orm";
 import {
   cachedReferenceSchema,
@@ -11,8 +18,11 @@ import {
   type CachedReference,
   type CacheReferenceInput,
 } from "@/Types/Library";
-import { log } from "@/Lib/Logger";
-import { getReadTableName, getWriteTableName } from "@/Lib/EmbeddingTableRouter";
+
+/** Subquery: work IDs belonging to a library */
+function worksInLibrary(libraryId: string) {
+  return db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId));
+}
 
 // ── Single paper metadata ───────────────────────────────────
 
@@ -37,7 +47,7 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
       pages: works.pages,
     })
     .from(works)
-    .where(and(eq(works.id, paperId), eq(works.libraryId, libraryId)))
+    .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
     .get();
   if (work == null) return null;
 
@@ -116,7 +126,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
           pages: works.pages,
         })
         .from(works)
-        .where(and(inArray(works.id, batch), eq(works.libraryId, libId)))
+        .where(and(inArray(works.id, batch), inArray(works.id, worksInLibrary(libId))))
         .all();
 
       // Batch-fetch journal quality for all journals in this chunk (avoid N+1)
@@ -177,7 +187,7 @@ export function batchGetPaperMetadata(paperIds: string[], libraryIds: string[]):
 // ── Corpus overview ─────────────────────────────────────────
 
 export function getCorpusOverview(libraryId: string): CorpusOverview {
-  const libFilter = eq(works.libraryId, libraryId);
+  const libFilter = inArray(works.id, worksInLibrary(libraryId));
 
   // SQL aggregation — 5 focused queries instead of SELECT * + JS loops
   const totalPapers = db.select({ n: count() }).from(works).where(libFilter).get()?.n ?? 0;
@@ -228,7 +238,7 @@ export function getLanguageDistribution(libraryId: string): Record<string, numbe
   const rows = db
     .select({ language: works.language, n: count() })
     .from(works)
-    .where(eq(works.libraryId, libraryId))
+    .where(inArray(works.id, worksInLibrary(libraryId)))
     .groupBy(works.language)
     .all();
 
@@ -242,37 +252,9 @@ export function getLanguageDistribution(libraryId: string): Record<string, numbe
 // ── Remove paper from library ───────────────────────────────
 
 export function removePaperFromLibrary(paperId: string, libraryId: string): void {
-  db.transaction((tx) => {
-    tx.delete(retrievalViews)
-      .where(
-        inArray(
-          retrievalViews.objectId,
-          tx.select({ id: evidenceObjects.id }).from(evidenceObjects).where(eq(evidenceObjects.workId, paperId)),
-        ),
-      )
-      .run();
-    tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, paperId)).run();
-    tx.delete(works)
-      .where(and(eq(works.id, paperId), eq(works.libraryId, libraryId)))
-      .run();
-  });
-
-  // Best-effort LanceDB cleanup — validate paperId format to prevent filter injection
-  // Clean both active and shadow tables during reindex to prevent ghost vectors after cutover.
-  if (!/^[\w-]+$/.test(paperId)) return;
-  getLanceDb()
-    .then(async (lanceDb) => {
-      const tableNames = await lanceDb.tableNames();
-      const safePaperId = paperId.replace(/'/g, "''");
-      for (const tbl of [getReadTableName(), getWriteTableName()]) {
-        if (!tableNames.includes(tbl)) continue;
-        const table = await lanceDb.openTable(tbl);
-        await table.delete(`workId = '${safePaperId}'`);
-      }
-    })
-    .catch((err) =>
-      log.warn({ module: "Library" }, `LanceDB cleanup failed for ${paperId}: ${(err as Error).message}`),
-    );
+  db.delete(libraryWorks)
+    .where(and(eq(libraryWorks.workId, paperId), eq(libraryWorks.libraryId, libraryId)))
+    .run();
 }
 
 // ── Full text read (page-ordered chunks) ────────────────────
@@ -350,7 +332,7 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
       pages: works.pages,
     })
     .from(works)
-    .where(eq(works.libraryId, libraryId))
+    .where(inArray(works.id, worksInLibrary(libraryId)))
     .all()
     .map((w) => {
       let authors: string[] = [];
@@ -385,7 +367,7 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
 // ── Count works in a library ─────────────────────────────────
 
 export function getLibraryWorkCount(libraryId: string): number {
-  return db.select({ n: count() }).from(works).where(eq(works.libraryId, libraryId)).get()?.n ?? 0;
+  return db.select({ n: count() }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId)).get()?.n ?? 0;
 }
 
 // ── Paper references cache ───────────────────────────────────
@@ -450,7 +432,7 @@ export function getPaperSourceBreakdown(libraryId: string): Array<{ mode: string
   return db
     .select({ mode: works.sourceMode, count: count() })
     .from(works)
-    .where(eq(works.libraryId, libraryId))
+    .where(inArray(works.id, worksInLibrary(libraryId)))
     .groupBy(works.sourceMode)
     .all();
 }
@@ -458,6 +440,10 @@ export function getPaperSourceBreakdown(libraryId: string): Array<{ mode: string
 // ── Paper count per library (for library list) ──────────────
 
 export function getPaperCountByLibrary(): Map<string, number> {
-  const rows = db.select({ libraryId: works.libraryId, count: count() }).from(works).groupBy(works.libraryId).all();
+  const rows = db
+    .select({ libraryId: libraryWorks.libraryId, count: count() })
+    .from(libraryWorks)
+    .groupBy(libraryWorks.libraryId)
+    .all();
   return new Map(rows.map((r) => [r.libraryId, r.count]));
 }
