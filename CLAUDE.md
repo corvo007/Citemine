@@ -101,12 +101,16 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - 2026-04-26：Pipeline Provenance 追踪（详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`）。NormalizedPaper.sources + dedup merge + PaperFunnel + 7 provenance events + ErrorClassifier + analyze script。24 次 trace / 3994 篇论文漏斗数据。**关键发现**：enrich 是隐藏瓶颈（p50=9.3s, p95=31.4s）；s2_recommendations 0.2% survival（建议禁用）；crossref 只 37% 有 abstract 但排名最好。
 - 2026-04-27：Context Compaction 重设计 + DR 基线复测 + 模拟同行评审（详见 `docs/plans/2026-04-27-session-handoff.md`）。Turn-based compaction 修复 evaluator crash + ModelCapabilities 别名（deepseek-reasoner→v4-flash 1M）+ DR 复测达 22/22 checks（字数+71%、覆盖率 100%、成本-86%）。5 位模拟审稿人全票 Reject（36/100）——识别出引用映射断裂（P0）、文献覆盖不足（33 vs 100+）、无原创框架、pro-LNP 偏向。13 项改进清单见评估报告 §9.2。
 
-**最近完成（2026-04-30）：**
+**最近完成（2026-04-30 ~ 2026-05-01）：**
 - OCR/HTML 管线后处理统一（详见 `docs/plans/2026-04-30-session-handoff.md`）。chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点，消除 3 处重复。三层切分（段落→行→句子，≤3000）。per-chunk 编号体系 + sourcePage 列。read_paper 按 chunk 导航。排查过程见 `docs/research/2026-04-30-cache-hit-rate-investigation.md`
+- batchGetPaperMetadata 移除 library filter（论文全局唯一，metadata 不依赖 library 归属）—— 修复 DR 报告 "Unknown" 作者问题
+- LlmHelpers.ts 移到 Lib/（纯函数归属修正）
+- 进程管理修复：Daemon/Semaphore/OCR pool 资源清理 + ServiceDownError 全链路传播
+- tool 描述改进：candidateId vs paperId 区分 + corpus overview 搜索范围说明
 
 **下一步：**
 1. **存量 chunk 清洗方案设计**——现有 55 个巨型 chunk 需重投影，且清洗算法持续迭代需要 projection_version 机制。详见 `docs/plans/2026-04-30-session-handoff.md` §1
-2. provenance 驱动的 3 项优化（禁用 s2_rec + enrich 跳过已有 abstract + acquisition timeout 收紧）→ 预期 p50: 97s → 60s
+2. provenance 驱动的 3 项优化（禁用 s2_rec + enrich 扩展条件含 journal NULL + acquisition timeout 收紧）→ 预期 p50: 97s → 60s
 3. 后端批 1 清理（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）
 4. 前端开发继续
 
@@ -205,20 +209,15 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-04-30 更新）
+### 当前决策（2026-05-01 更新）
 
-**Library-as-Tag 重构完成 → provenance 优化 → 后端批 1 清理 → 前端开发。**
+**存量清洗 → provenance 优化 → 后端批 1 → 前端开发。**
 
-1. ~~**DR Writer Pipeline 重设计**~~ — **已完成**（2026-04-28→30）。
-2. ~~**HTTP 重试 + 熔断 + 管线中止**~~ — **已完成**（2026-04-30）。
-3. ~~**Library-as-Tag 数据模型重构**~~ — **已完成**（2026-04-30）。`works.library_id` 去掉，新增 `library_works` junction table。论文全局唯一，library 是标签（Zotero collectionItems 模型）。38% 存储重复消除。详见 `docs/plans/2026-04-30-library-as-tag-redesign.md`。
-4. **provenance 驱动的 3 项优化** — 禁用 s2_rec / enrich 跳过已有 abstract / acquisition timeout 收紧（~30 行，预期 p50: 97s → 60s）。**未实施**。
-5. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项 ~95 行。
-6. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
-7. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
-
-8. ~~**OCR/HTML 管线后处理统一**~~ — **已完成**（2026-04-30）。chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection。三层切分（段落→行→句子，≤3000）。per-chunk 编号 + sourcePage。read_paper 按 chunk 导航。详见 `docs/plans/2026-04-30-session-handoff.md`
-9. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk 需重投影 + 清洗算法持续迭代需要 projection_version 机制。**待设计**。
+1. **provenance 驱动的 3 项优化** — 禁用 s2_rec / enrich 扩展条件（含 journal NULL）/ acquisition timeout 收紧（~30 行，预期 p50: 97s → 60s）。**未实施**。
+2. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项 ~95 行。
+3. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
+4. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
+5. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk 需重投影 + 清洗算法持续迭代需要 projection_version 机制。**待设计**。
 
 **How to apply**：**剩余顺序**：(1) 存量 chunk 清洗方案设计 → (2) provenance 3 项优化 → (3) 后端批 1 → (4) 前端开发。
 
@@ -334,6 +333,10 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - **Library-as-Tag 数据模型重构**（2026-04-30）：`works.library_id` → `library_works` junction table。论文全局唯一，library 是标签。`copyPaperToLibrary`（120 行物理复制）→ `addPaperToLibrary`（5 行 INSERT junction）。消除 38% 存储重复。LanceDB 去 `libraryId` 字段 + workId BTree 标量索引。启动时 compaction + 孤儿清理。13 个 src 文件 + 5 个 scripts 文件改动。3 轮 review（内部 + superpowers + Codex gpt-5.5）。详见 `docs/plans/2026-04-30-library-as-tag-redesign.md`
   - 附带修复：`zotero_sync_version` 列缺失、`search_online` cache key 缺 filters、`search_library` cache mutations 后不失效、`switchLibrary` 去掉不必要的活跃查询限制、`getQueryWithContexts` 去掉 library_id 过滤（查询切库后不再消失）、`GET /api/papers` 加 `?libraryId=` 覆盖
 - **LanceDB 存储压缩调研**（2026-04-30）：量化（PQ/RaBitQ）只压缩索引不压缩存储。1.7GB 主要是 Lance 版本碎片。启动时 `table.optimize()` compaction 预期回收 30-50%。详见 `docs/research/2026-04-30-lancedb-storage-compression.md`
+- **OCR/HTML 管线后处理统一**（2026-04-30→05-01）：chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点。三层切分（段落→行→句子，≤3000 chars）通过递归 `greedySplit`。per-chunk 编号体系 + `sourcePage` 列保留原始页码。`read_paper` 按 chunk 导航（`start`/`end`）。非证据过滤增强（caption 双信号 + Harvard ref pattern）。`formatChunkLabel` 统一标签格式。详见 `docs/plans/2026-04-30-pipeline-post-processing-unification.md` + `docs/research/2026-04-30-cache-hit-rate-investigation.md`
+- **batchGetPaperMetadata library filter 移除**（2026-05-01）：论文 metadata 查询不再按 library 过滤——修复 DR 报告 "Unknown" 作者/期刊。根因：`search_library` 搜全库但 metadata 只查当前 library set
+- **LlmHelpers 移到 Lib/**（2026-05-01）：纯函数归属修正，`formatChunkLabel` / `formatEvidenceBlocks` / `sanitizeLlmArgs`
+- **进程管理 + ServiceDown 传播**（2026-05-01）：Daemon/Semaphore/OCR pool 资源清理 + ServiceDownError 全链路传播到 search/ingestion pipeline
 
 ## 架构约束
 
