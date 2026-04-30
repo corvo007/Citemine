@@ -273,8 +273,8 @@ export async function executeQuery(
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
 
-        // Re-retrieve from corpus (includes both previously ingested and newly added papers)
-        ctx.progress.stage("retrieval", "progress", "Re-searching expanded library");
+        // Re-retrieve only newly ingested papers (avoid re-searching entire library)
+        ctx.progress.stage("retrieval", "progress", "Searching newly ingested papers");
         ctx.startTimer("retrieval_expanded");
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,
@@ -283,9 +283,17 @@ export async function executeQuery(
           retrievalConfig: settings.retrieval,
           signal,
           ftsOnly,
+          paperIds: onlineResult.ingested.length > 0 ? onlineResult.ingested : undefined,
         });
         ctx.stopTimer("retrieval_expanded");
         progress.timings = ctx.getTimings();
+        // Hybrid: merge initial local candidates with online retrieval (dedup by viewId)
+        if (searchMode === "hybrid" && localCandidates.length > 0) {
+          const seenIds = new Set(expandedCandidates.map((c) => c.viewId));
+          for (const c of localCandidates) {
+            if (!seenIds.has(c.viewId)) expandedCandidates.push(c);
+          }
+        }
         localCandidates = expandedCandidates;
       }
 

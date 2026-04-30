@@ -50,7 +50,7 @@ export async function onlineSearch(
     signal,
     maxResults: config.topCandidates,
     filters,
-    s2Recommendations: true,
+    s2Recommendations: false,
     tracer,
     funnel,
   });
@@ -80,6 +80,10 @@ export async function onlineSearch(
   };
 
   progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
+
+  // Abort controller that fires when ingestion quota is met — stops remaining acquisitions early
+  const quotaAc = new AbortController();
+  const acquisitionSignal = signal != null ? AbortSignal.any([signal, quotaAc.signal]) : quotaAc.signal;
 
   // Log ranked candidates for debugging online search quality
   for (const [i, p] of ranked.entries()) {
@@ -113,6 +117,7 @@ export async function onlineSearch(
         });
         if (result.status === "ingested" || result.status === "duplicate") {
           ingested.push(result.workId);
+          if (ingested.length >= TARGET_INGESTED) quotaAc.abort();
         } else {
           ingestedCount--; // Release reservation on non-ingested outcome
           if (result.status === "failed") {
@@ -126,7 +131,7 @@ export async function onlineSearch(
       }
     },
     (paper) => collectFallback(metadataFallbacks, paper, plan),
-    signal,
+    acquisitionSignal,
   );
 
   embedQueue.close();

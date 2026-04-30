@@ -70,8 +70,7 @@ export async function acquirePapers(
   const downloadStallDetector = setInterval(() => {
     if (downloadSem.max >= maxDownloadConcurrency) return;
     if (Date.now() - lastDownloadProgress >= 15_000) {
-      downloadSem.max++;
-      downloadSem.release();
+      downloadSem.resize(downloadSem.max + 1);
       lastDownloadProgress = Date.now();
       config.tracer?.event("stall_detected", { pid: PID.ACQUISITION, attrs: { newConcurrency: downloadSem.max } });
       log.info({ module: "Acquisition" }, `Download stall → concurrency expanded to ${downloadSem.max}`);

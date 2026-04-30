@@ -61,7 +61,7 @@ export async function resolvePdfUrl(
   const publisher = getPublisherByDoi(paper.doi);
 
   for (const cfg of active) {
-    if (signal?.aborted === true) return null;
+    if (signal?.aborted === true) throw new Error("AbortError: PdfSource dispatch aborted");
 
     // Skip publisher-specific providers that can't handle this DOI's publisher.
     // Universal providers and unknown-scope providers are never skipped.
@@ -141,6 +141,7 @@ async function tryProvider(
 
     return ok(url);
   } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw err;
     return fail(err instanceof Error ? err : new Error(String(err)));
   }
 }
@@ -183,6 +184,7 @@ async function tryUnpaywallMulti(
     const failedUrls = checks.map((c) => c.url.slice(0, 60)).join(", ");
     return fail(new Error(`all ${untried.length} Unpaywall locations failed HEAD: ${failedUrls}`));
   } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw err;
     return fail(err instanceof Error ? err : new Error(String(err)));
   }
 }

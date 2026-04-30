@@ -100,6 +100,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       progress?.provider(providerName, "done", `+${novel.length} papers`);
       for (const p of novel) pushPromises.push(paperQueue.push(p));
     },
+    undefined,
+    signal,
   );
 
   await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
@@ -166,14 +168,32 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const dedupedPapers = deduplicateByDoi(allPapers);
   const funnelDeduped = dedupedPapers.length;
   if (funnel != null) emitDedupEvent(tracer, funnel, allPapers, dedupedPapers);
+
+  // Pre-rank cap: only enrich the top candidates by cheap signals (citationCount).
+  // This avoids enriching 150+ papers when only ~10 will be acquired.
+  // Exception: when user set quality filters, all papers need quality data for accurate filtering.
+  const hasQualityFilter =
+    filters?.minImpactFactor !== undefined ||
+    filters?.maxSciQuartile !== undefined ||
+    filters?.minSourceQuality !== undefined ||
+    filters?.excludeWarned === true;
+  const enrichCap = Math.max(50, (maxResults ?? 10) * 5);
+  let papersToEnrich: NormalizedPaper[];
+  if (!hasQualityFilter && dedupedPapers.length > enrichCap) {
+    dedupedPapers.sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0));
+    papersToEnrich = dedupedPapers.slice(0, enrichCap);
+  } else {
+    papersToEnrich = dedupedPapers;
+  }
+
   const enrichSpan = tracer?.startSpan("enrich", {
     kind: "tool",
     pid: PID.SEARCH,
     tid: TID_BACKGROUND,
-    attrs: { paperCount: dedupedPapers.length },
+    attrs: { paperCount: papersToEnrich.length, totalDeduped: dedupedPapers.length, enrichCap },
   });
   try {
-    await enrichPapers(dedupedPapers, config.searchProviders);
+    await enrichPapers(papersToEnrich, config.searchProviders);
   } catch (err) {
     enrichSpan?.setStatus("error");
     throw err;

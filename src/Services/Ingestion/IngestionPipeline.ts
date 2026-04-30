@@ -108,8 +108,7 @@ export async function runIngestionPipeline(
   const stallDetector = setInterval(() => {
     if (ocrSem.max >= maxConcurrency) return;
     if (Date.now() - lastProgressTime >= stallThresholdMs) {
-      ocrSem.max++;
-      ocrSem.release();
+      ocrSem.resize(ocrSem.max + 1);
       lastProgressTime = Date.now();
       config?.tracer?.event("stall_ocr", { pid: PID.INGESTION, attrs: { newConcurrency: ocrSem.max } });
       log.info({ module: "Pipeline" }, `Stall → OCR concurrency expanded to ${ocrSem.max}`);

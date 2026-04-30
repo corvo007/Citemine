@@ -120,11 +120,11 @@ export async function chatWithTools(
   onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
   return withRetry(
-    () => {
+    async () => {
       const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
       const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
       try {
-        return getAdapter(config.provider).chatWithTools(
+        return await getAdapter(config.provider).chatWithTools(
           messages,
           tools,
           config,

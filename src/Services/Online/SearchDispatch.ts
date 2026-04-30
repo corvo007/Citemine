@@ -42,6 +42,7 @@ export function streamSearchProviders(
   fetchLimit: number,
   onBatch: (papers: NormalizedPaper[], providerName: string, wallStartMs: number, durationMs: number) => void,
   onError?: (providerName: string, error: unknown) => void,
+  signal?: AbortSignal,
 ): SearchStream {
   const active = providers.filter((p) => p.enabled);
   if (active.length === 0) throw new ServiceUnavailableError("No enabled search providers", "search");
@@ -52,11 +53,12 @@ export function streamSearchProviders(
   const providerPromises = active.map(async (config) => {
     const reqStart = Date.now();
     try {
-      const papers = await searchProvider(config, plan, fetchLimit);
+      const papers = await searchProvider(config, plan, fetchLimit, signal);
       annotateProvenance(papers, config.provider);
       onBatch(papers, config.provider, reqStart, Date.now() - reqStart);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
       onError?.(config.provider, err);
       log.warn({ module: "Search" }, `${config.provider} failed: ${err}`);
     } finally {
@@ -128,15 +130,18 @@ async function searchProvider(
   config: SearchProviderConfig,
   plan: QueryPlan,
   limit: number,
+  parentSignal?: AbortSignal,
 ): Promise<NormalizedPaper[]> {
   const plain = plan.rewrites[0] ?? plan.originalQuestion;
   const timeout = config.timeoutMs;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeout);
+  // Combine per-provider timeout with parent signal (deadline abort from caller)
+  const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
 
   try {
     return await Promise.race([
-      getSearchProvider(config.provider)(config, plan, plain, limit, ac.signal),
+      getSearchProvider(config.provider)(config, plan, plain, limit, signal),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
       ),
@@ -272,7 +277,9 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
       if (p.quality.tier > filters.minSourceQuality) return false;
     }
 
-    // Precise quality filters — degrade to tier when precise data is missing
+    // Precise quality filters — degrade to tier when precise data is missing.
+    // When quality filter is active, enrichment runs on ALL papers (no cap), so
+    // quality===undefined means the provider genuinely has no data → exclude.
     if (filters.minImpactFactor !== undefined) {
       if (p.quality === undefined) return false;
       if (p.quality.impactFactor !== null) {
