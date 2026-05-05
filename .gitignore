@@ -27,6 +27,7 @@ drizzle/
 Thumbs.db
 .vscode/settings.json
 .idea/
+.claude/
 
 # Temp
 tmp/
