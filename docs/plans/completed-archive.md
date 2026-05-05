@@ -63,3 +63,41 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - HNSW 索引自动建：`src/DB/Seed.ts`、`src/Services/Ingestion/EmbeddingWriter.ts`
 - 检索速度优化：Local 58s→7s（HNSW + 8B reranker + Step-2-Mini planner）
 - 性能审计：`docs/research/2026-04-01-unified-performance-ranking.md`（42 条，25 条已实施）
+
+## Trace / Observability (2026-04-24)
+- Trace 可观测性重设计（M3-M14）：LLM onUsage callback、Embedding/Reranker usage、Reindex tracer、span 安全审查修复。`docs/plans/2026-04-23-trace-observability-redesign.md`
+- Browser Download 架构设计 + PoC 验证：MV3 Extension + WebSocket + DNR；5/7 出版商覆盖。`docs/plans/2026-04-24-browser-download-design.md`（实施待前端完成后启动）
+
+## 2026-04-25 清理批（resolve 已知问题 7 项）
+- **DOI publisher routing**（`docs/plans/2026-04-25-doi-publisher-routing.md`）：`resources/doi-prefixes.json` 3416 prefix → 3214 canonical publisher；`Lib/DoiPrefix.ts` + `Lib/ProviderScope.ts`；PdfSourceDispatch + FullText API 加 scope filter（`provider_skip` trace event）；ProviderRegistry 启动校验 PROVIDER_SCOPE 与 prefix 表一致。消除 wiley_tdm 0% 命中浪费 + Elsevier API 跨域调用浪费
+- **预印本直接 URL + 语言代码规范化**：`Lib/PreprintUrls.ts` 覆盖 bioRxiv/medRxiv（10.1101 by journal）/ arXiv（10.48550）/ Research Square（10.21203）；`Lib/LanguageNormalize.ts` ISO 639-2/locale → ISO 639-1（25+ 语种）；wired into 5 search providers（PubMed/S2/OpenAlex/CrossRef/Core）；`IngestionInput.metadata.language` + `resolveLanguage()` provider 优先 heuristic 兜底
+- **PMC 超时上限 10s**：`FullTextExtractor.ts` `Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS)`
+- **Settings reload + writable section 扩展**：`POST /api/settings/reload` + `citemine settings reload`；CLI `WRITABLE_SECTIONS` 加 `onlineSearch` / `contactEmail`
+
+## Acquisition / Dedup / Metadata (2026-04-25~26)
+- **Acquisition 管线优化**（路线图 7 项中 6 项完成）：UA 三档 + DOI 质量门控 + HtmlChallengeDetector CF/Akamai/paywall 检测 + ContentSniff PDF/HTML 嗅探 + SciHub 镜像更新 + 两级冷却退避 + Fast-fail hosts + ErrorClassifier 12 分类。`docs/plans/2026-04-25-acquisition-optimization-roadmap.md`
+- DOI 去重大小写修复：`SearchDispatch.ts` dedup 用 `doi.toLowerCase()` 做 key
+- OpenAlex 期刊元数据错误缓解：S2 enrich 回填 journal（根因 OpenAlex 上游 ISSN 映射错误）
+- Preset / 配置源重构（2026-04-25→26）：`DEFAULT_RUNTIME_SETTINGS` 嵌入代码，preset 文件从 git 删除。`docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`
+
+## Pipeline Provenance (2026-04-26)
+- NormalizedPaper.sources + dedup merge + PaperFunnel 类 + 7 provenance events + ErrorClassifier（12 分类）+ analyze-provenance.ts。24 次 trace / 3994 篇论文。`docs/plans/2026-04-26-provenance-tracking-handoff.md`
+
+## Context / DR / Frontend Design (2026-04-27)
+- **Context Compaction 重设计**：Turn-based compaction + validateMessageStructure + circuit breaker + MODEL_ALIASES（deepseek-reasoner→v4-flash 1M）。`docs/plans/2026-04-27-context-compaction-redesign.md`
+- **DR 基线复测 + 模拟同行评审**：22/22 checks（字数+71%、覆盖率 100%、成本-86%）。5 位模拟审稿人全票 Reject（36/100）→ P0 引用映射断裂 + 13 项改进清单。`docs/plans/2026-04-27-dr-evaluation-report.md`
+- **前端初步设计**：4 维度 RDD 调研（Linear sidebar / Consensus 二栏 / DR 主时间线方案 C / Cherry Studio 设置 wizard）。`docs/plans/2026-04-27-frontend-initial-design.md`
+
+## DR Writer / HTTP / Data Model (2026-04-28~30)
+- **DR Writer Pipeline 重设计**（2026-04-28→30）：串行写作 + search-as-you-write + [ctx-xxx] 引用 + 独立 Reviewer（4 维 rubric D1-D4）+ targeted revision agent loop + 12 条写作规则 + 9 条风格原则 + handoff 隔离。`docs/plans/2026-04-28-writer-pipeline-redesign.md`
+- **HTTP 重试 + 熔断 + 管线中止**：L1 withRetry defaultShouldRetry + 22 个 boilerplate shouldRetry 删除；L2 ServiceHealth 永久熔断；L3 ingestion rollback + preflight health check。`docs/plans/2026-04-29-http-retry-middleware-redesign.md`
+- **objectId 格式统一**：`generateId()` 提取到 `Lib/IdGenerator.ts`，消除 UUID / dr-copy-* 混用
+- **2026-04-30 已知问题 resolve 批**（4 项）：DR Writer "引而不论" / DR answer_delta 重复 / MDPI PDF 403 / DR Writer Phase 2-5 非流式
+- **Library-as-Tag 数据模型重构**：`works.library_id` → `library_works` junction table。消除 38% 存储重复。附带修复 6 项。`docs/plans/2026-04-30-library-as-tag-redesign.md`
+- **LanceDB 存储压缩调研**：量化只压缩索引不压缩存储。启动时 compaction 预期回收 30-50%。`docs/research/2026-04-30-lancedb-storage-compression.md`
+
+## Pipeline Unification / Misc (2026-04-30 ~ 2026-05-01)
+- **OCR/HTML 管线后处理统一**：chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点。三层切分（段落→行→句子，≤3000）。per-chunk 编号 + sourcePage 列。`docs/plans/2026-04-30-pipeline-post-processing-unification.md` + `docs/research/2026-04-30-cache-hit-rate-investigation.md`
+- **batchGetPaperMetadata library filter 移除**：修复 DR 报告 "Unknown" 作者/期刊
+- **LlmHelpers 移到 Lib/**：纯函数归属修正
+- **进程管理 + ServiceDown 传播**：Daemon/Semaphore/OCR pool 资源清理 + ServiceDownError 全链路传播

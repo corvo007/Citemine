@@ -160,6 +160,7 @@
 | 文档 | 内容 | 日期 |
 |------|------|------|
 | [深度 vs 广度反思](./2026-04-06-depth-vs-breadth-reflections.md) | 调研首要价值是确认方向，深度优于广度 | 2026-04-06 |
+| [**论文结构化拆解需求分析**](./2026-05-01-structured-paper-parsing-analysis.md) | 结构化拆解（ReadPaper/Elicit 模式）不做——1M LLM 已商品化单篇理解，schema-first 覆盖面窄（仅 systematic review）。CiteMine 做叙事综述（query-first），表格对比已由 prompt 驱动实现。实测验证：CRISPR 递送对比查询 Local 23s / Online 49s | 2026-05-01 |
 
 ## 产品战略
 
