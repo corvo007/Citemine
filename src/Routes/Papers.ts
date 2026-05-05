@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
@@ -10,6 +9,7 @@ import {
   getCorpusOverview,
   getPaperSourceBreakdown,
 } from "@/Services/Library/PaperRepository";
+import { removePaperBodySchema } from "@/Types/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
@@ -93,7 +93,7 @@ papersRoute.post(
       404: { description: "论文不存在" },
     },
   }),
-  zValidator("json", z.object({ paperId: z.string().min(1), libraryId: z.string().optional() })),
+  zValidator("json", removePaperBodySchema),
   (c) => {
     const body = c.req.valid("json");
     const libraryId = body.libraryId ?? getCurrentLibraryId();

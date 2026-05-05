@@ -43,6 +43,13 @@ export function assertSafeLibraryId(id: string): string {
   return id;
 }
 
+// --- Paper removal body (POST /api/papers/remove) ---
+
+export const removePaperBodySchema = z.object({
+  paperId: z.string().min(1),
+  libraryId: z.string().optional(),
+});
+
 // --- Paper metadata (returned by library/paper queries) ---
 
 export const paperMetadataSchema = z.object({

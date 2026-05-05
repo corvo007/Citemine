@@ -135,6 +135,13 @@ export const askUserResponseSchema = z.object({
 });
 export type AskUserResponse = z.infer<typeof askUserResponseSchema>;
 
+/** POST /api/queries/:id/respond body */
+export const respondBodySchema = z.object({
+  interactionId: z.string().min(1),
+  response: askUserResponseSchema,
+});
+export type RespondBody = z.infer<typeof respondBodySchema>;
+
 // ── batch_execute Tool ──────────────────────────────────────
 
 export const batchCallSchema = z.object({

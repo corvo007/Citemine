@@ -24,29 +24,69 @@ function worksInLibrary(libraryId: string) {
   return db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId));
 }
 
+// ── Shared column selection + row→PaperMetadata mapper ──────
+
+const paperColumns = {
+  id: works.id,
+  title: works.title,
+  journal: works.journal,
+  year: works.year,
+  doi: works.doi,
+  impactFactor: works.impactFactor,
+  sciQuartile: works.sciQuartile,
+  citationCount: works.citationCount,
+  abstract: works.abstract,
+  authors: works.authors,
+  embeddingStatus: works.embeddingStatus,
+  isRetracted: works.isRetracted,
+  paperType: works.paperType,
+  fulltextSource: works.fulltextSource,
+  volume: works.volume,
+  issue: works.issue,
+  pages: works.pages,
+} as const;
+
+type WorkRow = typeof works.$inferSelect;
+type PaperRow = Pick<WorkRow, keyof typeof paperColumns>;
+
+function mapRowToPaperMetadata(
+  w: PaperRow,
+  jq?: { impactFactor: number | null; sciQuartile: string | null },
+): PaperMetadata {
+  let authors: string[] = [];
+  if (w.authors != null) {
+    try {
+      authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
+    } catch {
+      /* keep empty */
+    }
+  }
+  return {
+    paperId: w.id,
+    title: w.title ?? "Untitled",
+    authors,
+    journal: w.journal ?? "Unknown",
+    year: w.year ?? 0,
+    doi: w.doi ?? null,
+    impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
+    quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
+    citationCount: w.citationCount ?? null,
+    abstract: w.abstract ?? null,
+    fullTextAvailable: w.embeddingStatus === "ready",
+    fulltextSource: w.fulltextSource ?? null,
+    isRetracted: w.isRetracted === 1,
+    paperType: w.paperType ?? null,
+    volume: w.volume ?? null,
+    issue: w.issue ?? null,
+    pages: w.pages ?? null,
+  };
+}
+
 // ── Single paper metadata ───────────────────────────────────
 
 export function getPaperMetadata(paperId: string, libraryId: string): PaperMetadata | null {
   const work = db
-    .select({
-      id: works.id,
-      title: works.title,
-      journal: works.journal,
-      year: works.year,
-      doi: works.doi,
-      impactFactor: works.impactFactor,
-      sciQuartile: works.sciQuartile,
-      citationCount: works.citationCount,
-      abstract: works.abstract,
-      authors: works.authors,
-      embeddingStatus: works.embeddingStatus,
-      isRetracted: works.isRetracted,
-      paperType: works.paperType,
-      fulltextSource: works.fulltextSource,
-      volume: works.volume,
-      issue: works.issue,
-      pages: works.pages,
-    })
+    .select(paperColumns)
     .from(works)
     .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
     .get();
@@ -64,34 +104,7 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
           .get()
       : undefined;
 
-  let authors: string[] = [];
-  if (work.authors != null) {
-    try {
-      authors = z.array(z.string()).catch([]).parse(JSON.parse(work.authors));
-    } catch {
-      /* keep empty */
-    }
-  }
-
-  return {
-    paperId: work.id,
-    title: work.title ?? "Untitled",
-    authors,
-    journal: work.journal ?? "Unknown",
-    year: work.year ?? 0,
-    doi: work.doi ?? null,
-    impactFactor: work.impactFactor ?? jq?.impactFactor ?? null,
-    quartile: work.sciQuartile ?? jq?.sciQuartile ?? null,
-    citationCount: work.citationCount ?? null,
-    abstract: work.abstract ?? null,
-    fullTextAvailable: work.embeddingStatus === "ready",
-    fulltextSource: work.fulltextSource ?? null,
-    isRetracted: work.isRetracted === 1,
-    paperType: work.paperType ?? null,
-    volume: work.volume ?? null,
-    issue: work.issue ?? null,
-    pages: work.pages ?? null,
-  };
+  return mapRowToPaperMetadata(work, jq);
 }
 
 // ── Batch paper metadata (single query, no library filter — papers are global) ──
@@ -103,29 +116,7 @@ export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMeta
   const BATCH = Math.floor(900 / 17);
   for (let i = 0; i < paperIds.length; i += BATCH) {
     const batch = paperIds.slice(i, i + BATCH);
-    const rows = db
-      .select({
-        id: works.id,
-        title: works.title,
-        journal: works.journal,
-        year: works.year,
-        doi: works.doi,
-        impactFactor: works.impactFactor,
-        sciQuartile: works.sciQuartile,
-        citationCount: works.citationCount,
-        abstract: works.abstract,
-        authors: works.authors,
-        embeddingStatus: works.embeddingStatus,
-        isRetracted: works.isRetracted,
-        paperType: works.paperType,
-        fulltextSource: works.fulltextSource,
-        volume: works.volume,
-        issue: works.issue,
-        pages: works.pages,
-      })
-      .from(works)
-      .where(inArray(works.id, batch))
-      .all();
+    const rows = db.select(paperColumns).from(works).where(inArray(works.id, batch)).all();
 
     const journalNames = [
       ...new Set(
@@ -148,34 +139,8 @@ export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMeta
 
     for (const w of rows) {
       if (result.has(w.id)) continue;
-      let authors: string[] = [];
-      if (w.authors != null) {
-        try {
-          authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
-        } catch {
-          /* keep empty */
-        }
-      }
       const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
-      result.set(w.id, {
-        paperId: w.id,
-        title: w.title ?? "Untitled",
-        authors,
-        journal: w.journal ?? "Unknown",
-        year: w.year ?? 0,
-        doi: w.doi ?? null,
-        impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
-        quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
-        citationCount: w.citationCount ?? null,
-        abstract: w.abstract ?? null,
-        fullTextAvailable: w.embeddingStatus === "ready",
-        fulltextSource: w.fulltextSource ?? null,
-        isRetracted: w.isRetracted === 1,
-        paperType: w.paperType ?? null,
-        volume: w.volume ?? null,
-        issue: w.issue ?? null,
-        pages: w.pages ?? null,
-      });
+      result.set(w.id, mapRowToPaperMetadata(w, jq));
     }
   }
   return result;
@@ -311,57 +276,11 @@ export function getWorkS2Id(paperId: string): string | null {
 
 export function listLibraryPapers(libraryId: string): PaperMetadata[] {
   return db
-    .select({
-      id: works.id,
-      title: works.title,
-      journal: works.journal,
-      year: works.year,
-      doi: works.doi,
-      impactFactor: works.impactFactor,
-      sciQuartile: works.sciQuartile,
-      citationCount: works.citationCount,
-      abstract: works.abstract,
-      authors: works.authors,
-      embeddingStatus: works.embeddingStatus,
-      isRetracted: works.isRetracted,
-      paperType: works.paperType,
-      fulltextSource: works.fulltextSource,
-      volume: works.volume,
-      issue: works.issue,
-      pages: works.pages,
-    })
+    .select(paperColumns)
     .from(works)
     .where(inArray(works.id, worksInLibrary(libraryId)))
     .all()
-    .map((w) => {
-      let authors: string[] = [];
-      if (w.authors != null) {
-        try {
-          authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
-        } catch {
-          /* keep empty */
-        }
-      }
-      return {
-        paperId: w.id,
-        title: w.title ?? "Untitled",
-        authors,
-        journal: w.journal ?? "Unknown",
-        year: w.year ?? 0,
-        doi: w.doi ?? null,
-        impactFactor: w.impactFactor ?? null,
-        quartile: w.sciQuartile ?? null,
-        citationCount: w.citationCount ?? null,
-        abstract: w.abstract ?? null,
-        fullTextAvailable: w.embeddingStatus === "ready",
-        fulltextSource: w.fulltextSource ?? null,
-        isRetracted: w.isRetracted === 1,
-        paperType: w.paperType ?? null,
-        volume: w.volume ?? null,
-        issue: w.issue ?? null,
-        pages: w.pages ?? null,
-      };
-    });
+    .map((w) => mapRowToPaperMetadata(w));
 }
 
 // ── Count works in a library ─────────────────────────────────
