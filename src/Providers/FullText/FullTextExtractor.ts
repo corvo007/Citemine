@@ -7,7 +7,7 @@
 import type { FullTextResult, ExtractedFullText, HtmlStrategy, ApiStrategy } from "./types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
-import { getStrategiesForUrl, getStrategiesForDomain } from "./PublisherStrategies";
+import { getStrategiesForUrl, getStrategiesForDomain, getStrategiesByDoiPrefix } from "./PublisherStrategies";
 import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
@@ -85,8 +85,13 @@ export async function tryExtractFullText(
   }
   const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
 
-  const strategies =
+  let strategies =
     landingUrl != null ? getStrategiesForUrl(landingUrl) : domain != null ? getStrategiesForDomain(domain) : [];
+
+  // DOI prefix fallback: if domain doesn't match any strategy, try routing by publisher
+  if (strategies.length === 0 && paper.doi != null) {
+    strategies = getStrategiesByDoiPrefix(paper.doi);
+  }
 
   if (strategies.length === 0) return null;
 

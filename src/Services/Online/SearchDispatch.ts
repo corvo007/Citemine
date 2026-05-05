@@ -90,7 +90,7 @@ export async function enrichPapers(
   // S2 batch enrichment (abstract / s2Id / pdfUrl / citationCount)
   const active = providers.filter((p) => p.enabled);
   const s2Config = active.find((c) => c.provider === "semantic_scholar");
-  const needEnrich = papers.filter((p) => p.abstract == null && p.doi != null);
+  const needEnrich = papers.filter((p) => (p.abstract == null || p.journal == null) && p.doi != null);
   if (s2Config != null && needEnrich.length > 0) {
     const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion

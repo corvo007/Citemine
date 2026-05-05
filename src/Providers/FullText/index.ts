@@ -17,7 +17,7 @@ export type {
 
 export { convertToContentRegions } from "./types";
 
-export { getStrategiesForDomain, getStrategiesForUrl } from "./PublisherStrategies";
+export { getStrategiesForDomain, getStrategiesForUrl, getStrategiesByDoiPrefix } from "./PublisherStrategies";
 
 export { extractFromHtml } from "./HtmlExtractor";
 export { extractFromApi } from "./ApiExtractor";

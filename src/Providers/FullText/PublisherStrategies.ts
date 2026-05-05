@@ -130,3 +130,19 @@ export function getStrategiesForUrl(url: string): PublisherStrategy[] {
     return [];
   }
 }
+
+/** DOI prefix → strategy fallback for sub-brand domains not in the domain map */
+const DOI_PREFIX_STRATEGY: Map<string, string> = new Map([
+  ["10.1016", "sciencedirect.com"], // Elsevier (covers kireports.org, thelancet.com, etc.)
+  ["10.1007", "springer.com"], // Springer (covers link.springer.com subdomains)
+  ["10.1038", "nature.com"], // Nature (covers nature.com subdomains)
+]);
+
+/** Fallback: resolve DOI prefix to publisher strategies when domain lookup fails */
+export function getStrategiesByDoiPrefix(doi: string): PublisherStrategy[] {
+  const slash = doi.indexOf("/");
+  const prefix = slash > 0 ? doi.substring(0, slash) : "";
+  const canonicalDomain = DOI_PREFIX_STRATEGY.get(prefix);
+  if (canonicalDomain == null) return [];
+  return getStrategiesForDomain(canonicalDomain);
+}
