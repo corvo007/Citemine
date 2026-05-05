@@ -261,10 +261,17 @@ export const wileyTdmPdfSourceSchema = z.object({
   skipHeadValidation: z.boolean().default(true),
 });
 
+export const oaDirectPdfSourceSchema = z.object({
+  provider: z.literal("oa_direct"),
+  enabled: z.boolean().default(true),
+  skipHeadValidation: z.boolean().default(false),
+});
+
 export const pdfSourceProviderSchema = z.discriminatedUnion("provider", [
   scihubPdfSourceSchema,
   unpaywallPdfSourceSchema,
   wileyTdmPdfSourceSchema,
+  oaDirectPdfSourceSchema,
 ]);
 export type PdfSourceProviderConfig = z.infer<typeof pdfSourceProviderSchema>;
 
@@ -318,6 +325,8 @@ export const onlineSearchConfigSchema = z.object({
   stallThresholdMs: z.number().int().positive().default(15000),
   /** Number of top-ranked papers to pass to ingestion after reranker scoring */
   topCandidates: z.number().int().positive().default(10),
+  /** PDF source acquisition strategy: "race" = tier-parallel first-win; "fallback" = serial cascade */
+  acquisitionMode: z.enum(["fallback", "race"]).default("race"),
   pdfSourceProviders: z.array(pdfSourceProviderSchema).default([]),
   searchProviders: z.array(searchProviderSchema).min(1),
   downloadProviders: z
@@ -453,6 +462,7 @@ export const searchBodySchema = z.object({
   maxConcurrency: z.number().int().positive().optional(),
   stallThresholdMs: z.number().int().positive().optional(),
   topCandidates: z.number().int().positive().optional(),
+  acquisitionMode: z.enum(["fallback", "race"]).optional(),
 });
 export type SearchBody = z.infer<typeof searchBodySchema>;
 
@@ -503,6 +513,7 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   scihub: ["mirror"],
   unpaywall: ["email"],
   wiley_tdm: ["token"],
+  oa_direct: [],
   // Full-text
   elsevier_api: ["apiKey"],
   springer_api: ["apiKey"],

@@ -120,6 +120,156 @@ export async function resolvePdfUrl(
   return null;
 }
 
+// ─── Race mode ───────────────────────────────────────────────────────────────
+//
+// All enabled providers launch simultaneously. First successful URL wins,
+// remaining in-flight requests are aborted. Publisher-aware tier grouping
+// determines which providers participate (scope mismatch → skip, same as
+// fallback mode).
+
+/**
+ * Race mode: resolve PDF URL by racing all enabled providers in parallel.
+ * First provider to return a valid URL wins; remaining are aborted.
+ */
+export async function resolvePdfUrlRace(
+  paper: { pdfUrl: string | null; doi: string | null },
+  providers: PdfSourceProviderConfig[],
+  validate?: (url: string) => Promise<boolean>,
+  signal?: AbortSignal,
+  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
+): Promise<string | null> {
+  if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
+    return paper.pdfUrl;
+  }
+  if (paper.doi == null) return null;
+
+  const quality = validateDoi(paper.doi);
+  if (quality === "invalid") {
+    traceOpts?.tracer?.event("provider_skip", {
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { provider: "all", reason: "doi_invalid", doi: paper.doi.slice(0, 80) },
+    });
+    return null;
+  }
+
+  const publisher = getPublisherByDoi(paper.doi);
+  const enabled = providers.filter((p) => p.enabled);
+  const active: PdfSourceProviderConfig[] = [];
+  for (const cfg of enabled) {
+    if (isScopeMismatch(cfg.provider, publisher)) {
+      traceOpts?.tracer?.event("provider_skip", {
+        pid: traceOpts.pid,
+        tid: traceOpts.tid,
+        attrs: {
+          provider: cfg.provider,
+          reason: "publisher_mismatch",
+          doi_publisher: publisher,
+          doi_prefix: paper.doi.split("/")[0] ?? "",
+        },
+      });
+      continue;
+    }
+    active.push(cfg);
+  }
+  if (active.length === 0) return null;
+
+  const raceController = new AbortController();
+  const linkedSignal = signal != null ? AbortSignal.any([signal, raceController.signal]) : raceController.signal;
+
+  const doi = paper.doi;
+  const raceStart = Date.now();
+
+  interface RaceHit {
+    url: string;
+    provider: string;
+  }
+
+  const racePromises = active.map(async (cfg): Promise<RaceHit | null> => {
+    const sp = traceOpts?.tracer?.startSpan(`resolve:${cfg.provider}`, {
+      kind: "tool",
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { doi, mode: "race" },
+    });
+    try {
+      let result: Result<string>;
+      if (cfg.provider === "unpaywall") {
+        result = await tryUnpaywallMulti(cfg, doi, validate, new Set());
+      } else {
+        result = await tryProvider(cfg, doi, validate, new Set(), linkedSignal);
+      }
+      if (result.ok) {
+        sp?.setAttr("resolved_url", result.data.slice(0, 100));
+        sp?.end();
+        return { url: result.data, provider: cfg.provider };
+      }
+      sp?.setStatus("error");
+      sp?.setAttr("error", shortErrorDetail(result.error, 100));
+      sp?.setAttr("error.category", classifyError(result.error));
+      sp?.end();
+      return null;
+    } catch (err) {
+      if (err instanceof Error && (err.name === "AbortError" || err.message.includes("AbortError"))) {
+        sp?.setAttr("aborted", true);
+        sp?.end();
+        return null;
+      }
+      log.warn({ module: "PdfSource" }, `${cfg.provider} threw in race: ${(err as Error).message ?? err}`);
+      sp?.setStatus("error");
+      sp?.setAttr("error.category", classifyError(err));
+      sp?.end();
+      return null;
+    }
+  });
+
+  const hit = await raceFirstSuccess(racePromises);
+  const raceMs = Date.now() - raceStart;
+  raceController.abort();
+
+  if (hit != null) {
+    traceOpts?.tracer?.event("race_resolved", {
+      pid: traceOpts.pid,
+      tid: traceOpts.tid,
+      attrs: { doi, winner: hit.provider, url: hit.url.slice(0, 100), raceMs, participants: active.length },
+    });
+    log.info({ module: "PdfSource" }, `Race won by ${hit.provider} in ${raceMs}ms: ${hit.url.slice(0, 80)}`);
+    return hit.url;
+  }
+
+  traceOpts?.tracer?.event("race_failed", {
+    pid: traceOpts.pid,
+    tid: traceOpts.tid,
+    attrs: { doi, raceMs, participants: active.length },
+  });
+  log.warn({ module: "PdfSource" }, `Race: all ${active.length} providers failed for DOI ${doi} (${raceMs}ms)`);
+  return null;
+}
+
+/** Resolves with the first non-null value from promises, or null if all resolve to null. */
+async function raceFirstSuccess<T>(promises: Promise<T | null>[]): Promise<T | null> {
+  return new Promise((resolve) => {
+    let pending = promises.length;
+    if (pending === 0) {
+      resolve(null);
+      return;
+    }
+    for (const p of promises) {
+      p.then((val) => {
+        if (val != null) {
+          resolve(val);
+          return;
+        }
+        if (--pending === 0) resolve(null);
+      }).catch(() => {
+        if (--pending === 0) resolve(null);
+      });
+    }
+  });
+}
+
+// ─── Fallback mode (original serial implementation) ──────────────────────────
+
 /** Try a single provider, validate the URL if needed */
 async function tryProvider(
   config: PdfSourceProviderConfig,

@@ -41,6 +41,7 @@ import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { adapter as scihub } from "@/Providers/PdfSource/SciHub";
 import { adapter as unpaywall } from "@/Providers/PdfSource/Unpaywall";
 import { adapter as wileyTdm } from "@/Providers/PdfSource/WileyTdm";
+import { adapter as oaDirect } from "@/Providers/PdfSource/OaDirect";
 
 // ── Factory types ──
 
@@ -226,4 +227,5 @@ function registerPdfSourceProviders(): void {
   registerPdfSource("scihub", scihub);
   registerPdfSource("unpaywall", unpaywall);
   registerPdfSource("wiley_tdm", wileyTdm);
+  registerPdfSource("oa_direct", oaDirect);
 }

@@ -70,6 +70,7 @@ export async function onlineSearch(
     fullTextProviders: config.fullTextProviders,
     pdfSourceProviders: config.pdfSourceProviders,
     downloadProviders: config.downloadProviders,
+    acquisitionMode: config.acquisitionMode,
     fulltextConcurrency: config.initialConcurrency,
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,

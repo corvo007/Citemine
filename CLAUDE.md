@@ -94,22 +94,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 后端功能全部就绪：快搜（Local 7s / Online 45s 单次 - 2026-04-24 基线，2026-04-25 清理批后待复测）+ DR + CLI + 后台任务 + Pipeline Tracing + Reindex。详细完成清单见 `docs/plans/completed-archive.md`。
 
-**最近优化（2026-04-23 ~ 2026-04-25）：**
-- 2026-04-23：SiliconFlow provider（Embedding 8B + Reranker 8B）、HNSW 自动索引、reranker 分数阈值过滤、planner 换 Step-2-Mini、reindex 并发 embedding + 早停。Local 58s → 7s。
-- 2026-04-24：禁用 browser provider（dl:browser/ft:html:browser/s2_browser/arxiv_browser，ROI < 18%）。Online 70.8s → 45.2s（首次达 SLO 60s）。Trace 可观测性重设计（M3-M14）。
-- 2026-04-25 清理批：DOI publisher routing（消除 wiley_tdm 0% 命中浪费）+ 预印本直接 URL 构造（bioRxiv/medRxiv/arXiv/Research Square）+ 语言代码规范化（ISO 639-2/locale → 639-1）+ PMC timeout 上限 10s + CLI settings reload + onlineSearch/contactEmail 可写。**已知问题表 7 项（#1/#5/#6/#7/#9/#11/#13）resolved**。
-
-**最近完成（2026-04-25 ~ 2026-04-27）：**
-- 2026-04-25→26：Preset / 配置源重构（详见 `docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`）
-- 2026-04-26：Pipeline Provenance 追踪（详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`）。NormalizedPaper.sources + dedup merge + PaperFunnel + 7 provenance events + ErrorClassifier + analyze script。24 次 trace / 3994 篇论文漏斗数据。**关键发现**：enrich 是隐藏瓶颈（p50=9.3s, p95=31.4s）；s2_recommendations 0.2% survival（建议禁用）；crossref 只 37% 有 abstract 但排名最好。
-- 2026-04-27：Context Compaction 重设计 + DR 基线复测 + 模拟同行评审（详见 `docs/plans/2026-04-27-session-handoff.md`）。Turn-based compaction 修复 evaluator crash + ModelCapabilities 别名（deepseek-reasoner→v4-flash 1M）+ DR 复测达 22/22 checks（字数+71%、覆盖率 100%、成本-86%）。5 位模拟审稿人全票 Reject（36/100）——识别出引用映射断裂（P0）、文献覆盖不足（33 vs 100+）、无原创框架、pro-LNP 偏向。13 项改进清单见评估报告 §9.2。
-
-**最近完成（2026-04-30 ~ 2026-05-01）：**
-- OCR/HTML 管线后处理统一（详见 `docs/plans/2026-04-30-session-handoff.md`）。chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点，消除 3 处重复。三层切分（段落→行→句子，≤3000）。per-chunk 编号体系 + sourcePage 列。read_paper 按 chunk 导航。排查过程见 `docs/research/2026-04-30-cache-hit-rate-investigation.md`
-- batchGetPaperMetadata 移除 library filter（论文全局唯一，metadata 不依赖 library 归属）—— 修复 DR 报告 "Unknown" 作者问题
-- LlmHelpers.ts 移到 Lib/（纯函数归属修正）
-- 进程管理修复：Daemon/Semaphore/OCR pool 资源清理 + ServiceDownError 全链路传播
-- tool 描述改进：candidateId vs paperId 区分 + corpus overview 搜索范围说明
+**最近完成（2026-05-01）：** OCR/HTML 管线后处理统一 + Library-as-Tag 重构 + DR Writer 重设计 + HTTP 重试/熔断 + 进程管理修复。完整清单见 `docs/plans/completed-archive.md`。
 
 **下一步：**
 1. **存量 chunk 清洗方案设计**——现有 55 个巨型 chunk 需重投影，且清洗算法持续迭代需要 projection_version 机制。详见 `docs/plans/2026-04-30-session-handoff.md` §1
@@ -117,96 +102,32 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 3. 后端批 1 清理（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）
 4. 前端开发继续
 
-## 产品哲学
-
-**事实声明必须可溯源，领域知识允许不引用。** CiteMine 生成的每一条**事实声明**（数据、统计、研究结论）都必须可溯源到原文段落。但**领域常识**（定义、机制、公认事实）和**分析性综合**（比较、推断）不要求引用——这是学术写作的正常实践。如果证据不足以支撑某个话题，缩短该段并标注"证据有限"，不展开推测。拒答仅在全局证据极度不足时触发（< 5 条 evidence 或 < 2 篇论文）。
-
-**论文是存储介质，不是阅读对象。** 单篇论文的理解（翻译、问答、摘要）已被通用 LLM（1M 上下文）彻底商品化，不需要专门产品。CiteMine 解决的是 LLM 单独做不到的三件事：
-1. **发现未知文献**——跨库检索、全文获取、质量筛选、相关性排序
-2. **检索已有文献**——段落级语义检索、证据溯源、跨文献知识提取
-3. **跨源证据交叉验证**——论文 + 临床试验 + 监管数据 + 药物信息，多维度佐证
-
-**SaaS 竞品（Undermind 等）是不可定制的黑盒：** 只出英文、只有一种深度模式、不能混合在线搜索与本地库、不能上传草稿结合论文库打磨、不能选 LLM、不能本地部署。CiteMine 全开源，用户完全控制检索范围、输出语言、研究深度、LLM 选择。
-
-**快搜与 DR 的定位差异：**
-- **快搜 = 搜索与整理**——帮用户找到、筛选、汇集信息。产出是 evidence list + 简短回答，像搜索引擎。用户已经知道要找什么，需要的是高效检索。
-- **DR = 帮用户理解一个领域**——帮不懂该领域的人在一小时内建立领域认知框架。产出是叙事综述：识别核心争论、裁决矛盾、加权证据、连接跨主题关系、指出未解决问题。不是信息堆砌，而是认知构建——读完后用户理解"为什么"而非只知道"是什么"。
-
-**DR 写作质量参考基线：** 4 篇高被引人类综述存放于 `docs/research/refs/`（Hou 2021 NatRevMat / Pardi 2018 NatRevDrugDiscov / Mitchell 2021 NatRevDrugDiscov / Lazebnik 2002 CancerCell）。评估 DR 产出质量时，对照这些范文确定差距——不是要求 AI 达到同等水平，而是识别哪些写作手法可以通过 prompt 改进、哪些超出了当前 AI 的能力边界。详见 `docs/research/INDEX.md` "综述写作参考范文"。
-
-**创始人视角：** 药学本硕背景（生命科学），编程是业余爱好。产品洞察来自亲身经历——湿实验、脏数据、一年投稿周期、可复现性差、论文核心是从噪声数据中构建叙事。CS 背景的人做学术工具会觉得"搜几篇做个问答"就够了，因为 CS 的学术生态就是这样；但占学术界 90% 的传统学科需要的是**深度文献综述构建叙事脉络**，不是参考文献列表。CiteMine 的设计决策由领域痛点驱动，不由技术可行性驱动。
-
-**北极星：迷失方向时回到这里——**
-1. 论文是存储介质，不做单篇阅读，让通用 LLM 处理
-2. 只打两个点：Deep Research + 快速搜索
-3. 用户要的是可控性（语言、深度、范围、LLM），不是黑盒
-4. DR 的目标是帮用户建立领域认知，不只是回答问题
-5. 检索基础设施做模块化，为未来产品（AI 科研写作助手）留接口
-6. 聚焦药学/生医垂直领域，跨源关联（论文 + 临床试验 + 监管数据）是核心差异化
-7. 代码开源 + 服务分层——核心代码开源（信任），高级 provider + 期刊数据闭源（法律 + 维护 + 策展），托管版卖便利性不卖代码
-8. 不在 0 用户阶段实施商业化——先用起来，有真实需求再启动
-
 ## 产品定位
 
-**目标：药学/生医研究者的跨源证据检索引擎。** 纯开源，自用驱动，专注 Deep Research + 快速搜索。通过领域数据库（FDA/ClinicalTrials.gov/PubChem/ChEMBL）交叉检索超越纯论文搜索。
+**CiteMine — 药学/生医研究者的跨源证据检索引擎。** 纯开源，自用驱动，专注 Deep Research + 快速搜索。
 
-**运营模式：代码开源 + 服务分层**（2026-04-09 纯开源 → 2026-04-10 修正，详见 `docs/research/2026-04-10-commercial-model-revision.md`）
-- 核心代码 100% 开源（信任 + 社区 + 声誉）
-- 高级全文 Provider（SciHub/Unpaywall/Elsevier XML/Wiley TDM）+ 期刊数据 = 闭源（法律隔离 + 维护成本 + 策展数据）
-- 开源版包含 OA 全文 Provider（arXiv + PMC），完整可用，不是阉割版
-- 托管服务 = 未来商业化路径（卖便利性，不卖代码），但不在 0 用户阶段实施
-- SiliconFlow 为默认 provider（一个 key 跑通 LLM + Embedding + Reranker）
-- 开源用户和商业用户是两条独立获客渠道，不指望互相转化
+**核心能力：** (1) 发现未知文献——跨库检索、全文获取、质量筛选 (2) 检索已有文献——段落级语义检索、证据溯源 (3) 跨源证据交叉验证——论文 + 临床试验 + 监管数据（FDA/ClinicalTrials.gov/PubChem/ChEMBL）
 
-**商业策略文档状态：**
-- `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` — 技术架构**部分恢复**参考价值；摩擦转化漏斗**仍废弃**
-- `docs/plans/2026-03-30-go-to-market-strategy.md` — 多渠道分发**部分恢复**参考价值；数据飞轮**仍废弃**
-- ~~`docs/plans/2026-03-21-product-roadmap.md`~~ — API Gateway、定价均不再有效（成本估算、用户画像仍可参考）
+**快搜 vs DR：** 快搜 = 帮用户找到信息（evidence list + 简短回答）；DR = 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。
 
-**差异化（2026-04-09 修正）：**
-- 全文段落级检索（OCR + HTML 提取，不只搜摘要）
-- 药学/生医垂直：PubMed/PMC + S2 + CrossRef + OpenAlex 为核心数据源
-- **领域数据库交叉检索**（FDA/ClinicalTrials.gov/PubChem/ChEMBL/EMA 等）——论文 + 监管 + 临床试验三角验证
-- Deep Research 报告引用可溯源到原文段落
-- 全开源 + 可自建 + 可定制 LLM
+**运营模式：** 核心代码 100% 开源；高级全文 Provider + 期刊数据闭源（法律隔离 + 维护成本）；SiliconFlow 为默认一键 provider。不在 0 用户阶段实施商业化。详见 `docs/research/2026-04-10-commercial-model-revision.md`。
 
-**真正的壁垒（2026-04-10 修正）：**
-1. PDF 提取和清洗质量——MuPDF + DocLayout-YOLO 混合管线，几个月打磨，竞品看代码能学但需要时间复现
-2. 跨源关联智能——论文 + FDA + 临床试验 + 药物信息放在同一个检索空间，需要同时懂药学和工程
-3. 检索引擎质量——entity-aware FTS + RRF + Reranker + position-aware blending，经过多轮调优
-4. 高级全文 Provider + 期刊数据——持续维护成本（网站改版→修）+ 策展数据（23,442 本期刊），对非技术用户构成真实价值差
+**差异化壁垒：** PDF 提取质量（MuPDF + DocLayout-YOLO）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker + blending）/ 高级 Provider + 策展期刊数据。
 
-**用户画像（简化）：**
-- **自己**（主力）：药学背景，读博期间自用，最严格的测试者
-- **实验室同学**：相同痛点，前 5 个真实用户
-- **开源社区**：有动手能力，会提 issue 和 PR
+**设计原则：**
+- 事实声明必须可溯源到原文段落；领域常识和分析性综合不要求引用
+- 论文是存储介质，不做单篇阅读（通用 LLM 已商品化）
+- 用户要可控性（语言、深度、范围、LLM），不是黑盒
+- 检索基础设施模块化，为未来产品（AI 科研写作助手）留接口
+- 设计决策由领域痛点驱动，不由技术可行性驱动
 
-**本地 PDF 版面解析参考**：`PDFMathTranslate-next/`（本仓库同级目录）— 可选的本地 PDF 版面解析 + OCR 方案，待评估是否替代或补充当前 vLLM OCR 管线。
+**不做：** AI 单篇阅读 / 论文 Feed / 学者画像 / 引用可视化 / 不参考 Python 旧实现
 
-## 未来愿景
+**DR 写作质量参考基线：** `docs/research/refs/` 内 4 篇高被引综述（Hou 2021 / Pardi 2018 / Mitchell 2021 / Lazebnik 2002）。
 
-**下一个产品（读博期间探索）：AI 科研写作助手。** 上传原始实验数据、记录、参考论文 → AI 生成论文初稿。
+**用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 开源社区。
 
-核心挑战不在写作，在**数据准备**——标注缺失、前后矛盾、格式混乱的原始数据需要 Agent 自动审计、清洗、整理。技术前置条件：强 VLM（理解手写记录、仪器输出、图表含义）、统计分析、可视化生成。
-
-**与 CiteMine 的关系：** 自然上下游——CiteMine 的论文库 + 段落级检索作为写作产品的文献引擎，用户不用重新搜文献。因此 CiteMine 的检索能力需保持模块化，可被未来产品作为 API 消费。
-
-## 短期聚焦（2026-04-09 修正）
-
-**药学垂直 + 自用驱动。只打两个点：Deep Research + 快速搜索。**
-
-**做的事（按优先级）：**
-1. MCP server（自用，读博时 IDE 内搜文献）
-2. 收窄定位（聚焦 PubMed/PMC/S2/CrossRef/OpenAlex）
-3. ClinicalTrials.gov 接入（第一个跨源能力，药学差异化）
-4. 期刊推荐（自用，数据已就绪）
-5. 最小前端（开源时别人能用）
-
-**不做的事：**
-- 功能层面：AI 单篇阅读（通用 LLM 已解决）、论文 Feed、学者画像、引用可视化
-- 产品层面：~~摩擦转化漏斗~~、~~数据飞轮~~、~~防刷/风控~~（仍废弃）；Cloud 托管 + 服务分层 = 未来路径但不在 0 用户阶段实施
-- 商业层面：路径已明确（代码开源 + 服务分层），但不在 0 用户阶段实施——先用起来，有真实需求再启动
-- 工程层面：不参考 Python 旧实现，以 `docs/plans/` 文档为唯一权威来源
+**短期优先级：** MCP server → ClinicalTrials.gov 接入 → 期刊推荐 → 最小前端。
 
 ## 计划状态追踪
 
@@ -242,6 +163,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）|
+| **Acquisition Race 模式** | `docs/research/2026-05-05-scansci-pdf-borrowing-list.md` | **设计完成（2026-05-05）**。借鉴 scansci-pdf 竞速引擎，新增 `acquisitionMode: "fallback" \| "race"` 配置。Race 模式：Tier 内并行 `Promise.race`，首个成功即停，abort 其余；Fallback 模式：现有串行级联不变。用户配置的 provider 优先级只在 fallback 模式生效。已完成前置：DOI prefix 补全（+6 preprint prefix）+ OA Publisher 直下载模板（`oa_direct` provider，覆盖 PLOS/Frontiers/MDPI/BMC/PNAS）+ Sci-Hub preprint skip 补全。**待实施**：race 引擎本体 + Publisher-aware Tier + Sci-Hub 多域名 tier 内并行 |
 
 ### 已知问题
 
@@ -254,7 +176,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **S2 Enrich 耗时过长** | **Provenance 数据已确认（2026-04-26）**：enrich p50=9.3s p95=31.4s，是隐藏瓶颈（占 online_search 的 12%）。PubMed 92% / OpenAlex 80% 已有 abstract → 跳过这些 provider 来源论文可砍 50-80% enrich 时间。**决策：跳过已有 abstract 的论文**。预期 -5~15s |
 | **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s。Provenance Table 2 显示 Elsevier 27 次失败（最大 paywall 源）、MDPI 7 次（OA 但 403）。per-span error.category 已就位，**下一步**：跑 10 次新 trace 分析 per-step timeout vs paywall 分布 |
 | **Elsevier 子域名 FullText API 缺口** | `PublisherStrategies.ts` 只注册 `sciencedirect.com` + `cell.com` → Elsevier API 策略。`kireports.org`（Kidney International Reports）、`thelancet.com` 等 Elsevier 子品牌域名走不到 API。**修法**：用 DOI prefix `10.1016` 作为 fallback 路由，域名匹配不到时按 DOI prefix 查 `doi-prefixes.json` → 匹配 publisher → 选 API 策略。发现于 2026-04-25 trace 分析 |
-| **SciHub 镜像可达性** | 2026-04-25 实测（中国大陆网络）：`sci-hub.se` DNS 失败、`sci-hub.ee`/`sci-hub.ren` 403、`sci-hub.ru`/`sci-hub.box` 302→`sci-hub.jp`（跟跳后可用）、`sci-hub.vg` 200 但返回 HTML 搜索页。当前配置 `sci-hub.se` 不可达，需更新 |
+| **SciHub 镜像可达性** | ~~2026-04-25 实测 `sci-hub.se` DNS 失败~~ **已解决（2026-05-05 确认）**：`SciHub.ts` 已有 6 mirror fallback 列表（sci-hub.ru/.se/.box/.ee/.ren/.vg）+ per-mirror 冷却 + 全局指数退避。用户配置的 mirror 仅为第一优先，失败自动级联。无需额外修复 |
 | **works 表 IF/quartile 缺失** | `works.impact_factor` / `works.sci_quartile` 全 null（`source_quality` tier 有值）。**根因**：ingestion 写 works 时只从 `NormalizedPaper.quality` 取（通常 null），没查 `journal_quality_cache`。**修法**：读 IF/quartile 时 JOIN `journal_quality_cache` 表（运行时查、不写死），保证数据随 easyScholar 刷新而更新。影响：ranking 公式 `paperQualityScore` 的 quartile/IF 两项、前端期刊标签展示、DR 报告引用质量标注 |
 | **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
 | **Reranker 细粒度语义区分不足** | Qwen3-Reranker-8B 无法区分 "base editing" vs "genome editing"（CRISPR 查询）、无关计量经济学论文拿到 rr=0.999（社科查询）。影响：偏弱领域的 evidence 质量。**待评估**：(1) 换更大 reranker（代价：延迟+成本）vs (2) query-specific negative examples vs (3) 接受现状（8/10 领域质量 OK）|
@@ -263,7 +185,6 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **CLI `dr status` UX 差** | `dr status` 输出不直观：(1) 状态标签太笼统（`searching`/`error`），看不到当前阶段（coordinator/researcher/evaluator/writer）、轮次、步数；(2) 无进度百分比、无已入库论文数、无耗时；(3) recent events 是原始 JSON，不可读；(4) 无 `--verbose` 选项。长时间 DR（maxStepsPerAgent=999）下只能读 DB 或日志才能判断进度。**优先级低**：前端上线后 CLI 监控需求消失 |
 | **paperType / isOpenAccess 入库时未写入** | `NormalizedPaper` 上有 `paperType` 和 `isOpenAccess` 字段，各 provider normalizer 也填了值，但 `ingestPaper()` 写入 works 表时没有映射这两个字段。结果：1202 篇论文 paperType 全 NULL、isOpenAccess 全 0（默认值）。language 字段正常（99.9% 填充）。**影响**：paperType 过滤器（gap analysis P0）即使实现了也无数据可过滤；isOpenAccess 统计不可信。**修法**：在 ingestion 写入 works 的代码中补上 `paperType` 和 `isOpenAccess` 字段映射。已有论文需要 backfill（从 S2/OpenAlex enrich 回填，或 reindex 时修复） |
 | **大表格 chunk 未走 table 管线** | Chunking 阶段未识别 Markdown/HTML 表格并路由到 table 管线（TATR）。导致大型比较表格作为单个 `lexical_text/text` chunk 存储，最大 13.6K chars（~3400 tokens）。Top 4 最长 chunks 全是表格（临床试验注册表、delivery system 比较矩阵等）。128 个 >3000 chars 的 chunks 占 1.6%。**影响**：search_library 命中这些 chunks 会导致 tool result 膨胀，增加 agent loop 的 context 和 LLM API 成本。**修法**：在 chunking 管线中加 Markdown 表格检测（`\|.*\|` 行模式）和 HTML `<table>` 标签检测，命中后走 table 管线拆成 `table_row` chunks（avg 248 chars / 62 tokens vs 当前 13K 单块）。发现于 2026-04-29 DR cache 优化分析。**复现**：`node -e "const db=require('better-sqlite3')('data/app.db'); const r=db.prepare('SELECT length(rv.content) as len, rv.view_type, rv.object_type, substr(rv.content,1,150) as preview FROM retrieval_views rv JOIN works w ON w.id=rv.work_id WHERE w.library_id LIKE \'dr-%\' ORDER BY len DESC LIMIT 20').all(); r.forEach((c,i)=>console.log((i+1)+'. '+c.len+'chars '+c.view_type+'/'+c.object_type+': '+c.preview.replace(/\\n/g,' ').slice(0,100)))"` — 查看最长 chunks，确认 top 结果含 `\|` 或 `<table>` 标记 |
-| ~~**跨 Library 论文重复入库**~~ | **已 resolve**（2026-04-30 Library-as-Tag 重构）。works 全局唯一 + `library_works` junction table，论文不再物理复制。详见 `docs/plans/2026-04-30-library-as-tag-redesign.md` |
 | **acquisitionTrace 记录不完整 + provider 未归一化** | 两个问题：(1) **记录时机不对**——`acquisitionTrace` 只记录了 fulltext HTML API 这一步的尝试，PDF 下载阶段的 provider 级联（SciHub → PMC PDF → DOI direct → Unpaywall 等）的逐步成功/失败没有记录到 trace 里，只出现在日志中。所以 `download: 279, 100%` 是假象——实际 PDF 下载过程中 SciHub 返回 null、PMC 403、Elsevier paywall 等失败都被 fallback 链吞掉了。(2) **provider 名称未归一化**——`provider` 字段存具体 URL（`fulltext:https://api.springernature.com/...`）而非 provider 名称（`springernature_api`）。**修法**：(a) PDF 下载的 provider 级联链也写入 `acquisitionTrace`，每步记录 provider 名称 + 成功/失败 + error category + 耗时 (b) 归一化 provider 名称 (c) 失败时必须填写 error category。`scripts/provider-stats.ts` 已有临时清洗逻辑可参考 |
 
 ### 持续
@@ -297,49 +218,9 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | **2026-04-24 确认放弃**。类目错配：这些 benchmark 测单问题-单答案的事实 QA，CiteMine 的价值在多段叙事构建 + 可溯源 + 跨源关联，没有标准答案可判分。在这些 benchmark 上跑赢 Undermind 0.5 分不说明 CiteMine 在药学叙事综述场景有优势——CS benchmark 不包含传统学科需要的约束（详见第一原则 #15「在约束框内评估」）。**实际能评估 CiteMine 的三件事**：(1) 自用信号——写综述顺不顺手；(2) 小范围盲评——实验室同学对比 CiteMine 生成的 introduction vs 手写；(3) 固定回归集——20-30 query top-10 命中防退化（教训 #45）。这三个够了，不需要 benchmark |
 | `serve --config` 只接受 JSON | — | dev-only 场景，自己转 JSON 即可，不值得支持 .env 解析 |
 
-### 已完成（仅保留参考文档路径，完整清单见 `docs/plans/completed-archive.md`）
+### 已完成
 
-- Phase 1-8、Pipeline/结构重构、FullText/Zotero/Multi-library/CAS/双语/元数据
-- DR 全套：框架 + 工具 + 质量优化 5 阶段 + E2E + context management + 成本优化
-- Settings 重构、CLI、日志系统改造、后台任务架构、Daemon + MCP
-- 检索质量重设计：entity-aware FTS + RRF + reranker + position-aware blending
-- Online 管线修复 5 项 + PDF 提取管线 + OCR 后处理 + 表格提取 TATR
-- 重索引命令（2026-04-22）：交替表名 + checkpoint + 并发 embedding + 早停 + HNSW 自动建索引
-- Pipeline Tracing（2026-04-23）：5 PID + ann_embed/ann_lance/embed_api/lance_write/rerank_api/dr_llm_call
-- Chunk 质量修复 Fix 1-5（2026-04-22）
-- SiliconFlow provider（2026-04-23）：embedding 并发 batch + reranker instruction
-- 检索速度优化（2026-04-23）：Local 58s→7s（HNSW + 8B reranker + Step-2-Mini planner）
-- Reranker 分数区分度（2026-04-23）：0.6B→8B + minRerankScore 阈值（`docs/research/2026-04-23-reranker-score-discrimination.md`）
-- Trace 可观测性重设计（2026-04-24）：M3-M14 全部修复、LLM onUsage callback、Embedding/Reranker usage、Reindex tracer、span 安全审查修复（`docs/plans/2026-04-23-trace-observability-redesign.md`）
-- Browser Download 架构设计 + PoC 验证（2026-04-24）：MV3 Extension + WebSocket + DNR；5/7 出版商覆盖；设计文档 `docs/plans/2026-04-24-browser-download-design.md`——实施（代码）待前端完成后启动
-- **2026-04-25 清理批**（resolve 已知问题 7 项）：
-  - **DOI publisher routing**（`docs/plans/2026-04-25-doi-publisher-routing.md`）：`resources/doi-prefixes.json` 3416 prefix → 3214 canonical publisher；`Lib/DoiPrefix.ts` + `Lib/ProviderScope.ts`；PdfSourceDispatch + FullText API 加 scope filter（`provider_skip` trace event）；ProviderRegistry 启动校验 PROVIDER_SCOPE 与 prefix 表一致。消除 wiley_tdm 0% 命中浪费 + Elsevier API 跨域调用浪费
-  - **预印本直接 URL + 语言代码规范化**：`Lib/PreprintUrls.ts` 覆盖 bioRxiv/medRxiv（10.1101 by journal）/ arXiv（10.48550）/ Research Square（10.21203）；`Lib/LanguageNormalize.ts` ISO 639-2/locale → ISO 639-1（25+ 语种）；wired into 5 search providers（PubMed/S2/OpenAlex/CrossRef/Core）；`IngestionInput.metadata.language` + `resolveLanguage()` provider 优先 heuristic 兜底。修 bioRxiv 6/6 失败 + Chinese thesis with English abstract 误标 en
-  - **PMC 超时上限 10s**：`FullTextExtractor.ts` `Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS)` 失败快速失败，尊重用户更紧的 timeout
-  - **Settings reload + writable section 扩展**：`POST /api/settings/reload` + `citemine settings reload`（dev 工具）；CLI `WRITABLE_SECTIONS` 加 `onlineSearch` / `contactEmail`；`SECTION_TO_API` 映射处理 onlineSearch → search 和 contactEmail → retrieval body composition
-- **Acquisition 管线优化**（2026-04-26）：路线图 7 项中 6 项完成（§2.4 放弃、§2.6 搁置需 3 个月数据）。UA 三档（§2.1）+ DOI 质量门控（§2.2）+ HtmlChallengeDetector CF/Akamai/paywall 检测（§2.3）+ ContentSniff PDF/HTML 嗅探（§2.5）+ SciHub 镜像更新 + 两级冷却退避（§2.7）+ Fast-fail hosts（§2.8）+ ErrorClassifier 12 分类。详见 `docs/plans/2026-04-25-acquisition-optimization-roadmap.md`
-- DOI 去重大小写修复（2026-04-25）：`SearchDispatch.ts` dedup 用 `doi.toLowerCase()` 做 key
-- OpenAlex 期刊元数据错误缓解（2026-04-25）：S2 enrich 回填 journal。根因是 OpenAlex 上游 ISSN 映射错误，无法彻底修复
-- Preset / 配置源重构（2026-04-25→26）：`DEFAULT_RUNTIME_SETTINGS` 嵌入代码，preset 文件从 git 删除，用户 preset 存 `${DATA_DIR}/presets/`。详见 `docs/plans/2026-04-25-preset-refactor-and-testing-handoff.md`
-- **Pipeline Provenance 追踪**（2026-04-26）：NormalizedPaper.sources + dedup merge + PaperFunnel 类 + 7 provenance events（plan/dedup/filter/rank/ingest/evidence/funnel）+ ErrorClassifier（12 分类）+ analyze-provenance.ts 分析脚本。24 次 trace / 3994 篇论文采集。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md`
-- **Context Compaction 重设计**（2026-04-27）：Turn-based compaction + validateMessageStructure + circuit breaker + MODEL_ALIASES（deepseek-reasoner→v4-flash 1M）。修复 evaluator crash + compaction 后消息结构错误。详见 `docs/plans/2026-04-27-context-compaction-redesign.md`
-- **DR 基线复测 + 模拟同行评审**（2026-04-27）：DR 复测 22/22 checks（字数+71%、覆盖率 100%、成本-86%）。5 位模拟审稿人全票 Reject（36/100）→ 识别 P0 引用映射断裂 + 13 项改进清单。详见 `docs/plans/2026-04-27-dr-evaluation-report.md`
-- **前端初步设计**（2026-04-27）：4 维度 RDD 调研（Linear sidebar / Consensus 二栏 / DR 主时间线方案 C / Cherry Studio 设置 wizard）。详见 `docs/plans/2026-04-27-frontend-initial-design.md`
-- **DR Writer Pipeline 重设计**（2026-04-28→30）：串行写作 + search-as-you-write + [ctx-xxx] 引用 + 独立 Reviewer（4 维 rubric D1-D4）+ targeted revision agent loop + 12 条写作规则 + 9 条风格原则 + handoff 隔离（教训 #55）+ ServiceDownError 传播。去掉 3 个补丁阶段 + 新增 3 个。`62df0f2` + `220dce4`。详见 `docs/plans/2026-04-28-writer-pipeline-redesign.md`
-- **HTTP 重试 + 熔断 + 管线中止**（2026-04-30）：L1 withRetry defaultShouldRetry（AbortError + retryable=false 排除）+ 22 个 boilerplate shouldRetry 删除；L2 ServiceHealth 永久熔断（401/403 billing → ServiceDownError）+ resetHealth on settings reload；L3 ingestion rollback 覆盖 PDF+fulltext + preflight health check。`7f80f62`。详见 `docs/plans/2026-04-29-http-retry-middleware-redesign.md`
-- **objectId 格式统一**（2026-04-30）：`generateId()` 提取到 `Lib/IdGenerator.ts`，Zotero + PaperRepository 改用 ctx- 前缀格式，消除 UUID / dr-copy-* 混用。`9f9fdd1`
-- **2026-04-30 已知问题 resolve 批**（共 4 项）：
-  - **DR Writer "引而不论" + 绝对性判断** — Writer Pipeline 重设计实施后 resolve。串行写作 + 12 条写作规则 + 独立 Reviewer rubric 检查 hedging + revision agent loop（`62df0f2` + `220dce4`）
-  - **DR answer_delta 重复输出** — Writer Pipeline 重设计后 resolve。section 进度改用 `dr_writing_section` 事件，`answer_delta` 只在最终 fullReport 发一次
-  - **MDPI PDF 403** — UA 三档策略实施后 resolve（`90d2f5d`）。`UA_BY_DOMAIN` 注册 MDPI → CURL_UA
-  - **DR Writer Phase 2-5 非流式** — Writer Pipeline 大改后原描述不再适用（旧阶段已不存在）。流式需求待前端开发时按新架构重新评估
-- **Library-as-Tag 数据模型重构**（2026-04-30）：`works.library_id` → `library_works` junction table。论文全局唯一，library 是标签。`copyPaperToLibrary`（120 行物理复制）→ `addPaperToLibrary`（5 行 INSERT junction）。消除 38% 存储重复。LanceDB 去 `libraryId` 字段 + workId BTree 标量索引。启动时 compaction + 孤儿清理。13 个 src 文件 + 5 个 scripts 文件改动。3 轮 review（内部 + superpowers + Codex gpt-5.5）。详见 `docs/plans/2026-04-30-library-as-tag-redesign.md`
-  - 附带修复：`zotero_sync_version` 列缺失、`search_online` cache key 缺 filters、`search_library` cache mutations 后不失效、`switchLibrary` 去掉不必要的活跃查询限制、`getQueryWithContexts` 去掉 library_id 过滤（查询切库后不再消失）、`GET /api/papers` 加 `?libraryId=` 覆盖
-- **LanceDB 存储压缩调研**（2026-04-30）：量化（PQ/RaBitQ）只压缩索引不压缩存储。1.7GB 主要是 Lance 版本碎片。启动时 `table.optimize()` compaction 预期回收 30-50%。详见 `docs/research/2026-04-30-lancedb-storage-compression.md`
-- **OCR/HTML 管线后处理统一**（2026-04-30→05-01）：chunk 切分/噪声过滤/非证据检测统一到 ObjectProjection 汇合点。三层切分（段落→行→句子，≤3000 chars）通过递归 `greedySplit`。per-chunk 编号体系 + `sourcePage` 列保留原始页码。`read_paper` 按 chunk 导航（`start`/`end`）。非证据过滤增强（caption 双信号 + Harvard ref pattern）。`formatChunkLabel` 统一标签格式。详见 `docs/plans/2026-04-30-pipeline-post-processing-unification.md` + `docs/research/2026-04-30-cache-hit-rate-investigation.md`
-- **batchGetPaperMetadata library filter 移除**（2026-05-01）：论文 metadata 查询不再按 library 过滤——修复 DR 报告 "Unknown" 作者/期刊。根因：`search_library` 搜全库但 metadata 只查当前 library set
-- **LlmHelpers 移到 Lib/**（2026-05-01）：纯函数归属修正，`formatChunkLabel` / `formatEvidenceBlocks` / `sanitizeLlmArgs`
-- **进程管理 + ServiceDown 传播**（2026-05-01）：Daemon/Semaphore/OCR pool 资源清理 + ServiceDownError 全链路传播到 search/ingestion pipeline
+完整清单见 `docs/plans/completed-archive.md`。
 
 ## 架构约束
 
@@ -416,60 +297,21 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - **不用 REST 语义**：POST + body 处理一切，不用 URL params / PUT / PATCH / DELETE
 - **前端全权负责编辑**：GET 拿完整对象 → 用户编辑 → POST 完整对象覆盖
 - **Zod 验证一切**：`zValidator("json", schema)` 中间件，handler 里零 `as`
+- **后台任务**：长任务通过 `Lib/TaskRegistry.ts` 运行，SSE 只是观察者，断开不取消任务。`cancelTask(taskId)` 是唯一取消方式
 
-Settings API（per-page 保存，每个设置页面对应一个 POST）：
-```
-GET  /api/settings              完整配置（只读，前端一次加载）
-POST /api/settings/providers    LLM 服务列表（Provider[] 完整覆盖，后端自动生成 ID）
-POST /api/settings/embedding    嵌入模型配置
-POST /api/settings/reranker     重排模型配置
-POST /api/settings/search       搜索引擎 + PDF 源 + 下载 + 全文获取
-POST /api/settings/retrieval    检索参数 + 期刊质量
-POST /api/settings/ocr          OCR 配置
-POST /api/settings/llm          LLM 角色分配（planner/answer/summarizer/dr.*）
-POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
-POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快照，存到 ${DATA_DIR}/presets/）
-```
-
-### 后台任务（TaskRegistry + Observer SSE）
-
-长任务（查询、DR、论文导入、Zotero）通过 `Lib/TaskRegistry.ts` 在后台运行，不绑定 SSE 连接。SSE 只是观察者，断开不取消任务。
-
-- **创建**：`startBackgroundTask(taskId, executor)` → 返回 AbortSignal
-- **观察**：`attachObserver(taskId, write)` → 回放 ring buffer + 附加为实时观察者
-- **取消**：`cancelTask(taskId)` → 唯一取消方式
-- **重连**：各 Route 的 `GET /:id/stream` → 从 DB 回放 + 附加观察者
-- **清理**：完成后 5 分钟自动从 registry 移除
-
-API 端点模式：
-```
-POST /api/queries              → 创建查询 + 返回 SSE 观察流
-GET  /api/queries/:id/stream   → 重连到运行中的查询
-POST /api/queries/:id/cancel   → 显式取消
-POST /api/papers/upload        → 上传 PDF + 返回 SSE 进度流
-GET  /api/papers/tasks/:id/stream → 重连
-POST /api/papers/tasks/:id/cancel → 取消
-POST /api/zotero (import/export/sync) → 返回 SSE 进度流
-GET  /api/zotero/tasks/:id/stream    → 重连
-POST /api/zotero/tasks/:id/cancel    → 取消
-```
+详细端点列表见 `docs/api-endpoints.md`。
 
 ### 性能 SLO
 
 首条证据 < 5s (p95)，Local 完成 ≤ 30s，Online 完成 ≤ 60s，证据展示不被回答生成阻塞。
 
-**实测性能（2026-04-26 更新，66 次 Online 查询统计）vs 目标：**
+| 模式 | 当前实测 | SLO 目标 | 瓶颈 |
+|------|---------|---------|------|
+| Local 快搜 | **9.1s** (p50) | ≤ 30s | planning 4.5s + reranking 3.1s |
+| Online 快搜 | **97.3s** (p50) | ≤ 60s | acquisition 31% + enrich 12% |
+| Deep Research | 30 ~ 60 min | 未定义 | 符合预期 |
 
-| 模式 | 当前实测 | SLO 目标 | 差距 | 瓶颈 |
-|------|---------|---------|------|------|
-| Local 快搜 | **9.1s** (p50) | ≤ 30s | **达标 3x** | planning 4.5s + reranking 3.1s |
-| Online 快搜 | **97.3s** (p50, 66 次) | ≤ 60s | **超标 1.6x** | acquisition 31% + enrich 12% + search 12% |
-| Online 快搜 | **263.1s** (p95, 66 次) | ≤ 60s | 超标 4.4x | 长尾 acquisition + 旧数据慢 planning |
-| Deep Research | 30 ~ 60 min | 未定义 | — | 符合预期 |
-
-**Local 优化历程**：58s → 14s（HNSW 索引 + SiliconFlow 8B reranker）→ 7.4s（Step-2-Mini planner）。
-
-**Online 优化历程**：97s → 88.7s（禁用 browser）→ 45.2s 最佳单次 → p50=97.3s（66 次基线）。**下一步**：禁用 s2_rec + enrich 跳过 + timeout 收紧 → 预期 p50: 60s。详见 `docs/plans/2026-04-26-provenance-tracking-handoff.md` §4。
+Online 下一步优化见 `docs/plans/2026-04-26-provenance-tracking-handoff.md` §4。
 
 ### Electron 运行时约束
 

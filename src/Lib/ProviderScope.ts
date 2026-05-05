@@ -20,6 +20,7 @@ export const PROVIDER_SCOPE: Record<string, ProviderScope> = {
   wiley_tdm: { type: "publisher", publishers: ["wiley"] },
   scihub: { type: "universal" },
   unpaywall: { type: "universal" },
+  oa_direct: { type: "universal" },
 
   // FullText API providers (provider type field on FullTextProviderConfig)
   elsevier_api: { type: "publisher", publishers: ["elsevier"] },

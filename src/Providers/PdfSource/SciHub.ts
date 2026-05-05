@@ -129,6 +129,8 @@ function shouldSkipDoi(doi: string): boolean {
   if (lower.startsWith("10.1101/")) return true; // bioRxiv/medRxiv
   if (lower.startsWith("10.48550/")) return true; // arXiv
   if (lower.startsWith("10.21203/")) return true; // Research Square
+  if (lower.startsWith("10.31219/")) return true; // Research Square (alt prefix)
+  if (lower.startsWith("10.20944/")) return true; // Preprints.org
 
   // Conference abstracts — very short, SciHub rarely has them
   if (lower.includes("supplement") || lower.includes("abstract") || lower.includes("meeting")) return true;

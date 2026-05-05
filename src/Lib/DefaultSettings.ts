@@ -88,6 +88,7 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
     maxConcurrency: 10,
     stallThresholdMs: 10000,
     topCandidates: 10,
+    acquisitionMode: "race",
     searchProviders: [
       { provider: "semantic_scholar", enabled: true, timeoutMs: 15000 },
       { provider: "crossref", enabled: true, timeoutMs: 15000 },
@@ -96,7 +97,7 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
       { provider: "pubmed", enabled: true, timeoutMs: 15000 },
       { provider: "biorxiv", enabled: true, timeoutMs: 15000 },
     ],
-    pdfSourceProviders: [],
+    pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
     downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
     fullTextProviders: [
       { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },

@@ -2,6 +2,7 @@ import { db, DATA_DIR } from "@/DB/Client";
 import { settings } from "@/DB/Schema";
 import {
   runtimeSettingsSchema,
+  llmProviderSchema,
   type RuntimeSettings,
   type LlmProvider,
   type LlmProviderConfig,
@@ -155,7 +156,7 @@ function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmProviderCo
       if (prov.type !== curRole.provider) continue;
       const model = prov.models.find((m) => m.model === curRole.model);
       if (model != null) {
-        return {
+        return llmProviderSchema.parse({
           provider: prov.type,
           baseUrl: prov.apiHost,
           apiKey: prov.apiKey,
@@ -163,7 +164,7 @@ function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmProviderCo
           baseModel: model.baseModel,
           maxTokens: model.maxTokens,
           temperature: model.temperature,
-        };
+        });
       }
     }
     log.warn(
@@ -232,24 +233,11 @@ export function saveReranker(body: RerankerConfig): RerankerConfig {
 
 export function saveSearch(body: SearchBody): SearchBody {
   const { settings: current, version } = getSettingsWithVersion();
+  const patch = Object.fromEntries(Object.entries(body).filter(([_, v]) => v != null));
   replaceSettings(
     runtimeSettingsSchema.parse({
       ...current,
-      onlineSearch: {
-        ...current.onlineSearch,
-        searchProviders: body.searchProviders,
-        pdfSourceProviders: body.pdfSourceProviders,
-        downloadProviders: body.downloadProviders,
-        fullTextProviders: body.fullTextProviders,
-        fullText: body.fullText,
-        ...(body.maxResults != null && { maxResults: body.maxResults }),
-        ...(body.overFetchMultiplier != null && { overFetchMultiplier: body.overFetchMultiplier }),
-        ...(body.targetIngested != null && { targetIngested: body.targetIngested }),
-        ...(body.initialConcurrency != null && { initialConcurrency: body.initialConcurrency }),
-        ...(body.maxConcurrency != null && { maxConcurrency: body.maxConcurrency }),
-        ...(body.stallThresholdMs != null && { stallThresholdMs: body.stallThresholdMs }),
-        ...(body.topCandidates != null && { topCandidates: body.topCandidates }),
-      },
+      onlineSearch: { ...current.onlineSearch, ...patch },
     }),
     version,
   );

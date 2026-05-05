@@ -1,7 +1,7 @@
 import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { safeAwait } from "@/Lib/Result";
-import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
+import { resolvePdfUrl, resolvePdfUrlRace } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -14,6 +14,7 @@ export interface DownloadInput {
   savePath: string;
   pdfSourceProviders: PdfSourceProviderConfig[];
   downloadProviders: DownloadProviderConfig[];
+  acquisitionMode?: "fallback" | "race";
 }
 
 export interface DownloadOutput {
@@ -35,12 +36,13 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
   }
 
   protected async execute(input: DownloadInput, ctx: StepContext): Promise<DownloadOutput | null> {
-    const { paper, savePath, pdfSourceProviders, downloadProviders } = input;
+    const { paper, savePath, pdfSourceProviders, downloadProviders, acquisitionMode } = input;
     const signal = ctx.signal;
     const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
 
-    // Phase 1: Resolve URL (resolvePdfUrl returns null on all failures, never throws)
-    const resolvedUrl = await resolvePdfUrl(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
+    // Phase 1: Resolve URL — race or fallback based on config
+    const resolve = acquisitionMode === "race" ? resolvePdfUrlRace : resolvePdfUrl;
+    const resolvedUrl = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
     if (resolvedUrl == null || resolvedUrl.length === 0) return null;
 
     // Phase 2: Download with DOI re-resolve retry

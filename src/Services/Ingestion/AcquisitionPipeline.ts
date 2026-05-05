@@ -27,6 +27,7 @@ export interface AcquisitionConfig {
   fullTextProviders: FullTextProviderConfig[];
   pdfSourceProviders: PdfSourceProviderConfig[];
   downloadProviders: DownloadProviderConfig[];
+  acquisitionMode?: "fallback" | "race";
   fulltextConcurrency: number;
   downloadConcurrency: number;
   pMapConcurrency: number;
@@ -228,7 +229,13 @@ async function processPaper(
     const savePath = `${config.onlineDir}/${workId}.pdf`;
     const dlStart = Date.now();
     const dlResult = await downloadStep.run(
-      { paper, savePath, pdfSourceProviders: config.pdfSourceProviders, downloadProviders: config.downloadProviders },
+      {
+        paper,
+        savePath,
+        pdfSourceProviders: config.pdfSourceProviders,
+        downloadProviders: config.downloadProviders,
+        acquisitionMode: config.acquisitionMode,
+      },
       ctx,
     );
     const dlMs = Date.now() - dlStart;
