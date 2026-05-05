@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
@@ -9,7 +8,7 @@ import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepRe
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema } from "@/Types/Query";
-import { askUserResponseSchema } from "@/Types/DeepResearch";
+import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
   startBackgroundTask,
@@ -80,6 +79,7 @@ queriesRoute.post(
           libraryId,
           signal,
           body.listOnly,
+          body.fresh,
         );
       }
     });
@@ -305,10 +305,6 @@ function replayFromDatabase(
 }
 
 /** POST /api/queries/:id/respond — Submit user response to a DR ask_user interaction */
-const respondBodySchema = z.object({
-  interactionId: z.string().min(1),
-  response: askUserResponseSchema,
-});
 
 queriesRoute.post(
   "/:id/respond",

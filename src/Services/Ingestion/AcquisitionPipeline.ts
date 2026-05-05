@@ -28,6 +28,8 @@ export interface AcquisitionConfig {
   pdfSourceProviders: PdfSourceProviderConfig[];
   downloadProviders: DownloadProviderConfig[];
   acquisitionMode?: "fallback" | "race";
+  /** Dev: skip dedup, re-acquire existing papers for end-to-end benchmarking. */
+  fresh?: boolean;
   fulltextConcurrency: number;
   downloadConcurrency: number;
   pMapConcurrency: number;
@@ -117,17 +119,17 @@ async function processPaper(
   onFallback?: (paper: NormalizedPaper) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  // 1. DB dedup
+  // 1. DB dedup (skipped in fresh mode — re-acquire for benchmarking)
   const dedupTid = config.tracer?.allocateTid(PID.ACQUISITION, paper.title.slice(0, 60)) ?? 0;
   const dedupSpan = config.tracer?.startSpan("dedup_check", {
     kind: "tool",
     pid: PID.ACQUISITION,
     tid: dedupTid,
-    attrs: { doi: paper.doi },
+    attrs: { doi: paper.doi, fresh: config.fresh ?? false },
   });
   const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
   const existingWorkId = findExistingWork(paper.doi ?? null, fp);
-  if (existingWorkId != null) {
+  if (existingWorkId != null && config.fresh !== true) {
     db.insert(libraryWorks).values({ libraryId, workId: existingWorkId }).onConflictDoNothing().run();
     dedupSpan?.setAttr("result", "skip_tagged");
     dedupSpan?.end();
@@ -140,10 +142,12 @@ async function processPaper(
     stats.skipped++;
     return;
   }
-  dedupSpan?.setAttr("result", "new");
+  dedupSpan?.setAttr("result", existingWorkId != null ? "fresh_reacquire" : "new");
   dedupSpan?.end();
 
-  const workId = `online-${Date.now()}-${(workIdCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const workId =
+    existingWorkId ??
+    `online-${Date.now()}-${(workIdCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const paperId = paper.doi ?? workId;
   const tracer = config.tracer;
   const tid = dedupTid;

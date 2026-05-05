@@ -79,6 +79,8 @@ export const queryBodySchema = z.object({
   /** List mode: return evidence only, skip LLM answer generation.
    *  Only applies to local/online/hybrid modes — ignored for deep_research. */
   listOnly: z.boolean().default(false),
+  /** Dev: skip dedup check, re-acquire even if work already exists (end-to-end benchmarking). */
+  fresh: z.boolean().default(false),
 });
 export type QueryBody = z.infer<typeof queryBodySchema>;
 

@@ -32,6 +32,7 @@ export async function onlineSearch(
   onlineConfig?: OnlineSearchConfig,
   tracer?: Tracer,
   funnel?: PaperFunnel,
+  opts?: { fresh?: boolean },
 ): Promise<OnlineSearchResult> {
   const config = onlineConfig ?? getSettings().onlineSearch;
   const TARGET_INGESTED = config.targetIngested;
@@ -71,6 +72,7 @@ export async function onlineSearch(
     pdfSourceProviders: config.pdfSourceProviders,
     downloadProviders: config.downloadProviders,
     acquisitionMode: config.acquisitionMode,
+    fresh: opts?.fresh,
     fulltextConcurrency: config.initialConcurrency,
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,

@@ -162,10 +162,12 @@ program
       if (opts.apiKey != null) process.env["CITEMINE_API_KEY"] = opts.apiKey;
       if (opts.modelsDir != null) process.env["CITEMINE_MODELS_DIR"] = opts.modelsDir;
 
+      const enableTrace = opts.trace === true || opts.debug === true;
+
       if (opts.daemon === true) {
         const port = await ensureDaemon(
           opts.port != null ? { port: Number(opts.port) } : undefined,
-          opts.trace,
+          enableTrace,
           opts.debug,
         );
         out(`Daemon running on port ${port}`);
@@ -175,7 +177,7 @@ program
           port: opts.port != null ? Number(opts.port) : undefined,
           idleTimeoutMs: 0,
           configPath: opts.config,
-          trace: opts.trace,
+          trace: enableTrace,
           logLevel: opts.debug === true ? "debug" : undefined,
           dataDir: opts.dataDir,
         });
@@ -443,7 +445,8 @@ program
   .option("-m, --mode <mode>", "Search mode: local|online|hybrid", "hybrid")
   .option("-l, --library <id>", "Library ID")
   .option("--list", "List-only mode (no answer generation)")
-  .action(async (question: string, opts: { mode: string; library?: string; list?: boolean }) => {
+  .option("--fresh", "Skip dedup — re-acquire even if papers already exist (benchmarking)")
+  .action(async (question: string, opts: { mode: string; library?: string; list?: boolean; fresh?: boolean }) => {
     if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
     await ensureDaemon();
     const libraryId = await resolveLibrary(opts.library);
@@ -455,7 +458,7 @@ program
 
     await daemonSSE(
       "/api/queries",
-      { question, searchMode: opts.mode, libraryId, listOnly: opts.list },
+      { question, searchMode: opts.mode, libraryId, listOnly: opts.list, fresh: opts.fresh },
       {
         status: (data) => {
           const d = data as { queryId?: string };

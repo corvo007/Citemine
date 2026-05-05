@@ -45,6 +45,7 @@ export async function executeQuery(
   libraryId: string,
   signal?: AbortSignal,
   listOnly?: boolean,
+  fresh?: boolean,
 ): Promise<void> {
   return runWithLogContext({ queryId, libraryId }, async () => {
     const startedAt = Date.now();
@@ -268,6 +269,7 @@ export async function executeQuery(
           settings.onlineSearch,
           ctx.tracer,
           ctx.funnel,
+          { fresh },
         );
         metadataFallbacks = onlineResult.metadataFallbacks;
         ctx.stopTimer("online_search");
