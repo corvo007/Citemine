@@ -171,11 +171,11 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 | 问题 | 说明 |
 |------|------|
-| **PubMed 论文 journal 字段缺失（93%）** | Europe PMC API 对大量论文返回 `journalTitle: null`（已验证：直接 curl API 确认上游数据缺失，非 normalizer bug）。这些论文没有 `s2_id`，S2 enrich 没跑过，所以 journal 永远为 NULL。**影响**：DR 报告 References 显示 `*Unknown*`；期刊质量评分缺失。**修法**：enrich 条件从"没有 abstract"扩展为"没有 abstract **或** 没有 journal"——用 DOI 查 S2 回填 journal + s2_id。预期覆盖率：S2 对有 DOI 论文的 journal 填充率 >95% |
+| ~~**PubMed 论文 journal 字段缺失（93%）**~~ | ~~**已修复（2026-05-05）**：`enrichPapers` 条件从 `abstract==null` 扩展为 `abstract==null \|\| journal==null`，用 S2 batch API 回填 journal + s2_id。已有论文需下次 online 查询时被 enrich 触发~~ |
 | ~~**S2 Recommendations ROI 低**~~ | ~~**已解决（2026-05-05 确认）**：`OnlineSearch.ts` 硬编码 `s2Recommendations: false`，完全禁用~~ |
 | ~~**S2 Enrich 耗时过长**~~ | ~~**已解决（2026-05-05 确认）**：`enrichPapers` 原本就只对 `abstract==null` 的论文调 S2 batch API，已有 abstract 的论文已被跳过~~ |
-| **Fulltext 信号量瓶颈** | `sem_wait:fulltext` p50=3.8s、p95=16.2s、max=20.3s。Provenance Table 2 显示 Elsevier 27 次失败（最大 paywall 源）、MDPI 7 次（OA 但 403）。per-span error.category 已就位，**下一步**：跑 10 次新 trace 分析 per-step timeout vs paywall 分布 |
-| **Elsevier 子域名 FullText API 缺口** | `PublisherStrategies.ts` 只注册 `sciencedirect.com` + `cell.com` → Elsevier API 策略。`kireports.org`（Kidney International Reports）、`thelancet.com` 等 Elsevier 子品牌域名走不到 API。**修法**：用 DOI prefix `10.1016` 作为 fallback 路由，域名匹配不到时按 DOI prefix 查 `doi-prefixes.json` → 匹配 publisher → 选 API 策略。发现于 2026-04-25 trace 分析 |
+| ~~**Fulltext 信号量瓶颈**~~ | ~~**已缓解（2026-05-05 trace 确认）**：sem_wait 从基线 p50=3.8s/p95=16.2s 降到 avg=1.4-2.5s/max=3.0s。Race 模式并发提升 + stall detector 自动扩容（6→10）使信号量不再是瓶颈。剩余等待来自 5s 轮询间隔。真正瓶颈已转移到外部 API 响应时间（PMC 9s / Springer 3-5s）~~ |
+| ~~**Elsevier 子域名 FullText API 缺口**~~ | ~~**已修复（2026-05-05）**：`FullTextExtractor.ts` 新增 DOI prefix fallback——域名匹配不到 strategy 时，按 DOI prefix 路由（`10.1016`→Elsevier API, `10.1007`→Springer, `10.1038`→Nature）。`PublisherStrategies.ts` 新增 `getStrategiesByDoiPrefix()`~~ |
 | ~~**SciHub 镜像可达性**~~ | ~~**已解决（2026-05-05 确认）**：`SciHub.ts` 已有 6 mirror fallback 列表（sci-hub.ru/.se/.box/.ee/.ren/.vg）+ per-mirror 冷却 + 全局指数退避。用户配置的 mirror 仅为第一优先，失败自动级联~~ |
 | **works 表 IF/quartile 缺失** | `works.impact_factor` / `works.sci_quartile` 全 null（`source_quality` tier 有值）。**根因**：ingestion 写 works 时只从 `NormalizedPaper.quality` 取（通常 null），没查 `journal_quality_cache`。**修法**：读 IF/quartile 时 JOIN `journal_quality_cache` 表（运行时查、不写死），保证数据随 easyScholar 刷新而更新。影响：ranking 公式 `paperQualityScore` 的 quartile/IF 两项、前端期刊标签展示、DR 报告引用质量标注 |
 | **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
