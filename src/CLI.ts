@@ -448,6 +448,9 @@ program
   .option("--fresh", "Skip dedup — re-acquire even if papers already exist (benchmarking)")
   .action(async (question: string, opts: { mode: string; library?: string; list?: boolean; fresh?: boolean }) => {
     if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
+    if (opts.fresh === true && opts.mode === "local") {
+      process.stderr.write("Warning: --fresh has no effect in local mode (no acquisition pipeline)\n");
+    }
     await ensureDaemon();
     const libraryId = await resolveLibrary(opts.library);
 

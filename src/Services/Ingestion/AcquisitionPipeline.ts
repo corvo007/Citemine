@@ -145,9 +145,7 @@ async function processPaper(
   dedupSpan?.setAttr("result", existingWorkId != null ? "fresh_reacquire" : "new");
   dedupSpan?.end();
 
-  const workId =
-    existingWorkId ??
-    `online-${Date.now()}-${(workIdCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const workId = `online-${Date.now()}-${(workIdCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const paperId = paper.doi ?? workId;
   const tracer = config.tracer;
   const tid = dedupTid;
@@ -203,8 +201,8 @@ async function processPaper(
         .setStatus("error");
     }
 
-    // 3. Cross-library reuse (via Repository — no direct db.*)
-    if (paper.doi != null) {
+    // 3. Cross-library reuse (via Repository — no direct db.*) — skipped in fresh mode
+    if (paper.doi != null && config.fresh !== true) {
       const crossLib = findCrossLibraryContent(paper.doi);
       if (crossLib != null && hasContentFile(crossLib.contentHash)) {
         log.debug(
