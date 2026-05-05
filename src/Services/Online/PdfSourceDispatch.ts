@@ -195,7 +195,7 @@ export async function resolvePdfUrlRace(
     try {
       let result: Result<string>;
       if (cfg.provider === "unpaywall") {
-        result = await tryUnpaywallMulti(cfg, doi, validate, new Set());
+        result = await tryUnpaywallMulti(cfg, doi, validate, new Set(), linkedSignal);
       } else {
         result = await tryProvider(cfg, doi, validate, new Set(), linkedSignal);
       }
@@ -302,10 +302,13 @@ async function tryUnpaywallMulti(
   doi: string,
   validate: ((url: string) => Promise<boolean>) | undefined,
   tried: Set<string>,
+  signal?: AbortSignal,
 ): Promise<Result<string>> {
   if (config.provider !== "unpaywall") return fail(new Error("not unpaywall"));
+  if (signal?.aborted === true) return fail(new Error("aborted before Unpaywall fetch"));
   try {
     const urls = await getUnpaywallUrls(doi, config.email);
+    if (signal != null && signal.aborted) return fail(new Error("aborted after Unpaywall fetch"));
     if (urls.length === 0) return fail(new Error("no OA locations found"));
 
     const untried = urls.filter((u) => !tried.has(u));
