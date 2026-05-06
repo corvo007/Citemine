@@ -111,3 +111,7 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **SciHub 镜像可达性确认**：6 mirror fallback + per-mirror 冷却 + 全局指数退避已就位
 - **PaperRepository DRY 重构**：提取共享 `paperColumns` + `mapRowToPaperMetadata()`，消除 3 处重复（-120 行）
 - **Route schema 外移**：`removePaperBodySchema` / `respondBodySchema` 从 route 内联移到 `Types/`
+
+## Fulltext Table Pipeline (2026-05-06)
+- **三条 fulltext 路径表格提取统一**：浏览器 EXTRACT_FN 就地转 MD pipe table（含 wrapper div 检测、figure 跳过、footnote 捕获）+ API 双 parser（`preserveOrder: true` 保留文档序）+ Elsevier ce:floats 表格提取 + CALS morerows/colname 列映射填充 + XML entity 解码。下游统一走 `markdownToRegions` 替代 `convertToContentRegions`（表格感知路由）。`ExtractedFullText` 新增 `markdown?: string` 字段。`MarkdownToRegions.flushTable` 附带 heading caption。验证：PMC 4 表/30 行、Springer JATS 3 表/33 行、Elsevier ce: 3 表/59 行。6 文件 +440 行。`docs/plans/2026-05-06-fulltext-table-pipeline-design.md`
+- **文档审计 + 遗漏追踪补全**：全量扫描 17 份计划/调研文档，发现 29 项未解决问题（7 项未追踪）。新增 CLAUDE.md 已知问题：S2 rec DR 路径仍启用、DOI prefix 覆盖缺口、Provenance funnel 后半段、MuPDF stderr、DR 搜索覆盖率、Watermark v2、Preflight median。更新过时条目：paperType/isOpenAccess、Fulltext 表格
