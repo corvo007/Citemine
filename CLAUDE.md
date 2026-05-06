@@ -137,20 +137,20 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **Fulltext 表格管线 → 存量清洗 → 后端批 1 → 前端开发。**
 
-1. **Fulltext 表格管线统一**（`docs/plans/2026-05-06-fulltext-table-pipeline-design.md`）— **设计完成**。三条 fulltext 路径（Defuddle/浏览器/API）上游修复表格提取 + 下游统一走 `markdownToRegions`。~250 行改动，3 phase。开放问题 5 项（API 元素顺序待讨论）。
+1. **Fulltext 表格管线统一**（`docs/plans/2026-05-06-fulltext-table-pipeline-design.md`）— ✅ **已实施**（`d8f3a94`）。三条路径均已验证（PMC 4 表/30 行、Springer 3 表/33 行、Elsevier 3 表/59 行含 morerows 填充）。存量 94 个错误 chunk 待 reindex。
 2. **provenance 驱动的 3 项优化** — ✅ 禁用 s2_rec（⚠️ 只改了快搜，DR 路径仍 true，且应改为配置项）/ ✅ enrich 扩展条件 / acquisition timeout 收紧（暂不实施）。
 3. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项 ~95 行。全部未实施。
 4. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
 5. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
 6. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk + fulltext 表格修复后存量需重投影。依赖 projection_version 机制。**待设计**。
 
-**How to apply**：**剩余顺序**：(1) Fulltext 表格管线实施 → (2) 存量 chunk 清洗方案设计 → (3) 后端批 1 → (4) 前端开发。
+**How to apply**：**剩余顺序**：(1) 存量 chunk 清洗方案设计 → (2) 后端批 1 → (3) 前端开发。
 
 ### 进行中
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **Fulltext 表格管线统一** | `docs/plans/2026-05-06-fulltext-table-pipeline-design.md` | **设计完成**（2026-05-06）。三条路径上游修复表格提取（浏览器 EXTRACT_FN 就地转 MD pipe table / API 收集 ce:table+table-wrap / Defuddle 不动），下游统一走 `markdownToRegions` 替代 `convertToContentRegions`。~250 行，3 phase。开放问题：API 元素顺序（fast-xml-parser 按 tag 分组丢失文档序）待讨论 |
+| **Fulltext 表格管线统一** | `docs/plans/2026-05-06-fulltext-table-pipeline-design.md` | ✅ **已实施**（2026-05-06，`d8f3a94`）。6 文件 +440 行。浏览器 EXTRACT_FN 就地转 MD pipe table + API 双 parser（preserveOrder）保留文档序 + Elsevier ce:floats 表格提取 + CALS morerows/colname 填充 + 下游统一 markdownToRegions。存量 94 chunk 待 reindex |
 | **前端开发** | `docs/plans/2026-04-27-frontend-initial-design.md` | **脚手架已搭建**（2026-04-27）：`frontend/` 目录，Vite + React 19 + 基础路由（SearchPage/DrPage/SettingsPage）+ Layout + mock data。基于 4 维度 RDD 调研：Linear sidebar / Consensus 二栏快搜 / DR 主时间线方案 C / Cherry Studio + 3 步 wizard 设置。**开发中** |
 | **前端开发前置：后端 schema/协议清理** | `docs/plans/2026-04-26-frontend-prep-backend-fixes.md` | 完整后端审计 + 前端调研发现的 11 个 gap。批 1 schema 一致性 5 项 ~95 行（evidence shape/media URL/dr_ask_user options/journal quality JOIN/progressStep enum）；批 2 协议语义 5 项依赖前端实施决定（含调研产出：dr_agent_status / dr_writing_facts payload / DR 累计 cost）；批 3 架构清理含 LLM 引用模式 + defaultProfile + preset partial。前端开发前 1-2 天清理批 1 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
