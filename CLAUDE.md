@@ -133,59 +133,60 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-05-01 更新）
+### 当前决策（2026-05-06 更新）
 
-**存量清洗 → provenance 优化 → 后端批 1 → 前端开发。**
+**Fulltext 表格管线 → 存量清洗 → 后端批 1 → 前端开发。**
 
-1. **provenance 驱动的 3 项优化** — 禁用 s2_rec / enrich 扩展条件（含 journal NULL）/ acquisition timeout 收紧（~30 行，预期 p50: 97s → 60s）。**未实施**。
-2. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项 ~95 行。
-3. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
-4. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
-5. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk 需重投影 + 清洗算法持续迭代需要 projection_version 机制。**待设计**。
+1. **Fulltext 表格管线统一**（`docs/plans/2026-05-06-fulltext-table-pipeline-design.md`）— **设计完成**。三条 fulltext 路径（Defuddle/浏览器/API）上游修复表格提取 + 下游统一走 `markdownToRegions`。~250 行改动，3 phase。开放问题 5 项（API 元素顺序待讨论）。
+2. **provenance 驱动的 3 项优化** — ✅ 禁用 s2_rec（⚠️ 只改了快搜，DR 路径仍 true，且应改为配置项）/ ✅ enrich 扩展条件 / acquisition timeout 收紧（暂不实施）。
+3. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项 ~95 行。全部未实施。
+4. **前端开发**已启动脚手架（`frontend/`，Vite + React 基础结构），继续开发。
+5. **前端开发中发现的后端问题**：非阻断的**只记录到"已知问题"表，不修**。阻断前端功能的才修。
+6. **存量 chunk 清洗方案** — 现有 55 个巨型 chunk + fulltext 表格修复后存量需重投影。依赖 projection_version 机制。**待设计**。
 
-**How to apply**：**剩余顺序**：(1) 存量 chunk 清洗方案设计 → (2) provenance 3 项优化 → (3) 后端批 1 → (4) 前端开发。
+**How to apply**：**剩余顺序**：(1) Fulltext 表格管线实施 → (2) 存量 chunk 清洗方案设计 → (3) 后端批 1 → (4) 前端开发。
 
 ### 进行中
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
+| **Fulltext 表格管线统一** | `docs/plans/2026-05-06-fulltext-table-pipeline-design.md` | **设计完成**（2026-05-06）。三条路径上游修复表格提取（浏览器 EXTRACT_FN 就地转 MD pipe table / API 收集 ce:table+table-wrap / Defuddle 不动），下游统一走 `markdownToRegions` 替代 `convertToContentRegions`。~250 行，3 phase。开放问题：API 元素顺序（fast-xml-parser 按 tag 分组丢失文档序）待讨论 |
 | **前端开发** | `docs/plans/2026-04-27-frontend-initial-design.md` | **脚手架已搭建**（2026-04-27）：`frontend/` 目录，Vite + React 19 + 基础路由（SearchPage/DrPage/SettingsPage）+ Layout + mock data。基于 4 维度 RDD 调研：Linear sidebar / Consensus 二栏快搜 / DR 主时间线方案 C / Cherry Studio + 3 步 wizard 设置。**开发中** |
 | **前端开发前置：后端 schema/协议清理** | `docs/plans/2026-04-26-frontend-prep-backend-fixes.md` | 完整后端审计 + 前端调研发现的 11 个 gap。批 1 schema 一致性 5 项 ~95 行（evidence shape/media URL/dr_ask_user options/journal quality JOIN/progressStep enum）；批 2 协议语义 5 项依赖前端实施决定（含调研产出：dr_agent_status / dr_writing_facts payload / DR 累计 cost）；批 3 架构清理含 LLM 引用模式 + defaultProfile + preset partial。前端开发前 1-2 天清理批 1 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-05，race mode + 4 providers）**：p50=88.3s, avg=94.4s。已完成：(1) ✅ 禁用 s2_rec（`s2Recommendations: false` 硬编码）(2) ✅ enrich 跳过已有 abstract（代码原本已实现，只 enrich `abstract==null` 的）(3) ✅ Race 模式（并行竞速 -9s）。**剩余唯一项**：acquisition per-paper timeout 收紧 15s（暂不实施）。当前离 SLO 60s 还差 ~28s，主要瓶颈已从 acquisition 转移到 fulltext API 超时等待 + Sci-Hub 响应延迟 |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-05，race mode + 4 providers）**：p50=88.3s, avg=94.4s。已完成：(1) ⚠️ 禁用 s2_rec（快搜 ✅ `OnlineSearch.ts:54`，DR ❌ `Tools.ts:457` 仍 true；应改为 `settings.onlineSearch` 配置项）(2) ✅ enrich 跳过已有 abstract（代码原本已实现，只 enrich `abstract==null` 的）(3) ✅ Race 模式（并行竞速 -9s）。**剩余唯一项**：acquisition per-paper timeout 收紧 15s（暂不实施）。当前离 SLO 60s 还差 ~28s，主要瓶颈已从 acquisition 转移到 fulltext API 超时等待 + Sci-Hub 响应延迟 |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 | **搜索过滤能力缺口** | `docs/plans/2026-04-28-search-filter-gap-analysis.md` | **2026-04-28 完整审计**。核心缺口：(1) paperType 5 个 provider 各自命名法，无归一化，过滤器未接入（P0）(2) search_library 零过滤参数——DR Writer agent 无法按年份/质量/类型过滤本地库（P1）(3) search_online 的 `databases` 和 `maxResultsPerQuery` 参数定义了但执行忽略（幽灵参数，P2）(4) language 字段已归一化存储但无过滤器（P3）。随前端一并实施 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
+| **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | **初步讨论**（2026-05-06）。PDF 提取的论文用 PDF viewer，HTML 提取的论文无 PDF 文件如何展示？倾向方案：优先 PDF viewer + fallback Markdown 渲染。根据 `fulltextSource` 字段切换。随前端阅读页面开发时详细设计 |
 | **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
 | **代码保护 + Rust 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 设计完成（2026-04-24）。TS 骨架 + Rust napi-rs .node（检索管线 + OCR + 文本处理）。三层保护：L1 Rust strip+LTO / L2 V8 bytecode + JS 混淆 / L3 AES 加密。初期零成本。实施在前端之后、打包之前 |
 | **商业模式与分发形态再评估** | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` | **待调研**（2026-04-24 提出）。需重新评估：(1) 本地优先 vs 云端 vs 混合——存储成本（单用户 ~8GB）vs 云端去重可行性 (2) 向量压缩方案——当前 LanceDB HNSW-SQ 原始 float32 占 1.7GB，IVF_PQ/RaBitQ 可压缩 16-32x (3) media 可丢弃（纯文本 embedding）、PDF 可压缩入库 (4) 完全开源 vs 部分开源（TS 骨架开源 + .node 闭源）vs 完全闭源 (5) 获客渠道（B站/小红书/知乎 + 免费 API 额度）(6) 云端多租户去重架构（PDF/OCR/chunks/vectors 共享层 + 用户薄层）的工程复杂度 vs 收益。**（2026-04-24 更新）**：三种部署形态定义 + 默认值分层见 `docs/plans/2026-04-24-deployment-forms-and-defaults.md`——初期目标形态 ②（本地 + 运营方 API 代理，一揽子订阅）实施清单已列出 |
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）|
-| **Acquisition Race 模式** | `docs/research/2026-05-05-scansci-pdf-borrowing-list.md` | **已实施（2026-05-05）**。`acquisitionMode: "fallback" \| "race"` 默认 race。Race 模式所有 enabled provider 并行 `Promise.race`，首个成功即返回 + AbortSignal.any() 取消其余。含 trace 支持（race_resolved/race_failed event 记录 winner + wall time）。`--debug` 自动启用 trace；`--fresh` 跳过 dedup 用于端到端 benchmarking。OA Direct provider（PLOS/Frontiers/MDPI/BMC/PNAS）+ DOI prefix 补全 +6。**待实施**：Publisher-aware Tier 分组（当前所有 provider 在同一 tier 内 race，未按出版商分层） |
 
 ### 已知问题
 
-> 2026-04-30 更新：Writer Pipeline 重设计 resolve 3 项 DR 相关（引而不论 + answer_delta 重复 + 引用映射）+ HTTP 重试 resolve 1 项 + objectId 统一 resolve 1 项 + MDPI UA 三档 resolve 1 项。剩余按优先级：等 provenance 决策（s2_rec/enrich/fulltext）→ 等前端（大部分）。
-
 | 问题 | 说明 |
 |------|------|
-| ~~**PubMed 论文 journal 字段缺失（93%）**~~ | ~~**已修复（2026-05-05）**：`enrichPapers` 条件从 `abstract==null` 扩展为 `abstract==null \|\| journal==null`，用 S2 batch API 回填 journal + s2_id。已有论文需下次 online 查询时被 enrich 触发~~ |
-| ~~**S2 Recommendations ROI 低**~~ | ~~**已解决（2026-05-05 确认）**：`OnlineSearch.ts` 硬编码 `s2Recommendations: false`，完全禁用~~ |
-| ~~**S2 Enrich 耗时过长**~~ | ~~**已解决（2026-05-05 确认）**：`enrichPapers` 原本就只对 `abstract==null` 的论文调 S2 batch API，已有 abstract 的论文已被跳过~~ |
-| ~~**Fulltext 信号量瓶颈**~~ | ~~**已缓解（2026-05-05 trace 确认）**：sem_wait 从基线 p50=3.8s/p95=16.2s 降到 avg=1.4-2.5s/max=3.0s。Race 模式并发提升 + stall detector 自动扩容（6→10）使信号量不再是瓶颈。剩余等待来自 5s 轮询间隔。真正瓶颈已转移到外部 API 响应时间（PMC 9s / Springer 3-5s）~~ |
-| ~~**Elsevier 子域名 FullText API 缺口**~~ | ~~**已修复（2026-05-05）**：`FullTextExtractor.ts` 新增 DOI prefix fallback——域名匹配不到 strategy 时，按 DOI prefix 路由（`10.1016`→Elsevier API, `10.1007`→Springer, `10.1038`→Nature）。`PublisherStrategies.ts` 新增 `getStrategiesByDoiPrefix()`~~ |
-| ~~**SciHub 镜像可达性**~~ | ~~**已解决（2026-05-05 确认）**：`SciHub.ts` 已有 6 mirror fallback 列表（sci-hub.ru/.se/.box/.ee/.ren/.vg）+ per-mirror 冷却 + 全局指数退避。用户配置的 mirror 仅为第一优先，失败自动级联~~ |
 | **works 表 IF/quartile 缺失** | `works.impact_factor` / `works.sci_quartile` 全 null（`source_quality` tier 有值）。**根因**：ingestion 写 works 时只从 `NormalizedPaper.quality` 取（通常 null），没查 `journal_quality_cache`。**修法**：读 IF/quartile 时 JOIN `journal_quality_cache` 表（运行时查、不写死），保证数据随 easyScholar 刷新而更新。影响：ranking 公式 `paperQualityScore` 的 quartile/IF 两项、前端期刊标签展示、DR 报告引用质量标注 |
 | **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
 | **Reranker 细粒度语义区分不足** | Qwen3-Reranker-8B 无法区分 "base editing" vs "genome editing"（CRISPR 查询）、无关计量经济学论文拿到 rr=0.999（社科查询）。影响：偏弱领域的 evidence 质量。**待评估**：(1) 换更大 reranker（代价：延迟+成本）vs (2) query-specific negative examples vs (3) 接受现状（8/10 领域质量 OK）|
 | **同一论文多 chunk 重复出现** | ann + fts 两路召回命中同一篇论文不同 chunk → evidence 里同一论文占 2-3 条。blending 层应限制 per-paper max evidence 数。**待实施**：`candidateFusion` 加 per-workId 去重或 cap |
 | **Embed 背压导致 enqueue 等待** | Medical 查询 embed_enqueue avg=14.6s，SocSci avg=8.8s — embed_flush 3s/batch 跟不上入库速度。**根因**：embedding API 吞吐受限。**待评估**：(1) 增大 batchSize (2) embedding 并发 (3) 异步 embed（先返回 evidence，后台补 embed）|
 | **CLI `dr status` UX 差** | `dr status` 输出不直观：(1) 状态标签太笼统（`searching`/`error`），看不到当前阶段（coordinator/researcher/evaluator/writer）、轮次、步数；(2) 无进度百分比、无已入库论文数、无耗时；(3) recent events 是原始 JSON，不可读；(4) 无 `--verbose` 选项。长时间 DR（maxStepsPerAgent=999）下只能读 DB 或日志才能判断进度。**优先级低**：前端上线后 CLI 监控需求消失 |
-| **paperType / isOpenAccess 入库时未写入** | `NormalizedPaper` 上有 `paperType` 和 `isOpenAccess` 字段，各 provider normalizer 也填了值，但 `ingestPaper()` 写入 works 表时没有映射这两个字段。结果：1202 篇论文 paperType 全 NULL、isOpenAccess 全 0（默认值）。language 字段正常（99.9% 填充）。**影响**：paperType 过滤器（gap analysis P0）即使实现了也无数据可过滤；isOpenAccess 统计不可信。**修法**：在 ingestion 写入 works 的代码中补上 `paperType` 和 `isOpenAccess` 字段映射。已有论文需要 backfill（从 S2/OpenAlex enrich 回填，或 reindex 时修复） |
-| **大表格 chunk 未走 table 管线** | Chunking 阶段未识别 Markdown/HTML 表格并路由到 table 管线（TATR）。导致大型比较表格作为单个 `lexical_text/text` chunk 存储，最大 13.6K chars（~3400 tokens）。Top 4 最长 chunks 全是表格（临床试验注册表、delivery system 比较矩阵等）。128 个 >3000 chars 的 chunks 占 1.6%。**影响**：search_library 命中这些 chunks 会导致 tool result 膨胀，增加 agent loop 的 context 和 LLM API 成本。**修法**：在 chunking 管线中加 Markdown 表格检测（`\|.*\|` 行模式）和 HTML `<table>` 标签检测，命中后走 table 管线拆成 `table_row` chunks（avg 248 chars / 62 tokens vs 当前 13K 单块）。发现于 2026-04-29 DR cache 优化分析。**复现**：`node -e "const db=require('better-sqlite3')('data/app.db'); const r=db.prepare('SELECT length(rv.content) as len, rv.view_type, rv.object_type, substr(rv.content,1,150) as preview FROM retrieval_views rv JOIN works w ON w.id=rv.work_id WHERE w.library_id LIKE \'dr-%\' ORDER BY len DESC LIMIT 20').all(); r.forEach((c,i)=>console.log((i+1)+'. '+c.len+'chars '+c.view_type+'/'+c.object_type+': '+c.preview.replace(/\\n/g,' ').slice(0,100)))"` — 查看最长 chunks，确认 top 结果含 `\|` 或 `<table>` 标记 |
+| **paperType / isOpenAccess 数据缺失** | **（2026-05-06 更新）** `Ingestion.ts:437-438` 已有写入代码，但 DB 327 篇论文 paperType 仍 100% NULL——需确认写入代码是否生效（可能全是修复前入库的存量数据）。即使新入库生效，各 provider 命名不统一（S2 `Review` / OpenAlex `review-article` / PubMed `Review`），缺少归一化函数（gap analysis P0）。存量需 backfill |
+| **Fulltext 路径不识别表格类型** | **（2026-05-06 深度调查更新）** 问题比原始描述严重得多——不只是"大表格 chunk"，是**整个 fulltext 路径（Defuddle/API/浏览器）从未有过表格检测**。`convertToContentRegions`（`FullText/types.ts:112`）将所有 section 硬编码为 `type: "text"`，即使 section 内容含 `<table>` 或 MD pipe 表格。OCR 路径的 `MarkdownToRegions` 有完善的表格检测（04-21 Fix 3），但 fulltext 路径从未补全。**时间线**：03-16 原始设计只为 OCR 设计表格管线 → 04-09 Defuddle 引入（输出含表格标记）但无检测 → 04-18 发现 gap 但 Fix 3 scope 只到 OCR → 04-30 统一重构改了 chunk size 但 type 检测仍缺。**影响**：所有 fulltext 入库的论文表格不产生 `table_row`/`structure_summary` view，检索质量受损。**修法方案**：(A) `convertToContentRegions` 加表格检测 (B) Defuddle 路径走 `markdownToRegions` 复用 OCR 检测逻辑。存量需 reindex |
 | **acquisitionTrace 记录不完整 + provider 未归一化** | **部分改善（2026-05-05）**：Race 模式下每个 PDF source provider 有独立 trace span（`resolve:oa_direct`/`resolve:unpaywall`/`resolve:scihub`）+ `race_resolved`/`race_failed` event 记录 winner + wall time。**剩余**：(1) Fallback 模式的 PDF 下载级联仍未补全 trace（只有日志）(2) fulltext HTML API 的 provider 名称仍存 URL 而非归一化名称 |
+| **S2 Recommendations DR 路径仍启用** | completed-archive 标"已完成"但只改了快搜路径（`OnlineSearch.ts:54`）。DR 的 `search_online` 仍硬编码 `s2Recommendations: true`（`Tools.ts:457`）。**更深层问题**：`s2Recommendations` 不在 Settings schema 里，是调用方硬编码的字面量——应该是 `settings.onlineSearch` 的配置项。**修法**：(1) 加入 `onlineSearchSchema` 作为配置 (2) `searchOnly` 从 config 读取，调用方不再传参。发现于 2026-05-06 文档审计 |
+| **DOI prefix 覆盖缺口** | provenance 分析发现 58 次 acquisition 失败源于 DOI prefix 不在 `resources/doi-prefixes.json`（3416 个 prefix），无法路由到正确的 fulltext 提取策略。**修法**：从失败日志提取缺失 prefix 并补充到 doi-prefixes.json。来源：`docs/plans/2026-04-26-provenance-tracking-handoff.md` §2.6 |
+| **Provenance funnel 后半段未接线** | Paper Funnel 追踪论文生命周期，但只实现了前半段（搜索→去重→获取→入库）。后半段 3 个字段声明但未赋值：(1) `rerank_below_threshold` death state 在 union type 里但无代码触发 (2) `recalledChunkCount` 始终 null（检索阶段不记录召回量）(3) `citedInAnswer` (A5) 字段连声明都没有（需解析 LLM 引用标记）。**性质**：可观测性增强，不影响功能。来源：`docs/plans/2026-04-26-provenance-tracking-handoff.md` §5 |
+| **MuPDF stderr 警告噪声** | 每次 PDF 处理输出 ~63 条 stderr 警告（字体缺失等），淹没日志。**优先级 P3**。来源：`docs/plans/2026-04-27-session-handoff.md` |
+| **DR 搜索覆盖率不足** | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` 审稿结论 |
+| **Watermark detection v2** | 当前跨页水印用 15% 重复阈值检测。更理想方案是前缀检测（识别共享前缀如"浙江大学硕士学位论文"并去除所有包含该前缀的行），当前阈值够用。来源：`docs/plans/2026-04-18-chunk-quality-redesign.md` §3.7 |
+| **Preflight median 优化** | LocalExtractor preflight 用前几页**平均** chars/page 判断 MuPDF 质量，封面/空白页（~0 chars）拉低均值导致误拒。应改用中位数或去掉最低值。来源：`docs/plans/2026-04-18-chunk-quality-redesign.md` §3.9 |
 
 ### 持续
 
