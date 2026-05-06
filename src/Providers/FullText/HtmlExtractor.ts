@@ -71,6 +71,7 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
     const selsJson = JSON.stringify(selectors);
     const data = (await page.evaluate(`(${EXTRACT_FN})(${selsJson})`)) as PageData;
     const figures = resolveFigureUrls(data.figureUrls, url);
+    const markdown = data.sections.map((s) => `## ${s.heading}\n\n${s.text}`).join("\n\n");
     const content: ExtractedFullText = {
       title: data.title,
       abstract: data.abstract,
@@ -79,6 +80,7 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
       references: data.references,
       source: "html",
       sourceUrl: url,
+      markdown,
     };
     return { success: true, content };
   } finally {
@@ -191,6 +193,40 @@ function resolveFigureUrls(
 /** Browser-side extraction — plain JS string, no closures, no TS types */
 
 const EXTRACT_FN = `function(sels) {
+  function tableToMarkdown(tbl) {
+    var rows = tbl.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tr");
+    if (rows.length === 0) return (tbl.textContent || "").trim();
+    var lines = [];
+    var isFirst = true;
+    for (var r = 0; r < rows.length; r++) {
+      var cells = rows[r].querySelectorAll(":scope > th, :scope > td");
+      var texts = [];
+      for (var c = 0; c < cells.length; c++) {
+        texts.push((cells[c].textContent || "").replace(/\\s+/g, " ").trim().replace(/\\|/g, "\\\\|"));
+      }
+      lines.push("| " + texts.join(" | ") + " |");
+      if (isFirst) {
+        lines.push("| " + texts.map(function() { return "---"; }).join(" | ") + " |");
+        isFirst = false;
+      }
+    }
+    return lines.join("\\n");
+  }
+  function extractTable(el) {
+    var tbl = (el.tagName === "TABLE") ? el : el.querySelector("table");
+    if (!tbl) return null;
+    var hasSpan = tbl.querySelector("[colspan], [rowspan]");
+    var hasNested = tbl.querySelector(":scope table");
+    var md;
+    if (hasSpan || hasNested) {
+      md = tbl.outerHTML;
+    } else {
+      md = tableToMarkdown(tbl);
+    }
+    var foot = el.querySelector(".table-wrap-foot, .table-footnote");
+    if (foot && foot.textContent) md += "\\n" + foot.textContent.trim();
+    return md;
+  }
   var title = "";
   for (var i = 0; i < sels.title.length; i++) {
     var el = document.querySelector(sels.title[i]);
@@ -242,7 +278,16 @@ const EXTRACT_FN = `function(sels) {
       var heading = (hs[j].textContent || "").trim();
       if (heading.length > 3 && heading.length < 200) {
         var nx = hs[j].nextElementSibling, txt = "";
-        while (nx && !nx.matches("h2, h3")) { if (nx.textContent) txt += nx.textContent + " "; nx = nx.nextElementSibling; }
+        while (nx && !nx.matches("h2, h3")) {
+          if (nx.matches("figure")) { nx = nx.nextElementSibling; continue; }
+          var tblMd = extractTable(nx);
+          if (tblMd) {
+            txt += "\\n\\n" + tblMd + "\\n\\n";
+          } else {
+            if (nx.textContent) txt += nx.textContent + " ";
+          }
+          nx = nx.nextElementSibling;
+        }
         if (txt.length > 100) sections.push({ heading: heading, text: txt.trim() });
       }
     }

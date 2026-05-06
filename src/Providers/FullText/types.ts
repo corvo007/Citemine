@@ -63,6 +63,8 @@ export interface ExtractedFullText {
   references: string[];
   source: "html" | "api";
   sourceUrl: string;
+  /** Raw Markdown (from Defuddle or reconstructed). When present, ingestion uses markdownToRegions for table-aware region detection. */
+  markdown?: string;
 }
 
 /** Result of full-text extraction attempt */

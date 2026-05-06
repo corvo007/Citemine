@@ -14,6 +14,7 @@ import type {
 } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
+import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 
 import {
   computeFileHash,
@@ -260,7 +261,10 @@ export async function ingestFromFullText(
   try {
     // 2-4. Convert + project + SQLite writes (timing merged — convert/projection are pure memory, < 3ms)
     t = Date.now();
-    const regions = convertToContentRegions(content);
+    const regions =
+      content.markdown != null && content.markdown.length > 0
+        ? markdownToRegions(content.markdown, new Map())
+        : convertToContentRegions(content);
     const projected = projectRegions(regions, metadata?.title ?? content.title);
 
     if (projected.length === 0) {

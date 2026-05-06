@@ -150,6 +150,7 @@ export async function tryExtractFullText(
                 references: [],
                 source: "html",
                 sourceUrl: landingUrl,
+                markdown: httpContent.markdown,
               },
             };
           }

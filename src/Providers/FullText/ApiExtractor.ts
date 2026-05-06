@@ -41,9 +41,20 @@ const parser = new XMLParser({
   textNodeName: "#text",
   parseTagValue: false,
   processEntities: false,
-  // Force arrays for elements that may appear 0-N times
   isArray: (_name, jpath) =>
-    /\.(ce:section|ce:para|ce:simple-para|ce:figure|ce:link|sec|p|fig|graphic|ref)$/.test(jpath),
+    /\.(ce:section|ce:para|ce:simple-para|ce:figure|ce:link|sec|p|fig|graphic|ref|ce:row|ce:entry|ce:table|tr|td|th|table-wrap)$/.test(
+      jpath,
+    ),
+});
+
+/** Order-preserving parser — used only for section body extraction to maintain para/table interleaving */
+const orderParser = new XMLParser({
+  preserveOrder: true,
+  ignoreAttributes: false,
+  attributeNamePrefix: "@_",
+  textNodeName: "#text",
+  parseTagValue: false,
+  processEntities: false,
 });
 
 /** Recursively extract text from a parsed XML node (strips all tags) */
@@ -61,9 +72,198 @@ function textOf(node: unknown): string {
   return "";
 }
 
-/** Clean extracted text: collapse whitespace */
+/** Clean extracted text: collapse whitespace + decode XML entities */
 function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// ── preserveOrder helpers ────────────────────────────────────────
+
+type PONode = Record<string, unknown>;
+
+/** Extract text from a preserveOrder children array (recursively collects #text nodes) */
+function textOfPO(children: unknown): string {
+  if (!Array.isArray(children)) return typeof children === "string" ? children : "";
+  const parts: string[] = [];
+  for (const child of children) {
+    if (child == null || typeof child !== "object") continue;
+    const obj = child as PONode;
+    if ("#text" in obj) {
+      parts.push(String(obj["#text"]));
+    } else {
+      for (const [key, val] of Object.entries(obj)) {
+        if (key !== ":@") parts.push(textOfPO(val));
+      }
+    }
+  }
+  return parts.join(" ");
+}
+
+/** Find first child with a given tag in preserveOrder array, return its children */
+function findChildPO(children: unknown[], tag: string): unknown[] | null {
+  for (const child of children) {
+    if (child != null && typeof child === "object" && tag in (child as PONode))
+      return (child as PONode)[tag] as unknown[];
+  }
+  return null;
+}
+
+/** Find ALL children with a given tag, return each child's children array */
+function findAllChildrenPO(children: unknown[], tag: string): unknown[][] {
+  const results: unknown[][] = [];
+  for (const child of children) {
+    if (child != null && typeof child === "object" && tag in (child as PONode))
+      results.push((child as PONode)[tag] as unknown[]);
+  }
+  return results;
+}
+
+/** Get the tag name of a preserveOrder node (the single key that isn't ":@") */
+function tagOfPO(node: PONode): string | null {
+  for (const key of Object.keys(node)) {
+    if (key !== ":@") return key;
+  }
+  return null;
+}
+
+/** Get a PO node's attribute value (from the ":@" sibling key) */
+function attrOfPO(nodeWrapper: unknown, attr: string): string | undefined {
+  if (nodeWrapper == null || typeof nodeWrapper !== "object") return undefined;
+  const attrs = (nodeWrapper as PONode)[":@"] as PONode | undefined;
+  return attrs?.[`@_${attr}`] as string | undefined;
+}
+
+/**
+ * Render table rows as Markdown pipe table with CALS morerows fill-down.
+ * CALS morerows: the spanning entry appears once with @_morerows="N", and the
+ * next N rows simply omit that column's entry. We use @_colname to map entries
+ * to correct column positions, filling gaps from the spanning state.
+ */
+function rowsToMarkdown(headerRows: unknown[][], bodyRows: unknown[][], cellTag: string): string {
+  const allRows = [...headerRows, ...bodyRows];
+  if (allRows.length === 0) return "";
+
+  // Determine column names from the first row (header)
+  const firstRowEntries = allRows[0]!.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
+  const colNames = firstRowEntries.map((n) => attrOfPO(n, "colname") ?? "");
+  const numCols = colNames.length;
+
+  // Spanning state: per-column { text, remaining }
+  const spanning = new Array<{ text: string; remaining: number } | null>(numCols).fill(null);
+
+  const lines: string[] = [];
+  let isFirst = true;
+  for (const rowChildren of allRows) {
+    const entries = rowChildren.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
+    // Map entries by colname for fast lookup
+    const byCol = new Map<string, unknown>();
+    const entryAttrs = new Map<string, unknown>();
+    for (const e of entries) {
+      const col = attrOfPO(e, "colname") ?? "";
+      byCol.set(col, (e as PONode)[cellTag]);
+      entryAttrs.set(col, e);
+    }
+
+    const texts: string[] = [];
+    for (let c = 0; c < numCols; c++) {
+      const col = colNames[c] ?? `col${c + 1}`;
+      const content = byCol.get(col);
+      if (content != null) {
+        const cellText = clean(textOfPO(content)).replace(/\|/g, "\\|");
+        texts.push(cellText);
+        const mr = attrOfPO(entryAttrs.get(col), "morerows");
+        if (mr != null && parseInt(mr, 10) > 0) {
+          spanning[c] = { text: cellText, remaining: parseInt(mr, 10) };
+        }
+      } else if (spanning[c] != null && spanning[c]!.remaining > 0) {
+        texts.push(spanning[c]!.text);
+        spanning[c]!.remaining--;
+      } else {
+        texts.push("");
+      }
+    }
+
+    lines.push("| " + texts.join(" | ") + " |");
+    if (isFirst) {
+      lines.push("| " + colNames.map(() => "---").join(" | ") + " |");
+      isFirst = false;
+    }
+  }
+  return lines.join("\n");
+}
+
+/** Convert Elsevier ce:table (preserveOrder children) to Markdown pipe table */
+function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
+  // Elsevier uses CALS table model: tgroup may appear as "ce:tgroup" or "tgroup" (xmlns change)
+  const tgroup = findChildPO(tableChildren, "ce:tgroup") ?? findChildPO(tableChildren, "tgroup");
+  if (!tgroup) return clean(textOfPO(tableChildren));
+  const thead = findChildPO(tgroup, "ce:thead") ?? findChildPO(tgroup, "thead");
+  const tbody = findChildPO(tgroup, "ce:tbody") ?? findChildPO(tgroup, "tbody");
+  // CALS rows/entries can appear with or without ce: prefix
+  const rowTag = thead && findAllChildrenPO(thead, "ce:row").length > 0 ? "ce:row" : "row";
+  const entryTag = rowTag === "ce:row" ? "ce:entry" : "entry";
+  const headerRows = thead ? findAllChildrenPO(thead, rowTag) : [];
+  const bodyRows = tbody ? findAllChildrenPO(tbody, rowTag) : [];
+  if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(tableChildren));
+
+  const label = findChildPO(tableChildren, "ce:label");
+  const caption = findChildPO(tableChildren, "ce:caption");
+  const footnote = findChildPO(tableChildren, "ce:table-footnote") ?? findChildPO(tableChildren, "ce:legend");
+  const prefix = [label, caption].filter(Boolean).map((n) => clean(textOfPO(n!))); // eslint-disable-line @typescript-eslint/no-non-null-assertion
+  const parts: string[] = [];
+  if (prefix.some((p) => p.length > 0)) parts.push(prefix.filter((p) => p.length > 0).join(": "));
+  parts.push(rowsToMarkdown(headerRows, bodyRows, entryTag));
+  if (footnote) parts.push(clean(textOfPO(footnote)));
+  return parts.join("\n");
+}
+
+/** Convert JATS table-wrap (preserveOrder children) to Markdown pipe table */
+function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
+  const table = findChildPO(wrapChildren, "table");
+  if (!table) return clean(textOfPO(wrapChildren));
+  const thead = findChildPO(table, "thead");
+  const tbody = findChildPO(table, "tbody");
+  const headerRows = thead ? findAllChildrenPO(thead, "tr") : [];
+  const bodyRows = tbody ? findAllChildrenPO(tbody, "tr") : [];
+  if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(wrapChildren));
+
+  // th for header rows, td for body rows — renderRow uses whichever is present
+  const renderRow = (rowChildren: unknown[]): string => {
+    const ths = findAllChildrenPO(rowChildren, "th");
+    const tds = findAllChildrenPO(rowChildren, "td");
+    const cells = ths.length > 0 ? ths : tds;
+    return "| " + cells.map((c) => clean(textOfPO(c)).replace(/\|/g, "\\|")).join(" | ") + " |";
+  };
+  const lines: string[] = [];
+  let isFirst = true;
+  for (const row of [...headerRows, ...bodyRows]) {
+    lines.push(renderRow(row));
+    if (isFirst) {
+      const cellCount = Math.max(findAllChildrenPO(row, "th").length, findAllChildrenPO(row, "td").length);
+      lines.push("| " + Array(cellCount).fill("---").join(" | ") + " |");
+      isFirst = false;
+    }
+  }
+
+  const label = findChildPO(wrapChildren, "label");
+  const captionNode = findChildPO(wrapChildren, "caption");
+  const captionTitle = captionNode ? findChildPO(captionNode, "title") : null;
+  const footnote = findChildPO(wrapChildren, "table-wrap-foot");
+  const prefix = [label ? clean(textOfPO(label)) : "", captionTitle ? clean(textOfPO(captionTitle)) : ""].filter(
+    (s) => s.length > 0,
+  );
+  const parts: string[] = [];
+  if (prefix.length > 0) parts.push(prefix.join(": "));
+  parts.push(lines.join("\n"));
+  if (footnote) parts.push(clean(textOfPO(footnote)));
+  return parts.join("\n");
 }
 
 /** Extract full text from publisher API */
@@ -87,6 +287,7 @@ function parseElsevierContent(xml: string): {
   abstract: string;
   sections: Section[];
   figures: Figure[];
+  floatTables: string[];
 } {
   const doc = parser.parse(xml) as XmlNode;
   const root = xmlGet(doc, "full-text-retrieval-response");
@@ -99,16 +300,31 @@ function parseElsevierContent(xml: string): {
   const rawPii = coredata["pii"];
   const pii = typeof rawPii === "string" ? rawPii.replace(/[-()]/g, "") : "";
 
-  // Sections: walk ce:sections → ce:section[]
-  const sectionsContainer =
-    xmlGet(originalText, "xocs:doc", "xocs:serial-item", "ja:article", "ja:body", "ce:sections") ??
-    findNested(originalText, "ce:sections");
-  const sections = extractElsevierSections(sectionsContainer);
+  // Sections: use order-aware parser for correct para/table interleaving
+  const orderedDoc = orderParser.parse(xml) as unknown[];
+  const orderedSectionsContainer = findNestedPO(orderedDoc, "ce:sections");
+  const sections =
+    orderedSectionsContainer != null
+      ? extractElsevierSectionsOrdered(orderedSectionsContainer)
+      : extractElsevierSections(
+          xmlGet(originalText, "xocs:doc", "xocs:serial-item", "ja:article", "ja:body", "ce:sections") ??
+            findNested(originalText, "ce:sections"),
+        );
 
-  // Figures: search the entire originalText tree (figures can be inside or outside ce:sections)
+  // Tables in Elsevier are in ce:floats (separate from ce:sections)
+  const floatTables: string[] = [];
+  const floatsContainer = findNestedPO(orderedDoc, "ce:floats");
+  if (floatsContainer != null) {
+    for (const child of floatsContainer) {
+      if (child == null || typeof child !== "object") continue;
+      if ("ce:table" in (child as PONode)) {
+        floatTables.push(elsevierTableToMarkdownPO((child as PONode)["ce:table"] as unknown[]));
+      }
+    }
+  }
+
   const figures = extractElsevierFigures(originalText, pii);
-
-  return { title, abstract, sections, figures };
+  return { title, abstract, sections, figures, floatTables };
 }
 
 function extractElsevierSections(container: unknown): Section[] {
@@ -129,6 +345,35 @@ function extractElsevierSections(container: unknown): Section[] {
     // Recurse into nested ce:section (subsections)
     const nested = extractElsevierSections(obj);
     sections.push(...nested);
+  }
+  return sections;
+}
+
+/** Extract sections from preserveOrder tree — preserves para/table interleaving */
+function extractElsevierSectionsOrdered(children: unknown[]): Section[] {
+  const sections: Section[] = [];
+  for (const child of children) {
+    if (child == null || typeof child !== "object") continue;
+    const obj = child as PONode;
+    if (!("ce:section" in obj)) continue;
+    const secChildren = obj["ce:section"] as unknown[];
+
+    let heading = "";
+    const bodyParts: string[] = [];
+    for (const sc of secChildren) {
+      if (sc == null || typeof sc !== "object") continue;
+      const tag = tagOfPO(sc as PONode);
+      const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      if (tag === "ce:section-title") heading = clean(textOfPO(val));
+      else if (tag === "ce:para") bodyParts.push(clean(textOfPO(val)));
+      else if (tag === "ce:table") bodyParts.push(elsevierTableToMarkdownPO(val));
+    }
+
+    if (heading.length >= 2 && heading.length <= 200) {
+      const text = bodyParts.join("\n\n");
+      if (text.length > 50) sections.push({ heading, text });
+    }
+    sections.push(...extractElsevierSectionsOrdered(secChildren));
   }
   return sections;
 }
@@ -179,11 +424,27 @@ async function extractFromElsevier(
     if (!response.ok) return { success: false, error: `Elsevier API: ${response.status}` };
 
     const xml = await response.text();
-    const { title, abstract, sections, figures } = parseElsevierContent(xml);
+    const { title, abstract, sections, figures, floatTables } = parseElsevierContent(xml);
+
+    let markdown = sectionsToMarkdown(sections, abstract);
+    for (const ft of floatTables) {
+      const firstLine = ft.split("\n")[0] ?? "";
+      const rest = ft.slice(firstLine.length + 1);
+      markdown += firstLine.length > 0 ? `\n\n## ${firstLine}\n\n${rest}` : `\n\n${ft}`;
+    }
 
     return {
       success: true,
-      content: { title, abstract, sections, figures, references: [], source: "api", sourceUrl: url },
+      content: {
+        title,
+        abstract,
+        sections,
+        figures,
+        references: [],
+        source: "api",
+        sourceUrl: url,
+        markdown,
+      },
     };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
@@ -209,7 +470,10 @@ function parseSpringerContent(
   const title = clean(textOf(xmlGet(meta, "title-group")["article-title"]));
   const abstract = clean(textOf(meta["abstract"]));
 
-  const sections = extractJatsSections(body);
+  const orderedDoc = orderParser.parse(stripDoctype(xml)) as unknown[];
+  const orderedBody = findNestedPO(orderedDoc, "body");
+  const sections = orderedBody != null ? extractJatsSectionsOrdered(orderedBody) : extractJatsSections(body);
+
   const figures = extractJatsFigures(body, doi);
   const references = extractJatsReferences(back);
 
@@ -236,6 +500,62 @@ function extractJatsSections(body: unknown): Section[] {
     sections.push(...nested);
   }
   return sections;
+}
+
+/** Extract sections from preserveOrder tree — preserves para/table-wrap interleaving */
+function extractJatsSectionsOrdered(children: unknown[]): Section[] {
+  const sections: Section[] = [];
+  for (const child of children) {
+    if (child == null || typeof child !== "object") continue;
+    const obj = child as PONode;
+    if (!("sec" in obj)) continue;
+    const secChildren = obj["sec"] as unknown[];
+
+    let heading = "";
+    const bodyParts: string[] = [];
+    for (const sc of secChildren) {
+      if (sc == null || typeof sc !== "object") continue;
+      const tag = tagOfPO(sc as PONode);
+      const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      if (tag === "title") {
+        heading = clean(textOfPO(val));
+      } else if (tag === "p") {
+        // table-wrap can be nested inside <p> in some JATS publishers
+        const nestedTable = findChildPO(val, "table-wrap");
+        if (nestedTable != null) {
+          bodyParts.push(jatsTableToMarkdownPO(nestedTable));
+        } else {
+          bodyParts.push(clean(textOfPO(val)));
+        }
+      } else if (tag === "table-wrap") {
+        bodyParts.push(jatsTableToMarkdownPO(val));
+      }
+    }
+
+    if (heading.length >= 2 && heading.length <= 200) {
+      const text = bodyParts.join("\n\n");
+      if (text.length > 50) sections.push({ heading, text });
+    }
+    sections.push(...extractJatsSectionsOrdered(secChildren));
+  }
+  return sections;
+}
+
+/** DFS search for a tag in the preserveOrder tree, returns its children array */
+function findNestedPO(tree: unknown[], tag: string): unknown[] | null {
+  for (const node of tree) {
+    if (node == null || typeof node !== "object") continue;
+    const obj = node as PONode;
+    if (tag in obj) return obj[tag] as unknown[];
+    for (const [key, val] of Object.entries(obj)) {
+      if (key === ":@" || key === "#text") continue;
+      if (Array.isArray(val)) {
+        const found = findNestedPO(val, tag);
+        if (found != null) return found;
+      }
+    }
+  }
+  return null;
 }
 
 function extractJatsFigures(body: unknown, doi: string): Figure[] {
@@ -294,11 +614,28 @@ async function extractFromSpringer(
 
     return {
       success: true,
-      content: { title, abstract, sections, figures, references, source: "api", sourceUrl: url },
+      content: {
+        title,
+        abstract,
+        sections,
+        figures,
+        references,
+        source: "api",
+        sourceUrl: url,
+        markdown: sectionsToMarkdown(sections, abstract),
+      },
     };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** Reconstruct Markdown from sections for downstream markdownToRegions routing */
+function sectionsToMarkdown(sections: Section[], abstract?: string): string {
+  const parts: string[] = [];
+  if (abstract != null && abstract.length > 0) parts.push(`## Abstract\n\n${abstract}`);
+  for (const s of sections) parts.push(`## ${s.heading}\n\n${s.text}`);
+  return parts.join("\n\n");
 }
 
 /** Normalize to array — handles single value, array, or undefined */

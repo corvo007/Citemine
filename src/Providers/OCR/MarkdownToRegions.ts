@@ -53,7 +53,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         type: "table",
         pageNum,
         content: tableContent,
-        caption: null,
+        caption: currentHeading,
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Table",
