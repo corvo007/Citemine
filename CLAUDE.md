@@ -453,6 +453,13 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 - **#54 Prefix cache 优化的优先级**：(1) 不修改历史消息（收益最大，我们从 40→81%）(2) 静态内容前置、动态内容后置（user message 结构优化）(3) 减少单步 tool result 体积（`read_paper` 限页）(4) tools 定义保持顺序一致。参考论文 arXiv:2601.06007 "Don't Break the Cache"。
 - **#55 不在当前步骤的 prompt 里剧透后续步骤**：LLM 是自回归模型——system prompt 里提到"后面会有 X 步骤"，attention 机制会把 X 的概念混入当前输出的概率分布，导致模型提前生成后续步骤的内容。反面案例：section writer 的 system prompt 写了"You will be asked for a handoff note in a SEPARATE step"，结果模型在 prose step 就输出了 handoff note，正文丢失。修法：后续步骤的指令只在执行时通过 `summaryPrompt` 注入，system prompt 里不提及其存在。同理，"Do not do X"反而强化了 X 的存在——不如直接不提。
 
+### 接口契约完整性 (#56-#57)
+
+> 2026-05-07 MiMo DR 测试中发现。同一 interface 的多条构造/发射路径，部分路径字段残缺，下游消费者拿到"形状正确但内容为空"的数据。
+
+- **#56 同一 interface 的所有构造路径必须满足相同的字段完整度契约**：当一个类型（如 `RetrieveResult`）有多个构造函数/工厂时，每个路径都必须填充下游消费者依赖的字段。检查方法：grep 所有返回该类型的函数，逐个对比哪些字段是从权威数据源查询的、哪些是硬编码默认值。硬编码 `[]` 或 `""` 的字段 = 隐性数据丢失，只在特定使用模式下暴露。反面案例：`executeSearchLibrary` 调用 `batchGetPaperMetadata` 填充 authors/journal/IF，但 `executeReadPaper` 硬编码 `authors: []`——DeepSeek 不用 `read_paper` 所以没暴露，MiMo 大量使用后引用全部显示 "Unknown"。
+- **#57 所有经过 agent loop 的角色必须发射相同的生命周期事件**：如果 coordinator/researcher/evaluator 都发 `dr_agent_done`（含 token stats），那 writer sections/reviewer/revision 也必须发。遗漏不会导致功能故障——数据只是静默消失——所以不会被常规测试捕获。检查方法：新增 agent 角色时 grep `dr_agent_done` 确认所有使用 `runAgentLoop` 的调用点都有对应的 emit。推广：任何"可选但预期存在"的事件（metrics、trace spans、progress updates）都应在 agent 注册时强制，而非靠开发者记忆。
+
 ## 编辑纪律
 
 - **禁止"后续实现"**：发现缺口时，如果 < 10 分钟能修就立刻修；否则立刻写入 `CLAUDE.md` 计划追踪或 `docs/plans/`，不准只在聊天里说"后续实现"然后一起忘掉。代码注释里的 TODO 同理——写了 TODO 就必须有对应的追踪条目。未追踪的 TODO = 技术债。
