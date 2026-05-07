@@ -106,7 +106,7 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **Acquisition Race 模式**：`acquisitionMode: "fallback" | "race"` 默认 race。所有 enabled provider 并行 `Promise.race`，首个成功即返回 + AbortSignal.any() 取消其余。含 trace 支持（race_resolved/race_failed event）。`--debug` 自动启用 trace；`--fresh` 跳过 dedup。OA Direct provider（PLOS/Frontiers/MDPI/BMC/PNAS）+ DOI prefix 补全 +6
 - **PubMed journal 字段缺失修复**：`enrichPapers` 条件从 `abstract==null` 扩展为 `abstract==null || journal==null`，用 S2 batch API 回填 journal + s2_id
 - **Elsevier 子域名 DOI prefix fallback**：`FullTextExtractor.ts` 域名匹配不到 strategy 时按 DOI prefix 路由（`10.1016`→Elsevier, `10.1007`→Springer, `10.1038`→Nature）。`PublisherStrategies.ts` 新增 `getStrategiesByDoiPrefix()`
-- **S2 Recommendations 禁用**：`OnlineSearch.ts` 硬编码 `s2Recommendations: false`
+- **S2 Recommendations 配置化**：`onlineSearchConfigSchema` 新增 `s2Recommendations: z.boolean().default(false)`。`searchOnly` 从 config 读取，删除 `SearchOptions.s2Recommendations` 参数。快搜（`OnlineSearch.ts`）和 DR（`Tools.ts`）不再硬编码，统一由 `settings.onlineSearch.s2Recommendations` 控制。CLI `settings show` 展示该字段
 - **Fulltext 信号量瓶颈缓解**：Race 模式并发提升 + stall detector 自动扩容（6→10），sem_wait 从 p50=3.8s 降到 avg=1.4-2.5s
 - **SciHub 镜像可达性确认**：6 mirror fallback + per-mirror 冷却 + 全局指数退避已就位
 - **PaperRepository DRY 重构**：提取共享 `paperColumns` + `mapRowToPaperMetadata()`，消除 3 处重复（-120 行）
