@@ -24,6 +24,12 @@ export function findExistingWork(doi: string | null, fingerprint: string | null)
   return null;
 }
 
+/** Get file location for a work (used by dedup tagging to feed onAcquired) */
+export function getWorkFileLocation(workId: string): string | null {
+  const row = db.select({ fileLocation: works.fileLocation }).from(works).where(eq(works.id, workId)).get();
+  return row?.fileLocation ?? null;
+}
+
 /** Get embedding status for a work (used by cleanup logic) */
 export function getWorkEmbeddingStatus(workId: string): string | null {
   const row = db.select({ status: works.embeddingStatus }).from(works).where(eq(works.id, workId)).get();

@@ -39,8 +39,6 @@ export interface SearchOptions {
   maxResults?: number;
   /** User-specified metadata filters (year, journal, etc.) */
   filters?: QueryFilters;
-  /** Enable S2 recommendation expansion (seeds from top-cited results). Default: false */
-  s2Recommendations?: boolean;
   tracer?: Tracer;
   funnel?: PaperFunnel;
 }
@@ -52,7 +50,7 @@ export interface SearchOptions {
  * Optional features: S2 recommendations, metadata filters, progress reporting.
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
-  const { progress, signal, maxResults, filters, s2Recommendations, tracer, funnel } = opts;
+  const { progress, signal, maxResults, filters, tracer, funnel } = opts;
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -122,7 +120,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const allPapers = paperQueue.drain(paperQueue.length);
 
   // S2 recommendations on top-cited papers
-  if (s2Recommendations === true) {
+  if (config.s2Recommendations === true) {
     const s2Seeds = allPapers
       .filter((p): p is typeof p & { s2Id: string } => p.s2Id != null)
       .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))

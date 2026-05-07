@@ -454,7 +454,6 @@ async function executeSearchOnline(
     signal: ctx.signal,
     maxResults: DR_MAX_SEARCH_RESULTS,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
-    s2Recommendations: true,
     tracer: ctx.tracer,
   });
   const candidates = ctx.candidateCache.addCandidates(papers);

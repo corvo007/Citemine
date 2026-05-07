@@ -385,12 +385,15 @@ async function annSearch(
   }
 }
 
-/** ANN search with pre-computed vectors. Empty workIdFilter means search all. */
+/** ANN search with pre-computed vectors. Empty workIdFilter returns empty results (no matching papers). */
 async function annSearchWithVectors(
   vectors: number[][],
   limit: number,
   workIdFilter: Set<string>,
 ): Promise<CandidateEvidence[]> {
+  // Empty filter means the library has no papers — return empty, not global search
+  if (workIdFilter.size === 0) return [];
+
   const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
   const tableNames = await lanceDb.tableNames();
@@ -399,11 +402,8 @@ async function annSearchWithVectors(
   const table = await lanceDb.openTable(tableName);
   const buildQuery = (vector: number[]) => {
     const q = table.search(vector).limit(limit);
-    if (workIdFilter.size > 0) {
-      const ids = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-      return q.where(`workId IN (${ids})`);
-    }
-    return q;
+    const ids = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+    return q.where(`workId IN (${ids})`);
   };
   const perVector = await Promise.all(vectors.map((vector) => buildQuery(vector).toArray()));
 

@@ -1,7 +1,11 @@
 import pMap from "p-map";
 import { fullTextStep } from "@/Services/Ingestion/Steps/FullTextStep";
 import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
-import { findExistingWork, findCrossLibraryContent } from "@/Services/Ingestion/IngestionRepository";
+import {
+  findExistingWork,
+  findCrossLibraryContent,
+  getWorkFileLocation,
+} from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
@@ -140,6 +144,18 @@ async function processPaper(
     });
     config.funnel?.recordAcquisition(paper, "db_skipped");
     stats.skipped++;
+    // Count toward quota: call onAcquired so the caller counts this paper toward targetIngested.
+    // The ingestion pipeline will fast-dedup via content hash and return isDuplicate: true.
+    const existingFileLoc = getWorkFileLocation(existingWorkId);
+    if (existingFileLoc != null) {
+      const metadata = buildMetadata(paper);
+      await onAcquired({
+        input: { workId: existingWorkId, pdfPath: existingFileLoc, sourceMode: "online", metadata },
+        fulltextSource: "cross_library",
+        acquisitionTrace: [{ provider: "dedup_tag", success: true }],
+      });
+      stats.acquired++;
+    }
     return;
   }
   dedupSpan?.setAttr("result", existingWorkId != null ? "fresh_reacquire" : "new");
@@ -324,6 +340,12 @@ function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
     s2Id: paper.s2Id,
     landingPageUrl: paper.landingPageUrl ?? undefined,
     publisherDomain: paper.publisherDomain ?? undefined,
+    volume: paper.volume ?? undefined,
+    issue: paper.issue ?? undefined,
+    pages: paper.pages ?? undefined,
+    paperType: paper.paperType ?? undefined,
+    isOpenAccess: paper.isOpenAccess ?? undefined,
+    publisher: paper.publisher ?? undefined,
     impactFactor: paper.quality?.impactFactor ?? undefined,
     sciQuartile: paper.quality?.sciQuartile ?? undefined,
     language: paper.language ?? undefined,

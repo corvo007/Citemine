@@ -156,6 +156,12 @@ export const ingestionInputSchema = z.object({
       language: z.string().optional(),
       /** Search providers that supplied this paper (provenance) */
       sources: z.array(z.string()).optional(),
+      volume: z.string().optional(),
+      issue: z.string().optional(),
+      pages: z.string().optional(),
+      paperType: z.string().optional(),
+      isOpenAccess: z.boolean().optional(),
+      publisher: z.string().optional(),
     })
     .optional(),
 });

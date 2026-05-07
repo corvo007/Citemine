@@ -100,6 +100,12 @@ export async function batchEmbedChunk(
   // - embedding provider doesn't support multimodal (no point embedding images)
   // Text embeddings via caption_text/keywords views are sufficient for text-based retrieval.
   const skipImages = settings.retrieval.skipImages;
+  if (visualEmbeddings.length > 0 && !skipImages && !provider.supportsVisual) {
+    log.info(
+      { module: "Embed" },
+      `Skipping ${visualEmbeddings.length} visual embeddings — model does not support multimodal. Caption text is still embedded.`,
+    );
+  }
   if (visualEmbeddings.length > 0 && !skipImages && provider.supportsVisual) {
     const visualResults = await Promise.allSettled(
       visualEmbeddings.map(async (emb) => {
@@ -164,6 +170,10 @@ export async function batchEmbedChunk(
           const tableName = getWriteTableName();
           const tableNames = await lanceDb.tableNames();
           if (tableNames.includes(tableName)) {
+            // Note: upgraded installations may have a nullable `libraryId` column in the
+            // Arrow schema from the pre-Library-as-Tag era. New records intentionally omit
+            // it (library membership is now tracked via SQLite library_works). Arrow/Lance
+            // handles missing nullable columns gracefully — they default to null.
             const table = await lanceDb.openTable(tableName);
             await table
               .mergeInsert("id")

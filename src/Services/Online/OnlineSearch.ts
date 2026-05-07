@@ -51,7 +51,6 @@ export async function onlineSearch(
     signal,
     maxResults: config.topCandidates,
     filters,
-    s2Recommendations: false,
     tracer,
     funnel,
   });

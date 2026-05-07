@@ -226,6 +226,8 @@ export function readPaperChunks(
   topK: number,
   startChunk?: number,
   endChunk?: number,
+  /** When provided, only return chunks for papers belonging to this library */
+  libraryId?: string,
 ): FullTextReadRow[] {
   return db
     .select({
@@ -247,6 +249,7 @@ export function readPaperChunks(
     .where(
       and(
         inArray(retrievalViews.workId, paperIds),
+        libraryId != null ? inArray(retrievalViews.workId, worksInLibrary(libraryId)) : undefined,
         startChunk != null ? gte(evidenceObjects.pageNum, startChunk) : undefined,
         endChunk != null ? lte(evidenceObjects.pageNum, endChunk) : undefined,
       ),
