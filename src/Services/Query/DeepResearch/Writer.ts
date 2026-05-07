@@ -435,6 +435,9 @@ async function writeSectionWithAgentLoop(
       `, ${result.stats.steps} steps, ${result.stats.toolCalls} tool calls`,
   );
 
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: sectionCtx.agentId, stats: result.stats });
+
   return { text: sectionText, handoffNote: isHandoff ? handoffNote : "" };
 }
 
@@ -609,6 +612,9 @@ async function runReviewer(
     executeTool,
   });
 
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: reviewerCtx.agentId, stats: result.stats });
+
   const feedbackText = result.lastResponse?.text ?? "";
 
   // Extract only scores and critical count from text — rest passed as free text to Writer
@@ -734,6 +740,9 @@ async function runTargetedRevision(
     const end = i + 1 < matches.length ? matches[i + 1]!.index : revisedText.length;
     revised.push({ title: matches[i]!.title, text: revisedText.slice(start, end).trim() });
   }
+
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
 
   log.info(
     { module: "Writer" },
