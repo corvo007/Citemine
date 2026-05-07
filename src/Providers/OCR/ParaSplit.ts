@@ -15,8 +15,23 @@ import type { ContentRegion } from "@/Types/Retrieval";
 
 // ── Constants (from MinerU) ─────────────────────────────────
 
-const LINE_STOP_FLAG = new Set([".", "!", "?", "。", "！", "？", ")", "）", '"', "\u201D", ":", "：", ";", "；"]);
-const LIST_END_FLAG = new Set([".", "。", ";", "；"]);
+const LINE_STOP_FLAG = new Set([
+  ".",
+  "!",
+  "?",
+  "\u3002",
+  "\uff01",
+  "\uff1f",
+  ")",
+  "\uff09",
+  '"',
+  "\u201D",
+  ":",
+  "\uff1a",
+  ";",
+  "\uff1b",
+]);
+const LIST_END_FLAG = new Set([".", "\u3002", ";", "\uff1b"]);
 
 /** Layout labels that break paragraph groups (titles, equations) */
 const GROUP_BREAKING_LABELS = new Set([

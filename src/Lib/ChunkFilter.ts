@@ -13,7 +13,7 @@
 const SECTION_NUM_RE = /^\d+\.(?:\d+\.?)*\s(?!\d)/;
 
 /** Sentence-level punctuation (Latin + CJK) — indicates structured prose, not just a heading */
-const SENTENCE_PUNCT_RE = /[.!?。！？：]\s|[.!?。！？：]$|:\s/;
+const SENTENCE_PUNCT_RE = /[.!?\u3002\uff01\uff1f\uff1a]\s|[.!?\u3002\uff01\uff1f\uff1a]$|:\s/;
 
 /**
  * Heuristic: is this text a section heading rather than substantive content?
@@ -35,7 +35,7 @@ export function isLikelyHeading(text: string): boolean {
   // "3. Results and discussion" has no content after the heading → IS a heading.
   if (hasNumber) {
     // Find where the heading title ends: after first colon/period-space
-    const colonIdx = trimmed.search(/[：:]\s/);
+    const colonIdx = trimmed.search(/[\uff1a:]\s/);
     if (colonIdx >= 0) {
       const afterColon = trimmed.slice(colonIdx + 2).trim();
       // Substantial content after colon → not just a heading
@@ -55,7 +55,7 @@ export function isLikelyHeading(text: string): boolean {
 
 /** Non-evidence section patterns: reference lists, keywords, acknowledgments, author info, etc. */
 const NON_EVIDENCE_RE =
-  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Code\s*(?:Availability|Sharing)|代码可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Ethical?\s*(?:Approval|Clearance|Statement)|Ethics\s*Committee|Informed\s*Consent|知情同意|伦理|Supplementary\s*(?:Materials?|Information)|补充(?:资料|材料|信息)|Appendix|附录|个人简历)\s*[：:]?/i;
+  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Code\s*(?:Availability|Sharing)|代码可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Ethical?\s*(?:Approval|Clearance|Statement)|Ethics\s*Committee|Informed\s*Consent|知情同意|伦理|Supplementary\s*(?:Materials?|Information)|补充(?:资料|材料|信息)|Appendix|附录|个人简历)\s*[\uff1a:]?/i;
 
 /** PubMed/PMC author affiliation blocks: "Name: 1Department of...\nFind articles by Name" */
 const AUTHOR_AFFIL_RE =
@@ -98,10 +98,10 @@ const REF_ENTRY_PATTERNS: RegExp[] = [
   // ── Journal citation formats ──
   // Vancouver/AMA: Year;Vol:Pages or Year;Vol(Issue):Pages
   /\b\d{4};\s*\d{1,4}\s*(?:\(\d{1,4}\)\s*)?:\s*\d/,
-  // Nature/Science/PNAS: Vol, StartPage–EndPage (Year)
-  /\b\d{1,4},\s*\d+[-–]\d+\s*\(\d{4}\)/,
+  // Nature/Science/PNAS: Vol, StartPage\u2013EndPage (Year)
+  /\b\d{1,4},\s*\d+[-\u2013]\d+\s*\(\d{4}\)/,
   // ACS: Year, Vol, Pages (comma-separated)
-  /\b\d{4},\s*\d{1,4},\s*\d+[-–]/,
+  /\b\d{4},\s*\d{1,4},\s*\d+[-\u2013]/,
   // IEEE/MLA: vol. / pp. / no.
   /\bvol\.\s*\d+/i,
   /\bpp\.\s*\d+/i,
@@ -132,7 +132,7 @@ const REF_ENTRY_PATTERNS: RegExp[] = [
 
   // ── List-style references (Harvard / Springer / Elsevier) ──
   // "- Author et al (Year) Title. Journal" or "- Author, Author (Year)"
-  /^\s*[-–•]\s+[A-Z][a-z]+.*\(\d{4}[a-z]?\)/,
+  /^\s*[-\u2013\u2022]\s+[A-Z][a-z]+.*\(\d{4}[a-z]?\)/,
 ];
 
 function isReferenceLine(line: string): boolean {

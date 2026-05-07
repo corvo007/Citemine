@@ -21,7 +21,7 @@ function splitOversizedRegions(regions: ContentRegion[]): ContentRegion[] {
   return result;
 }
 
-const SENTENCE_END_RE = /(?<=[.!?。！？])\s+/;
+const SENTENCE_END_RE = /(?<=[.!?\u3002\uff01\uff1f])\s+/;
 
 /**
  * Greedy split: \n\n (paragraph) → \n (line) → sentence boundary.
