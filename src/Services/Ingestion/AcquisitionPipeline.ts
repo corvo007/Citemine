@@ -148,6 +148,14 @@ async function processPaper(
     // The ingestion pipeline will fast-dedup via content hash and return isDuplicate: true.
     const existingFileLoc = getWorkFileLocation(existingWorkId);
     if (existingFileLoc != null) {
+      // fileLocation is a URL for fulltext-ingested papers (no local PDF exists).
+      // These are already fully ingested with content + embeddings — skip re-ingestion
+      // to avoid ENOENT from trying to read a URL as a file path.
+      const isUrl = existingFileLoc.startsWith("http://") || existingFileLoc.startsWith("https://");
+      if (isUrl) {
+        stats.acquired++;
+        return;
+      }
       const metadata = buildMetadata(paper);
       await onAcquired({
         input: { workId: existingWorkId, pdfPath: existingFileLoc, sourceMode: "online", metadata },

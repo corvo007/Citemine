@@ -642,24 +642,30 @@ async function executeSearchLibrary(
 function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: ToolContext): RetrieveResult[] {
   const rows = readPaperChunks(params.paperIds, params.topK, params.startChunk, params.endChunk);
 
-  return rows.map((r, i) => ({
-    objectId: r.objectId,
-    paperId: r.workId ?? "",
-    chunkIndex: i,
-    content: r.content,
-    score: 1.0,
-    paperTitle: r.workTitle ?? "Untitled",
-    authors: [],
-    journal: r.workJournal ?? "Unknown",
-    year: r.workYear ?? 0,
-    doi: r.workDoi ?? null,
-    impactFactor: null,
-    quartile: null,
-    chunkType: "text" as const,
-    pageNumber: r.pageNum,
-    fullTextAvailable: true,
-    fulltextSource: r.fulltextSource ?? null,
-  }));
+  const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
+  const metaMap = batchGetPaperMetadata(workIds);
+
+  return rows.map((r, i) => {
+    const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
+    return {
+      objectId: r.objectId,
+      paperId: r.workId ?? "",
+      chunkIndex: i,
+      content: r.content,
+      score: 1.0,
+      paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
+      authors: meta?.authors ?? [],
+      journal: meta?.journal ?? r.workJournal ?? "Unknown",
+      year: meta?.year ?? r.workYear ?? 0,
+      doi: meta?.doi ?? r.workDoi ?? null,
+      impactFactor: meta?.impactFactor ?? null,
+      quartile: meta?.quartile ?? null,
+      chunkType: "text" as const,
+      pageNumber: r.pageNum,
+      fullTextAvailable: meta?.fullTextAvailable ?? true,
+      fulltextSource: meta?.fulltextSource ?? r.fulltextSource ?? null,
+    };
+  });
 }
 
 function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetadata): RetrieveResult {
