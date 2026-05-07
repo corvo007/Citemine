@@ -3,6 +3,10 @@ import { log } from "@/Lib/Logger";
 import { checkHealth, recordFailure, recordSuccess } from "@/Lib/ServiceHealth";
 
 function defaultShouldRetry(err: Error): boolean {
+  // User-initiated abort (AbortController.abort) → never retry
+  // Timeout (AbortSignal.timeout) produces DOMException name="TimeoutError",
+  // which should be wrapped as ApiError TimeoutError (retryable=true) before reaching here.
+  // If a raw DOMException "TimeoutError" leaks through, it falls to `return true`.
   if (err.name === "AbortError") return false;
   if ("retryable" in err && (err as { retryable: boolean }).retryable === false) return false;
   return true;

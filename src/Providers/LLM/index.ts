@@ -9,6 +9,7 @@
  */
 
 import { withRetry } from "@/Lib/Retry";
+import { TimeoutError } from "@/Lib/ApiError";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
 import { adapter as openai } from "./OpenAI";
@@ -123,8 +124,9 @@ export async function chatWithTools(
     async () => {
       const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
       const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
+      let resp: LlmToolResponse;
       try {
-        return await getAdapter(config.provider).chatWithTools(
+        resp = await getAdapter(config.provider).chatWithTools(
           messages,
           tools,
           config,
@@ -135,6 +137,15 @@ export async function chatWithTools(
       } catch (err) {
         throw wrapLlmError(err, config.provider);
       }
+      // Detect silent stream truncation: timeout fired mid-stream, `for await` exited
+      // without throwing, but response is empty (reasoning tokens consumed the timeout).
+      if (attemptTimeout.aborted && resp.text.length === 0 && resp.toolCalls.length === 0) {
+        throw new TimeoutError(
+          `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s (reasoning-only, no content)`,
+          config.provider,
+        );
+      }
+      return resp;
     },
     {
       attempts: 3,

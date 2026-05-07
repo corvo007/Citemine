@@ -548,15 +548,23 @@ export async function runAgentLoop(opts: {
             m.toolCalls == null,
         );
       if (opts.preSummaryPrompt != null && !alreadyHasProse) {
-        try {
-          preSummaryResp = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
-        } catch (err) {
-          if (ctx.signal?.aborted) throw err;
-          if (err instanceof ServiceDownError) throw err;
-          log.warn(
-            { module: "AgentLoop" },
-            `${ctx.agentId} prose step failed: ${err instanceof Error ? err.message : String(err)}`,
-          );
+        for (let proseAttempt = 0; proseAttempt < 2; proseAttempt++) {
+          try {
+            preSummaryResp = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
+            if (preSummaryResp.text.length >= 100) break;
+            log.warn(
+              { module: "AgentLoop" },
+              `${ctx.agentId} prose step returned only ${preSummaryResp.text.length} chars (attempt ${proseAttempt + 1}/2), retrying`,
+            );
+            preSummaryResp = undefined;
+          } catch (err) {
+            if (ctx.signal?.aborted) throw err;
+            if (err instanceof ServiceDownError) throw err;
+            log.warn(
+              { module: "AgentLoop" },
+              `${ctx.agentId} prose step failed (attempt ${proseAttempt + 1}/2): ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
         }
       }
 

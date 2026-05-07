@@ -1,11 +1,32 @@
-import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, BadRequestError } from "@/Lib/ApiError";
+import {
+  AuthError,
+  RateLimitError,
+  ProviderError,
+  ServiceUnavailableError,
+  BadRequestError,
+  TimeoutError,
+} from "@/Lib/ApiError";
 
 /**
  * Map an LLM SDK error or HTTP status error to a structured ApiError.
  * All three SDKs (OpenAI, Anthropic, Gemini) attach `status` to their error objects.
+ *
+ * Abort signal errors are distinguished by DOMException name:
+ *   - "TimeoutError" (from AbortSignal.timeout) → retryable TimeoutError
+ *   - "AbortError" (from user AbortController) → preserved as-is, NOT retryable
  */
 export function wrapLlmError(err: unknown, provider: string): Error {
   if (!(err instanceof Error)) return new ProviderError(String(err), provider);
+
+  // DOMException from AbortSignal.timeout() — retryable
+  if (err.name === "TimeoutError") {
+    return new TimeoutError(`${provider}: LLM request timed out`, provider, { originalError: err.message });
+  }
+
+  // User-initiated abort — preserve as-is so withRetry skips it
+  if (err.name === "AbortError") {
+    return err;
+  }
 
   const status =
     "status" in err && typeof (err as { status: unknown }).status === "number"
