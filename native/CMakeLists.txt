@@ -1,0 +1,90 @@
+cmake_minimum_required(VERSION 3.15)
+cmake_policy(SET CMP0091 NEW)  # MSVC runtime library flags
+
+project(citemine_native LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# NCNN prebuilt libs use /MD (dynamic CRT) — must match
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL" CACHE STRING "" FORCE)
+
+# ── cmake-js integration ──
+include_directories(${CMAKE_JS_INC})
+
+# ── node-addon-api ──
+execute_process(
+  COMMAND node -p "require('node-addon-api').include"
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+  OUTPUT_VARIABLE NAPI_INCLUDE_DIR
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+string(REPLACE "\"" "" NAPI_INCLUDE_DIR ${NAPI_INCLUDE_DIR})
+include_directories(${NAPI_INCLUDE_DIR})
+add_definitions(-DNAPI_VERSION=8 -DNAPI_DISABLE_CPP_EXCEPTIONS)
+
+# ── Third-party libs (all under native/lib/) ──
+set(ORT_ROOT "${CMAKE_SOURCE_DIR}/lib/onnxruntime" CACHE PATH "ONNX Runtime root")
+set(NCNN_ROOT "${CMAKE_SOURCE_DIR}/lib/ncnn" CACHE PATH "NCNN root")
+set(MUPDF_ROOT "${CMAKE_SOURCE_DIR}/lib/mupdf" CACHE PATH "MuPDF root")
+
+include_directories("${ORT_ROOT}/include")
+include_directories("${NCNN_ROOT}/include")
+include_directories("${MUPDF_ROOT}/include")
+
+# ── Vulkan SDK ──
+if(DEFINED ENV{VULKAN_SDK})
+  set(VULKAN_SDK $ENV{VULKAN_SDK})
+  include_directories("${VULKAN_SDK}/Include")
+endif()
+
+# ── Source ──
+add_library(${PROJECT_NAME} SHARED
+  src/addon.cpp
+  src/stb_impl.cpp
+)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+  PREFIX ""
+  SUFFIX ".node"
+)
+
+# Link libraries — platform-specific
+target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB})
+
+if(WIN32)
+  target_link_options(${PROJECT_NAME} PRIVATE "/DELAYLOAD:onnxruntime.dll")
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "${ORT_ROOT}/lib/onnxruntime.lib"
+    delayimp.lib
+    "${NCNN_ROOT}/lib/ncnn.lib"
+    "${NCNN_ROOT}/lib/glslang.lib"
+    "${NCNN_ROOT}/lib/GenericCodeGen.lib"
+    "${NCNN_ROOT}/lib/MachineIndependent.lib"
+    "${NCNN_ROOT}/lib/OSDependent.lib"
+    "${NCNN_ROOT}/lib/SPIRV.lib"
+    "${NCNN_ROOT}/lib/glslang-default-resource-limits.lib"
+  )
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "${MUPDF_ROOT}/lib/libmupdf.lib"
+    "${MUPDF_ROOT}/lib/libthirdparty.lib"
+    "${MUPDF_ROOT}/lib/libresources.lib"
+  )
+elseif(APPLE)
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "${ORT_ROOT}/lib/libonnxruntime.dylib"
+    ncnn
+    "${MUPDF_ROOT}/lib/libmupdf.a"
+    "${MUPDF_ROOT}/lib/libmupdf-third.a"
+    "-framework Accelerate" "-framework Metal" "-framework MetalPerformanceShaders"
+  )
+else()
+  target_link_libraries(${PROJECT_NAME} PRIVATE
+    "${ORT_ROOT}/lib/libonnxruntime.so"
+    ncnn
+    "${MUPDF_ROOT}/lib/libmupdf.a"
+    "${MUPDF_ROOT}/lib/libmupdf-third.a"
+  )
+endif()
+
+if(DEFINED VULKAN_SDK)
+  target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/Lib/vulkan-1.lib")
+endif()
