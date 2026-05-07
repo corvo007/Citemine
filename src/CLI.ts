@@ -446,76 +446,82 @@ program
   .option("-l, --library <id>", "Library ID")
   .option("--list", "List-only mode (no answer generation)")
   .option("--fresh", "Skip dedup — re-acquire even if papers already exist (benchmarking)")
-  .action(async (question: string, opts: { mode: string; library?: string; list?: boolean; fresh?: boolean }) => {
-    if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
-    if (opts.fresh === true && opts.mode === "local") {
-      process.stderr.write("Warning: --fresh has no effect in local mode (no acquisition pipeline)\n");
-    }
-    await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
+  .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
+  .action(
+    async (
+      question: string,
+      opts: { mode: string; library?: string; list?: boolean; fresh?: boolean; trace?: boolean },
+    ) => {
+      if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
+      if (opts.fresh === true && opts.mode === "local") {
+        process.stderr.write("Warning: --fresh has no effect in local mode (no acquisition pipeline)\n");
+      }
+      await ensureDaemon(undefined, opts.trace);
+      const libraryId = await resolveLibrary(opts.library);
 
-    out(`${C}Q:${X} ${question}\n`);
-    const t0 = Date.now();
-    let evidenceCount = 0;
-    let answerLen = 0;
+      out(`${C}Q:${X} ${question}\n`);
+      const t0 = Date.now();
+      let evidenceCount = 0;
+      let answerLen = 0;
 
-    await daemonSSE(
-      "/api/queries",
-      { question, searchMode: opts.mode, libraryId, listOnly: opts.list, fresh: opts.fresh },
-      {
-        status: (data) => {
-          const d = data as { queryId?: string };
-          if (d.queryId != null) activeCancel = { taskId: d.queryId, path: "/api/queries" };
+      await daemonSSE(
+        "/api/queries",
+        { question, searchMode: opts.mode, libraryId, listOnly: opts.list, fresh: opts.fresh },
+        {
+          status: (data) => {
+            const d = data as { queryId?: string };
+            if (d.queryId != null) activeCancel = { taskId: d.queryId, path: "/api/queries" };
+          },
+          evidence: (data) => {
+            evidenceCount++;
+            const d = data as {
+              contextId?: string;
+              docTitle?: string;
+              docYear?: number;
+              docJournal?: string;
+              rerankScore?: number | null;
+              rrfScore?: number | null;
+              strategy?: string;
+              fullTextAvailable?: boolean;
+              sourceQuality?: number;
+              citationCount?: number;
+              summary?: string;
+            };
+            const ft = d.fullTextAvailable === true ? `${G}FT${X}` : `${D}AB${X}`;
+            const rerank = d.rerankScore != null ? d.rerankScore.toFixed(3) : "-";
+            const rrf = d.rrfScore != null ? d.rrfScore.toFixed(4) : "-";
+            const cid = d.contextId != null ? `${D}[${d.contextId}]${X}` : "";
+            const year = d.docYear != null ? `(${d.docYear})` : "";
+            const journal = d.docJournal != null ? ` ${D}${d.docJournal}${X}` : "";
+            out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${journal} ${cid}`);
+            out(`    ${D}rerank=${rerank} rrf=${rrf} strategy=${d.strategy ?? "-"}${X}`);
+            if (d.summary != null) {
+              const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
+              out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
+            }
+          },
+          answer_delta: (data) => {
+            const d = data as { text: string };
+            process.stdout.write(d.text);
+            answerLen += d.text.length;
+          },
+          answer: () => {
+            process.stdout.write("\n");
+          },
+          error: (data) => {
+            const d = data as { message?: string };
+            out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+          },
+          done: () => {},
         },
-        evidence: (data) => {
-          evidenceCount++;
-          const d = data as {
-            contextId?: string;
-            docTitle?: string;
-            docYear?: number;
-            docJournal?: string;
-            rerankScore?: number | null;
-            rrfScore?: number | null;
-            strategy?: string;
-            fullTextAvailable?: boolean;
-            sourceQuality?: number;
-            citationCount?: number;
-            summary?: string;
-          };
-          const ft = d.fullTextAvailable === true ? `${G}FT${X}` : `${D}AB${X}`;
-          const rerank = d.rerankScore != null ? d.rerankScore.toFixed(3) : "-";
-          const rrf = d.rrfScore != null ? d.rrfScore.toFixed(4) : "-";
-          const cid = d.contextId != null ? `${D}[${d.contextId}]${X}` : "";
-          const year = d.docYear != null ? `(${d.docYear})` : "";
-          const journal = d.docJournal != null ? ` ${D}${d.docJournal}${X}` : "";
-          out(`  ${C}[${evidenceCount}]${X} ${ft} ${d.docTitle ?? ""}${year}${journal} ${cid}`);
-          out(`    ${D}rerank=${rerank} rrf=${rrf} strategy=${d.strategy ?? "-"}${X}`);
-          if (d.summary != null) {
-            const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
-            out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
-          }
-        },
-        answer_delta: (data) => {
-          const d = data as { text: string };
-          process.stdout.write(d.text);
-          answerLen += d.text.length;
-        },
-        answer: () => {
-          process.stdout.write("\n");
-        },
-        error: (data) => {
-          const d = data as { message?: string };
-          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
-        },
-        done: () => {},
-      },
-      globalAbort.signal,
-    );
-    activeCancel = undefined;
+        globalAbort.signal,
+      );
+      activeCancel = undefined;
 
-    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-    out(`\n${D}── ${evidenceCount} evidence | ${answerLen} chars | ${elapsed}s ──${X}\n`);
-  });
+      const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+      out(`\n${D}── ${evidenceCount} evidence | ${answerLen} chars | ${elapsed}s ──${X}\n`);
+    },
+  );
 
 // ─── dr ───
 
@@ -1321,7 +1327,9 @@ settings
 
     // Online Search
     out(`\n${B}Online Search:${X}`);
-    out(`  maxResults=${os.maxResults}  targetIngested=${os.targetIngested}  topCandidates=${os.topCandidates}`);
+    out(
+      `  maxResults=${os.maxResults}  targetIngested=${os.targetIngested}  topCandidates=${os.topCandidates}  s2Recommendations=${String(os.s2Recommendations)}`,
+    );
     out(
       `  concurrency=${os.initialConcurrency}-${os.maxConcurrency}  stallThreshold=${os.stallThresholdMs}ms  overFetch=${os.overFetchMultiplier}x`,
     );
@@ -1380,7 +1388,6 @@ settings
       if (op.apiKey != null) detail += `[key: ${mask(op.apiKey as string)}]  `;
       if (op.apiUrl != null) detail += `url=${op.apiUrl as string}  `;
       if (op.modelVersion != null) detail += `version=${op.modelVersion as string}  `;
-      if (op.tableRecognizer != null) detail += `table=${op.tableRecognizer as string}  `;
       if (op.confidenceThreshold != null) detail += `confidence=${op.confidenceThreshold as number}  `;
       if (op.timeoutMs != null) detail += `timeout=${op.timeoutMs as number}ms`;
       out(`  ${icon(on)} ${(op.provider as string).padEnd(15)} ${detail.trim()}`);

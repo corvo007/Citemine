@@ -61,6 +61,14 @@ models/
 .venv-bench/
 scripts/extension-poc/
 
+# Native addon
+native/build/
+native/lib/
+
+# Rust PoC (experimental, not production)
+bench-ncnn/
+bench-layout/
+
 # Frontend (separate dev cycle)
 frontend/
 

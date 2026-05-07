@@ -20,8 +20,7 @@ import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings, saveLlmProviders, saveEmbedding, saveReranker, isReindexRequired } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { closeBrowser } from "@/Lib/Browser";
-import { shutdownRenderPool } from "@/Providers/OCR/PdfRenderPool";
-import { disposeModels } from "@/Providers/OCR/OnnxSessionManager";
+import { disposeNativeModels } from "@/Providers/OCR/NativeAddonManager";
 import app, { setShutdownCallback } from "@/App";
 
 // ─── Types ───
@@ -256,7 +255,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     await new Promise<void>((resolve) => server.close(() => resolve()));
 
     // Cleanup singleton resources (browser, render workers, ONNX sessions)
-    await Promise.allSettled([closeBrowser(), shutdownRenderPool(), disposeModels()]);
+    await Promise.allSettled([closeBrowser(), disposeNativeModels()]);
 
     // Flush logger
     flushLogger();

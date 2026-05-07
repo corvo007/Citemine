@@ -106,8 +106,6 @@ export const localDoclingProviderSchema = z.object({
   enabled: z.boolean().default(true),
   confidenceThreshold: z.number().default(0.25),
   enableTableRecognition: z.boolean().default(true),
-  /** Table structure recognizer: "slanet" (7MB, fast) or "tatr" (113MB, better accuracy) */
-  tableRecognizer: z.enum(["slanet", "tatr"]).default("slanet"),
 });
 
 export const ocrProviderSchema = z.discriminatedUnion("provider", [
@@ -327,6 +325,8 @@ export const onlineSearchConfigSchema = z.object({
   topCandidates: z.number().int().positive().default(10),
   /** PDF source acquisition strategy: "race" = tier-parallel first-win; "fallback" = serial cascade */
   acquisitionMode: z.enum(["fallback", "race"]).default("race"),
+  /** Enable S2 recommendation expansion (seeds from top-cited search results). Default: false */
+  s2Recommendations: z.boolean().default(false),
   pdfSourceProviders: z.array(pdfSourceProviderSchema).default([]),
   searchProviders: z.array(searchProviderSchema).min(1),
   downloadProviders: z

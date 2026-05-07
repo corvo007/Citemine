@@ -60,7 +60,6 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
         enabled: true,
         confidenceThreshold: 0.25,
         enableTableRecognition: true,
-        tableRecognizer: "slanet",
       },
     ],
     ocrMode: "fallback",
@@ -89,6 +88,7 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
     stallThresholdMs: 10000,
     topCandidates: 10,
     acquisitionMode: "race",
+    s2Recommendations: false,
     searchProviders: [
       { provider: "semantic_scholar", enabled: true, timeoutMs: 15000 },
       { provider: "crossref", enabled: true, timeoutMs: 15000 },
