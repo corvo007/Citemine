@@ -269,6 +269,22 @@ export class PaperFunnel {
     if (entry.death == null) entry.death = "ingest_failed";
   }
 
+  recordRecalledChunks(workId: string, count: number): void {
+    const key = this.workIdToKey.get(workId);
+    if (key == null) return;
+    const entry = this.entries.get(key);
+    if (entry == null) return;
+    entry.recalledChunkCount = (entry.recalledChunkCount ?? 0) + count;
+  }
+
+  markBelowThreshold(workId: string): void {
+    const key = this.workIdToKey.get(workId);
+    if (key == null) return;
+    const entry = this.entries.get(key);
+    if (entry == null) return;
+    if (entry.death == null) entry.death = "rerank_below_threshold";
+  }
+
   recordEvidence(workId: string, chunkCount: number, rerankerMaxScore: number | null): void {
     const key = this.workIdToKey.get(workId);
     if (key == null) return;

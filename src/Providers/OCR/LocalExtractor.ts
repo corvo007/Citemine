@@ -528,22 +528,27 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
   let sampleChars = 0;
   let replacementChars = 0;
+  const perPageChars: number[] = [];
   const preflightPages: NativePageData[] = [];
   for (let p = 0; p < samplePages; p++) preflightPages.push(getPage(p));
   for (const pg of preflightPages) {
+    let pageChars = 0;
     for (const block of pg.blocks) {
       for (const line of block.lines) {
-        sampleChars += line.text.length;
+        pageChars += line.text.length;
         for (const ch of line.text) {
           if (ch === "�") replacementChars++;
         }
       }
     }
+    sampleChars += pageChars;
+    perPageChars.push(pageChars);
   }
-  const sampleAvgChars = sampleChars / samplePages;
-  if (sampleAvgChars < 300) {
+  perPageChars.sort((a, b) => a - b);
+  const medianChars = perPageChars[Math.floor(perPageChars.length / 2)] ?? 0;
+  if (medianChars < 300) {
     throw new Error(
-      `PDF appears to be scanned or low-quality (sample avg ${sampleAvgChars.toFixed(0)} chars/page, need ≥300). Use OCR API instead.`,
+      `PDF appears to be scanned or low-quality (median ${medianChars} chars/page, need ≥300). Use OCR API instead.`,
     );
   }
   if (sampleChars > 0 && replacementChars / sampleChars > 0.02) {

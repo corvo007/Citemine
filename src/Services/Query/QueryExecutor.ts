@@ -299,6 +299,17 @@ export async function executeQuery(
         localCandidates = expandedCandidates;
       }
 
+      // Provenance: record recalled chunk counts per paper
+      if (ctx.funnel != null && localCandidates.length > 0) {
+        const recalledPerWork = new Map<string, number>();
+        for (const c of localCandidates) {
+          recalledPerWork.set(c.workId, (recalledPerWork.get(c.workId) ?? 0) + 1);
+        }
+        for (const [workId, count] of recalledPerWork) {
+          ctx.funnel.recordRecalledChunks(workId, count);
+        }
+      }
+
       // Early stop: no evidence found after all retrieval + filter relaxation
       if (localCandidates.length === 0) {
         ctx.tracer.event("no_evidence", { attrs: { searchMode } });
@@ -357,7 +368,17 @@ export async function executeQuery(
 
       const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
+      const topKBeforeScoreFilter = topK;
       topK = topK.filter((c) => c.rerankScore == null || c.rerankScore >= minScore);
+      if (beforeFilter > topK.length && ctx.funnel != null) {
+        const survivedWorkIds = new Set(topK.map((c) => c.workId));
+        const droppedWorkIds = new Set(
+          topKBeforeScoreFilter.filter((c) => c.rerankScore != null && c.rerankScore < minScore).map((c) => c.workId),
+        );
+        for (const wid of droppedWorkIds) {
+          if (!survivedWorkIds.has(wid)) ctx.funnel.markBelowThreshold(wid);
+        }
+      }
       if (topK.length === 0 && beforeFilter > 0) {
         ctx.tracer.event("all_below_threshold", {
           attrs: { beforeFilter, minRerankScore: minScore },
@@ -567,7 +588,16 @@ function mergeFilters(user: QueryFilters | undefined, suggested: QueryFilters | 
     maxSciQuartile: stricterQuartile(user.maxSciQuartile, suggested.maxSciQuartile),
     excludeWarned: user.excludeWarned === true || suggested.excludeWarned === true,
     excludeRetracted: user.excludeRetracted === true || suggested.excludeRetracted === true,
+    includePaperTypes: user.includePaperTypes ?? suggested.includePaperTypes,
+    excludePaperTypes: unionArrays(user.excludePaperTypes, suggested.excludePaperTypes),
+    languages: user.languages ?? suggested.languages,
   });
+}
+
+function unionArrays(a: string[] | undefined, b: string[] | undefined): string[] | undefined {
+  if (a == null) return b;
+  if (b == null) return a;
+  return [...new Set([...a, ...b])];
 }
 
 function max(a: number | undefined, b: number | undefined): number | undefined {
