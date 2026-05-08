@@ -162,6 +162,10 @@ export const ingestionInputSchema = z.object({
       paperType: z.string().optional(),
       isOpenAccess: z.boolean().optional(),
       publisher: z.string().optional(),
+      pmid: z.string().optional(),
+      pmcid: z.string().optional(),
+      arxivId: z.string().optional(),
+      primaryCategory: z.string().optional(),
     })
     .optional(),
 });

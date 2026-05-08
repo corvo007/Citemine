@@ -7,6 +7,7 @@ import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type {
   IngestionInput,
+  IngestionMetadata,
   PendingEmbedding,
   IngestCoreResult,
   SourceMode,
@@ -179,6 +180,16 @@ export async function ingestPaperCore(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
+      volume: metadata?.volume ?? null,
+      issue: metadata?.issue ?? null,
+      pages: metadata?.pages ?? null,
+      paperType: metadata?.paperType ?? null,
+      isOpenAccess: metadata?.isOpenAccess ?? null,
+      publisher: metadata?.publisher ?? null,
+      pmid: metadata?.pmid ?? null,
+      pmcid: metadata?.pmcid ?? null,
+      arxivId: metadata?.arxivId ?? null,
+      primaryCategory: metadata?.primaryCategory ?? null,
       language,
       sources: metadata?.sources ?? null,
     });
@@ -200,24 +211,7 @@ export async function ingestFromFullText(
     workId: string;
     content: ExtractedFullText;
     sourceMode: SourceMode;
-    metadata?: {
-      title?: string;
-      doi?: string;
-      authors?: string[];
-      year?: number;
-      journal?: string;
-      sourceUrl?: string;
-      abstract?: string;
-      citationCount?: number;
-      isRetracted?: boolean;
-      s2Id?: string;
-      landingPageUrl?: string;
-      publisherDomain?: string;
-      impactFactor?: number;
-      sciQuartile?: string;
-      language?: string;
-      sources?: string[];
-    };
+    metadata?: IngestionMetadata & { sourceUrl?: string };
   },
   libraryId?: string,
   traceOpts?: { tracer?: Tracer; tid?: number },
@@ -297,6 +291,16 @@ export async function ingestFromFullText(
       publisherDomain: metadata?.publisherDomain ?? null,
       impactFactor: metadata?.impactFactor ?? null,
       sciQuartile: metadata?.sciQuartile ?? null,
+      volume: metadata?.volume ?? null,
+      issue: metadata?.issue ?? null,
+      pages: metadata?.pages ?? null,
+      paperType: metadata?.paperType ?? null,
+      isOpenAccess: metadata?.isOpenAccess ?? null,
+      publisher: metadata?.publisher ?? null,
+      pmid: metadata?.pmid ?? null,
+      pmcid: metadata?.pmcid ?? null,
+      arxivId: metadata?.arxivId ?? null,
+      primaryCategory: metadata?.primaryCategory ?? null,
       language,
       sources: metadata?.sources ?? null,
     });
@@ -430,8 +434,8 @@ function writeProjectedToSqlite(
         s2Id: workRow.s2Id ?? null,
         landingPageUrl: workRow.landingPageUrl ?? null,
         publisherDomain: workRow.publisherDomain ?? null,
-        impactFactor: workRow.impactFactor ?? null,
-        sciQuartile: workRow.sciQuartile ?? null,
+        impactFactor: workRow.impactFactor ?? cachedQ.impactFactor,
+        sciQuartile: workRow.sciQuartile ?? cachedQ.sciQuartile,
         pmid: workRow.pmid ?? null,
         pmcid: workRow.pmcid ?? null,
         arxivId: workRow.arxivId ?? null,

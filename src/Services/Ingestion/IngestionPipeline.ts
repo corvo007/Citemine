@@ -368,15 +368,7 @@ async function runFullTextPath(
         workId: input.workId,
         fullText,
         sourceMode: input.sourceMode,
-        metadata: {
-          title: input.metadata?.title,
-          doi: input.metadata?.doi,
-          authors: input.metadata?.authors,
-          year: input.metadata?.year,
-          journal: input.metadata?.journal,
-          sources: input.metadata?.sources,
-          sourceUrl: fullText.sourceUrl,
-        },
+        metadata: { ...input.metadata, sourceUrl: fullText.sourceUrl },
       },
       stepCtx,
     );

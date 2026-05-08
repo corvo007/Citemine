@@ -191,7 +191,7 @@ async function processPaper(
       );
       const ftMs = Date.now() - ftStart;
       if (ftResult.output != null) {
-        const src = ftResult.output.fullText.sourceUrl ?? "unknown";
+        const src = normalizeProviderUrl(ftResult.output.fullText.sourceUrl);
         trace.push({ provider: `fulltext:${src}`, success: true, durationMs: ftMs });
         config.funnel?.recordAcquisition(paper, "success");
         tracer?.addCompletedSpan("fulltext", ftStart, ftMs, {
@@ -267,7 +267,32 @@ async function processPaper(
     const dlMs = Date.now() - dlStart;
 
     if (dlResult.output != null) {
-      trace.push({ provider: "download", success: true, durationMs: dlMs });
+      const dlProvider = dlResult.output.provider ?? "download";
+      if (dlResult.output.resolveAttempts != null) {
+        for (const a of dlResult.output.resolveAttempts) {
+          if (!a.success)
+            trace.push({
+              provider: `resolve:${a.provider}`,
+              success: false,
+              error: a.error,
+              category: a.category,
+              durationMs: a.durationMs,
+            });
+        }
+      }
+      if (dlResult.output.downloadAttempts != null) {
+        for (const a of dlResult.output.downloadAttempts) {
+          if (!a.success)
+            trace.push({
+              provider: `dl:${a.provider}`,
+              success: false,
+              error: a.error,
+              category: a.category,
+              durationMs: a.durationMs,
+            });
+        }
+      }
+      trace.push({ provider: `download:${dlProvider}`, success: true, durationMs: dlMs });
       config.funnel?.recordAcquisition(paper, "success");
       tracer?.addCompletedSpan("download", dlStart, dlMs, {
         kind: "tool",
@@ -277,7 +302,7 @@ async function processPaper(
           paperId: workId,
           success: true,
           providers_attempted: trace.map((t) => t.provider),
-          provider_succeeded: "download",
+          provider_succeeded: dlProvider,
         },
       });
       await onAcquired({
@@ -354,11 +379,24 @@ function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
     paperType: paper.paperType ?? undefined,
     isOpenAccess: paper.isOpenAccess ?? undefined,
     publisher: paper.publisher ?? undefined,
+    pmid: paper.pmid ?? undefined,
+    pmcid: paper.pmcid ?? undefined,
+    arxivId: paper.arxivId ?? undefined,
+    primaryCategory: paper.primaryCategory ?? undefined,
     impactFactor: paper.quality?.impactFactor ?? undefined,
     sciQuartile: paper.quality?.sciQuartile ?? undefined,
     language: paper.language ?? undefined,
     sources: paper.sources != null && paper.sources.length > 0 ? paper.sources : undefined,
   };
+}
+
+function normalizeProviderUrl(url: string | undefined): string {
+  if (url == null || url.length === 0) return "unknown";
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url.length > 40 ? url.slice(0, 40) : url;
+  }
 }
 
 function buildStepCtx(
