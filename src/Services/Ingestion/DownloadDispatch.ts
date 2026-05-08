@@ -8,6 +8,19 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
 import { log } from "@/Lib/Logger";
 
+export interface DownloadAttempt {
+  provider: string;
+  success: boolean;
+  error?: string;
+  category?: string;
+  durationMs: number;
+}
+
+export interface DownloadResult {
+  provider: string;
+  attempts: DownloadAttempt[];
+}
+
 /**
  * Download a PDF using configured providers, trying each in order until one succeeds.
  * Permanent failures (404) short-circuit immediately.
@@ -18,7 +31,7 @@ export async function downloadPdf(
   providers: DownloadProviderConfig[],
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
-): Promise<void> {
+): Promise<DownloadResult> {
   validateDownloadUrl(url);
   const active = providers.filter((p) => p.enabled);
 
@@ -27,6 +40,7 @@ export async function downloadPdf(
   }
 
   const errors: Error[] = [];
+  const attempts: DownloadAttempt[] = [];
 
   for (const config of active) {
     if (signal?.aborted === true) {
@@ -41,6 +55,7 @@ export async function downloadPdf(
       tid: traceOpts.tid,
       attrs: { url: url.slice(0, 80) },
     });
+    const t0 = Date.now();
     let result: Result<DownloadMeta | void>;
     try {
       result = await safeAwait(getDownloadProvider(config.provider)(url, savePath, config.timeoutMs, signal));
@@ -55,13 +70,22 @@ export async function downloadPdf(
         if (errors.length > 0) {
           log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
         }
-        return;
+        attempts.push({ provider: config.provider, success: true, durationMs: Date.now() - t0 });
+        return { provider: config.provider, attempts };
       }
 
+      const cat = classifyError(result.error);
       sp?.setStatus("error");
       sp?.setAttr("error", shortErrorDetail(result.error));
       sp?.setAttr("error.type", result.error.constructor.name);
-      sp?.setAttr("error.category", classifyError(result.error));
+      sp?.setAttr("error.category", cat);
+      attempts.push({
+        provider: config.provider,
+        success: false,
+        error: shortErrorDetail(result.error, 100),
+        category: cat,
+        durationMs: Date.now() - t0,
+      });
     } catch (err) {
       sp?.setStatus("error");
       sp?.setAttr("error.category", classifyError(err));

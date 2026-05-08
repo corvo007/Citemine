@@ -9,6 +9,20 @@ import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { isScopeMismatch } from "@/Lib/ProviderScope";
 import { validateDoi } from "@/Lib/DoiQuality";
 
+export interface ResolveAttempt {
+  provider: string;
+  success: boolean;
+  error?: string;
+  category?: string;
+  durationMs: number;
+}
+
+export interface ResolvedPdf {
+  url: string;
+  provider: string;
+  attempts?: ResolveAttempt[];
+}
+
 /**
  * Resolve a paper to a downloadable PDF URL.
  *
@@ -26,10 +40,10 @@ export async function resolvePdfUrl(
   validate?: (url: string) => Promise<boolean>,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
-): Promise<string | null> {
+): Promise<ResolvedPdf | null> {
   // 1. Direct URL from search results — trust it (browser can handle 403s that HEAD can't)
   if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
-    return paper.pdfUrl;
+    return { url: paper.pdfUrl, provider: "direct" };
   }
 
   // 2. DOI-based providers
@@ -59,12 +73,11 @@ export async function resolvePdfUrl(
   const active = providers.filter((p) => p.enabled);
   const tried = new Set<string>();
   const publisher = getPublisherByDoi(paper.doi);
+  const attempts: ResolveAttempt[] = [];
 
   for (const cfg of active) {
     if (signal?.aborted === true) throw new Error("AbortError: PdfSource dispatch aborted");
 
-    // Skip publisher-specific providers that can't handle this DOI's publisher.
-    // Universal providers and unknown-scope providers are never skipped.
     if (isScopeMismatch(cfg.provider, publisher)) {
       traceOpts?.tracer?.event("provider_skip", {
         pid: traceOpts.pid,
@@ -85,26 +98,45 @@ export async function resolvePdfUrl(
       tid: traceOpts.tid,
       attrs: { doi: paper.doi },
     });
+    const t0 = Date.now();
     try {
       if (cfg.provider === "unpaywall") {
         const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
-          return result.data;
+          attempts.push({ provider: cfg.provider, success: true, durationMs: Date.now() - t0 });
+          return { url: result.data, provider: cfg.provider, attempts };
         }
+        const cat = classifyError(result.error);
         sp?.setStatus("error");
         sp?.setAttr("error", shortErrorDetail(result.error, 100));
-        sp?.setAttr("error.category", classifyError(result.error));
+        sp?.setAttr("error.category", cat);
+        attempts.push({
+          provider: cfg.provider,
+          success: false,
+          error: shortErrorDetail(result.error, 100),
+          category: cat,
+          durationMs: Date.now() - t0,
+        });
         log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
       } else {
         const result = await tryProvider(cfg, paper.doi, validate, tried, signal);
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
-          return result.data;
+          attempts.push({ provider: cfg.provider, success: true, durationMs: Date.now() - t0 });
+          return { url: result.data, provider: cfg.provider, attempts };
         }
+        const cat = classifyError(result.error);
         sp?.setStatus("error");
         sp?.setAttr("error", shortErrorDetail(result.error, 100));
-        sp?.setAttr("error.category", classifyError(result.error));
+        sp?.setAttr("error.category", cat);
+        attempts.push({
+          provider: cfg.provider,
+          success: false,
+          error: shortErrorDetail(result.error, 100),
+          category: cat,
+          durationMs: Date.now() - t0,
+        });
         log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
       }
     } catch (err) {
@@ -137,9 +169,9 @@ export async function resolvePdfUrlRace(
   validate?: (url: string) => Promise<boolean>,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
-): Promise<string | null> {
+): Promise<ResolvedPdf | null> {
   if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
-    return paper.pdfUrl;
+    return { url: paper.pdfUrl, provider: "direct" };
   }
   if (paper.doi == null) return null;
 
@@ -234,7 +266,7 @@ export async function resolvePdfUrlRace(
       attrs: { doi, winner: hit.provider, url: hit.url.slice(0, 100), raceMs, participants: active.length },
     });
     log.info({ module: "PdfSource" }, `Race won by ${hit.provider} in ${raceMs}ms: ${hit.url.slice(0, 80)}`);
-    return hit.url;
+    return { url: hit.url, provider: hit.provider };
   }
 
   traceOpts?.tracer?.event("race_failed", {
