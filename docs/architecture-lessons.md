@@ -219,3 +219,45 @@ SciHub DDoS-Guard 调研花了大量时间尝试 TLS 指纹伪装（impit impers
 **49. Settings reset 不能覆盖用户凭证——区分"配置"和"凭证"**
 `settings reset` / `preset apply` 用 preset 文件覆盖整个 settings 对象，包括所有 API key。如果 preset 里 key 为空（默认），reset 后全部 provider 不可用。用户需要重新配置所有 key。
 **规则：区分"可 reset 的配置"（模型映射、参数、阈值）和"不可 reset 的凭证"（apiKey、token、email）。Reset 时保留凭证字段不覆盖，或至少在覆盖前备份。**
+
+> 以下来自 2026-04-29 DR 成本优化
+
+**50. 绝对不修改历史消息——LLM prefix cache 是精确前缀匹配**
+LLM prefix cache（DeepSeek/OpenAI/Anthropic）是精确前缀匹配。修改 `messages[i]`（i < messages.length-1）会使 i 之后的所有 tokens cache 失效。任何需要更新的状态信息（todo status、budget warning）必须 append 新消息到末尾，不能 in-place 修改。反面案例：`injectTodoReminder` 在 messages 中间找到旧 todo 消息并替换内容 → 每次 todo 状态变化时几万 tokens 的 cache 全部失效。修复后 cache hit 从 40% → 81.5%，成本从 ¥7 → ¥1.2（-83%）。
+**规则：Agent loop 的 messages 数组是 append-only。需要更新的信息 append 到末尾。绝不修改 messages[0..n-1]。**
+
+**51. 事件/变量命名必须匹配实际语义——命名骗人比没有注释更危险**
+`dr_agent_thinking` 实际携带的是 `content`（正式输出）而非 thinking → 直接导致分析时误判 section prose 在 reasoning 里。改为 `dr_agent_text`（content）和 `dr_agent_thinking`（reasoning_content）。
+**规则：命名在语义上必须精确。如果一个事件叫 "thinking" 但传的是 content，每个读到它的人都会被误导。发现语义漂移立即重命名，不要等"下次重构再改"。**
+
+**52. LLM-to-LLM 通信用 free-text，code 控制流用结构化**
+Agent 之间传递信息时，如果消费者是 LLM → 直接传 free-text（LLM 读原文比读解构后的碎片更有效）。只有代码需要做布尔决策/任务路由时才需要结构化字段。反面案例：`buildWriterHandoff` 把 evaluator 的 rich free-text 解构成 `conflicts[]`、`weakAreas[]`、`keyFindings[]`，再在 Writer 里拼回文本 → 叙事结构建议、信心评估等高价值信息全部丢失。
+**规则：判断消费者——LLM → 原文传入；代码逻辑 → 结构化字段。两者可以共存（如 structured 字段 + raw_text 字段）。**
+
+**53. Agent loop 的 prose 输出必须有显式步骤——不依赖"碰巧在最后一步输出了 prose"**
+DeepSeek reasoning 模型在 tool-calling step 的 content 输出不可预测——有时 prose 在 content，有时只有 tool call 参数。不能依赖"最后一步碰巧输出了 prose"。解法：todo 完成后插入显式 prose step（`preSummaryPrompt`），和 handoff summary step 分离。两步各司其职：prose step 输出正文，summary step 输出交接笔记。
+**规则：需要 LLM 输出特定格式的内容时，用显式 prompt step 触发，不依赖 agent loop 的最后一个 turn 恰好产生了期望输出。**
+
+**54. Prefix cache 优化的优先级**
+(1) 不修改历史消息（收益最大，我们从 40→81%）(2) 静态内容前置、动态内容后置（user message 结构优化）(3) 减少单步 tool result 体积（`read_paper` 限页）(4) tools 定义保持顺序一致。参考论文 arXiv:2601.06007 "Don't Break the Cache"。
+**规则：prefix cache 优化按收益排序：不改历史 > 静态前置 > 减 token > 保持工具定义顺序。**
+
+**55. 不在当前步骤的 prompt 里剧透后续步骤**
+LLM 是自回归模型——system prompt 里提到"后面会有 X 步骤"，attention 机制会把 X 的概念混入当前输出的概率分布，导致模型提前生成后续步骤的内容。反面案例：section writer 的 system prompt 写了"You will be asked for a handoff note in a SEPARATE step"，结果模型在 prose step 就输出了 handoff note，正文丢失。修法：后续步骤的指令只在执行时通过 `summaryPrompt` 注入，system prompt 里不提及其存在。
+**规则：当前步骤的 prompt 只描述当前步骤的任务。后续步骤的存在和内容不提及——"不提" 比 "Do not do X" 更有效，因为 "Do not X" 反而强化了 X 的存在。**
+
+> 以下来自 2026-05-07 MiMo DR 测试
+
+**56. 同一 interface 的所有构造路径必须满足相同的字段完整度契约**
+当一个类型（如 `RetrieveResult`）有多个构造函数/工厂时，每个路径都必须填充下游消费者依赖的字段。检查方法：grep 所有返回该类型的函数，逐个对比哪些字段是从权威数据源查询的、哪些是硬编码默认值。硬编码 `[]` 或 `""` 的字段 = 隐性数据丢失，只在特定使用模式下暴露。反面案例：`executeSearchLibrary` 调用 `batchGetPaperMetadata` 填充 authors/journal/IF，但 `executeReadPaper` 硬编码 `authors: []`——DeepSeek 不用 `read_paper` 所以没暴露，MiMo 大量使用后引用全部显示 "Unknown"。
+**规则：新增/修改返回某个 interface 的路径时，grep 所有其他构造路径，确认字段完整度一致。硬编码默认值 = 数据丢失嫌疑——必须注释为什么不查。**
+
+**57. 所有经过 agent loop 的角色必须发射相同的生命周期事件**
+如果 coordinator/researcher/evaluator 都发 `dr_agent_done`（含 token stats），那 writer sections/reviewer/revision 也必须发。遗漏不会导致功能故障——数据只是静默消失——所以不会被常规测试捕获。检查方法：新增 agent 角色时 grep `dr_agent_done` 确认所有使用 `runAgentLoop` 的调用点都有对应的 emit。
+**规则：任何"可选但预期存在"的事件（metrics、trace spans、progress updates）都应在 agent 注册时强制，而非靠开发者记忆。**
+
+> 以下来自 2026-05-08 Metadata 管线统一修复
+
+**58. Pass-through 层不能手拼字段子集——用 spread 传引用，不 pick "当前用到的"**
+`runFullTextPath` 在传递 metadata 时手工构造了 7 个字段的子集（title/doi/authors/year/journal/sources/sourceUrl），而 `input.metadata` 里有完整的 20+ 字段。上游每次给 `IngestionMetadata` 加新字段，这个中间层都不会自动传递——必须有人记得来改这里。结果：2026-05-07 扩展 schema 加了 6 个字段，`buildMetadata()` 也加了，但 `runFullTextPath` 没改 → fulltext 路径入库的论文 metadata 全部残缺。同一条管线 4 个窄点各丢不同字段，审计文档本身都漏掉了这个最严重的泄漏。
+**规则：中间层传递数据对象时，用 `{ ...input.metadata, extraField }` 或直接传引用，不手写字段列表。手拼 = 静默地声明"我知道下游只需要这些字段"，但中间层没有资格做这个判断——它不知道下游未来会需要什么。判断标准：如果上游加了一个字段，中间层是否需要改代码？需要 → 设计有问题。唯一例外：有意的字段过滤（安全掩码、API 投影），且必须注释为什么要过滤。**

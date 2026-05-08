@@ -102,9 +102,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **下一步：**
 1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
-2. **metadata 字段传递补全**——`writeProjectedToSqlite` call site 补 volume/issue/pages/pmid/pmcid/arxivId
-3. **前端开发**继续
-4. **CLAUDE.md 架构约束**需更新 OCR 管线描述（本项）
+2. **前端开发**继续
 
 ## 产品定位
 
@@ -137,32 +135,26 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-05-07 更新）
+### 当前决策（2026-05-08 更新）
 
-**OCR native addon 完成 → metadata 补全 → 后端批 1 → 前端开发。**
+**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel 已完成。
 
-1. **OCR 管线 native addon 迁移** — ✅ **已完成**（2026-05-07）。详见 `docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md` §8。
-2. **Fulltext 表格管线统一** — ✅ **已实施**（`d8f3a94`）。
-3. **provenance 驱动优化** — ✅ 禁用 s2_rec / ✅ enrich 扩展条件 / acquisition timeout 收紧（暂不实施）。
-4. **metadata 字段传递补全** — ⚠️ IngestionMetadata schema 已扩展，call site 未传。
-5. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
-6. **前端开发**已启动脚手架，继续开发。
-**How to apply**：(1) metadata 补全 → (2) 后端批 1 → (3) 前端开发。
+1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
+2. **前端开发**已启动脚手架，继续开发。
 
 ### 进行中
 
 | 计划 | 文档 | 状态 |
 |------|------|------|
-| **OCR Native Addon** | `docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md` | ✅ **已完成**（2026-05-07）。C++ addon 合并 ORT DML + NCNN Vulkan + MuPDF（含 CJK 字体）+ stb_image。PPV3 25-class 布局检测 + TATR 表格（含 spanning cell）+ MuPDF 嵌入图片提取（JPEG）。6.8s → 2.7s。消除 sharp/mupdf/onnxruntime-node。Online 快搜 OCR provider 优先级调整后 108s → 62.5s（-42%）。**下一步**：发布为 `@citemine/native` npm 包（prebuild 多平台二进制） |
 | **前端开发** | `docs/plans/2026-04-27-frontend-initial-design.md` | **脚手架已搭建**（2026-04-27）：`frontend/` 目录，Vite + React 19 + 基础路由（SearchPage/DrPage/SettingsPage）+ Layout + mock data。基于 4 维度 RDD 调研：Linear sidebar / Consensus 二栏快搜 / DR 主时间线方案 C / Cherry Studio + 3 步 wizard 设置。**开发中** |
 | **前端开发前置：后端 schema/协议清理** | `docs/plans/2026-04-26-frontend-prep-backend-fixes.md` | 完整后端审计 + 前端调研发现的 11 个 gap。批 1 schema 一致性 5 项 ~95 行（evidence shape/media URL/dr_ask_user options/journal quality JOIN/progressStep enum）；批 2 协议语义 5 项依赖前端实施决定（含调研产出：dr_agent_status / dr_writing_facts payload / DR 累计 cost）；批 3 架构清理含 LLM 引用模式 + defaultProfile + preset partial。前端开发前 1-2 天清理批 1 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-05，race mode + 4 providers）**：p50=88.3s, avg=94.4s。已完成：(1) ✅ 禁用 s2_rec（`onlineSearchSchema.s2Recommendations` 配置项，默认 false，快搜+DR 统一读配置）(2) ✅ enrich 跳过已有 abstract（代码原本已实现，只 enrich `abstract==null` 的）(3) ✅ Race 模式（并行竞速 -9s）。**剩余唯一项**：acquisition per-paper timeout 收紧 15s（暂不实施）。当前离 SLO 60s 还差 ~28s，主要瓶颈已从 acquisition 转移到 fulltext API 超时等待 + Sci-Hub 响应延迟 |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-05，race mode + 4 providers）**：p50=88.3s, avg=94.4s。已完成：(1) ✅ 禁用 s2_rec (2) ✅ enrich 跳过已有 abstract (3) ✅ Race 模式（-9s）(4) ✅ 全面 metadata 过滤（2026-05-08）：paperType/language/quality 过滤在 acquisition 之前执行，精准过滤可减少 10-30s（少下载/OCR/embed）。**剩余**：acquisition per-paper timeout 收紧 15s（暂不实施）。主要瓶颈：fulltext API 超时 + Sci-Hub 延迟 |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
-| **搜索过滤能力缺口** | `docs/plans/2026-04-28-search-filter-gap-analysis.md` | **2026-04-28 完整审计**。核心缺口：(1) paperType 5 个 provider 各自命名法，无归一化，过滤器未接入（P0）(2) search_library 零过滤参数——DR Writer agent 无法按年份/质量/类型过滤本地库（P1）(3) search_online 的 `databases` 和 `maxResultsPerQuery` 参数定义了但执行忽略（幽灵参数，P2）(4) language 字段已归一化存储但无过滤器（P3）。随前端一并实施 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：table/lexical_text 无长度上限（max 102K chars），今天仍在产生（P1）；References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
+| **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | DR Writer 各 section 间的 handoff note 质量高于预期（论证衔接、证据强度分级、矛盾标注、跨 section 线索编织），本质是结构化研究笔记。两个应用方向：(1) 前端展示为"Writer's Research Notes"折叠面板（零后端改动，从 events 解析）(2) 作为 section 重写的 context（handoff + evaluator 评估 + reviewer 反馈喂给单个 writer agent，不用重跑整个 DR）。方向 2 实用价值更高。随前端 DR 页面开发时实施 |
 | **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | **初步讨论**（2026-05-06）。PDF 提取的论文用 PDF viewer，HTML 提取的论文无 PDF 文件如何展示？倾向方案：优先 PDF viewer + fallback Markdown 渲染。根据 `fulltextSource` 字段切换。随前端阅读页面开发时详细设计 |
 | **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
 | **代码保护 + Native 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 设计完成。**2026-05-07 更新**：OCR 管线已用 C++ node-addon-api 实现（原计划 Rust napi-rs）。C++ strip+LTO 与 Rust 等效。OCR 部分已是 native .node。检索管线 + 文本处理的 native 迁移待评估 |
@@ -175,21 +167,18 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 | 问题 | 说明 |
 |------|------|
-| **works 表 IF/quartile 缺失** | `works.impact_factor` / `works.sci_quartile` 全 null（`source_quality` tier 有值）。**根因**：ingestion 写 works 时只从 `NormalizedPaper.quality` 取（通常 null），没查 `journal_quality_cache`。**修法**：读 IF/quartile 时 JOIN `journal_quality_cache` 表（运行时查、不写死），保证数据随 easyScholar 刷新而更新。影响：ranking 公式 `paperQualityScore` 的 quartile/IF 两项、前端期刊标签展示、DR 报告引用质量标注 |
 | **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
 | **Reranker 细粒度语义区分不足** | Qwen3-Reranker-8B 无法区分 "base editing" vs "genome editing"（CRISPR 查询）、无关计量经济学论文拿到 rr=0.999（社科查询）。影响：偏弱领域的 evidence 质量。**待评估**：(1) 换更大 reranker（代价：延迟+成本）vs (2) query-specific negative examples vs (3) 接受现状（8/10 领域质量 OK）|
-| **同一论文多 chunk 重复出现** | ann + fts 两路召回命中同一篇论文不同 chunk → evidence 里同一论文占 2-3 条。blending 层应限制 per-paper max evidence 数。**待实施**：`candidateFusion` 加 per-workId 去重或 cap |
-| **Embed 背压导致 enqueue 等待** | Medical 查询 embed_enqueue avg=14.6s，SocSci avg=8.8s — embed_flush 3s/batch 跟不上入库速度。**根因**：embedding API 吞吐受限。**待评估**：(1) 增大 batchSize (2) embedding 并发 (3) 异步 embed（先返回 evidence，后台补 embed）|
+| **同一论文多 chunk 重复出现** | ✅ **已实现**。`CandidateFusion.ts` `MAX_PER_WORK = 2`，`fuseCandidates()` 在 reranking 前限制每篇论文最多 2 chunk |
+| **Embed 性能** | **背压问题已消失**（2026-05-08 trace 验证）。embed_enqueue 从 avg=14.6s（2026-04-26 Fallback 模式）降到 ≤12ms（Race 模式分散入库）。当前 embed 总耗时 11-15s/查询（3-5 batch × 3-5s/batch，串行），藏在 online_search 57-170s 里，不是关键路径。可选优化：增大 batchSize 64→128、embedding 2-batch 并发，但 ROI 低 |
 | **CLI `dr status` UX 差** | `dr status` 输出不直观：(1) 状态标签太笼统（`searching`/`error`），看不到当前阶段（coordinator/researcher/evaluator/writer）、轮次、步数；(2) 无进度百分比、无已入库论文数、无耗时；(3) recent events 是原始 JSON，不可读；(4) 无 `--verbose` 选项。长时间 DR（maxStepsPerAgent=999）下只能读 DB 或日志才能判断进度。**优先级低**：前端上线后 CLI 监控需求消失 |
-| **NormalizedPaper → DB 数据丢弃** | **（2026-05-07 完整审计）** 详见 `docs/plans/2026-05-07-metadata-field-gap-audit.md`。三层丢失：(1) `buildMetadata()` 不传 pmid/pmcid/arxivId/primaryCategory (2) `writeProjectedToSqlite()` 两个 call site 不传 volume/issue/pages/paperType/isOpenAccess/publisher (3) sourceQuality 列从未写入。IngestionMetadata schema 已扩展（volume 等 6 字段），call site 和 pmid 等仍需补全 |
-| **acquisitionTrace 记录不完整 + provider 未归一化** | **部分改善（2026-05-05）**：Race 模式下每个 PDF source provider 有独立 trace span（`resolve:oa_direct`/`resolve:unpaywall`/`resolve:scihub`）+ `race_resolved`/`race_failed` event 记录 winner + wall time。**剩余**：(1) Fallback 模式的 PDF 下载级联仍未补全 trace（只有日志）(2) fulltext HTML API 的 provider 名称仍存 URL 而非归一化名称 |
-| **DOI prefix 覆盖缺口** | provenance 分析发现 58 次 acquisition 失败源于 DOI prefix 不在 `resources/doi-prefixes.json`（3416 个 prefix），无法路由到正确的 fulltext 提取策略。**修法**：从失败日志提取缺失 prefix 并补充到 doi-prefixes.json。来源：`docs/plans/2026-04-26-provenance-tracking-handoff.md` §2.6 |
-| **Provenance funnel 后半段未接线** | Paper Funnel 追踪论文生命周期，但只实现了前半段（搜索→去重→获取→入库）。后半段 3 个字段声明但未赋值：(1) `rerank_below_threshold` death state 在 union type 里但无代码触发 (2) `recalledChunkCount` 始终 null（检索阶段不记录召回量）(3) `citedInAnswer` (A5) 字段连声明都没有（需解析 LLM 引用标记）。**性质**：可观测性增强，不影响功能。来源：`docs/plans/2026-04-26-provenance-tracking-handoff.md` §5 |
+| **DOI prefix 覆盖缺口** | ✅ **已补全**（2026-05-08）。扫描 117 个 trace 文件提取 17 个 unknown publisher prefix，CrossRef API 反查出版商名称，补入 15 个（1 个 404 跳过、1 个已存在）。3422 → 3437。持续维护：新 prefix 从 trace 的 `provider_skip` 事件中发现 |
+| **Provenance funnel `citedInAnswer`** | **搁置**。funnel 前半段 + 后半段 2/3 已完成（2026-05-08）。剩余 `citedInAnswer`（A5）需解析 LLM 引用标记（`[ctx-xxx]`）+ funnel dump 时序后移（当前 dump 在答案生成之前）。Writer.ts:537 已有同款正则可复用。**性质**：可观测性增强，不影响功能 |
 | **MuPDF stderr 警告噪声** | 每次 PDF 处理输出 stderr 警告（字体缺失等）。**2026-05-07 更新**：MuPDF 现在通过 native addon 调用，stderr 仍可见。可通过 `fz_set_warning_callback` 重定向。**优先级 P3** |
 | **DR 搜索覆盖率不足** | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` 审稿结论 |
 | **S2 公开 API 429 限流** | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 S2 429 Too Many Requests（无 API key 限额 ~1 req/s）。**两级修法**：(1) **最简路径**：申请 S2 API key（免费，限额提至 ~10 req/s），配置到 `settings.semanticScholarApiKey`，评估是否够用 (2) **Fallback**：启用已验证的 S2 内部 API 逆向方案（WAF solver + impit，详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`），内部 API 无 rate limit 但有维护成本（AWS WAF challenge.js 更新需跟进）。**注意**：逆向方案已验证搜索端点，references/citations 端点需额外验证（网页版访问单篇论文时是否走 `/api/1/` 内部端点）。**优先级**：先 API key，不够再 fallback |
 | **Watermark detection v2** | 当前跨页水印用 15% 重复阈值检测 + 正则匹配出版商版权声明。PPV3 25-class 布局检测已排除 header/footer/page-number，覆盖大部分场景，水印检测仅处理嵌入正文区域内的跨页重复文本。前缀检测升级不再紧迫。**优先级 P4** |
-| **Preflight median 优化** | LocalExtractor preflight 用前几页**平均** chars/page 判断 MuPDF 质量，封面/空白页（~0 chars）拉低均值导致误拒。应改用中位数或去掉最低值。来源：`docs/plans/2026-04-18-chunk-quality-redesign.md` §3.9 |
+| **Preflight median 优化** | ✅ **已修复**（2026-05-08）。平均值改中位数（`perPageChars.sort → median`），封面/空白页不再拉低判断 |
 
 ### 持续
 
@@ -402,7 +391,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 
 ## 架构演进教训（精简版）
 
-> 完整版含 49 条教训 + 案例分析见 `docs/architecture-lessons.md`。教训 #1-#9, #15-#17, #19-#22, #29-#33, #37 的核心规则已蒸馏入第一原则 #1-#13，此处只列第一原则未覆盖的具体执行规则。
+> 完整版含 58 条教训 + 案例分析见 `docs/architecture-lessons.md`。教训 #1-#9, #15-#17, #19-#22, #29-#33, #37 的核心规则已蒸馏入第一原则 #1-#13，此处只列第一原则未覆盖的具体执行规则。
 
 ### DB 规范 (#10-#14)
 - 子表外键必须带 `ON DELETE CASCADE`，Schema.ts 和 Seed.ts 同步
@@ -461,6 +450,12 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 
 - **#56 同一 interface 的所有构造路径必须满足相同的字段完整度契约**：当一个类型（如 `RetrieveResult`）有多个构造函数/工厂时，每个路径都必须填充下游消费者依赖的字段。检查方法：grep 所有返回该类型的函数，逐个对比哪些字段是从权威数据源查询的、哪些是硬编码默认值。硬编码 `[]` 或 `""` 的字段 = 隐性数据丢失，只在特定使用模式下暴露。反面案例：`executeSearchLibrary` 调用 `batchGetPaperMetadata` 填充 authors/journal/IF，但 `executeReadPaper` 硬编码 `authors: []`——DeepSeek 不用 `read_paper` 所以没暴露，MiMo 大量使用后引用全部显示 "Unknown"。
 - **#57 所有经过 agent loop 的角色必须发射相同的生命周期事件**：如果 coordinator/researcher/evaluator 都发 `dr_agent_done`（含 token stats），那 writer sections/reviewer/revision 也必须发。遗漏不会导致功能故障——数据只是静默消失——所以不会被常规测试捕获。检查方法：新增 agent 角色时 grep `dr_agent_done` 确认所有使用 `runAgentLoop` 的调用点都有对应的 emit。推广：任何"可选但预期存在"的事件（metrics、trace spans、progress updates）都应在 agent 注册时强制，而非靠开发者记忆。
+
+### 数据传递完整性 (#58)
+
+> 2026-05-08 Metadata 管线修复中发现。中间层手拼字段子集 = 给上游每次扩展埋一个静默丢失的地雷。
+
+- **#58 Pass-through 层不能手拼字段子集——用 spread 传引用**：中间层传递数据对象时，用 `{ ...input.metadata, extraField }` 或直接传引用，不手写字段列表。手拼 = 静默地声明"我知道下游只需要这些字段"，但中间层没有资格做这个判断。判断标准：**上游加了一个字段，中间层是否需要改代码？需要 → 设计有问题。** 反面案例：`runFullTextPath` 手工构造 7 字段 metadata，上游 `IngestionMetadata` 扩展到 20+ 字段后 fulltext 路径入库的论文 metadata 全部残缺——审计文档本身都漏掉了这个最严重的泄漏。唯一例外：有意的字段过滤（安全掩码、API 投影），必须注释为什么要过滤。
 
 ## 编辑纪律
 

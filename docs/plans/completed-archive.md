@@ -115,3 +115,15 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 ## Fulltext Table Pipeline (2026-05-06)
 - **三条 fulltext 路径表格提取统一**：浏览器 EXTRACT_FN 就地转 MD pipe table（含 wrapper div 检测、figure 跳过、footnote 捕获）+ API 双 parser（`preserveOrder: true` 保留文档序）+ Elsevier ce:floats 表格提取 + CALS morerows/colname 列映射填充 + XML entity 解码。下游统一走 `markdownToRegions` 替代 `convertToContentRegions`（表格感知路由）。`ExtractedFullText` 新增 `markdown?: string` 字段。`MarkdownToRegions.flushTable` 附带 heading caption。验证：PMC 4 表/30 行、Springer JATS 3 表/33 行、Elsevier ce: 3 表/59 行。6 文件 +440 行。`docs/plans/2026-05-06-fulltext-table-pipeline-design.md`
 - **文档审计 + 遗漏追踪补全**：全量扫描 17 份计划/调研文档，发现 29 项未解决问题（7 项未追踪）。新增 CLAUDE.md 已知问题：S2 rec DR 路径仍启用、DOI prefix 覆盖缺口、Provenance funnel 后半段、MuPDF stderr、DR 搜索覆盖率、Watermark v2、Preflight median。更新过时条目：paperType/isOpenAccess、Fulltext 表格
+
+## OCR Native Addon (2026-05-07)
+- **C++ native addon 完成**：ORT DML + NCNN Vulkan + MuPDF（含 CJK 字体）+ stb_image。PPV3 25-class 布局检测 + TATR 表格（含 spanning cell）+ MuPDF 嵌入图片提取（JPEG）。6.8s → 2.7s（2.5× 加速）。消除 sharp/mupdf/onnxruntime-node。Online 快搜 OCR provider 优先级调整后 108s → 62.5s（-42%）。`docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md`
+
+## Metadata Pipeline + Search Filters + Provenance (2026-05-08)
+- **Metadata 管线 4 层泄漏修复**：IngestionMetadata +4 字段（pmid/pmcid/arxivId/primaryCategory）、buildMetadata +4、两个 writeProjectedToSqlite call site +10、runFullTextPath `{ ...input.metadata, sourceUrl }` 替代手拼 7 字段。ingestFromFullText inline type → `IngestionMetadata & { sourceUrl? }`。`docs/plans/2026-05-08-metadata-pipeline-fix.md`
+- **IF/quartile cachedQ fallback**：`lookupCachedQuality()` 已查出 impactFactor/sciQuartile 但丢弃，改为 `workRow.impactFactor ?? cachedQ.impactFactor`（2 行）。存量 backfill 脚本 `scripts/backfill-quality.ts`（纯 SQL）
+- **acquisitionTrace 归一化**：fulltext URL→hostname、download winning provider (`download:unpaywall` 等)、`ResolvedPdf { url, provider, attempts? }` 端到端传递。Fallback 模式 per-provider `ResolveAttempt[]` 记录中间失败
+- **paperType 归一化**：`Lib/PaperTypeNormalize.ts`（13 种归一化值，4 家 API 文档验证——S2 13 types / CrossRef 30 types / OpenAlex 24 types / PubMed 172 MEDLINE types）。4 provider normalizer 接入。S2 幻影 `Preprint` filter 移除。PubMed 改读 `pubTypeList.pubType[]` 数组 + `pickBestPubType` 取第一个可归一化值
+- **搜索过滤能力缺口 P0-P3 全部完成**：P0 paperType 过滤（includePaperTypes/excludePaperTypes）、P1 search_library 加 `filters: queryFiltersSchema.optional()`、P2 幽灵参数（databases 删除、maxResultsPerQuery 接线）、P3 language 过滤（online + local 双路径）。`mergeFilters` 同步传播新字段。TOOL_GUIDE_SEARCH prompt 更新。`docs/plans/2026-04-28-search-filter-gap-analysis.md`
+- **Provenance funnel 后半段 2/3**：`rerank_below_threshold` death state 触发、`recalledChunkCount` 赋值。`citedInAnswer` 搁置（funnel dump 时序问题）
+- **架构教训 #50-#58**：#50-#57 从 CLAUDE.md 补全到 architecture-lessons.md，#58 新增（pass-through 层不能手拼字段子集）
