@@ -4,6 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
 export const s2PaperSchema = z
@@ -73,7 +74,7 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
         query,
         limit: String(limit),
         fields: S2_FIELDS,
-        publicationTypes: "JournalArticle,Review,Preprint,Conference",
+        publicationTypes: "JournalArticle,Review,Conference",
       });
 
       const response = await http.fetch(`${S2_BASE}/paper/search?${params.toString()}`, {
@@ -111,7 +112,7 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
       const params = new URLSearchParams({
         query,
         fields: S2_FIELDS,
-        publicationTypes: "JournalArticle,Review,Preprint,Conference",
+        publicationTypes: "JournalArticle,Review,Conference",
         sort: "citationCount:desc",
       });
 
@@ -296,7 +297,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     arxivId: p.externalIds?.ArXiv ?? null,
     volume: p.journal?.volume ?? null,
     pages: p.journal?.pages ?? null,
-    paperType: p.publicationTypes?.[0] ?? null,
+    paperType: normalizePaperType(p.publicationTypes?.[0]),
     isOpenAccess: p.isOpenAccess,
     primaryCategory: primaryField,
   };

@@ -7,6 +7,7 @@ import { buildEuropePmcQuery } from "@/Providers/Search/QueryBuilder";
 import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
+import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
 const EuropePmcResultSchema = z
@@ -74,11 +75,11 @@ const EuropePmcResultSchema = z
       .nullable()
       .optional()
       .transform((v) => v ?? null),
-    pubType: z
-      .string()
+    pubTypeList: z
+      .object({ pubType: z.array(z.string()) })
       .nullable()
       .optional()
-      .transform((v) => v ?? null),
+      .transform((v) => v?.pubType ?? null),
     fullTextUrlList: z
       .object({
         fullTextUrl: z.array(z.object({ url: z.string(), documentStyle: z.string() }).passthrough()),
@@ -148,6 +149,15 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
 
 // ─── Normalizer ───
 
+function pickBestPubType(types: string[] | null): string | null {
+  if (types == null || types.length === 0) return null;
+  for (const t of types) {
+    const n = normalizePaperType(t);
+    if (n != null && n !== "other") return n;
+  }
+  return normalizePaperType(types[0]);
+}
+
 /** Convert Europe PMC result to NormalizedPaper */
 export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
   // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
@@ -174,7 +184,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     pages: p.pageInfo,
     isOpenAccess: p.isOpenAccess === "Y",
     language: normalizeLanguageCode(p.language),
-    paperType: p.pubType,
+    paperType: pickBestPubType(p.pubTypeList),
   };
 }
 

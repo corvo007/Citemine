@@ -6,6 +6,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
+import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
 const OpenAlexWorkSchema = z
@@ -115,7 +116,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     pmid: p.ids?.pmid?.match(/\/(\d+)$/)?.[1] ?? null,
     pmcid: p.ids?.pmcid?.match(/(PMC\d+)/)?.[1] ?? null,
     isOpenAccess: p.open_access.is_oa,
-    paperType: p.type ?? null,
+    paperType: normalizePaperType(p.type),
     language: normalizeLanguageCode(p.language),
     publisher: p.primary_location?.source?.publisher ?? null,
   };

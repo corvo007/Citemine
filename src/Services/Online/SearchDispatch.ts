@@ -305,6 +305,16 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
 
     if (filters.excludeWarned === true && p.quality?.isWarned === true) return false;
 
+    if (filters.includePaperTypes != null && filters.includePaperTypes.length > 0) {
+      if (p.paperType == null || !filters.includePaperTypes.includes(p.paperType)) return false;
+    }
+    if (filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0) {
+      if (p.paperType != null && filters.excludePaperTypes.includes(p.paperType)) return false;
+    }
+    if (filters.languages != null && filters.languages.length > 0) {
+      if (p.language == null || !filters.languages.includes(p.language)) return false;
+    }
+
     return true;
   });
 }
@@ -326,12 +336,15 @@ export function applyMetadataFiltersWithRelaxation(
 
   if (!hasQualityFilter) return result;
 
-  // Strip all quality-related filters, keep structural filters (year, citation, retracted)
+  // Strip all quality-related filters, keep structural filters (year, citation, retracted, paperType)
   const relaxed = applyMetadataFilters(papers, {
     minYear: filters.minYear,
     maxYear: filters.maxYear,
     minCitationCount: filters.minCitationCount,
     excludeRetracted: filters.excludeRetracted,
+    includePaperTypes: filters.includePaperTypes,
+    excludePaperTypes: filters.excludePaperTypes,
+    languages: filters.languages,
   });
 
   if (relaxed.length > 0) {

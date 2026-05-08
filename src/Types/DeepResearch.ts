@@ -38,7 +38,6 @@ export type SearchCandidate = z.infer<typeof searchCandidateSchema>;
 
 export const searchOnlineParamsSchema = z.object({
   queries: z.array(z.string()).min(1).max(10),
-  databases: z.array(z.string()).optional(),
   maxResultsPerQuery: z.number().int().positive().optional(),
   /** Optional filters: minYear, maxYear, minCitationCount, maxSciQuartile, etc. */
   filters: queryFiltersSchema.optional(),
@@ -67,6 +66,7 @@ export const searchLibraryParamsSchema = z.object({
   query: z.string().min(1),
   paperIds: z.array(z.string()).optional(),
   topK: z.number().int().positive().default(10),
+  filters: queryFiltersSchema.optional(),
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 

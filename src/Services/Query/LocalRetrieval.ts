@@ -469,6 +469,8 @@ interface FilterMetadata {
       sourceQuality: number | null;
       isRetracted: number | null;
       journal: string | null;
+      language: string | null;
+      paperType: string | null;
     }
   >;
   jqMap: Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>;
@@ -486,6 +488,8 @@ function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata
       sourceQuality: works.sourceQuality,
       isRetracted: works.isRetracted,
       journal: works.journal,
+      language: works.language,
+      paperType: works.paperType,
     })
     .from(works)
     .where(inArray(works.id, workIds))
@@ -548,6 +552,16 @@ function applyFiltersWithMeta(
     )
       return false;
     if (filters.excludeRetracted === true && work.isRetracted === 1) return false;
+
+    if (filters.includePaperTypes != null && filters.includePaperTypes.length > 0) {
+      if (work.paperType == null || !filters.includePaperTypes.includes(work.paperType)) return false;
+    }
+    if (filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0) {
+      if (work.paperType != null && filters.excludePaperTypes.includes(work.paperType)) return false;
+    }
+    if (filters.languages != null && filters.languages.length > 0) {
+      if (work.language == null || !filters.languages.includes(work.language)) return false;
+    }
 
     // Journal quality filters (use pre-normalized journal name from prefetch)
     if (needsJq && work.journal != null) {

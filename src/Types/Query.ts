@@ -65,6 +65,12 @@ export const queryFiltersSchema = z.object({
   /** Exclude 中科院预警期刊 — requires easyScholar */
   excludeWarned: z.boolean().optional(),
   excludeRetracted: z.boolean().optional(),
+  /** Include only these paper types (normalized values: article, review, preprint, conference, etc.) */
+  includePaperTypes: z.array(z.string()).optional(),
+  /** Exclude these paper types */
+  excludePaperTypes: z.array(z.string()).optional(),
+  /** Include only these languages (ISO 639-1 codes: "en", "zh", "ja", etc.) */
+  languages: z.array(z.string()).optional(),
 });
 export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 

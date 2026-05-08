@@ -6,6 +6,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
+import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
 const CrossRefWorkSchema = z
@@ -90,7 +91,7 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     volume: typeof raw.volume === "string" ? raw.volume : null,
     issue: typeof raw.issue === "string" ? raw.issue : null,
     pages: typeof raw.page === "string" ? raw.page : null,
-    paperType: typeof raw.type === "string" ? raw.type : null,
+    paperType: normalizePaperType(typeof raw.type === "string" ? raw.type : null),
     language: typeof raw.language === "string" ? normalizeLanguageCode(raw.language) : null,
     publisher: typeof raw.publisher === "string" ? raw.publisher : null,
   };

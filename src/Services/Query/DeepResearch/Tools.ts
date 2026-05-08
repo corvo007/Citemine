@@ -90,7 +90,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Use optional filters to narrow results (e.g. minYear: 2022 for recent papers only).",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']). Use maxResultsPerQuery to control how many candidates per query (default 40).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -118,7 +118,7 @@ const TOOL_FIND_SIMILAR: ToolSpec = {
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
   description:
-    "Semantic search within the research library. Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports).",
+    "Semantic search within the research library. Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']).",
   parameters: toParams(searchLibraryParamsSchema),
 };
 
@@ -452,7 +452,7 @@ async function executeSearchOnline(
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
-    maxResults: DR_MAX_SEARCH_RESULTS,
+    maxResults: params.maxResultsPerQuery ?? DR_MAX_SEARCH_RESULTS,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
   });
@@ -604,11 +604,14 @@ async function executeSearchLibrary(
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
   checkHealth("embedding");
+  const mergedFilters = { ...params.filters, ...ctx.userFilters };
+  const hasFilters = Object.keys(mergedFilters).length > 0;
   const cacheKey = [
     params.query.trim().toLowerCase(),
     (params.paperIds ?? []).sort().join(","),
     params.topK ?? "",
     (ctx.allLibraryIds ?? [ctx.libraryId]).sort().join(","),
+    hasFilters ? JSON.stringify(mergedFilters) : "",
   ].join("|");
   const cached = searchLibraryCache.get(cacheKey);
   if (cached != null) {
@@ -629,6 +632,7 @@ async function executeSearchLibrary(
     signal: ctx.signal,
     paperIds: params.paperIds,
     topK: params.topK,
+    filters: hasFilters ? mergedFilters : undefined,
   });
 
   const workIds = [...new Set(candidates.map((c) => c.workId))];
