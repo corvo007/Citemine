@@ -23,6 +23,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
+import { DEFAULT_SUMMARY_PROMPT } from "./Prompts";
 
 export interface ToolContext {
   libraryId: string;
@@ -147,12 +148,7 @@ export async function runAgentLoop(opts: {
     stepTimings: [],
   };
 
-  const defaultSummaryPrompt =
-    "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
-    "The next agent will use your summary to understand what you found — mention which findings surprised you, " +
-    "which evidence is strong vs. tentative, and what you couldn't find. " +
-    "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
-    "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.";
+  const defaultSummaryPrompt = DEFAULT_SUMMARY_PROMPT;
 
   /** Shared helper: one no-tools LLM call with usage tracking, compaction, and message push. */
   async function runNoToolsStep(prompt: string, label: string, compact: boolean): Promise<LlmToolResponse> {

@@ -5,7 +5,18 @@ import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
 import type { DeepResearchConfig, OutlineSection, WriterHandoff } from "@/Types/DeepResearch";
 import { writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
-import { buildWriterSectionPrompt, buildRevisionPrompt, buildReviewerPrompt } from "./Prompts";
+import {
+  buildWriterSectionPrompt,
+  buildRevisionPrompt,
+  buildReviewerPrompt,
+  OUTLINE_SYSTEM_PROMPT,
+  buildOutlineUserPrompt,
+  ABSTRACT_SYSTEM_PROMPT,
+  buildAbstractUserPrompt,
+  SECTION_PROSE_PROMPT,
+  SECTION_HANDOFF_PROMPT,
+  buildRevisionProsePrompt,
+} from "./Prompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
@@ -191,49 +202,9 @@ async function generateOutline(
       ? `. Top journals: ${handoff.corpusOverview.topJournals.join(", ")}`
       : "");
 
-  const prompt = [
-    `Create a lightweight outline for a narrative research review answering: "${question}"`,
-    ``,
-    `## Evaluator Assessment`,
-    handoff.evaluatorAssessment.length > 0 ? handoff.evaluatorAssessment : "(No evaluator assessment available)",
-    ``,
-    `## Research Agent Summaries`,
-    ...handoff.researchSummaries.map((s, i) => `### Agent ${i + 1}\n${s}`),
-    ``,
-    corpusLine,
-    ``,
-    `## Output Format`,
-    `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence argument direction for this section"}]}`,
-    ``,
-    `## Structure: Funnel from broad to deep`,
-    `The outline MUST follow a funnel structure that guides a newcomer from zero knowledge to domain understanding:`,
-    ``,
-    `1. **Introduction / Big Picture** (1 section) — Why does this topic matter? What is the clinical/scientific context? Establish the landscape before diving into mechanisms. End with a scope statement: "In this review, we examine/discuss/focus on [specific scope], with emphasis on [angle]."`,
-    `2. **Foundations** (1-2 sections) — Core concepts the reader needs before understanding the debates. E.g., how the system works, key components, design parameters. NOT a textbook chapter — focus on what's needed to understand the tensions that follow.`,
-    `3. **Deep Analysis** (3-5 sections) — The analytical core. Organized around debates, paradoxes, tradeoffs, and unresolved questions. Each section should have a thesis, not just a topic.`,
-    `4. **Applications / Frontiers** (1-2 sections) — How does this translate to practice? What are the emerging directions? Connect mechanisms to real-world impact.`,
-    `5. **Discussion + Conclusion** (2 sections) — Discussion should make NEW cross-cutting connections not stated in earlier sections (how does theme A interact with theme B? what emergent patterns span the whole review?). It must NOT summarize or repeat section endings. Conclusion should be concise (1 page max): key takeaway + 3-4 specific future directions.`,
-    ``,
-    `A reader who knows nothing about this field should be able to read from top to bottom and build understanding progressively. Do NOT start with deep mechanistic analysis — start with context.`,
-    ``,
-    `## Requirements`,
-    `- 8-12 sections total`,
-    `- Sections should be organized around analytical THEMES (debates, tradeoffs, unresolved questions) in the Deep Analysis layer`,
-    `- NOT encyclopedic categories — avoid organizing by simple topic taxonomy`,
-    `- Each section's "direction" should state the analytical argument, not just "discuss X"`,
-    `- BAD direction: "Review LNP delivery methods"`,
-    `- GOOD direction: "Argue that LNP efficiency-safety tradeoff remains the central challenge, comparing ionizable lipid optimization against targeting limitations"`,
-    `- Do NOT include Abstract — it will be written separately`,
-    `- Do NOT pre-allocate evidence — the Writer will search for evidence during writing`,
-    `- Section titles in the SAME language as the research question`,
-  ].join("\n");
+  const prompt = buildOutlineUserPrompt(question, handoff.evaluatorAssessment, handoff.researchSummaries, corpusLine);
 
-  const resp = await chatComplete(
-    "You are a research outline planner. Create a thematic, argument-driven outline for a narrative review. Output valid JSON.",
-    prompt,
-    config,
-    signal,
-  );
+  const resp = await chatComplete(OUTLINE_SYSTEM_PROMPT, prompt, config, signal);
 
   try {
     let raw = resp;
@@ -355,28 +326,17 @@ async function writeSectionWithAgentLoop(
     signal,
   };
 
-  const maxSectionSteps = drConfig.maxWriterSteps;
-  const sectionProsePrompt =
-    "SYSTEM: All research tasks complete. Now write the section. " +
-    "Output the full section text starting with the ## heading. " +
-    "Follow all writing rules from your system prompt. Cite evidence using [ctx-objectId] tags.";
-  const sectionSummaryPrompt =
-    "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. Include: " +
-    "(1) key cross-cutting themes that the next section should connect to, " +
-    "(2) any contradictions or surprises you encountered, " +
-    "(3) evidence gaps the next section or Discussion should address. " +
-    "Output ONLY the handoff note, NOT the section prose.";
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(),
     userMessage,
     tools: WRITER_TOOLS,
     config,
     ctx: sectionCtx,
-    maxSteps: maxSectionSteps,
+    maxSteps: drConfig.maxWriterSteps,
     terminalTools: [],
     executeTool,
-    preSummaryPrompt: sectionProsePrompt,
-    summaryPrompt: sectionSummaryPrompt,
+    preSummaryPrompt: SECTION_PROSE_PROMPT,
+    summaryPrompt: SECTION_HANDOFF_PROMPT,
   });
 
   // Extract section prose: find the last assistant message containing the section heading.
@@ -477,32 +437,7 @@ async function generateAbstract(
   signal?: AbortSignal,
 ): Promise<string> {
   const bodySummary = sections.map((s) => `## ${s.title}\n${s.text}`).join("\n\n");
-
-  const prompt = [
-    `Write a concise abstract (200-300 words) for a research report answering: "${question}"`,
-    ``,
-    `The report contains these sections:`,
-    bodySummary,
-    ``,
-    `The abstract must cover 4 elements in order:`,
-    `1. What has been achieved/found? — Lead with the key insight, not background`,
-    `2. Why is this hard and important? — Position within the field`,
-    `3. How was it done? — Scope and approach of the review`,
-    `4. What is the most remarkable finding + confidence level? — Include specific numbers`,
-    ``,
-    `Rules:`,
-    `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
-    `- Do NOT include any citation tags ([1], [ctx-xxx], etc.) — the abstract is citation-free`,
-    `- End with key limitations and confidence assessment`,
-    `- Write in the SAME language as the research question. Keep technical terms in English.`,
-  ].join("\n");
-
-  return chatComplete(
-    "You are a scientific writing assistant. Write a concise, informative abstract in the same language as the research question. Keep technical terms in English.",
-    prompt,
-    config,
-    signal,
-  );
+  return chatComplete(ABSTRACT_SYSTEM_PROMPT, buildAbstractUserPrompt(question, bodySummary), config, signal);
 }
 
 // ── Phase 4: Code-level hard checks ──────────────────────────
@@ -694,11 +629,6 @@ async function runTargetedRevision(
     signal,
   };
 
-  const prosePrompt =
-    "SYSTEM: Research complete. Now output the COMPLETE revised report. " +
-    `Include ALL ${sections.length} sections, each starting with its ## heading. ` +
-    "Only modify parts flagged by the reviewer. Cite evidence using [ctx-objectId] tags.";
-
   const result = await runAgentLoop({
     systemPrompt: buildRevisionPrompt(),
     userMessage,
@@ -708,7 +638,7 @@ async function runTargetedRevision(
     maxSteps: drConfig.maxWriterSteps,
     terminalTools: [],
     executeTool,
-    preSummaryPrompt: prosePrompt,
+    preSummaryPrompt: buildRevisionProsePrompt(sections.length),
     summaryPrompt: false,
   });
 

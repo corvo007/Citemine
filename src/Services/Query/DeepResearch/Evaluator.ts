@@ -3,7 +3,7 @@ import { EVALUATOR_TOOLS, executeTool } from "./Tools";
 import { evaluatorTodoOutputSchema, type EvaluationResult, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
-import { buildEvaluatorPrompt } from "./Prompts";
+import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
 import { TodoState } from "./TodoState";
 import { log } from "@/Lib/Logger";
 
@@ -21,12 +21,6 @@ export async function runEvaluator(
   const todoState = new TodoState();
   ctx.todoState = todoState;
 
-  const evaluatorSummaryPrompt =
-    "SYSTEM: All tasks complete. Write a synthesis readiness assessment for the Writer agent. " +
-    "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
-    "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
-    "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs.";
-
   const result = await runAgentLoop({
     systemPrompt: buildEvaluatorPrompt(),
     userMessage: formatEvaluatorTask(question, agentStatuses),
@@ -36,7 +30,7 @@ export async function runEvaluator(
     maxSteps: drConfig.maxEvaluatorSteps,
     terminalTools: [],
     executeTool,
-    summaryPrompt: evaluatorSummaryPrompt,
+    summaryPrompt: EVALUATOR_SUMMARY_PROMPT,
   });
 
   // Primary: extract evaluation from todo completedOutputs + free-text assessment

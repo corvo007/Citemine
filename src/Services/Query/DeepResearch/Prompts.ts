@@ -81,6 +81,10 @@ Output per item:
 - Specific, searchable formulations ("transformer attention mechanism efficiency" not "AI models")
 - Each sub-question targets ≥5 papers
 
+## Downstream Impact
+
+Your sub-questions shape the entire pipeline. Research Agents search per sub-question; the Evaluator assesses coverage per sub-question; the Outline Planner designs sections informed by evaluation results. Sub-questions are search-oriented (optimized for finding papers), NOT writing-oriented — the Outline Planner will later reorganize, merge, or split them into sections based on evidence density and argumentative structure. A good sub-question finds papers; a good section makes an argument. They are different granularities of the same intellectual territory.
+
 Current year: ${currentYear()}.
 
 ## Tool Reference
@@ -116,6 +120,10 @@ Ingest ≥5 relevant papers and gather ≥3 high-quality evidence chunks. Papers
 6. **FOUNDATIONAL WORK**: Include at least one search for seminal/landmark papers — add "review" or "landmark" to queries, or use \`get_references\` to trace citation chains backward. Don't limit to last 5 years
 
 Do NOT retry failed calls with identical parameters.
+
+## Budget Priority (if steps are limited)
+
+Steps 1-3 (check existing → search + ingest → find evidence) are the core loop — always complete these. Steps 4-6 are enhancements: skip \`get_references\` (step 4) first, then foundational work (step 6), then balance check (step 5). A focused search with evidence is better than a broad search without.
 
 ## Candidate Selection for ingest_papers
 
@@ -363,6 +371,146 @@ Output ONLY the complete revised report — starting with the first ## heading a
 
 ${TOOL_GUIDE_LIBRARY_READING}
 ${TOOL_GUIDE_PARALLEL}`;
+}
+
+// ── Writer: Outline generation (Phase 1, single chatComplete call) ──
+
+export const OUTLINE_SYSTEM_PROMPT =
+  "You are a narrative review architect. Your job is to design the reader's cognitive journey — " +
+  "a structure where each section advances a specific claim, and the sequence builds domain understanding progressively. " +
+  "Every section must have an independent thesis, not a topic label. Output valid JSON.";
+
+export function buildOutlineUserPrompt(
+  question: string,
+  evaluatorAssessment: string,
+  researchSummaries: string[],
+  corpusLine: string,
+): string {
+  return [
+    `Design an argument-driven outline for a narrative research review answering: "${question}"`,
+    ``,
+    `## Evaluator Assessment`,
+    evaluatorAssessment.length > 0 ? evaluatorAssessment : "(No evaluator assessment available)",
+    ``,
+    `## Research Agent Summaries`,
+    ...researchSummaries.map((s, i) => `### Agent ${i + 1}\n${s}`),
+    ``,
+    corpusLine,
+    ``,
+    `## How to Use the Evidence Above`,
+    ``,
+    `The outline must emerge FROM the evidence — not from a generic template. Read the evaluator assessment and research summaries carefully, then:`,
+    `- **Conflicts/debates** identified by the evaluator → each major conflict deserves a Deep Analysis section that adjudicates it`,
+    `- **Strong consensus with rich evidence** → can be covered efficiently in 1 section or merged into Foundations`,
+    `- **Weak/insufficient coverage** → do NOT give it a full section; merge into an adjacent section, or flag in Discussion as an open question`,
+    `- **Cross-cutting patterns** across multiple sub-questions → worth a synthesis section in Deep Analysis`,
+    `- **Methodological divides** (different approaches yielding different results) → worth a dedicated section if evidence supports it`,
+    ``,
+    `## Output Format`,
+    `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence argument direction for this section"}]}`,
+    ``,
+    `## Structure: Funnel from broad to deep`,
+    `The outline MUST follow a funnel structure that guides a newcomer from zero knowledge to domain understanding:`,
+    ``,
+    `1. **Introduction / Big Picture** (1 section, ~10%) — Why does this topic matter? What is the clinical/scientific context? Establish the landscape before diving into mechanisms. End with a scope statement: "In this review, we examine/discuss/focus on [specific scope], with emphasis on [angle]."`,
+    `2. **Foundations** (1-2 sections, ~15%) — LEAN. Only the concepts the reader needs to follow the debates. NOT a textbook chapter. If the topic is well-known, 1 section suffices.`,
+    `3. **Deep Analysis** (4-6 sections, ~50%) — The analytical core. Each section makes a specific CLAIM about a debate, tradeoff, or unresolved question. This is where the review's intellectual contribution lives.`,
+    `4. **Applications / Frontiers** (1-2 sections, ~10%) — How does this translate to practice? Emerging directions. Connect mechanisms to real-world impact.`,
+    `5. **Discussion** (1 section, ~10%) — Make NEW cross-cutting connections not stated in earlier sections. How does theme A interact with theme B? What emergent patterns span the whole review? Do NOT summarize or repeat section endings. Present your assessment of the most significant implications.`,
+    `6. **Conclusion** (1 section, ~5%) — Concise (1 page max). Three elements: (a) the single most important takeaway, (b) honest calibration of limitations in the evidence base, (c) 3-5 specific future research directions framed as questions, not topics.`,
+    ``,
+    `A reader who knows nothing about this field should be able to read from top to bottom and build understanding progressively. Do NOT start with deep mechanistic analysis — start with context.`,
+    ``,
+    `## Direction Quality`,
+    ``,
+    `The "direction" field is the ONLY instruction the section writer receives. It must be a specific claim or tension — not a topic label.`,
+    ``,
+    `BAD directions (topic labels — will produce descriptive summaries):`,
+    `- "Review LNP delivery methods"`,
+    `- "Discuss the role of ionizable lipids"`,
+    `- "Examine recent clinical trials"`,
+    ``,
+    `GOOD directions (claims/tensions — will produce analytical writing):`,
+    `- "Argue that the efficiency-safety tradeoff in ionizable lipid design remains the central unsolved challenge, with recent pH-responsive innovations narrowing but not closing the gap"`,
+    `- "Show that the contradiction between Karikó's nucleoside modification results and Thess's unmodified mRNA data likely reflects differences in purification stringency and target cell type, not a fundamental disagreement"`,
+    `- "Trace how the field's understanding of endosomal escape shifted from a passive 'proton sponge' model to active membrane destabilization, and why the mechanism remains incompletely understood"`,
+    ``,
+    `Self-check: if your direction starts with "Review", "Discuss", "Examine", or "Describe", rewrite it as a specific claim, tension, or trajectory.`,
+    ``,
+    `## Merge / Split Decisions`,
+    ``,
+    `- **Merge** when two proposed sections serve the same argumentative function, or when a topic has insufficient evidence to sustain an independent claim`,
+    `- **Split** when one section contains two independent claims with separate evidence bases`,
+    `- Deep Analysis sections should each have ≥5 papers available in the corpus. Check the evaluator's per-sub-question coverage`,
+    `- If the evaluator flagged a sub-question as "insufficient" or "missing", do NOT give it a standalone section — fold it into an adjacent section or Discussion`,
+    ``,
+    `## Requirements`,
+    `- 8-12 sections total`,
+    `- Do NOT include Abstract — it will be written separately`,
+    `- Do NOT pre-allocate evidence — the Writer will search for evidence during writing`,
+    `- Section titles in the SAME language as the research question`,
+  ].join("\n");
+}
+
+// ── Writer: Abstract generation (Phase 3, single chatComplete call) ──
+
+export const ABSTRACT_SYSTEM_PROMPT =
+  "You are a scientific writing assistant. Write a concise, informative abstract in the same language as the research question. Keep technical terms in English.";
+
+export function buildAbstractUserPrompt(question: string, bodySummary: string): string {
+  return [
+    `Write a concise abstract (200-300 words) for a research report answering: "${question}"`,
+    ``,
+    `The report contains these sections:`,
+    bodySummary,
+    ``,
+    `The abstract must cover 4 elements in order:`,
+    `1. What has been achieved/found? — Lead with the key insight, not background`,
+    `2. Why is this hard and important? — Position within the field`,
+    `3. How was it done? — Scope and approach of the review`,
+    `4. What is the most remarkable finding + confidence level? — Include specific numbers`,
+    ``,
+    `Rules:`,
+    `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
+    `- Do NOT include any citation tags ([1], [ctx-xxx], etc.) — the abstract is citation-free`,
+    `- End with key limitations and confidence assessment`,
+    `- Write in the SAME language as the research question. Keep technical terms in English.`,
+  ].join("\n");
+}
+
+// ── Summary / Handoff prompts (used as preSummaryPrompt / summaryPrompt in agent loop) ──
+
+export const DEFAULT_SUMMARY_PROMPT =
+  "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
+  "The next agent will use your summary to understand what you found — mention which findings surprised you, " +
+  "which evidence is strong vs. tentative, and what you couldn't find. " +
+  "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
+  "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.";
+
+export const EVALUATOR_SUMMARY_PROMPT =
+  "SYSTEM: All tasks complete. Write a synthesis readiness assessment for the Writer agent. " +
+  "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
+  "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
+  "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs.";
+
+export const SECTION_PROSE_PROMPT =
+  "SYSTEM: All research tasks complete. Now write the section. " +
+  "Output the full section text starting with the ## heading. " +
+  "Follow all writing rules from your system prompt. Cite evidence using [ctx-objectId] tags.";
+
+export const SECTION_HANDOFF_PROMPT =
+  "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. Include: " +
+  "(1) key cross-cutting themes that the next section should connect to, " +
+  "(2) any contradictions or surprises you encountered, " +
+  "(3) evidence gaps the next section or Discussion should address. " +
+  "Output ONLY the handoff note, NOT the section prose.";
+
+export function buildRevisionProsePrompt(sectionCount: number): string {
+  return (
+    "SYSTEM: Research complete. Now output the COMPLETE revised report. " +
+    `Include ALL ${sectionCount} sections, each starting with its ## heading. ` +
+    "Only modify parts flagged by the reviewer. Cite evidence using [ctx-objectId] tags."
+  );
 }
 
 // ── Reviewer: Independent quality reviewer ───────────────────
