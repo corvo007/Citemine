@@ -14,7 +14,7 @@ import { http } from "@/Lib/HttpClient";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 
-const MIN_WORD_COUNT = 200;
+const MIN_WORD_COUNT = 1500;
 
 interface ExtractedHtmlContent {
   title: string;

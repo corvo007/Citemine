@@ -131,7 +131,7 @@ async function processPaper(
     tid: dedupTid,
     attrs: { doi: paper.doi, fresh: config.fresh ?? false },
   });
-  const fp = computeTitleFingerprint(paper.title, paper.authors, paper.year);
+  const fp = computeTitleFingerprint(paper.title, paper.authors);
   const existingWorkId = findExistingWork(paper.doi ?? null, fp);
   if (existingWorkId != null && config.fresh !== true) {
     db.insert(libraryWorks).values({ libraryId, workId: existingWorkId }).onConflictDoNothing().run();

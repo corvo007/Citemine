@@ -272,13 +272,16 @@ export async function getS2Recommendations(
 
 /** Convert S2 API result to NormalizedPaper (single source of truth) */
 export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
-  const doi = p.externalIds?.DOI ?? null;
+  const arxivId = p.externalIds?.ArXiv ?? null;
+  const doi = p.externalIds?.DOI ?? (arxivId != null ? `10.48550/arXiv.${arxivId}` : null);
   const journal = p.journal?.name ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
+  const landingPageUrl =
+    arxivId != null ? `https://ar5iv.labs.arxiv.org/html/${arxivId}` : doi != null ? `https://doi.org/${doi}` : null;
+  const pdfUrl =
+    p.openAccessPdf?.url ??
+    (arxivId != null ? `https://arxiv.org/pdf/${arxivId}` : null) ??
+    getPreprintPdfUrl(doi, journal);
   const primaryField = p.s2FieldsOfStudy?.find((f) => f.source === "s2-fos-model")?.category ?? null;
-  // Note: S2 API does not return a language field in the paper schema
-  // (verified — `?fields=language` returns "Unrecognized or unsupported fields").
-  // Language stays undefined here and falls back to LanguageDetect at ingestion time.
   return {
     doi,
     title: p.title,
@@ -286,7 +289,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     year: p.year,
     citationCount: p.citationCount,
     isRetracted: p.isRetracted,
-    pdfUrl: p.openAccessPdf?.url ?? getPreprintPdfUrl(doi, journal),
+    pdfUrl,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
@@ -294,7 +297,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     s2Id: p.paperId,
     pmid: p.externalIds?.PubMed ?? null,
     pmcid: p.externalIds?.PubMedCentral != null ? `PMC${p.externalIds.PubMedCentral}` : null,
-    arxivId: p.externalIds?.ArXiv ?? null,
+    arxivId,
     volume: p.journal?.volume ?? null,
     pages: p.journal?.pages ?? null,
     paperType: normalizePaperType(p.publicationTypes?.[0]),

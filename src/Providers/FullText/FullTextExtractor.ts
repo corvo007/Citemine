@@ -310,7 +310,7 @@ async function tryExtractFromApi(
 
 function isValidContent(content: ExtractedFullText): boolean {
   const totalText = content.abstract.length + content.sections.reduce((sum, s) => sum + s.text.length, 0);
-  return totalText >= 500;
+  return totalText >= 5000;
 }
 
 /** Check if a paper has potential full-text extraction support */

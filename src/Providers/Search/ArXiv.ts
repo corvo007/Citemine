@@ -121,7 +121,7 @@ function parseAtomEntries(xml: string): ArxivEntry[] {
         : null;
 
     // Extract arxivId from the full URL
-    const arxivId = id.replace("http://arxiv.org/abs/", "").replace("https://arxiv.org/abs/", "");
+    const arxivId = id.replace("http://arxiv.org/abs/", "").replace("https://arxiv.org/abs/", "").replace(/v\d+$/, "");
 
     entries.push({
       arxivId,
@@ -149,8 +149,13 @@ function asArray(val: unknown): unknown[] {
 
 /** Convert arXiv Atom entry to NormalizedPaper */
 export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
-  const doi = p.doi ?? null;
-  const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.pdfUrl?.replace("/pdf/", "/abs/") ?? null);
+  const doi = p.doi ?? (p.arxivId != null ? `10.48550/arXiv.${p.arxivId}` : null);
+  const landingPageUrl =
+    p.arxivId != null
+      ? `https://ar5iv.labs.arxiv.org/html/${p.arxivId}`
+      : doi != null
+        ? `https://doi.org/${doi}`
+        : null;
   return {
     doi,
     title: p.title ?? "Untitled",

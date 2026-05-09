@@ -76,7 +76,7 @@ export interface PaperFunnelEntry {
 /** Compute the canonical funnel key for a paper. */
 export function funnelKey(paper: NormalizedPaper): string {
   if (paper.doi != null && paper.doi.length > 0) return paper.doi;
-  return computeTitleFingerprint(paper.title, paper.authors, paper.year) ?? `notitle:${paper.title.slice(0, 80)}`;
+  return computeTitleFingerprint(paper.title, paper.authors) ?? `notitle:${paper.title.slice(0, 80)}`;
 }
 
 function unionStrings(a: string[] | undefined, b: string[] | undefined): string[] {

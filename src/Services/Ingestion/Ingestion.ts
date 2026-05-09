@@ -178,7 +178,7 @@ export async function ingestPaperCore(
       year: metadata?.year ?? null,
       journal: metadata?.journal ?? null,
       pdfUrl: metadata?.pdfUrl ?? null,
-      titleFingerprint: computeTitleFingerprint(metadata?.title, metadata?.authors, metadata?.year),
+      titleFingerprint: computeTitleFingerprint(metadata?.title, metadata?.authors),
       abstract: metadata?.abstract ?? null,
       citationCount: metadata?.citationCount ?? null,
       isRetracted: metadata?.isRetracted ?? null,
@@ -234,7 +234,7 @@ export async function ingestFromFullText(
   const { workId, content, sourceMode, metadata } = input;
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
-  const fingerprint = computeTitleFingerprint(metadata?.title, metadata?.authors, metadata?.year);
+  const fingerprint = computeTitleFingerprint(metadata?.title, metadata?.authors);
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
 
@@ -553,22 +553,18 @@ function shouldEmbed(viewType: string): boolean {
 
 /**
  * Compute a title-based fingerprint for cross-source dedup.
- * Normalizes title (lowercase, strip non-alphanumeric) + year + first author last name.
+ * Hash of normalized title (lowercase, strip non-alphanumeric) + first author last name.
  * Returns null if title is missing/empty or too short.
  */
 export function computeTitleFingerprint(
   title: string | null | undefined,
   authors: string[] | undefined,
-  year: number | null | undefined,
 ): string | null {
   if (title == null || title.length === 0) return null;
   const norm = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   if (norm.length < 10) return null;
   const firstAuthor = authors?.[0]?.split(/\s+/).pop()?.toLowerCase() ?? "";
-  return createHash("sha256")
-    .update(`${norm}:${year ?? ""}:${firstAuthor}`)
-    .digest("hex")
-    .slice(0, 24);
+  return createHash("sha256").update(`${norm}:${firstAuthor}`).digest("hex").slice(0, 24);
 }
 
 import { generateId } from "@/Lib/IdGenerator";
