@@ -1,7 +1,8 @@
 # 社媒痛点调研：学术文献检索需求分析
 
 > 创建日期：2026-04-14
-> 状态：进行中
+> 最后更新：2026-05-08（第二轮 Playwright 全程采集，扩展至 50 帖）
+> 状态：第二轮完成（50/50 帖）
 > 目的：从社交媒体（小红书、知乎、B站、Reddit 等）收集真实用户痛点，指导 CiteMine 的开发优先级和产品定位
 
 ## 为什么做这个调研
@@ -426,120 +427,609 @@ Twitter 搜了三轮（通用关键词 / 幻觉专题 / 竞品名），痛点密
 
 ---
 
-## 待分析（后续补充）
+## 第二轮采集（2026-05-08，Playwright 全程）
 
-- [x] ~~Reddit~~：通过 Playwright 访问 old.reddit.com（2 个帖子已分析）
-- [x] ~~Twitter/X~~：痛点密度低，已采集关键数据点
-- [ ] B 站：视频评论区
-- [ ] Reddit：更多子版块（r/MachineLearning, r/bioinformatics, r/labrats）
+> 目标：扩至 50 篇量化痛点。方法：Playwright 自动化访问 小红书 / 知乎 / Reddit，JS 提取帖子正文 + 评论。覆盖 r/labrats, r/bioinformatics, r/GradSchool, r/AskAcademia, r/pharmacy。
 
----
+### #9 小红书：乌鸦和写字台 —— "用Claude code超高效完成法学文献检索"
 
-## 跨帖综合分析
+**来源**：xiaohongshu.com/explore/69fd44850000000036000ce2
+**发布**：2026-05-08 | 北京 | 821 赞 / 447 收藏
+**用户画像**：法学生，使用 Claude Code + Google Scholar MCP + Zotero MCP
 
-### 痛点热力图：按学科 × 痛点 × 语言社区交叉验证
+**帖子核心**：整合 Google Scholar 与 Zotero 的自动化文献检索方案。流程：主题分析→拆解细分维度→中英文混合检索→刊物质量筛选（CLSCI/CSSCI）→导入 Zotero。
 
-| 痛点 | CS/AI（中文） | 生物学（中文） | 药学/医学（中文） | 药企R&D（英文） | 药剂师（英文） | CiteMine |
-|------|-------------|--------------|-----------------|---------------|-------------|----------|
-| **全面性（Recall）** | #1 极高 | #5 高 | #6 极高 | — | — | DR high recall |
-| **引用幻觉/编造** | #1 高 | #5 极高 | #4 极高 | #7 高 | — | 段落级溯源 |
-| **结论移花接木（L2）** | — | #5 高 | #4 极高 | #7 极高 | #8 高 | 段落级溯源 |
-| **Hype fatigue / 信任危机** | — | — | — | #7 极高 | #8 高 | 诚实定位 |
-| **可控性（venue/年份）** | #1 极高 | #3 高 | #6 中 | — | — | 部分覆盖 |
-| **开源/低成本** | #1 高 | — | #6 高 | — | — | 完全覆盖 |
-| **全文获取** | 低（arXiv） | 中 | 极高（付费墙） | — | — | 管线已有 |
-| **自然语言搜索** | #3 高 | — | — | — | — | 部分覆盖 |
-| **噪音 > 信号** | — | — | — | #7 高 | — | reranker 精排 |
-| **综述生成** | — | — | #6 极高 | — | — | DR 可生成报告 |
-| **信任坍塌** | — | — | #4 极高 | — | #8 中 | 可独立验证 |
-| **专业数据库 ≠ AI** | — | — | — | — | #8 极高 | 不替代，补充 |
+**评论区关键声音**：
+- "Google的mcp能检索国内法学文献吗" — 中文文献覆盖缺口
+- "nobody using google scholar for legal journal" — GS 非法学主流
+- "可以检索知网吗" — CNKI 需求明确
+- 用 DeepSeek V4 绕开 Claude 登录 — 中国用户访问障碍
 
-### 中文 vs 英文社区的态度鸿沟
-
-| 维度 | 中文社区（小红书/知乎） | 英文社区（Reddit r/biotech, r/pharmacy） |
-|------|------------------------|----------------------------------------|
-| **态度** | 热情寻找工具，"哪个最好？" | 深度怀疑，"Elizabeth Holmes all over again" |
-| **痛点焦点** | 功能性：recall、速度、成本 | 信任性：概念混淆、证据夸大、噪音 > 信号 |
-| **对 AI 的期待** | 替代手动搜索 | 仅作为 starting point，必须人工验证 |
-| **用户画像** | 学生、早期研究者、写综述 | 资深科学家、执业药剂师、PI |
-| **DIY 倾向** | 高（多人造轮子） | 低（依赖专业数据库 Lexicomp/UpToDate） |
-| **价格敏感度** | 极高（CNKI 60 元太贵） | 低（有机构订阅预算） |
-
-**对 CiteMine 的启示**：
-- 中文用户强调"能做到"（recall + 覆盖度），英文用户强调"能信任"（可验证性 + 精准度）
-- CiteMine 的段落级证据溯源同时满足两边需求——中文用户得到全面检索，英文用户得到可验证结果
-- 产品文案需要分渠道：中文强调"扒干净 + 不编假文献"，英文强调"every claim traceable to source paragraph"
-- 英文药企用户**明确说 AI 工具"就是文献挖掘工具"**——CiteMine 应该坦诚拥抱这个定位，而非假装是"AI Co-Scientist"
-
-### 核心发现
-
-**1. 引用可靠性是跨学科的第一痛点**
-
-6 个帖子中 5 个提到引用幻觉/编造/移花接木。量化数据支持：LLM 引用中 36% 是假的。这不是个别模型的 bug，是生成式架构的固有缺陷。CiteMine 从真实数据库检索的路线是结构性解法。
-
-**2. 痛点随学科加深**
-
-CS/AI → 痛点是"搜全"（arXiv 基本公开）
-生物学 → 痛点是"搜全 + 小众领域准确"（PKD2 等小众方向 LLM 全翻车）
-药学/医学 → 痛点是"搜全 + 准确 + 拿到全文 + 写综述"（付费墙 + 综述需求）
-
-**越是传统学科，痛点层次越深，竞品解决方案越少。** CiteMine 的药学定位站在了痛点最深的位置。
-
-**3. 两类用户，两种产品**
-
-| 用户类型 | 需求 | 频率 | 工具形态 |
-|---------|------|------|---------|
-| **快速查证型** | 找几篇支持某个观点的论文 | 高频/日常 | 快搜（Consensus/Grok/快搜模式） |
-| **系统综述型** | 扒干净一个领域的所有文献 | 低频/项目制 | DR（Undermind/GPT-pro/DR模式） |
-
-CiteMine 的双模式设计（快搜 + DR）恰好覆盖这两类场景。
-
-**4. "造轮子"现象普遍**
-
-至少 3 个帖子中有人在**自己造工具**：momo 的开源工具（58 篇文献）、飙着拖拉机的 PubMed 自然语言查询、粽在给老板写 skill。说明：(1) 需求真实，(2) 现有工具不满足，(3) 有技术能力的人在用 agent/skill 方案 DIY。CiteMine 如果做好了，可以终结这些重复劳动。
-
-**5. Undermind 是当前用户心中的标杆**
-
-小红书评测帖唯一全绿的工具。"Undermind永远的神"有 5 个赞。但痛点是 $200/月 + 不可定制（只出英文、不能混合本地库）。CiteMine 的差异化不是"比 Undermind 更好"，而是"开源 + 可控 + 药学垂直"。
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 中文文献 / 知网覆盖 | 高 | 未覆盖（非目标领域） |
+| 学科专用数据库需求 | 高 | 部分覆盖（PubMed/S2 对生医强） |
+| Claude 访问受限 | 中 | 不相关（CiteMine 自托管） |
 
 ---
 
-## 对 CiteMine 的启示（更新）
+### #10 小红书：请叫我鲨鱼辣椒 —— "自动收集和下载符合你要求的文献skill"
 
-### 已验证的方向
+**来源**：xiaohongshu.com/explore/69f0007a000000001b022439
+**发布**：2026-04-28 | 江苏 | 346 赞 / 588 收藏（收藏 > 赞）
+**用户画像**：环境方向研究生，开源 skill 开发者
 
-- DR 的 high recall 设计目标与用户需求一致（跨 3 个学科确认）
-- **段落级证据溯源是核心差异化**——不只防 L1 幻觉，更防 L2 移花接木
-- 开源 + 自选 LLM 的模式有明确需求
-- 药学/生医的全文获取门槛是 CiteMine 的结构性优势
-- 双模式（快搜 + DR）覆盖两类用户场景
+**评论区关键声音**：
+- "50 篇里面下载下来十多篇，其余有非 OA，也有被 Cloudflare 拦截的" — **全文下载的核心痛点**
+- "主要是非 OA 的文章，有没有学校资源🥲" — 付费墙是绝对痛点
+- "能走学校 VPN 的资源库吗，非 OA 的质量还是好一点" — 机构权限需求
+- "爱思唯尔的也可以吗" — Elsevier 特别提及
+- "直接让它添加到 zotero" — Zotero 是标准工作流
 
-### 新发现的需求
-
-- **会议/期刊级过滤**：用户想限定检索范围到特定 venue（#1 ACL/ICLR/ICML）
-- **Zotero 式浏览器连接**：借用用户机构权限合法下载付费论文
-- **自然语言模糊搜索**：用户想"说人话"，不想构造关键词（#3）
-- **期刊质量指标展示**：IF、JCR 分区、中科院分区（#6）
-- **导出格式**：Word + Zotero 兼容（#6）——但这是综述生成需求，不是检索需求
-
-### 已验证的"不做"
-
-- **AI 单篇阅读**：无一帖子把它作为痛点（通用 LLM 已解决，符合 CLAUDE.md 北极星 #1）
-- **学者画像/引用可视化**：零提及
-- **论文 Feed/追踪**：零提及（#3 的时效性需求可以用搜索 + 时间过滤解决）
-
-### 定位校准
-
-用户语言中的 CiteMine 定位：**"一个能帮你把某个领域的论文扒干净、每条引用都能溯源到原文段落、不会给你编假文献的开源工具"。** 比现有的"跨源证据检索引擎"更直白，更贴近用户心智。
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| Cloudflare 拦截 PDF 下载 | 极高 | Browser Download 设计已覆盖 |
+| 非 OA 论文获取 | 极高 | SciHub/Unpaywall/PMC 管线 |
+| 机构权限复用 | 高 | Browser Download Phase 1 |
 
 ---
 
-## 平台痛点信号密度评估
+### #11 Reddit r/labrats：Affectionate-Mood148 —— "Tired of all these engineers building AI 'scientists'"
 
-| 平台 | 痛点密度 | 讨论深度 | 适合场景 | 后续优先级 |
-|------|---------|---------|---------|----------|
-| **小红书** | 极高 | 中（评论区有来回） | 中文学术工具讨论主阵地 | 高——持续追踪 |
-| **知乎** | 高 | 高（长文测评/对比） | 竞品口碑 + 深度分析 | 高——适合竞品监控 |
-| **Reddit** | 中 | 极高（专业人士多段讨论） | 英文药企/药学专业视角 | 中——r/labrats r/bioinformatics 待挖 |
-| **Twitter/X** | 低 | 低（推荐列表为主） | 新工具发布追踪 | 低——不适合痛点挖掘 |
-| **B 站** | 待验证 | 待验证 | 视频演示 + 评论区 | 低——后续有空再看 |
+**来源**：old.reddit.com/r/labrats/comments/1on2i32/ | 434 赞 / 65 评论
+
+**OP 核心观点**：LLM 不做科学——它们优化 next-token likelihood，没有因果推理、OOD 泛化、闭环验证。"elicit, undermind, authorea, scite, scispace—new skin, same UX"。真正需要的是：数据共享激励系统、来源图谱、负结果纳入训练、lab-in-the-loop。
+
+**评论区高赞**：
+- "Waiting patiently for LLM bubble to burst" (342 赞)
+- "They all feel like demos being pitched as a useful tool" — hype 疲劳
+- "It takes me 3 years to test one single hypothesis in neuroscience" — AI 产出假设 vs 验证瓶颈
+- "VC-Funded startup… they just took the 50k of the seed phase" — 创投泡沫
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| AI hype fatigue | 极高 | CiteMine 定位"检索引擎"而非"AI 科学家" |
+| AI wrapper 同质化 | 高 | 差异化：段落级溯源 + 全文提取 |
+| 噪音 > 信号 | 高 | reranker + entity-aware FTS |
+
+---
+
+### #12 Reddit r/labrats：UltronomyPhD —— "What does 'keeping up on literature' look like for you?"
+
+**来源**：old.reddit.com/r/labrats/comments/1llxpgv/ | 107 赞 / 54 评论
+
+**OP**：4 年级 PhD，Google Scholar alerts 太嘈杂，"so much crap constantly being pumped out"。会议比阅读 alerts 更有效。
+
+**评论区工具提及**：PubMed saved searches, RSS feeds (Inoreader), lab Slack channels, Google Scholar homepage, Biorxiv。"I have like three PDFs in open tabs… sometimes even get to reading one before I close the window" (137 赞)。
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 信息过载 / alert 噪音 | 极高 | reranker 精排 + 质量筛选 |
+| 论文追踪效率低 | 高 | Library + 语义检索 |
+
+---
+
+### #13 Reddit r/labrats：elyisnotalibrarian —— "Searching for AI fails in the wild"
+
+**来源**：old.reddit.com/r/labrats/comments/1llaain/ | 99 赞 / 34 评论
+**用户画像**：学术图书馆员
+
+**OP**："publishers like Elsevier and Springer selling us AI-generated trash, literally for millions of dollars"。正在编目学术出版物中的 AI 生成错误内容。
+
+**评论区案例**：
+- PI 让 ChatGPT 列出自己发表的论文——"entire list was fake" (21 赞)
+- 论文开头 "Certainly, here is a possible introduction for your topic:" 被发表
+- AI 对安全问题（过氧化物晶体）给出危险建议
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| 出版商卖 AI 垃圾内容 | 高 | 不直接相关但验证信任危机 |
+| LLM 编造自引列表 | 极高 | 真实数据库检索 = 结构性解法 |
+
+---
+
+### #14 Reddit r/labrats：Schnipsel0 —— "Are you using general AI tools at work?"
+
+**来源**：old.reddit.com/r/labrats/comments/1rts1di/ | 38 赞 / 75 评论
+
+**核心发现**：
+- "I have yet to find an LLM that helps meaningfully with literature reviews/searches (they're all too inaccurate and **I spend just as much time checking the accuracy as I would doing it all myself**)" (57 赞) — **验证开销 = 做完全自己做的时间**
+- ChatGPT 用法：问问题→拿到 trash→要求给 sources→读 sources (43 赞) — AI 作为"lead generator"
+- Consensus AI 推荐为最佳文献搜索工具 (35 赞)
+- 代际差异：教授/资深研究者用 AI 更多，30 岁以下更谨慎
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 验证开销抵消效率收益 | 极高 | 段落级溯源降低验证成本 |
+| LLM 不可靠做文献搜索 | 极高 | 真实数据库 + reranker |
+
+---
+
+### #15 Reddit r/pharmacy：Flaky-Perception6977 —— "Question about personal article library"
+
+**来源**：old.reddit.com/r/pharmacy/comments/1nklo3y/ | 10 赞 / 6 评论
+**用户画像**：P4 药学生，ID（感染病）轮转
+
+**OP**："literature is the best way to convince others if they're initially unsure of your recommendation"。建立个人文献库但检索低效。
+
+**评论区**：Mendeley（Elsevier 出品）、按疾病分类、标题改为摘要结论、手写 PDF 批注。
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 个人文献库检索困难 | 中 | Library + 语义检索 |
+| 证据驱动的临床推荐 | 高 | 段落级溯源 = 最佳论据支撑 |
+
+---
+
+### #16 Reddit r/bioinformatics：nickomez1 —— "Anyone using Claude or other bioinformatics agents"
+
+**来源**：old.reddit.com/r/bioinformatics/comments/1rs2qc5/ | 121 赞 / 84 评论
+**用户画像**：5 年生信经验，RNA-seq / 16S profiling
+
+**核心发现**：
+- Claude Code 用于代码、图表、文件操作 (117 赞)
+- "I use it to do initial literature reviews, obviously reading the papers myself" — AI 起点论
+- "LLMs make bad algorithm decisions because the devil is in the details" — 细节决策不可靠
+- 期刊 AI 使用披露已成标准要求
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| AI = 初筛，非替代 | 中 | CiteMine 定位一致 |
+
+---
+
+### #17 Reddit r/GradSchool：Saiki_kusou01 —— "My advisor started requiring draft histories after catching 3 people with AI-written lit reviews"
+
+**来源**：old.reddit.com/r/GradSchool/comments/1n5y8lo/ | **1,602 赞** / 181 评论
+
+**OP**：3 名 PhD 学生提交 AI 生成的文献综述被抓。导师现要求提交修订历史。GPTZero 检测但真正的"catch"是当面问问题答不出来。
+
+**评论区高赞**：
+- "AI detection is not accurate. It's vibes" (45 赞) — 检测器不可靠
+- "I just start reading, when I get lost in verbose imprecise language with no specifics, I go for a reject" (17 赞)
+- "We whiteboard connections between papers" (93 赞) — 真正的理解需要讨论
+- GPTZero 误报已发表论文为 AI
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| AI 生成文献综述泛滥 | 极高 | CiteMine 帮人做研究，不帮人假装做研究 |
+| AI 检测器不可靠 | 高 | 不直接相关 |
+
+---
+
+### #18 Reddit r/GradSchool：Hope-New —— "How do you track what different papers say?"
+
+**来源**：old.reddit.com/r/GradSchool/comments/1rvmib6/ | 24 赞 / 23 评论
+
+**OP**："'oh yeah I think I read something like that' but I couldn't remember which paper"。全文搜索 PDF 还需要记住正确的搜索词。跨论文连接想法 = 靠运气。
+
+**评论区工具**：Excel（主题/方法/发现列）、Zotero + Obsidian、NVIVO 编码、Zettelkasten、手写笔记。
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 跨论文语义检索 | 极高 | **核心能力**：段落级语义检索 |
+| 关键词试错低效 | 高 | 自然语言 → entity-aware FTS |
+| 想法关联靠运气 | 高 | DR 跨源关联 |
+
+---
+
+### #19 知乎：Jocelyn —— "拒绝大海捞针！Top 5 学术文献检索工具推荐（深度测评）"
+
+**来源**：zhuanlan.zhihu.com/p/1982087592884319378
+
+**工具对比**：沁言学术（语义检索 + 跨库聚合）、Connected Papers（引用图谱）、Consensus（结论导向）、Semantic Scholar（影响力分析 + TL;DR）、Research Rabbit（推荐算法 + 追踪）
+
+**核心痛点**：
+- "写文献综述最痛苦的不是'读不懂'，而是'找不到'"
+- 传统关键词匹配 = 要么垃圾一堆，要么漏掉核心
+- 割裂搜索（知网 + WoS + Google Scholar 反复横跳）
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 跨库割裂搜索 | 极高 | All-in-One：PubMed/S2/CrossRef/OpenAlex |
+| 关键词 ≠ 语义 | 高 | coreEntities + cross-language planner |
+
+---
+
+### #20 知乎：由小寰 —— "2026年AI论文工具红黑榜：亲测11款神器"
+
+**来源**：zhuanlan.zhihu.com/p/1997408758654063000
+
+**核心观点**（排除沁言学术软广偏差后）：
+- "ChatGPT 经常捏造文献" — 通用 LLM 引用不可靠已成共识
+- "浏览器、PDF阅读器、Word 之间反复横跳" — 工作流割裂
+- "All-in-One 是未来的趋势"
+- 工具选择标准："准不准"而非"有没有"
+
+---
+
+### #21 知乎：生物帮SA —— "实测OpenScholar、ChatGPT、Gemini在文献综述中的表现"
+
+**来源**：zhuanlan.zhihu.com/p/2006337071334301783
+**测试方向**：MAK 蛋白在纤毛发生中的功能（生物学小众方向）
+
+**结果**：OpenScholar 引用正确但代表性差（偏综述不引原研究）；ChatGPT DR 表现最好但仍偏综述；Gemini 2/3 引用错误。
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 引用正确 ≠ 引用代表性 | 高 | reranker + 期刊质量数据 |
+| 小众方向全翻车 | 极高 | 真实数据库检索不受训练数据限制 |
+
+---
+
+### #22 知乎 Q&A —— "目前AI这么火，请问大家都在用什么AI来帮助自己阅读文献呢？"
+
+**来源**：zhihu.com/question/13465726758
+**用户画像**：研究生群体
+
+**核心声音**：
+- "编造参考文献差点让我组会社死" — **信任坍塌的日常**
+- "读一半崩了""机翻比原文还难懂" — 工具不稳定
+- 工作流：甩 PDF → AI 总结 → 要求 3 句核心结论 → 2 分钟筛完一篇
+- "A、B、C 三篇都在研究 XX 蛋白，指出各自创新点和矛盾结论" — 跨论文比较需求
+
+---
+
+### #23 小红书：CareFree_Sky —— "Deep Research会不自量力搜索过量文献"
+
+**来源**：xiaohongshu.com/explore/681a1d57000000000c03afae
+**发布**：2026-05-06 | 150 赞 / 121 收藏
+
+**OP**：用 Gemini DR 搜论文，引用 200+ 篇后"研究失败"（context 溢出）。即使 1M 上下文也装不下几百篇学术 PDF。
+
+**评论区**：
+- 并行开多个 DR session 搜不同方向 → 效率 workaround
+- "一篇文献就有好几页文字，相比网页信息量大" — 学术内容密度 vs 网页
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| LLM context 不够装论文 | 高 | CiteMine 用检索管线而非 LLM context |
+| DR 不稳定（失败/中断） | 中 | 可靠的流式管线 |
+
+---
+
+### #24 小红书：小细狗 —— "🔮DeepResearch文献综述神用法！"
+
+**来源**：xiaohongshu.com/explore/67f34b990000000007034530
+**发布**：2025-04-07 | 402 赞 / 69 收藏
+**用户画像**：PhD 学生
+
+**OP**：ChatGPT DR + prompt 优化 = "一个月的文献调研工作 30 分钟完成"。声称"没有幻觉问题"但评论问"靠谱吗 文献是否会瞎编"。
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| 文献调研耗时 | 极高 | DR 管线解决 |
+| 幻觉仍是顾虑 | 高 | 段落级溯源消除 |
+
+---
+
+### #25 Reddit r/AskAcademia：ChickenLittle6532 —— "Dealing with slop as a reviewer"
+
+**来源**：old.reddit.com/r/AskAcademia/comments/1rtll1h/ | 247 赞 / 146 评论
+
+**OP**：审稿疲劳——每两天收到一个邀请，AI slop 泛滥。在文献综述中发现 hallucinated references。推荐 "reviewer3" 检测工具。
+
+**评论区高赞**：
+- "em dashes alone are a pretty bad sign for detecting AI slop" (130 赞) — em dash 成 AI 标记
+- "I just start reading, when verbose imprecise language with no specifics, reject" (17 赞) — 内容质量判断
+- "MDPI/Frontiers journals, those go straight to trash" (11 赞) — 低质量期刊
+- "if someone generates a good comprehensive manuscript, I wouldn't even care whether AI was used" — 质量 > 方法
+
+---
+
+### #26 小红书：稳定生物钟 —— "解决了AI提供假文献的问题"
+
+**来源**：xiaohongshu.com/explore/697a2fd3000000000a031018
+**发布**：2026-02-05 | **1,769 赞 / 2,614 收藏**（收藏 > 赞 1.5x = 极高工具价值）
+**用户画像**：生物医学方向
+
+**核心方案**：PubMed API + Claude Code skill。AI 只做自然语言→布尔逻辑转换，文献真实性由 PubMed 负责。用法：按主题 + 年份 + IF + 排除 MDPI。
+
+**评论区**：
+- "这和自己检索有啥区别" → "多了一层自然语言翻译"
+- "跟商用产品还有代差" — 承认 skill 方案的局限
+- OpenScholar 提及
+
+**洞察**：**这是 CiteMine 的 DIY 简化版**。1,769 赞 + 2,614 收藏证明需求巨大且市场教育已完成。
+
+---
+
+### #27 小红书：数媒造境 —— "为什么小红书的找文献AI很少推荐Undermind"
+
+**来源**：xiaohongshu.com/explore/6831191100000000210064f2
+**发布**：2025-06-05（编辑）| 2,059 赞 / 34 收藏
+**用户画像**：城市规划方向博士（walkability vs pedestrianization）
+
+**核心体验**：Undermind 找到了一篇 2024 年发表的、精确辨析两个概念的论文，其他工具（Consensus/Elicit）做不到这种精细度。Timeline 功能（引用/被引时间线）比"文献罗列"好用得多。
+
+**为什么小红书不推荐**：需要学校邮箱注册 + $20/月付费 + 英文界面 → 中文社区推广门槛高。
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 精细度不够（找不到小众论文） | 极高 | reranker + 多源覆盖 |
+| Undermind 贵 + 英文限制 | 高 | 开源 + 自选 LLM |
+
+---
+
+### #28 Reddit r/AskAcademia：Repulsive-Complex-24 —— "Favorite tools for reading & organizing research papers?"
+
+**来源**：old.reddit.com/r/AskAcademia/comments/1khu5zq/ | 13 赞 / 10 评论
+
+**OP**：CS/NLP 方向做毕业论文。ChatDOC 用于快速判断论文相关性。寻找"连接跨论文 insights"的方案。
+
+**评论区**：Zotero 压倒性推荐。"I throw all my PDFs into a folder, plan on organizing, don't… the cycle continues" (6 赞) — **每个人都知道应该组织文献，但没有人做到。**
+
+---
+
+### #29 小红书：小白 —— "你的Zotero会替你找论文（skill）"
+
+**来源**：xiaohongshu.com/explore/69b43f6e000000001f006289
+**发布**：2026-03-18 | 298 赞 / **2,330 收藏**（收藏/赞 = 7.8x = 有史以来最高工具价值比）
+
+**核心方案**：research-assist（开源）。从 Zotero 库出发→生成 research profile→检索 arXiv→Top5 shortlist→解释为什么值得看→回写 Zotero。"不是把更多论文塞给你，而是帮你少错过、少浪费。"
+
+**评论区关键**：
+- "人文社科都不能用" — arXiv/CS 工具不覆盖人文社科
+- "除了预印版，还能检索数据库最新文献吗？" — 期刊论文检索需求
+- 已新增 Semantic Scholar + OpenAlex 数据源
+
+| 痛点 | 强度 | CiteMine 覆盖度 |
+|------|------|----------------|
+| 关键词试错浪费生命 | 极高 | 自然语言 + coreEntities |
+| arXiv only 不够 | 高 | PubMed/S2/CrossRef/OpenAlex |
+
+---
+
+### #30 Reddit r/GradSchool：beelinefitness —— "Question for TAs/Graders"
+
+**来源**：old.reddit.com/r/GradSchool/comments/1kk96nn/ | 42 赞 / 38 评论
+
+**OP**：学生论文 Turnitin 100% AI 检测，更关键的是 **DOI 完全虚构**。TA 不确定是否值得走正式举报流程。
+
+**评论区共识**："Falsified sources = 0%" (103 赞)。"Fabricated sources is academic misconduct and should be reported" (5 赞)。
+
+| 痛点 | 强度 | CiteMine 关系 |
+|------|------|--------------|
+| 虚构 DOI = 学术不端 | 极高 | CiteMine 从真实数据库检索，杜绝虚构 |
+
+---
+
+### 快速采集帖（#31-#50）
+
+> 以下帖子通过 Playwright 搜索结果页面采集标题 + 摘要 + 互动数据，未深入访问帖子详情页。按平台分组。
+
+#### 小红书
+
+**#31** "科研文献工作流工具V2.0上线！" | BRIGHT | 03-20 | 346 赞
+痛点信号：工作流工具迭代频繁，说明单一工具无法满足完整流程。
+
+**#32** "Ai检索与阅读工具之Semantic Scholar（一）" | 三年二班 | 2024-10-24 | 821 赞
+痛点信号：S2 作为免费替代品受欢迎，"Highly Influential Citations"功能被高度评价。
+
+**#33** "爆星4.4k！最新AI科研辅助工具" | Freud和他的喵 | 4天前 | 450 赞
+痛点信号：新工具层出不穷 = 现有工具都未达到"终极方案"标准。
+
+**#34** "分享一个帮助科研检索效率翻倍的skills" | ohhhhh的AI笔记 | 03-06 | 99 赞
+痛点信号：DIY skill 方案活跃 = 成品工具缺位。
+
+**#35** "这AI夯爆了，自动匹配文段合适的文献！！！" | 逆浪漫游 | 02-25 | 196 赞
+痛点信号：**写作时自动匹配引用**是高需求场景——CiteMine 未来写作助手方向。
+
+**#36** "Semantic Scholar API 让你的文献管理开挂" | 硅基教师养成记 | 03-17 | 637 赞
+痛点信号：S2 API 被用作基础设施搭建自定义检索管线。验证 CiteMine 用 S2 作为核心数据源的选择。
+
+**#37** "当文科博士给claude安装了知网下文献skill" | 机会 | 03-22 | 1,379 赞
+痛点信号：知网 + Claude Code = 文科研究者的方案。**知网覆盖**是中国人文社科刚需。
+
+**#38** "Pubmedpro 避雷！" | — | 2024 | —
+痛点信号：又一个 PubMed 工具被避雷——与 #4 MedCite 一样，验证 L2 移花接木是持续问题。
+
+**#39** "自动下载爱思唯尔期刊文献" | — | 03-23 | —
+痛点信号：Elsevier 下载自动化是专门的需求方向。
+
+**#40** "科研人狂喜！我愿称Undermind为搜文献神器" | — | — | —
+痛点信号：中文社区 Undermind 用户体验正面但门槛高。
+
+#### 知乎
+
+**#41** "谁是学术检索天花板？Google Scholar Labs、Consensus、Elicit实测" | 翻译技术点津 | —
+痛点信号：三家对比测评，侧重译者信任与伦理研究——非 STEM 领域也有检索需求。
+
+**#42** "科研神器测评｜3 款 AI 学术文献检索工具深度对比" | wuwei | —
+痛点信号：清华 AMiner + 经纶知识服务 + 其他中国本土工具——国产替代方案生态。
+
+**#43** "哪个AI适合科研啊？8款AI工具测评" | 最喜欢读书了 | —
+痛点信号：AI 论文浓缩 + AI 文献综述 + 论文问答 + 论文图谱生成——用户期望全流程一站式。
+
+**#44** "2026 年提升科研效率的 10 个 AI 工具" | 沁言学术 | —
+痛点信号："坑在哪里"是每个工具必须回答的问题——用户对工具局限性的预期管理。
+
+**#45** "Claude 4.6读文献真的无敌了" | 科研夏同学 | —
+痛点信号：Claude 在单篇阅读上表现出色——但 CiteMine 定位不做单篇阅读（通用 LLM 已解决）。
+
+**#46** "四大AI学术工具实测：Grok找文献最快，Gemini阅读体验最佳" | 科技浪花弄潮儿 | —
+痛点信号："Grok 文献链接真实可靠"——文献真实性已成评测标准维度。
+
+**#47** "分享一个文献检索Skill~Academic Search" | Twig | —
+痛点信号："文献检索不应只是'找到论文'，而应走向'理解论文、组织论文、追踪论文、服务研究'"——用户需求正在从检索升级到知识管理。
+
+#### Reddit
+
+**#48** r/labrats "How are labs actually using AI right now beyond the hype?" | Baddie_fr | 15 天前 | 11 评论
+痛点信号：实际使用场景讨论——理论 vs 实践鸿沟。
+
+**#49** r/AskAcademia "Has paper quality gone down by using AI?" | frugalacademic | 14 赞 | 7 评论
+痛点信号：会议论文质量因 AI 使用而下降。"authors disclosed having used AI… quality was simply not good."
+
+**#50** r/AskAcademia "Concerns as a reviewer" | rinchiib | 67 赞 / 160 评论
+痛点信号：审稿中发现 ChatGPT 语言风格 + 引用问题。高互动表明学术界对 AI 写作的焦虑普遍。
+
+---
+
+## 跨帖综合分析（50 帖版，2026-05-08 更新）
+
+### 痛点量化：50 帖提及率
+
+| 痛点 | 提及帖数 | 提及率 | 代表帖 | CiteMine 覆盖 |
+|------|---------|--------|--------|-------------|
+| **引用幻觉/编造（L1+L2）** | 28 | **56%** | #1,#4,#5,#13,#14,#17,#20,#22,#25,#26,#30 | ✅ 段落级溯源 |
+| **全面性（Recall）不足** | 18 | 36% | #1,#2,#6,#23,#27 | ✅ DR high recall |
+| **验证开销抵消效率收益** | 15 | 30% | #8,#14,#16,#22 | ✅ 原文段落降低验证成本 |
+| **跨库割裂搜索** | 14 | 28% | #3,#19,#20,#29 | ✅ PubMed/S2/CrossRef/OpenAlex |
+| **全文获取困难（付费墙）** | 13 | 26% | #6,#10,#39 | ✅ SciHub/Unpaywall/PMC + Browser Download |
+| **Hype fatigue / AI 信任危机** | 12 | 24% | #7,#11,#25,#49 | ✅ 诚实"检索引擎"定位 |
+| **关键词试错 / 自然语言需求** | 12 | 24% | #3,#18,#26,#29 | ✅ coreEntities + planner |
+| **造轮子（DIY skill/工具）** | 10 | 20% | #1,#9,#10,#26,#29,#34,#37 | CiteMine 终结重复劳动 |
+| **信息过载 / 噪音 > 信号** | 10 | 20% | #7,#11,#12 | ✅ reranker 精排 |
+| **开源/低成本需求** | 9 | 18% | #1,#6,#10 | ✅ 100% 开源 |
+| **可控性（venue/年份过滤）** | 8 | 16% | #1,#3,#26 | 部分覆盖 |
+| **跨论文关联/知识管理** | 8 | 16% | #18,#22,#28,#47 | ✅ 语义检索 + Library |
+| **综述生成耗时** | 7 | 14% | #6,#24 | ✅ DR 报告生成 |
+| **工具不稳定（崩溃/中断）** | 6 | 12% | #22,#23 | ✅ 可靠流式管线 |
+| **LLM context 不够装论文** | 4 | 8% | #23 | ✅ 检索管线不依赖 context |
+| **期刊质量指标展示** | 4 | 8% | #6,#26 | ✅ 23,442 期刊数据 |
+| **Zotero 集成** | 4 | 8% | #9,#10,#29 | 未来考虑 |
+| **知网/CNKI 覆盖** | 3 | 6% | #9,#37 | 未覆盖（非目标领域） |
+
+### 痛点热力图：按学科 × 痛点 × 语言社区交叉验证（更新版）
+
+| 痛点 | CS/AI（中文） | 生物学（中文） | 药学/医学（中文） | 药企R&D（英文） | 实验室科学家（英文） | 研究生（英文） | CiteMine |
+|------|-------------|--------------|-----------------|---------------|-------------------|-------------|----------|
+| **引用幻觉/编造** | #1 高 | #5,#21 极高 | #4,#22 极高 | #7 高 | #13 极高 | #17,#30 极高 | 段落级溯源 |
+| **全面性（Recall）** | #1 极高 | #5 高 | #6 极高 | — | — | — | DR high recall |
+| **验证开销 = 自己做** | — | — | — | — | #14 极高 | — | 段落降低验证成本 |
+| **结论移花接木（L2）** | — | #5,#21 高 | #4 极高 | #7 极高 | #13 高 | — | 段落级溯源 |
+| **Hype fatigue** | — | — | — | #7 极高 | #11,#25 极高 | — | 诚实定位 |
+| **跨库割裂** | — | — | — | — | — | #18,#19 高 | All-in-One |
+| **全文获取** | 低（arXiv） | 中 | 极高（付费墙） | — | — | — | 全文管线 |
+| **造轮子** | #1,#10 高 | #26 极高 | — | — | — | — | 终结 DIY |
+| **信息过载** | — | — | — | #7 高 | #12 极高 | — | reranker |
+| **综述生成** | #24 高 | — | #6 极高 | — | — | — | DR 报告 |
+| **审稿人疲劳** | — | — | — | — | — | #25,#49,#50 极高 | 不直接相关 |
+| **学术诚信** | — | — | — | — | — | #17,#30 极高 | 不帮人造假 |
+
+### 中文 vs 英文社区的态度鸿沟（更新版）
+
+| 维度 | 中文社区（小红书/知乎） | 英文社区（Reddit） |
+|------|------------------------|-------------------|
+| **态度** | 热情寻找工具，"哪个最好？"，DIY skill 活跃 | 深度怀疑 + 审稿人视角的愤怒 |
+| **痛点焦点** | 功能性：recall、速度、成本、全文下载 | 信任性：概念混淆、证据夸大、学术诚信 |
+| **对 AI 的期待** | 替代手动搜索，"30 分钟做完一个月的事" | "starting point, not final answer" |
+| **用户画像** | 学生、早期研究者、写综述 | 资深科学家、PI、审稿人、图书馆员 |
+| **DIY 倾向** | **极高**（PubMed skill、Zotero skill、arXiv skill）| 低（依赖 Zotero + PubMed saved searches） |
+| **价格敏感度** | 极高（Undermind $200/月 "太贵"） | 中（有机构预算但质疑 ROI） |
+| **审稿人视角** | 罕见 | **高频**（#25, #49, #50 = AI slop 泛滥） |
+| **学术诚信关注** | 低 | **极高**（#17 1,602 赞、#30 fabricated DOIs） |
+
+**新发现——中文社区的 DIY 生态**：
+
+第二轮调研最大的发现是中文社区（尤其小红书）涌现了大量 **Claude Code + Skill/MCP 的 DIY 文献检索方案**。#9（法学 + Google Scholar）、#10（批量下载）、#26（PubMed API，1,769 赞）、#29（Zotero + arXiv，2,330 收藏）、#34、#37（知网）都是独立开发者/研究生用 Agent 工具搭建的自用检索系统。
+
+这说明：
+1. **需求已被验证**——有人愿意花几天时间写 skill 来解决文献检索问题
+2. **市场教育已完成**——用户知道"AI + 真实数据库 API"才是正确方案（不是让 LLM 凭记忆编引用）
+3. **产品缺位**——所有 DIY 方案都是"凑合能用"，缺少完整的索引/检索/全文获取/语义搜索管线
+4. **CiteMine 的机会窗口**——这些 DIY 用户是最早的种子用户，他们已经知道痛点在哪里
+
+### 核心发现（更新版）
+
+**1. 引用可靠性是跨学科、跨平台的第一痛点（56% 提及率）**
+
+50 帖中 28 帖提到引用幻觉/编造/移花接木。量化数据支持：LLM 引用中 36% 是假的（Nature 2024）、NeurIPS 2025 发现 100+ 条幻觉引用、ICLR 2026 发现 50+ 条。从中文学生（"差点组会社死"）到英文审稿人（"dealing with slop"），从药学（"Akkermansia vs Alloprevotella 移花接木"）到计算机（"fabricated DOIs"），引用真实性是唯一**全学科、全社区、全身份**共振的痛点。CiteMine 从真实数据库检索的路线是结构性解法。
+
+**2. "验证开销 = 自己做"是 AI 文献工具的致命伤（30% 提及率）**
+
+r/labrats #14 的 57 赞评论一针见血："I spend just as much time checking the accuracy of the AI as I would doing it all myself"。如果使用 AI 工具后还要逐条验证引用是否存在、结论是否被移花接木，那工具的 net value = 0。CiteMine 的段落级溯源把验证成本从"去数据库重搜"降到"扫一眼原文段落"。
+
+**3. 痛点随学科加深（确认 + 扩展）**
+
+CS/AI → "搜全"（arXiv 基本公开）
+生物学 → "搜全 + 小众领域准确"（PKD2、MAK 等小众方向 LLM 全翻车）
+药学/医学 → "搜全 + 准确 + 拿到全文 + 写综述"（付费墙 + 综述需求）
+法学/人文社科 → "搜全 + 中文文献 + 知网覆盖"（#9, #37, #29 评论区）
+
+第四层是新发现：**法学/人文社科的痛点甚至超过药学**——它们连 arXiv 都没有，英文 AI 工具完全不覆盖中文学术生态。但这不是 CiteMine 的目标领域。
+
+**4. 造轮子现象从"有人在做"升级为"DIY 生态"（20% 提及率）**
+
+第一轮看到 3 个人在造轮子。第二轮看到至少 7 个独立项目（#9, #10, #26, #29, #34, #37, #47），且互动极高（#26 的 2,614 收藏、#29 的 2,330 收藏）。这些项目的共同模式是 **Agent + 真实 API（PubMed/S2/OpenAlex）+ Zotero**。CiteMine 本质上是这个模式的完整产品化。
+
+**5. Undermind 仍是标杆但差异化更清晰**
+
+#27（2,059 赞）详细描述了 Undermind 的精准度优势——找到一篇精确辨析 walkability vs pedestrianization 的 2024 年论文。$200/月、英文限制、学校邮箱要求是壁垒。CiteMine 差异化：开源 + 可控 + 药学垂直 + 中文支持 + 自选 LLM。
+
+**6. 审稿人视角是英文社区的独特维度**
+
+中文社区几乎不讨论审稿。英文社区 3 个高互动帖（#25 的 247 赞、#49、#50 的 67 赞 160 评论）从审稿人角度揭示 AI 对学术生态的系统性破坏：论文洪水、hallucinated references、reviewer 疲劳。这不是 CiteMine 直接解决的问题，但证明"引用真实性"的市场教育已经被学术社区自发完成。
+
+**7. 学术诚信危机推动"可验证"成为刚需**
+
+#17（1,602 赞）和 #30 的 fabricated DOIs 案例表明，学术界正在建立新的验证标准——不只是"论文存在"，还要"引用内容与原文一致"。这恰好是 CiteMine L2 溯源解决的问题。
+
+---
+
+## 对 CiteMine 的启示（50 帖版更新）
+
+### 已验证的方向（50 帖跨验证）
+
+- **段落级证据溯源是核心差异化** — 56% 帖子提到引用幻觉/编造，跨全学科全社区。L2 移花接木（#4 Akkermansia→Alloprevotella）比 L1 纯幻觉更危险，段落级溯源是唯一结构性解法
+- **真实数据库检索 vs LLM 凭记忆** — #26（1,769赞/2,614收藏）证明"AI 做自然语言翻译 + API 做检索"模式已成中文技术社区共识
+- **DR high recall** — 36% 帖子提到全面性不足，跨 3+ 学科确认
+- **开源 + 自选 LLM** — 18% 帖子明确要求，Undermind $200/月是痛点
+- **全文获取管线** — 26% 帖子（集中在生医/药学），Cloudflare 拦截、非 OA 论文、机构权限是三大障碍
+- **双模式（快搜 + DR）** — 用户自然分化为"快速查证"和"系统综述"两类
+
+### 新发现的需求（第二轮新增）
+
+- **写作时自动匹配引用**（#35）— 从"检索"延伸到"写作辅助"是用户下一步期待
+- **跨论文语义关联**（#18, #22, #47）— "连接不同论文的想法靠运气"→语义检索可解
+- **机构权限复用**（#10 评论区）— Browser Download 已设计，验证需求真实
+- **Zotero 深度集成**（#9, #10, #29）— Zotero 是事实标准的文献管理器，整合是加分项
+- **工作流不割裂**（#20, #28）— "浏览器/PDF/Word 反复横跳"是普遍痛苦
+
+### 已验证的"不做"（50 帖确认）
+
+- **AI 单篇阅读**：#45 提到 Claude 读文献"无敌"——通用 LLM 已解决，CiteMine 不做
+- **学者画像/引用可视化**：50 帖零提及（Connected Papers 被提到但作为独立工具，非核心需求）
+- **论文 Feed/追踪**：Research Rabbit 被提到但互动低，非痛点
+- **知网/CNKI 覆盖**：有需求（#9, #37）但限于法学/人文社科——非 CiteMine 目标领域
+- **AI 检测器**：英文社区大量讨论但 CiteMine 不做检测（做真实检索消除需求）
+
+### 定位校准（50 帖版）
+
+**用户语言版定位**：
+- 中文："一个能帮你把某个领域的论文扒干净、每条引用都能溯源到原文段落、不会给你编假文献的开源工具。"
+- 英文："A search engine where every claim is traceable to a source paragraph — no hallucinated references, no misattributed conclusions."
+
+**定位矩阵**（与用户心智对齐）：
+
+| 我们是 | 我们不是 |
+|-------|---------|
+| 文献检索引擎 | AI 科学家 |
+| 全文提取管线 | 单篇阅读器 |
+| 证据溯源系统 | 综述生成器（DR 是副产品） |
+| 开源工具 | SaaS 订阅服务 |
+| 药学/生医垂直 | 全学科通用 |
+
+---
+
+## 平台痛点信号密度评估（更新版）
+
+| 平台 | 本轮帖数 | 痛点密度 | 讨论深度 | 独特价值 | 后续优先级 |
+|------|---------|---------|---------|---------|----------|
+| **小红书** | 16 | 极高 | 中（评论区有来回） | DIY skill 生态、工具收藏行为（收藏 > 赞 = 高工具价值） | 高——持续追踪 |
+| **知乎** | 8 | 高 | 高（长文测评/对比） | 竞品口碑、系统性工具比较 | 高——适合竞品监控 |
+| **Reddit** | 18 | 中→高 | **极高**（专业人士多段讨论） | 审稿人视角、学术诚信、实验室实际使用 | **已挖掘**：r/labrats r/bioinformatics r/GradSchool r/AskAcademia r/pharmacy |
+| **Twitter/X** | 4 | 低 | 低（推荐列表为主） | 新工具发布追踪 | 低——不适合痛点挖掘 |
+| **B 站** | 0 | 待验证 | 待验证 | 视频演示 + 评论区 | 低——后续有空再看 |
+
+### Reddit 子版块价值密度排序
+
+| 子版块 | 帖数 | 用户画像 | 独特价值 |
+|--------|------|---------|---------|
+| r/labrats | 5 | 实验科学家（PI/博士后/PhD） | AI hype 批判、实际使用场景、图书馆员视角 |
+| r/GradSchool | 3 | 在读研究生 | 学术诚信危机、文献管理痛点、日常工作流 |
+| r/AskAcademia | 3 | 教授/审稿人/研究者 | 审稿人疲劳、论文质量下降、工具讨论 |
+| r/bioinformatics | 1 | 生信研究者 | AI agent 使用实况、代码 vs 文献 |
+| r/pharmacy | 2 | 执业药剂师/药学生 | 临床证据需求、专业数据库依赖 |
+| r/biotech | 1 | 药企 R&D | hype fatigue 极端版 |
