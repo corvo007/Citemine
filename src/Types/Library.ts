@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const fulltextSourceSchema = z.enum(["html_api", "pdf_ocr", "cross_library", "abstract_only"]);
+
 // --- Library ID validation ---
 
 /** Library IDs: lowercase letter start, then lowercase alphanumeric + hyphens */

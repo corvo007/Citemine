@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
+import {
+  objectTypeSchema,
+  viewTypeSchema,
+  sourceModeSchema,
+  sciQuartileSchema,
+  paperTypeSchema,
+  languageCodeSchema,
+} from "@/Types/Retrieval";
 
 // --- Enums ---
 
@@ -50,27 +57,20 @@ export type SseEventType = z.infer<typeof sseEventTypeSchema>;
 
 // --- Query Filters ---
 
-export const sciQuartileSchema = z.enum(["Q1", "Q2", "Q3", "Q4"]);
+export { sciQuartileSchema, paperTypeSchema, languageCodeSchema };
 
 export const queryFiltersSchema = z.object({
   minYear: z.number().optional(),
   maxYear: z.number().optional(),
   minCitationCount: z.number().optional(),
-  /** Coarse quality tier: 1=top, 2=high, 3=medium, 4=low */
   minSourceQuality: z.number().optional(),
-  /** Minimum IF — requires easyScholar */
   minImpactFactor: z.number().optional(),
-  /** Max SCI quartile to include (e.g. "Q2" includes Q1+Q2) — requires easyScholar */
   maxSciQuartile: sciQuartileSchema.optional(),
-  /** Exclude 中科院预警期刊 — requires easyScholar */
   excludeWarned: z.boolean().optional(),
   excludeRetracted: z.boolean().optional(),
-  /** Include only these paper types (normalized values: article, review, preprint, conference, etc.) */
-  includePaperTypes: z.array(z.string()).optional(),
-  /** Exclude these paper types */
-  excludePaperTypes: z.array(z.string()).optional(),
-  /** Include only these languages (ISO 639-1 codes: "en", "zh", "ja", etc.) */
-  languages: z.array(z.string()).optional(),
+  includePaperTypes: z.array(paperTypeSchema).optional(),
+  excludePaperTypes: z.array(paperTypeSchema).optional(),
+  languages: z.array(languageCodeSchema).optional(),
 });
 export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 

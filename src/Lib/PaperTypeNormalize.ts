@@ -13,6 +13,22 @@
  * dataset, other.
  */
 
+export const PAPER_TYPES = [
+  "article",
+  "review",
+  "preprint",
+  "conference",
+  "meta-analysis",
+  "case-report",
+  "clinical-trial",
+  "editorial",
+  "letter",
+  "book",
+  "book-chapter",
+  "dataset",
+  "other",
+] as const;
+
 const PAPER_TYPE_MAP: Record<string, string> = {
   // article
   journalarticle: "article",

@@ -34,6 +34,10 @@ export const searchCandidateSchema = z.object({
 });
 export type SearchCandidate = z.infer<typeof searchCandidateSchema>;
 
+// ── Shared Enums ───────────────────────────────────────────
+
+export const confidenceSchema = z.enum(["high", "medium", "low"]);
+
 // ── Tool Parameter Schemas ──────────────────────────────────
 
 export const searchOnlineParamsSchema = z.object({
@@ -214,7 +218,7 @@ export type StructuredFinding = z.infer<typeof structuredFindingSchema>;
 export const researcherTodoOutputSchema = z.object({
   paperIds: z.array(z.string()),
   keyFindings: z.array(z.union([z.string().transform((s) => ({ finding: s })), structuredFindingSchema])),
-  confidence: z.enum(["high", "medium", "low"]),
+  confidence: confidenceSchema,
   searchQueries: z.array(z.string()),
   gaps: z.array(z.string()),
 });
@@ -300,7 +304,7 @@ export const researchStatusSchema = z.object({
   papersIngested: z.number(),
   keyPaperIds: z.array(z.string()),
   summary: z.string(),
-  confidence: z.enum(["high", "medium", "low"]),
+  confidence: confidenceSchema,
   openQuestions: z.array(z.string()),
 });
 export type ResearchStatus = z.infer<typeof researchStatusSchema>;
@@ -378,14 +382,31 @@ export const drLibraryCreatedSchema = z.object({ libraryId: z.string(), displayN
 export const drDecomposedSchema = z.object({ subQuestions: z.array(z.string()) });
 export const drAgentStartSchema = z.object({ agentId: z.string(), subQuestion: z.string() });
 export const drAgentToolSchema = z.object({ agentId: z.string(), tool: z.string(), detail: z.string() });
-export const drAgentDoneSchema = z.object({ agentId: z.string(), papersIngested: z.number(), confidence: z.string() });
+export const drProgressPhaseSchema = z.enum([
+  "coordinator_warmup",
+  "researching",
+  "re_decomposing",
+  "evaluating",
+  "writing",
+  "writing_outline",
+  "writing_sections",
+  "writing_abstract",
+  "reviewing",
+  "revising",
+]);
+
+export const drAgentDoneSchema = z.object({
+  agentId: z.string(),
+  papersIngested: z.number(),
+  confidence: confidenceSchema,
+});
 export const drEvaluationSchema = z.object({
   sufficient: z.boolean(),
   gaps: z.array(z.string()),
   conflictCount: z.number(),
 });
 export const drProgressSchema = z.object({
-  phase: z.string(),
+  phase: drProgressPhaseSchema,
   round: z.number().optional(),
   agents: z.number().optional(),
   gaps: z.number().optional(),

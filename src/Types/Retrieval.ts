@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { PAPER_TYPES } from "@/Lib/PaperTypeNormalize";
+
+export const sciQuartileSchema = z.enum(["Q1", "Q2", "Q3", "Q4"]);
+export const paperTypeSchema = z.enum(PAPER_TYPES);
+export const languageCodeSchema = z.string().regex(/^[a-z]{2}$/, "ISO 639-1 two-letter code");
 
 // --- Enums ---
 
@@ -72,7 +77,6 @@ export const normalizedPaperSchema = z.object({
   volume: z.string().nullable().optional(),
   issue: z.string().nullable().optional(),
   pages: z.string().nullable().optional(),
-  /** article | review | preprint | dataset | book-chapter | ... */
   paperType: z.string().nullable().optional(),
 
   // === Filtering/display metadata ===
