@@ -1,34 +1,18 @@
 // Replaces the old presets/{defaults,providers,balanced}.json seed pipeline.
 // Credentials are empty by design — Services/Preflight.ts gates execution
 // until the user configures providers via CLI / API / `preset apply`.
-import type { RuntimeSettings, LlmProvider } from "@/Types/Settings";
+import type { StoredSettings } from "@/Types/Settings";
 
-const PLACEHOLDER_LLM: LlmProvider = {
-  provider: "openai",
-  baseUrl: "",
-  apiKey: "",
-  model: "unconfigured",
-  maxTokens: 4096,
-  temperature: 0.3,
-};
-
-export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
+export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   contactEmail: "",
 
   llmProviders: [],
 
-  // Roles point to placeholder configs until user adds at least one provider.
-  // resolveAllRoles() / Preflight will fail clearly when invoked with these.
-  llm: {
-    planner: PLACEHOLDER_LLM,
-    answer: PLACEHOLDER_LLM,
-    summarizer: PLACEHOLDER_LLM,
-    deepResearch: {
-      coordinator: PLACEHOLDER_LLM,
-      researcher: PLACEHOLDER_LLM,
-      evaluator: PLACEHOLDER_LLM,
-      writer: PLACEHOLDER_LLM,
-    },
+  llmRoleAssignments: {
+    planner: "",
+    answer: "",
+    summarizer: "",
+    deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
   },
 
   embedding: {

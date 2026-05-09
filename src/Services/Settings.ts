@@ -1,12 +1,13 @@
 import { db, DATA_DIR } from "@/DB/Client";
 import { settings } from "@/DB/Schema";
 import {
-  runtimeSettingsSchema,
-  llmProviderSchema,
+  storedSettingsSchema,
+  resolveAllRoles,
+  findModelEntry,
+  type StoredSettings,
   type RuntimeSettings,
-  type LlmProvider,
   type LlmProviderConfig,
-  type LlmRoles,
+  type LlmRoleAssignments,
   type EmbeddingConfig,
   type RerankerConfig,
   type SearchBody,
@@ -15,7 +16,7 @@ import {
   requiredCredentials,
 } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
-import { DEFAULT_RUNTIME_SETTINGS } from "@/Lib/DefaultSettings";
+import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
 import { setContactEmail } from "@/Lib/HttpClient";
@@ -30,9 +31,80 @@ const PRESET_DIR = join(DATA_DIR, "presets");
 // ─── Core CRUD ───
 
 export function getSettings(): RuntimeSettings {
+  const raw = readRawSettings();
+  applyLegacyMigration(raw);
+  const stored = storedSettingsSchema.parse(raw);
+  pruneStaleRoleAssignments(stored);
+  const llm = resolveAllRoles(stored.llmRoleAssignments, stored.llmProviders);
+  return { ...stored, llm };
+}
+
+function readRawSettings(): Record<string, unknown> {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
-  return runtimeSettingsSchema.parse(JSON.parse(row.payload));
+  return JSON.parse(row.payload) as Record<string, unknown>;
+}
+
+function applyLegacyMigration(raw: Record<string, unknown>): void {
+  if (raw.llmRoleAssignments != null || raw.llm == null) return;
+  const llm = raw.llm as Record<string, unknown>;
+  const providers = (raw.llmProviders ?? []) as Array<{ models: Array<{ id: string; model: string }> }>;
+  const findModelId = (role: unknown): string => {
+    const r = role as { model?: string } | undefined;
+    if (r?.model == null || r.model === "unconfigured") return "";
+    for (const p of providers) {
+      const m = p.models.find((m) => m.model === r.model);
+      if (m != null) return m.id;
+    }
+    return "";
+  };
+  const dr = (llm.deepResearch ?? {}) as Record<string, unknown>;
+  raw.llmRoleAssignments = {
+    planner: findModelId(llm.planner),
+    answer: findModelId(llm.answer),
+    summarizer: findModelId(llm.summarizer),
+    deepResearch: {
+      coordinator: findModelId(dr.coordinator),
+      researcher: findModelId(dr.researcher),
+      evaluator: findModelId(dr.evaluator),
+      writer: findModelId(dr.writer),
+    },
+  };
+  delete raw.llm;
+}
+
+function pruneStaleRoleAssignments(stored: StoredSettings): void {
+  const roleNames = ["planner", "answer", "summarizer"] as const;
+  const drRoleNames = ["coordinator", "researcher", "evaluator", "writer"] as const;
+  let pruned = false;
+  for (const role of roleNames) {
+    const id = stored.llmRoleAssignments[role];
+    if (id.length === 0) continue;
+    try {
+      findModelEntry(stored.llmProviders, id);
+    } catch {
+      log.warn({ module: "Config" }, `Role "${role}" references unknown model ID "${id}" — cleared`);
+      stored.llmRoleAssignments[role] = "";
+      pruned = true;
+    }
+  }
+  for (const role of drRoleNames) {
+    const id = stored.llmRoleAssignments.deepResearch[role];
+    if (id.length === 0) continue;
+    try {
+      findModelEntry(stored.llmProviders, id);
+    } catch {
+      log.warn({ module: "Config" }, `Role "dr:${role}" references unknown model ID "${id}" — cleared`);
+      stored.llmRoleAssignments.deepResearch[role] = "";
+      pruned = true;
+    }
+  }
+  if (pruned) {
+    db.update(settings)
+      .set({ payload: JSON.stringify(stored), version: sql`version + 1`, updatedAt: new Date().toISOString() })
+      .where(eq(settings.id, 1))
+      .run();
+  }
 }
 
 /** Check if embedding model was changed and corpus needs re-indexing. */
@@ -52,20 +124,20 @@ export function clearReindexFlag(model?: string, dimensions?: number): void {
   db.update(settings).set(update).where(eq(settings.id, 1)).run();
 }
 
-function getSettingsWithVersion(): { settings: RuntimeSettings; version: number } {
+function getStoredWithVersion(): { stored: StoredSettings; version: number } {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
+  const raw = JSON.parse(row.payload) as Record<string, unknown>;
+  applyLegacyMigration(raw);
   return {
-    settings: runtimeSettingsSchema.parse(JSON.parse(row.payload)),
+    stored: storedSettingsSchema.parse(raw),
     version: row.version,
   };
 }
 
-function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): RuntimeSettings {
-  const current = getSettingsWithVersion();
+function replaceSettings(validated: StoredSettings, expectedVersion?: number): StoredSettings {
+  const current = getStoredWithVersion();
 
-  // Compare new embedding config against what's ACTUALLY in LanceDB (embeddedWith),
-  // not against previous settings. This correctly handles A→B→A (switch back = no reindex).
   const row = db
     .select({
       embeddedWithModel: settings.embeddedWithModel,
@@ -75,9 +147,8 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
     .where(eq(settings.id, 1))
     .get();
 
-  // If embeddedWith is not recorded yet (first run / pre-migration), fall back to current settings
-  const actualModel = row?.embeddedWithModel ?? current.settings.embedding.model;
-  const actualDims = row?.embeddedWithDimensions ?? current.settings.embedding.dimensions;
+  const actualModel = row?.embeddedWithModel ?? current.stored.embedding.model;
+  const actualDims = row?.embeddedWithDimensions ?? current.stored.embedding.dimensions;
 
   const needsReindex = validated.embedding.model !== actualModel || validated.embedding.dimensions !== actualDims;
 
@@ -115,7 +186,7 @@ function replaceSettings(validated: RuntimeSettings, expectedVersion?: number): 
  * Called only at the boundary where external data lands in DB (resetSettings, applyPreset).
  * In-flight DB-edited settings are trusted; only external snapshots get this pass.
  */
-function disableMissingCredentials(rs: RuntimeSettings): void {
+function disableMissingCredentials(rs: StoredSettings): void {
   const checkAndDisable = (p: { enabled?: boolean; [key: string]: unknown }, providerKey: string): void => {
     const fields = requiredCredentials[providerKey];
     if (fields == null || fields.length === 0) return;
@@ -138,53 +209,14 @@ function disableMissingCredentials(rs: RuntimeSettings): void {
   for (const p of rs.onlineSearch.downloadProviders) checkAndDisable(p, p.provider);
 }
 
-/** Reset settings to DEFAULT_RUNTIME_SETTINGS. Preserves papers, queries, libraries. */
-export function resetSettings(): RuntimeSettings {
-  const fresh = runtimeSettingsSchema.parse(DEFAULT_RUNTIME_SETTINGS);
+/** Reset settings to defaults. Preserves papers, queries, libraries. */
+export function resetSettings(): StoredSettings {
+  const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
   disableMissingCredentials(fresh);
   const result = replaceSettings(fresh);
   invalidateProviders();
   setContactEmail(result.contactEmail);
   return result;
-}
-
-// ─── LLM role re-resolution (used after provider list changes) ───
-
-function reResolveLlmRoles(current: RuntimeSettings, newProviders: LlmProviderConfig[]): LlmRoles {
-  const reResolveOne = (curRole: LlmProvider): LlmProvider => {
-    for (const prov of newProviders) {
-      if (prov.type !== curRole.provider) continue;
-      const model = prov.models.find((m) => m.model === curRole.model);
-      if (model != null) {
-        return llmProviderSchema.parse({
-          provider: prov.type,
-          baseUrl: prov.apiHost,
-          apiKey: prov.apiKey,
-          model: model.model,
-          baseModel: model.baseModel,
-          maxTokens: model.maxTokens,
-          temperature: model.temperature,
-        });
-      }
-    }
-    log.warn(
-      { module: "Config" },
-      `Model ${curRole.model} (${curRole.provider}) not found in updated providers — keeping stale config`,
-    );
-    return curRole;
-  };
-
-  return {
-    planner: reResolveOne(current.llm.planner),
-    answer: reResolveOne(current.llm.answer),
-    summarizer: reResolveOne(current.llm.summarizer),
-    deepResearch: {
-      coordinator: reResolveOne(current.llm.deepResearch.coordinator),
-      researcher: reResolveOne(current.llm.deepResearch.researcher),
-      evaluator: reResolveOne(current.llm.deepResearch.evaluator),
-      writer: reResolveOne(current.llm.deepResearch.writer),
-    },
-  };
 }
 
 // ─── Per-page save functions ───
@@ -202,40 +234,39 @@ function ensureIds(providers: LlmProviderConfig[]): LlmProviderConfig[] {
 }
 
 export function saveLlmProviders(body: LlmProviderConfig[]): LlmProviderConfig[] {
-  const { settings: current, version } = getSettingsWithVersion();
+  const { stored: current, version } = getStoredWithVersion();
   const withIds = ensureIds(body);
-  const llm = reResolveLlmRoles(current, withIds);
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, llmProviders: withIds, llm }), version);
+  replaceSettings(storedSettingsSchema.parse({ ...current, llmProviders: withIds }), version);
   invalidateProviders();
   return withIds;
 }
 
-export function saveLlm(body: LlmRoles): LlmRoles {
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, llm: body }), version);
+export function saveLlm(body: LlmRoleAssignments): LlmRoleAssignments {
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, llmRoleAssignments: body }), version);
   invalidateProviders();
   return body;
 }
 
 export function saveEmbedding(body: EmbeddingConfig): EmbeddingConfig {
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, embedding: body }), version);
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, embedding: body }), version);
   invalidateProviders();
   return body;
 }
 
 export function saveReranker(body: RerankerConfig): RerankerConfig {
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, reranker: body }), version);
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, reranker: body }), version);
   invalidateProviders();
   return body;
 }
 
 export function saveSearch(body: SearchBody): SearchBody {
-  const { settings: current, version } = getSettingsWithVersion();
+  const { stored: current, version } = getStoredWithVersion();
   const patch = Object.fromEntries(Object.entries(body).filter(([_, v]) => v != null));
   replaceSettings(
-    runtimeSettingsSchema.parse({
+    storedSettingsSchema.parse({
       ...current,
       onlineSearch: { ...current.onlineSearch, ...patch },
     }),
@@ -245,9 +276,9 @@ export function saveSearch(body: SearchBody): SearchBody {
 }
 
 export function saveRetrieval(body: RetrievalBody): RetrievalBody {
-  const { settings: current, version } = getSettingsWithVersion();
+  const { stored: current, version } = getStoredWithVersion();
   replaceSettings(
-    runtimeSettingsSchema.parse({
+    storedSettingsSchema.parse({
       ...current,
       retrieval: body.retrieval,
       journalQuality: body.journalQuality,
@@ -260,14 +291,14 @@ export function saveRetrieval(body: RetrievalBody): RetrievalBody {
 }
 
 export function saveOcr(body: OcrConfig): OcrConfig {
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, ocr: body }), version);
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, ocr: body }), version);
   return body;
 }
 
 export function saveDeepResearch(body: DeepResearchConfig): DeepResearchConfig {
-  const { settings: current, version } = getSettingsWithVersion();
-  replaceSettings(runtimeSettingsSchema.parse({ ...current, deepResearch: body }), version);
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, deepResearch: body }), version);
   return body;
 }
 
@@ -288,16 +319,16 @@ export function listPresets(): string[] {
     .sort();
 }
 
-export function getPreset(name: string): RuntimeSettings {
+export function getPreset(name: string): StoredSettings {
   const path = presetPath(name);
   if (!existsSync(path)) throw new NotFoundError(`Preset not found: ${name}`);
-  return runtimeSettingsSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
+  return storedSettingsSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
 }
 
-/** Apply preset = replace ENTIRE RuntimeSettings with the preset snapshot. */
-export function applyPreset(data: RuntimeSettings): RuntimeSettings {
-  const { version } = getSettingsWithVersion();
-  const validated = runtimeSettingsSchema.parse(data);
+/** Apply preset = replace ENTIRE settings with the preset snapshot. */
+export function applyPreset(data: StoredSettings): StoredSettings {
+  const { version } = getStoredWithVersion();
+  const validated = storedSettingsSchema.parse(data);
   disableMissingCredentials(validated);
   const updated = replaceSettings(validated, version);
   invalidateProviders();
@@ -305,13 +336,13 @@ export function applyPreset(data: RuntimeSettings): RuntimeSettings {
   return updated;
 }
 
-export function savePreset(name: string, data: RuntimeSettings): void {
+export function savePreset(name: string, data: StoredSettings): void {
   const path = presetPath(name);
   mkdirSync(PRESET_DIR, { recursive: true });
   // Atomic write: writeFileSync isn't atomic — a crash mid-write leaves the
   // preset half-written. Stage to .tmp, then rename (atomic on POSIX/NTFS).
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(runtimeSettingsSchema.parse(data), null, 2), "utf-8");
+  writeFileSync(tmp, JSON.stringify(storedSettingsSchema.parse(data), null, 2), "utf-8");
   renameSync(tmp, path);
 }
 

@@ -1224,7 +1224,7 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
     case "ocr":
       return s.ocr;
     case "llm":
-      return s.llm;
+      return s.llmRoleAssignments;
     case "deepResearch":
       return s.deepResearch;
     case "onlineSearch":

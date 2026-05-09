@@ -34,7 +34,7 @@ export type LlmProviderConfig = z.infer<typeof llmProviderConfigSchema>;
 // --- Resolved LLM config (used by business logic, flattened from provider + model) ---
 export const llmProviderSchema = z.object({
   provider: z.enum(["openai", "anthropic", "gemini"]),
-  /** Resolved from llmProviderConfigSchema.apiHost; "" only valid in DEFAULT_RUNTIME_SETTINGS until a provider is configured. Preflight blocks queries while empty. */
+  /** Resolved from llmProviderConfigSchema.apiHost; "" only valid in DEFAULT_STORED_SETTINGS until a provider is configured. Preflight blocks queries while empty. */
   baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
@@ -49,7 +49,7 @@ export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
 export const embeddingConfigSchema = z.object({
   provider: z.enum(["openai", "vllm", "siliconflow"]),
-  /** "" only valid in DEFAULT_RUNTIME_SETTINGS until configured; Preflight blocks queries while empty. */
+  /** "" only valid in DEFAULT_STORED_SETTINGS until configured; Preflight blocks queries while empty. */
   baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
@@ -65,7 +65,7 @@ export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
 
 export const rerankerConfigSchema = z.object({
   provider: z.enum(["vllm", "openai", "siliconflow"]),
-  /** "" only valid in DEFAULT_RUNTIME_SETTINGS until configured; Preflight blocks queries while empty. */
+  /** "" only valid in DEFAULT_STORED_SETTINGS until configured; Preflight blocks queries while empty. */
   baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
@@ -362,7 +362,7 @@ export const journalQualityConfigSchema = z.object({
 });
 export type JournalQualityConfig = z.infer<typeof journalQualityConfigSchema>;
 
-// --- Per-role LLM config ---
+// --- Per-role LLM config (resolved at runtime, never persisted) ---
 const deepResearchLlmSchema = z.object({
   coordinator: llmProviderSchema,
   researcher: llmProviderSchema,
@@ -374,11 +374,31 @@ export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
-  /** Cheap/fast model for context compression summarization (e.g. flash-lite) */
   summarizer: llmProviderSchema,
   deepResearch: deepResearchLlmSchema,
 });
 export type LlmRoles = z.infer<typeof llmRolesSchema>;
+
+// --- Role assignments (persisted — model entry IDs only) ---
+const drRoleAssignmentsSchema = z.object({
+  coordinator: z.string().default(""),
+  researcher: z.string().default(""),
+  evaluator: z.string().default(""),
+  writer: z.string().default(""),
+});
+
+export const llmRoleAssignmentsSchema = z.object({
+  planner: z.string().default(""),
+  answer: z.string().default(""),
+  summarizer: z.string().default(""),
+  deepResearch: drRoleAssignmentsSchema.default({
+    coordinator: "",
+    researcher: "",
+    evaluator: "",
+    writer: "",
+  }),
+});
+export type LlmRoleAssignments = z.infer<typeof llmRoleAssignmentsSchema>;
 
 // --- LLM resolution: find model in Provider[] → flatten to LlmProvider ---
 
@@ -413,25 +433,30 @@ export function resolveModel(providers: LlmProviderConfig[], modelId: string): L
   });
 }
 
-export function resolveAllRoles(
-  roleAssignments: {
-    planner: string;
-    answer: string;
-    summarizer: string;
-    deepResearch: { coordinator: string; researcher: string; evaluator: string; writer: string };
-  },
-  providers: LlmProviderConfig[],
-): LlmRoles {
-  const dr = roleAssignments.deepResearch;
+const PLACEHOLDER_LLM: LlmProvider = {
+  provider: "openai",
+  baseUrl: "",
+  apiKey: "",
+  model: "unconfigured",
+  maxTokens: 4096,
+  temperature: 0.3,
+};
+
+export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
+  const tryResolve = (modelId: string): LlmProvider => {
+    if (modelId.length === 0) return PLACEHOLDER_LLM;
+    return resolveModel(providers, modelId);
+  };
+  const dr = assignments.deepResearch;
   return {
-    planner: resolveModel(providers, roleAssignments.planner),
-    answer: resolveModel(providers, roleAssignments.answer),
-    summarizer: resolveModel(providers, roleAssignments.summarizer),
+    planner: tryResolve(assignments.planner),
+    answer: tryResolve(assignments.answer),
+    summarizer: tryResolve(assignments.summarizer),
     deepResearch: {
-      coordinator: resolveModel(providers, dr.coordinator),
-      researcher: resolveModel(providers, dr.researcher),
-      evaluator: resolveModel(providers, dr.evaluator),
-      writer: resolveModel(providers, dr.writer),
+      coordinator: tryResolve(dr.coordinator),
+      researcher: tryResolve(dr.researcher),
+      evaluator: tryResolve(dr.evaluator),
+      writer: tryResolve(dr.writer),
     },
   };
 }
@@ -478,8 +503,8 @@ export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 /** POST /api/settings/ocr */
 export const ocrBodySchema = ocrConfigSchema;
 
-/** POST /api/settings/llm — full LLM role assignments (resolved configs) */
-export const llmBodySchema = llmRolesSchema;
+/** POST /api/settings/llm — role assignments (model entry IDs) */
+export const llmBodySchema = llmRoleAssignmentsSchema;
 
 /** POST /api/settings/deepResearch — DR step/round limits */
 export const deepResearchBodySchema = deepResearchConfigSchema;
@@ -523,16 +548,16 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   browser: [],
 };
 
-// --- Full RuntimeSettings ---
-export const runtimeSettingsSchema = z.object({
-  /** Contact email for API polite pools (CrossRef, OpenAlex) */
+// --- Stored settings (persisted to DB — role assignments are model IDs) ---
+export const storedSettingsSchema = z.object({
   contactEmail: z.string().default(""),
-
-  // LLM providers (config source, for preset resolution)
   llmProviders: z.array(llmProviderConfigSchema).default([]),
-
-  // Resolved per-role configs (used by business logic)
-  llm: llmRolesSchema,
+  llmRoleAssignments: llmRoleAssignmentsSchema.default({
+    planner: "",
+    answer: "",
+    summarizer: "",
+    deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
+  }),
   embedding: embeddingConfigSchema,
   reranker: rerankerConfigSchema,
   ocr: ocrConfigSchema,
@@ -544,7 +569,10 @@ export const runtimeSettingsSchema = z.object({
   onlineSearch: onlineSearchConfigSchema,
   deepResearch: deepResearchConfigSchema,
 });
-export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>;
+export type StoredSettings = z.infer<typeof storedSettingsSchema>;
+
+// --- Runtime settings (returned by getSettings() — roles resolved to full LlmProvider) ---
+export type RuntimeSettings = StoredSettings & { llm: LlmRoles };
 
 /**
  * POST /api/settings/presets body (action-based CRUD).
@@ -554,8 +582,8 @@ export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>;
 export const presetActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
   z.object({ action: z.literal("get"), name: z.string().min(1) }),
-  z.object({ action: z.literal("apply"), name: z.string().min(1), data: runtimeSettingsSchema }),
-  z.object({ action: z.literal("save"), name: z.string().min(1), data: runtimeSettingsSchema }),
+  z.object({ action: z.literal("apply"), name: z.string().min(1), data: storedSettingsSchema }),
+  z.object({ action: z.literal("save"), name: z.string().min(1), data: storedSettingsSchema }),
   z.object({ action: z.literal("delete"), name: z.string().min(1) }),
 ]);
 export type PresetAction = z.infer<typeof presetActionSchema>;

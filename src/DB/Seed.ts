@@ -1,7 +1,7 @@
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
-import { runtimeSettingsSchema } from "@/Types/Settings";
-import { DEFAULT_RUNTIME_SETTINGS } from "@/Lib/DefaultSettings";
+import { storedSettingsSchema } from "@/Types/Settings";
+import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { initActiveLibrary } from "@/Services/Library";
 import { existsSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
@@ -23,7 +23,7 @@ export async function initializeDatabase(): Promise<void> {
   // 3. Seed default library
   seedDefaultLibrary();
 
-  // 4. Seed settings from DEFAULT_RUNTIME_SETTINGS (if empty)
+  // 4. Seed settings from DEFAULT_STORED_SETTINGS (if empty)
   seedSettings();
 
   // 5. Cross-store consistency (SQLite ↔ LanceDB)
@@ -385,7 +385,7 @@ function seedDefaultLibrary(): void {
 function seedSettings(): void {
   const existing = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (existing == null) {
-    const fresh = runtimeSettingsSchema.parse(DEFAULT_RUNTIME_SETTINGS);
+    const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
     db.insert(settings)
       .values({
         id: 1,
@@ -395,14 +395,14 @@ function seedSettings(): void {
         embeddedWithDimensions: fresh.embedding.dimensions,
       })
       .run();
-    log.info({ module: "DB" }, "Seeded settings from DEFAULT_RUNTIME_SETTINGS");
+    log.info({ module: "DB" }, "Seeded settings from DEFAULT_STORED_SETTINGS");
   } else {
     // Validate existing payload — re-seed if corrupted
     try {
-      runtimeSettingsSchema.parse(JSON.parse(existing.payload));
+      storedSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
       log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
-      const fresh = runtimeSettingsSchema.parse(DEFAULT_RUNTIME_SETTINGS);
+      const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
       db.update(settings)
         .set({
           payload: JSON.stringify(fresh),
@@ -415,7 +415,7 @@ function seedSettings(): void {
     }
     // Backfill embeddedWith columns for pre-migration DBs
     if (existing.embeddedWithModel == null) {
-      const s = runtimeSettingsSchema.parse(JSON.parse(existing.payload));
+      const s = storedSettingsSchema.parse(JSON.parse(existing.payload));
       db.update(settings)
         .set({ embeddedWithModel: s.embedding.model, embeddedWithDimensions: s.embedding.dimensions })
         .where(eq(settings.id, 1))
