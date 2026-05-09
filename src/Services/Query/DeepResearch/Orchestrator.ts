@@ -13,6 +13,7 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { COORDINATOR_TOOLS, executeTool, clearSearchLibraryCache } from "./Tools";
 import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
+import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
 import { runEvaluator } from "./Evaluator";
@@ -82,7 +83,7 @@ export async function deepResearchExecute(
     const drConfig = settings.deepResearch;
 
     updateQueryStatus(queryId, "searching");
-    preflightCheck(settings, "online");
+    preflightCheck(settings, "deep_research");
 
     const candidateCache = new CandidateCache();
     const userInteraction = new UserInteractionRegistry();
@@ -90,6 +91,7 @@ export async function deepResearchExecute(
     const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
     const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
+    const evidenceRegistry = new Map<string, RetrieveResult>();
 
     const libraryId = `dr-${queryId}`;
     try {
@@ -115,6 +117,7 @@ export async function deepResearchExecute(
         filters,
         queryId,
         tracer,
+        evidenceRegistry,
       );
       emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -177,6 +180,7 @@ export async function deepResearchExecute(
                   emitDrEvent,
                   userFilters: filters,
                   tracer,
+                  evidenceRegistry,
                 },
                 drConfig,
                 coordinatorHandoff,
@@ -221,6 +225,7 @@ export async function deepResearchExecute(
             emitDrEvent,
             userFilters: filters,
             tracer,
+            evidenceRegistry,
           },
           drConfig,
         );
@@ -245,6 +250,7 @@ export async function deepResearchExecute(
               userFilters: filters,
               tracer,
               allLibraryIds,
+              evidenceRegistry,
             },
             drConfig,
             signal,
@@ -327,6 +333,7 @@ async function runCoordinator(
   userFilters: QueryFilters | undefined,
   queryId: string,
   drTracer?: Tracer,
+  evidenceRegistry?: Map<string, RetrieveResult>,
 ): Promise<{ tasks: ResearchTask[]; coordinatorHandoff: string }> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
@@ -346,6 +353,7 @@ async function runCoordinator(
     userFilters,
     todoState,
     tracer: drTracer,
+    evidenceRegistry,
   };
 
   // Check if existing libraries have papers to seed from

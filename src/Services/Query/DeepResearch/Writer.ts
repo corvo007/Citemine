@@ -34,8 +34,7 @@ export async function runWriter(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "writing" });
 
-  // Initialize evidence registry — search_library/read_paper write structured data here during section agent loops
-  const evidenceRegistry = new Map<string, RetrieveResult>();
+  const evidenceRegistry = ctx.evidenceRegistry ?? new Map<string, RetrieveResult>();
   ctx.evidenceRegistry = evidenceRegistry;
 
   // ── Phase 1: Light outline generation ──
@@ -799,12 +798,12 @@ function assembleReport(
     }
   }
 
-  // Step 3: Replace [ctx-xxx] with [N] in text — graceful degradation for unmatched
+  // Step 3: Replace [ctx-xxx] with [N] — strip unmatched (hallucinated citations are worse than no citation)
   const remapCitations = (text: string): string =>
     text.replace(/\[ctx-[a-f0-9-]+\]/g, (tag) => {
       const objectId = tag.slice(1, -1);
       const num = objectIdToNum.get(objectId);
-      return num != null && num > 0 ? `[${num}]` : tag;
+      return num != null && num > 0 ? `[${num}]` : "";
     });
 
   const remappedAbstract = remapCitations(abstract);
