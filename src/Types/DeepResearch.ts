@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
+import { searchSourceSchema } from "@/Types/MCP";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -41,46 +42,59 @@ export const confidenceSchema = z.enum(["high", "medium", "low"]);
 // ── Tool Parameter Schemas ──────────────────────────────────
 
 export const searchOnlineParamsSchema = z.object({
-  queries: z.array(z.string()).min(1).max(10),
-  maxResultsPerQuery: z.number().int().positive().optional(),
-  /** Optional filters: minYear, maxYear, minCitationCount, maxSciQuartile, etc. */
-  filters: queryFiltersSchema.optional(),
+  queries: z.array(z.string()).min(1).max(10).describe("Search queries — keywords, MeSH terms, phrases"),
+  maxResultsPerQuery: z.number().int().positive().optional().describe("Max candidates returned (default 40)"),
+  sources: z
+    .array(searchSourceSchema)
+    .optional()
+    .describe("Only search these databases (default: all enabled). E.g. ['arxiv', 'semantic_scholar', 'pubmed']"),
+  filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
 export type SearchOnlineParams = z.infer<typeof searchOnlineParamsSchema>;
 
 export const ingestPapersParamsSchema = z.object({
-  candidateIds: z.array(z.string()).min(1).max(50),
+  candidateIds: z
+    .array(z.string())
+    .min(1)
+    .max(50)
+    .describe("Candidate IDs from search_online / get_references / find_similar (e.g. 'cand-1')"),
 });
 export type IngestPapersParams = z.infer<typeof ingestPapersParamsSchema>;
 
 export const getReferencesParamsSchema = z.object({
-  paperId: z.string().min(1),
-  direction: z.enum(["references", "citations"]).default("references"),
-  limit: z.number().int().positive().default(20),
+  paperId: z.string().min(1).describe("Paper ID of an ingested paper"),
+  direction: z
+    .enum(["references", "citations"])
+    .default("references")
+    .describe("'references' = papers it cites; 'citations' = papers that cite it"),
+  limit: z.number().int().positive().default(20).describe("Max results (default 20)"),
 });
 export type GetReferencesParams = z.infer<typeof getReferencesParamsSchema>;
 
 export const findSimilarParamsSchema = z.object({
-  paperId: z.string().min(1),
-  limit: z.number().int().positive().default(10),
+  paperId: z.string().min(1).describe("Paper ID of an ingested paper"),
+  limit: z.number().int().positive().default(10).describe("Max results (default 10)"),
 });
 export type FindSimilarParams = z.infer<typeof findSimilarParamsSchema>;
 
 export const searchLibraryParamsSchema = z.object({
-  query: z.string().min(1),
-  paperIds: z.array(z.string()).optional(),
-  topK: z.number().int().positive().default(10),
-  filters: queryFiltersSchema.optional(),
+  query: z.string().min(1).describe("Natural language query to search the library"),
+  paperIds: z.array(z.string()).optional().describe("Limit search to these specific papers"),
+  topK: z.number().int().positive().default(10).describe("Number of evidence chunks to return (default 10)"),
+  filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 
 export const readPaperParamsSchema = z
   .object({
-    paperIds: z.union([z.array(z.string()).min(1), z.string().transform((s) => [s])]).optional(),
-    paperId: z.string().optional(),
-    topK: z.number().int().positive().default(20),
-    start: z.number().optional(),
-    end: z.number().optional(),
+    paperIds: z
+      .union([z.array(z.string()).min(1), z.string().transform((s) => [s])])
+      .optional()
+      .describe("Paper ID(s) to read from"),
+    paperId: z.string().optional().describe("Single paper ID (alternative to paperIds)"),
+    topK: z.number().int().positive().default(20).describe("Number of chunks to return (default 20)"),
+    start: z.number().optional().describe("Start chunk index (0-based)"),
+    end: z.number().optional().describe("End chunk index (inclusive, max 5 chunks per call)"),
   })
   .transform((v) => ({
     paperIds: v.paperIds ?? (v.paperId != null ? [v.paperId] : []),
@@ -97,39 +111,39 @@ export const readPaperParamsSchema = z
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 
 export const getPaperDetailsParamsSchema = z.object({
-  paperId: z.string().min(1),
+  paperId: z.string().min(1).describe("Paper ID of an ingested paper"),
 });
 export type GetPaperDetailsParams = z.infer<typeof getPaperDetailsParamsSchema>;
 
 export const addToLibraryParamsSchema = z.object({
-  sourceWorkId: z.string().min(1),
+  sourceWorkId: z.string().min(1).describe("Work ID of the paper to add to the current library"),
 });
 export type AddToLibraryParams = z.infer<typeof addToLibraryParamsSchema>;
 
 export const removePaperParamsSchema = z.object({
-  paperId: z.string().min(1),
-  reason: z.string().min(1),
+  paperId: z.string().min(1).describe("Paper ID to remove from the library"),
+  reason: z.string().min(1).describe("Why this paper is being removed (logged for audit)"),
 });
 
 // ── ask_user Tool ───────────────────────────────────────────
 
 export const askUserParamsSchema = z.object({
-  header: z.string().max(50).default("Question"),
-  question: z.string().min(1),
+  header: z.string().max(50).default("Question").describe("Short header for the question dialog"),
+  question: z.string().min(1).describe("The question to ask the user"),
   options: z
     .array(
       z.union([
         z.object({
-          label: z.string(),
-          description: z.string().optional(),
+          label: z.string().describe("Option label shown to user"),
+          description: z.string().optional().describe("Optional description for this option"),
         }),
-        // LLM may pass plain strings instead of objects
         z.string().transform((s) => ({ label: s, description: undefined })),
       ]),
     )
     .min(2)
-    .max(4),
-  multiSelect: z.boolean().optional().default(false),
+    .max(4)
+    .describe("2-4 options for the user to choose from"),
+  multiSelect: z.boolean().optional().default(false).describe("Allow selecting multiple options"),
 });
 export type AskUserParams = z.infer<typeof askUserParamsSchema>;
 
@@ -149,12 +163,12 @@ export type RespondBody = z.infer<typeof respondBodySchema>;
 // ── batch_execute Tool ──────────────────────────────────────
 
 export const batchCallSchema = z.object({
-  tool: z.string().min(1),
-  arguments: z.record(z.string(), z.unknown()),
+  tool: z.string().min(1).describe("Tool name to call"),
+  arguments: z.record(z.string(), z.unknown()).describe("Tool arguments as key-value pairs"),
 });
 
 export const batchExecuteParamsSchema = z.object({
-  calls: z.array(batchCallSchema).min(1).max(20),
+  calls: z.array(batchCallSchema).min(1).max(20).describe("List of tool calls to execute in parallel"),
 });
 export type BatchExecuteParams = z.infer<typeof batchExecuteParamsSchema>;
 
@@ -176,23 +190,22 @@ export type RemovePaperParams = z.infer<typeof removePaperParamsSchema>;
  * - Gemini's OpenAPI 3.0 subset also doesn't support `oneOf`
  */
 export const manageTodoParamsSchema = z.object({
-  action: z.enum(["plan", "check", "skip"]),
-  /** Required for action=plan: the todo items to create */
+  action: z
+    .enum(["plan", "check", "skip"])
+    .describe("'plan' = create todo list; 'check' = mark item done; 'skip' = skip item with reason"),
   items: z
     .array(
       z.object({
-        id: z.coerce.string(),
-        description: z.string(),
-        estimatedSteps: z.number().optional(),
+        id: z.coerce.string().describe("Unique item ID"),
+        description: z.string().describe("What this item involves"),
+        estimatedSteps: z.number().optional().describe("Estimated tool calls needed"),
       }),
     )
-    .optional(),
-  /** Required for action=check/skip: which item to update */
-  itemId: z.coerce.string().optional(),
-  /** Required for action=check: structured output data */
-  output: z.record(z.string(), z.unknown()).optional(),
-  /** Required for action=skip: reason for skipping */
-  reason: z.string().optional(),
+    .optional()
+    .describe("Todo items to create (required for action='plan')"),
+  itemId: z.coerce.string().optional().describe("Item ID to update (required for action='check' or 'skip')"),
+  output: z.record(z.string(), z.unknown()).optional().describe("Structured output data (required for action='check')"),
+  reason: z.string().optional().describe("Why this item is being skipped (required for action='skip')"),
 });
 export type ManageTodoParams = z.infer<typeof manageTodoParamsSchema>;
 

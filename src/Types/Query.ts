@@ -60,17 +60,17 @@ export type SseEventType = z.infer<typeof sseEventTypeSchema>;
 export { sciQuartileSchema, paperTypeSchema, languageCodeSchema };
 
 export const queryFiltersSchema = z.object({
-  minYear: z.number().optional(),
-  maxYear: z.number().optional(),
-  minCitationCount: z.number().optional(),
-  minSourceQuality: z.number().optional(),
-  minImpactFactor: z.number().optional(),
-  maxSciQuartile: sciQuartileSchema.optional(),
-  excludeWarned: z.boolean().optional(),
-  excludeRetracted: z.boolean().optional(),
-  includePaperTypes: z.array(paperTypeSchema).optional(),
-  excludePaperTypes: z.array(paperTypeSchema).optional(),
-  languages: z.array(languageCodeSchema).optional(),
+  minYear: z.number().optional().describe("Earliest publication year (e.g. 2020)"),
+  maxYear: z.number().optional().describe("Latest publication year"),
+  minCitationCount: z.number().optional().describe("Minimum citation count"),
+  minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+  minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
+  maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile (e.g. 'Q2' includes Q1+Q2)"),
+  excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),
+  excludeRetracted: z.boolean().optional().describe("Exclude retracted papers"),
+  includePaperTypes: z.array(paperTypeSchema).optional().describe("Only include these paper types"),
+  excludePaperTypes: z.array(paperTypeSchema).optional().describe("Exclude these paper types"),
+  languages: z.array(languageCodeSchema).optional().describe("ISO 639-1 language codes (e.g. 'en', 'zh', 'ja')"),
 });
 export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 
