@@ -15,7 +15,9 @@ import {
   getCachedReferences,
   cacheReferences,
 } from "@/Services/Library/PaperRepository";
-import { resolveAndIngest, addPaperToLibrary } from "@/Services/Library/Operations";
+import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import { log } from "@/Lib/Logger";
 import { removePaperBodySchema } from "@/Types/Library";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
@@ -100,13 +102,30 @@ papersRoute.get(
     if (direction === "references") {
       const cached = getCachedReferences(paperId);
       if (cached.length > 0) {
-        const papers = cached.slice(0, limit).map((r) => ({
+        const norms: NormalizedPaper[] = cached.slice(0, limit).map((r) => ({
           doi: r.citedDoi,
-          s2Id: r.citedS2Id,
-          title: r.citedTitle,
+          s2Id: r.citedS2Id ?? undefined,
+          title: r.citedTitle ?? "Untitled",
           authors: r.citedAuthors ?? [],
           year: r.citedYear,
           journal: r.citedJournal,
+          citationCount: null,
+          isRetracted: false,
+          pdfUrl: null,
+          landingPageUrl: null,
+          publisherDomain: null,
+          abstract: null,
+          isOpenAccess: false,
+        }));
+        const candMap = cacheCandidates(norms);
+        const papers = [...candMap.entries()].map(([candidateId, p]) => ({
+          candidateId,
+          doi: p.doi,
+          s2Id: p.s2Id,
+          title: p.title,
+          authors: p.authors,
+          year: p.year,
+          journal: p.journal,
           citationCount: null,
           isOpenAccess: false,
           abstract: null,
@@ -144,20 +163,20 @@ papersRoute.get(
       );
     }
 
-    const papers = s2Papers.map((p) => {
-      const norm = normalizeS2Paper(p);
-      return {
-        doi: norm.doi,
-        s2Id: norm.s2Id,
-        title: norm.title,
-        authors: norm.authors,
-        year: norm.year,
-        journal: norm.journal,
-        citationCount: norm.citationCount,
-        isOpenAccess: norm.isOpenAccess ?? false,
-        abstract: norm.abstract,
-      };
-    });
+    const norms = s2Papers.map((p) => normalizeS2Paper(p));
+    const cached = cacheCandidates(norms);
+    const papers = [...cached.entries()].map(([candidateId, norm]) => ({
+      candidateId,
+      doi: norm.doi,
+      s2Id: norm.s2Id,
+      title: norm.title,
+      authors: norm.authors,
+      year: norm.year,
+      journal: norm.journal,
+      citationCount: norm.citationCount,
+      isOpenAccess: norm.isOpenAccess ?? false,
+      abstract: norm.abstract,
+    }));
     return c.json({ papers });
   },
 );
@@ -187,20 +206,20 @@ papersRoute.get(
     const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
     const recs = await getS2Recommendations([s2Id], [], limit, apiKey);
-    const papers = recs.map((p) => {
-      const norm = normalizeS2Paper(p);
-      return {
-        doi: norm.doi,
-        s2Id: norm.s2Id,
-        title: norm.title,
-        authors: norm.authors,
-        year: norm.year,
-        journal: norm.journal,
-        citationCount: norm.citationCount,
-        isOpenAccess: norm.isOpenAccess ?? false,
-        abstract: norm.abstract,
-      };
-    });
+    const norms = recs.map((p) => normalizeS2Paper(p));
+    const cached = cacheCandidates(norms);
+    const papers = [...cached.entries()].map(([candidateId, norm]) => ({
+      candidateId,
+      doi: norm.doi,
+      s2Id: norm.s2Id,
+      title: norm.title,
+      authors: norm.authors,
+      year: norm.year,
+      journal: norm.journal,
+      citationCount: norm.citationCount,
+      isOpenAccess: norm.isOpenAccess ?? false,
+      abstract: norm.abstract,
+    }));
     return c.json({ papers });
   },
 );
@@ -247,15 +266,15 @@ papersRoute.post(
   },
 );
 
-/** POST /api/papers/ingest — resolve identifiers (DOI/S2ID/PMID) and ingest */
+/** POST /api/papers/ingest — ingest candidates from search cache */
 papersRoute.post(
   "/ingest",
   describeRoute({
     tags: ["Papers"],
-    summary: "Resolve paper identifiers and ingest full text",
+    summary: "Ingest candidate papers by candidateId (from search/references/similar results)",
     responses: {
       200: { description: "Ingestion result" },
-      400: { description: "Invalid identifiers" },
+      400: { description: "Invalid candidate IDs" },
     },
   }),
   zValidator("json", mcpIngestPapersSchema),
@@ -263,8 +282,46 @@ papersRoute.post(
     checkHealth("embedding");
     const body = c.req.valid("json");
     const libraryId = body.libraryId ?? getCurrentLibraryId();
-    const result = await resolveAndIngest(body.papers, libraryId, c.req.raw.signal);
-    return c.json(result);
+
+    const papers: NormalizedPaper[] = [];
+    const notFound: string[] = [];
+    for (const candidateId of body.candidateIds) {
+      const paper = getCachedCandidate(candidateId);
+      if (paper != null) {
+        papers.push(paper);
+      } else {
+        notFound.push(candidateId);
+      }
+    }
+
+    if (papers.length === 0) {
+      return c.json({
+        ingested: [],
+        alreadyExisted: [],
+        notFound,
+        failed: [],
+        message: "No candidates found. Use search_online, get_references, or find_similar first to get candidateIds.",
+      });
+    }
+
+    const result = await ingestPapers(papers, libraryId, undefined, c.req.raw.signal);
+    if (result.embedFailed === true) {
+      log.warn({ module: "Library" }, `ingest embed failed: ${result.embedError}`);
+    }
+
+    const ingestedSet = new Set(result.ingested);
+    const ingestedPapers = listLibraryPapers(libraryId).filter((p) => ingestedSet.has(p.paperId));
+
+    return c.json({
+      ingested: ingestedPapers.map((p) => ({
+        paperId: p.paperId,
+        title: p.title,
+        fullText: p.fullTextAvailable,
+      })),
+      alreadyExisted: [],
+      notFound,
+      failed: [],
+    });
   },
 );
 

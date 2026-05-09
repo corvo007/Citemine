@@ -40,7 +40,7 @@ librariesRoute.post(
       }
 
       case "create":
-        return c.json(createLibrary(body.id, body.displayName, body.description), 201);
+        return c.json(createLibrary(body.displayName, body.description), 201);
 
       case "switch":
         return c.json(switchLibrary(body.id));
