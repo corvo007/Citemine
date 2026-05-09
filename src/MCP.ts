@@ -1,360 +1,657 @@
 /**
- * CiteMine MCP Server — stdio transport.
+ * CiteMine MCP Server — atomic tools for AI agents.
  *
  * Launched via: citemine --mcp
  * Or configured in MCP client: { "command": "npx", "args": ["tsx", "src/MCP.ts"] }
  *
- * 4 tools:
- *   search            — local search (sync, ≤30s)
- *   search_online     — online search (returns taskId for polling)
- *   get_search_result — poll for online search progress/result
- *   deep_research     — shell tool: guides user to CLI for DR
+ * 14 tools + 3 prompts. All tools are synchronous (no polling).
+ * MCP.ts is a pure adapter — zero business logic, all calls go through daemonFetch.
  */
 
 import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonSSE } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, DaemonError } from "@/Lib/DaemonClient";
+import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
+import type { ResolveAndIngestResult } from "@/Services/Library/Operations";
+
+import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 
 const server = new McpServer({
   name: "citemine",
-  version: "0.1.0",
+  version: "0.2.0",
 });
 
-// ─── search (local, sync) ───
+// ── Error helper ───────────────────────────────────────────────
 
-server.tool(
-  "search",
-  "Search your local paper library. Returns evidence passages with citations. Fast (≤30s).",
-  {
-    question: z.string().describe("The research question to search for"),
-    mode: z
-      .enum(["local", "hybrid"])
-      .default("hybrid")
-      .describe("Search mode: local (library only) or hybrid (library + online fallback)"),
-    maxResults: z
-      .number()
-      .int()
-      .min(1)
-      .max(50)
-      .default(15)
-      .describe("Maximum number of evidence passages to return (default 15)"),
-  },
-  async ({ question, mode, maxResults }, extra) => {
-    await ensureDaemon();
+type McpResult = { content: [{ type: "text"; text: string }]; isError?: boolean };
 
-    // Collect evidence list (listOnly=true, no answer generation)
-    const evidence: unknown[] = [];
-    let error: string | undefined;
-    let queryId: string | undefined;
-    let abortedBeforeId = false;
+function ok(text: string): McpResult {
+  return { content: [{ type: "text" as const, text }] };
+}
 
-    // Cancel daemon task on MCP abort (user interrupted tool call)
-    const onAbort = () => {
-      if (queryId != null) {
-        daemonFetch(`/api/queries/${queryId}/cancel`, { method: "POST" }).catch(() => {});
-      } else {
-        abortedBeforeId = true;
-      }
-    };
-    extra.signal.addEventListener("abort", onAbort, { once: true });
-
+function fail(err: unknown): McpResult {
+  if (err instanceof DaemonError) {
+    let msg = err.body;
     try {
-      await daemonSSE(
-        "/api/queries",
-        { question, searchMode: mode, listOnly: true },
-        {
-          status: (data) => {
-            const d = data as { queryId?: string };
-            if (d.queryId != null) {
-              queryId = d.queryId;
-              if (abortedBeforeId) {
-                daemonFetch(`/api/queries/${queryId}/cancel`, { method: "POST" }).catch(() => {});
-              }
-            }
-          },
-          evidence: (data) => {
-            const d = data as Record<string, unknown>;
-            evidence.push({
-              title: d.docTitle,
-              authors: d.docAuthors,
-              year: d.docYear,
-              journal: d.docJournal,
-              doi: d.docDoi,
-              score: d.score,
-              text: d.summary,
-            });
-          },
-          error: (data) => {
-            error = (data as { message?: string }).message ?? JSON.stringify(data);
-          },
-          done: () => {},
-        },
-        extra.signal,
-      );
-    } finally {
-      extra.signal.removeEventListener("abort", onAbort);
+      msg = (JSON.parse(err.body) as { message?: string }).message ?? err.body;
+    } catch {
+      /* use raw body */
     }
+    return { content: [{ type: "text" as const, text: `Error (${err.status}): ${msg}` }], isError: true };
+  }
+  return {
+    content: [{ type: "text" as const, text: `Error: ${err instanceof Error ? err.message : String(err)}` }],
+    isError: true,
+  };
+}
 
-    if (error != null) {
-      return { content: [{ type: "text" as const, text: `Error: ${error}` }], isError: true };
-    }
-
-    // Cap per-passage text to catch accidentally included full-text (normal summaries are 200-800 chars)
-    const TEXT_CAP = 2000;
-    const top = evidence.slice(0, maxResults);
-    const total = evidence.length;
-
-    const evidenceText = top
-      .map((e, i) => {
-        const ev = e as Record<string, unknown>;
-        const authors = Array.isArray(ev.authors) ? ` — ${(ev.authors as string[]).slice(0, 3).join(", ")}` : "";
-        const year = ev.year != null ? ` (${ev.year as number})` : "";
-        const journal = ev.journal != null ? `, ${ev.journal as string}` : "";
-        const doi = ev.doi != null ? ` doi:${ev.doi as string}` : "";
-        const score = ev.score != null ? ` [score: ${(ev.score as number).toFixed(3)}]` : "";
-        let text = (ev.text as string) ?? "";
-        if (text.length > TEXT_CAP) text = text.slice(0, TEXT_CAP) + "…";
-        return `[${i + 1}] ${(ev.title as string) ?? ""}${authors}${year}${journal}${doi}${score}\n${text}`;
-      })
-      .join("\n\n");
-
-    const header =
-      total > top.length
-        ? `Showing top ${top.length} of ${total} evidence passages:\n\n`
-        : `${total} evidence passages found:\n\n`;
-
-    return {
-      content: [{ type: "text" as const, text: `${header}${evidenceText}` }],
-    };
-  },
-);
-
-// ─── search_online (async, returns taskId) ───
+// ── Discovery tools ────────────────────────────────────────────
 
 server.tool(
   "search_online",
-  "Search academic databases online (PubMed, Semantic Scholar, CrossRef, etc). Takes 60-240s. Returns a taskId — use get_search_result to poll for progress and results.",
+  "Search academic databases (PubMed, Semantic Scholar, CrossRef, OpenAlex). Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Input is queries[] — you decide what to search (keywords, MeSH terms, multiple languages).",
   {
-    question: z.string().describe("The research question to search for"),
+    queries: z.array(z.string()).min(1).max(10).describe("Search queries (you control what to search)"),
+    maxResults: z.number().int().positive().optional().describe("Max total results (default 40)"),
+    filters: z
+      .object({
+        minYear: z.number().optional().describe("Earliest publication year (e.g. 2020)"),
+        maxYear: z.number().optional().describe("Latest publication year"),
+        minCitationCount: z.number().optional().describe("Minimum citation count"),
+        languages: z
+          .array(z.string().min(2).max(2))
+          .optional()
+          .describe("ISO 639-1 language codes (e.g. 'en', 'zh', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'ru', 'it')"),
+        excludeRetracted: z.boolean().optional().describe("Exclude retracted papers"),
+        minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+        minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
+        maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile to include (e.g. 'Q2' includes Q1+Q2)"),
+        excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),
+        includePaperTypes: z.array(paperTypeSchema).optional().describe("Only include these paper types"),
+        excludePaperTypes: z.array(paperTypeSchema).optional().describe("Exclude these paper types"),
+      })
+      .optional()
+      .describe("Optional filters to narrow results"),
   },
-  async ({ question }, extra) => {
+  async ({ queries, maxResults, filters }, extra) => {
     await ensureDaemon();
-
-    // Start the query and capture taskId from the first SSE event, then disconnect
-    let taskId: string | undefined;
-    let error: string | undefined;
-    const ac = new AbortController();
-
-    // If MCP client aborts, cancel our SSE too + cancel daemon task
-    let abortedBeforeId = false;
-    const onAbort = () => {
-      ac.abort();
-      if (taskId != null) {
-        daemonFetch(`/api/queries/${taskId}/cancel`, { method: "POST" }).catch(() => {});
-      } else {
-        abortedBeforeId = true;
-      }
-    };
-    extra.signal.addEventListener("abort", onAbort, { once: true });
-
     try {
-      await daemonSSE(
-        "/api/queries",
-        { question, searchMode: "online" },
-        {
-          status: (data) => {
-            const d = data as { queryId?: string };
-            if (d.queryId != null) {
-              taskId = d.queryId;
-              if (abortedBeforeId) {
-                daemonFetch(`/api/queries/${taskId}/cancel`, { method: "POST" }).catch(() => {});
-              }
-              // Got the taskId — abort the SSE stream (task continues in daemon)
-              ac.abort();
-            }
-          },
-          error: (data) => {
-            error = (data as { message?: string }).message ?? JSON.stringify(data);
-            ac.abort(); // abort early on error
-          },
-          done: () => {},
-        },
-        ac.signal,
-      ).catch(() => {
-        // AbortError is expected — we deliberately disconnected after getting taskId
+      const result = await daemonFetch<{ candidates: PaperEntry[] }>("/api/queries/search/online", {
+        body: { queries, maxResults, filters },
+        signal: extra.signal,
       });
-    } finally {
-      extra.signal.removeEventListener("abort", onAbort);
-    }
-
-    if (error != null) {
-      return { content: [{ type: "text" as const, text: `Error: ${error}` }], isError: true };
-    }
-
-    if (taskId == null) {
-      return { content: [{ type: "text" as const, text: "Failed to start online search" }], isError: true };
-    }
-
-    return {
-      content: [
-        {
-          type: "text" as const,
-          text: `Online search started. Task ID: ${taskId}\n\nUse get_search_result with this taskId to check progress and retrieve results.`,
-        },
-      ],
-    };
-  },
-);
-
-// ─── get_search_result (poll) ───
-
-server.tool(
-  "get_search_result",
-  "Check the status of an online search or retrieve its results. Call repeatedly until status is 'completed'.",
-  {
-    taskId: z.string().describe("The taskId returned by search_online"),
-  },
-  async ({ taskId }, extra) => {
-    await ensureDaemon();
-
-    try {
-      const query = await daemonFetch<{
-        status: string;
-        question: string;
-        answer?: string;
-        contexts?: Array<{
-          docTitle?: string;
-          docAuthors?: string[];
-          docYear?: number;
-          docJournal?: string;
-          score?: number;
-          sourceText?: string;
-        }>;
-      }>(`/api/queries/${taskId}`, { signal: extra.signal });
-
-      if (query.status === "completed" || query.status === "done") {
-        const evidence = (query.contexts ?? [])
-          .map((c, i) => {
-            const authors = c.docAuthors != null ? ` — ${c.docAuthors.slice(0, 3).join(", ")}` : "";
-            const year = c.docYear != null ? ` (${c.docYear})` : "";
-            return `[${i + 1}] ${c.docTitle ?? ""}${authors}${year}\n${c.sourceText ?? ""}`;
-          })
-          .join("\n\n");
-
-        const text =
-          query.answer != null
-            ? `${query.answer}\n\n---\nEvidence (${query.contexts?.length ?? 0} passages):\n\n${evidence}`
-            : `Search complete. ${query.contexts?.length ?? 0} evidence passages found.\n\n${evidence}`;
-
-        return { content: [{ type: "text" as const, text }] };
-      }
-
-      if (query.status === "error" || query.status === "cancelled") {
-        return {
-          content: [{ type: "text" as const, text: `Search ${query.status}.` }],
-          isError: query.status === "error",
-        };
-      }
-
-      // Still running — return partial results if evidence has been collected
-      const partialCount = query.contexts?.length ?? 0;
-      if (partialCount > 0) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const partial = query
-          .contexts!.map((c, i) => {
-            const authors = c.docAuthors != null ? ` — ${c.docAuthors.slice(0, 3).join(", ")}` : "";
-            const year = c.docYear != null ? ` (${c.docYear})` : "";
-            return `[${i + 1}] ${c.docTitle ?? ""}${authors}${year}\n${c.sourceText ?? ""}`;
-          })
-          .join("\n\n");
-
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Search in progress (status: ${query.status}). ${partialCount} evidence passages collected so far — final answer still generating.\n\nPartial evidence:\n\n${partial}\n\nCall get_search_result again to check for completion.`,
-            },
-          ],
-        };
-      }
-
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: `Search is still running (status: ${query.status}). No evidence collected yet. Call get_search_result again in a few seconds.`,
-          },
-        ],
-      };
+      if (result.candidates.length === 0) return ok("No papers found. Try different keywords or broader terms.");
+      return ok(formatCandidates(result.candidates));
     } catch (err) {
-      return {
-        content: [{ type: "text" as const, text: `Error: ${err instanceof Error ? err.message : String(err)}` }],
-        isError: true,
-      };
+      return fail(err);
     }
   },
 );
 
-// ─── deep_research (shell — guides to CLI) ───
+server.tool(
+  "get_references",
+  "Get the reference list (backward) or citing papers (forward) of a known paper. The paper must have been ingested (exists in works table). Returns external paper metadata — use ingest_papers to add relevant ones to the library.",
+  {
+    paperId: z.string().min(1).describe("Paper ID (from search_library results or list_papers)"),
+    direction: z
+      .enum(["references", "citations"])
+      .default("references")
+      .describe("references = papers it cites; citations = papers that cite it"),
+    limit: z.number().int().positive().max(100).default(20).describe("Max results"),
+  },
+  async ({ paperId, direction, limit }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ papers: PaperEntry[] }>(
+        `/api/papers/${paperId}/references?direction=${direction}&limit=${limit}`,
+        { signal: extra.signal },
+      );
+      if (result.papers.length === 0) return ok("No references/citations found for this paper.");
+      return ok(formatRefList(result.papers, direction));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
 
 server.tool(
-  "deep_research",
-  "Deep Research produces comprehensive literature reviews (30-60 min). Not available via MCP due to duration — use the CLI instead.",
+  "find_similar",
+  "Find semantically similar papers via Semantic Scholar recommendations. Returns paper metadata — use ingest_papers to add relevant ones.",
   {
-    question: z.string().describe("The research question (for reference only — not executed)"),
+    paperId: z.string().min(1).describe("Paper ID"),
+    limit: z.number().int().positive().max(100).default(10).describe("Max results"),
   },
-  async ({ question }) => {
-    const escaped = question.replace(/"/g, '\\"');
-    return {
-      content: [
-        {
+  async ({ paperId, limit }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ papers: PaperEntry[] }>(`/api/papers/${paperId}/similar?limit=${limit}`, {
+        signal: extra.signal,
+      });
+      if (result.papers.length === 0) return ok("No similar papers found. Try get_references instead.");
+      return ok(formatRefList(result.papers, "similar"));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "ingest_papers",
+  "Download full text, OCR, chunk, and embed papers into the library. Pass DOI/S2ID/PMID identifiers from search_online / get_references / find_similar results. Max 3 papers per call — use multiple calls for more. Takes 10-60s per batch. Already-ingested papers are automatically skipped and tagged to the target library.",
+  {
+    papers: z
+      .array(
+        z.object({
+          doi: z.string().optional().describe("DOI (e.g. '10.1234/example')"),
+          s2Id: z.string().optional().describe("Semantic Scholar paper ID"),
+          pmid: z.string().optional().describe("PubMed ID"),
+        }),
+      )
+      .min(1)
+      .max(3)
+      .describe("Papers to ingest (at least one identifier per entry)"),
+    libraryId: z.string().optional().describe("Target library (default: current active library)"),
+  },
+  async ({ papers, libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<ResolveAndIngestResult>("/api/papers/ingest", {
+        body: { papers, libraryId },
+        signal: extra.signal,
+      });
+      return ok(formatResolveAndIngestResult(result));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+// ── Retrieval tools ────────────────────────────────────────────
+
+server.tool(
+  "search_library",
+  "Semantic search within the paper library. Returns evidence passages ranked by relevance. Each result includes paperId (for get_paper_details, read_paper) and objectId (unique chunk identifier).",
+  {
+    query: z.string().min(1).describe("Search query"),
+    paperIds: z
+      .array(z.string())
+      .optional()
+      .describe("Restrict search to specific papers (paperIds from list_papers or search_library results)"),
+    topK: z.number().int().positive().default(10).describe("Max results"),
+    filters: z
+      .object({
+        minYear: z.number().optional().describe("Earliest publication year"),
+        maxYear: z.number().optional().describe("Latest publication year"),
+        minCitationCount: z.number().optional().describe("Minimum citation count"),
+        languages: z
+          .array(z.string().min(2).max(2))
+          .optional()
+          .describe("ISO 639-1 language codes (e.g. 'en', 'zh', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'ru', 'it')"),
+        excludeRetracted: z.boolean().optional().describe("Exclude retracted papers"),
+        minSourceQuality: z.number().optional().describe("Min quality tier: 1=top, 2=high, 3=medium, 4=low"),
+        minImpactFactor: z.number().optional().describe("Minimum journal Impact Factor"),
+        maxSciQuartile: sciQuartileSchema.optional().describe("Max SCI quartile (e.g. 'Q2' includes Q1+Q2)"),
+        excludeWarned: z.boolean().optional().describe("Exclude journals flagged by CAS warning list"),
+        includePaperTypes: z.array(paperTypeSchema).optional().describe("Only include these paper types"),
+        excludePaperTypes: z.array(paperTypeSchema).optional().describe("Exclude these paper types"),
+      })
+      .optional()
+      .describe("Optional filters to narrow results"),
+    libraryId: z.string().optional().describe("Library to search (default: current active)"),
+  },
+  async ({ query, paperIds, topK, filters, libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ results: RetrieveResult[] }>("/api/queries/search/library", {
+        body: { query, paperIds, topK, filters, libraryId },
+        signal: extra.signal,
+      });
+      if (result.results.length === 0) return ok("No evidence found for this query in the library.");
+      return ok(formatEvidence(result.results));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "read_paper",
+  "Read chunks from a paper by chunk index range. search_library results show 'chunk N' — use that N with startChunk/endChunk to read surrounding context. Max 5 chunks per call (endChunk - startChunk ≤ 5).",
+  {
+    paperId: z.string().min(1).describe("Paper ID"),
+    startChunk: z.number().int().min(0).describe("Start chunk index"),
+    endChunk: z.number().int().min(0).describe("End chunk index (endChunk - startChunk ≤ 5)"),
+  },
+  async ({ paperId, startChunk, endChunk }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ chunks: ChunkEntry[] }>("/api/papers/read", {
+        body: { paperId, startChunk, endChunk },
+        signal: extra.signal,
+      });
+      if (result.chunks.length === 0) return ok("No chunks found for the given range.");
+      return ok(formatChunks(result.chunks));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "get_paper_details",
+  "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query).",
+  {
+    paperId: z.string().min(1).describe("Paper ID (from search_library or list_papers)"),
+    libraryId: z.string().optional().describe("Library context (default: current active)"),
+  },
+  async ({ paperId, libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+      const result = await daemonFetch<PaperMetadata>(`/api/papers/${paperId}${libParam}`, { signal: extra.signal });
+      return ok(formatPaperDetails(result));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+// ── Perception tools ───────────────────────────────────────────
+
+server.tool(
+  "get_corpus_overview",
+  "Get library statistics: total papers, full-text rate, year distribution, journal tier distribution, top journals.",
+  {
+    libraryId: z.string().optional().describe("Library ID (default: current active)"),
+  },
+  async ({ libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+      const result = await daemonFetch<{ overview: CorpusOverview }>(`/api/papers/stats${libParam}`, {
+        signal: extra.signal,
+      });
+      return ok(formatCorpusOverview(result.overview));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "list_papers",
+  "List all papers in a library with basic metadata (ID, title, year, journal, full-text status).",
+  {
+    libraryId: z.string().optional().describe("Library ID (default: current active)"),
+  },
+  async ({ libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+      const papers = await daemonFetch<PaperMetadata[]>(`/api/papers${libParam}`, { signal: extra.signal });
+      if (papers.length === 0) return ok("Library is empty. Use search_online + ingest_papers to add papers.");
+      const lines = papers.map(
+        (p) =>
+          `${p.paperId} | ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.fullTextAvailable ? "full-text" : "abstract-only"}`,
+      );
+      return ok(`${papers.length} papers in library:\n\n${lines.join("\n")}`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+// ── Library management ─────────────────────────────────────────
+
+server.tool(
+  "list_libraries",
+  "List all libraries with paper counts. Shows which library is currently active.",
+  {},
+  async (_params, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ libraries: LibEntry[]; currentLibrary: string }>("/api/libraries", {
+        body: { action: "list" },
+        signal: extra.signal,
+      });
+      const lines = result.libraries.map((lib) => {
+        const active = lib.id === result.currentLibrary ? " ← active" : "";
+        return `${lib.id} | ${lib.displayName} | ${lib.paperCount} papers${active}`;
+      });
+      return ok(`${result.libraries.length} libraries:\n\n${lines.join("\n")}`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "create_library",
+  "Create a new paper library.",
+  {
+    id: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*$/)
+      .describe("Library ID (lowercase, letters/digits/hyphens)"),
+    displayName: z.string().min(1).describe("Display name"),
+    description: z.string().optional().describe("Optional description"),
+  },
+  async ({ id, displayName, description }, extra) => {
+    await ensureDaemon();
+    try {
+      await daemonFetch("/api/libraries", {
+        body: { action: "create", id, displayName, description },
+        signal: extra.signal,
+      });
+      return ok(`Library "${displayName}" (${id}) created.`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "switch_library",
+  "Switch the active library. Subsequent operations default to this library.",
+  {
+    id: z.string().min(1).describe("Library ID to switch to"),
+  },
+  async ({ id }, extra) => {
+    await ensureDaemon();
+    try {
+      await daemonFetch("/api/libraries", {
+        body: { action: "switch", id },
+        signal: extra.signal,
+      });
+      return ok(`Switched to library "${id}".`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "add_to_library",
+  "Tag an existing paper into a library. No data copy — papers are globally unique, libraries are tags.",
+  {
+    paperId: z.string().min(1).describe("Paper ID to add"),
+    libraryId: z.string().optional().describe("Target library (default: current active)"),
+  },
+  async ({ paperId, libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      await daemonFetch("/api/papers/add-to-library", {
+        body: { paperId, libraryId },
+        signal: extra.signal,
+      });
+      return ok(`Paper ${paperId} tagged to library.`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "remove_paper",
+  "Remove a paper from a library. The paper data is preserved globally — only the library tag is removed.",
+  {
+    paperId: z.string().min(1).describe("Paper ID to remove"),
+    libraryId: z.string().optional().describe("Library to remove from (default: current active)"),
+  },
+  async ({ paperId, libraryId }, extra) => {
+    await ensureDaemon();
+    try {
+      await daemonFetch("/api/papers/remove", {
+        body: { paperId, libraryId },
+        signal: extra.signal,
+      });
+      return ok(`Paper ${paperId} removed from library.`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+// ── MCP Prompts ────────────────────────────────────────────────
+
+server.prompt(
+  "literature_search",
+  "Search academic databases for papers on a topic, acquire full text, and retrieve evidence.",
+  async () => ({
+    messages: [
+      {
+        role: "user" as const,
+        content: {
           type: "text" as const,
           text: [
-            "Deep Research produces comprehensive literature reviews but takes 30-60 minutes,",
-            "which exceeds MCP tool call timeouts. Use the CLI instead — the daemon runs the",
-            "task independently, so the start command returns immediately.",
+            "Search academic databases for papers on a topic, acquire full text, and retrieve evidence.",
             "",
-            "## Quick start (async — recommended)",
+            "Workflow:",
+            "1. search_online — discover relevant papers (use multiple query variants: English + Chinese, synonyms, MeSH terms)",
+            "2. Review candidates — decide which to ingest based on relevance, journal quality, and citation count",
+            "3. ingest_papers — acquire full text for selected papers (max 3 per call)",
+            "4. search_library — retrieve specific evidence passages from ingested papers",
+            "5. read_paper — read surrounding context for key evidence chunks",
             "",
-            `  npx tsx src/CLI.ts dr start "${escaped}"`,
-            "  # → prints taskId immediately",
-            "",
-            `  npx tsx src/CLI.ts dr status <taskId>`,
-            "  # → shows phase, agent activity, event log",
-            "",
-            `  npx tsx src/CLI.ts dr result <taskId>`,
-            "  # → prints full report + saves markdown file (only when completed)",
-            "",
-            "## Streaming mode (blocks terminal until done)",
-            "",
-            `  npx tsx src/CLI.ts dr "${escaped}"`,
-            "  # → streams progress in real-time, saves report on completion",
-            "",
-            "## For AI agents with shell access",
-            "",
-            "1. Execute `dr start` via shell — capture the taskId from output",
-            "2. Poll `dr status <taskId>` every 2-5 minutes using your background/scheduling mechanism",
-            "3. When status shows `completed`, run `dr result <taskId>` to retrieve the report",
-            "4. Continue other work while DR runs — the daemon handles everything",
-            "",
-            "## For agents without shell access",
-            "",
-            "Ask the user to run the commands above in a terminal, then paste the report back.",
+            "Tips:",
+            "- Use get_corpus_overview first to see what's already in the library",
+            "- Ingest high-quality papers first (Q1/Q2 journals, high citations)",
+            "- search_library returns ranked evidence — start from the top",
+            "- Use get_paper_details to verify source quality before citing",
           ].join("\n"),
         },
-      ],
-    };
-  },
+      },
+    ],
+  }),
 );
 
-// ─── Start server ───
+server.prompt("evidence_check", "Verify a specific claim against the paper library.", async () => ({
+  messages: [
+    {
+      role: "user" as const,
+      content: {
+        type: "text" as const,
+        text: [
+          "Verify a specific claim against the paper library.",
+          "",
+          "Workflow:",
+          "1. search_library — search for evidence related to the claim",
+          "2. read_paper — read the full context around matching evidence",
+          "3. get_paper_details — verify source metadata (journal quality, year, citations)",
+          "",
+          "Tips:",
+          "- Use precise, specific queries — not broad topic searches",
+          "- Check multiple evidence passages — a single match may be out of context",
+          "- Verify the source: high IF journal + recent year + many citations = stronger evidence",
+        ].join("\n"),
+      },
+    },
+  ],
+}));
+
+server.prompt(
+  "citation_exploration",
+  "Explore the citation network around a known paper to discover related work.",
+  async () => ({
+    messages: [
+      {
+        role: "user" as const,
+        content: {
+          type: "text" as const,
+          text: [
+            "Explore the citation network around a known paper to discover related work.",
+            "",
+            "Workflow:",
+            "1. get_paper_details — confirm the seed paper is in the library",
+            "2. get_references — find papers this paper cites (backward)",
+            "3. find_similar — find semantically similar papers (lateral)",
+            "4. Review candidates — identify the most relevant discoveries",
+            "5. ingest_papers — acquire full text for selected papers",
+            "6. search_library — retrieve specific evidence from newly ingested papers",
+            "",
+            "Tips:",
+            "- Backward references reveal foundational work",
+            "- Forward citations (direction: 'citations') reveal follow-up work",
+            "- find_similar captures papers that cite different sources but study the same topic",
+          ].join("\n"),
+        },
+      },
+    ],
+  }),
+);
+
+// ── Response formatting ────────────────────────────────────────
+
+interface PaperEntry {
+  doi?: string | null;
+  s2Id?: string | null;
+  title: string;
+  authors: string[];
+  journal?: string | null;
+  year?: number | null;
+  citationCount?: number | null;
+  impactFactor?: number | null;
+  quartile?: string | null;
+  isOpenAccess?: boolean;
+  isRetracted?: boolean;
+  abstract?: string | null;
+}
+
+interface ChunkEntry {
+  objectId: string;
+  paperId: string;
+  chunkIndex: number;
+  content: string;
+  objectType?: string | null;
+  paperTitle: string;
+  authors: string[];
+  journal: string;
+  year: number;
+  doi?: string | null;
+}
+
+interface LibEntry {
+  id: string;
+  displayName: string;
+  paperCount: number;
+}
+
+function formatCandidates(candidates: PaperEntry[]): string {
+  const lines = candidates.map((c, i) => {
+    const flags: string[] = [];
+    if (c.isRetracted === true) flags.push("RETRACTED");
+    if (c.isOpenAccess === true) flags.push("OA");
+    const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
+    const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null]
+      .filter(Boolean)
+      .join(" ");
+    const line = `[${i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
+    return c.abstract != null && c.abstract !== "" ? `${line}\n  ${c.abstract}` : line;
+  });
+  return `${candidates.length} candidates found. Use ingest_papers with DOI or S2 ID to add papers to library.\n\n${lines.join("\n\n")}`;
+}
+
+function formatRefList(papers: PaperEntry[], direction: string): string {
+  const label = direction === "citations" ? "Citing papers" : direction === "similar" ? "Similar papers" : "References";
+  const lines = papers.map((p, i) => {
+    const ids = [p.doi != null ? `DOI:${p.doi}` : null, p.s2Id != null ? `S2:${p.s2Id}` : null]
+      .filter(Boolean)
+      .join(" ");
+    return `[${i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}`;
+  });
+  return `${label} (${papers.length}):\n\n${lines.join("\n")}`;
+}
+
+function formatEvidence(results: RetrieveResult[]): string {
+  const lines = results.map((r, i) => {
+    const authors = r.authors.slice(0, 3).join(", ");
+    const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
+    const chunk = r.pageNumber != null ? ` chunk ${r.pageNumber}` : "";
+    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${r.content}`;
+  });
+  return `${results.length} evidence passages:\n\n${lines.join("\n\n")}`;
+}
+
+function formatChunks(chunks: ChunkEntry[]): string {
+  if (chunks.length === 0) return "No chunks found.";
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- length checked above
+  const first = chunks[0]!;
+  const header = `Paper: ${first.paperTitle} (${first.year}) | ${first.journal} | DOI:${first.doi ?? "n/a"}`;
+  const body = chunks
+    .map((c) => {
+      const typeTag = c.objectType != null && c.objectType !== "text" ? ` [${c.objectType}]` : "";
+      return `[${c.objectId}] chunk ${c.chunkIndex}${typeTag}\n${c.content}`;
+    })
+    .join("\n\n");
+  return `${header}\n---\n${body}`;
+}
+
+function formatResolveAndIngestResult(result: ResolveAndIngestResult): string {
+  const parts: string[] = [];
+  if (result.ingested.length > 0) {
+    const lines = result.ingested.map(
+      (p) => `  ${p.paperId}: "${p.title}" [${p.fullText ? "full-text" : "abstract-only"}]`,
+    );
+    parts.push(`Ingested ${result.ingested.length} paper(s):\n${lines.join("\n")}`);
+  }
+  if (result.alreadyExisted.length > 0) {
+    parts.push(`Already in library: ${result.alreadyExisted.join(", ")}`);
+  }
+  if (result.notFound.length > 0) {
+    parts.push(`Not found: ${result.notFound.join(", ")}`);
+  }
+  if (result.failed.length > 0) {
+    parts.push(`Failed: ${result.failed.join(", ")}`);
+  }
+  if (parts.length === 0) return "No papers processed.";
+  const summary = parts.join("\n\n");
+  return result.ingested.length > 0
+    ? `${summary}\n\nUse search_library to find evidence within ingested papers.`
+    : summary;
+}
+
+function formatPaperDetails(p: PaperMetadata): string {
+  const authors = p.authors.slice(0, 5).join(", ") + (p.authors.length > 5 ? ` +${p.authors.length - 5} more` : "");
+  const lines = [
+    `Title: ${p.title}`,
+    `Authors: ${authors}`,
+    `Journal: ${p.journal}${p.impactFactor != null ? ` (IF: ${p.impactFactor})` : ""}${p.quartile != null ? ` ${p.quartile}` : ""}`,
+    `Year: ${p.year}`,
+    p.doi != null ? `DOI: ${p.doi}` : null,
+    p.citationCount != null ? `Citations: ${p.citationCount}` : null,
+    `Full text: ${p.fullTextAvailable ? "yes" : "no"}${p.fulltextSource != null ? ` (${p.fulltextSource})` : ""}`,
+    p.isRetracted ? "⚠ RETRACTED" : null,
+    p.paperType != null ? `Type: ${p.paperType}` : null,
+    p.abstract != null ? `\nAbstract: ${p.abstract}` : null,
+  ];
+  return `paperId: ${p.paperId}\n${lines.filter(Boolean).join("\n")}`;
+}
+
+function formatCorpusOverview(o: CorpusOverview): string {
+  const lines = [
+    `Total papers: ${o.totalPapers} (${o.fullText} full-text, ${o.abstractOnly} abstract-only)`,
+    "",
+    "Year distribution:",
+    ...Object.entries(o.byYear)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .slice(0, 10)
+      .map(([y, n]) => `  ${y}: ${n}`),
+    "",
+    "Journal tier distribution:",
+    ...Object.entries(o.byJournalTier).map(([t, n]) => `  ${t}: ${n}`),
+  ];
+  if (o.topJournals.length > 0) {
+    lines.push("", "Top journals:", ...o.topJournals.slice(0, 10).map((j) => `  ${j}`));
+  }
+  return lines.join("\n");
+}
+
+// ── Start server ───────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  // Ensure daemon is running before accepting MCP calls
   await ensureDaemon();
-
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

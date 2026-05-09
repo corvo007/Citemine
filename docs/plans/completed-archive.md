@@ -133,3 +133,13 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **搜索过滤能力缺口 P0-P3 全部完成**：P0 paperType 过滤（includePaperTypes/excludePaperTypes）、P1 search_library 加 `filters: queryFiltersSchema.optional()`、P2 幽灵参数（databases 删除、maxResultsPerQuery 接线）、P3 language 过滤（online + local 双路径）。`mergeFilters` 同步传播新字段。TOOL_GUIDE_SEARCH prompt 更新。`docs/plans/2026-04-28-search-filter-gap-analysis.md`
 - **Provenance funnel 后半段 2/3**：`rerank_below_threshold` death state 触发、`recalledChunkCount` 赋值。`citedInAnswer` 搁置（funnel dump 时序问题）
 - **架构教训 #50-#58**：#50-#57 从 CLAUDE.md 补全到 architecture-lessons.md，#58 新增（pass-through 层不能手拼字段子集）
+
+## MCP 原子工具重新设计 (2026-05-09)
+- **MCP server 全量重写**：4 个 monolithic 工具 → 14 个原子工具 + 3 个 MCP Prompts。`docs/plans/2026-05-09-mcp-atomic-tool-redesign.md`
+- **14 工具**：search_online / search_library / ingest_papers（≤3 篇/批，同步）/ get_references / find_similar / read_paper / get_paper_details / get_corpus_overview / list_papers + library CRUD（list/create/switch）+ add_to_library / remove_paper
+- **3 Prompts**：literature_search / evidence_check / citation_exploration
+- **新增文件**：`Types/MCP.ts`（Zod schema）
+- **新增函数**：`resolveAndIngest()`（Operations.ts）— DOI/S2ID/PMID → works 表查重 → S2 batch 解析 → ingestPapers()
+- **新增 7 个 HTTP 端点**：Papers.ts 5 个（ingest / read / /:id/references / /:id/similar / add-to-library）+ Queries.ts 2 个（search/online / search/library）
+- **MCP.ts**：558 行，named handler functions，daemonFetch 纯适配层
+- **Review**：Claude 双轮 review（6 bug 修复：add_to_library UUID→专用端点、路由遮挡、failed 数组 UUID/DOI 误比较、abort signal 缺失、inverted range、PMID 漏查）+ Codex gpt-5.5 review（6 bug 修复：缓存 shape 不一致、search abort signal、batchLookupS2 null 过滤 index 偏移、failed null===null、query param 验证、空字符串标识符）
