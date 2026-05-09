@@ -18,7 +18,7 @@ import {
   isTaskRunning,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
-import { searchOnly } from "@/Services/Library/Operations";
+import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { checkHealth } from "@/Lib/ServiceHealth";
@@ -358,10 +358,13 @@ queriesRoute.post(
     };
     const papers = await searchOnly(plan, {
       maxResults: body.maxResults ?? 40,
+      sources: body.sources,
       filters: body.filters,
       signal: c.req.raw.signal,
     });
-    const candidates = papers.map((p) => ({
+    const cached = cacheCandidates(papers);
+    const candidates = [...cached.entries()].map(([candidateId, p]) => ({
+      candidateId,
       doi: p.doi,
       s2Id: p.s2Id,
       pmid: p.pmid ?? null,

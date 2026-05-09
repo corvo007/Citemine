@@ -433,6 +433,7 @@ async function executeSearchOnline(
       .map((q) => q.trim().toLowerCase())
       .sort()
       .join("|"),
+    params.sources?.sort().join(",") ?? "",
     JSON.stringify(mergedFilters),
   ].join("||");
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
@@ -453,6 +454,7 @@ async function executeSearchOnline(
     progress: ctx.progress,
     signal: ctx.signal,
     maxResults: params.maxResultsPerQuery ?? DR_MAX_SEARCH_RESULTS,
+    sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
   });

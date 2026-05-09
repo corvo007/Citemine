@@ -155,9 +155,10 @@ export const openalexSearchProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(15000),
 });
 
+/** @deprecated Use semantic_scholar (API) instead. Browser search is slow and unnecessary. */
 export const s2BrowserSearchProviderSchema = z.object({
   provider: z.literal("semantic_scholar_browser"),
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(false),
   timeoutMs: z.number().int().positive().default(30000),
 });
 
@@ -167,9 +168,10 @@ export const arxivSearchProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(15000),
 });
 
+/** @deprecated Use arxiv (API) instead. Browser search is slow and unnecessary. */
 export const arxivBrowserSearchProviderSchema = z.object({
   provider: z.literal("arxiv_browser"),
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(false),
   timeoutMs: z.number().int().positive().default(30000),
 });
 

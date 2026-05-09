@@ -15,6 +15,7 @@ import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineCons
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
+import { domainToSources } from "@/Lib/DomainProviderMatrix";
 import { log } from "@/Lib/Logger";
 
 const METADATA_FALLBACK_MIN = 5;
@@ -50,6 +51,7 @@ export async function onlineSearch(
     progress,
     signal,
     maxResults: config.topCandidates,
+    sources: domainToSources(plan.domain),
     filters,
     tracer,
     funnel,

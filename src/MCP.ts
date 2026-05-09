@@ -14,7 +14,6 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { ensureDaemon, daemonFetch, DaemonError } from "@/Lib/DaemonClient";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
-import type { ResolveAndIngestResult } from "@/Services/Library/Operations";
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 
@@ -55,6 +54,12 @@ server.tool(
   {
     queries: z.array(z.string()).min(1).max(10).describe("Search queries (you control what to search)"),
     maxResults: z.number().int().positive().optional().describe("Max total results (default 40)"),
+    sources: z
+      .array(
+        z.enum(["semantic_scholar", "crossref", "openalex", "arxiv", "pubmed", "biorxiv", "core", "google_scholar"]),
+      )
+      .optional()
+      .describe("Only search these databases (default: all enabled). E.g. ['arxiv', 'semantic_scholar']"),
     filters: z
       .object({
         minYear: z.number().optional().describe("Earliest publication year (e.g. 2020)"),
@@ -75,11 +80,11 @@ server.tool(
       .optional()
       .describe("Optional filters to narrow results"),
   },
-  async ({ queries, maxResults, filters }, extra) => {
+  async ({ queries, maxResults, sources, filters }, extra) => {
     await ensureDaemon();
     try {
       const result = await daemonFetch<{ candidates: PaperEntry[] }>("/api/queries/search/online", {
-        body: { queries, maxResults, filters },
+        body: { queries, maxResults, sources, filters },
         signal: extra.signal,
       });
       if (result.candidates.length === 0) return ok("No papers found. Try different keywords or broader terms.");
@@ -139,26 +144,20 @@ server.tool(
 
 server.tool(
   "ingest_papers",
-  "Download full text, OCR, chunk, and embed papers into the library. Pass DOI/S2ID/PMID identifiers from search_online / get_references / find_similar results. Max 3 papers per call — use multiple calls for more. Takes 10-60s per batch. Already-ingested papers are automatically skipped and tagged to the target library.",
+  "Download full text, OCR, chunk, and embed papers into the library. Pass candidateIds from search_online / get_references / find_similar results. Max 3 per call. Takes 10-60s per batch. If candidateIds are not found, search first.",
   {
-    papers: z
-      .array(
-        z.object({
-          doi: z.string().optional().describe("DOI (e.g. '10.1234/example')"),
-          s2Id: z.string().optional().describe("Semantic Scholar paper ID"),
-          pmid: z.string().optional().describe("PubMed ID"),
-        }),
-      )
+    candidateIds: z
+      .array(z.string())
       .min(1)
       .max(3)
-      .describe("Papers to ingest (at least one identifier per entry)"),
+      .describe("Candidate IDs from search_online / get_references / find_similar (e.g. 'cand-a1b2c3d4')"),
     libraryId: z.string().optional().describe("Target library (default: current active library)"),
   },
-  async ({ papers, libraryId }, extra) => {
+  async ({ candidateIds, libraryId }, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<ResolveAndIngestResult>("/api/papers/ingest", {
-        body: { papers, libraryId },
+      const result = await daemonFetch<IngestResult>("/api/papers/ingest", {
+        body: { candidateIds, libraryId },
         signal: extra.signal,
       });
       return ok(formatResolveAndIngestResult(result));
@@ -329,23 +328,19 @@ server.tool(
 
 server.tool(
   "create_library",
-  "Create a new paper library.",
+  "Create a new paper library. ID is auto-generated from the display name.",
   {
-    id: z
-      .string()
-      .regex(/^[a-z][a-z0-9-]*$/)
-      .describe("Library ID (lowercase, letters/digits/hyphens)"),
     displayName: z.string().min(1).describe("Display name"),
     description: z.string().optional().describe("Optional description"),
   },
-  async ({ id, displayName, description }, extra) => {
+  async ({ displayName, description }, extra) => {
     await ensureDaemon();
     try {
-      await daemonFetch("/api/libraries", {
-        body: { action: "create", id, displayName, description },
+      const result = await daemonFetch<{ id: string }>("/api/libraries", {
+        body: { action: "create", displayName, description },
         signal: extra.signal,
       });
-      return ok(`Library "${displayName}" (${id}) created.`);
+      return ok(`Library "${displayName}" (${result.id}) created.`);
     } catch (err) {
       return fail(err);
     }
@@ -505,6 +500,7 @@ server.prompt(
 // ── Response formatting ────────────────────────────────────────
 
 interface PaperEntry {
+  candidateId?: string;
   doi?: string | null;
   s2Id?: string | null;
   title: string;
@@ -547,10 +543,10 @@ function formatCandidates(candidates: PaperEntry[]): string {
     const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null]
       .filter(Boolean)
       .join(" ");
-    const line = `[${i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
+    const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
     return c.abstract != null && c.abstract !== "" ? `${line}\n  ${c.abstract}` : line;
   });
-  return `${candidates.length} candidates found. Use ingest_papers with DOI or S2 ID to add papers to library.\n\n${lines.join("\n\n")}`;
+  return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.\n\n${lines.join("\n\n")}`;
 }
 
 function formatRefList(papers: PaperEntry[], direction: string): string {
@@ -559,7 +555,7 @@ function formatRefList(papers: PaperEntry[], direction: string): string {
     const ids = [p.doi != null ? `DOI:${p.doi}` : null, p.s2Id != null ? `S2:${p.s2Id}` : null]
       .filter(Boolean)
       .join(" ");
-    return `[${i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}`;
+    return `[${p.candidateId ?? i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}`;
   });
   return `${label} (${papers.length}):\n\n${lines.join("\n")}`;
 }
@@ -588,7 +584,15 @@ function formatChunks(chunks: ChunkEntry[]): string {
   return `${header}\n---\n${body}`;
 }
 
-function formatResolveAndIngestResult(result: ResolveAndIngestResult): string {
+interface IngestResult {
+  ingested: Array<{ paperId: string; title: string; fullText: boolean }>;
+  alreadyExisted: string[];
+  notFound: string[];
+  failed: string[];
+  message?: string;
+}
+
+function formatResolveAndIngestResult(result: IngestResult): string {
   const parts: string[] = [];
   if (result.ingested.length > 0) {
     const lines = result.ingested.map(
@@ -600,7 +604,9 @@ function formatResolveAndIngestResult(result: ResolveAndIngestResult): string {
     parts.push(`Already in library: ${result.alreadyExisted.join(", ")}`);
   }
   if (result.notFound.length > 0) {
-    parts.push(`Not found: ${result.notFound.join(", ")}`);
+    parts.push(
+      `Not found: ${result.notFound.join(", ")}. Use search_online, get_references, or find_similar first to get valid candidateIds.`,
+    );
   }
   if (result.failed.length > 0) {
     parts.push(`Failed: ${result.failed.join(", ")}`);
