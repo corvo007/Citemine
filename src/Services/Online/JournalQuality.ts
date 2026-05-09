@@ -11,7 +11,7 @@ import { and, gt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 const EASYSCHOLAR_INTERVAL_MS = 350;
-const easyScholarGate = new Semaphore(1);
+const easyScholarGate = new Semaphore(3);
 
 /**
  * Batch-resolve journal quality for a list of journal names.
