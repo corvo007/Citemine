@@ -37,8 +37,10 @@ import { createHash } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";
 import { basename } from "node:path";
 
-/** Guard concurrent processing of identical content (same PDF via different search results) */
-const activeHashes = new Map<string, string>();
+/** Guard concurrent processing of identical content (same PDF via different search results).
+ * Stores workId + pending library tags from concurrent duplicates that arrive before the
+ * canonical works row is committed (avoids FK violation on library_works). */
+const activeHashes = new Map<string, { workId: string; pendingLibraries: Set<string> }>();
 
 /**
  * Full ingestion pipeline: OCR → project → SQLite → embed → LanceDB.
@@ -85,6 +87,9 @@ export async function ingestPaperCore(
   const contentHash = await computeFileHash(pdfPath);
   const canonicalPath = ensureContentAddressed(pdfPath, contentHash);
 
+  // contentHash dedup intentionally does NOT exclude orphans (works with no library_works rows).
+  // findExistingWork (acquisition layer) excludes orphans because orphan fileLocations may be stale,
+  // but here the works row + chunks + embeddings are intact — reusing them avoids redundant OCR+embed.
   const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
@@ -99,14 +104,16 @@ export async function ingestPaperCore(
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
   const hashKey = contentHash;
-  const activeWorkId = activeHashes.get(hashKey);
-  if (activeWorkId != null) {
-    db.insert(libraryWorks).values({ libraryId: libId, workId: activeWorkId }).onConflictDoNothing().run();
-    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
+  const active = activeHashes.get(hashKey);
+  if (active != null) {
+    // Defer junction insert — the canonical works row hasn't been committed yet.
+    // writeProjectedToSqlite will flush all pending libraries after committing.
+    active.pendingLibraries.add(libId);
+    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId: active.workId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped: ${canonicalPath}`);
-    return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    return { workId: active.workId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
-  activeHashes.set(hashKey, workId);
+  activeHashes.set(hashKey, { workId, pendingLibraries: new Set() });
   timings["hash"] = Date.now() - t;
 
   try {
@@ -195,6 +202,14 @@ export async function ingestPaperCore(
     });
     timings["sqlite"] = Date.now() - t;
 
+    // Flush pending library tags from concurrent duplicates that arrived while we were processing
+    const pending = activeHashes.get(contentHash)?.pendingLibraries;
+    if (pending != null && pending.size > 0) {
+      for (const lib of pending) {
+        db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
+      }
+    }
+
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(contentHash);
@@ -229,6 +244,7 @@ export async function ingestFromFullText(
     .update(content.abstract + content.sections.map((s) => s.text).join(""))
     .digest("hex");
 
+  // See ingestPaperCore for why contentHash dedup intentionally does not exclude orphans.
   const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
   if (existing !== undefined) {
     db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
@@ -242,14 +258,14 @@ export async function ingestFromFullText(
   }
 
   const hashKey = contentHash;
-  const activeWorkId = activeHashes.get(hashKey);
-  if (activeWorkId != null) {
-    db.insert(libraryWorks).values({ libraryId: libId, workId: activeWorkId }).onConflictDoNothing().run();
-    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId } });
+  const active = activeHashes.get(hashKey);
+  if (active != null) {
+    active.pendingLibraries.add(libId);
+    _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId: active.workId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped (fulltext): ${workId}`);
-    return { workId: activeWorkId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    return { workId: active.workId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
   }
-  activeHashes.set(hashKey, workId);
+  activeHashes.set(hashKey, { workId, pendingLibraries: new Set() });
   timings["hash"] = Date.now() - t;
 
   try {
@@ -305,6 +321,13 @@ export async function ingestFromFullText(
       sources: metadata?.sources ?? null,
     });
     timings["sqlite"] = Date.now() - t;
+
+    const pending = activeHashes.get(hashKey)?.pendingLibraries;
+    if (pending != null && pending.size > 0) {
+      for (const lib of pending) {
+        db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
+      }
+    }
 
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
