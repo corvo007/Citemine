@@ -163,23 +163,8 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）|
-
-### 已知问题
-
-| 问题 | 说明 |
-|------|------|
-| **Cross-contamination（跨查询污染）** | 同 library 下旧查询入库的论文被新查询 retrieval 召回。Gastro IBD 查询混入 metformin 论文（rerank=0.064，低分但仍出现在 evidence #9）。**根因**：Online 模式先入库再检索，library 越大噪声越多。**待评估**：(1) per-query 隔离检索（只搜当次入库的 works）vs (2) library auto-cleanup vs (3) rerank score 最低阈值兜底 |
-| **Reranker 细粒度语义区分不足** | Qwen3-Reranker-8B 无法区分 "base editing" vs "genome editing"（CRISPR 查询）、无关计量经济学论文拿到 rr=0.999（社科查询）。影响：偏弱领域的 evidence 质量。**待评估**：(1) 换更大 reranker（代价：延迟+成本）vs (2) query-specific negative examples vs (3) 接受现状（8/10 领域质量 OK）|
-| **同一论文多 chunk 重复出现** | ✅ **已实现**。`CandidateFusion.ts` `MAX_PER_WORK = 2`，`fuseCandidates()` 在 reranking 前限制每篇论文最多 2 chunk |
-| **Embed 性能** | **背压问题已消失**（2026-05-08 trace 验证）。embed_enqueue 从 avg=14.6s（2026-04-26 Fallback 模式）降到 ≤12ms（Race 模式分散入库）。当前 embed 总耗时 11-15s/查询（3-5 batch × 3-5s/batch，串行），藏在 online_search 57-170s 里，不是关键路径。可选优化：增大 batchSize 64→128、embedding 2-batch 并发，但 ROI 低 |
-| **CLI `dr status` UX 差** | `dr status` 输出不直观：(1) 状态标签太笼统（`searching`/`error`），看不到当前阶段（coordinator/researcher/evaluator/writer）、轮次、步数；(2) 无进度百分比、无已入库论文数、无耗时；(3) recent events 是原始 JSON，不可读；(4) 无 `--verbose` 选项。长时间 DR（maxStepsPerAgent=999）下只能读 DB 或日志才能判断进度。**优先级低**：前端上线后 CLI 监控需求消失 |
-| **DOI prefix 覆盖缺口** | ✅ **已补全**（2026-05-08）。扫描 117 个 trace 文件提取 17 个 unknown publisher prefix，CrossRef API 反查出版商名称，补入 15 个（1 个 404 跳过、1 个已存在）。3422 → 3437。持续维护：新 prefix 从 trace 的 `provider_skip` 事件中发现 |
-| **Provenance funnel `citedInAnswer`** | **搁置**。funnel 前半段 + 后半段 2/3 已完成（2026-05-08）。剩余 `citedInAnswer`（A5）需解析 LLM 引用标记（`[ctx-xxx]`）+ funnel dump 时序后移（当前 dump 在答案生成之前）。Writer.ts:537 已有同款正则可复用。**性质**：可观测性增强，不影响功能 |
-| **MuPDF stderr 警告噪声** | 每次 PDF 处理输出 stderr 警告（字体缺失等）。**2026-05-07 更新**：MuPDF 现在通过 native addon 调用，stderr 仍可见。可通过 `fz_set_warning_callback` 重定向。**优先级 P3** |
-| **DR 搜索覆盖率不足** | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` 审稿结论 |
-| **S2 公开 API 429 限流** | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 S2 429 Too Many Requests（无 API key 限额 ~1 req/s）。**两级修法**：(1) **最简路径**：申请 S2 API key（免费，限额提至 ~10 req/s），配置到 `settings.semanticScholarApiKey`，评估是否够用 (2) **Fallback**：启用已验证的 S2 内部 API 逆向方案（WAF solver + impit，详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`），内部 API 无 rate limit 但有维护成本（AWS WAF challenge.js 更新需跟进）。**注意**：逆向方案已验证搜索端点，references/citations 端点需额外验证（网页版访问单篇论文时是否走 `/api/1/` 内部端点）。**优先级**：先 API key，不够再 fallback |
-| **Watermark detection v2** | 当前跨页水印用 15% 重复阈值检测 + 正则匹配出版商版权声明。PPV3 25-class 布局检测已排除 header/footer/page-number，覆盖大部分场景，水印检测仅处理嵌入正文区域内的跨页重复文本。前缀检测升级不再紧迫。**优先级 P4** |
-| **Preflight median 优化** | ✅ **已修复**（2026-05-08）。平均值改中位数（`perPageChars.sort → median`），封面/空白页不再拉低判断 |
+| **S2 公开 API 429 限流** | — | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 429（无 API key 限额 ~1 req/s）。**两级修法**：(1) 申请 S2 API key（免费，~10 req/s）(2) Fallback：S2 内部 API 逆向方案（详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`）。先 API key，不够再 fallback |
+| **DR 搜索覆盖率不足** | — | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` |
 
 ### 持续
 
@@ -202,7 +187,12 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 | Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
-| **存量 chunk 清洗方案** | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 核心方向已确认（L2 fulltext 缓存 + 单 projection_version + 惰性执行），细节依赖前端实现后倒推（PDF 高亮方案 → rawPayload 存什么 → objectId 断裂处理）。前端 PDF 阅读页做完后继续 |
+| **存量 chunk 清洗方案** | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 核心方向已确认（L2 fulltext 缓存 + 单 projection_version + 惰性执行），细节依赖前端实现后倒推。前端 PDF 阅读页做完后继续 |
+| Cross-contamination（跨查询污染） | — | 同 library 旧查询论文被新查询召回（rerank=0.064 仍出现）。待评估：per-query 隔离 / library auto-cleanup / rerank 最低阈值 |
+| CLI `dr status` UX 差 | — | 前端上线后 CLI 监控需求消失 |
+| Provenance funnel `citedInAnswer` | — | funnel 前半段 + 后半段 2/3 已完成。剩余 A5 需解析 LLM 引用标记 + funnel dump 时序后移。可观测性增强，不影响功能 |
+| MuPDF stderr 警告噪声 | — | native addon 内可通过 `fz_set_warning_callback` 重定向。P3 |
+| Watermark detection v2 | — | PPV3 布局检测已排除 header/footer/page-number，前缀检测升级不紧迫。P4 |
 
 ### 放弃
 

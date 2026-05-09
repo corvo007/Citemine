@@ -119,6 +119,12 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 ## OCR Native Addon (2026-05-07)
 - **C++ native addon 完成**：ORT DML + NCNN Vulkan + MuPDF（含 CJK 字体）+ stb_image。PPV3 25-class 布局检测 + TATR 表格（含 spanning cell）+ MuPDF 嵌入图片提取（JPEG）。6.8s → 2.7s（2.5× 加速）。消除 sharp/mupdf/onnxruntime-node。Online 快搜 OCR provider 优先级调整后 108s → 62.5s（-42%）。`docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md`
 
+## Known Issues Resolved (2026-05-08~09)
+- **同一论文多 chunk 重复出现**：`CandidateFusion.ts` `MAX_PER_WORK = 2`，`fuseCandidates()` 在 reranking 前限制每篇论文最多 2 chunk
+- **DOI prefix 覆盖缺口**：扫描 117 个 trace 文件提取 17 个 unknown publisher prefix，CrossRef API 反查补入 15 个。3422 → 3437
+- **Preflight median 优化**：平均值改中位数（`perPageChars.sort → median`），封面/空白页不再拉低判断
+- **Embed 性能背压**：embed_enqueue 从 avg=14.6s（Fallback 模式）降到 ≤12ms（Race 模式分散入库）。剩余优化 ROI 低
+
 ## Metadata Pipeline + Search Filters + Provenance (2026-05-08)
 - **Metadata 管线 4 层泄漏修复**：IngestionMetadata +4 字段（pmid/pmcid/arxivId/primaryCategory）、buildMetadata +4、两个 writeProjectedToSqlite call site +10、runFullTextPath `{ ...input.metadata, sourceUrl }` 替代手拼 7 字段。ingestFromFullText inline type → `IngestionMetadata & { sourceUrl? }`。`docs/plans/2026-05-08-metadata-pipeline-fix.md`
 - **IF/quartile cachedQ fallback**：`lookupCachedQuality()` 已查出 impactFactor/sciQuartile 但丢弃，改为 `workRow.impactFactor ?? cachedQ.impactFactor`（2 行）。存量 backfill 脚本 `scripts/backfill-quality.ts`（纯 SQL）

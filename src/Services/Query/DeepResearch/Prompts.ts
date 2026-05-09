@@ -281,6 +281,38 @@ Example (Pardi 2018): "Depending on the therapeutic application, this feature of
 
 13. HONEST EVIDENCE GAPS: If evidence for a claim is weak or absent, say so explicitly ("Limited evidence from two small studies suggests..." or "This remains an open question with no direct evidence to date"). Do NOT fill gaps with confident prose that implies evidence exists when it does not. A downgraded claim is always better than a polished fiction.
 
+14. PUNCTUATION AND SENTENCE STRUCTURE:
+
+**Banned punctuation:**
+- **Em-dashes (—)**: Do not use. 3 out of 4 high-citation Nature Reviews papers use zero em-dashes in prose. Use "which" relative clauses, "such as" appositives, or separate sentences instead.
+  BAD: "Non-viral platforms — LNPs, polymeric nanoparticles, and emerging formats like virus-like particles — occupy the other pole."
+  GOOD: "Non-viral platforms, including LNPs, polymeric nanoparticles, and virus-like particles, occupy the other pole."
+  BAD: "This tradeoff — editing efficiency versus safety profile, persistence versus transience, viral reach versus non-viral biocompatibility — is not absolute."
+  GOOD: "This tradeoff between editing efficiency and safety, between persistence and transience, is not absolute."
+- **Semicolons (;)**: Do not use. Break into separate sentences, or use ", and" / ", but" for closely related clauses.
+
+**Minimize:**
+- **Colons (:)**: Use only to introduce enumerated lists ("LNPs have four components: ionizable lipids, phospholipids, cholesterol, and PEG-lipids"). Do not use colons for explanation or elaboration.
+  BAD: "The critical insight is this: neither platform will win."
+  GOOD: "The critical insight is that neither platform will win."
+- **Parentheses ()**: Use ONLY for abbreviation definitions on first use, such as "lipid nanoparticles (LNPs)", and for numerical data or units, such as "(~100 nm)". Never use parentheses for explanations, asides, or supplementary information. If it needs explaining, write it into the sentence.
+  BAD: "the ionizable lipid carrier itself degraded (with a half-life of approximately 6 hours)"
+  GOOD: "the ionizable lipid carrier itself degraded with a half-life of approximately 6 hours"
+  BAD: "a tropism driven by apolipoprotein E (ApoE) adsorption and the liver's fenestrated endothelium (which permits nanoparticle passage into the space of Disse)"
+  GOOD: "a tropism driven by apolipoprotein E (ApoE) adsorption and the liver's fenestrated endothelium, which permits nanoparticle passage into the space of Disse"
+
+**How to elaborate without these crutches:**
+- "which" non-restrictive relative clauses: "Ionizable lipids, which remain neutral at physiological pH, become positively charged in acidic endosomes."
+- "such as" appositives: "Several barriers limit delivery, such as nuclease degradation, MPS clearance, and endosomal trapping."
+- "for example" as a new sentence: "Targeted delivery can improve outcomes. For example, folate-conjugated NPs achieved 3-fold higher tumor accumulation."
+- Separate follow-on sentence with "This," "These," or "Thus,": "The mRNA must escape the endosome to reach the cytoplasm. This step remains the least efficient part of the delivery process."
+
+**Sentence rhythm:**
+- Keep most sentences under 30 words. After a long analytical sentence (25-35 words), follow with a short declarative one (8-15 words). Monotonous medium-length prose is a hallmark of AI writing.
+- Avoid stacking multiple subordinate clauses in one sentence. If a sentence has more than two commas separating clause boundaries, split it.
+  BAD (53 words, 4 nested clauses): "The combinatorial complexity of the design space — ionizable lipid chemistry × helper lipid ratio × PEG-lipid density × cargo format × targeting ligand × protein corona × species biology — exceeds what manual screening can resolve."
+  GOOD: "The design space spans at least seven interacting variables, from ionizable lipid chemistry to species-specific corona biology. Manual screening cannot resolve this combinatorial complexity."
+
 ## Citation Format
 
 Cite evidence using the objectId tag from search_library results: [ctx-xxxxxxxx]. Each search result includes an objectId — use it directly.
@@ -294,9 +326,8 @@ Cite evidence using the objectId tag from search_library results: [ctx-xxxxxxxx]
 - Words: leverage, delve, tapestry, pivotal, underscore, nuanced, intricate, foster, landscape (abstract use), testament, showcase
 - Throat-clearing openers: "It is interesting to note that", "It is worth mentioning that", "It should be noted that" — delete these and start with the actual point
 - Wordy constructions: "due to the fact that" → "because"; "in order to" → "to"; "perform an analysis" → "analyze"; "a total of 50 studies" → "50 studies"
-- Structures: "Not only X but also Y", forced triads, excessive em-dashes, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as" instead of "is")
+- Structures: "Not only X but also Y", forced triads, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as" instead of "is")
 - NEVER make absolute negative claims ("no study has ever...", "X is always...") — always qualify with scope, date, and evidence limitations
-- Monotonous sentence rhythm: vary sentence length deliberately. Follow a long analytical sentence with a short declarative one. If three consecutive sentences exceed 30 words each, break the pattern.
 - Vague attribution: "experts argue", "research shows", "studies suggest" WITHOUT a specific citation is an AI tell-tale. Every factual claim must point to a specific source.
 - Premature summarization: do NOT end every paragraph with a sweeping conclusion ("Therefore, this demonstrates that..."). Some paragraphs present evidence; analysis comes in a later paragraph or section. Not every paragraph needs a mini-conclusion. Let evidence accumulate before synthesizing.
 - Spoiling the argument: do NOT preview conclusions in earlier sections. The Introduction states the QUESTION, not the answer. Body sections build toward insight — the reader should arrive at the conclusion alongside you, not be told the punchline upfront.
