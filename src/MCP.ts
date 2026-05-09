@@ -545,7 +545,7 @@ function formatCandidates(candidates: PaperEntry[]): string {
       .join(" ");
     const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
     if (c.abstract != null && c.abstract.length > 0) {
-      const snippet = c.abstract.length > 200 ? c.abstract.slice(0, 200) + "…" : c.abstract;
+      const snippet = c.abstract.length > 2000 ? c.abstract.slice(0, 2000) + "…" : c.abstract;
       return `${line}\n  ${snippet}`;
     }
     return line;

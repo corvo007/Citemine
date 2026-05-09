@@ -407,7 +407,11 @@ function formatCandidateList(candidates: SearchCandidate[]): string {
     if (c.isOpenAccess) flags.push("OA");
     const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
     const line = `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}${flagStr}`;
-    return c.abstract != null && c.abstract !== "" ? `${line}\n  ${c.abstract}` : line;
+    if (c.abstract != null && c.abstract.length > 0) {
+      const snippet = c.abstract.length > 2000 ? c.abstract.slice(0, 2000) + "…" : c.abstract;
+      return `${line}\n  ${snippet}`;
+    }
+    return line;
   });
   return (
     lines.join("\n") +
