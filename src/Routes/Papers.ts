@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
+import { z } from "zod";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import {
@@ -8,8 +9,15 @@ import {
   removePaperFromLibrary,
   getCorpusOverview,
   getPaperSourceBreakdown,
+  readPaperChunks,
+  batchGetPaperMetadata,
+  getWorkS2Id,
+  getCachedReferences,
+  cacheReferences,
 } from "@/Services/Library/PaperRepository";
+import { resolveAndIngest, addPaperToLibrary } from "@/Services/Library/Operations";
 import { removePaperBodySchema } from "@/Types/Library";
+import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
@@ -27,6 +35,14 @@ import {
   cancelTask,
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
+import { getSettings } from "@/Services/Settings";
+import {
+  getS2References,
+  getS2Citations,
+  getS2Recommendations,
+  normalizeS2Paper,
+} from "@/Providers/Search/SemanticScholar";
+import { checkHealth } from "@/Lib/ServiceHealth";
 
 const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
 
@@ -59,6 +75,133 @@ papersRoute.get(
     const overview = getCorpusOverview(libraryId);
     const sources = getPaperSourceBreakdown(libraryId);
     return c.json({ overview, sources });
+  },
+);
+
+/** GET /api/papers/:id/references — get references or citations via S2 */
+papersRoute.get(
+  "/:id/references",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Get paper references or citations",
+    responses: {
+      200: { description: "Reference list" },
+      400: { description: "No S2 ID available" },
+      404: { description: "Paper not found" },
+    },
+  }),
+  async (c) => {
+    const paperId = c.req.param("id");
+    const rawDirection = c.req.query("direction") ?? "references";
+    const direction = rawDirection === "citations" ? ("citations" as const) : ("references" as const);
+    const rawLimit = Number(c.req.query("limit") ?? "20");
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
+
+    if (direction === "references") {
+      const cached = getCachedReferences(paperId);
+      if (cached.length > 0) {
+        const papers = cached.slice(0, limit).map((r) => ({
+          doi: r.citedDoi,
+          s2Id: r.citedS2Id,
+          title: r.citedTitle,
+          authors: r.citedAuthors ?? [],
+          year: r.citedYear,
+          journal: r.citedJournal,
+          citationCount: null,
+          isOpenAccess: false,
+          abstract: null,
+        }));
+        return c.json({ papers });
+      }
+    }
+
+    const s2Id = getWorkS2Id(paperId);
+    if (s2Id == null) {
+      throw new BadRequestError(`Paper "${paperId}" has no Semantic Scholar ID or DOI — cannot look up references.`);
+    }
+
+    const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
+    const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+
+    const s2Papers =
+      direction === "references"
+        ? await getS2References(s2Id, limit, apiKey)
+        : await getS2Citations(s2Id, limit, apiKey);
+
+    if (direction === "references" && s2Papers.length > 0) {
+      cacheReferences(
+        paperId,
+        s2Papers.map((p, i) => ({
+          refIndex: i,
+          citedDoi: p.externalIds?.DOI ?? null,
+          citedS2Id: p.paperId ?? null,
+          citedTitle: p.title,
+          citedAuthors: p.authors?.map((a) => a.name) ?? null,
+          citedYear: p.year ?? null,
+          citedJournal: p.journal?.name ?? null,
+        })),
+        "s2_api",
+      );
+    }
+
+    const papers = s2Papers.map((p) => {
+      const norm = normalizeS2Paper(p);
+      return {
+        doi: norm.doi,
+        s2Id: norm.s2Id,
+        title: norm.title,
+        authors: norm.authors,
+        year: norm.year,
+        journal: norm.journal,
+        citationCount: norm.citationCount,
+        isOpenAccess: norm.isOpenAccess ?? false,
+        abstract: norm.abstract,
+      };
+    });
+    return c.json({ papers });
+  },
+);
+
+/** GET /api/papers/:id/similar — find semantically similar papers via S2 */
+papersRoute.get(
+  "/:id/similar",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Find similar papers via S2 recommendations",
+    responses: {
+      200: { description: "Similar papers" },
+      400: { description: "No S2 ID available" },
+    },
+  }),
+  async (c) => {
+    const paperId = c.req.param("id");
+    const rawLimit = Number(c.req.query("limit") ?? "10");
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 10;
+
+    const s2Id = getWorkS2Id(paperId);
+    if (s2Id == null) {
+      throw new BadRequestError(`Paper "${paperId}" has no Semantic Scholar ID or DOI — cannot find similar papers.`);
+    }
+
+    const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
+    const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+
+    const recs = await getS2Recommendations([s2Id], [], limit, apiKey);
+    const papers = recs.map((p) => {
+      const norm = normalizeS2Paper(p);
+      return {
+        doi: norm.doi,
+        s2Id: norm.s2Id,
+        title: norm.title,
+        authors: norm.authors,
+        year: norm.year,
+        journal: norm.journal,
+        citationCount: norm.citationCount,
+        isOpenAccess: norm.isOpenAccess ?? false,
+        abstract: norm.abstract,
+      };
+    });
+    return c.json({ papers });
   },
 );
 
@@ -101,6 +244,89 @@ papersRoute.post(
     if (paper == null) throw new NotFoundError(`Paper not found: ${body.paperId}`);
     removePaperFromLibrary(body.paperId, libraryId);
     return c.json({ removed: body.paperId });
+  },
+);
+
+/** POST /api/papers/ingest — resolve identifiers (DOI/S2ID/PMID) and ingest */
+papersRoute.post(
+  "/ingest",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Resolve paper identifiers and ingest full text",
+    responses: {
+      200: { description: "Ingestion result" },
+      400: { description: "Invalid identifiers" },
+    },
+  }),
+  zValidator("json", mcpIngestPapersSchema),
+  async (c) => {
+    checkHealth("embedding");
+    const body = c.req.valid("json");
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const result = await resolveAndIngest(body.papers, libraryId, c.req.raw.signal);
+    return c.json(result);
+  },
+);
+
+/** POST /api/papers/read — read paper chunks by range */
+papersRoute.post(
+  "/read",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Read paper content by chunk range",
+    responses: {
+      200: { description: "Paper chunks" },
+      400: { description: "Invalid range" },
+    },
+  }),
+  zValidator("json", mcpReadPaperSchema),
+  async (c) => {
+    const body = c.req.valid("json");
+    const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk);
+    const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
+    const metaMap = batchGetPaperMetadata(workIds);
+    const chunks = rows.map((r) => {
+      const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
+      return {
+        objectId: r.objectId,
+        paperId: r.workId ?? "",
+        chunkIndex: r.pageNum ?? 0,
+        content: r.content,
+        objectType: r.objectType,
+        paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
+        authors: meta?.authors ?? [],
+        journal: meta?.journal ?? r.workJournal ?? "",
+        year: meta?.year ?? r.workYear ?? 0,
+        doi: meta?.doi ?? r.workDoi ?? null,
+      };
+    });
+    return c.json({ chunks });
+  },
+);
+
+/** POST /api/papers/add-to-library — tag an existing paper into a library */
+papersRoute.post(
+  "/add-to-library",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Tag an existing paper into a library (no data copy)",
+    responses: {
+      200: { description: "Paper tagged" },
+      404: { description: "Paper not found" },
+    },
+  }),
+  zValidator(
+    "json",
+    z.object({
+      paperId: z.string().min(1),
+      libraryId: z.string().optional(),
+    }),
+  ),
+  (c) => {
+    const body = c.req.valid("json");
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    addPaperToLibrary(body.paperId, libraryId);
+    return c.json({ tagged: body.paperId, libraryId });
   },
 );
 

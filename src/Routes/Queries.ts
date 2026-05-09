@@ -7,7 +7,7 @@ import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
-import { queryBodySchema } from "@/Types/Query";
+import { queryBodySchema, type QueryPlan } from "@/Types/Query";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
@@ -17,6 +17,11 @@ import {
   cancelTask,
   isTaskRunning,
 } from "@/Lib/Pipeline/TaskRegistry";
+import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
+import { searchOnly } from "@/Services/Library/Operations";
+import { localRetrieval } from "@/Services/Query/LocalRetrieval";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { checkHealth } from "@/Lib/ServiceHealth";
 
 export const queriesRoute = new Hono();
 
@@ -325,5 +330,113 @@ queriesRoute.post(
     const matched = registry.submitResponse(body.interactionId, body.response);
     if (!matched) throw new NotFoundError(`Interaction ${body.interactionId} not found or already resolved`);
     return c.body(null, 204);
+  },
+);
+
+// ── Atomic search endpoints (MCP + frontend) ─────────────────
+
+/** POST /api/queries/search/online — multi-source search, returns ranked candidates */
+queriesRoute.post(
+  "/search/online",
+  describeRoute({
+    tags: ["Search"],
+    summary: "Search academic databases (no LLM planning, no answer generation)",
+    responses: {
+      200: { description: "Ranked candidate papers" },
+    },
+  }),
+  zValidator("json", mcpSearchOnlineSchema),
+  async (c) => {
+    const body = c.req.valid("json");
+    const plan: QueryPlan = {
+      originalQuestion: body.queries[0] ?? "",
+      cleanedQuestion: body.queries[0] ?? "",
+      rewrites: body.queries,
+      keyphrases: body.queries,
+      keywords: [],
+      queryIntent: "survey",
+    };
+    const papers = await searchOnly(plan, {
+      maxResults: body.maxResults ?? 40,
+      filters: body.filters,
+      signal: c.req.raw.signal,
+    });
+    const candidates = papers.map((p) => ({
+      doi: p.doi,
+      s2Id: p.s2Id,
+      pmid: p.pmid ?? null,
+      title: p.title,
+      authors: p.authors,
+      journal: p.journal,
+      year: p.year,
+      citationCount: p.citationCount,
+      impactFactor: p.quality?.impactFactor ?? null,
+      quartile: p.quality?.sciQuartile ?? null,
+      isOpenAccess: p.isOpenAccess ?? false,
+      isRetracted: p.isRetracted ?? false,
+      abstract: p.abstract,
+    }));
+    return c.json({ candidates });
+  },
+);
+
+/** POST /api/queries/search/library — FTS+ANN hybrid retrieval */
+queriesRoute.post(
+  "/search/library",
+  describeRoute({
+    tags: ["Search"],
+    summary: "Search within the paper library (FTS + ANN hybrid)",
+    responses: {
+      200: { description: "Evidence passages ranked by relevance" },
+    },
+  }),
+  zValidator("json", mcpSearchLibrarySchema),
+  async (c) => {
+    checkHealth("embedding");
+    const body = c.req.valid("json");
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const plan: QueryPlan = {
+      originalQuestion: body.query,
+      cleanedQuestion: body.query,
+      rewrites: [body.query],
+      keyphrases: [body.query],
+      keywords: [],
+      queryIntent: "factual",
+    };
+    const candidates = await localRetrieval(plan, {
+      libraryIds: [libraryId],
+      paperIds: body.paperIds,
+      topK: body.topK,
+      filters: body.filters,
+      signal: c.req.raw.signal,
+    });
+    const workIds = [...new Set(candidates.map((ce) => ce.workId))];
+    const metaMap = batchGetPaperMetadata(workIds);
+    const results = candidates.map((ce) => {
+      const meta = metaMap.get(ce.workId);
+      return {
+        objectId: ce.objectId,
+        paperId: ce.workId,
+        chunkIndex: ce.rank,
+        content: ce.content,
+        score: ce.rrfScore,
+        paperTitle: meta?.title ?? "",
+        authors: meta?.authors ?? [],
+        journal: meta?.journal ?? "",
+        year: meta?.year ?? 0,
+        doi: meta?.doi ?? null,
+        impactFactor: meta?.impactFactor ?? null,
+        quartile: meta?.quartile ?? null,
+        chunkType:
+          ce.objectType === "table"
+            ? "table"
+            : ce.objectType === "chart" || ce.objectType === "diagram"
+              ? "figure_caption"
+              : "text",
+        pageNumber: ce.pageNum,
+        fullTextAvailable: meta?.fullTextAvailable ?? true,
+      };
+    });
+    return c.json({ results });
   },
 );

@@ -8,14 +8,14 @@ import {
   normalizeS2Paper,
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
-import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
+import { getS2Recommendations, batchLookupS2 } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
 import { cleanupLanceDbForWorks, cleanupFailedWork } from "@/Services/Ingestion/Ingestion";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
 import { works, libraryWorks } from "@/DB/Schema";
-import { eq } from "drizzle-orm";
+import { eq, or, inArray } from "drizzle-orm";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
@@ -25,7 +25,9 @@ import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
+import { listLibraryPapers } from "@/Services/Library/PaperRepository";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
+import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
 import { filterProvidersByDomain } from "@/Lib/DomainProviderMatrix";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/Pipeline/PipelineConstants";
@@ -490,11 +492,162 @@ export async function ingestPapers(
  */
 export function addPaperToLibrary(sourceWorkId: string, targetLibraryId: string): string {
   if (!/^[\w-]+$/.test(sourceWorkId)) throw new InternalError("Invalid sourceWorkId format");
+  getLibrary(targetLibraryId);
   const source = db.select({ id: works.id }).from(works).where(eq(works.id, sourceWorkId)).get();
   if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
 
   db.insert(libraryWorks).values({ libraryId: targetLibraryId, workId: sourceWorkId }).onConflictDoNothing().run();
   return sourceWorkId;
+}
+
+// ── Resolve + Ingest (stateless, for MCP / external API) ──────
+
+export interface PaperIdentifier {
+  doi?: string;
+  s2Id?: string;
+  pmid?: string;
+}
+
+export interface ResolveAndIngestResult {
+  ingested: Array<{ paperId: string; title: string; fullText: boolean }>;
+  alreadyExisted: string[];
+  notFound: string[];
+  failed: string[];
+}
+
+/**
+ * Resolve paper identifiers (DOI/S2ID/PMID) → NormalizedPaper → ingest.
+ * Papers already in the works table are skipped (just tagged to library).
+ */
+export async function resolveAndIngest(
+  identifiers: PaperIdentifier[],
+  libraryId: string,
+  signal?: AbortSignal,
+): Promise<ResolveAndIngestResult> {
+  const alreadyExisted: string[] = [];
+  const notFound: string[] = [];
+
+  // Collect all identifiers for batch lookup
+  const dois = identifiers.map((id) => id.doi).filter((d): d is string => d != null);
+  const s2Ids = identifiers.map((id) => id.s2Id).filter((s): s is string => s != null);
+  const pmids = identifiers.map((id) => id.pmid).filter((p): p is string => p != null);
+
+  // Check works table for existing papers
+  const existingMap = new Map<string, string>(); // identifier → workId
+  if (dois.length > 0 || s2Ids.length > 0 || pmids.length > 0) {
+    const conditions = [];
+    if (dois.length > 0) conditions.push(inArray(works.doi, dois));
+    if (s2Ids.length > 0) conditions.push(inArray(works.s2Id, s2Ids));
+    if (pmids.length > 0) conditions.push(inArray(works.pmid, pmids));
+    const existing = db
+      .select({ id: works.id, doi: works.doi, s2Id: works.s2Id, pmid: works.pmid })
+      .from(works)
+      .where(or(...conditions))
+      .all();
+    for (const row of existing) {
+      if (row.doi != null) existingMap.set(row.doi, row.id);
+      if (row.s2Id != null) existingMap.set(row.s2Id, row.id);
+      if (row.pmid != null) existingMap.set(row.pmid, row.id);
+    }
+  }
+
+  // Separate: already-ingested vs need-resolution
+  const toResolve: PaperIdentifier[] = [];
+  for (const id of identifiers) {
+    const existingId =
+      (id.doi != null ? existingMap.get(id.doi) : undefined) ??
+      (id.s2Id != null ? existingMap.get(id.s2Id) : undefined) ??
+      (id.pmid != null ? existingMap.get(id.pmid) : undefined);
+    if (existingId != null) {
+      addPaperToLibrary(existingId, libraryId);
+      alreadyExisted.push(existingId);
+    } else {
+      toResolve.push(id);
+    }
+  }
+
+  if (toResolve.length === 0) {
+    return { ingested: [], alreadyExisted, notFound, failed: [] };
+  }
+
+  // Format as S2 batch API IDs
+  const s2QueryIds = toResolve
+    .map((id) => {
+      if (id.s2Id != null) return id.s2Id;
+      if (id.doi != null) return `DOI:${id.doi.replace(/^https?:\/\/doi\.org\//i, "")}`;
+      if (id.pmid != null) return `PMID:${id.pmid}`;
+      return null;
+    })
+    .filter((s): s is string => s != null);
+
+  // Resolve via S2 batch API (returns only found papers, nulls filtered)
+  const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
+  const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+  const s2Papers = await batchLookupS2(s2QueryIds, undefined, apiKey);
+
+  // Build lookup by DOI and S2 paperId for matching back to query IDs
+  const resolvedByDoi = new Map<string, NormalizedPaper>();
+  const resolvedByS2Id = new Map<string, NormalizedPaper>();
+  for (const raw of s2Papers) {
+    const norm = normalizeS2Paper(raw);
+    if (norm.doi != null) resolvedByDoi.set(norm.doi.toLowerCase(), norm);
+    if (norm.s2Id != null) resolvedByS2Id.set(norm.s2Id, norm);
+  }
+
+  // Match resolved papers back to query IDs; track not-found
+  const papersToIngestMap = new Map<string, NormalizedPaper>();
+  for (const queryId of s2QueryIds) {
+    const doiMatch = queryId.startsWith("DOI:") ? resolvedByDoi.get(queryId.slice(4).toLowerCase()) : undefined;
+    const s2Match = resolvedByS2Id.get(queryId);
+    const pmidMatch = queryId.startsWith("PMID:")
+      ? s2Papers.find((p) => p.externalIds?.PubMed === queryId.slice(5))
+      : undefined;
+    const matched = doiMatch ?? s2Match ?? (pmidMatch != null ? normalizeS2Paper(pmidMatch) : undefined);
+    if (matched != null) {
+      papersToIngestMap.set(queryId, matched);
+    } else {
+      notFound.push(queryId);
+    }
+  }
+
+  const papersToIngest = [...papersToIngestMap.values()];
+  if (papersToIngest.length === 0) {
+    return { ingested: [], alreadyExisted, notFound, failed: [] };
+  }
+
+  const result = await ingestPapers(papersToIngest, libraryId, undefined, signal);
+  if (result.embedFailed === true) {
+    log.warn({ module: "Library" }, `resolveAndIngest embed failed: ${result.embedError}`);
+  }
+
+  const ingestedSet = new Set(result.ingested);
+  const ingestedPapers = listLibraryPapers(libraryId).filter((p) => ingestedSet.has(p.paperId));
+
+  const ingestedCount = ingestedPapers.length;
+  const expectedCount = papersToIngest.length;
+  const failedCount = expectedCount - ingestedCount;
+  const failed =
+    failedCount > 0
+      ? papersToIngest
+          .filter(
+            (p) =>
+              !ingestedPapers.some(
+                (ip) => (p.doi != null && ip.doi === p.doi) || (p.s2Id != null && ip.paperId === p.s2Id),
+              ),
+          )
+          .map((p) => p.doi ?? p.s2Id ?? "unknown")
+      : [];
+
+  return {
+    ingested: ingestedPapers.map((p) => ({
+      paperId: p.paperId,
+      title: p.title,
+      fullText: p.fullTextAvailable,
+    })),
+    alreadyExisted,
+    notFound,
+    failed,
+  };
 }
 
 // ── Provenance gate events ────────────────────────────────────
