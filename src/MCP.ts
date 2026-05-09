@@ -544,7 +544,11 @@ function formatCandidates(candidates: PaperEntry[]): string {
       .filter(Boolean)
       .join(" ");
     const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
-    return c.abstract != null && c.abstract !== "" ? `${line}\n  ${c.abstract}` : line;
+    if (c.abstract != null && c.abstract.length > 0) {
+      const snippet = c.abstract.length > 200 ? c.abstract.slice(0, 200) + "…" : c.abstract;
+      return `${line}\n  ${snippet}`;
+    }
+    return line;
   });
   return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.\n\n${lines.join("\n\n")}`;
 }
