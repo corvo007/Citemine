@@ -55,6 +55,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const retrieval = opts.retrievalConfig ?? getSettings().retrieval;
   const limit = topK ?? retrieval.maxCandidates;
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
+  if (libraryIds.length === 0) return [];
 
   // Queries from plan
   const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
@@ -536,6 +537,17 @@ function applyFiltersWithMeta(
   const needsJq =
     filters.minImpactFactor !== undefined || filters.maxSciQuartile !== undefined || filters.excludeWarned === true;
 
+  const includeTypes =
+    filters.includePaperTypes != null && filters.includePaperTypes.length > 0
+      ? new Set<string>(filters.includePaperTypes)
+      : null;
+  const excludeTypes =
+    filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0
+      ? new Set<string>(filters.excludePaperTypes)
+      : null;
+  const languageSet =
+    filters.languages != null && filters.languages.length > 0 ? new Set<string>(filters.languages) : null;
+
   return candidates.filter((c) => {
     const work = meta.workMap.get(c.workId);
     if (work === undefined) return false;
@@ -553,14 +565,14 @@ function applyFiltersWithMeta(
       return false;
     if (filters.excludeRetracted === true && work.isRetracted === 1) return false;
 
-    if (filters.includePaperTypes != null && filters.includePaperTypes.length > 0) {
-      if (work.paperType == null || !filters.includePaperTypes.includes(work.paperType)) return false;
+    if (includeTypes != null) {
+      if (work.paperType == null || !includeTypes.has(work.paperType)) return false;
     }
-    if (filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0) {
-      if (work.paperType != null && filters.excludePaperTypes.includes(work.paperType)) return false;
+    if (excludeTypes != null) {
+      if (work.paperType != null && excludeTypes.has(work.paperType)) return false;
     }
-    if (filters.languages != null && filters.languages.length > 0) {
-      if (work.language == null || !filters.languages.includes(work.language)) return false;
+    if (languageSet != null) {
+      if (work.language == null || !languageSet.has(work.language)) return false;
     }
 
     // Journal quality filters (use pre-normalized journal name from prefetch)

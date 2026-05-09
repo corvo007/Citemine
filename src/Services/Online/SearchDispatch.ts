@@ -262,6 +262,17 @@ function normalizeTitle(title: string): string {
  *   maxSciQuartile = Q3/Q4 → tier <= 4 (pass all)
  */
 function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters): NormalizedPaper[] {
+  const includeTypes =
+    filters.includePaperTypes != null && filters.includePaperTypes.length > 0
+      ? new Set<string>(filters.includePaperTypes)
+      : null;
+  const excludeTypes =
+    filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0
+      ? new Set<string>(filters.excludePaperTypes)
+      : null;
+  const languageSet =
+    filters.languages != null && filters.languages.length > 0 ? new Set<string>(filters.languages) : null;
+
   return papers.filter((p) => {
     if (filters.minYear !== undefined && (p.year === null || p.year < filters.minYear)) return false;
     if (filters.maxYear !== undefined && (p.year === null || p.year > filters.maxYear)) return false;
@@ -305,14 +316,14 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
 
     if (filters.excludeWarned === true && p.quality?.isWarned === true) return false;
 
-    if (filters.includePaperTypes != null && filters.includePaperTypes.length > 0) {
-      if (p.paperType == null || !filters.includePaperTypes.includes(p.paperType)) return false;
+    if (includeTypes != null) {
+      if (p.paperType == null || !includeTypes.has(p.paperType)) return false;
     }
-    if (filters.excludePaperTypes != null && filters.excludePaperTypes.length > 0) {
-      if (p.paperType != null && filters.excludePaperTypes.includes(p.paperType)) return false;
+    if (excludeTypes != null) {
+      if (p.paperType != null && excludeTypes.has(p.paperType)) return false;
     }
-    if (filters.languages != null && filters.languages.length > 0) {
-      if (p.language == null || !filters.languages.includes(p.language)) return false;
+    if (languageSet != null) {
+      if (p.language == null || !languageSet.has(p.language)) return false;
     }
 
     return true;
