@@ -94,11 +94,17 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 后端功能全部就绪。详细完成清单见 `docs/plans/completed-archive.md`。
 
-**最近完成（2026-05-07）：** OCR 管线全面迁移到 C++ native addon。详见 `docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md` §8。
-- 本地 PDF 提取：6.8s → 2.7s（2.5× 加速），GPU/CPU 自动切换
-- 图片提取从 PPV3 检测+裁剪改为 MuPDF 嵌入提取（零漏检，分辨率+39%，JPEG 体积-80%）
-- 消除 3 个 npm 依赖（sharp / mupdf / onnxruntime-node），全部合入单个 `.node` addon
-- 3 轮 code review（Claude + Codex GPT-5.5）修复 20+ 项 bug（内存安全、race condition、路径错误等）
+**最近完成（2026-05-09）：** MCP 工具增强 + arXiv 全文提取修复 + 搜索性能优化。
+- MCP `search_online` 新增 `sources` 参数（指定搜索数据库）+ `domain→sources` 统一转换
+- MCP `ingest_papers` 改用 CandidateCache（`BoundedMap(2000)`）——搜索结果缓存 candidateId，ingest 直接从缓存取 NormalizedPaper，无需标识符解析。arXiv/bioRxiv 等无 DOI 论文可正常入库
+- arXiv 论文：合成 DOI `10.48550/arXiv.{id}` + `landingPageUrl` 直指 ar5iv + S2 normalize 补 pdfUrl fallback
+- HTML 全文提取字数下限 200→1500 词（防 ar5iv 碎片误判为成功）；ar5iv 实测 5000-13000 词全文
+- easyScholar 并发 Semaphore(1)→(3)，搜索从 72s→15s
+- `createLibrary` ID 自动生成（`lib-{randomHex}`），不再手动指定
+- `titleFingerprint` 去年份——preprint/正刊跨源去重
+- DR 工具 14 个 schema 全部补 `.describe()`
+- Browser search providers（`arxiv_browser`/`semantic_scholar_browser`）默认禁用 + deprecated
+- `ingestPapers` 返回 `skipped[]`，MCP 正确报告 already-existed 论文
 
 **下一步：**
 1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
@@ -135,9 +141,9 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-05-08 更新）
+### 当前决策（2026-05-09 更新）
 
-**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel 已完成。
+**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel + MCP 工具增强已完成。
 
 1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
 2. **前端开发**已启动脚手架，继续开发。
@@ -150,7 +156,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **前端开发前置：后端 schema/协议清理** | `docs/plans/2026-04-26-frontend-prep-backend-fixes.md` | 完整后端审计 + 前端调研发现的 11 个 gap。批 1 schema 一致性 5 项 ~95 行（evidence shape/media URL/dr_ask_user options/journal quality JOIN/progressStep enum）；批 2 协议语义 5 项依赖前端实施决定（含调研产出：dr_agent_status / dr_writing_facts payload / DR 累计 cost）；批 3 架构清理含 LLM 引用模式 + defaultProfile + preset partial。前端开发前 1-2 天清理批 1 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-05，race mode + 4 providers）**：p50=88.3s, avg=94.4s。已完成：(1) ✅ 禁用 s2_rec (2) ✅ enrich 跳过已有 abstract (3) ✅ Race 模式（-9s）(4) ✅ 全面 metadata 过滤（2026-05-08）：paperType/language/quality 过滤在 acquisition 之前执行，精准过滤可减少 10-30s（少下载/OCR/embed）。**剩余**：acquisition per-paper timeout 收紧 15s（暂不实施）。主要瓶颈：fulltext API 超时 + Sci-Hub 延迟 |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-09，sources 过滤 + Semaphore(3)）**：MCP 搜索 p50=10-16s（指定 2 源），全源 p50=88s。已完成：(1) ✅ 禁用 s2_rec (2) ✅ enrich 跳过已有 abstract (3) ✅ Race 模式（-9s）(4) ✅ 全面 metadata 过滤（2026-05-08）(5) ✅ sources 过滤——MCP/DR 可指定搜索源，domain→sources 自动转换 (6) ✅ easyScholar 并发 Semaphore(3)（-25s journal quality）。**剩余**：acquisition per-paper timeout 收紧 15s（暂不实施）。主要瓶颈：fulltext API 超时 + Sci-Hub 延迟 |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：table/lexical_text 无长度上限（max 102K chars），今天仍在产生（P1）；References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
