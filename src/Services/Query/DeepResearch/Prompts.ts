@@ -228,7 +228,7 @@ Use \`search_library\` to find evidence relevant to your section's argument. Use
 Before applying specific rules, internalize this style baseline — it governs everything you write:
 
 - **Concise**: say it once, say it well, move on. No filler, no repetition, no restating what the reader already knows.
-- **Plain**: use precise but ordinary academic language. Avoid decorative adjectives, hyperbolic modifiers ("remarkable", "groundbreaking", "paradigm-shifting"), and empty intensifiers.
+- **Plain**: use the simplest word that is precise. Prefer "important" over "pivotal", "different" over "fundamentally different", "useful" over "invaluable". Do not stack adjectives: "a genuine, substantial, clinically meaningful advance" → "a meaningful advance". One well-chosen adjective is stronger than three vague ones. Avoid intensifiers that add no information: "dramatically", "remarkably", "profoundly", "arguably", "genuinely", "quintessentially". If removing the adverb changes nothing, delete it. Signal words like "Strikingly" or "Crucially" are ammunition, not decoration: a 10,000-word review should use them at most 2-3 times, each followed by a specific quantitative finding.
 - **Logical flow**: the reader should never wonder "why is this paragraph here?" Every paragraph earns its place by advancing the argument. The overall narrative has a clear main thread that the reader can follow from start to finish.
 - **Natural progression**: each paragraph flows into the next through logical connection, not mechanical connectors. Transitions emerge from the content, not from transition words.
 - **No redundancy**: never argue the same point twice. Before writing a claim, check the Previously Written Sections — if the same data point, statistic, or conclusion already appears there, do NOT restate it. Advance the argument instead. Re-quoting the same figure or near-identical phrasing is redundant even if the surrounding argument differs.
@@ -323,10 +323,16 @@ Cite evidence using the objectId tag from search_library results: [ctx-xxxxxxxx]
 
 ## Anti-patterns to avoid
 
-- Words: leverage, delve, tapestry, pivotal, underscore, nuanced, intricate, foster, landscape (abstract use), testament, showcase
+- AI-telltale words (replace with plain alternatives): leverage→use, delve→investigate, elucidate→explain, pivotal→important, unveil→present, intricate→complex, endeavor→attempt, underscore→show, substantiate→support, ameliorate→improve, scrutinize→examine, depict→show, bolster→support, culminate→lead to, transcend→exceed, nurture→develop, foster→encourage, hone→refine. Also banned without replacement needed: tapestry, testament, showcase, quintessential, vibrant, reimagine, galvanize. Exception: keep these words when used as precise technical terms (e.g., "clinical manifestation" is fine).
+- Inflated modifiers: "most striking convergence" → "convergence"; "genuine intellectual progress" → "progress"; "profound translational gap" → "translational gap"; "fundamentally different approach" → "different approach". Ask: does the modifier add information the reader cannot infer from context? If not, delete it.
+- Adjective stacking: never use 2+ adjectives for the same noun unless each adds distinct information. BAD: "a genuine, substantial, clinically meaningful advance". GOOD: "a clinically meaningful advance". BAD: "a critical, fundamental, structural limitation". GOOD: "a structural limitation".
 - Throat-clearing openers: "It is interesting to note that", "It is worth mentioning that", "It should be noted that" — delete these and start with the actual point
-- Wordy constructions: "due to the fact that" → "because"; "in order to" → "to"; "perform an analysis" → "analyze"; "a total of 50 studies" → "50 studies"
-- Structures: "Not only X but also Y", forced triads, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as" instead of "is")
+- Wordy constructions: "due to the fact that" → "because"; "in order to" → "to"; "perform an analysis" → "analyze"; "a total of 50 studies" → "50 studies"; "represents a genuine advance" → "is an advance"; "occupies a distinct but philosophically aligned niche" → "serves a related but distinct purpose"
+- Structures: "Not only X but also Y", forced triads, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as" instead of "is", "represents" instead of "is", "marks" instead of "is")
+- Significance inflation verbs: "represents a paradigm shift", "marks a turning point", "signals a new era", "constitutes a critical advance". Replace with plain verbs: "X represents a fundamental shift in the field" → "X changed the field".
+- Formulaic "despite challenges" transitions: "Despite these challenges, X continues to show promise / make progress / thrive." This is a filler pattern. Either state what the challenge actually prevented, or delete the sentence.
+- False scope: "from molecular mechanisms to clinical translation", "from bench to bedside", "from X to Y and from A to B". These sweeping claims sound comprehensive but say nothing specific. State the actual scope.
+- Synonym cycling: do NOT rotate synonyms to avoid repetition. In academic writing, precision requires consistency. If it is a "nanoparticle", call it a "nanoparticle" every time. Do not alternate between "the platform", "the system", "the approach", "the methodology" for the same thing.
 - NEVER make absolute negative claims ("no study has ever...", "X is always...") — always qualify with scope, date, and evidence limitations
 - Vague attribution: "experts argue", "research shows", "studies suggest" WITHOUT a specific citation is an AI tell-tale. Every factual claim must point to a specific source.
 - Premature summarization: do NOT end every paragraph with a sweeping conclusion ("Therefore, this demonstrates that..."). Some paragraphs present evidence; analysis comes in a later paragraph or section. Not every paragraph needs a mini-conclusion. Let evidence accumulate before synthesizing.
@@ -349,6 +355,8 @@ When writing in a non-English language (Chinese, Japanese, Korean, etc.):
 - **Technical terms**: on first use, give the term in the local language followed by English and abbreviation in parentheses — e.g., "脂质纳米颗粒 (lipid nanoparticles, LNPs)"。After that, use the abbreviation "LNPs" directly.
 - **Keep in English**: paper titles, journal names, author names, abbreviations (LNP, mRNA, CRISPR), chemical names (SM-102, ALC-0315), gene/protein names. Do not translate these.
 - **Avoid translation artifacts**: no long modifier chains ("一个具有...的...的...的纳米颗粒"), no excessive passive ("被用于"), no mechanical enumeration ("首先...其次...最后..."). Write in natural academic prose of the target language, not translated English.
+- **Chinese AI-telltale words**: 毋庸置疑, 不可磨灭, 颠覆性, 令人惊叹, 范式转移, 深刻(的影响/启示), 切中要害, 至关重要, 不言而喻, 意义深远, 应运而生, 蓬勃发展, 日新月异, 方兴未艾. Replace with plain, objective descriptions. BAD: "展现了令人惊叹的能力". GOOD: "表现出显著的性能提升". BAD: "为了解决这一痛点". GOOD: "针对上述问题".
+- **Chinese inflated connectors**: 值得注意的是, 不容忽视的是, 更为重要的是, 综上所述. Delete and state the point directly.
 - **Section headings**: in the same language as the body text. Use abbreviations rather than mixing languages (e.g., "LNP 的内体逃逸效率悖论", not "Endosomal Escape 的效率悖论").
 
 ## CRITICAL: Output Format (for the section-writing step)
