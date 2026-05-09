@@ -12,7 +12,7 @@ export const adapter: PdfSourceAdapter<"unpaywall"> = {
 const oaLocationSchema = z
   .object({
     url_for_pdf: z.string().nullable().optional(),
-    url: z.string(),
+    url: z.string().nullable(),
     host_type: z.string().nullable().optional(), // "publisher" | "repository"
     version: z.string().nullable().optional(), // "publishedVersion" | "submittedVersion"
   })

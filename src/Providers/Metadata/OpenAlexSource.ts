@@ -42,7 +42,10 @@ const OA_SOURCES = "https://api.openalex.org/sources";
  * Look up journal quality from OpenAlex Sources API.
  * Returns null if no match found.
  */
-export async function lookupOpenAlexSource(journalName: string): Promise<OpenAlexSourceStats | null> {
+export async function lookupOpenAlexSource(
+  journalName: string,
+  signal?: AbortSignal,
+): Promise<OpenAlexSourceStats | null> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -54,6 +57,7 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       const response = await http.fetch(`${OA_SOURCES}?${params.toString()}`, {
         headers: { "User-Agent": `citemine/1.0 (mailto:${getSettings().contactEmail || "dev@example.com"})` },
         timeout: 10_000,
+        signal,
       });
 
       if (!response.ok) {
@@ -83,6 +87,7 @@ export async function lookupOpenAlexSource(journalName: string): Promise<OpenAle
       label: `OpenAlex source:${journalName}`,
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }

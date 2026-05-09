@@ -6,10 +6,12 @@ import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
+import { Semaphore } from "@/Lib/Semaphore";
 import { and, gt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-const EASYSCHOLAR_DELAY_MS = 550; // ~2 req/sec max
+const EASYSCHOLAR_INTERVAL_MS = 350;
+const easyScholarGate = new Semaphore(1);
 
 /**
  * Batch-resolve journal quality for a list of journal names.
@@ -40,20 +42,16 @@ export async function batchLookupJournalQuality(
   const useEasyScholar = esConfig !== undefined && esConfig.enabled;
 
   if (useEasyScholar) {
-    // Staggered parallel: each request starts after index * delay, maintaining ~2 req/s rate limit
-    // but pipelining instead of serial await (e.g. 50 journals: serial=27s, staggered≈last_start+rtt)
-    const promises = uncached.map((name, i) => {
-      if (signal?.aborted === true) return Promise.resolve([name, null] as const);
-      return delay(i * EASYSCHOLAR_DELAY_MS).then(async () => {
-        if (signal?.aborted === true) return [name, null] as const;
-        const quality = await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds);
-        return [name, quality] as const;
-      });
-    });
-    const entries = await Promise.allSettled(promises);
-    for (const entry of entries) {
-      if (entry.status === "fulfilled" && entry.value[1] != null) {
-        result.set(entry.value[0], entry.value[1]);
+    // Global token bucket: acquire gate before each request, delay after release.
+    // Cross-batch safe — concurrent batchLookup calls share the same semaphore.
+    for (const name of uncached) {
+      if (signal?.aborted === true) break;
+      await easyScholarGate.acquire(signal);
+      try {
+        const quality = await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds, signal);
+        result.set(name, quality);
+      } finally {
+        setTimeout(() => easyScholarGate.release(), EASYSCHOLAR_INTERVAL_MS);
       }
     }
   } else {
@@ -61,7 +59,7 @@ export async function batchLookupJournalQuality(
     if (signal?.aborted !== true) {
       const entries = await Promise.all(
         uncached.map(async (name) => {
-          const quality = await resolveOpenAlexOnly(name, config.tierThresholds);
+          const quality = await resolveOpenAlexOnly(name, config.tierThresholds, signal);
           return [name, quality] as const;
         }),
       );
@@ -206,10 +204,6 @@ function fromOpenAlex(
   };
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 // --- Per-journal resolution helpers ---
 
 const DEFAULT_QUALITY: JournalQuality = {
@@ -221,15 +215,14 @@ const DEFAULT_QUALITY: JournalQuality = {
   source: "default",
 };
 
-/** Serial resolve: easyScholar first (rate-limited), then OpenAlex fallback */
 async function resolveJournalSerial(
   name: string,
   secretKey: string,
   tierThresholds: JournalQualityConfig["tierThresholds"],
+  signal?: AbortSignal,
 ): Promise<JournalQuality> {
   try {
-    // Rate limiting handled by staggered dispatch in batchLookupJournalQuality — no delay here
-    const rank = await lookupEasyScholar(name, secretKey);
+    const rank = await lookupEasyScholar(name, secretKey, signal);
     if (rank !== null) {
       const quality = fromEasyScholar(rank, tierThresholds);
       writeCache(name, quality, rank);
@@ -237,25 +230,27 @@ async function resolveJournalSerial(
     }
     log.debug({ module: "JournalQuality" }, `easyScholar miss for "${name}" — falling back to OpenAlex`);
   } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
     log.warn({ module: "JournalQuality" }, `easyScholar failed for "${name}": ${(err as Error).message}`);
   }
 
-  return resolveOpenAlexOnly(name, tierThresholds);
+  return resolveOpenAlexOnly(name, tierThresholds, signal);
 }
 
-/** OpenAlex-only resolve (no rate limit concern) */
 async function resolveOpenAlexOnly(
   name: string,
   tierThresholds: JournalQualityConfig["tierThresholds"],
+  signal?: AbortSignal,
 ): Promise<JournalQuality> {
   try {
-    const stats = await lookupOpenAlexSource(name);
+    const stats = await lookupOpenAlexSource(name, signal);
     if (stats !== null) {
       const quality = fromOpenAlex(stats, tierThresholds);
       writeCache(name, quality, stats);
       return quality;
     }
   } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
     log.warn({ module: "JournalQuality" }, `OpenAlex failed for "${name}": ${(err as Error).message}`);
   }
   return DEFAULT_QUALITY;

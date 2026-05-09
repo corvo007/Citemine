@@ -45,7 +45,11 @@ const EASYSCHOLAR_API = "https://www.easyscholar.cc/open/getPublicationRank";
  * Look up journal quality from easyScholar.
  * Rate limit: max 2 req/sec (enforced by caller via delay).
  */
-export async function lookupEasyScholar(journalName: string, secretKey: string): Promise<EasyScholarRank | null> {
+export async function lookupEasyScholar(
+  journalName: string,
+  secretKey: string,
+  signal?: AbortSignal,
+): Promise<EasyScholarRank | null> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -53,7 +57,7 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
         publicationName: journalName,
       });
 
-      const response = await http.fetch(`${EASYSCHOLAR_API}?${params.toString()}`, { timeout: 10_000 });
+      const response = await http.fetch(`${EASYSCHOLAR_API}?${params.toString()}`, { timeout: 10_000, signal });
       if (!response.ok) {
         throw new Error(`easyScholar API error: ${response.status}`);
       }
@@ -87,6 +91,7 @@ export async function lookupEasyScholar(journalName: string, secretKey: string):
       label: `easyScholar:${journalName}`,
       attempts: 2,
       baseDelayMs: 1000,
+      signal,
     },
   );
 }
