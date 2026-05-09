@@ -454,7 +454,7 @@ export async function ingestPapers(
   onProgress?: (detail: string) => void,
   signal?: AbortSignal,
   tracer?: Tracer,
-): Promise<{ ingested: string[]; embedFailed?: boolean; embedError?: string }> {
+): Promise<{ ingested: string[]; skipped: string[]; embedFailed?: boolean; embedError?: string }> {
   const settings = getSettings();
   const config = settings.onlineSearch;
   const embedBatchSize = settings.embedding.batchSize ?? 64;
@@ -462,6 +462,7 @@ export async function ingestPapers(
   const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
   let ingested: string[] = [];
+  const skipped: string[] = [];
   const paperTidMap = new Map<string, number>();
 
   const acqConfig: AcquisitionConfig = {
@@ -487,10 +488,13 @@ export async function ingestPapers(
       if (result.status === "ingested") {
         ingested.push(result.workId);
         onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
+      } else if (result.status === "duplicate") {
+        skipped.push(result.workId);
       }
     },
     undefined,
     signal,
+    (workId) => skipped.push(workId),
   );
 
   embedQueue.close();
@@ -511,7 +515,7 @@ export async function ingestPapers(
     ingested = ingested.filter((id) => !failedIds.includes(id));
   }
 
-  return { ingested, embedFailed, embedError };
+  return { ingested, skipped, embedFailed, embedError };
 }
 
 /**

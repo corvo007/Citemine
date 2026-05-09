@@ -309,16 +309,16 @@ papersRoute.post(
       log.warn({ module: "Library" }, `ingest embed failed: ${result.embedError}`);
     }
 
-    const ingestedSet = new Set(result.ingested);
-    const ingestedPapers = listLibraryPapers(libraryId).filter((p) => ingestedSet.has(p.paperId));
+    const ingestedMeta = result.ingested.map((id) => getPaperMetadata(id, libraryId)).filter((m) => m != null);
+    const skippedMeta = result.skipped.map((id) => getPaperMetadata(id, libraryId)).filter((m) => m != null);
 
     return c.json({
-      ingested: ingestedPapers.map((p) => ({
+      ingested: ingestedMeta.map((p) => ({
         paperId: p.paperId,
         title: p.title,
         fullText: p.fullTextAvailable,
       })),
-      alreadyExisted: [],
+      alreadyExisted: skippedMeta.map((p) => `${p.paperId}: "${p.title}"`),
       notFound,
       failed: [],
     });

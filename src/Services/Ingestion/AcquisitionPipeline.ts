@@ -63,6 +63,7 @@ export async function acquirePapers(
   onAcquired: (item: PipelineItem) => void | Promise<void>,
   onFallback?: (paper: NormalizedPaper) => void,
   signal?: AbortSignal,
+  onSkipped?: (workId: string) => void,
 ): Promise<AcquisitionStats> {
   if (!existsSync(config.onlineDir)) mkdirSync(config.onlineDir, { recursive: true });
 
@@ -90,7 +91,7 @@ export async function acquirePapers(
       if (signal?.aborted === true) return;
 
       try {
-        await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal);
+        await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal, onSkipped);
         lastDownloadProgress = Date.now();
       } catch (err) {
         log.error(
@@ -122,6 +123,7 @@ async function processPaper(
   onAcquired: (item: PipelineItem) => void | Promise<void>,
   onFallback?: (paper: NormalizedPaper) => void,
   signal?: AbortSignal,
+  onSkipped?: (workId: string) => void,
 ): Promise<void> {
   // 1. DB dedup (skipped in fresh mode — re-acquire for benchmarking)
   const dedupTid = config.tracer?.allocateTid(PID.ACQUISITION, paper.title.slice(0, 60)) ?? 0;
@@ -154,6 +156,7 @@ async function processPaper(
       const isUrl = existingFileLoc.startsWith("http://") || existingFileLoc.startsWith("https://");
       if (isUrl) {
         stats.acquired++;
+        onSkipped?.(existingWorkId);
         return;
       }
       const metadata = buildMetadata(paper);
