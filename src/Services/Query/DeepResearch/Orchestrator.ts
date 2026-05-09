@@ -93,11 +93,12 @@ export async function deepResearchExecute(
     registerUserInteraction(queryId, userInteraction);
     const evidenceRegistry = new Map<string, RetrieveResult>();
 
-    const libraryId = `dr-${queryId}`;
+    const drDisplayName = `DR: ${question.slice(0, 50)}`;
+    const drLib = createLibrary(drDisplayName, question);
+    const libraryId = drLib.id;
     try {
       // ① Create research library
-      createLibrary(libraryId, `DR: ${question.slice(0, 50)}`, question);
-      emitDrEvent("dr_library_created", { libraryId, displayName: `DR: ${question.slice(0, 50)}` });
+      emitDrEvent("dr_library_created", { libraryId, displayName: drDisplayName });
 
       const allLibraryIds = listLibraries().map((l) => l.id);
 

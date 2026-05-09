@@ -23,7 +23,6 @@ export const libraryActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
   z.object({
     action: z.literal("create"),
-    id: z.string().regex(LIBRARY_ID_REGEX, LIBRARY_ID_MSG),
     displayName: z.string().min(1),
     description: z.string().optional(),
   }),

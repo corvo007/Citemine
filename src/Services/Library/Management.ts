@@ -3,6 +3,7 @@ import { libraries, queries, libraryWorks } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import { eq, and, inArray } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
 let activeLibraryId = "default";
@@ -56,10 +57,9 @@ export function getLibrary(id: string) {
   return row;
 }
 
-/** Create a new library */
-export function createLibrary(id: string, displayName: string, description?: string) {
-  const existing = db.select().from(libraries).where(eq(libraries.id, id)).get();
-  if (existing != null) throw new ConflictError(`Library already exists: ${id}`);
+/** Create a new library. ID is always auto-generated. */
+export function createLibrary(displayName: string, description?: string) {
+  const id = `lib-${randomBytes(6).toString("hex")}`;
 
   db.insert(libraries)
     .values({ id, displayName, description: description ?? null })
