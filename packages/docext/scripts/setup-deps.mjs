@@ -120,8 +120,12 @@ if (existsSync(join(ortDir, "include"))) {
 
   mkdirSync(join(ortDir, "include"), { recursive: true });
   mkdirSync(join(ortDir, "lib"), { recursive: true });
-  cpSync(join(tmp, pkg, "include"), join(ortDir, "include"), { recursive: true });
-  cpSync(join(tmp, pkg, "lib"), join(ortDir, "lib"), { recursive: true });
+  cpSync(join(tmp, pkg, "include"), join(ortDir, "include"), { recursive: true, dereference: true });
+  cpSync(join(tmp, pkg, "lib"), join(ortDir, "lib"), { recursive: true, dereference: true });
+
+  // Verify expected library exists
+  const libFiles = readdirSync(join(ortDir, "lib"));
+  console.log(`  lib contents: ${libFiles.join(", ")}`);
 
   rmSync(tmp, { recursive: true, force: true });
   console.log(`[done] onnxruntime ${ORT_VERSION} (${plat}-${ortArch})`);
