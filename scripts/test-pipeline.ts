@@ -3,13 +3,14 @@
  * Usage: npx tsx scripts/test-pipeline.ts [--timers]
  */
 import {
-  initNativeModels,
+  init as initDocext,
   detectLayout as nativeDetectLayout,
   detectTableFromPage as nativeDetectTableFromPage,
   extractPage as nativeExtractPage,
   getPageCount as nativeGetPageCount,
-  disposeNativeModels,
-} from "@/Providers/OCR/NativeAddonManager";
+  getGpuInfo,
+  dispose as disposeDocext,
+} from "@citemine/docext";
 import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
 import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 
@@ -20,7 +21,7 @@ const showTimers = process.argv.includes("--timers");
 
 if (showTimers) {
   console.log("=== Phase Timers ===\n");
-  await initNativeModels();
+  await initDocext({ modelDir: "models" });
 
   const absPath = `${process.cwd()}/${pdfPath}`.replace(/\\/g, "/");
   const pageCount = nativeGetPageCount(absPath);
@@ -41,11 +42,7 @@ if (showTimers) {
   await nativeDetectTableFromPage(warmPage.rgbBuffer, warmPage.width, warmPage.height, 100, 100, 500, 500);
   console.log(`Warm-up: ${(performance.now() - tw0).toFixed(0)}ms\n`);
 
-  // GPU info
-  const { default: addonReq } = await import("module");
-  const req = addonReq.createRequire(import.meta.url);
-  const addon = req("../native/build/Release/citemine_native.node");
-  const gpuInfo = addon.getGpuInfo();
+  const gpuInfo = getGpuInfo();
   console.log(`GPU: ${gpuInfo.vulkanGpuCount} Vulkan device(s)\n`);
 
   for (let p = 0; p < pageCount; p++) {
@@ -93,7 +90,7 @@ if (showTimers) {
   const grandTotal = Object.values(phases).flat().reduce((a, b) => a + b, 0);
   console.log(`  ${"TOTAL".padEnd(15)} ${grandTotal.toFixed(0)}ms`);
 
-  disposeNativeModels();
+  disposeDocext();
 } else {
   console.log("Testing full pipeline on:", TARGET.slice(0, 16) + "...");
   const t0 = performance.now();
@@ -125,6 +122,6 @@ if (showTimers) {
     if (rows > 3) console.log("  ...");
   }
 
-  disposeNativeModels();
+  disposeDocext();
   console.log("\nDone");
 }

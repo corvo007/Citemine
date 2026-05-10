@@ -2,6 +2,9 @@
   "name": "paper-qa-ui",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "tsx --watch src/DevServer.ts",
     "cli": "tsx src/CLI.ts",
@@ -12,8 +15,8 @@
     "prepare": "git config core.hooksPath .githooks",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "setup:native": "node scripts/setup-native-deps.mjs",
-    "build:native": "cmake-js build -d native -O native/build"
+    "setup:native": "yarn workspace @citemine/docext setup",
+    "build:native": "yarn workspace @citemine/docext build:native"
   },
   "lint-staged": {
     "src/**/*.ts": "prettier --write"
@@ -62,12 +65,10 @@
     "@types/tough-cookie": "^4.0.5",
     "@typescript-eslint/eslint-plugin": "^8.57.0",
     "@typescript-eslint/parser": "^8.57.0",
-    "cmake-js": "^8.0.0",
     "drizzle-kit": "^0.31.9",
     "eslint": "^10.0.3",
     "jiti": "^2.6.1",
     "lint-staged": "^16.3.3",
-    "node-addon-api": "^8.7.0",
     "playwright": "^1.59.1",
     "prettier": "^3.8.1",
     "typescript": "^5.9.3",

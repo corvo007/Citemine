@@ -61,9 +61,13 @@ models/
 .venv-bench/
 scripts/extension-poc/
 
-# Native addon
-native/build/
-native/lib/
+# Native addon (packages/docext/)
+packages/docext/native/build/
+packages/docext/native/lib/
+packages/docext/dist/
+
+# Old native addon location (remove after migration verified)
+/native/
 
 # Rust PoC (experimental, not production)
 bench-ncnn/

@@ -1,0 +1,173 @@
+name: docext — publish per-platform packages
+
+on:
+  push:
+    tags:
+      - "docext-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (e.g. 0.1.0)"
+        required: true
+      dry_run:
+        description: "Dry run (skip npm publish)"
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32
+            arch: x64
+          - os: macos-14
+            platform: darwin
+            arch: arm64
+          - os: macos-13
+            platform: darwin
+            arch: x64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+
+    name: build ${{ matrix.platform }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.3.290.0
+          install_runtime: true
+          cache: true
+
+      - name: Install build tools (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential pkg-config glslang-dev
+
+      - name: Cache native dependencies
+        uses: actions/cache@v4
+        with:
+          path: packages/docext/native/lib
+          key: docext-deps-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
+
+      - name: Install npm dependencies
+        working-directory: packages/docext
+        run: npm install --ignore-scripts
+
+      - name: Download & build native dependencies
+        working-directory: packages/docext
+        run: node scripts/setup-deps.mjs
+
+      - name: Build docext.node
+        working-directory: packages/docext
+        run: npx cmake-js build -d native -O native/build
+
+      # ── Package per-platform npm package ──
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VERSION="${GITHUB_REF_NAME#docext-v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create platform package (Windows)
+        if: matrix.platform == 'win32'
+        shell: bash
+        run: |
+          PKG_DIR="dist-pkg"
+          mkdir -p "$PKG_DIR"
+
+          cp packages/docext/native/build/Release/docext.node "$PKG_DIR/"
+          cp packages/docext/native/lib/onnxruntime/lib/onnxruntime.dll "$PKG_DIR/"
+          cp packages/docext/native/lib/onnxruntime/lib/DirectML.dll "$PKG_DIR/"
+          if [ -f packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll ]; then
+            cp packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll "$PKG_DIR/"
+          fi
+
+          cat > "$PKG_DIR/package.json" << EOF
+          {
+            "name": "@citemine/docext-${{ matrix.platform }}-${{ matrix.arch }}",
+            "version": "${{ steps.version.outputs.version }}",
+            "description": "@citemine/docext platform binaries for ${{ matrix.platform }}-${{ matrix.arch }}",
+            "os": ["${{ matrix.platform }}"],
+            "cpu": ["${{ matrix.arch }}"],
+            "main": "docext.node",
+            "license": "AGPL-3.0",
+            "repository": {
+              "type": "git",
+              "url": "https://github.com/corvo007/Citemine.git",
+              "directory": "packages/docext"
+            }
+          }
+          EOF
+          ls -lh "$PKG_DIR/"
+
+      - name: Create platform package (macOS/Linux)
+        if: matrix.platform != 'win32'
+        run: |
+          PKG_DIR="dist-pkg"
+          mkdir -p "$PKG_DIR"
+
+          cp packages/docext/native/build/Release/docext.node "$PKG_DIR/" || \
+            cp packages/docext/native/build/docext.node "$PKG_DIR/"
+
+          if [ "${{ matrix.platform }}" = "darwin" ]; then
+            cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib "$PKG_DIR/"
+          else
+            cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so "$PKG_DIR/"
+          fi
+
+          cat > "$PKG_DIR/package.json" << EOF
+          {
+            "name": "@citemine/docext-${{ matrix.platform }}-${{ matrix.arch }}",
+            "version": "${{ steps.version.outputs.version }}",
+            "description": "@citemine/docext platform binaries for ${{ matrix.platform }}-${{ matrix.arch }}",
+            "os": ["${{ matrix.platform }}"],
+            "cpu": ["${{ matrix.arch }}"],
+            "main": "docext.node",
+            "license": "AGPL-3.0",
+            "repository": {
+              "type": "git",
+              "url": "https://github.com/corvo007/Citemine.git",
+              "directory": "packages/docext"
+            }
+          }
+          EOF
+          ls -lh "$PKG_DIR/"
+
+      - name: Publish platform package
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        working-directory: dist-pkg
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Dry run — show package contents
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        working-directory: dist-pkg
+        run: npm pack --dry-run
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docext-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist-pkg/
+          retention-days: 30

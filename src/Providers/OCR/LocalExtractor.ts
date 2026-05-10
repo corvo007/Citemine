@@ -20,7 +20,7 @@
 import type { ContentRegion, TextLine } from "@/Types/Retrieval";
 import type { OcrAdapter } from "./types";
 import {
-  initNativeModels,
+  init as initDocext,
   detectLayout as nativeDetectLayout,
   detectTableFromPage as nativeDetectTableFromPage,
   cropRotateRgb as nativeCropRotateRgb,
@@ -32,7 +32,8 @@ import {
   type NativePageData,
   type NativeTextLine,
   type NativeBlock,
-} from "./NativeAddonManager";
+} from "@citemine/docext";
+import { existsSync } from "node:fs";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
@@ -496,6 +497,15 @@ function findPpv3LabelForBlock(
   return bestOverlap > 0.3 ? bestLabel : null;
 }
 
+function resolveModelDir(): string {
+  if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
+  const devPath = join(process.cwd(), "models");
+  if (existsSync(devPath)) return devPath;
+  const resourcePath = join(process.cwd(), "resources", "models");
+  if (existsSync(resourcePath)) return resourcePath;
+  return devPath;
+}
+
 // ── Main Extraction ─────────────────────────────────────────
 
 export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
@@ -503,7 +513,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const enableTables = config?.enableTableRecognition ?? true;
   const skipImages = config?.skipImages ?? false;
 
-  await initNativeModels();
+  await initDocext({ modelDir: resolveModelDir() });
 
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
 

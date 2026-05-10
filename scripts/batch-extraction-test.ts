@@ -3,7 +3,7 @@
  * Usage: npx tsx scripts/batch-extraction-test.ts [--count 100] [--sample 10]
  */
 import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
-import { disposeNativeModels } from "@/Providers/OCR/NativeAddonManager";
+import { dispose as disposeDocext } from "@citemine/docext";
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -161,4 +161,4 @@ for (const doc of sampleDocs) {
 writeFileSync(join(OUT_DIR, "batch-results.json"), JSON.stringify(results, null, 2));
 console.log(`\nResults saved to ${OUT_DIR}/`);
 
-disposeNativeModels();
+disposeDocext();

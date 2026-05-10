@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 cmake_policy(SET CMP0091 NEW)  # MSVC runtime library flags
 
-project(citemine_native LANGUAGES CXX)
+project(docext LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -31,10 +31,14 @@ include_directories("${ORT_ROOT}/include")
 include_directories("${NCNN_ROOT}/include")
 include_directories("${MUPDF_ROOT}/include")
 
-# ── Vulkan SDK ──
+# ── Vulkan SDK (cross-platform) ──
 if(DEFINED ENV{VULKAN_SDK})
   set(VULKAN_SDK $ENV{VULKAN_SDK})
-  include_directories("${VULKAN_SDK}/Include")
+  if(WIN32)
+    include_directories("${VULKAN_SDK}/Include")
+  else()
+    include_directories("${VULKAN_SDK}/include")
+  endif()
 endif()
 
 # ── Source ──
@@ -71,20 +75,31 @@ if(WIN32)
 elseif(APPLE)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     "${ORT_ROOT}/lib/libonnxruntime.dylib"
-    ncnn
+    "${NCNN_ROOT}/lib/libncnn.a"
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
     "-framework Accelerate" "-framework Metal" "-framework MetalPerformanceShaders"
   )
 else()
+  # Linux: NCNN built from source — use cmake config for transitive deps (glslang/SPIRV)
+  set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
+  find_package(ncnn REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     "${ORT_ROOT}/lib/libonnxruntime.so"
     ncnn
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
+    pthread dl
   )
 endif()
 
+# ── Vulkan linking (cross-platform) ──
 if(DEFINED VULKAN_SDK)
-  target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/Lib/vulkan-1.lib")
+  if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/Lib/vulkan-1.lib")
+  elseif(APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/lib/libvulkan.dylib")
+  else()
+    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/lib/libvulkan.so")
+  endif()
 endif()

@@ -1,0 +1,130 @@
+import { join } from "node:path";
+import { loadAddon, resolveOrtDllPath } from "./loader.js";
+import type {
+  NativeAddon,
+  NativeDetection,
+  NativeBBox,
+  TableStructureResult,
+  DecodedImage,
+  GpuInfo,
+  NativePageData,
+  NativeTextLine,
+  NativeBlock,
+  NativeBlockLine,
+  InitOptions,
+} from "./types.js";
+
+export type {
+  NativeDetection,
+  NativeBBox,
+  TableStructureResult,
+  DecodedImage,
+  GpuInfo,
+  NativePageData,
+  NativeTextLine,
+  NativeBlock,
+  NativeBlockLine,
+  InitOptions,
+};
+
+let addon: NativeAddon | null = null;
+let initPromise: Promise<void> | null = null;
+
+function ensureInit(): NativeAddon {
+  if (addon == null) throw new Error("@citemine/docext not initialized. Call init() first.");
+  return addon;
+}
+
+export async function init(options: InitOptions): Promise<void> {
+  if (initPromise != null) return initPromise;
+
+  const p = (async () => {
+    addon = loadAddon();
+
+    const { modelDir, forceCpu = false } = options;
+    const gpuInfo = addon.getGpuInfo();
+    const useVulkan = !forceCpu && gpuInfo.vulkanGpuCount > 0;
+
+    // TATR before PPV3 — TATR triggers Vulkan instance creation in NCNN
+    addon.initTatr(
+      join(modelDir, "tatr-structure", "model_merged.ncnn.param"),
+      join(modelDir, "tatr-structure", "model_merged.ncnn.bin"),
+      useVulkan,
+    );
+
+    addon.initLayout(
+      join(modelDir, "pp_doclayoutv3.onnx"),
+      resolveOrtDllPath(),
+      !forceCpu,
+    );
+  })();
+
+  initPromise = p;
+  p.catch(() => {
+    addon = null;
+    initPromise = null;
+  });
+  return p;
+}
+
+export function dispose(): void {
+  if (addon != null) {
+    addon.dispose();
+    addon = null;
+    initPromise = null;
+  }
+}
+
+export function getGpuInfo(): GpuInfo {
+  return ensureInit().getGpuInfo();
+}
+
+// ── PDF operations (MuPDF, sync) ──
+
+export function getPageCount(pdfPath: string): number {
+  return ensureInit().getPageCount(pdfPath);
+}
+
+export function extractPage(pdfPath: string, pageNum: number, zoom: number): NativePageData {
+  return ensureInit().extractPage(pdfPath, pageNum, zoom);
+}
+
+export function extractImages(
+  pdfPath: string, pageNum: number, outDir: string, prefix: string,
+  minDim: number, jpegQuality?: number,
+): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }> {
+  return ensureInit().extractImages(pdfPath, pageNum, outDir, prefix, minDim, jpegQuality);
+}
+
+// ── Layout detection (PPV3 ORT+DML, async) ──
+
+export async function detectLayout(
+  rgbBuffer: Buffer, width: number, height: number, threshold: number,
+): Promise<NativeDetection[]> {
+  return ensureInit().detectLayout(rgbBuffer, width, height, threshold);
+}
+
+// ── Table structure (TATR NCNN+Vulkan, async) ──
+
+export async function detectTableFromPage(
+  rgbBuffer: Buffer, pageW: number, pageH: number,
+  x1: number, y1: number, x2: number, y2: number,
+): Promise<TableStructureResult> {
+  return ensureInit().detectTableFromPage(rgbBuffer, pageW, pageH, x1, y1, x2, y2);
+}
+
+// ── Image operations (STB, sync) ──
+
+export function cropAndSavePng(
+  rgbBuffer: Buffer, pageW: number, pageH: number,
+  x1: number, y1: number, x2: number, y2: number, filePath: string,
+): boolean {
+  return ensureInit().cropAndSavePng(rgbBuffer, pageW, pageH, x1, y1, x2, y2, filePath);
+}
+
+export function cropRotateRgb(
+  rgbBuffer: Buffer, pageW: number, pageH: number,
+  x1: number, y1: number, x2: number, y2: number, rotateCW: number,
+): DecodedImage {
+  return ensureInit().cropRotateRgb(rgbBuffer, pageW, pageH, x1, y1, x2, y2, rotateCW);
+}
