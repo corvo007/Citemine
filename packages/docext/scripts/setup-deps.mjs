@@ -53,6 +53,7 @@ function download(url, dest) {
 }
 
 function extractZip(src, dest) {
+  mkdirSync(dest, { recursive: true });
   if (isWin) {
     run(`tar -xf "${src}" -C "${dest}"`);
   } else {
@@ -61,6 +62,7 @@ function extractZip(src, dest) {
 }
 
 function extractTarGz(src, dest) {
+  mkdirSync(dest, { recursive: true });
   run(`tar xzf "${src}" -C "${dest}"`);
 }
 
@@ -145,14 +147,22 @@ if (existsSync(join(ncnnDir, "include"))) {
     `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${srcPkg}.zip`,
     join(tmp, "ncnn-src.zip"),
   );
-  extractZip(join(tmp, "ncnn-src.zip"), tmp);
+  // Extract into a dedicated subdirectory to isolate archive contents
+  const extractDir = join(tmp, "extracted");
+  extractZip(join(tmp, "ncnn-src.zip"), extractDir);
 
-  const entries = readdirSync(tmp).filter(e => e !== "ncnn-src.zip");
-  const ncnnSrc = entries.length === 1 ? join(tmp, entries[0]) : join(tmp, srcPkg);
+  // Find the actual source root (contains CMakeLists.txt)
+  let ncnnSrc = extractDir;
+  const entries = readdirSync(extractDir);
+  if (entries.length === 1) {
+    ncnnSrc = join(extractDir, entries[0]);
+  }
+  if (!existsSync(join(ncnnSrc, "CMakeLists.txt"))) {
+    console.error(`[error] CMakeLists.txt not found in ${ncnnSrc}. Contents: ${readdirSync(ncnnSrc).join(", ")}`);
+    process.exit(1);
+  }
+
   const nproc = execSync("nproc", { encoding: "utf8" }).trim();
-  const buildDir = join(ncnnSrc, "build");
-  mkdirSync(buildDir, { recursive: true });
-
   console.log(`[build] NCNN ${NCNN_VERSION} with Vulkan via cmake -j${nproc} (~5 min)...`);
   const cmakeArgs = [
     `-DCMAKE_BUILD_TYPE=Release`,

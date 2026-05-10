@@ -70,17 +70,9 @@ jobs:
           restore-keys: |
             docext-deps-${{ matrix.platform }}-${{ matrix.arch }}-
 
-      # ── Install only build deps (bypass workspace resolution) ──
-      - name: Install build dependencies
-        shell: bash
-        run: |
-          TEMP_DIR=$(mktemp -d)
-          cat > "$TEMP_DIR/package.json" << 'PKGJSON'
-          {"name":"docext-build","private":true,"dependencies":{"cmake-js":"^8.0.0","node-addon-api":"^8.7.0"}}
-          PKGJSON
-          cd "$TEMP_DIR"
-          npm install --ignore-scripts
-          cp -r node_modules "$GITHUB_WORKSPACE/packages/docext/node_modules"
+      # ── Install deps via yarn (consistent with project) ──
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Download & build native dependencies
         working-directory: packages/docext

@@ -65,16 +65,8 @@ jobs:
           path: packages/docext/native/lib
           key: docext-deps-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
 
-      - name: Install build dependencies
-        shell: bash
-        run: |
-          TEMP_DIR=$(mktemp -d)
-          cat > "$TEMP_DIR/package.json" << 'PKGJSON'
-          {"name":"docext-build","private":true,"dependencies":{"cmake-js":"^8.0.0","node-addon-api":"^8.7.0"}}
-          PKGJSON
-          cd "$TEMP_DIR"
-          npm install --ignore-scripts
-          cp -r node_modules "$GITHUB_WORKSPACE/packages/docext/node_modules"
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Download & build native dependencies
         working-directory: packages/docext
