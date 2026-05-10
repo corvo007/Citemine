@@ -88,7 +88,7 @@ static void cleanup_globals() {
 #endif
 }
 
-// UTF-8 string → wstring (correct for non-ASCII paths on Windows)
+#ifdef _WIN32
 static std::wstring utf8_to_wstring(const std::string& s) {
     if (s.empty()) return {};
     int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, nullptr, 0);
@@ -98,6 +98,7 @@ static std::wstring utf8_to_wstring(const std::string& s) {
     if (written > 0) ws.resize(static_cast<size_t>(written - 1));
     return ws;
 }
+#endif
 
 // ── Bilinear resize (RGB, uint8) ──
 
