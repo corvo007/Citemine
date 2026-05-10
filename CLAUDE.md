@@ -90,21 +90,15 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 ## 当前进展
 
-**阶段：核心引擎完成 + OCR native addon 完成，待前端开发**
+**阶段：核心引擎完成 + OCR native addon 独立发包，待前端开发**
 
 后端功能全部就绪。详细完成清单见 `docs/plans/completed-archive.md`。
 
-**最近完成（2026-05-09）：** MCP 工具增强 + arXiv 全文提取修复 + 搜索性能优化。
-- MCP `search_online` 新增 `sources` 参数（指定搜索数据库）+ `domain→sources` 统一转换
-- MCP `ingest_papers` 改用 CandidateCache（`BoundedMap(2000)`）——搜索结果缓存 candidateId，ingest 直接从缓存取 NormalizedPaper，无需标识符解析。arXiv/bioRxiv 等无 DOI 论文可正常入库
-- arXiv 论文：合成 DOI `10.48550/arXiv.{id}` + `landingPageUrl` 直指 ar5iv + S2 normalize 补 pdfUrl fallback
-- HTML 全文提取字数下限 200→1500 词（防 ar5iv 碎片误判为成功）；ar5iv 实测 5000-13000 词全文
-- easyScholar 并发 Semaphore(1)→(3)，搜索从 72s→15s
-- `createLibrary` ID 自动生成（`lib-{randomHex}`），不再手动指定
-- `titleFingerprint` 去年份——preprint/正刊跨源去重
-- DR 工具 14 个 schema 全部补 `.describe()`
-- Browser search providers（`arxiv_browser`/`semantic_scholar_browser`）默认禁用 + deprecated
-- `ingestPapers` 返回 `skipped[]`，MCP 正确报告 already-existed 论文
+**最近完成（2026-05-10）：** `@citemine/docext` 包提取 + 跨平台 CI。
+- Native addon 提取为独立 npm 包 `@citemine/docext@0.1.1`（`packages/docext/`），主项目通过 npm 依赖消费
+- GitHub Actions 跨平台构建（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）+ smoke test
+- 模型文件迁移至 `resources/models/`，Git LFS 追踪
+- macOS 构建修复 12 项（NCNN 源码编译、ORT symlink、cross-arch 等）
 
 **下一步：**
 1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
@@ -120,7 +114,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **运营模式：** 核心代码 100% 开源；高级全文 Provider + 期刊数据闭源（法律隔离 + 维护成本）；SiliconFlow 为默认一键 provider。不在 0 用户阶段实施商业化。详见 `docs/research/2026-04-10-commercial-model-revision.md`。
 
-**差异化壁垒：** PDF 提取质量（C++ native addon：MuPDF + PP-DocLayoutV3 + TATR + GPU 加速）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker + blending）/ 高级 Provider + 策展期刊数据。
+**差异化壁垒：** PDF 提取质量（`@citemine/docext`：MuPDF + PP-DocLayoutV3 + TATR + GPU 加速，跨平台预编译）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker + blending）/ 高级 Provider + 策展期刊数据。
 
 **设计原则：**
 - 事实声明必须可溯源到原文段落；领域常识和分析性综合不要求引用
@@ -135,15 +129,15 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 开源社区。
 
-**短期优先级：** MCP server → ClinicalTrials.gov 接入 → 期刊推荐 → 最小前端。
+**短期优先级：** 前端开发 → ClinicalTrials.gov 接入 → 打包分发。
 
 ## 计划状态追踪
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-05-09 更新）
+### 当前决策（2026-05-10 更新）
 
-**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel + MCP 工具增强已完成。
+**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel + MCP 工具增强 + docext 独立发包均已完成。
 
 1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
 2. **前端开发**已启动脚手架，继续开发。
@@ -156,15 +150,15 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **前端开发前置：后端 schema/协议清理** | `docs/plans/2026-04-26-frontend-prep-backend-fixes.md` | 完整后端审计 + 前端调研发现的 11 个 gap。批 1 schema 一致性 5 项 ~95 行（evidence shape/media URL/dr_ask_user options/journal quality JOIN/progressStep enum）；批 2 协议语义 5 项依赖前端实施决定（含调研产出：dr_agent_status / dr_writing_facts payload / DR 累计 cost）；批 3 架构清理含 LLM 引用模式 + defaultProfile + preset partial。前端开发前 1-2 天清理批 1 |
 | **i18n 国际化** | `docs/plans/2026-04-22-i18n-strategy.md` | 设计完成，随前端一并实施 |
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 + `docs/plans/2026-04-26-provenance-tracking-handoff.md` §2-4 | **基线（04-26）**：p50=97s。**当前实测（05-09，sources 过滤 + Semaphore(3)）**：MCP 搜索 p50=10-16s（指定 2 源），全源 p50=88s。已完成：(1) ✅ 禁用 s2_rec (2) ✅ enrich 跳过已有 abstract (3) ✅ Race 模式（-9s）(4) ✅ 全面 metadata 过滤（2026-05-08）(5) ✅ sources 过滤——MCP/DR 可指定搜索源，domain→sources 自动转换 (6) ✅ easyScholar 并发 Semaphore(3)（-25s journal quality）。**剩余**：acquisition per-paper timeout 收紧 15s（暂不实施）。主要瓶颈：fulltext API 超时 + Sci-Hub 延迟 |
+| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线（04-26）**：p50=97s → **当前（05-09）**：MCP 指定源 p50=10-16s，全源 p50=88s。6 项优化全部完成（s2_rec 禁用 / enrich 跳过 / Race 模式 / metadata 过滤 / sources 过滤 / Semaphore(3)）。**剩余瓶颈**：fulltext API 超时 + Sci-Hub 延迟（非代码层面可解，暂不实施 per-paper timeout） |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
 | **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：table/lexical_text 无长度上限（max 102K chars），今天仍在产生（P1）；References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
 | **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | DR Writer 各 section 间的 handoff note 质量高于预期（论证衔接、证据强度分级、矛盾标注、跨 section 线索编织），本质是结构化研究笔记。两个应用方向：(1) 前端展示为"Writer's Research Notes"折叠面板（零后端改动，从 events 解析）(2) 作为 section 重写的 context（handoff + evaluator 评估 + reviewer 反馈喂给单个 writer agent，不用重跑整个 DR）。方向 2 实用价值更高。随前端 DR 页面开发时实施 |
 | **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | **初步讨论**（2026-05-06）。PDF 提取的论文用 PDF viewer，HTML 提取的论文无 PDF 文件如何展示？倾向方案：优先 PDF viewer + fallback Markdown 渲染。根据 `fulltextSource` 字段切换。随前端阅读页面开发时详细设计 |
 | **Settings Health Check** | `docs/plans/2026-05-09-settings-healthcheck-design.md` | **设计完成**（2026-05-09）。`POST /api/settings/healthcheck` 端点，对每个启用的 provider 发最小请求验证连通性（LLM: 1-token completion / Embedding: embed 短文本 / Search: 单条查询等）。前端每个 provider 卡片 "Test" 按钮。不做定时自动检查。随前端配置页一并实施，后端可先实现供 CLI `citemine settings test` 使用 |
-| **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**核心难点**：daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉。需解决：(1) daemon 入口定位（`import.meta.dirname` 在 bundle 后指向哪）(2) native 模块 external（better-sqlite3, patchright .node 文件）(3) `@/` path alias 解析（tsc-alias 或 esbuild）(4) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
-| **代码保护 + Native 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 设计完成。**2026-05-07 更新**：OCR 管线已用 C++ node-addon-api 实现（原计划 Rust napi-rs）。C++ strip+LTO 与 Rust 等效。OCR 部分已是 native .node。检索管线 + 文本处理的 native 迁移待评估 |
+| **打包与分发** | — | 当前散装运行（`npx tsx src/CLI.ts`），需打包为可分发形态。**进展（2026-05-10）**：OCR native addon 已提取为 `@citemine/docext` npm 包（预编译 4 平台），native 模块 external 问题已解决。**剩余难点**：(1) daemon spawn 依赖 `tsx/esm` loader + `.ts` 入口文件，打包后链路断掉 (2) `@/` path alias 解析（tsc-alias 或 esbuild）(3) CLI bin 入口（npm package 的 `bin` 字段）。路径：先 tsc 编译 → 测试 CLI + daemon 独立运行 → npm package 发布。优先级：前端开发之后、开源之前 |
+| **代码保护 + Native 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 设计完成。**2026-05-10 更新**：OCR 管线已提取为 `@citemine/docext` npm 包（C++ node-addon-api，strip+LTO，跨平台 CI 预编译）。OCR 部分完成。检索管线 + 文本处理的 native 迁移待评估 |
 | **商业模式与分发形态再评估** | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` + `docs/plans/2026-05-09-commercial-viability-and-demo-first.md` | **（2026-05-09 更新）**：50 帖社媒调研揭示强商业化信号——中文 DIY 生态爆发（7+ 独立项目、收藏 >> 赞 = 等成品）、价格锚点已存在（$10-20/月或 3-5 元/次）、中文用户期望 demo→付费→出结果流程而非自部署。初步方向：开源核心 + 托管服务（Supabase 模式），两个获客渠道互不转化。**Demo-First 洞察**：landing page + 试用搜索框可能比完整管理界面优先级更高——中文用户关心"能不能找到我的论文"而非"用了什么 reranker"。前端设计需考虑漏斗顶部（免费快搜 → 注册看全文 → 付费 DR）。**实施条件**：前端完成 + 前 10 用户反馈后讨论。三种部署形态定义见 `docs/plans/2026-04-24-deployment-forms-and-defaults.md` |
 | **遥测 + 用户反馈收集** | — | 随前端一并设计。内容：pipeline tracing（p50/p95）、Sentry 错误上报、prompt/结果/用户评价三元组、使用情况 + 配置情况收集。先收集，opt-out 等有需求再加。**三层架构**：Sentry（错误上报）+ Mixpanel（产品分析/用户行为）+ 自定义 Tracer（管线性能）。**远期想法**：自建 tracer 收集系统，客户端上报 trace 到我们的后端，用日志处理框架做聚合分析 |
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
@@ -221,10 +215,10 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 - 运行时：Node.js（tsx），**不使用 Bun**；包管理器：**yarn**
 - 存储：SQLite（better-sqlite3，元数据 + FTS5）+ LanceDB（向量）；**不引入 Redis/Postgres/消息队列**
 - ML 推理：Embedding (Qwen3-VL-Embedding-8B) + Reranker (Qwen3-Reranker-8B) + LLM 通过 API（SiliconFlow 默认，本地 vLLM 可选）
-- 本地 OCR：C++ native addon（`native/src/addon.cpp`），内含 ORT DML (PPV3 布局检测) + NCNN Vulkan (TATR 表格) + MuPDF (PDF 渲染/文字/图片提取) + stb_image (图片编码)
+- 本地 OCR：`@citemine/docext` npm 包（C++ native addon），内含 ORT DML (PPV3 布局检测) + NCNN Vulkan (TATR 表格) + MuPDF (PDF 渲染/文字/图片提取) + stb_image (图片编码)
 - 图片 embedding：`provider.supportsVisual` 自动检测。VL 模型（Qwen3-VL-Embedding）发送图片+文本联合 embedding；纯文本模型（OpenAI/SiliconFlow text embedding）静默跳过 visual_embedding，仅 embed caption 文本。图片文件始终保存在 `data/media/`
 
-### 本地 OCR 管线（2026-05-07 native addon 迁移）
+### 本地 OCR 管线（`@citemine/docext` npm 包）
 
 ```
 PDF 文件
@@ -245,9 +239,8 @@ TATR (NCNN + Vulkan/Metal/CPU, async)
 PostProcessor → ParaSplit → TextAssembler → ContentRegion[]
 ```
 
-**Native addon 构建**：`node scripts/setup-native-deps.mjs && yarn build:native`
-**编译依赖**：`native/lib/`（ORT DML 1.22 + NCNN 20260113 + MuPDF 1.27，gitignore）
-**模型文件**：`models/`（pp_doclayoutv3.onnx + tatr-structure/*.ncnn，gitignore）
+**包结构**：`packages/docext/`（独立 npm 包 `@citemine/docext`），GitHub Actions 跨平台预编译（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）
+**模型文件**：`resources/models/`（pp_doclayoutv3.onnx + tatr-structure/*.ncnn，Git LFS 追踪）
 **GPU 自动检测**：有 GPU 用 GPU（DML/Vulkan/CoreML/Metal），无 GPU fallback CPU。`CITEMINE_FORCE_CPU=1` 强制 CPU。
 
 ### Library 数据模型（Tag 模型，2026-04-30 重构）
@@ -279,10 +272,10 @@ queries (library_id, ...)          ← 一对一，查询属于一个 library（
 ### 依赖方向
 
 ```
-native/ (C++ addon) ← Lib/ ← Providers/ ← Services/ ← Routes/
+@citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 通过 `Providers/OCR/NativeAddonManager.ts` 封装，其他模块不直接 `require('.node')`。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch，禁止动态 import（除 `Lib/Browser.ts` 内 patchright 懒加载）。
+严禁反向。Native addon 通过 `Providers/OCR/LocalExtractor.ts` 封装（import `@citemine/docext`），其他模块不直接引用 native 包。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch，禁止动态 import（除 `Lib/Browser.ts` 内 patchright 懒加载）。
 
 ### 编排层职责边界
 

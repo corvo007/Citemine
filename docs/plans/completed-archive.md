@@ -143,3 +143,22 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **新增 7 个 HTTP 端点**：Papers.ts 5 个（ingest / read / /:id/references / /:id/similar / add-to-library）+ Queries.ts 2 个（search/online / search/library）
 - **MCP.ts**：558 行，named handler functions，daemonFetch 纯适配层
 - **Review**：Claude 双轮 review（6 bug 修复：add_to_library UUID→专用端点、路由遮挡、failed 数组 UUID/DOI 误比较、abort signal 缺失、inverted range、PMID 漏查）+ Codex gpt-5.5 review（6 bug 修复：缓存 shape 不一致、search abort signal、batchLookupS2 null 过滤 index 偏移、failed null===null、query param 验证、空字符串标识符）
+
+## MCP 增强 + arXiv + 搜索性能 (2026-05-09)
+- MCP `search_online` 新增 `sources` 参数（指定搜索数据库）+ `domain→sources` 统一转换
+- MCP `ingest_papers` 改用 CandidateCache（`BoundedMap(2000)`）——搜索结果缓存 candidateId，ingest 直接从缓存取 NormalizedPaper，无需标识符解析。arXiv/bioRxiv 等无 DOI 论文可正常入库
+- arXiv 论文：合成 DOI `10.48550/arXiv.{id}` + `landingPageUrl` 直指 ar5iv + S2 normalize 补 pdfUrl fallback
+- HTML 全文提取字数下限 200→1500 词（防 ar5iv 碎片误判为成功）；ar5iv 实测 5000-13000 词全文
+- easyScholar 并发 Semaphore(1)→(3)，搜索从 72s→15s
+- `createLibrary` ID 自动生成（`lib-{randomHex}`），不再手动指定
+- `titleFingerprint` 去年份——preprint/正刊跨源去重
+- DR 工具 14 个 schema 全部补 `.describe()`
+- Browser search providers（`arxiv_browser`/`semantic_scholar_browser`）默认禁用 + deprecated
+- `ingestPapers` 返回 `skipped[]`，MCP 正确报告 already-existed 论文
+
+## @citemine/docext 包提取 + CI (2026-05-10)
+- **Native addon 提取为独立 npm 包**：`packages/docext/` → 发布为 `@citemine/docext@0.1.1`。主项目通过 npm 依赖消费，不再本地编译
+- **跨平台 CI 构建**：GitHub Actions workflow（win-x64 / darwin-arm64 / darwin-x64 / linux-x64），含 smoke test 验证 .node 加载 + MuPDF 功能
+- **macOS 构建修复 12 项**：NCNN 从源码构建（prebuilt 只有 .framework）、ORT symlink 解引用、MuPDF HAVE_GLUT=no、cross-arch TARGET_ARCH env、ncnn 静态链接等
+- **模型文件迁移至 `resources/models/`**：Git LFS 追踪（pp_doclayoutv3.onnx + tatr-structure/*.ncnn）
+- **主项目依赖简化**：移除 cmake-js / node-addon-api / onnxruntime-node / sharp 等构建依赖，`@citemine/docext` 预编译交付
