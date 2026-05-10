@@ -35,7 +35,7 @@ mkdirSync(LIB, { recursive: true });
 const isWin = process.platform === "win32";
 const isMac = process.platform === "darwin";
 const isLinux = process.platform === "linux";
-const arch = process.arch; // "x64" or "arm64"
+const arch = process.env.TARGET_ARCH || process.arch; // override via TARGET_ARCH env for cross-compilation
 
 function tmpDir() {
   const p = join(tmpdir(), `docext-setup-${randomBytes(4).toString("hex")}`);
@@ -195,6 +195,7 @@ if (existsSync(join(ncnnDir, "include"))) {
     `-DNCNN_BUILD_TOOLS=OFF`,
     `-DNCNN_BUILD_BENCHMARK=OFF`,
     `-DCMAKE_INSTALL_PREFIX=${ncnnDir}`,
+    ...(isMac ? [`-DCMAKE_OSX_ARCHITECTURES=${arch === "x64" ? "x86_64" : "arm64"}`] : []),
   ].join(" ");
   execSync(`cmake -B build ${cmakeArgs}`, { cwd: ncnnSrc, stdio: "inherit" });
   execSync(`cmake --build build -j${nproc}`, { cwd: ncnnSrc, stdio: "inherit" });
@@ -277,9 +278,14 @@ if (existsSync(join(mupdfDir, "include"))) {
       ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
       : execSync("nproc", { encoding: "utf8" }).trim();
     console.log(`[build] MuPDF ${MUPDF_VERSION} via make -j${nproc} (~2-5 min)...`);
-    const fpicFlag = isLinux ? ' XCFLAGS=-fPIC' : '';
+    const extraFlags = [];
+    if (isLinux) extraFlags.push('XCFLAGS=-fPIC');
+    if (isMac && arch !== process.arch) {
+      const macArch = arch === "x64" ? "x86_64" : "arm64";
+      extraFlags.push(`XCFLAGS="-arch ${macArch}"`, `XLDFLAGS="-arch ${macArch}"`);
+    }
     execSync(
-      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no${fpicFlag}`,
+      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no ${extraFlags.join(" ")}`,
       { cwd: mupdfSrc, stdio: "inherit" },
     );
 

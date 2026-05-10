@@ -77,6 +77,8 @@ jobs:
       - name: Download & build native dependencies
         working-directory: packages/docext
         run: node scripts/setup-deps.mjs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
 
       # ── Verify deps ──
       - name: Verify native dependencies

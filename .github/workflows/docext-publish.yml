@@ -71,6 +71,8 @@ jobs:
       - name: Download & build native dependencies
         working-directory: packages/docext
         run: node scripts/setup-deps.mjs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
 
       - name: Build docext.node
         working-directory: packages/docext
