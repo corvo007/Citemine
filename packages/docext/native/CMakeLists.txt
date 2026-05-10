@@ -73,16 +73,21 @@ if(WIN32)
     "${MUPDF_ROOT}/lib/libresources.lib"
   )
 elseif(APPLE)
-  # macOS: NCNN built from source — use cmake config for transitive deps
-  set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
-  find_package(ncnn REQUIRED)
+  # macOS: NCNN built from source — link static libs directly
+  # (find_package(ncnn) references simplevk.tbd from build tree which gets deleted)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     "${ORT_ROOT}/lib/libonnxruntime.dylib"
-    ncnn
+    "${NCNN_ROOT}/lib/libncnn.a"
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
     "-framework Accelerate" "-framework Metal" "-framework MetalPerformanceShaders"
   )
+  # NCNN Vulkan deps (glslang/SPIRV from source build)
+  foreach(LIB_NAME glslang SPIRV GenericCodeGen MachineIndependent OSDependent)
+    if(EXISTS "${NCNN_ROOT}/lib/lib${LIB_NAME}.a")
+      target_link_libraries(${PROJECT_NAME} PRIVATE "${NCNN_ROOT}/lib/lib${LIB_NAME}.a")
+    endif()
+  endforeach()
 else()
   # Linux: NCNN built from source — use cmake config for transitive deps
   set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
