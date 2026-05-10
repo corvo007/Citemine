@@ -294,7 +294,7 @@ if (existsSync(join(mupdfDir, "include"))) {
       : execSync("nproc", { encoding: "utf8" }).trim();
     console.log(`[build] MuPDF ${MUPDF_VERSION} via make -j${nproc} (~2-5 min)...`);
     execSync(
-      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_LIBCRYPTO=no HAVE_CURL=no`,
+      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no`,
       { cwd: mupdfSrc, stdio: "inherit" },
     );
 
