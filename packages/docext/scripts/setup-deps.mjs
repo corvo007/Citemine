@@ -108,8 +108,9 @@ if (existsSync(join(ortDir, "include"))) {
   rmSync(tmp, { recursive: true, force: true });
   console.log(`[done] onnxruntime-directml ${ORT_VERSION} + DirectML ${DML_VERSION}`);
 } else {
-  const ortArch = arch === "arm64" ? "arm64" : "x64";
   const plat = isMac ? "osx" : "linux";
+  // ORT uses different arch naming: linux=x64, macOS=x86_64/arm64
+  const ortArch = arch === "arm64" ? "arm64" : (isMac ? "x86_64" : "x64");
   const pkg = `onnxruntime-${plat}-${ortArch}-${ORT_VERSION}`;
   const url = `https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/${pkg}.tgz`;
 
