@@ -57,7 +57,7 @@ realworld/pdf
 .playwright/
 journal_data/
 PDFMathTranslate-next/
-models/
+/models/
 .venv-bench/
 scripts/extension-poc/
 

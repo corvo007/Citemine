@@ -2,9 +2,6 @@
   "name": "paper-qa-ui",
   "type": "module",
   "private": true,
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "dev": "tsx --watch src/DevServer.ts",
     "cli": "tsx src/CLI.ts",
@@ -14,15 +11,14 @@
     "format:check": "prettier --check src/",
     "prepare": "git config core.hooksPath .githooks",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push",
-    "setup:native": "yarn workspace @citemine/docext setup",
-    "build:native": "yarn workspace @citemine/docext build:native"
+    "db:push": "drizzle-kit push"
   },
   "lint-staged": {
     "src/**/*.ts": "prettier --write"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
+    "@citemine/docext": "0.1.1",
     "@google/genai": "^1.45.0",
     "@hono/node-server": "^1.19.11",
     "@hono/standard-validator": "^0.2.2",

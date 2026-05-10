@@ -21,7 +21,7 @@ const showTimers = process.argv.includes("--timers");
 
 if (showTimers) {
   console.log("=== Phase Timers ===\n");
-  await initDocext({ modelDir: "models" });
+  await initDocext({ modelDir: "resources/models" });
 
   const absPath = `${process.cwd()}/${pdfPath}`.replace(/\\/g, "/");
   const pageCount = nativeGetPageCount(absPath);

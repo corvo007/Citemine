@@ -33,7 +33,6 @@ import {
   type NativeTextLine,
   type NativeBlock,
 } from "@citemine/docext";
-import { existsSync } from "node:fs";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
@@ -499,11 +498,7 @@ function findPpv3LabelForBlock(
 
 function resolveModelDir(): string {
   if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
-  const devPath = join(process.cwd(), "models");
-  if (existsSync(devPath)) return devPath;
-  const resourcePath = join(process.cwd(), "resources", "models");
-  if (existsSync(resourcePath)) return resourcePath;
-  return devPath;
+  return join(process.cwd(), "resources", "models");
 }
 
 // ── Main Extraction ─────────────────────────────────────────
