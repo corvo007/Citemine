@@ -104,6 +104,17 @@ jobs:
             "$CMAKE_JS" build -d native -O native/build
           fi
 
+      # ── Smoke test ──
+      - name: Smoke test
+        working-directory: packages/docext
+        shell: bash
+        run: |
+          if [ "${{ matrix.rosetta }}" = "true" ]; then
+            arch -x86_64 node scripts/smoke-test.mjs
+          else
+            node scripts/smoke-test.mjs
+          fi
+
       # ── Collect artifacts ──
       - name: Collect build artifacts (Windows)
         if: matrix.platform == 'win32'
