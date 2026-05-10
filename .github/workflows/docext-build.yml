@@ -104,16 +104,11 @@ jobs:
             "$CMAKE_JS" build -d native -O native/build
           fi
 
-      # ── Smoke test ──
+      # ── Smoke test (skip on Rosetta cross-compile — can't run x64 .node in arm64 Node) ──
       - name: Smoke test
+        if: matrix.rosetta != true
         working-directory: packages/docext
-        shell: bash
-        run: |
-          if [ "${{ matrix.rosetta }}" = "true" ]; then
-            arch -x86_64 node scripts/smoke-test.mjs
-          else
-            node scripts/smoke-test.mjs
-          fi
+        run: node scripts/smoke-test.mjs
 
       # ── Collect artifacts ──
       - name: Collect build artifacts (Windows)
