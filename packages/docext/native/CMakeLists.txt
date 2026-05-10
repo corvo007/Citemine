@@ -73,15 +73,18 @@ if(WIN32)
     "${MUPDF_ROOT}/lib/libresources.lib"
   )
 elseif(APPLE)
+  # macOS: NCNN built from source — use cmake config for transitive deps
+  set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
+  find_package(ncnn REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     "${ORT_ROOT}/lib/libonnxruntime.dylib"
-    "${NCNN_ROOT}/lib/libncnn.a"
+    ncnn
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
     "-framework Accelerate" "-framework Metal" "-framework MetalPerformanceShaders"
   )
 else()
-  # Linux: NCNN built from source — use cmake config for transitive deps (glslang/SPIRV)
+  # Linux: NCNN built from source — use cmake config for transitive deps
   set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
   find_package(ncnn REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE

@@ -138,40 +138,55 @@ if (existsSync(join(ortDir, "include"))) {
 
 // ═══════════════════════════════════════════════════════════════
 //  NCNN
-//  Windows: prebuilt ncnn-VERSION-windows-vs2022.zip (has Vulkan)
-//  macOS:   prebuilt ncnn-VERSION-macos-vulkan.zip
-//  Linux:   build from source with NCNN_VULKAN=ON
-//           (no Vulkan prebuilt available for Linux)
+//  Windows: prebuilt ncnn-VERSION-windows-vs2022.zip (static libs with Vulkan)
+//  macOS/Linux: build from source with NCNN_VULKAN=ON
+//    (macOS prebuilt ships .framework bundles, not .a; Linux has no Vulkan prebuilt)
 // ═══════════════════════════════════════════════════════════════
 
 const ncnnDir = join(LIB, "ncnn");
 if (existsSync(join(ncnnDir, "include"))) {
   console.log(`[skip] ncnn ${NCNN_VERSION}`);
-} else if (isLinux) {
-  // Linux: build from source with Vulkan (no prebuilt Vulkan variant)
+} else if (isWin) {
+  // Windows: use prebuilt (static libs with Vulkan)
+  const ncnnPkg = `ncnn-${NCNN_VERSION}-windows-vs2022`;
+  console.log(`[download] NCNN ${NCNN_VERSION} (${ncnnPkg})...`);
+  const tmp = tmpDir();
+  download(
+    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${ncnnPkg}.zip`,
+    join(tmp, "ncnn.zip"),
+  );
+  const extractDir = join(tmp, "extracted");
+  extractZip(join(tmp, "ncnn.zip"), extractDir);
+
+  const entries = readdirSync(extractDir);
+  const extracted = entries.length === 1 ? join(extractDir, entries[0]) : extractDir;
+  const x64Dir = join(extracted, "x64");
+  cpSync(existsSync(x64Dir) ? x64Dir : extracted, ncnnDir, { recursive: true });
+
+  rmSync(tmp, { recursive: true, force: true });
+  console.log(`[done] ncnn ${NCNN_VERSION}`);
+} else {
+  // macOS / Linux: build from source with Vulkan
   console.log(`[download] NCNN ${NCNN_VERSION} source...`);
   const tmp = tmpDir();
-  const srcPkg = `ncnn-${NCNN_VERSION}-full-source`;
   download(
-    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${srcPkg}.zip`,
+    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/ncnn-${NCNN_VERSION}-full-source.zip`,
     join(tmp, "ncnn-src.zip"),
   );
-  // Extract into a dedicated subdirectory to isolate archive contents
   const extractDir = join(tmp, "extracted");
   extractZip(join(tmp, "ncnn-src.zip"), extractDir);
 
-  // Find the actual source root (contains CMakeLists.txt)
   let ncnnSrc = extractDir;
   const entries = readdirSync(extractDir);
-  if (entries.length === 1) {
-    ncnnSrc = join(extractDir, entries[0]);
-  }
+  if (entries.length === 1) ncnnSrc = join(extractDir, entries[0]);
   if (!existsSync(join(ncnnSrc, "CMakeLists.txt"))) {
     console.error(`[error] CMakeLists.txt not found in ${ncnnSrc}. Contents: ${readdirSync(ncnnSrc).join(", ")}`);
     process.exit(1);
   }
 
-  const nproc = execSync("nproc", { encoding: "utf8" }).trim();
+  const nproc = isMac
+    ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
+    : execSync("nproc", { encoding: "utf8" }).trim();
   console.log(`[build] NCNN ${NCNN_VERSION} with Vulkan via cmake -j${nproc} (~5 min)...`);
   const cmakeArgs = [
     `-DCMAKE_BUILD_TYPE=Release`,
@@ -187,46 +202,6 @@ if (existsSync(join(ncnnDir, "include"))) {
 
   rmSync(tmp, { recursive: true, force: true });
   console.log(`[done] ncnn ${NCNN_VERSION} (built from source with Vulkan)`);
-} else {
-  // Windows / macOS: use prebuilt
-  let ncnnPkg;
-  if (isWin) {
-    ncnnPkg = `ncnn-${NCNN_VERSION}-windows-vs2022`;
-  } else {
-    ncnnPkg = `ncnn-${NCNN_VERSION}-macos-vulkan`;
-  }
-
-  console.log(`[download] NCNN ${NCNN_VERSION} (${ncnnPkg})...`);
-  const tmp = tmpDir();
-  download(
-    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${ncnnPkg}.zip`,
-    join(tmp, "ncnn.zip"),
-  );
-  const extractDir = join(tmp, "extracted");
-  extractZip(join(tmp, "ncnn.zip"), extractDir);
-
-  // Probe actual extracted directory (may differ from zip filename)
-  const entries = readdirSync(extractDir);
-  let extracted = extractDir;
-  if (entries.length === 1) {
-    extracted = join(extractDir, entries[0]);
-  }
-  console.log(`  extracted to: ${extracted} (${readdirSync(extracted).slice(0, 5).join(", ")}...)`);
-
-  if (isWin) {
-    // Windows prebuilt has x64/ subfolder
-    const x64Dir = join(extracted, "x64");
-    if (existsSync(x64Dir)) {
-      cpSync(x64Dir, ncnnDir, { recursive: true });
-    } else {
-      cpSync(extracted, ncnnDir, { recursive: true });
-    }
-  } else {
-    cpSync(extracted, ncnnDir, { recursive: true });
-  }
-
-  rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] ncnn ${NCNN_VERSION}`);
 }
 
 // ═══════════════════════════════════════════════════════════════
