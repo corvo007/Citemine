@@ -166,7 +166,7 @@ jobs:
         if: ${{ github.event.inputs.dry_run != 'true' }}
         working-directory: dist-pkg
         shell: bash
-        run: npm publish --access public || echo "::warning::Publish failed (package may already exist)"
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -233,6 +233,6 @@ jobs:
           # Build TS
           yarn tsc
           # Publish (skip if already exists)
-          npm publish --access public || echo "::warning::Main package publish failed (may already exist)"
+          npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
