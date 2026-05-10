@@ -26,9 +26,10 @@ jobs:
           - os: macos-14
             platform: darwin
             arch: arm64
-          - os: macos-13
+          - os: macos-14
             platform: darwin
             arch: x64
+            rosetta: true
           - os: ubuntu-24.04
             platform: linux
             arch: x64
@@ -64,9 +65,16 @@ jobs:
           path: packages/docext/native/lib
           key: docext-deps-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
 
-      - name: Install npm dependencies
-        working-directory: packages/docext
-        run: npm install --ignore-scripts
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          TEMP_DIR=$(mktemp -d)
+          cat > "$TEMP_DIR/package.json" << 'PKGJSON'
+          {"name":"docext-build","private":true,"dependencies":{"cmake-js":"^8.0.0","node-addon-api":"^8.7.0"}}
+          PKGJSON
+          cd "$TEMP_DIR"
+          npm install --ignore-scripts
+          cp -r node_modules "$GITHUB_WORKSPACE/packages/docext/node_modules"
 
       - name: Download & build native dependencies
         working-directory: packages/docext
@@ -74,7 +82,13 @@ jobs:
 
       - name: Build docext.node
         working-directory: packages/docext
-        run: npx cmake-js build -d native -O native/build
+        shell: bash
+        run: |
+          if [ "${{ matrix.rosetta }}" = "true" ]; then
+            arch -x86_64 npx cmake-js build -d native -O native/build --arch x64
+          else
+            npx cmake-js build -d native -O native/build
+          fi
 
       # ── Package per-platform npm package ──
       - name: Determine version
