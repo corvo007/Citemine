@@ -16,12 +16,6 @@
     "build:native": "cmake-js build -d native -O native/build",
     "build": "tsc"
   },
-  "optionalDependencies": {
-    "@citemine/docext-win32-x64": "0.1.0",
-    "@citemine/docext-darwin-arm64": "0.1.0",
-    "@citemine/docext-darwin-x64": "0.1.0",
-    "@citemine/docext-linux-x64": "0.1.0"
-  },
   "devDependencies": {
     "cmake-js": "^8.0.0",
     "node-addon-api": "^8.7.0",
