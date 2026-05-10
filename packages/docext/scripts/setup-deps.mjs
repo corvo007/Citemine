@@ -193,13 +193,25 @@ if (existsSync(join(ncnnDir, "include"))) {
     `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${ncnnPkg}.zip`,
     join(tmp, "ncnn.zip"),
   );
-  extractZip(join(tmp, "ncnn.zip"), tmp);
+  const extractDir = join(tmp, "extracted");
+  extractZip(join(tmp, "ncnn.zip"), extractDir);
 
-  // Probe actual extracted directory name (varies across releases)
-  const entries = readdirSync(tmp).filter(e => e !== "ncnn.zip");
-  const extracted = entries.length === 1 ? join(tmp, entries[0]) : join(tmp, ncnnPkg);
+  // Probe actual extracted directory (may differ from zip filename)
+  const entries = readdirSync(extractDir);
+  let extracted = extractDir;
+  if (entries.length === 1) {
+    extracted = join(extractDir, entries[0]);
+  }
+  console.log(`  extracted to: ${extracted} (${readdirSync(extracted).slice(0, 5).join(", ")}...)`);
+
   if (isWin) {
-    cpSync(join(extracted, "x64"), ncnnDir, { recursive: true });
+    // Windows prebuilt has x64/ subfolder
+    const x64Dir = join(extracted, "x64");
+    if (existsSync(x64Dir)) {
+      cpSync(x64Dir, ncnnDir, { recursive: true });
+    } else {
+      cpSync(extracted, ncnnDir, { recursive: true });
+    }
   } else {
     cpSync(extracted, ncnnDir, { recursive: true });
   }
@@ -231,17 +243,30 @@ if (existsSync(join(mupdfDir, "include"))) {
   mkdirSync(join(mupdfDir, "lib"), { recursive: true });
 
   if (isWin) {
-    // ── Windows: MSBuild ──
+    // ── Windows: MSBuild (use vswhere for reliable detection) ──
     let msbuild = "";
-    const vsRoots = [
-      "C:/Program Files/Microsoft Visual Studio",
-      "C:/Program Files (x86)/Microsoft Visual Studio",
-    ];
-    outer: for (const vs of vsRoots) {
-      for (const ver of [18, 17, 16]) {
-        for (const ed of ["BuildTools", "Enterprise", "Professional", "Community"]) {
-          const candidate = join(vs, String(ver), ed, "MSBuild", "Current", "Bin", "MSBuild.exe");
-          if (existsSync(candidate)) { msbuild = candidate; break outer; }
+    const vswhere = "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe";
+    if (existsSync(vswhere)) {
+      try {
+        const result = execSync(
+          `"${vswhere}" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\\**\\Bin\\MSBuild.exe"`,
+          { encoding: "utf8" },
+        ).trim();
+        if (result) msbuild = result.split("\n")[0].trim();
+      } catch {}
+    }
+    if (!msbuild) {
+      // Fallback: scan known paths (local dev machines)
+      const vsRoots = [
+        "C:/Program Files/Microsoft Visual Studio",
+        "C:/Program Files (x86)/Microsoft Visual Studio",
+      ];
+      outer: for (const vs of vsRoots) {
+        for (const ver of [18, 17, 16]) {
+          for (const ed of ["BuildTools", "Enterprise", "Professional", "Community"]) {
+            const candidate = join(vs, String(ver), ed, "MSBuild", "Current", "Bin", "MSBuild.exe");
+            if (existsSync(candidate)) { msbuild = candidate; break outer; }
+          }
         }
       }
     }
