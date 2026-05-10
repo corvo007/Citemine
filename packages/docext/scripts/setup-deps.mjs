@@ -119,6 +119,7 @@ if (existsSync(join(ortDir, "include"))) {
   extractTarGz(join(tmp, "ort.tgz"), tmp);
 
   // Use shell cp for reliable symlink handling (cpSync has edge cases)
+  mkdirSync(ortDir, { recursive: true });
   run(`cp -RL "${join(tmp, pkg, "include")}" "${join(ortDir, "include")}"`);
   run(`cp -RL "${join(tmp, pkg, "lib")}" "${join(ortDir, "lib")}"`);
 
