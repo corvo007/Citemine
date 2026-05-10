@@ -165,6 +165,7 @@ jobs:
       - name: Publish platform package
         if: ${{ github.event.inputs.dry_run != 'true' }}
         working-directory: dist-pkg
+        shell: bash
         run: npm publish --access public || echo "::warning::Publish failed (package may already exist)"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
