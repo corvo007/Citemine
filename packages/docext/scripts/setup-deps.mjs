@@ -118,14 +118,18 @@ if (existsSync(join(ortDir, "include"))) {
   download(url, join(tmp, "ort.tgz"));
   extractTarGz(join(tmp, "ort.tgz"), tmp);
 
-  mkdirSync(join(ortDir, "include"), { recursive: true });
-  mkdirSync(join(ortDir, "lib"), { recursive: true });
-  cpSync(join(tmp, pkg, "include"), join(ortDir, "include"), { recursive: true, dereference: true });
-  cpSync(join(tmp, pkg, "lib"), join(ortDir, "lib"), { recursive: true, dereference: true });
+  // Use shell cp for reliable symlink handling (cpSync has edge cases)
+  run(`cp -RL "${join(tmp, pkg, "include")}" "${join(ortDir, "include")}"`);
+  run(`cp -RL "${join(tmp, pkg, "lib")}" "${join(ortDir, "lib")}"`);
 
   // Verify expected library exists
   const libFiles = readdirSync(join(ortDir, "lib"));
   console.log(`  lib contents: ${libFiles.join(", ")}`);
+  const expectedLib = isMac ? "libonnxruntime.dylib" : "libonnxruntime.so";
+  if (!existsSync(join(ortDir, "lib", expectedLib))) {
+    console.error(`[error] ${expectedLib} not found after copy!`);
+    process.exit(1);
+  }
 
   rmSync(tmp, { recursive: true, force: true });
   console.log(`[done] onnxruntime ${ORT_VERSION} (${plat}-${ortArch})`);

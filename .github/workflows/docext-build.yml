@@ -78,6 +78,18 @@ jobs:
         working-directory: packages/docext
         run: node scripts/setup-deps.mjs
 
+      # ── Verify deps ──
+      - name: Verify native dependencies
+        working-directory: packages/docext
+        shell: bash
+        run: |
+          echo "=== ORT lib ==="
+          ls -la native/lib/onnxruntime/lib/ || echo "ORT lib dir missing!"
+          echo "=== NCNN ==="
+          ls native/lib/ncnn/lib/ || echo "NCNN lib dir missing!"
+          echo "=== MuPDF ==="
+          ls native/lib/mupdf/lib/ || echo "MuPDF lib dir missing!"
+
       # ── Build addon ──
       - name: Build docext.node
         working-directory: packages/docext
