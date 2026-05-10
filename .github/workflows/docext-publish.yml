@@ -38,10 +38,10 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
@@ -60,7 +60,7 @@ jobs:
           sudo apt-get install -y cmake build-essential pkg-config glslang-dev
 
       - name: Cache native dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
           key: docext-deps-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
@@ -76,10 +76,11 @@ jobs:
         working-directory: packages/docext
         shell: bash
         run: |
+          CMAKE_JS="$(yarn bin cmake-js)"
           if [ "${{ matrix.rosetta }}" = "true" ]; then
-            arch -x86_64 npx cmake-js build -d native -O native/build --arch x64
+            arch -x86_64 "$CMAKE_JS" build -d native -O native/build --arch x64
           else
-            npx cmake-js build -d native -O native/build
+            "$CMAKE_JS" build -d native -O native/build
           fi
 
       # ── Package per-platform npm package ──
@@ -172,7 +173,7 @@ jobs:
         run: npm pack --dry-run
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: docext-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist-pkg/

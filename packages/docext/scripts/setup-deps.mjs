@@ -262,7 +262,7 @@ if (existsSync(join(mupdfDir, "include"))) {
     execSync(
       `"${msbuild}" "${join(mupdfSrc, "platform", "win32", "mupdf.sln")}" ` +
       `-t:libmupdf -t:libthirdparty -t:libresources ` +
-      `-p:Configuration=Release -p:Platform=x64 -verbosity:minimal -nologo`,
+      `-p:Configuration=Release -p:Platform=x64 -maxCpuCount -verbosity:minimal -nologo`,
       { stdio: "inherit" },
     );
 
@@ -277,8 +277,9 @@ if (existsSync(join(mupdfDir, "include"))) {
       ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
       : execSync("nproc", { encoding: "utf8" }).trim();
     console.log(`[build] MuPDF ${MUPDF_VERSION} via make -j${nproc} (~2-5 min)...`);
+    const fpicFlag = isLinux ? ' XCFLAGS=-fPIC' : '';
     execSync(
-      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no`,
+      `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no${fpicFlag}`,
       { cwd: mupdfSrc, stdio: "inherit" },
     );
 
