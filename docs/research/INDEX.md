@@ -94,6 +94,12 @@
 | [Mitchell 2021](./refs/mitchell-2021-precision-NPs-NatRevDrugDiscov.md) | Engineering precision nanoparticles for drug delivery. *Nature Reviews Drug Discovery* | **单一主线贯穿全文**（precision vs one-size-fits-all）、**丰富的整合表格**（FDA-approved + precision medicine NPs）、**术语 margin notes 定义** | 前半部分仍偏目录式 |
 | [Lazebnik 2002](./refs/lazebnik-2002-radio-CancerCell.md) | Can a biologist fix a radio? *Cancer Cell*, 2000+ 引用。用修收音机的比喻论证系统生物学方法论 | **类比构建认知框架**、**叙事节奏完美**、**幽默和人味**、**勇于表达观点** | 非传统综述格式，AI 难以模仿其叙事风格 |
 
+## MCP 工具质量
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [MCP 工具反馈根因分析](./2026-05-11-mcp-tool-feedback-investigation.md) | **5 个 issue 根因追踪**：(1) ingest 静默失败（5 层链路断裂，`onFallback=undefined` + 硬编码 `failed:[]`）(2) search_library per-paper 搜索结构性 bug（`paperIds` post-hoc 过滤在全局 limit 之后，违反教训 #58）(3) search_online 噪音（预期行为，无 Planner）(4) 批量 search_online 返回空（只用 `queries[0]` + PubMed 3-way AND + `minCitationCount` 永不放松）(5) table chunk 霸占结果（view 数量 22:1 不对称 + BM25 短文档偏好）。原始反馈: `citemine_feedback.md` | 2026-05-11 |
+
 ## 性能 / 质量优化
 
 | 文档 | 内容 | 日期 |
@@ -174,6 +180,7 @@
 | [MioSub 验证的 GTM 方法论](./2026-03-31-miosub-gtm-methodology.md) | **MioSub 实战经验沉淀**：需求识别（领域浸泡 vs 信息检索）、造词品牌策略、GitHub Topic 矩阵 SEO、Landing Page 痛点叙事、开源先行 GTM、真需求 vs 伪需求流量特征、人与 AI 分工模型。含 CiteMine GTM Checklist。 | 2026-03-31 |
 | [工程哲学与开源竞争壁垒](./2026-04-02-engineering-philosophy-and-competitive-moat.md) | **综合战略讨论沉淀**：TS 约束交集分析（为什么只有 TS）、eslint/tsc 严格度 vs Rust 对比、AI 开发工作流方法论（知识萃取循环 + research-driven-design）、文档体系作为竞争壁垒（Kerckhoffs 原则）、Claude Code 泄露事件分析、OCR 管线约束驱动决策、第一原则普适性验证 | 2026-04-02 |
 | [**反检测浏览器评测：Obscura/Lightpanda/Camoufox**](./2026-04-25-anti-detect-browser-evaluation.md) | **3 个反检测浏览器 × 14 站点 × 5 客户端实测矩阵**。学术站（T&F/Wiley/SD）+ 新闻站（NYT/WSJ/Verge）+ 高难通用站（Amazon/Booking/Airbnb/LinkedIn/Zillow/G2）。Camofox 独占 DataDome+CF Bot Mgmt 中等档（Booking/NYT/WSJ/G2），Patchright 等也过不去；T&F/Wiley CF Turnstile + PerimeterX 全员阵亡。Obscura/Lightpanda 纯造轮子（fetch 能拿的它能拿，fetch 不能拿的它也不能拿）。三个项目全部不入 CiteMine（学术主战场是 CF Turnstile+机构鉴权，浏览器内核解决不了）。**提炼"能力矩阵判断法"作为通用流程**：列已有方案 × 场景维度，候选项目放进矩阵看是否独占某格——独占则有理由存在，非独占即造轮子。 | 2026-04-25 |
+| [**CloakBrowser 评测：Chromium C++ 级反指纹**](./2026-05-11-cloakbrowser-evaluation.md) | **修正 04-25 结论**：CloakBrowser（Chromium 146, 57 个 C++ 源码级补丁）**首次突破 T&F + Wiley CF Turnstile**——04-25 全员阵亡的两个痛点出版商。T&F ~3s 即过，Wiley ~15s CF 自动解。ScienceDirect 仍不过（Interactive Challenge）。能力矩阵独占两格（T&F+Wiley 自动化 bypass），通过伪需求三问。535MB 闭源二进制 + 单维护者是风险。建议定位：Browser Extension 之前的增强型 fallback，不替代 Extension 路线图。 | 2026-05-11 |
 
 ---
 
@@ -256,6 +263,12 @@
 | lit-review (Bethww) | Bethww/lit-review | 7 | **文献综述写作**：argument-driven 核心理念、parenthetical citation 技法、journal tiering、过渡即论证、section 结构模板 |
 | ClawBio | ClawBio/ClawBio | 580 | **生信方法论**：PGx 12 基因管线（CYP2D6/CYP2C19 等 × 51 药物 × 4 级推荐）、靶点验证 5 维评分（GO/NO_GO）、联邦基因组查询跨 9 DB、GWAS 证据加权 |
 
+### 快扫后排除（1 个）
+
+| 项目 | GitHub | ★ | 一句话结论 |
+|------|--------|---|-----------|
+| Deep-Research-skills | Weizhena/deep-research-skills | 684 | Claude Code/OpenCode/Codex 结构化调研 skill。item×field YAML 矩阵式填表 + Python 验证/报告生成。零代码零领域知识（纯 SKILL.md + 150 行 Python）。独占格子（batch resume + 字段覆盖率校验）是实现细节非核心能力；调研产出是扁平数据不是判断和推理链；Python 依赖违反约束。不安装不参考 |
+
 ### 已排除：不可燃垃圾（10 个，来自全景调研）
 
 dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome-prompt (1.2K★), Telos (1.3K★, danielmiessler 品牌), 及其他 6 个 — 零代码零领域知识
@@ -287,3 +300,4 @@ dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome
 
 - **S2 内部 API 逆向** — [`2026-04-27-s2-internal-api-reverse-engineering.md`](./2026-04-27-s2-internal-api-reverse-engineering.md)：S2 网页版 `/api/1/search` 完整逆向（29 字段/result + 聚合统计）。AWS WAF bandwidth challenge 纯 TS 求解（impit + Node.js crypto，~150ms）。根因：WAF 端点 `/inputs` 和 `/mp_verify` 缺浏览器 headers（`sec-ch-ua`/`sec-fetch-*`），非 TLS 指纹问题。参考 solver：xKiian/awswaf (310★) + jonathanyly/awswaf-solver-api (50★)
 - **反检测浏览器评测** — [`2026-04-25-anti-detect-browser-evaluation.md`](./2026-04-25-anti-detect-browser-evaluation.md)
+- **CloakBrowser 评测** — [`2026-05-11-cloakbrowser-evaluation.md`](./2026-05-11-cloakbrowser-evaluation.md)：Chromium 146 + 57 C++ patch，**首次突破 T&F + Wiley CF Turnstile**。4750★，npm 包 drop-in Playwright。闭源二进制 535MB

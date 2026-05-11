@@ -166,6 +166,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **前端聊天 + 追问** | — | 快搜/DR 出结果后支持追问（follow-up chat），与独立聊天功能是**同一套逻辑**：LLM function calling + 14 个原子工具。两个入口：(1) 结果页追问（带上下文）(2) 独立聊天页（无初始 context）。后端端点已就绪（MCP 原子工具实施时新增 7 个端点），核心工作量在前端 UI（聊天气泡、工具调用可视化、证据卡片）。框架选型：Vercel AI SDK 或类似，不自建 agent loop。随前端开发实施 |
 | **S2 公开 API 429 限流** | — | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 429（无 API key 限额 ~1 req/s）。**两级修法**：(1) 申请 S2 API key（免费，~10 req/s）(2) Fallback：S2 内部 API 逆向方案（详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`）。先 API key，不够再 fallback |
 | **DR 搜索覆盖率不足** | — | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` |
+| **MCP 工具质量修复** | `docs/research/2026-05-11-mcp-tool-feedback-investigation.md` | **5 issue 根因已追踪**（2026-05-11）。P0：search_library `paperIds` post-hoc 过滤（全局 limit 后才过滤→per-paper 搜索大面积漏检，违反教训 #58）。P1：ingest 静默失败（5 层链路断裂，`onFallback=undefined`+硬编码 `failed:[]`）。P1：search_online 批量 query 只用 `queries[0]`（违反第一原则 #13）。P2：`minCitationCount` 永不放松 + table chunk view 数量 22:1 不对称。原始反馈: `docs/research/citemine_feedback.md` |
 
 ### 持续
 
@@ -379,6 +380,12 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 ### 验证策略
 
 **不做 TDD，不写单元测试。** 质量验证以端到端实际效果为准。类型安全（strict TS + Zod + Drizzle）承担正确性保障。
+
+**MCP 工具黑盒测试：无关 Agent 真实任务法。** 每次后端改完一批后，在一个**不含 CiteMine 代码上下文的项目**中让 agent 通过 MCP 工具完成一个真实文献任务（搜索→入库→写作/修改段落）。Agent 只看到 tool name + description + parameter schema，和新用户看 API 文档的信息量一致。收集 agent 的原始反馈文档（参考 `docs/research/citemine_feedback.md`），逐 issue 追踪根因。
+
+为什么有效：(1) agent 用最直接的方式调工具，不会脑补"正确姿势"，暴露底层函数隐式假设上层编排存在的 bug（前提漂移，第一原则 #20）；(2) agent 不会绕坑——返回空就报告，不像人类换词重试后忘了第一次失败；(3) 批量调用更激进（一次 7 条 query），测到人类不常触发的边界。首次测试（2026-05-11）一个 session 发现 5 issue 含 2 P0。详见 `docs/research/2026-05-11-mcp-tool-feedback-investigation.md`。
+
+**故意降级模型测试**：用 Sonnet 甚至 Haiku 而非 Opus 跑测试 session。Opus 会推断工具设计者的意图——返回空时自己猜"可能过滤太严"然后主动放宽重试，替工具掩盖 bug。更笨的模型更老实：工具返回什么就信什么，不会脑补 workaround，暴露的问题更真实。模型越笨 ≈ 用户越普通。
 
 ## 架构演进教训（精简版）
 
