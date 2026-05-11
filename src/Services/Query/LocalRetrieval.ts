@@ -78,13 +78,20 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     }
   }
 
+  // When paperIds specified, narrow both ANN and FTS to those papers (pre-filter).
+  // Without this, global limit=topK returns top-K across the entire library,
+  // and post-hoc paperIds filtering yields 0 results for targeted searches.
+  // Intersect with library workIds as defense — paperIds must be in the library.
+  const libraryWorkIds = getWorkIdsForLibraries(libraryIds);
+  const hasPaperScope = paperIds != null && paperIds.length > 0;
+  const annWorkIdFilter = hasPaperScope ? new Set(paperIds.filter((id) => libraryWorkIds.has(id))) : libraryWorkIds;
+  const ftsWorkIds = hasPaperScope ? paperIds : undefined;
+
   // Single-pass search across all libraries (FTS + ANN in parallel)
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
-    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities)),
-    sharedVectors != null
-      ? annSearchWithVectors(sharedVectors, limit, getWorkIdsForLibraries(libraryIds))
-      : Promise.resolve([]),
+    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds)),
+    sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, annWorkIdFilter) : Promise.resolve([]),
   ]);
   const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
   const allAnn: CandidateEvidence[][] = [];
@@ -104,12 +111,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   await fillContent(fused);
   let results = filterShortChunks(fused);
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
-
-  // Paper ID filtering
-  if (paperIds != null && paperIds.length > 0) {
-    const idSet = new Set(paperIds);
-    results = results.filter((c) => idSet.has(c.workId));
-  }
 
   // Metadata filters
   if (filters != null) {
@@ -186,18 +187,22 @@ function buildFtsQuery(words: string[], coreEntities?: string[]): string {
   return `(${entityWords.join(" AND ")}) AND (${contextWords.join(" OR ")})`;
 }
 
-/** FTS search across libraries. libraryIds=[] means search all (no filter). */
+/** FTS search across libraries. workIds narrows to specific papers (pre-filter). */
 function ftsSearchMulti(
   phrases: string[],
   limit: number,
   libraryIds: string[],
   coreEntities?: string[],
+  workIds?: string[],
 ): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
   const libraryFilter =
     libraryIds.length > 0
       ? `AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${libraryIds.map(() => "?").join(",")}))`
       : "";
+  const workIdFilter =
+    workIds != null && workIds.length > 0 ? `AND rv.work_id IN (${workIds.map(() => "?").join(",")})` : "";
+  const scopeParams = [...libraryIds, ...(workIds != null && workIds.length > 0 ? workIds : [])];
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -208,6 +213,7 @@ function ftsSearchMulti(
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
       ${libraryFilter}
+      ${workIdFilter}
     ORDER BY rank
     LIMIT ?
   `);
@@ -228,7 +234,7 @@ function ftsSearchMulti(
 
     let rows: FtsRow[];
     try {
-      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, ...libraryIds, limit));
+      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, ...scopeParams, limit));
     } catch (err) {
       log.warn({ module: "Retrieval" }, `FTS query failed for "${trimmed}": ${(err as Error).message}`);
       continue;
@@ -238,7 +244,7 @@ function ftsSearchMulti(
     if (rows.length === 0 && coreEntities != null && coreEntities.length > 0) {
       const fallbackQuery = words.join(" OR ");
       try {
-        rows = ftsRowArraySchema.parse(stmt.all(fallbackQuery, ...libraryIds, limit));
+        rows = ftsRowArraySchema.parse(stmt.all(fallbackQuery, ...scopeParams, limit));
         if (rows.length > 0) {
           log.debug({ module: "Retrieval" }, `FTS AND→OR fallback for "${trimmed}": ${rows.length} results`);
         }
