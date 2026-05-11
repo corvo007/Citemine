@@ -285,10 +285,13 @@ papersRoute.post(
 
     const papers: NormalizedPaper[] = [];
     const notFound: string[] = [];
+    const candidateIdMap = new Map<string, string>();
     for (const candidateId of body.candidateIds) {
       const paper = getCachedCandidate(candidateId);
       if (paper != null) {
         papers.push(paper);
+        // TODO: doi??title key collides when two no-DOI papers share the same title (low freq, max 3 per call)
+        candidateIdMap.set(paper.doi ?? paper.title, candidateId);
       } else {
         notFound.push(candidateId);
       }
@@ -320,7 +323,11 @@ papersRoute.post(
       })),
       alreadyExisted: skippedMeta.map((p) => `${p.paperId}: "${p.title}"`),
       notFound,
-      failed: [],
+      failed: result.failed.map((f) => {
+        const cid = candidateIdMap.get(f.doi ?? f.title);
+        return `[${cid ?? "?"}] "${f.title}" — ${f.reason}`;
+      }),
+      embedFailed: result.embedFailed === true ? (result.embedError ?? "Embedding failed") : undefined,
     });
   },
 );

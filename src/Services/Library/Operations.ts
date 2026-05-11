@@ -68,6 +68,8 @@ export interface SearchOptions {
   sources?: string[];
   tracer?: Tracer;
   funnel?: PaperFunnel;
+  /** Receive filter relaxation / degradation messages */
+  onDegradation?: (msg: string) => void;
 }
 
 /**
@@ -77,7 +79,7 @@ export interface SearchOptions {
  * Optional features: S2 recommendations, metadata filters, progress reporting.
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
-  const { progress, signal, maxResults, filters, sources, tracer, funnel } = opts;
+  const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation } = opts;
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -234,7 +236,10 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // Metadata filters (user-specified year, journal, etc.)
   const filteredPapers =
     filters != null
-      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) => progress?.stage("search", "progress", msg))
+      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) => {
+          progress?.stage("search", "progress", msg);
+          onDegradation?.(msg);
+        })
       : dedupedPapers;
   const funnelFiltered = filteredPapers.length;
   if (funnel != null) {
@@ -454,7 +459,13 @@ export async function ingestPapers(
   onProgress?: (detail: string) => void,
   signal?: AbortSignal,
   tracer?: Tracer,
-): Promise<{ ingested: string[]; skipped: string[]; embedFailed?: boolean; embedError?: string }> {
+): Promise<{
+  ingested: string[];
+  skipped: string[];
+  failed: Array<{ title: string; doi: string | null; reason: string }>;
+  embedFailed?: boolean;
+  embedError?: string;
+}> {
   const settings = getSettings();
   const config = settings.onlineSearch;
   const embedBatchSize = settings.embedding.batchSize ?? 64;
@@ -463,6 +474,7 @@ export async function ingestPapers(
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
   let ingested: string[] = [];
   const skipped: string[] = [];
+  const failed: Array<{ title: string; doi: string | null; reason: string }> = [];
   const paperTidMap = new Map<string, number>();
 
   const acqConfig: AcquisitionConfig = {
@@ -492,7 +504,7 @@ export async function ingestPapers(
         skipped.push(result.workId);
       }
     },
-    undefined,
+    (paper, reason) => failed.push({ title: paper.title, doi: paper.doi, reason }),
     signal,
     (workId) => skipped.push(workId),
   );
@@ -515,7 +527,7 @@ export async function ingestPapers(
     ingested = ingested.filter((id) => !failedIds.includes(id));
   }
 
-  return { ingested, skipped, embedFailed, embedError };
+  return { ingested, skipped, failed, embedFailed, embedError };
 }
 
 /**

@@ -35,6 +35,11 @@ export class CandidateCache {
     });
   }
 
+  /** Retrieve a single NormalizedPaper by candidateId. */
+  getCandidate(id: string): NormalizedPaper | undefined {
+    return this.cache.get(id);
+  }
+
   /** Retrieve full NormalizedPaper by candidateId. Returns only found entries. */
   getCandidates(ids: string[]): NormalizedPaper[] {
     const result: NormalizedPaper[] = [];

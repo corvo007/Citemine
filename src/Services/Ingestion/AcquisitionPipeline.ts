@@ -61,7 +61,7 @@ export async function acquirePapers(
   libraryId: string,
   config: AcquisitionConfig,
   onAcquired: (item: PipelineItem) => void | Promise<void>,
-  onFallback?: (paper: NormalizedPaper) => void,
+  onFallback?: (paper: NormalizedPaper, reason: string) => void,
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
 ): Promise<AcquisitionStats> {
@@ -94,11 +94,9 @@ export async function acquirePapers(
         await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal, onSkipped);
         lastDownloadProgress = Date.now();
       } catch (err) {
-        log.error(
-          { module: "Acquisition" },
-          `Unexpected error for "${paper.title.slice(0, 50)}": ${(err as Error).message}`,
-        );
-        onFallback?.(paper);
+        const errMsg = (err as Error).message;
+        log.error({ module: "Acquisition" }, `Unexpected error for "${paper.title.slice(0, 50)}": ${errMsg}`);
+        onFallback?.(paper, errMsg);
         stats.fallback++;
       }
     },
@@ -121,7 +119,7 @@ async function processPaper(
   semaphores: Record<string, Semaphore>,
   stats: AcquisitionStats,
   onAcquired: (item: PipelineItem) => void | Promise<void>,
-  onFallback?: (paper: NormalizedPaper) => void,
+  onFallback?: (paper: NormalizedPaper, reason: string) => void,
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
 ): Promise<void> {
@@ -348,15 +346,14 @@ async function processPaper(
       tid,
       attrs: { paperId: workId, title: paper.title.slice(0, 60) },
     });
-    const lastFailure = trace.filter((t) => !t.success).at(-1);
+    const failures = trace.filter((t) => !t.success);
+    const lastFailure = failures.at(-1);
+    const failDetail = failures.map((t) => `${t.provider}:${t.category ?? "?"}`).join(", ");
     config.funnel?.recordAcquisition(paper, "failed", {
       category: lastFailure?.category ?? "all_providers_failed",
-      detail: trace
-        .filter((t) => !t.success)
-        .map((t) => `${t.provider}:${t.category ?? "?"}`)
-        .join(", "),
+      detail: failDetail,
     });
-    onFallback?.(paper);
+    onFallback?.(paper, failDetail || "all_providers_failed");
     stats.fallback++;
   }); // end runWithLogContext
 }

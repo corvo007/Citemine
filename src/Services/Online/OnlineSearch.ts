@@ -134,7 +134,10 @@ export async function onlineSearch(
         log.warn({ module: "OnlineSearch" }, `Ingestion failed: ${err instanceof Error ? err.message : err}`);
       }
     },
-    (paper) => collectFallback(metadataFallbacks, paper, plan),
+    (paper, reason) => {
+      log.warn({ module: "OnlineSearch" }, `Paper fallback: "${paper.title.slice(0, 60)}" — ${reason}`);
+      collectFallback(metadataFallbacks, paper, plan);
+    },
     acquisitionSignal,
   );
 

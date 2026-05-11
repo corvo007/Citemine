@@ -1,13 +1,13 @@
 import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { ingestPaperCore, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
-import type { NormalizedPaper, SourceMode } from "@/Types/Retrieval";
+import type { SourceMode, IngestionMetadata } from "@/Types/Retrieval";
 
 export interface IngestInput {
-  paper: NormalizedPaper;
   workId: string;
   filePath: string;
   sourceMode: SourceMode;
+  metadata?: IngestionMetadata;
 }
 
 export interface IngestOutput {
@@ -25,22 +25,9 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
   name = "ingest";
 
   protected async execute(input: IngestInput, ctx: StepContext): Promise<IngestOutput> {
-    const { paper, workId, filePath, sourceMode } = input;
+    const { workId, filePath, sourceMode, metadata } = input;
     const result = await ingestPaperCore(
-      {
-        workId,
-        pdfPath: filePath,
-        sourceMode,
-        metadata: {
-          title: paper.title,
-          doi: paper.doi ?? undefined,
-          authors: paper.authors,
-          year: paper.year ?? undefined,
-          journal: paper.journal ?? undefined,
-          pdfUrl: paper.pdfUrl ?? undefined,
-          sources: paper.sources,
-        },
-      },
+      { workId, pdfPath: filePath, sourceMode, metadata },
       undefined,
       ctx.libraryId,
       ctx.signal,

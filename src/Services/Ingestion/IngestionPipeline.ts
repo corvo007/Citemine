@@ -13,7 +13,7 @@ import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
-import type { IngestionInput, NormalizedPaper } from "@/Types/Retrieval";
+import type { IngestionInput } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
@@ -440,10 +440,10 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
   try {
     const result = await ingestStep.run(
       {
-        paper: { ...dummyNormalizedPaper, ...item.input.metadata },
         workId: item.input.workId,
         filePath: item.input.pdfPath,
         sourceMode: item.input.sourceMode,
+        metadata: item.input.metadata,
       },
       stepCtx,
     );
@@ -494,20 +494,6 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     throw err;
   }
 }
-
-const dummyNormalizedPaper: NormalizedPaper = {
-  doi: null,
-  title: "",
-  authors: [],
-  year: null,
-  citationCount: null,
-  isRetracted: false,
-  pdfUrl: null,
-  landingPageUrl: null,
-  publisherDomain: null,
-  journal: null,
-  abstract: null,
-};
 
 /** Reconstruct per-phase ingestion spans from post-hoc timing data. */
 function emitIngestionPhaseSpans(
