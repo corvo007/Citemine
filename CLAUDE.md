@@ -75,38 +75,12 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 系统中的每个设计决策都隐式依赖某些前提。当前提被后续改动废除但下游决策没有同步更新时，系统处于"隐性不一致"状态——每个组件孤立看都正确，但组合产生非预期行为。这类 bug 极其隐蔽：不会在单次 code review 中被发现，只在时间维度上跨多个 commit 追溯时才能看到。**诊断方法**：当某个行为被修改（如搜索范围从"只搜本库"→"搜全库"），立刻 grep 全项目搜索所有依赖旧行为的代码和文档，逐条确认是否需要同步更新。**预防方法**：关键前提变更时在 commit message 或 PR 中显式列出"受影响的下游假设"清单。CiteMine 案例：search_library 从第一天起就搜全库（偏离了"只搜 DR library"的设计文档），但 per-library 物理复制、per-library metadata 查询、per-library corpus overview 都假设"只搜本库"——2 个月后以"38% 存储重复"和"Unknown 作者"的形式暴露。外部案例：Linux 内核 CVE-2025-0927（xint.io/blog/copy-fail-linux-distributions）——2011 年 AF_ALG splice 引用 page cache、2015 年 authencesn 写 scratch 到 dst、2017 年 src=dst 优化，三个独立正确的 commit 组合成提权漏洞，9 年后才暴露。维护者 Herbert Xu 的修复是**回退前提**（恢复 src≠dst），而非在错误前提上叠补丁——这是教训 #14 的正面教材。
 
 
+
 ## 项目概况
 
-**CiteMine** — 药学研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动。TypeScript（Hono + Drizzle + SQLite + LanceDB）。
-运行时：Node.js（tsx）。包管理器：**yarn**。
+**CiteMine** — 药学/生医研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动，专注 Deep Research + 快速搜索。TypeScript（Hono + Drizzle + SQLite + LanceDB）。运行时：Node.js（tsx）。包管理器：**yarn**。
 
-核心文档：
-- 实施总计划：`docs/plans/2026-03-13-implementation-plan.md`（Phase 索引、文件清单）
-- 初始设计：`docs/plans/2026-03-12-initial-design-document.md`
-- 调研报告：`docs/research/INDEX.md`
-- 最近 session handoff：`docs/plans/2026-04-27-session-handoff.md`（Compaction + DR 基线 + 模拟审稿）
-- DR 评估报告：`docs/plans/2026-04-27-dr-evaluation-report.md`（P0 引用映射 + 13 项改进清单）
-- Provenance 追踪 handoff：`docs/plans/2026-04-26-provenance-tracking-handoff.md`
-
-## 当前进展
-
-**阶段：核心引擎完成 + OCR native addon 独立发包，待前端开发**
-
-后端功能全部就绪。详细完成清单见 `docs/plans/completed-archive.md`。
-
-**最近完成（2026-05-10）：** `@citemine/docext` 包提取 + 跨平台 CI。
-- Native addon 提取为独立 npm 包 `@citemine/docext@0.1.1`（`packages/docext/`），主项目通过 npm 依赖消费
-- GitHub Actions 跨平台构建（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）+ smoke test
-- 模型文件迁移至 `resources/models/`，Git LFS 追踪
-- macOS 构建修复 12 项（NCNN 源码编译、ORT symlink、cross-arch 等）
-
-**下一步：**
-1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
-2. **前端开发**继续
-
-## 产品定位
-
-**CiteMine — 药学/生医研究者的跨源证据检索引擎。** 纯开源，自用驱动，专注 Deep Research + 快速搜索。
+### 产品定位
 
 **核心能力：** (1) 发现未知文献——跨库检索、全文获取、质量筛选 (2) 检索已有文献——段落级语义检索、证据溯源 (3) 跨源证据交叉验证——论文 + 临床试验 + 监管数据（FDA/ClinicalTrials.gov/PubChem/ChEMBL）
 
@@ -130,6 +104,31 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 **用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 开源社区。
 
 **短期优先级：** 前端开发 → ClinicalTrials.gov 接入 → 打包分发。
+
+### 核心文档
+
+- 实施总计划：`docs/plans/2026-03-13-implementation-plan.md`（Phase 索引、文件清单）
+- 初始设计：`docs/plans/2026-03-12-initial-design-document.md`
+- 调研报告：`docs/research/INDEX.md`
+- 最近 session handoff：`docs/plans/2026-04-27-session-handoff.md`（Compaction + DR 基线 + 模拟审稿）
+- DR 评估报告：`docs/plans/2026-04-27-dr-evaluation-report.md`（P0 引用映射 + 13 项改进清单）
+- Provenance 追踪 handoff：`docs/plans/2026-04-26-provenance-tracking-handoff.md`
+
+### 当前进展
+
+**阶段：核心引擎完成 + OCR native addon 独立发包，待前端开发**
+
+后端功能全部就绪。详细完成清单见 `docs/plans/completed-archive.md`。
+
+**最近完成（2026-05-10）：** `@citemine/docext` 包提取 + 跨平台 CI。
+- Native addon 提取为独立 npm 包 `@citemine/docext@0.1.1`（`packages/docext/`），主项目通过 npm 依赖消费
+- GitHub Actions 跨平台构建（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）+ smoke test
+- 模型文件迁移至 `resources/models/`，Git LFS 追踪
+- macOS 构建修复 12 项（NCNN 源码编译、ORT symlink、cross-arch 等）
+
+**下一步：**
+1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
+2. **前端开发**继续
 
 ## 计划状态追踪
 
@@ -454,6 +453,12 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 > 2026-05-08 Metadata 管线修复中发现。中间层手拼字段子集 = 给上游每次扩展埋一个静默丢失的地雷。
 
 - **#58 Pass-through 层不能手拼字段子集——用 spread 传引用**：中间层传递数据对象时，用 `{ ...input.metadata, extraField }` 或直接传引用，不手写字段列表。手拼 = 静默地声明"我知道下游只需要这些字段"，但中间层没有资格做这个判断。判断标准：**上游加了一个字段，中间层是否需要改代码？需要 → 设计有问题。** 反面案例：`runFullTextPath` 手工构造 7 字段 metadata，上游 `IngestionMetadata` 扩展到 20+ 字段后 fulltext 路径入库的论文 metadata 全部残缺——审计文档本身都漏掉了这个最严重的泄漏。唯一例外：有意的字段过滤（安全掩码、API 投影），必须注释为什么要过滤。
+
+### 调用者约定 (#59)
+
+> 2026-05-12 MCP paperIds post-hoc filter 修复中发现。推论自第一原则 #12（代码管不变量）+ #20（前提漂移检测）。
+
+- **#59 调用者约定不是不变量——函数必须自己验证前提，不能信任调用者的行为模式**：如果函数的正确性依赖输入满足某个条件（如 `paperIds ∈ library`），必须在函数内部验证——不能因为"当前所有调用者恰好都传了合法值"就省略检查。调用者约定是隐性契约：不在类型签名里，不在 Zod schema 里，只存在于"恰好所有调用路径都这么做"的巧合中。新调用者（MCP、前端、测试脚本）不知道这个约定。**判断标准**：新增一个只看函数签名和文档的调用者，能不能传出违反约定的值？能 → 函数内部必须防御。**与 #20 的区分**：#20 是时间维度——前提被后续改动废除；#59 是空间维度——新调用者从一开始就不知道有这个约定。反面案例：`localRetrieval(paperIds)` 假设 paperIds 来自 library 内部搜索结果，MCP 上线后 agent 可传任意 paperIds，library 边界被静默绕过。修法：函数内部做 `paperIds ∩ libraryWorkIds` 交集。
 
 ## 编辑纪律
 
