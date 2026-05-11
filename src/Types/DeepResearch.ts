@@ -42,7 +42,13 @@ export const confidenceSchema = z.enum(["high", "medium", "low"]);
 // ── Tool Parameter Schemas ──────────────────────────────────
 
 export const searchOnlineParamsSchema = z.object({
-  queries: z.array(z.string()).min(1).max(10).describe("Search queries — keywords, MeSH terms, phrases"),
+  queries: z
+    .array(z.string())
+    .min(1)
+    .max(3)
+    .describe(
+      "Search queries for ONE topic — reformulations, synonyms, multilingual variants (max 3). For independent topics, use batch_execute with separate search_online calls",
+    ),
   maxResultsPerQuery: z.number().int().positive().optional().describe("Max candidates returned (default 40)"),
   sources: z
     .array(searchSourceSchema)
@@ -87,27 +93,20 @@ export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 
 export const readPaperParamsSchema = z
   .object({
-    paperIds: z
-      .union([z.array(z.string()).min(1), z.string().transform((s) => [s])])
-      .optional()
-      .describe("Paper ID(s) to read from"),
-    paperId: z.string().optional().describe("Single paper ID (alternative to paperIds)"),
-    topK: z.number().int().positive().default(20).describe("Number of chunks to return (default 20)"),
-    start: z.number().optional().describe("Start chunk index (0-based)"),
-    end: z.number().optional().describe("End chunk index (inclusive, max 5 chunks per call)"),
+    paperId: z.string().min(1).describe("Paper ID to read from"),
+    start: z.number().int().min(0).describe("Start chunk index (0-based)"),
+    end: z.number().int().min(0).describe("End chunk index (inclusive, max 5 chunks per call)"),
+  })
+  .refine((v) => v.end >= v.start, { message: "read_paper: end must be >= start" })
+  .refine((v) => v.end - v.start <= 5, {
+    message: "read_paper: max 5 chunks per call (end - start ≤ 5). Use multiple calls or batch_execute for more.",
   })
   .transform((v) => ({
-    paperIds: v.paperIds ?? (v.paperId != null ? [v.paperId] : []),
-    topK: v.topK,
+    paperIds: [v.paperId],
+    topK: 20,
     startChunk: v.start,
     endChunk: v.end,
-  }))
-  .refine((v) => v.startChunk != null && v.endChunk != null, {
-    message: "read_paper: start and end are required. Specify the chunk range you need.",
-  })
-  .refine((v) => v.startChunk == null || v.endChunk == null || v.endChunk - v.startChunk <= 5, {
-    message: "read_paper: max 5 chunks per call (end - start ≤ 5). Use multiple calls for more.",
-  });
+  }));
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 
 export const getPaperDetailsParamsSchema = z.object({
@@ -174,6 +173,7 @@ export type BatchExecuteParams = z.infer<typeof batchExecuteParamsSchema>;
 
 export const batchResultItemSchema = z.object({
   tool: z.string(),
+  args: z.string().optional(),
   result: z.string().optional(),
   error: z.string().optional(),
 });

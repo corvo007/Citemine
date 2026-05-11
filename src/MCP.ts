@@ -50,9 +50,15 @@ function fail(err: unknown): McpResult {
 
 server.tool(
   "search_online",
-  "Search academic databases (PubMed, Semantic Scholar, CrossRef, OpenAlex). Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Input is queries[] — you decide what to search (keywords, MeSH terms, multiple languages).",
+  "Search academic databases (PubMed, Semantic Scholar, CrossRef, OpenAlex). Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Each call should target ONE search topic. Multiple queries should be reformulations of the SAME topic (synonyms, abbreviation expansions, translations) — NOT independent topics. For independent topics, make separate calls.",
   {
-    queries: z.array(z.string()).min(1).max(10).describe("Search queries (you control what to search)"),
+    queries: z
+      .array(z.string())
+      .min(1)
+      .max(3)
+      .describe(
+        "Search queries for ONE topic — reformulations, synonyms, multilingual variants (max 3). For independent topics, make separate calls.",
+      ),
     maxResults: z.number().int().positive().optional().describe("Max total results (default 40)"),
     sources: z
       .array(
@@ -83,12 +89,30 @@ server.tool(
   async ({ queries, maxResults, sources, filters }, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<{ candidates: PaperEntry[] }>("/api/queries/search/online", {
-        body: { queries, maxResults, sources, filters },
-        signal: extra.signal,
-      });
-      if (result.candidates.length === 0) return ok("No papers found. Try different keywords or broader terms.");
-      return ok(formatCandidates(result.candidates));
+      const result = await daemonFetch<{ candidates: PaperEntry[]; diagnostics?: string[] }>(
+        "/api/queries/search/online",
+        {
+          body: { queries, maxResults, sources, filters },
+          signal: extra.signal,
+        },
+      );
+      const diag =
+        result.diagnostics != null && result.diagnostics.length > 0 ? `\n\nNote: ${result.diagnostics.join("; ")}` : "";
+      if (result.candidates.length === 0) {
+        const parts = ["No papers found."];
+        parts.push(`Searched: ${queries.map((q) => `"${q}"`).join(", ")}`);
+        if (sources != null && sources.length > 0) parts.push(`Sources: ${sources.join(", ")}`);
+        if (filters != null) {
+          const activeFilters = Object.entries(filters)
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
+          if (activeFilters.length > 0) parts.push(`Filters: ${activeFilters.join(", ")}`);
+        }
+        if (diag.length > 0) parts.push(diag.trim());
+        parts.push("Suggestions: try broader keywords, remove filters, or search different databases.");
+        return ok(parts.join("\n"));
+      }
+      return ok(formatCandidates(result.candidates) + diag);
     } catch (err) {
       return fail(err);
     }
@@ -207,7 +231,19 @@ server.tool(
         body: { query, paperIds, topK, filters, libraryId },
         signal: extra.signal,
       });
-      if (result.results.length === 0) return ok("No evidence found for this query in the library.");
+      if (result.results.length === 0) {
+        const parts = ["No evidence found."];
+        parts.push(`Query: "${query}"`);
+        if (paperIds != null && paperIds.length > 0) parts.push(`Paper scope: ${paperIds.join(", ")}`);
+        if (filters != null) {
+          const activeFilters = Object.entries(filters)
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
+          if (activeFilters.length > 0) parts.push(`Filters: ${activeFilters.join(", ")}`);
+        }
+        parts.push("Suggestions: try different keywords, remove paperIds to search all papers, or remove filters.");
+        return ok(parts.join("\n"));
+      }
       return ok(formatEvidence(result.results));
     } catch (err) {
       return fail(err);
@@ -593,6 +629,7 @@ interface IngestResult {
   alreadyExisted: string[];
   notFound: string[];
   failed: string[];
+  embedFailed?: string;
   message?: string;
 }
 
@@ -614,6 +651,9 @@ function formatResolveAndIngestResult(result: IngestResult): string {
   }
   if (result.failed.length > 0) {
     parts.push(`Failed: ${result.failed.join(", ")}`);
+  }
+  if (result.embedFailed != null) {
+    parts.push(`⚠ Embedding failed: ${result.embedFailed}. Ingested papers may not be searchable via search_library.`);
   }
   if (parts.length === 0) return "No papers processed.";
   const summary = parts.join("\n\n");

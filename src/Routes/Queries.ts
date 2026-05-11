@@ -356,11 +356,13 @@ queriesRoute.post(
       keywords: [],
       queryIntent: "survey",
     };
+    const degradations: string[] = [];
     const papers = await searchOnly(plan, {
       maxResults: body.maxResults ?? 40,
       sources: body.sources,
       filters: body.filters,
       signal: c.req.raw.signal,
+      onDegradation: (msg) => degradations.push(msg),
     });
     const cached = cacheCandidates(papers);
     const candidates = [...cached.entries()].map(([candidateId, p]) => ({
@@ -379,7 +381,10 @@ queriesRoute.post(
       isRetracted: p.isRetracted ?? false,
       abstract: p.abstract,
     }));
-    return c.json({ candidates });
+    return c.json({
+      candidates,
+      diagnostics: degradations.length > 0 ? degradations : undefined,
+    });
   },
 );
 

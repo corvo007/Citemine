@@ -90,7 +90,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']). Use maxResultsPerQuery to control how many candidates per query (default 40).",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Each call targets ONE search topic — multiple queries should be reformulations of the same topic (synonyms, multilingual variants), NOT independent topics. For independent topics, use batch_execute with separate search_online calls. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -118,14 +118,14 @@ const TOOL_FIND_SIMILAR: ToolSpec = {
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
   description:
-    "Semantic search within the research library. Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']).",
+    "Semantic search across ALL libraries (not just the current research library — includes papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']).",
   parameters: toParams(searchLibraryParamsSchema),
 };
 
 const TOOL_READ_PAPER: ToolSpec = {
   name: "read_paper",
   description:
-    "Read chunks from a paper by chunk number range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start ≤ 5).",
+    "Read chunks from a single paper by chunk number range. Pass one paperId and a start/end range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start ≤ 5). For multiple papers, use batch_execute.",
   parameters: toParams(readPaperParamsSchema),
 };
 
@@ -253,15 +253,25 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
   switch (call.name) {
     case "search_online": {
       const params = searchOnlineParamsSchema.parse(args);
-      const candidates = await executeSearchOnline(params, ctx);
+      const { candidates, diagnostics } = await executeSearchOnline(params, ctx);
+      const diag = diagnostics.length > 0 ? `\n\nNote: ${diagnostics.join("; ")}` : "";
       if (candidates.length === 0) {
-        return {
-          result:
-            "No papers found for these queries. Try different keywords, broader terms, or remove filters. If this topic has very few publications, consider checking with search_library for any existing papers.",
-          isTerminal: false,
-        };
+        const parts = ["No papers found."];
+        parts.push(`Searched: ${params.queries.map((q) => `"${q}"`).join(", ")}`);
+        if (params.sources != null && params.sources.length > 0) parts.push(`Sources: ${params.sources.join(", ")}`);
+        if (params.filters != null) {
+          const active = Object.entries(params.filters)
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
+          if (active.length > 0) parts.push(`Filters: ${active.join(", ")}`);
+        }
+        if (diag.length > 0) parts.push(diag.trim());
+        parts.push(
+          "Try different keywords, remove filters, or use batch_execute with separate search_online calls for different topics.",
+        );
+        return { result: parts.join("\n"), isTerminal: false };
       }
-      return { result: formatCandidateList(candidates), isTerminal: false };
+      return { result: formatCandidateList(candidates) + diag, isTerminal: false };
     }
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
@@ -298,6 +308,21 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       // Register evidence structurally (Writer reads from registry, not message history)
       if (ctx.evidenceRegistry != null) {
         for (const chunk of chunks) ctx.evidenceRegistry.set(chunk.objectId, chunk);
+      }
+      if (chunks.length === 0) {
+        const parts = [`No evidence found. Query: "${params.query}"`];
+        if (params.paperIds != null && params.paperIds.length > 0)
+          parts.push(`Paper scope: ${params.paperIds.join(", ")}`);
+        if (params.filters != null) {
+          const active = Object.entries(params.filters)
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
+          if (active.length > 0) parts.push(`Filters: ${active.join(", ")}`);
+        }
+        parts.push(
+          "Try different keywords, remove paperIds to search all papers, or check if papers are ingested with full text.",
+        );
+        return { result: parts.join("\n"), isTerminal: false };
       }
       return { result: formatEvidenceBlocks(chunks), isTerminal: false };
     }
@@ -427,7 +452,7 @@ const DR_MAX_SEARCH_RESULTS = 40;
 async function executeSearchOnline(
   params: z.infer<typeof searchOnlineParamsSchema>,
   ctx: ToolContext,
-): Promise<SearchCandidate[]> {
+): Promise<{ candidates: SearchCandidate[]; diagnostics: string[] }> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
   // Query-level cache: avoid redundant external API calls for identical queries
@@ -443,7 +468,7 @@ async function executeSearchOnline(
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
   if (cached != null) {
     log.debug({ module: "DR" }, `search_online cache hit for "${queryHash.slice(0, 80)}"`);
-    return cached;
+    return { candidates: cached, diagnostics: [] };
   }
 
   const plan: QueryPlan = {
@@ -454,6 +479,7 @@ async function executeSearchOnline(
     keywords: [],
     queryIntent: "survey",
   };
+  const degradations: string[] = [];
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
@@ -461,10 +487,11 @@ async function executeSearchOnline(
     sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
+    onDegradation: (msg) => degradations.push(msg),
   });
   const candidates = ctx.candidateCache.addCandidates(papers);
   ctx.candidateCache.setCachedQuery(queryHash, candidates);
-  return candidates;
+  return { candidates, diagnostics: degradations };
 }
 
 async function executeIngestPapers(
@@ -474,6 +501,12 @@ async function executeIngestPapers(
   checkHealth("embedding");
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
   const papers = ctx.candidateCache.getCandidates(params.candidateIds);
+  const candidateIdMap = new Map<string, string>();
+  for (const cid of params.candidateIds) {
+    const p = ctx.candidateCache.getCandidate(cid);
+    // TODO: doi??title key collides when two no-DOI papers share the same title (low freq, max 3 per call)
+    if (p != null) candidateIdMap.set(p.doi ?? p.title, cid);
+  }
   if (papers.length === 0) {
     return (
       `No valid candidates found for IDs: ${params.candidateIds.slice(0, 3).join(", ")}${params.candidateIds.length > 3 ? "..." : ""}. ` +
@@ -500,10 +533,21 @@ async function executeIngestPapers(
     })
     .join("\n");
   const ftCount = ingestedPapers.filter((p) => p.fullTextAvailable).length;
-  return (
-    `Ingested ${result.ingested.length}/${papers.length} papers (${ftCount} full-text, ${ingestedPapers.length - ftCount} abstract-only):\n` +
-    `${summary}\n\nUse search_library to find evidence within these papers.`
-  );
+  const parts: string[] = [
+    `Ingested ${result.ingested.length}/${papers.length} papers (${ftCount} full-text, ${ingestedPapers.length - ftCount} abstract-only):`,
+    summary,
+  ];
+  if (result.failed.length > 0) {
+    parts.push(
+      `\nFailed to acquire ${result.failed.length} paper(s):`,
+      ...result.failed.map((f) => {
+        const cid = candidateIdMap.get(f.doi ?? f.title);
+        return `  [${cid ?? "?"}] "${f.title}" — ${f.reason}`;
+      }),
+    );
+  }
+  parts.push("\nUse search_library to find evidence within ingested papers.");
+  return parts.join("\n");
 }
 
 async function executeGetReferences(
@@ -743,6 +787,17 @@ async function executeAskUser(params: z.infer<typeof askUserParamsSchema>, ctx: 
   return ctx.userInteraction.waitForResponse(interactionId, ctx.signal);
 }
 
+/** Compact summary of tool call arguments for batch_execute result attribution. */
+function summarizeArgs(args: Record<string, unknown>): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(args)) {
+    if (v == null) continue;
+    const s = typeof v === "string" ? v : JSON.stringify(v);
+    parts.push(`${k}=${s.length > 60 ? s.slice(0, 57) + "..." : s}`);
+  }
+  return parts.join(" ").slice(0, 120);
+}
+
 async function executeBatchExecute(
   params: z.infer<typeof batchExecuteParamsSchema>,
   ctx: ToolContext,
@@ -769,7 +824,7 @@ async function executeBatchExecute(
         arguments: JSON.stringify(call.arguments),
       };
       const outcome = await executeTool(toolCall, ctx);
-      return { tool: call.tool, result: outcome.result };
+      return { tool: call.tool, args: summarizeArgs(call.arguments), result: outcome.result };
     }),
   );
 
@@ -781,9 +836,10 @@ async function executeBatchExecute(
   }
 
   return results.map((r, i) => {
-    if (r.status === "fulfilled") return r.value;
     const call = params.calls[i];
     const toolName = call != null ? call.tool : "unknown";
-    return { tool: toolName, error: r.reason instanceof Error ? r.reason.message : String(r.reason) };
+    const args = call != null ? summarizeArgs(call.arguments) : "";
+    if (r.status === "fulfilled") return r.value;
+    return { tool: toolName, args, error: r.reason instanceof Error ? r.reason.message : String(r.reason) };
   });
 }

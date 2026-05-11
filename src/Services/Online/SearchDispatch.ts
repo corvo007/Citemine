@@ -132,23 +132,33 @@ async function searchProvider(
   limit: number,
   parentSignal?: AbortSignal,
 ): Promise<NormalizedPaper[]> {
-  const plain = plan.rewrites[0] ?? plan.originalQuestion;
+  const queries = plan.rewrites.length > 0 ? plan.rewrites : [plan.originalQuestion];
   const timeout = config.timeoutMs;
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), timeout);
-  // Combine per-provider timeout with parent signal (deadline abort from caller)
-  const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
+  const provider = getSearchProvider(config.provider);
+  const perQueryLimit = Math.ceil(limit / queries.length);
 
-  try {
-    return await Promise.race([
-      getSearchProvider(config.provider)(config, plan, plain, limit, signal),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
-      ),
-    ]);
-  } finally {
-    clearTimeout(timer);
+  const results: NormalizedPaper[] = [];
+  for (const plain of queries) {
+    if (parentSignal?.aborted === true) break;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), timeout);
+    const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
+    try {
+      const papers = await Promise.race([
+        provider(config, plan, plain, perQueryLimit, signal),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
+        ),
+      ]);
+      results.push(...papers);
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") break;
+      log.warn({ module: "Search" }, `${config.provider} query "${plain.slice(0, 60)}" failed: ${err}`);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return results;
 }
 
 // --- Provenance helpers ---
@@ -339,16 +349,17 @@ export function applyMetadataFiltersWithRelaxation(
   const result = applyMetadataFilters(papers, filters);
   if (result.length > 0) return result;
 
-  const hasQualityFilter =
+  const hasRelaxableFilter =
     filters.minSourceQuality !== undefined ||
     filters.minImpactFactor !== undefined ||
     filters.maxSciQuartile !== undefined ||
-    filters.excludeWarned === true;
+    filters.excludeWarned === true ||
+    filters.minCitationCount !== undefined;
 
-  if (!hasQualityFilter) return result;
+  if (!hasRelaxableFilter) return result;
 
-  // Strip all quality-related filters, keep structural filters (year, citation, retracted, paperType)
-  const relaxed = applyMetadataFilters(papers, {
+  // Step 1: Strip quality filters, keep citation + structural
+  const relaxedQuality = applyMetadataFilters(papers, {
     minYear: filters.minYear,
     maxYear: filters.maxYear,
     minCitationCount: filters.minCitationCount,
@@ -358,12 +369,32 @@ export function applyMetadataFiltersWithRelaxation(
     languages: filters.languages,
   });
 
-  if (relaxed.length > 0) {
+  if (relaxedQuality.length > 0) {
     onDegradation?.(
-      `Online quality filters yielded 0 papers, relaxed to all tiers (${relaxed.length} papers available)`,
+      `Online quality filters yielded 0 papers, relaxed to all tiers (${relaxedQuality.length} papers available)`,
     );
-    return relaxed;
+    return relaxedQuality;
   }
 
+  // Step 2: Also strip minCitationCount (ArXiv papers have citationCount=null)
+  if (filters.minCitationCount !== undefined) {
+    const relaxedCitation = applyMetadataFilters(papers, {
+      minYear: filters.minYear,
+      maxYear: filters.maxYear,
+      excludeRetracted: filters.excludeRetracted,
+      includePaperTypes: filters.includePaperTypes,
+      excludePaperTypes: filters.excludePaperTypes,
+      languages: filters.languages,
+    });
+
+    if (relaxedCitation.length > 0) {
+      onDegradation?.(
+        `Quality + citation filters yielded 0 papers, relaxed both (${relaxedCitation.length} papers available)`,
+      );
+      return relaxedCitation;
+    }
+  }
+
+  onDegradation?.(`${papers.length} papers found before filtering, 0 after all filters (even after relaxation)`);
   return [];
 }
