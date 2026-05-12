@@ -559,9 +559,12 @@ function applyFiltersWithMeta(
     if (work === undefined) return false;
     if (filters.minYear !== undefined && (work.year === null || work.year < filters.minYear)) return false;
     if (filters.maxYear !== undefined && (work.year === null || work.year > filters.maxYear)) return false;
+    // null = unknown (enrichment failed / provider didn't return), not "zero citations".
+    // Let through — downstream ranking naturally deprioritizes papers without citation data.
     if (
       filters.minCitationCount !== undefined &&
-      (work.citationCount === null || work.citationCount < filters.minCitationCount)
+      work.citationCount !== null &&
+      work.citationCount < filters.minCitationCount
     )
       return false;
     if (

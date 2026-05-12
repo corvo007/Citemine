@@ -286,9 +286,12 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
   return papers.filter((p) => {
     if (filters.minYear !== undefined && (p.year === null || p.year < filters.minYear)) return false;
     if (filters.maxYear !== undefined && (p.year === null || p.year > filters.maxYear)) return false;
+    // null = unknown (enrichment failed / provider didn't return), not "zero citations".
+    // Let through — downstream ranking naturally deprioritizes papers without citation data.
     if (
       filters.minCitationCount !== undefined &&
-      (p.citationCount === null || p.citationCount < filters.minCitationCount)
+      p.citationCount !== null &&
+      p.citationCount < filters.minCitationCount
     )
       return false;
     if (filters.excludeRetracted === true && p.isRetracted) return false;
