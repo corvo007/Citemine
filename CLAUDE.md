@@ -152,7 +152,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线（04-26）**：p50=97s → **当前（05-09）**：MCP 指定源 p50=10-16s，全源 p50=88s。6 项优化全部完成（s2_rec 禁用 / enrich 跳过 / Race 模式 / metadata 过滤 / sources 过滤 / Semaphore(3)）。**剩余瓶颈**：fulltext API 超时 + Sci-Hub 延迟（非代码层面可解，暂不实施 per-paper timeout） |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
 | DR 成本优化 | — | 待实施：按角色分模型 |
-| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：table/lexical_text 无长度上限（max 102K chars），今天仍在产生（P1）；References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
+| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：~~table/lexical_text 无长度上限（max 102K chars）~~ **已修复（2026-05-12）**：删除 `table_row`/`structure_summary` views，表格=原子 chunk，超大表格按行边界续表切分（MAX_REGION_CHARS=3000）。References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
 | **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | DR Writer 各 section 间的 handoff note 质量高于预期（论证衔接、证据强度分级、矛盾标注、跨 section 线索编织），本质是结构化研究笔记。两个应用方向：(1) 前端展示为"Writer's Research Notes"折叠面板（零后端改动，从 events 解析）(2) 作为 section 重写的 context（handoff + evaluator 评估 + reviewer 反馈喂给单个 writer agent，不用重跑整个 DR）。方向 2 实用价值更高。随前端 DR 页面开发时实施 |
 | **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | **初步讨论**（2026-05-06）。PDF 提取的论文用 PDF viewer，HTML 提取的论文无 PDF 文件如何展示？倾向方案：优先 PDF viewer + fallback Markdown 渲染。根据 `fulltextSource` 字段切换。随前端阅读页面开发时详细设计 |
 | **Settings Health Check** | `docs/plans/2026-05-09-settings-healthcheck-design.md` | **设计完成**（2026-05-09）。`POST /api/settings/healthcheck` 端点，对每个启用的 provider 发最小请求验证连通性（LLM: 1-token completion / Embedding: embed 短文本 / Search: 单条查询等）。前端每个 provider 卡片 "Test" 按钮。不做定时自动检查。随前端配置页一并实施，后端可先实现供 CLI `citemine settings test` 使用 |
@@ -165,7 +165,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **前端聊天 + 追问** | — | 快搜/DR 出结果后支持追问（follow-up chat），与独立聊天功能是**同一套逻辑**：LLM function calling + 14 个原子工具。两个入口：(1) 结果页追问（带上下文）(2) 独立聊天页（无初始 context）。后端端点已就绪（MCP 原子工具实施时新增 7 个端点），核心工作量在前端 UI（聊天气泡、工具调用可视化、证据卡片）。框架选型：Vercel AI SDK 或类似，不自建 agent loop。随前端开发实施 |
 | **S2 公开 API 429 限流** | — | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 429（无 API key 限额 ~1 req/s）。**两级修法**：(1) 申请 S2 API key（免费，~10 req/s）(2) Fallback：S2 内部 API 逆向方案（详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`）。先 API key，不够再 fallback |
 | **DR 搜索覆盖率不足** | — | 模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。Writer 重设计（search-as-you-write）可能已改善但未验证。来源：`docs/plans/2026-04-27-session-handoff.md` |
-| **MCP 工具质量修复** | `docs/research/2026-05-11-mcp-tool-feedback-investigation.md` | **5 issue 根因已追踪**（2026-05-11）。P0：search_library `paperIds` post-hoc 过滤（全局 limit 后才过滤→per-paper 搜索大面积漏检，违反教训 #58）。P1：ingest 静默失败（5 层链路断裂，`onFallback=undefined`+硬编码 `failed:[]`）。P1：search_online 批量 query 只用 `queries[0]`（违反第一原则 #13）。P2：`minCitationCount` 永不放松 + table chunk view 数量 22:1 不对称。原始反馈: `docs/research/citemine_feedback.md` |
+| **MCP 工具质量修复** | `docs/research/2026-05-11-mcp-tool-feedback-investigation.md` | **全部修复完成**（2026-05-12）。P0 `paperIds` pre-filter（`0dc8dbe`）→ P1 ingest 静默失败（`eb51eca`）→ P1 queries[0] dispatch（`318efcd`）→ P2 table chunk 霸占（本次：删除 `table_row`/`structure_summary` views，表格=原子 chunk，续表切分）→ P2 `citationCount: null` 放行（本次：null=未知≠零，不排除，排序自然降权）。附带修复：HTML 表格 FTS 索引质量（`htmlTableToMarkdown` 归一化）+ 空库首次启动崩溃（`ReindexPipeline` 顶层 `sqlite.prepare` 惰性化）。原始反馈: `docs/research/citemine_feedback.md` |
 
 ### 持续
 
@@ -188,7 +188,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
 | Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
-| **存量 chunk 清洗方案** | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 核心方向已确认（L2 fulltext 缓存 + 单 projection_version + 惰性执行），细节依赖前端实现后倒推。前端 PDF 阅读页做完后继续 |
+| **存量 chunk 清洗方案** | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 核心方向已确认（L2 fulltext 缓存 + 单 projection_version + 惰性执行）。**2026-05-12**：DB 已重建（空库），存量问题不存在；但 projection_version 机制仍有长期价值（未来 view 生成逻辑再变时自动惰性重投影）。前端 PDF 阅读页做完后继续 |
 | Cross-contamination（跨查询污染） | — | 同 library 旧查询论文被新查询召回（rerank=0.064 仍出现）。待评估：per-query 隔离 / library auto-cleanup / rerank 最低阈值 |
 | CLI `dr status` UX 差 | — | 前端上线后 CLI 监控需求消失 |
 | Provenance funnel `citedInAnswer` | — | funnel 前半段 + 后半段 2/3 已完成。剩余 A5 需解析 LLM 引用标记 + funnel dump 时序后移。可观测性增强，不影响功能 |
@@ -459,6 +459,13 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 > 2026-05-12 MCP paperIds post-hoc filter 修复中发现。推论自第一原则 #12（代码管不变量）+ #20（前提漂移检测）。
 
 - **#59 调用者约定不是不变量——函数必须自己验证前提，不能信任调用者的行为模式**：如果函数的正确性依赖输入满足某个条件（如 `paperIds ∈ library`），必须在函数内部验证——不能因为"当前所有调用者恰好都传了合法值"就省略检查。调用者约定是隐性契约：不在类型签名里，不在 Zod schema 里，只存在于"恰好所有调用路径都这么做"的巧合中。新调用者（MCP、前端、测试脚本）不知道这个约定。**判断标准**：新增一个只看函数签名和文档的调用者，能不能传出违反约定的值？能 → 函数内部必须防御。**与 #20 的区分**：#20 是时间维度——前提被后续改动废除；#59 是空间维度——新调用者从一开始就不知道有这个约定。反面案例：`localRetrieval(paperIds)` 假设 paperIds 来自 library 内部搜索结果，MCP 上线后 agent 可传任意 paperIds，library 边界被静默绕过。修法：函数内部做 `paperIds ∩ libraryWorkIds` 交集。
+
+### 证据原子性与模块初始化 (#60-#61)
+
+> 2026-05-12 MCP Issue 5（table chunk 霸占搜索结果）修复 + 空库启动崩溃修复中发现。
+
+- **#60 检索单元必须是可独立消费的证据——子结构拆分破坏消费者价值**：如果一个 evidence object（段落、表格、图片）被拆成子结构（单行、单列、单句）作为独立检索单元，消费者拿到子结构后无法理解其在原始上下文中的角色。表格的一行没有表头 = 无法解读，段落的一句没有论证链 = 断章取义。检索单元的粒度应该是**消费者能独立使用的最小单位**。对于超大 evidence object（如 100K chars 的表格），按边界切分（行边界 / 段落边界）+ 复制上下文（表头 / section heading）——学术论文"续表"模式。反面案例：一个 20 行表格生成 22+ views（`lexical_text` + `structure_summary` + 20 × `table_row`），28:1 表示膨胀导致 BM25 短文档偏好 + RRF 同 objectId 多次命中，表格挤占所有文本结果。
+- **#61 模块顶层不执行依赖运行时状态的操作——静态 import 的副作用必须是幂等的**：`sqlite.prepare()` 在模块顶层执行时会验证表是否存在。如果该模块通过 import 链在 `initializeDatabase()` 之前被加载（空库首次启动），立即崩溃。所有依赖 DB schema 的 prepared statement 必须惰性初始化（`??=` 模式），不在模块顶层 `const stmt = sqlite.prepare(...)`。推广：模块顶层代码只能做纯声明（类型、常量、函数定义），不能做 I/O（DB 查询、文件读取、网络请求）——import 顺序不是你能控制的。
 
 ## 编辑纪律
 
