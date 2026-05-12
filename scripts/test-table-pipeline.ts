@@ -79,21 +79,14 @@ function analyzeRegions(md: string, title: string) {
   console.log("  Region types:", JSON.stringify(typeCounts));
   console.log("  View types:", JSON.stringify(viewCounts));
 
-  // Show sample table_row views
-  const tableRows = projected.flatMap((p) => p.views.filter((v) => v.viewType === "table_row"));
-  if (tableRows.length > 0) {
-    console.log(`  Sample table_row views (${tableRows.length} total):`);
-    for (const row of tableRows.slice(0, 3)) {
-      console.log("    " + row.content.slice(0, 150));
-    }
-  }
-
-  // Show sample structure_summary views
-  const summaries = projected.flatMap((p) => p.views.filter((v) => v.viewType === "structure_summary"));
-  if (summaries.length > 0) {
-    console.log(`  Sample structure_summary views (${summaries.length} total):`);
-    for (const s of summaries.slice(0, 2)) {
-      console.log("    " + s.content.slice(0, 150));
+  // Show table objects and their continuation pattern
+  const tableObjects = projected.filter((p) => p.objectType === "table");
+  if (tableObjects.length > 0) {
+    const continued = tableObjects.filter((p) => p.caption?.includes("(continued)"));
+    console.log(`  Table objects: ${tableObjects.length} (${continued.length} continuations)`);
+    for (const t of tableObjects.slice(0, 3)) {
+      const payload = JSON.parse(t.rawPayload) as { content: string };
+      console.log(`    caption="${t.caption?.slice(0, 60)}" | ${payload.content.length} chars | views: ${t.views.map((v) => v.viewType).join(", ")}`);
     }
   }
 

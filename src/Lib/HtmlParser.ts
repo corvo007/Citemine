@@ -33,29 +33,6 @@ export function querySelectorAllAttr(html: string, selector: string, attr: strin
   return results;
 }
 
-/** Parse HTML table into "header | row" strings for FTS indexing. */
-export function parseHtmlTable(html: string): string[] {
-  const { document } = parseHTML(html);
-  const trs = document.querySelectorAll("tr");
-  if (trs.length <= 1) return [];
-
-  const getCells = (tr: ReturnType<typeof document.querySelector>): string[] => {
-    if (tr == null) return [];
-    const cells: string[] = [];
-    for (const cell of tr.querySelectorAll("td, th")) {
-      cells.push((cell.textContent ?? "").trim());
-    }
-    return cells;
-  };
-
-  const header = getCells(trs[0]!).join(" | ");
-  const rows: string[] = [];
-  for (let i = 1; i < trs.length; i++) {
-    rows.push(`${header} | ${getCells(trs[i]!).join(" | ")}`);
-  }
-  return rows;
-}
-
 /** Remove specific elements from HTML and return the cleaned HTML string. */
 export function removeElements(html: string, selector: string): string {
   const { document } = parseHTML(html);

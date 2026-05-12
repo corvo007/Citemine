@@ -545,7 +545,6 @@ function shouldEmbed(viewType: string): boolean {
   return (
     viewType === "lexical_text" ||
     viewType === "caption_text" ||
-    viewType === "structure_summary" ||
     viewType === "keywords" ||
     viewType === "visual_embedding"
   );

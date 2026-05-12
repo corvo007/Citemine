@@ -10,15 +10,7 @@ export const languageCodeSchema = z.string().regex(/^[a-z]{2}$/, "ISO 639-1 two-
 export const objectTypeSchema = z.enum(["text", "table", "chart", "diagram", "image"]);
 export type ObjectType = z.infer<typeof objectTypeSchema>;
 
-export const viewTypeSchema = z.enum([
-  "lexical_text",
-  "dense_summary",
-  "caption_text",
-  "structure_summary",
-  "table_row",
-  "keywords",
-  "visual_embedding",
-]);
+export const viewTypeSchema = z.enum(["lexical_text", "dense_summary", "caption_text", "keywords", "visual_embedding"]);
 export type ViewType = z.infer<typeof viewTypeSchema>;
 
 export const sourceModeSchema = z.enum(["local", "online", "zotero"]);

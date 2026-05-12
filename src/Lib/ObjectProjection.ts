@@ -1,24 +1,160 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
-import { htmlToText, parseHtmlTable } from "@/Lib/HtmlParser";
+import { htmlToText } from "@/Lib/HtmlParser";
+import { parseHTML } from "linkedom";
 
 const MAX_REGION_CHARS = 3000;
 const MIN_REGION_CHARS = 20;
 
-/** Split oversized text regions at paragraph boundaries, fallback to line boundaries. */
+/** Split oversized text regions at paragraph boundaries; split oversized tables at row boundaries. */
 function splitOversizedRegions(regions: ContentRegion[]): ContentRegion[] {
   const result: ContentRegion[] = [];
   for (const r of regions) {
-    if (r.type !== "text" || r.content.length <= MAX_REGION_CHARS) {
+    if (r.type === "text") {
+      if (r.content.length <= MAX_REGION_CHARS) {
+        result.push(r);
+      } else {
+        for (const chunk of splitAtBoundaries(r.content, MAX_REGION_CHARS)) {
+          result.push({ ...r, content: chunk });
+        }
+      }
+    } else if (r.type === "table") {
+      // Normalize HTML tables to markdown for better FTS indexing (htmlToText
+      // concatenates cells without separators: "Cell1Cell2" vs "| Cell1 | Cell2 |")
+      const isHtml = r.content.includes("<table") || r.content.includes("<tr");
+      const normalized = isHtml ? { ...r, content: htmlTableToMarkdown(r.content) } : r;
+      if (normalized.content.length > MAX_REGION_CHARS) {
+        result.push(...splitTableAtRows(normalized));
+      } else {
+        result.push(normalized);
+      }
+    } else {
       result.push(r);
-      continue;
-    }
-    const chunks = splitAtBoundaries(r.content, MAX_REGION_CHARS);
-    for (const chunk of chunks) {
-      result.push({ ...r, content: chunk });
     }
   }
   return result;
+}
+
+/**
+ * Split an oversized table at row boundaries, copying the header into each chunk
+ * (academic "continuation table" pattern). Each chunk is self-contained and readable.
+ * HTML tables are normalized to markdown pipe format before splitting.
+ */
+function splitTableAtRows(region: ContentRegion): ContentRegion[] {
+  // Caller (splitOversizedRegions) guarantees content is already markdown-normalized
+  const md = region.content;
+
+  if (md.length <= MAX_REGION_CHARS) return [region];
+
+  const lines = md.split("\n").filter((l) => l.trim().length > 0);
+  if (lines.length <= 2) return [{ ...region, content: md }];
+
+  // Header = all lines before the separator (| --- | --- |), including the separator itself.
+  // Supports multi-row headers (e.g., merged column groups in academic tables).
+  const headerLines: string[] = [];
+  let dataStart = 0;
+  for (let i = 0; i < lines.length; i++) {
+    headerLines.push(lines[i] ?? "");
+    if (/^\|[\s\-:|]+\|$/.test(lines[i]?.trim() ?? "")) {
+      dataStart = i + 1;
+      break;
+    }
+  }
+  if (dataStart === 0) {
+    // No separator found — treat first line as header
+    dataStart = 1;
+  }
+
+  const header = headerLines.join("\n");
+  const maxDataChars = MAX_REGION_CHARS - header.length - 1;
+  if (maxDataChars <= 0) return [{ ...region, content: md }];
+
+  const dataLines = lines.slice(dataStart);
+  if (dataLines.length === 0) return [{ ...region, content: md }];
+
+  const chunks: ContentRegion[] = [];
+  let currentRows: string[] = [];
+  let currentSize = 0;
+
+  for (const row of dataLines) {
+    if (currentSize + row.length + 1 > maxDataChars && currentRows.length > 0) {
+      chunks.push({
+        ...region,
+        content: header + "\n" + currentRows.join("\n"),
+        caption: chunks.length === 0 ? region.caption : continuedCaption(region.caption),
+      });
+      currentRows = [];
+      currentSize = 0;
+    }
+    currentRows.push(row);
+    currentSize += row.length + 1;
+  }
+
+  if (currentRows.length > 0) {
+    chunks.push({
+      ...region,
+      content: header + "\n" + currentRows.join("\n"),
+      caption: chunks.length === 0 ? region.caption : continuedCaption(region.caption),
+    });
+  }
+
+  return chunks.length > 0 ? chunks : [{ ...region, content: md }];
+}
+
+function continuedCaption(caption: string | null): string {
+  if (caption == null || caption.length === 0) return "(continued)";
+  return `${caption} (continued)`;
+}
+
+/** Convert HTML <table> to markdown pipe format. Falls back to htmlToText for non-table HTML. */
+function htmlTableToMarkdown(html: string): string {
+  const { document } = parseHTML(html);
+  const trs = document.querySelectorAll("tr");
+  if (trs.length === 0) return htmlToText(html);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getRow = (tr: any): string => {
+    const cells: string[] = [];
+    for (const cell of tr.querySelectorAll("td, th")) {
+      cells.push(((cell.textContent as string) ?? "").trim().replace(/\|/g, "\\|"));
+    }
+    return "| " + cells.join(" | ") + " |";
+  };
+
+  // Detect header rows: <thead> rows, or first row if it contains <th>
+  const thead = document.querySelector("thead");
+  const headerTrs =
+    thead != null
+      ? thead.querySelectorAll("tr")
+      : (() => {
+          const first = trs[0];
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+          return first?.querySelector("th") != null ? [first] : [];
+        })();
+
+  const headerRows: string[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  const headerSet = new Set(Array.from(headerTrs));
+  for (const tr of headerTrs) {
+    headerRows.push(getRow(tr));
+  }
+
+  const dataRows: string[] = [];
+  for (const tr of trs) {
+    if (!headerSet.has(tr)) dataRows.push(getRow(tr));
+  }
+
+  const allRows = [...headerRows, ...dataRows];
+  if (allRows.length === 0) return htmlToText(html);
+
+  // Insert separator after header rows
+  if (headerRows.length > 0) {
+    const cellCount = (headerRows[0] ?? "").split("|").length - 2;
+    const sep = "| " + Array.from({ length: Math.max(cellCount, 1) }, () => "---").join(" | ") + " |";
+    allRows.splice(headerRows.length, 0, sep);
+  }
+
+  return allRows.join("\n");
 }
 
 const SENTENCE_END_RE = /(?<=[.!?\u3002\uff01\uff1f])\s+/;
@@ -89,7 +225,8 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
 
   // Text content → lexical_text (for FTS5 + embedding)
   if (region.content.length > 0) {
-    // For tables: strip HTML tags so FTS5 doesn't index <td>/<tr> as terms
+    // For tables: collapse newlines into single line for FTS5 (content is already
+    // markdown-normalized by splitOversizedRegions; stripHtmlTags is a no-op for pipes)
     const ftsContent = region.type === "table" ? stripHtmlTags(region.content) : region.content;
     // Skip heading-only chunks for text regions — these pollute retrieval with
     // section titles like "3.4. Methods" or "Polymeric nanoparticles". The heading
@@ -126,11 +263,6 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     views.push({ viewType: "caption_text", content: region.caption, metadata: null });
   }
 
-  // Table-specific views
-  if (region.type === "table") {
-    views.push(...generateTableViews(region));
-  }
-
   // Chart/diagram/image: ensure at least 1 view exists for discoverability
   if (region.type === "chart" || region.type === "diagram" || region.type === "image") {
     if (region.caption !== null && region.caption.length > 0) {
@@ -163,50 +295,6 @@ function buildContextPrefix(title: string | undefined, caption: string | null): 
   if (caption != null && caption.length > 0) parts.push(caption);
   if (parts.length === 0) return "";
   return parts.join(" > ") + ": ";
-}
-
-function generateTableViews(region: ContentRegion): ProjectedObject["views"] {
-  const views: ProjectedObject["views"] = [];
-
-  // Structure summary (plain text, stripped of HTML)
-  const prefix = region.caption !== null ? `${region.caption}: ` : "Table: ";
-  const summaryContent = stripHtmlTags(region.content).slice(0, 200);
-  const fullSummary = `${prefix}${summaryContent}`.trim();
-  if (fullSummary.length > 0 && fullSummary !== "Table:") {
-    views.push({ viewType: "structure_summary", content: fullSummary, metadata: null });
-  }
-
-  // table_row: per-row expansion with header context
-  const rows = parseTableRows(region.content);
-  for (const row of rows) {
-    const trimmed = row.trim();
-    // Skip rows that are empty or only contain separators (e.g. "header | ")
-    if (trimmed.length > 0 && trimmed.replace(/[|\s]/g, "").length > 0) {
-      views.push({ viewType: "table_row", content: trimmed, metadata: null });
-    }
-  }
-
-  return views;
-}
-
-/** Parse table content into rows (header prepended to each data row). Handles both HTML and Markdown. */
-function parseTableRows(content: string): string[] {
-  if (content.includes("<table") || content.includes("<tr")) {
-    return parseHtmlTable(content);
-  }
-  return parseMarkdownTableRows(content);
-}
-
-/** Parse Markdown pipe-table into "header | row" strings */
-function parseMarkdownTableRows(content: string): string[] {
-  const lines = content.split("\n").filter((line) => line.trim().length > 0);
-  if (lines.length <= 1) return [];
-
-  const dataLines = lines.filter((l) => !/^\|[\s-|]+\|$/.test(l.trim()));
-  if (dataLines.length <= 1) return [];
-
-  const header = dataLines[0] ?? "";
-  return dataLines.slice(1).map((row) => `${header} | ${row}`);
 }
 
 /** Strip HTML tags, decode all entities, collapse whitespace. Backed by linkedom. */
