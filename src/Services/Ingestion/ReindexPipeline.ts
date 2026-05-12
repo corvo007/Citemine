@@ -76,27 +76,34 @@ interface BatchRow extends PendingEmbedding {
   rowid: number;
 }
 
-const batchQuery = sqlite.prepare<[number], BatchRow>(`
-  SELECT rv.rowid AS rowid,
-         rv.id AS viewId, rv.object_id AS objectId, rv.work_id AS workId,
-         w.source_mode AS sourceMode,
-         rv.content AS text, rv.view_type AS viewType,
-         COALESCE(rv.object_type, 'text') AS objectType,
-         COALESCE(rv.page_num, 1) AS pageNum,
-         COALESCE(eo.caption, '') AS caption,
-         rv.metadata
-  FROM retrieval_views rv
-  INNER JOIN works w ON rv.work_id = w.id
-  INNER JOIN evidence_objects eo ON rv.object_id = eo.id
-  WHERE rv.rowid > ?
-  ORDER BY rv.rowid
-  LIMIT ${SQL_BATCH_SIZE}
-`);
+let _batchQuery: ReturnType<typeof sqlite.prepare<[number], BatchRow>> | null = null;
+let _countQuery: ReturnType<typeof sqlite.prepare<[], { n: number }>> | null = null;
 
-const countQuery = sqlite.prepare<[], { n: number }>(`SELECT COUNT(*) AS n FROM retrieval_views`);
+function getBatchQuery() {
+  return (_batchQuery ??= sqlite.prepare<[number], BatchRow>(`
+    SELECT rv.rowid AS rowid,
+           rv.id AS viewId, rv.object_id AS objectId, rv.work_id AS workId,
+           w.source_mode AS sourceMode,
+           rv.content AS text, rv.view_type AS viewType,
+           COALESCE(rv.object_type, 'text') AS objectType,
+           COALESCE(rv.page_num, 1) AS pageNum,
+           COALESCE(eo.caption, '') AS caption,
+           rv.metadata
+    FROM retrieval_views rv
+    INNER JOIN works w ON rv.work_id = w.id
+    INNER JOIN evidence_objects eo ON rv.object_id = eo.id
+    WHERE rv.rowid > ?
+    ORDER BY rv.rowid
+    LIMIT ${SQL_BATCH_SIZE}
+  `));
+}
+
+function getCountQuery() {
+  return (_countQuery ??= sqlite.prepare<[], { n: number }>(`SELECT COUNT(*) AS n FROM retrieval_views`));
+}
 
 function queryBatch(afterRowId: number): BatchRow[] {
-  return batchQuery.all(afterRowId) as BatchRow[];
+  return getBatchQuery().all(afterRowId) as BatchRow[];
 }
 
 export async function runReindex(write: SseWriter, signal: AbortSignal): Promise<void> {
@@ -148,7 +155,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     }
     await createShadowTable(shadowName, embeddingConfig.dimensions);
 
-    const totalViews = countQuery.get()?.n ?? 0;
+    const totalViews = getCountQuery().get()?.n ?? 0;
     checkpoint = {
       shadowTable: shadowName,
       lastProcessedRowId: 0,
