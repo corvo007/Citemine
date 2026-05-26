@@ -166,6 +166,66 @@ browser 功能做成**可选能力**，缺失时降级到 API-only provider（Op
 | 桌面发布 | Electron（已规划） | 复用 esbuild 产物 |
 | 稳定后 | Node.js SEA 单文件 | native 瘦身后实施 |
 
+---
+
+### Session 2 [2026-05-15]
+
+> 延续上次调研，本次聚焦于：Node/Bun/Deno 三个 runtime 2026 年中的最新状态，确认单文件打包 native addon 是否有突破。
+
+#### 依赖变化
+
+自 04-01 调研以来的关键变化：
+- **Patchright 从核心依赖移除**：全文下载改为 API 管线 + Browser Extension，不再需要自动化浏览器
+- **sharp + onnxruntime-node 已被 @citemine/docext 取代**：单个 C++ addon（node-addon-api），内含 MuPDF + ORT DML + NCNN，跨平台预编译
+
+当前 native addon 仅 4 个：
+
+| 包 | 类型 | 单平台体积 | 可替代性 |
+|---|---|---|---|
+| `@lancedb/lancedb` | napi-rs | ~30-50MB | **不可替代** |
+| `better-sqlite3` | node-gyp C++ | ~2MB | `node:sqlite`（仍 experimental） |
+| `impit` | napi-rs | ~5MB | **不可替代** |
+| `@citemine/docext` | node-addon-api C++ | ~15MB | 可选（缺失时降级为 API OCR） |
+
+总体积从 ~900MB（含 Chromium）降至 ~70MB。
+
+#### 三 Runtime 最新评估（2026-05-15）
+
+**Node.js v26.1（2026-05-07）**：
+- `--build-sea` 稳定。native addon 仍需 `sea.getRawAsset()` → temp → `process.dlopen()`，无变化
+- VFS 提案（PR #61478）仍未合并，且**明确声明不支持 native addon**
+- Linux ARM64 有 `.gnu.hash` 段损坏 bug（#61483）
+- 没有 lancedb + SEA 的成功案例
+- **结论**：可行但需 extract-to-disk。唯一官方方案
+
+**Bun v1.3.14（2026-05）**：
+- better-sqlite3 **不兼容**（V8 ABI，Bun 用 JavaScriptCore）。只有 N-API addon 可用
+- Windows native addon segfault 未修（#23771）
+- bun:sqlite 无法替代 better-sqlite3 + Drizzle ORM 集成
+- **结论**：排除
+
+**Deno v2.7（2026-02）**：
+- 新增 `--self-extracting` 模式：首次运行 extract 全部文件到磁盘。本质是安装器，不是单文件
+- NAPI addon 支持从 2.3 开始，但 better-sqlite3/lancedb 均未验证
+- 有内置 `node:sqlite`，但迁移整个 ORM 层成本高
+- **结论**：排除（本质不是单文件，且迁移成本远超收益）
+
+**社区工具**：pkg 废弃（2024-01），caxa 不再维护，nexe 无更新（2017），boxednode 仅 MongoDB 内部用。全部死了。
+
+**OS 层面 workaround**：
+- Linux `memfd_create` + `dlopen("/proc/self/fd/N")` 理论可行，但没有 Node.js 集成
+- Windows MemoryModule 可从内存加载 DLL，但没有 Node.js 集成
+- macOS 无等价方案（dyld 强绑文件系统 + 代码签名）
+- 跨平台不可能，不值得追
+
+#### 最终结论
+
+**真正的单文件打包 native addon 在 2026 年中不可能。** dlopen 是 OS 内核硬约束，三个 runtime 都绕不过。
+
+**确定的分发路径**：Node.js SEA exe + 同目录 .node 文件（4 个，~70MB）。分发形态是 zip/installer 包含 exe + .node，不是真单文件。
+
+实施顺序：tsc 编译 → esbuild bundle → npm package → SEA 打包（最后一步）。
+
 ## 参考资料
 
 - [Node.js SEA 官方文档](https://nodejs.org/api/single-executable-applications.html)

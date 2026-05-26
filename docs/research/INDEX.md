@@ -21,6 +21,7 @@
 | Storm AI | 真实 | 较高 | 一般 | ≤15 | 3分钟 | 较详细 | 免费无限量 |
 | AMiner（智谱） | 真实 | 较高 | 高（1.3亿论文库） | 几十至100+ | 3-5分钟 | 较详细 | 免费 2次/天智能搜索 + 10次/天沉思 / ¥48月 / ¥268年 |
 | **氢离子 (Ali-Doctor)** | 真实 | 较高（指南+论文+药品） | 较高（4000万文献） | ≤10 | 5-8秒 | 一般（快速问答，非 DR） | VIP 订阅（价格未知） |
+| **Acadwrite** | 真实 | 较高（CAS/JCR分区+预警） | 较高（99 unfiltered→60 filtered） | 60-100 | ~60s 检索 / ~5min 综述 | 较详细（13K chars 综述） | ¥1.5/次 或 ¥99/月 VIP |
 | ReadPaper | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 | 待调研 |
 
 调研时关注：UI/UX 设计、交互流程、结果展示、引用溯源体验、进度反馈机制。
@@ -33,6 +34,7 @@
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
 | [ScholarAIO 竞品分析](./2026-04-02-scholaraio-competitive-analysis.md) | Python 开源学术工具（258 ★），定位"coding agent 知识基础设施"。26 个 agent skills + BERTopic + 引用图谱。检索仅 title+abstract 级——persistent notes / L1-L4 分层阅读都是弱检索补偿方案。不同赛道，威胁低。验证了 CiteMine 段落级检索的产品判断。 | 2026-04-02 |
 | [氢离子（Ali-Doctor）竞品分析](./2026-04-09-ali-doctor-competitive-analysis.md) | 阿里健康医学垂直 AI 助手。4000万文献 + 3万+ 指南 + 6万+ 药品说明书。中文自然语言→英文文献 + 段落级引用溯源 + PICO 提取 + JCR/中科院分区。定位：中国版 UpToDate with AI（临床决策），**不是学术 DR 工具**。验证了领域数据库策略和跨语言检索方向。借鉴点：引用溯源浮层 UI、JCR/中科院分区标签、研究类型 tag。 | 2026-04-09 |
+| [Acadwrite (acadwrite.cn) 竞品分析](./2026-05-16-acadwrite-competitive-analysis.md) | **全外包架构的典型案例**。清屿科技（北京），2-3 人合伙人团队。14 个 LangGraph assistant（全部暴露）+ Gemini 3 Flash + MinerU PDF 解析。核心发现：(1) 14 功能中**仅 1 个有真 RAG**（工作区对话），其余 8 个搜索类全是 abstract 级（`full_text: null`），5 个是纯 LLM 改写；(2) **CRITICAL 安全漏洞**——LangGraph thread state 无鉴权 + sitemap 公开 810 个 UUID = 任何人可读取所有用户的完整综述/论文数据，付费墙形同虚设；(3) MinerU CDN 公开存储用户上传 PDF 原件；(4) 商业模型：先跑管线再收钱 + 临时邮箱无限注册 = 白嫖成本由平台承担。估算 ARPU ¥15，累计收入 ¥5-10 万，合伙人模式下毛利 80%+ 可持续。**对 CiteMine 启示**：不需要等完美再发布，BYOK + 开源 + aff 返佣 + 学术增值服务是最合理商业模型。另附 [前端 bundle 详细分析](./acadwrite-frontend-analysis.md)。 | 2026-05-16 |
 | [开源学术 AI 工具全景调研](./2026-03-30-open-source-landscape-survey.md) | **30 个 GitHub 项目代码级审查**：4 个有真东西（AI-Scientist-v2/hermes-agent/AI-Researcher/AutoResearchClaw）、12 个不可燃垃圾（prompt 集合/空壳）。可迁移改进：P1 compaction 4 项细节优化（hermes-agent）、P2 DR Gate/Rollback 机制（AutoResearchClaw）、P3 bioRxiv/SSRN 搜索源扩展。行业趋势：LangChain 生态过时、prompt engineering 被 harness engineering 吸收、垂直 App 是唯一可持续路径。 | 2026-03-30 |
 | [OpenClaw 生态系统调研](./2026-04-04-openclaw-ecosystem-survey.md) | **OpenClaw 生态 + 前 OpenClaw 独立项目 10 个代码级审查**。Tier S: DrugClaw（57 pharma skills，evidence scoring，RetrievalResult 通用契约）。Tier A: OrigeneMCP（470+ MCP tools，ClinicalTrials.gov v2 生产级 wrapper，OpenTargets 71 GraphQL tools）、InnoClaw（TS+Drizzle 最像 CiteMine，evidence honesty 检测，但 JS cosine O(n)）。核心发现：**无项目做全文段落级检索**（CiteMine 护城河确认），FAERS 无人实现（差异化机会），prompt-only 约束普遍但无效（教训 #12 验证）。P0 改进：DomainDbResult 通用接口 + evidence kind taxonomy + ClinicalTrials.gov/OpenFDA/ChEMBL 集成参考。 | 2026-04-04 |
 | [商业竞品全景调研](./2026-04-06-commercial-competitive-landscape.md) | **49 个商业/SaaS 学术 AI 工具全面梳理**，按用户量排序。Critical：Undermind（$500K YC，最直接竞品，abstract 级检索）+ ChatGPT/Gemini DR（通用型）+ Elicit（$33M/$100M val，结构化提取）。核心发现：**无商业工具做全文段落级检索**（护城河再确认）、中文学术 DR 市场空白、DR 市场正分裂为通用型 vs 学术型。含融资对比、市场分层、定位建议。 | 2026-04-06 |
@@ -67,6 +69,9 @@
 | [Coding Agent Plan Mode 调研](./2026-03-29-coding-agent-plan-mode-survey.md) | Claude Code/Cursor/Windsurf 等 plan mode 对比 | 2026-03-29 |
 | [Agent 自我进化调研与 Akari 复盘](./2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md) | Agent 自进化方向 + Akari 系统复盘 | 2026-04-16 |
 | [审稿人评估标准调研](./2026-04-28-peer-review-criteria-for-review-articles.md) | **SANRA/AMSTAR 2 量表 + Nature Reviews/Chemical Reviews 审稿标准 + 8 维度合成 rubric + 6 项一票否决标志**。"descriptive rather than analytical"导致 21% 综述退稿。AI 内容红旗清单。为 DR 独立 Reviewer agent 设计提供评估框架 | 2026-04-28 |
+| [DR 报告质量全面评估与发展脉络调查](./2026-05-14-dr-report-quality-comprehensive-evaluation.md) | **逐份评估 16 份 DR 产出报告 + 38 commits 代码变更关联 + 讨论因果链追溯** | 2026-05-14 |
+| [DR 逐份报告深度分析](./2026-05-14-dr-per-report-deep-analysis.md) | **每份报告交叉溯源：git commit→prompt 状态→events trace（token/cache/cost/agent 分解）→讨论 session→产出→因果关联**。含 9 份 crash 记录分析 + 综合 trace 对比表 | 2026-05-14 |
+| [DR 发展简述与后续改进方向](./2026-05-14-dr-development-summary-and-roadmap.md) | **三次质变两次回退总结 + trace 揭示的 5 个结构性规律 + 14 项分批改进建议**。核心结论：写作能力已触顶 4/5，杠杆在工程可靠性（revision/handoff bug）+ 搜索覆盖率（evaluator 阈值 + R15 修正）+ 成本控制（分角色模型 + topK）| 2026-05-14 |
 
 ## Agent 架构调研
 
@@ -94,6 +99,25 @@
 | [Mitchell 2021](./refs/mitchell-2021-precision-NPs-NatRevDrugDiscov.md) | Engineering precision nanoparticles for drug delivery. *Nature Reviews Drug Discovery* | **单一主线贯穿全文**（precision vs one-size-fits-all）、**丰富的整合表格**（FDA-approved + precision medicine NPs）、**术语 margin notes 定义** | 前半部分仍偏目录式 |
 | [Lazebnik 2002](./refs/lazebnik-2002-radio-CancerCell.md) | Can a biologist fix a radio? *Cancer Cell*, 2000+ 引用。用修收音机的比喻论证系统生物学方法论 | **类比构建认知框架**、**叙事节奏完美**、**幽默和人味**、**勇于表达观点** | 非传统综述格式，AI 难以模仿其叙事风格 |
 
+## 写作方法论
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [AI 学术写作方法论 × 叙事结构理论](./discussion_summary_2026-05-13.md) | **RP 审核实战 + 写作方法论沉淀**。三层支持模型（方向/工具/标准）、去 AI 味正确方法（精确定义 40+ 模式逐条禁止 > "写得像人类"）、漏斗结构 = 模拟读者认知路径、契诃夫的枪/不剧透/伏笔/禁止机械降神、IMRaD = 经典叙事四幕。对比 AI 报告 vs 打磨后 RP 的结构性差距（剧透/无漏斗/无叙事构建）。写作规则来源：正例（高被引综述）定义上限 + 反例（AI 生成）封堵下限 | 2026-05-13 |
+
+## AI 产品设计反面教材
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [**豆包幻觉问题案例研究**](./2026-05-24-doubao-hallucination-case-study.md) | **对齐目标如何决定产品可信度**。五个实测案例（学术论文综述编造 / 寿司郎虚假预约 20+ 轮完整链路含百度地图打脸 / 声优口味编造 / 坠机→美食昆特牌式转折 / 伪造法律协议含真实工商地址+假员工+假订单号，完整复现退票案新闻场景）+ 医疗误导公开报道（肺结核延误 8 个月）。根因 8 项：RLHF 奖励讨好 / 无 `I_CANNOT` 分支 / echo-back 伪装 / 递归幻觉 / 无上下文一致性 / 伪造法律文书 / 训练出来的无知 / 用户认知错配。DeepSeek 对照组验证。4.68 亿 MAU × 系统性无法说"不" = 规模化伤害 | 2026-05-24 |
+
+## 工程哲学 / 跨领域
+
+| 文档 | 内容 | 日期 |
+|------|------|------|
+| [**MioSub 架构教训案例分析**](./2026-05-21-miosub-architecture-lessons-case-study.md) | **CiteMine 规矩的来源教材**。MioSub（600 用户字幕工具）全面架构分析：54,500 行 / 296 interface 零 Zod / 78 IPC handler `any` / MIOSUB-3A 单点修复 3 月回归 / MIOSUB-A 三次修复两次回归（whisper.cpp CP936 四层编码）/ 142 个 Sentry 调查 20,574 行 / 自定义 `local-video://` 流媒体协议 / Web→Electron 管线困在 renderer（6 次 IPC round-trip）/ 2,000 行 LLMService 零消费者 / 「一键生成」产品设计锁死架构 / 三件大重构互相锁死估 200h。12 项 MioSub 经验 → CiteMine 规矩映射表。 | 2026-05-21 |
+| [**前提漂移跨领域案例研究**](./2026-05-15-premise-drift-cross-domain-case-study.md) | **CLAUDE.md #20 的理论根基和跨领域验证**。8 个案例覆盖前提漂移 5 个维度：跨时间（CVE-2025-0927, 9 年）/ 跨组织（Shai-Hulud, 4 产品）/ 跨执行阶段（CVE-2026-42945 NGINX, 18 年 heap overflow → RCE, `is_args` 两遍引擎状态分歧）/ 跨文化（乌伯林根空难, TCAS vs 空管）/ 跨抽象层（Akari 数据丢失, 13 分钟）。CVE-2026-42945 完整利用链分析（两通道互补：POST body 种 payload + URI overflow 改指针 + fork 架构允许暴力搜索）。航空安全方法论对标：特内里费→通话用语改革 / 法航 447→失速警报正反馈死循环 / 737 MAX→商业压力扭曲工程决策。铁路指差確認=多通道自验证=代码 assert。理论归纳："局部正确性不能组合出全局正确性"在 6 个学科独立发现（compositionality problem / 合成谬误 / Normal Accident Theory / 涌现 / FLP / 亚里士多德）。不是局部最优 vs 全局最优（优化理论，搜索问题），是组合本身的涌现属性。行业成熟度对比：代价不可逆性决定认知深度（航空 70 年系统化 vs 软件补丁文化）。 | 2026-05-15 |
+
 ## MCP 工具质量
 
 | 文档 | 内容 | 日期 |
@@ -111,6 +135,9 @@
 | [Pipeline 性能分析](./2026-04-22-pipeline-performance-analysis.md) | Pipeline Tracing 实测数据：5 PID 瀑布图分析，Local/Online/Hybrid 各阶段耗时 | 2026-04-22 |
 | [SciHub DDoS-Guard 与 Acquisition 优化](./2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md) | SciHub 镜像轮转 + 并发优化 + timeout 调优 | 2026-04-23 |
 | [**Reranker 分数区分度问题**](./2026-04-23-reranker-score-discrimination.md) | Qwen3-Reranker-0.6B→8B 切换，`minRerankScore` 阈值，Local 58s→7s 全链路优化 | 2026-04-23 |
+| [**DR 质量回归调查**](./2026-05-12-dr-quality-regression-investigation.md) | 05-12 E2E 测试 27 refs（历史 60-84）根因分析：library 48→历史 138-323 / R15 引文集中度 40% / revision all-or-nothing fallback / handoff 泄漏 / 空 section。13 次历史 run 对比 + 6 项修法建议 | 2026-05-12 |
+| [**DR Cache Hit Rate 排查**](./2026-04-30-cache-hit-rate-investigation.md) | 从 80% 到发现 Chunk 切分 Bug。Anthropic vs DeepSeek prefix cache 机制对比。~80% 中 5-8% 是架构性上限（tool result 体积），7-10% 来自 HTML 管线巨型 chunk（最大 148K tokens）。修复计划写入 pipeline-post-processing-unification | 2026-04-30 |
+| [**LanceDB 存储压缩调研**](./2026-04-30-lancedb-storage-compression.md) | data/lancedb/ ~1.7GB（~1800 篇）。核心发现：**量化只压缩索引不压缩存储**（Lance 格式始终保留 float32 原始向量）。IVF_HNSW_SQ 当前方案已是合理选择。1.5GB 来自 Lance 版本碎片（append-only），`table.optimize()` compaction 可回收 | 2026-04-30 |
 
 ## PDF 提取 / OCR
 
@@ -121,6 +148,8 @@
 | [最终 PDF 提取评估](./2026-03-26-final-pdf-extraction-evaluation.md) | MuPDF + DocLayout-YOLO 方案确定 | 2026-03-26 |
 | [本地 OCR 模型调研](./2026-03-28-local-ocr-model-survey.md) | DocLayout-YOLO / SLANet / TATR 等模型 | 2026-03-28 |
 | [Phase 1 验证结果](./2026-03-25-phase1-validation-results.md) | 402 篇 PDF 提取验证 | 2026-03-25 |
+| [PDF 提取管线性能审查](./2026-05-07-pdf-extraction-performance-review.md) | native addon 性能审计：PNG round trip 是最大瓶颈（8-20ms/page），建议 raw RGB API 直传。11 页论文预计节省 100-250ms | 2026-05-07 |
+| [PDF 提取管线性能复审](./2026-05-07-pdf-extraction-performance-rereview.md) | raw RGB + NCNN resize 优化后复审。PNG round trip 已修复。新问题：pageCache 保留全页 RGB buffer（5-9MB/page），20 页论文峰值 100-180MB。建议逐页释放 | 2026-05-07 |
 
 ## 技术选型
 
@@ -159,7 +188,9 @@
 |------|------|------|
 | [**浏览器下载机构认证比较分析**](./2026-04-24-browser-download-comparative-analysis.md) | **10 个工具比较分析**：Zotero/EndNote Click/Mendeley/Paperpile/LibKey/Lean Library/Unpaywall/Google Scholar/Sci-Hub/OpenClaw。4 种架构模式：EZProxy URL 重写、DOI→Holdings API、浏览器 Session Piggybacking、CDP Relay。推荐：Phase 1 EZProxy 集成 → Phase 2 CDP Relay 扩展 → Phase 3 完整 Connector。Chrome Web Store 政策分析（机构授权访问 = 合规）。 | 2026-04-24 |
 | [**浏览器下载技术方案对比**](./2026-04-24-browser-download-technical-options.md) | **6 种技术方案深度对比**：Chrome Extension + HTTP / CDP / Native Messaging / Local Proxy / Cookie 提取 / Browser Profile 复制。Chrome 136+ breaking change 导致 CDP 方案失效。Cookie 提取等同于 malware 技术禁用。**推荐 Extension + HTTP（Zotero 模式）**，MV3 完全兼容，跨浏览器。 | 2026-04-24 |
-| [**Browser Download 设计文档 ↗**](../plans/2026-04-24-browser-download-design.md) | **架构设计 + PoC 验证完成**。核心抽象：Extension = session-agnostic 浏览器借用通道。PoC 5 轮迭代，7 出版商 PDF 测试覆盖 5/7（Nature/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA）。技术栈：MV3 Extension + WebSocket + DNR 注入 Referer + 指数退避重试。速率控制 opt-in。Elsevier/T&F 因 Akamai/CF bot detection 短期搁置。| 2026-04-24 |
+| [**Browser Download 设计文档 ↗**](../plans/2026-04-24-browser-download-design.md) | **架构设计 + PoC 验证完成**。核心抽象：Extension = session-agnostic 浏览器借用通道。PoC 5 轮迭代，7 出版商 PDF 测试覆盖 5/7（Nature/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA）。技术栈：MV3 Extension + WebSocket + DNR 注入 Referer + 指数退避重试。速率控制 opt-in。~~Elsevier/T&F 因 Akamai/CF bot detection 短期搁置。~~ Elsevier 已突破，见下。| 2026-04-24 |
+| [**Elsevier ScienceDirect 浏览器扩展 PDF 下载**](./2026-05-17-browser-extension-elsevier-handoff.md) | **已解决（2026-05-17）**。8 种方法失败后找到根因：裸 PDF URL 触发 Akamai IP 封禁，必须从页面 DOM 提取带 `md5+pid` session token 的 authenticated URL。最终方案：Zotero Connector 代码直接移植（content script 提取 URL → SW fetch + cookie 注入 → popup DNR 拦截）。冷启动 28s 完成。含完整 Zotero 源码链路分析 + 9 次失败记录。 | 2026-05-17 |
+| [**scansci-pdf 可借鉴清单**](./2026-05-05-scansci-pdf-borrowing-list.md) | Python MCP server（13+ 数据源并行竞速下载 PDF）。不引入依赖，移植设计思路：**并行竞速 > 串行 fallback**、19 域名轮换、DOI prefix→publisher 映射表（25 条可合并）、LibGen/Z-Library/Anna's Archive 源。Apache 2.0 | 2026-05-05 |
 
 ## 产品反思
 
@@ -186,7 +217,7 @@
 
 ## 已调研项目完整清单
 
-> 后续调研新项目前先查此表，避免重复。截至 2026-04-04 共调研 **90+ 项目**。
+> 后续调研新项目前先查此表，避免重复。截至 2026-05-12 共调研 **90+ 项目**。
 
 ### 代码级深研（21 个）
 
@@ -301,3 +332,4 @@ dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome
 - **S2 内部 API 逆向** — [`2026-04-27-s2-internal-api-reverse-engineering.md`](./2026-04-27-s2-internal-api-reverse-engineering.md)：S2 网页版 `/api/1/search` 完整逆向（29 字段/result + 聚合统计）。AWS WAF bandwidth challenge 纯 TS 求解（impit + Node.js crypto，~150ms）。根因：WAF 端点 `/inputs` 和 `/mp_verify` 缺浏览器 headers（`sec-ch-ua`/`sec-fetch-*`），非 TLS 指纹问题。参考 solver：xKiian/awswaf (310★) + jonathanyly/awswaf-solver-api (50★)
 - **反检测浏览器评测** — [`2026-04-25-anti-detect-browser-evaluation.md`](./2026-04-25-anti-detect-browser-evaluation.md)
 - **CloakBrowser 评测** — [`2026-05-11-cloakbrowser-evaluation.md`](./2026-05-11-cloakbrowser-evaluation.md)：Chromium 146 + 57 C++ patch，**首次突破 T&F + Wiley CF Turnstile**。4750★，npm 包 drop-in Playwright。闭源二进制 535MB
+- **scansci-pdf 借鉴** — [`2026-05-05-scansci-pdf-borrowing-list.md`](./2026-05-05-scansci-pdf-borrowing-list.md)：13+ 数据源并行竞速下载，19 域名轮换，DOI prefix 映射表。设计思路可移植，不引入依赖
