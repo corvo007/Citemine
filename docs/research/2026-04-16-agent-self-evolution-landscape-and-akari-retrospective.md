@@ -1,6 +1,6 @@
 # Agent 自进化架构调研 + Akari 回顾性分析
 
-> 日期：2026-04-16
+> 日期：2026-04-16（2026-05-28 更新：新增 §2.5——Anthropic 三产品验证 + 区分产品品类与公司价值观）
 > 状态：沉淀完成
 > 性质：调研 + 回顾性分析（非实施计划）
 > 关联项目：Akari（`\\wsl.localhost\Ubuntu\home\oscar\akari`，已停运）
@@ -73,13 +73,35 @@
 | HITL 审批 | OpenClaw Issue #1865（feature request 阶段） | 2026-03~04 | Akari 已实现完整 4 按钮审批流 |
 | Repo as Brain | GBrain | 2026-03 | 概念类似，Akari 有 179 次运行验证 |
 
-**Akari 至今未见同等实现的设计**：
-- `request_restart` + handoff（跨进程生命周期的任务接力）
-- 三层编排 Job/Task/Step（step 聚合 + task 聚合 + group 聚合）
-- Orient OODA Loop（mission-driven 自主研究，agent 自己设计实验）
-- Supervisor autofix（调 Claude Code CLI 修自己的启动崩溃）
+**Akari 至今未见同等实现的设计**（状态截至 2026-05-28，见 §2.5）：
+- `request_restart` + handoff（跨进程生命周期的任务接力）—— 🟡 **被 Claude Managed Agents（2026-04-08）的 Brain/Hands/Session 三分 + append-only event log 部分命中**：session 长时运行、崩溃后干净 resume、跨容器重启与 context 上限存活。但那是托管沙箱里的任务委派，不是 Akari 那种"agent 修改自己的运行环境后自我重启"
+- 三层编排 Job/Task/Step（step 聚合 + task 聚合 + group 聚合）—— ✅ **被 Dynamic Workflows（2026-05-28）命中**，实现方式相同（编排即代码）；Managed Agents 的 multi-agent coordination（research preview）是另一处
+- Orient OODA Loop（mission-driven 自主研究，agent 自己设计实验）—— ⬜ 仍无同等实现。Anthropic 在 Managed Agents 里做的是**任务委派式**自主（人给目标 + 可逆优先 + 审批闸门），不是 mission-driven 的自选目标；开放式 mission 自主仍在 OpenClaw/Hermes/Akari 一侧（见 §2.5）
+- Supervisor autofix（调 Claude Code CLI 修自己的启动崩溃）—— ⬜ 仍无同等实现
 
 **来源**：WebSearch 多轮搜索，DEV Community、MindStudio、VentureBeat、Claude 官方文档、GitHub
+
+### 2.5 更新（2026-04~05）：Anthropic 用三个产品验证了 Akari 的多条设计——但开放式 Orient 自主仍在第三方一侧
+
+2026 年春，Anthropic 在 **不同产品** 里分别命中了本文 §2.4 清单的多项设计。关键是要分清**产品品类**和**公司价值观**两层——这是本节相对早先草稿的修正。
+
+**(1) Dynamic Workflows（2026-05-28，随 Opus 4.8）——命中三层编排。** Claude 按任务描述**现场写一段 JavaScript 编排脚本**，独立 runtime 后台执行，**计划进入代码而非 context window**（中间结果存脚本变量，context 只留最终答案），扇出几十至几百个并行 subagent（上限 16 并发 / 单次 1000 总数），带**对抗式 verify-until-converge 回路**。其 `pipeline()` / `parallel()` / `agent()` + phases 就是 §3.4 的 Step/Task/Group 三层；"每个 agent 生命周期是一个独立单元、因此不需要 compaction"与 §3.4 是同一句话。它还**融合了本文两条独立洞察**：Akari 三层编排（§3.4 认知边界控制）+ officedit"封装是给人用的，agent 不需要——给 agent 代码而非封装命令"（§4.10）。Dynamic Workflows = 编排即代码 = 两条的合一。
+
+**(2) Claude Managed Agents（2026-04-08 beta）——命中持久化大脑 + 可逆性安全。** 托管的长时自主 agent，"agents can run autonomously for hours"，**Brain/Hands/Session 三分 + append-only event log**，跨容器崩溃、重启、context 上限存活、断线后干净 resume。这部分命中了 §2.4 的 `request_restart`+handoff（跨进程生命周期接力），也是 §4.6"Repo 即持久大脑"的托管版。更重要的是它的 safety 设计逐字命中了本文 §3.7/§4.8：agents "**prefer reversible actions over irreversible ones when uncertain**, request human clarification rather than making large assumptions, refuse instructions from orchestrators that violate their core guidelines even if those come from another Claude instance"。**"不确定时优先可逆操作"就是 §4.8"安全性和自主性的矛盾只能通过可逆性缓解"的官方实现。** 且最自主的几项（multi-agent coordination、self-evaluation、"dreaming"）全 gate 在 research preview 之后——在自主性这条线上极度谨慎。
+
+**(3) Claude Dispatch / Cowork（2026-03-17）——进入持久化协作 agent 空间**，直接对标 OpenClaw 的常驻助手地盘，但是受控的订阅制产品。Anthropic 同时**封禁了 OpenClaw 用消费订阅的 OAuth**——它不愿让开放式自主 agent 蹭订阅，宁可自出受控版。
+
+**修正：task-driven 首先是产品品类，不是 Claude Code 的价值观克制。** 早先草稿把"Dynamic Workflows 是 task-driven"归因为 Claude Code 出于 safety 价值观刻意避开 Orient——这是过度归因。**Claude Code 本就是 terminal-native 的交互式编码工具，不是 always-on 自主 IM agent**，task-driven 是它的品类定义，与是否克制无关。always-on / heartbeat / IM 自主、自选目标那一格，占位的是 **OpenClaw**（247K star，30 分钟 heartbeat 唤醒查任务队列）和 **Hermes**（自然语言 cron + 自我进化 skill loop）。Claude Code 不会进这一格——不是不敢，是不是它。
+
+**那么价值观这条线在哪？在公司层面，不在 Claude Code 层面。** Anthropic 确实进了自主 agent 空间（Managed Agents / Dispatch），但只做**任务委派式**自主——人给目标、可逆优先、审批闸门、信任层级——**不做** Orient 那种"agent 读 mission + 现状、在心跳上自选目标、自己设计实验"的开放式自主。这才是真正的价值边界：不是"要不要长时运行 agent"（他们做了），是"agent 能不能自选目标"（他们不做）。Managed Agents 里 agent 仍是被委派的下属，不是 §3.5 意义上自定方向的 PI。
+
+**所以 §3.5 的自动化/自进化分界线依然成立，且被精确画在了正确的位置：** Anthropic 把分界线的**自动化**侧（任务委派 + 编排 + 持久化 + 可逆性）做到了世界级；**自进化**侧（mission-driven 自选目标）刻意留白，留给了 OpenClaw / Hermes / Akari。开放式 mission 自主至今无前沿实验室交付，**不是没人够聪明，是负责任的厂商有原则地绕开它**——真正的 open problem 仍是 §3.7"如何让开放式自主可逆而不被沙箱阉割"。Akari 走进了这片留白，并带着 symlink 数据丢失事故（§3.7）回来——这正是厂商绕开它的理由的活体证据。
+
+**验证强度分级。** §2.4 表格里 7 个方向是"别人 1-2 个月后做了类似的"，领先真实但会被时间抹平（§3.1）。这三个产品是更强的一类：**列在"至今无同等实现"清单里的设计，被世界第一的模型+harness 厂商在 1-3.5 个月后分别补上，且实现路径一致**（编排即代码 / 可逆优先 / 持久 session）。能证伪 Akari 的最有能力的一方，独立地用同样方式造了出来——最硬的"方向正确"信号（印证 §4.9、§4.11）。社区也出现了与本文处境一字不差的评论："this kind of orchestration was an idea they had been using for about four months, very easy to do with the Agent SDK"。
+
+**对外分享的脊柱（修正版）：不证明点子，证明方法。** 不是"我领先三个月"，而是：自主 agent 的整条技术栈正在被前沿厂商分品类商品化（编排→Dynamic Workflows、持久化→Managed Agents、可逆安全→Managed Agents 的 reversible-first）；唯独**开放式 mission 自主**被负责任的厂商有原则地留白，留给了第三方和个人项目。我从第一性原理（context 有限 / 会话间归零 / 推理力增长）推出的设计，被现实在最高规格上逐条验证；而我走进的那片留白，恰好是世界第一都有理由不进、且我有事故报告能解释为什么不该轻易进的区域。这同时包含验证、代价、和一个真正未解的问题——与 §4.11 的 meta-recognition 一脉相承：**信息差不在"谁先想到"，在"谁能从第一性原理推导而非看到功能再模仿"。**
+
+**来源**：[Introducing Claude Opus 4.8](https://www.anthropic.com/news/claude-opus-4-8)、[Introducing dynamic workflows in Claude Code](https://claude.com/blog/introducing-dynamic-workflows-in-claude-code)、[Scaling Managed Agents (Anthropic Engineering)](https://www.anthropic.com/engineering/managed-agents)、[Claude Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview)、[MindStudio: OpenClaw vs Claude Code Channels vs Managed Agents](https://www.mindstudio.ai/blog/openclaw-vs-claude-code-channels-vs-managed-agents-2026)、[Turingpost: Hermes Agent Explained](https://www.turingpost.com/p/hermes)、[MarkTechPost](https://www.marktechpost.com/2026/05/28/anthropic-ships-claude-opus-4-8-alongside-dynamic-workflows-and-cheaper-fast-mode-with-workflows-capped-at-1000-subagents/)
 
 ## 3. 设计讨论过程
 
@@ -323,6 +345,18 @@ Akari 的作者在优化真实目标函数：**帮我跑实验，越快越好，
 **形式化证明**：OfficeCLI 的失败不是工程问题，是**数学必然**。CLI 命令（key=value 参数对）的表达力 ≈ 正则语言（Chomsky Type 3），OpenXML 的结构复杂度 ≈ 上下文无关语言（Chomsky Type 2）甚至更高。Type 3 < Type 2，因此 CLI 命令永远只能覆盖 OpenXML 的子集。这不是写更多代码能解决的——是形式语言层级的硬约束。
 
 **与 Anthropic 官方立场的吻合**：Anthropic 的 [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) 文章提出了几乎相同的论点——不要把工具暴露为直接的 tool definitions，而是让 agent 写代码来调用。他们的实测数据：从直接 tool call 改成 code execution，token 用量从 150K 降到 2K（节省 98.7%）。
+
+**三个高度上的同一条原理（2026-05-28 更新）**：到 Dynamic Workflows 发布为止，"给 VM 不给 tool"这条原理已在三个不同抽象高度上各被 Anthropic 独立命中一次，全部来自同一个根——CLAUDE.md 的 agent 工具设计第一原理"**Match tool expressiveness to the complexity of the operation space**"：
+
+| 高度 | 本项目的推导 | Anthropic 的实现 |
+|---|---|---|
+| **工具调用层** | "封装是给人用的，agent 不需要"（officedit §4.10） | [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp)：写代码调工具，不直接 tool call（150K→2K tokens） |
+| **文档操作层** | Roslyn + OpenXML SDK，不做 CLI 封装（officedit） | 同上原理的官方论证 |
+| **多 agent 编排层** | task-orchestrator 运行时写编排逻辑，不预定义（Akari §3.4） | **Dynamic Workflows = Claude 现场写 JS 脚本**（§2.5） |
+
+形式语言层级的统一解释：当操作空间是 Type 0（任意嵌套的编排逻辑 / 任意结构的 OpenXML / 任意组合的工具调用），必须给 Type 0 的执行环境（代码），不能用 Type 3 的枚举（带参数的 tool call）覆盖——数学上不可能全覆盖。**Dynamic Workflows 是这条原理在最难看见的编排高度上的精确实现**：它不给 `orchestrate(strategy, ...)` 这种参数化工具，而是给 `agent()` / `pipeline()` / `parallel()` 当原语（SDK）+ 让 Claude 写 JS 程序（VM）把它们组合起来——正是"给 agent VM + SDK，不给封装命令"的逐字形态。
+
+**精度校准**："给 VM"不是无条件真理，是"按 Type 层级匹配"的推论。对真正有限可枚举的操作（CRUD、简单 API 调用），tool 就够了，上 VM 反而过度工程。其对错完全取决于操作空间复杂度。Anthropic 恰好把它用在了**最该用**的位置（编排空间无界 = Type 0）——这比"碰巧撞车"强一个量级：是在原理适用的精确位置命中。
 
 **推论**：判断"该用什么层级的工具"需要的知识不是 CS 教的——是形式语言与自动机（数学学科）。这引出了更广的观察：CS 是执行层工具，不是决策层工具。ML 领域的重大突破（Hopfield Network、Boltzmann Machine、Attention Mechanism）几乎全部来自 CS 之外的背景（物理学、认知科学、信息论）。
 
