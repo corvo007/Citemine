@@ -11,7 +11,7 @@ import {
   setQueryError,
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
-import { COORDINATOR_TOOLS, executeTool, clearSearchLibraryCache } from "./Tools";
+import { COORDINATOR_TOOLS, executeTool } from "./Tools";
 import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
@@ -92,6 +92,7 @@ export async function deepResearchExecute(
     const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
     const evidenceRegistry = new Map<string, RetrieveResult>();
+    const searchLibraryCache = new Map<string, RetrieveResult[]>();
 
     const drDisplayName = `DR: ${question.slice(0, 50)}`;
     const drLib = createLibrary(drDisplayName, question);
@@ -119,6 +120,7 @@ export async function deepResearchExecute(
         queryId,
         tracer,
         evidenceRegistry,
+        searchLibraryCache,
       );
       emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -182,6 +184,7 @@ export async function deepResearchExecute(
                   userFilters: filters,
                   tracer,
                   evidenceRegistry,
+                  searchLibraryCache,
                 },
                 drConfig,
                 coordinatorHandoff,
@@ -227,6 +230,7 @@ export async function deepResearchExecute(
             userFilters: filters,
             tracer,
             evidenceRegistry,
+            searchLibraryCache,
           },
           drConfig,
         );
@@ -252,6 +256,7 @@ export async function deepResearchExecute(
               tracer,
               allLibraryIds,
               evidenceRegistry,
+              searchLibraryCache,
             },
             drConfig,
             signal,
@@ -297,7 +302,6 @@ export async function deepResearchExecute(
       writeTraceFiles(queryId, tracer);
       userInteraction.clear();
       unregisterUserInteraction(queryId);
-      clearSearchLibraryCache();
     }
   }); // runWithLogContext
 }
@@ -335,6 +339,7 @@ async function runCoordinator(
   queryId: string,
   drTracer?: Tracer,
   evidenceRegistry?: Map<string, RetrieveResult>,
+  searchLibraryCache?: Map<string, RetrieveResult[]>,
 ): Promise<{ tasks: ResearchTask[]; coordinatorHandoff: string }> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
@@ -355,6 +360,7 @@ async function runCoordinator(
     todoState,
     tracer: drTracer,
     evidenceRegistry,
+    searchLibraryCache: searchLibraryCache ?? new Map(),
   };
 
   // Check if existing libraries have papers to seed from

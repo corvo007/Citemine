@@ -47,6 +47,8 @@ export interface ToolContext {
   todoState?: TodoState;
   /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
   evidenceRegistry?: Map<string, RetrieveResult>;
+  /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperMetadata for identical queries within one DR run. */
+  searchLibraryCache: Map<string, RetrieveResult[]>;
   tracer?: Tracer;
 }
 
@@ -159,6 +161,7 @@ export async function runAgentLoop(opts: {
         utilization: stats.peakUtilization,
         summarizer: ctx.summarizer,
         tracer: ctx.tracer,
+        signal: ctx.signal,
         compactionFailures,
       });
       if (compacted) compactionFailures = 0;
@@ -312,6 +315,7 @@ export async function runAgentLoop(opts: {
       utilization: stats.peakUtilization,
       summarizer: ctx.summarizer,
       tracer: ctx.tracer,
+      signal: ctx.signal,
       compactionFailures,
     });
     if (compacted) compactionFailures = 0;

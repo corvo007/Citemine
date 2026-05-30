@@ -276,7 +276,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
       const result = await executeIngestPapers(params, ctx);
-      clearSearchLibraryCache();
+      ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
     }
     case "get_references": {
@@ -360,13 +360,13 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "add_to_library": {
       const params = addToLibraryParamsSchema.parse(args);
       executeAddToLibrary(params, ctx);
-      clearSearchLibraryCache();
+      ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
       const params = removePaperParamsSchema.parse(args);
       executeRemovePaper(params, ctx);
-      clearSearchLibraryCache();
+      ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
     }
     case "ask_user": {
@@ -642,13 +642,6 @@ async function executeFindSimilar(
   return ctx.candidateCache.addCandidates(normalized);
 }
 
-// In-process search_library cache — avoids redundant localRetrieval + batchGetPaperMetadata
-const searchLibraryCache = new Map<string, RetrieveResult[]>();
-
-export function clearSearchLibraryCache(): void {
-  searchLibraryCache.clear();
-}
-
 async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
@@ -663,7 +656,7 @@ async function executeSearchLibrary(
     (ctx.allLibraryIds ?? [ctx.libraryId]).sort().join(","),
     hasFilters ? JSON.stringify(mergedFilters) : "",
   ].join("|");
-  const cached = searchLibraryCache.get(cacheKey);
+  const cached = ctx.searchLibraryCache.get(cacheKey);
   if (cached != null) {
     log.debug({ module: "DR" }, `search_library cache hit for "${params.query.slice(0, 60)}"`);
     return cached;
@@ -689,7 +682,7 @@ async function executeSearchLibrary(
   const metaMap = batchGetPaperMetadata(workIds);
 
   const results = candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
-  searchLibraryCache.set(cacheKey, results);
+  ctx.searchLibraryCache.set(cacheKey, results);
   return results;
 }
 
