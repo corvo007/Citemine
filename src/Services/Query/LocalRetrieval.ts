@@ -150,23 +150,12 @@ function ftsSearch(phrases: string[], limit: number, libraryId: string, coreEnti
  * When coreEntities are provided, uses: (entity1 AND entity2) AND (context1 OR context2 OR ...)
  * Falls back to pure OR when no entities match or none provided.
  */
-function buildFtsQuery(words: string[], coreEntities?: string[]): string {
+function buildFtsQuery(words: string[], entityTokenSet?: Set<string>): string {
   if (words.length === 0) return "";
 
-  if (coreEntities == null || coreEntities.length === 0) {
+  if (entityTokenSet == null || entityTokenSet.size === 0) {
     return words.join(" OR ");
   }
-
-  // Expand multi-word entities into individual tokens for matching.
-  // "CRISPR-Cas9" → {"crispr-cas9"}, "PD-1 inhibitor" → {"pd-1", "inhibitor"}
-  const entityTokenSet = new Set(
-    coreEntities.flatMap((e) =>
-      e
-        .toLowerCase()
-        .split(/\s+/)
-        .filter((t) => t.length > 0),
-    ),
-  );
 
   const entityWords: string[] = [];
   const contextWords: string[] = [];
@@ -218,6 +207,20 @@ function ftsSearchMulti(
     LIMIT ?
   `);
 
+  // Expand multi-word entities into individual tokens for matching.
+  // "CRISPR-Cas9" → {"crispr-cas9"}, "PD-1 inhibitor" → {"pd-1", "inhibitor"}
+  const entityTokenSet =
+    coreEntities != null && coreEntities.length > 0
+      ? new Set(
+          coreEntities.flatMap((e) =>
+            e
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((t) => t.length > 0),
+          ),
+        )
+      : undefined;
+
   for (const phrase of phrases) {
     // Skip empty/whitespace-only phrases
     const trimmed = phrase.trim();
@@ -230,7 +233,7 @@ function ftsSearchMulti(
     if (words.length === 0) continue;
 
     // Entity-aware AND/OR: core entities use AND, context words use OR
-    const ftsQuery = buildFtsQuery(words, coreEntities);
+    const ftsQuery = buildFtsQuery(words, entityTokenSet);
 
     let rows: FtsRow[];
     try {
@@ -407,12 +410,11 @@ async function annSearchWithVectors(
   if (!tableNames.includes(tableName)) return [];
 
   const table = await lanceDb.openTable(tableName);
-  const buildQuery = (vector: number[]) => {
-    const q = table.search(vector).limit(limit);
-    const ids = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-    return q.where(`workId IN (${ids})`);
-  };
-  const perVector = await Promise.all(vectors.map((vector) => buildQuery(vector).toArray()));
+  const idList = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+  const whereClause = `workId IN (${idList})`;
+  const perVector = await Promise.all(
+    vectors.map((vector) => table.search(vector).limit(limit).where(whereClause).toArray()),
+  );
 
   const allResults: CandidateEvidence[] = [];
   for (const raw of perVector) {

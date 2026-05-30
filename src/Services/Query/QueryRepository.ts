@@ -193,7 +193,17 @@ export function getQueryWithContexts(queryId: string) {
 
   const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
 
-  const mediaRows = db.select().from(media).where(eq(media.queryId, queryId)).all();
+  const mediaRows = db
+    .select({
+      contextId: media.contextId,
+      mediaType: media.mediaType,
+      filePath: media.filePath,
+      tableMarkdown: media.tableMarkdown,
+      description: media.description,
+    })
+    .from(media)
+    .where(eq(media.queryId, queryId))
+    .all();
   const mediaByCtx = new Map<string, typeof mediaRows>();
   for (const m of mediaRows) {
     const arr = mediaByCtx.get(m.contextId) ?? [];

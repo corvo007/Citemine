@@ -177,6 +177,16 @@ function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void
   target.sources = unionStrings(target.sources, source.sources);
   target.abstractFromProviders = unionStrings(target.abstractFromProviders, source.abstractFromProviders);
   target.fulltextUrlFromProviders = unionStrings(target.fulltextUrlFromProviders, source.fulltextUrlFromProviders);
+  target.abstract ??= source.abstract;
+  target.journal ??= source.journal;
+  target.pmcid ??= source.pmcid;
+  target.pmid ??= source.pmid;
+  target.pdfUrl ??= source.pdfUrl;
+  target.landingPageUrl ??= source.landingPageUrl;
+  target.language ??= source.language;
+  target.volume ??= source.volume;
+  target.issue ??= source.issue;
+  target.pages ??= source.pages;
 }
 
 // --- Dedup + filters ---

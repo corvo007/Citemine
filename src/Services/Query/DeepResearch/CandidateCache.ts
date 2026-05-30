@@ -1,5 +1,6 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { SearchCandidate } from "@/Types/DeepResearch";
+import { BoundedMap } from "@/Lib/BoundedMap";
 
 /**
  * Per-query cache mapping candidateId → NormalizedPaper.
@@ -8,7 +9,7 @@ import type { SearchCandidate } from "@/Types/DeepResearch";
  */
 export class CandidateCache {
   private cache = new Map<string, NormalizedPaper>();
-  private queryCache = new Map<string, SearchCandidate[]>();
+  private queryCache = new BoundedMap<string, SearchCandidate[]>(200);
   private counter = 0;
 
   /** Store papers and return lightweight SearchCandidate views. */

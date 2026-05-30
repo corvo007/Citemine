@@ -38,14 +38,32 @@ export class BoundedQueue<T> {
     return true;
   }
 
-  /** Push multiple items. Awaits if queue is full between items. Returns count of items pushed. */
+  /** Push multiple items. Awaits if queue is full between items. Wakes drain waiters once at the end (not per item) to avoid partial-batch flushes. Returns count of items pushed. */
   async pushBatch(items: T[], signal?: AbortSignal): Promise<number> {
     let pushed = 0;
     for (const item of items) {
-      const ok = await this.push(item, signal);
-      if (!ok) break;
+      while (this.buf.length >= this.maxSize && !this._closed) {
+        if (signal?.aborted === true) return pushed;
+        const settled = await new Promise<"woken" | "aborted">((resolve) => {
+          const waiter = () => {
+            if (signal != null) signal.removeEventListener("abort", onAbort);
+            resolve("woken");
+          };
+          const onAbort = () => {
+            const idx = this.pushWaiters.indexOf(waiter);
+            if (idx !== -1) this.pushWaiters.splice(idx, 1);
+            resolve("aborted");
+          };
+          this.pushWaiters.push(waiter);
+          if (signal != null) signal.addEventListener("abort", onAbort, { once: true });
+        });
+        if (settled === "aborted") return pushed;
+      }
+      if (this._closed) break;
+      this.buf.push(item);
       pushed++;
     }
+    if (pushed > 0) this.wakeDrainWaiters();
     return pushed;
   }
 

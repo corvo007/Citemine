@@ -312,8 +312,10 @@ papersRoute.post(
       log.warn({ module: "Library" }, `ingest embed failed: ${result.embedError}`);
     }
 
-    const ingestedMeta = result.ingested.map((id) => getPaperMetadata(id, libraryId)).filter((m) => m != null);
-    const skippedMeta = result.skipped.map((id) => getPaperMetadata(id, libraryId)).filter((m) => m != null);
+    const allIds = [...result.ingested, ...result.skipped];
+    const metaMap = batchGetPaperMetadata(allIds);
+    const ingestedMeta = result.ingested.map((id) => metaMap.get(id)).filter((m) => m != null);
+    const skippedMeta = result.skipped.map((id) => metaMap.get(id)).filter((m) => m != null);
 
     return c.json({
       ingested: ingestedMeta.map((p) => ({

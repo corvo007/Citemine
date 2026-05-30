@@ -234,8 +234,9 @@ export async function runIngestionPipeline(
   for (const { workId, path, contentHash } of downloadedFiles) {
     if (failedSet.has(workId)) cleanupFailedWork(workId, path, contentHash);
   }
+  const downloadedWorkIds = new Set(downloadedFiles.map((d) => d.workId));
   for (const id of failedWorkIds) {
-    if (!downloadedFiles.some((d) => d.workId === id)) cleanupFailedWork(id);
+    if (!downloadedWorkIds.has(id)) cleanupFailedWork(id);
   }
 
   for (const r of results) {
