@@ -86,7 +86,7 @@ export type FindSimilarParams = z.infer<typeof findSimilarParamsSchema>;
 export const searchLibraryParamsSchema = z.object({
   query: z.string().min(1).describe("Natural language query to search the library"),
   paperIds: z.array(z.string()).optional().describe("Limit search to these specific papers"),
-  topK: z.number().int().positive().default(10).describe("Number of evidence chunks to return (default 10)"),
+  topK: z.number().int().positive().default(5).describe("Number of evidence chunks to return (default 5)"),
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;

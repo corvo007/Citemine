@@ -277,22 +277,19 @@ async function writeSectionWithAgentLoop(
   signal?: AbortSignal,
   prevSectionHandoff?: string,
 ): Promise<{ text: string; handoffNote: string }> {
-  // Build the user message with outline context, previous sections, and current section direction
-  const outlineSummary = outline.sections
-    .map((s, i) => {
-      const done = previousSections.some((p) => p.title === s.title);
-      return `${done ? "[done]" : "[ ]"} ${i + 1}. ${s.title} — ${s.direction}`;
-    })
-    .join("\n");
+  const outlineSummary = outline.sections.map((s, i) => `${i + 1}. ${s.title} — ${s.direction}`).join("\n");
 
   const previousSectionText =
     previousSections.length > 0
       ? previousSections.map((s) => `### ${s.title}\n${s.text}`).join("\n\n")
       : "(This is the first section)";
 
-  // Stable prefix first (shared across sections for cache reuse), variable suffix last
+  // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
+  // previousSectionText grows by one section each iteration — placing it before per-section
+  // variables lets cross-section prefix caching reuse all prior sections' tokens.
+  // outline no longer carries [done] markers (redundant: the LLM sees which sections are written).
   const userMessage = [
-    // ── Stable across all sections ──
+    // ── Stable across all sections (cached from section 1 onward) ──
     `# Research Question`,
     question,
     ``,
@@ -303,18 +300,20 @@ async function writeSectionWithAgentLoop(
     `Search the library for evidence, then write this section using [ctx-objectId] citations.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
-    // ── Variable per section (below this point, prefix cache diverges) ──
     `# Report Outline`,
     outlineSummary,
     ``,
+    // ── Monotonically growing (prefix-compatible across sections) ──
+    `# Previously Written Sections`,
+    previousSectionText,
+    ``,
+    // ── Per-section variable (~600 tokens, past the cache boundary) ──
     `# Your Task: Write "${currentSection.title}"`,
     `Argument direction: ${currentSection.direction}`,
     ``,
     ...(prevSectionHandoff != null && prevSectionHandoff.length > 50
       ? [`# Previous Section Writer's Notes`, prevSectionHandoff, ``]
       : []),
-    `# Previously Written Sections`,
-    previousSectionText,
   ].join("\n");
 
   // Create a fresh TodoState for this section's agent loop
