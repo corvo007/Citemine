@@ -180,6 +180,7 @@ export interface CompactOptions {
   utilization?: number | null;
   summarizer?: LlmProvider;
   tracer?: Tracer;
+  signal?: AbortSignal;
   /** Circuit breaker: number of consecutive failures so far. Caller increments on failure, resets on success. */
   compactionFailures?: number;
 }
@@ -265,7 +266,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   });
   try {
     let compactUsage: TokenUsage | undefined;
-    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer, undefined, (u) => {
+    const summary = await chatComplete(COMPACTION_PROMPT, historyText, opts.summarizer, opts.signal, (u) => {
       compactUsage = u;
     });
     if (summary.length === 0 || summary.length > historyText.length) {

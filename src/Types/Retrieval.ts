@@ -46,6 +46,7 @@ export const normalizedPaperSchema = z.object({
   citationCount: z.number().nullable(),
   isRetracted: z.boolean(),
   pdfUrl: z.string().nullable(),
+  pdfUrlAlternates: z.array(z.string()).optional(),
 
   // === Full-text extraction support ===
   /** Publisher landing page URL (for HTML scraping) */

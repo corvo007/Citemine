@@ -92,7 +92,16 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     if (r1.ok) return { provider: initial.provider, downloadAttempts: r1.data.attempts };
     log.warn({ module: "DownloadStep" }, `Primary URL failed: ${r1.error.message}`);
 
-    // Attempt 2: DOI re-resolve (only when initial was a direct pdfUrl from search results)
+    // Attempt 2: try alternate PDF URLs before expensive DOI re-resolve
+    if (paper.pdfUrlAlternates != null && paper.pdfUrlAlternates.length > 0) {
+      for (const alt of paper.pdfUrlAlternates) {
+        if (alt === initial.url) continue;
+        const rAlt = await safeAwait(downloadPdf(alt, savePath, downloadProviders, signal, traceOpts));
+        if (rAlt.ok) return { provider: `${initial.provider}:alternate`, downloadAttempts: rAlt.data.attempts };
+      }
+    }
+
+    // Attempt 3: DOI re-resolve (only when initial was a direct pdfUrl from search results)
     if (paper.pdfUrl != null && paper.pdfUrl === initial.url && paper.doi != null) {
       const doiResolved = await resolvePdfUrl(
         { pdfUrl: null, doi: paper.doi },

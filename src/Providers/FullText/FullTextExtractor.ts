@@ -67,7 +67,9 @@ export async function tryExtractFullText(
   let landingUrl = await resolveDoiUrl(paper.landingPageUrl);
   if (landingUrl == null && paper.doi != null) {
     const doiUrl = paper.doi.startsWith("http") ? paper.doi : `https://doi.org/${paper.doi}`;
-    landingUrl = await resolveDoiUrl(doiUrl);
+    if (doiUrl !== paper.landingPageUrl) {
+      landingUrl = await resolveDoiUrl(doiUrl);
+    }
   }
   // arXiv fallback: if no landing URL resolved but we have arxivId, use ar5iv directly
   if (landingUrl == null && paper.arxivId != null) {

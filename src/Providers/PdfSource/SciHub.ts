@@ -1,5 +1,6 @@
 import { http } from "@/Lib/HttpClient";
 import { querySelectorAttr } from "@/Lib/HtmlParser";
+import { BoundedMap } from "@/Lib/BoundedMap";
 import type { PdfSourceAdapter } from "./types";
 import { log } from "@/Lib/Logger";
 
@@ -61,6 +62,9 @@ function recordSuccess(): void {
   globalCooldownUntil = 0;
 }
 
+// Per-DOI result memo — avoids re-walking all mirrors for a DOI already resolved (or not_found) in this session.
+const doiResultCache = new BoundedMap<string, string | null>(500);
+
 export const adapter: PdfSourceAdapter<"scihub"> = {
   resolve(config, doi, signal) {
     return getScihubPdfUrl(doi, config.mirror, signal);
@@ -79,6 +83,11 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
   if (shouldSkipDoi(doi)) {
     log.debug({ module: "SciHub" }, `Skipping low-value DOI: ${doi}`);
     return null;
+  }
+  const cached = doiResultCache.get(doi);
+  if (cached !== undefined) {
+    log.debug({ module: "SciHub" }, `DOI result cache ${cached != null ? "hit" : "negative"}: ${doi}`);
+    return cached;
   }
 
   const now = Date.now();
@@ -101,6 +110,7 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
     const outcome = await tryMirror(doi, m, signal);
     if (outcome.kind === "success") {
       recordSuccess();
+      doiResultCache.set(doi, outcome.url);
       return outcome.url;
     }
     if (outcome.kind === "not_found") {
@@ -113,6 +123,7 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
   }
 
   if (attemptedAny && allFailed) recordAllMirrorsFailed(Date.now());
+  doiResultCache.set(doi, null);
   return null;
 }
 

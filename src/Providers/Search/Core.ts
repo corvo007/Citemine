@@ -114,6 +114,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
     citationCount: p.citationCount,
     isRetracted: false,
     pdfUrl: p.sourceFulltextUrls?.[0] ?? getPreprintPdfUrl(doi, journal),
+    pdfUrlAlternates: p.sourceFulltextUrls.length > 1 ? p.sourceFulltextUrls.slice(1) : undefined,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
