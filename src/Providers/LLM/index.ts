@@ -10,8 +10,13 @@
 
 import { withRetry } from "@/Lib/Retry";
 import { TimeoutError } from "@/Lib/ApiError";
+import { Semaphore } from "@/Lib/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
+
+// Global concurrency gate for LLM requests.
+// Prevents 429 storms when multiple DR agents call chatWithTools simultaneously.
+const llmGate = new Semaphore(3);
 import { adapter as openai } from "./OpenAI";
 import { adapter as anthropic } from "./Anthropic";
 import { adapter as gemini } from "./Gemini";
@@ -120,39 +125,44 @@ export async function chatWithTools(
   onTextChunk?: OnTextChunk,
   onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
-  return withRetry(
-    async () => {
-      const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
-      const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
-      let resp: LlmToolResponse;
-      try {
-        resp = await getAdapter(config.provider).chatWithTools(
-          messages,
-          tools,
-          config,
-          attemptSignal,
-          onTextChunk,
-          onReasoningChunk,
-        );
-      } catch (err) {
-        throw wrapLlmError(err, config.provider);
-      }
-      // Detect silent stream truncation: timeout fired mid-stream, `for await` exited
-      // without throwing, but response is empty (reasoning tokens consumed the timeout).
-      if (attemptTimeout.aborted && resp.text.length === 0 && resp.toolCalls.length === 0) {
-        throw new TimeoutError(
-          `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s (reasoning-only, no content)`,
-          config.provider,
-        );
-      }
-      return resp;
-    },
-    {
-      attempts: 3,
-      baseDelayMs: 1000,
-      label: "chatWithTools",
-      service: "llm",
-      signal,
-    },
-  );
+  await llmGate.acquire(signal);
+  try {
+    return await withRetry(
+      async () => {
+        const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
+        const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
+        let resp: LlmToolResponse;
+        try {
+          resp = await getAdapter(config.provider).chatWithTools(
+            messages,
+            tools,
+            config,
+            attemptSignal,
+            onTextChunk,
+            onReasoningChunk,
+          );
+        } catch (err) {
+          throw wrapLlmError(err, config.provider);
+        }
+        // Detect silent stream truncation: timeout fired mid-stream, `for await` exited
+        // without throwing, but response is empty (reasoning tokens consumed the timeout).
+        if (attemptTimeout.aborted && resp.text.length === 0 && resp.toolCalls.length === 0) {
+          throw new TimeoutError(
+            `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s (reasoning-only, no content)`,
+            config.provider,
+          );
+        }
+        return resp;
+      },
+      {
+        attempts: 3,
+        baseDelayMs: 1000,
+        label: "chatWithTools",
+        service: "llm",
+        signal,
+      },
+    );
+  } finally {
+    llmGate.release();
+  }
 }
