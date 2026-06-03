@@ -45,10 +45,8 @@ export async function runResearchAgent(
   return {
     subQuestion: task.subQuestion,
     papersIngested,
-    keyPaperIds: [],
     summary,
     confidence: summary.length > 500 ? "high" : summary.length > 100 ? "medium" : "low",
-    openQuestions: [],
   };
 }
 

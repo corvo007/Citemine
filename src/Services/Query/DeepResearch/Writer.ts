@@ -16,6 +16,7 @@ import {
   SECTION_PROSE_PROMPT,
   SECTION_HANDOFF_PROMPT,
   buildRevisionProsePrompt,
+  REVIEWER_SUMMARY_PROMPT,
 } from "./Prompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
@@ -129,7 +130,7 @@ export async function runWriter(
   });
   log.info(
     { module: "Writer" },
-    `Phase 5: review done — D1=${reviewFeedback.scores.D1} D2=${reviewFeedback.scores.D2} D3=${reviewFeedback.scores.D3} D4=${reviewFeedback.scores.D4}, ${reviewFeedback.criticalCount} critical`,
+    `Phase 5: review done — D1=${reviewFeedback.scores.D1} D2=${reviewFeedback.scores.D2} D3=${reviewFeedback.scores.D3} D4=${reviewFeedback.scores.D4} D5=${reviewFeedback.scores.D5}, ${reviewFeedback.criticalCount} critical`,
   );
 
   // ── Phase 6: Targeted Revision ──
@@ -165,10 +166,10 @@ export async function runWriter(
   }
 
   // ── Phase 7: Assembly + Audit ──
+  const preAssemblyText = revisedSections.map((s) => s.text).join("\n") + "\n" + abstract;
   const fullReport = assembleReport(abstract, revisedSections, evidenceRegistry);
 
-  // Audit: how much of the library is represented in evidence?
-  const audit = auditEvidenceCoverage(allEvidence, fullReport);
+  const audit = auditEvidenceCoverage(allEvidence, fullReport, preAssemblyText);
   emit("dr_evidence_audit", audit);
   if (audit.citedPapers < 5) {
     log.error(
@@ -498,7 +499,7 @@ function runHardChecks(
 
 interface ReviewFeedback {
   feedbackText: string;
-  scores: { D1: number; D2: number; D3: number; D4: number };
+  scores: { D1: number; D2: number; D3: number; D4: number; D5: number };
   criticalCount: number;
 }
 
@@ -543,6 +544,7 @@ async function runReviewer(
     maxSteps: drConfig.maxReviewerSteps,
     terminalTools: [],
     executeTool,
+    summaryPrompt: REVIEWER_SUMMARY_PROMPT,
   });
 
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -551,15 +553,16 @@ async function runReviewer(
   const feedbackText = result.lastResponse?.text ?? "";
 
   // Extract only scores and critical count from text — rest passed as free text to Writer
-  const scores = { D1: 1, D2: 1, D3: 1, D4: 1 };
+  const scores = { D1: 1, D2: 1, D3: 1, D4: 1, D5: 1 };
   const scoresMatch = feedbackText.match(
-    /\*{0,2}SCORES:?\*{0,2}\s*D1\s*=\s*(\d)\s*D2\s*=\s*(\d)\s*D3\s*=\s*(\d)\s*D4\s*=\s*(\d)/,
+    /\*{0,2}SCORES:?\*{0,2}\s*D1\s*=\s*(\d)\s*D2\s*=\s*(\d)\s*D3\s*=\s*(\d)\s*D4\s*=\s*(\d)(?:\s*D5\s*=\s*(\d))?/,
   );
   if (scoresMatch != null) {
     scores.D1 = parseInt(scoresMatch[1]!, 10);
     scores.D2 = parseInt(scoresMatch[2]!, 10);
     scores.D3 = parseInt(scoresMatch[3]!, 10);
     scores.D4 = parseInt(scoresMatch[4]!, 10);
+    if (scoresMatch[5] != null) scores.D5 = parseInt(scoresMatch[5], 10);
   }
 
   let criticalCount = 0;
@@ -657,9 +660,8 @@ async function runTargetedRevision(
   if (matches.length !== sections.length) {
     log.warn(
       { module: "Writer" },
-      `Revision structure mismatch (got ${matches.length} sections, expected ${sections.length}), keeping original`,
+      `Revision structure mismatch (got ${matches.length} sections, expected ${sections.length})`,
     );
-    return sections;
   }
 
   const revised: Array<{ title: string; text: string }> = [];
@@ -772,15 +774,21 @@ interface EvidenceAudit {
   unmatchedCitations: number;
 }
 
-function auditEvidenceCoverage(allEvidence: EvidenceChunk[], reportText: string): EvidenceAudit {
+function auditEvidenceCoverage(
+  allEvidence: EvidenceChunk[],
+  reportText: string,
+  preAssemblyText: string,
+): EvidenceAudit {
   const uniquePapers = new Set(allEvidence.map((e) => e.paperId).filter((id) => id.length > 0));
 
-  // Count [N] references in body (exclude References section)
+  // Count [N] references in assembled body (exclude References section)
   const refsStart = reportText.indexOf("## References");
   const bodyText = refsStart >= 0 ? reportText.slice(0, refsStart) : reportText;
   const numberedRefs = new Set([...bodyText.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
-  // Count [ctx-xxx] that weren't converted — hallucinated or unmatched
-  const unmatchedCitations = [...bodyText.matchAll(/\[ctx-[a-f0-9-]+\]/g)].length;
+  // Count [ctx-xxx] in pre-assembly text — tags that assembly couldn't map to evidence registry
+  const unmatchedCitations = [...preAssemblyText.matchAll(/\[ctx-[a-f0-9-]+\]/g)].filter(
+    (m) => !allEvidence.some((e) => `[ctx-${e.objectId}]` === m[0]),
+  ).length;
 
   return {
     totalEvidence: allEvidence.length,

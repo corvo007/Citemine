@@ -542,6 +542,13 @@ export const DEFAULT_SUMMARY_PROMPT =
   "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
   "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant.";
 
+export const REVIEWER_SUMMARY_PROMPT =
+  "SYSTEM: All tasks complete. Output your final review summary in EXACTLY this format:\n\n" +
+  "### Strengths\n[1-2 sentences]\n\n" +
+  "### Top Issues\n[List the most impactful CRITICAL and MAJOR issues you found, with section and dimension]\n\n" +
+  "### Summary\nSCORES: D1=X D2=X D3=X D4=X D5=X\nCRITICAL count: N\nPRIORITY FIXES: [top 3]\n\n" +
+  "The SCORES and CRITICAL count lines are machine-parsed — do not omit or reformat them.";
+
 export const EVALUATOR_SUMMARY_PROMPT =
   "SYSTEM: All tasks complete. Write a synthesis readiness assessment for the Writer agent. " +
   "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +

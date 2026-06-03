@@ -94,6 +94,7 @@ export class TodoState {
   /** Extract completed outputs for Orchestrator handoff. */
   completedOutputs(): Array<{
     id: string;
+    description: string;
     status: "done" | "skipped";
     output?: Record<string, unknown>;
     skipReason?: string;
@@ -102,6 +103,7 @@ export class TodoState {
       .filter((i): i is TodoItem & { status: "done" | "skipped" } => i.status === "done" || i.status === "skipped")
       .map((i) => ({
         id: i.id,
+        description: i.description,
         status: i.status,
         output: i.output,
         skipReason: i.skipReason,

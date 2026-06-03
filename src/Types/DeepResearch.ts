@@ -315,10 +315,8 @@ export interface WriterHandoff {
 export const researchStatusSchema = z.object({
   subQuestion: z.string(),
   papersIngested: z.number(),
-  keyPaperIds: z.array(z.string()),
   summary: z.string(),
   confidence: confidenceSchema,
-  openQuestions: z.array(z.string()),
 });
 export type ResearchStatus = z.infer<typeof researchStatusSchema>;
 
@@ -348,8 +346,7 @@ export const evaluationResultSchema = z.object({
   conflicts: z.array(
     z.object({
       claim: z.string(),
-      supportingEvidence: z.array(z.string()),
-      contradictingEvidence: z.array(z.string()),
+      papers: z.array(z.string()),
     }),
   ),
   overallAssessment: z.string(),

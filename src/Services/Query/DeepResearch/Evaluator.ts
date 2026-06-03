@@ -70,7 +70,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
 
   const coverage: Record<string, "adequate" | "insufficient" | "missing"> = {};
   const gaps: Array<{ subQuestion: string; reason: string }> = [];
-  const conflicts: Array<{ claim: string; supportingEvidence: string[]; contradictingEvidence: string[] }> = [];
+  const conflicts: Array<{ claim: string; papers: string[] }> = [];
   const verifiedClaims: Array<{ claim: string; corroboratingPaperIds: string[] }> = [];
   const unverifiedClaims: Array<{ claim: string; verificationQuery?: string; reason?: string }> = [];
   const allKeyPaperIds = new Set<string>();
@@ -81,7 +81,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
     if (item.status === "skipped") {
       // Skipped sub-question → missing coverage
       coverage[item.id] = "missing";
-      gaps.push({ subQuestion: item.id, reason: item.skipReason ?? "Evaluator skipped this sub-question" });
+      gaps.push({ subQuestion: item.description, reason: item.skipReason ?? "Evaluator skipped this sub-question" });
       continue;
     }
     if (item.output == null) continue;
@@ -102,7 +102,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
 
     if (!data.covered) {
       gaps.push({
-        subQuestion: item.id,
+        subQuestion: item.description,
         reason: data.missingAspects.join("; ") || "Insufficient coverage",
       });
     }
@@ -110,11 +110,7 @@ function extractEvaluation(todoState: TodoState): EvaluationResult | null {
     // Collect conflicts
     if (data.conflicts != null) {
       for (const c of data.conflicts) {
-        conflicts.push({
-          claim: c.claim,
-          supportingEvidence: c.papers.slice(0, Math.ceil(c.papers.length / 2)),
-          contradictingEvidence: c.papers.slice(Math.ceil(c.papers.length / 2)),
-        });
+        conflicts.push({ claim: c.claim, papers: c.papers });
       }
     }
 
