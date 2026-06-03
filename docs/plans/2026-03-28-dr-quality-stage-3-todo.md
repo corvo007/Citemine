@@ -260,7 +260,7 @@ if (ctx.todoState != null) {
 - [ ] search-clinical: Search clinical trial data (pending)
 ```
 
-**`injectTodoReminder`**：找到 messages 中最后一个 `role: "user"` 且内容以 `SYSTEM: Todo Status` 开头的消息，就地更新；否则 push 新消息。保证前缀缓存稳定（教训 #18）。
+**`injectTodoReminder`**：~~找到 messages 中最后一个 `role: "user"` 且内容以 `SYSTEM: Todo Status` 开头的消息，就地更新~~。**已修复（2026-04-28）**：就地更新恰恰破坏 prefix cache（教训 #50），改为 append-only。详见 [`2026-04-28-inject-todo-reminder-cache-fix.md`](../research/2026-04-28-inject-todo-reminder-cache-fix.md)。
 
 **预估**：~30 行
 

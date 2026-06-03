@@ -2,7 +2,7 @@
 
 > 日期：2026-04-30
 > 状态：排查完成，修复计划已写入 `docs/plans/2026-04-30-pipeline-post-processing-unification.md`
-> 前置依赖：教训 #50-54（prefix cache 规则，2026-04-28/29 已实施）
+> 前置依赖：[`injectTodoReminder` mutation 修复](./2026-04-28-inject-todo-reminder-cache-fix.md)（40% → 81.5%，教训 #50-54，2026-04-28/29 已实施）
 
 ## 1. 问题定义
 
@@ -263,6 +263,8 @@ HTML → convertToContentRegions (不切分) → ContentRegion[] ─┘
 | 整体 cache hit | 79.3% | ~82-85%（消除长尾） |
 
 注意：整体 cache hit 不会跳到 95%——那是架构性上限（tool result 体积 vs Claude Code 的 5-10x 差距），不是 bug。但消除巨型 chunk 可以把长尾异常值（148K → 30K）控制在合理范围内。
+
+**后续调查**：2026-05-29 性能审计发现 Writer 阶段还有排列层面的缓存断裂（`[done]` 标记 + previousSectionText 排序），详见 [`2026-05-30-writer-prefix-cache-reorder.md`](./2026-05-30-writer-prefix-cache-reorder.md)。
 
 ## 5. 开放问题
 

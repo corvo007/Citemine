@@ -395,7 +395,7 @@ Token 统计:
 | R1-5 | 32% | 90% | **+58pp** |
 | evaluator | 24% | 82% | **+58pp** |
 
-**关键观察**：Cache hit 的跃升发生在 `62df0f2` (Writer Pipeline redesign) 和/或修复 `injectTodoReminder`（教训 #50）之间。教训 #50 明确记录："一行 `injectTodoReminder` 修复使 cache hit 从 40% → 81.5%"。这是**不修改历史消息**原则的直接验证。
+**关键观察**：Cache hit 的跃升发生在 `62df0f2` (Writer Pipeline redesign) 和/或修复 [`injectTodoReminder`](./2026-04-28-inject-todo-reminder-cache-fix.md)（教训 #50）之间。教训 #50 明确记录："一行 `injectTodoReminder` 修复使 cache hit 从 40% → 81.5%"。这是**不修改历史消息**原则的直接验证。
 
 ### 产出评估
 - **6,289 词**，38 refs，Library 283
@@ -405,7 +405,7 @@ Token 统计:
 - **Library 283 远大于引用 38**——覆盖率仅 13%
 
 ### 因果关联
-1. **Cache hit 跃升 31%→82%** = 成本从 $0.66→$0.73（仅 +11%），但 tokens 从 4.5M→5.1M（+13%）。Cache 吸收了 token 增长的成本。这是教训 #50 修复的直接效果。
+1. **Cache hit 跃升 31%→82%** = 成本从 $0.66→$0.73（仅 +11%），但 tokens 从 4.5M→5.1M（+13%）。Cache 吸收了 token 增长的成本。这是[教训 #50 修复](./2026-04-28-inject-todo-reminder-cache-fix.md)的直接效果。
 2. **6 handoff leaks** = Writer Pipeline v2 的首批 bug。`62df0f2` 引入了 handoff 机制但正文提取没有 strip。
 3. **Library 283 远大于引用 38**——说明 Researchers 在"过度搜索"（找到太多论文但 Writer 只引用一小部分）。
 

@@ -136,7 +136,10 @@
 | [SciHub DDoS-Guard 与 Acquisition 优化](./2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md) | SciHub 镜像轮转 + 并发优化 + timeout 调优 | 2026-04-23 |
 | [**Reranker 分数区分度问题**](./2026-04-23-reranker-score-discrimination.md) | Qwen3-Reranker-0.6B→8B 切换，`minRerankScore` 阈值，Local 58s→7s 全链路优化 | 2026-04-23 |
 | [**DR 质量回归调查**](./2026-05-12-dr-quality-regression-investigation.md) | 05-12 E2E 测试 27 refs（历史 60-84）根因分析：library 48→历史 138-323 / R15 引文集中度 40% / revision all-or-nothing fallback / handoff 泄漏 / 空 section。13 次历史 run 对比 + 6 项修法建议 | 2026-05-12 |
-| [**DR Cache Hit Rate 排查**](./2026-04-30-cache-hit-rate-investigation.md) | 从 80% 到发现 Chunk 切分 Bug。Anthropic vs DeepSeek prefix cache 机制对比。~80% 中 5-8% 是架构性上限（tool result 体积），7-10% 来自 HTML 管线巨型 chunk（最大 148K tokens）。修复计划写入 pipeline-post-processing-unification | 2026-04-30 |
+| [**DR Cache 优化编年史**](./2026-06-01-cache-optimization-chronicle.md) | **从"20万 token 没缓存"到"600 token 放错了位置"——7 轮调查跨 66 天的完整回顾**。认知层→机制层→策略层→机制层→数据层→管线层→排列层。成本 ¥7→¥1.2（-83%），cache hit 40%→82%。含全部 session/文档/commit 索引 | 2026-06-01 |
+| [**Writer Prefix Cache 排列优化**](./2026-05-30-writer-prefix-cache-reorder.md) | 性能审计 P1-1 修复。Writer 跨 section O(n²) prose 重发 + `[done]` 标记每节翻转截断缓存 + previousSectionText 排序错误。去 `[done]` + 重排字段顺序 → cache-cold 从 ~25K 降到 ~600 token/section。同时 topK 10→5。Cache 优化链第 7 轮（03-25→05-30） | 2026-05-30 |
+| [**injectTodoReminder Mutation 修复**](./2026-04-28-inject-todo-reminder-cache-fix.md) | 一行修复，成本 -83%。`injectTodoReminder` 在 messages 中间原地修改破坏 DeepSeek prefix cache（注释写 "for prefix cache stability"，效果完全相反）。cache hit 40%→81.5%，¥7→¥1.2。产出教训 #50-54。含修复前后代码对比 + 同 session handoff 泄露修复 | 2026-04-28 |
+| [**DR Cache Hit Rate 排查**](./2026-04-30-cache-hit-rate-investigation.md) | 从 80% 到发现 Chunk 切分 Bug（前置：injectTodoReminder 修复）。Anthropic vs DeepSeek prefix cache 机制对比。~80% 中 5-8% 是架构性上限（tool result 体积），7-10% 来自 HTML 管线巨型 chunk（最大 148K tokens）。修复计划写入 pipeline-post-processing-unification | 2026-04-30 |
 | [**LanceDB 存储压缩调研**](./2026-04-30-lancedb-storage-compression.md) | data/lancedb/ ~1.7GB（~1800 篇）。核心发现：**量化只压缩索引不压缩存储**（Lance 格式始终保留 float32 原始向量）。IVF_HNSW_SQ 当前方案已是合理选择。1.5GB 来自 Lance 版本碎片（append-only），`table.optimize()` compaction 可回收 | 2026-04-30 |
 
 ## PDF 提取 / OCR

@@ -15,7 +15,7 @@ DR 管线在 48 天内（03-26 → 05-12）经历了 38 次代码变更、16 次
 **三次质变**：
 1. **Stage 1-4 一次性实施**（03-29, `3e30af2`→`917e362`）：Todo 工具 + Prompt 重写 + 逐段生成。报告从截断变完整，首次出现表格和结构化引用。Trace 证据：03-29 运行触发了 Round 2（13 agents = 4 R1 + 9 R2），说明 Extended CoVe 在首日就发挥了作用。
 
-2. **Writer Pipeline v2**（04-28, `62df0f2`）：Sequential writing + independent reviewer + synthesis rules。分析深度从 3/5 跃升到 5/5（04-28 mRNA-LNP 报告提出了原创分析框架）。同时 cache hit 从 33% 跳到 82%（`injectTodoReminder` 修复，教训 #50）。
+2. **Writer Pipeline v2**（04-28, `62df0f2`）：Sequential writing + independent reviewer + synthesis rules。分析深度从 3/5 跃升到 5/5（04-28 mRNA-LNP 报告提出了原创分析框架）。同时 cache hit 从 33% 跳到 82%（[`injectTodoReminder` mutation 修复](./2026-04-28-inject-todo-reminder-cache-fix.md)，教训 #50）。
 
 3. **Section-by-section independent agents**（05-07, `9f2fc97`）：每个 section 成为独立 agent loop，首次达到 23K 词 / 84 refs（05-08）。但成本从 $0.85 爆炸到 $19.61。
 
@@ -29,7 +29,7 @@ DR 管线在 48 天内（03-26 → 05-12）经历了 38 次代码变更、16 次
 | # | 规律 | 证据 |
 |---|------|------|
 | 1 | **Coordinator 是方差的主源** | 04-27 同日两次：分解 5 vs 12 个 sub-questions → 5 vs 12 researchers → $0.39 vs $1.26 |
-| 2 | **Cache hit 有跳变点** | 04-28a→04-28b：31%→82%，对应 `injectTodoReminder` 修复（不修改历史消息）|
+| 2 | **Cache hit 有跳变点** | 04-28a→04-28b：31%→82%，对应 [`injectTodoReminder` 修复](./2026-04-28-inject-todo-reminder-cache-fix.md)（不修改历史消息）|
 | 3 | **成本爆炸非 token 驱动** | 04-30 (7.8M tok, $1.12) vs 05-07a (7.0M tok, $7.34)——token 相近，成本差 6.5x，纯模型单价变化 |
 | 4 | **Writer sections 使 token 翻倍** | 05-07b 首次出现 writer-section-N agents → 14.2M tok（前次 7.0M）。每个 section 重复注入完整 context |
 | 5 | **Library 大小 ≠ 引用数** | 04-29: Library 301, 引用 69 (23%)；05-12: Library 48, 引用 27 (56%)。Writer 搜索行为决定引用，不是 Library 大小 |

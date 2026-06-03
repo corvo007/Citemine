@@ -21,7 +21,8 @@
       "WebFetch(domain:academic.oup.com)",
       "Bash(ls:*)",
       "Bash(npx tsx:*)",
-      "Bash(powershell.exe -Command 'Get-NetTCPConnection -LocalPort 23130 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }')"
+      "Bash(powershell.exe -Command 'Get-NetTCPConnection -LocalPort 23130 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }')",
+      "WebSearch"
     ]
   }
 }
