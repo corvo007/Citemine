@@ -43,6 +43,27 @@ import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 
+/** Build context for Round 2+ researchers: carry forward all findings + evaluator assessment. */
+function buildRoundContext(allStatuses: ResearchStatus[], evaluation: EvaluationResult): string {
+  const parts: string[] = [];
+  parts.push("## Previous Research Findings");
+  for (const s of allStatuses) {
+    parts.push(`- **${s.subQuestion}** (${s.confidence} confidence, ${s.papersIngested} papers): ${s.summary}`);
+  }
+  if (evaluation.overallAssessment.length > 0) {
+    parts.push(`\n## Evaluator Assessment\n${evaluation.overallAssessment}`);
+  }
+  if (evaluation.gaps.length > 0) {
+    parts.push("\n## Identified Gaps");
+    for (const g of evaluation.gaps) parts.push(`- ${g.subQuestion}: ${g.reason}`);
+  }
+  if (evaluation.conflicts.length > 0) {
+    parts.push("\n## Conflicts Requiring Resolution");
+    for (const c of evaluation.conflicts) parts.push(`- ${c.claim} (papers: ${c.papers.join(", ")})`);
+  }
+  return parts.join("\n");
+}
+
 /** Build handoff for Writer: pass raw free-text from agents, structured only for code-computed data. */
 function buildWriterHandoff(
   question: string,
@@ -104,7 +125,7 @@ export async function deepResearchExecute(
       const allLibraryIds = listLibraries().map((l) => l.id);
 
       // ② Coordinator: warm-up + decompose
-      const { tasks, coordinatorHandoff } = await runCoordinator(
+      let { tasks, coordinatorHandoff } = await runCoordinator(
         question,
         libraryId,
         drLlm.coordinator,
@@ -281,6 +302,9 @@ export async function deepResearchExecute(
           }),
         );
         tasks.push(...gapTasks, ...unverifiedTasks);
+
+        // Update context for Round 2+ researchers: carry forward all findings + evaluator assessment
+        coordinatorHandoff = buildRoundContext(allStatuses, evaluation);
       }
     } catch (err) {
       if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
@@ -469,17 +493,23 @@ async function redecompose(
   config: LlmProvider,
   signal?: AbortSignal,
 ): Promise<ResearchTask[]> {
-  const prompt = [
+  const sections = [
     `# Original Question\n${question}\n`,
     `# Completed Research\n`,
     ...existingStatuses.map(
       (s) => `- ${s.subQuestion}: ${s.confidence} confidence, ${s.papersIngested} papers. ${s.summary}`,
     ),
+  ];
+  if (evaluation.overallAssessment.length > 0) {
+    sections.push(`\n# Evaluator Assessment\n${evaluation.overallAssessment}`);
+  }
+  sections.push(
     `\n# Identified Gaps\n`,
     ...evaluation.gaps.map((g) => `- ${g.subQuestion}: ${g.reason}`),
     `\n# Task`,
     `Generate new research tasks for the gaps above. You MUST call the submit_decomposition tool — do NOT output text.`,
-  ].join("\n");
+  );
+  const prompt = sections.join("\n");
 
   try {
     const resp = await chatWithTools(
