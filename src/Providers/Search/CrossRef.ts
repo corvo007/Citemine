@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import { getSettings } from "@/Services/Settings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
-import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
@@ -19,6 +17,11 @@ const CrossRefWorkSchema = z
     abstract: z.string().optional(),
     "container-title": z.array(z.string()).optional().default([]),
     link: z.array(z.object({ URL: z.string(), "content-type": z.string() }).passthrough()).optional(),
+    volume: z.string().optional(),
+    issue: z.string().optional(),
+    page: z.string().optional(),
+    type: z.string().optional(),
+    publisher: z.string().optional(),
   })
   .passthrough();
 
@@ -39,7 +42,7 @@ const CrossRefSearchResponseSchema = z
 const CR_BASE = "https://api.crossref.org/works";
 
 /** Search CrossRef */
-export async function searchCrossRef(query: string, limit: number = 20): Promise<CrossRefWork[]> {
+export async function searchCrossRef(query: string, limit: number = 20, signal?: AbortSignal): Promise<CrossRefWork[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -47,13 +50,13 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
         rows: String(limit),
         sort: "relevance",
         filter: "type:journal-article,type:proceedings-article,type:posted-content",
-        select: "DOI,title,author,published,is-referenced-by-count,abstract,container-title,link",
+        select:
+          "DOI,title,author,published,is-referenced-by-count,abstract,container-title,link,volume,issue,page,type,publisher",
       });
 
-      const email = getSettings().contactEmail || "dev@example.com";
       const response = await http.fetch(`${CR_BASE}?${params.toString()}`, {
-        headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
         timeout: 15_000,
+        signal,
       });
 
       if (!response.ok) {
@@ -67,6 +70,7 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
       label: "CrossRef search",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }
@@ -74,7 +78,6 @@ export async function searchCrossRef(query: string, limit: number = 20): Promise
 /** Normalize CrossRef result to NormalizedPaper. */
 export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
   const landingPageUrl = `https://doi.org/${p.DOI}`;
-  const raw = p as Record<string, unknown>;
   const journal = p["container-title"]?.[0] ?? null;
   return {
     doi: p.DOI,
@@ -88,17 +91,17 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     publisherDomain: extractDomain(landingPageUrl),
     journal,
     abstract: p.abstract ?? null,
-    volume: typeof raw.volume === "string" ? raw.volume : null,
-    issue: typeof raw.issue === "string" ? raw.issue : null,
-    pages: typeof raw.page === "string" ? raw.page : null,
-    paperType: normalizePaperType(typeof raw.type === "string" ? raw.type : null),
-    language: typeof raw.language === "string" ? normalizeLanguageCode(raw.language) : null,
-    publisher: typeof raw.publisher === "string" ? raw.publisher : null,
+    volume: p.volume ?? null,
+    issue: p.issue ?? null,
+    pages: p.page ?? null,
+    paperType: normalizePaperType(p.type ?? null),
+    language: null,
+    publisher: p.publisher ?? null,
   };
 }
 
 export const adapter: SearchAdapter<"crossref"> = {
-  async search(_config, _plan, plain, limit) {
-    return (await searchCrossRef(plain, limit)).map(normalizeCrossRefWork);
+  async search(_config, _plan, plain, limit, signal) {
+    return (await searchCrossRef(plain, limit, signal)).map(normalizeCrossRefWork);
   },
 };

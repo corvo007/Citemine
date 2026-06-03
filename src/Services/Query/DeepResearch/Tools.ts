@@ -457,6 +457,7 @@ async function executeSearchOnline(
 
   // Query-level cache: avoid redundant external API calls for identical queries
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
+  const effectiveMaxResults = params.maxResultsPerQuery ?? DR_MAX_SEARCH_RESULTS;
   const queryHash = [
     params.queries
       .map((q) => q.trim().toLowerCase())
@@ -464,6 +465,7 @@ async function executeSearchOnline(
       .join("|"),
     params.sources?.sort().join(",") ?? "",
     JSON.stringify(mergedFilters),
+    String(effectiveMaxResults),
   ].join("||");
   const cached = ctx.candidateCache.getCachedQuery(queryHash);
   if (cached != null) {
@@ -483,7 +485,7 @@ async function executeSearchOnline(
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
-    maxResults: params.maxResultsPerQuery ?? DR_MAX_SEARCH_RESULTS,
+    maxResults: effectiveMaxResults,
     sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
@@ -593,25 +595,27 @@ async function executeGetReferences(
 
   const s2Papers =
     params.direction === "references"
-      ? await getS2References(s2Id, params.limit, apiKey)
-      : await getS2Citations(s2Id, params.limit, apiKey);
+      ? await getS2References(s2Id, params.limit, apiKey, ctx.signal)
+      : await getS2Citations(s2Id, params.limit, apiKey, ctx.signal);
 
   if (s2Papers.length === 0) return [];
 
-  // Cache results
-  cacheReferences(
-    params.paperId,
-    s2Papers.map((p, i) => ({
-      refIndex: i,
-      citedDoi: p.externalIds?.DOI ?? null,
-      citedS2Id: p.paperId ?? null,
-      citedTitle: p.title,
-      citedAuthors: p.authors?.map((a) => a.name) ?? null,
-      citedYear: p.year ?? null,
-      citedJournal: p.journal?.name ?? null,
-    })),
-    "s2_api",
-  );
+  // Cache results (only references — citations change over time and the table is directional)
+  if (params.direction === "references") {
+    cacheReferences(
+      params.paperId,
+      s2Papers.map((p, i) => ({
+        refIndex: i,
+        citedDoi: p.externalIds?.DOI ?? null,
+        citedS2Id: p.paperId ?? null,
+        citedTitle: p.title,
+        citedAuthors: p.authors?.map((a) => a.name) ?? null,
+        citedYear: p.year ?? null,
+        citedJournal: p.journal?.name ?? null,
+      })),
+      "s2_api",
+    );
+  }
 
   // Normalize and add to candidate cache
   const normalized = s2Papers.map((p) => normalizeS2Paper(p));
@@ -635,7 +639,7 @@ async function executeFindSimilar(
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
-  const recs = await getS2Recommendations([s2Id], [], params.limit, apiKey);
+  const recs = await getS2Recommendations([s2Id], [], params.limit, apiKey, ctx.signal);
   if (recs.length === 0) return [];
 
   const normalized = recs.map((p) => normalizeS2Paper(p));

@@ -96,7 +96,7 @@ export async function enrichPapers(
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const ids = needEnrich.map((p) => `DOI:${p.doi!.replace(/^https?:\/\/doi\.org\//i, "")}`);
     try {
-      const enriched = await batchLookupS2(ids, undefined, s2ApiKey);
+      const enriched = await batchLookupS2(ids, undefined, s2ApiKey, signal);
       const enrichMap = new Map(enriched.map((p) => [p.externalIds?.DOI, p]));
       for (const paper of needEnrich) {
         if (paper.doi == null) continue;

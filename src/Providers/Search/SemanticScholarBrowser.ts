@@ -96,7 +96,7 @@ export async function searchS2Browser(query: string, limit: number, timeoutMs: n
 
 function mapToS2Paper(r: S2InternalResult): S2Paper {
   const pdfUrl = findPdfUrl(r);
-  const year = r.year != null ? parseInt(r.year.text) : null;
+  const year = r.year != null ? parseInt(r.year.text, 10) : null;
 
   return {
     paperId: r.id,
@@ -131,7 +131,7 @@ function findPdfUrl(r: S2InternalResult): string | null {
 }
 
 export const adapter: SearchAdapter<"semantic_scholar_browser"> = {
-  async search(config, _plan, plain, limit) {
+  async search(config, _plan, plain, limit, _signal) {
     return (await searchS2Browser(plain, limit, config.timeoutMs)).map(normalizeS2Paper);
   },
 };

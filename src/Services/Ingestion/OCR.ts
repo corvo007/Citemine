@@ -46,7 +46,11 @@ async function race(
   skipImages?: boolean,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
-  if (signal?.aborted === true) throw new Error("OCR aborted");
+  if (signal?.aborted === true) {
+    const e = new Error("OCR aborted");
+    e.name = "AbortError";
+    throw e;
+  }
   const promises = active.map(async (config) => {
     const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
       kind: "tool",
@@ -54,7 +58,7 @@ async function race(
       tid: traceOpts.tid,
     });
     try {
-      const regions = await callProvider(config, pdfPath, skipImages);
+      const regions = await callProvider(config, pdfPath, skipImages, signal);
       sp?.setAttr("regionCount", regions.length);
       sp?.setAttr(
         "output_chars",
@@ -75,7 +79,11 @@ async function race(
     log.info({ module: "OCR" }, `Race winner: ${winner.provider} for ${pdfPath}`);
     return winner.regions;
   } catch (err) {
-    // All providers failed — AggregateError
+    if (signal != null && signal.aborted) {
+      const e = new Error("OCR aborted");
+      e.name = "AbortError";
+      throw e;
+    }
     if (err instanceof AggregateError) {
       const messages = err.errors.map((e: unknown) => (e instanceof Error ? e.message : String(e)));
       onDegradation?.(`OCR: all providers failed in race mode`);
@@ -97,14 +105,18 @@ async function fallback(
   let lastError: Error | null = null;
 
   for (const [i, config] of active.entries()) {
-    if (signal?.aborted === true) throw new Error("OCR aborted");
+    if (signal?.aborted === true) {
+      const e = new Error("OCR aborted");
+      e.name = "AbortError";
+      throw e;
+    }
     const sp = traceOpts?.tracer?.startSpan(`ocr:${config.provider}`, {
       kind: "tool",
       pid: traceOpts.pid,
       tid: traceOpts.tid,
     });
     try {
-      const regions = await callProvider(config, pdfPath, skipImages);
+      const regions = await callProvider(config, pdfPath, skipImages, signal);
       sp?.setAttr("regionCount", regions.length);
       sp?.setAttr(
         "output_chars",
@@ -139,8 +151,10 @@ async function callProvider(
   config: OcrProviderConfig,
   pdfPath: string,
   skipImages?: boolean,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  return getOcrProvider(config.provider)(config, pdfPath, skipImages === true ? { skipImages } : undefined);
+  const options = skipImages === true || signal != null ? { skipImages: skipImages === true, signal } : undefined;
+  return getOcrProvider(config.provider)(config, pdfPath, options);
 }
 
 /** 400 = bad format — won't succeed on any provider */

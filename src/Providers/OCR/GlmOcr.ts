@@ -64,6 +64,7 @@ export async function parsePdfWithGlmOcr(
     attempts: 2,
     baseDelayMs: 2000,
     shouldRetry: (err) => {
+      if (err.name === "AbortError") return false;
       const msg = err.message;
       return !(msg.includes("failed: 400") || msg.includes("failed: 401"));
     },

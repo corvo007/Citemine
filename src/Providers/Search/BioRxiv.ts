@@ -12,15 +12,15 @@ export type { EuropePmcResult };
  * Europe PMC indexes all bioRxiv + medRxiv preprints (SRC:PPR) and provides
  * full-text search with abstracts.
  */
-export async function searchBioRxiv(query: string, limit: number): Promise<EuropePmcResult[]> {
-  return searchEuropePmc(query, limit, "PPR");
+export async function searchBioRxiv(query: string, limit: number, signal?: AbortSignal): Promise<EuropePmcResult[]> {
+  return searchEuropePmc(query, limit, "PPR", signal);
 }
 
 export const adapter: SearchAdapter<"biorxiv"> = {
-  async search(_config, plan, plain, limit) {
+  async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => searchBioRxiv(buildEuropePmcQuery(plan), limit),
-      () => searchBioRxiv(plain, limit),
+      () => searchBioRxiv(buildEuropePmcQuery(plan), limit, signal),
+      () => searchBioRxiv(plain, limit, signal),
       normalizeEuropePmcEntry,
     );
   },

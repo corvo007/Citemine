@@ -54,7 +54,11 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     for await (const chunk of stream) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       const delta = chunk.choices[0]?.delta?.content;
       if (delta != null) yield delta;
       if (onUsage != null && chunk.usage != null) {
@@ -83,7 +87,11 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     for await (const chunk of stream) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       const delta = chunk.choices[0]?.delta?.content;
       if (delta != null) yield delta;
       if (onUsage != null && chunk.usage != null) {

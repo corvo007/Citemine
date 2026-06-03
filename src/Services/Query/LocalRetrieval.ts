@@ -73,6 +73,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       });
       log.debug({ module: "Retrieval" }, `Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") throw err;
       log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
       onDegradation?.("Query embedding failed, using FTS-only results");
     }
@@ -90,7 +91,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   // Single-pass search across all libraries (FTS + ANN in parallel)
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
-    Promise.resolve(ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds)),
+    (async () => ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds))(),
     sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, annWorkIdFilter) : Promise.resolve([]),
   ]);
   const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];

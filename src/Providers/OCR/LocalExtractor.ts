@@ -95,6 +95,7 @@ export interface LocalDoclingConfig {
   confidenceThreshold?: number;
   enableTableRecognition?: boolean;
   skipImages?: boolean;
+  signal?: AbortSignal;
 }
 
 export const adapter: OcrAdapter<"local_docling"> = {
@@ -103,6 +104,7 @@ export const adapter: OcrAdapter<"local_docling"> = {
       confidenceThreshold: config.confidenceThreshold,
       enableTableRecognition: config.enableTableRecognition,
       skipImages: options?.skipImages,
+      signal: options?.signal,
     });
   },
 };
@@ -507,6 +509,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
   const skipImages = config?.skipImages ?? false;
+  const signal = config?.signal;
 
   await initDocext({ modelDir: resolveModelDir() });
 
@@ -578,6 +581,11 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   let pageWidth = 595;
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
+    if (signal?.aborted) {
+      const err = new Error("OCR aborted");
+      err.name = "AbortError";
+      throw err;
+    }
     // ── Phase 1: Extract page (MuPDF C in addon — PNG + text in one call) ──
     const pageData = getPage(pageNum);
     if (pageNum > 0) pageCache.delete(pageNum - 1);

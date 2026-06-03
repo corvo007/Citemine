@@ -92,7 +92,9 @@ export async function downloadWithFetch(
       label: "PDF download",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
       shouldRetry: (err) => {
+        if (err.name === "AbortError") return false;
         const msg = err.message;
         // PMC PDF URLs may return HTML due to rate limiting — retry those
         if (msg.includes("is not a PDF") && url.includes("pmc.ncbi.nlm.nih.gov")) return true;

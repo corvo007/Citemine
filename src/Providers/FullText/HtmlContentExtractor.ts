@@ -36,11 +36,15 @@ export async function extractHtmlViaHttp(
   let html: string;
   try {
     const resp = await http.fetch(url, { timeout: timeoutMs, redirect: "follow" });
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      log.debug({ module: "FullText" }, `HTML fetch ${resp.status} for ${url}`);
+      return null;
+    }
     const contentType = resp.headers.get("content-type") ?? "";
     if (!contentType.includes("html")) return null;
     html = await resp.text();
-  } catch {
+  } catch (err) {
+    log.debug({ module: "FullText" }, `HTML fetch failed for ${url}: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 

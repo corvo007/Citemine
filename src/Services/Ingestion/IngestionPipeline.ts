@@ -185,6 +185,11 @@ export async function runIngestionPipeline(
   );
 
   clearInterval(stallDetector);
+  if (config?.signal?.aborted) {
+    const err = new Error("Ingestion aborted");
+    err.name = "AbortError";
+    throw err;
+  }
   embedQueue.close();
 
   let embedFailed = false;

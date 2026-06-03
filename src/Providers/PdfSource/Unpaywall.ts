@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { PdfSourceAdapter } from "./types";
 
 export const adapter: PdfSourceAdapter<"unpaywall"> = {
-  resolve(config, doi) {
-    return getPdfUrl(doi, config.email);
+  resolve(config, doi, signal) {
+    return getPdfUrl(doi, config.email, signal);
   },
 };
 
@@ -28,8 +28,8 @@ const unpaywallResponseSchema = z
   .passthrough();
 
 /** Get best PDF URL via Unpaywall (single-URL for registry compatibility) */
-export async function getPdfUrl(doi: string, email: string): Promise<string | null> {
-  const urls = await getAllPdfUrls(doi, email);
+export async function getPdfUrl(doi: string, email: string, signal?: AbortSignal): Promise<string | null> {
+  const urls = await getAllPdfUrls(doi, email, signal);
   return urls[0] ?? null;
 }
 
@@ -38,12 +38,12 @@ export async function getPdfUrl(doi: string, email: string): Promise<string | nu
  * Repository URLs (PMC, eScholarship, OSTI) are preferred over publisher URLs
  * because they typically have no Cloudflare or paywall protection.
  */
-export async function getAllPdfUrls(doi: string, email: string): Promise<string[]> {
+export async function getAllPdfUrls(doi: string, email: string, signal?: AbortSignal): Promise<string[]> {
   return withRetry(
     async () => {
       const response = await http.fetch(
         `https://api.unpaywall.org/v2/${encodeURIComponent(doi)}?email=${encodeURIComponent(email)}`,
-        { timeout: 10_000 },
+        { timeout: 10_000, signal },
       );
 
       if (response.status === 404) return [];
@@ -73,6 +73,7 @@ export async function getAllPdfUrls(doi: string, email: string): Promise<string[
       label: "Unpaywall lookup",
       attempts: 2,
       baseDelayMs: 1000,
+      signal,
     },
   );
 }

@@ -94,6 +94,7 @@ export async function acquirePapers(
         await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal, onSkipped);
         lastDownloadProgress = Date.now();
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
         const errMsg = (err as Error).message;
         log.error({ module: "Acquisition" }, `Unexpected error for "${paper.title.slice(0, 50)}": ${errMsg}`);
         onFallback?.(paper, errMsg);

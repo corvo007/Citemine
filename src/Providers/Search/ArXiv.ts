@@ -47,7 +47,7 @@ function textOf(node: unknown): string {
 }
 
 /** Search arXiv via the public Atom API */
-export async function searchArxiv(query: string, limit: number): Promise<ArxivEntry[]> {
+export async function searchArxiv(query: string, limit: number, signal?: AbortSignal): Promise<ArxivEntry[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -58,7 +58,7 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
         sortOrder: "descending",
       });
 
-      const response = await http.fetch(`${ARXIV_API}?${params.toString()}`, { timeout: 15_000 });
+      const response = await http.fetch(`${ARXIV_API}?${params.toString()}`, { timeout: 15_000, signal });
       if (!response.ok) {
         throw new Error(`arXiv API error: ${response.status} ${await response.text()}`);
       }
@@ -70,6 +70,7 @@ export async function searchArxiv(query: string, limit: number): Promise<ArxivEn
       label: "arXiv search",
       attempts: 2,
       baseDelayMs: 3000,
+      signal,
     },
   );
 }
@@ -175,10 +176,10 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"arxiv"> = {
-  async search(_config, plan, plain, limit) {
+  async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => searchArxiv(buildArxivQuery(plan), limit),
-      () => searchArxiv(plain, limit),
+      () => searchArxiv(buildArxivQuery(plan), limit, signal),
+      () => searchArxiv(plain, limit, signal),
       normalizeArxivEntry,
     );
   },

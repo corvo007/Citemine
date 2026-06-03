@@ -67,7 +67,12 @@ const CoreSearchResponseSchema = z
 const CORE_BASE = "https://api.core.ac.uk/v3/search/works/";
 
 /** Search CORE (core.ac.uk) — works with or without API key */
-export async function searchCore(query: string, limit: number, apiKey?: string): Promise<CoreWork[]> {
+export async function searchCore(
+  query: string,
+  limit: number,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<CoreWork[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -83,6 +88,7 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
       const response = await http.fetch(`${CORE_BASE}?${params.toString()}`, {
         headers,
         timeout: 15_000,
+        signal,
       });
 
       if (!response.ok) {
@@ -97,6 +103,7 @@ export async function searchCore(query: string, limit: number, apiKey?: string):
       label: "CORE search",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }
@@ -125,7 +132,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"core"> = {
-  async search(config, _plan, plain, limit) {
-    return (await searchCore(plain, limit, config.apiKey)).map(normalizeCoreWork);
+  async search(config, _plan, plain, limit, signal) {
+    return (await searchCore(plain, limit, config.apiKey, signal)).map(normalizeCoreWork);
   },
 };

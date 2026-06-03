@@ -120,7 +120,7 @@ async function extractArxivEntry(entry: Locator): Promise<ArxivEntry | null> {
 }
 
 export const adapter: SearchAdapter<"arxiv_browser"> = {
-  async search(config, plan, plain, limit) {
+  async search(config, plan, plain, limit, _signal) {
     return dualSearchHelper(
       () => searchArxivBrowser(buildArxivQuery(plan), limit, config.timeoutMs),
       () => searchArxivBrowser(plain, limit, config.timeoutMs),

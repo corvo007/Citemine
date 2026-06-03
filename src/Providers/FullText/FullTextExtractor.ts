@@ -24,19 +24,19 @@ import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 const PMC_TIMEOUT_MS = 10000;
 
 /** Resolve doi.org URL to actual publisher URL via HEAD redirect */
-async function resolveDoiUrl(url: string | null): Promise<string | null> {
+async function resolveDoiUrl(url: string | null, signal?: AbortSignal): Promise<string | null> {
   if (url == null) return null;
   try {
     const hostname = new URL(url).hostname;
     if (hostname !== "doi.org" && hostname !== "dx.doi.org") return url;
-    const resp = await http.fetch(url, { method: "HEAD", redirect: "follow", timeout: 5000 });
+    const resp = await http.fetch(url, { method: "HEAD", redirect: "follow", timeout: 5000, signal });
     const resolved = resp.url;
     // If redirect landed back on doi.org (no redirect), return null so caller falls back to publisherDomain
     const resolvedHost = new URL(resolved).hostname;
     if (resolvedHost === "doi.org" || resolvedHost === "dx.doi.org") return null;
     return resolved;
-  } catch {
-    // On timeout/error, return null so caller falls back to publisherDomain
+  } catch (err) {
+    log.debug({ module: "FullText" }, `DOI resolve failed for ${url}: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }
@@ -59,16 +59,17 @@ export async function tryExtractFullText(
   globalConfig: FullTextGlobalConfig,
   providers: FullTextProviderConfig[],
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
+  signal?: AbortSignal,
 ): Promise<ExtractedFullText | null> {
   if (!globalConfig.enabled) return null;
 
   // Resolve doi.org redirects to actual publisher URL
   // If landingPageUrl is a doi.org URL and redirect fails, try resolving paper.doi directly
-  let landingUrl = await resolveDoiUrl(paper.landingPageUrl);
+  let landingUrl = await resolveDoiUrl(paper.landingPageUrl, signal);
   if (landingUrl == null && paper.doi != null) {
     const doiUrl = paper.doi.startsWith("http") ? paper.doi : `https://doi.org/${paper.doi}`;
     if (doiUrl !== paper.landingPageUrl) {
-      landingUrl = await resolveDoiUrl(doiUrl);
+      landingUrl = await resolveDoiUrl(doiUrl, signal);
     }
   }
   // arXiv fallback: if no landing URL resolved but we have arxivId, use ar5iv directly
@@ -105,6 +106,7 @@ export async function tryExtractFullText(
   }
 
   for (const strategy of strategies) {
+    if (signal?.aborted) return null;
     try {
       let result: FullTextResult | null = null;
 
@@ -311,7 +313,10 @@ async function tryExtractFromApi(
 }
 
 function isValidContent(content: ExtractedFullText): boolean {
-  const totalText = content.abstract.length + content.sections.reduce((sum, s) => sum + s.text.length, 0);
+  const totalText =
+    content.markdown != null
+      ? content.markdown.length
+      : content.abstract.length + content.sections.reduce((sum, s) => sum + s.text.length, 0);
   return totalText >= 5000;
 }
 

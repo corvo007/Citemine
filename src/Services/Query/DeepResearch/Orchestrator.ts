@@ -141,6 +141,7 @@ export async function deepResearchExecute(
           [],
           { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
           drLlm.coordinator,
+          signal,
         );
         if (userGuidedTasks.length > 0) {
           tasks.length = 0;
@@ -202,8 +203,6 @@ export async function deepResearchExecute(
                 papersIngested: 0,
                 confidence: "low" as const,
                 summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
-                openQuestions: [task.subQuestion],
-                keyPaperIds: [],
               };
             }
           },
@@ -273,7 +272,7 @@ export async function deepResearchExecute(
         // ⑥ Re-decompose gaps + unverified claims
         emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
         tasks.length = 0;
-        const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator);
+        const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator, signal);
         // Extended CoVe: add tasks for unverified claims (if any)
         const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
           researchTaskSchema.parse({
@@ -468,6 +467,7 @@ async function redecompose(
   existingStatuses: ResearchStatus[],
   evaluation: EvaluationResult,
   config: LlmProvider,
+  signal?: AbortSignal,
 ): Promise<ResearchTask[]> {
   const prompt = [
     `# Original Question\n${question}\n`,
@@ -489,6 +489,7 @@ async function redecompose(
       ],
       [SUBMIT_DECOMPOSITION_TOOL],
       config,
+      signal,
     );
     const toolCall = resp.toolCalls.find((c) => c.name === "submit_decomposition");
     if (toolCall != null) {

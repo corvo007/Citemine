@@ -2,8 +2,8 @@ import { http } from "@/Lib/HttpClient";
 import type { PdfSourceAdapter } from "./types";
 
 export const adapter: PdfSourceAdapter<"wiley_tdm"> = {
-  resolve(config, doi) {
-    return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs);
+  resolve(config, doi, signal) {
+    return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs, signal);
   },
 };
 
@@ -11,7 +11,12 @@ export const adapter: PdfSourceAdapter<"wiley_tdm"> = {
  * Wiley TDM API: send DOI + token → get 302 redirect to signed CDN URL.
  * The CDN URL is a direct PDF download link (no auth needed).
  */
-export async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: number): Promise<string | null> {
+export async function getWileyTdmPdfUrl(
+  doi: string,
+  token: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string | null> {
   if (token.length === 0) return null;
 
   const encodedDoi = encodeURIComponent(doi);
@@ -21,6 +26,7 @@ export async function getWileyTdmPdfUrl(doi: string, token: string, timeoutMs: n
     headers: { "Wiley-TDM-Client-Token": token },
     redirect: "manual",
     timeout: timeoutMs,
+    signal,
   });
 
   if (response.status === 302) {

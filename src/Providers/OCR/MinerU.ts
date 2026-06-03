@@ -14,7 +14,14 @@ import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"mineru"> = {
   parse(config, pdfPath, options) {
-    return parsePdfWithMineru(pdfPath, config.token, config.modelVersion, config.apiUrl, options?.skipImages);
+    return parsePdfWithMineru(
+      pdfPath,
+      config.token,
+      config.modelVersion,
+      config.apiUrl,
+      options?.skipImages,
+      options?.signal,
+    );
   },
 };
 
@@ -74,6 +81,7 @@ export async function parsePdfWithMineru(
   modelVersion: string,
   apiUrl: string = "https://mineru.net/api/v4",
   skipImages?: boolean,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
   // 1. Request upload URL
   const { batch_id, file_urls } = await requestUploadUrl(apiUrl, token, pdfPath, modelVersion);
@@ -87,7 +95,7 @@ export async function parsePdfWithMineru(
   log.debug({ module: "MinerU" }, `Uploaded ${pdfPath}, batch_id=${batch_id}`);
 
   // 3. Poll for completion
-  const result = await pollUntilDone(apiUrl, token, batch_id);
+  const result = await pollUntilDone(apiUrl, token, batch_id, signal);
   if (result.full_zip_url === undefined) {
     throw new Error("[MinerU] No zip URL in completed result");
   }
@@ -209,11 +217,31 @@ async function pollUntilDone(
 
 // --- ZIP Extraction (Markdown-first) ---
 
-interface ContentListV2Page {
-  type: string;
-  content: Record<string, unknown>;
-  bbox?: number[];
-}
+const contentItemSchema = z.object({ content: z.string().optional() }).passthrough();
+
+const contentObjectSchema = z
+  .object({
+    paragraph_content: z.array(contentItemSchema).optional(),
+    title_content: z.array(contentItemSchema).optional(),
+    page_header_content: z.array(contentItemSchema).optional(),
+    page_footer_content: z.array(contentItemSchema).optional(),
+    page_number_content: z.array(contentItemSchema).optional(),
+    list_type: z.string().optional(),
+    list_items: z.array(z.object({ item_content: z.array(contentItemSchema).optional() }).passthrough()).optional(),
+  })
+  .passthrough();
+
+const contentListV2ElementSchema = z
+  .object({
+    type: z.string(),
+    content: contentObjectSchema,
+    bbox: z.array(z.number()).optional(),
+  })
+  .passthrough();
+
+const contentListV2Schema = z.record(z.string(), z.array(contentListV2ElementSchema));
+
+type ContentListV2Element = z.infer<typeof contentListV2ElementSchema>;
 
 interface ZipMetadata {
   pageCount: number;
@@ -227,20 +255,18 @@ interface ZipMarkdownResult {
   metadata: ZipMetadata;
 }
 
-function extractTextFromV2Element(el: ContentListV2Page): string {
+function extractTextFromV2Element(el: ContentListV2Element): string {
   const c = el.content;
-  for (const key of [
-    "paragraph_content",
-    "title_content",
-    "page_header_content",
-    "page_footer_content",
-    "page_number_content",
+  for (const arr of [
+    c.paragraph_content,
+    c.title_content,
+    c.page_header_content,
+    c.page_footer_content,
+    c.page_number_content,
   ]) {
-    const arr = c[key] as Array<{ content?: string }> | undefined;
     if (arr?.[0]?.content != null) return arr[0].content;
   }
-  const items = (c as { list_items?: Array<{ item_content?: Array<{ content?: string }> }> }).list_items;
-  if (items?.[0]?.item_content?.[0]?.content != null) return items[0].item_content[0].content;
+  if (c.list_items?.[0]?.item_content?.[0]?.content != null) return c.list_items[0].item_content[0].content;
   return "";
 }
 
@@ -291,8 +317,10 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
   if (clv2Key != null && files[clv2Key] != null && files[clv2Key]!.length > 0) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const raw = JSON.parse(new TextDecoder().decode(files[clv2Key]!)) as Record<string, unknown>;
-      if (typeof raw !== "object" || raw === null) throw new Error("not an object");
+      const jsonStr = new TextDecoder().decode(files[clv2Key]!);
+      const parsed = contentListV2Schema.safeParse(JSON.parse(jsonStr));
+      if (!parsed.success) throw new Error(`schema validation failed: ${parsed.error.message.slice(0, 100)}`);
+      const raw = parsed.data;
       const pageKeys = Object.keys(raw)
         .filter((k) => /^\d+$/.test(k))
         .sort((a, b) => Number(a) - Number(b));
@@ -301,23 +329,17 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
       for (const pageKey of pageKeys) {
         const pageNum = Number(pageKey);
         const elements = raw[pageKey];
-        if (!Array.isArray(elements)) continue;
+        if (elements == null) continue;
         let firstText: string | null = null;
 
-        for (const el of elements as ContentListV2Page[]) {
+        for (const el of elements) {
           const c = el.content;
-          if (typeof c !== "object" || c === null) continue;
 
           // reference_list detection
-          const listType = (c as Record<string, unknown>).list_type;
-          if (listType === "reference_list") {
-            const items = (c as Record<string, unknown>).list_items;
-            if (Array.isArray(items)) {
-              for (const item of items as Array<Record<string, unknown>>) {
-                const ic = item.item_content;
-                const text = String(
-                  Array.isArray(ic) && ic.length > 0 ? ((ic[0] as Record<string, unknown>).content ?? "") : "",
-                );
+          if (c.list_type === "reference_list") {
+            if (c.list_items != null) {
+              for (const item of c.list_items) {
+                const text = item.item_content?.[0]?.content ?? "";
                 if (text.length > 10) metadata.refSnippets.add(text.trim().slice(0, 50));
               }
             }

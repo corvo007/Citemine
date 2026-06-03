@@ -76,7 +76,11 @@ export async function resolvePdfUrl(
   const attempts: ResolveAttempt[] = [];
 
   for (const cfg of active) {
-    if (signal?.aborted === true) throw new Error("AbortError: PdfSource dispatch aborted");
+    if (signal?.aborted === true) {
+      const err = new Error("PdfSource dispatch aborted");
+      err.name = "AbortError";
+      throw err;
+    }
 
     if (isScopeMismatch(cfg.provider, publisher)) {
       traceOpts?.tracer?.event("provider_skip", {
@@ -242,7 +246,7 @@ export async function resolvePdfUrlRace(
       sp?.end();
       return null;
     } catch (err) {
-      if (err instanceof Error && (err.name === "AbortError" || err.message.includes("AbortError"))) {
+      if (err instanceof Error && err.name === "AbortError") {
         sp?.setAttr("aborted", true);
         sp?.end();
         return null;
@@ -258,6 +262,12 @@ export async function resolvePdfUrlRace(
   const hit = await raceFirstSuccess(racePromises);
   const raceMs = Date.now() - raceStart;
   raceController.abort();
+
+  if (signal?.aborted) {
+    const err = new Error("PdfSource race aborted");
+    err.name = "AbortError";
+    throw err;
+  }
 
   if (hit != null) {
     traceOpts?.tracer?.event("race_resolved", {

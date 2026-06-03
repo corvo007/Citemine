@@ -153,7 +153,7 @@ export function normalizeGoogleScholarEntry(p: GoogleScholarResult): NormalizedP
 }
 
 export const adapter: SearchAdapter<"google_scholar"> = {
-  async search(config, plan, plain, limit) {
+  async search(config, plan, plain, limit, _signal) {
     return dualSearchHelper(
       () => searchGoogleScholar(buildGoogleScholarQuery(plan), limit, config.timeoutMs),
       () => searchGoogleScholar(plain, limit, config.timeoutMs),

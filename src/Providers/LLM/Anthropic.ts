@@ -77,7 +77,11 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     for await (const event of stream) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
@@ -97,7 +101,11 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     for await (const event of stream) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }

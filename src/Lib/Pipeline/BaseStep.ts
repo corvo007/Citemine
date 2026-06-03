@@ -25,7 +25,7 @@ export interface StepResult<T> {
 export class StepCancelledError extends Error {
   constructor(public stepName: string) {
     super(`Step "${stepName}" cancelled`);
-    this.name = "StepCancelledError";
+    this.name = "AbortError";
   }
 }
 

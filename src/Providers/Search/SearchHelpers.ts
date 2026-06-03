@@ -8,6 +8,9 @@ export async function dualSearchHelper<T>(
   normalize: (item: T) => NormalizedPaper,
 ): Promise<NormalizedPaper[]> {
   const [r1, r2] = await Promise.allSettled([structured(), plain()]);
+  for (const r of [r1, r2]) {
+    if (r.status === "rejected" && r.reason?.name === "AbortError") throw r.reason;
+  }
   const papers: NormalizedPaper[] = [];
   if (r1.status === "fulfilled") papers.push(...r1.value.map(normalize));
   else log.warn({ module: "Search" }, `Structured query failed: ${r1.reason}`);

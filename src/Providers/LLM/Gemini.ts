@@ -52,7 +52,11 @@ export const adapter: LlmAdapter = {
     });
     let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
     for await (const chunk of response) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
       if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
     }
@@ -76,7 +80,11 @@ export const adapter: LlmAdapter = {
     });
     let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
     for await (const chunk of response) {
-      if (signal != null && signal.aborted) return;
+      if (signal != null && signal.aborted) {
+        const e = new Error("LLM stream aborted");
+        e.name = "AbortError";
+        throw e;
+      }
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
       if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
     }

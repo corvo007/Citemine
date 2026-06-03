@@ -67,7 +67,12 @@ function s2Headers(apiKey?: string): Record<string, string> {
 }
 
 /** Search Semantic Scholar (relevance endpoint — kept as fallback) */
-export async function searchSemanticScholar(query: string, limit: number, apiKey?: string): Promise<S2Paper[]> {
+export async function searchSemanticScholar(
+  query: string,
+  limit: number,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<S2Paper[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -80,6 +85,7 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
       const response = await http.fetch(`${S2_BASE}/paper/search?${params.toString()}`, {
         headers: s2Headers(apiKey),
         timeout: 15_000,
+        signal,
       });
       if (!response.ok) {
         throw new Error(`S2 relevance search error: ${response.status} ${await response.text()}`);
@@ -91,6 +97,8 @@ export async function searchSemanticScholar(query: string, limit: number, apiKey
       label: "S2 relevance search",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
+      service: "s2",
     },
   );
 }
@@ -106,7 +114,12 @@ const S2BulkResponseSchema = z
   .passthrough();
 
 /** Bulk search — S2-recommended endpoint, supports sort + advanced query syntax */
-export async function searchS2Bulk(query: string, limit: number, apiKey?: string): Promise<S2Paper[]> {
+export async function searchS2Bulk(
+  query: string,
+  limit: number,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<S2Paper[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -119,6 +132,7 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
       const response = await http.fetch(`${S2_BASE}/paper/search/bulk?${params.toString()}`, {
         headers: s2Headers(apiKey),
         timeout: 15_000,
+        signal,
       });
       if (!response.ok) {
         throw new Error(`S2 bulk search error: ${response.status} ${await response.text()}`);
@@ -130,6 +144,7 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
       label: "S2 bulk search",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }
@@ -137,7 +152,12 @@ export async function searchS2Bulk(query: string, limit: number, apiKey?: string
 // ─── Batch Paper Lookup (by DOI, S2 ID, PMID, ArXiv ID) ───
 
 /** Batch lookup — resolve multiple paper IDs in one request (max 500) */
-export async function batchLookupS2(ids: string[], fields?: string, apiKey?: string): Promise<S2Paper[]> {
+export async function batchLookupS2(
+  ids: string[],
+  fields?: string,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<S2Paper[]> {
   if (ids.length === 0) return [];
   return withRetry(
     async () => {
@@ -147,6 +167,7 @@ export async function batchLookupS2(ids: string[], fields?: string, apiKey?: str
         headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
         body: JSON.stringify({ ids: ids.slice(0, 500) }),
         timeout: 15_000,
+        signal,
       });
       if (!response.ok) {
         throw new Error(`S2 batch lookup error: ${response.status} ${await response.text()}`);
@@ -159,6 +180,8 @@ export async function batchLookupS2(ids: string[], fields?: string, apiKey?: str
       label: "S2 batch lookup",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
+      service: "s2",
     },
   );
 }
@@ -186,7 +209,12 @@ const S2CitationsResponseSchema = z
   .passthrough();
 
 /** Get papers referenced BY the given paper (backward citation chasing) */
-export async function getS2References(paperId: string, limit: number = 10, apiKey?: string): Promise<S2Paper[]> {
+export async function getS2References(
+  paperId: string,
+  limit: number = 10,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<S2Paper[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citedPaper.${S2_FIELDS}`, limit: String(limit) });
@@ -195,6 +223,7 @@ export async function getS2References(paperId: string, limit: number = 10, apiKe
         {
           headers: s2Headers(apiKey),
           timeout: 15_000,
+          signal,
         },
       );
       if (!response.ok) {
@@ -207,12 +236,19 @@ export async function getS2References(paperId: string, limit: number = 10, apiKe
       label: "S2 references",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
+      service: "s2",
     },
   );
 }
 
 /** Get papers that CITE the given paper (forward citation chasing) */
-export async function getS2Citations(paperId: string, limit: number = 10, apiKey?: string): Promise<S2Paper[]> {
+export async function getS2Citations(
+  paperId: string,
+  limit: number = 10,
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<S2Paper[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citingPaper.${S2_FIELDS}`, limit: String(limit) });
@@ -221,6 +257,7 @@ export async function getS2Citations(paperId: string, limit: number = 10, apiKey
         {
           headers: s2Headers(apiKey),
           timeout: 15_000,
+          signal,
         },
       );
       if (!response.ok) {
@@ -233,6 +270,8 @@ export async function getS2Citations(paperId: string, limit: number = 10, apiKey
       label: "S2 citations",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
+      service: "s2",
     },
   );
 }
@@ -243,6 +282,7 @@ export async function getS2Recommendations(
   negativeIds: string[] = [],
   limit: number = 100,
   apiKey?: string,
+  signal?: AbortSignal,
 ): Promise<S2Paper[]> {
   if (positiveIds.length === 0) return [];
   return withRetry(
@@ -253,6 +293,7 @@ export async function getS2Recommendations(
         headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
         body: JSON.stringify({ positivePaperIds: positiveIds, negativePaperIds: negativeIds }),
         timeout: 15_000,
+        signal,
       });
       if (!response.ok) {
         throw new Error(`S2 recommendations error: ${response.status} ${await response.text()}`);
@@ -264,6 +305,8 @@ export async function getS2Recommendations(
       label: "S2 recommendations",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
+      service: "s2",
     },
   );
 }
@@ -308,7 +351,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
 
 /** Adapter for ProviderRegistry — new providers implement this interface. */
 export const adapter: SearchAdapter<"semantic_scholar"> = {
-  async search(config, _plan, plain, limit) {
-    return (await searchS2Bulk(plain, limit, config.apiKey)).map(normalizeS2Paper);
+  async search(config, _plan, plain, limit, signal) {
+    return (await searchSemanticScholar(plain, limit, config.apiKey, signal)).map(normalizeS2Paper);
   },
 };

@@ -45,7 +45,7 @@ const EuropePmcResultSchema = z
       .number()
       .nullable()
       .optional()
-      .transform((v) => v ?? 0),
+      .transform((v) => v ?? null),
     abstractText: z
       .string()
       .nullable()
@@ -112,12 +112,17 @@ const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
  * Europe PMC mirrors the full MEDLINE corpus and provides a clean JSON API
  * with abstracts — avoids NCBI's efetch XML parsing.
  */
-export async function searchPubMed(query: string, limit: number): Promise<EuropePmcResult[]> {
-  return searchEuropePmc(query, limit, "MED");
+export async function searchPubMed(query: string, limit: number, signal?: AbortSignal): Promise<EuropePmcResult[]> {
+  return searchEuropePmc(query, limit, "MED", signal);
 }
 
 /** Shared Europe PMC search (reused by BioRxiv provider) */
-export async function searchEuropePmc(query: string, limit: number, source: string): Promise<EuropePmcResult[]> {
+export async function searchEuropePmc(
+  query: string,
+  limit: number,
+  source: string,
+  signal?: AbortSignal,
+): Promise<EuropePmcResult[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -130,6 +135,7 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
       const response = await http.fetch(`${EPMC_BASE}?${params.toString()}`, {
         headers: { Accept: "application/json" },
         timeout: 15_000,
+        signal,
       });
 
       if (!response.ok) {
@@ -143,6 +149,7 @@ export async function searchEuropePmc(query: string, limit: number, source: stri
       label: `Europe PMC search (${source})`,
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }
@@ -189,10 +196,10 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"pubmed"> = {
-  async search(_config, plan, plain, limit) {
+  async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => searchPubMed(buildEuropePmcQuery(plan), limit),
-      () => searchPubMed(plain, limit),
+      () => searchPubMed(buildEuropePmcQuery(plan), limit, signal),
+      () => searchPubMed(plain, limit, signal),
       normalizeEuropePmcEntry,
     );
   },

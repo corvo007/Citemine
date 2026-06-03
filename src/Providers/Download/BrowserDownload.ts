@@ -47,8 +47,11 @@ export async function downloadWithBrowser(
           if (tmpPath !== null) {
             downloadBuffer = new Uint8Array(await readFile(tmpPath));
           }
-        } catch {
-          // download canceled or failed — resolve with null buffer
+        } catch (err) {
+          log.warn(
+            { module: "BrowserDownload" },
+            `Download event read failed: ${err instanceof Error ? err.message : err}`,
+          );
         }
         resolve();
       });

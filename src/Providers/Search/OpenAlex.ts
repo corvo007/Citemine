@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import { getSettings } from "@/Services/Settings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
@@ -48,7 +47,7 @@ const OpenAlexSearchResponseSchema = z
 const OA_BASE = "https://api.openalex.org/works";
 
 /** Search OpenAlex */
-export async function searchOpenAlex(query: string, limit: number = 20): Promise<OpenAlexWork[]> {
+export async function searchOpenAlex(query: string, limit: number = 20, signal?: AbortSignal): Promise<OpenAlexWork[]> {
   return withRetry(
     async () => {
       const params = new URLSearchParams({
@@ -60,10 +59,9 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
       });
 
-      const email = getSettings().contactEmail || "dev@example.com";
       const response = await http.fetch(`${OA_BASE}?${params.toString()}`, {
-        headers: { "User-Agent": `citemine/1.0 (mailto:${email})` },
         timeout: 15_000,
+        signal,
       });
 
       if (!response.ok) {
@@ -77,6 +75,7 @@ export async function searchOpenAlex(query: string, limit: number = 20): Promise
       label: "OpenAlex search",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 }
@@ -123,7 +122,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"openalex"> = {
-  async search(_config, _plan, plain, limit) {
-    return (await searchOpenAlex(plain, limit)).map(normalizeOpenAlexWork);
+  async search(_config, _plan, plain, limit, signal) {
+    return (await searchOpenAlex(plain, limit, signal)).map(normalizeOpenAlexWork);
   },
 };
