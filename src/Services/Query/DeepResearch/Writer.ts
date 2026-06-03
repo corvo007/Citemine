@@ -66,22 +66,36 @@ export async function runWriter(
     emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
     log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
 
-    const result = await writeSectionWithAgentLoop(
-      question,
-      handoff,
-      outline,
-      writtenSections,
-      section,
-      config,
-      ctx,
-      drConfig,
-      signal,
-      prevSectionHandoff,
-    );
+    try {
+      const result = await writeSectionWithAgentLoop(
+        question,
+        handoff,
+        outline,
+        writtenSections,
+        section,
+        config,
+        ctx,
+        drConfig,
+        signal,
+        prevSectionHandoff,
+      );
 
-    writtenSections.push({ title: section.title, text: result.text });
-    prevSectionHandoff = result.handoffNote;
-    emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+      writtenSections.push({ title: section.title, text: result.text });
+      prevSectionHandoff = result.handoffNote;
+      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+    } catch (err) {
+      if (signal?.aborted === true) throw err;
+      log.error(
+        { module: "Writer" },
+        `Section "${section.title}" failed: ${err instanceof Error ? err.message : String(err)}. Inserting placeholder.`,
+      );
+      writtenSections.push({
+        title: section.title,
+        text: `## ${section.title}\n\n*[This section could not be generated due to a transient error. The evidence for this topic is available in the research library.]*`,
+      });
+      prevSectionHandoff = "";
+      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+    }
   }
 
   // Evidence statistics for refusal threshold
