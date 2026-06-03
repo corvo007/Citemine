@@ -156,7 +156,7 @@ export async function chatWithTools(
       },
       {
         attempts: 3,
-        baseDelayMs: 1000,
+        baseDelayMs: 3000,
         label: "chatWithTools",
         service: "llm",
         signal,

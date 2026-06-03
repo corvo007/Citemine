@@ -66,8 +66,8 @@ export async function runWriter(
     emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
     log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
 
-    try {
-      const result = await writeSectionWithAgentLoop(
+    const writeAttempt = async () =>
+      writeSectionWithAgentLoop(
         question,
         handoff,
         outline,
@@ -80,21 +80,47 @@ export async function runWriter(
         prevSectionHandoff,
       );
 
-      writtenSections.push({ title: section.title, text: result.text });
-      prevSectionHandoff = result.handoffNote;
-      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
-    } catch (err) {
-      if (signal?.aborted === true) throw err;
-      log.error(
-        { module: "Writer" },
-        `Section "${section.title}" failed: ${err instanceof Error ? err.message : String(err)}. Inserting placeholder.`,
-      );
+    const insertPlaceholder = () => {
       writtenSections.push({
         title: section.title,
         text: `## ${section.title}\n\n*[This section could not be generated due to a transient error. The evidence for this topic is available in the research library.]*`,
       });
       prevSectionHandoff = "";
       emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+    };
+
+    try {
+      const result = await writeAttempt();
+      writtenSections.push({ title: section.title, text: result.text });
+      prevSectionHandoff = result.handoffNote;
+      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+    } catch (err) {
+      if (signal?.aborted === true) throw err;
+      const isRetryable = err instanceof Error && "retryable" in err && (err as { retryable: boolean }).retryable;
+      if (!isRetryable) {
+        log.error(
+          { module: "Writer" },
+          `Section "${section.title}" failed (non-retryable): ${err instanceof Error ? err.message : String(err)}`,
+        );
+        insertPlaceholder();
+        continue;
+      }
+      log.warn(
+        { module: "Writer" },
+        `Section "${section.title}" failed (retryable), retrying after 5s: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      try {
+        await new Promise((r) => setTimeout(r, 5000));
+        if (signal?.aborted) throw err;
+        const result = await writeAttempt();
+        writtenSections.push({ title: section.title, text: result.text });
+        prevSectionHandoff = result.handoffNote;
+        emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
+      } catch (retryErr) {
+        if (signal?.aborted) throw retryErr;
+        log.error({ module: "Writer" }, `Section "${section.title}" failed after retry. Inserting placeholder.`);
+        insertPlaceholder();
+      }
     }
   }
 
