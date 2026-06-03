@@ -134,12 +134,13 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-05-10 更新）
+### 当前决策（2026-06-03 更新）
 
-**后端批 1 清理 → 前端开发。** Metadata 管线 + 搜索过滤 + provenance funnel + MCP 工具增强 + docext 独立发包均已完成。
+**代码审计修复完成 → 前端开发。** 全面代码审计（43 agent workflow）产出 127 条独立问题，已修复 57 条（18 P1 / 29 P2 / 10 P3）。
 
-1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
-2. **前端开发**已启动脚手架，继续开发。
+1. **代码全面审计修复**（`docs/research/2026-05-29-comprehensive-code-audit.md`）— **2026-06-03 主体修复完成**，详见下方条目。
+2. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
+3. **前端开发**已启动脚手架，继续开发。
 
 ### 进行中
 
@@ -163,9 +164,10 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）。**2026-05-15**：Patchright（自动化浏览器）已从核心依赖中移除，全文下载主要依赖 API 管线 + Browser Extension |
 | **前端聊天 + 追问** | — | 快搜/DR 出结果后支持追问（follow-up chat），与独立聊天功能是**同一套逻辑**：LLM function calling + 14 个原子工具。两个入口：(1) 结果页追问（带上下文）(2) 独立聊天页（无初始 context）。后端端点已就绪（MCP 原子工具实施时新增 7 个端点），核心工作量在前端 UI（聊天气泡、工具调用可视化、证据卡片）。框架选型：Vercel AI SDK 或类似，不自建 agent loop。随前端开发实施 |
-| **S2 公开 API 429 限流** | — | DR 期间多 agent 并发调 `getS2References`/`getS2Citations` 频繁触发 429（无 API key 限额 ~1 req/s）。**两级修法**：(1) 申请 S2 API key（免费，~10 req/s）(2) Fallback：S2 内部 API 逆向方案（详见 `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md`）。先 API key，不够再 fallback |
-| **DR 质量回归修复（P0）** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | **2026-05-12 E2E 测试 27 refs（历史 60-84），三个独立根因**：(1) Library 太小（48 vs 138-323）——`7dbb7c2` 的 "≥8 from ≥4 independent groups" 让 researcher 更挑食（candidates 159→79），evaluator 阈值 `sq×5=30` 太低未触发 Round 2。(2) 引文集中度（top 5 占 40% vs 历史 20%）——R15 "each ctx once" 让 writer 在同一篇论文找不同 chunk 而非找新论文（89 ctx → 27 papers）。(3) Revision 全部丢弃——section count mismatch (8 vs 10) 导致 all-or-nothing fallback，reviewer 发现的 CRITICAL（空 section）+ citation over-reliance 修复全部废弃。**附带管线 bug**：handoff notes 泄漏到报告（04-28 起间歇性出现）/ 重复标签 `[N][N]` / 空 section 残留。**修法 6 项**：P0 revision per-section matching (~30 行) + evaluator 阈值 `sq×12` (~2 行) / P1 R15 加 "prefer uncited papers" (~5 行) + handoff strip (~3 行) / P2 dup citation merge + empty section retry |
+| **S2 公开 API 429 限流** | — | ~~DR 期间多 agent 并发调频繁触发 429。~~ **2026-06-03 已缓解**：(1) S2 API key 已配置（dedicated 1 RPS search / 10 RPS other）(2) 搜索适配器从 bulk 端点（隐式 AND，召回 -99%）切回 relevance 端点（P2-11）(3) getS2References/Citations/Recommendations 全部加 `service:"s2"` 参与 ServiceHealth 熔断 + signal 穿透（P2-10）。S2 内部 API 逆向方案保留为 fallback |
+| **DR 质量回归修复（P0）** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | **部分修复**（2026-06-03 审计修复）：(3) Revision all-or-nothing → warn 不丢弃（P1-2）；Reviewer 评分默认值 → REVIEWER_SUMMARY_PROMPT + D5 维度（P1-1）；Evaluator gaps 用 item.description 不用 opaque ID（P2-32）；Round 2 context handoff 携带完整前轮发现。**未修**：(1) evaluator 阈值 `sq×12`（需 E2E 验证）(2) R15 "prefer uncited papers"（需回归集）/ handoff strip / dup citation merge / empty section retry |
 | **DR 搜索覆盖率不足** | — | ~~模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。~~ **2026-05-12 更新**：05-12 测试 library=48 篇（历史同 topic 138-323），根因已查明——researcher 选择性过高 + evaluator 阈值过低。search-as-you-write 没有改善 library 大小（它只增加 writer 阶段的搜索，不增加 research 阶段的入库量）。修法见 DR 质量回归修复条目 |
+| **代码全面审计** | `docs/research/2026-05-29-comprehensive-code-audit.md` | **主体修复完成**（2026-06-03）。43 agent workflow 产出 166 条发现（去重 127 条：20 P1 / 42 P2 / 65 P3）。已修复 57 条（7 commits）：DR 质量（P1-1/2 reviewer scoring + revision fallback）、abort signal 端到端穿透（~22 条跨所有 Provider 层）、数据正确性（CrossRef fields / S2 relevance endpoint / PubMed citationCount / XML entities）、类型安全（MinerU Zod / EasyScholar schema.parse）、DB schema（zoteroSyncVersion / CASCADE）、Round 2 context handoff。**未修条目及原因**：P1-9 BrowserDownload signal（Patchright 已移除）/ P1-15 SSRF redirect（单用户桌面低风险）/ P2-2 MCP daemonFetch schema（大重构）/ P2-4 Daemon.ts 位置（composition root 命名问题）/ P2-19 BrowserDownload timeout（需实测）/ P2-21 LLM usage 双转换（仅遥测）/ P2-24 stream 重试重复（需缓冲层）/ P2-27 embedding batch 竞态（触发条件窄）/ P2-30 searchLibraryCache scope（单用户很少并发）/ P2-34 query_filters 缺列（随前端）/ P2-36 per-work cap（有意权衡需回归集）/ P2-39 references 缓存字段（随前端）/ P2-40 Media route layering（价值低）/ P1-18 resetSettings 擦凭证（前提漂移，设计合理，已标注文档） |
 | **MCP 工具质量修复** | `docs/research/2026-05-11-mcp-tool-feedback-investigation.md` | **全部修复完成**（2026-05-12）。P0 `paperIds` pre-filter（`0dc8dbe`）→ P1 ingest 静默失败（`eb51eca`）→ P1 queries[0] dispatch（`318efcd`）→ P2 table chunk 霸占（本次：删除 `table_row`/`structure_summary` views，表格=原子 chunk，续表切分）→ P2 `citationCount: null` 放行（本次：null=未知≠零，不排除，排序自然降权）。附带修复：HTML 表格 FTS 索引质量（`htmlTableToMarkdown` 归一化）+ 空库首次启动崩溃（`ReindexPipeline` 顶层 `sqlite.prepare` 惰性化）。原始反馈: `docs/research/citemine_feedback.md` |
 
 ### 持续
