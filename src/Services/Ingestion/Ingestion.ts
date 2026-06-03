@@ -35,7 +35,7 @@ import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
 import { eq, and, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 
 /** Guard concurrent processing of identical content (same PDF via different search results).
  * Stores workId + pending library tags from concurrent duplicates that arrive before the
@@ -240,9 +240,8 @@ export async function ingestFromFullText(
 
   // 1. Content hash dedup (exact text match)
   let t = Date.now();
-  const contentHash = createHash("sha256")
-    .update(content.abstract + content.sections.map((s) => s.text).join(""))
-    .digest("hex");
+  const hashInput = content.markdown ?? content.abstract + content.sections.map((s) => s.text).join("");
+  const contentHash = createHash("sha256").update(hashInput).digest("hex");
 
   // See ingestPaperCore for why contentHash dedup intentionally does not exclude orphans.
   const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
@@ -371,8 +370,10 @@ export function cleanupFailedWork(workId: string, filePath?: string, contentHash
   }
   // resolvedHash != null && isContentShared → shared file, don't delete
 
-  if (filePath != null) {
-    const mediaDir = `data/media/${basename(filePath).replace(/\.pdf$/i, "")}`;
+  const mediaDirKey = resolvedHash ?? (filePath != null ? basename(filePath).replace(/\.pdf$/i, "") : null);
+  if (mediaDirKey != null) {
+    const dataDir = process.env["CITEMINE_DATA_DIR"] ?? "data";
+    const mediaDir = join(dataDir, "media", mediaDirKey);
     try {
       rmSync(mediaDir, { recursive: true, force: true });
     } catch (err) {

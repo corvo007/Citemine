@@ -269,7 +269,7 @@ function replayFromDatabase(
       write("evidence", {
         contextId: ctx.id,
         summary: ctx.summary,
-        score: ctx.score,
+        score: ctx.score / 10000,
         rrfScore: ctx.rrfScore ?? null,
         rerankScore: ctx.rerankScore ?? null,
         strategy: ctx.strategy ?? null,
@@ -443,6 +443,7 @@ queriesRoute.post(
               : "text",
         pageNumber: ce.pageNum,
         fullTextAvailable: meta?.fullTextAvailable ?? true,
+        fulltextSource: meta?.fulltextSource ?? null,
       };
     });
     return c.json({ results });

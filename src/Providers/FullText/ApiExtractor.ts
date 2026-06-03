@@ -40,7 +40,8 @@ const parser = new XMLParser({
   attributeNamePrefix: "@_",
   textNodeName: "#text",
   parseTagValue: false,
-  processEntities: false,
+  processEntities: true,
+  htmlEntities: true,
   isArray: (_name, jpath) =>
     /\.(ce:section|ce:para|ce:simple-para|ce:figure|ce:link|sec|p|fig|graphic|ref|ce:row|ce:entry|ce:table|tr|td|th|table-wrap)$/.test(
       jpath,
@@ -54,7 +55,8 @@ const orderParser = new XMLParser({
   attributeNamePrefix: "@_",
   textNodeName: "#text",
   parseTagValue: false,
-  processEntities: false,
+  processEntities: true,
+  htmlEntities: true,
 });
 
 /** Recursively extract text from a parsed XML node (strips all tags) */
@@ -72,14 +74,69 @@ function textOf(node: unknown): string {
   return "";
 }
 
-/** Clean extracted text: collapse whitespace + decode XML entities */
+const NAMED_ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&apos;": "'",
+  "&ndash;": "–",
+  "&mdash;": "—",
+  "&nbsp;": " ",
+  "&ensp;": " ",
+  "&emsp;": " ",
+  "&alpha;": "α",
+  "&beta;": "β",
+  "&gamma;": "γ",
+  "&delta;": "δ",
+  "&epsilon;": "ε",
+  "&zeta;": "ζ",
+  "&eta;": "η",
+  "&theta;": "θ",
+  "&kappa;": "κ",
+  "&lambda;": "λ",
+  "&mu;": "μ",
+  "&micro;": "µ",
+  "&pi;": "π",
+  "&sigma;": "σ",
+  "&tau;": "τ",
+  "&omega;": "ω",
+  "&deg;": "°",
+  "&plusmn;": "±",
+  "&times;": "×",
+  "&divide;": "÷",
+  "&le;": "≤",
+  "&ge;": "≥",
+  "&ne;": "≠",
+  "&asymp;": "≈",
+  "&prime;": "′",
+  "&Prime;": "″",
+  "&infin;": "∞",
+  "&rarr;": "→",
+  "&larr;": "←",
+  "&harr;": "↔",
+  "&lsquo;": "‘",
+  "&rsquo;": "’",
+  "&ldquo;": "“",
+  "&rdquo;": "”",
+  "&hellip;": "…",
+  "&trade;": "™",
+  "&reg;": "®",
+  "&copy;": "©",
+  "&sup2;": "²",
+  "&sup3;": "³",
+};
+const ENTITY_RE = new RegExp(
+  Object.keys(NAMED_ENTITIES)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+  "g",
+);
+
+/** Clean extracted text: collapse whitespace + decode XML/HTML entities */
 function clean(text: string): string {
   return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
+    .replace(ENTITY_RE, (m) => NAMED_ENTITIES[m] ?? m)
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -234,11 +291,8 @@ function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
   const bodyRows = tbody ? findAllChildrenPO(tbody, "tr") : [];
   if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(wrapChildren));
 
-  // th for header rows, td for body rows — renderRow uses whichever is present
   const renderRow = (rowChildren: unknown[]): string => {
-    const ths = findAllChildrenPO(rowChildren, "th");
-    const tds = findAllChildrenPO(rowChildren, "td");
-    const cells = ths.length > 0 ? ths : tds;
+    const cells = [...findAllChildrenPO(rowChildren, "th"), ...findAllChildrenPO(rowChildren, "td")];
     return "| " + cells.map((c) => clean(textOfPO(c)).replace(/\|/g, "\\|")).join(" | ") + " |";
   };
   const lines: string[] = [];
@@ -246,7 +300,7 @@ function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
   for (const row of [...headerRows, ...bodyRows]) {
     lines.push(renderRow(row));
     if (isFirst) {
-      const cellCount = Math.max(findAllChildrenPO(row, "th").length, findAllChildrenPO(row, "td").length);
+      const cellCount = findAllChildrenPO(row, "th").length + findAllChildrenPO(row, "td").length;
       lines.push("| " + Array(cellCount).fill("---").join(" | ") + " |");
       isFirst = false;
     }
@@ -429,8 +483,13 @@ async function extractFromElsevier(
     let markdown = sectionsToMarkdown(sections, abstract);
     for (const ft of floatTables) {
       const firstLine = ft.split("\n")[0] ?? "";
-      const rest = ft.slice(firstLine.length + 1);
-      markdown += firstLine.length > 0 ? `\n\n## ${firstLine}\n\n${rest}` : `\n\n${ft}`;
+      const hasHeading = firstLine.length > 0 && !firstLine.startsWith("|");
+      if (hasHeading) {
+        const rest = ft.slice(firstLine.length + 1);
+        markdown += `\n\n## ${firstLine}\n\n${rest}`;
+      } else {
+        markdown += `\n\n${ft}`;
+      }
     }
 
     return {
@@ -621,7 +680,7 @@ async function extractFromSpringer(
         figures,
         references,
         source: "api",
-        sourceUrl: url,
+        sourceUrl: `${endpoint}?q=doi:${doi}`,
         markdown: sectionsToMarkdown(sections, abstract),
       },
     };
