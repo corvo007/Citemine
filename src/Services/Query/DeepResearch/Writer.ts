@@ -657,18 +657,43 @@ async function runTargetedRevision(
     matches.push({ title: m[0].slice(3).trim(), index: m.index });
   }
 
-  if (matches.length !== sections.length) {
-    log.warn(
-      { module: "Writer" },
-      `Revision structure mismatch (got ${matches.length} sections, expected ${sections.length})`,
-    );
-  }
-
-  const revised: Array<{ title: string; text: string }> = [];
+  // Parse revised sections from output
+  const revisedParsed: Array<{ title: string; text: string }> = [];
   for (let i = 0; i < matches.length; i++) {
     const start = matches[i]!.index;
     const end = i + 1 < matches.length ? matches[i + 1]!.index : revisedText.length;
-    revised.push({ title: matches[i]!.title, text: revisedText.slice(start, end).trim() });
+    revisedParsed.push({ title: matches[i]!.title, text: revisedText.slice(start, end).trim() });
+  }
+
+  // Per-section matching: match revised sections to originals by title similarity,
+  // apply matched revisions, keep originals for unmatched sections.
+  // This prevents truncated revision output from silently dropping sections.
+  const revisedByTitle = new Map(revisedParsed.map((s) => [s.title.toLowerCase(), s]));
+  let matched = 0;
+  const merged = sections.map((orig) => {
+    const key = orig.title.toLowerCase();
+    const exact = revisedByTitle.get(key);
+    if (exact != null) {
+      revisedByTitle.delete(key);
+      matched++;
+      return exact;
+    }
+    // Fuzzy: check if any revised title starts with or contains the original title
+    for (const [rKey, rVal] of revisedByTitle) {
+      if (rKey.includes(key) || key.includes(rKey)) {
+        revisedByTitle.delete(rKey);
+        matched++;
+        return rVal;
+      }
+    }
+    return orig;
+  });
+
+  if (matches.length !== sections.length) {
+    log.warn(
+      { module: "Writer" },
+      `Revision structure mismatch (got ${matches.length} sections, expected ${sections.length}), matched ${matched} by title`,
+    );
   }
 
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -676,9 +701,9 @@ async function runTargetedRevision(
 
   log.info(
     { module: "Writer" },
-    `Revision: ${revised.length} sections revised (agent loop, ${result.stats.toolCalls} tool calls)`,
+    `Revision: ${matched}/${sections.length} sections revised, ${sections.length - matched} kept original (${result.stats.toolCalls} tool calls)`,
   );
-  return revised;
+  return merged;
 }
 
 // ── Phase 7: Assembly ───────────────────────────────────────

@@ -1,11 +1,4 @@
-import {
-  AuthError,
-  RateLimitError,
-  ProviderError,
-  ServiceUnavailableError,
-  BadRequestError,
-  TimeoutError,
-} from "@/Lib/ApiError";
+import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 
 /**
  * Map an LLM SDK error or HTTP status error to a structured ApiError.
@@ -35,7 +28,11 @@ export function wrapLlmError(err: unknown, provider: string): Error {
   if (status !== undefined) {
     if (status === 401 || status === 403) return new AuthError(err.message, provider);
     if (status === 429) return new RateLimitError(err.message, provider);
-    if (status === 400 || status === 422) return new BadRequestError(err.message, { provider });
+    // LLM API 400/422 are almost always transient (truncated response, model overload,
+    // input edge cases) — not true bad requests, since params are code-generated.
+    if (status === 400 || status === 422) {
+      return new ProviderError(err.message, provider, true, { originalStatus: status });
+    }
     if (status >= 500) return new ServiceUnavailableError(err.message, provider);
     return new ProviderError(err.message, provider, status >= 500);
   }

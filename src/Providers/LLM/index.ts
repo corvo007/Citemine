@@ -82,7 +82,7 @@ export async function* streamChat(
   signal?: AbortSignal,
   onUsage?: OnUsage,
 ): AsyncGenerator<string, void, undefined> {
-  const timeoutSignal = AbortSignal.timeout(300_000);
+  const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
     yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage);
@@ -99,7 +99,7 @@ export async function* streamChatWithHistory(
   signal?: AbortSignal,
   onUsage?: OnUsage,
 ): AsyncGenerator<string, void, undefined> {
-  const timeoutSignal = AbortSignal.timeout(300_000);
+  const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
     yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage);
@@ -110,7 +110,7 @@ export async function* streamChatWithHistory(
 
 // ── Tool calling with retry ───────────────────────────────────
 
-const CHAT_ATTEMPT_TIMEOUT_MS = 5 * 60 * 1000;
+const CHAT_ATTEMPT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export async function chatWithTools(
   messages: ChatMessage[],

@@ -96,7 +96,7 @@ const ACTIVE_STATUSES = ["queued", "searching", "answering"];
 
 /** Staleness thresholds by searchMode (minutes). */
 const STALE_THRESHOLDS: Record<string, number> = {
-  deep_research: 60, // DR can take ~45 min, 60 min ceiling
+  deep_research: 180, // DR takes 60-90 min typically, 120+ with Round 2 补充
   online: 10, // online search + ingest + answer
   hybrid: 10,
   local: 3, // local retrieval + answer

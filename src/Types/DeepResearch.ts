@@ -189,7 +189,7 @@ export type RemovePaperParams = z.infer<typeof removePaperParamsSchema>;
  * - OpenAI requires tool params to be `type: "object"` (not `oneOf`)
  * - Gemini's OpenAPI 3.0 subset also doesn't support `oneOf`
  */
-export const manageTodoParamsSchema = z.object({
+const rawManageTodoSchema = z.object({
   action: z
     .enum(["plan", "check", "skip"])
     .describe("'plan' = create todo list; 'check' = mark item done; 'skip' = skip item with reason"),
@@ -207,6 +207,48 @@ export const manageTodoParamsSchema = z.object({
   output: z.record(z.string(), z.unknown()).optional().describe("Structured output data (required for action='check')"),
   reason: z.string().optional().describe("Why this item is being skipped (required for action='skip')"),
 });
+
+/**
+ * Preprocess to normalize MiMo/DeepSeek tool call quirks:
+ * - "todos" key → "items" (MiMo uses wrong key name)
+ * - "todos" as JSON string → parse to array (double-serialization)
+ * - "items" as number on check → treat as "itemId" (confused key name)
+ * - output: null/string → wrap to record
+ */
+export const manageTodoParamsSchema = z.preprocess((val) => {
+  if (val == null || typeof val !== "object") return val;
+  const raw = val as Record<string, unknown>;
+
+  // "todos" → "items" key alias (MiMo sends "todos" instead of "items")
+  if (raw.todos !== undefined && raw.items === undefined) {
+    raw.items = raw.todos;
+    delete raw.todos;
+  }
+
+  // Double-serialized items: string → parse
+  if (typeof raw.items === "string") {
+    try {
+      raw.items = JSON.parse(raw.items);
+    } catch {
+      /* keep as-is, Zod will reject */
+    }
+  }
+
+  // check action: "items": number → "itemId" (MiMo confuses key names)
+  if (raw.action === "check" && typeof raw.items === "number" && raw.itemId === undefined) {
+    raw.itemId = String(raw.items);
+    delete raw.items;
+  }
+
+  // output: null → {} , string → {text: string}
+  if (raw.output === null) {
+    raw.output = {};
+  } else if (typeof raw.output === "string") {
+    raw.output = { text: raw.output };
+  }
+
+  return raw;
+}, rawManageTodoSchema);
 export type ManageTodoParams = z.infer<typeof manageTodoParamsSchema>;
 
 // ── Role-specific todo output schemas (for Orchestrator handoff extraction) ──
