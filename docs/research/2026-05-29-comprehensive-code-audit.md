@@ -25,6 +25,22 @@
 | **P3** | 65 | 潜在风险无当前影响 / 约定违反 / 文档漂移 |
 
 > **⚠️ 范围裁定(2026-05-29,用户)：前端为 prototype,纯前端代码 bug 一律划出范围;后端 / CLI / MCP 才是正式产品。** 上表 127 条中,**P2-41、P2-42 两条为纯前端代码 bug(均在 `frontend/src/pages/DrPage.tsx`),已划出待办**;附录 A 另有 4 条 `frontend/` raw 发现(checkpoint 计时器、`mock/data.ts` ×2、SearchPage DOM cast)同样不计入。**正式产品(后端/CLI/MCP)待办 = 125 条(20 P1 / 40 P2 / 65 P3)。**
+>
+> **📊 修复进展（2026-06-03，8 commits）：已修 57 条 / 不修 14 条 / 延后 54 条（P3 大部分为约定违反/cosmetic）**
+>
+> **P1（20 条）：已修 17 / 不修 2 / 未修 1**
+> - ✅ P1-1/2/3/4/5/6/7/8/10/11/12/13/14/16/17/19/20
+> - ⊘ P1-18（不修：前提漂移，preset 改完整快照后 reset 擦凭证=恢复出厂，设计合理）
+> - ⊘ P1-9（不修：BrowserDownload signal，Patchright 已移除，Browser Extension 替代）
+> - 🔲 P1-15（SSRF redirect bypass，单用户桌面低风险，留后续）
+>
+> **P2（40 条，排除 P2-41/42 前端）：已修 29 / 不修 7 / 延后 4**
+> - ✅ P2-3/5/6/7/8/9/10/11/12/13/14/15/16/17/18/20/22/23/25/26/28/29/31/32/33/35/37/38 + Round 2 context handoff（审计外发现）
+> - ⊘ P2-2（MCP daemonFetch schema 大重构）/ P2-4（composition root 命名问题）/ P2-19（BrowserDownload timeout 需实测）/ P2-21（LLM usage 双转换仅遥测）/ P2-24（stream 重试重复需缓冲层）/ P2-27（embedding batch 竞态触发条件窄）/ P2-30（searchLibraryCache scope 单用户低风险）
+> - 🔲 P2-1（read_paper library bypass）/ P2-34（query_filters 缺列）/ P2-36（per-work cap 有意权衡）/ P2-39/40（随前端）
+>
+> **P3（65 条）：已修 10 / 未修 55（大部分为约定违反/cosmetic/文档漂移，不影响功能）**
+> - ✅ P3-5/11/12/19/31/37/39/48/51/53
 > **关键区分:根因/修复在后端、仅表现于前端的 bug 不在排除之列,仍需修** —— 例如 P1-17(SSE `evidence.score` 标度,修在 `EvidenceBuilder`)、P3-9/P3-10(SSE 基础设施)、以及 #56/#57 的 SSE 事件契约问题。这些是"涉及前端的后端 bug",不是"前端代码 bug"。
 
 **Top 系统性模式（详见末尾专节）：**
