@@ -209,7 +209,9 @@ function disableMissingCredentials(rs: StoredSettings): void {
   for (const p of rs.onlineSearch.downloadProviders) checkAndDisable(p, p.provider);
 }
 
-/** Reset settings to defaults. Preserves papers, queries, libraries. */
+/** Reset settings to factory defaults (including credentials). Preserves papers, queries, libraries.
+ * Credentials are intentionally cleared — user can `preset save` before reset to backup.
+ * CITEMINE_API_KEY env var re-injects on next daemon startup. See architecture lesson #49. */
 export function resetSettings(): StoredSettings {
   const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
   disableMissingCredentials(fresh);

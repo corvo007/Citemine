@@ -1,4 +1,6 @@
-import { isApiError } from "@/Lib/ApiError";
+import { AuthError } from "@/Lib/ApiError";
+
+const SERVICE_DOWN_TTL_MS = 60_000;
 
 export class ServiceDownError extends Error {
   constructor(
@@ -10,16 +12,21 @@ export class ServiceDownError extends Error {
   }
 }
 
-const downServices = new Map<string, string>();
+const downServices = new Map<string, { reason: string; at: number }>();
 
 export function checkHealth(service: string): void {
-  const reason = downServices.get(service);
-  if (reason != null) throw new ServiceDownError(service, reason);
+  const entry = downServices.get(service);
+  if (entry == null) return;
+  if (Date.now() - entry.at > SERVICE_DOWN_TTL_MS) {
+    downServices.delete(service);
+    return;
+  }
+  throw new ServiceDownError(service, entry.reason);
 }
 
 export function recordFailure(service: string, err: Error): void {
-  if (isApiError(err) && !err.retryable) {
-    downServices.set(service, err.message);
+  if (err instanceof AuthError) {
+    downServices.set(service, { reason: err.message, at: Date.now() });
   }
 }
 
@@ -32,5 +39,11 @@ export function resetHealth(): void {
 }
 
 export function getHealthStatus(service: string): string | null {
-  return downServices.get(service) ?? null;
+  const entry = downServices.get(service);
+  if (entry == null) return null;
+  if (Date.now() - entry.at > SERVICE_DOWN_TTL_MS) {
+    downServices.delete(service);
+    return null;
+  }
+  return entry.reason;
 }

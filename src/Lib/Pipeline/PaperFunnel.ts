@@ -292,7 +292,7 @@ export class PaperFunnel {
     if (entry == null) return;
     entry.evidenceChunkCount = chunkCount;
     entry.rerankerMaxScore = rerankerMaxScore;
-    if (chunkCount > 0) entry.death = "survived_to_evidence";
+    if (chunkCount > 0 && entry.death == null) entry.death = "survived_to_evidence";
   }
 
   /** Final pass: any entry without death gets a default. Call before dump. */

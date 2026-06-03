@@ -174,7 +174,7 @@ function createTables(): void {
       id TEXT PRIMARY KEY,
       question TEXT NOT NULL,
       search_mode TEXT NOT NULL,
-      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id),
+      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'queued',
       answer TEXT,
       raw_answer TEXT,

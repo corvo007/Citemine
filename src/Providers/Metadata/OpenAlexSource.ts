@@ -1,6 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import { getSettings } from "@/Services/Settings";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
 
@@ -55,7 +54,6 @@ export async function lookupOpenAlexSource(
       });
 
       const response = await http.fetch(`${OA_SOURCES}?${params.toString()}`, {
-        headers: { "User-Agent": `citemine/1.0 (mailto:${getSettings().contactEmail || "dev@example.com"})` },
         timeout: 10_000,
         signal,
       });

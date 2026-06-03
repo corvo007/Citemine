@@ -16,7 +16,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const prefixEntrySchema = z.object({
@@ -33,7 +33,7 @@ let cache: Map<string, PrefixEntry> | null = null;
 
 function loadIndex(): Map<string, PrefixEntry> {
   if (cache != null) return cache;
-  const path = join(process.cwd(), "resources", "doi-prefixes.json");
+  const path = fileURLToPath(new URL("../../resources/doi-prefixes.json", import.meta.url));
   const raw = prefixIndexSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
   cache = new Map(Object.entries(raw));
   return cache;

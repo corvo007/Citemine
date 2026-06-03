@@ -74,18 +74,7 @@ export async function lookupEasyScholar(
 
       const raw = body.data.officialRank?.all;
       if (raw == null) return null;
-      const rank: EasyScholarRank = {
-        sciif: raw["sciif"],
-        sciif5: raw["sciif5"],
-        sci: raw["sci"],
-        jci: raw["jci"],
-        sciBase: raw["sciBase"],
-        sciUp: raw["sciUp"],
-        sciUpTop: raw["sciUpTop"],
-        sciwarn: raw["sciwarn"],
-        ssci: raw["ssci"],
-      };
-      return rank;
+      return easyScholarRankSchema.parse(raw);
     },
     {
       label: `easyScholar:${journalName}`,

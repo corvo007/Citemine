@@ -81,6 +81,9 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     }
 
     const parsed = rerankResponseSchema.parse(await response.json());
+    if (parsed.results.length !== documents.length) {
+      throw new ProviderError(`Reranker returned ${parsed.results.length} results for ${documents.length} documents`);
+    }
     const scores = new Array<number>(documents.length).fill(0);
     for (const r of parsed.results) {
       if (r.index < scores.length) scores[r.index] = r.relevance_score;

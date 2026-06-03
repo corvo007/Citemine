@@ -97,7 +97,9 @@ export function startBackgroundTask(
       }
       task.observers.clear();
       // Keep task in registry briefly so late reconnectors can see it finished
-      setTimeout(() => tasks.delete(queryId), COMPLETED_TTL_MS);
+      setTimeout(() => {
+        if (tasks.get(queryId) === task) tasks.delete(queryId);
+      }, COMPLETED_TTL_MS);
     });
 
   return ac.signal;

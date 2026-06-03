@@ -10,6 +10,7 @@ export const libraries = sqliteTable("libraries", {
   isActive: integer("is_active").notNull().default(0),
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   lastAccessedAt: text("last_accessed_at").default(sql`(datetime('now'))`),
+  zoteroSyncVersion: integer("zotero_sync_version"),
 });
 
 // --- 检索领域 ---
@@ -141,7 +142,7 @@ export const queries = sqliteTable(
     libraryId: text("library_id")
       .notNull()
       .default("default")
-      .references(() => libraries.id),
+      .references(() => libraries.id, { onDelete: "cascade" }),
     status: text("status").notNull().default("queued"),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),

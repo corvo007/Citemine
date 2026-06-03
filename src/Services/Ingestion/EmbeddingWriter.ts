@@ -225,36 +225,35 @@ export function releaseIndexBuildLock(): void {
 }
 
 async function maybeRebuildIndex(): Promise<void> {
-  if (_indexRebuildInProgress) return;
-  if (isReindexRequired()) return; // skip during reindex — Phase 6 builds the index after cutover
-  const lanceDb = await getLanceDb();
-  const tableName = getWriteTableName();
-  const tableNames = await lanceDb.tableNames();
-  if (!tableNames.includes(tableName)) return;
-
-  const table = await lanceDb.openTable(tableName);
-  const indices = await table.listIndices();
-  const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
-  if (vectorIndex == null) return;
-
-  const stats = await table.indexStats(vectorIndex.name);
-  if (stats == null) return;
-  const total = stats.numIndexedRows + stats.numUnindexedRows;
-  if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
-
-  _indexRebuildInProgress = true;
-  log.info(
-    { module: "Embed" },
-    `${stats.numUnindexedRows}/${total} unindexed (${((stats.numUnindexedRows / total) * 100).toFixed(0)}%) — rebuilding HNSW index in background`,
-  );
+  if (!acquireIndexBuildLock()) return;
   try {
+    if (isReindexRequired()) return;
+    const lanceDb = await getLanceDb();
+    const tableName = getWriteTableName();
+    const tableNames = await lanceDb.tableNames();
+    if (!tableNames.includes(tableName)) return;
+
+    const table = await lanceDb.openTable(tableName);
+    const indices = await table.listIndices();
+    const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
+    if (vectorIndex == null) return;
+
+    const stats = await table.indexStats(vectorIndex.name);
+    if (stats == null) return;
+    const total = stats.numIndexedRows + stats.numUnindexedRows;
+    if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
+
+    log.info(
+      { module: "Embed" },
+      `${stats.numUnindexedRows}/${total} unindexed (${((stats.numUnindexedRows / total) * 100).toFixed(0)}%) — rebuilding HNSW index in background`,
+    );
     await table.createIndex("vector", {
       config: Index.hnswSq({ distanceType: "cosine" }),
       replace: true,
     });
     log.info({ module: "Embed" }, "Background HNSW index rebuild complete");
   } finally {
-    _indexRebuildInProgress = false;
+    releaseIndexBuildLock();
   }
 }
 
@@ -265,13 +264,18 @@ async function maybeRebuildIndex(): Promise<void> {
 export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
   if (workIds.length === 0) return;
 
-  // Collect viewIds BEFORE they're deleted from SQLite
-  const viewIds = db
-    .select({ id: retrievalViews.id })
-    .from(retrievalViews)
-    .where(inArray(retrievalViews.workId, workIds))
-    .all()
-    .map((r) => r.id);
+  // Collect viewIds BEFORE they're deleted from SQLite (batch to respect SQLite 999-param limit)
+  const BATCH = 500;
+  const viewIds: string[] = [];
+  for (let i = 0; i < workIds.length; i += BATCH) {
+    const batch = workIds.slice(i, i + BATCH);
+    const rows = db
+      .select({ id: retrievalViews.id })
+      .from(retrievalViews)
+      .where(inArray(retrievalViews.workId, batch))
+      .all();
+    for (const r of rows) viewIds.push(r.id);
+  }
 
   if (viewIds.length === 0) return;
 

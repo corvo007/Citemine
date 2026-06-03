@@ -130,7 +130,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       provider: "siliconflow",
       baseUrl: SILICONFLOW_HOST,
       apiKey,
-      model: s.embedding.model === "Qwen/Qwen3-VL-Embedding-2B" ? "Qwen/Qwen3-Embedding-4B" : s.embedding.model,
+      model: s.embedding.model,
     });
 
     // Reranker: point to SiliconFlow (must set provider type to avoid vLLM /score format)
@@ -139,7 +139,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       provider: "siliconflow",
       baseUrl: SILICONFLOW_HOST,
       apiKey,
-      model: s.reranker.model === "Qwen/Qwen3-Reranker-0.6B" ? "Qwen/Qwen3-Reranker-8B" : s.reranker.model,
+      model: s.reranker.model,
     });
 
     log.info(
