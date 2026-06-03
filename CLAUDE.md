@@ -429,7 +429,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 - 性能配置值（并发/超时/队列）必须有实测数据支撑，定期用 tracing 复验
 
 ### 配置 (#49)
-- `settings reset` 区分"配置"和"凭证"，reset 不覆盖 apiKey/token/email
+- ~~`settings reset` 区分"配置"和"凭证"，reset 不覆盖 apiKey/token/email~~ [已过时] preset 改为完整快照后，reset 擦除凭证 = 恢复出厂，语义正确。用户可先 `preset save` 备份
 
 ### LLM Agent Loop 与 Prefix Cache (#50-#54)
 

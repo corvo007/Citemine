@@ -216,9 +216,9 @@ SciHub DDoS-Guard 调研花了大量时间尝试 TLS 指纹伪装（impit impers
 `initialConcurrency: 3` 导致 10 篇论文的 sem_wait 累计 215s（占管线 40-80%），`browser timeoutMs: 60000` 让每次失败等满 62s，`mineru timeoutMs: 180000` 让一次 OCR 超时等 185s。这些默认值都是最初"保守起见"拍的，从未用真实数据验证过。Tracing 后一次性改了 5 个配置值（并发 3→6、browser 60→20s、mineru 180→60s、stall 15→10s、OCR fallback→race），Online 查询从 276s 降到 89s。
 **规则：性能相关的配置值（并发度、超时、队列大小、flush 阈值）必须有实测数据支撑。新增配置值时在注释里写明"基于什么场景选择这个值"。定期用 tracing 验证这些值是否仍然合理。**
 
-**49. Settings reset 不能覆盖用户凭证——区分"配置"和"凭证"**
-`settings reset` / `preset apply` 用 preset 文件覆盖整个 settings 对象，包括所有 API key。如果 preset 里 key 为空（默认），reset 后全部 provider 不可用。用户需要重新配置所有 key。
-**规则：区分"可 reset 的配置"（模型映射、参数、阈值）和"不可 reset 的凭证"（apiKey、token、email）。Reset 时保留凭证字段不覆盖，或至少在覆盖前备份。**
+**49. ~~Settings reset 不能覆盖用户凭证~~ [已过时] — preset 改为完整快照后，reset 擦除凭证是合理的"恢复出厂"语义**
+~~`settings reset` / `preset apply` 用 preset 文件覆盖整个 settings 对象，包括所有 API key。如果 preset 里 key 为空（默认），reset 后全部 provider 不可用。~~
+**前提漂移（2026-06-03）**：此教训写于 preset 不含凭证的时期。后来 preset 改为完整 RuntimeSettings 快照（含 apiKey/token/email），用户可先 `preset save` 备份再 reset。Reset 擦除全部设置（含凭证）= 恢复出厂默认，语义正确。`CITEMINE_API_KEY` env var 在下次启动时自动重注入。此条不再适用。
 
 > 以下来自 2026-04-29 DR 成本优化
 
