@@ -7,7 +7,8 @@ import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
-import { queryBodySchema, type QueryPlan } from "@/Types/Query";
+import { queryBodySchema, queryStatusSchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
+import type { RecentQuery } from "@/Types/Api";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
@@ -141,7 +142,13 @@ queriesRoute.get(
     const libraryId = c.req.query("libraryId");
     const queries = listQueries(libraryId ?? undefined);
     // Annotate each query with whether it's still running in memory
-    return c.json(queries.map((q) => ({ ...q, isRunning: isTaskRunning(q.id) })));
+    const payload: RecentQuery[] = queries.map((q) => ({
+      ...q,
+      searchMode: searchModeSchema.parse(q.searchMode),
+      status: queryStatusSchema.parse(q.status),
+      isRunning: isTaskRunning(q.id),
+    }));
+    return c.json(payload);
   },
 );
 

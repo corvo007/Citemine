@@ -35,18 +35,10 @@ import {
   modelDiscoveryBodySchema,
   type LlmProviderConfig,
 } from "@/Types/Settings";
+import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse, SettingsResponse } from "@/Types/Api";
 import { ProviderError } from "@/Lib/ApiError";
 
 export const settingsRoute = new Hono();
-
-type HealthStatus = "ok" | "error" | "skipped";
-
-interface HealthResult {
-  service: string;
-  status: HealthStatus;
-  latencyMs?: number;
-  error?: string;
-}
 
 function wantsTarget(targets: string[], target: string): boolean {
   return targets.includes("all") || targets.includes(target);
@@ -100,7 +92,10 @@ settingsRoute.get(
     summary: "获取完整设置",
     responses: { 200: { description: "完整 RuntimeSettings 对象" } },
   }),
-  (c) => c.json({ ...getSettings(), reindexRequired: isReindexRequired() }),
+  (c) => {
+    const payload: SettingsResponse = { ...getSettings(), reindexRequired: isReindexRequired() };
+    return c.json(payload);
+  },
 );
 
 // ─── Per-page POST endpoints ───
@@ -375,7 +370,7 @@ settingsRoute.post(
     }
 
     const results = await Promise.all(tasks);
-    return c.json({
+    const payload: SettingsHealthcheckResponse = {
       results,
       summary: {
         total: results.length,
@@ -383,7 +378,8 @@ settingsRoute.post(
         error: results.filter((r) => r.status === "error").length,
         skipped: results.filter((r) => r.status === "skipped").length,
       },
-    });
+    };
+    return c.json(payload);
   },
 );
 
@@ -404,8 +400,8 @@ settingsRoute.post(
         false,
       );
     }
-    const models = await fetchOpenAiModels(provider);
-    return c.json({ models });
+    const payload: ModelDiscoveryResponse = { models: await fetchOpenAiModels(provider) };
+    return c.json(payload);
   },
 );
 

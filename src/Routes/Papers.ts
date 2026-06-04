@@ -46,6 +46,7 @@ import {
   normalizeS2Paper,
 } from "@/Providers/Search/SemanticScholar";
 import { checkHealth } from "@/Lib/ServiceHealth";
+import type { PaperListResponse } from "@/Types/Api";
 
 const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
 const DATA_ROOT = resolve(DATA_DIR);
@@ -73,16 +74,15 @@ papersRoute.get(
         : "year";
     const sortDir = c.req.query("sortDir") === "asc" ? "asc" : "desc";
     const fullTextRaw = c.req.query("fullText");
-    return c.json(
-      listLibraryPapersPage(libraryId, {
-        q: c.req.query("q"),
-        fullText: fullTextRaw == null ? undefined : fullTextRaw === "true",
-        sortBy,
-        sortDir,
-        limit,
-        offset,
-      }),
-    );
+    const payload: PaperListResponse = listLibraryPapersPage(libraryId, {
+      q: c.req.query("q"),
+      fullText: fullTextRaw == null ? undefined : fullTextRaw === "true",
+      sortBy,
+      sortDir,
+      limit,
+      offset,
+    });
+    return c.json(payload);
   },
 );
 
