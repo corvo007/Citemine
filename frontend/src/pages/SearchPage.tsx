@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { Database, FileText, Globe2, Layers3, Loader2, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
@@ -8,15 +8,16 @@ import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import type { QueryRequest } from "@/types/api";
 import {
   EvidenceCard,
+  EvidenceInspector,
   EvidenceSkeleton,
   IdleState,
   Stepper,
   type QuickSearchMode,
 } from "./search/components";
 import { Markdown } from "@/components/Markdown";
-import { asRecord, buildEvidenceInspector, isAbortLike, readError, runDemoSearch } from "./search/demo";
+import { asRecord, isAbortLike, readError, runDemoSearch } from "./search/demo";
 
-type DrawerSetter = (drawer: { open: boolean; title: string; content: string }) => void;
+type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
 
 const MODE_OPTIONS: Array<{ key: QuickSearchMode; label: string; icon: typeof Search }> = [
   { key: "local", label: "Local", icon: Database },
@@ -206,7 +207,7 @@ export function SearchPage() {
       setDrawer({
         open: true,
         title: `${item.docTitle ?? "Untitled"}${item.pageNum != null ? ` — Page ${item.pageNum}` : ""}`,
-        content: buildEvidenceInspector(item),
+        content: <EvidenceInspector item={item} />,
       });
     },
     [setDrawer],

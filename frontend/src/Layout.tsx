@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,10 +23,10 @@ import type { RecentQuery } from "@/types/api";
 export interface DrawerState {
   open: boolean;
   title: string;
-  content: string;
+  content: ReactNode;
 }
 
-const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: "" };
+const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: null };
 
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -256,11 +256,7 @@ export function Layout() {
                   <X size={16} />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5">
-                <pre className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-                  {drawer.content}
-                </pre>
-              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-slate-700">{drawer.content}</div>
             </section>
           </>
         )}

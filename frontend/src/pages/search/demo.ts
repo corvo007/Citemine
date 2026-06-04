@@ -61,21 +61,6 @@ export function toDemoEvidence(item: (typeof MOCK_EVIDENCE)[number]): EvidenceEv
   };
 }
 
-export function buildEvidenceInspector(item: EvidenceEvent): string {
-  const lines = [
-    item.docTitle ?? "Untitled",
-    `${item.docAuthors?.join(", ") ?? "Unknown authors"}${item.docYear != null ? ` (${item.docYear})` : ""}`,
-    item.docJournal ?? "Journal unknown",
-    item.docDoi != null ? `DOI: ${item.docDoi}` : null,
-    item.pdfUrl != null ? `PDF: ${item.pdfUrl}` : null,
-    item.externalUrl != null ? `External: ${item.externalUrl}` : null,
-    item.fulltextSource != null ? `Fulltext source: ${item.fulltextSource}` : null,
-    "",
-    item.sourceText ?? item.summary,
-  ];
-  return lines.filter((line): line is string => line != null).join("\n");
-}
-
 export function asRecord(data: unknown): Record<string, unknown> {
   return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
 }

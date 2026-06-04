@@ -1,7 +1,28 @@
-import { Check, Copy, ExternalLink, FileText, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, Image as ImageIcon, Loader2, Table as TableIcon } from "lucide-react";
+import { apiUrl } from "@/lib/api/base";
+import { Markdown } from "@/components/Markdown";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import type { SearchMode } from "@/types/api";
 import { formatScore } from "./demo";
+
+/** A short type chip for non-text evidence (extracted tables / figures). */
+function ObjectTypeBadge({ objectType }: { objectType: string | undefined }) {
+  if (objectType === "table") {
+    return (
+      <span className="flex items-center gap-0.5 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-700">
+        <TableIcon size={10} /> Table
+      </span>
+    );
+  }
+  if (objectType === "chart" || objectType === "diagram" || objectType === "image") {
+    return (
+      <span className="flex items-center gap-0.5 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">
+        <ImageIcon size={10} /> Figure
+      </span>
+    );
+  }
+  return null;
+}
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
@@ -86,6 +107,7 @@ export function EvidenceCard({
           {item.rank}
         </span>
         <QualityBadge value={item.sourceQuality} />
+        <ObjectTypeBadge objectType={item.objectType} />
         {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">ABS</span>}
         <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
       </div>
@@ -152,6 +174,88 @@ export function EvidenceSkeleton() {
             <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-100" />
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Extracted table chunks store the whole markdown table inline on one line
+ * ("caption: | h | h | | --- | --- | | a | b |") which remark-gfm won't parse. Split the
+ * caption off and put each row on its own line so it renders as a real table. No-op for
+ * text that has no table separator.
+ */
+function normalizeInlineTable(text: string): string {
+  if (!/\|\s*:?-{3,}/.test(text)) return text;
+  const firstPipe = text.indexOf("|");
+  if (firstPipe < 0) return text;
+  const caption = text.slice(0, firstPipe).trim();
+  const table = text.slice(firstPipe).replace(/\|\s*\|/g, "|\n|");
+  return caption.length > 0 ? `${caption}\n\n${table}` : table;
+}
+
+/** Rich evidence drawer body: metadata + markdown-rendered source (tables render as tables) + media. */
+export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
+  const images = item.media.filter((media) => media.url != null && media.mediaType !== "table");
+  const tables = item.media.filter((media) => media.tableMarkdown != null && media.tableMarkdown.length > 0);
+  const body = item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary;
+  return (
+    <div className="space-y-4">
+      <div className="space-y-0.5">
+        <div className="text-xs text-slate-600">
+          {item.docAuthors?.join(", ") ?? "Unknown authors"}
+          {item.docYear != null ? ` (${item.docYear})` : ""}
+        </div>
+        <div className="text-xs text-slate-500">{item.docJournal ?? "Journal unknown"}</div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <ObjectTypeBadge objectType={item.objectType} />
+          {item.pageNum != null && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">Page {item.pageNum}</span>
+          )}
+          {item.fulltextSource != null && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.fulltextSource}</span>
+          )}
+          {item.docDoi != null && (
+            <a
+              href={`https://doi.org/${item.docDoi}`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-100"
+            >
+              DOI
+            </a>
+          )}
+          {item.externalUrl != null && (
+            <a
+              href={item.externalUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-200"
+            >
+              <ExternalLink size={10} /> Open
+            </a>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-md border border-slate-200 bg-white p-3">
+        <Markdown content={normalizeInlineTable(body)} />
+      </div>
+
+      {tables.map((media, index) => (
+        <div key={`table-${index}`} className="rounded-md border border-teal-200 bg-teal-50/40 p-3">
+          {media.description != null && <div className="mb-1 text-[11px] font-medium text-teal-700">{media.description}</div>}
+          <Markdown content={normalizeInlineTable(media.tableMarkdown ?? "")} />
+        </div>
+      ))}
+
+      {images.map((media, index) => (
+        <figure key={`img-${index}`} className="rounded-md border border-slate-200 bg-slate-50 p-2">
+          <img src={apiUrl(media.url ?? "")} alt={media.description ?? "figure"} className="mx-auto max-h-[60vh] max-w-full rounded" />
+          {media.description != null && (
+            <figcaption className="mt-1 text-center text-[11px] text-slate-500">{media.description}</figcaption>
+          )}
+        </figure>
       ))}
     </div>
   );
