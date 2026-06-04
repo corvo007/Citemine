@@ -31,13 +31,46 @@ describe("settings role resolution", () => {
       reranker: { baseUrl: "", apiKey: "" },
     } as unknown as SettingsResponse;
     const configured = {
-      llmProviders: [{ enabled: true, apiKey: "sk-live", models: [{ id: "model-default" }] }],
+      llmProviders: [{ enabled: true, apiKey: "sk-live", models: [{ id: "model-default" }, { id: "model-answer" }] }],
       llmRoleAssignments: assignments,
       embedding: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live" },
       reranker: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live" },
     } as unknown as SettingsResponse;
 
     expect(isSettingsConfigured(empty)).toBe(false);
+    expect(isSettingsConfigured(configured)).toBe(true);
+  });
+
+  it("accepts explicit role assignments when the default model is intentionally empty", () => {
+    const explicitAssignments: LlmRoleAssignments = {
+      defaultModelId: "",
+      planner: "planner-model",
+      answer: "answer-model",
+      summarizer: "answer-model",
+      deepResearch: {
+        coordinator: "dr-model",
+        researcher: "dr-model",
+        evaluator: "dr-model",
+        writer: "dr-model",
+      },
+    };
+    const configured = {
+      llmProviders: [
+        {
+          enabled: true,
+          apiKey: "sk-live",
+          models: [{ id: "planner-model" }, { id: "answer-model" }, { id: "dr-model" }],
+        },
+      ],
+      llmRoleAssignments: explicitAssignments,
+      embedding: { baseUrl: "http://127.0.0.1:8001", apiKey: "" },
+      reranker: { baseUrl: "http://127.0.0.1:8002", apiKey: "" },
+      llm: {
+        planner: { baseUrl: "https://llm.example/v1", apiKey: "sk-live" },
+        answer: { baseUrl: "https://llm.example/v1", apiKey: "sk-live" },
+      },
+    } as unknown as SettingsResponse;
+
     expect(isSettingsConfigured(configured)).toBe(true);
   });
 });

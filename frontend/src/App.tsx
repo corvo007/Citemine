@@ -6,7 +6,7 @@ import { OnboardingPage } from "./pages/OnboardingPage";
 import { PapersPage } from "./pages/PapersPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { isDemoMode } from "@/lib/demo";
+import { clearDemoMode, useDemoMode } from "@/lib/demo";
 import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
 
 export default function App() {
@@ -63,14 +63,20 @@ export default function App() {
 
 function RequireConfigured({ children }: { children: ReactNode }) {
   const { settings, loading, error, load } = useSettingsStore();
+  const demo = useDemoMode();
+  const configured = isSettingsConfigured(settings);
 
   useEffect(() => {
     if (settings == null && !loading) void load();
   }, [load, loading, settings]);
 
-  if (isDemoMode()) return <>{children}</>;
-  if (settings == null && loading) return <div className="p-6 text-sm text-slate-500">正在加载配置...</div>;
+  useEffect(() => {
+    if (configured && demo) clearDemoMode();
+  }, [configured, demo]);
+
+  if (demo && !configured) return <>{children}</>;
+  if (settings == null) return <div className="p-6 text-sm text-slate-500">正在加载配置...</div>;
   if (error != null) return <div className="p-6 text-sm text-red-600">{error}</div>;
-  if (!isSettingsConfigured(settings)) return <Navigate to="/onboarding" replace />;
+  if (!configured) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }

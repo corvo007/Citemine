@@ -192,11 +192,11 @@ queriesRoute.get(
     let observerWrite: SseWriter | undefined;
     return createObserverSseResponse(
       c,
-      (write) => {
+      async (write) => {
         observerWrite = write;
 
         // ① Replay persisted state from database
-        replayFromDatabase(queryId, queryStatus, afterSeq, write);
+        await replayFromDatabase(queryId, queryStatus, afterSeq, write);
 
         // ② Attach as live observer if the task is still running
         if (isTaskRunning(queryId)) {
@@ -260,20 +260,20 @@ queriesRoute.get(
  * Sends: status (current phase) → evidence (contexts) → partial answer → DR events.
  * The client sees the same event types as the original stream.
  */
-function replayFromDatabase(
+async function replayFromDatabase(
   queryId: string,
   queryStatus: { status: string | null; answer: string | null; searchMode: string | null },
   afterSeq: number,
   write: SseWriter,
-): void {
+): Promise<void> {
   // Current status
-  write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
+  await write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
 
   // Replay evidence (contexts from DB)
   const result = getQueryWithContexts(queryId);
   if (result != null) {
     for (const ctx of result.contexts) {
-      write("evidence", {
+      await write("evidence", {
         contextId: ctx.id,
         rank: ctx.rank,
         paperId: ctx.paperId,
@@ -304,9 +304,9 @@ function replayFromDatabase(
     // Replay partial or complete answer
     // replay: true tells the frontend to REPLACE its buffer, not append
     if (result.answer != null && result.answer.length > 0) {
-      write("answer_delta", { text: result.answer, replay: true });
+      await write("answer_delta", { text: result.answer, replay: true });
       if (queryStatus.status === "done") {
-        write("answer", { text: result.answer });
+        await write("answer", { text: result.answer });
       }
     }
   }
@@ -316,7 +316,7 @@ function replayFromDatabase(
     const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
     for (const evt of events) {
       try {
-        write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
+        await write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
       } catch {
         // Malformed event data, skip
       }

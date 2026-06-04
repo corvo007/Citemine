@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Check, FlaskConical, KeyRound, Settings, Sparkles } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { clearDemoMode, setDemoMode } from "@/lib/demo";
 import { buildSiliconFlowConfig, SILICONFLOW_HOST } from "@/features/onboarding/siliconflow";
 import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/types/api";
@@ -90,7 +91,7 @@ export function OnboardingPage() {
       await api.saveEmbedding(embedding);
       await api.saveReranker(reranker);
       await api.saveLlmRoles(roleAssignments);
-      window.localStorage.removeItem("citemine.demoMode");
+      clearDemoMode();
       await load();
       setMode("done");
     } catch (err) {
@@ -101,7 +102,7 @@ export function OnboardingPage() {
   };
 
   const enterDemo = () => {
-    window.localStorage.setItem("citemine.demoMode", "1");
+    setDemoMode(true);
     navigate("/search", { replace: true });
   };
 

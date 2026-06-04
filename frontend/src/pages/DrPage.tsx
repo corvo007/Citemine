@@ -91,7 +91,7 @@ export function DrPage() {
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
-    void reconnectQuery(routeQueryId, lastSeq > 0 ? lastSeq : undefined, {
+    void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
       onEvent: handleStreamEvent,
     })
@@ -105,7 +105,7 @@ export function DrPage() {
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, lastSeq, reset, routeQueryId]);
+  }, [applyStreamFailure, demo, handleStreamEvent, reset, routeQueryId]);
 
   useEffect(() => stopStream, [stopStream]);
 

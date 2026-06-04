@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { isDemoMode } from "@/lib/demo";
+import { useDemoMode } from "@/lib/demo";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { RecentQuery } from "@/types/api";
@@ -36,6 +36,7 @@ export function Layout() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
   const location = useLocation();
+  const demo = useDemoMode();
   const { settings, load: loadSettings } = useSettingsStore();
   const { currentLibraryId, libraries, loading: libraryLoading, error: libraryError, load, switchTo } = useLibraryStore();
 
@@ -88,7 +89,7 @@ export function Layout() {
     () => libraries.find((libraryItem) => libraryItem.id === currentLibraryId) ?? libraries[0],
     [currentLibraryId, libraries],
   );
-  const banner = readBanner({ online, demo: isDemoMode(), reindex: settings?.reindexRequired === true, libraryError, recentError, t });
+  const banner = readBanner({ online, demo, reindex: settings?.reindexRequired === true, libraryError, recentError, t });
 
   return (
     <div className="flex h-full bg-white text-slate-900">

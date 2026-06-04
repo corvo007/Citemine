@@ -83,3 +83,53 @@ test("DR emitter annotates live events with seq and derives agent status plus cu
     liveEvents.map((event) => [event.event, event.data.seq]),
   );
 });
+
+test("query replay streams large DR histories through done", async () => {
+  const { initializeDatabase } = await import("../../src/DB/Seed.ts");
+  const { insertDrEvent } = await import("../../src/Services/Query/DeepResearch/DrEventRepository.ts");
+  const { finalizeQuery, insertQuery, updateQueryAnswer } = await import("../../src/Services/Query/QueryRepository.ts");
+  const app = (await import("../../src/App.ts")).default;
+
+  await initializeDatabase();
+  insertQuery("query_large_dr_replay", "Replay many DR events", "deep_research", "default");
+  updateQueryAnswer("query_large_dr_replay", "final report");
+  for (let i = 0; i < 600; i++) {
+    insertDrEvent("query_large_dr_replay", "dr_progress", { phase: "event", index: i });
+  }
+  finalizeQuery("query_large_dr_replay", { status: "done", timings: { total: 1 } });
+
+  const response = await app.request("/api/queries/query_large_dr_replay/stream");
+  assert.equal(response.status, 200);
+
+  const events = await collectSseEvents(response);
+  assert.equal(events.filter((event) => event === "dr_progress").length, 600);
+  assert.equal(events.at(-1), "done");
+});
+
+async function collectSseEvents(response: Response): Promise<string[]> {
+  assert.ok(response.body);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const events: string[] = [];
+  let buffer = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const raw = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const event = raw
+        .split("\n")
+        .find((line) => line.startsWith("event:"))
+        ?.slice("event:".length)
+        .trim();
+      if (event != null && event.length > 0) events.push(event);
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+
+  return events;
+}

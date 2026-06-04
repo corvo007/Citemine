@@ -3,8 +3,8 @@ import { streamSSE } from "hono/streaming";
 import type { SseEventType } from "@/Types/Query";
 import { log } from "@/Lib/Logger";
 
-/** Writer function passed to query pipeline — queued internally, no await needed by callers. */
-export type SseWriter = (event: SseEventType, data: unknown) => void;
+/** Writer function passed to query pipeline. Live callers may fire-and-forget; replay callers can await backpressure. */
+export type SseWriter = (event: SseEventType, data: unknown) => void | Promise<void>;
 
 /**
  * Create an SSE response that acts as an observer of a background task.
@@ -22,7 +22,7 @@ export type SseWriter = (event: SseEventType, data: unknown) => void;
  */
 export function createObserverSseResponse(
   c: Context,
-  setup: (write: SseWriter) => void,
+  setup: (write: SseWriter) => void | Promise<void>,
   onDisconnect: () => void,
 ): Response {
   return streamSSE(c, async (stream) => {
@@ -45,13 +45,13 @@ export function createObserverSseResponse(
     });
 
     const write: SseWriter = (event, data) => {
-      if (disconnected) return;
+      if (disconnected) return Promise.resolve();
       if (queuedEvents >= MAX_QUEUED_EVENTS) {
         log.warn({ module: "SSE" }, "Observer backpressure limit reached, detaching");
         disconnected = true;
         onDisconnect();
         releaseKeepAlive();
-        return;
+        return Promise.resolve();
       }
       queuedEvents++;
       writeQueue = writeQueue
@@ -66,10 +66,11 @@ export function createObserverSseResponse(
           onDisconnect();
           releaseKeepAlive();
         });
+      return writeQueue;
     };
 
     // Setup: replay events + attach to live task
-    setup(write);
+    await setup(write);
 
     // Keep alive until task completes or client disconnects
     await keepAlive;

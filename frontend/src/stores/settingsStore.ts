@@ -31,13 +31,19 @@ export function resolveRoleModelId(assignments: LlmRoleAssignments, rolePath: st
 export function isSettingsConfigured(settings: SettingsResponse | null): boolean {
   if (settings == null) return false;
   const enabledProviders = settings.llmProviders.filter((provider) => provider.enabled !== false);
-  const modelIds = new Set(enabledProviders.flatMap((provider) => provider.models.map((model) => model.id)));
+  const providerByModelId = new Map(
+    enabledProviders.flatMap((provider) => provider.models.map((model) => [model.id, provider] as const)),
+  );
+  const roleHasUsableModel = (rolePath: string): boolean => {
+    const modelId = resolveRoleModelId(settings.llmRoleAssignments, rolePath);
+    if (modelId.length === 0) return false;
+    const provider = providerByModelId.get(modelId);
+    return provider != null && provider.apiKey.trim().length > 0;
+  };
   const hasUsableLlm =
-    enabledProviders.some((provider) => provider.apiKey.trim().length > 0 && provider.models.length > 0) &&
-    settings.llmRoleAssignments.defaultModelId.length > 0 &&
-    modelIds.has(settings.llmRoleAssignments.defaultModelId);
-  const hasEmbedding = settings.embedding.baseUrl.trim().length > 0 && settings.embedding.apiKey.trim().length > 0;
-  const hasReranker = settings.reranker.baseUrl.trim().length > 0 && settings.reranker.apiKey.trim().length > 0;
+    enabledProviders.length > 0 && roleHasUsableModel("planner") && roleHasUsableModel("answer");
+  const hasEmbedding = settings.embedding.baseUrl.trim().length > 0;
+  const hasReranker = settings.reranker.baseUrl.trim().length > 0;
   return hasUsableLlm && hasEmbedding && hasReranker;
 }
 
