@@ -81,3 +81,6 @@ frontend/*.tsbuildinfo
 
 # Screenshots / design references
 *.png
+
+# TypeScript incremental build cache
+*.tsbuildinfo
