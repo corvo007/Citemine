@@ -1,12 +1,14 @@
 import { apiUrl } from "@/lib/api/base";
 import type {
   ApiErrorPayload,
+  DeepResearchConfig,
   EmbeddingConfig,
   LibraryListResponse,
   LibrarySummary,
   LlmProviderConfig,
   LlmRoleAssignments,
   ModelDiscoveryResponse,
+  OcrConfig,
   PaperListResponse,
   PaperMetadata,
   PaperReadRequest,
@@ -16,9 +18,12 @@ import type {
   QueryRequest,
   RerankerConfig,
   RecentQuery,
+  RetrievalBody,
   RemovePaperResponse,
+  SearchBody,
   SettingsHealthcheckResponse,
   SettingsResponse,
+  StoredSettings,
 } from "@/types/api";
 
 export class ApiError extends Error {
@@ -58,6 +63,14 @@ export const api = {
     apiFetch<EmbeddingConfig>("/api/settings/embedding", { method: "POST", body: JSON.stringify(config) }),
   saveReranker: (config: RerankerConfig) =>
     apiFetch<RerankerConfig>("/api/settings/reranker", { method: "POST", body: JSON.stringify(config) }),
+  saveSearch: (body: SearchBody) =>
+    apiFetch<SearchBody>("/api/settings/search", { method: "POST", body: JSON.stringify(body) }),
+  saveRetrieval: (body: RetrievalBody) =>
+    apiFetch<RetrievalBody>("/api/settings/retrieval", { method: "POST", body: JSON.stringify(body) }),
+  saveOcr: (config: OcrConfig) =>
+    apiFetch<OcrConfig>("/api/settings/ocr", { method: "POST", body: JSON.stringify(config) }),
+  saveDeepResearch: (config: DeepResearchConfig) =>
+    apiFetch<DeepResearchConfig>("/api/settings/deepResearch", { method: "POST", body: JSON.stringify(config) }),
   discoverModels: (provider: LlmProviderConfig) =>
     apiFetch<ModelDiscoveryResponse>("/api/settings/models", {
       method: "POST",
@@ -67,6 +80,28 @@ export const api = {
     apiFetch<SettingsHealthcheckResponse>("/api/settings/healthcheck", {
       method: "POST",
       body: JSON.stringify({ targets }),
+    }),
+  listPresets: () =>
+    apiFetch<string[]>("/api/settings/presets", { method: "POST", body: JSON.stringify({ action: "list" }) }),
+  getPreset: (name: string) =>
+    apiFetch<StoredSettings>("/api/settings/presets", {
+      method: "POST",
+      body: JSON.stringify({ action: "get", name }),
+    }),
+  applyPreset: (name: string, data: StoredSettings, keepCredentials = true) =>
+    apiFetch<StoredSettings>("/api/settings/presets", {
+      method: "POST",
+      body: JSON.stringify({ action: "apply", name, data, keepCredentials }),
+    }),
+  savePreset: (name: string, data: StoredSettings) =>
+    apiFetch<{ saved: string }>("/api/settings/presets", {
+      method: "POST",
+      body: JSON.stringify({ action: "save", name, data }),
+    }),
+  deletePreset: (name: string) =>
+    apiFetch<{ deleted: string }>("/api/settings/presets", {
+      method: "POST",
+      body: JSON.stringify({ action: "delete", name }),
     }),
   listQueries: (libraryId?: string) =>
     apiFetch<RecentQuery[]>(
