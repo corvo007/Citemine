@@ -426,7 +426,7 @@ papersRoute.post(
       return {
         objectId: r.objectId,
         paperId: r.workId ?? "",
-        chunkIndex: r.pageNum ?? 0,
+        chunkIndex: r.chunkIndex,
         content: r.content,
         objectType: r.objectType,
         paperTitle: meta?.title ?? r.workTitle ?? "Untitled",

@@ -696,12 +696,12 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
   const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
   const metaMap = batchGetPaperMetadata(workIds);
 
-  return rows.map((r, i) => {
+  return rows.map((r) => {
     const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
     return {
       objectId: r.objectId,
       paperId: r.workId ?? "",
-      chunkIndex: i,
+      chunkIndex: r.chunkIndex,
       content: r.content,
       score: 1.0,
       paperTitle: meta?.title ?? r.workTitle ?? "Untitled",

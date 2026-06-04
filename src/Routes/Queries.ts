@@ -198,12 +198,23 @@ queriesRoute.get(
         // ① Replay persisted state from database
         await replayFromDatabase(queryId, queryStatus, afterSeq, write);
 
-        // ② Attach as live observer if the task is still running
+        // ② Attach as live observer if the task is still running.
+        // replayBuffer=false: replayFromDatabase already replayed the authoritative persisted
+        // state (evidence + full answer + DR events). Re-replaying the ring buffer would
+        // re-emit every buffered answer_delta as replay:true and collapse the answer.
         if (isTaskRunning(queryId)) {
-          attachObserver(queryId, write);
+          attachObserver(queryId, write, 0, false);
         } else {
-          // Task is not running — either completed or failed
-          write("done", {});
+          // Task is not running — surface the real terminal state so a failed or
+          // cancelled query does not render as a successful "done" (green).
+          if (queryStatus.status === "error") {
+            await write("error", { message: queryStatus.errorMessage ?? "查询失败" });
+          } else if (queryStatus.status === "cancelled") {
+            await write("status", { step: "cancelled", detail: "已取消" });
+            await write("done", {});
+          } else {
+            await write("done", {});
+          }
         }
       },
       () => {
@@ -262,7 +273,7 @@ queriesRoute.get(
  */
 async function replayFromDatabase(
   queryId: string,
-  queryStatus: { status: string | null; answer: string | null; searchMode: string | null },
+  queryStatus: { status: string | null; answer: string | null; searchMode: string | null; errorMessage: string | null },
   afterSeq: number,
   write: SseWriter,
 ): Promise<void> {

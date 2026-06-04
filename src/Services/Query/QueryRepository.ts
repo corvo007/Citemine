@@ -81,9 +81,14 @@ export function insertQuery(queryId: string, question: string, searchMode: strin
 /** Get minimal query info for reconnection decisions. Returns null if not found. */
 export function getQueryStatus(
   queryId: string,
-): { status: string | null; answer: string | null; searchMode: string | null } | null {
+): { status: string | null; answer: string | null; searchMode: string | null; errorMessage: string | null } | null {
   const row = db
-    .select({ status: queries.status, answer: queries.answer, searchMode: queries.searchMode })
+    .select({
+      status: queries.status,
+      answer: queries.answer,
+      searchMode: queries.searchMode,
+      errorMessage: queries.errorMessage,
+    })
     .from(queries)
     .where(eq(queries.id, queryId))
     .get();

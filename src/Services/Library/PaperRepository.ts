@@ -9,7 +9,7 @@ import {
   paperReferences,
   libraryWorks,
 } from "@/DB/Schema";
-import { eq, and, inArray, asc, gte, lte, count } from "drizzle-orm";
+import { eq, and, inArray, asc, count } from "drizzle-orm";
 import {
   cachedReferenceSchema,
   type PaperMetadata,
@@ -241,12 +241,17 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
 export function readPaperChunks(
   paperIds: string[],
   topK: number,
+  /** Dense 0-based per-paper ordinal bounds (NOT pageNum). Inclusive. */
   startChunk?: number,
   endChunk?: number,
   /** When provided, only return chunks for papers belonging to this library */
   libraryId?: string,
 ): FullTextReadRow[] {
-  return db
+  // Fetch every chunk for the requested papers in stable reading order, then assign a dense
+  // 0-based ordinal PER PAPER and slice [startChunk, endChunk] by ordinal. The old code filtered
+  // evidenceObjects.pageNum directly, so a paper whose content starts at pageNum>endChunk (or has
+  // gaps) returned a blank first window — a contract mismatch since callers page by 0-based index.
+  const rows = db
     .select({
       id: retrievalViews.id,
       objectId: retrievalViews.objectId,
@@ -267,13 +272,25 @@ export function readPaperChunks(
       and(
         inArray(retrievalViews.workId, paperIds),
         libraryId != null ? inArray(retrievalViews.workId, worksInLibrary(libraryId)) : undefined,
-        startChunk != null ? gte(evidenceObjects.pageNum, startChunk) : undefined,
-        endChunk != null ? lte(evidenceObjects.pageNum, endChunk) : undefined,
       ),
     )
-    .orderBy(asc(evidenceObjects.pageNum))
-    .limit(topK)
+    .orderBy(asc(retrievalViews.workId), asc(evidenceObjects.pageNum), asc(retrievalViews.id))
     .all();
+
+  const lo = startChunk ?? 0;
+  const hi = endChunk ?? Number.MAX_SAFE_INTEGER;
+  const ordinalByWork = new Map<string, number>();
+  const out: FullTextReadRow[] = [];
+  for (const row of rows) {
+    const workId = row.workId ?? "";
+    const ordinal = ordinalByWork.get(workId) ?? 0;
+    ordinalByWork.set(workId, ordinal + 1);
+    if (ordinal >= lo && ordinal <= hi) {
+      out.push({ ...row, chunkIndex: ordinal });
+      if (out.length >= topK) break;
+    }
+  }
+  return out;
 }
 
 // ── Get S2-compatible paper ID from works table ──────────────

@@ -118,6 +118,8 @@ export const fullTextReadRowSchema = z.object({
   workId: z.string(),
   content: z.string(),
   objectType: z.string().nullable(),
+  /** Dense 0-based per-paper ordinal in reading order (NOT the PDF pageNum). */
+  chunkIndex: z.number(),
   pageNum: z.number().nullable(),
   workTitle: z.string().nullable(),
   workJournal: z.string().nullable(),

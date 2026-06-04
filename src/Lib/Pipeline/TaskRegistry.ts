@@ -112,17 +112,24 @@ export function startBackgroundTask(
  * then attaches for live events. The route handler is responsible for replaying
  * older state from the database before calling this.
  *
+ * Pass replayBuffer=false when the caller already replayed authoritative state from the
+ * database (e.g. the query reconnect route). Re-replaying the ring buffer there would
+ * re-emit every buffered answer_delta tagged replay:true, and the frontend REPLACE-on-replay
+ * reducer would collapse the answer to the last fragment.
+ *
  * @returns true if the task exists (running or recently completed), false if unknown.
  */
-export function attachObserver(queryId: string, write: SseWriter, fromSeq = 0): boolean {
+export function attachObserver(queryId: string, write: SseWriter, fromSeq = 0, replayBuffer = true): boolean {
   const task = tasks.get(queryId);
   if (task == null) return false;
 
   // Replay buffered events the client missed
-  for (const evt of task.recentEvents) {
-    if (evt.seq > fromSeq) {
-      const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
-      write(evt.event as Parameters<SseWriter>[0], data);
+  if (replayBuffer) {
+    for (const evt of task.recentEvents) {
+      if (evt.seq > fromSeq) {
+        const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
+        write(evt.event as Parameters<SseWriter>[0], data);
+      }
     }
   }
 
