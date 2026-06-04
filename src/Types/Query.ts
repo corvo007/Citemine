@@ -44,6 +44,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_role_handoff",
   "dr_writing_outline",
   "dr_writing_section",
+  "dr_writing_facts",
   "dr_evidence_audit",
   "dr_review_start",
   "dr_review_feedback",
@@ -189,21 +190,73 @@ export type OnlineSearchResult = z.infer<typeof onlineSearchResultSchema>;
 export const timingsSchema = z.record(z.string(), z.number());
 export const jsonArraySchema = z.array(z.unknown());
 
+// --- Status Step Enums (per pipeline) — frontend imports for i18n key mapping ---
+
+export const queryStepSchema = z.enum([
+  "init",
+  "degradation",
+  "planning",
+  "retrieval",
+  "online_search",
+  "reranking",
+  "evidence",
+  "answering",
+  "reconnected",
+]);
+export const reindexStepSchema = z.enum([
+  "init",
+  "prepare",
+  "switch",
+  "backfill",
+  "reconciliation",
+  "cutover",
+  "indexing",
+  "cancelled",
+]);
+export const uploadStepSchema = z.enum(["init", "ingesting"]);
+export const zoteroStepSchema = z.enum(["init", "import", "export", "sync"]);
+
+export const statusStepSchema = z.enum([
+  // Query pipeline
+  "init",
+  "degradation",
+  "planning",
+  "retrieval",
+  "online_search",
+  "reranking",
+  "evidence",
+  "answering",
+  "reconnected",
+  // Reindex pipeline
+  "prepare",
+  "switch",
+  "backfill",
+  "reconciliation",
+  "cutover",
+  "indexing",
+  "cancelled",
+  // Upload/ingestion
+  "ingesting",
+  // Zotero
+  "import",
+  "export",
+  "sync",
+]);
+export type StatusStep = z.infer<typeof statusStepSchema>;
+
 // --- Query Progress ---
 
 export const queryProgressSchema = z.object({
   queryId: z.string(),
   status: queryStatusSchema,
-  step: z.string(),
+  step: statusStepSchema,
   startedAt: z.number(),
   timings: z.record(z.string(), z.number()),
 });
 export type QueryProgress = z.infer<typeof queryProgressSchema>;
 
-// --- SSE Event Payloads ---
-
 export const sseStatusEventSchema = z.object({
-  step: z.string(),
+  step: statusStepSchema,
   detail: z.string(),
   elapsedMs: z.number().optional(),
   /** Query/task ID for reconnection — sent in init and reconnect events */
@@ -211,6 +264,14 @@ export const sseStatusEventSchema = z.object({
   taskId: z.string().optional(),
 });
 export type SseStatusEvent = z.infer<typeof sseStatusEventSchema>;
+
+export const sseMediaEntrySchema = z.object({
+  mediaType: z.string(),
+  url: z.string().nullable(),
+  tableMarkdown: z.string().nullable(),
+  description: z.string().nullable(),
+});
+export type SseMediaEntry = z.infer<typeof sseMediaEntrySchema>;
 
 export const sseEvidenceEventSchema = z.object({
   contextId: z.string(),
@@ -221,6 +282,7 @@ export const sseEvidenceEventSchema = z.object({
   strategy: z.string().nullable().optional(),
   sourceText: z.string().nullable(),
   objectType: z.string().optional(),
+  pageNum: z.number().nullable().optional(),
   docTitle: z.string().nullable(),
   docAuthors: z.array(z.string()).nullable(),
   docYear: z.number().nullable(),
@@ -228,14 +290,7 @@ export const sseEvidenceEventSchema = z.object({
   sourceQuality: z.number().nullable().optional(),
   citationCount: z.number().nullable().optional(),
   fullTextAvailable: z.boolean(),
-  media: z.array(
-    z.object({
-      mediaType: z.string(),
-      filePath: z.string().nullable(),
-      tableMarkdown: z.string().nullable(),
-      description: z.string().nullable(),
-    }),
-  ),
+  media: z.array(sseMediaEntrySchema),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

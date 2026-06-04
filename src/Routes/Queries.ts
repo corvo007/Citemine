@@ -275,6 +275,7 @@ function replayFromDatabase(
         strategy: ctx.strategy ?? null,
         sourceText: ctx.sourceText,
         objectType: ctx.objectType,
+        pageNum: ctx.pageNum ?? null,
         docTitle: ctx.docTitle,
         docAuthors: ctx.docAuthors,
         docYear: ctx.docYear,
@@ -283,6 +284,7 @@ function replayFromDatabase(
         citationCount: ctx.docCitationCount ?? null,
         fullTextAvailable: ctx.fullTextAvailable === 1,
         media: ctx.media,
+        replay: true,
       });
     }
 
@@ -301,7 +303,7 @@ function replayFromDatabase(
     const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
     for (const evt of events) {
       try {
-        write(evt.eventType as Parameters<SseWriter>[0], JSON.parse(evt.data));
+        write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), replay: true });
       } catch {
         // Malformed event data, skip
       }

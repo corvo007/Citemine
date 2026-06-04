@@ -207,7 +207,12 @@ export async function runWriter(
 
   // ── Phase 7: Assembly + Audit ──
   const preAssemblyText = revisedSections.map((s) => s.text).join("\n") + "\n" + abstract;
-  const fullReport = assembleReport(abstract, revisedSections, evidenceRegistry);
+  const assembly = assembleReport(abstract, revisedSections, evidenceRegistry);
+  const fullReport = assembly.text;
+
+  if (assembly.references.length > 0) {
+    emit("dr_writing_facts", { references: assembly.references });
+  }
 
   const audit = auditEvidenceCoverage(allEvidence, fullReport, preAssemblyText);
   emit("dr_evidence_audit", audit);
@@ -748,11 +753,29 @@ async function runTargetedRevision(
 
 // ── Phase 7: Assembly ───────────────────────────────────────
 
+interface AssembledReference {
+  refNum: number;
+  paperId: string;
+  paperTitle: string;
+  authors: string[];
+  year: number;
+  journal: string;
+  doi: string | null;
+  quartile: string | null;
+  content: string;
+  pageNumber: number | null;
+}
+
+interface AssemblyResult {
+  text: string;
+  references: AssembledReference[];
+}
+
 function assembleReport(
   abstract: string,
   sections: Array<{ title: string; text: string }>,
   evidenceRegistry: Map<string, RetrieveResult>,
-): string {
+): AssemblyResult {
   const cleanAbstract = abstract.replace(/\[ctx-[a-f0-9-]+\]/g, "").replace(/\[\d+\]/g, "");
   const fullText = [cleanAbstract, ...sections.map((s) => s.text)].join("\n\n");
 
@@ -822,7 +845,20 @@ function assembleReport(
     references.length > 0 ? `## References\n\n${references}` : "",
   ].filter(Boolean);
 
-  return parts.join("\n\n");
+  const assembledRefs: AssembledReference[] = refList.map((ref) => ({
+    refNum: ref.num,
+    paperId: ref.paperId,
+    paperTitle: ref.evidence.paperTitle,
+    authors: ref.evidence.authors,
+    year: ref.evidence.year,
+    journal: ref.evidence.journal,
+    doi: ref.evidence.doi,
+    quartile: ref.evidence.quartile,
+    content: ref.evidence.content.slice(0, 500),
+    pageNumber: ref.evidence.pageNumber,
+  }));
+
+  return { text: parts.join("\n\n"), references: assembledRefs };
 }
 
 // ── Evidence Audit ──────────────────────────────────────────

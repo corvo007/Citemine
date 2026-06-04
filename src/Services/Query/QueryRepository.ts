@@ -195,9 +195,9 @@ export function getQueryWithContexts(queryId: string) {
 
   const mediaRows = db
     .select({
+      id: media.id,
       contextId: media.contextId,
       mediaType: media.mediaType,
-      filePath: media.filePath,
       tableMarkdown: media.tableMarkdown,
       description: media.description,
     })
@@ -221,7 +221,7 @@ export function getQueryWithContexts(queryId: string) {
       docAuthors: safeParseAuthors(ctx.docAuthors),
       media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
         mediaType: m.mediaType,
-        filePath: m.filePath,
+        url: `/api/media/${m.id}`,
         tableMarkdown: m.tableMarkdown,
         description: m.description,
       })),

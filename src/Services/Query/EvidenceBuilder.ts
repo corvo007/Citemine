@@ -4,7 +4,7 @@ import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
 import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Services/Query/Evidence";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 
 export interface DocMeta {
@@ -169,13 +169,30 @@ export function persistAndStreamEvidence(
     }
   });
 
-  // SSE push FIRST — evidence reaches client before DB write (SLO: first evidence <5s)
+  // Persist to DB first — SSE needs media autoincrement IDs for URL generation
+  const mediaIdMap = new Map<string, number>();
+  try {
+    insertContexts();
+    const mediaIdRows = db
+      .select({ id: media.id, contextId: media.contextId, mediaIndex: media.mediaIndex })
+      .from(media)
+      .where(eq(media.queryId, queryId))
+      .all();
+    for (const r of mediaIdRows) {
+      mediaIdMap.set(`${r.contextId}:${r.mediaIndex}`, r.id);
+    }
+  } catch (err) {
+    log.warn({ module: "EvidenceBuilder" }, `DB persistence failed: ${(err as Error).message}`);
+  }
+
+  // SSE push — evidence with media URLs
   for (const candidate of topK) {
     const doc = docMeta.get(candidate.workId);
     const mi = mediaInfo.get(candidate.objectId) ?? [];
+    const cid = ctxId(candidate.objectId);
 
     write("evidence", {
-      contextId: ctxId(candidate.objectId),
+      contextId: cid,
       summary: candidate.content,
       score: effectiveScore(candidate),
       rrfScore: candidate.rrfScore,
@@ -183,6 +200,7 @@ export function persistAndStreamEvidence(
       strategy: candidate.strategy,
       sourceText: candidate.content,
       objectType: candidate.objectType,
+      pageNum: candidate.pageNum ?? null,
       docTitle: doc?.title ?? null,
       docAuthors: safeParseAuthors(doc?.authors),
       docYear: doc?.year ?? null,
@@ -190,12 +208,15 @@ export function persistAndStreamEvidence(
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
-      media: mi.map((m) => ({
-        mediaType: m.type,
-        filePath: m.filePath,
-        tableMarkdown: m.tableMarkdown,
-        description: m.description,
-      })),
+      media: mi.map((m, idx) => {
+        const mid = mediaIdMap.get(`${cid}:${idx}`);
+        return {
+          mediaType: m.type,
+          url: mid != null ? `/api/media/${mid}` : null,
+          tableMarkdown: m.tableMarkdown,
+          description: m.description,
+        };
+      }),
     });
   }
 
@@ -206,19 +227,13 @@ export function persistAndStreamEvidence(
       score: 0,
       sourceText: fb.abstract,
       objectType: "text",
+      pageNum: null,
       docTitle: fb.title,
       docAuthors: fb.authors.length > 0 ? fb.authors : null,
       docYear: fb.year,
       fullTextAvailable: false,
       media: [],
     });
-  }
-
-  // Persist to DB after SSE push (evidence already delivered to client)
-  try {
-    insertContexts();
-  } catch (err) {
-    log.warn({ module: "EvidenceBuilder" }, `DB persistence failed: ${(err as Error).message}`);
   }
 }
 

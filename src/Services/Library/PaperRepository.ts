@@ -278,12 +278,37 @@ export function getWorkS2Id(paperId: string): string | null {
 // ── List all paper metadata in library ──────────────────────
 
 export function listLibraryPapers(libraryId: string): PaperMetadata[] {
-  return db
+  const rows = db
     .select(paperColumns)
     .from(works)
     .where(inArray(works.id, worksInLibrary(libraryId)))
-    .all()
-    .map((w) => mapRowToPaperMetadata(w));
+    .all();
+
+  const journalNames = [
+    ...new Set(rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0)),
+  ];
+  const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
+  if (journalNames.length > 0) {
+    const BATCH = Math.floor(900 / 1);
+    for (let i = 0; i < journalNames.length; i += BATCH) {
+      const batch = journalNames.slice(i, i + BATCH);
+      const jqRows = db
+        .select({
+          journalName: journalQualityCache.journalName,
+          impactFactor: journalQualityCache.impactFactor,
+          sciQuartile: journalQualityCache.sciQuartile,
+        })
+        .from(journalQualityCache)
+        .where(inArray(journalQualityCache.journalName, batch))
+        .all();
+      for (const r of jqRows) jqMap.set(r.journalName, r);
+    }
+  }
+
+  return rows.map((w) => {
+    const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
+    return mapRowToPaperMetadata(w, jq);
+  });
 }
 
 // ── Count works in a library ─────────────────────────────────

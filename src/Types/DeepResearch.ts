@@ -468,6 +468,7 @@ export const drAskUserSchema = z.object({
   agentId: z.string(),
   header: z.string(),
   question: z.string(),
-  options: z.array(z.object({ label: z.string(), description: z.string() })),
-  multiSelect: z.boolean(),
+  options: z.array(z.object({ label: z.string(), description: z.string().optional() })),
+  isCheckpoint: z.boolean().optional(),
+  multiSelect: z.boolean().optional(),
 });

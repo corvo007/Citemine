@@ -121,7 +121,8 @@ export function attachObserver(queryId: string, write: SseWriter, fromSeq = 0): 
   // Replay buffered events the client missed
   for (const evt of task.recentEvents) {
     if (evt.seq > fromSeq) {
-      write(evt.event as Parameters<SseWriter>[0], evt.data);
+      const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
+      write(evt.event as Parameters<SseWriter>[0], data);
     }
   }
 

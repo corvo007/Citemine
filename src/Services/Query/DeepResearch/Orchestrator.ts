@@ -575,7 +575,7 @@ async function askUserCheckpoint(
     agentId: "orchestrator",
     header: opts.header,
     question: opts.question,
-    options: opts.options,
+    options: opts.options.map((label) => ({ label })),
     isCheckpoint: true,
   });
   try {

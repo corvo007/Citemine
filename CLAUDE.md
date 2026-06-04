@@ -120,26 +120,29 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 后端功能全部就绪。详细完成清单见 `docs/plans/completed-archive.md`。
 
-**最近完成（2026-05-10）：** `@citemine/docext` 包提取 + 跨平台 CI。
-- Native addon 提取为独立 npm 包 `@citemine/docext@0.1.1`（`packages/docext/`），主项目通过 npm 依赖消费
-- GitHub Actions 跨平台构建（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）+ smoke test
-- 模型文件迁移至 `resources/models/`，Git LFS 追踪
-- macOS 构建修复 12 项（NCNN 源码编译、ORT symlink、cross-arch 等）
+**最近完成（2026-06-04）：** DR 稳定性修复（5 轮 E2E 测试驱动）。
+- MiMo manage_todo 兼容（z.preprocess：todos→items / output null/string）— 失败 15+ → ~1/run
+- LLM 400/422 retryable + chatWithTools 退避 1s→3s — agent 死亡 10+ → 0
+- LLM Semaphore(3) 防 429 风暴 — R1 存活 3/7 → 7/7，跳过 R2，成本 $37→$7
+- LLM timeout 5→10min — revision prose 不再截断
+- Revision per-section title matching — section 丢失 4 → 0
+- Writer section catch+retry（retryable 判断 + 5s 等待）— 单 section 失败不杀整个 DR
+- DR orphan threshold 60→180min — daemon 不再误杀长运行 DR
 
 **下一步：**
-1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— schema 一致性 5 项
+1. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— ✅ 2026-06-04 全部实施
 2. **前端开发**继续
 
 ## 计划状态追踪
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-06-03 更新）
+### 当前决策（2026-06-04 更新）
 
-**代码审计修复完成 → 前端开发。** 全面代码审计（43 agent workflow）产出 127 条独立问题，已修复 57 条（18 P1 / 29 P2 / 10 P3）。
+**DR 稳定性修复完成 → 前端开发。** 代码审计 127 条已修 57 条 + DR E2E 5 轮测试修复 7 个 bug（manage_todo MiMo 兼容 / LLM 400 retryable / timeout 10min / revision per-section matching / orphan 180min / LLM semaphore(3) / writer section catch+retry）。DR 稳定：$7.23 / 90min / 19/22 checks / 24.7K words / 85 refs / 零 crash。
 
-1. **代码全面审计修复**（`docs/research/2026-05-29-comprehensive-code-audit.md`）— **2026-06-03 主体修复完成**，详见下方条目。
-2. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— 全部未实施。
+1. **DR 稳定性修复**（2026-06-04）— **完成**，7 commits。详见下方 DR 质量回归修复 + DR 引用多样性条目。
+2. **后端批 1 清理**（`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`）— ✅ 2026-06-04 全部实施（evidence pageNum + media URL + dr_ask_user options + listLibraryPapers journal quality + status step enum）。
 3. **前端开发**已启动脚手架，继续开发。
 
 ### 进行中
@@ -152,8 +155,8 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | **基线（04-26）**：p50=97s → **当前（05-09）**：MCP 指定源 p50=10-16s，全源 p50=88s。6 项优化全部完成（s2_rec 禁用 / enrich 跳过 / Race 模式 / metadata 过滤 / sources 过滤 / Semaphore(3)）。**剩余瓶颈**：fulltext API 超时 + Sci-Hub 延迟（非代码层面可解，暂不实施 per-paper timeout） |
 | **本地 PDF 导入元数据补全** | — | 通过 `papers/upload` 导入本地 PDF 时，只提取全文和 chunk，不补全元数据（标题、作者、DOI、期刊、年份等）。影响：检索质量（FTS 缺标题/作者字段、Planner 无法生成精确 entity）、DR 引用格式不完整、期刊质量评分缺失。**后续考虑**（本次清理批不动）：(1) 是否需要做——自用场景是否足够痛 (2) 如何做——PDF 内提取（首页启发式/GROBID）vs 外部 API 反查（CrossRef/S2 用提取的标题搜）vs 两者结合 (3) 优先级——前端开发前还是后 |
-| DR 成本优化 | — | 待实施：按角色分模型 |
-| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：~~table/lexical_text 无长度上限（max 102K chars）~~ **已修复（2026-05-12）**：删除 `table_row`/`structure_summary` views，表格=原子 chunk，超大表格按行边界续表切分（MAX_REGION_CHARS=3000）。References 巨型 chunk + 大 section 未拆分是历史遗留已修复。(3) **MiMo tool call 格式错误**：`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式反复出现，自动恢复但浪费 step。Section-3 prose 丢失（39 chars）疑似教训 #53 |
+| DR 成本优化 | — | **2026-06-04 部分实现**：LLM semaphore(3) 消除 R1 429 → 跳过 R2 → 成本从 $37 降至 $7。**剩余**：按角色分模型（coordinator/evaluator 用便宜模型）|
+| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | **三个问题**：(1) **Context 膨胀**：Writer 单 step input 最高 265K tokens，batch_execute 多路 search_library（topK=8-15）返回完整段落原文，Writer total 9.3M tokens 占 58%。优化：topK 降到 5 / 摘要模式 / result 预算。(2) **Chunk 异常**：~~table/lexical_text 无长度上限（max 102K chars）~~ **已修复（2026-05-12）**。(3) **MiMo tool call 格式错误**：~~`todos` vs `items` key 名、批量 check、嵌套 manage_todo 共 4 种模式~~ **已修复（2026-06-04）**：`manageTodoParamsSchema` 增加 `z.preprocess` 兼容 todos→items / output null/string / items:number→itemId。失败从 15+/run 降至 ~1/run。(4) **写作时间占比过高**：第五次 E2E 测试 30 min 调查 + 60 min 写作，理想应反过来。根因：writer 每个 section 重新 search_library 搜到同一批综述。改进方向见 DR 引用多样性条目 |
 | **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | DR Writer 各 section 间的 handoff note 质量高于预期（论证衔接、证据强度分级、矛盾标注、跨 section 线索编织），本质是结构化研究笔记。两个应用方向：(1) 前端展示为"Writer's Research Notes"折叠面板（零后端改动，从 events 解析）(2) 作为 section 重写的 context（handoff + evaluator 评估 + reviewer 反馈喂给单个 writer agent，不用重跑整个 DR）。方向 2 实用价值更高。随前端 DR 页面开发时实施 |
 | **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | **初步讨论**（2026-05-06）。PDF 提取的论文用 PDF viewer，HTML 提取的论文无 PDF 文件如何展示？倾向方案：优先 PDF viewer + fallback Markdown 渲染。根据 `fulltextSource` 字段切换。随前端阅读页面开发时详细设计 |
 | **Settings Health Check** | `docs/plans/2026-05-09-settings-healthcheck-design.md` | **设计完成**（2026-05-09）。`POST /api/settings/healthcheck` 端点，对每个启用的 provider 发最小请求验证连通性（LLM: 1-token completion / Embedding: embed 短文本 / Search: 单条查询等）。前端每个 provider 卡片 "Test" 按钮。不做定时自动检查。随前端配置页一并实施，后端可先实现供 CLI `citemine settings test` 使用 |
@@ -164,8 +167,9 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 | **日志 / Tracing 埋点策略复审** | — | **2026-04-25 提出**。当前 `provider_skip` 等 trace event 用 `traceOpts?.tracer?.event(...)` optional chaining，**未启用 tracing 时完全静默**——用户没法从日志看到管线行为决策。需讨论：(1) 哪些事件值得同时打 log.warn / log.info，哪些只做 trace（区分"需要用户感知 vs 调试用"）(2) 现有 log 的 module 字段是否覆盖完整 (3) trace event 的 attrs schema 是否一致（DOI routing 已加 `provider_skip`、provenance 设计计划加 `provider_hit`/`provider_fail`/`provenance:funnel` 等，需要统一 taxonomy）(4) trace 文件的体积控制（每查询 ~150KB，长期会大）。配合前端日志/trace 查看 UI 一并实施 |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | **设计完成 + PoC 验证**（2026-04-24）。核心抽象：Extension = session-agnostic 浏览器借用通道（webvpn/sso/carsi 无关）。MV3 Extension + WebSocket + DNR 注入 Referer 架构稳定（14 任务零丢失）。7 出版商测试覆盖 5/7：Nature（19MB PDF）/Springer/Wiley 经 WebVPN + ACS/RSC 直连 OA；Elsevier/T&F 因 Akamai + CF bot detection 拦截 SW fetch 短期无法突破。速率控制 opt-in（每域名 1 并发 + 5-10s 间隔 + 每小时 30 篇上限）。实施路线图：Phase 1 MVP（前端完成后）+ Phase 2 Chrome Web Store 分发 + Phase 3 增强（content script fetch 等）。**2026-05-15**：Patchright（自动化浏览器）已从核心依赖中移除，全文下载主要依赖 API 管线 + Browser Extension |
 | **前端聊天 + 追问** | — | 快搜/DR 出结果后支持追问（follow-up chat），与独立聊天功能是**同一套逻辑**：LLM function calling + 14 个原子工具。两个入口：(1) 结果页追问（带上下文）(2) 独立聊天页（无初始 context）。后端端点已就绪（MCP 原子工具实施时新增 7 个端点），核心工作量在前端 UI（聊天气泡、工具调用可视化、证据卡片）。框架选型：Vercel AI SDK 或类似，不自建 agent loop。随前端开发实施 |
-| **S2 公开 API 429 限流** | — | ~~DR 期间多 agent 并发调频繁触发 429。~~ **2026-06-03 已缓解**：(1) S2 API key 已配置（dedicated 1 RPS search / 10 RPS other）(2) 搜索适配器从 bulk 端点（隐式 AND，召回 -99%）切回 relevance 端点（P2-11）(3) getS2References/Citations/Recommendations 全部加 `service:"s2"` 参与 ServiceHealth 熔断 + signal 穿透（P2-10）。S2 内部 API 逆向方案保留为 fallback |
-| **DR 质量回归修复（P0）** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | **部分修复**（2026-06-03 审计修复）：(3) Revision all-or-nothing → warn 不丢弃（P1-2）；Reviewer 评分默认值 → REVIEWER_SUMMARY_PROMPT + D5 维度（P1-1）；Evaluator gaps 用 item.description 不用 opaque ID（P2-32）；Round 2 context handoff 携带完整前轮发现。**未修**：(1) evaluator 阈值 `sq×12`（需 E2E 验证）(2) R15 "prefer uncited papers"（需回归集）/ handoff strip / dup citation merge / empty section retry |
+| **S2 公开 API 429 限流** | — | ~~DR 期间多 agent 并发调频繁触发 429。~~ **2026-06-03 已缓解**：S2 API key + relevance 端点 + ServiceHealth 熔断。**2026-06-04 进一步缓解**：全局 LLM Semaphore(3)（`0289fab`）消除 chatWithTools 429 风暴（R1 agent 死亡 4/7 → 0/7），搜索 API 429 仍偶发但 provider 层重试处理，不影响 agent |
+| **DR 质量回归修复（P0）** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | **大部分修复**（2026-06-04）。**已修**：(1) Revision per-section title matching 替代 all-or-nothing count（`4c90423`）(2) Reviewer 评分默认值 + D5 维度（P1-1）(3) Evaluator gaps 用 item.description（P2-32）(4) Round 2 context handoff (5) Writer section catch+retry 防单 section crash (6) LLM timeout 5→10min 防 revision 截断 (7) `[N][N]` 相邻重复——assembleReport 仍有此 bug（见引用多样性条目）。**未修**：evaluator 阈值 `sq×12`（第五次测试 evaluator 正确判 sufficient，阈值问题已不紧迫）/ R15 "prefer uncited papers"（合并到引用多样性改进）|
+| **DR 引用多样性不足** | — | **2026-06-04 E2E 测试发现**。第五次 DR 测试（$7.23, 90min, 19/22 checks）报告质量高但引用集中度偏高：top 1 ref（Fang et al. stimuli-responsive 综述）被引 33 次（占总引用 9%），top 5 占 23%，top 10 占 38%。33/85 refs 被引 4+ 次。Section 6 (Miniature CRISPR) 44 cites / 10 unique = 平均每篇被引 4.4 次。**根因**：writer 的 `search_library` 每个 section 都搜到同一批高分综述（reranker 分数高），writer 用不同 ctx chunk 绕过"each ctx once"规则但实际引的是同一篇论文。**改进方向**：(1) per-paper citation cap（同一篇论文整篇报告最多引 5 次）(2) search_library 在 writer 阶段降权已引用论文的 paperId（reranker score 打折）(3) evaluator 把每个 SQ 的 top evidence 预分配给 writer sections，减少 writer 自己搜索时反复命中同一批综述 (4) `[N][N]` 相邻重复合并（assembleReport 的 dedup bug）。方向 2 和 3 同时减少 writer 的搜索 step 数（当前写作 60 min 占比过高，理想应 <30 min）。随 DR 质量优化批次实施 |
 | **DR 搜索覆盖率不足** | — | ~~模拟审稿标为 CRITICAL：单次 DR 仅搜到 ~33 篇论文，应 100+。~~ **2026-05-12 更新**：05-12 测试 library=48 篇（历史同 topic 138-323），根因已查明——researcher 选择性过高 + evaluator 阈值过低。search-as-you-write 没有改善 library 大小（它只增加 writer 阶段的搜索，不增加 research 阶段的入库量）。修法见 DR 质量回归修复条目 |
 | **代码全面审计** | `docs/research/2026-05-29-comprehensive-code-audit.md` | **主体修复完成**（2026-06-03）。43 agent workflow 产出 166 条发现（去重 127 条：20 P1 / 42 P2 / 65 P3）。已修复 57 条（7 commits）：DR 质量（P1-1/2 reviewer scoring + revision fallback）、abort signal 端到端穿透（~22 条跨所有 Provider 层）、数据正确性（CrossRef fields / S2 relevance endpoint / PubMed citationCount / XML entities）、类型安全（MinerU Zod / EasyScholar schema.parse）、DB schema（zoteroSyncVersion / CASCADE）、Round 2 context handoff。**未修条目及原因**：P1-9 BrowserDownload signal（Patchright 已移除）/ P1-15 SSRF redirect（单用户桌面低风险）/ P2-2 MCP daemonFetch schema（大重构）/ P2-4 Daemon.ts 位置（composition root 命名问题）/ P2-19 BrowserDownload timeout（需实测）/ P2-21 LLM usage 双转换（仅遥测）/ P2-24 stream 重试重复（需缓冲层）/ P2-27 embedding batch 竞态（触发条件窄）/ P2-30 searchLibraryCache scope（单用户很少并发）/ P2-34 query_filters 缺列（随前端）/ P2-36 per-work cap（有意权衡需回归集）/ P2-39 references 缓存字段（随前端）/ P2-40 Media route layering（价值低）/ P1-18 resetSettings 擦凭证（前提漂移，设计合理，已标注文档） |
 | **MCP 工具质量修复** | `docs/research/2026-05-11-mcp-tool-feedback-investigation.md` | **全部修复完成**（2026-05-12）。P0 `paperIds` pre-filter（`0dc8dbe`）→ P1 ingest 静默失败（`eb51eca`）→ P1 queries[0] dispatch（`318efcd`）→ P2 table chunk 霸占（本次：删除 `table_row`/`structure_summary` views，表格=原子 chunk，续表切分）→ P2 `citationCount: null` 放行（本次：null=未知≠零，不排除，排序自然降权）。附带修复：HTML 表格 FTS 索引质量（`htmlTableToMarkdown` 归一化）+ 空库首次启动崩溃（`ReindexPipeline` 顶层 `sqlite.prepare` 惰性化）。原始反馈: `docs/research/citemine_feedback.md` |
@@ -327,7 +331,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | Online 快搜 | **88.3s** (p50) | ≤ 60s | fulltext API 超时 + Sci-Hub 延迟 |
 | 本地 PDF 提取 (GPU) | **2.7s** / 11 页 | — | PPV3 DML 39ms/page (60%) |
 | 本地 PDF 提取 (CPU) | **7.4s** / 11 页 | — | PPV3 CPU 575ms/page |
-| Deep Research | 30 ~ 60 min | 未定义 | 符合预期 |
+| Deep Research | **90 min** (2026-06-04 E2E) | 未定义 | 30 min 调查 + 60 min 写作；写作占比过高待优化 |
 
 ### Electron 运行时约束
 
