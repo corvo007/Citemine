@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { FileText, Loader2, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
 import type { PaperMetadata, PaperStatsResponse } from "@/types/api";
@@ -15,6 +16,7 @@ export function UploadPanel({
   onFiles: (files: File[]) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -51,7 +53,7 @@ export function UploadPanel({
           className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
         >
           <Upload size={15} />
-          选择 PDF
+          {t("papers.selectPdf")}
         </button>
         {state.detail != null && <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>}
         {state.error != null && <div className="mt-2 text-xs text-red-600">{state.error}</div>}
@@ -62,7 +64,7 @@ export function UploadPanel({
             className="mt-2 flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
           >
             <X size={12} />
-            取消
+            {t("papers.cancel")}
           </button>
         )}
         {state.progress.length > 0 && (
@@ -100,6 +102,7 @@ function MiniMetric({ label, value }: { label: string; value: number }) {
 }
 
 export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; selected: boolean; onOpen: () => void }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
@@ -114,12 +117,12 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-slate-800">{paper.title}</div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-          <span className="max-w-52 truncate">{paper.authors.slice(0, 3).join(", ") || "Unknown authors"}</span>
-          <span>{paper.year || "n.d."}</span>
-          <span className="max-w-44 truncate">{paper.journal || "Unknown journal"}</span>
+          <span className="max-w-52 truncate">{paper.authors.slice(0, 3).join(", ") || t("papers.unknownAuthors")}</span>
+          <span>{paper.year || t("papers.noDate")}</span>
+          <span className="max-w-44 truncate">{paper.journal || t("papers.unknownJournal")}</span>
           {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
           {paper.impactFactor != null && <Badge>IF {paper.impactFactor.toFixed(1)}</Badge>}
-          {paper.fullTextAvailable ? <Badge tone="green">全文</Badge> : <Badge tone="slate">摘要</Badge>}
+          {paper.fullTextAvailable ? <Badge tone="green">{t("papers.fullTextTrue")}</Badge> : <Badge tone="slate">{t("papers.fullTextFalse")}</Badge>}
         </div>
       </div>
       <div className="hidden w-16 shrink-0 text-right font-mono text-xs text-slate-400 lg:block">
@@ -130,29 +133,32 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
 }
 
 export function ListFooter({ loading, hasMore }: { loading: boolean; hasMore: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="flex h-12 items-center justify-center text-xs text-slate-400">
-      {loading ? <Loader2 size={14} className="animate-spin" /> : hasMore ? "Loading more..." : "End"}
+      {loading ? <Loader2 size={14} className="animate-spin" /> : hasMore ? t("common.loadingMore") : t("common.end")}
     </div>
   );
 }
 
 export function EmptyPapers() {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full items-center justify-center px-6 text-center">
       <div>
         <FileText size={36} className="mx-auto mb-3 text-slate-300" />
-        <div className="text-sm font-medium text-slate-700">暂无论文</div>
+        <div className="text-sm font-medium text-slate-700">{t("papers.empty")}</div>
       </div>
     </div>
   );
 }
 
 export function ListLoading() {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full items-center justify-center text-sm text-slate-400">
       <Loader2 size={18} className="mr-2 animate-spin" />
-      加载论文...
+      {t("papers.loading")}
     </div>
   );
 }

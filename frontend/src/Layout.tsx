@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { setLanguage } from "@/lib/i18n";
 import {
   BookOpen,
   ChevronDown,
@@ -111,7 +112,7 @@ export function Layout() {
       {mobileNavOpen && (
         <button
           type="button"
-          aria-label="关闭导航"
+          aria-label={t("shell.closeNav")}
           className="fixed inset-0 z-30 bg-black/30 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
@@ -137,7 +138,7 @@ export function Layout() {
             type="button"
             onClick={() => setCollapsed((value) => !value)}
             className="hidden rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:block"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
           >
             {collapsed ? <PanelLeft size={16} /> : <PanelLeftClose size={16} />}
           </button>
@@ -145,7 +146,7 @@ export function Layout() {
             type="button"
             onClick={() => setMobileNavOpen(false)}
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
-            aria-label="关闭导航"
+            aria-label={t("shell.closeNav")}
           >
             <X size={16} />
           </button>
@@ -167,7 +168,7 @@ export function Layout() {
                   <span className="text-xs text-slate-400">{libraryItem.paperCount}</span>
                 </button>
               ))}
-              {libraryLoading && <div className="px-2 py-1.5 text-xs text-slate-400">Loading...</div>}
+              {libraryLoading && <div className="px-2 py-1.5 text-xs text-slate-400">{t("shell.loadingShort")}</div>}
             </div>
           )}
         </div>
@@ -201,7 +202,7 @@ export function Layout() {
                     {query.isRunning && <span className="absolute -left-1 top-0 h-full w-0.5 rounded-r bg-emerald-500 animate-pulse-dot" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{query.question}</span>
-                  <span className="shrink-0 text-xs text-slate-400">{query.isRunning ? "运行中" : formatRecentTime(query.createdAt)}</span>
+                  <span className="shrink-0 text-xs text-slate-400">{query.isRunning ? t("shell.running") : formatRecentTime(query.createdAt)}</span>
                 </NavLink>
               ))}
             </div>
@@ -211,7 +212,7 @@ export function Layout() {
         <div className="border-t border-slate-200 px-2 py-2">
           <button
             type="button"
-            onClick={() => void i18n.changeLanguage(i18n.language === "zh" ? "en" : "zh")}
+            onClick={() => setLanguage(i18n.language === "zh" ? "en" : "zh")}
             className={`mb-1 flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100 ${
               collapsed ? "justify-center px-0" : ""
             }`}
@@ -229,7 +230,7 @@ export function Layout() {
             type="button"
             onClick={() => setMobileNavOpen(true)}
             className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            aria-label="打开导航"
+            aria-label={t("shell.openNav")}
           >
             <Menu size={18} />
           </button>
@@ -248,7 +249,7 @@ export function Layout() {
         </div>
         {drawer.open && (
           <>
-            <button type="button" aria-label="Close drawer backdrop" className="absolute inset-0 z-10 bg-black/10" onClick={closeDrawer} />
+            <button type="button" aria-label={t("shell.closeDrawer")} className="absolute inset-0 z-10 bg-black/10" onClick={closeDrawer} />
             <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-slate-200 bg-white shadow-xl sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[720px]">
               <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
                 <h3 className="truncate text-sm font-medium text-slate-900">{drawer.title}</h3>
@@ -312,16 +313,16 @@ function readBanner({
   t: (key: string) => string;
 }) {
   if (!online) {
-    return { title: "Offline", detail: t("shell.offline"), className: "border-slate-200 bg-slate-100 text-slate-700" };
+    return { title: t("shell.offlineTitle"), detail: t("shell.offline"), className: "border-slate-200 bg-slate-100 text-slate-700" };
   }
   if (libraryError != null || recentError != null) {
-    return { title: "API", detail: libraryError ?? recentError ?? "", className: "border-red-200 bg-red-50 text-red-700" };
+    return { title: t("shell.apiTitle"), detail: libraryError ?? recentError ?? "", className: "border-red-200 bg-red-50 text-red-700" };
   }
   if (reindex) {
-    return { title: "Reindex", detail: t("shell.reindex"), className: "border-amber-200 bg-amber-50 text-amber-800" };
+    return { title: t("shell.reindexTitle"), detail: t("shell.reindex"), className: "border-amber-200 bg-amber-50 text-amber-800" };
   }
   if (demo) {
-    return { title: t("shell.demoMode"), detail: "Mock data is isolated from saved API settings.", className: "border-blue-200 bg-blue-50 text-blue-700" };
+    return { title: t("shell.demoMode"), detail: t("shell.demoDetail"), className: "border-blue-200 bg-blue-50 text-blue-700" };
   }
   return null;
 }

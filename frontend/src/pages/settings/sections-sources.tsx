@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type {
   DownloadProviderConfig,
   FullTextProviderConfig,
@@ -33,9 +34,10 @@ export function SearchSection({
   setOnlineSearch: (config: OnlineSearchConfig) => void;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   return (
     <section>
-      <Header title="在线检索" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navSearch")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <NumberField label="Max Results" value={onlineSearch.maxResults} onChange={(value) => setOnlineSearch({ ...onlineSearch, maxResults: value })} />
@@ -71,12 +73,12 @@ export function SearchSection({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CheckboxField
-            label="启用全文 API/HTML"
+            label={t("settings.enableFullTextApi")}
             checked={onlineSearch.fullText.enabled}
             onChange={(enabled) => setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, enabled } })}
           />
           <CheckboxField
-            label="全文失败回退 PDF"
+            label={t("settings.fullTextFallbackPdf")}
             checked={onlineSearch.fullText.fallbackToPdf}
             onChange={(fallbackToPdf) => setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, fallbackToPdf } })}
           />
@@ -98,6 +100,7 @@ function SearchProviderList({
   onlineSearch: OnlineSearchConfig;
   setOnlineSearch: (config: OnlineSearchConfig) => void;
 }) {
+  const { t } = useTranslation();
   const providers = onlineSearch.searchProviders;
   const update = (index: number, patch: Partial<SearchProviderConfig>) =>
     setOnlineSearch({ ...onlineSearch, searchProviders: providers.map((provider, i) => (i === index ? ({ ...provider, ...patch } as SearchProviderConfig) : provider)) });
@@ -105,7 +108,7 @@ function SearchProviderList({
   const add = (provider: SearchProviderConfig["provider"]) => setOnlineSearch({ ...onlineSearch, searchProviders: [...providers, createSearchProvider(provider)] });
 
   return (
-    <ProviderGroup title="搜索源" options={SEARCH_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
+    <ProviderGroup title={t("settings.searchSourceTitle")} options={SEARCH_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
       {providers.map((provider, index) => (
         <ProviderRow
           key={`${provider.provider}-${index}`}
@@ -131,6 +134,7 @@ function PdfSourceProviderList({
   onlineSearch: OnlineSearchConfig;
   setOnlineSearch: (config: OnlineSearchConfig) => void;
 }) {
+  const { t } = useTranslation();
   const providers = onlineSearch.pdfSourceProviders;
   const update = (index: number, patch: Partial<PdfSourceProviderConfig>) =>
     setOnlineSearch({
@@ -141,7 +145,7 @@ function PdfSourceProviderList({
   const add = (provider: PdfSourceProviderConfig["provider"]) => setOnlineSearch({ ...onlineSearch, pdfSourceProviders: [...providers, createPdfSourceProvider(provider)] });
 
   return (
-    <ProviderGroup title="PDF 来源" options={PDF_SOURCE_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
+    <ProviderGroup title={t("settings.pdfSourceTitle")} options={PDF_SOURCE_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
       {providers.map((provider, index) => (
         <ProviderRow
           key={`${provider.provider}-${index}`}
@@ -174,6 +178,7 @@ function DownloadProviderList({
   onlineSearch: OnlineSearchConfig;
   setOnlineSearch: (config: OnlineSearchConfig) => void;
 }) {
+  const { t } = useTranslation();
   const providers = onlineSearch.downloadProviders;
   const update = (index: number, patch: Partial<DownloadProviderConfig>) =>
     setOnlineSearch({
@@ -184,7 +189,7 @@ function DownloadProviderList({
   const add = (provider: DownloadProviderConfig["provider"]) => setOnlineSearch({ ...onlineSearch, downloadProviders: [...providers, createDownloadProvider(provider)] });
 
   return (
-    <ProviderGroup title="下载器" options={DOWNLOAD_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
+    <ProviderGroup title={t("settings.downloadTitle")} options={DOWNLOAD_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
       {providers.map((provider, index) => (
         <ProviderRow
           key={`${provider.provider}-${index}`}
@@ -207,6 +212,7 @@ function FullTextProviderList({
   onlineSearch: OnlineSearchConfig;
   setOnlineSearch: (config: OnlineSearchConfig) => void;
 }) {
+  const { t } = useTranslation();
   const providers = onlineSearch.fullTextProviders;
   const update = (index: number, patch: Partial<FullTextProviderConfig>) =>
     setOnlineSearch({
@@ -217,7 +223,7 @@ function FullTextProviderList({
   const add = (provider: FullTextProviderConfig["provider"]) => setOnlineSearch({ ...onlineSearch, fullTextProviders: [...providers, createFullTextProvider(provider)] });
 
   return (
-    <ProviderGroup title="全文 Provider" options={FULLTEXT_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
+    <ProviderGroup title={t("settings.fullTextTitle")} options={FULLTEXT_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
       {providers.map((provider, index) => (
         <ProviderRow
           key={`${provider.provider}-${index}`}
@@ -256,6 +262,7 @@ export function OcrSection({
   setOcr: (config: OcrConfig) => void;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const providers = ocr.providers;
   const update = (index: number, patch: Partial<OcrProviderConfig>) =>
     setOcr({ ...ocr, providers: providers.map((provider, i) => (i === index ? ({ ...provider, ...patch } as OcrProviderConfig) : provider)) });
@@ -264,7 +271,7 @@ export function OcrSection({
 
   return (
     <section>
-      <Header title="OCR" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navOcr")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
         <SelectField
           label="Mode"
@@ -275,7 +282,7 @@ export function OcrSection({
           ]}
           onChange={(ocrMode) => setOcr({ ...ocr, ocrMode: ocrMode as OcrConfig["ocrMode"] })}
         />
-        <ProviderGroup title="OCR Provider" options={OCR_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
+        <ProviderGroup title={t("settings.ocrProviderTitle")} options={OCR_PROVIDER_OPTIONS} existing={providers.map((p) => p.provider)} onAdd={add}>
           {providers.map((provider, index) => (
             <ProviderRow
               key={`${provider.provider}-${index}`}
@@ -310,7 +317,7 @@ export function OcrSection({
               )}
               {"enableTableRecognition" in provider && (
                 <CheckboxField
-                  label="表格识别"
+                  label={t("settings.tableRecognition")}
                   checked={provider.enableTableRecognition}
                   onChange={(enableTableRecognition) => update(index, { enableTableRecognition } as Partial<OcrProviderConfig>)}
                 />

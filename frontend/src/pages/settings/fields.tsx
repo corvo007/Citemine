@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Plus, Save, Trash2 } from "lucide-react";
 
-export function Header({ title, onSave, busy, saveLabel = "保存" }: { title: string; onSave: () => Promise<void>; busy: boolean; saveLabel?: string }) {
+export function Header({ title, onSave, busy, saveLabel }: { title: string; onSave: () => Promise<void>; busy: boolean; saveLabel?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-lg font-semibold text-slate-950">{title}</h1>
@@ -12,7 +14,7 @@ export function Header({ title, onSave, busy, saveLabel = "保存" }: { title: s
         className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Save size={14} />
-        {busy ? "处理中" : saveLabel}
+        {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
       </button>
     </div>
   );
@@ -40,6 +42,7 @@ export function ProviderGroup<T extends string>({
   onAdd: (value: T) => void;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState(options[0]?.value ?? ("" as T));
   const available = options.filter((option) => !existing.includes(option.value));
 
@@ -51,7 +54,7 @@ export function ProviderGroup<T extends string>({
     <SectionBlock title={title}>
       <div className="space-y-2">
         {children}
-        {existing.length === 0 && <div className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-400">暂无配置</div>}
+        {existing.length === 0 && <div className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-400">{t("settings.noConfig")}</div>}
         <div className="flex max-w-md gap-2">
           <select
             value={value}
@@ -60,7 +63,7 @@ export function ProviderGroup<T extends string>({
             className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
           >
             {available.length === 0 ? (
-              <option value="">全部已添加</option>
+              <option value="">{t("settings.allAdded")}</option>
             ) : (
               available.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -76,7 +79,7 @@ export function ProviderGroup<T extends string>({
             className="flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={14} />
-            添加
+            {t("settings.add")}
           </button>
         </div>
       </div>
@@ -97,6 +100,7 @@ export function ProviderRow({
   onRemove: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="rounded-md border border-slate-200 p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -105,8 +109,8 @@ export function ProviderRow({
           <h3 className="text-sm font-medium text-slate-800">{title}</h3>
         </div>
         <div className="flex items-center gap-2">
-          <CheckboxField label="启用" checked={enabled} onChange={onEnabled} compact />
-          <button type="button" onClick={onRemove} aria-label="移除" title="移除" className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+          <CheckboxField label={t("settings.enable")} checked={enabled} onChange={onEnabled} compact />
+          <button type="button" onClick={onRemove} aria-label={t("settings.remove")} title={t("settings.remove")} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
             <Trash2 size={15} />
           </button>
         </div>
@@ -129,6 +133,7 @@ export function RoleSelect({
   inheritValue?: boolean;
   onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <label className="flex items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-sm last:border-0">
       <span className="w-36 shrink-0 text-slate-600">{label}</span>
@@ -137,14 +142,14 @@ export function RoleSelect({
         onChange={(event) => onChange(event.target.value)}
         className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-blue-400"
       >
-        <option value="">未分配</option>
+        <option value="">{t("settings.unassigned")}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.label}
           </option>
         ))}
       </select>
-      {inheritValue === true && <span className="text-xs text-slate-400">默认</span>}
+      {inheritValue === true && <span className="text-xs text-slate-400">{t("settings.inherit")}</span>}
     </label>
   );
 }

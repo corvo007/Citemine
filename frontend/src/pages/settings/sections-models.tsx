@@ -1,4 +1,5 @@
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { resolveRoleModelId } from "@/stores/settingsStore";
 import type {
   EmbeddingConfig,
@@ -28,6 +29,7 @@ export function ProvidersSection({
   onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
     setProviders((current) => current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)));
   };
@@ -46,7 +48,7 @@ export function ProvidersSection({
 
   return (
     <section>
-      <Header title="LLM 服务" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="w-full shrink-0 xl:w-60">
           <div className="overflow-hidden rounded-md border border-slate-200">
@@ -60,11 +62,11 @@ export function ProvidersSection({
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${provider.enabled !== false ? "bg-emerald-500" : "bg-slate-300"}`} />
-                <span className="min-w-0 flex-1 truncate">{provider.name || "未命名"}</span>
+                <span className="min-w-0 flex-1 truncate">{provider.name || t("settings.unnamed")}</span>
                 <span className="text-xs text-slate-400">{provider.models.length}</span>
               </button>
             ))}
-            {providers.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">暂无服务</div>}
+            {providers.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">{t("settings.noProviders")}</div>}
           </div>
           <button
             type="button"
@@ -78,16 +80,16 @@ export function ProvidersSection({
             className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 py-1.5 text-xs text-slate-500 hover:border-slate-400 hover:text-slate-700"
           >
             <Plus size={13} />
-            添加服务
+            {t("settings.addProvider")}
           </button>
         </div>
 
         {selectedProvider != null && (
           <div className="min-w-0 flex-1 space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="名称" value={selectedProvider.name} onChange={(value) => updateProvider({ name: value })} />
+              <Field label={t("settings.name")} value={selectedProvider.name} onChange={(value) => updateProvider({ name: value })} />
               <SelectField
-                label="类型"
+                label={t("settings.type")}
                 value={selectedProvider.type}
                 options={[
                   { value: "openai", label: "OpenAI Compatible" },
@@ -110,10 +112,10 @@ export function ProvidersSection({
                 className="sm:col-span-2"
               />
             </div>
-            <CheckboxField label="启用" checked={selectedProvider.enabled !== false} onChange={(enabled) => updateProvider({ enabled })} />
+            <CheckboxField label={t("settings.enable")} checked={selectedProvider.enabled !== false} onChange={(enabled) => updateProvider({ enabled })} />
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium text-slate-800">模型</h3>
+                <h3 className="text-sm font-medium text-slate-800">{t("settings.models")}</h3>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -122,7 +124,7 @@ export function ProvidersSection({
                     className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw size={12} className="mr-1 inline" />
-                    发现
+                    {t("settings.discover")}
                   </button>
                   <button
                     type="button"
@@ -141,7 +143,7 @@ export function ProvidersSection({
                     className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
                   >
                     <Plus size={12} className="mr-1 inline" />
-                    添加
+                    {t("settings.add")}
                   </button>
                 </div>
               </div>
@@ -151,7 +153,7 @@ export function ProvidersSection({
                     key={`${model.id}-${index}`}
                     className="grid grid-cols-2 gap-2 rounded-md border border-slate-200 p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_32px]"
                   >
-                    <Field label="名称" value={model.name} onChange={(value) => updateModel(index, { name: value })} />
+                    <Field label={t("settings.name")} value={model.name} onChange={(value) => updateModel(index, { name: value })} />
                     <Field label="Model" value={model.model} onChange={(value) => updateModel(index, { model: value })} />
                     <NumberField label="Tokens" value={model.maxTokens} onChange={(value) => updateModel(index, { maxTokens: value })} />
                     <NumberField label="Temp" value={model.temperature} step="0.1" onChange={(value) => updateModel(index, { temperature: value })} />
@@ -164,8 +166,8 @@ export function ProvidersSection({
                           ),
                         )
                       }
-                      aria-label="移除模型"
-                      title="移除模型"
+                      aria-label={t("settings.removeModel")}
+                      title={t("settings.removeModel")}
                       className="self-end justify-self-start rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 xl:mt-5"
                     >
                       <Trash2 size={15} />
@@ -194,6 +196,7 @@ export function RolesSection({
   setRoles: (roles: LlmRoleAssignments) => void;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const setRole = (path: string, value: string) => {
     if (path === "defaultModelId" || path === "planner" || path === "answer" || path === "summarizer") {
       setRoles({ ...roles, [path]: value });
@@ -205,9 +208,9 @@ export function RolesSection({
 
   return (
     <section>
-      <Header title="模型角色" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navRoles")} onSave={onSave} busy={busy} />
       <div className="max-w-2xl space-y-3">
-        <RoleSelect label="默认模型" value={roles.defaultModelId} options={modelOptions} onChange={(value) => setRole("defaultModelId", value)} />
+        <RoleSelect label={t("settings.defaultModel")} value={roles.defaultModelId} options={modelOptions} onChange={(value) => setRole("defaultModelId", value)} />
         <div className="rounded-md border border-slate-200">
           {["planner", "answer", "summarizer"].map((role) => (
             <RoleSelect

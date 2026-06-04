@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Layout } from "./Layout";
 import { DrPage } from "./pages/DrPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
@@ -64,6 +65,7 @@ export default function App() {
 function RequireConfigured({ children }: { children: ReactNode }) {
   const { settings, loading, error, load } = useSettingsStore();
   const demo = useDemoMode();
+  const { t } = useTranslation();
   const configured = isSettingsConfigured(settings);
 
   useEffect(() => {
@@ -75,7 +77,7 @@ function RequireConfigured({ children }: { children: ReactNode }) {
   }, [configured, demo]);
 
   if (demo && !configured) return <>{children}</>;
-  if (settings == null) return <div className="p-6 text-sm text-slate-500">正在加载配置...</div>;
+  if (settings == null) return <div className="p-6 text-sm text-slate-500">{t("common.loadingConfig")}</div>;
   if (error != null) return <div className="p-6 text-sm text-red-600">{error}</div>;
   if (!configured) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, FlaskConical, KeyRound, Settings, Sparkles } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { clearDemoMode, setDemoMode } from "@/lib/demo";
@@ -13,6 +14,7 @@ const CUSTOM_MODEL_ID = "custom_default_model";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { settings, loading, load } = useSettingsStore();
   const [mode, setMode] = useState<Mode>("choice");
   const [apiKey, setApiKey] = useState("");
@@ -107,7 +109,7 @@ export function OnboardingPage() {
   };
 
   if (settings == null && loading) {
-    return <div className="flex h-full items-center justify-center text-sm text-slate-500">正在加载配置...</div>;
+    return <div className="flex h-full items-center justify-center text-sm text-slate-500">{t("onboarding.loadingConfig")}</div>;
   }
 
   return (
@@ -116,7 +118,7 @@ export function OnboardingPage() {
         {mode !== "choice" && mode !== "done" && (
           <button type="button" onClick={() => setMode("choice")} className="mb-4 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
             <ArrowLeft size={14} />
-            返回
+            {t("onboarding.back")}
           </button>
         )}
 
@@ -127,15 +129,15 @@ export function OnboardingPage() {
                 <FlaskConical size={18} className="text-blue-600" />
                 CiteMine
               </div>
-              <h1 className="mt-3 text-2xl font-semibold text-slate-950">配置研究引擎</h1>
+              <h1 className="mt-3 text-2xl font-semibold text-slate-950">{t("onboarding.configureTitle")}</h1>
             </div>
             <div className="grid gap-3">
-              <OnboardingChoice icon={Sparkles} title="使用 SiliconFlow" detail="一个 API key 配好 LLM、Embedding 和 Reranker。" onClick={() => setMode("siliconflow")} />
-              <OnboardingChoice icon={Settings} title="自定义 Provider" detail="连接 OpenAI-compatible 或自建服务。" onClick={() => setMode("custom")} />
-              <OnboardingChoice icon={FlaskConical} title="Demo 模式" detail="只使用前端演示数据，不修改后端设置。" onClick={enterDemo} />
+              <OnboardingChoice icon={Sparkles} title={t("onboarding.useSiliconFlow")} detail={t("onboarding.useSiliconFlowDesc")} onClick={() => setMode("siliconflow")} />
+              <OnboardingChoice icon={Settings} title={t("onboarding.customProvider")} detail={t("onboarding.customProviderDesc")} onClick={() => setMode("custom")} />
+              <OnboardingChoice icon={FlaskConical} title={t("onboarding.demoMode")} detail={t("onboarding.demoModeDesc")} onClick={enterDemo} />
             </div>
             <button type="button" onClick={() => navigate("/settings")} className="mt-5 text-xs text-slate-500 hover:text-slate-800">
-              跳过向导，手动配置
+              {t("onboarding.skipWizard")}
             </button>
           </>
         )}
@@ -155,13 +157,13 @@ export function OnboardingPage() {
 
         {mode === "custom" && (
           <OnboardingForm
-            title="自定义 Provider"
+            title={t("onboarding.customProvider")}
             disabled={saving || custom.apiHost.trim().length === 0 || custom.apiKey.trim().length === 0 || custom.model.trim().length === 0}
             error={error}
             onSubmit={applyCustom}
             saving={saving}
           >
-            <Field label="名称" value={custom.name} onChange={(value) => setCustom((draft) => ({ ...draft, name: value }))} autoFocus />
+            <Field label={t("onboarding.name")} value={custom.name} onChange={(value) => setCustom((draft) => ({ ...draft, name: value }))} autoFocus />
             <Field label="API Host" value={custom.apiHost} onChange={(value) => setCustom((draft) => ({ ...draft, apiHost: value }))} placeholder="https://api.example.com/v1" />
             <Field label="API Key" value={custom.apiKey} onChange={(value) => setCustom((draft) => ({ ...draft, apiKey: value }))} type="password" />
             <Field label="LLM Model" value={custom.model} onChange={(value) => setCustom((draft) => ({ ...draft, model: value }))} />
@@ -175,9 +177,9 @@ export function OnboardingPage() {
             <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               <Check size={20} />
             </div>
-            <h1 className="text-lg font-semibold text-slate-900">配置已保存</h1>
+            <h1 className="text-lg font-semibold text-slate-900">{t("onboarding.doneTitle")}</h1>
             <button type="button" onClick={() => navigate("/search", { replace: true })} className="mt-5 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-              开始使用
+              {t("onboarding.getStarted")}
             </button>
           </div>
         )}
@@ -223,6 +225,7 @@ function OnboardingForm({
   onSubmit: () => Promise<void>;
   saving: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <form
       onSubmit={(event) => {
@@ -238,7 +241,7 @@ function OnboardingForm({
       {error != null && <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
       <div className="mt-5 flex justify-end">
         <button type="submit" disabled={disabled} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-          {saving ? "保存中..." : "保存配置"}
+          {saving ? t("onboarding.saving") : t("onboarding.saveConfig")}
         </button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Activity,
   BarChart3,
@@ -53,20 +54,21 @@ type Section =
   | "presets"
   | "health";
 
-const NAV_ITEMS: Array<{ key: Section; label: string; icon: typeof Database }> = [
-  { key: "providers", label: "LLM 服务", icon: Database },
-  { key: "roles", label: "模型角色", icon: Cpu },
-  { key: "embedding", label: "Embedding", icon: BarChart3 },
-  { key: "reranker", label: "Reranker", icon: SlidersHorizontal },
-  { key: "search", label: "在线检索", icon: Search },
-  { key: "retrieval", label: "本地召回", icon: FileSearch },
-  { key: "ocr", label: "OCR", icon: ShieldCheck },
-  { key: "deepResearch", label: "Deep Research", icon: FlaskConical },
-  { key: "presets", label: "预设", icon: BrainCircuit },
-  { key: "health", label: "健康检查", icon: Activity },
+const NAV_ITEMS: Array<{ key: Section; labelKey: string; icon: typeof Database }> = [
+  { key: "providers", labelKey: "settings.navProviders", icon: Database },
+  { key: "roles", labelKey: "settings.navRoles", icon: Cpu },
+  { key: "embedding", labelKey: "settings.navEmbedding", icon: BarChart3 },
+  { key: "reranker", labelKey: "settings.navReranker", icon: SlidersHorizontal },
+  { key: "search", labelKey: "settings.navSearch", icon: Search },
+  { key: "retrieval", labelKey: "settings.navRetrieval", icon: FileSearch },
+  { key: "ocr", labelKey: "settings.navOcr", icon: ShieldCheck },
+  { key: "deepResearch", labelKey: "settings.navDeepResearch", icon: FlaskConical },
+  { key: "presets", labelKey: "settings.navPresets", icon: BrainCircuit },
+  { key: "health", labelKey: "settings.navHealth", icon: Activity },
 ];
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { settings, loading, error, load } = useSettingsStore();
   const [active, setActive] = useState<Section>("providers");
   const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
@@ -123,7 +125,7 @@ export function SettingsPage() {
   );
   const selectedProvider = providers[selectedProviderIndex] ?? providers[0] ?? null;
 
-  if (loading && settings == null) return <div className="p-6 text-sm text-slate-500">正在加载设置...</div>;
+  if (loading && settings == null) return <div className="p-6 text-sm text-slate-500">{t("common.loadingSettings")}</div>;
   if (error != null) return <div className="p-6 text-sm text-red-600">{error}</div>;
   if (
     settings == null ||
@@ -139,7 +141,7 @@ export function SettingsPage() {
     return (
       <div className="p-6">
         <button type="button" onClick={() => void load()} className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white">
-          重新加载
+          {t("common.reload")}
         </button>
       </div>
     );
@@ -151,10 +153,10 @@ export function SettingsPage() {
     // The backend validates apiHost (z.string().url()) on ALL providers, enabled or not.
     const missingHost = providers.some((provider) => provider.apiHost.trim().length === 0);
     if (missingModel || missingHost) {
-      setMessage("保存失败：请为每个模型填写 Model 字段，并为已启用的服务填写 API Host");
+      setMessage(t("settings.saveFailValidation"));
       return;
     }
-    await runAction("LLM 服务已保存", async () => {
+    await runAction(t("settings.savedProviders"), async () => {
       const saved = await api.saveLlmProviders(providers);
       setProviders(saved);
       await load();
@@ -164,7 +166,7 @@ export function SettingsPage() {
   // Discover available models WITHOUT destroying existing entries — appending only
   // genuinely new models preserves each model's id so LLM role assignments never orphan.
   const discoverModels = async (provider: LlmProviderConfig, index: number) => {
-    await runAction("已更新模型列表", async () => {
+    await runAction(t("settings.modelsUpdated"), async () => {
       const result = await api.discoverModels(provider);
       setProviders((current) =>
         current.map((entry, entryIndex) => {
@@ -180,56 +182,56 @@ export function SettingsPage() {
   };
 
   const saveRoles = async () => {
-    await runAction("模型角色已保存", async () => {
+    await runAction(t("settings.savedRoles"), async () => {
       await api.saveLlmRoles(roles);
       await load();
     });
   };
 
   const saveEmbedding = async () => {
-    await runAction("Embedding 已保存", async () => {
+    await runAction(t("settings.savedEmbedding"), async () => {
       await api.saveEmbedding(embedding);
       await load();
     });
   };
 
   const saveReranker = async () => {
-    await runAction("Reranker 已保存", async () => {
+    await runAction(t("settings.savedReranker"), async () => {
       await api.saveReranker(reranker);
       await load();
     });
   };
 
   const saveSearch = async () => {
-    await runAction("在线检索已保存", async () => {
+    await runAction(t("settings.savedSearch"), async () => {
       await api.saveSearch(buildSearchBody(onlineSearch));
       await load();
     });
   };
 
   const saveRetrieval = async () => {
-    await runAction("本地召回已保存", async () => {
+    await runAction(t("settings.savedRetrieval"), async () => {
       await api.saveRetrieval(buildRetrievalBody(retrieval, journalQuality, contactEmail));
       await load();
     });
   };
 
   const saveOcr = async () => {
-    await runAction("OCR 已保存", async () => {
+    await runAction(t("settings.savedOcr"), async () => {
       await api.saveOcr(ocr);
       await load();
     });
   };
 
   const saveDeepResearch = async () => {
-    await runAction("Deep Research 已保存", async () => {
+    await runAction(t("settings.savedDeepResearch"), async () => {
       await api.saveDeepResearch(deepResearch);
       await load();
     });
   };
 
   const runHealthcheck = async () => {
-    await runAction("健康检查完成", async () => {
+    await runAction(t("settings.healthDone"), async () => {
       const result = await api.healthcheck(["all"]);
       setHealthResults(result.results);
     });
@@ -259,10 +261,10 @@ export function SettingsPage() {
   const savePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage("请输入预设名称");
+      setMessage(t("settings.enterPresetName"));
       return;
     }
-    await runAction("预设已保存", async () => {
+    await runAction(t("settings.presetSaved"), async () => {
       await api.savePreset(name, snapshot());
       await refreshPresets();
     });
@@ -271,10 +273,10 @@ export function SettingsPage() {
   const applyPreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage("请选择预设");
+      setMessage(t("settings.selectPresetFirst"));
       return;
     }
-    await runAction("预设已应用", async () => {
+    await runAction(t("settings.presetApplied"), async () => {
       const preset = await api.getPreset(name);
       await api.applyPreset(name, preset, keepCredentials);
       await load();
@@ -285,10 +287,10 @@ export function SettingsPage() {
   const deletePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage("请选择预设");
+      setMessage(t("settings.selectPresetFirst"));
       return;
     }
-    await runAction("预设已删除", async () => {
+    await runAction(t("settings.presetDeleted"), async () => {
       await api.deletePreset(name);
       setPresetName("");
       await refreshPresets();
@@ -322,7 +324,7 @@ export function SettingsPage() {
               }`}
             >
               <item.icon size={15} />
-              <span className="whitespace-nowrap">{item.label}</span>
+              <span className="whitespace-nowrap">{t(item.labelKey)}</span>
             </button>
           ))}
         </div>

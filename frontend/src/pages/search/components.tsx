@@ -1,4 +1,5 @@
 import { Check, Copy, ExternalLink, FileText, Image as ImageIcon, Loader2, Table as TableIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import { Markdown } from "@/components/Markdown";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -26,33 +27,35 @@ function ObjectTypeBadge({ objectType }: { objectType: string | undefined }) {
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
-export const STEPS: Record<QuickSearchMode, Array<{ key: string; label: string }>> = {
+/** `key` matches the backend status step; `labelKey` resolves a short mode-specific label. */
+export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: string }>> = {
   local: [
-    { key: "planning", label: "分析" },
-    { key: "retrieval", label: "检索" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "retrieval", labelKey: "searchStep.retrievalLocal" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
   ],
   hybrid: [
-    { key: "planning", label: "分析" },
-    { key: "online_search", label: "在线" },
-    { key: "retrieval", label: "本地" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "online_search", labelKey: "searchStep.online" },
+    { key: "retrieval", labelKey: "searchStep.local" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
   ],
   online: [
-    { key: "planning", label: "分析" },
-    { key: "online_search", label: "在线" },
-    { key: "retrieval", label: "入库检索" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "online_search", labelKey: "searchStep.online" },
+    { key: "retrieval", labelKey: "searchStep.ingestRetrieve" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
   ],
 };
 
 export function Stepper({ mode, statusStep, done }: { mode: QuickSearchMode; statusStep: string; done: boolean }) {
+  const { t } = useTranslation();
   const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -71,12 +74,12 @@ export function Stepper({ mode, statusStep, done }: { mode: QuickSearchMode; sta
             }`}
           >
             {complete ? <Check size={12} /> : active ? <Loader2 size={12} className="animate-spin" /> : null}
-            {step.label}
+            {t(step.labelKey)}
           </div>
         );
       })}
-      {statusStep === "degradation" && <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">降级</span>}
-      {statusStep === "cancelled" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">已取消</span>}
+      {statusStep === "degradation" && <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">{t("step.degradation")}</span>}
+      {statusStep === "cancelled" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">{t("step.cancelled")}</span>}
     </div>
   );
 }
@@ -90,6 +93,7 @@ export function EvidenceCard({
   highlighted: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       role="button"
@@ -108,17 +112,17 @@ export function EvidenceCard({
         </span>
         <QualityBadge value={item.sourceQuality} />
         <ObjectTypeBadge objectType={item.objectType} />
-        {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">ABS</span>}
+        {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">{t("search.abs")}</span>}
         <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
       </div>
-      <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? "Untitled"}</div>
+      <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? t("search.untitled")}</div>
       <div className="mt-1 truncate text-[11px] text-slate-500">
-        {(item.docAuthors?.[0] ?? "Unknown")} {item.docYear != null ? `(${item.docYear})` : ""} · {item.docJournal ?? "Journal unknown"}
+        {(item.docAuthors?.[0] ?? t("search.unknownAuthor"))} {item.docYear != null ? `(${item.docYear})` : ""} · {item.docJournal ?? t("search.journalUnknown")}
       </div>
       <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-slate-600">{item.summary}</p>
       <div className="mt-2 flex items-center gap-2">
         <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }} className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-800">
-          <FileText size={11} /> Inspect
+          <FileText size={11} /> {t("search.inspect")}
         </button>
         {item.externalUrl != null && (
           <button
@@ -129,7 +133,7 @@ export function EvidenceCard({
             }}
             className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-700"
           >
-            <ExternalLink size={11} /> Open
+            <ExternalLink size={11} /> {t("common.open")}
           </button>
         )}
         <button
@@ -140,7 +144,7 @@ export function EvidenceCard({
           }}
           className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600"
         >
-          <Copy size={11} /> Copy
+          <Copy size={11} /> {t("common.copy")}
         </button>
       </div>
     </div>
@@ -196,6 +200,7 @@ function normalizeInlineTable(text: string): string {
 
 /** Rich evidence drawer body: metadata + markdown-rendered source (tables render as tables) + media. */
 export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
+  const { t } = useTranslation();
   const images = item.media.filter((media) => media.url != null && media.mediaType !== "table");
   const tables = item.media.filter((media) => media.tableMarkdown != null && media.tableMarkdown.length > 0);
   const body = item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary;
@@ -203,14 +208,14 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
     <div className="space-y-4">
       <div className="space-y-0.5">
         <div className="text-xs text-slate-600">
-          {item.docAuthors?.join(", ") ?? "Unknown authors"}
+          {item.docAuthors?.join(", ") ?? t("search.unknownAuthors")}
           {item.docYear != null ? ` (${item.docYear})` : ""}
         </div>
-        <div className="text-xs text-slate-500">{item.docJournal ?? "Journal unknown"}</div>
+        <div className="text-xs text-slate-500">{item.docJournal ?? t("search.journalUnknown")}</div>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <ObjectTypeBadge objectType={item.objectType} />
           {item.pageNum != null && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">Page {item.pageNum}</span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{t("search.page")} {item.pageNum}</span>
           )}
           {item.fulltextSource != null && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.fulltextSource}</span>
@@ -232,7 +237,7 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
               rel="noreferrer"
               className="flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-200"
             >
-              <ExternalLink size={10} /> Open
+              <ExternalLink size={10} /> {t("common.open")}
             </a>
           )}
         </div>
@@ -251,7 +256,7 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
 
       {images.map((media, index) => (
         <figure key={`img-${index}`} className="rounded-md border border-slate-200 bg-slate-50 p-2">
-          <img src={apiUrl(media.url ?? "")} alt={media.description ?? "figure"} className="mx-auto max-h-[60vh] max-w-full rounded" />
+          <img src={apiUrl(media.url ?? "")} alt={media.description ?? t("search.figure")} className="mx-auto max-h-[60vh] max-w-full rounded" />
           {media.description != null && (
             <figcaption className="mt-1 text-center text-[11px] text-slate-500">{media.description}</figcaption>
           )}
@@ -262,10 +267,11 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
 }
 
 export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="mt-16 text-center">
-      <h1 className="text-lg font-medium text-slate-700">输入研究问题开始检索</h1>
-      <p className="mt-1 text-sm text-slate-500">段落级证据 · 可溯源引用 · 跨源检索</p>
+      <h1 className="text-lg font-medium text-slate-700">{t("search.idleTitle")}</h1>
+      <p className="mt-1 text-sm text-slate-500">{t("search.idleSubtitle")}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {["BTK inhibitors in CLL", "PROTAC degraders clinical trials", "mRNA vaccine stability"].map((sample) => (
           <button

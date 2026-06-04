@@ -2,11 +2,24 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { resources } from "@/lib/i18n/resources";
 
+export const LANG_STORAGE_KEY = "citemine.lang";
+
+function initialLanguage(): "zh" | "en" {
+  const saved = typeof localStorage !== "undefined" ? localStorage.getItem(LANG_STORAGE_KEY) : null;
+  return saved === "en" || saved === "zh" ? saved : "zh";
+}
+
 void i18n.use(initReactI18next).init({
   resources,
-  lng: "zh",
+  lng: initialLanguage(),
   fallbackLng: "en",
   interpolation: { escapeValue: false },
 });
+
+/** Switch language and persist the choice across reloads. */
+export function setLanguage(lang: "zh" | "en"): void {
+  void i18n.changeLanguage(lang);
+  if (typeof localStorage !== "undefined") localStorage.setItem(LANG_STORAGE_KEY, lang);
+}
 
 export { i18n };

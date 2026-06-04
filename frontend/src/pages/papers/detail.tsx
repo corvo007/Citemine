@@ -1,4 +1,5 @@
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/types/api";
 import { Badge, CHUNK_WINDOW, IconButton } from "./shared";
@@ -36,6 +37,7 @@ export function PaperDetail({
   onRemove: () => void;
   libraryId: string | null;
 }) {
+  const { t } = useTranslation();
   const pdfHref = demo
     ? null
     : apiUrl(
@@ -46,19 +48,19 @@ export function PaperDetail({
     <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-slate-200 bg-white shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
         <BookOpen size={17} className="text-slate-500" />
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">论文详情</div>
-        <IconButton label="关闭" icon={X} onClick={onClose} />
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{t("papers.detailTitle")}</div>
+        <IconButton label={t("papers.close")} icon={X} onClick={onClose} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="border-b border-slate-100 px-4 py-4">
           <h2 className="text-base font-semibold leading-snug text-slate-900">{paper.title}</h2>
           <div className="mt-2 text-xs leading-relaxed text-slate-500">
-            {paper.authors.join(", ") || "Unknown authors"}
+            {paper.authors.join(", ") || t("papers.unknownAuthors")}
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <Badge>{paper.year || "n.d."}</Badge>
-            <Badge>{paper.journal || "Journal unknown"}</Badge>
+            <Badge>{paper.year || t("papers.noDate")}</Badge>
+            <Badge>{paper.journal || t("papers.journalUnknown")}</Badge>
             {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
             {paper.fulltextSource != null && <Badge tone="blue">{paper.fulltextSource}</Badge>}
           </div>
@@ -84,23 +86,23 @@ export function PaperDetail({
               className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
             >
               <Trash2 size={13} />
-              移除
+              {t("papers.remove")}
             </button>
           </div>
         </div>
 
         <div className="flex border-b border-slate-200">
           <DetailTab active={relationTab === "chunks"} onClick={() => onTab("chunks")}>
-            Chunks
+            {t("papers.tabChunks")}
           </DetailTab>
           <DetailTab active={relationTab === "references"} onClick={() => onTab("references")}>
-            Refs
+            {t("papers.tabRefs")}
           </DetailTab>
           <DetailTab active={relationTab === "citations"} onClick={() => onTab("citations")}>
-            Cited
+            {t("papers.tabCited")}
           </DetailTab>
           <DetailTab active={relationTab === "similar"} onClick={() => onTab("similar")}>
-            Similar
+            {t("papers.tabSimilar")}
           </DetailTab>
         </div>
 
@@ -108,19 +110,19 @@ export function PaperDetail({
           <div className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <IconButton
-                label="上一组"
+                label={t("papers.prevGroup")}
                 icon={ChevronLeft}
                 onClick={() => onChunkStart(Math.max(0, chunkStart - CHUNK_WINDOW))}
               />
               <div className="font-mono text-xs text-slate-500">
                 {chunkStart}-{chunkStart + CHUNK_WINDOW - 1}
               </div>
-              <IconButton label="下一组" icon={ChevronRight} onClick={() => onChunkStart(chunkStart + CHUNK_WINDOW)} />
+              <IconButton label={t("papers.nextGroup")} icon={ChevronRight} onClick={() => onChunkStart(chunkStart + CHUNK_WINDOW)} />
               {chunksLoading && <Loader2 size={14} className="animate-spin text-slate-400" />}
             </div>
             {chunks.length === 0 && !chunksLoading ? (
               <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-400">
-                暂无可读 chunk
+                {t("papers.noChunks")}
               </div>
             ) : (
               <div className="space-y-3">
@@ -153,16 +155,17 @@ function RelationList({
   loading: boolean;
   error: string | null;
 }) {
-  if (loading) return <div className="p-5 text-sm text-slate-400">Loading...</div>;
+  const { t } = useTranslation();
+  if (loading) return <div className="p-5 text-sm text-slate-400">{t("common.loading")}</div>;
   if (error != null) return <div className="p-5 text-sm text-red-600">{error}</div>;
-  if (items == null || items.length === 0) return <div className="p-5 text-sm text-slate-400">No papers.</div>;
+  if (items == null || items.length === 0) return <div className="p-5 text-sm text-slate-400">{t("common.noPapers")}</div>;
   return (
     <div className="divide-y divide-slate-100">
       {items.map((paper) => (
         <div key={paper.candidateId} className="px-4 py-3">
           <div className="line-clamp-2 text-sm font-medium text-slate-800">{paper.title}</div>
           <div className="mt-1 text-xs text-slate-500">
-            {[paper.year, paper.journal, paper.citationCount != null ? `${paper.citationCount} cites` : null]
+            {[paper.year, paper.journal, paper.citationCount != null ? `${paper.citationCount} ${t("papers.cites")}` : null]
               .filter(Boolean)
               .join(" · ")}
           </div>

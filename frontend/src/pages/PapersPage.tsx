@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
 import { Database, Filter, Loader2, RefreshCw, Search, SortAsc, SortDesc } from "lucide-react";
 import { buildPaperListParams } from "@/features/papers/params";
@@ -40,14 +41,15 @@ import {
 
 const PAGE_SIZE = 100;
 
-const SORT_OPTIONS: Array<{ value: PaperSortBy; label: string }> = [
-  { value: "year", label: "年份" },
-  { value: "citationCount", label: "引用" },
-  { value: "impactFactor", label: "IF" },
-  { value: "title", label: "标题" },
+const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
+  { value: "year", labelKey: "papers.sortYear" },
+  { value: "citationCount", labelKey: "papers.sortCitation" },
+  { value: "impactFactor", labelKey: "papers.sortIf" },
+  { value: "title", labelKey: "papers.sortTitle" },
 ];
 
 export function PapersPage() {
+  const { t } = useTranslation();
   const demo = isDemoMode();
   const { currentLibraryId, load: loadLibraries } = useLibraryStore();
   const [papers, setPapers] = useState<PaperMetadata[]>([]);
@@ -279,8 +281,8 @@ export function PapersPage() {
         <div className="border-b border-slate-200 p-4">
           <div className="flex items-center gap-2">
             <Database size={18} className="text-slate-500" />
-            <h1 className="text-sm font-semibold text-slate-800">论文库</h1>
-            <IconButton label="刷新" icon={RefreshCw} onClick={() => void fetchPapers(0)} className="ml-auto" />
+            <h1 className="text-sm font-semibold text-slate-800">{t("papers.library")}</h1>
+            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={() => void fetchPapers(0)} className="ml-auto" />
           </div>
           <StatsStrip stats={stats} />
         </div>
@@ -290,16 +292,16 @@ export function PapersPage() {
         <div className="space-y-3 border-t border-slate-200 p-4">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <Filter size={13} />
-            筛选
+            {t("papers.filter")}
           </div>
           <label className="block">
-            <span className="sr-only">搜索论文</span>
+            <span className="sr-only">{t("papers.searchPapers")}</span>
             <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
               <Search size={14} className="text-slate-400" />
               <input
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
-                placeholder="标题、作者、DOI"
+                placeholder={t("papers.searchPlaceholder")}
                 className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
               />
             </div>
@@ -307,9 +309,9 @@ export function PapersPage() {
           <Segmented
             value={fullText}
             options={[
-              ["all", "全部"],
-              ["true", "全文"],
-              ["false", "摘要"],
+              ["all", t("papers.fullTextAll")],
+              ["true", t("papers.fullTextTrue")],
+              ["false", t("papers.fullTextFalse")],
             ]}
             onChange={(value) => setFullText(value as PaperFullTextFilter)}
           />
@@ -321,12 +323,12 @@ export function PapersPage() {
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
             <IconButton
-              label={sortDir === "desc" ? "降序" : "升序"}
+              label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
               icon={sortDir === "desc" ? SortDesc : SortAsc}
               onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
             />
@@ -337,7 +339,7 @@ export function PapersPage() {
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-3">
           <div className="text-sm font-medium text-slate-800">
-            {papers.length.toLocaleString()} / {total.toLocaleString()} 篇论文
+            {papers.length.toLocaleString()} / {total.toLocaleString()} {t("papers.countSuffix")}
           </div>
           {loading && <Loader2 size={14} className="animate-spin text-slate-400" />}
           {listError != null && <div className="min-w-0 truncate text-xs text-red-600">{listError}</div>}

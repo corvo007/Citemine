@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
   BarChart3,
@@ -26,6 +27,7 @@ const DEFAULT_DR_QUESTION = "What are the recent advances in CRISPR-Cas9 deliver
 export function DrPage() {
   const { id: routeQueryId } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const demo = isDemoMode();
   const {
     timeline,
@@ -209,13 +211,13 @@ export function DrPage() {
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm ${barTone}`}>
         <Metric icon={Clock} label={formatMs(readNumber(stats?.totalDurationMs) || aggregateStats.totalDurationMs)} />
         <Metric icon={DollarSign} label={formatCost(readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost)} />
-        <Metric icon={Users} label={`${agentList.length} agents`} />
+        <Metric icon={Users} label={`${agentList.length} ${t("dr.agents")}`} />
         <Metric
           icon={BarChart3}
-          label={`${(readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens).toLocaleString()} in`}
+          label={`${(readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens).toLocaleString()} ${t("dr.tokensIn")}`}
         />
-        {succeeded && <span className="text-xs font-medium text-emerald-700">完成</span>}
-        {cancelled && error == null && <span className="text-xs font-medium text-slate-600">已取消</span>}
+        {succeeded && <span className="text-xs font-medium text-emerald-700">{t("dr.done")}</span>}
+        {cancelled && error == null && <span className="text-xs font-medium text-slate-600">{t("dr.cancelled")}</span>}
         {error != null && <span className="min-w-0 truncate text-xs font-medium text-red-700">{error}</span>}
         {isRunning && (
           <button
@@ -224,7 +226,7 @@ export function DrPage() {
             className="ml-auto flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
           >
             <Square size={11} />
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
       </div>
@@ -238,7 +240,7 @@ export function DrPage() {
             onKeyDown={(event) => {
               if (event.key === "Enter") startResearch();
             }}
-            placeholder="Deep Research question..."
+            placeholder={t("dr.question")}
             className="min-w-0 flex-1 rounded-md border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
           />
           <button
@@ -248,14 +250,14 @@ export function DrPage() {
             className="flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isRunning ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-            Start
+            {t("common.start")}
           </button>
         </div>
       </div>
 
       <div className="flex border-b border-slate-200 bg-white">
-        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>Timeline</TabButton>
-        <TabButton active={tab === "report"} onClick={() => setTab("report")}>Report {report.length > 0 && "✓"}</TabButton>
+        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>{t("dr.timeline")}</TabButton>
+        <TabButton active={tab === "report"} onClick={() => setTab("report")}>{t("dr.report")} {report.length > 0 && "✓"}</TabButton>
       </div>
 
       {tab === "timeline" ? (
@@ -264,8 +266,8 @@ export function DrPage() {
             <div className="flex h-full items-center justify-center px-6 text-center">
               <div>
                 <FlaskConical size={36} className="mx-auto mb-3 text-violet-300" />
-                <h1 className="text-lg font-medium text-slate-700">Deep Research</h1>
-                <p className="mt-1 text-sm text-slate-500">多 Agent 文献综述，带 checkpoint 和可追踪事件流</p>
+                <h1 className="text-lg font-medium text-slate-700">{t("dr.emptyTitle")}</h1>
+                <p className="mt-1 text-sm text-slate-500">{t("dr.emptyDesc")}</p>
               </div>
             </div>
           ) : (
@@ -298,7 +300,7 @@ export function DrPage() {
               }}
               className="absolute bottom-4 right-6 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-blue-700"
             >
-              {newCount} 条新更新
+              {t("dr.newUpdates", { count: newCount })}
             </button>
           )}
         </div>
@@ -337,18 +339,19 @@ function Checkpoint({
   interaction: NonNullable<ReturnType<typeof useDrStore.getState>["pendingInteraction"]>;
   onRespond: (option: string, freeText?: string) => void;
 }) {
+  const { t } = useTranslation();
   const [freeText, setFreeText] = useState("");
   return (
     <div className="sticky top-0 z-10 mb-3 rounded-md border-2 border-amber-300 bg-amber-50 p-4 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
         <AlertCircle size={16} className="text-amber-600" />
-        <span className="text-sm font-semibold text-amber-900">{interaction.header ?? "Decision Point"}</span>
+        <span className="text-sm font-semibold text-amber-900">{interaction.header ?? t("dr.decisionPoint")}</span>
       </div>
       <p className="text-sm leading-relaxed text-slate-700">{interaction.question}</p>
       <textarea
         value={freeText}
         onChange={(event) => setFreeText(event.target.value)}
-        placeholder="补充说明（可选）—— 若需修改方案，在此描述调整"
+        placeholder={t("dr.freeTextPlaceholder")}
         rows={2}
         className="mt-3 w-full resize-y rounded-md border border-amber-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100"
       />
@@ -377,6 +380,7 @@ function Checkpoint({
 }
 
 function TimelineEvent({ event, expanded, toggle }: { event: DrTimelineEvent; expanded: boolean; toggle: () => void }) {
+  const { t } = useTranslation();
   const summary = summarizeEvent(event);
   return (
     <div className="flex gap-3 border-l border-slate-200 py-2 pl-4">
@@ -389,7 +393,7 @@ function TimelineEvent({ event, expanded, toggle }: { event: DrTimelineEvent; ex
         {summary.detail != null && (
           <button type="button" onClick={toggle} className="mt-1 flex items-center gap-0.5 text-[10px] text-slate-400 hover:text-slate-600">
             {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-            Details
+            {t("dr.details")}
           </button>
         )}
         {expanded && summary.detail != null && (
@@ -403,6 +407,7 @@ function TimelineEvent({ event, expanded, toggle }: { event: DrTimelineEvent; ex
 }
 
 function ReportView({ report, timeline }: { report: string; timeline: DrTimelineEvent[] }) {
+  const { t } = useTranslation();
   const facts = timeline.find((event) => event.type === "dr_writing_facts")?.data;
   const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
   return (
@@ -410,14 +415,14 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
       <div className="mx-auto max-w-3xl px-8 py-7">
         {evidenceChunks > 0 && (
           <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-            Evidence chunks audited: {evidenceChunks}
+            {t("dr.evidenceAudited", { count: evidenceChunks })}
           </div>
         )}
         {report.length > 0 ? (
           <Markdown content={report} className="text-slate-800" />
         ) : (
           <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-400">
-            Report will appear as writer sections complete.
+            {t("dr.reportPlaceholder")}
           </div>
         )}
       </div>

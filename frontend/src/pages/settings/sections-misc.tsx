@@ -1,4 +1,5 @@
 import { RefreshCw, Save, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type {
   DeepResearchConfig,
   HealthResult,
@@ -26,11 +27,12 @@ export function RetrievalSection({
   setContactEmail: (email: string) => void;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const easyScholar = journalQuality.easyScholar ?? { enabled: false, secretKey: "" };
 
   return (
     <section>
-      <Header title="本地召回" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navRetrieval")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <NumberField label="FTS Weight" value={retrieval.ftsWeight} step="0.1" onChange={(ftsWeight) => setRetrieval({ ...retrieval, ftsWeight })} />
@@ -44,10 +46,10 @@ export function RetrievalSection({
             onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
           />
           <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
-          <CheckboxField label="跳过图片向量" checked={retrieval.skipImages} onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })} />
+          <CheckboxField label={t("settings.skipImages")} checked={retrieval.skipImages} onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })} />
         </div>
 
-        <SectionBlock title="期刊质量">
+        <SectionBlock title={t("settings.journalQuality")}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <NumberField label="Cache TTL Days" value={journalQuality.cacheTtlDays} onChange={(cacheTtlDays) => setJournalQuality({ ...journalQuality, cacheTtlDays })} />
             <NumberField
@@ -98,9 +100,10 @@ export function DeepResearchSection({
   setConfig: (config: DeepResearchConfig) => void;
   onSave: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   return (
     <section>
-      <Header title="Deep Research" onSave={onSave} busy={busy} />
+      <Header title={t("settings.navDeepResearch")} onSave={onSave} busy={busy} />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField label="Max Rounds" value={config.maxRounds} onChange={(maxRounds) => setConfig({ ...config, maxRounds })} />
         <NumberField label="Max Steps / Agent" value={config.maxStepsPerAgent} onChange={(maxStepsPerAgent) => setConfig({ ...config, maxStepsPerAgent })} />
@@ -137,10 +140,11 @@ export function PresetsSection({
   onApply: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold text-slate-950">预设</h1>
+        <h1 className="text-lg font-semibold text-slate-950">{t("settings.presetsTitle")}</h1>
         <button
           type="button"
           onClick={() => void onRefresh()}
@@ -148,24 +152,24 @@ export function PresetsSection({
           className="flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw size={14} />
-          刷新
+          {t("settings.refresh")}
         </button>
       </div>
       <div className="max-w-2xl space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <SelectField
-            label="已有预设"
+            label={t("settings.existingPreset")}
             value={presets.includes(presetName) ? presetName : ""}
-            options={[{ value: "", label: "选择预设" }, ...presets.map((name) => ({ value: name, label: name }))]}
+            options={[{ value: "", label: t("settings.selectPreset") }, ...presets.map((name) => ({ value: name, label: name }))]}
             onChange={setPresetName}
           />
-          <Field label="预设名称" value={presetName} onChange={setPresetName} />
+          <Field label={t("settings.presetName")} value={presetName} onChange={setPresetName} />
         </div>
-        <CheckboxField label="应用时保留 Credentials" checked={keepCredentials} onChange={setKeepCredentials} />
+        <CheckboxField label={t("settings.keepCredentials")} checked={keepCredentials} onChange={setKeepCredentials} />
         <div className="flex flex-wrap gap-2">
-          <ActionButton label="保存当前" icon={Save} busy={busy} onClick={onSave} />
-          <ActionButton label="应用" icon={RefreshCw} busy={busy} onClick={onApply} />
-          <ActionButton label="删除" icon={Trash2} busy={busy} onClick={onDelete} tone="danger" />
+          <ActionButton label={t("settings.saveCurrent")} icon={Save} busy={busy} onClick={onSave} />
+          <ActionButton label={t("settings.apply")} icon={RefreshCw} busy={busy} onClick={onApply} />
+          <ActionButton label={t("settings.delete")} icon={Trash2} busy={busy} onClick={onDelete} tone="danger" />
         </div>
       </div>
     </section>
@@ -173,11 +177,12 @@ export function PresetsSection({
 }
 
 export function HealthSection({ busy, results, onRun }: { busy: boolean; results: HealthResult[]; onRun: () => Promise<void> }) {
+  const { t } = useTranslation();
   return (
     <section>
-      <Header title="健康检查" onSave={onRun} busy={busy} saveLabel="运行" />
+      <Header title={t("settings.navHealth")} onSave={onRun} busy={busy} saveLabel={t("settings.run")} />
       <div className="max-w-2xl overflow-hidden rounded-md border border-slate-200">
-        {results.length === 0 && <div className="px-4 py-3 text-sm text-slate-400">暂无结果</div>}
+        {results.length === 0 && <div className="px-4 py-3 text-sm text-slate-400">{t("settings.noResults")}</div>}
         {results.map((result) => (
           <div key={result.service} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 text-sm last:border-0">
             <span

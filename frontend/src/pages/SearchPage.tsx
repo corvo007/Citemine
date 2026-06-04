@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Database, FileText, Globe2, Layers3, Loader2, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
@@ -30,6 +31,7 @@ const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 export function SearchPage() {
   const { id: routeQueryId } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
   const demo = isDemoMode();
   const {
@@ -197,20 +199,20 @@ export function SearchPage() {
     }
     applyEvent({
       type: "status",
-      data: { queryId: activeQueryId ?? undefined, step: "cancelled", detail: "Cancelled by user" },
+      data: { queryId: activeQueryId ?? undefined, step: "cancelled", detail: t("search.cancelledByUser") },
     });
-    pushStatus("Cancelled by user");
-  }, [applyEvent, clearDemoTimers, demo, pushStatus, queryId]);
+    pushStatus(t("search.cancelledByUser"));
+  }, [applyEvent, clearDemoTimers, demo, pushStatus, queryId, t]);
 
   const openEvidence = useCallback(
     (item: EvidenceEvent) => {
       setDrawer({
         open: true,
-        title: `${item.docTitle ?? "Untitled"}${item.pageNum != null ? ` — Page ${item.pageNum}` : ""}`,
+        title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.page")} ${item.pageNum}` : ""}`,
         content: <EvidenceInspector item={item} />,
       });
     },
-    [setDrawer],
+    [setDrawer, t],
   );
 
   return (
@@ -229,7 +231,7 @@ export function SearchPage() {
                 onKeyDown={(event) => {
                   if (event.key === "Enter") runSearch();
                 }}
-                placeholder="输入研究问题..."
+                placeholder={t("search.placeholder")}
                 className="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400"
               />
               {isRunning ? (
@@ -239,7 +241,7 @@ export function SearchPage() {
                   className="flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
                 >
                   <Square size={13} />
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               ) : (
                 <button
@@ -248,7 +250,7 @@ export function SearchPage() {
                   className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
                 >
                   <Search size={13} />
-                  Search
+                  {t("common.search")}
                 </button>
               )}
             </div>
@@ -302,7 +304,7 @@ export function SearchPage() {
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 size={16} className="animate-spin" />
-                {statusDetail || "Waiting for stream..."}
+                {statusDetail || t("search.waitingForStream")}
               </div>
             )}
           </article>
@@ -314,7 +316,7 @@ export function SearchPage() {
         className="flex min-h-0 min-w-0 flex-col border-t border-slate-200 bg-slate-50 lg:border-l lg:border-t-0"
       >
         <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Evidence</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("search.evidence")}</div>
           <div className="text-xs text-slate-400">{sortedEvidence.length}</div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -331,7 +333,7 @@ export function SearchPage() {
             <div className="flex h-full items-center justify-center text-center text-sm text-slate-400">
               <div>
                 <FileText size={30} className="mx-auto mb-2 text-slate-300" />
-                证据将出现在这里
+                {t("search.evidencePlaceholder")}
               </div>
             </div>
           )}
