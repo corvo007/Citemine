@@ -1,6 +1,7 @@
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { resolveRoleModelId } from "@/stores/settingsStore";
+import { newModelId } from "./factories";
 import type {
   EmbeddingConfig,
   LlmModelEntry,
@@ -134,7 +135,7 @@ export function ProvidersSection({
                           index === selectedIndex
                             ? {
                                 ...provider,
-                                models: [...provider.models, { id: "", name: "New Model", model: "", maxTokens: 4096, temperature: 0.3 }],
+                                models: [...provider.models, { id: newModelId(), name: "New Model", model: "", maxTokens: 4096, temperature: 0.3 }],
                               }
                             : provider,
                         ),

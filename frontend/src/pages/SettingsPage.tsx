@@ -35,6 +35,7 @@ import {
   RolesSection,
 } from "./settings/sections-models";
 import { OcrSection, SearchSection } from "./settings/sections-sources";
+import { newModelId } from "./settings/factories";
 import {
   DeepResearchSection,
   HealthSection,
@@ -66,6 +67,16 @@ const NAV_ITEMS: Array<{ key: Section; labelKey: string; icon: typeof Database }
   { key: "presets", labelKey: "settings.navPresets", icon: BrainCircuit },
   { key: "health", labelKey: "settings.navHealth", icon: Activity },
 ];
+
+/** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */
+function isValidUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -148,11 +159,11 @@ export function SettingsPage() {
   }
 
   const saveProviders = async () => {
-    // Validate client-side so one empty row doesn't 422 the whole batch with a cryptic error.
+    // Validate client-side so one bad row doesn't 422 the whole batch with a cryptic error.
     const missingModel = providers.some((provider) => provider.models.some((model) => model.model.trim().length === 0));
-    // The backend validates apiHost (z.string().url()) on ALL providers, enabled or not.
-    const missingHost = providers.some((provider) => provider.apiHost.trim().length === 0);
-    if (missingModel || missingHost) {
+    // The backend validates apiHost (z.string().url()) on ALL providers — require a parseable URL.
+    const invalidHost = providers.some((provider) => !isValidUrl(provider.apiHost));
+    if (missingModel || invalidHost) {
       setMessage(t("settings.saveFailValidation"));
       return;
     }
@@ -174,7 +185,7 @@ export function SettingsPage() {
           const existing = new Set(entry.models.map((model) => model.model));
           const additions = result.models
             .filter((discovered) => !existing.has(discovered.id))
-            .map((discovered) => ({ id: "", name: discovered.name, model: discovered.id, maxTokens: 4096, temperature: 0.3 }));
+            .map((discovered) => ({ id: newModelId(), name: discovered.name, model: discovered.id, maxTokens: 4096, temperature: 0.3 }));
           return { ...entry, models: [...entry.models, ...additions] };
         }),
       );

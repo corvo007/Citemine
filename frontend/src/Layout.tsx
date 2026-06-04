@@ -329,7 +329,10 @@ function readBanner({
 
 function formatRecentTime(value: string | null): string {
   if (value == null) return "";
-  const time = new Date(value.endsWith("Z") ? value : `${value}Z`).getTime();
+  // createdAt is SQLite's "YYYY-MM-DD HH:MM:SS" (UTC, no T/Z); completedAt is full ISO with Z.
+  // Normalize to a spec-compliant ISO string so parsing is not engine-dependent.
+  const iso = value.includes("T") ? value : value.replace(" ", "T");
+  const time = new Date(iso.endsWith("Z") ? iso : `${iso}Z`).getTime();
   if (!Number.isFinite(time)) return "";
   const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
   if (seconds < 60) return `${seconds}s`;

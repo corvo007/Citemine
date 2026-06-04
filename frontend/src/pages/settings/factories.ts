@@ -6,6 +6,15 @@ import type {
   SearchProviderConfig,
 } from "@/types/api";
 
+/**
+ * Assign a stable client-side id to a freshly added/discovered model. The backend's ensureIds
+ * preserves non-empty ids, so a role assignment can target the new model immediately — without
+ * waiting for a save round-trip to mint an id (which would otherwise leave the role unbound).
+ */
+export function newModelId(): string {
+  return `model_${crypto.randomUUID().slice(0, 8)}`;
+}
+
 export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provider"]; label: string }> = [
   { value: "semantic_scholar", label: "Semantic Scholar" },
   { value: "crossref", label: "CrossRef" },

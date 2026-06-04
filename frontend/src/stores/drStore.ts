@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import type { SseEnvelope } from "@/lib/sse/events";
 
+/** Event types consumed into report/agent state, never shown as timeline rows. */
+const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer"]);
+
 export interface DrTimelineEvent {
   seq: number;
   type: string;
@@ -82,11 +85,15 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   const data = asRecord(envelope.data);
   const hasSeq = typeof data.seq === "number";
   const seq = hasSeq ? (data.seq as number) : state.lastSeq;
-  // Buffered live chunks (dr_agent_text / dr_agent_thinking / answer_delta) are broadcast
-  // WITHOUT a seq. They must never enter the timeline — otherwise the lastSeq fallback makes
-  // each chunk overwrite the most recent persisted event (tool call / role handoff / etc.).
+  // Buffered chunks (text/thinking) and report deltas are excluded from the timeline by type so
+  // that live and reconnect look identical: live they arrive WITHOUT a seq (and the lastSeq
+  // fallback would otherwise clobber the last persisted event); on reconnect they replay as
+  // aggregate rows WITH a seq. The timeline shows only structured, seq-bearing events; report
+  // text is consumed below into `report`.
   const nextTimeline =
-    hasSeq && seq > 0 ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
+    hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type)
+      ? upsertTimeline(state.timeline, { seq, type: envelope.type, data })
+      : state.timeline;
   const base: DrRunState = {
     ...state,
     timeline: nextTimeline,
