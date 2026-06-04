@@ -1,458 +1,604 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { useOutletContext } from "react-router-dom";
-import { Search, FileText, Copy, ExternalLink, Sparkles } from "lucide-react";
-import { MOCK_EVIDENCE, MOCK_ANSWER_PARTS, type Evidence } from "../mock/data";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import {
+  Check,
+  Copy,
+  Database,
+  ExternalLink,
+  FileText,
+  Globe2,
+  Layers3,
+  Loader2,
+  Search,
+  Square,
+} from "lucide-react";
+import { api } from "@/lib/api/client";
+import { isDemoMode } from "@/lib/demo";
+import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
+import { splitAnswerCitations } from "@/features/search/citations";
+import { MOCK_ANSWER_PARTS, MOCK_EVIDENCE } from "@/mock/data";
+import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
+import type { QueryRequest, SearchMode } from "@/types/api";
 
-type Phase = "idle" | "planning" | "online_search" | "retrieval" | "reranking" | "evidence" | "answering" | "done";
-type SearchMode = "local" | "online";
+type DrawerSetter = (drawer: { open: boolean; title: string; content: string }) => void;
+type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
-const STEPS_LOCAL = [
-  { key: "planning", label: "分析中", icon: "🧠" },
-  { key: "retrieval", label: "检索中", icon: "🔍" },
-  { key: "reranking", label: "排序中", icon: "📊" },
-  { key: "answering", label: "生成中", icon: "✍" },
-] as const;
-
-const STEPS_ONLINE = [
-  { key: "planning", label: "分析中", icon: "🧠" },
-  { key: "online_search", label: "在线搜索", icon: "🌐" },
-  { key: "reranking", label: "排序中", icon: "📊" },
-  { key: "answering", label: "生成中", icon: "✍" },
-] as const;
-
-function phaseIndex(phase: Phase, mode: SearchMode): number {
-  if (mode === "local") {
-    const map: Record<string, number> = { planning: 0, retrieval: 1, reranking: 2, evidence: 3, answering: 3, done: 4 };
-    return map[phase] ?? -1;
-  }
-  const map: Record<string, number> = { planning: 0, online_search: 1, retrieval: 1, reranking: 2, evidence: 3, answering: 3, done: 4 };
-  return map[phase] ?? -1;
-}
-
-const PLANNING_DETAILS = [
-  "正在分析问题意图...",
-  'keyphrases: "BTK inhibitor", "CLL treatment", "ibrutinib"',
-  'rewrites: "What are the clinical outcomes of BTK inhibitors in chronic lymphocytic leukemia?"',
-  'nativeRewrites: "BTK抑制剂在慢性淋巴细胞白血病中的治疗结果"',
-  'coreEntities: ["ibrutinib", "acalabrutinib", "zanubrutinib", "CLL"]',
+const MODE_OPTIONS: Array<{ key: QuickSearchMode; label: string; icon: typeof Search }> = [
+  { key: "local", label: "Local", icon: Database },
+  { key: "hybrid", label: "Hybrid", icon: Layers3 },
+  { key: "online", label: "Online", icon: Globe2 },
 ];
 
-const ONLINE_SEARCH_DETAILS = [
-  "PubMed: 搜索 BTK inhibitor CLL...",
-  "PubMed: 找到 142 篇结果",
-  "Semantic Scholar: 搜索 BTK inhibitor clinical outcomes...",
-  "S2: 找到 89 篇结果",
-  "CrossRef: 搜索 ibrutinib chronic lymphocytic leukemia...",
-  "OpenAlex: 找到 67 篇结果",
-  "去重: 298 → 187 篇唯一论文",
-  "下载全文: Smith et al. 2024 — Nature Reviews Drug Discovery ✓",
-  "下载全文: Wang & Kim 2023 — Blood ✓",
-  "下载全文: Chen et al. 2024 — European Heart Journal ✓",
-  "下载全文: Patel et al. 2025 — Lancet Oncology ✓",
-  "下载全文: Byrd et al. 2023 — NEJM ✓",
-  "下载全文: Woyach & Furman 2024 — JCO ✓",
-  "下载全文: Mato et al. 2025 — The Lancet ✓",
-  "OCR + 入库完成: 7/7 论文全文已索引",
-  "Re-retrieval: 搜索扩展后的本地库...",
-];
+const STEPS: Record<QuickSearchMode, Array<{ key: string; label: string }>> = {
+  local: [
+    { key: "planning", label: "分析" },
+    { key: "retrieval", label: "检索" },
+    { key: "reranking", label: "排序" },
+    { key: "evidence", label: "证据" },
+    { key: "answering", label: "回答" },
+  ],
+  hybrid: [
+    { key: "planning", label: "分析" },
+    { key: "online_search", label: "在线" },
+    { key: "retrieval", label: "本地" },
+    { key: "reranking", label: "排序" },
+    { key: "evidence", label: "证据" },
+    { key: "answering", label: "回答" },
+  ],
+  online: [
+    { key: "planning", label: "分析" },
+    { key: "online_search", label: "在线" },
+    { key: "retrieval", label: "入库检索" },
+    { key: "reranking", label: "排序" },
+    { key: "evidence", label: "证据" },
+    { key: "answering", label: "回答" },
+  ],
+};
 
-const RETRIEVAL_DETAILS = [
-  "FTS 搜索: 5 组 keyphrase × AND/OR...",
-  "ANN 向量搜索: 4 组 rewrite...",
-  "Entity FTS: ibrutinib, acalabrutinib, zanubrutinib, CLL",
-  "RRF 融合: 4 路结果 → 合并排序",
-  "填充 chunk 内容...",
-];
+const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 
 export function SearchPage() {
-  const { setDrawer } = useOutletContext<{ setDrawer: (d: { open: boolean; title: string; content: string }) => void }>();
-  const [question, setQuestion] = useState("BTK inhibitors in CLL treatment outcomes");
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [searchMode, setSearchMode] = useState<SearchMode>("online");
-  const [evidence, setEvidence] = useState<Evidence[]>([]);
-  const [answer, setAnswer] = useState("");
-  const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
-  const [popoverCtx, setPopoverCtx] = useState<{ ctxId: string; x: number; y: number } | null>(null);
+  const { id: routeQueryId } = useParams();
+  const navigate = useNavigate();
+  const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
+  const demo = isDemoMode();
+  const {
+    queryId,
+    statusStep,
+    statusDetail,
+    evidence,
+    answer,
+    done,
+    error,
+    reset,
+    applyEvent,
+  } = useQueryStore();
+  const [question, setQuestion] = useState(DEFAULT_QUESTION);
+  const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const [statusLines, setStatusLines] = useState<string[]>([]);
-  const answerRef = useRef<HTMLDivElement>(null);
-  const evidencePanelRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
+  const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(
+    null,
+  );
+  const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
-  const cleanup = useCallback(() => {
-    timerRef.current.forEach(clearTimeout);
-    timerRef.current = [];
+  const evidenceById = useMemo(() => new Map(evidence.map((item) => [item.contextId, item])), [evidence]);
+  const sortedEvidence = useMemo(() => [...evidence].sort((a, b) => a.rank - b.rank), [evidence]);
+  const isRunning = statusStep !== "idle" && !done;
+
+  const clearDemoTimers = useCallback(() => {
+    for (const timer of demoTimers.current) clearTimeout(timer);
+    demoTimers.current = [];
   }, []);
 
-  useEffect(() => cleanup, [cleanup]);
+  const stopStream = useCallback(() => {
+    streamRef.current?.controller.abort();
+    streamRef.current = null;
+    clearDemoTimers();
+  }, [clearDemoTimers]);
 
-  const addStatus = (line: string) => setStatusLines((prev) => [...prev.slice(-6), line]);
+  const pushStatus = useCallback((detail: string) => {
+    if (detail.trim().length === 0) return;
+    setStatusLines((current) => [...current.slice(-9), detail]);
+  }, []);
 
-  const runSearch = () => {
-    cleanup();
-    setPhase("planning");
-    setEvidence([]);
-    setAnswer("");
-    setHighlightCtx(null);
-    setStatusLines([]);
-
-    const t = (ms: number, fn: () => void) => {
-      const id = setTimeout(fn, ms);
-      timerRef.current.push(id);
-    };
-
-    // Phase 1: Planning (2-3s) — show planner output streaming
-    let offset = 0;
-    for (const [i, line] of PLANNING_DETAILS.entries()) {
-      t(400 + i * 500, () => addStatus(line));
-    }
-    offset = 400 + PLANNING_DETAILS.length * 500;
-
-    if (searchMode === "online") {
-      // Phase 2: Online search (the LONG phase — 30-90s real, compressed to 8s for demo)
-      t(offset, () => setPhase("online_search"));
-      for (const [i, line] of ONLINE_SEARCH_DETAILS.entries()) {
-        t(offset + 300 + i * 500, () => addStatus(line));
-      }
-      offset += 300 + ONLINE_SEARCH_DETAILS.length * 500;
-
-      // Phase 3: Reranking (1-2s)
-      t(offset, () => { setPhase("reranking"); addStatus("Reranking 187 candidates → top 8..."); });
-      offset += 1500;
-    } else {
-      // Local mode: retrieval (2-3s)
-      t(offset, () => setPhase("retrieval"));
-      for (const [i, line] of RETRIEVAL_DETAILS.entries()) {
-        t(offset + 200 + i * 400, () => addStatus(line));
-      }
-      offset += 200 + RETRIEVAL_DETAILS.length * 400;
-
-      // Reranking (1-2s)
-      t(offset, () => { setPhase("reranking"); addStatus("Reranking 42 candidates → top 8..."); });
-      offset += 1200;
-    }
-
-    // Evidence batch + answering
-    t(offset, () => {
-      setEvidence(MOCK_EVIDENCE);
-      setPhase("answering");
-      addStatus(`✓ ${MOCK_EVIDENCE.length} 条证据就绪，开始生成回答...`);
-      let partIdx = 0;
-      const streamNext = () => {
-        if (partIdx < MOCK_ANSWER_PARTS.length) {
-          setAnswer((prev) => prev + MOCK_ANSWER_PARTS[partIdx]);
-          partIdx++;
-          const id = setTimeout(streamNext, 60 + Math.random() * 40);
-          timerRef.current.push(id);
-        } else {
-          setPhase("done");
+  const handleStreamEvent = useCallback(
+    (event: { type: string; data: unknown }) => {
+      if (event.type === "status") {
+        const data = asRecord(event.data);
+        if (typeof data.detail === "string") pushStatus(data.detail);
+        if (typeof data.queryId === "string" && streamRef.current != null) {
+          streamRef.current.queryId = data.queryId;
+          if (streamRef.current.source === "run" && routeQueryId !== data.queryId) {
+            navigate(`/search/${data.queryId}`, { replace: true });
+          }
         }
-      };
-      streamNext();
-    });
-  };
-
-  const steps = searchMode === "online" ? STEPS_ONLINE : STEPS_LOCAL;
-
-  const renderAnswer = (text: string) => {
-    const parts = text.split(/(\[ctx-\d+\])/g);
-    return parts.map((part, i) => {
-      const match = part.match(/\[ctx-(\d+)\]/);
-      if (match) {
-        const num = parseInt(match[1]);
-        const ctxId = `ctx-${match[1].padStart(3, "0")}`;
-        return (
-          <sup
-            key={i}
-            className="relative mx-0.5 cursor-pointer rounded bg-blue-100 px-1 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-200 transition-colors"
-            onMouseEnter={(e) => {
-              setHighlightCtx(ctxId);
-              const rect = (e.target as HTMLElement).getBoundingClientRect();
-              setPopoverCtx({ ctxId, x: rect.left, y: rect.bottom + 4 });
-            }}
-            onMouseLeave={() => { setHighlightCtx(null); setPopoverCtx(null); }}
-            onClick={() => {
-              const ev = evidence.find((e) => e.contextId === ctxId);
-              if (ev) {
-                // scroll evidence card into view
-                const card = evidencePanelRef.current?.querySelector(`[data-ctx="${ctxId}"]`);
-                card?.scrollIntoView({ behavior: "smooth", block: "center" });
-                setDrawer({
-                  open: true,
-                  title: `${ev.docTitle} — Page ${ev.pageNum ?? "?"}`,
-                  content: `${ev.docAuthors.join(", ")} (${ev.docYear})\n${ev.docJournal}\n\nHighlighted passage:\n"${ev.summary.slice(0, 200)}..."`,
-                });
-              }
-            }}
-          >
-            {num}
-          </sup>
-        );
       }
-      return part.split("\n").map((line, j) => {
-        if (line.startsWith("## ")) return <h2 key={`${i}-${j}`} className="mt-5 mb-2 text-lg font-semibold text-slate-900">{line.slice(3)}</h2>;
-        if (line === "") return <br key={`${i}-${j}`} />;
-        return <span key={`${i}-${j}`}>{line}</span>;
-      });
-    });
-  };
+      applyEvent(event);
+    },
+    [applyEvent, navigate, pushStatus, routeQueryId],
+  );
 
-  const qualityBadge = (q: number) => {
-    const map: Record<number, { label: string; cls: string }> = {
-      1: { label: "Q1", cls: "bg-emerald-100 text-emerald-700" },
-      2: { label: "Q2", cls: "bg-blue-100 text-blue-700" },
-      3: { label: "Q3", cls: "bg-amber-100 text-amber-700" },
-      4: { label: "Q4", cls: "bg-slate-100 text-slate-600" },
+  const applyStreamFailure = useCallback(
+    (err: unknown) => {
+      if (isAbortLike(err)) return;
+      applyEvent({ type: "error", data: { message: readError(err) } });
+    },
+    [applyEvent],
+  );
+
+  useEffect(() => {
+    if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
+    const controller = new AbortController();
+    streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
+    reset();
+    setStatusLines([]);
+    void reconnectQuery(routeQueryId, undefined, {
+      signal: controller.signal,
+      onEvent: handleStreamEvent,
+    })
+      .catch(applyStreamFailure)
+      .finally(() => {
+        if (streamRef.current?.controller === controller) streamRef.current = null;
+      });
+    return () => {
+      if (streamRef.current?.controller === controller) {
+        controller.abort();
+        streamRef.current = null;
+      }
     };
-    const b = map[q] ?? map[4];
-    return <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>;
-  };
+  }, [applyStreamFailure, demo, handleStreamEvent, reset, routeQueryId]);
+
+  useEffect(() => stopStream, [stopStream]);
+
+  const runSearch = useCallback(() => {
+    const trimmed = question.trim();
+    if (trimmed.length === 0 || isRunning) return;
+    stopStream();
+    reset();
+    setStatusLines([]);
+    setHighlightCtx(null);
+
+    if (demo) {
+      runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current);
+      return;
+    }
+
+    const controller = new AbortController();
+    streamRef.current = { controller, queryId: null, source: "run" };
+    const body: QueryRequest = { question: trimmed, searchMode, listOnly: false, fresh: false };
+    void streamQuery(body, {
+      signal: controller.signal,
+      onEvent: handleStreamEvent,
+    })
+      .catch(applyStreamFailure)
+      .finally(() => {
+        if (streamRef.current?.controller === controller) streamRef.current = null;
+      });
+  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, question, reset, searchMode, stopStream]);
+
+  const cancelSearch = useCallback(() => {
+    const activeQueryId = queryId ?? streamRef.current?.queryId;
+    clearDemoTimers();
+    streamRef.current?.controller.abort();
+    streamRef.current = null;
+    if (activeQueryId != null && !demo) {
+      void api.cancelQuery(activeQueryId).catch((err) => {
+        applyEvent({ type: "error", data: { message: readError(err) } });
+      });
+    }
+    applyEvent({
+      type: "status",
+      data: { queryId: activeQueryId ?? undefined, step: "cancelled", detail: "Cancelled by user" },
+    });
+    pushStatus("Cancelled by user");
+  }, [applyEvent, clearDemoTimers, demo, pushStatus, queryId]);
+
+  const openEvidence = useCallback(
+    (item: EvidenceEvent) => {
+      setDrawer({
+        open: true,
+        title: `${item.docTitle ?? "Untitled"}${item.pageNum != null ? ` — Page ${item.pageNum}` : ""}`,
+        content: buildEvidenceInspector(item),
+      });
+    },
+    [setDrawer],
+  );
 
   return (
-    <div className="flex h-full">
-      {/* Left: Answer area */}
-      <div className="flex flex-1 flex-col overflow-y-auto border-r border-slate-100">
-        <div className="mx-auto w-full max-w-2xl px-6 py-8">
-          {/* Search input */}
-          <div className="relative">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && phase === "idle" && runSearch()}
-              placeholder="输入研究问题..."
-              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
-            />
-            <button
-              onClick={runSearch}
-              disabled={phase !== "idle" && phase !== "done"}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
-            >
-              {phase === "idle" || phase === "done" ? "Search" : "..."}
-            </button>
+    <div className="flex h-full min-w-0 bg-white">
+      <section className="flex min-w-0 flex-1 flex-col border-r border-slate-100">
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 py-7">
+          <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Search size={18} className="shrink-0 text-slate-400" />
+              <input
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") runSearch();
+                }}
+                placeholder="输入研究问题..."
+                className="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400"
+              />
+              {isRunning ? (
+                <button
+                  type="button"
+                  onClick={cancelSearch}
+                  className="flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  <Square size={13} />
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={runSearch}
+                  className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  <Search size={13} />
+                  Search
+                </button>
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {MODE_OPTIONS.map((mode) => (
+                <button
+                  key={mode.key}
+                  type="button"
+                  onClick={() => setSearchMode(mode.key)}
+                  disabled={isRunning}
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
+                    searchMode === mode.key
+                      ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  } disabled:cursor-not-allowed disabled:opacity-60`}
+                >
+                  <mode.icon size={13} />
+                  {mode.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Mode selector */}
-          <div className="mt-2 flex gap-2">
-            {(["local", "online"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setSearchMode(m)}
-                className={`rounded-full px-3 py-0.5 text-xs font-medium transition-colors ${
-                  searchMode === m ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {m === "local" ? "Local" : "Online"}
-              </button>
-            ))}
-          </div>
-
-          {/* Stepper + pipeline status */}
-          {phase !== "idle" && (
-            <div className="mt-6">
-              {/* Stepper pills */}
-              <div className="flex items-center gap-1">
-                {steps.map((s, i) => {
-                  const idx = phaseIndex(phase, searchMode);
-                  const isDone = idx > i || phase === "done";
-                  const isActive = idx === i && phase !== "done";
-                  return (
-                    <div key={s.key} className="flex items-center gap-1">
-                      {i > 0 && <div className={`h-px w-6 ${isDone ? "bg-blue-400" : "bg-slate-200"}`} />}
-                      <div className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-all ${
-                        isDone ? "bg-blue-100 text-blue-700"
-                          : isActive ? "bg-blue-600 text-white animate-pulse-dot"
-                            : "bg-slate-100 text-slate-400"
-                      }`}>
-                        <span>{isDone ? "✓" : s.icon}</span>
-                        <span>{s.label}</span>
-                        {isActive && statusLines.some((l) => l.includes("FTS") || l.includes("degradation")) && (
-                          <span className="ml-0.5 text-amber-300" title="FTS-only 降级模式">⚠</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Pipeline detail log */}
-              {phase !== "done" && statusLines.length > 0 && (
-                <div className="mt-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 max-h-32 overflow-y-auto">
-                  {statusLines.map((line, i) => (
-                    <div
-                      key={i}
-                      className={`text-xs leading-relaxed font-mono ${
-                        i === statusLines.length - 1 ? "text-slate-700" : "text-slate-400"
-                      }`}
-                    >
+          {statusStep !== "idle" && (
+            <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
+              <Stepper mode={searchMode} statusStep={statusStep} done={done} />
+              {(statusDetail.length > 0 || statusLines.length > 0) && (
+                <div className="mt-3 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
+                  {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
+                    <div key={`${line}-${index}`} className={index === statusLines.length - 1 ? "text-xs text-slate-700" : "text-xs text-slate-400"}>
                       {line}
                     </div>
                   ))}
                 </div>
               )}
+              {error != null && <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
             </div>
           )}
 
-          {/* Answer area */}
-          {(phase === "answering" || phase === "done" || answer.length > 0) && (
-            <div ref={answerRef} className="mt-6">
-              <div className="prose prose-sm prose-slate max-w-none text-slate-800 leading-relaxed">
-                {renderAnswer(answer)}
-                {phase === "answering" && <span className="cursor-blink" />}
+          <article className="min-h-0 flex-1 py-6">
+            {answer.length > 0 ? (
+              <div className="prose prose-sm max-w-none text-slate-800">
+                {renderAnswer(answer, evidenceById, setHighlightCtx, openEvidence)}
+                {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
               </div>
-            </div>
-          )}
+            ) : statusStep === "idle" ? (
+              <IdleState setQuestion={setQuestion} />
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                <Loader2 size={16} className="animate-spin" />
+                {statusDetail || "Waiting for stream..."}
+              </div>
+            )}
+          </article>
+        </div>
+      </section>
 
-          {/* Done summary */}
-          {phase === "done" && (
-            <div className="mt-6 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
-              <Sparkles size={14} className="text-blue-500" />
-              <span>共 {evidence.length} 篇证据 · 来自 {new Set(evidence.map((e) => e.docTitle)).size} 篇论文 · 用时 6.2s</span>
-            </div>
-          )}
-
-          {/* Follow-up */}
-          {phase === "done" && (
-            <div className="mt-3">
-              <input
-                placeholder="追问..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 px-3 text-sm text-slate-600 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
-              />
-            </div>
-          )}
-
-          {/* Idle state */}
-          {phase === "idle" && evidence.length === 0 && (
-            <div className="mt-16 text-center">
-              <div className="text-5xl mb-4">🔬</div>
-              <h2 className="text-lg font-medium text-slate-700">输入研究问题开始检索</h2>
-              <p className="mt-1 text-sm text-slate-500">段落级证据 · 可溯源引用 · 跨源检索</p>
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {["BTK inhibitors in CLL", "PROTAC degraders clinical trials", "mRNA vaccine stability"].map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => { setQuestion(q); }}
-                    className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
-                  >
-                    {q}
-                  </button>
-                ))}
+      <aside className="flex w-[38%] min-w-[340px] max-w-[520px] flex-col bg-slate-50">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Evidence</div>
+          <div className="text-xs text-slate-400">{sortedEvidence.length}</div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {isRunning && sortedEvidence.length === 0 && <EvidenceSkeleton />}
+          {sortedEvidence.map((item) => (
+            <EvidenceCard
+              key={item.contextId}
+              item={item}
+              highlighted={highlightCtx === item.contextId}
+              onOpen={() => openEvidence(item)}
+            />
+          ))}
+          {!isRunning && sortedEvidence.length === 0 && (
+            <div className="flex h-full items-center justify-center text-center text-sm text-slate-400">
+              <div>
+                <FileText size={30} className="mx-auto mb-2 text-slate-300" />
+                证据将出现在这里
               </div>
             </div>
           )}
         </div>
-      </div>
+      </aside>
+    </div>
+  );
+}
 
-      {/* Citation hover popover */}
-      {popoverCtx && (() => {
-        const ev = evidence.find((e) => e.contextId === popoverCtx.ctxId);
-        if (!ev) return null;
+function Stepper({ mode, statusStep, done }: { mode: QuickSearchMode; statusStep: string; done: boolean }) {
+  const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {STEPS[mode].map((step, index) => {
+        const active = !done && index === currentIndex;
+        const complete = done || (currentIndex >= 0 && index < currentIndex);
         return (
           <div
-            className="fixed z-50 w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
-            style={{ left: popoverCtx.x, top: popoverCtx.y }}
+            key={step.key}
+            className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+              complete
+                ? "bg-emerald-50 text-emerald-700"
+                : active
+                  ? "bg-blue-600 text-white"
+                  : "bg-white text-slate-400 ring-1 ring-slate-200"
+            }`}
           >
-            <div className="text-xs font-medium text-slate-800 line-clamp-1">{ev.docTitle}</div>
-            <div className="mt-0.5 text-[10px] text-slate-500">{ev.docAuthors[0]} et al. {ev.docYear} · {ev.docJournal}</div>
-            <p className="mt-1.5 text-[11px] text-slate-600 leading-relaxed line-clamp-3">{ev.summary}</p>
+            {complete ? <Check size={12} /> : active ? <Loader2 size={12} className="animate-spin" /> : null}
+            {step.label}
           </div>
         );
-      })()}
+      })}
+      {statusStep === "degradation" && <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">降级</span>}
+      {statusStep === "cancelled" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">已取消</span>}
+    </div>
+  );
+}
 
-      {/* Right: Evidence panel */}
-      <div ref={evidencePanelRef} className="w-[40%] min-w-[320px] max-w-[480px] flex flex-col bg-slate-50/50 overflow-y-auto">
-        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur px-4 py-2.5">
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-            Evidence {evidence.length > 0 && `(${evidence.length})`}
-          </span>
-        </div>
-
-        {/* Skeleton cards when searching */}
-        {phase !== "idle" && phase !== "done" && evidence.length === 0 && (
-          <div className="flex flex-col gap-2 p-3">
-            {Array.from({ length: 8 }, (_, i) => (
-              <div key={i} className="rounded-lg border border-slate-200 bg-white p-3 animate-pulse">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="h-5 w-5 rounded bg-slate-200" />
-                  <div className="h-3 flex-1 rounded bg-slate-200" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="h-2.5 rounded bg-slate-100 w-full" />
-                  <div className="h-2.5 rounded bg-slate-100 w-4/5" />
-                </div>
-              </div>
-            ))}
-          </div>
+function EvidenceCard({
+  item,
+  highlighted,
+  onOpen,
+}: {
+  item: EvidenceEvent;
+  highlighted: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") onOpen();
+      }}
+      className={`mb-2 rounded-md border bg-white p-3 text-left transition ${
+        highlighted ? "border-blue-400 shadow-sm ring-2 ring-blue-100" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+      }`}
+    >
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded bg-blue-600 px-1 text-[10px] font-bold text-white">
+          {item.rank}
+        </span>
+        <QualityBadge value={item.sourceQuality} />
+        {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">ABS</span>}
+        <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
+      </div>
+      <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? "Untitled"}</div>
+      <div className="mt-1 truncate text-[11px] text-slate-500">
+        {(item.docAuthors?.[0] ?? "Unknown")} {item.docYear != null ? `(${item.docYear})` : ""} · {item.docJournal ?? "Journal unknown"}
+      </div>
+      <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-slate-600">{item.summary}</p>
+      <div className="mt-2 flex items-center gap-2">
+        <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }} className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-800">
+          <FileText size={11} /> Inspect
+        </button>
+        {item.externalUrl != null && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              window.open(item.externalUrl ?? undefined, "_blank", "noopener,noreferrer");
+            }}
+            className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-700"
+          >
+            <ExternalLink size={11} /> Open
+          </button>
         )}
-
-        {/* Evidence cards — sorted by score (mixed ranking, fallbacks not forced to bottom) */}
-        <div className="flex flex-col gap-2 p-3">
-          {[...evidence].sort((a, b) => b.score - a.score).map((ev, idx) => (
-            <div
-              key={ev.contextId}
-              data-ctx={ev.contextId}
-              className={`rounded-lg border bg-white p-3 transition-all cursor-pointer hover:shadow-sm ${
-                highlightCtx === ev.contextId
-                  ? "border-blue-400 ring-2 ring-blue-100 shadow-sm"
-                  : "border-slate-200"
-              }`}
-              onClick={() => setDrawer({
-                open: true,
-                title: `${ev.docTitle} — Page ${ev.pageNum ?? "?"}`,
-                content: `${ev.docAuthors.join(", ")} (${ev.docYear})\n${ev.docJournal}\n\n"${ev.summary}"`,
-              })}
-            >
-              {/* Header */}
-              <div className="flex items-center gap-1.5 mb-1.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-blue-600 text-[10px] font-bold text-white">
-                  {ev.rank}
-                </span>
-                {qualityBadge(ev.sourceQuality)}
-                {!ev.fullTextAvailable && (
-                  <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">ABS</span>
-                )}
-                <span className="ml-auto text-[10px] text-slate-400">
-                  rr {ev.rerankScore.toFixed(2)}
-                </span>
-              </div>
-
-              {/* Title + meta */}
-              <div className="text-xs font-medium text-slate-800 leading-tight line-clamp-2">{ev.docTitle}</div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
-                {ev.docAuthors[0]} et al. {ev.docYear} · {ev.docJournal}
-              </div>
-
-              {/* Summary preview */}
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 line-clamp-3">{ev.summary}</p>
-
-              {/* Actions */}
-              <div className="mt-2 flex items-center gap-2">
-                {ev.fullTextAvailable ? (
-                  <button className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-800">
-                    <FileText size={11} /> 查看原文
-                  </button>
-                ) : (
-                  <button className="flex items-center gap-1 text-[10px] font-medium text-slate-500 hover:text-slate-700">
-                    <ExternalLink size={11} /> 在新标签打开
-                  </button>
-                )}
-                <button className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600">
-                  <Copy size={11} /> 复制引用
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Empty state */}
-        {phase === "idle" && evidence.length === 0 && (
-          <div className="flex flex-1 items-center justify-center p-6">
-            <div className="text-center text-sm text-slate-400">
-              <FileText size={32} className="mx-auto mb-2 text-slate-300" />
-              证据将出现在这里
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            void navigator.clipboard.writeText(`[${item.contextId}] ${item.docTitle ?? ""}`);
+          }}
+          className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600"
+        >
+          <Copy size={11} /> Copy
+        </button>
       </div>
     </div>
   );
+}
+
+function QualityBadge({ value }: { value: number | null | undefined }) {
+  if (value == null) return <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">Q?</span>;
+  const style =
+    value <= 1
+      ? "bg-emerald-100 text-emerald-700"
+      : value === 2
+        ? "bg-blue-100 text-blue-700"
+        : value === 3
+          ? "bg-amber-100 text-amber-700"
+          : "bg-slate-100 text-slate-600";
+  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${style}`}>Q{value}</span>;
+}
+
+function EvidenceSkeleton() {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className="rounded-md border border-slate-200 bg-white p-3">
+          <div className="mb-3 flex items-center gap-2">
+            <div className="h-5 w-5 animate-pulse rounded bg-slate-200" />
+            <div className="h-3 flex-1 animate-pulse rounded bg-slate-200" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-2.5 animate-pulse rounded bg-slate-100" />
+            <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-100" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
+  return (
+    <div className="mt-16 text-center">
+      <h1 className="text-lg font-medium text-slate-700">输入研究问题开始检索</h1>
+      <p className="mt-1 text-sm text-slate-500">段落级证据 · 可溯源引用 · 跨源检索</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {["BTK inhibitors in CLL", "PROTAC degraders clinical trials", "mRNA vaccine stability"].map((sample) => (
+          <button
+            key={sample}
+            type="button"
+            onClick={() => setQuestion(sample)}
+            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+          >
+            {sample}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function renderAnswer(
+  answer: string,
+  evidenceById: Map<string, EvidenceEvent>,
+  setHighlightCtx: (contextId: string | null) => void,
+  openEvidence: (item: EvidenceEvent) => void,
+) {
+  return answer.split("\n").map((line, index) => {
+    if (line.trim().length === 0) return <div key={`blank-${index}`} className="h-3" />;
+    const content = renderInline(line, evidenceById, setHighlightCtx, openEvidence);
+    if (line.startsWith("## ")) return <h2 key={index} className="mt-5 text-lg font-semibold text-slate-900">{renderInline(line.slice(3), evidenceById, setHighlightCtx, openEvidence)}</h2>;
+    return <p key={index} className="my-2 leading-relaxed">{content}</p>;
+  });
+}
+
+function renderInline(
+  text: string,
+  evidenceById: Map<string, EvidenceEvent>,
+  setHighlightCtx: (contextId: string | null) => void,
+  openEvidence: (item: EvidenceEvent) => void,
+) {
+  return splitAnswerCitations(text).map((part, index) => {
+    if (part.type === "text") return <span key={index}>{part.text}</span>;
+    const item = evidenceById.get(part.contextId);
+    return (
+      <button
+        key={`${part.contextId}-${index}`}
+        type="button"
+        onMouseEnter={() => setHighlightCtx(part.contextId)}
+        onMouseLeave={() => setHighlightCtx(null)}
+        onClick={() => {
+          if (item != null) openEvidence(item);
+        }}
+        className={`mx-0.5 rounded px-1 py-0.5 align-super text-[10px] font-semibold ${
+          item == null ? "bg-red-50 text-red-600" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
+        }`}
+        title={part.label}
+      >
+        {item?.rank ?? part.label}
+      </button>
+    );
+  });
+}
+
+function runDemoSearch(
+  question: string,
+  mode: QuickSearchMode,
+  handleEvent: (event: { type: string; data: unknown }) => void,
+  timers: Array<ReturnType<typeof setTimeout>>,
+) {
+  const schedule = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
+  const queryId = `demo-${Date.now()}`;
+  const status = (step: string, detail: string, ms: number) =>
+    schedule(ms, () => handleEvent({ type: "status", data: { queryId, step, detail } }));
+  status("init", `Demo query: ${question}`, 20);
+  status("planning", "Analyzing question", 250);
+  status(mode === "local" ? "retrieval" : "online_search", mode === "local" ? "Searching local library" : "Searching online databases", 700);
+  status("reranking", "Reranking candidates", 1200);
+  schedule(1600, () => {
+    for (const item of MOCK_EVIDENCE) {
+      handleEvent({ type: "evidence", data: toDemoEvidence(item) });
+    }
+    handleEvent({ type: "status", data: { queryId, step: "answering", detail: "Generating answer" } });
+  });
+  let offset = 1800;
+  for (const part of MOCK_ANSWER_PARTS) {
+    schedule(offset, () => handleEvent({ type: "answer_delta", data: { text: part } }));
+    offset += 35;
+  }
+  schedule(offset + 60, () => handleEvent({ type: "answer", data: { text: MOCK_ANSWER_PARTS.join("") } }));
+  schedule(offset + 90, () => handleEvent({ type: "done", data: {} }));
+}
+
+function toDemoEvidence(item: (typeof MOCK_EVIDENCE)[number]): EvidenceEvent {
+  return {
+    contextId: item.contextId,
+    rank: item.rank,
+    paperId: null,
+    summary: item.summary,
+    score: item.score,
+    rrfScore: item.score,
+    rerankScore: item.rerankScore,
+    strategy: "demo",
+    sourceText: item.summary,
+    objectType: item.objectType,
+    pageNum: item.pageNum,
+    docTitle: item.docTitle,
+    docAuthors: item.docAuthors,
+    docYear: item.docYear,
+    docJournal: item.docJournal,
+    docDoi: null,
+    sourceQuality: item.sourceQuality,
+    citationCount: item.citationCount,
+    fullTextAvailable: item.fullTextAvailable,
+    pdfUrl: item.fullTextAvailable ? `/api/papers/demo-${item.rank}/pdf` : null,
+    fulltextSource: item.fullTextAvailable ? "demo_pdf" : "abstract_only",
+    externalUrl: null,
+    media: [],
+  };
+}
+
+function buildEvidenceInspector(item: EvidenceEvent): string {
+  const lines = [
+    item.docTitle ?? "Untitled",
+    `${item.docAuthors?.join(", ") ?? "Unknown authors"}${item.docYear != null ? ` (${item.docYear})` : ""}`,
+    item.docJournal ?? "Journal unknown",
+    item.docDoi != null ? `DOI: ${item.docDoi}` : null,
+    item.pdfUrl != null ? `PDF: ${item.pdfUrl}` : null,
+    item.externalUrl != null ? `External: ${item.externalUrl}` : null,
+    item.fulltextSource != null ? `Fulltext source: ${item.fulltextSource}` : null,
+    "",
+    item.sourceText ?? item.summary,
+  ];
+  return lines.filter((line): line is string => line != null).join("\n");
+}
+
+function asRecord(data: unknown): Record<string, unknown> {
+  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+}
+
+function isAbortLike(err: unknown): boolean {
+  return (err instanceof DOMException || err instanceof Error) && err.name === "AbortError";
+}
+
+function readError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
+function formatScore(score: number | null | undefined): string {
+  return score == null ? "n/a" : score.toFixed(2);
 }

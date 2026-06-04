@@ -275,6 +275,7 @@ function replayFromDatabase(
     for (const ctx of result.contexts) {
       write("evidence", {
         contextId: ctx.id,
+        rank: ctx.rank,
         paperId: ctx.paperId,
         summary: ctx.summary,
         score: ctx.score / 10000,

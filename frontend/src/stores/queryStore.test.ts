@@ -17,11 +17,33 @@ describe("query reducer", () => {
   it("replay answer replaces the buffer and evidence upserts by contextId", () => {
     const first = reduceQueryEvent(initialQueryRunState, {
       type: "evidence",
-      data: { contextId: "ctx-1", summary: "old", score: 0.2, docTitle: "A", docAuthors: [], docYear: 2026 },
+      data: {
+        contextId: "ctx-1",
+        rank: 2,
+        summary: "old",
+        score: 0.2,
+        sourceText: "old source",
+        docTitle: "A",
+        docAuthors: [],
+        docYear: 2026,
+        fullTextAvailable: true,
+        media: [],
+      },
     });
     const second = reduceQueryEvent(first, {
       type: "evidence",
-      data: { contextId: "ctx-1", summary: "new", score: 0.9, docTitle: "A", docAuthors: [], docYear: 2026 },
+      data: {
+        contextId: "ctx-1",
+        rank: 1,
+        summary: "new",
+        score: 0.9,
+        sourceText: "new source",
+        docTitle: "A",
+        docAuthors: [],
+        docYear: 2026,
+        fullTextAvailable: true,
+        media: [],
+      },
     });
     const replay = reduceQueryEvent({ ...second, answer: "stale" }, {
       type: "answer_delta",
@@ -30,6 +52,18 @@ describe("query reducer", () => {
 
     expect(replay.evidence).toHaveLength(1);
     expect(replay.evidence[0]?.summary).toBe("new");
+    expect(replay.evidence[0]?.rank).toBe(1);
     expect(replay.answer).toBe("fresh");
+  });
+
+  it("marks cancelled status as terminal without losing the query id", () => {
+    const state = reduceQueryEvent(
+      { ...initialQueryRunState, queryId: "q-cancel", statusStep: "answering" },
+      { type: "status", data: { queryId: "q-cancel", step: "cancelled", detail: "Cancelled by user" } },
+    );
+
+    expect(state.queryId).toBe("q-cancel");
+    expect(state.statusStep).toBe("cancelled");
+    expect(state.done).toBe(true);
   });
 });

@@ -89,6 +89,26 @@ test("query replay repository returns frontend evidence resource links", async (
   assert.equal(result.contexts[0]?.externalUrl, "https://example.test/article");
 });
 
+test("frontend evidence SSE schema requires stable rank", async () => {
+  const { sseEvidenceEventSchema } = await import("../../src/Types/Query.ts");
+
+  const evidence = {
+    contextId: "ctx_ranked",
+    rank: 3,
+    summary: "Ranked evidence summary",
+    score: 0.72,
+    sourceText: "Ranked source text",
+    docTitle: "Ranked Paper",
+    docAuthors: ["Ada Lovelace"],
+    docYear: 2026,
+    fullTextAvailable: true,
+    media: [],
+  };
+
+  assert.equal(sseEvidenceEventSchema.parse(evidence).rank, 3);
+  assert.throws(() => sseEvidenceEventSchema.parse({ ...evidence, rank: undefined }));
+});
+
 test("LLM role assignments support a default model plus per-role overrides", async () => {
   const { llmRoleAssignmentsSchema, resolveAllRoles } = await import("../../src/Types/Settings.ts");
 

@@ -82,7 +82,7 @@ export function persistAndStreamEvidence(
 
   const insertContexts = sqlite.transaction(() => {
     // Collect all context rows for batch insert
-    const contextValues: Array<typeof contexts.$inferInsert> = topK.map((candidate, rank) => {
+    const contextValues: Array<typeof contexts.$inferInsert> = topK.map((candidate, index) => {
       const doc = docMeta.get(candidate.workId);
       const score = Math.round(effectiveScore(candidate) * 10000);
       return {
@@ -94,7 +94,7 @@ export function persistAndStreamEvidence(
         sourceText: candidate.content,
         objectType: candidate.objectType,
         pageNum: candidate.pageNum ?? null,
-        rank,
+        rank: index + 1,
         docTitle: doc?.title ?? null,
         docAuthors: doc?.authors ?? null,
         docYear: doc?.year ?? null,
@@ -119,7 +119,7 @@ export function persistAndStreamEvidence(
         sourceText: fb.abstract,
         objectType: "text",
         pageNum: null,
-        rank: topK.length + i,
+        rank: topK.length + i + 1,
         docTitle: fb.title,
         docAuthors: fb.authors.length > 0 ? JSON.stringify(fb.authors) : null,
         docYear: fb.year,
@@ -198,13 +198,14 @@ export function persistAndStreamEvidence(
   }
 
   // SSE push — evidence with media URLs
-  for (const candidate of topK) {
+  for (const [index, candidate] of topK.entries()) {
     const doc = docMeta.get(candidate.workId);
     const mi = mediaInfo.get(candidate.objectId) ?? [];
     const cid = ctxId(candidate.objectId);
 
     write("evidence", {
       contextId: cid,
+      rank: index + 1,
       paperId: candidate.workId,
       summary: candidate.content,
       score: effectiveScore(candidate),
@@ -240,6 +241,7 @@ export function persistAndStreamEvidence(
   for (const [i, fb] of metadataFallbacks.entries()) {
     write("evidence", {
       contextId: metaId(i),
+      rank: topK.length + i + 1,
       paperId: null,
       summary: `[Abstract only] ${fb.abstract}`,
       score: 0,

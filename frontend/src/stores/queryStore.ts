@@ -1,20 +1,8 @@
 import { create } from "zustand";
 import type { SseEnvelope } from "@/lib/sse/events";
+import type { SseEvidenceEvent } from "@/types/api";
 
-export interface EvidenceEvent {
-  contextId: string;
-  paperId?: string | null;
-  summary: string;
-  score: number;
-  docTitle: string | null;
-  docAuthors: string[] | null;
-  docYear: number | null;
-  pdfUrl?: string | null;
-  fulltextSource?: string | null;
-  externalUrl?: string | null;
-  replay?: boolean;
-  [key: string]: unknown;
-}
+export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
 
 export interface QueryRunState {
   queryId: string | null;
@@ -40,11 +28,13 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
   const data = asRecord(envelope.data);
   switch (envelope.type) {
     case "status":
+      const step = typeof data.step === "string" ? data.step : state.statusStep;
       return {
         ...state,
         queryId: typeof data.queryId === "string" ? data.queryId : state.queryId,
-        statusStep: typeof data.step === "string" ? data.step : state.statusStep,
+        statusStep: step,
         statusDetail: typeof data.detail === "string" ? data.detail : state.statusDetail,
+        done: step === "cancelled" ? true : state.done,
       };
     case "evidence":
       return { ...state, evidence: upsertEvidence(state.evidence, data as unknown as EvidenceEvent) };

@@ -276,6 +276,7 @@ export type SseMediaEntry = z.infer<typeof sseMediaEntrySchema>;
 
 export const sseEvidenceEventSchema = z.object({
   contextId: z.string(),
+  rank: z.number().int().nonnegative(),
   paperId: z.string().nullable().optional(),
   summary: z.string(),
   score: z.number(),
