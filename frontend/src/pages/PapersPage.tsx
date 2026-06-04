@@ -6,7 +6,7 @@ import { buildPaperListParams } from "@/features/papers/params";
 import { initialPaperUploadState, reducePaperUploadEvent, type PaperUploadState } from "@/features/papers/upload";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
-import { streamPaperUpload } from "@/lib/sse/stream";
+import { reconnectPaperUpload, streamPaperUpload } from "@/lib/sse/stream";
 import { useLibraryStore } from "@/stores/libraryStore";
 import type {
   PaperChunk,
@@ -40,6 +40,7 @@ import {
 } from "./papers/demo";
 
 const PAGE_SIZE = 100;
+const UPLOAD_TASK_KEY = "citemine.uploadTaskId";
 
 const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
   { value: "year", labelKey: "papers.sortYear" },
@@ -208,6 +209,41 @@ export function PapersPage() {
     void fetchPapers(0);
     void loadStats();
   }, [fetchPapers, loadStats, uploadState.done, uploadState.error]);
+
+  // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh.
+  useEffect(() => {
+    if (demo) return;
+    if (uploadState.taskId != null && !uploadState.done) {
+      localStorage.setItem(UPLOAD_TASK_KEY, uploadState.taskId);
+    } else if (uploadState.done) {
+      localStorage.removeItem(UPLOAD_TASK_KEY);
+    }
+  }, [demo, uploadState.taskId, uploadState.done]);
+
+  // On mount, reconnect to a still-running upload task (the backend task survives disconnects).
+  useEffect(() => {
+    if (demo) return;
+    const taskId = localStorage.getItem(UPLOAD_TASK_KEY);
+    if (taskId == null) return;
+    const controller = new AbortController();
+    uploadControllerRef.current = controller;
+    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: "Resuming upload..." });
+    void reconnectPaperUpload(taskId, { signal: controller.signal, onEvent: applyUploadEvent })
+      .catch((error) => {
+        // Task already finished and was cleaned up, or a transient error — drop the stale id.
+        localStorage.removeItem(UPLOAD_TASK_KEY);
+        if (!isAbortLike(error)) setUploadState(initialPaperUploadState);
+      })
+      .finally(() => {
+        if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
+      });
+    return () => {
+      if (uploadControllerRef.current === controller) {
+        controller.abort();
+        uploadControllerRef.current = null;
+      }
+    };
+  }, [demo, applyUploadEvent]);
 
   useEffect(
     () => () => {
