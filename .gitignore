@@ -73,8 +73,11 @@ packages/docext/dist/
 bench-ncnn/
 bench-layout/
 
-# Frontend (separate dev cycle)
-frontend/
+# Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
 
 # Screenshots / design references
 *.png
