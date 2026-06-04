@@ -173,6 +173,7 @@ export function listQueries(libraryId?: string) {
       id: queries.id,
       question: queries.question,
       searchMode: queries.searchMode,
+      libraryId: queries.libraryId,
       status: queries.status,
       createdAt: queries.createdAt,
       completedAt: queries.completedAt,

@@ -87,10 +87,24 @@ export function DrPage() {
   );
 
   useEffect(() => {
+    if (routeQueryId != null) return;
+    stopStream();
+    reset();
+    setTab("timeline");
+    setExpanded(new Set());
+    setNewCount(0);
+    setUserScrolled(false);
+  }, [reset, routeQueryId, stopStream]);
+
+  useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
+    setTab("timeline");
+    setExpanded(new Set());
+    setNewCount(0);
+    setUserScrolled(false);
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
       onEvent: handleStreamEvent,

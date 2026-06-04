@@ -128,11 +128,20 @@ export function SearchPage() {
   );
 
   useEffect(() => {
+    if (routeQueryId != null) return;
+    stopStream();
+    reset();
+    setStatusLines([]);
+    setHighlightCtx(null);
+  }, [reset, routeQueryId, stopStream]);
+
+  useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
     setStatusLines([]);
+    setHighlightCtx(null);
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
       onEvent: handleStreamEvent,
@@ -206,9 +215,12 @@ export function SearchPage() {
   );
 
   return (
-    <div className="flex h-full min-w-0 bg-white">
-      <section className="flex min-w-0 flex-1 flex-col border-r border-slate-100">
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 py-7">
+    <div
+      data-testid="search-workspace"
+      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-white lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+    >
+      <section className="flex min-h-0 min-w-0 flex-col">
+        <div data-testid="search-answer-column" className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-7 2xl:px-8">
           <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2">
               <Search size={18} className="shrink-0 text-slate-400" />
@@ -295,7 +307,10 @@ export function SearchPage() {
         </div>
       </section>
 
-      <aside className="flex w-[38%] min-w-[340px] max-w-[520px] flex-col bg-slate-50">
+      <aside
+        data-testid="search-evidence-panel"
+        className="flex min-h-0 min-w-0 flex-col border-t border-slate-200 bg-slate-50 lg:border-l lg:border-t-0"
+      >
         <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Evidence</div>
           <div className="text-xs text-slate-400">{sortedEvidence.length}</div>

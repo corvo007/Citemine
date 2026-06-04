@@ -122,6 +122,19 @@ test("paper read schema carries library context for frontend chunk readers", asy
   assert.equal(parsed.libraryId, "default");
 });
 
+test("recent query rows expose their library for scoped frontend history", async () => {
+  const { initializeDatabase } = await import("../../src/DB/Seed.ts");
+  const { insertQuery, listQueries } = await import("../../src/Services/Query/QueryRepository.ts");
+
+  await initializeDatabase();
+
+  insertQuery("query_recent_scoped", "Which library owns this query?", "hybrid", "default");
+
+  const recent = listQueries("default").find((query) => query.id === "query_recent_scoped");
+  assert.ok(recent);
+  assert.equal(recent.libraryId, "default");
+});
+
 test("LLM role assignments support a default model plus per-role overrides", async () => {
   const { llmRoleAssignmentsSchema, resolveAllRoles } = await import("../../src/Types/Settings.ts");
 

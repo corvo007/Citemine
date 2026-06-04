@@ -89,6 +89,7 @@ export interface RecentQuery {
   id: string;
   question: string;
   searchMode: SearchMode;
+  libraryId: string;
   status: QueryStatus;
   createdAt: string | null;
   completedAt: string | null;

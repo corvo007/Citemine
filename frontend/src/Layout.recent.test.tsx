@@ -1,0 +1,134 @@
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Layout } from "@/Layout";
+import { useLibraryStore } from "@/stores/libraryStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import type { LibraryListResponse, SettingsResponse } from "@/types/api";
+
+const apiMock = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  listLibraries: vi.fn(),
+  switchLibrary: vi.fn(),
+  listQueries: vi.fn(),
+}));
+
+vi.mock("@/lib/api/client", () => ({
+  api: apiMock,
+}));
+
+vi.mock("@/lib/demo", () => ({
+  useDemoMode: () => false,
+}));
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    i18n: { language: "zh", changeLanguage: vi.fn() },
+    t: (key: string) =>
+      ({
+        "nav.search": "快搜",
+        "nav.deepResearch": "Deep Research",
+        "nav.papers": "论文库",
+        "nav.settings": "设置",
+        "nav.recent": "最近",
+        "shell.currentLibrary": "当前库",
+        "shell.noQueries": "暂无查询",
+        "shell.offline": "离线",
+        "shell.reindex": "需要重建索引",
+        "shell.demoMode": "Demo",
+      })[key] ?? key,
+  }),
+}));
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("Layout recent queries", () => {
+  beforeEach(() => {
+    apiMock.getSettings.mockReset();
+    apiMock.listLibraries.mockReset();
+    apiMock.switchLibrary.mockReset();
+    apiMock.listQueries.mockReset();
+    apiMock.getSettings.mockResolvedValue(configuredSettings());
+    apiMock.listLibraries.mockResolvedValue(librariesResponse());
+    apiMock.listQueries.mockResolvedValue([]);
+    useLibraryStore.setState({ libraries: [], currentLibraryId: null, loading: false, error: null });
+    useSettingsStore.setState({ settings: null, loading: false, error: null });
+  });
+
+  it("waits for the active library before loading recent queries", async () => {
+    render(
+      <MemoryRouter initialEntries={["/search"]}>
+        <Routes>
+          <Route path="/" element={<Layout />}>
+            <Route path="search" element={<div>search content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(apiMock.listQueries).toHaveBeenCalledWith("lib-a");
+    });
+    expect(apiMock.listQueries).not.toHaveBeenCalledWith(undefined);
+  });
+});
+
+function librariesResponse(): LibraryListResponse {
+  return {
+    currentLibrary: "lib-a",
+    libraries: [
+      {
+        id: "default",
+        displayName: "Default",
+        description: null,
+        isActive: 0,
+        createdAt: null,
+        lastAccessedAt: null,
+        zoteroSyncVersion: null,
+        paperCount: 2,
+      },
+      {
+        id: "lib-a",
+        displayName: "Cancer",
+        description: null,
+        isActive: 1,
+        createdAt: null,
+        lastAccessedAt: null,
+        zoteroSyncVersion: null,
+        paperCount: 4,
+      },
+    ],
+  };
+}
+
+function configuredSettings(): SettingsResponse {
+  return {
+    llmProviders: [
+      {
+        id: "prov",
+        name: "Provider",
+        type: "openai",
+        apiHost: "https://llm.example/v1",
+        apiKey: "sk-live",
+        enabled: true,
+        models: [{ id: "model", name: "Model", model: "model", maxTokens: 8192, temperature: 0.2 }],
+      },
+    ],
+    llmRoleAssignments: {
+      defaultModelId: "model",
+      planner: "model",
+      answer: "model",
+      summarizer: "model",
+      deepResearch: {
+        coordinator: "model",
+        researcher: "model",
+        evaluator: "model",
+        writer: "model",
+      },
+    },
+    embedding: { provider: "openai", baseUrl: "http://127.0.0.1:8001", apiKey: "", model: "embedding" },
+    reranker: { provider: "openai", baseUrl: "http://127.0.0.1:8002", apiKey: "", model: "reranker" },
+  } as SettingsResponse;
+}
