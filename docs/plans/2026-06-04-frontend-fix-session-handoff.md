@@ -65,12 +65,19 @@
 ### papers-chunks pager 后端根因修复（已完成）
 `readPaperChunks`（`PaperRepository.ts`）原按 `evidenceObjects.pageNum` 过滤 + topK 上限，但两个调用者（`/api/papers/read` 路由 + DR `read_paper` 工具）都把结果当 0-based ordinal 用 → pageNum>endChunk 起始的论文首屏空白。**后端根因修复**（用户授权"大胆改后端"）：改为取该论文全部 chunk 按 `(workId, pageNum, id)` 稳定排序，赋 **dense per-paper ordinal**，按 ordinal 切片 [startChunk, endChunk]，封顶 topK。`FullTextReadRow` 加 `chunkIndex` 字段；路由 + DR 工具改用 `r.chunkIndex`。FE 无需改（本就按 0-based 翻页，现匹配）。MCP `read_paper` 同样受益（agent "读 chunk 0-5" 现返回前 6 个阅读序，不再因 pageNum 错位返回空）。实测：`[0,4]`→ordinal 0-4 有内容，`[5,9]`→5-9 连续；FE 点击论文 Chunks tab 正常加载。
 
-## 4. 待办（按优先级）
+### Markdown 答案渲染（用户反馈，已完成）
+react-markdown + remark-gfm + @tailwindcss/typography；`components/Markdown.tsx` 渲染标题/列表/GFM 表格 + `injectCitations` 保留可点击引用 chip。SearchPage 答案 + DrPage 报告改用。实测：标题/粗体/列表/表格全渲染，72 引用 chip，零原始 markdown。
 
-### P2
-- **qs-4 evidence media 渲染**：evidence.media[{mediaType,url,tableMarkdown}] 目前不渲染（表格/图片不可见，是差异化卖点）。EvidenceCard/inspector 渲染 tableMarkdown + `<img src=url>`；DrawerState 扩展为结构化内容。
-- **i18n**：`resources.ts` 有 step.* namespace 但无人调用；大量硬编码中文（STEPS 标签、运行中/完成、readBanner 等）。English 切换后大部分仍中文。
-- **papers-upload-reconnect**：`reconnectPaperUpload` 是死代码；上传 taskId 未持久化，导航/刷新丢进度
+### qs-4 evidence media（已完成，commit 082eecc）
+`EvidenceInspector` 替代 `<pre>` 文本：metadata chips + sourceText 走 Markdown（表格 chunk 渲染成真表格）+ image media（`<img>`）+ table media。EvidenceCard 加 Table/Figure 类型徽章。`normalizeInlineTable` 把单行内联 markdown 表格拆成多行供 remark-gfm 解析。DrawerState.content 改 ReactNode。实测：表格 chunk 在 inspector 渲染成 4 行真表格。
+
+### i18n 全量（已完成，commit 50af63d）
+~120 keys/locale（common/search/dr/papers/settings/onboarding namespace）；所有页面（含 settings 全部 section + onboarding）走 react-i18next；语言选择持久化到 localStorage（`citemine.lang`），刷新后保留。实测：zh⇄en 切换全 UI 翻译（nav/search/settings/papers），刷新持久化。
+
+### papers-upload reconnect（已完成，commit 01d8555）
+上传 taskId 持久化到 localStorage，PapersPage mount 时 reconnect 到仍在运行的上传任务恢复进度（后端早有 `/tasks/:id/stream` + 死代码 `reconnectPaperUpload`）；done/error 或任务已清理时清除。
+
+## 4. 待办（仅剩 P3 小项）
 
 ### P3
 - SET-03 仅查空不查 URL 合法性 / name 未校验
