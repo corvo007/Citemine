@@ -31,9 +31,65 @@ import {
   ocrBodySchema,
   deepResearchBodySchema,
   presetActionSchema,
+  settingsHealthcheckBodySchema,
+  modelDiscoveryBodySchema,
+  type LlmProviderConfig,
 } from "@/Types/Settings";
+import { ProviderError } from "@/Lib/ApiError";
 
 export const settingsRoute = new Hono();
+
+type HealthStatus = "ok" | "error" | "skipped";
+
+interface HealthResult {
+  service: string;
+  status: HealthStatus;
+  latencyMs?: number;
+  error?: string;
+}
+
+function wantsTarget(targets: string[], target: string): boolean {
+  return targets.includes("all") || targets.includes(target);
+}
+
+function withTimeout(ms: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms).unref();
+  return controller.signal;
+}
+
+async function fetchOpenAiModels(provider: LlmProviderConfig): Promise<Array<{ id: string; name: string }>> {
+  const base = provider.apiHost.replace(/\/$/, "");
+  const start = Date.now();
+  const response = await fetch(`${base}/models`, {
+    headers: provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : {},
+    signal: withTimeout(10_000),
+  });
+  if (!response.ok) {
+    throw new ProviderError(`Model discovery failed (${response.status})`, provider.name, response.status >= 500, {
+      latencyMs: Date.now() - start,
+    });
+  }
+  const raw = (await response.json()) as unknown;
+  if (raw == null || typeof raw !== "object" || !Array.isArray((raw as { data?: unknown }).data)) {
+    throw new ProviderError("Model discovery returned an unsupported response shape", provider.name, false);
+  }
+  return (raw as { data: Array<{ id?: unknown; name?: unknown }> }).data
+    .map((m) => (typeof m.id === "string" ? { id: m.id, name: typeof m.name === "string" ? m.name : m.id } : null))
+    .filter((m): m is { id: string; name: string } => m != null);
+}
+
+async function checkUrl(service: string, url: string, headers?: Record<string, string>): Promise<HealthResult> {
+  const start = Date.now();
+  try {
+    const response = await fetch(url, { headers, signal: withTimeout(10_000) });
+    if (!response.ok)
+      return { service, status: "error", latencyMs: Date.now() - start, error: `HTTP ${response.status}` };
+    return { service, status: "ok", latencyMs: Date.now() - start };
+  } catch (err) {
+    return { service, status: "error", latencyMs: Date.now() - start, error: (err as Error).message };
+  }
+}
 
 // ─── Full view (read-only, one-shot load for frontend) ───
 
@@ -249,6 +305,110 @@ settingsRoute.post(
   },
 );
 
+// ─── Health check + model discovery (read-only frontend helpers) ───
+
+settingsRoute.post(
+  "/healthcheck",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "手动验证已启用服务连通性（只读，不修改状态）",
+    responses: { 200: { description: "Health check results" } },
+  }),
+  zValidator("json", settingsHealthcheckBodySchema),
+  async (c) => {
+    const { targets } = c.req.valid("json");
+    const s = getSettings();
+    const tasks: Array<Promise<HealthResult>> = [];
+
+    if (wantsTarget(targets, "llm")) {
+      for (const provider of s.llmProviders.filter((p) => p.enabled !== false)) {
+        if (provider.type !== "openai") {
+          tasks.push(
+            Promise.resolve({ service: `llm:${provider.name}`, status: "skipped", error: "No probe implemented" }),
+          );
+          continue;
+        }
+        tasks.push(
+          checkUrl(
+            `llm:${provider.name}`,
+            `${provider.apiHost.replace(/\/$/, "")}/models`,
+            provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : undefined,
+          ),
+        );
+      }
+    }
+
+    if (wantsTarget(targets, "embedding")) {
+      tasks.push(
+        s.embedding.baseUrl.length === 0
+          ? Promise.resolve({ service: "embedding", status: "error", error: "Missing baseUrl" })
+          : checkUrl(
+              "embedding",
+              `${s.embedding.baseUrl.replace(/\/$/, "")}/models`,
+              s.embedding.apiKey.length > 0 ? { Authorization: `Bearer ${s.embedding.apiKey}` } : undefined,
+            ),
+      );
+    }
+
+    if (wantsTarget(targets, "reranker")) {
+      tasks.push(
+        s.reranker.baseUrl.length === 0
+          ? Promise.resolve({ service: "reranker", status: "error", error: "Missing baseUrl" })
+          : checkUrl(
+              "reranker",
+              `${s.reranker.baseUrl.replace(/\/$/, "")}/models`,
+              s.reranker.apiKey.length > 0 ? { Authorization: `Bearer ${s.reranker.apiKey}` } : undefined,
+            ),
+      );
+    }
+
+    if (wantsTarget(targets, "search")) {
+      for (const provider of s.onlineSearch.searchProviders.filter((p) => p.enabled !== false)) {
+        tasks.push(Promise.resolve({ service: `search:${provider.provider}`, status: "ok" }));
+      }
+    }
+
+    if (tasks.length === 0) {
+      tasks.push(
+        Promise.resolve({ service: targets.join(","), status: "skipped", error: "No enabled providers matched" }),
+      );
+    }
+
+    const results = await Promise.all(tasks);
+    return c.json({
+      results,
+      summary: {
+        total: results.length,
+        ok: results.filter((r) => r.status === "ok").length,
+        error: results.filter((r) => r.status === "error").length,
+        skipped: results.filter((r) => r.status === "skipped").length,
+      },
+    });
+  },
+);
+
+settingsRoute.post(
+  "/models",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "Discover models for a provider without saving it",
+    responses: { 200: { description: "Normalized model list" } },
+  }),
+  zValidator("json", modelDiscoveryBodySchema),
+  async (c) => {
+    const { provider } = c.req.valid("json");
+    if (provider.type !== "openai") {
+      throw new ProviderError(
+        `Model discovery is not implemented for provider type: ${provider.type}`,
+        provider.name,
+        false,
+      );
+    }
+    const models = await fetchOpenAiModels(provider);
+    return c.json({ models });
+  },
+);
+
 // ─── Presets ───
 
 settingsRoute.post(
@@ -268,7 +428,7 @@ settingsRoute.post(
       case "get":
         return c.json(getPreset(body.name));
       case "apply":
-        return c.json(applyPreset(body.data));
+        return c.json(applyPreset(body.data, { keepCredentials: body.keepCredentials }));
       case "save":
         savePreset(body.name, body.data);
         return c.json({ saved: body.name });

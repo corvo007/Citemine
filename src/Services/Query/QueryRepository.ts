@@ -1,5 +1,5 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters, contexts, media } from "@/DB/Schema";
+import { queries, queryFilters, contexts, media, works } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
@@ -192,6 +192,21 @@ export function getQueryWithContexts(queryId: string) {
   if (row === undefined) return null;
 
   const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
+  const workIds = [...new Set(ctxRows.map((ctx) => ctx.workId).filter((id): id is string => id != null))];
+  const workRows =
+    workIds.length > 0
+      ? db
+          .select({
+            id: works.id,
+            pdfUrl: works.pdfUrl,
+            landingPageUrl: works.landingPageUrl,
+            fulltextSource: works.fulltextSource,
+          })
+          .from(works)
+          .where(inArray(works.id, workIds))
+          .all()
+      : [];
+  const workById = new Map(workRows.map((w) => [w.id, w]));
 
   const mediaRows = db
     .select({
@@ -216,15 +231,23 @@ export function getQueryWithContexts(queryId: string) {
     timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
     references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : null,
     candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
-    contexts: ctxRows.map((ctx) => ({
-      ...ctx,
-      docAuthors: safeParseAuthors(ctx.docAuthors),
-      media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
-        mediaType: m.mediaType,
-        url: `/api/media/${m.id}`,
-        tableMarkdown: m.tableMarkdown,
-        description: m.description,
-      })),
-    })),
+    contexts: ctxRows.map((ctx) => {
+      const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
+      return {
+        ...ctx,
+        paperId: ctx.workId ?? null,
+        docAuthors: safeParseAuthors(ctx.docAuthors),
+        pdfUrl: work != null && work.fulltextSource !== "html_api" ? `/api/papers/${work.id}/pdf` : null,
+        fulltextSource: work?.fulltextSource ?? null,
+        externalUrl:
+          work?.landingPageUrl ?? work?.pdfUrl ?? (ctx.docDoi != null ? `https://doi.org/${ctx.docDoi}` : null),
+        media: (mediaByCtx.get(ctx.id) ?? []).map((m) => ({
+          mediaType: m.mediaType,
+          url: `/api/media/${m.id}`,
+          tableMarkdown: m.tableMarkdown,
+          description: m.description,
+        })),
+      };
+    }),
   };
 }

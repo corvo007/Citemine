@@ -107,6 +107,23 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
   return mapRowToPaperMetadata(work, jq);
 }
 
+export function getPaperFileResource(
+  paperId: string,
+  libraryId: string,
+): { paperId: string; fileLocation: string; fulltextSource: string | null; pdfUrl: string | null } | null {
+  const work = db
+    .select({
+      paperId: works.id,
+      fileLocation: works.fileLocation,
+      fulltextSource: works.fulltextSource,
+      pdfUrl: works.pdfUrl,
+    })
+    .from(works)
+    .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
+    .get();
+  return work ?? null;
+}
+
 // ── Batch paper metadata (single query, no library filter — papers are global) ──
 
 export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMetadata> {
@@ -309,6 +326,50 @@ export function listLibraryPapers(libraryId: string): PaperMetadata[] {
     const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
     return mapRowToPaperMetadata(w, jq);
   });
+}
+
+export interface ListLibraryPapersPageOptions {
+  q?: string;
+  fullText?: boolean;
+  sortBy?: "title" | "year" | "citationCount" | "impactFactor";
+  sortDir?: "asc" | "desc";
+  limit: number;
+  offset: number;
+}
+
+export function listLibraryPapersPage(
+  libraryId: string,
+  opts: ListLibraryPapersPageOptions,
+): { papers: PaperMetadata[]; total: number; limit: number; offset: number } {
+  const needle = opts.q?.trim().toLowerCase();
+  let papers = listLibraryPapers(libraryId);
+  if (needle != null && needle.length > 0) {
+    papers = papers.filter((paper) => {
+      const haystack = [paper.title, paper.journal, paper.doi ?? "", ...paper.authors].join(" ").toLowerCase();
+      return haystack.includes(needle);
+    });
+  }
+  if (opts.fullText != null) {
+    papers = papers.filter((paper) => paper.fullTextAvailable === opts.fullText);
+  }
+
+  const sortBy = opts.sortBy ?? "year";
+  const sortDir = opts.sortDir ?? "desc";
+  const direction = sortDir === "asc" ? 1 : -1;
+  papers.sort((a, b) => {
+    const av = a[sortBy];
+    const bv = b[sortBy];
+    if (typeof av === "string" || typeof bv === "string")
+      return direction * String(av ?? "").localeCompare(String(bv ?? ""));
+    return direction * ((av ?? -Infinity) - (bv ?? -Infinity));
+  });
+
+  return {
+    papers: papers.slice(opts.offset, opts.offset + opts.limit),
+    total: papers.length,
+    limit: opts.limit,
+    offset: opts.offset,
+  };
 }
 
 // ── Count works in a library ─────────────────────────────────

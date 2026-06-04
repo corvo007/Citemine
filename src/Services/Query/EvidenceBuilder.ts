@@ -8,11 +8,15 @@ import { eq, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 
 export interface DocMeta {
+  id: string;
   title: string | null;
   authors: string | null;
   year: number | null;
   journal: string | null;
   doi: string | null;
+  pdfUrl: string | null;
+  landingPageUrl: string | null;
+  fulltextSource: string | null;
   sourceQuality: number | null;
   citationCount: number | null;
   isRetracted: number | null;
@@ -32,6 +36,9 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
       year: works.year,
       journal: works.journal,
       doi: works.doi,
+      pdfUrl: works.pdfUrl,
+      landingPageUrl: works.landingPageUrl,
+      fulltextSource: works.fulltextSource,
       sourceQuality: works.sourceQuality,
       citationCount: works.citationCount,
       isRetracted: works.isRetracted,
@@ -45,11 +52,15 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
     rows.map((r) => [
       r.id,
       {
+        id: r.id,
         title: r.title,
         authors: r.authors,
         year: r.year,
         journal: r.journal,
         doi: r.doi,
+        pdfUrl: r.pdfUrl,
+        landingPageUrl: r.landingPageUrl,
+        fulltextSource: r.fulltextSource,
         sourceQuality: r.sourceQuality,
         citationCount: r.citationCount,
         isRetracted: r.isRetracted,
@@ -77,6 +88,7 @@ export function persistAndStreamEvidence(
       return {
         queryId,
         id: ctxId(candidate.objectId),
+        workId: candidate.workId,
         summary: candidate.content,
         score,
         sourceText: candidate.content,
@@ -193,6 +205,7 @@ export function persistAndStreamEvidence(
 
     write("evidence", {
       contextId: cid,
+      paperId: candidate.workId,
       summary: candidate.content,
       score: effectiveScore(candidate),
       rrfScore: candidate.rrfScore,
@@ -205,9 +218,13 @@ export function persistAndStreamEvidence(
       docAuthors: safeParseAuthors(doc?.authors),
       docYear: doc?.year ?? null,
       docJournal: doc?.journal ?? null,
+      docDoi: doc?.doi ?? null,
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
+      pdfUrl: doc != null && doc.fulltextSource !== "html_api" ? `/api/papers/${doc.id}/pdf` : null,
+      fulltextSource: doc?.fulltextSource ?? null,
+      externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: mi.map((m, idx) => {
         const mid = mediaIdMap.get(`${cid}:${idx}`);
         return {
@@ -223,6 +240,7 @@ export function persistAndStreamEvidence(
   for (const [i, fb] of metadataFallbacks.entries()) {
     write("evidence", {
       contextId: metaId(i),
+      paperId: null,
       summary: `[Abstract only] ${fb.abstract}`,
       score: 0,
       sourceText: fb.abstract,
@@ -231,6 +249,11 @@ export function persistAndStreamEvidence(
       docTitle: fb.title,
       docAuthors: fb.authors.length > 0 ? fb.authors : null,
       docYear: fb.year,
+      docJournal: fb.journal ?? null,
+      docDoi: fb.doi ?? null,
+      pdfUrl: null,
+      fulltextSource: "abstract_only",
+      externalUrl: fb.doi != null ? `https://doi.org/${fb.doi}` : null,
       fullTextAvailable: false,
       media: [],
     });

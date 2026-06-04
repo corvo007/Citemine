@@ -28,11 +28,12 @@ export async function initializeDatabase(): Promise<void> {
 
   // 5. Cross-store consistency (SQLite ↔ LanceDB)
   // Defer orphan cleanup to after server ready — avoids blocking startup on large DBs
-  setTimeout(() => {
+  const consistencyTimer = setTimeout(() => {
     ensureCrossStoreConsistency().catch((err) =>
       log.warn({ module: "DB" }, `Cross-store consistency check failed: ${(err as Error).message}`),
     );
   }, 5_000);
+  consistencyTimer.unref();
 
   // 6. Clean orphan works (not tagged to any library — e.g. after deleteLibrary)
   cleanupOrphanWorks();
@@ -212,6 +213,7 @@ function createTables(): void {
     CREATE TABLE IF NOT EXISTS contexts (
       query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
       id TEXT NOT NULL,
+      work_id TEXT REFERENCES works(id) ON DELETE SET NULL,
       summary TEXT NOT NULL,
       score INTEGER NOT NULL,
       source_text TEXT,
@@ -236,7 +238,7 @@ function createTables(): void {
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
   // Additive columns for existing DBs
-  for (const col of ["page_num INTEGER", "rrf_score REAL", "rerank_score REAL", "strategy TEXT"]) {
+  for (const col of ["work_id TEXT", "page_num INTEGER", "rrf_score REAL", "rerank_score REAL", "strategy TEXT"]) {
     try {
       sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
     } catch {

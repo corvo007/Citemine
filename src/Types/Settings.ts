@@ -390,6 +390,8 @@ const drRoleAssignmentsSchema = z.object({
 });
 
 export const llmRoleAssignmentsSchema = z.object({
+  /** Default model entry ID applied to roles whose assignment is empty. */
+  defaultModelId: z.string().default(""),
   planner: z.string().default(""),
   answer: z.string().default(""),
   summarizer: z.string().default(""),
@@ -446,8 +448,9 @@ const PLACEHOLDER_LLM: LlmProvider = {
 
 export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
   const tryResolve = (modelId: string): LlmProvider => {
-    if (modelId.length === 0) return PLACEHOLDER_LLM;
-    return resolveModel(providers, modelId);
+    const effectiveModelId = modelId.length > 0 ? modelId : assignments.defaultModelId;
+    if (effectiveModelId.length === 0) return PLACEHOLDER_LLM;
+    return resolveModel(providers, effectiveModelId);
   };
   const dr = assignments.deepResearch;
   return {
@@ -555,6 +558,7 @@ export const storedSettingsSchema = z.object({
   contactEmail: z.string().default(""),
   llmProviders: z.array(llmProviderConfigSchema).default([]),
   llmRoleAssignments: llmRoleAssignmentsSchema.default({
+    defaultModelId: "",
     planner: "",
     answer: "",
     summarizer: "",
@@ -584,8 +588,23 @@ export type RuntimeSettings = StoredSettings & { llm: LlmRoles };
 export const presetActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
   z.object({ action: z.literal("get"), name: z.string().min(1) }),
-  z.object({ action: z.literal("apply"), name: z.string().min(1), data: storedSettingsSchema }),
+  z.object({
+    action: z.literal("apply"),
+    name: z.string().min(1),
+    data: storedSettingsSchema,
+    keepCredentials: z.boolean().default(false),
+  }),
   z.object({ action: z.literal("save"), name: z.string().min(1), data: storedSettingsSchema }),
   z.object({ action: z.literal("delete"), name: z.string().min(1) }),
 ]);
 export type PresetAction = z.infer<typeof presetActionSchema>;
+
+export const settingsHealthcheckBodySchema = z.object({
+  targets: z.array(z.string()).min(1).default(["all"]),
+});
+export type SettingsHealthcheckBody = z.infer<typeof settingsHealthcheckBodySchema>;
+
+export const modelDiscoveryBodySchema = z.object({
+  provider: llmProviderConfigSchema,
+});
+export type ModelDiscoveryBody = z.infer<typeof modelDiscoveryBodySchema>;

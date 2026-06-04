@@ -268,6 +268,7 @@ function replayFromDatabase(
     for (const ctx of result.contexts) {
       write("evidence", {
         contextId: ctx.id,
+        paperId: ctx.paperId,
         summary: ctx.summary,
         score: ctx.score / 10000,
         rrfScore: ctx.rrfScore ?? null,
@@ -280,9 +281,13 @@ function replayFromDatabase(
         docAuthors: ctx.docAuthors,
         docYear: ctx.docYear,
         docJournal: ctx.docJournal ?? null,
+        docDoi: ctx.docDoi ?? null,
         sourceQuality: ctx.docSourceQuality ?? null,
         citationCount: ctx.docCitationCount ?? null,
         fullTextAvailable: ctx.fullTextAvailable === 1,
+        pdfUrl: ctx.pdfUrl,
+        fulltextSource: ctx.fulltextSource,
+        externalUrl: ctx.externalUrl,
         media: ctx.media,
         replay: true,
       });

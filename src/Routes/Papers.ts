@@ -4,8 +4,9 @@ import { z } from "zod";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import {
-  listLibraryPapers,
+  listLibraryPapersPage,
   getPaperMetadata,
+  getPaperFileResource,
   removePaperFromLibrary,
   getCorpusOverview,
   getPaperSourceBreakdown,
@@ -24,8 +25,8 @@ import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve, relative } from "node:path";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
@@ -47,6 +48,7 @@ import {
 import { checkHealth } from "@/Lib/ServiceHealth";
 
 const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
+const DATA_ROOT = resolve(DATA_DIR);
 
 export const papersRoute = new Hono();
 
@@ -60,7 +62,27 @@ papersRoute.get(
   }),
   (c) => {
     const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
-    return c.json(listLibraryPapers(libraryId));
+    const rawLimit = c.req.query("limit");
+    const rawOffset = c.req.query("offset");
+    const limit = Math.min(Math.max(Number(rawLimit ?? "50") || 50, 1), 200);
+    const offset = Math.max(Number(rawOffset ?? "0") || 0, 0);
+    const sortByRaw = c.req.query("sortBy");
+    const sortBy =
+      sortByRaw === "title" || sortByRaw === "year" || sortByRaw === "citationCount" || sortByRaw === "impactFactor"
+        ? sortByRaw
+        : "year";
+    const sortDir = c.req.query("sortDir") === "asc" ? "asc" : "desc";
+    const fullTextRaw = c.req.query("fullText");
+    return c.json(
+      listLibraryPapersPage(libraryId, {
+        q: c.req.query("q"),
+        fullText: fullTextRaw == null ? undefined : fullTextRaw === "true",
+        sortBy,
+        sortDir,
+        limit,
+        offset,
+      }),
+    );
   },
 );
 
@@ -221,6 +243,45 @@ papersRoute.get(
       abstract: norm.abstract,
     }));
     return c.json({ papers });
+  },
+);
+
+/** GET /api/papers/:id/pdf — local PDF bytes when available */
+papersRoute.get(
+  "/:id/pdf",
+  describeRoute({
+    tags: ["Papers"],
+    summary: "Serve the local PDF for a paper when available",
+    responses: {
+      200: { description: "PDF bytes" },
+      404: { description: "Paper or local PDF not found" },
+    },
+  }),
+  async (c) => {
+    const paperId = c.req.param("id");
+    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const resource = getPaperFileResource(paperId, libraryId);
+    if (resource == null) throw new NotFoundError(`Paper not found: ${paperId}`);
+
+    const location = resource.fileLocation;
+    if (location.length === 0 || /^https?:\/\//i.test(location) || !location.toLowerCase().endsWith(".pdf")) {
+      throw new NotFoundError(`No local PDF available for paper: ${paperId}`);
+    }
+
+    const absPath = resolve(location);
+    const rel = relative(DATA_ROOT, absPath);
+    if (rel.startsWith("..") || rel.includes("..")) {
+      throw new NotFoundError(`No local PDF available for paper: ${paperId}`);
+    }
+    if (!existsSync(absPath)) throw new NotFoundError(`Local PDF not found for paper: ${paperId}`);
+
+    const buffer = await readFile(absPath);
+    return new Response(buffer, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${paperId}.pdf"`,
+      },
+    });
   },
 );
 

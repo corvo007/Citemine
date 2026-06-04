@@ -185,6 +185,7 @@ export const contexts = sqliteTable(
       .notNull()
       .references(() => queries.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
+    workId: text("work_id").references(() => works.id, { onDelete: "set null" }),
     summary: text("summary").notNull(),
     score: integer("score").notNull(),
     sourceText: text("source_text"),

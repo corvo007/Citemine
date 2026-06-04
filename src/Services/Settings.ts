@@ -77,6 +77,18 @@ function pruneStaleRoleAssignments(stored: StoredSettings): void {
   const roleNames = ["planner", "answer", "summarizer"] as const;
   const drRoleNames = ["coordinator", "researcher", "evaluator", "writer"] as const;
   let pruned = false;
+  if (stored.llmRoleAssignments.defaultModelId.length > 0) {
+    try {
+      findModelEntry(stored.llmProviders, stored.llmRoleAssignments.defaultModelId);
+    } catch {
+      log.warn(
+        { module: "Config" },
+        `Default LLM role model references unknown model ID "${stored.llmRoleAssignments.defaultModelId}" — cleared`,
+      );
+      stored.llmRoleAssignments.defaultModelId = "";
+      pruned = true;
+    }
+  }
   for (const role of roleNames) {
     const id = stored.llmRoleAssignments[role];
     if (id.length === 0) continue;
@@ -327,10 +339,81 @@ export function getPreset(name: string): StoredSettings {
   return storedSettingsSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
 }
 
+function copyCredentials(current: StoredSettings, target: StoredSettings): StoredSettings {
+  const updated = structuredClone(target);
+  const currentProviderByKey = new Map(current.llmProviders.map((p) => [p.id || `${p.name}:${p.apiHost}`, p]));
+  updated.llmProviders = updated.llmProviders.map((provider) => {
+    const currentProvider = currentProviderByKey.get(provider.id || `${provider.name}:${provider.apiHost}`);
+    return currentProvider != null ? { ...provider, apiKey: currentProvider.apiKey } : provider;
+  });
+
+  updated.embedding.apiKey = current.embedding.apiKey;
+  updated.reranker.apiKey = current.reranker.apiKey;
+
+  updated.ocr.providers = updated.ocr.providers.map((provider) => {
+    const currentProvider = current.ocr.providers.find((p) => p.provider === provider.provider);
+    if (currentProvider == null) return provider;
+    if (provider.provider === "paddleocr" && currentProvider.provider === "paddleocr") {
+      return { ...provider, token: currentProvider.token };
+    }
+    if (provider.provider === "mineru" && currentProvider.provider === "mineru") {
+      return { ...provider, token: currentProvider.token };
+    }
+    if (provider.provider === "glm_ocr" && currentProvider.provider === "glm_ocr") {
+      return { ...provider, apiKey: currentProvider.apiKey };
+    }
+    return provider;
+  });
+
+  updated.onlineSearch.searchProviders = updated.onlineSearch.searchProviders.map((provider) => {
+    const currentProvider = current.onlineSearch.searchProviders.find((p) => p.provider === provider.provider);
+    if (currentProvider == null) return provider;
+    if ("apiKey" in provider && "apiKey" in currentProvider) return { ...provider, apiKey: currentProvider.apiKey };
+    return provider;
+  });
+
+  updated.onlineSearch.pdfSourceProviders = updated.onlineSearch.pdfSourceProviders.map((provider) => {
+    const currentProvider = current.onlineSearch.pdfSourceProviders.find((p) => p.provider === provider.provider);
+    if (currentProvider == null) return provider;
+    if (provider.provider === "unpaywall" && currentProvider.provider === "unpaywall") {
+      return { ...provider, email: currentProvider.email };
+    }
+    if (provider.provider === "wiley_tdm" && currentProvider.provider === "wiley_tdm") {
+      return { ...provider, token: currentProvider.token };
+    }
+    return provider;
+  });
+
+  updated.onlineSearch.fullTextProviders = updated.onlineSearch.fullTextProviders.map((provider) => {
+    const currentProvider = current.onlineSearch.fullTextProviders.find((p) => p.provider === provider.provider);
+    if (currentProvider == null) return provider;
+    if (provider.provider === "elsevier_api" && currentProvider.provider === "elsevier_api") {
+      return { ...provider, apiKey: currentProvider.apiKey, insttoken: currentProvider.insttoken };
+    }
+    if (provider.provider === "springer_api" && currentProvider.provider === "springer_api") {
+      return { ...provider, apiKey: currentProvider.apiKey };
+    }
+    if (provider.provider === "html_scraper" && currentProvider.provider === "html_scraper") {
+      return { ...provider, capsolverApiKey: currentProvider.capsolverApiKey };
+    }
+    return provider;
+  });
+
+  const presetEasyScholar = updated.journalQuality.easyScholar ?? { enabled: false, secretKey: "" };
+  updated.journalQuality.easyScholar = {
+    ...presetEasyScholar,
+    secretKey: current.journalQuality.easyScholar?.secretKey ?? presetEasyScholar.secretKey,
+  };
+  return storedSettingsSchema.parse(updated);
+}
+
 /** Apply preset = replace ENTIRE settings with the preset snapshot. */
-export function applyPreset(data: StoredSettings): StoredSettings {
-  const { version } = getStoredWithVersion();
-  const validated = storedSettingsSchema.parse(data);
+export function applyPreset(data: StoredSettings, opts?: { keepCredentials?: boolean }): StoredSettings {
+  const { stored: current, version } = getStoredWithVersion();
+  const validated =
+    opts?.keepCredentials === true
+      ? copyCredentials(current, storedSettingsSchema.parse(data))
+      : storedSettingsSchema.parse(data);
   disableMissingCredentials(validated);
   const updated = replaceSettings(validated, version);
   invalidateProviders();

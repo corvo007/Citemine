@@ -275,6 +275,7 @@ export type SseMediaEntry = z.infer<typeof sseMediaEntrySchema>;
 
 export const sseEvidenceEventSchema = z.object({
   contextId: z.string(),
+  paperId: z.string().nullable().optional(),
   summary: z.string(),
   score: z.number(),
   rrfScore: z.number().nullable().optional(),
@@ -287,9 +288,13 @@ export const sseEvidenceEventSchema = z.object({
   docAuthors: z.array(z.string()).nullable(),
   docYear: z.number().nullable(),
   docJournal: z.string().nullable().optional(),
+  docDoi: z.string().nullable().optional(),
   sourceQuality: z.number().nullable().optional(),
   citationCount: z.number().nullable().optional(),
   fullTextAvailable: z.boolean(),
+  pdfUrl: z.string().nullable().optional(),
+  fulltextSource: z.string().nullable().optional(),
+  externalUrl: z.string().nullable().optional(),
   media: z.array(sseMediaEntrySchema),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;

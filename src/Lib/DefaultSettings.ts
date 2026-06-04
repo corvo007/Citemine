@@ -9,6 +9,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   llmProviders: [],
 
   llmRoleAssignments: {
+    defaultModelId: "",
     planner: "",
     answer: "",
     summarizer: "",
