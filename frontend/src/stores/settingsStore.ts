@@ -28,6 +28,19 @@ export function resolveRoleModelId(assignments: LlmRoleAssignments, rolePath: st
   return direct.length > 0 ? direct : assignments.defaultModelId;
 }
 
+export function isSettingsConfigured(settings: SettingsResponse | null): boolean {
+  if (settings == null) return false;
+  const enabledProviders = settings.llmProviders.filter((provider) => provider.enabled !== false);
+  const modelIds = new Set(enabledProviders.flatMap((provider) => provider.models.map((model) => model.id)));
+  const hasUsableLlm =
+    enabledProviders.some((provider) => provider.apiKey.trim().length > 0 && provider.models.length > 0) &&
+    settings.llmRoleAssignments.defaultModelId.length > 0 &&
+    modelIds.has(settings.llmRoleAssignments.defaultModelId);
+  const hasEmbedding = settings.embedding.baseUrl.trim().length > 0 && settings.embedding.apiKey.trim().length > 0;
+  const hasReranker = settings.reranker.baseUrl.trim().length > 0 && settings.reranker.apiKey.trim().length > 0;
+  return hasUsableLlm && hasEmbedding && hasReranker;
+}
+
 function readRole(assignments: LlmRoleAssignments, rolePath: string): string {
   if (rolePath === "planner" || rolePath === "answer" || rolePath === "summarizer") return assignments[rolePath];
   if (rolePath.startsWith("deepResearch.")) {

@@ -1,221 +1,298 @@
-import { useState, useEffect, useCallback } from "react";
-import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
-  Search, FlaskConical, Library, Settings, ChevronDown,
-  PanelLeftClose, PanelLeft, MoreHorizontal, Pin, Pencil, Trash2,
+  BookOpen,
+  ChevronDown,
+  FlaskConical,
+  Languages,
+  Library,
+  PanelLeft,
+  PanelLeftClose,
+  Search,
+  Settings,
+  X,
 } from "lucide-react";
-import { MOCK_RECENT_QUERIES } from "./mock/data";
+import { api } from "@/lib/api/client";
+import { isDemoMode } from "@/lib/demo";
+import { useLibraryStore } from "@/stores/libraryStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import type { RecentQuery } from "@/types/api";
+
+export interface DrawerState {
+  open: boolean;
+  title: string;
+  content: string;
+}
+
+const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: "" };
 
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
-  const [drawer, setDrawer] = useState<{ open: boolean; title: string; content: string }>({
-    open: false, title: "", content: "",
-  });
-  const [hoverQueryId, setHoverQueryId] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
+  const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
+  const [recentError, setRecentError] = useState<string | null>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const { i18n, t } = useTranslation();
   const location = useLocation();
+  const { settings, load: loadSettings } = useSettingsStore();
+  const { currentLibraryId, libraries, loading: libraryLoading, error: libraryError, load, switchTo } = useLibraryStore();
 
-  const closeDrawer = useCallback(
-    () => setDrawer({ open: false, title: "", content: "" }),
-    [],
-  );
+  useEffect(() => {
+    void load();
+    void loadSettings();
+  }, [load, loadSettings]);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadRecent() {
+      try {
+        const queries = await api.listQueries(currentLibraryId ?? undefined);
+        if (!cancelled) {
+          setRecentQueries(queries);
+          setRecentError(null);
+        }
+      } catch (error) {
+        if (!cancelled) setRecentError(error instanceof Error ? error.message : String(error));
+      }
+    }
+    void loadRecent();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentLibraryId, location.pathname]);
+
+  const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
   useEffect(() => {
     if (!drawer.open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeDrawer();
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [drawer.open, closeDrawer]);
+  }, [closeDrawer, drawer.open]);
+
+  const currentLibrary = useMemo(
+    () => libraries.find((libraryItem) => libraryItem.id === currentLibraryId) ?? libraries[0],
+    [currentLibraryId, libraries],
+  );
+  const banner = readBanner({ online, demo: isDemoMode(), reindex: settings?.reindexRequired === true, libraryError, recentError, t });
 
   return (
-    <div className="flex h-full bg-white">
-      {/* Sidebar */}
+    <div className="flex h-full bg-white text-slate-900">
       <aside
-        className={`flex flex-col border-r border-slate-200 bg-slate-50 transition-all duration-200 ${collapsed ? "w-14" : "w-60"} shrink-0`}
+        className={`flex shrink-0 flex-col border-r border-slate-200 bg-slate-50 transition-[width] duration-200 ${
+          collapsed ? "w-14" : "w-60"
+        }`}
       >
-        {/* Library switcher */}
-        <div className={`flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 ${collapsed ? "justify-center" : ""}`}>
+        <div className={`relative flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 ${collapsed ? "justify-center" : ""}`}>
           {!collapsed && (
-            <button className="flex flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100">
-              <Library size={16} className="text-slate-500" />
-              <span className="truncate">My Library</span>
-              <ChevronDown size={14} className="ml-auto text-slate-400" />
+            <button
+              type="button"
+              onClick={() => setLibraryOpen((open) => !open)}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              <Library size={16} className="shrink-0 text-slate-500" />
+              <span className="truncate">{currentLibrary?.displayName ?? t("shell.currentLibrary")}</span>
+              <ChevronDown size={14} className="ml-auto shrink-0 text-slate-400" />
             </button>
           )}
           <button
-            onClick={() => setCollapsed(!collapsed)}
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeft size={16} /> : <PanelLeftClose size={16} />}
           </button>
+          {libraryOpen && !collapsed && (
+            <div className="absolute left-3 right-3 top-12 z-30 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
+              {libraries.map((libraryItem) => (
+                <button
+                  type="button"
+                  key={libraryItem.id}
+                  onClick={() => {
+                    setLibraryOpen(false);
+                    if (libraryItem.id !== currentLibraryId) void switchTo(libraryItem.id);
+                  }}
+                  className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${
+                    libraryItem.id === currentLibraryId ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="min-w-0 flex-1 truncate">{libraryItem.displayName}</span>
+                  <span className="text-xs text-slate-400">{libraryItem.paperCount}</span>
+                </button>
+              ))}
+              {libraryLoading && <div className="px-2 py-1.5 text-xs text-slate-400">Loading...</div>}
+            </div>
+          )}
         </div>
 
-        {/* Nav items */}
         <nav className="flex flex-col gap-0.5 px-2 py-2">
-          {[
-            { to: "/search", icon: Search, label: "快搜" },
-            { to: "/dr", icon: FlaskConical, label: "Deep Research" },
-          ].map(({ to, icon: Icon, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                  isActive
-                    ? "bg-blue-50 font-medium text-blue-700"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                } ${collapsed ? "justify-center px-0" : ""}`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {isActive && <span className="absolute left-0 top-1 bottom-1 w-0.5 rounded-r bg-blue-600" />}
-                  <Icon size={16} />
-                  {!collapsed && <span>{label}</span>}
-                </>
-              )}
-            </NavLink>
-          ))}
+          <ShellLink collapsed={collapsed} to="/search" icon={Search} label={t("nav.search")} />
+          <ShellLink collapsed={collapsed} to="/dr" icon={FlaskConical} label={t("nav.deepResearch")} />
+          <ShellLink collapsed={collapsed} to="/papers" icon={BookOpen} label={t("nav.papers")} />
         </nav>
 
-        {/* Recent queries */}
         {!collapsed && (
-          <div className="flex flex-1 flex-col overflow-hidden px-2">
+          <div className="flex min-h-0 flex-1 flex-col px-2">
             <div className="flex items-center justify-between px-2 py-1.5">
-              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">Recent</span>
+              <span className="text-xs font-medium uppercase text-slate-400">{t("nav.recent")}</span>
             </div>
-            <div className="flex-1 overflow-y-auto">
-              {MOCK_RECENT_QUERIES.map((q) => (
-                <div
-                  key={q.id}
-                  className="group relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-600 hover:bg-slate-100"
-                  onMouseEnter={() => setHoverQueryId(q.id)}
-                  onMouseLeave={() => setHoverQueryId(null)}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {recentQueries.length === 0 && <div className="px-2 py-2 text-xs text-slate-400">{t("shell.noQueries")}</div>}
+              {recentQueries.map((query) => (
+                <NavLink
+                  key={query.id}
+                  to={query.searchMode === "deep_research" ? "/dr" : `/search/${query.id}`}
+                  className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 >
-                  {/* Running indicator */}
-                  {q.status === "running" ? (
-                    <span className="relative shrink-0">
-                      {q.mode === "deep_research" ? (
-                        <FlaskConical size={13} className="text-violet-500" />
-                      ) : (
-                        <Search size={13} className="text-blue-500" />
-                      )}
-                      <span className="absolute -left-1 top-0 bottom-0 w-0.5 rounded-r bg-emerald-500 animate-pulse-dot" />
-                    </span>
-                  ) : q.mode === "deep_research" ? (
-                    <FlaskConical size={13} className="shrink-0 text-violet-500" />
-                  ) : (
-                    <Search size={13} className="shrink-0 text-slate-400" />
-                  )}
-                  <span className={`truncate ${q.status === "running" ? "font-medium text-slate-800" : ""}`}>
-                    {q.question}
+                  <span className="relative shrink-0">
+                    {query.searchMode === "deep_research" ? (
+                      <FlaskConical size={13} className="text-violet-500" />
+                    ) : (
+                      <Search size={13} className="text-blue-500" />
+                    )}
+                    {query.isRunning && <span className="absolute -left-1 top-0 h-full w-0.5 rounded-r bg-emerald-500 animate-pulse-dot" />}
                   </span>
-
-                  {/* Hover actions vs timestamp */}
-                  {hoverQueryId === q.id ? (
-                    <div className="ml-auto flex shrink-0 items-center gap-0.5">
-                      <button className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600" title="Pin">
-                        <Pin size={11} />
-                      </button>
-                      <button className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600" title="Rename">
-                        <Pencil size={11} />
-                      </button>
-                      <button className="rounded p-0.5 text-slate-400 hover:bg-red-100 hover:text-red-500" title="Delete">
-                        <Trash2 size={11} />
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="ml-auto shrink-0 text-xs text-slate-400">
-                      {q.status === "running" ? (
-                        <span className="text-emerald-600 font-medium">运行中</span>
-                      ) : (
-                        q.createdAt
-                      )}
-                    </span>
-                  )}
-                </div>
+                  <span className="min-w-0 flex-1 truncate">{query.question}</span>
+                  <span className="shrink-0 text-xs text-slate-400">{query.isRunning ? "运行中" : formatRecentTime(query.createdAt)}</span>
+                </NavLink>
               ))}
             </div>
           </div>
         )}
 
-        {/* Bottom: settings */}
         <div className="border-t border-slate-200 px-2 py-2">
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              `relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                isActive
-                  ? "bg-blue-50 font-medium text-blue-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              } ${collapsed ? "justify-center px-0" : ""}`
-            }
+          <button
+            type="button"
+            onClick={() => void i18n.changeLanguage(i18n.language === "zh" ? "en" : "zh")}
+            className={`mb-1 flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100 ${
+              collapsed ? "justify-center px-0" : ""
+            }`}
           >
-            {({ isActive }) => (
-              <>
-                {isActive && <span className="absolute left-0 top-1 bottom-1 w-0.5 rounded-r bg-blue-600" />}
-                <span className="relative">
-                  <Settings size={16} />
-                  {/* Status dot: amber = reindex running */}
-                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full border border-slate-50 bg-amber-500 animate-pulse-dot" />
-                </span>
-                {!collapsed && <span>设置</span>}
-              </>
-            )}
-          </NavLink>
+            <Languages size={16} />
+            {!collapsed && <span>{i18n.language === "zh" ? "English" : "中文"}</span>}
+          </button>
+          <ShellLink collapsed={collapsed} to="/settings" icon={Settings} label={t("nav.settings")} />
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="relative flex flex-1 flex-col overflow-hidden">
-        {/* Top banner slot (demo: reindex) */}
-        {location.pathname === "/dr" && (
-          <div className="flex items-center gap-2 bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-sm text-amber-800">
-            <span className="font-medium">⚠ Reindexing</span>
-            <span className="text-amber-600">— 当前查询走 FTS 降级模式</span>
-            <button className="ml-auto text-amber-700 underline hover:no-underline text-xs">查看进度</button>
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {banner != null && (
+          <div className={`flex items-center gap-2 border-b px-4 py-1.5 text-sm ${banner.className}`}>
+            <span className="font-medium">{banner.title}</span>
+            <span className="min-w-0 truncate">{banner.detail}</span>
           </div>
         )}
-
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <Outlet context={{ setDrawer }} />
         </div>
-
-        {/* Right drawer overlay */}
         {drawer.open && (
           <>
-            <div
-              className="absolute inset-0 bg-black/10 z-10"
-              onClick={closeDrawer}
-            />
-            <div className="absolute right-0 top-0 bottom-0 z-20 w-[50%] min-w-[480px] bg-white border-l border-slate-200 shadow-xl flex flex-col transition-transform duration-200">
+            <button type="button" aria-label="Close drawer backdrop" className="absolute inset-0 z-10 bg-black/10" onClick={closeDrawer} />
+            <section className="absolute bottom-0 right-0 top-0 z-20 flex w-[50%] min-w-[480px] max-w-[720px] flex-col border-l border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-                <h3 className="text-sm font-medium text-slate-900">{drawer.title}</h3>
-                <div className="flex items-center gap-2">
-                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-500">Esc</kbd>
-                  <button
-                    onClick={closeDrawer}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 text-xs"
-                  >
-                    ✕
-                  </button>
-                </div>
+                <h3 className="truncate text-sm font-medium text-slate-900">{drawer.title}</h3>
+                <button type="button" onClick={closeDrawer} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                  <X size={16} />
+                </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-6">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-8 text-center">
-                  <div className="text-4xl mb-3">📄</div>
-                  <div className="text-sm font-medium text-slate-700">{drawer.title}</div>
-                  <div className="mt-2 text-xs text-slate-500 whitespace-pre-wrap">{drawer.content}</div>
-                  <div className="mt-4 mx-auto w-full max-w-md h-96 bg-slate-200 rounded flex items-center justify-center text-sm text-slate-500">
-                    PDF Viewer Placeholder
-                  </div>
-                </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5">
+                <pre className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+                  {drawer.content}
+                </pre>
               </div>
-            </div>
+            </section>
           </>
         )}
       </main>
     </div>
   );
+}
+
+function ShellLink({
+  collapsed,
+  to,
+  icon: Icon,
+  label,
+}: {
+  collapsed: boolean;
+  to: string;
+  icon: typeof Search;
+  label: string;
+}) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+          isActive ? "bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        } ${collapsed ? "justify-center px-0" : ""}`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <span className="absolute bottom-1 left-0 top-1 w-0.5 rounded-r bg-blue-600" />}
+          <Icon size={16} />
+          {!collapsed && <span>{label}</span>}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+function readBanner({
+  online,
+  demo,
+  reindex,
+  libraryError,
+  recentError,
+  t,
+}: {
+  online: boolean;
+  demo: boolean;
+  reindex: boolean;
+  libraryError: string | null;
+  recentError: string | null;
+  t: (key: string) => string;
+}) {
+  if (!online) {
+    return { title: "Offline", detail: t("shell.offline"), className: "border-slate-200 bg-slate-100 text-slate-700" };
+  }
+  if (libraryError != null || recentError != null) {
+    return { title: "API", detail: libraryError ?? recentError ?? "", className: "border-red-200 bg-red-50 text-red-700" };
+  }
+  if (reindex) {
+    return { title: "Reindex", detail: t("shell.reindex"), className: "border-amber-200 bg-amber-50 text-amber-800" };
+  }
+  if (demo) {
+    return { title: t("shell.demoMode"), detail: "Mock data is isolated from saved API settings.", className: "border-blue-200 bg-blue-50 text-blue-700" };
+  }
+  return null;
+}
+
+function formatRecentTime(value: string | null): string {
+  if (value == null) return "";
+  const time = new Date(value.endsWith("Z") ? value : `${value}Z`).getTime();
+  if (!Number.isFinite(time)) return "";
+  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
 }

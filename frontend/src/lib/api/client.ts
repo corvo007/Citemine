@@ -1,10 +1,15 @@
 import { apiUrl } from "@/lib/api/base";
 import type {
   ApiErrorPayload,
+  EmbeddingConfig,
+  LibraryListResponse,
+  LibrarySummary,
   LlmProviderConfig,
+  LlmRoleAssignments,
   ModelDiscoveryResponse,
   PaperListResponse,
   QueryRequest,
+  RerankerConfig,
   RecentQuery,
   SettingsHealthcheckResponse,
   SettingsResponse,
@@ -40,7 +45,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 export const api = {
   getSettings: () => apiFetch<SettingsResponse>("/api/settings"),
   saveLlmProviders: (providers: LlmProviderConfig[]) =>
-    apiFetch<SettingsResponse>("/api/settings/providers", { method: "POST", body: JSON.stringify(providers) }),
+    apiFetch<LlmProviderConfig[]>("/api/settings/providers", { method: "POST", body: JSON.stringify(providers) }),
+  saveLlmRoles: (assignments: LlmRoleAssignments) =>
+    apiFetch<LlmRoleAssignments>("/api/settings/llm", { method: "POST", body: JSON.stringify(assignments) }),
+  saveEmbedding: (config: EmbeddingConfig) =>
+    apiFetch<EmbeddingConfig>("/api/settings/embedding", { method: "POST", body: JSON.stringify(config) }),
+  saveReranker: (config: RerankerConfig) =>
+    apiFetch<RerankerConfig>("/api/settings/reranker", { method: "POST", body: JSON.stringify(config) }),
   discoverModels: (provider: LlmProviderConfig) =>
     apiFetch<ModelDiscoveryResponse>("/api/settings/models", {
       method: "POST",
@@ -68,6 +79,15 @@ export const api = {
     }),
   listPapers: (params: URLSearchParams = new URLSearchParams()) =>
     apiFetch<PaperListResponse>(`/api/papers${params.size > 0 ? `?${params.toString()}` : ""}`),
+  listLibraries: () =>
+    apiFetch<LibraryListResponse>("/api/libraries", { method: "POST", body: JSON.stringify({ action: "list" }) }),
+  switchLibrary: (id: string) =>
+    apiFetch<LibrarySummary>("/api/libraries", { method: "POST", body: JSON.stringify({ action: "switch", id }) }),
+  createLibrary: (displayName: string, description?: string) =>
+    apiFetch<LibrarySummary>("/api/libraries", {
+      method: "POST",
+      body: JSON.stringify({ action: "create", displayName, description }),
+    }),
 };
 
 async function readPayload(response: Response): Promise<unknown> {

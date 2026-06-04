@@ -1,4 +1,4 @@
-import type { PaperMetadata } from "@/Types/Library";
+import type { LibraryAction, PaperMetadata } from "@/Types/Library";
 import type {
   QueryBody,
   QueryStatus,
@@ -9,14 +9,27 @@ import type {
   StatusStep,
 } from "@/Types/Query";
 import type {
+  EmbeddingConfig,
+  LlmModelEntry,
   LlmProviderConfig,
   LlmRoleAssignments,
   ModelDiscoveryBody,
+  RerankerConfig,
   RuntimeSettings,
   SettingsHealthcheckBody,
 } from "@/Types/Settings";
 
-export type { LlmProviderConfig, LlmRoleAssignments, ModelDiscoveryBody, RuntimeSettings, SettingsHealthcheckBody };
+export type {
+  EmbeddingConfig,
+  LlmModelEntry,
+  LlmProviderConfig,
+  LlmRoleAssignments,
+  ModelDiscoveryBody,
+  RerankerConfig,
+  RuntimeSettings,
+  SettingsHealthcheckBody,
+};
+export type { LibraryAction };
 export type { PaperMetadata };
 export type {
   QueryBody as QueryRequest,
@@ -56,6 +69,22 @@ export type PaperListResponse = {
   limit: number;
   offset: number;
 };
+
+export interface LibrarySummary {
+  id: string;
+  displayName: string;
+  description: string | null;
+  isActive: number;
+  createdAt: string | null;
+  lastAccessedAt: string | null;
+  zoteroSyncVersion: number | null;
+  paperCount: number;
+}
+
+export interface LibraryListResponse {
+  libraries: LibrarySummary[];
+  currentLibrary: string;
+}
 
 export type SettingsResponse = RuntimeSettings & {
   reindexRequired: boolean;

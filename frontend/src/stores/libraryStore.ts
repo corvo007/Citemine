@@ -1,0 +1,53 @@
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { api } from "@/lib/api/client";
+import type { LibraryListResponse, LibrarySummary } from "@/types/api";
+
+type LibraryApi = Pick<typeof api, "listLibraries" | "switchLibrary">;
+
+export interface LibraryState {
+  libraries: LibrarySummary[];
+  currentLibraryId: string | null;
+  loading: boolean;
+  error: string | null;
+  load: () => Promise<void>;
+  switchTo: (id: string) => Promise<void>;
+}
+
+export function createLibraryState(client: LibraryApi): UseBoundStore<StoreApi<LibraryState>> {
+  return create<LibraryState>((set) => ({
+    libraries: [],
+    currentLibraryId: null,
+    loading: false,
+    error: null,
+    load: async () => {
+      set({ loading: true, error: null });
+      try {
+        const result = await client.listLibraries();
+        applyLibraryList(set, result);
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : String(error), loading: false });
+      }
+    },
+    switchTo: async (id) => {
+      set({ loading: true, error: null });
+      try {
+        await client.switchLibrary(id);
+        const result = await client.listLibraries();
+        applyLibraryList(set, result);
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : String(error), loading: false });
+      }
+    },
+  }));
+}
+
+export const useLibraryStore = createLibraryState(api);
+
+function applyLibraryList(set: StoreApi<LibraryState>["setState"], result: LibraryListResponse): void {
+  set({
+    libraries: result.libraries,
+    currentLibraryId: result.currentLibrary,
+    loading: false,
+    error: null,
+  });
+}

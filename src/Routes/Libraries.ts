@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
+import type { LibraryListResponse } from "@/Types/Api";
 import { libraryActionSchema } from "@/Types/Library";
 import {
   getCurrentLibraryId,
@@ -35,8 +36,11 @@ librariesRoute.post(
       case "list": {
         const libs = listLibraries();
         const counts = getPaperCountByLibrary();
-        const enriched = libs.map((lib) => ({ ...lib, paperCount: counts.get(lib.id) ?? 0 }));
-        return c.json({ libraries: enriched, currentLibrary: getCurrentLibraryId() });
+        const payload: LibraryListResponse = {
+          libraries: libs.map((lib) => ({ ...lib, paperCount: counts.get(lib.id) ?? 0 })),
+          currentLibrary: getCurrentLibraryId(),
+        };
+        return c.json(payload);
       }
 
       case "create":

@@ -6,6 +6,15 @@ export const resources = {
         deepResearch: "Deep Research",
         settings: "设置",
         papers: "论文库",
+        recent: "最近查询",
+      },
+      shell: {
+        loading: "正在连接 CiteMine",
+        demoMode: "Demo 模式",
+        offline: "已离线，后台任务仍会继续运行",
+        reindex: "索引需要重建，检索会暂时降级为 FTS",
+        noQueries: "暂无查询",
+        currentLibrary: "当前库",
       },
       step: {
         init: "初始化",
@@ -27,6 +36,15 @@ export const resources = {
         deepResearch: "Deep Research",
         settings: "Settings",
         papers: "Papers",
+        recent: "Recent",
+      },
+      shell: {
+        loading: "Connecting to CiteMine",
+        demoMode: "Demo mode",
+        offline: "Offline. Background tasks continue on the backend.",
+        reindex: "Vector index needs rebuilding. Search may use FTS fallback.",
+        noQueries: "No queries yet",
+        currentLibrary: "Current library",
       },
       step: {
         init: "Starting",
