@@ -210,9 +210,7 @@ export async function runWriter(
   const assembly = assembleReport(abstract, revisedSections, evidenceRegistry);
   const fullReport = assembly.text;
 
-  if (assembly.references.length > 0) {
-    emit("dr_writing_facts", { references: assembly.references });
-  }
+  emit("dr_writing_facts", { references: assembly.references, evidenceChunks: allEvidence });
 
   const audit = auditEvidenceCoverage(allEvidence, fullReport, preAssemblyText);
   emit("dr_evidence_audit", audit);

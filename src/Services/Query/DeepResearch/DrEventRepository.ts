@@ -3,15 +3,40 @@ import { drEvents } from "@/DB/Schema";
 import { eq, gt, and, desc, max } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
-
-// ── Per-query seq counters (recovered from DB on cache miss) ─
+import type { AgentLoopStats } from "./AgentLoop";
 
 const seqCounters = new Map<string, number>();
+const cumulativeStats = new Map<string, DrCumulativeStats>();
+
+interface DrCumulativeStats {
+  agentsCompleted: number;
+  steps: number;
+  toolCalls: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  cachedInputTokens: number;
+  cacheCreationTokens: number;
+  totalDurationMs: number;
+  peakUtilization: number | null;
+  estimatedCost: number | null;
+}
+
+const EMPTY_CUMULATIVE_STATS: DrCumulativeStats = {
+  agentsCompleted: 0,
+  steps: 0,
+  toolCalls: 0,
+  totalInputTokens: 0,
+  totalOutputTokens: 0,
+  cachedInputTokens: 0,
+  cacheCreationTokens: 0,
+  totalDurationMs: 0,
+  peakUtilization: null,
+  estimatedCost: null,
+};
 
 function nextSeq(queryId: string): number {
   let current = seqCounters.get(queryId);
   if (current == null) {
-    // Recover from DB on first access (handles process restart)
     const row = db
       .select({ maxSeq: max(drEvents.seq) })
       .from(drEvents)
@@ -23,8 +48,6 @@ function nextSeq(queryId: string): number {
   seqCounters.set(queryId, next);
   return next;
 }
-
-// ── Repository Functions ───────────────────────────────────
 
 /** Insert a single event and return its seq number. */
 export function insertDrEvent(queryId: string, eventType: string, data: unknown): number {
@@ -56,7 +79,7 @@ export function getDrEvents(
     .all();
 }
 
-/** Get the last event of a specific type (e.g. "todo_update" for latest snapshot). */
+/** Get the last event of a specific type. */
 export function getLastDrEvent(
   queryId: string,
   eventType: string,
@@ -75,50 +98,124 @@ export function getLastDrEvent(
     .get();
 }
 
-// ── Emitter Factory ────────────────────────────────────────
-
 /**
- * High-frequency events (thinking chunks, answer deltas) are buffered per step
- * and flushed as a single aggregated DB row. SSE push is still real-time.
- *
- * Other events are written to DB immediately.
+ * High-frequency events are buffered per step and flushed as one aggregate DB row.
+ * Live SSE chunks remain real-time; persisted replay receives the aggregate row.
  */
 const BUFFERED_TYPES = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta"]);
 
 export interface DrEventEmitter {
-  /** Emit an event: SSE push (real-time) + DB insert (immediate or buffered). */
+  /** Emit an event: SSE push plus DB insert, immediate or buffered. */
   (eventType: SseEventType, data: unknown): void;
   /** Flush buffered thinking/delta events to DB. Call at end of each agent step. */
   flush(): void;
 }
 
 export function createDrEventEmitter(queryId: string, write: SseWriter): DrEventEmitter {
-  // Buffers: eventType → accumulated text chunks
   const buffers = new Map<string, string>();
 
-  const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown) => {
-    // Always push SSE in real-time
-    write(eventType, data);
+  const emitPersisted = (eventType: SseEventType, data: unknown): void => {
+    const seq = insertDrEvent(queryId, eventType, data);
+    write(eventType, attachSeq(data, seq));
+  };
 
-    // Buffer high-frequency text events
+  const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown) => {
     if (BUFFERED_TYPES.has(eventType)) {
+      write(eventType, data);
       const text = typeof data === "object" && data != null && "text" in data ? (data as { text: string }).text : "";
       buffers.set(eventType, (buffers.get(eventType) ?? "") + text);
       return;
     }
 
-    // Immediate DB write for all other events
-    insertDrEvent(queryId, eventType, data);
+    emitPersisted(eventType, data);
+
+    const status = deriveAgentStatus(eventType, data);
+    if (status != null) emitPersisted("dr_agent_status", status);
+
+    const stats = extractStats(data);
+    if (eventType === "dr_agent_done" && stats != null) {
+      emitPersisted("dr_progress", { phase: "stats", stats: addCumulativeStats(queryId, stats) });
+    }
   };
 
   emitter.flush = () => {
     for (const [eventType, text] of buffers) {
-      if (text.length > 0) {
-        insertDrEvent(queryId, eventType, { text });
-      }
+      if (text.length > 0) insertDrEvent(queryId, eventType, { text });
     }
     buffers.clear();
   };
 
   return emitter;
+}
+
+function attachSeq(data: unknown, seq: number): unknown {
+  if (typeof data === "object" && data != null && !Array.isArray(data)) {
+    return { ...(data as Record<string, unknown>), seq };
+  }
+  return { value: data, seq };
+}
+
+function getRecord(data: unknown): Record<string, unknown> | null {
+  return typeof data === "object" && data != null && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
+}
+
+function deriveAgentStatus(eventType: SseEventType, data: unknown): Record<string, unknown> | null {
+  const record = getRecord(data);
+  if (record == null) return null;
+  const agentId = record["agentId"];
+  if (typeof agentId !== "string" || agentId.length === 0) return null;
+
+  if (eventType === "dr_agent_start") {
+    return {
+      agentId,
+      status: "running",
+      ...(typeof record["subQuestion"] === "string" ? { subQuestion: record["subQuestion"] } : {}),
+    };
+  }
+  if (eventType === "dr_agent_tool") {
+    return {
+      agentId,
+      status: "tool",
+      ...(typeof record["tool"] === "string" ? { tool: record["tool"] } : {}),
+    };
+  }
+  if (eventType === "dr_agent_done") {
+    return {
+      agentId,
+      status: "done",
+      ...(record["stats"] != null ? { stats: record["stats"] } : {}),
+    };
+  }
+  return null;
+}
+
+function extractStats(data: unknown): AgentLoopStats | null {
+  const record = getRecord(data);
+  const stats = getRecord(record?.["stats"]);
+  if (stats == null) return null;
+  return stats as unknown as AgentLoopStats;
+}
+
+function addCumulativeStats(queryId: string, stats: AgentLoopStats): DrCumulativeStats {
+  const current = cumulativeStats.get(queryId) ?? { ...EMPTY_CUMULATIVE_STATS };
+  const next: DrCumulativeStats = {
+    agentsCompleted: current.agentsCompleted + 1,
+    steps: current.steps + stats.steps,
+    toolCalls: current.toolCalls + stats.toolCalls,
+    totalInputTokens: current.totalInputTokens + stats.totalInputTokens,
+    totalOutputTokens: current.totalOutputTokens + stats.totalOutputTokens,
+    cachedInputTokens: current.cachedInputTokens + stats.cachedInputTokens,
+    cacheCreationTokens: current.cacheCreationTokens + stats.cacheCreationTokens,
+    totalDurationMs: current.totalDurationMs + stats.totalDurationMs,
+    peakUtilization:
+      stats.peakUtilization == null
+        ? current.peakUtilization
+        : current.peakUtilization == null
+          ? stats.peakUtilization
+          : Math.max(current.peakUtilization, stats.peakUtilization),
+    estimatedCost:
+      stats.estimatedCost == null ? current.estimatedCost : (current.estimatedCost ?? 0) + stats.estimatedCost,
+  };
+  cumulativeStats.set(queryId, next);
+  return { ...next };
 }

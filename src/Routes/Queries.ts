@@ -308,7 +308,7 @@ function replayFromDatabase(
     const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
     for (const evt of events) {
       try {
-        write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), replay: true });
+        write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
       } catch {
         // Malformed event data, skip
       }
