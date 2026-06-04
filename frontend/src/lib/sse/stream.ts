@@ -36,6 +36,39 @@ export function reconnectQuery(queryId: string, afterSeq: number | undefined, ha
   });
 }
 
+export function streamPaperUpload(
+  files: File[],
+  libraryId: string | null | undefined,
+  handlers: SseHandlers,
+): Promise<void> {
+  const body = new FormData();
+  for (const file of files) body.append("file", file);
+  if (libraryId != null && libraryId.length > 0) body.append("libraryId", libraryId);
+
+  return fetchEventSource(apiUrl("/api/papers/upload"), {
+    method: "POST",
+    body,
+    signal: handlers.signal,
+    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
+    onerror: (error) => {
+      handlers.onError?.(error);
+      throw error;
+    },
+  });
+}
+
+export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Promise<void> {
+  return fetchEventSource(apiUrl(`/api/papers/tasks/${encodeURIComponent(taskId)}/stream`), {
+    method: "GET",
+    signal: handlers.signal,
+    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
+    onerror: (error) => {
+      handlers.onError?.(error);
+      throw error;
+    },
+  });
+}
+
 function fromFetchEventSource(message: EventSourceMessage): SseEnvelope {
   return normalizeSseMessage(message.event, message.data);
 }

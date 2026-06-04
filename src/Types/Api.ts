@@ -1,4 +1,4 @@
-import type { LibraryAction, PaperMetadata } from "@/Types/Library";
+import type { CorpusOverview, LibraryAction, PaperMetadata } from "@/Types/Library";
 import type {
   QueryBody,
   QueryStatus,
@@ -18,9 +18,12 @@ import type {
   RuntimeSettings,
   SettingsHealthcheckBody,
 } from "@/Types/Settings";
+import type { ProgressEvent } from "@/Types/Progress";
 
 export type {
+  CorpusOverview,
   EmbeddingConfig,
+  LibraryAction,
   LlmModelEntry,
   LlmProviderConfig,
   LlmRoleAssignments,
@@ -28,8 +31,8 @@ export type {
   RerankerConfig,
   RuntimeSettings,
   SettingsHealthcheckBody,
+  ProgressEvent,
 };
-export type { LibraryAction };
 export type { PaperMetadata };
 export type {
   QueryBody as QueryRequest,
@@ -69,6 +72,81 @@ export type PaperListResponse = {
   limit: number;
   offset: number;
 };
+
+export type PaperSortBy = "title" | "year" | "citationCount" | "impactFactor";
+export type PaperSortDir = "asc" | "desc";
+export type PaperFullTextFilter = "all" | "true" | "false";
+
+export interface PaperSourceBreakdown {
+  mode: string | null;
+  count: number;
+}
+
+export interface PaperStatsResponse {
+  overview: CorpusOverview;
+  sources: PaperSourceBreakdown[];
+}
+
+export interface PaperReadRequest {
+  paperId: string;
+  startChunk: number;
+  endChunk: number;
+  libraryId?: string;
+}
+
+export interface PaperChunk {
+  objectId: string;
+  paperId: string;
+  chunkIndex: number;
+  content: string;
+  objectType: string | null;
+  paperTitle: string;
+  authors: string[];
+  journal: string;
+  year: number;
+  doi: string | null;
+}
+
+export interface PaperReadResponse {
+  chunks: PaperChunk[];
+}
+
+export interface RelatedPaper {
+  candidateId: string;
+  doi?: string | null;
+  s2Id?: string | null;
+  title: string;
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  citationCount: number | null;
+  isOpenAccess: boolean;
+  abstract: string | null;
+}
+
+export interface PaperRelationResponse {
+  papers: RelatedPaper[];
+}
+
+export interface RemovePaperResponse {
+  removed: string;
+}
+
+export interface UploadPipelineResult {
+  workId: string;
+  status: "ingested" | "duplicate" | "failed" | "skipped";
+  contentHash?: string;
+  error?: string;
+  timings?: { ingestMs: number };
+}
+
+export interface UploadResultEvent {
+  total: number;
+  ingested: number;
+  duplicates: number;
+  failed: number;
+  results: UploadPipelineResult[];
+}
 
 export interface LibrarySummary {
   id: string;

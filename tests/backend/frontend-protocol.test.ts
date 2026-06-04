@@ -109,6 +109,19 @@ test("frontend evidence SSE schema requires stable rank", async () => {
   assert.throws(() => sseEvidenceEventSchema.parse({ ...evidence, rank: undefined }));
 });
 
+test("paper read schema carries library context for frontend chunk readers", async () => {
+  const { mcpReadPaperSchema } = await import("../../src/Types/MCP.ts");
+
+  const parsed = mcpReadPaperSchema.parse({
+    paperId: "paper_frontend_protocol",
+    startChunk: 0,
+    endChunk: 4,
+    libraryId: "default",
+  });
+
+  assert.equal(parsed.libraryId, "default");
+});
+
 test("LLM role assignments support a default model plus per-role overrides", async () => {
   const { llmRoleAssignmentsSchema, resolveAllRoles } = await import("../../src/Types/Settings.ts");
 

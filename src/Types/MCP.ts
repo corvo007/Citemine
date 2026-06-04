@@ -58,6 +58,7 @@ export const mcpReadPaperSchema = z
     paperId: z.string().min(1),
     startChunk: z.number().int().min(0),
     endChunk: z.number().int().min(0),
+    libraryId: z.string().optional(),
   })
   .refine((v) => v.endChunk >= v.startChunk && v.endChunk - v.startChunk + 1 <= 5, {
     message: "endChunk must be ≥ startChunk and the range must be ≤ 5 chunks",

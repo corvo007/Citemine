@@ -46,7 +46,13 @@ import {
   normalizeS2Paper,
 } from "@/Providers/Search/SemanticScholar";
 import { checkHealth } from "@/Lib/ServiceHealth";
-import type { PaperListResponse } from "@/Types/Api";
+import type {
+  PaperListResponse,
+  PaperReadResponse,
+  PaperStatsResponse,
+  RemovePaperResponse,
+  UploadResultEvent,
+} from "@/Types/Api";
 
 const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
 const DATA_ROOT = resolve(DATA_DIR);
@@ -98,7 +104,8 @@ papersRoute.get(
     const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
     const overview = getCorpusOverview(libraryId);
     const sources = getPaperSourceBreakdown(libraryId);
-    return c.json({ overview, sources });
+    const payload: PaperStatsResponse = { overview, sources };
+    return c.json(payload);
   },
 );
 
@@ -323,7 +330,8 @@ papersRoute.post(
     const paper = getPaperMetadata(body.paperId, libraryId);
     if (paper == null) throw new NotFoundError(`Paper not found: ${body.paperId}`);
     removePaperFromLibrary(body.paperId, libraryId);
-    return c.json({ removed: body.paperId });
+    const payload: RemovePaperResponse = { removed: body.paperId };
+    return c.json(payload);
   },
 );
 
@@ -409,10 +417,11 @@ papersRoute.post(
   zValidator("json", mcpReadPaperSchema),
   async (c) => {
     const body = c.req.valid("json");
-    const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk);
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk, libraryId);
     const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
     const metaMap = batchGetPaperMetadata(workIds);
-    const chunks = rows.map((r) => {
+    const chunks: PaperReadResponse["chunks"] = rows.map((r) => {
       const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
       return {
         objectId: r.objectId,
@@ -472,15 +481,17 @@ papersRoute.post(
     description: "multipart/form-data，字段名 file，支持多文件。断开不取消。",
     responses: {
       200: {
-        description: "SSE event stream (progress → op_result → done)",
+        description: "SSE event stream (progress → upload_result → done)",
         content: { "text/event-stream": {} },
       },
       400: { description: "未上传 PDF 文件" },
     },
   }),
   async (c) => {
-    const libraryId = getCurrentLibraryId();
     const formData = await c.req.formData();
+    const libraryEntry = formData.get("libraryId");
+    const libraryId =
+      typeof libraryEntry === "string" && libraryEntry.trim().length > 0 ? libraryEntry.trim() : getCurrentLibraryId();
     const allEntries = formData.getAll("file");
     const files: File[] = [];
     for (const entry of allEntries) {
@@ -544,7 +555,8 @@ papersRoute.post(
           logOperation("Ingestion", "success", summary);
         }
 
-        write("upload_result", { ...summary, results });
+        const payload: UploadResultEvent = { ...summary, results };
+        write("upload_result", payload);
       }),
     );
 
