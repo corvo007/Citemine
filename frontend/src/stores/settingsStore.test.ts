@@ -27,14 +27,14 @@ describe("settings role resolution", () => {
     const empty = {
       llmProviders: [],
       llmRoleAssignments: assignments,
-      embedding: { baseUrl: "", apiKey: "" },
-      reranker: { baseUrl: "", apiKey: "" },
+      embedding: { baseUrl: "", apiKey: "", model: "" },
+      reranker: { baseUrl: "", apiKey: "", model: "" },
     } as unknown as SettingsResponse;
     const configured = {
       llmProviders: [{ enabled: true, apiKey: "sk-live", models: [{ id: "model-default" }, { id: "model-answer" }] }],
       llmRoleAssignments: assignments,
-      embedding: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live" },
-      reranker: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live" },
+      embedding: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live", model: "Qwen/Qwen3-VL-Embedding-8B" },
+      reranker: { baseUrl: "https://api.siliconflow.cn/v1", apiKey: "sk-live", model: "Qwen/Qwen3-Reranker-8B" },
     } as unknown as SettingsResponse;
 
     expect(isSettingsConfigured(empty)).toBe(false);
@@ -63,8 +63,8 @@ describe("settings role resolution", () => {
         },
       ],
       llmRoleAssignments: explicitAssignments,
-      embedding: { baseUrl: "http://127.0.0.1:8001", apiKey: "" },
-      reranker: { baseUrl: "http://127.0.0.1:8002", apiKey: "" },
+      embedding: { baseUrl: "http://127.0.0.1:8001", apiKey: "", model: "local-embed" },
+      reranker: { baseUrl: "http://127.0.0.1:8002", apiKey: "", model: "local-rerank" },
       llm: {
         planner: { baseUrl: "https://llm.example/v1", apiKey: "sk-live" },
         answer: { baseUrl: "https://llm.example/v1", apiKey: "sk-live" },

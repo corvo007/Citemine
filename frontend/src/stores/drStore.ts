@@ -15,24 +15,51 @@ export interface AgentStatus {
   stats?: unknown;
 }
 
+export interface DrInteractionOption {
+  label: string;
+  description?: string;
+}
+
 export interface DrPendingInteraction {
   interactionId: string;
   header?: string;
   question: string;
-  options: string[];
+  options: DrInteractionOption[];
   multiSelect: boolean;
   isCheckpoint: boolean;
 }
+
+export interface DrAggregateStats {
+  agentsCompleted: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCost: number;
+  totalDurationMs: number;
+}
+
+const EMPTY_AGGREGATE: DrAggregateStats = {
+  agentsCompleted: 0,
+  totalInputTokens: 0,
+  totalOutputTokens: 0,
+  estimatedCost: 0,
+  totalDurationMs: 0,
+};
 
 export interface DrRunState {
   timeline: DrTimelineEvent[];
   agents: Record<string, AgentStatus>;
   report: string;
   lastSeq: number;
+  /** Cumulative stats from dr_progress phase:stats (backend-aggregated, authoritative). */
   stats: Record<string, unknown> | null;
+  /** Fallback aggregate summed from dr_agent_done when no phase:stats arrives. */
+  aggregateStats: DrAggregateStats;
   pendingInteractionId: string | null;
   pendingInteraction: DrPendingInteraction | null;
+  /** seq of the dr_ask_user that posed the pending interaction; later events clear a stale one. */
+  pendingInteractionSeq: number;
   done: boolean;
+  cancelled: boolean;
   error: string | null;
 }
 
@@ -42,17 +69,36 @@ export const initialDrRunState: DrRunState = {
   report: "",
   lastSeq: 0,
   stats: null,
+  aggregateStats: EMPTY_AGGREGATE,
   pendingInteractionId: null,
   pendingInteraction: null,
+  pendingInteractionSeq: 0,
   done: false,
+  cancelled: false,
   error: null,
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
   const data = asRecord(envelope.data);
-  const seq = typeof data.seq === "number" ? data.seq : state.lastSeq;
-  const nextTimeline = seq > 0 ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
-  const base = { ...state, timeline: nextTimeline, lastSeq: Math.max(state.lastSeq, seq) };
+  const hasSeq = typeof data.seq === "number";
+  const seq = hasSeq ? (data.seq as number) : state.lastSeq;
+  // Buffered live chunks (dr_agent_text / dr_agent_thinking / answer_delta) are broadcast
+  // WITHOUT a seq. They must never enter the timeline — otherwise the lastSeq fallback makes
+  // each chunk overwrite the most recent persisted event (tool call / role handoff / etc.).
+  const nextTimeline =
+    hasSeq && seq > 0 ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
+  const base: DrRunState = {
+    ...state,
+    timeline: nextTimeline,
+    lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
+  };
+
+  // A persisted event newer than the pending checkpoint means it was already resolved
+  // (e.g. on reconnect after the user answered) — clear the stale amber card.
+  if (hasSeq && state.pendingInteraction != null && seq > state.pendingInteractionSeq) {
+    base.pendingInteraction = null;
+    base.pendingInteractionId = null;
+  }
 
   if (envelope.type === "dr_agent_status" && typeof data.agentId === "string" && typeof data.status === "string") {
     return {
@@ -69,6 +115,9 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
       },
     };
   }
+  if (envelope.type === "dr_agent_done") {
+    return { ...base, aggregateStats: addAgentStats(base.aggregateStats, getRecord(data.stats)) };
+  }
   if (envelope.type === "dr_progress" && data.phase === "stats" && data.stats != null && typeof data.stats === "object") {
     return { ...base, stats: data.stats as Record<string, unknown> };
   }
@@ -76,6 +125,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return {
       ...base,
       pendingInteractionId: data.interactionId,
+      pendingInteractionSeq: hasSeq ? seq : state.lastSeq,
       pendingInteraction: {
         interactionId: data.interactionId,
         header: typeof data.header === "string" ? data.header : undefined,
@@ -86,9 +136,22 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
       },
     };
   }
-  if (envelope.type === "answer" || envelope.type === "answer_delta") {
+  // Final report is authoritative: REPLACE (the Writer emits one full delta then one full answer).
+  if (envelope.type === "answer") {
+    return { ...base, report: typeof data.text === "string" ? data.text : base.report };
+  }
+  if (envelope.type === "answer_delta") {
     const text = typeof data.text === "string" ? data.text : "";
     return { ...base, report: data.replay === true ? text : base.report + text };
+  }
+  if (envelope.type === "dr_critical_error") {
+    const message = typeof data.message === "string" ? data.message : readError(data);
+    return { ...base, done: true, error: message };
+  }
+  // Reconnect to a cancelled DR emits status{step:"cancelled"} then done{}. Mark it cancelled
+  // so DrPage shows "已取消" instead of a green "完成". (status{step:"reconnected"} is ignored.)
+  if (envelope.type === "status" && data.step === "cancelled") {
+    return { ...base, done: true, cancelled: true };
   }
   if (envelope.type === "done") {
     return { ...base, done: true };
@@ -103,6 +166,7 @@ interface DrStore extends DrRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
   clearPendingInteraction: () => void;
+  markCancelled: () => void;
 }
 
 export const useDrStore = create<DrStore>((set) => ({
@@ -110,23 +174,44 @@ export const useDrStore = create<DrStore>((set) => ({
   reset: () => set(initialDrRunState),
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
   clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
+  markCancelled: () => set({ cancelled: true, done: true }),
 }));
 
 function asRecord(data: unknown): Record<string, unknown> {
   return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
 }
 
-function readOptions(value: unknown): string[] {
+function getRecord(value: unknown): Record<string, unknown> | null {
+  return value != null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function num(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function addAgentStats(current: DrAggregateStats, stats: Record<string, unknown> | null): DrAggregateStats {
+  if (stats == null) return current;
+  return {
+    agentsCompleted: current.agentsCompleted + 1,
+    totalInputTokens: current.totalInputTokens + num(stats.totalInputTokens),
+    totalOutputTokens: current.totalOutputTokens + num(stats.totalOutputTokens),
+    estimatedCost: current.estimatedCost + num(stats.estimatedCost),
+    totalDurationMs: current.totalDurationMs + num(stats.totalDurationMs),
+  };
+}
+
+function readOptions(value: unknown): DrInteractionOption[] {
   if (!Array.isArray(value)) return [];
   return value
-    .map((item) => {
-      if (typeof item === "string") return item;
-      if (item != null && typeof item === "object" && typeof (item as { label?: unknown }).label === "string") {
-        return (item as { label: string }).label;
+    .map((item): DrInteractionOption | null => {
+      if (typeof item === "string") return item.length > 0 ? { label: item } : null;
+      const record = getRecord(item);
+      if (record != null && typeof record.label === "string" && record.label.length > 0) {
+        return { label: record.label, description: typeof record.description === "string" ? record.description : undefined };
       }
       return null;
     })
-    .filter((item): item is string => item != null && item.length > 0);
+    .filter((item): item is DrInteractionOption => item != null);
 }
 
 function readError(data: Record<string, unknown>): string {

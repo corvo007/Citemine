@@ -1,0 +1,185 @@
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { apiUrl } from "@/lib/api/base";
+import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/types/api";
+import { Badge, CHUNK_WINDOW, IconButton } from "./shared";
+
+export function PaperDetail({
+  paper,
+  demo,
+  chunks,
+  chunksLoading,
+  chunkStart,
+  relationTab,
+  relations,
+  relationsLoading,
+  relationError,
+  detailError,
+  onClose,
+  onChunkStart,
+  onTab,
+  onRemove,
+  libraryId,
+}: {
+  paper: PaperMetadata;
+  demo: boolean;
+  chunks: PaperChunk[];
+  chunksLoading: boolean;
+  chunkStart: number;
+  relationTab: "chunks" | "references" | "citations" | "similar";
+  relations: Record<"references" | "citations" | "similar", RelatedPaper[] | null>;
+  relationsLoading: boolean;
+  relationError: string | null;
+  detailError: string | null;
+  onClose: () => void;
+  onChunkStart: (start: number) => void;
+  onTab: (tab: "chunks" | "references" | "citations" | "similar") => void;
+  onRemove: () => void;
+  libraryId: string | null;
+}) {
+  const pdfHref = demo
+    ? null
+    : apiUrl(
+        `/api/papers/${encodeURIComponent(paper.paperId)}/pdf${libraryId == null ? "" : `?libraryId=${encodeURIComponent(libraryId)}`}`,
+      );
+
+  return (
+    <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-slate-200 bg-white shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
+      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+        <BookOpen size={17} className="text-slate-500" />
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">论文详情</div>
+        <IconButton label="关闭" icon={X} onClick={onClose} />
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="border-b border-slate-100 px-4 py-4">
+          <h2 className="text-base font-semibold leading-snug text-slate-900">{paper.title}</h2>
+          <div className="mt-2 text-xs leading-relaxed text-slate-500">
+            {paper.authors.join(", ") || "Unknown authors"}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge>{paper.year || "n.d."}</Badge>
+            <Badge>{paper.journal || "Journal unknown"}</Badge>
+            {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
+            {paper.fulltextSource != null && <Badge tone="blue">{paper.fulltextSource}</Badge>}
+          </div>
+          {paper.abstract != null && (
+            <p className="mt-3 line-clamp-5 text-sm leading-relaxed text-slate-600">{paper.abstract}</p>
+          )}
+          {detailError != null && <div className="mt-3 text-xs text-red-600">{detailError}</div>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {pdfHref != null && paper.fulltextSource === "pdf_ocr" && (
+              <a
+                href={pdfHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <ExternalLink size={13} />
+                PDF
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={onRemove}
+              className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+            >
+              <Trash2 size={13} />
+              移除
+            </button>
+          </div>
+        </div>
+
+        <div className="flex border-b border-slate-200">
+          <DetailTab active={relationTab === "chunks"} onClick={() => onTab("chunks")}>
+            Chunks
+          </DetailTab>
+          <DetailTab active={relationTab === "references"} onClick={() => onTab("references")}>
+            Refs
+          </DetailTab>
+          <DetailTab active={relationTab === "citations"} onClick={() => onTab("citations")}>
+            Cited
+          </DetailTab>
+          <DetailTab active={relationTab === "similar"} onClick={() => onTab("similar")}>
+            Similar
+          </DetailTab>
+        </div>
+
+        {relationTab === "chunks" ? (
+          <div className="p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <IconButton
+                label="上一组"
+                icon={ChevronLeft}
+                onClick={() => onChunkStart(Math.max(0, chunkStart - CHUNK_WINDOW))}
+              />
+              <div className="font-mono text-xs text-slate-500">
+                {chunkStart}-{chunkStart + CHUNK_WINDOW - 1}
+              </div>
+              <IconButton label="下一组" icon={ChevronRight} onClick={() => onChunkStart(chunkStart + CHUNK_WINDOW)} />
+              {chunksLoading && <Loader2 size={14} className="animate-spin text-slate-400" />}
+            </div>
+            {chunks.length === 0 && !chunksLoading ? (
+              <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-400">
+                暂无可读 chunk
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {chunks.map((chunk) => (
+                  <div key={chunk.objectId} className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                    <div className="mb-1 flex items-center gap-2 text-[11px] text-slate-400">
+                      <span className="font-mono">#{chunk.chunkIndex}</span>
+                      <span>{chunk.objectType ?? "text"}</span>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{chunk.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <RelationList items={relations[relationTab]} loading={relationsLoading} error={relationError} />
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function RelationList({
+  items,
+  loading,
+  error,
+}: {
+  items: RelatedPaper[] | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  if (loading) return <div className="p-5 text-sm text-slate-400">Loading...</div>;
+  if (error != null) return <div className="p-5 text-sm text-red-600">{error}</div>;
+  if (items == null || items.length === 0) return <div className="p-5 text-sm text-slate-400">No papers.</div>;
+  return (
+    <div className="divide-y divide-slate-100">
+      {items.map((paper) => (
+        <div key={paper.candidateId} className="px-4 py-3">
+          <div className="line-clamp-2 text-sm font-medium text-slate-800">{paper.title}</div>
+          <div className="mt-1 text-xs text-slate-500">
+            {[paper.year, paper.journal, paper.citationCount != null ? `${paper.citationCount} cites` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`border-b-2 px-3 py-2 text-xs font-medium ${active ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+    >
+      {children}
+    </button>
+  );
+}

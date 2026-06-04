@@ -9,12 +9,18 @@ export interface SseHandlers {
   signal?: AbortSignal;
 }
 
+// Backend tasks survive disconnects (TaskRegistry), so never abort+restart the request when
+// the tab is hidden — fetchEventSource's default visibilitychange handler would re-run the
+// original request (re-POSTing a query/upload). openWhenHidden keeps the stream open instead.
+const KEEP_OPEN = true;
+
 export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl("/api/queries"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
     onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
     onerror: (error) => {
       handlers.onError?.(error);
@@ -28,6 +34,7 @@ export function reconnectQuery(queryId: string, afterSeq: number | undefined, ha
   return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), {
     method: "GET",
     signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
     onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
     onerror: (error) => {
       handlers.onError?.(error);
@@ -49,6 +56,7 @@ export function streamPaperUpload(
     method: "POST",
     body,
     signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
     onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
     onerror: (error) => {
       handlers.onError?.(error);
@@ -61,6 +69,7 @@ export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Pro
   return fetchEventSource(apiUrl(`/api/papers/tasks/${encodeURIComponent(taskId)}/stream`), {
     method: "GET",
     signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
     onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
     onerror: (error) => {
       handlers.onError?.(error);

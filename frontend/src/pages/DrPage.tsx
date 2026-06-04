@@ -13,6 +13,7 @@ import {
   Square,
   Users,
 } from "lucide-react";
+import { Markdown } from "@/components/Markdown";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
@@ -31,13 +32,15 @@ export function DrPage() {
     agents,
     report,
     stats,
+    aggregateStats,
     pendingInteraction,
     done,
+    cancelled,
     error,
-    lastSeq,
     reset,
     applyEvent,
     clearPendingInteraction,
+    markCancelled,
   } = useDrStore();
   const [question, setQuestion] = useState(DEFAULT_DR_QUESTION);
   const [tab, setTab] = useState<"timeline" | "report">("timeline");
@@ -51,6 +54,14 @@ export function DrPage() {
   const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
   const isRunning = timeline.length > 0 && !done;
+  const succeeded = done && error == null && !cancelled;
+  const barTone = succeeded
+    ? "border-emerald-200 bg-emerald-50"
+    : error != null
+      ? "border-red-200 bg-red-50"
+      : cancelled
+        ? "border-slate-200 bg-slate-100"
+        : "border-slate-200 bg-slate-50";
   const agentList = useMemo(() => Object.values(agents), [agents]);
 
   const clearDemoTimers = useCallback(() => {
@@ -162,12 +173,14 @@ export function DrPage() {
     clearDemoTimers();
     streamRef.current?.controller.abort();
     streamRef.current = null;
-    if (activeId != null && !demo) void api.cancelQuery(activeId).catch((err) => applyEvent({ type: "error", data: { message: readError(err) } }));
-    applyEvent({ type: "error", data: { detail: "Cancelled by user" } });
-  }, [applyEvent, clearDemoTimers, demo, routeQueryId]);
+    if (activeId != null && !demo) {
+      void api.cancelQuery(activeId).catch((err) => applyEvent({ type: "error", data: { message: readError(err) } }));
+    }
+    markCancelled();
+  }, [applyEvent, clearDemoTimers, demo, markCancelled, routeQueryId]);
 
   const respond = useCallback(
-    (option: string) => {
+    (option: string, freeText?: string) => {
       if (pendingInteraction == null) return;
       if (demo) {
         clearPendingInteraction();
@@ -176,7 +189,7 @@ export function DrPage() {
       const activeId = routeQueryId ?? streamRef.current?.queryId;
       if (activeId == null) return;
       void api
-        .respondToDr(activeId, pendingInteraction.interactionId, { selectedOptions: [option] })
+        .respondToDr(activeId, pendingInteraction.interactionId, { selectedOptions: [option], freeText })
         .then(clearPendingInteraction)
         .catch((err) => applyEvent({ type: "error", data: { message: readError(err) } }));
     },
@@ -193,12 +206,16 @@ export function DrPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-white">
-      <div className={`flex items-center gap-4 border-b px-4 py-2 text-sm ${done ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
-        <Metric icon={Clock} label={formatMs(readNumber(stats?.totalDurationMs))} />
-        <Metric icon={DollarSign} label={formatCost(readNumber(stats?.estimatedCost))} />
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm ${barTone}`}>
+        <Metric icon={Clock} label={formatMs(readNumber(stats?.totalDurationMs) || aggregateStats.totalDurationMs)} />
+        <Metric icon={DollarSign} label={formatCost(readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost)} />
         <Metric icon={Users} label={`${agentList.length} agents`} />
-        <Metric icon={BarChart3} label={`${readNumber(stats?.totalInputTokens).toLocaleString()} in`} />
-        {done && <span className="text-xs font-medium text-emerald-700">完成</span>}
+        <Metric
+          icon={BarChart3}
+          label={`${(readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens).toLocaleString()} in`}
+        />
+        {succeeded && <span className="text-xs font-medium text-emerald-700">完成</span>}
+        {cancelled && error == null && <span className="text-xs font-medium text-slate-600">已取消</span>}
         {error != null && <span className="min-w-0 truncate text-xs font-medium text-red-700">{error}</span>}
         {isRunning && (
           <button
@@ -313,7 +330,14 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-function Checkpoint({ interaction, onRespond }: { interaction: NonNullable<ReturnType<typeof useDrStore.getState>["pendingInteraction"]>; onRespond: (option: string) => void }) {
+function Checkpoint({
+  interaction,
+  onRespond,
+}: {
+  interaction: NonNullable<ReturnType<typeof useDrStore.getState>["pendingInteraction"]>;
+  onRespond: (option: string, freeText?: string) => void;
+}) {
+  const [freeText, setFreeText] = useState("");
   return (
     <div className="sticky top-0 z-10 mb-3 rounded-md border-2 border-amber-300 bg-amber-50 p-4 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
@@ -321,17 +345,30 @@ function Checkpoint({ interaction, onRespond }: { interaction: NonNullable<Retur
         <span className="text-sm font-semibold text-amber-900">{interaction.header ?? "Decision Point"}</span>
       </div>
       <p className="text-sm leading-relaxed text-slate-700">{interaction.question}</p>
+      <textarea
+        value={freeText}
+        onChange={(event) => setFreeText(event.target.value)}
+        placeholder="补充说明（可选）—— 若需修改方案，在此描述调整"
+        rows={2}
+        className="mt-3 w-full resize-y rounded-md border border-amber-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100"
+      />
       <div className="mt-3 flex flex-wrap gap-2">
         {interaction.options.map((option, index) => (
           <button
-            key={option}
+            key={index}
             type="button"
-            onClick={() => onRespond(option)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+            onClick={() => onRespond(option.label, freeText.trim().length > 0 ? freeText.trim() : undefined)}
+            title={option.description}
+            className={`flex flex-col items-start rounded-md px-3 py-1.5 text-left text-xs font-medium ${
               index === 0 ? "bg-amber-600 text-white hover:bg-amber-700" : "border border-amber-300 text-amber-700 hover:bg-amber-100"
             }`}
           >
-            {option}
+            <span>{option.label}</span>
+            {option.description != null && (
+              <span className={`mt-0.5 text-[10px] font-normal ${index === 0 ? "text-amber-100" : "text-amber-600"}`}>
+                {option.description}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -377,7 +414,7 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
           </div>
         )}
         {report.length > 0 ? (
-          <article className="prose prose-sm max-w-none whitespace-pre-wrap text-slate-800">{report}</article>
+          <Markdown content={report} className="text-slate-800" />
         ) : (
           <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-400">
             Report will appear as writer sections complete.

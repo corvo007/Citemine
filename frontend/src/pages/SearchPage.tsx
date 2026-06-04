@@ -1,59 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
-import {
-  Check,
-  Copy,
-  Database,
-  ExternalLink,
-  FileText,
-  Globe2,
-  Layers3,
-  Loader2,
-  Search,
-  Square,
-} from "lucide-react";
+import { Database, FileText, Globe2, Layers3, Loader2, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
-import { splitAnswerCitations } from "@/features/search/citations";
-import { MOCK_ANSWER_PARTS, MOCK_EVIDENCE } from "@/mock/data";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
-import type { QueryRequest, SearchMode } from "@/types/api";
+import type { QueryRequest } from "@/types/api";
+import {
+  EvidenceCard,
+  EvidenceSkeleton,
+  IdleState,
+  Stepper,
+  type QuickSearchMode,
+} from "./search/components";
+import { Markdown } from "@/components/Markdown";
+import { asRecord, buildEvidenceInspector, isAbortLike, readError, runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: string }) => void;
-type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
 const MODE_OPTIONS: Array<{ key: QuickSearchMode; label: string; icon: typeof Search }> = [
   { key: "local", label: "Local", icon: Database },
   { key: "hybrid", label: "Hybrid", icon: Layers3 },
   { key: "online", label: "Online", icon: Globe2 },
 ];
-
-const STEPS: Record<QuickSearchMode, Array<{ key: string; label: string }>> = {
-  local: [
-    { key: "planning", label: "分析" },
-    { key: "retrieval", label: "检索" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
-  ],
-  hybrid: [
-    { key: "planning", label: "分析" },
-    { key: "online_search", label: "在线" },
-    { key: "retrieval", label: "本地" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
-  ],
-  online: [
-    { key: "planning", label: "分析" },
-    { key: "online_search", label: "在线" },
-    { key: "retrieval", label: "入库检索" },
-    { key: "reranking", label: "排序" },
-    { key: "evidence", label: "证据" },
-    { key: "answering", label: "回答" },
-  ],
-};
 
 const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 
@@ -81,6 +50,9 @@ export function SearchPage() {
     null,
   );
   const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  // Set when the user clicks Cancel before the server queryId is known; the cancel is
+  // deferred until the first status event delivers the queryId so the backend task is stopped.
+  const pendingCancelRef = useRef(false);
 
   const evidenceById = useMemo(() => new Map(evidence.map((item) => [item.contextId, item])), [evidence]);
   const sortedEvidence = useMemo(() => [...evidence].sort((a, b) => a.rank - b.rank), [evidence]);
@@ -109,6 +81,13 @@ export function SearchPage() {
         if (typeof data.detail === "string") pushStatus(data.detail);
         if (typeof data.queryId === "string" && streamRef.current != null) {
           streamRef.current.queryId = data.queryId;
+          if (pendingCancelRef.current) {
+            pendingCancelRef.current = false;
+            void api.cancelQuery(data.queryId).catch(() => undefined);
+            streamRef.current.controller.abort();
+            streamRef.current = null;
+            return;
+          }
           if (streamRef.current.source === "run" && routeQueryId !== data.queryId) {
             navigate(`/search/${data.queryId}`, { replace: true });
           }
@@ -142,6 +121,18 @@ export function SearchPage() {
     reset();
     setStatusLines([]);
     setHighlightCtx(null);
+    // Restore the query's real search mode so the Stepper shows the correct pipeline
+    // (the SSE replay does not carry searchMode).
+    let cancelled = false;
+    void api
+      .getQuery(routeQueryId)
+      .then((query) => {
+        if (cancelled) return;
+        if (query.searchMode === "local" || query.searchMode === "hybrid" || query.searchMode === "online") {
+          setSearchMode(query.searchMode);
+        }
+      })
+      .catch(() => undefined);
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
       onEvent: handleStreamEvent,
@@ -151,6 +142,7 @@ export function SearchPage() {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
     return () => {
+      cancelled = true;
       if (streamRef.current?.controller === controller) {
         controller.abort();
         streamRef.current = null;
@@ -189,12 +181,18 @@ export function SearchPage() {
   const cancelSearch = useCallback(() => {
     const activeQueryId = queryId ?? streamRef.current?.queryId;
     clearDemoTimers();
-    streamRef.current?.controller.abort();
-    streamRef.current = null;
-    if (activeQueryId != null && !demo) {
-      void api.cancelQuery(activeQueryId).catch((err) => {
-        applyEvent({ type: "error", data: { message: readError(err) } });
-      });
+    if (activeQueryId == null && !demo && streamRef.current != null) {
+      // queryId not assigned yet — keep the stream open so the first status event delivers it,
+      // then cancel the backend task (see handleStreamEvent).
+      pendingCancelRef.current = true;
+    } else {
+      streamRef.current?.controller.abort();
+      streamRef.current = null;
+      if (activeQueryId != null && !demo) {
+        void api.cancelQuery(activeQueryId).catch((err) => {
+          applyEvent({ type: "error", data: { message: readError(err) } });
+        });
+      }
     }
     applyEvent({
       type: "status",
@@ -217,7 +215,7 @@ export function SearchPage() {
   return (
     <div
       data-testid="search-workspace"
-      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-white lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-white md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
     >
       <section className="flex min-h-0 min-w-0 flex-col">
         <div data-testid="search-answer-column" className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-7 2xl:px-8">
@@ -291,8 +289,11 @@ export function SearchPage() {
 
           <article className="min-h-0 flex-1 py-6">
             {answer.length > 0 ? (
-              <div className="prose prose-sm max-w-none text-slate-800">
-                {renderAnswer(answer, evidenceById, setHighlightCtx, openEvidence)}
+              <div className="text-slate-800">
+                <Markdown
+                  content={answer}
+                  citations={{ evidenceById, onHighlight: setHighlightCtx, onOpen: openEvidence }}
+                />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
               </div>
             ) : statusStep === "idle" ? (
@@ -337,283 +338,4 @@ export function SearchPage() {
       </aside>
     </div>
   );
-}
-
-function Stepper({ mode, statusStep, done }: { mode: QuickSearchMode; statusStep: string; done: boolean }) {
-  const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      {STEPS[mode].map((step, index) => {
-        const active = !done && index === currentIndex;
-        const complete = done || (currentIndex >= 0 && index < currentIndex);
-        return (
-          <div
-            key={step.key}
-            className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
-              complete
-                ? "bg-emerald-50 text-emerald-700"
-                : active
-                  ? "bg-blue-600 text-white"
-                  : "bg-white text-slate-400 ring-1 ring-slate-200"
-            }`}
-          >
-            {complete ? <Check size={12} /> : active ? <Loader2 size={12} className="animate-spin" /> : null}
-            {step.label}
-          </div>
-        );
-      })}
-      {statusStep === "degradation" && <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">降级</span>}
-      {statusStep === "cancelled" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">已取消</span>}
-    </div>
-  );
-}
-
-function EvidenceCard({
-  item,
-  highlighted,
-  onOpen,
-}: {
-  item: EvidenceEvent;
-  highlighted: boolean;
-  onOpen: () => void;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
-      }}
-      className={`mb-2 rounded-md border bg-white p-3 text-left transition ${
-        highlighted ? "border-blue-400 shadow-sm ring-2 ring-blue-100" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
-      }`}
-    >
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded bg-blue-600 px-1 text-[10px] font-bold text-white">
-          {item.rank}
-        </span>
-        <QualityBadge value={item.sourceQuality} />
-        {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">ABS</span>}
-        <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
-      </div>
-      <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? "Untitled"}</div>
-      <div className="mt-1 truncate text-[11px] text-slate-500">
-        {(item.docAuthors?.[0] ?? "Unknown")} {item.docYear != null ? `(${item.docYear})` : ""} · {item.docJournal ?? "Journal unknown"}
-      </div>
-      <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-slate-600">{item.summary}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }} className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-800">
-          <FileText size={11} /> Inspect
-        </button>
-        {item.externalUrl != null && (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              window.open(item.externalUrl ?? undefined, "_blank", "noopener,noreferrer");
-            }}
-            className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-700"
-          >
-            <ExternalLink size={11} /> Open
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            void navigator.clipboard.writeText(`[${item.contextId}] ${item.docTitle ?? ""}`);
-          }}
-          className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600"
-        >
-          <Copy size={11} /> Copy
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function QualityBadge({ value }: { value: number | null | undefined }) {
-  if (value == null) return <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">Q?</span>;
-  const style =
-    value <= 1
-      ? "bg-emerald-100 text-emerald-700"
-      : value === 2
-        ? "bg-blue-100 text-blue-700"
-        : value === 3
-          ? "bg-amber-100 text-amber-700"
-          : "bg-slate-100 text-slate-600";
-  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${style}`}>Q{value}</span>;
-}
-
-function EvidenceSkeleton() {
-  return (
-    <div className="space-y-2">
-      {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="rounded-md border border-slate-200 bg-white p-3">
-          <div className="mb-3 flex items-center gap-2">
-            <div className="h-5 w-5 animate-pulse rounded bg-slate-200" />
-            <div className="h-3 flex-1 animate-pulse rounded bg-slate-200" />
-          </div>
-          <div className="space-y-1.5">
-            <div className="h-2.5 animate-pulse rounded bg-slate-100" />
-            <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-100" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
-  return (
-    <div className="mt-16 text-center">
-      <h1 className="text-lg font-medium text-slate-700">输入研究问题开始检索</h1>
-      <p className="mt-1 text-sm text-slate-500">段落级证据 · 可溯源引用 · 跨源检索</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {["BTK inhibitors in CLL", "PROTAC degraders clinical trials", "mRNA vaccine stability"].map((sample) => (
-          <button
-            key={sample}
-            type="button"
-            onClick={() => setQuestion(sample)}
-            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-          >
-            {sample}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function renderAnswer(
-  answer: string,
-  evidenceById: Map<string, EvidenceEvent>,
-  setHighlightCtx: (contextId: string | null) => void,
-  openEvidence: (item: EvidenceEvent) => void,
-) {
-  return answer.split("\n").map((line, index) => {
-    if (line.trim().length === 0) return <div key={`blank-${index}`} className="h-3" />;
-    const content = renderInline(line, evidenceById, setHighlightCtx, openEvidence);
-    if (line.startsWith("## ")) return <h2 key={index} className="mt-5 text-lg font-semibold text-slate-900">{renderInline(line.slice(3), evidenceById, setHighlightCtx, openEvidence)}</h2>;
-    return <p key={index} className="my-2 leading-relaxed">{content}</p>;
-  });
-}
-
-function renderInline(
-  text: string,
-  evidenceById: Map<string, EvidenceEvent>,
-  setHighlightCtx: (contextId: string | null) => void,
-  openEvidence: (item: EvidenceEvent) => void,
-) {
-  return splitAnswerCitations(text).map((part, index) => {
-    if (part.type === "text") return <span key={index}>{part.text}</span>;
-    const item = evidenceById.get(part.contextId);
-    return (
-      <button
-        key={`${part.contextId}-${index}`}
-        type="button"
-        onMouseEnter={() => setHighlightCtx(part.contextId)}
-        onMouseLeave={() => setHighlightCtx(null)}
-        onClick={() => {
-          if (item != null) openEvidence(item);
-        }}
-        className={`mx-0.5 rounded px-1 py-0.5 align-super text-[10px] font-semibold ${
-          item == null ? "bg-red-50 text-red-600" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
-        }`}
-        title={part.label}
-      >
-        {item?.rank ?? part.label}
-      </button>
-    );
-  });
-}
-
-function runDemoSearch(
-  question: string,
-  mode: QuickSearchMode,
-  handleEvent: (event: { type: string; data: unknown }) => void,
-  timers: Array<ReturnType<typeof setTimeout>>,
-) {
-  const schedule = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
-  const queryId = `demo-${Date.now()}`;
-  const status = (step: string, detail: string, ms: number) =>
-    schedule(ms, () => handleEvent({ type: "status", data: { queryId, step, detail } }));
-  status("init", `Demo query: ${question}`, 20);
-  status("planning", "Analyzing question", 250);
-  status(mode === "local" ? "retrieval" : "online_search", mode === "local" ? "Searching local library" : "Searching online databases", 700);
-  status("reranking", "Reranking candidates", 1200);
-  schedule(1600, () => {
-    for (const item of MOCK_EVIDENCE) {
-      handleEvent({ type: "evidence", data: toDemoEvidence(item) });
-    }
-    handleEvent({ type: "status", data: { queryId, step: "answering", detail: "Generating answer" } });
-  });
-  let offset = 1800;
-  for (const part of MOCK_ANSWER_PARTS) {
-    schedule(offset, () => handleEvent({ type: "answer_delta", data: { text: part } }));
-    offset += 35;
-  }
-  schedule(offset + 60, () => handleEvent({ type: "answer", data: { text: MOCK_ANSWER_PARTS.join("") } }));
-  schedule(offset + 90, () => handleEvent({ type: "done", data: {} }));
-}
-
-function toDemoEvidence(item: (typeof MOCK_EVIDENCE)[number]): EvidenceEvent {
-  return {
-    contextId: item.contextId,
-    rank: item.rank,
-    paperId: null,
-    summary: item.summary,
-    score: item.score,
-    rrfScore: item.score,
-    rerankScore: item.rerankScore,
-    strategy: "demo",
-    sourceText: item.summary,
-    objectType: item.objectType,
-    pageNum: item.pageNum,
-    docTitle: item.docTitle,
-    docAuthors: item.docAuthors,
-    docYear: item.docYear,
-    docJournal: item.docJournal,
-    docDoi: null,
-    sourceQuality: item.sourceQuality,
-    citationCount: item.citationCount,
-    fullTextAvailable: item.fullTextAvailable,
-    pdfUrl: item.fullTextAvailable ? `/api/papers/demo-${item.rank}/pdf` : null,
-    fulltextSource: item.fullTextAvailable ? "demo_pdf" : "abstract_only",
-    externalUrl: null,
-    media: [],
-  };
-}
-
-function buildEvidenceInspector(item: EvidenceEvent): string {
-  const lines = [
-    item.docTitle ?? "Untitled",
-    `${item.docAuthors?.join(", ") ?? "Unknown authors"}${item.docYear != null ? ` (${item.docYear})` : ""}`,
-    item.docJournal ?? "Journal unknown",
-    item.docDoi != null ? `DOI: ${item.docDoi}` : null,
-    item.pdfUrl != null ? `PDF: ${item.pdfUrl}` : null,
-    item.externalUrl != null ? `External: ${item.externalUrl}` : null,
-    item.fulltextSource != null ? `Fulltext source: ${item.fulltextSource}` : null,
-    "",
-    item.sourceText ?? item.summary,
-  ];
-  return lines.filter((line): line is string => line != null).join("\n");
-}
-
-function asRecord(data: unknown): Record<string, unknown> {
-  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
-}
-
-function isAbortLike(err: unknown): boolean {
-  return (err instanceof DOMException || err instanceof Error) && err.name === "AbortError";
-}
-
-function readError(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
-}
-
-function formatScore(score: number | null | undefined): string {
-  return score == null ? "n/a" : score.toFixed(2);
 }

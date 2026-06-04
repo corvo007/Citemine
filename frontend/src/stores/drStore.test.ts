@@ -37,7 +37,34 @@ describe("DR reducer", () => {
     expect(withAsk.stats?.totalInputTokens).toBe(100);
     expect(withAsk.pendingInteractionId).toBe("ask-1");
     expect(withAsk.pendingInteraction?.question).toBe("Choose scope");
-    expect(withAsk.pendingInteraction?.options).toEqual(["Focused", "Broad"]);
+    expect(withAsk.pendingInteraction?.options).toEqual([{ label: "Focused" }, { label: "Broad" }]);
+  });
+
+  it("does not let no-seq buffered chunks clobber persisted timeline events", () => {
+    const withTool = reduceDrEvent(initialDrRunState, {
+      type: "dr_agent_tool",
+      data: { seq: 1, agentId: "agent-1", tool: "search_library" },
+    });
+    // dr_agent_thinking / dr_agent_text arrive live WITHOUT a seq — they must not overwrite seq 1.
+    const withThinking = reduceDrEvent(withTool, { type: "dr_agent_thinking", data: { agentId: "agent-1", text: "..." } });
+
+    expect(withThinking.timeline).toHaveLength(1);
+    expect(withThinking.timeline[0]?.type).toBe("dr_agent_tool");
+    expect(withThinking.lastSeq).toBe(1);
+  });
+
+  it("aggregates stats from dr_agent_done as a fallback", () => {
+    const a = reduceDrEvent(initialDrRunState, {
+      type: "dr_agent_done",
+      data: { seq: 1, agentId: "a1", stats: { totalInputTokens: 50, estimatedCost: 0.1, totalDurationMs: 1000 } },
+    });
+    const b = reduceDrEvent(a, {
+      type: "dr_agent_done",
+      data: { seq: 2, agentId: "a2", stats: { totalInputTokens: 30, estimatedCost: 0.05, totalDurationMs: 500 } },
+    });
+    expect(b.aggregateStats.agentsCompleted).toBe(2);
+    expect(b.aggregateStats.totalInputTokens).toBe(80);
+    expect(b.aggregateStats.totalDurationMs).toBe(1500);
   });
 
   it("tracks report replay and terminal done/error events", () => {
@@ -50,5 +77,16 @@ describe("DR reducer", () => {
     expect(done.done).toBe(true);
     expect(error.done).toBe(true);
     expect(error.error).toBe("boom");
+  });
+
+  it("marks a reconnected cancelled DR as cancelled, not successful", () => {
+    const cancelled = reduceDrEvent(initialDrRunState, { type: "status", data: { step: "cancelled" } });
+    expect(cancelled.done).toBe(true);
+    expect(cancelled.cancelled).toBe(true);
+    expect(cancelled.error).toBeNull();
+    // A benign reconnected status must NOT terminate the run.
+    const reconnected = reduceDrEvent(initialDrRunState, { type: "status", data: { step: "reconnected" } });
+    expect(reconnected.done).toBe(false);
+    expect(reconnected.cancelled).toBe(false);
   });
 });

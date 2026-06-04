@@ -42,8 +42,12 @@ export function isSettingsConfigured(settings: SettingsResponse | null): boolean
   };
   const hasUsableLlm =
     enabledProviders.length > 0 && roleHasUsableModel("planner") && roleHasUsableModel("answer");
-  const hasEmbedding = settings.embedding.baseUrl.trim().length > 0;
-  const hasReranker = settings.reranker.baseUrl.trim().length > 0;
+  // Require both a baseUrl and a model. apiKey is intentionally NOT required — local vLLM
+  // endpoints legitimately run without one, and hosted providers fail loudly at call time.
+  const endpointReady = (config: { baseUrl?: string; model?: string }): boolean =>
+    (config.baseUrl ?? "").trim().length > 0 && (config.model ?? "").trim().length > 0;
+  const hasEmbedding = endpointReady(settings.embedding);
+  const hasReranker = endpointReady(settings.reranker);
   return hasUsableLlm && hasEmbedding && hasReranker;
 }
 

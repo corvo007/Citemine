@@ -19,6 +19,7 @@ import type {
   RerankerConfig,
   RecentQuery,
   RetrievalBody,
+  SearchMode,
   RemovePaperResponse,
   SearchBody,
   SettingsHealthcheckResponse,
@@ -107,6 +108,8 @@ export const api = {
     apiFetch<RecentQuery[]>(
       libraryId == null ? "/api/queries" : `/api/queries?libraryId=${encodeURIComponent(libraryId)}`,
     ),
+  getQuery: (queryId: string) =>
+    apiFetch<{ searchMode: SearchMode; status: string }>(`/api/queries/${encodeURIComponent(queryId)}`),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {
       method: "POST",

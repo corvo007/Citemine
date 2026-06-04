@@ -1,0 +1,305 @@
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { resolveRoleModelId } from "@/stores/settingsStore";
+import type {
+  EmbeddingConfig,
+  LlmModelEntry,
+  LlmProviderConfig,
+  LlmRoleAssignments,
+  RerankerConfig,
+} from "@/types/api";
+import { CheckboxField, Field, Header, NumberField, RoleSelect, SelectField, TextAreaField } from "./fields";
+
+export function ProvidersSection({
+  busy,
+  providers,
+  selectedIndex,
+  selectedProvider,
+  setProviders,
+  setSelectedIndex,
+  onDiscover,
+  onSave,
+}: {
+  busy: boolean;
+  providers: LlmProviderConfig[];
+  selectedIndex: number;
+  selectedProvider: LlmProviderConfig | null;
+  setProviders: (updater: (current: LlmProviderConfig[]) => LlmProviderConfig[]) => void;
+  setSelectedIndex: (index: number) => void;
+  onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  onSave: () => Promise<void>;
+}) {
+  const updateProvider = (patch: Partial<LlmProviderConfig>) => {
+    setProviders((current) => current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)));
+  };
+  const updateModel = (modelIndex: number, patch: Partial<LlmModelEntry>) => {
+    setProviders((current) =>
+      current.map((provider, providerIndex) =>
+        providerIndex === selectedIndex
+          ? {
+              ...provider,
+              models: provider.models.map((model, index) => (index === modelIndex ? { ...model, ...patch } : model)),
+            }
+          : provider,
+      ),
+    );
+  };
+
+  return (
+    <section>
+      <Header title="LLM 服务" onSave={onSave} busy={busy} />
+      <div className="flex flex-col gap-4 xl:flex-row">
+        <div className="w-full shrink-0 xl:w-60">
+          <div className="overflow-hidden rounded-md border border-slate-200">
+            {providers.map((provider, index) => (
+              <button
+                key={`${provider.id}-${index}`}
+                type="button"
+                onClick={() => setSelectedIndex(index)}
+                className={`flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-0 ${
+                  selectedIndex === index ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${provider.enabled !== false ? "bg-emerald-500" : "bg-slate-300"}`} />
+                <span className="min-w-0 flex-1 truncate">{provider.name || "未命名"}</span>
+                <span className="text-xs text-slate-400">{provider.models.length}</span>
+              </button>
+            ))}
+            {providers.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">暂无服务</div>}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setProviders((current) => [
+                ...current,
+                { id: "", name: "New Provider", type: "openai", apiHost: "", apiKey: "", enabled: true, models: [] },
+              ]);
+              setSelectedIndex(providers.length);
+            }}
+            className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 py-1.5 text-xs text-slate-500 hover:border-slate-400 hover:text-slate-700"
+          >
+            <Plus size={13} />
+            添加服务
+          </button>
+        </div>
+
+        {selectedProvider != null && (
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="名称" value={selectedProvider.name} onChange={(value) => updateProvider({ name: value })} />
+              <SelectField
+                label="类型"
+                value={selectedProvider.type}
+                options={[
+                  { value: "openai", label: "OpenAI Compatible" },
+                  { value: "anthropic", label: "Anthropic" },
+                  { value: "gemini", label: "Gemini" },
+                ]}
+                onChange={(value) => updateProvider({ type: value as LlmProviderConfig["type"] })}
+              />
+              <Field
+                label="API Host"
+                value={selectedProvider.apiHost}
+                onChange={(value) => updateProvider({ apiHost: value })}
+                className="sm:col-span-2"
+              />
+              <Field
+                label="API Key"
+                type="password"
+                value={selectedProvider.apiKey}
+                onChange={(value) => updateProvider({ apiKey: value })}
+                className="sm:col-span-2"
+              />
+            </div>
+            <CheckboxField label="启用" checked={selectedProvider.enabled !== false} onChange={(enabled) => updateProvider({ enabled })} />
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-slate-800">模型</h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || selectedProvider.apiHost.trim().length === 0}
+                    onClick={() => void onDiscover(selectedProvider, selectedIndex)}
+                    className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className="mr-1 inline" />
+                    发现
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProviders((current) =>
+                        current.map((provider, index) =>
+                          index === selectedIndex
+                            ? {
+                                ...provider,
+                                models: [...provider.models, { id: "", name: "New Model", model: "", maxTokens: 4096, temperature: 0.3 }],
+                              }
+                            : provider,
+                        ),
+                      )
+                    }
+                    className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                  >
+                    <Plus size={12} className="mr-1 inline" />
+                    添加
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {selectedProvider.models.map((model, index) => (
+                  <div
+                    key={`${model.id}-${index}`}
+                    className="grid grid-cols-2 gap-2 rounded-md border border-slate-200 p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_32px]"
+                  >
+                    <Field label="名称" value={model.name} onChange={(value) => updateModel(index, { name: value })} />
+                    <Field label="Model" value={model.model} onChange={(value) => updateModel(index, { model: value })} />
+                    <NumberField label="Tokens" value={model.maxTokens} onChange={(value) => updateModel(index, { maxTokens: value })} />
+                    <NumberField label="Temp" value={model.temperature} step="0.1" onChange={(value) => updateModel(index, { temperature: value })} />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProviders((current) =>
+                          current.map((provider, providerIndex) =>
+                            providerIndex === selectedIndex ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) } : provider,
+                          ),
+                        )
+                      }
+                      aria-label="移除模型"
+                      title="移除模型"
+                      className="self-end justify-self-start rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 xl:mt-5"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function RolesSection({
+  busy,
+  modelOptions,
+  roles,
+  setRoles,
+  onSave,
+}: {
+  busy: boolean;
+  modelOptions: Array<{ id: string; label: string }>;
+  roles: LlmRoleAssignments;
+  setRoles: (roles: LlmRoleAssignments) => void;
+  onSave: () => Promise<void>;
+}) {
+  const setRole = (path: string, value: string) => {
+    if (path === "defaultModelId" || path === "planner" || path === "answer" || path === "summarizer") {
+      setRoles({ ...roles, [path]: value });
+      return;
+    }
+    const key = path.replace("deepResearch.", "") as keyof LlmRoleAssignments["deepResearch"];
+    setRoles({ ...roles, deepResearch: { ...roles.deepResearch, [key]: value } });
+  };
+
+  return (
+    <section>
+      <Header title="模型角色" onSave={onSave} busy={busy} />
+      <div className="max-w-2xl space-y-3">
+        <RoleSelect label="默认模型" value={roles.defaultModelId} options={modelOptions} onChange={(value) => setRole("defaultModelId", value)} />
+        <div className="rounded-md border border-slate-200">
+          {["planner", "answer", "summarizer"].map((role) => (
+            <RoleSelect
+              key={role}
+              label={role}
+              value={resolveRoleModelId(roles, role)}
+              options={modelOptions}
+              inheritValue={roles[role as "planner" | "answer" | "summarizer"] === ""}
+              onChange={(value) => setRole(role, value === roles.defaultModelId ? "" : value)}
+            />
+          ))}
+        </div>
+        <div className="rounded-md border border-slate-200">
+          {(["coordinator", "researcher", "evaluator", "writer"] as const).map((role) => (
+            <RoleSelect
+              key={role}
+              label={`DR ${role}`}
+              value={resolveRoleModelId(roles, `deepResearch.${role}`)}
+              options={modelOptions}
+              inheritValue={roles.deepResearch[role] === ""}
+              onChange={(value) => setRole(`deepResearch.${role}`, value === roles.defaultModelId ? "" : value)}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function EmbeddingSection({
+  busy,
+  embedding,
+  setEmbedding,
+  onSave,
+}: {
+  busy: boolean;
+  embedding: EmbeddingConfig;
+  setEmbedding: (config: EmbeddingConfig) => void;
+  onSave: () => Promise<void>;
+}) {
+  return (
+    <section>
+      <Header title="Embedding" onSave={onSave} busy={busy} />
+      <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <SelectField
+          label="Provider"
+          value={embedding.provider}
+          options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
+          onChange={(value) => setEmbedding({ ...embedding, provider: value as EmbeddingConfig["provider"] })}
+        />
+        <Field label="Model" value={embedding.model} onChange={(value) => setEmbedding({ ...embedding, model: value })} />
+        <Field label="Base URL" value={embedding.baseUrl} onChange={(value) => setEmbedding({ ...embedding, baseUrl: value })} className="sm:col-span-2" />
+        <Field label="API Key" type="password" value={embedding.apiKey} onChange={(value) => setEmbedding({ ...embedding, apiKey: value })} className="sm:col-span-2" />
+        <NumberField label="Dimensions" value={embedding.dimensions} onChange={(value) => setEmbedding({ ...embedding, dimensions: value })} />
+        <NumberField label="Max Input Chars" value={embedding.maxInputChars} onChange={(value) => setEmbedding({ ...embedding, maxInputChars: value })} />
+        <NumberField label="Timeout ms" value={embedding.timeoutMs} onChange={(value) => setEmbedding({ ...embedding, timeoutMs: value })} />
+        <NumberField label="Batch Size" value={embedding.batchSize ?? 64} onChange={(value) => setEmbedding({ ...embedding, batchSize: value })} />
+        <NumberField label="Concurrency" value={embedding.concurrency ?? 1} onChange={(value) => setEmbedding({ ...embedding, concurrency: value })} />
+      </div>
+    </section>
+  );
+}
+
+export function RerankerSection({
+  busy,
+  reranker,
+  setReranker,
+  onSave,
+}: {
+  busy: boolean;
+  reranker: RerankerConfig;
+  setReranker: (config: RerankerConfig) => void;
+  onSave: () => Promise<void>;
+}) {
+  return (
+    <section>
+      <Header title="Reranker" onSave={onSave} busy={busy} />
+      <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <SelectField
+          label="Provider"
+          value={reranker.provider}
+          options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
+          onChange={(value) => setReranker({ ...reranker, provider: value as RerankerConfig["provider"] })}
+        />
+        <Field label="Model" value={reranker.model} onChange={(value) => setReranker({ ...reranker, model: value })} />
+        <Field label="Base URL" value={reranker.baseUrl} onChange={(value) => setReranker({ ...reranker, baseUrl: value })} className="sm:col-span-2" />
+        <Field label="API Key" type="password" value={reranker.apiKey} onChange={(value) => setReranker({ ...reranker, apiKey: value })} className="sm:col-span-2" />
+        <NumberField label="Top N" value={reranker.topN} onChange={(value) => setReranker({ ...reranker, topN: value })} />
+        <NumberField label="Max Input Chars" value={reranker.maxInputChars} onChange={(value) => setReranker({ ...reranker, maxInputChars: value })} />
+        <NumberField label="Timeout ms" value={reranker.timeoutMs} onChange={(value) => setReranker({ ...reranker, timeoutMs: value })} />
+        <TextAreaField label="Instruction" value={reranker.instruction ?? ""} onChange={(value) => setReranker({ ...reranker, instruction: value })} className="sm:col-span-2" />
+      </div>
+    </section>
+  );
+}

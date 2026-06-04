@@ -7,6 +7,7 @@ import {
   FlaskConical,
   Languages,
   Library,
+  Menu,
   PanelLeft,
   PanelLeftClose,
   Search,
@@ -30,6 +31,7 @@ const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: "" };
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
@@ -54,6 +56,11 @@ export function Layout() {
       window.removeEventListener("offline", update);
     };
   }, []);
+
+  // Close the off-canvas mobile sidebar whenever the route changes.
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,10 +108,18 @@ export function Layout() {
 
   return (
     <div className="flex h-full bg-white text-slate-900">
+      {mobileNavOpen && (
+        <button
+          type="button"
+          aria-label="关闭导航"
+          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
       <aside
-        className={`flex shrink-0 flex-col border-r border-slate-200 bg-slate-50 transition-[width] duration-200 ${
-          collapsed ? "w-14" : "w-60"
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-200 bg-slate-50 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 lg:transition-[width] ${
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        } ${collapsed ? "lg:w-14" : "lg:w-60"}`}
       >
         <div className={`relative flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 ${collapsed ? "justify-center" : ""}`}>
           {!collapsed && (
@@ -121,10 +136,18 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="hidden rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:block"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeft size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+            aria-label="关闭导航"
+          >
+            <X size={16} />
           </button>
           {libraryOpen && !collapsed && (
             <div className="absolute left-3 right-3 top-12 z-30 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
@@ -201,6 +224,19 @@ export function Layout() {
       </aside>
 
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="打开导航"
+          >
+            <Menu size={18} />
+          </button>
+          <span className="min-w-0 truncate text-sm font-medium text-slate-700">
+            {currentLibrary?.displayName ?? "CiteMine"}
+          </span>
+        </div>
         {banner != null && (
           <div className={`flex items-center gap-2 border-b px-4 py-1.5 text-sm ${banner.className}`}>
             <span className="font-medium">{banner.title}</span>
@@ -213,7 +249,7 @@ export function Layout() {
         {drawer.open && (
           <>
             <button type="button" aria-label="Close drawer backdrop" className="absolute inset-0 z-10 bg-black/10" onClick={closeDrawer} />
-            <section className="absolute bottom-0 right-0 top-0 z-20 flex w-[50%] min-w-[480px] max-w-[720px] flex-col border-l border-slate-200 bg-white shadow-xl">
+            <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-slate-200 bg-white shadow-xl sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[720px]">
               <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
                 <h3 className="truncate text-sm font-medium text-slate-900">{drawer.title}</h3>
                 <button type="button" onClick={closeDrawer} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
