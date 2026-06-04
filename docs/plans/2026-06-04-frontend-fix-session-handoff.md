@@ -79,12 +79,15 @@ react-markdown + remark-gfm + @tailwindcss/typography；`components/Markdown.tsx
 
 ## 4. 待办（仅剩 P3 小项）
 
-### P3
-- SET-03 仅查空不查 URL 合法性 / name 未校验
-- 新增/discover 的 model id='' 在 RoleSelect 折叠为"未分配"，需保存往返后端赋 id 才能绑角色
-- DR live-vs-replay timeline 差异（buffered chunk 持久化带 seq，reconnect 会多出 text/thinking 行）—— 一致性非正确性
-- recent-query 时间解析手动拼 'Z'（`Layout.tsx`）/ s2Recommendations 无 UI 开关
-- Virtuoso 修复无专门回归测试（jsdom 难测 Virtuoso 布局）
+### P3（已完成，commit 4b207b7）
+- ✅ SET-03 URL 合法性校验：`saveProviders` 要求 apiHost 是可解析的 http(s) URL（`isValidUrl`），匹配后端 `z.string().url()`，"localhost:8000"/"api.foo.com" 不再 422
+- ✅ 新增/discover model 赋稳定 client id（`newModelId`）：后端 `ensureIds` 保留非空 id，新模型可立刻绑角色，不再需保存往返
+- ✅ DR live-vs-replay timeline 一致：按 type 排除 dr_agent_text/thinking/answer_delta/answer，live 与 reconnect 同样只显示结构化事件
+- ✅ recent-query 时间解析：normalize 成合规 ISO（space→T + 尾 Z）
+
+### P3（仅剩，故意延后）
+- **SET-05 s2Recommendations 无 UI 开关**：niche 在线检索增强（S2 论文推荐，默认 off），需同时改后端 `searchBodySchema` + saveSearch + 前端 buildSearchBody + checkbox。价值极低，延后。
+- Virtuoso 修复无专门回归测试（jsdom 难测 Virtuoso 布局）—— 已靠浏览器实测验证
 
 ## 5. 环境备注
 
