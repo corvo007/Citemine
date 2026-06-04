@@ -156,7 +156,7 @@ export function Layout() {
               {recentQueries.map((query) => (
                 <NavLink
                   key={query.id}
-                  to={query.searchMode === "deep_research" ? "/dr" : `/search/${query.id}`}
+                  to={query.searchMode === "deep_research" ? `/dr/${query.id}` : `/search/${query.id}`}
                   className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 >
                   <span className="relative shrink-0">

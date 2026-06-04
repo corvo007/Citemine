@@ -15,6 +15,15 @@ export interface AgentStatus {
   stats?: unknown;
 }
 
+export interface DrPendingInteraction {
+  interactionId: string;
+  header?: string;
+  question: string;
+  options: string[];
+  multiSelect: boolean;
+  isCheckpoint: boolean;
+}
+
 export interface DrRunState {
   timeline: DrTimelineEvent[];
   agents: Record<string, AgentStatus>;
@@ -22,6 +31,9 @@ export interface DrRunState {
   lastSeq: number;
   stats: Record<string, unknown> | null;
   pendingInteractionId: string | null;
+  pendingInteraction: DrPendingInteraction | null;
+  done: boolean;
+  error: string | null;
 }
 
 export const initialDrRunState: DrRunState = {
@@ -31,6 +43,9 @@ export const initialDrRunState: DrRunState = {
   lastSeq: 0,
   stats: null,
   pendingInteractionId: null,
+  pendingInteraction: null,
+  done: false,
+  error: null,
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
@@ -58,11 +73,28 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return { ...base, stats: data.stats as Record<string, unknown> };
   }
   if (envelope.type === "dr_ask_user" && typeof data.interactionId === "string") {
-    return { ...base, pendingInteractionId: data.interactionId };
+    return {
+      ...base,
+      pendingInteractionId: data.interactionId,
+      pendingInteraction: {
+        interactionId: data.interactionId,
+        header: typeof data.header === "string" ? data.header : undefined,
+        question: typeof data.question === "string" ? data.question : "Decision required",
+        options: readOptions(data.options),
+        multiSelect: data.multiSelect === true,
+        isCheckpoint: data.isCheckpoint === true,
+      },
+    };
   }
   if (envelope.type === "answer" || envelope.type === "answer_delta") {
     const text = typeof data.text === "string" ? data.text : "";
     return { ...base, report: data.replay === true ? text : base.report + text };
+  }
+  if (envelope.type === "done") {
+    return { ...base, done: true };
+  }
+  if (envelope.type === "error") {
+    return { ...base, done: true, error: readError(data) };
   }
   return base;
 }
@@ -70,16 +102,38 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
 interface DrStore extends DrRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
+  clearPendingInteraction: () => void;
 }
 
 export const useDrStore = create<DrStore>((set) => ({
   ...initialDrRunState,
   reset: () => set(initialDrRunState),
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
+  clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
 }));
 
 function asRecord(data: unknown): Record<string, unknown> {
   return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+}
+
+function readOptions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === "string") return item;
+      if (item != null && typeof item === "object" && typeof (item as { label?: unknown }).label === "string") {
+        return (item as { label: string }).label;
+      }
+      return null;
+    })
+    .filter((item): item is string => item != null && item.length > 0);
+}
+
+function readError(data: Record<string, unknown>): string {
+  for (const key of ["detail", "message", "error"]) {
+    if (typeof data[key] === "string") return data[key];
+  }
+  return "Unknown error";
 }
 
 function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {

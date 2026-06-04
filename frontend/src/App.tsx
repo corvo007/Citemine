@@ -40,6 +40,14 @@ export default function App() {
           }
         />
         <Route
+          path="/dr/:id"
+          element={
+            <RequireConfigured>
+              <DrPage />
+            </RequireConfigured>
+          }
+        />
+        <Route
           path="/papers"
           element={
             <RequireConfigured>
