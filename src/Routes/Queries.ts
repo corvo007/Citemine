@@ -210,7 +210,13 @@ queriesRoute.get(
           if (queryStatus.status === "error") {
             await write("error", { message: queryStatus.errorMessage ?? "查询失败" });
           } else if (queryStatus.status === "cancelled") {
-            await write("status", { step: "cancelled", detail: "已取消" });
+            // Carry the cancellation reason (e.g. "Server restarted") so the client can tell an
+            // interrupted run apart from a user-initiated cancel instead of a bare "已取消".
+            await write("status", {
+              step: "cancelled",
+              detail: queryStatus.errorMessage ?? "已取消",
+              reason: queryStatus.errorMessage ?? null,
+            });
             await write("done", {});
           } else {
             await write("done", {});

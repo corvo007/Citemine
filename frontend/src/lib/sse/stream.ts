@@ -1,6 +1,7 @@
 import { fetchEventSource, type EventSourceMessage } from "@microsoft/fetch-event-source";
 import { apiUrl } from "@/lib/api/base";
 import { normalizeSseMessage, type SseEnvelope } from "@/lib/sse/events";
+import { SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
 import type { QueryRequest } from "@/types/api";
 
 export interface SseHandlers {
@@ -79,5 +80,11 @@ export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Pro
 }
 
 function fromFetchEventSource(message: EventSourceMessage): SseEnvelope {
-  return normalizeSseMessage(message.event, message.data);
+  const envelope = normalizeSseMessage(message.event, message.data);
+  // Surface backend events the frontend has never heard of (e.g. a newly added pipeline event the
+  // registry/reducers don't cover) instead of letting them vanish into a reducer's default branch.
+  if (import.meta.env.DEV && envelope.type !== "message" && !(envelope.type in SSE_EVENT_CONSUMERS)) {
+    console.warn(`[sse] unhandled backend event "${envelope.type}" — add it to SSE_EVENT_CONSUMERS and a reducer`);
+  }
+  return envelope;
 }

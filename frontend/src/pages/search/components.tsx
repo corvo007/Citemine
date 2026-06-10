@@ -54,14 +54,29 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
   ],
 };
 
-export function Stepper({ mode, statusStep, done }: { mode: QuickSearchMode; statusStep: string; done: boolean }) {
+export function Stepper({
+  mode,
+  statusStep,
+  done,
+  interrupted = false,
+}: {
+  mode: QuickSearchMode;
+  statusStep: string;
+  done: boolean;
+  /** Cancelled or errored: the run stopped early, so don't paint every step as completed. */
+  interrupted?: boolean;
+}) {
   const { t } = useTranslation();
   const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {STEPS[mode].map((step, index) => {
         const active = !done && index === currentIndex;
-        const complete = done || (currentIndex >= 0 && index < currentIndex);
+        // On a clean finish `done` marks every step complete. On an interrupted run we only know the
+        // steps strictly before where it stopped actually finished — never claim the whole pipeline.
+        const complete = interrupted
+          ? currentIndex >= 0 && index < currentIndex
+          : done || (currentIndex >= 0 && index < currentIndex);
         return (
           <div
             key={step.key}

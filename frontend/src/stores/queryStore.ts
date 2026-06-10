@@ -11,6 +11,7 @@ export interface QueryRunState {
   evidence: EvidenceEvent[];
   answer: string;
   done: boolean;
+  cancelled: boolean;
   error: string | null;
 }
 
@@ -21,13 +22,14 @@ export const initialQueryRunState: QueryRunState = {
   evidence: [],
   answer: "",
   done: false,
+  cancelled: false,
   error: null,
 };
 
 export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): QueryRunState {
   const data = asRecord(envelope.data);
   switch (envelope.type) {
-    case "status":
+    case "status": {
       const step = typeof data.step === "string" ? data.step : state.statusStep;
       return {
         ...state,
@@ -35,7 +37,22 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
         statusStep: step,
         statusDetail: typeof data.detail === "string" ? data.detail : state.statusDetail,
         done: step === "cancelled" ? true : state.done,
+        cancelled: step === "cancelled" ? true : state.cancelled,
       };
+    }
+    case "progress": {
+      // Pipeline stage transitions (planning → retrieval → reranking → evidence → answering)
+      // arrive as stage-level progress events. Lower-level (paper/tool/provider) events carry no
+      // `stage`, so they refresh the detail line without moving the stepper.
+      const level = typeof data.level === "string" ? data.level : "";
+      const stage = typeof data.stage === "string" ? data.stage : "";
+      const detail = formatProgressDetail(data);
+      return {
+        ...state,
+        statusStep: level === "stage" && stage.length > 0 ? stage : state.statusStep,
+        statusDetail: detail.length > 0 ? detail : state.statusDetail,
+      };
+    }
     case "evidence":
       return { ...state, evidence: upsertEvidence(state.evidence, data as unknown as EvidenceEvent) };
     case "answer_delta":
@@ -75,6 +92,24 @@ function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): Evidence
 
 function asRecord(data: unknown): Record<string, unknown> {
   return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+}
+
+/**
+ * Human-readable line for a progress event. Provider/tool/paper events carry the same generic
+ * message ("+38 papers") across many sources, so prefix with the source label that distinguishes
+ * them — otherwise the live log shows a column of identical, contextless lines.
+ */
+export function formatProgressDetail(data: Record<string, unknown>): string {
+  const message = typeof data.message === "string" ? data.message : "";
+  const label =
+    typeof data.provider === "string" && data.provider.length > 0
+      ? data.provider
+      : typeof data.toolName === "string" && data.toolName.length > 0
+        ? data.toolName
+        : typeof data.paperTitle === "string" && data.paperTitle.length > 0
+          ? data.paperTitle
+          : "";
+  return label.length > 0 && message.length > 0 ? `${label}: ${message}` : message;
 }
 
 function readText(data: Record<string, unknown>): string {

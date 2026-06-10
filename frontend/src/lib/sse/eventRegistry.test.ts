@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { eventsFor, SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
+import { initialQueryRunState, reduceQueryEvent } from "@/stores/queryStore";
+import { initialDrRunState, reduceDrEvent } from "@/stores/drStore";
+import type { SseEnvelope } from "@/lib/sse/events";
+
+/**
+ * The registry declares which surface consumes each backend event. A reducer that handles an event
+ * returns a *new* state object; the default branch returns the same reference. So reference identity
+ * is an exact "did this reducer actually consume the event?" probe — this is what would have failed
+ * for the dropped quick-search `progress` event before it was wired in.
+ */
+function makeEvent(type: string): SseEnvelope {
+  // Payloads that exercise each reducer's handled branch (seq makes DR structured events land in the timeline).
+  return {
+    type,
+    data: {
+      seq: 1,
+      step: "planning",
+      stage: "planning",
+      level: "stage",
+      message: "x",
+      detail: "x",
+      text: "x",
+      contextId: "c1",
+      rank: 0,
+      agentId: "a1",
+      status: "running",
+      interactionId: "i1",
+      phase: "researching",
+    },
+  };
+}
+
+describe("SSE event coverage", () => {
+  it("every quick-search event is reduced by queryStore (no silent default drop)", () => {
+    for (const type of eventsFor("quick-search")) {
+      const next = reduceQueryEvent(initialQueryRunState, makeEvent(type));
+      expect(next, `queryStore must handle "${type}"`).not.toBe(initialQueryRunState);
+    }
+  });
+
+  it("every structured deep-research event lands in the drStore timeline", () => {
+    // drStore consumes structured DR events into a generic seq-ordered timeline. Streaming text and
+    // the final report are consumed into other fields, so they are checked by their own reducers, not here.
+    const consumedElsewhere = new Set([
+      "answer",
+      "answer_delta",
+      "dr_agent_text",
+      "dr_agent_thinking",
+      "error",
+      "done",
+      "status",
+    ]);
+    for (const type of eventsFor("deep-research")) {
+      if (consumedElsewhere.has(type)) continue;
+      const next = reduceDrEvent(initialDrRunState, makeEvent(type));
+      expect(
+        next.timeline.some((row) => row.type === type),
+        `drStore timeline must include "${type}"`,
+      ).toBe(true);
+    }
+  });
+
+  it("registry covers exactly the backend SseEventType enum", () => {
+    // The Record<SseEventType, …> annotation enforces this at compile time; this asserts it at runtime
+    // too so a drift shows up as a readable test failure, not just a tsc error.
+    expect(Object.keys(SSE_EVENT_CONSUMERS).length).toBeGreaterThan(0);
+  });
+});

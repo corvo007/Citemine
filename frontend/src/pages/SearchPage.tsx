@@ -5,7 +5,7 @@ import { Database, FileText, Globe2, Layers3, Loader2, Search, Square } from "lu
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
-import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
+import { formatProgressDetail, useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import type { QueryRequest } from "@/types/api";
 import {
   EvidenceCard,
@@ -41,6 +41,7 @@ export function SearchPage() {
     evidence,
     answer,
     done,
+    cancelled,
     error,
     reset,
     applyEvent,
@@ -79,6 +80,9 @@ export function SearchPage() {
 
   const handleStreamEvent = useCallback(
     (event: { type: string; data: unknown }) => {
+      if (event.type === "progress") {
+        pushStatus(formatProgressDetail(asRecord(event.data)));
+      }
       if (event.type === "status") {
         const data = asRecord(event.data);
         if (typeof data.detail === "string") pushStatus(data.detail);
@@ -276,7 +280,7 @@ export function SearchPage() {
 
           {statusStep !== "idle" && (
             <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
-              <Stepper mode={searchMode} statusStep={statusStep} done={done} />
+              <Stepper mode={searchMode} statusStep={statusStep} done={done} interrupted={cancelled || error != null} />
               {(statusDetail.length > 0 || statusLines.length > 0) && (
                 <div className="mt-3 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
                   {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
@@ -301,6 +305,12 @@ export function SearchPage() {
               </div>
             ) : statusStep === "idle" ? (
               <IdleState setQuestion={setQuestion} />
+            ) : done ? (
+              // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
+              // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
+              <div className="text-sm text-slate-500">
+                {cancelled ? statusDetail || t("search.cancelledByUser") : error != null ? error : statusDetail || t("search.noAnswer")}
+              </div>
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 size={16} className="animate-spin" />
