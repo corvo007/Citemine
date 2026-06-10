@@ -39,10 +39,10 @@ Answer the user's research question by synthesizing the provided evidence. The r
 
 ## Citation Format
 
-- Cite using EXACTLY the id attribute from each <evidence> tag: [ctx-abc123] or [meta-1]
-- NEVER use the index number (e.g., [1], [2] are WRONG) or the <evidence> index attribute — always use the full id like [ctx-abc123]
-- Multiple sources for one claim: [ctx-abc123][ctx-def456]
-- Abstract-only evidence (id starts with "meta-"): qualify with "Based on limited available evidence..."`;
+- Cite using EXACTLY the id attribute shown on each <evidence> tag — a short tag like [E1] or [E2]
+- Copy the tag verbatim. NEVER invent a tag or alter it (e.g., a bare [1] or a made-up id are WRONG)
+- Multiple sources for one claim: [E1][E2]
+- Abstract-only evidence (tag marked type="abstract-only"): qualify with "Based on limited available evidence..."`;
 
   if (customPrompt === undefined || customPrompt.length === 0) return base;
 
@@ -64,7 +64,7 @@ This is a COMPARISON query. You MUST structure your response as follows:
 4. Verdict/trade-offs paragraph
 
 If the question names specific examples with "etc.", "such as", or similar, treat them as starting points — include additional relevant methods/approaches found in the evidence beyond what the user explicitly named.
-IMPORTANT: Even inside tables, cite using [ctx-abc123] or [meta-1] — NEVER use [1], [2] or any numeric index.`,
+IMPORTANT: Even inside tables, cite using the short [E1] tag from each <evidence> — copy it verbatim, never invent or alter ids.`,
 
   survey: `## Required Format
 
@@ -112,6 +112,13 @@ Structure your response to match the query intent:
 3. Limitations or caveats at the end`,
 };
 
+/** Result of building the answer user prompt: the prompt text + the short-tag → canonical-id map. */
+export interface UserPromptBuild {
+  prompt: string;
+  /** Maps the short `E<n>` tag shown to the LLM back to the canonical `ctx-…`/`meta-…` id. */
+  idMap: Map<string, string>;
+}
+
 /** User prompt — question + query context + formatted evidence */
 export function buildUserPrompt(
   evidence: CandidateEvidence[],
@@ -119,7 +126,7 @@ export function buildUserPrompt(
   docMeta: Map<string, DocMeta>,
   metadataFallbacks?: MetadataFallback[],
   searchContext?: SearchContext,
-): string {
+): UserPromptBuild {
   const queryContext =
     `Question: ${plan.cleanedQuestion}\n` +
     `Search angles: ${plan.rewrites.join("; ")}\n` +
@@ -128,22 +135,27 @@ export function buildUserPrompt(
   const totalEvidence = evidence.length + (metadataFallbacks?.length ?? 0);
 
   if (totalEvidence === 0 && searchContext !== undefined) {
-    return `${queryContext}\n\n${buildEmptyResultGuidance(searchContext)}`;
+    return { prompt: `${queryContext}\n\n${buildEmptyResultGuidance(searchContext)}`, idMap: new Map() };
   }
 
   const formatInstruction = FORMAT_INSTRUCTIONS[plan.queryIntent ?? "other"];
+
+  // Show the LLM a short tag (E1, E2, …) instead of the opaque canonical id — a 2-char tag is copied
+  // verbatim reliably, where a 12-hex id gets a character flipped. `idMap` translates it back after.
+  const idMap = new Map<string, string>();
 
   // Use <evidence> tags for clear data boundaries (Anthropic/Google best practice)
   let idx = 0;
   const fullTextBlock = evidence
     .map((e) => {
       idx++;
-      const contextId = ctxId(e.objectId);
+      const shortId = `E${idx}`;
+      idMap.set(shortId, ctxId(e.objectId));
       const score = effectiveScore(e).toFixed(3);
       const sourceLine = formatSourceLine(docMeta.get(e.workId));
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
       return (
-        `<evidence index="${idx}" id="${contextId}" type="${e.objectType}" relevance="${score}">\n` +
+        `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
         `${sourceLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
@@ -157,19 +169,16 @@ export function buildUserPrompt(
       metadataFallbacks
         .map((fb, i) => {
           idx++;
-          const contextId = metaId(i);
+          const shortId = `E${idx}`;
+          idMap.set(shortId, metaId(i));
           const citation = [fb.title, fb.journal, fb.year].filter(Boolean).join(", ");
-          return (
-            `<evidence index="${idx}" id="${contextId}" type="abstract-only">\n` +
-            `${citation}\n${fb.abstract}\n` +
-            `</evidence>`
-          );
+          return `<evidence id="${shortId}" type="abstract-only">\n` + `${citation}\n${fb.abstract}\n` + `</evidence>`;
         })
         .join("\n\n");
   }
 
   // Long-context pattern: instructions → data → instruction reminder
-  return `## Task
+  const prompt = `## Task
 
 Synthesize the following ${idx} evidence items to answer the research question. Reference ALL evidence — do not skip any.
 
@@ -185,7 +194,8 @@ ${fullTextBlock}${fallbackBlock}
 
 ## Reminder
 
-Cite all sources using their exact id attribute (e.g., [ctx-abc123], [meta-1]). NEVER use numeric indices like [1] or [2]. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
+Cite all sources using the exact id attribute shown on each <evidence> tag (e.g., [E1], [E2]). Copy the tag verbatim — do not invent or alter ids. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
+  return { prompt, idMap };
 }
 
 function formatSourceLine(doc: DocMeta | undefined): string {

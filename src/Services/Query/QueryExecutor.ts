@@ -26,6 +26,7 @@ import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
+import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
@@ -497,7 +498,8 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getLibraryWorkCount(libraryId),
         };
-        const userPrompt = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
+        const { prompt: userPrompt, idMap } = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
+        const validCitationIds = new Set(idMap.values());
 
         let fullAnswer = "";
         let lastAnswerPersistLen = 0;
@@ -531,8 +533,11 @@ export async function executeQuery(
         // If stream ended because of abort (not natural completion), don't persist truncated answer
         ctx.checkAbort();
 
-        write("answer", { text: fullAnswer });
-        updateQueryAnswer(queryId, fullAnswer);
+        // Translate the LLM's short [E#] tags back to canonical ctx-/meta- ids, then drop any citation
+        // that still doesn't map (mistyped tag) so the UI never renders a broken citation chip.
+        const finalAnswer = dropUnmappedCitations(remapShortCitations(fullAnswer, idMap), validCitationIds);
+        write("answer", { text: finalAnswer });
+        updateQueryAnswer(queryId, finalAnswer);
       }
 
       // Finalize
