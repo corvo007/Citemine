@@ -153,6 +153,7 @@
 | [Phase 1 验证结果](./2026-03-25-phase1-validation-results.md) | 402 篇 PDF 提取验证 | 2026-03-25 |
 | [PDF 提取管线性能审查](./2026-05-07-pdf-extraction-performance-review.md) | native addon 性能审计：PNG round trip 是最大瓶颈（8-20ms/page），建议 raw RGB API 直传。11 页论文预计节省 100-250ms | 2026-05-07 |
 | [PDF 提取管线性能复审](./2026-05-07-pdf-extraction-performance-rereview.md) | raw RGB + NCNN resize 优化后复审。PNG round trip 已修复。新问题：pageCache 保留全页 RGB buffer（5-9MB/page），20 页论文峰值 100-180MB。建议逐页释放 | 2026-05-07 |
+| [liteparse 评估 + docext 定位校准](./2026-06-06-liteparse-evaluation.md) | **不跟进**。liteparse（LlamaParse 云引擎开源版，Rust+PDFium+grid projection）同赛道非独占，壁垒维度（表格/语义布局/图）主动做减法。四条判断：(1) Lightpanda 模式不跟进；(2) 约束框对称——其 ❌ 是"主动不做"非"做不到"，docext 占的是它故意不进的格子；(3) **叙事校准——docext 是"约束框内帕累托最优"不是"绝对最全面"**（MinerU/Docling 做公式更全，别吹"没人比我细"）；(4) 商业镜像——liteparse 开地板卖天花板（闸门=算法秘密，脆弱），CiteMine 开天花板卖运营（闸门=运营服务，耐久）。附：PPV3 有 Global Pointer 阅读顺序输出但 docext 用 MuPDF 行级排序更优 | 2026-06-06 |
 
 ## 技术选型
 
