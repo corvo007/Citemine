@@ -154,6 +154,7 @@
 | [PDF 提取管线性能审查](./2026-05-07-pdf-extraction-performance-review.md) | native addon 性能审计：PNG round trip 是最大瓶颈（8-20ms/page），建议 raw RGB API 直传。11 页论文预计节省 100-250ms | 2026-05-07 |
 | [PDF 提取管线性能复审](./2026-05-07-pdf-extraction-performance-rereview.md) | raw RGB + NCNN resize 优化后复审。PNG round trip 已修复。新问题：pageCache 保留全页 RGB buffer（5-9MB/page），20 页论文峰值 100-180MB。建议逐页释放 | 2026-05-07 |
 | [liteparse 评估 + docext 定位校准](./2026-06-06-liteparse-evaluation.md) | **不跟进**。liteparse（LlamaParse 云引擎开源版，Rust+PDFium+grid projection）同赛道非独占，壁垒维度（表格/语义布局/图）主动做减法。四条判断：(1) Lightpanda 模式不跟进；(2) 约束框对称——其 ❌ 是"主动不做"非"做不到"，docext 占的是它故意不进的格子；(3) **叙事校准——docext 是"约束框内帕累托最优"不是"绝对最全面"**（MinerU/Docling 做公式更全，别吹"没人比我细"）；(4) 商业镜像——liteparse 开地板卖天花板（闸门=算法秘密，脆弱），CiteMine 开天花板卖运营（闸门=运营服务，耐久）。附：PPV3 有 Global Pointer 阅读顺序输出但 docext 用 MuPDF 行级排序更优 | 2026-06-06 |
+| [PP-OCRv6 评估 + 扫描件本地化可行性实测](./2026-06-17-ppocrv6-evaluation.md) | **维持现有方案不变（不集成 v6）**。PP-OCRv6（百度 2026-06-11，纯 det+rec，medium 34.5M 为最大档，印刷 91-94%，无版面/表格/公式，内部 benchmark）。**数字版**：MuPDF 直读无损 100%+零推理，OCR 无价值。**扫描版**：实测把 v6 接进 docext pipeline（PPV3+read_order+v6+TATR）**与 MinerU 同量级**——纯文本 OHR-Bench GT 96.3% vs 87.0%（学术 prose 96.7 vs 82.6，PPV3 版面过滤增值），含表格 81.6% vs 80.5%；GPU 1.55s/页。技术可行但扫描件低频(~5%)+真实工程投入(C++ rec+暴露 read_order 第7列+表格 cell 调优+134MB+重编译)+密集表格未超 MinerU+前端优先 → 成本/收益不成立。**集成路线图已记录**（§5），待"扫描件成痛点/建 docext OCR API 服务/硬离线约束"再启动。关键发现：addon.cpp 丢弃了 PPV3 输出的 read_order 第 7 列（扫描件排序只需多读一列）| 2026-06-17 |
 
 ## 技术选型
 
