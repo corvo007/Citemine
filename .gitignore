@@ -84,3 +84,4 @@ frontend/*.tsbuildinfo
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+*.log
