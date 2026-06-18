@@ -37,14 +37,21 @@ console.log(`smoke: archive = ${archive}`);
 
 const work = mkdtempSync(join(tmpdir(), "citemine-smoke-"));
 const pkg = join(work, "citemine");
-// L2 = bundled node.exe + citemine.js + launcher; SEA = a single citemine(.exe).
-const isSea = !existsSync(join(pkg, "citemine.js"));
 const nodeBin = join(pkg, isWin ? "node.exe" : "node");
-const launcher = join(pkg, isWin ? (isSea ? "citemine.exe" : "citemine.cmd") : "citemine");
 const env = { ...process.env, CITEMINE_DATA_DIR: join(work, "data"), CITEMINE_PORT: String(PORT) };
 
-// Windows .cmd launchers need `cmd /c`; the SEA .exe and unix launchers run directly.
-const useCmd = isWin && !isSea;
+// Package kind (L2 folder vs SEA single-exe) is resolved AFTER extraction — the
+// helpers below close over these `let`s and are only called once they are set.
+let isSea = false;
+let launcher = "";
+let useCmd = false;
+function resolvePackageKind() {
+  // L2 = bundled node.exe + citemine.js + launcher; SEA = a single citemine(.exe).
+  isSea = !existsSync(join(pkg, "citemine.js"));
+  launcher = join(pkg, isWin ? (isSea ? "citemine.exe" : "citemine.cmd") : "citemine");
+  useCmd = isWin && !isSea; // Windows .cmd needs `cmd /c`; SEA .exe + unix run directly
+}
+
 const runLauncher = (args) =>
   useCmd
     ? spawnSync("cmd", ["/c", launcher, ...args], { env, encoding: "utf8" })
@@ -143,6 +150,7 @@ try {
   // 1. extract — bsdtar (.zip on Windows) and GNU/bsd tar (.tar.gz) both auto-detect with -xf.
   const tarCmd = isWin ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
   execSync(`"${tarCmd}" -xf "${archive}" -C "${work}"`, { stdio: "inherit" });
+  resolvePackageKind(); // now that the package is on disk
   if (!existsSync(launcher)) fail(`launcher missing: ${launcher}`);
   if (isSea) {
     console.log(`smoke: SEA single-exe at ${launcher}`);
