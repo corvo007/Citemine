@@ -97,6 +97,10 @@ await build({
   // resolve from node_modules next to the exe (__filename === process.execPath).
   banner: { js: "require=require('node:module').createRequire(__filename);" },
   legalComments: "none",
+  // import.meta refs in Paths/DaemonClient/Seed live in the non-SEA branches this
+  // CJS build never executes at runtime (the __CITEMINE_SEA__ branch uses
+  // process.execPath instead). Silence the expected empty-import-meta warning.
+  logOverride: { "empty-import-meta": "silent" },
   logLevel: "info",
 });
 
