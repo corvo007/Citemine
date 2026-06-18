@@ -287,6 +287,47 @@ zip 工具：Windows 自带 `C:\Windows\System32\tar.exe`（bsdtar/libarchive，
 4. **models 分层**：`--no-models` 已支持产出 363MB 核心版（对应研究里的 `citemine` vs `citemine-ocr` 分层）。本次默认含模型（完整产品）。
 5. 跨平台预编译：当前只产 win32-x64。CI 矩阵（darwin-arm64/x64、linux-x64）随发布做。
 
+---
+
+### Session 4 [2026-06-18] — CI 多平台发布 + 平台边界订正
+
+> 落地 `.github/workflows/package.yml` CI 矩阵 + 多平台分发，过程中发现并订正了平台边界。
+
+#### 平台边界订正：lancedb 才是约束，不是 docext（推翻 Session 3）
+
+Session 3 写"受 docext 预编译边界约束（4 平台）"是**错的**。逐个核对 4 个 native 的 `optionalDependencies`：
+
+| native | darwin-x64 (Intel Mac) 二进制？ |
+|---|---|
+| `@citemine/docext` 0.1.1 | ✅ 有（`@citemine/docext-darwin-x64@0.1.0`，注意版本号≠主包）|
+| `impit` 0.12.0 | ✅ 有 |
+| `better-sqlite3` | ✅ 有（prebuild-install 可取）|
+| **`@lancedb/lancedb` 0.26.2** | **❌ 没有**——只发 darwin-arm64，无 `@lancedb/lancedb-darwin-x64` |
+
+`@lancedb/lancedb` 上游**不发 Intel Mac 二进制**（只 darwin-arm64 / linux-x64,arm64-gnu,musl / win32-x64,arm64-msvc）。lancedb 不可替代,所以 **darwin-x64（Intel Mac）根本无法打包**——原生 macos-13 runner 也好、交叉编译也好,都没有 x64 macOS 的 lancedb `.node` 可装。Apple Silicon（darwin-arm64）覆盖所有现代 Mac。**支持集 = 3 平台：win32-x64 / darwin-arm64 / linux-x64。** 这是第一原则 #15「约束框由最严格的不可替代依赖定义」的实例——约束框是 native 二进制可用性的**交集**,被最严格的那个（lancedb）卡死。
+
+> 教训：声明"X 约束了平台集"前,必须逐个核对**所有**不可替代依赖的二进制矩阵,取交集。docext 有 darwin-x64 不代表能打 darwin-x64——还得 lancedb 也有。
+
+交叉编译尝试（用户提议"用最新 macOS runner 交叉编译 darwin-x64"）实施后才暴露此约束：fetch x64 node + `npm install --force @lancedb/lancedb-darwin-x64@<ver>` 报 `ETARGET No matching version`——因为该包**不存在**。遂回退交叉编译机制（package.mjs `--target`/`--node-binary` + workflow x64-fetch/Rosetta 步骤全删）,darwin-x64 从矩阵移除。
+
+#### CI 与分发设计
+
+- **触发分层**：分支推送（packaging paths）→ `--no-models` 快验证（不拉 LFS,省带宽）；tag `v*` → 含 130MB 模型（LFS）+ 发布。`workflow_dispatch` 手动。
+- **分发走 GitHub Release,不用 upload-artifact**：artifact storage 配额会被打满（历史 docext artifact 占满,且过期 artifact 要 6-12h 才回收）→ upload 全平台失败。**Release assets 用独立存储,不占 artifact 配额**,也是正经的下载渠道。tag 构建 `gh release create --prerelease || true` + `gh release upload --clobber`（每 job 传自己平台的包,无冲突）。
+- **smoke 覆盖三入口**：`scripts/smoke.mjs` 解压产物到仓库外,用**包内 bundled node**（非系统 node）跑 CLI(`library list`) + server(`/health`) + MCP(`initialize→tools/list→tools/call list_libraries`),证明无 Node 环境可运行。
+
+#### 踩的坑（CI 调试）
+
+1. **win32 smoke EPERM**：三项检查全过后,`rmSync` 清理时 daemon 进程没退完,Windows 锁着运行中的 `node.exe`。修：清理前轮询 `/health` 等 daemon 退出 + best-effort 删除,清理失败不影响测试结果。
+2. **GHA 空串 `||` 陷阱**：`cond && '' || '--no-models'` 在 tag 上算出 `--no-models`（空串在 `||` 里 falsy）→ tag 构建漏了模型。修：非空值放 `&&` 槽——`!cond && '--no-models' || ''`。
+3. **`require('<pkg>/package.json')` 被 exports 挡**：读 native 包版本时 `ERR_PACKAGE_PATH_NOT_EXPORTED`（lancedb 的 `exports` map 不暴露 `./package.json`）。修：`fs.readFileSync` 直读。
+4. **lancedb peerDependency apache-arrow**：见 Session 3。
+5. **docext-build 误触发（同仓库另一 workflow）**：`docext-build.yml` 的 `push` 触发器只有 `paths` 没有 `branches`/`tags` → **tag 推送绕过 paths 过滤直接触发**。我的 `v*` release tag 把 docext native 编译也带起来了,它还因 `cmake-js`（packages/docext 本地 devDep,无 workspaces 故根 `yarn install` 不装）退出 127。修：①给 `push` 加 `branches: ["**"]`(只匹配分支,排除 tag)；②`yarn --cwd packages/docext install` 装 docext 自己的 deps。**可推广规则：`on: push: paths:` 不写 `branches:` 的 workflow,会被每一次 tag 推送触发；只想响应文件变更就用 `branches:` 划界。**
+
+#### 当前产物
+
+GitHub Release `v0.0.0-pkgtest`（prerelease,测试用,可删）含 3 个含模型自包含包：win32-x64 (zip ~299MB) / darwin-arm64 (tar.gz ~287MB) / linux-x64 (tar.gz ~355MB)。
+
 ## 参考资料
 
 - [Node.js SEA 官方文档](https://nodejs.org/api/single-executable-applications.html)
