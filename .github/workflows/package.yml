@@ -70,10 +70,11 @@ jobs:
           echo "X64_NODE=$RUNNER_TEMP/node-v${NODEV}-darwin-x64/bin/node" >> "$GITHUB_ENV"
           # better-sqlite3: fetch the darwin-x64 prebuilt (overwrites the arm64 .node)
           ( cd node_modules/better-sqlite3 && npx --yes prebuild-install --platform=darwin --arch=x64 )
-          # napi platform subpackages at the exact versions of their main packages
-          LV="$(node -p "require('@lancedb/lancedb/package.json').version")"
-          IV="$(node -p "require('impit/package.json').version")"
-          DV="$(node -p "require('@citemine/docext/package.json').version")"
+          # napi platform subpackages at the exact versions of their main packages.
+          # Read package.json via fs — require('<pkg>/package.json') is blocked by
+          # the packages' `exports` map (ERR_PACKAGE_PATH_NOT_EXPORTED).
+          ver() { node -p "JSON.parse(require('fs').readFileSync('node_modules/$1/package.json','utf8')).version"; }
+          LV="$(ver @lancedb/lancedb)"; IV="$(ver impit)"; DV="$(ver @citemine/docext)"
           npm install --no-save --force "@lancedb/lancedb-darwin-x64@${LV}" "impit-darwin-x64@${IV}" "@citemine/docext-darwin-x64@${DV}"
 
       - name: Package (native)
