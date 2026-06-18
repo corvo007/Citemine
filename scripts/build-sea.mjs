@@ -163,7 +163,7 @@ console.log(`  node_modules    ${dirSizeMB(join(stage, "node_modules"))} MB (${d
 console.log(`  total           ${dirSizeMB(stage)} MB → ${stage}`);
 
 if (process.argv.includes("--zip")) {
-  const archive = join(outRoot, `citemine-${target}-sea.${isWin ? "zip" : "tar.gz"}`);
+  const archive = join(outRoot, `citemine-${target}.${isWin ? "zip" : "tar.gz"}`);
   console.log(`\n→ archiving → ${archive}`);
   rmSync(archive, { force: true });
   if (isWin) {

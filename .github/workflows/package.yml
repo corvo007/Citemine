@@ -1,8 +1,9 @@
-# Build self-contained "解压即用" packages for all supported platforms.
+# Build the self-contained single-executable (SEA) for all supported platforms.
 #
 # One runner per OS/arch — each runner's `yarn install` pulls that platform's
-# native addons, and scripts/package.mjs copies that runner's `node` binary +
-# the installed platform .node files. The buildable set is bounded by
+# native addons, and scripts/build-sea.mjs embeds the JS into a copy of that
+# runner's Node binary (postject) → one citemine(.exe) + sidecar resources/ +
+# node_modules/. The buildable set is bounded by
 # @lancedb/lancedb's native binaries, which have NO darwin-x64 (Intel Mac is
 # unsupported upstream — lancedb only ships darwin-arm64), so the targets are:
 #   win32-x64 · darwin-arm64 · linux-x64
@@ -54,26 +55,22 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Package
+      # Single-executable (SEA) build — one citemine(.exe) with the JS embedded
+      # (postject), staged beside resources + node_modules. macOS code-signing is in
+      # build-sea.mjs. The folder build (scripts/package.mjs) is kept in-repo for
+      # local use but is no longer built or released here.
+      - name: Build single-exe (SEA)
         # Tag builds include models; branch/dispatch builds are core-only (--no-models).
         # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`
         # would wrongly yield '--no-models' on tags because '' is falsy in GHA's `||`.
-        run: node scripts/package.mjs --zip ${{ !startsWith(github.ref, 'refs/tags/') && '--no-models' || '' }}
-
-      - name: Smoke test (CLI + server + MCP on the bundled node)
-        run: node scripts/smoke.mjs
-
-      # L3 SEA — a single citemine(.exe) with embedded CJS bundle (postject), staged
-      # beside resources + node_modules. macOS code-signing is handled in build-sea.mjs.
-      - name: Build SEA single-exe
         run: node scripts/build-sea.mjs --zip ${{ !startsWith(github.ref, 'refs/tags/') && '--no-models' || '' }}
 
-      - name: Smoke test SEA (single exe)
+      - name: Smoke test (CLI + server + MCP on the single exe)
         shell: bash
-        run: node scripts/smoke.mjs "$(ls release-sea/citemine-*-sea.* | head -1)"
+        run: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
 
       # Branch/dispatch builds stop here — smoke is the validation, nothing to ship.
-      # Tag builds publish both flavors as Release assets (separate storage from the
+      # Tag builds publish the single-exe as a Release asset (separate storage from the
       # Actions artifact quota; the proper distribution channel for downloads).
       - name: Publish to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/')
@@ -83,6 +80,6 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "CiteMine ${GITHUB_REF_NAME}" \
-            --notes "Self-contained builds — no Node/Python required. Two flavors per platform: a **folder build** (unzip → \`citemine.cmd\` / \`./citemine\`) and a **single-exe SEA build** (\`*-sea\`: one \`citemine.exe\` / \`./citemine\` + sidecar native addons). Both include local OCR models." \
+            --notes "Single-executable builds — one \`citemine.exe\` (Windows) / \`./citemine\` (macOS/Linux) + sidecar native addons (resources/ + node_modules/). No Node/Python required. Includes local OCR models." \
             --prerelease 2>/dev/null || true
-          gh release upload "${GITHUB_REF_NAME}" release/citemine-${{ matrix.target }}.* release-sea/citemine-${{ matrix.target }}-sea.* --clobber
+          gh release upload "${GITHUB_REF_NAME}" release-sea/citemine-${{ matrix.target }}.* --clobber
