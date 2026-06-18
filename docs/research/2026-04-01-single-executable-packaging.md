@@ -328,6 +328,36 @@ Session 3 写"受 docext 预编译边界约束（4 平台）"是**错的**。逐
 
 GitHub Release `v0.0.0-pkgtest`（prerelease,测试用,可删）含 3 个含模型自包含包：win32-x64 (zip ~299MB) / darwin-arm64 (tar.gz ~287MB) / linux-x64 (tar.gz ~355MB)。
 
+---
+
+### Session 5 [2026-06-18] — L3 SEA 单 exe 实现 + 发布（只发 SEA）
+
+> 落地 Node SEA 单可执行文件。用户决定分发只发 SEA 版（文件夹版 `package.mjs` 保留供本地）。
+
+#### 实现（`scripts/build-sea.mjs`）
+
+SEA 的 main 必须 CJS → esbuild `format:cjs`。流程：CJS bundle → `node --experimental-sea-config`（**Node 22 即可,无需升 25.5**）→ 复制 node 二进制 → postject 注入 blob → 单 `citemine(.exe)` + sidecar resources/node_modules。
+
+- **native require**：SEA 里 file-based `require` 不可用 → banner `require=createRequire(__filename)`；SEA 中 `__filename`===`process.execPath` → 解析 exe 旁的 node_modules。
+- **资源路径**：`Lib/Paths.ts` 加 `__CITEMINE_SEA__` 分支 → `dirname(process.execPath)/resources`（SEA 里 import.meta 为空）。
+- **daemon 自启**：`DaemonClient` SEA 分支 `spawnArgs=[]` → 重跑 exe + `CITEMINE_ROLE=daemon`（单入口 `Entry.ts` 按 role 分发,Session 4 已铺好）。
+- **跨平台**：`useCodeCache/useSnapshot=false`；macOS `codesign --remove-signature`→注入→`--sign -`（CI 实测 darwin-arm64 通过）；Windows postject 报 "signature corrupted" 警告但 exe 正常跑。
+
+#### 踩的坑
+
+1. **顶层 TLA**：SEA 的 CJS 禁止 top-level await。`Daemon.ts`/`Seed.ts`/`CLI.ts` 三处 TLA 全去（`void f().catch()` / 删冗余 `--mcp` 块——Entry 已接管）。
+2. **docext 是 ESM-only（致命）**：`@citemine/docext` `type:module` + exports 只有 `import`、loader 用 `import.meta.url`。CJS `require('@citemine/docext')` 崩 `ERR_PACKAGE_PATH_NOT_EXPORTED`。修：新增 `Lib/Docext.ts` 动态 `import()` 懒加载（CJS 里 import() 能加载 ESM）；`LocalExtractor` 7 个 native 函数改 `docext().X`（入口 `extractWithLocalDocling` 先 `await loadDocext()`,下游同步访问）,`Daemon` dispose 走 `disposeDocextIfLoaded()`（顺带优雅降级——docext 缺失不挂 daemon）。
+3. **smoke isSea bug**：`isSea` 在解压前算（模块顶层）→ 永远 true。Unix 因 L2/SEA launcher 同名 `citemine` 蒙混,Win 暴露（L2 是 `.cmd` 非 `.exe`）。修：解压后再判 package kind。
+4. **empty-import-meta 警告**：CJS 里 import.meta 为空。4 处都在 SEA 不执行的 dead 分支（`__CITEMINE_SEA__` 分支用 process.execPath）→ 无害,`logOverride` 静音。
+
+#### 功能验证（不只是"能打开"）
+
+用户要求实测真实快搜。从 dev 导出 preset（4 LLM + embedding + reranker + 4 搜索源）→ apply 进 SEA 包的全新 data dir → 在线快搜：planner(LLM via impit) → 搜 S2/OpenAlex/PubMed/bioRxiv → 全文下载+提取 → embed → rerank → 检索。返回 **10 条全文(FT)+rerank 证据**（0.626/0.515 等）,ctx 可溯源。**唯一 error：answer-gen LLM 撞 402 余额不足——账户计费问题,非打包缺陷**。证明 SEA 包功能完整。
+
+#### 分发决策：只发 SEA
+
+用户："取消文件夹版的发布,只发布和测试 SEA 版"。CI（`package.yml`）移除 L2（package.mjs）build+smoke+publish,只 build-sea+smoke+publish。SEA archive 去 `-sea` 后缀（唯一形态）→ `citemine-<target>.{zip,tar.gz}`。`package.mjs` 保留供本地文件夹版,不入 CI。Release `v0.0.0-pkgtest`：3 平台 SEA,含模型 287-353MB。
+
 ## 参考资料
 
 - [Node.js SEA 官方文档](https://nodejs.org/api/single-executable-applications.html)
