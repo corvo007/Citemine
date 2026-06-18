@@ -72,20 +72,20 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
   // Fork daemon
   process.stderr.write("Starting CiteMine daemon...\n");
   const { spawn } = await import("node:child_process");
-  // Packaged (L2): spawn the daemon bundle (daemon.js, sibling of this bundle)
-  // under the same Node runtime. Dev: load the .ts entry via the tsx ESM loader.
-  // L3 SEA note: when process.execPath is the citemine exe itself, this must
-  // switch to self-re-entry by subcommand (e.g. ["serve"]); revisit then.
+  // Single-entry dispatch: re-enter citemine.js (packaged) / Entry.ts (dev) with
+  // CITEMINE_ROLE=daemon, which routes to the daemon branch. Already the
+  // SEA-friendly shape — for a future single exe, process.execPath IS the entry.
   const spawnArgs =
     typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__
-      ? [join(import.meta.dirname, "daemon.js")]
-      : ["--import", "tsx/esm", join(import.meta.dirname, "..", "Daemon.ts")];
+      ? [join(import.meta.dirname, "citemine.js")]
+      : ["--import", "tsx/esm", join(import.meta.dirname, "..", "Entry.ts")];
   const child = spawn(process.execPath, spawnArgs, {
     detached: true,
     stdio: "ignore",
     windowsHide: true,
     env: {
       ...process.env,
+      CITEMINE_ROLE: "daemon",
       CITEMINE_DATA_DIR: resolveDataDir(),
       PORT: String(port),
       ...(trace === true ? { TRACE: "1" } : {}),

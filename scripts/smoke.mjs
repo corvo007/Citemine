@@ -77,7 +77,7 @@ function rmQuiet(p) {
 /** Minimal MCP stdio client: handshake → tools/list → tools/call list_libraries. */
 function mcpCheck() {
   return new Promise((resolve) => {
-    const child = spawn(nodeBin, [join(pkg, "mcp.js")], { env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(nodeBin, [join(pkg, "citemine.js"), "mcp"], { env, stdio: ["pipe", "pipe", "pipe"] });
     let buf = "";
     let stderr = "";
     let toolCount = 0;
@@ -139,8 +139,7 @@ try {
   const tarCmd = isWin ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
   execSync(`"${tarCmd}" -xf "${archive}" -C "${work}"`, { stdio: "inherit" });
   if (!existsSync(nodeBin)) fail(`bundled node missing at ${nodeBin}`);
-  if (!existsSync(join(pkg, "cli.js"))) fail("cli.js missing in package");
-  if (!existsSync(join(pkg, "mcp.js"))) fail("mcp.js missing in package");
+  if (!existsSync(join(pkg, "citemine.js"))) fail("citemine.js missing in package");
 
   const ver = spawnSync(nodeBin, ["--version"], { encoding: "utf8" });
   if (ver.status !== 0) fail("bundled node failed to run --version");

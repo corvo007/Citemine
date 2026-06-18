@@ -199,10 +199,10 @@ browser 功能做成**可选能力**，缺失时降级到 API-only provider（Op
 - **结论**：可行但需 extract-to-disk。唯一官方方案
 
 **Bun v1.3.14（2026-05）**：
-- better-sqlite3 **不兼容**（V8 ABI，Bun 用 JavaScriptCore）。只有 N-API addon 可用
-- Windows native addon segfault 未修（#23771）
-- bun:sqlite 无法替代 better-sqlite3 + Drizzle ORM 集成
-- **结论**：排除
+- better-sqlite3 **本身不兼容**（V8 ABI，Bun 用 JavaScriptCore）——**但 `bun:sqlite` + `drizzle-orm/bun-sqlite` 是已实测的可用替代**（2026-04-17 动手测试 9/9 通过，含 FTS5+trigger+transaction+CASCADE）
+- lancedb / impit / mupdf 等 NAPI addon **2026-04-17 实测全部 PASS**
+- Windows native addon segfault（#23771）当时记录，但与上面实测不冲突（实测在 Win11 x64 通过）
+- **结论订正（2026-06-18）**：Bun **技术上可行,不是"排除"**。不迁移是**成本/收益**判断——真单文件 Bun 同样做不到（native .node 一样 dlopen 落盘）+ 瓶颈在网络/LLM 非 JS 速度 + 前端未做零用户。**本节早先写的"排除 / bun:sqlite 无法替代"是有损摘要,与 `2026-04-17-bun-runtime-compatibility.md` 实测矛盾（教训 #20 前提漂移 + 有损摘要),已订正。** patchright 现已删除,迁移门槛比当年更低（少了浏览器层重写）。
 
 **Deno v2.7（2026-02）**：
 - 新增 `--self-extracting` 模式：首次运行 extract 全部文件到磁盘。本质是安装器，不是单文件

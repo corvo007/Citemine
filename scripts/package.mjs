@@ -6,10 +6,10 @@
  *
  *   citemine/
  *     node.exe                 ← the Node runtime (copied from this process)
- *     cli.js daemon.js mcp.js  ← esbuild bundles (+ shared chunks)
+ *     citemine.js              ← single esbuild bundle (CLI/daemon/MCP dispatched by role)
  *     resources/               ← doi-prefixes, model_capabilities, english-words [, models]
  *     node_modules/            ← the 4 native addons + their runtime transitive deps
- *     citemine.cmd             ← launcher: node.exe cli.js %*
+ *     citemine.cmd             ← launcher: node.exe citemine.js %*
  *
  * Native addons stay external in the bundle (dlopen needs real files); their JS
  * wrappers `require()` non-native deps (apache-arrow, bindings, …) at runtime, so
@@ -138,10 +138,10 @@ for (const name of deps) {
 // 5. launcher (cmd on Windows, sh elsewhere)
 const launcher = isWin ? "citemine.cmd" : "citemine";
 if (isWin) {
-  writeFileSync(join(stage, launcher), `@echo off\r\n"%~dp0node.exe" "%~dp0cli.js" %*\r\n`);
+  writeFileSync(join(stage, launcher), `@echo off\r\n"%~dp0node.exe" "%~dp0citemine.js" %*\r\n`);
 } else {
   const sh = join(stage, launcher);
-  writeFileSync(sh, `#!/bin/sh\nDIR="$(cd "$(dirname "$0")" && pwd)"\nexec "$DIR/node" "$DIR/cli.js" "$@"\n`);
+  writeFileSync(sh, `#!/bin/sh\nDIR="$(cd "$(dirname "$0")" && pwd)"\nexec "$DIR/node" "$DIR/citemine.js" "$@"\n`);
   chmodSync(sh, 0o755);
 }
 const setKey = isWin ? "set CITEMINE_API_KEY=sk-..." : "export CITEMINE_API_KEY=sk-...";

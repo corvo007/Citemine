@@ -1,12 +1,13 @@
 /**
  * scripts/build.mjs — esbuild bundler for the CiteMine backend (L1/L2 packaging).
  *
- * Produces dist/{cli,daemon,mcp}.js (ESM, Node 22) with the four native addons
+ * Produces a single dist/citemine.js (ESM, Node 22) — one entry that dispatches
+ * to CLI / daemon / MCP by role (see src/Entry.ts) — with the four native addons
  * kept external (dlopen needs real files on disk — they cannot be bundled), plus
- * a copy of resources/ beside the entries so resolveResource() finds them.
+ * a copy of resources/ beside it so resolveResource() finds them.
  *
  * Run:  node scripts/build.mjs        (or `yarn build`)
- * Test: node dist/cli.js --help       (natives resolve from repo node_modules)
+ * Test: node dist/citemine.js --help  (natives resolve from repo node_modules)
  *
  * The L2 packaging step (separate) copies a pruned node_modules + a Node runtime
  * into dist/ and zips it. This script only does the JS bundle + resources.
@@ -36,14 +37,11 @@ rmSync(outdir, { recursive: true, force: true });
 mkdirSync(outdir, { recursive: true });
 
 await build({
-  entryPoints: {
-    cli: join(root, "src/CLI.ts"),
-    daemon: join(root, "src/Daemon.ts"),
-    mcp: join(root, "src/MCP.ts"),
-  },
+  // Single entry — Entry.ts dispatches to CLI/daemon/MCP by role. With one entry
+  // and no splitting, esbuild inlines the dynamic imports into one citemine.js.
+  entryPoints: { citemine: join(root, "src/Entry.ts") },
   outdir,
   bundle: true,
-  splitting: true, // ESM code-splitting → shared chunks + clean dynamic import()
   platform: "node",
   format: "esm",
   target: "node22",
@@ -62,4 +60,4 @@ await build({
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
 
-console.log("Build complete → dist/{cli,daemon,mcp}.js + dist/resources/");
+console.log("Build complete → dist/citemine.js + dist/resources/");
