@@ -76,7 +76,12 @@ jobs:
 
       # ── Install deps via yarn (consistent with project) ──
       - name: Install dependencies
-        run: yarn install --frozen-lockfile --ignore-scripts
+        run: |
+          yarn install --frozen-lockfile --ignore-scripts
+          # cmake-js + node-addon-api live in packages/docext, which is NOT a yarn
+          # workspace — the root install above doesn't fetch them, so `yarn bin
+          # cmake-js` in the Build step fails with exit 127. Install them here.
+          yarn --cwd packages/docext install --ignore-scripts
 
       - name: Download & build native dependencies
         working-directory: packages/docext
