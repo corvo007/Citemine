@@ -5,6 +5,8 @@
 # the installed platform .node files. The buildable set is bounded by
 # @citemine/docext's prebuilds (it loads at daemon boot on every platform):
 #   win32-x64 · darwin-arm64 · darwin-x64 · linux-x64
+# darwin-x64 is cross-built on an Apple-Silicon runner (fetch x64 Node + x64
+# native binaries; smoke runs the x64 package via Rosetta 2) — no Intel runner.
 #
 # Triggers:
 #   - branch push (codex/core-frontend, packaging paths) → fast --no-models build,
@@ -34,7 +36,7 @@ jobs:
         include:
           - { os: windows-latest, target: win32-x64 }
           - { os: macos-14, target: darwin-arm64 }
-          - { os: macos-13, target: darwin-x64 }
+          - { os: macos-15, target: darwin-x64, cross: true } # x64 cross-built on Apple Silicon
           - { os: ubuntu-24.04, target: linux-x64 }
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
@@ -54,11 +56,41 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Package
+      # ── Cross-build prep (darwin-x64 on an Apple-Silicon runner). We copy
+      # prebuilt binaries rather than compile, so cross-targeting just means
+      # fetching the x64 Node + x64 native packages; package.mjs --target then
+      # picks the x64 subpackages (os/cpu filter). ──
+      - name: Fetch x64 native binaries (cross-build)
+        if: matrix.cross
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODEV="$(node -p process.versions.node)"
+          curl -fsSL "https://nodejs.org/dist/v${NODEV}/node-v${NODEV}-darwin-x64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "X64_NODE=$RUNNER_TEMP/node-v${NODEV}-darwin-x64/bin/node" >> "$GITHUB_ENV"
+          # better-sqlite3: fetch the darwin-x64 prebuilt (overwrites the arm64 .node)
+          ( cd node_modules/better-sqlite3 && npx --yes prebuild-install --platform=darwin --arch=x64 )
+          # napi platform subpackages at the exact versions of their main packages
+          LV="$(node -p "require('@lancedb/lancedb/package.json').version")"
+          IV="$(node -p "require('impit/package.json').version")"
+          DV="$(node -p "require('@citemine/docext/package.json').version")"
+          npm install --no-save --force "@lancedb/lancedb-darwin-x64@${LV}" "impit-darwin-x64@${IV}" "@citemine/docext-darwin-x64@${DV}"
+
+      - name: Package (native)
+        if: ${{ !matrix.cross }}
         # Tag builds include models; branch/dispatch builds are core-only (--no-models).
         # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`
         # would wrongly yield '--no-models' on tags because '' is falsy in GHA's `||`.
         run: node scripts/package.mjs --zip ${{ !startsWith(github.ref, 'refs/tags/') && '--no-models' || '' }}
+
+      - name: Package (cross ${{ matrix.target }})
+        if: matrix.cross
+        shell: bash
+        run: node scripts/package.mjs --zip --target ${{ matrix.target }} --node-binary "$X64_NODE" ${{ !startsWith(github.ref, 'refs/tags/') && '--no-models' || '' }}
+
+      - name: Ensure Rosetta 2 (cross smoke runs the x64 package on arm64)
+        if: matrix.cross
+        run: softwareupdate --install-rosetta --agree-to-license || true
 
       - name: Smoke test (CLI + server + MCP on the bundled node)
         run: node scripts/smoke.mjs
