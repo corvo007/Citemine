@@ -2,6 +2,10 @@ name: docext — build native addon
 
 on:
   push:
+    # branches-only: a paths filter does NOT constrain tag pushes, so without this
+    # a `v*` release tag would wrongly trigger the docext native build. Limiting to
+    # branches means only docext-touching branch pushes run it (tags are excluded).
+    branches: ["**"]
     paths:
       - "packages/docext/**"
       - ".github/workflows/docext-build.yml"
