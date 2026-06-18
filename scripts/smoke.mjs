@@ -37,15 +37,18 @@ console.log(`smoke: archive = ${archive}`);
 
 const work = mkdtempSync(join(tmpdir(), "citemine-smoke-"));
 const pkg = join(work, "citemine");
+// L2 = bundled node.exe + citemine.js + launcher; SEA = a single citemine(.exe).
+const isSea = !existsSync(join(pkg, "citemine.js"));
 const nodeBin = join(pkg, isWin ? "node.exe" : "node");
+const launcher = join(pkg, isWin ? (isSea ? "citemine.exe" : "citemine.cmd") : "citemine");
 const env = { ...process.env, CITEMINE_DATA_DIR: join(work, "data"), CITEMINE_PORT: String(PORT) };
 
-const runLauncher = (args) => {
-  const launcher = join(pkg, isWin ? "citemine.cmd" : "citemine");
-  return isWin
+// Windows .cmd launchers need `cmd /c`; the SEA .exe and unix launchers run directly.
+const useCmd = isWin && !isSea;
+const runLauncher = (args) =>
+  useCmd
     ? spawnSync("cmd", ["/c", launcher, ...args], { env, encoding: "utf8" })
     : spawnSync(launcher, args, { env, encoding: "utf8" });
-};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,7 +80,9 @@ function rmQuiet(p) {
 /** Minimal MCP stdio client: handshake → tools/list → tools/call list_libraries. */
 function mcpCheck() {
   return new Promise((resolve) => {
-    const child = spawn(nodeBin, [join(pkg, "citemine.js"), "mcp"], { env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = useCmd
+      ? spawn("cmd", ["/c", launcher, "mcp"], { env, stdio: ["pipe", "pipe", "pipe"] })
+      : spawn(launcher, ["mcp"], { env, stdio: ["pipe", "pipe", "pipe"] });
     let buf = "";
     let stderr = "";
     let toolCount = 0;
@@ -138,12 +143,15 @@ try {
   // 1. extract — bsdtar (.zip on Windows) and GNU/bsd tar (.tar.gz) both auto-detect with -xf.
   const tarCmd = isWin ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
   execSync(`"${tarCmd}" -xf "${archive}" -C "${work}"`, { stdio: "inherit" });
-  if (!existsSync(nodeBin)) fail(`bundled node missing at ${nodeBin}`);
-  if (!existsSync(join(pkg, "citemine.js"))) fail("citemine.js missing in package");
-
-  const ver = spawnSync(nodeBin, ["--version"], { encoding: "utf8" });
-  if (ver.status !== 0) fail("bundled node failed to run --version");
-  console.log(`smoke: bundled node ${ver.stdout.trim()} at ${nodeBin}`);
+  if (!existsSync(launcher)) fail(`launcher missing: ${launcher}`);
+  if (isSea) {
+    console.log(`smoke: SEA single-exe at ${launcher}`);
+  } else {
+    if (!existsSync(nodeBin)) fail(`bundled node missing at ${nodeBin}`);
+    const ver = spawnSync(nodeBin, ["--version"], { encoding: "utf8" });
+    if (ver.status !== 0) fail("bundled node failed to run --version");
+    console.log(`smoke: bundled node ${ver.stdout.trim()} at ${nodeBin}`);
+  }
 
   // 2. CLI + daemon boot
   const cli = runLauncher(["library", "list"]);

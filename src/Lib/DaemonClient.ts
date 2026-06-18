@@ -76,9 +76,11 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
   // CITEMINE_ROLE=daemon, which routes to the daemon branch. Already the
   // SEA-friendly shape — for a future single exe, process.execPath IS the entry.
   const spawnArgs =
-    typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__
-      ? [join(import.meta.dirname, "citemine.js")]
-      : ["--import", "tsx/esm", join(import.meta.dirname, "..", "Entry.ts")];
+    typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__
+      ? [] // SEA: process.execPath IS the citemine exe — re-run it (role via env)
+      : typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__
+        ? [join(import.meta.dirname, "citemine.js")]
+        : ["--import", "tsx/esm", join(import.meta.dirname, "..", "Entry.ts")];
   const child = spawn(process.execPath, spawnArgs, {
     detached: true,
     stdio: "ignore",

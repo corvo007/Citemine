@@ -116,16 +116,7 @@ function deepSet(obj: Record<string, unknown>, path: string, value: unknown): vo
   cur[keys[keys.length - 1] as string] = value;
 }
 
-// ══════════════════════════════════════════════════════════════
-// MCP MODE (intercept before commander — MCP takes over stdio)
-// ══════════════════════════════════════════════════════════════
-
-if (process.argv.includes("--mcp")) {
-  // Dynamic import to avoid loading MCP SDK in normal CLI mode
-  await import("@/MCP");
-  // MCP server runs until the client disconnects — never reaches commander
-  await new Promise(() => {}); // block forever
-}
+// MCP mode (`--mcp` / `mcp`) is dispatched by src/Entry.ts before CLI loads.
 
 // ══════════════════════════════════════════════════════════════
 // PROGRAM

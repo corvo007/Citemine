@@ -13,7 +13,9 @@ presets/
 
 # Build output
 dist/
+dist-sea/
 release/
+release-sea/
 drizzle/
 
 # Environment

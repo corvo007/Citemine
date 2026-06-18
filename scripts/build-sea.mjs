@@ -1,0 +1,172 @@
+/**
+ * scripts/build-sea.mjs — Node SEA single-exe build (L3).
+ *
+ * SEA's main script must be CommonJS (no top-level await). This produces a CJS
+ * bundle, embeds it into a copy of the Node binary via the blob + postject flow,
+ * and stages the exe beside resources/ + a pruned node_modules (the 4 native
+ * addons resolve from there at runtime via createRequire(__filename), which in a
+ * SEA equals process.execPath → node_modules next to the exe).
+ *
+ * The .node files still sit on disk beside the exe (dlopen) — SEA only merges
+ * node.exe + citemine.js + launcher into one citemine(.exe).
+ *
+ * Flags: --no-models (omit OCR model). Run on each OS (CI matrix) for its target.
+ *
+ * NOTE: the native dep-walker below mirrors scripts/package.mjs — keep in sync.
+ */
+
+import { build } from "esbuild";
+import { rmSync, mkdirSync, cpSync, copyFileSync, writeFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execSync } from "node:child_process";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const nm = join(root, "node_modules");
+const isWin = process.platform === "win32";
+const isMac = process.platform === "darwin";
+const target = `${process.platform}-${process.arch}`;
+const withModels = !process.argv.includes("--no-models");
+
+const outRoot = join(root, "release-sea");
+const stage = join(outRoot, "citemine");
+const work = join(root, "dist-sea"); // bundle + blob scratch
+
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+const OPTIONAL = ["patchright", "patchright-core", "playwright", "playwright-core"];
+const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
+
+// ── native dep closure (mirror of package.mjs) ───────────────────────────────
+const pkgDir = (name) => join(nm, ...name.split("/"));
+function collectDeps() {
+  const readPkg = (name) => {
+    const p = join(pkgDir(name), "package.json");
+    return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null;
+  };
+  const collected = new Set();
+  const queue = [...NATIVE];
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (collected.has(name)) continue;
+    const pkg = readPkg(name);
+    if (pkg == null) {
+      console.warn(`  ! not found in node_modules (skipped): ${name}`);
+      continue;
+    }
+    collected.add(name);
+    const next = { ...(pkg.dependencies ?? {}) };
+    for (const extra of [...Object.keys(pkg.optionalDependencies ?? {}), ...Object.keys(pkg.peerDependencies ?? {})]) {
+      if (existsSync(join(pkgDir(extra), "package.json"))) next[extra] = "*";
+    }
+    for (const d of Object.keys(next)) if (!collected.has(d)) queue.push(d);
+  }
+  return collected;
+}
+
+function dirSizeMB(p) {
+  if (!existsSync(p)) return 0;
+  let bytes = 0;
+  const walk = (d) => {
+    const st = statSync(d);
+    if (!st.isDirectory()) return void (bytes += st.size);
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(join(d, e.name));
+      else bytes += statSync(join(d, e.name)).size;
+    }
+  };
+  walk(p);
+  return Math.round(bytes / 1e6);
+}
+
+// ── 1. CJS bundle ────────────────────────────────────────────────────────────
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+console.log("→ esbuild CJS bundle…");
+await build({
+  entryPoints: { citemine: join(root, "src/Entry.ts") },
+  outdir: work,
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_SEA__: "true" },
+  minifySyntax: true, // DCE the non-SEA branches (import.meta.dirname etc.)
+  external,
+  // SEA has no file-based require() — rebind to createRequire so external natives
+  // resolve from node_modules next to the exe (__filename === process.execPath).
+  banner: { js: "require=require('node:module').createRequire(__filename);" },
+  legalComments: "none",
+  logLevel: "info",
+});
+
+// ── 2. blob ──────────────────────────────────────────────────────────────────
+const seaConfig = {
+  main: join(work, "citemine.js"),
+  output: join(work, "sea-prep.blob"),
+  disableExperimentalSEAWarning: true,
+  useCodeCache: false, // cross-platform safety (code cache is platform-specific)
+  useSnapshot: false,
+};
+writeFileSync(join(work, "sea-config.json"), JSON.stringify(seaConfig));
+console.log("→ generating SEA blob…");
+execSync(`"${process.execPath}" --experimental-sea-config "${join(work, "sea-config.json")}"`, { cwd: root, stdio: "inherit" });
+
+// ── 3. stage: exe + resources + node_modules ─────────────────────────────────
+rmSync(stage, { recursive: true, force: true });
+mkdirSync(stage, { recursive: true });
+
+const exe = join(stage, isWin ? "citemine.exe" : "citemine");
+copyFileSync(process.execPath, exe);
+
+if (isMac) execSync(`codesign --remove-signature "${exe}"`, { stdio: "inherit" });
+
+const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
+let postject = `npx --yes postject "${exe}" NODE_SEA_BLOB "${join(work, "sea-prep.blob")}" --sentinel-fuse ${FUSE}`;
+if (isMac) postject += " --macho-segment-name NODE_SEA";
+console.log("→ injecting blob (postject)…");
+execSync(postject, { cwd: root, stdio: "inherit" });
+
+if (isMac) execSync(`codesign --sign - "${exe}"`, { stdio: "inherit" });
+
+// resources beside the exe (optionally minus the heavy OCR model)
+cpSync(join(root, "resources"), join(stage, "resources"), {
+  recursive: true,
+  filter: (src) => withModels || !src.replace(/\\/g, "/").includes("/resources/models"),
+});
+
+// pruned node_modules (native addons + runtime transitive deps)
+const deps = collectDeps();
+console.log(`→ copying ${deps.size} runtime packages into node_modules`);
+for (const name of deps) cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });
+
+writeFileSync(
+  join(stage, "README.txt"),
+  [
+    `CiteMine (${target}) — single-executable build (SEA).`,
+    "",
+    `Run:  ${isWin ? "citemine.exe" : "./citemine"} search "metformin AMPK"`,
+    "First set your API key:  " + (isWin ? "set CITEMINE_API_KEY=sk-..." : "export CITEMINE_API_KEY=sk-..."),
+    "",
+    "The .node native addons live in ./node_modules beside the exe (dlopen needs real files).",
+  ].join("\n"),
+);
+
+console.log("\nSEA package:");
+console.log(`  exe             ${dirSizeMB(exe) || "<1"} MB → ${exe}`);
+console.log(`  resources       ${dirSizeMB(join(stage, "resources"))} MB${withModels ? "" : " (no models)"}`);
+console.log(`  node_modules    ${dirSizeMB(join(stage, "node_modules"))} MB (${deps.size} packages)`);
+console.log(`  total           ${dirSizeMB(stage)} MB → ${stage}`);
+
+if (process.argv.includes("--zip")) {
+  const archive = join(outRoot, `citemine-${target}-sea.${isWin ? "zip" : "tar.gz"}`);
+  console.log(`\n→ archiving → ${archive}`);
+  rmSync(archive, { force: true });
+  if (isWin) {
+    const winTar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+    execSync(`"${winTar}" -a -c -f "${archive}" -C "${outRoot}" citemine`, { cwd: root, stdio: "inherit" });
+  } else {
+    execSync(`tar -czf "${archive}" -C "${outRoot}" citemine`, { cwd: root, stdio: "inherit" });
+  }
+  console.log(`  archive         ${dirSizeMB(archive) || "<1"} MB`);
+}

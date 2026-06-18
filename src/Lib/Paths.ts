@@ -15,11 +15,17 @@
  * in dev. `CITEMINE_RESOURCES_DIR` overrides everything (tests, custom installs).
  */
 
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 
 function resourceRoot(): string {
   const override = process.env["CITEMINE_RESOURCES_DIR"];
   if (override != null && override.length > 0) return override;
+
+  // SEA single-exe: the script is embedded (no file path), resources sit next to
+  // the exe. In a SEA, __dirname === dirname(process.execPath).
+  if (typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__) {
+    return join(dirname(process.execPath), "resources");
+  }
 
   const here = import.meta.dirname;
   if (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) {

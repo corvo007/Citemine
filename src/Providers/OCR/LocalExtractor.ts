@@ -19,20 +19,8 @@
 
 import type { ContentRegion, TextLine } from "@/Types/Retrieval";
 import type { OcrAdapter } from "./types";
-import {
-  init as initDocext,
-  detectLayout as nativeDetectLayout,
-  detectTableFromPage as nativeDetectTableFromPage,
-  cropRotateRgb as nativeCropRotateRgb,
-  extractImages as nativeExtractImages,
-  getPageCount as nativeGetPageCount,
-  extractPage as nativeExtractPage,
-  type NativeDetection,
-  type NativeBBox,
-  type NativePageData,
-  type NativeTextLine,
-  type NativeBlock,
-} from "@citemine/docext";
+import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
+import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
@@ -243,7 +231,7 @@ function prepareRotatedTable(
   const width = Math.max(1, Math.min(Math.round(tableBox.x2) - left, pageW - left));
   const height = Math.max(1, Math.min(Math.round(tableBox.y2) - top, pageH - top));
 
-  const rotated = nativeCropRotateRgb(rgbBuffer, pageW, pageH, left, top, left + width, top + height, 90);
+  const rotated = docext().cropRotateRgb(rgbBuffer, pageW, pageH, left, top, left + width, top + height, 90);
   const newTableBox: BBox = { x1: 0, y1: 0, x2: height, y2: width };
 
   const pdfCrop = { x1: tableBox.x1 / z, y1: tableBox.y1 / z, x2: tableBox.x2 / z, y2: tableBox.y2 / z };
@@ -512,21 +500,22 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const skipImages = config?.skipImages ?? false;
   const signal = config?.signal;
 
-  await initDocext({ modelDir: resolveModelDir() });
+  await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
+  await docext().init({ modelDir: resolveModelDir() });
 
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
 
   const pdfBasename = basename(pdfPath).replace(/\.pdf$/i, "");
   const contentHash = pdfBasename.length === 64 ? pdfBasename : createHash("md5").update(absPath).digest("hex");
 
-  const realPageCount = nativeGetPageCount(absPath);
+  const realPageCount = docext().getPageCount(absPath);
   if (realPageCount === 0) throw new Error("PDF has 0 pages");
 
   const pageCache = new Map<number, NativePageData>();
   function getPage(p: number): NativePageData {
     let pg = pageCache.get(p);
     if (pg == null) {
-      pg = nativeExtractPage(absPath, p, PDF_RENDER_ZOOM);
+      pg = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
       pageCache.set(p, pg);
     }
     return pg;
@@ -592,7 +581,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     if (pageNum > 0) pageCache.delete(pageNum - 1);
     if (pageNum === 0) pageWidth = pageData.pageWidth;
 
-    const rawDetections = await nativeDetectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
+    const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
     const detections = removeOverlappingDetections(rawDetections);
     const textIndex = new TextLineIndex(pageData.textLines);
 
@@ -705,7 +694,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               tableBox,
               pageData.textLines,
             );
-            const result = await nativeDetectTableFromPage(
+            const result = await docext().detectTableFromPage(
               prep.rgbBuffer,
               prep.width,
               prep.height,
@@ -722,7 +711,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               new TextLineIndex(prep.textLines),
             );
           } else {
-            const result = await nativeDetectTableFromPage(
+            const result = await docext().detectTableFromPage(
               pageData.rgbBuffer,
               pageData.width,
               pageData.height,
@@ -780,7 +769,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     if (!skipImages) {
       const mediaDir = join(DATA_DIR, "media", contentHash);
       mkdirSync(mediaDir, { recursive: true });
-      const images = nativeExtractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85);
+      const images = docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85);
       for (const img of images) {
         // Match caption from PPV3 figure_title by proximity to image bbox
         let caption: string | null = null;
