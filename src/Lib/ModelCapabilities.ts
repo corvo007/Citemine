@@ -15,14 +15,14 @@ import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+import { resolveResource } from "@/Lib/Paths";
 
 const CACHE_PATH = join(DATA_DIR, "model_capabilities.json");
 // Resolve bundle relative to this module, not process.cwd() — the daemon
 // spawns with arbitrary cwd and packaging will move the binary out of repo root.
-const BUNDLE_PATH = fileURLToPath(new URL("../../resources/model_capabilities.json", import.meta.url));
+const BUNDLE_PATH = resolveResource("model_capabilities.json");
 const REMOTE_URL = "https://openrouter.ai/api/v1/models";
 
 const openRouterModelSchema = z.object({

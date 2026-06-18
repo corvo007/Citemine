@@ -12,7 +12,7 @@
 
 import type { ContentRegion } from "@/Types/Retrieval";
 import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { resolveResource } from "@/Lib/Paths";
 
 // ── CJK detection ───────────────────────────────────────────
 
@@ -167,7 +167,7 @@ let dictionary: Set<string> | null = null;
 
 function getDictionary(): Set<string> {
   if (dictionary != null) return dictionary;
-  const dictPath = join(process.cwd(), "resources", "english-words-10k.txt");
+  const dictPath = resolveResource("english-words-10k.txt");
   if (!existsSync(dictPath)) {
     dictionary = new Set();
     return dictionary;

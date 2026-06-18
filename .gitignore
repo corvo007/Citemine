@@ -13,6 +13,7 @@ presets/
 
 # Build output
 dist/
+release/
 drizzle/
 
 # Environment

@@ -226,6 +226,67 @@ browser 功能做成**可选能力**，缺失时降级到 API-only provider（Op
 
 实施顺序：tsc 编译 → esbuild bundle → npm package → SEA 打包（最后一步）。
 
+---
+
+### Session 3 [2026-06-18] — L1 + L2 实施完成
+
+> 延续 Session 2 的确定路径，本次落地 L1（去 tsx 的 esbuild bundle）+ L2（自带 Node runtime 的"解压即用"zip）。L3（SEA 单 exe）仍搁置，需先把 Node 从 v22 升到 25.5+ 才能用 `--build-sea`。环境实测：Node **v22.18.0**，esbuild 0.25.12。
+
+#### 实施分层（用户选定 L2 为本次目标）
+
+- **L1**：esbuild bundle，产出 `dist/{cli,daemon,mcp}.js` + 共享 chunk + `dist/resources/`，可被系统 Node 直接 `node dist/cli.js` 运行。是 L2/L3 的前置。
+- **L2**：在 L1 之上 + 拷贝 Node runtime（`node.exe`）+ 裁剪后的 `node_modules` + 启动器 `citemine.cmd`，打成 zip。用户无需装 Node。
+- **L3（未做）**：SEA 单 exe，需 Node 25.5+。`DaemonClient` spawn 逻辑已留注释，届时改为"同 exe + 子命令自重入"。
+
+#### 攻克的 5 个具体阻断点
+
+| # | 阻断点 | 现状（实测）| 修复 |
+|---|--------|------|------|
+| 1 | **daemon spawn 依赖 tsx/.ts** | `DaemonClient.ts` 硬编码 `spawn(execPath, ["--import","tsx/esm","src/Daemon.ts"])` | 加 `__CITEMINE_PACKAGED__` 构建期常量分支：packaged 走 `spawn(execPath, ["daemon.js"])`，dev 仍走 tsx。`minifySyntax` 折叠三元、消除 dead 分支（实测 `tsx/esm` 字符串已从 bundle 完全消失）|
+| 2 | **`@/` path alias** | tsconfig `paths: {"@/*": ["./src/*"]}` | esbuild 通过 `tsconfig` 字段原生解析，零额外配置 |
+| 3 | **资源路径（CLAUDE.md 原漏列）** | `DoiPrefix`/`ModelCapabilities` 用 `import.meta.url`→`../../resources`（bundle 后路径错）；`TextAssembler`/`LocalExtractor` 用 `process.cwd()`（forked daemon 任意 cwd 下已是 latent bug）| 新增 `Lib/Paths.ts` `resolveResource()`，4 处统一走它；dev/bundle 两模式 + `CITEMINE_RESOURCES_DIR` override |
+| 4 | **native addon external** | 4 个：better-sqlite3 / @lancedb/lancedb / impit / @citemine/docext，各有 platform 子包 | esbuild `external`（含 `${name}-*` 通配 platform 子包）|
+| 5 | **patchright 拖入 bundle** | CLAUDE.md 称已移除，但 package.json 仍列 + `Lib/Browser.ts` 仍 `await import("patchright")`（5 处是 type-only，编译期擦除）| 标 `patchright`/`playwright` external（可选能力，缺失时降级）。**遗留**：package.json 仍列 patchright/playwright，未来彻底清理 |
+
+#### L2 裁剪 node_modules 的关键坑：peerDependencies
+
+`@lancedb/lancedb` 运行时 `require("apache-arrow")`，而 apache-arrow 是 lancedb 的 **peerDependency**（不在 dependencies）。首版 dep-walker 只跟 `dependencies` + 已装 `optionalDependencies` → 漏了 apache-arrow → 隔离运行 daemon 崩在 `Cannot find module 'apache-arrow'`。修复：walker 同时纳入"已安装的 peerDependencies"（existsSync 守门，不过度拉取）。包数 45 → 67。
+
+> 教训符合第一原则 #13：external native 包会带自己的运行时 `require`，裁剪时必须跟 deps + 已装 optional + 已装 peer 三类。**只测仓库内运行会被祖先 node_modules 掩盖此 bug——必须拷到仓库外（`D:/tmp`）运行才暴露。**
+
+#### 验证证据（全部从仓库外隔离目录运行，杜绝祖先 node_modules 回退）
+
+- L1：`node dist/cli.js library list` → daemon 自动以 `daemon.js` 拉起（非 tsx），往返成功
+- L2 folder：`D:/tmp/cmpkg/node.exe cli.js library list` → "SQLite + LanceDB initialized" + impit 实网拉取 OpenRouter 678 models 成功 + docext 全 export 可加载 → 4 个 native 全部工作
+- L2 zip：解压 `citemine-win32-x64.zip` → `citemine.cmd library list`（daemon 自启）→ `citemine.cmd stop`，"解压即用"闭环通过
+
+#### 产物体积（实测）
+
+| 项 | 体积 |
+|---|---|
+| JS bundle（cli+daemon+mcp+chunks）| ~8 MB |
+| node.exe（Node runtime）| 85 MB |
+| resources（含 130MB OCR 模型）| 190 MB |
+| node_modules（67 包，lancedb 144MB 主导）| 268 MB |
+| **staging 总计** | **551 MB** |
+| **citemine-win32-x64.zip** | **313 MB** |
+| `--no-models` 核心版 staging | 363 MB |
+
+zip 工具：Windows 自带 `C:\Windows\System32\tar.exe`（bsdtar/libarchive，真 zip + 比 Compress-Archive 快得多），Compress-Archive 兜底。
+
+#### 新增/改动文件
+
+- 新增：`scripts/build.mjs`（esbuild）、`scripts/package.mjs`（L2 staging + zip）、`src/Lib/Paths.ts`、`src/Build.d.ts`
+- 改动：`DaemonClient.ts`（spawn 去 tsx）、`DoiPrefix.ts`/`ModelCapabilities.ts`/`TextAssembler.ts`/`LocalExtractor.ts`（resolveResource）、`package.json`（`build`/`build:check` 脚本 + esbuild devDep）、`.gitignore`（`release/`）
+
+#### 遗留 / 下一步
+
+1. **L3 SEA 单 exe**：Node 22 即可（走 `postject` 多步流程；`--build-sea` 只是 25.5+ 的一步式简化，**无需升级**）。需 CJS 单文件入口（去 `Daemon.ts` 顶层 TLA → `main()` 包裹）+ daemon 子命令自重入（execPath=exe 时）+ native require 解析，且 .node/node_modules/resources **仍以 sidecar 文件夹随行**（SEA 不消除文件夹，只合并 node.exe+cli.js+launcher）。**2026-06-18 用户决定：暂不做——L2 的 `citemine.cmd` 体验等价（都得先解压文件夹），SEA 仅得一个可双击 exe 图标，投入产出比低。** 开源前再评估。
+2. **npm 发布（Phase 5）**：package.json 仍 `private:true` + name `paper-qa-ui` + 无 `bin`；bin 需 shebang（仅 cli.js）。L2 zip 不依赖这些，发 npm 时再做。
+3. **patchright/playwright 彻底从 deps 移除**：当前仅 external 规避，未删除。
+4. **models 分层**：`--no-models` 已支持产出 363MB 核心版（对应研究里的 `citemine` vs `citemine-ocr` 分层）。本次默认含模型（完整产品）。
+5. 跨平台预编译：当前只产 win32-x64。CI 矩阵（darwin-arm64/x64、linux-x64）随发布做。
+
 ## 参考资料
 
 - [Node.js SEA 官方文档](https://nodejs.org/api/single-executable-applications.html)

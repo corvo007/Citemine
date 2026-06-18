@@ -38,6 +38,7 @@ import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
+import { resolveResource } from "@/Lib/Paths";
 import { mkdirSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 
@@ -500,7 +501,7 @@ function findPpv3LabelForBlock(
 
 function resolveModelDir(): string {
   if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
-  return join(process.cwd(), "resources", "models");
+  return resolveResource("models");
 }
 
 // ── Main Extraction ─────────────────────────────────────────
