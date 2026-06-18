@@ -47,6 +47,33 @@ const runLauncher = (args) => {
     : spawnSync(launcher, args, { env, encoding: "utf8" });
 };
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Stop the daemon and wait until it actually exits — Windows locks the running node.exe. */
+async function stopDaemon() {
+  runLauncher(["stop"]);
+  for (let i = 0; i < 25; i++) {
+    await sleep(300);
+    try {
+      await fetch(`http://127.0.0.1:${PORT}/health`, { signal: AbortSignal.timeout(500) });
+    } catch {
+      return; // /health unreachable → daemon process gone, file handles released
+    }
+  }
+}
+
+/** Best-effort recursive delete with retries — cleanup must never fail the test. */
+function rmQuiet(p) {
+  for (let i = 0; i < 6; i++) {
+    try {
+      rmSync(p, { recursive: true, force: true });
+      return;
+    } catch {
+      /* a still-exiting process may hold a handle — retry */
+    }
+  }
+}
+
 /** Minimal MCP stdio client: handshake → tools/list → tools/call list_libraries. */
 function mcpCheck() {
   return new Promise((resolve) => {
@@ -98,8 +125,12 @@ function mcpCheck() {
 
 const fail = (msg) => {
   console.error(`\nSMOKE FAIL: ${msg}`);
-  runLauncher(["stop"]);
-  rmSync(work, { recursive: true, force: true });
+  try {
+    runLauncher(["stop"]);
+  } catch {
+    /* ignore */
+  }
+  rmQuiet(work);
   process.exit(1);
 };
 
@@ -135,9 +166,10 @@ try {
   if (mcp.toolCount < 1) fail("MCP: tools/list returned no tools");
   console.log(`smoke: [3/3] MCP OK (${mcp.toolCount} tools, list_libraries round-trip via daemon)`);
 
-  runLauncher(["stop"]);
   console.log("\nSMOKE PASS: CLI + server + MCP all run self-contained on the bundled node.");
-  rmSync(work, { recursive: true, force: true });
+  await stopDaemon(); // wait for the daemon to release node.exe before cleanup
+  rmQuiet(work);
+  process.exit(0);
 } catch (e) {
   fail(e instanceof Error ? e.message : String(e));
 }
