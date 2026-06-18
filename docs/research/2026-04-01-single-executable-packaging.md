@@ -304,7 +304,7 @@ Session 3 写"受 docext 预编译边界约束（4 平台）"是**错的**。逐
 | `better-sqlite3` | ✅ 有（prebuild-install 可取）|
 | **`@lancedb/lancedb` 0.26.2** | **❌ 没有**——只发 darwin-arm64，无 `@lancedb/lancedb-darwin-x64` |
 
-`@lancedb/lancedb` 上游**不发 Intel Mac 二进制**（只 darwin-arm64 / linux-x64,arm64-gnu,musl / win32-x64,arm64-msvc）。lancedb 不可替代,所以 **darwin-x64（Intel Mac）根本无法打包**——原生 macos-13 runner 也好、交叉编译也好,都没有 x64 macOS 的 lancedb `.node` 可装。Apple Silicon（darwin-arm64）覆盖所有现代 Mac。**支持集 = 3 平台：win32-x64 / darwin-arm64 / linux-x64。** 这是第一原则 #15「约束框由最严格的不可替代依赖定义」的实例——约束框是 native 二进制可用性的**交集**,被最严格的那个（lancedb）卡死。
+`@lancedb/lancedb` 上游**不发 Intel Mac 二进制**（只 darwin-arm64 / linux-x64,arm64-gnu,musl / win32-x64,arm64-msvc）。**核对 npm registry（2026-06-18）：`@lancedb/lancedb-darwin-x64` 历史发过 105 个版本,但 `0.23` 起彻底停发——最后一个稳定版是 `0.22.3`（0.22.4-beta 之后再无）。我们用的 `0.26.2` 没有,最新的 `0.30.0` 也没有——升级救不了；唯一办法是把 lancedb 锁回 ≤0.22.3,落后 8 个 minor 版本（丢一年的功能/修复/API 变更）,不可行。** lancedb 不可替代,所以 **darwin-x64（Intel Mac）根本无法打包**——原生 macos-13 runner 也好、交叉编译也好,都没有 x64 macOS 的 lancedb `.node` 可装。Apple Silicon（darwin-arm64）覆盖所有现代 Mac。**支持集 = 3 平台：win32-x64 / darwin-arm64 / linux-x64。** 这是第一原则 #15「约束框由最严格的不可替代依赖定义」的实例——约束框是 native 二进制可用性的**交集**,被最严格的那个（lancedb）卡死。
 
 > 教训：声明"X 约束了平台集"前,必须逐个核对**所有**不可替代依赖的二进制矩阵,取交集。docext 有 darwin-x64 不代表能打 darwin-x64——还得 lancedb 也有。
 
