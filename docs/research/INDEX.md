@@ -338,3 +338,4 @@ dzhng/deep-research (18K★, 230 行), Auto-research-in-sleep (4.8K★), awesome
 - **反检测浏览器评测** — [`2026-04-25-anti-detect-browser-evaluation.md`](./2026-04-25-anti-detect-browser-evaluation.md)
 - **CloakBrowser 评测** — [`2026-05-11-cloakbrowser-evaluation.md`](./2026-05-11-cloakbrowser-evaluation.md)：Chromium 146 + 57 C++ patch，**首次突破 T&F + Wiley CF Turnstile**。4750★，npm 包 drop-in Playwright。闭源二进制 535MB
 - **scansci-pdf 借鉴** — [`2026-05-05-scansci-pdf-borrowing-list.md`](./2026-05-05-scansci-pdf-borrowing-list.md)：13+ 数据源并行竞速下载，19 域名轮换，DOI prefix 映射表。设计思路可移植，不引入依赖
+- **scansci-pdf 二次调研** — [`2026-06-21-scansci-pdf-architecture-comparison.md`](./2026-06-21-scansci-pdf-architecture-comparison.md)：v1.6.1 完整架构对比，EMA 评分已实施，6 项待移植（Suspicious PDF / Sci-Hub 并行 / EuropePMC / S2 OA / 域名探测 / SciBban）
