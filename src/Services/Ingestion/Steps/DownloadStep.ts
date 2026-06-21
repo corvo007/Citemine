@@ -13,6 +13,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import { stat, readFile, unlink } from "node:fs/promises";
 
 export interface DownloadInput {
   paper: NormalizedPaper;
@@ -64,6 +65,13 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
       traceOpts,
     );
     if (result == null) return null;
+
+    // Suspicious PDF gate: reject 1-page tiny PDFs (publisher preview/cover pages)
+    if (await isSuspiciousPdf(savePath)) {
+      log.warn({ module: "DownloadStep" }, `Suspicious PDF (likely preview page), rejecting: ${paper.doi ?? savePath}`);
+      await unlink(savePath).catch(() => {});
+      return null;
+    }
 
     return {
       pdfPath: savePath,
@@ -122,3 +130,35 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
 }
 
 export const downloadStep = new DownloadStepImpl();
+
+// ─── Suspicious PDF detection ─────────────────────────────────────────────────
+//
+// Many publishers serve a 1-page "preview" or "cover page" PDF when the user
+// doesn't have institutional access. These are useless for extraction — they
+// contain only the title/abstract or a paywall notice.
+//
+// Heuristic: file size < 50KB AND only 1 page → suspicious.
+// We check file size (cheap) first; page count check (requires reading the file)
+// only triggers for small files.
+
+const SUSPICIOUS_MAX_SIZE = 50_000; // 50KB — academic papers are almost always larger
+
+async function isSuspiciousPdf(filePath: string): Promise<boolean> {
+  try {
+    const info = await stat(filePath);
+    if (info.size >= SUSPICIOUS_MAX_SIZE) return false;
+
+    // Small file — check if it's a real multi-page paper or a 1-page stub.
+    const buf = await readFile(filePath);
+    // Count "/Type /Page" occurrences (excludes /Pages which is the parent node)
+    const content = buf.toString("latin1");
+    const pageMatches = content.match(/\/Type\s*\/Page(?!\s*s)/g);
+    const pageCount = pageMatches?.length ?? 0;
+
+    if (pageCount <= 1) return true;
+    return false;
+  } catch {
+    // If we can't read the file, don't block — let downstream handle it
+    return false;
+  }
+}
