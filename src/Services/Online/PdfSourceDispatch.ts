@@ -2,12 +2,14 @@ import type { PdfSourceProviderConfig } from "@/Types/Settings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
+import { raceFirstSuccess } from "@/Lib/RaceFirstSuccess";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
 import { log } from "@/Lib/Logger";
 import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { isScopeMismatch } from "@/Lib/ProviderScope";
 import { validateDoi } from "@/Lib/DoiQuality";
+import { recordSourceResult, sortProvidersByScore } from "@/Lib/SourceScoring";
 
 export interface ResolveAttempt {
   provider: string;
@@ -70,7 +72,7 @@ export async function resolvePdfUrl(
     });
   }
 
-  const active = providers.filter((p) => p.enabled);
+  const active = sortProvidersByScore(providers.filter((p) => p.enabled));
   const tried = new Set<string>();
   const publisher = getPublisherByDoi(paper.doi);
   const attempts: ResolveAttempt[] = [];
@@ -106,9 +108,11 @@ export async function resolvePdfUrl(
     try {
       if (cfg.provider === "unpaywall") {
         const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
+        const durationMs = Date.now() - t0;
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
-          attempts.push({ provider: cfg.provider, success: true, durationMs: Date.now() - t0 });
+          attempts.push({ provider: cfg.provider, success: true, durationMs });
+          recordSourceResult(cfg.provider, true, durationMs);
           return { url: result.data, provider: cfg.provider, attempts };
         }
         const cat = classifyError(result.error);
@@ -120,14 +124,17 @@ export async function resolvePdfUrl(
           success: false,
           error: shortErrorDetail(result.error, 100),
           category: cat,
-          durationMs: Date.now() - t0,
+          durationMs,
         });
+        recordSourceResult(cfg.provider, false, durationMs);
         log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
       } else {
         const result = await tryProvider(cfg, paper.doi, validate, tried, signal);
+        const durationMs = Date.now() - t0;
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
-          attempts.push({ provider: cfg.provider, success: true, durationMs: Date.now() - t0 });
+          attempts.push({ provider: cfg.provider, success: true, durationMs });
+          recordSourceResult(cfg.provider, true, durationMs);
           return { url: result.data, provider: cfg.provider, attempts };
         }
         const cat = classifyError(result.error);
@@ -139,8 +146,9 @@ export async function resolvePdfUrl(
           success: false,
           error: shortErrorDetail(result.error, 100),
           category: cat,
-          durationMs: Date.now() - t0,
+          durationMs,
         });
+        recordSourceResult(cfg.provider, false, durationMs);
         log.warn({ module: "PdfSource" }, `${cfg.provider}: ${result.error.message}`);
       }
     } catch (err) {
@@ -192,7 +200,7 @@ export async function resolvePdfUrlRace(
   const publisher = getPublisherByDoi(paper.doi);
   const enabled = providers.filter((p) => p.enabled);
   const active: PdfSourceProviderConfig[] = [];
-  for (const cfg of enabled) {
+  for (const cfg of sortProvidersByScore(enabled)) {
     if (isScopeMismatch(cfg.provider, publisher)) {
       traceOpts?.tracer?.event("provider_skip", {
         pid: traceOpts.pid,
@@ -228,6 +236,7 @@ export async function resolvePdfUrlRace(
       tid: traceOpts.tid,
       attrs: { doi, mode: "race" },
     });
+    const t0 = Date.now();
     try {
       let result: Result<string>;
       if (cfg.provider === "unpaywall") {
@@ -235,15 +244,18 @@ export async function resolvePdfUrlRace(
       } else {
         result = await tryProvider(cfg, doi, validate, new Set(), linkedSignal);
       }
+      const durationMs = Date.now() - t0;
       if (result.ok) {
         sp?.setAttr("resolved_url", result.data.slice(0, 100));
         sp?.end();
+        recordSourceResult(cfg.provider, true, durationMs);
         return { url: result.data, provider: cfg.provider };
       }
       sp?.setStatus("error");
       sp?.setAttr("error", shortErrorDetail(result.error, 100));
       sp?.setAttr("error.category", classifyError(result.error));
       sp?.end();
+      recordSourceResult(cfg.provider, false, durationMs);
       return null;
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
@@ -251,6 +263,7 @@ export async function resolvePdfUrlRace(
         sp?.end();
         return null;
       }
+      recordSourceResult(cfg.provider, false, Date.now() - t0);
       log.warn({ module: "PdfSource" }, `${cfg.provider} threw in race: ${(err as Error).message ?? err}`);
       sp?.setStatus("error");
       sp?.setAttr("error.category", classifyError(err));
@@ -286,28 +299,6 @@ export async function resolvePdfUrlRace(
   });
   log.warn({ module: "PdfSource" }, `Race: all ${active.length} providers failed for DOI ${doi} (${raceMs}ms)`);
   return null;
-}
-
-/** Resolves with the first non-null value from promises, or null if all resolve to null. */
-async function raceFirstSuccess<T>(promises: Promise<T | null>[]): Promise<T | null> {
-  return new Promise((resolve) => {
-    let pending = promises.length;
-    if (pending === 0) {
-      resolve(null);
-      return;
-    }
-    for (const p of promises) {
-      p.then((val) => {
-        if (val != null) {
-          resolve(val);
-          return;
-        }
-        if (--pending === 0) resolve(null);
-      }).catch(() => {
-        if (--pending === 0) resolve(null);
-      });
-    }
-  });
 }
 
 // ─── Fallback mode (original serial implementation) ──────────────────────────
