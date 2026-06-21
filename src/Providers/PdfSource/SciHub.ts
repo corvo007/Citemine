@@ -1,17 +1,20 @@
 import { http } from "@/Lib/HttpClient";
 import { querySelectorAttr } from "@/Lib/HtmlParser";
 import { BoundedMap } from "@/Lib/BoundedMap";
+import { raceFirstSuccess } from "@/Lib/RaceFirstSuccess";
 import type { PdfSourceAdapter } from "./types";
 import { log } from "@/Lib/Logger";
+import { getSourceScore, recordSourceResult } from "@/Lib/SourceScoring";
 
 /**
- * Active mirrors as of 2026-04-25 probe. Layout intentionally splits two
+ * Active mirrors as of 2026-06-21 probe. Layout intentionally splits two
  * fronting infras to spread single-point-of-failure risk:
  *   - DDG fronts (sci-hub.ru/.se/.box) all 302 to sci-hub.jp; first request
  *     receives DDG cookies without a JS challenge, and the shared cookie jar
  *     reuses them across calls to lower challenge-trigger probability.
  *   - CF fronts (sci-hub.ee/.ren/.vg) serve real Sci-Hub HTML directly with no
  *     CF challenge in the "easy tier" (matches scihub-cli mirror config).
+ *   - SciBban (sci.bban.top) is a Sci-Hub PDF relay verified by scansci-pdf.
  * sci-hub.mk dropped (CiteMine historical failure rate too high).
  */
 const FALLBACK_MIRRORS = [
@@ -21,6 +24,7 @@ const FALLBACK_MIRRORS = [
   "https://sci-hub.ee",
   "https://sci-hub.ren",
   "https://sci-hub.vg",
+  "https://sci.bban.top",
 ];
 
 // ─── Cooldown state (module-level, ephemeral across daemon restarts) ───
@@ -74,10 +78,9 @@ export const adapter: PdfSourceAdapter<"scihub"> = {
 /**
  * Resolve a DOI to a direct PDF URL via Sci-Hub.
  *
- * Tries the configured mirror first, then falls back through known-good mirrors.
- * Mirrors that recently failed (network error / 5xx / DDG block) are skipped
- * for `PER_MIRROR_COOLDOWN_MS`; if every mirror failed in one sweep, the whole
- * provider enters a global cooldown with exponential backoff.
+ * Strategy: race top 3 mirrors simultaneously (sorted by EMA score), first
+ * success wins, remaining aborted. Mirrors on cooldown are excluded from the
+ * race pool. If all racing mirrors fail, records global exponential backoff.
  */
 export async function getScihubPdfUrl(doi: string, mirror: string, signal?: AbortSignal): Promise<string | null> {
   if (shouldSkipDoi(doi)) {
@@ -99,30 +102,60 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
     return null;
   }
 
-  const mirrors = [mirror, ...FALLBACK_MIRRORS.filter((m) => m !== mirror)];
-  let attemptedAny = false;
-  let allFailed = true;
+  // Build candidate pool: configured mirror first, then fallbacks, excluding cooldown
+  const allMirrors = [mirror, ...FALLBACK_MIRRORS.filter((m) => m !== mirror)];
+  const available = allMirrors.filter((m) => !isMirrorOnCooldown(m, now));
 
-  for (const m of mirrors) {
-    if (signal?.aborted === true) return null;
-    if (isMirrorOnCooldown(m, now)) continue;
-    attemptedAny = true;
-    const outcome = await tryMirror(doi, m, signal);
-    if (outcome.kind === "success") {
-      recordSuccess();
-      doiResultCache.set(doi, outcome.url);
-      return outcome.url;
-    }
-    if (outcome.kind === "not_found") {
-      // Mirror is alive, just doesn't have this DOI — neither cooldown nor failure
-      allFailed = false;
-      continue;
-    }
-    // outcome.kind === "blocked"
-    recordMirrorBlocked(m, Date.now());
+  if (available.length === 0) {
+    log.debug({ module: "SciHub" }, "All mirrors on cooldown");
+    doiResultCache.set(doi, null);
+    return null;
   }
 
-  if (attemptedAny && allFailed) recordAllMirrorsFailed(Date.now());
+  // Sort by EMA score (best first) and take top 3 for parallel race
+  const ranked = available.sort((a, b) => getSourceScore(`scihub:${b}`) - getSourceScore(`scihub:${a}`));
+  const racePool = ranked.slice(0, 3);
+
+  log.debug({ module: "SciHub" }, `Racing ${racePool.length} mirrors for ${doi}`);
+
+  // Race: first success wins, AbortController cancels the rest
+  const raceController = new AbortController();
+  const linkedSignal = signal != null ? AbortSignal.any([signal, raceController.signal]) : raceController.signal;
+
+  const racePromises = racePool.map(async (m): Promise<{ mirror: string; url: string } | null> => {
+    const t0 = Date.now();
+    const outcome = await tryMirror(doi, m, linkedSignal);
+    const durationMs = Date.now() - t0;
+    if (outcome.kind === "success") {
+      recordSourceResult(`scihub:${m}`, true, durationMs);
+      return { mirror: m, url: outcome.url };
+    }
+    if (outcome.kind === "blocked") {
+      recordMirrorBlocked(m, Date.now());
+      recordSourceResult(`scihub:${m}`, false, durationMs);
+    }
+    // "not_found" — mirror alive but DOI not available; don't penalize score
+    return null;
+  });
+
+  const result = await raceFirstSuccess(racePromises);
+  raceController.abort();
+
+  // C2: propagate abort after race resolves
+  if (signal?.aborted === true) {
+    const err = new Error("SciHub resolve aborted");
+    err.name = "AbortError";
+    throw err;
+  }
+
+  if (result != null) {
+    recordSuccess();
+    doiResultCache.set(doi, result.url);
+    return result.url;
+  }
+
+  // All mirrors failed
+  recordAllMirrorsFailed(Date.now());
   doiResultCache.set(doi, null);
   return null;
 }
@@ -169,6 +202,8 @@ async function tryMirror(doi: string, mirror: string, signal?: AbortSignal): Pro
     const url = extractPdfUrl(html, mirror, response.url);
     return url != null ? { kind: "success", url } : { kind: "not_found" };
   } catch (err) {
+    // AbortError must propagate — don't penalize a healthy mirror for user cancellation
+    if (err instanceof Error && err.name === "AbortError") throw err;
     const reason = err instanceof Error ? err.message : String(err);
     log.debug({ module: "SciHub" }, `${mirror} failed for ${doi}: ${reason}`);
     return { kind: "blocked", reason };
