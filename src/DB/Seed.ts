@@ -399,9 +399,50 @@ function seedSettings(): void {
       .run();
     log.info({ module: "DB" }, "Seeded settings from DEFAULT_STORED_SETTINGS");
   } else {
+    // Apply legacy migration (old llm.deepResearch.coordinator → llmRoleAssignments)
+    // Must run BEFORE schema parse — otherwise Zod strips the old `llm` key silently
+    const raw = JSON.parse(existing.payload) as Record<string, unknown>;
+    let migrated = false;
+    if (raw.llm != null && raw.llmRoleAssignments == null) {
+      const llm = raw.llm as Record<string, unknown>;
+      const providers = (raw.llmProviders ?? []) as Array<{ models: Array<{ id: string; model: string }> }>;
+      const findModelId = (role: unknown): string => {
+        const r = role as { model?: string } | undefined;
+        if (r?.model == null || r.model === "unconfigured") return "";
+        for (const p of providers) {
+          const m = p.models.find((m) => m.model === r.model);
+          if (m != null) return m.id;
+        }
+        return "";
+      };
+      const dr = (llm.deepResearch ?? {}) as Record<string, unknown>;
+      raw.llmRoleAssignments = {
+        defaultModelId: "",
+        planner: findModelId(llm.planner),
+        answer: findModelId(llm.answer),
+        summarizer: findModelId(llm.summarizer),
+        deepResearch: {
+          coordinator: findModelId(dr.coordinator),
+          researcher: findModelId(dr.researcher),
+          evaluator: findModelId(dr.evaluator),
+          writer: findModelId(dr.writer),
+        },
+      };
+      delete raw.llm;
+      migrated = true;
+      log.warn({ module: "DB" }, "Migrated legacy llm.deepResearch settings → llmRoleAssignments");
+    }
+
     // Validate existing payload — re-seed if corrupted
     try {
-      storedSettingsSchema.parse(JSON.parse(existing.payload));
+      const parsed = storedSettingsSchema.parse(raw);
+      if (migrated) {
+        db.update(settings)
+          .set({ payload: JSON.stringify(parsed), updatedAt: new Date().toISOString() })
+          .where(eq(settings.id, 1))
+          .run();
+        log.info({ module: "DB" }, "Persisted legacy migration to DB");
+      }
     } catch (err) {
       log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
       const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);

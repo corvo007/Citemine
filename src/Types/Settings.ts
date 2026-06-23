@@ -453,7 +453,7 @@ export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmP
     return resolveModel(providers, effectiveModelId);
   };
   const dr = assignments.deepResearch;
-  return {
+  const result: LlmRoles = {
     planner: tryResolve(assignments.planner),
     answer: tryResolve(assignments.answer),
     summarizer: tryResolve(assignments.summarizer),
@@ -464,6 +464,8 @@ export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmP
       writer: tryResolve(dr.writer),
     },
   };
+
+  return result;
 }
 
 // --- Per-page POST body schemas (Settings routes) ---
