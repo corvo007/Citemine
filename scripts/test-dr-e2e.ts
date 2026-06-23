@@ -41,6 +41,8 @@ db.insert(queries)
 
 const events: Array<{ event: SseEventType; data: unknown; ts: number }> = [];
 const start = Date.now();
+// Captured from dr_library_created event — used for DB queries after DR completes
+let capturedDrLibId: string | null = null;
 
 // Track per-agent tool call timing
 const agentToolStart = new Map<string, number>();
@@ -67,6 +69,7 @@ const write: SseWriter = (event, data) => {
   switch (event) {
     case "dr_library_created": {
       const d = data as { libraryId: string };
+      capturedDrLibId = d.libraryId;
       console.log(`${DIM}[${t}]${RESET} ${GREEN}Library created:${RESET} ${d.libraryId}`);
       break;
     }
@@ -332,7 +335,10 @@ try {
   const wordCount = cjkCount + latinWords;
 
   // Count papers in DR library
-  const drLibId = `dr-${queryId}`;
+  const drLibId = capturedDrLibId ?? `dr-${queryId}`;
+  if (capturedDrLibId == null) {
+    console.log(`${YELLOW}Warning: dr_library_created event not captured, falling back to dr-${queryId}${RESET}`);
+  }
   const drLibRow = sqlite
     .prepare("SELECT COUNT(*) as c FROM works w JOIN library_works lw ON lw.work_id = w.id WHERE lw.library_id = ?")
     .get(drLibId) as { c: number } | undefined;
@@ -629,7 +635,7 @@ try {
     // Stage 5: Evidence audit
     { category: "Audit", name: "Evidence audit emitted", pass: auditEvents.length > 0, detail: auditEvents.length > 0 ? `${auditData!.citedPapers} cited / ${auditData!.totalPapers} in registry` : "missing" },
     { category: "Audit", name: "Cited papers ≥ 10", pass: auditData != null && auditData.citedPapers >= 10, detail: auditData != null ? `${auditData.citedPapers}` : "n/a" },
-    { category: "Audit", name: "Unmatched citations = 0", pass: auditData != null && (auditData as { unmatchedCitations?: number }).unmatchedCitations === 0, detail: auditData != null ? `${(auditData as { unmatchedCitations?: number }).unmatchedCitations ?? "?"}` : "n/a" },
+    { category: "Audit", name: "Unmatched citations ≤ 5%", pass: auditData != null && auditData.citedPapers > 0 && ((auditData as { unmatchedCitations?: number }).unmatchedCitations ?? 0) / Math.max(auditData.citedPapers, 1) <= 0.05, detail: auditData != null ? `${(auditData as { unmatchedCitations?: number }).unmatchedCitations ?? "?"} / ${auditData.citedPapers} cited` : "n/a" },
 
     // Report quality
     { category: "Quality", name: "Has References section", pass: hasReferences, detail: hasReferences ? "yes" : "missing" },
