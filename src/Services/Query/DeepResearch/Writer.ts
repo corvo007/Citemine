@@ -412,15 +412,20 @@ async function writeSectionWithAgentLoop(
   }
 
   // Extract handoff note: lastResponse is from the summary step (handoff), not the prose step.
-  // It's a handoff if it doesn't look like section prose (no ## heading).
-  const handoffNote = result.lastResponse?.text ?? "";
-  const isHandoff = handoffNote.length > 50 && !handoffNote.includes("## ");
+  // Positive match on HANDOFF_START/HANDOFF_END fence — no longer relies on absence of ## heading.
+  const lastRespText = result.lastResponse?.text ?? "";
+  const handoffNote = extractHandoffFromText(lastRespText);
 
   // Strip preamble before heading
   const headingIdx = sectionText.indexOf("## ");
   if (headingIdx > 0) {
     sectionText = sectionText.slice(headingIdx);
   }
+
+  // Strip handoff note if model appended it to the prose message.
+  // DeepSeek reasoner sometimes outputs prose + handoff in a single message.
+  // Check for HANDOFF_START/END fence first, then fall back to heading-based detection.
+  sectionText = stripHandoffFromText(sectionText);
 
   // Section prose already streamed via dr_agent_text during the prose step.
   // No separate emission needed — handoff is internal, not pushed to client.
@@ -433,14 +438,54 @@ async function writeSectionWithAgentLoop(
   log.info(
     { module: "Writer" },
     `Section "${currentSection.title}" done: ${sectionText.length} chars` +
-      (isHandoff ? `, handoff: ${handoffNote.length} chars` : "") +
+      (handoffNote.length > 0 ? `, handoff: ${handoffNote.length} chars` : "") +
       `, ${result.stats.steps} steps, ${result.stats.toolCalls} tool calls`,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: sectionCtx.agentId, stats: result.stats });
 
-  return { text: sectionText, handoffNote: isHandoff ? handoffNote : "" };
+  return { text: sectionText, handoffNote };
+}
+
+// ── Handoff fence utilities ───────────────────────────────────
+
+/** Extract handoff content from between HANDOFF_START/HANDOFF_END markers. Returns "" if not found. */
+function extractHandoffFromText(text: string): string {
+  const startIdx = text.indexOf("HANDOFF_START");
+  if (startIdx < 0) return "";
+  const contentStart = startIdx + "HANDOFF_START".length;
+  const endIdx = text.indexOf("HANDOFF_END", contentStart);
+  if (endIdx > contentStart) {
+    return text.slice(contentStart, endIdx).trim();
+  }
+  // No END marker — take everything after START (model may omit END)
+  return text.slice(contentStart).trim();
+}
+
+/** Strip HANDOFF_START...HANDOFF_END fence (and content between) from prose text.
+ *  Falls back to heading-based detection for models that ignore the marker instruction. */
+function stripHandoffFromText(text: string): string {
+  // Strategy 1: HANDOFF_START/END fence
+  const startIdx = text.indexOf("HANDOFF_START");
+  if (startIdx > 200) {
+    const endIdx = text.indexOf("HANDOFF_END", startIdx);
+    if (endIdx > startIdx) {
+      // Remove the fenced block; keep anything after HANDOFF_END (unlikely but safe)
+      return (text.slice(0, startIdx) + text.slice(endIdx + "HANDOFF_END".length)).trimEnd();
+    }
+    // No END — strip from START to end of text
+    return text.slice(0, startIdx).trimEnd();
+  }
+
+  // Strategy 2: heading-based fallback (model ignored marker instruction)
+  const handoffHeadingRegex = /\n## (?:Handoff|Hand-off|HANDOFF|交接)[^\n]*/i;
+  const handoffMatch = handoffHeadingRegex.exec(text);
+  if (handoffMatch != null && handoffMatch.index > 200) {
+    return text.slice(0, handoffMatch.index).trimEnd();
+  }
+
+  return text;
 }
 
 // ── Evidence extraction ─────────────────────────────────────
@@ -886,7 +931,7 @@ function auditEvidenceCoverage(
   const numberedRefs = new Set([...bodyText.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
   // Count [ctx-xxx] in pre-assembly text — tags that assembly couldn't map to evidence registry
   const unmatchedCitations = [...preAssemblyText.matchAll(/\[ctx-[a-f0-9-]+\]/g)].filter(
-    (m) => !allEvidence.some((e) => `[ctx-${e.objectId}]` === m[0]),
+    (m) => !allEvidence.some((e) => `[${e.objectId}]` === m[0]),
   ).length;
 
   return {

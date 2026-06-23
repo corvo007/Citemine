@@ -558,14 +558,18 @@ export const EVALUATOR_SUMMARY_PROMPT =
 export const SECTION_PROSE_PROMPT =
   "SYSTEM: All research tasks complete. Now write the section. " +
   "Output the full section text starting with the ## heading. " +
-  "Follow all writing rules from your system prompt. Cite evidence using [ctx-objectId] tags.";
+  "Follow all writing rules from your system prompt. Cite evidence using [ctx-objectId] tags. " +
+  "Output ONLY the section text — stop immediately after the last paragraph of the section. " +
+  "Do NOT add any handoff notes, transition notes, or meta-commentary after the section ends.";
 
 export const SECTION_HANDOFF_PROMPT =
-  "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. Include: " +
+  "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. " +
+  "Wrap your entire handoff note between the exact markers HANDOFF_START and HANDOFF_END (each on its own line). " +
+  "Include: " +
   "(1) key cross-cutting themes that the next section should connect to, " +
   "(2) any contradictions or surprises you encountered, " +
   "(3) evidence gaps the next section or Discussion should address. " +
-  "Output ONLY the handoff note, NOT the section prose.";
+  "Output ONLY the handoff note between the markers, NOT the section prose. Do NOT use ## headings.";
 
 export function buildRevisionProsePrompt(sectionCount: number): string {
   return (
