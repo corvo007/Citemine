@@ -261,3 +261,40 @@ LLM 是自回归模型——system prompt 里提到"后面会有 X 步骤"，att
 **58. Pass-through 层不能手拼字段子集——用 spread 传引用，不 pick "当前用到的"**
 `runFullTextPath` 在传递 metadata 时手工构造了 7 个字段的子集（title/doi/authors/year/journal/sources/sourceUrl），而 `input.metadata` 里有完整的 20+ 字段。上游每次给 `IngestionMetadata` 加新字段，这个中间层都不会自动传递——必须有人记得来改这里。结果：2026-05-07 扩展 schema 加了 6 个字段，`buildMetadata()` 也加了，但 `runFullTextPath` 没改 → fulltext 路径入库的论文 metadata 全部残缺。同一条管线 4 个窄点各丢不同字段，审计文档本身都漏掉了这个最严重的泄漏。
 **规则：中间层传递数据对象时，用 `{ ...input.metadata, extraField }` 或直接传引用，不手写字段列表。手拼 = 静默地声明"我知道下游只需要这些字段"，但中间层没有资格做这个判断——它不知道下游未来会需要什么。判断标准：如果上游加了一个字段，中间层是否需要改代码？需要 → 设计有问题。唯一例外：有意的字段过滤（安全掩码、API 投影），且必须注释为什么要过滤。**
+
+**59. 调用者约定不是不变量——函数必须自己验证前提，不能信任调用者的行为模式**
+如果函数的正确性依赖输入满足某个条件（如 `paperIds ∈ library`），必须在函数内部验证——不能因为"当前所有调用者恰好都传了合法值"就省略检查。调用者约定是隐性契约：不在类型签名里，不在 Zod schema 里，只存在于"恰好所有调用路径都这么做"的巧合中。新调用者（MCP、前端、测试脚本）不知道这个约定。
+**判断标准**：新增一个只看函数签名和文档的调用者，能不能传出违反约定的值？能 → 函数内部必须防御。**与 #20 的区分**：#20 是时间维度——前提被后续改动废除；#59 是空间维度——新调用者从一开始就不知道有这个约定。反面案例：`localRetrieval(paperIds)` 假设 paperIds 来自 library 内部搜索结果，MCP 上线后 agent 可传任意 paperIds，library 边界被静默绕过。修法：函数内部做 `paperIds ∩ libraryWorkIds` 交集。
+
+**60. 检索单元必须是可独立消费的证据——子结构拆分破坏消费者价值**
+如果一个 evidence object（段落、表格、图片）被拆成子结构（单行、单列、单句）作为独立检索单元，消费者拿到子结构后无法理解其在原始上下文中的角色。表格的一行没有表头 = 无法解读，段落的一句没有论证链 = 断章取义。检索单元的粒度应该是**消费者能独立使用的最小单位**。对于超大 evidence object（如 100K chars 的表格），按边界切分（行边界 / 段落边界）+ 复制上下文（表头 / section heading）——学术论文"续表"模式。反面案例：一个 20 行表格生成 22+ views（`lexical_text` + `structure_summary` + 20 × `table_row`），28:1 表示膨胀导致 BM25 短文档偏好 + RRF 同 objectId 多次命中，表格挤占所有文本结果。
+
+**61. 模块顶层不执行依赖运行时状态的操作——静态 import 的副作用必须是幂等的**
+`sqlite.prepare()` 在模块顶层执行时会验证表是否存在。如果该模块通过 import 链在 `initializeDatabase()` 之前被加载（空库首次启动），立即崩溃。所有依赖 DB schema 的 prepared statement 必须惰性初始化（`??=` 模式），不在模块顶层 `const stmt = sqlite.prepare(...)`。推广：模块顶层代码只能做纯声明（类型、常量、函数定义），不能做 I/O（DB 查询、文件读取、网络请求）——import 顺序不是你能控制的。
+
+**62. 逆向的第一原则是精确复现，不是理解后改进**
+有参考实现（开源代码）时，先逐行复制跑通，只做最小适配（如 `browser.*` → `chrome.*`）。确认行为一致后再理解原理，理解原理后才考虑简化。在复现成功之前的任何"改进"都是在没有基准的情况下引入变量——出了问题无法区分是"改进"的 bug 还是复现本身的 bug。反面案例：Zotero 用 messaging 传 URL，我们"改进"为 hash 传参 → 多了一次 `tabs.update` 导航；Zotero 不对导航注入 header，我们"改进"为注入 Cookie+Referer+Sec-Fetch → 冻结了 cookie 快照破坏 challenge 流。
+
+**63. 有源码就读源码，不要猜测行为**
+Zotero 是开源项目，源码全程在手，但前 5 小时一直在猜测"Zotero 可能做了什么"而不是逐行阅读。**当参考实现可读时，任何对其行为的猜测都是浪费时间。**
+
+**64. 错误码的含义要通过对照实验确认，不要望文生义**
+CPE00001 被反复误判为"IP 封禁"，导致多次无意义的换 IP 操作。但 Zotero 在同一 IP 上每次成功——一次对照实验就能排除 IP 因素。CPE00001 实际等价于 HTTP 400（请求不合法：URL 缺 session token），不是 IP 级封禁。**判断错误码含义的方法：找一个已知成功的实现，在完全相同的环境下对比，控制变量。**
+
+**65. 复刻外部系统时，先完整追踪链路再动手**
+Zotero 的 PDF 下载链路从用户点击开始：图标 → Translator（content script 在页面内提取带 session token 的 PDF URL）→ _fetchAttachment → bot bypass。我们跳过了 Translator 这一步，直接构造裸 URL，导致后续所有步骤全部失败。**在开始复刻之前，必须把参考实现的完整链路画出来，识别每一步的输入输出，不能只复刻最后几步。**
+
+**66. 调试时优先使用用户的观察而非自己的推理**
+用户说"Zotero 打开一个页面就下下来了"（→ 走的是 popup path）、"Translator 扮演什么作用"（→ 我们缺了 URL 提取步骤）、"IP 一直没被标记"（→ CPE00001 不是 IP 封禁）。每次都是用户的观察推动了突破，而我的推理全部错误。**在逆向调试中，用户能看到真实行为，这比任何推理都可靠。**
+
+**67. 逆向教训必须在下次逆向前重读——写了不执行等于没写**
+S2 WAF 逆向（2026-04-27）已总结三条教训：单变量控制、相关性≠因果性、检查隐含行为。20 天后 Elsevier Akamai 逆向（2026-05-17）完全重复了同样的错误。**每次开始新的逆向/调试任务前，必须先读相关 handoff 文档。**
+
+**68. 相关性不是因果性——逆向排错必须做单变量控制实验**
+两次逆向（S2 WAF 和 Elsevier Akamai）都犯了同一个错误：观察到差异 A（TLS 指纹 / IP 地址），假设 A 是根因，围绕 A 花大量时间排查，最终发现根因是不相关的 B（缺 headers / 缺 URL 参数）。正确的排错方法：**找到一个已知成功的实现，用控制变量法逐个对比差异**。**逆向排错的第一步永远是：对比已知成功实现和自己的实现，找最小差异集。**
+
+**69. 输入中的格式样本会被 LLM 通过 in-context learning 复制到输出——即使没有指令要求**
+Writer section agent 的 prose step 明明只被要求"写正文，不要 handoff"，但模型仍然在正文后面自动附加了 `## Handoff Note for Next Section Writer` + 完整交接笔记。排查花了多轮：prompt 里没有提到 handoff（排除 #55），system prompt 没有提到 handoff，`preSummaryPrompt` 和 `summaryPrompt` 是独立 LLM 调用（模型不可能"看到"后续步骤）。最终发现根因在 **userMessage** 中注入的 `# Previous Section Writer's Notes`——这是上一个 section writer 的 handoff 内容，作为 context 提供给当前 writer 以便承接叙事。模型看到了"前人产出了这种格式的笔记"，通过 in-context learning 在自己的输出中复制了同样的格式，即使指令明确禁止。
+**与 #55 的区别**：#55 是"提到后续步骤的存在"导致 attention 污染——解决方法是不提及。本条是"输入中包含了输出格式的样本"导致模式复制——无法通过不提及来解决，因为样本是必要的 context（writer 需要知道前一节的论点衔接）。
+**规则：当输入中必须包含某种格式的样本（handoff note、few-shot example、前序输出），且不希望模型在输出中复制该格式时，必须在代码层做输出端清洗。Prompt 禁令（"不要输出 X"）对 in-context learning 的约束力远弱于对指令遵从的约束力——模型从样本学到的模式优先级高于 negative instruction。防御设计：(1) prompt 禁令（降低概率）+ (2) 结构化标记（`HANDOFF_START`/`HANDOFF_END`，使代码能可靠切割）+ (3) 输出端正则 strip（兜底）。三层缺一不可——只靠 prompt 会在 ~30% 的 runs 里失败。**
+**推论：对 LLM 的"不要做 X"指令，其有效性取决于 X 在 context 中的出现频率。如果 context 里有 0 个 X 的样本，"不要做 X"几乎总是有效；如果 context 里有 1+ 个 X 的完整样本，"不要做 X"的失败率随样本数量和显著性上升。这是 instruction following 和 in-context learning 两种机制的竞争——在长 context（>50K tokens）中后者经常胜出。**

@@ -84,7 +84,7 @@ CiteMine 案例：Browser Download 的 Provider 优先级——本地版默认 `
 
 **核心能力：** (1) 发现未知文献——跨库检索、全文获取、质量筛选 (2) 检索已有文献——段落级语义检索、证据溯源 (3) 跨源证据交叉验证——论文 + 临床试验 + 监管数据（FDA/ClinicalTrials.gov/PubChem/ChEMBL）
 
-**快搜 vs DR：** 快搜 = 帮用户找到信息（evidence list + 简短回答）；DR = 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。
+**快搜 vs DR：** 快搜 = 帮用户找到信息（evidence list + 简短回答）；DR = 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"（生成的综述永远差一截——缺作者的判断力和品味），而是"替你读文献"——用 50 分钟完成一个月的文献阅读量，用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成自己的研究想法）。对标物：高年级博士生花两周做的 journal club presentation，不是 Nature Reviews 专家综述。
 
 **运营模式：** 核心代码 100% 开源；高级全文 Provider + 期刊数据闭源（法律隔离 + 维护成本）；SiliconFlow 为默认一键 provider。不在 0 用户阶段实施商业化。详见 `docs/research/2026-04-10-commercial-model-revision.md`。
 
@@ -438,7 +438,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 ### 配置 (#49)
 - ~~`settings reset` 区分"配置"和"凭证"，reset 不覆盖 apiKey/token/email~~ [已过时] preset 改为完整快照后，reset 擦除凭证 = 恢复出厂，语义正确。用户可先 `preset save` 备份
 
-### LLM Agent Loop 与 Prefix Cache (#50-#54)
+### LLM Agent Loop 与 Prefix Cache (#50-#55, #69)
 
 > 2026-04-29 DR 成本优化中发现。一行 `injectTodoReminder` 修复使 cache hit 从 40% → 81.5%，成本从 ¥7 → ¥1.2（-83%）。
 
@@ -447,7 +447,8 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 - **#52 LLM-to-LLM 通信用 free-text，code 控制流用结构化**：Agent 之间传递信息时，如果消费者是 LLM → 直接传 free-text（LLM 读原文比读解构后的碎片更有效）。只有代码需要做布尔决策/任务路由时才需要结构化字段。反面案例：`buildWriterHandoff` 把 evaluator 的 rich free-text 解构成 `conflicts[]`、`weakAreas[]`、`keyFindings[]`，再在 Writer 里拼回文本 → 叙事结构建议、信心评估等高价值信息全部丢失。
 - **#53 Agent loop 的 prose 输出必须有显式步骤**：DeepSeek reasoning 模型在 tool-calling step 的 content 输出不可预测——有时 prose 在 content，有时只有 tool call 参数。不能依赖"最后一步碰巧输出了 prose"。解法：todo 完成后插入显式 prose step（`preSummaryPrompt`），和 handoff summary step 分离。两步各司其职：prose step 输出正文，summary step 输出交接笔记。
 - **#54 Prefix cache 优化的优先级**：(1) 不修改历史消息（收益最大，我们从 40→81%）(2) 静态内容前置、动态内容后置（user message 结构优化）(3) 减少单步 tool result 体积（`read_paper` 限页）(4) tools 定义保持顺序一致。参考论文 arXiv:2601.06007 "Don't Break the Cache"。
-- **#55 不在当前步骤的 prompt 里剧透后续步骤**：LLM 是自回归模型——system prompt 里提到"后面会有 X 步骤"，attention 机制会把 X 的概念混入当前输出的概率分布，导致模型提前生成后续步骤的内容。反面案例：section writer 的 system prompt 写了"You will be asked for a handoff note in a SEPARATE step"，结果模型在 prose step 就输出了 handoff note，正文丢失。修法：后续步骤的指令只在执行时通过 `summaryPrompt` 注入，system prompt 里不提及其存在。同理，"Do not do X"反而强化了 X 的存在——不如直接不提。
+- **#55 不在当前步骤的 prompt 里剧透后续步骤**：system prompt 提到"后面会有 X 步骤"，attention 把 X 混入当前输出分布，导致提前生成。修法：后续步骤指令只在执行时注入，system prompt 不提及其存在。"Do not do X"反而强化 X——不如不提。
+- **#69 输入中的格式样本会通过 in-context learning 被复制到输出**：与 #55 不同，污染源是输入中包含的格式样本（如前一 section 的 handoff note 作为 context 注入）。模型从样本学到模式并复制，即使指令明确禁止——instruction following 和 in-context learning 竞争时，长 context 中后者常胜。**规则**：输入必须含格式样本但不想输出复制时，三层防御：(1) prompt 禁令降低概率 (2) 结构化标记（`FENCE_START`/`FENCE_END`）使代码可靠切割 (3) 输出端 strip 兜底。只靠 prompt ~30% 失败率。
 
 ### 接口契约完整性 (#56-#57)
 
