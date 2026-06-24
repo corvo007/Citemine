@@ -12,6 +12,8 @@ import { sql } from "drizzle-orm";
 
 const EASYSCHOLAR_INTERVAL_MS = 350;
 const easyScholarGate = new Semaphore(3);
+const OPENALEX_INTERVAL_MS = 200;
+const openAlexGate = new Semaphore(5);
 
 /**
  * Batch-resolve journal quality for a list of journal names.
@@ -55,16 +57,15 @@ export async function batchLookupJournalQuality(
       }
     }
   } else {
-    // Parallel: OpenAlex-only has no strict rate limit
-    if (signal?.aborted !== true) {
-      const entries = await Promise.all(
-        uncached.map(async (name) => {
-          const quality = await resolveOpenAlexOnly(name, config.tierThresholds, signal);
-          return [name, quality] as const;
-        }),
-      );
-      for (const [name, quality] of entries) {
+    // Serial with concurrency gate: OpenAlex has rate limits (429 on burst)
+    for (const name of uncached) {
+      if (signal?.aborted === true) break;
+      await openAlexGate.acquire(signal);
+      try {
+        const quality = await resolveOpenAlexOnly(name, config.tierThresholds, signal);
         result.set(name, quality);
+      } finally {
+        setTimeout(() => openAlexGate.release(), OPENALEX_INTERVAL_MS);
       }
     }
   }
