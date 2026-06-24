@@ -299,6 +299,9 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
 
   if (viewIds.length === 0) return;
 
+  // Acquire lanceWriteLock — concurrent delete + mergeInsert corrupts the native index.
+  const lockSignal = AbortSignal.timeout(30_000);
+  await lanceWriteLock.acquire(lockSignal);
   try {
     const lanceDb = await getLanceDb();
     const tableNames = await lanceDb.tableNames();
@@ -325,6 +328,8 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
   } catch (err) {
     // Best-effort — startup orphan cleanup will catch anything we miss
     log.warn({ module: "Embed" }, `LanceDB orphan cleanup failed: ${(err as Error).message}`);
+  } finally {
+    lanceWriteLock.release();
   }
 }
 
