@@ -170,7 +170,35 @@ export async function runAgentLoop(opts: {
     const emitStep = ctx.emitDrEvent ?? ctx.write;
     const onChunk: OnTextChunk = (text) => emitStep("dr_agent_text", { agentId: ctx.agentId, text });
     const onReason: OnReasoningChunk = (text) => emitStep("dr_agent_thinking", { agentId: ctx.agentId, text });
-    const resp = await chatWithTools(messages, [], config, ctx.signal, onChunk, onReason);
+    let resp: LlmToolResponse;
+    const LLM_GATE_RETRIES = 2;
+    const LLM_GATE_RETRY_DELAY_MS = 30_000;
+    let llmAttempt = 0;
+    for (;;) {
+      try {
+        resp = await chatWithTools(messages, [], config, ctx.signal, onChunk, onReason);
+        break;
+      } catch (err) {
+        llmAttempt++;
+        const isGateTimeout = err instanceof Error && err.name === "AbortError" && ctx.signal?.aborted !== true;
+        if (!isGateTimeout || llmAttempt > LLM_GATE_RETRIES) throw err;
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} LLM gate timeout (summary, attempt ${llmAttempt}/${LLM_GATE_RETRIES}), retrying in ${LLM_GATE_RETRY_DELAY_MS / 1000}s`,
+        );
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, LLM_GATE_RETRY_DELAY_MS);
+          ctx.signal?.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        });
+      }
+    }
     messages.push({ role: "assistant", content: resp.text });
     const tokIn = resp.usage?.inputTokens ?? 0;
     const tokOut = resp.usage?.outputTokens ?? 0;
@@ -325,7 +353,38 @@ export async function runAgentLoop(opts: {
     const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
 
     const llmStart = Date.now();
-    const resp = await chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning);
+    let resp: LlmToolResponse;
+    const LLM_GATE_RETRIES = 2;
+    const LLM_GATE_RETRY_DELAY_MS = 30_000;
+    let llmAttempt = 0;
+    for (;;) {
+      try {
+        resp = await chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning);
+        break;
+      } catch (err) {
+        llmAttempt++;
+        // Only retry on gate timeout (AbortError from semaphore with non-aborted signal).
+        // Real user abort (signal.aborted) or other errors propagate immediately.
+        const isGateTimeout =
+          err instanceof Error && err.name === "AbortError" && (ctx.signal == null || !ctx.signal.aborted);
+        if (!isGateTimeout || llmAttempt > LLM_GATE_RETRIES) throw err;
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} LLM gate timeout (attempt ${llmAttempt}/${LLM_GATE_RETRIES}), retrying in ${LLM_GATE_RETRY_DELAY_MS / 1000}s`,
+        );
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, LLM_GATE_RETRY_DELAY_MS);
+          ctx.signal?.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        });
+      }
+    }
     const llmMs = Date.now() - llmStart;
 
     // Track usage

@@ -116,6 +116,7 @@ export async function* streamChatWithHistory(
 // ── Tool calling with retry ───────────────────────────────────
 
 const CHAT_ATTEMPT_TIMEOUT_MS = 10 * 60 * 1000;
+const LLM_GATE_TIMEOUT_MS = 5 * 60 * 1000;
 
 export async function chatWithTools(
   messages: ChatMessage[],
@@ -125,7 +126,12 @@ export async function chatWithTools(
   onTextChunk?: OnTextChunk,
   onReasoningChunk?: OnReasoningChunk,
 ): Promise<LlmToolResponse> {
-  await llmGate.acquire(signal);
+  // 5-minute timeout for acquiring an LLM semaphore slot.
+  // Under high concurrency (20+ DR agents), long retry cycles can hold slots
+  // for 30+ minutes, starving all other agents → pipeline deadlock.
+  const gateTimeout = AbortSignal.timeout(LLM_GATE_TIMEOUT_MS);
+  const gateSignal = signal != null ? AbortSignal.any([signal, gateTimeout]) : gateTimeout;
+  await llmGate.acquire(gateSignal);
   try {
     return await withRetry(
       async () => {
