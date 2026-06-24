@@ -191,7 +191,7 @@ export async function batchEmbedChunk(
             );
           }
         },
-        { label: "LanceDB write" },
+        { label: "LanceDB write", signal },
       );
     } catch (err) {
       lanceSpan?.setStatus("error");
@@ -230,35 +230,51 @@ export function releaseIndexBuildLock(): void {
 
 async function maybeRebuildIndex(): Promise<void> {
   if (!acquireIndexBuildLock()) return;
+  // 5-min timeout: if the rebuild hangs (corrupted index, extreme I/O),
+  // release the lock so future rebuilds aren't permanently blocked.
+  const REBUILD_TIMEOUT_MS = 300_000;
+  // eslint-disable-next-line prefer-const -- assigned inside Promise constructor
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("HNSW rebuild timed out")), REBUILD_TIMEOUT_MS);
+    timer.unref();
+  });
   try {
-    if (isReindexRequired()) return;
-    const lanceDb = await getLanceDb();
-    const tableName = getWriteTableName();
-    const tableNames = await lanceDb.tableNames();
-    if (!tableNames.includes(tableName)) return;
-
-    const table = await lanceDb.openTable(tableName);
-    const indices = await table.listIndices();
-    const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
-    if (vectorIndex == null) return;
-
-    const stats = await table.indexStats(vectorIndex.name);
-    if (stats == null) return;
-    const total = stats.numIndexedRows + stats.numUnindexedRows;
-    if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
-
-    log.info(
-      { module: "Embed" },
-      `${stats.numUnindexedRows}/${total} unindexed (${((stats.numUnindexedRows / total) * 100).toFixed(0)}%) — rebuilding HNSW index in background`,
-    );
-    await table.createIndex("vector", {
-      config: Index.hnswSq({ distanceType: "cosine" }),
-      replace: true,
-    });
-    log.info({ module: "Embed" }, "Background HNSW index rebuild complete");
+    await Promise.race([doRebuildIndex(), timeout]);
+  } catch (err) {
+    log.warn({ module: "Embed" }, `Background index rebuild failed: ${(err as Error).message}`);
   } finally {
+    clearTimeout(timer!);
     releaseIndexBuildLock();
   }
+}
+
+async function doRebuildIndex(): Promise<void> {
+  if (isReindexRequired()) return;
+  const lanceDb = await getLanceDb();
+  const tableName = getWriteTableName();
+  const tableNames = await lanceDb.tableNames();
+  if (!tableNames.includes(tableName)) return;
+
+  const table = await lanceDb.openTable(tableName);
+  const indices = await table.listIndices();
+  const vectorIndex = indices.find((idx) => idx.columns.includes("vector"));
+  if (vectorIndex == null) return;
+
+  const stats = await table.indexStats(vectorIndex.name);
+  if (stats == null) return;
+  const total = stats.numIndexedRows + stats.numUnindexedRows;
+  if (total === 0 || stats.numUnindexedRows / total < UNINDEXED_RATIO_THRESHOLD) return;
+
+  log.info(
+    { module: "Embed" },
+    `${stats.numUnindexedRows}/${total} unindexed (${((stats.numUnindexedRows / total) * 100).toFixed(0)}%) — rebuilding HNSW index in background`,
+  );
+  await table.createIndex("vector", {
+    config: Index.hnswSq({ distanceType: "cosine" }),
+    replace: true,
+  });
+  log.info({ module: "Embed" }, "Background HNSW index rebuild complete");
 }
 
 /**

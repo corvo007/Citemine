@@ -101,7 +101,7 @@ export async function parsePdfWithMineru(
   }
 
   // 4. Download ZIP and extract markdown + images + metadata
-  const { markdown, imageMap, metadata } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath);
+  const { markdown, imageMap, metadata } = await downloadAndExtractMarkdown(result.full_zip_url, pdfPath, signal);
   log.debug(
     { module: "MinerU" },
     `Got ${markdown.length} chars markdown, ${imageMap.size} images, ${metadata.pageCount} pages`,
@@ -270,10 +270,14 @@ function extractTextFromV2Element(el: ContentListV2Element): string {
   return "";
 }
 
-async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Promise<ZipMarkdownResult> {
+async function downloadAndExtractMarkdown(
+  zipUrl: string,
+  pdfPath: string,
+  signal?: AbortSignal,
+): Promise<ZipMarkdownResult> {
   const zipBuffer = await withRetry(
     async () => {
-      const response = await http.fetch(zipUrl, { timeout: 60_000 });
+      const response = await http.fetch(zipUrl, { timeout: 60_000, signal });
       if (!response.ok) throw new Error(`[MinerU] ZIP download failed: ${response.status}`);
       return new Uint8Array(await response.arrayBuffer());
     },
@@ -281,6 +285,7 @@ async function downloadAndExtractMarkdown(zipUrl: string, pdfPath: string): Prom
       label: "MinerU ZIP download",
       attempts: 2,
       baseDelayMs: 2000,
+      signal,
     },
   );
 

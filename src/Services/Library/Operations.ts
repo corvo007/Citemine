@@ -128,7 +128,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       funnel?.upsertBatch(papers);
       const novel = dedup(papers, seenDoi, seenTitle);
       progress?.provider(providerName, "done", `+${novel.length} papers`);
-      for (const p of novel) pushPromises.push(paperQueue.push(p));
+      for (const p of novel) pushPromises.push(paperQueue.push(p, signal));
     },
     undefined,
     signal,

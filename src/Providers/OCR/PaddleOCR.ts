@@ -14,7 +14,7 @@ import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
   parse(config, pdfPath, options) {
-    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath, options?.skipImages);
+    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath, options?.skipImages, options?.signal);
   },
 };
 
@@ -28,11 +28,13 @@ export async function parsePdfWithPaddleOcr(
   token: string,
   pdfPath: string,
   skipImages?: boolean,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath), {
+  const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath, signal), {
     label: "OCR restructure",
     attempts: 2,
     baseDelayMs: 2000,
+    signal,
     shouldRetry: (err) => {
       if (err.name === "AbortError") return false;
       const msg = err.message;
@@ -97,7 +99,12 @@ interface PageResult {
   images: Record<string, string>;
 }
 
-async function callRestructurePages(serviceUrl: string, token: string, pdfPath: string): Promise<PageResult[]> {
+async function callRestructurePages(
+  serviceUrl: string,
+  token: string,
+  pdfPath: string,
+  signal?: AbortSignal,
+): Promise<PageResult[]> {
   const fileBytes = await readFile(pdfPath);
   const fileData = fileBytes.toString("base64");
 
@@ -112,6 +119,7 @@ async function callRestructurePages(serviceUrl: string, token: string, pdfPath: 
       fileType: 0,
     }),
     timeout: 120_000,
+    signal,
   });
 
   if (!response.ok) {

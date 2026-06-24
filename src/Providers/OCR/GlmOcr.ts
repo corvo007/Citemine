@@ -14,7 +14,7 @@ import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"glm_ocr"> = {
   parse(config, pdfPath, options) {
-    return parsePdfWithGlmOcr(config.apiKey, pdfPath, config.timeoutMs, options?.skipImages);
+    return parsePdfWithGlmOcr(config.apiKey, pdfPath, config.timeoutMs, options?.skipImages, options?.signal);
   },
 };
 
@@ -58,11 +58,13 @@ export async function parsePdfWithGlmOcr(
   pdfPath: string,
   timeoutMs: number,
   skipImages?: boolean,
+  signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  const result = await withRetry(() => callGlmOcr(apiKey, pdfPath, timeoutMs), {
+  const result = await withRetry(() => callGlmOcr(apiKey, pdfPath, timeoutMs, signal), {
     label: "GLM-OCR parse",
     attempts: 2,
     baseDelayMs: 2000,
+    signal,
     shouldRetry: (err) => {
       if (err.name === "AbortError") return false;
       const msg = err.message;
@@ -139,7 +141,12 @@ interface GlmOcrResult {
   pages: PageElements[];
 }
 
-async function callGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): Promise<GlmOcrResult> {
+async function callGlmOcr(
+  apiKey: string,
+  pdfPath: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<GlmOcrResult> {
   const fileBytes = await readFile(pdfPath);
   // API requires data URI prefix to identify file type
   const fileData = "data:application/pdf;base64," + fileBytes.toString("base64");
@@ -156,6 +163,7 @@ async function callGlmOcr(apiKey: string, pdfPath: string, timeoutMs: number): P
       return_crop_images: true,
     }),
     timeout: timeoutMs,
+    signal,
   });
 
   if (!response.ok) {
