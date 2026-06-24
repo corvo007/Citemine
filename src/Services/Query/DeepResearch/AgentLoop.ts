@@ -469,9 +469,21 @@ export async function runAgentLoop(opts: {
 
       const toolStart = Date.now();
       try {
-        const outcome = await executeTool(call, ctx);
-        result = outcome.result;
-        isTerminal = outcome.isTerminal;
+        // Per-step timeout: 15-min safety net for any tool that might hang.
+        // Specific tools have their own tighter timeouts (ingestPapers: 5min,
+        // lanceWriteLock: 30s). This outer timeout catches tools without internal limits.
+        const STEP_TIMEOUT_MS = 15 * 60 * 1000;
+        const stepTimeout = new Promise<"timeout">((resolve) => {
+          const timer = setTimeout(() => resolve("timeout"), STEP_TIMEOUT_MS);
+          ctx.signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
+        });
+        const outcome = await Promise.race([executeTool(call, ctx), stepTimeout]);
+        if (outcome === "timeout") {
+          result = formatToolError(call, new Error(`Tool ${call.name} timed out after ${STEP_TIMEOUT_MS / 60_000}min`));
+        } else {
+          result = outcome.result;
+          isTerminal = outcome.isTerminal;
+        }
       } catch (err) {
         if (ctx.signal?.aborted) throw err;
         if (err instanceof ServiceDownError) throw err;
