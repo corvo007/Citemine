@@ -303,7 +303,9 @@ function submitResponse(
 }
 
 try {
-  await deepResearchExecute(queryId, question, undefined, write, undefined);
+  const ac = new AbortController();
+  process.on("SIGINT", () => { console.log(`\n${YELLOW}Aborting...${RESET}`); ac.abort(); });
+  await deepResearchExecute(queryId, question, undefined, write, ac.signal);
   const totalElapsed = elapsed();
 
   // Flush remaining thinking buffers

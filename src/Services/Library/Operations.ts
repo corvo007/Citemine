@@ -466,6 +466,12 @@ export async function ingestPapers(
   embedFailed?: boolean;
   embedError?: string;
 }> {
+  // Overall 5-minute timeout: prevents pipeline deadlock under high concurrency
+  // (20+ DR agents sharing embedding API + LanceDB write lock).
+  const INGEST_TIMEOUT_MS = 300_000;
+  const timeoutSignal = AbortSignal.timeout(INGEST_TIMEOUT_MS);
+  const effectiveSignal = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
   const settings = getSettings();
   const config = settings.onlineSearch;
   const embedBatchSize = settings.embedding.batchSize ?? 64;
@@ -496,7 +502,14 @@ export async function ingestPapers(
     libraryId,
     acqConfig,
     async (item) => {
-      const result = await ingestSingleItem(item, { ocrSem, embedQueue, libraryId, signal, tracer, paperTidMap });
+      const result = await ingestSingleItem(item, {
+        ocrSem,
+        embedQueue,
+        libraryId,
+        signal: effectiveSignal,
+        tracer,
+        paperTidMap,
+      });
       if (result.status === "ingested") {
         ingested.push(result.workId);
         onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
@@ -505,7 +518,7 @@ export async function ingestPapers(
       }
     },
     (paper, reason) => failed.push({ title: paper.title, doi: paper.doi, reason }),
-    signal,
+    effectiveSignal,
     (workId) => skipped.push(workId),
   );
 

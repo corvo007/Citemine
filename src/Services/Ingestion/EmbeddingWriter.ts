@@ -153,8 +153,12 @@ export async function batchEmbedChunk(
     log.warn({ module: "Embed" }, `Skipped ${allRecords.length - liveRecords.length} records for deleted works`);
   }
 
-  // Global LanceDB write lock — prevents concurrent index corruption
-  await lanceWriteLock.acquire();
+  // Global LanceDB write lock — prevents concurrent index corruption.
+  // 30s timeout: under high concurrency (20+ DR agents), LanceDB index rebuilds
+  // can stall; an unbounded acquire() would deadlock the entire pipeline.
+  const lockSignal =
+    signal != null ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
+  await lanceWriteLock.acquire(lockSignal);
 
   try {
     const lanceSpan = tracer?.startSpan("lance_write", {
