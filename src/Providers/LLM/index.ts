@@ -71,11 +71,16 @@ export async function chatComplete(
   signal?: AbortSignal,
   onUsage?: OnUsage,
 ): Promise<string> {
-  const chunks: string[] = [];
-  for await (const chunk of streamChat(systemPrompt, userMessage, config, signal, onUsage)) {
-    chunks.push(chunk);
-  }
-  return chunks.join("");
+  return withRetry(
+    async () => {
+      const chunks: string[] = [];
+      for await (const chunk of streamChat(systemPrompt, userMessage, config, signal, onUsage)) {
+        chunks.push(chunk);
+      }
+      return chunks.join("");
+    },
+    { attempts: 3, baseDelayMs: 3000, label: "chatComplete", service: "llm", signal },
+  );
 }
 
 // ── Simple streaming ──────────────────────────────────────────
