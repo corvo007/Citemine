@@ -162,3 +162,11 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **macOS 构建修复 12 项**：NCNN 从源码构建（prebuilt 只有 .framework）、ORT symlink 解引用、MuPDF HAVE_GLUT=no、cross-arch TARGET_ARCH env、ncnn 静态链接等
 - **模型文件迁移至 `resources/models/`**：Git LFS 追踪（pp_doclayoutv3.onnx + tatr-structure/*.ncnn）
 - **主项目依赖简化**：移除 cmake-js / node-addon-api / onnxruntime-node / sharp 等构建依赖，`@citemine/docext` 预编译交付
+
+## 2026-05~06 完成批（前端 MVP / SEA 打包 / Acquisition / MCP / S2 限流）
+- **前端 MVP**：快搜/DR/论文库/设置/onboarding 五页 + 全量 i18n（后端 `{key,params}` + 客户端本地化 + 语言持久化）+ SSE 实时流 + evidence media 渲染 + PDF upload 进度恢复 + 快搜 live status + 稳健引用 E# tag。响应式/重连/DR timeline/react-virtuoso 空数据 bug 全部修复并浏览器实测。`docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/plans/2026-04-22-i18n-strategy.md`
+- **前端开发前置：后端 schema/协议清理**（批 1+2）：evidence shape / media URL / dr_ask_user options / journal quality JOIN / progressStep enum + dr_agent_status / dr_writing_facts payload / DR 累计 cost。`docs/plans/2026-04-26-frontend-prep-backend-fixes.md`
+- **SEA 单 exe 打包 + CI**：L1 esbuild 单入口 `dist/citemine.js`（CLI/daemon/MCP 按 `CITEMINE_ROLE` 分发）+ L2 解压即用包 + L3 SEA `citemine.exe`（postject 注入 + sidecar，`Lib/Docext.ts` 动态 import 解 ESM-only）。3 平台（win32-x64/darwin-arm64/linux-x64）GitHub Release（Intel Mac 因 `@lancedb/lancedb` 无 darwin-x64 出局）。`docs/research/2026-04-01-single-executable-packaging.md` §Session 3-5
+- **Acquisition 提速**：EMA 自适应源打分 + `raceFirstSuccess` + Sci-Hub 并行竞速 + SciBban 镜像 + Nature direct / EuropePMC / S2 OA 源 + 可疑 PDF 检测门控。`docs/plans/2026-06-21-scansci-pdf-architecture-comparison.md`（借鉴清单）
+- **MCP 工具质量修复**（05-12）：paperIds pre-filter + ingest 静默失败 + queries[0] dispatch + table chunk 原子化（删 `table_row`/`structure_summary` views）+ citationCount null 放行 + 空库首启惰性 prepare。`docs/research/2026-05-11-mcp-tool-feedback-investigation.md`
+- **S2 公开 API 429 限流缓解**（06-03~24）：S2 API key + relevance 端点 + ServiceHealth 熔断 + 全局 LLM Semaphore(3) + journal-quality OpenAlex Semaphore(5)
