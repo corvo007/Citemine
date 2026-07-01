@@ -1,8 +1,8 @@
 # Query Routing 与 Library Analysis 设计文档
 
-> 日期：2026-03-24
-> 状态：设计讨论，待实施
-> 前置依赖：Phase 8 Deep Research 端到端测试完成
+> 日期：2026-03-24（2026-07-01 更新：见 §7.4）
+> 状态：搁置中——设计已完整，待解冻。本文档是 **Claude Science 竞品响应的正身形态**（见 [`docs/research/2026-07-01-claude-science-competitive-analysis.md`](../research/2026-07-01-claude-science-competitive-analysis.md) §6–7）
+> 前置依赖：~~Phase 8 Deep Research 端到端测试完成~~（已完成）→ 解冻条件更新为"核心证据引擎稳定 + 前端 MVP 完成 + DR provenance 缺陷修复"，见 §7.4
 
 ## 1. 设计讨论过程
 
@@ -459,7 +459,10 @@ Cluster 0 (15 papers):
 | **Research Rabbit** | ✓ | ✗ | 视觉隐式 | ✗ | ✓ | ✗ |
 | **Consensus** | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | **Semantic Scholar** | 部分 | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Claude Science**（2026-06-30） | ✓ | ✓ | ✓ (LLM 分类) | ✓ | 部分 (引用数+趋势图) | ✓ |
 | **CiteMine（目标）** | **✓** | **✓** | **✓** | **✓** | **待做** | **待做** |
+
+> Claude Science 2026-07-01 实测已现场覆盖 (a 用户自有库 + b NL 问答 + c 聚类 + d 缺口/定位)，看似把 §7.2 空白填满——**但它是摘要/metadata 级、单源 PubMed、无全文深度、无"定位我的工作"的全文版**。它填的是浅的一半，深的一半仍是 CiteMine 独占。详见 §7.4。
 
 ### 7.2 没人填好的空白
 
@@ -481,6 +484,31 @@ CiteMine 的差异化：**用户自有库 + 自然语言问答 + 全文级分析
 | 过程透明度侧边栏（已读/略读/排除） | Undermind | 建立用户对 AI 分析的信任 |
 | Discover Alerts（库变化提醒） | Litmaps | 把静态库变成活系统 |
 | 逐 claim 证据强度指示 | Undermind | "12 篇论文支持" vs "1 篇有方法论局限" |
+
+### 7.4 2026-07-01 更新：Claude Science 实测验证与 map-as-funnel 形态
+
+> 完整分析见 [`docs/research/2026-07-01-claude-science-competitive-analysis.md`](../research/2026-07-01-claude-science-competitive-analysis.md)。本节把该调研结论回灌到本计划，明确差异化形态、新增功能与解冻条件。
+
+**竞品变化**：Anthropic 2026-06-30 发布的 Claude Science 现场演示了本文档 §5–6 设想的库级分析能力。2026-07-01 实测用它 map 用户自己的子领域（apoferritin 纳米笼递送）：读上传论文锁定领域 → PubMed 577 篇 → 核心 424 篇 → LLM 分 12 主题 → 引用加权 + 4-panel 趋势图 → **定位了用户自己的论文**（"你的邻域 carrier engineering + deep penetration，'deep penetration' 很少作为主题 → positioning 机会"）。即 §7.2 那个"没人填好的空白"，被填了一半。
+
+**但填的是浅的一半**。它的路径是**摘要/metadata 级、单源 PubMed（OpenAlex 503 退化）、LLM 分类**——正对应本文档 §5.2 Tier 3 Context Stuffing（摘要级），没有 §5.3 Tier 4 的全文 map-reduce，也没有用全文内容做"定位我的工作"。
+
+**由此收敛出三点，修正本计划的战略排序：**
+
+1. **bibliometric map 本身是 commodity，不做 standalone。** Claude Science + Elicit + ResearchRabbit + Connected Papers + VOSviewer 都做（§7.1）。且 map 是 **metadata 高度**的活——数主题/趋势不需要全文，在 map 上 CiteMine 的全文护城河**边际递减**（为任务不需要的深度付费）。**§6 聚类 + §5.2 Tier 3 是导航层（钩子），不是差异化本身。**
+
+2. **独占且可防御的是"证据支撑的 map + 全文深度那一跳 + 定位我的工作"。** 别人的 map 点不进全文证据综合（§5.3 Tier 4），也没有用户全文库。CiteMine 的差异化 = map 每个节点/热点**可一键钻进 Tier 4 全文证据综合** + 用**用户库全文段落级内容**定位其贡献。这是 §7.2 空白里"深的那一半"，只有 CiteMine 能占。**map 是钩子，全文深度那一跳是肉。**
+
+3. **架构分层落地（修正 §5、§9 的资源分配）：**
+   - **landscape 层用 metadata**（§5.2 Tier 3 + §6 聚类）——便宜、广、跟 Claude Science 一样快，负责"领域啥样"
+   - **全文深度（§5.3 Tier 4）只花在两处**：(a) 用户自己工作的**研究定位**（新增，见下）；(b) 用户点进去的那个热点 cluster
+   - 不为整张 map 付全文 OCR 的钱
+
+**新增功能：研究定位（Position My Work）** —— §5/§6 原本只有面向全库的"缺口检测"，缺"定位用户自己的贡献"。这是最强楔子：(1) 天生个性化（需用户库 = CiteMine 独占）；(2) 恰是全文深度真正兑现价值处（按论文**全文内容**定位，非摘要）；(3) 通向 backlog 的 future 写作产品（定位贡献 → 写 intro/related work）。实现草图：用户指定"我的论文"→ 全文抽取其 (贡献/方法/结论) → 投影到库的语义 map（§6 聚类空间）→ 输出"你在哪个簇、最近邻是谁、空位在哪、与谁竞争/互补"。
+
+**解冻条件**：本计划前置依赖（Phase 8 DR E2E）已完成，但**不立即启动**。新解冻条件 = **核心证据引擎稳定 + 前端 MVP 完成 + DR provenance 三缺陷修复**（见竞品分析 §3.4：`[1]` 被引 34 次 / 掉引用 / 11 篇 Unknown 期刊——否则 map-as-funnel 点进去的全文证据本身有掉引用/Unknown 期刊，护城河露洞）。位于短期优先级"前端 → 开源"之后。
+
+**MCP 分发**：本能力应同时以 MCP 工具暴露（`map_library` / `position_paper` / `analyze_cluster`），使 Claude Science 等 workstation 在需要深度库分析时**调用 CiteMine**，而非各自实现浅版。呼应 thin-client 架构不变量与竞品分析 §8 的"MCP 抢窗口"结论。
 
 ## 8. 路由器演进路线（数据飞轮）
 
