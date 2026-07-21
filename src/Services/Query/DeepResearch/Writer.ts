@@ -22,6 +22,7 @@ import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { TodoState } from "./TodoState";
 import type { RetrieveResult } from "@/Types/Library";
+import { ShortTagRegistry, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { log } from "@/Lib/Logger";
 
 /**
@@ -341,7 +342,7 @@ async function writeSectionWithAgentLoop(
     `Library: ${handoff.corpusOverview.totalPapers} papers available.`,
     ``,
     `# Reminder`,
-    `Search the library for evidence, then write this section using [ctx-objectId] citations.`,
+    `Search the library for evidence, then write this section using the short [E#] citation tags shown at the start of each result.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
     `# Report Outline`,
@@ -362,10 +363,14 @@ async function writeSectionWithAgentLoop(
 
   // Create a fresh TodoState for this section's agent loop
   const sectionTodoState = new TodoState();
+  // Fresh short-tag registry per section: evidence is shown with copy-reliable [E#] tags and remapped
+  // to canonical ids after this section, so downstream assembly/checks see [ctx-…] exactly as before.
+  const sectionShortTags = new ShortTagRegistry();
   const sectionCtx: ToolContext = {
     ...ctx,
     todoState: sectionTodoState,
     agentId: `writer-section-${outline.sections.indexOf(currentSection) + 1}`,
+    shortTagRegistry: sectionShortTags,
     signal,
   };
 
@@ -444,6 +449,10 @@ async function writeSectionWithAgentLoop(
 
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: sectionCtx.agentId, stats: result.stats });
+
+  // Remap this section's [E#] short tags back to canonical [ctx-…] for downstream assembly; drop any
+  // [E#] the model invented that the registry can't resolve (a dropped citation beats a wrong one).
+  sectionText = remapShortCitations(sectionText, sectionShortTags.toCanonicalMap()).replace(/\[E\d+\]/g, "");
 
   return { text: sectionText, handoffNote };
 }

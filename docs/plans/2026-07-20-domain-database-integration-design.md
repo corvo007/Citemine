@@ -118,6 +118,15 @@ remap（registry 查）:   E2 → 真实 canonical（ctx-/meta-/nct-/fda-，类�
 ### 3.7 首切片与顺序
 CT.gov 做透（点亮 DR tool + MCP tool）→ openFDA（解锁 paper × 试验 × FAERS 交叉验证）→ RxNorm 作 join key。深度优先，单源做扎实再扩。
 
+### 3.8 不落库 → Writer 重搜还是引快照？（2026-07-21，用户三问驱动）
+
+Phase 0 实现后用户追问三点，暴露「不持久化」一个尚未设计的后果：
+1. **prompt 改了吗、能用起来吗** —— 只改了 Writer 引用格式（§3.6），领域工具还没进 `Tools.ts`，DR agent 根本看不到。须补：工具进 role 集 + 「何时用」的 prompt 引导（弱模型不给判断标准不会主动用）。
+2. **handoff 要改吗** —— 要。Researcher 的领域发现须传到 Writer。
+3. **（核心）Researcher 搜了 DB 但没落库，Writer 重搜还是引快照？** —— 论文靠落库让 Researcher/Evaluator/Writer 共享同一 corpus；领域不落库就断了这条链。**重搜**会一致性破裂（Writer 可能引到 Evaluator 从没审过的试验，破坏「审过的证据 = 最终证据」保证）；**引快照**才对——需要 run-scoped 快照库（§4.7）。这不违背「不持久化」：run-scoped ≠ 跨 run 全局缓存（与 §3.4「冻结快照」同物）。
+
+**per-section vs 全局 E# 的追问**（同日）：per-section 使 Writer 跨节去重变弱（看前文是 `[ctx-]`、当前证据是 `[E#]`，认不出同一篇），Evaluator 事后 `[ctx-]` 集中度检查兜底。选 per-section 的真正理由：(1) **最小爆炸半径**——每节写完立刻 remap 成 `[ctx-]`，下游（检查/Reviewer/Revision/组装）零改动；全局 E# 要保去重就得让 section 保持 `[E#]` 到最后，整条下游都得改认 `[E#]`。(2) **最小误引用空间**——per-section E1..E30 稀疏，全局 E1..E300 密集，密集空间里誊错更易命中有效但错误的 tag。备选见 §6 #3。
+
 ---
 
 ## 4. 设计方案
@@ -156,19 +165,37 @@ daemon endpoint ────────┼─ MCP tool（MCP.ts thin adapter，
 ### 4.6 RxNorm 内置（Phase 2）
 药名 → rxcui 预处理，藏在 CT.gov/openFDA 工具内部；作 CT.gov ↔ FDA join key。非 agent 工具。
 
+### 4.7 DR 集成：run-scoped 快照 + 角色流转（§3.8）
+
+**run-scoped 领域证据库（不是全局 corpus，只活这一次 DR run）**
+- 任何角色调 `search_clinical_trials`/`get_trial_details`，结果快照写入 run 共享的 `domainEvidenceStore`（挂 `queries`/report 记录，run 结束即弃或冻进报告）。
+- 三角色看**同一份快照**：Researcher 发现 → Evaluator 审 → Writer 引，一致性不破。
+- Writer 用本地工具从 store 取（类比 `search_library` 之于论文），**默认引快照、不重搜**；确需新证据才 `search_clinical_trials` 兜底。
+- 不违背「不持久化」：run-scoped ≠ 跨 run 全局缓存。
+
+**工具 + prompt + handoff**
+- **工具进 `Tools.ts` + role 集**：Researcher（发现）+ Writer（取快照引用）+ Evaluator（审领域证据）。
+- **prompt 教何时用**：论点涉及某药/疗法的临床疗效或安全性时，用 `search_clinical_trials` 拉真实试验结果做支撑/反驳，而非只信综述转述。
+- **handoff 带一句**：Researcher 在 handoff note 里点明「为药物 X 找到 NCT123/456 支持疗效」，让 Writer 知道 store 里有什么；结构化数据走 store，不从 free-text 正则反解（教训 #52）。
+- **引用**：领域快照按 §4.3/§4.4 走 `nct-`/`fda-` 前缀 remap → `[N]` + 试验卡渲染。
+
 ---
 
 ## 5. 实施路线图
 
-### Phase 0：引用 remap 层（论文先迁，纯重构）
+### Phase 0：引用 remap 层（论文先迁，纯重构）—— **已实现 07-21**
+- **状态**：`ShortTagRegistry`（CitationRepair）+ `formatEvidenceBlocks` 可选 registry + `Tools.ts` search_library/read_paper 双接入 + Writer per-section 建 registry + 写完 remap + Prompts writer 段 `[E#]`。smoke test 13/13、tsc 通过（新增 0 eslint 错，余为既有债）。范围收窄：只改 Writer，revision/reviewer 保持 `ctx-`。**待 DR E2E 验证引用不回归。**
 - 范围：`formatEvidenceBlocks` 按 section 发 `E#`；新增 per-section `E#→canonical` remap；`Writer.ts` 组装接 remap；`dropUnmappedCitations` 不变（暂只 ctx/meta）。
 - 变更量：中（碰 LlmHelpers / Writer / Prompts / 新 remap 模块）。
 - 验证：DR E2E 跑固定回归集，引用不回归——重点看 orphan " ." 减少、引用集中度分析仍正常、无新误引用。**这一步隔离验证引用重构，不掺领域复杂度。**
 
-### Phase 1：ClinicalTrials.gov live tools（DR + MCP）
-- 范围：`ClinicalTrialsClient` + daemon endpoint + `search_clinical_trials`/`get_trial_details`（DR `Tools.ts` role 工具集 + `MCP.ts` thin adapter）+ evidence discriminated union + `nct-` 前缀接入 remap/组装/前端渲染 + run-scoped cache。
-- 变更量：大（新 client + 2 工具 × 2 面 + 证据模型 + 引用管线扩前缀 + 快照存 queries）。
-- 验证：DR 跑一个药学题，确认能查到试验、引用带 NCT + access date + 外链、快照冻结在报告；MCP 黑盒测试（无关 agent 真实任务法）。
+### Phase 1a：CT.gov client + MCP —— **已完成（committed eb30876 / f51a8da）**
+- `ClinicalTrialsClient`（`searchTrials`/`getTrial`，live 16/16）+ 截断 formatter + daemon endpoint `/api/domain/clinical-trials/{search,detail}` + `MCP.ts` 两工具（对外证据层）。daemon E2E 200/200/422。Opus 审查 1 Critical（outcome flatten，见 §4.3 series）+ 3 项已修 + 二次审确认「Ready to merge」。
+
+### Phase 1b：DR 集成（run-scoped 快照 + 角色流转，见 §4.7）—— **待做**
+- 范围：`search_clinical_trials`/`get_trial_details` 进 `Tools.ts` + role 集 + `domainEvidenceStore`（run-scoped 快照，Writer 引不重搜）+ evidence discriminated union + `nct-` 前缀接入 remap/组装/前端渲染 + Researcher/Writer/Evaluator prompt「何时用」+ handoff 带一句。
+- 变更量：大。
+- 验证：DR 跑一个药学题，确认 Researcher 找到试验 → Writer 引快照（不重搜）→ 引用带 NCT + access date + 外链、快照冻结在报告；MCP 黑盒测试（无关 agent 真实任务法）。
 
 ### Phase 2：openFDA + RxNorm + 交叉验证
 - 范围：`OpenFdaClient`（FAERS + label 章节，实时）+ `RxNormClient`（内部 rxcui 归一化）+ `fda-` 前缀 + `get_drug_safety`/`get_drug_label` 工具。
@@ -186,6 +213,7 @@ daemon endpoint ────────┼─ MCP tool（MCP.ts thin adapter，
 
 1. **短 tag 失败模式硬化**：uniform `E#` 会不会真的产生可观的误引用（fail-dangerous），需不需要升级 typed（P#/T#/F#）或稀疏 id——只能靠 Phase 0/1 的 E2E 实测数据裁决，无法先验决定。
 2. **快搜领域面的 UX 形态**：领域结果在快搜里怎么呈现（独立证据卡？与论文证据混排？drug dashboard？）取决于尚未设计的前端阅读/快搜页，推迟到 Phase 3 前端设计时定。
+3. **per-section vs 全局 E# 的跨节去重**：per-section 使 Writer 跨节去重变弱（§3.6/§3.8），Evaluator 事后兜底。若 DR E2E 显示引用集中度回升，备选：全局 registry + 每节仍 remap 成 `ctx-` 给下游（下游零改动）+ 只在喂 Writer 看前文时把 `ctx-` 临时翻回全局 `[E#]`（恢复去重，代价是 E# 空间变大、误引用风险回升）。测后再定。
 
 ---
 
@@ -216,3 +244,5 @@ daemon endpoint ────────┼─ MCP tool（MCP.ts thin adapter，
 **用户领域知识**：
 - 「不持久化，每次临时查阅，提供 tool，因为这不像论文，数据是会更新的」——数据可变性驱动 live-query 的根因判断（§3.1）
 - 「DR 文献更多了，引用完整 id 还是会有问题，要不统一成快搜的短 tag 再映射」——驱动引用层统一（§3.6）
+- 「research 搜了数据库但没落库，writer 是重搜还是引快照」——暴露不落库的角色流转缺口，驱动 run-scoped 快照库设计（§3.8/§4.7）
+- 「为什么分段 E# 而不是全局」——澄清 per-section 权衡（最小爆炸半径 + 最小误引用空间 vs 跨节去重），备选入 §6 #3

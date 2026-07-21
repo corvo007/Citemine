@@ -4,6 +4,7 @@
  */
 
 import type { RetrieveResult } from "@/Types/Library";
+import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
 
 export function formatChunkLabel(pageNumber: number | null): string {
   return pageNumber != null ? `chunk ${pageNumber}` : "";
@@ -21,11 +22,12 @@ export function formatChunkLabel(pageNumber: number | null): string {
  * We use "[E1]...[EN]" with rich metadata so the LLM can cite meaningfully,
  * while preserving ctx-ID for downstream reference mapping.
  */
-export function formatEvidenceBlocks(results: RetrieveResult[]): string {
+export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: ShortTagRegistry): string {
   if (results.length === 0) return "No evidence found for this query.";
 
   const blocks = results.map((r, i) => {
-    const label = `[E${i + 1}]`;
+    // With a section registry: cite by short, section-stable [E#] (copy-reliable). Otherwise: [E{index}].
+    const label = shortTags != null ? `[${shortTags.tagFor(r.objectId)}]` : `[E${i + 1}]`;
     const journal = r.quartile != null ? `${r.journal} (${r.quartile})` : r.journal;
     const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";
     const authorStr = r.authors.length > 0 ? `${r.authors[0]}${r.authors.length > 1 ? " et al." : ""}` : "";
@@ -38,14 +40,17 @@ export function formatEvidenceBlocks(results: RetrieveResult[]): string {
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
     const doiStr = r.doi != null ? ` | DOI:${r.doi}` : "";
     const ftTag = r.fullTextAvailable ? "" : " | abstract-only";
-    const source = `paperId: ${r.paperId} | objectId: ${r.objectId}${chunk}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
+    // When short tags are in use, hide the long objectId so the model cites the copy-reliable [E#].
+    const idPart = shortTags != null ? "" : ` | objectId: ${r.objectId}`;
+    const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
     return `${header}\n${r.content}\n${source}`;
   });
 
-  return (
-    blocks.join("\n\n") +
-    `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.`
-  );
+  const footer =
+    shortTags != null
+      ? `\n\n---\nUse paperId for get_paper_details/get_references. Cite evidence in your report with the [E#] tag shown at the start of each result (e.g. [E1]) — copy it exactly.`
+      : `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.`;
+  return blocks.join("\n\n") + footer;
 }
 
 // ── LLM Argument Sanitizer ─────────────────────────────────

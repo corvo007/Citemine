@@ -19,6 +19,7 @@ import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
+import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -47,6 +48,10 @@ export interface ToolContext {
   todoState?: TodoState;
   /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
   evidenceRegistry?: Map<string, RetrieveResult>;
+  /** Section-scoped stable objectId→[E#] tags for the Writer. Present only in a writer-section context;
+   *  when set, evidence is shown to the LLM with short [E#] tags that are remapped to canonical ids after
+   *  the section (copy-reliable citations). Absent elsewhere → evidence shows canonical [ctx-…] as before. */
+  shortTagRegistry?: ShortTagRegistry;
   /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperMetadata for identical queries within one DR run. */
   searchLibraryCache: Map<string, RetrieveResult[]>;
   tracer?: Tracer;

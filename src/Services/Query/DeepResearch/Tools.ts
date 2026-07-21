@@ -324,7 +324,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         );
         return { result: parts.join("\n"), isTerminal: false };
       }
-      return { result: formatEvidenceBlocks(chunks), isTerminal: false };
+      return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry), isTerminal: false };
     }
     case "read_paper": {
       const params = readPaperParamsSchema.parse(args);
@@ -343,7 +343,9 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         .map((c) => {
           const typeTag = c.chunkType !== "text" ? ` [${c.chunkType}]` : "";
           const cl = formatChunkLabel(c.pageNumber);
-          return `[${c.objectId}]${cl ? ` ${cl}` : ""}${typeTag}\n${c.content}`;
+          // Match search_library: short [E#] tag when a section registry is active, else the canonical objectId.
+          const tag = ctx.shortTagRegistry != null ? ctx.shortTagRegistry.tagFor(c.objectId) : c.objectId;
+          return `[${tag}]${cl ? ` ${cl}` : ""}${typeTag}\n${c.content}`;
         })
         .join("\n\n");
       return { result: `${header}\n${body}`, isTerminal: false };

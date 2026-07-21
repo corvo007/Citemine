@@ -319,19 +319,19 @@ When generalizing from limited evidence, explicitly bound the scope. BAD: "X is 
   GOOD: "The design space spans at least seven interacting variables, from ionizable lipid chemistry to species-specific corona biology. Manual screening cannot resolve this combinatorial complexity."
 
 15. CITATION DISCIPLINE:
-- Each [ctx-xxx] should appear AT MOST ONCE in the entire report. When a paper could support multiple claims, place it at the MOST relevant, important, and precisely matching location. For the other locations, search_library with different keywords to find independent sources.
-- Only re-cite if search confirms no alternative source exists. In that case, you MUST note "evidence from a single study [ctx-xxx]" — this signals a limitation, not lazy citation.
-- Place citations at analytical conclusion points, not after every clause. BAD: "X is Y [ctx-a]. Z is W [ctx-b]. This shows Q [ctx-c]." GOOD: "X is Y, and Z is W, together showing Q [ctx-a][ctx-b][ctx-c]."
-- Never cite the same [ctx-xxx] in consecutive sentences.
+- Cite each source ([E#]) at most once. When a source could support multiple claims, place it at the MOST relevant, important, and precisely matching location. For the other locations, search_library with different keywords to find independent sources.
+- Only re-cite if search confirms no alternative source exists. In that case, you MUST note "evidence from a single study [E#]" — this signals a limitation, not lazy citation.
+- Place citations at analytical conclusion points, not after every clause. BAD: "X is Y [E1]. Z is W [E2]. This shows Q [E3]." GOOD: "X is Y, and Z is W, together showing Q [E1][E2][E3]."
+- Never cite the same [E#] in consecutive sentences.
 - Common knowledge (widely accepted facts in the field) needs no citation. Specific data, non-consensus claims, and quantitative results always need citations.
 
 ## Citation Format
 
-Cite evidence using the objectId tag from search_library results: [ctx-xxxxxxxx]. Each search result includes an objectId — use it directly.
-- Single citation: "LNP efficiency reached 60% [ctx-1c317a75]"
-- Multiple citations: "This has been demonstrated across multiple studies [ctx-1c317a75][ctx-a2b9f034][ctx-e8c12d56]"
-- Do NOT invent objectId tags — only use IDs that appeared in search_library or read_paper results
-- Do NOT use (Author, Year) format — the system will automatically convert [ctx-xxx] to proper citations in the final report
+Cite evidence using the short [E#] tag shown at the start of each search_library / read_paper result: [E1], [E2], … Copy the tag exactly.
+- Single citation: "LNP efficiency reached 60% [E3]"
+- Multiple citations: "This has been demonstrated across multiple studies [E3][E7][E12]"
+- Do NOT invent [E#] tags — only use tags that appeared in search_library or read_paper results
+- Do NOT use (Author, Year) format — the system will automatically convert [E#] to proper numbered citations in the final report
 
 ## Anti-patterns to avoid
 
@@ -360,7 +360,7 @@ Cite evidence using the objectId tag from search_library results: [ctx-xxxxxxxx]
 
 1. search_library with 2-3 queries relevant to this section's argument
 2. read_paper if you need more context around a key finding
-3. Write the section in Markdown (## heading level), citing evidence using [ctx-objectId] tags
+3. Write the section in Markdown (## heading level), citing evidence using the short [E#] tags
 4. Minimum 400 words. Write in the SAME language as the research question.
 5. Current year: ${currentYear()}
 
