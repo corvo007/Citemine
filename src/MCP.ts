@@ -4,7 +4,7 @@
  * Launched via: citemine --mcp
  * Or configured in MCP client: { "command": "npx", "args": ["tsx", "src/MCP.ts"] }
  *
- * 14 tools + 3 prompts. All tools are synchronous (no polling).
+ * 16 tools + 3 prompts. All tools are synchronous (no polling).
  * MCP.ts is a pure adapter — zero business logic, all calls go through daemonFetch.
  */
 
@@ -16,6 +16,8 @@ import { ensureDaemon, daemonFetch, DaemonError } from "@/Lib/DaemonClient";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
+import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
+import { TRIAL_STATUSES, TRIAL_PHASES, type ClinicalTrialSummary, type ClinicalTrialDetail } from "@/Types/Domain";
 
 const server = new McpServer({
   name: "citemine",
@@ -439,6 +441,63 @@ server.tool(
         signal: extra.signal,
       });
       return ok(`Paper ${paperId} removed from library.`);
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+// ── Domain database tools (live query — not persisted, cite by canonical id + access date) ──
+
+server.tool(
+  "search_clinical_trials",
+  "Search ClinicalTrials.gov for trials by condition, intervention (drug), and/or free-text, with optional phase/status filters. Returns trial summaries (NCT id, phase, status, enrollment, primary outcome, whether results are posted). Live data — cite by NCT id + access date. Use get_trial_details for full protocol + posted results (per-arm outcomes + statistics + adverse events).",
+  {
+    condition: z.string().optional().describe("Condition/disease, e.g. 'type 2 diabetes'"),
+    intervention: z.string().optional().describe("Intervention/drug, e.g. 'metformin'"),
+    term: z.string().optional().describe("Free-text term across all fields"),
+    status: z
+      .array(z.enum(TRIAL_STATUSES))
+      .optional()
+      .describe("Filter by overall status, e.g. ['COMPLETED', 'RECRUITING']"),
+    phase: z
+      .enum(TRIAL_PHASES)
+      .optional()
+      .describe("Filter by phase — inclusive of combined phases (PHASE3 also matches Phase 2/3)"),
+    pageSize: z.number().int().positive().max(50).optional().describe("Max results (default 20, max 50)"),
+  },
+  async ({ condition, intervention, term, status, phase, pageSize }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ trials: ClinicalTrialSummary[] }>("/api/domain/clinical-trials/search", {
+        body: { condition, intervention, term, status, phase, pageSize },
+        signal: extra.signal,
+      });
+      return ok(formatTrialList(result.trials));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "get_trial_details",
+  "Fetch one clinical trial's full record from ClinicalTrials.gov by NCT id: protocol, eligibility, declared outcomes, and — when posted — outcome results (per-arm measured values + statistics) and serious adverse events. Live data — cite as the NCT id + access date.",
+  {
+    nctId: z
+      .string()
+      .regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567")
+      .describe("NCT id, e.g. NCT01234567"),
+  },
+  async ({ nctId }, extra) => {
+    await ensureDaemon();
+    try {
+      const result = await daemonFetch<{ trial: ClinicalTrialDetail | null }>("/api/domain/clinical-trials/detail", {
+        body: { nctId },
+        signal: extra.signal,
+      });
+      if (result.trial == null) return ok(`No trial found with id ${nctId}.`);
+      return ok(formatTrialDetail(result.trial));
     } catch (err) {
       return fail(err);
     }

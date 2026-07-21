@@ -11,6 +11,7 @@ import { mediaRoute } from "@/Routes/Media";
 import { librariesRoute } from "@/Routes/Libraries";
 import { zoteroRoute } from "@/Routes/Zotero";
 import { reindexRoute } from "@/Routes/Reindex";
+import { domainRoute } from "@/Routes/Domain";
 import {
   isApiError,
   NotFoundError as ApiNotFoundError,
@@ -139,6 +140,7 @@ app.route("/api/media", mediaRoute);
 app.route("/api/libraries", librariesRoute);
 app.route("/api/zotero", zoteroRoute);
 app.route("/api/reindex", reindexRoute);
+app.route("/api/domain", domainRoute);
 
 app.get(
   "/health",

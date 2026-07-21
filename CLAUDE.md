@@ -145,7 +145,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | 计划 | 文档 | 状态 |
 |------|------|------|
 | **前端开发** | `docs/plans/2026-06-04-frontend-fix-session-handoff.md` | **MVP 完成**（06-10）：五页（快搜/DR/论文库/设置/onboarding）+ i18n + SSE，浏览器实测。进行中：文件拆分 + P2/P3 polish。待做：阅读页 / 追问聊天 / Settings Test 按钮 |
-| 领域数据库接入 | `docs/research/2026-03-30-domain-database-survey.md` | ClinicalTrials.gov 优先 |
+| **领域数据库接入** | `docs/plans/2026-07-20-domain-database-integration-design.md`（设计完成）；API 调研 `docs/research/2026-03-30-domain-database-survey.md` | **设计定案（07-20）**：实时工具 Mode B，不持久化（数据会更新）→ 砍 NormalizedDocument 迁移；引用走 canonical 前缀 `nct-`/`fda-` + access date + 快照存 queries；discriminated union 挪到证据/引用层。DR 引用改 per-section 短 tag→canonical remap。Phase 0 引用重构 → P1 CT.gov(DR+MCP) → P2 openFDA+RxNorm → P3 快搜 UI。**已实施 07-20**：CT.gov v2 client + 截断 formatter + daemon endpoint `/api/domain/clinical-trials/*` + MCP 工具 `search_clinical_trials`/`get_trial_details`（E2E 200 验证）。待：DR agent 工具接入 + Phase 0 引用重构 + openFDA |
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | MCP 指定源 p50=10-16s / 全源 p50=88s。6 项管线优化 + 06-21 acquisition 提速（Sci-Hub 竞速 / SciBban / Nature·EuropePMC·S2 OA 源 / EMA 打分 / 可疑 PDF 门控）。剩余瓶颈非代码层面 |
 | **本地 PDF 导入元数据补全** | `docs/plans/2026-06-30-backlog-design-notes.md` | 本地 PDF 只提全文+chunk，不补元数据 → 损检索质量 + DR 引用 + 期刊评分。待定是否做 + 方案 |
 | DR 成本优化 | — | `llmRoleAssignments` 基础设施就位（06-23，按角色解析 LLM）→ 分便宜模型已是配置问题。Semaphore(3)：$37→$7。剩余：实际为各角色配置便宜模型 |
