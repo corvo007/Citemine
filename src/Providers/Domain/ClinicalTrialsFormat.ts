@@ -1,0 +1,162 @@
+import type { ClinicalTrialSummary, ClinicalTrialDetail, TrialOutcomeResult } from "@/Types/Domain";
+
+/**
+ * LLM-facing formatting for ClinicalTrials.gov data, with truncation to bound context.
+ *
+ * The client (ClinicalTrials.ts) returns complete data; presentation-side truncation lives here —
+ * the context edge — so raw data stays lossless while what reaches an LLM/tool result is bounded.
+ * Verbose free-text is length-capped; large result/AE lists are count-capped with an explicit
+ * "+N more" marker so nothing silently vanishes.
+ */
+
+const MAX_LIST_SUMMARY = 220; // briefSummary chars per list item
+const MAX_DETAIL_SUMMARY = 700; // briefSummary chars in a detail block
+const MAX_ELIGIBILITY = 900; // eligibility criteria chars in a detail block
+const MAX_OUTCOME_RESULTS = 8; // posted outcome measures shown
+const MAX_OUTCOME_SERIES = 6; // timepoints/subgroups shown per outcome measure
+const MAX_SECONDARY_OUTCOMES = 8; // declared secondary outcomes shown
+const MAX_SERIOUS_AES = 10; // serious adverse-event rows shown
+
+function truncate(text: string | null, max: number): string | null {
+  if (text == null) return null;
+  return text.length > max ? `${text.slice(0, max).trimEnd()} …[truncated ${text.length - max} chars]` : text;
+}
+
+/** One-block summary for a search-result list item. */
+export function formatTrialSummary(t: ClinicalTrialSummary): string {
+  const bits = [
+    t.phase,
+    t.status,
+    t.enrollment != null ? `n=${t.enrollment}` : null,
+    t.startDate != null || t.completionDate != null ? `${t.startDate ?? "?"}→${t.completionDate ?? "?"}` : null,
+    t.leadSponsor,
+    t.hasResults ? "results✓" : null,
+  ].filter((b): b is string => b != null);
+  const lines = [`[${t.nctId}] ${t.title}`, `  ${bits.join(" | ")}`];
+  if (t.conditions.length > 0) lines.push(`  Conditions: ${t.conditions.slice(0, 6).join("; ")}`);
+  if (t.interventions.length > 0) lines.push(`  Interventions: ${t.interventions.slice(0, 8).join("; ")}`);
+  if (t.primaryOutcome != null) lines.push(`  Primary outcome: ${t.primaryOutcome}`);
+  const brief = truncate(t.briefSummary, MAX_LIST_SUMMARY);
+  if (brief != null) lines.push(`  ${brief}`);
+  return lines.join("\n");
+}
+
+/** Format a list of search results. */
+export function formatTrialList(trials: ClinicalTrialSummary[]): string {
+  if (trials.length === 0) return "No clinical trials found.";
+  return (
+    `${trials.length} trial(s):\n\n` +
+    trials.map(formatTrialSummary).join("\n\n") +
+    "\n\nUse get_trial_details with an nctId for full protocol + posted results."
+  );
+}
+
+function formatOutcomeResult(o: TrialOutcomeResult): string {
+  const groupTitle = new Map(o.groups.map((g) => [g.id, g.title]));
+  const head = `${o.type} — ${o.title}${o.unitOfMeasure != null ? ` (${o.unitOfMeasure})` : ""}${o.timeFrame != null ? ` [${o.timeFrame}]` : ""}`;
+  const withValues = o.series.filter((s) => s.values.length > 0);
+  const shownSeries = withValues.slice(0, MAX_OUTCOME_SERIES);
+  const measured = shownSeries.map((s) => {
+    const label = [s.classTitle, s.categoryTitle].filter((x): x is string => x != null).join(" / ");
+    const values = s.values.map((v) => `${groupTitle.get(v.groupId) ?? v.groupId}: ${v.value ?? "n/a"}`).join(" | ");
+    return `  ${label.length > 0 ? `${label} → ` : ""}${values}`;
+  });
+  if (withValues.length > shownSeries.length) {
+    measured.push(
+      `  …(+${withValues.length - shownSeries.length} more timepoints/subgroups — see URL for the full table)`,
+    );
+  }
+  const stats = o.analyses
+    .map((a) => {
+      const parts = [
+        a.pValue != null ? `p=${a.pValue}` : null,
+        a.statisticalMethod,
+        a.paramType != null && a.paramValue != null ? `${a.paramType} ${a.paramValue}` : null,
+        a.ciLower != null && a.ciUpper != null ? `95%CI [${a.ciLower}, ${a.ciUpper}]` : null,
+      ].filter((p): p is string => p != null);
+      return parts.length > 0 ? `  analysis: ${parts.join(", ")}` : null;
+    })
+    .filter((s): s is string => s != null);
+  return [head, ...measured, ...stats].filter((l): l is string => l != null).join("\n");
+}
+
+/** Full detail block: protocol + eligibility + declared outcomes + posted results, all bounded. */
+export function formatTrialDetail(t: ClinicalTrialDetail): string {
+  const lines: string[] = [`[${t.nctId}] ${t.title}`];
+  if (t.officialTitle != null && t.officialTitle !== t.title) lines.push(`Official: ${t.officialTitle}`);
+  const meta = [
+    t.phase,
+    t.status,
+    t.studyType,
+    t.enrollment != null ? `n=${t.enrollment}` : null,
+    t.leadSponsor,
+    `${t.startDate ?? "?"}→${t.completionDate ?? "?"}`,
+  ].filter((b): b is string => b != null);
+  lines.push(meta.join(" | "), `URL: ${t.url}`);
+  if (t.conditions.length > 0) lines.push(`Conditions: ${t.conditions.join("; ")}`);
+  if (t.interventions.length > 0) lines.push(`Interventions: ${t.interventions.join("; ")}`);
+
+  const brief = truncate(t.briefSummary, MAX_DETAIL_SUMMARY);
+  if (brief != null) lines.push(`\nSummary: ${brief}`);
+
+  const elig = truncate(t.eligibilityCriteria, MAX_ELIGIBILITY);
+  if (elig != null) {
+    const demo = [
+      t.sex,
+      t.minimumAge != null ? `≥${t.minimumAge}` : null,
+      t.maximumAge != null ? `≤${t.maximumAge}` : null,
+    ]
+      .filter((d): d is string => d != null)
+      .join(", ");
+    lines.push(`\nEligibility${demo.length > 0 ? ` (${demo})` : ""}: ${elig}`);
+  }
+
+  if (t.primaryOutcomes.length > 0) {
+    lines.push("\nPrimary outcomes (declared):");
+    for (const o of t.primaryOutcomes) lines.push(`  · ${o.measure}${o.timeFrame != null ? ` [${o.timeFrame}]` : ""}`);
+  }
+  if (t.secondaryOutcomes.length > 0) {
+    const shown = t.secondaryOutcomes.slice(0, MAX_SECONDARY_OUTCOMES);
+    lines.push("\nSecondary outcomes (declared):");
+    for (const o of shown) lines.push(`  · ${o.measure}`);
+    if (t.secondaryOutcomes.length > shown.length) {
+      lines.push(`  · …(+${t.secondaryOutcomes.length - shown.length} more)`);
+    }
+  }
+
+  if (t.outcomeResults.length > 0) {
+    const shown = t.outcomeResults.slice(0, MAX_OUTCOME_RESULTS);
+    lines.push(`\nPosted results (${t.outcomeResults.length} outcome measure(s)):`);
+    for (const o of shown) lines.push(formatOutcomeResult(o));
+    if (t.outcomeResults.length > shown.length) {
+      lines.push(
+        `…(+${t.outcomeResults.length - shown.length} more outcome measures — use the URL for the full results table)`,
+      );
+    }
+  } else if (!t.hasResults) {
+    lines.push("\nPosted results: none.");
+  }
+
+  if (t.adverseEvents != null) {
+    const ae = t.adverseEvents;
+    lines.push(`\nAdverse events (serious, reporting threshold ${ae.frequencyThreshold ?? "?"}%):`);
+    for (const g of ae.groups) {
+      lines.push(
+        `  ${g.title}: serious ${g.seriousAffected ?? "?"}/${g.seriousAtRisk ?? "?"}, other ${g.otherAffected ?? "?"}/${g.otherAtRisk ?? "?"}`,
+      );
+    }
+    const shownAe = ae.seriousEvents.slice(0, MAX_SERIOUS_AES);
+    for (const e of shownAe) {
+      const byGroup = e.byGroup.map((b) => `${b.numAffected ?? 0}/${b.numAtRisk ?? "?"}`).join(", ");
+      lines.push(`  · ${e.term}${e.organSystem != null ? ` (${e.organSystem})` : ""}: ${byGroup}`);
+    }
+    if (ae.seriousEvents.length > shownAe.length) {
+      lines.push(`  · …(+${ae.seriousEvents.length - shownAe.length} more serious events)`);
+    }
+  }
+
+  lines.push(
+    `\n(Live data from ClinicalTrials.gov; cite as ${t.nctId}, accessed ${new Date().toISOString().slice(0, 10)}.)`,
+  );
+  return lines.join("\n");
+}

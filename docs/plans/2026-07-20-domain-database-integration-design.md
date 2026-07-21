@@ -1,0 +1,218 @@
+# 领域数据库接入设计文档
+
+> 日期：2026-07-20
+> 状态：设计完成，待实施
+> 研究类型：Directional + Validatory
+> 前置依赖：前端 MVP（已完成）
+> 建立在：`docs/research/2026-03-30-domain-database-survey.md`（API 调研，事实层仍有效）
+> 本文修正：3 月调研 §架构考量的存储层设计（详见 §3.2、§3.5）
+
+---
+
+## 1. 问题定义
+
+把药学领域数据库（首推 ClinicalTrials.gov，其次 openFDA）接入 CiteMine，让 DR 报告 / 快搜 / 外部 MCP 调用方都能拿到临床试验、监管、安全数据，与论文证据交叉。成功标准：DR 写到某药物/疗法时能引用当前最新的试验结果 + FDA 安全数据，且引用可溯源（NCT/规范 URL + access date）；同一能力同时暴露给快搜和 MCP。
+
+**为什么现在做**：短期优先级第二项（前端已完成，闸门解除）。战略上，`docs/research/2026-07-01-claude-science-competitive-analysis.md` 确认 Claude Science 文献路径只拉摘要、无全文、无 2026 临床时效——CiteMine 的「全文段落级 + 跨源交叉 + 时效」是结构性护城河，而领域数据库交叉验证正是这条护城河里论文工具没有的部分。
+
+**硬约束**：
+- Thin-client：daemon 独占 native+DB，领域逻辑住 daemon，UI/CLI/MCP 是 HTTP 瘦客户端（`MCP.ts` 已是纯 adapter over `daemonFetch`）
+- TS strict + Zod 唯一类型源；ProviderRegistry 注册（禁 switch/case dispatch）；编排层不直接 `db.*`
+- 不新增基础设施（只有 SQLite + LanceDB）
+- 深度优于广度；药学自做、框架开放给社区
+- 事实声明必须可溯源（产品第一原则）
+
+**被挑战的假设（3 月调研 vs 本次结论）**：
+- 3 月假设：「领域数据库 = SearchProvider，返回 `NormalizedDocument`，嵌入 LanceDB，与论文一起被 `search_library` 语义召回」——为此要做 `NormalizedPaper → NormalizedDocument` 全局类型迁移，works 表加 `doc_type` + `extra_fields`。
+- 本次推翻：领域数据**结构化 + 会更新**，既不该嵌入向量库，也不该持久化。改为**实时结构化查询工具（Mode B）**，不做类型迁移。理由链见 §3。
+
+---
+
+## 2. 调研发现
+
+### 2.1 接入形态：实时工具 vs 嵌入语料库
+**推荐**：实时结构化查询工具（Mode B）作为三消费面共用地基，**不做 embed-as-corpus** [来源质量：High]
+
+- 业界共识是 hybrid 架构：RAG 提供非结构化 grounding，结构化数据/API 由 function-calling 工具处理；LLM 推理调哪个工具，工具封装 DB 逻辑（[Weaviate Agentic RAG](https://weaviate.io/blog/what-is-agentic-rag)、[Databricks](https://www.databricks.com/blog/what-is-retrieval-augmented-generation)）。生产环境结构化查询，工具在可靠性/可解释性/安全性上优于 RAG（[getstream](https://getstream.io/blog/rag-function-calling/)）。
+- **对抗检查（推翻 3 月假设的一半）**：Zilliz 明确「若目标是 roll-up 分析（百分比）或纯定量数据，向量化没有语义价值，SQL 类 DB 更高效——不该向量化」（[Zilliz](https://zilliz.com/learn/an-ultimate-guide-to-vectorizing-structured-data)）。直接命中 openFDA FAERS 不良反应计数（聚合统计）。
+- **同一来源反面**：数据同时含结构化 + 长自由文本（如 CSV 带 ID + 评论）时值得向量化——对应临床试验（结构化字段 + eligibility/outcomes 自由文本）和 FDA label（结构化 + 长章节）。但**用户裁决不持久化**（§3.1），所以这条不落地为嵌入，而是自由文本按需实时取。
+
+**设计含义**：`MCP.ts` 已是 thin adapter over daemon endpoint，DR 已 tool-based → 实时工具地基零架构摩擦，且无需类型迁移。
+
+### 2.2 数据建模：discriminated union 该放哪层
+**推荐**：不并入 `works` 语料库；discriminated union 放**证据/引用消费层**，不放存储层 [来源质量：Medium]
+
+3 月把 discriminated union 放进 `works` 存储层，是为「试验和论文在 `search_library` 混排返回」服务——而这个目标本身价值可疑（两类证据消费方式不同，混排 RRF 无明确收益），却要付全局类型迁移的爆炸半径（教训 #2）。正确位置是消费层：DR evidence item 是 discriminated union（`paper_chunk` / `clinical_trial` / `fda_safety`），存储层论文语料保持纯净。
+
+### 2.3 ClinicalTrials.gov v2 落地 + 参考实现 + RxNorm 枢纽
+**推荐**：CT.gov 先做透 → openFDA → RxNorm 作 join key [来源质量：High]
+
+- API 稳定性已核实：CT.gov v2（2024 起唯一版本，classic 已退休，REST/OpenAPI 3.0/JSON/ISO8601，[docs](https://clinicaltrials.gov/data-api/api)）、openFDA（240/min、120K/day、key 免费，[docs](https://open.fda.gov/apis/authentication/)）自 3 月无破坏性变更。
+- **参考实现升级**：`cyanheads/clinicaltrialsgov-mcp-server`（**TypeScript**，比 3 月记的 OrigeneMCP Python 更适合直接移植）。工具设计近乎 1:1：Search（free-text + geo/status/phase/area filter + 分页排序）/ Study Retrieval（按 NCT，batch + partial success）/ Results-Endpoints（outcome measures + 统计 + 不良事件 + participant flow，section 级过滤）/ Field Values / Data Model Nav（[GitHub](https://github.com/cyanheads/clinicaltrialsgov-mcp-server)）。后两个 introspection 工具对 DR agent 是噪音，砍掉。
+- **RxNorm 跨源枢纽已验证**：RxCUI 是通用 join key，openFDA 通过 RxCUI 关联 RxNorm，有 FAERS 药名归一化实证（[Frontiers/PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC10796552/)）。只在 ≥2 源要 join 时回本 → 随 openFDA 落地。
+
+### 跨维度校验
+三条一致：实时工具地基（2.1）→ 独立证据路径避免迁移（2.2）→ CT.gov 先行（2.3）。整体形成「live tools 优先服务 DR+MCP+快搜，不持久化」的方案，与「都要」和「深度优先」都吻合。
+
+---
+
+## 3. 设计讨论过程（推理链）
+
+### 3.1 为什么实时工具、不持久化（决策地基）
+用户裁决（原话）：**「不持久化，每次临时查阅，提供一个 tool，因为这不像论文，数据是会更新的」**。
+
+这不只是「更简单」，而是「正确」的根因判断：临床试验/FDA 数据**会更新**（status Recruiting→Completed、results posted、label 改版、FAERS 累积新报告）。给会更新的数据做持久化副本 = 在一个主打溯源和时效的工具里埋静默定时炸弹——某天会理直气壮引用一条过期证据，恰好亲手废掉相对 Claude Science 的时效护城河。且这些 API 免费、无认证、快，连「为性能而缓存」的理由都不成立。与 2.1 对抗检查（聚合数据不该向量化）同向。
+
+**run 内去重的边界**（用户认可）：「不跨 run 持久化」≠「同一次 run 内也重复查」。同一篇报告 agent 可能在多个 section 问同一个药，用 **request-scoped 缓存**（复用 `Tools.ts` 里 `search_online` 已有的 `candidateCache.getCachedQuery` 模式，只活在这次 run）去重。**跨 run 永远新查，run 内不重复查**——仍 100% 是 live tool。
+
+### 3.2 不持久化的级联
+- 不持久化 → **砍掉 `NormalizedPaper → NormalizedDocument` 迁移**（3 月计划这一大块作废，省掉一次全局类型迁移爆炸半径）
+- 领域证据 = 完全独立 typed 路径，不进 `works`、不嵌入 LanceDB
+- 一个 daemon endpoint（实时查 + run 内去重）+ 三个瘦消费者共用：DR tool / MCP thin adapter / 快搜 route——落地「都要」
+
+### 3.3 工具粒度
+用户认可「给 DR 几个独立工具，让它有更多信源」。定案：**每源 2 个 purpose-named 窄工具，不做胖多态 dispatcher**（清晰窄 schema > 工具数量，第一原则 #11）。CT.gov：`search_clinical_trials`（结构化过滤）+ `get_trial_details`（按 NCT 取完整记录含结果）。砍掉参考实现里的 field-values / data-model-nav introspection 工具。**RxNorm 不做 agent 工具，做工具内部预处理**（药名→rxcui），不增加 agent 工具数；第一刀（CT.gov 单源）先不带，第二刀（openFDA join）一起上。
+
+### 3.4 引用与溯源：不持久化如何保住溯源
+用户提问：**「DR 或者一般的引用、查看等等怎么处理？还是放弃引用？」**——这问到了让「不持久化」真正成立的拼图。
+
+不放弃，领域数据拿**一等公民引用**，走与论文不同的机制：领域数据自带比 objectId 更好的稳定标识符（试验 = NCT id → `clinicaltrials.gov/study/NCT...`；FDA = SPL setid/application number）。这本是学术界引用数据库的标准姿势：论文按 DOI，数据库按**规范 ID + access date**。
+
+「查看」两层同时给：(1) **写作时冻结的响应快照**——agent 调 `get_trial_details` 拿到的字段在生成报告那一刻冻进证据面板，用户点引用看到的是当时支撑 claim 的确切证据，即使试验后来变了报告含义也不漂移；(2) **live 外链**——指向 NCT/DailyMed 规范 URL，永远当前最新。access date 让时间性显式。
+
+**关键澄清**：把快照记进报告 ≠ 否决的那种持久化。任何引用（哪怕引可变源）都要记录看到了什么，报告就是这个记录；那段快照是惰性文本，永不被再查询、永不当 live 源。用户复述确认：「相当于我们在查询中存一个召回的快照」——对，但**只有领域数据是纯 per-query 快照；论文是 ingest 一次进全局语料库、长期复用**（报告存 objectId 指针）。工程后果：领域快照背后无语料库可事后解析，**必须 durably 挂在这次 query/report 记录上**（存在 `queries` 那条），否则 run 结束引用变空指针。
+
+### 3.5 discriminated union 该放哪层（修正 3 月）
+3 月为**存储**引入 discriminated union（进 `works`）。本次结论：存储层砍掉，但**证据/引用层确实需要多态**——一条 DR evidence item：
+```
+{ kind: 'paper_chunk',    objectId, ... }
+{ kind: 'clinical_trial', nctId, snapshot, url, accessDate }
+{ kind: 'fda_safety',     drug, rxcui, snapshot, url, accessDate }
+```
+`evidenceRegistry`（Writer 从中读证据）扩展成同时装论文 chunk 和领域快照；Writer 都能引；前端按 kind 分渲染。**多态在消费/展示层，不在存储层**——3 月放错了层。副产品：交叉验证在引用里可见（同一句引论文 + 试验）。
+
+### 3.6 引用 tag 统一（核实现状 + 修正 + 权衡）
+用户提问：**「DR 文献更多了，引用完整 id 还是会有问题，要不统一成快搜的引用短 tag 再映射？」**
+
+**先核实现状**（本次纠正了我两处口误）：
+- 规范引用 token = `[ctx-<12hex>]`（`IdGenerator.ts`：`ctx-${randomBytes(6).hex}`）；快搜另有 `meta-` 前缀。
+- **DR Writer 直接写 `[ctx-xxx]`，不是 E#**（`Prompts.ts:330-334, 405`）。`[E1]` 只是 `formatEvidenceBlocks`（`LlmHelpers.ts`）里的展示锚点（LiRA 语义锚点），或快搜的短 tag。E#→canonical 映射只在快搜发生（`CitationRepair.ts` `remapShortCitations`）。
+- 最终报告做 `[ctx-xxx] → [N]` 组装 + References（`Writer.ts` Phase 7）。`dropUnmappedCitations` 兜底：映射不上的删掉（坏引用比没引用更糟）。
+
+**修正我的错误建议**：上一轮我提「领域证据用 `T#/F#` 短 tag」——放错层了。E# 是展示/快搜层，不是 DR 引用 token；类型该由**规范 ID 前缀**承载（`ctx-`/`meta-` → 加 `nct-`/`fda-`）。
+
+**更强的统一理由（用户直觉的支撑）**：领域证据 id（`nct-NCT12345678`、`fda-...`）**本身也是长的、一样难誊写**。所以 remap 层对领域证据几乎是必需的，不是可选——既然为领域证据无论如何要建短 tag→canonical 映射，把论文也统一迁上来顺水推舟。且这是真问题：Claude Science 分析记的 DR 缺陷「dropped citations（orphan ' .'）」正是长 ctx- id 誊错→映射不上→被删。
+
+**定案设计**：
+```
+Writer 每 section 看到: [E1] 论文chunk / [E2] 试验快照 / [E3] FDA快照（统一短 tag，按检索顺序）
+Writer 引用:            [E2]
+remap（registry 查）:   E2 → 真实 canonical（ctx-/meta-/nct-/fda-，类型由 registry 知道）
+全局组装:               canonical → [N] + 按前缀分类型渲染 References
+```
+- 短 tag 统一 `E#`，类型不放短 tag，remap 后由 canonical 前缀承载——**化解了 3.5 里 T#/F# 的纠结**。
+- **短 tag 按 Writer section 作用域**（一个 section 本质是一个「快搜单元」，自己检索自己写自己引），空间小、稀疏；remap 成 canonical 后，全局引用去重/集中度分析/组装仍跑在 canonical id 上（`Prompts.ts:322/629` 原样保留）。
+
+**诚实权衡（不藏）**：失败模式会变。长 ctx- 誊错 → 映射不上 → **删掉**（fail-safe，不误引用，代价丢引用）；短 tag 誊错（E7→E1）可能 → 映射到**另一条有效证据** → **误引用**（fail-dangerous），对反引用幻觉的产品更伤。缓解三层：(1) per-section 作用域使每 E 空间仅 ~10-30 条，可撞目标少；(2) Evaluator 现成 spot-check 验证（`Prompts.ts:630`）在新方案下更吃重；(3) LiRA（arXiv:2510.05138）实测短/语义锚点把引用 F1 从 0.14 拉到 0.76，净误差大降。**策略：先上 uniform `E#`，E2E 实测；若误引用冒头再硬化成 typed（P#/T#/F#）或稀疏 id**（符合项目「不预先过度工程、E2E 验证为准」）。
+
+### 3.7 首切片与顺序
+CT.gov 做透（点亮 DR tool + MCP tool）→ openFDA（解锁 paper × 试验 × FAERS 交叉验证）→ RxNorm 作 join key。深度优先，单源做扎实再扩。
+
+---
+
+## 4. 设计方案
+
+### 4.1 架构总览
+```
+                        ┌─ DR tool（Tools.ts 新增，Researcher/Writer/Evaluator role）
+daemon endpoint ────────┼─ MCP tool（MCP.ts thin adapter，对外证据层）
+（实时查 + run 内去重）   └─ 快搜 route（前端证据卡）
+   │
+   ├─ ClinicalTrialsClient（移植 cyanheads 的 v2 wrapper）
+   ├─ (Phase 2) OpenFdaClient + RxNormClient（内部预处理）
+   └─ 领域证据不进 works / LanceDB
+```
+
+### 4.2 领域工具（CT.gov 首刀）
+- `search_clinical_trials(condition?, intervention?, phase?, status?, ...)` → 试验摘要列表（NCT、title、phase、status、enrollment、主要终点）
+- `get_trial_details(nctId)` → 完整记录（含 posted results：outcome measures + 统计 + 不良事件）
+- 返回自己的 Zod-typed 结构，**不复用 `NormalizedPaper`**。移植参考 `cyanheads/clinicaltrialsgov-mcp-server`（TS）的 query 构造 / 字段映射 / partial-success 错误处理。
+
+### 4.3 证据/引用模型
+- DR evidence item 改为 discriminated union（§3.5），`evidenceRegistry` 同时装论文 chunk 与领域快照。
+- 领域证据规范 id 前缀：`nct-<NCTID>`、`fda-<...>`，与 `ctx-`/`meta-` 并列同一命名空间。
+- 领域快照 durably 存在 `queries`/report 记录（§3.4），不进 `works`。
+
+### 4.4 引用 tag 管线（§3.6）
+- `formatEvidenceBlocks` 按 section 分配统一 `E#` 短 tag（论文+领域混编）。
+- Writer 引用 `[E#]` → per-section remap `E# → canonical(ctx-/meta-/nct-/fda-)`。
+- `dropUnmappedCitations` 正则扩为 `(?:ctx|meta|nct|fda)-…`。
+- `Writer.ts` Phase 7 组装 `canonical → [N]`，References 按前缀分类型渲染（论文：DOI；试验：NCT + access date + URL）。
+- 前端按 canonical 前缀分渲染证据卡（`nct-`→试验卡 + clinicaltrials.gov 外链）。
+
+### 4.5 run-scoped 缓存
+复用 `candidateCache` 模式，key 含所有区分维度（source + 全部查询参数，第一原则 #9），只活在本次 run。
+
+### 4.6 RxNorm 内置（Phase 2）
+药名 → rxcui 预处理，藏在 CT.gov/openFDA 工具内部；作 CT.gov ↔ FDA join key。非 agent 工具。
+
+---
+
+## 5. 实施路线图
+
+### Phase 0：引用 remap 层（论文先迁，纯重构）
+- 范围：`formatEvidenceBlocks` 按 section 发 `E#`；新增 per-section `E#→canonical` remap；`Writer.ts` 组装接 remap；`dropUnmappedCitations` 不变（暂只 ctx/meta）。
+- 变更量：中（碰 LlmHelpers / Writer / Prompts / 新 remap 模块）。
+- 验证：DR E2E 跑固定回归集，引用不回归——重点看 orphan " ." 减少、引用集中度分析仍正常、无新误引用。**这一步隔离验证引用重构，不掺领域复杂度。**
+
+### Phase 1：ClinicalTrials.gov live tools（DR + MCP）
+- 范围：`ClinicalTrialsClient` + daemon endpoint + `search_clinical_trials`/`get_trial_details`（DR `Tools.ts` role 工具集 + `MCP.ts` thin adapter）+ evidence discriminated union + `nct-` 前缀接入 remap/组装/前端渲染 + run-scoped cache。
+- 变更量：大（新 client + 2 工具 × 2 面 + 证据模型 + 引用管线扩前缀 + 快照存 queries）。
+- 验证：DR 跑一个药学题，确认能查到试验、引用带 NCT + access date + 外链、快照冻结在报告；MCP 黑盒测试（无关 agent 真实任务法）。
+
+### Phase 2：openFDA + RxNorm + 交叉验证
+- 范围：`OpenFdaClient`（FAERS + label 章节，实时）+ `RxNormClient`（内部 rxcui 归一化）+ `fda-` 前缀 + `get_drug_safety`/`get_drug_label` 工具。
+- 变更量：中大。
+- 验证：DR 报告出现「论文 claim + 试验结果 + FAERS 安全」三源交叉的段落 + 引用。
+
+### Phase 3：快搜领域面 + 前端证据卡
+- 范围：快搜 route 接领域工具 + 前端证据卡（外链 + 快照）+ 结果渲染。
+- 变更量：中（前端为主）。
+- 验证：快搜某药秒回结构化 + 可点外链。
+
+---
+
+## 6. 开放问题
+
+1. **短 tag 失败模式硬化**：uniform `E#` 会不会真的产生可观的误引用（fail-dangerous），需不需要升级 typed（P#/T#/F#）或稀疏 id——只能靠 Phase 0/1 的 E2E 实测数据裁决，无法先验决定。
+2. **快搜领域面的 UX 形态**：领域结果在快搜里怎么呈现（独立证据卡？与论文证据混排？drug dashboard？）取决于尚未设计的前端阅读/快搜页，推迟到 Phase 3 前端设计时定。
+
+---
+
+## 7. 信息来源
+
+**论文**：
+- LiRA, arXiv:2510.05138（语义/短引用锚点提升引用 F1 0.76 vs 0.14，`LlmHelpers.ts` 已引）
+- RxNorm for drug name normalization in FAERS — [Frontiers/PMC10796552](https://pmc.ncbi.nlm.nih.gov/articles/PMC10796552/)
+
+**技术文档 / 架构**：
+- [ClinicalTrials.gov API v2](https://clinicaltrials.gov/data-api/api)、[openFDA authentication](https://open.fda.gov/apis/authentication/)
+- [Weaviate: Agentic RAG](https://weaviate.io/blog/what-is-agentic-rag)、[Databricks: RAG](https://www.databricks.com/blog/what-is-retrieval-augmented-generation)、[getstream: RAG vs Function Calling](https://getstream.io/blog/rag-function-calling/)
+- [Zilliz: Vectorizing Structured Data](https://zilliz.com/learn/an-ultimate-guide-to-vectorizing-structured-data)（对抗检查：聚合/定量数据不该向量化）
+
+**竞品 / 参考实现**：
+- [cyanheads/clinicaltrialsgov-mcp-server](https://github.com/cyanheads/clinicaltrialsgov-mcp-server)（TS，CT.gov v2 工具设计主参考）
+- OrigeneMCP / DrugClaw（`docs/research/2026-04-04-openclaw-ecosystem-survey.md`：字段映射、evidence scoring 参考）
+- Claude Science 竞品分析（`docs/research/2026-07-01-claude-science-competitive-analysis.md`：时效护城河 + DR 引用缺陷）
+
+**代码库**：
+- `src/MCP.ts`（thin adapter over daemonFetch，14 工具）、`src/Services/Query/DeepResearch/Tools.ts`（DR 工具 + evidenceRegistry + candidateCache）
+- `src/Lib/LlmHelpers.ts`（formatEvidenceBlocks）、`src/Services/Query/CitationRepair.ts`（remapShortCitations/dropUnmappedCitations）、`src/Lib/IdGenerator.ts`（`ctx-` 前缀）、`src/Services/Query/DeepResearch/Prompts.ts`（引用规则）、`src/Services/Query/DeepResearch/Writer.ts`（Phase 7 组装）
+- `src/Lib/ProviderRegistry.ts`、`src/Types/Retrieval.ts`（NormalizedPaper，本次不迁移）
+
+**基础调研**：
+- `docs/research/2026-03-30-domain-database-survey.md`（20+ 数据源 API 评估，事实层仍有效；架构层被本文修正）
+
+**用户领域知识**：
+- 「不持久化，每次临时查阅，提供 tool，因为这不像论文，数据是会更新的」——数据可变性驱动 live-query 的根因判断（§3.1）
+- 「DR 文献更多了，引用完整 id 还是会有问题，要不统一成快搜的短 tag 再映射」——驱动引用层统一（§3.6）
