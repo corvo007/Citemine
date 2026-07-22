@@ -28,7 +28,8 @@ export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: Shor
   const blocks = results.map((r, i) => {
     // With a section registry: cite by short, section-stable [E#] (copy-reliable). Otherwise: [E{index}].
     const label = shortTags != null ? `[${shortTags.tagFor(r.objectId)}]` : `[E${i + 1}]`;
-    const journal = r.quartile != null ? `${r.journal} (${r.quartile})` : r.journal;
+    const journalName = r.journal.trim().length > 0 ? r.journal : "journal n/a";
+    const journal = r.quartile != null ? `${journalName} (${r.quartile})` : journalName;
     const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";
     const authorStr = r.authors.length > 0 ? `${r.authors[0]}${r.authors.length > 1 ? " et al." : ""}` : "";
     const header =
@@ -39,10 +40,16 @@ export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: Shor
     // Chunk quality flags: type (table/figure/abstract), DOI, full-text status
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
     const doiStr = r.doi != null ? ` | DOI:${r.doi}` : "";
+    const pmidStr = r.pmid != null ? ` | PMID:${r.pmid}` : "";
     const ftTag = r.fullTextAvailable ? "" : " | abstract-only";
     // When short tags are in use, hide the long objectId so the model cites the copy-reliable [E#].
     const idPart = shortTags != null ? "" : ` | objectId: ${r.objectId}`;
-    const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${ftTag} | score=${r.score.toFixed(2)}`;
+    const sourceUnit = r.sourceUnit != null ? ` | sourceUnit:${r.sourceUnit}` : "";
+    const studyUnit =
+      r.linkedNctIds != null && r.linkedNctIds.length > 0
+        ? ` | studyUnit:${r.linkedNctIds.join(",")} (trial-linked result/protocol publication and registry are one study, not independent evidence)`
+        : "";
+    const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${pmidStr}${ftTag}${sourceUnit}${studyUnit} | score=${r.score.toFixed(2)}`;
     return `${header}\n${r.content}\n${source}`;
   });
 
@@ -50,7 +57,11 @@ export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: Shor
     shortTags != null
       ? `\n\n---\nUse paperId for get_paper_details/get_references. Cite evidence in your report with the [E#] tag shown at the start of each result (e.g. [E1]) — copy it exactly.`
       : `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.`;
-  return blocks.join("\n\n") + footer;
+  const unitInstruction =
+    shortTags != null
+      ? " Results sharing sourceUnit are the same bibliographic paper and count once. A paper and registry sharing studyUnit are not independent confirmation."
+      : "";
+  return blocks.join("\n\n") + footer + unitInstruction;
 }
 
 // ── LLM Argument Sanitizer ─────────────────────────────────

@@ -144,14 +144,14 @@ Before summarizing, analyze:
 2. What searches were run and what did they find?
 3. Which papers were ingested into the library?
 4. Which tool calls failed and why? (critical — prevents retrying identical failed calls)
-5. What evidence chunks (objectIds) were collected?
+5. What evidence sources and exact citation tags were collected (paper chunks or clinical-trial snapshots)?
 6. What is the todo plan status — which items done, which pending?
 
 ## Research Progress
 - Sub-question or goal being investigated
 - Searches executed: "search_online('query') → N candidates, selected [cand-1, cand-5, ...]"
 - Papers ingested: list each as "paperId: short title (journal, year)"
-- Evidence found: list each as "objectId (ctx-XXX): one-line topic"
+- Evidence found: preserve the exact displayed citation tag and source, e.g. "[E3] paper chunk: one-line topic" or "[nct-NCT01234567] trial snapshot: one-line finding"
 
 ## Failed Calls (DO NOT RETRY these)
 - Tool calls that errored, with the exact error reason
@@ -165,12 +165,12 @@ Before summarizing, analyze:
 ## IDs Registry (EXACT strings — use directly in tool calls)
 - candidateIds: [cand-1, cand-5, ...]
 - paperIds: [paper-xxx, ...]
-- objectIds: [ctx-xxxxxxxx, ...]
+- citation tags / canonical IDs: [E1, E3, ctx-xxxxxxxx, nct-NCT01234567, ...]
 
 ## Compression Rules
 - Recent tool calls matter more than early ones
 - Omit raw candidate lists (just: query → count → selected IDs)
-- Omit full evidence text (just: objectId + topic)
+- Omit full evidence text (just: exact citation tag + source type + topic/finding)
 - Omit full paper text from read_paper (just: paperId + key finding)
 - If cutting, priority: failed calls > todo status > IDs > evidence > search history`;
 
@@ -297,7 +297,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
     };
     const continueText =
       "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
-      "All IDs (paperId, candidateId, objectId) are exact — use them directly in tool calls. " +
+      "All IDs and citation tags (paperId, candidateId, objectId, NCT ID, [E#]) are exact — preserve and use them directly. " +
       "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.";
 
     messages.length = 0;

@@ -18,6 +18,7 @@ import {
   type CachedReference,
   type CacheReferenceInput,
 } from "@/Types/Library";
+import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
 
 /** Subquery: work IDs belonging to a library */
 function worksInLibrary(libraryId: string) {
@@ -32,6 +33,7 @@ const paperColumns = {
   journal: works.journal,
   year: works.year,
   doi: works.doi,
+  pmid: works.pmid,
   impactFactor: works.impactFactor,
   sciQuartile: works.sciQuartile,
   citationCount: works.citationCount,
@@ -56,7 +58,7 @@ function mapRowToPaperMetadata(
   let authors: string[] = [];
   if (w.authors != null) {
     try {
-      authors = z.array(z.string()).catch([]).parse(JSON.parse(w.authors));
+      authors = normalizeMetadataAuthors(z.array(z.string()).catch([]).parse(JSON.parse(w.authors)));
     } catch {
       /* keep empty */
     }
@@ -65,9 +67,10 @@ function mapRowToPaperMetadata(
     paperId: w.id,
     title: w.title ?? "Untitled",
     authors,
-    journal: w.journal ?? "Unknown",
+    journal: normalizeMetadataString(w.journal) ?? "",
     year: w.year ?? 0,
     doi: w.doi ?? null,
+    pmid: w.pmid ?? null,
     impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
     quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
@@ -105,6 +108,20 @@ export function getPaperMetadata(paperId: string, libraryId: string): PaperMetad
       : undefined;
 
   return mapRowToPaperMetadata(work, jq);
+}
+
+/** Canonical external identifiers used to verify that an Evaluator resolved the exact source. */
+export function getPaperExternalIds(
+  paperId: string,
+  libraryId: string,
+): { doi: string | null; pmid: string | null } | null {
+  return (
+    db
+      .select({ doi: works.doi, pmid: works.pmid })
+      .from(works)
+      .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
+      .get() ?? null
+  );
 }
 
 export function getPaperFileResource(
@@ -196,7 +213,7 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
     .where(libFilter)
     .groupBy(works.journal)
     .all()
-    .filter((r) => r.journal != null);
+    .filter((r) => normalizeMetadataString(r.journal) != null);
   journalRows.sort((a, b) => b.n - a.n);
 
   return {
@@ -205,7 +222,7 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
     abstractOnly: totalPapers - fullText,
     byJournalTier,
     byYear,
-    topJournals: journalRows.slice(0, 10).map((r) => r.journal ?? ""),
+    topJournals: journalRows.slice(0, 10).map((r) => normalizeMetadataString(r.journal)!),
     recentSearchQueries: [],
   };
 }

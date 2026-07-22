@@ -44,7 +44,19 @@ export class ShortTagRegistry {
   }
 }
 
-/** Replace per-answer short tags like `[E7]` with their canonical `ctx-…`/`meta-…` id. */
+/** Canonical DR citation namespaces. `fda-` is reserved here so Phase 2 does not require another
+ *  regex migration across the report pipeline. */
+export const CANONICAL_CITATION_ID_SOURCE = "(?:(?:ctx|meta|fda)-[A-Za-z0-9-]+|nct-NCT\\d{8})";
+
+export function canonicalCitationRegex(flags = "g"): RegExp {
+  return new RegExp(`\\[(${CANONICAL_CITATION_ID_SOURCE})\\]`, flags);
+}
+
+export function extractCanonicalCitationIds(text: string): string[] {
+  return [...text.matchAll(canonicalCitationRegex())].map((match) => match[1] ?? "").filter((id) => id.length > 0);
+}
+
+/** Replace per-answer short tags like `[E7]` with their canonical evidence id. */
 export function remapShortCitations(text: string, shortToCanonical: Map<string, string>): string {
   return text.replace(/\[(E\d+)\]/g, (whole, short: string) => {
     const canonical = shortToCanonical.get(short);
@@ -52,7 +64,8 @@ export function remapShortCitations(text: string, shortToCanonical: Map<string, 
   });
 }
 
-/** Strip `[ctx-…]`/`[meta-…]`/`[E…]` citations that don't map to a known evidence id. */
+/** Strip canonical / short citations that don't map to a known evidence id. */
 export function dropUnmappedCitations(text: string, validIds: Set<string>): string {
-  return text.replace(/\[((?:ctx|meta)-[A-Za-z0-9-]+|E\d+)\]/g, (whole, id: string) => (validIds.has(id) ? whole : ""));
+  const citationRegex = new RegExp(`\\[(${CANONICAL_CITATION_ID_SOURCE}|E\\d+)\\]`, "g");
+  return text.replace(citationRegex, (whole, id: string) => (validIds.has(id) ? whole : ""));
 }

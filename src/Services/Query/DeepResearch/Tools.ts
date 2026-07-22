@@ -39,9 +39,17 @@ import { getS2References, getS2Citations, getS2Recommendations } from "@/Provide
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
+import {
+  annotatePaperEvidence,
+  dedupeDuplicatePaperWorks,
+  harmonizePaperEvidence,
+} from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
-import type { AskUserResponse } from "@/Types/DeepResearch";
+import type { AskUserResponse, DrEvidenceItem } from "@/Types/DeepResearch";
+import { searchTrialsBodySchema, getTrialBodySchema } from "@/Types/Domain";
+import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
+import { normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -143,6 +151,20 @@ const TOOL_GET_CORPUS_OVERVIEW: ToolSpec = {
   parameters: toParams(z.object({})),
 };
 
+const TOOL_SEARCH_CLINICAL_TRIALS: ToolSpec = {
+  name: "search_clinical_trials",
+  description:
+    "Search ClinicalTrials.gov for current trials by condition, intervention/drug, or free text, with optional phase/status filters. Search results are discovery summaries, not cite-ready evidence: follow material NCT IDs with get_trial_details. Registry data is authoritative for current status/protocol, not automatically the preferred source for published outcome interpretation. Identical calls reuse the current DR run's snapshot cache.",
+  parameters: toParams(searchTrialsBodySchema),
+};
+
+const TOOL_GET_TRIAL_DETAILS: ToolSpec = {
+  name: "get_trial_details",
+  description:
+    "Get the full frozen snapshot for one NCT trial, including protocol, design, declared outcomes, posted per-arm results/statistics, serious adverse events, and CT.gov-linked publications with PMID/DOI when available. Use linked publications to locate the peer-reviewed primary results paper. Always checks the shared DR run snapshot first, so Evaluator and Writer see the same registry evidence Researcher fetched. Use the citation tag shown in the result; do not cite a search-list summary.",
+  parameters: toParams(getTrialBodySchema),
+};
+
 const TOOL_ADD_TO_LIBRARY: ToolSpec = {
   name: "add_to_library",
   description: "Tag a paper from another library into the research library. Instant operation — no data is copied.",
@@ -166,7 +188,7 @@ const TOOL_ASK_USER: ToolSpec = {
 const TOOL_BATCH_EXECUTE: ToolSpec = {
   name: "batch_execute",
   description:
-    "Execute multiple independent tool calls in parallel. Each call runs independently — no data passing between calls. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
+    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently — no data passing between calls. Never include batch_execute or manage_todo inside calls; call manage_todo separately. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
   parameters: toParams(batchExecuteParamsSchema),
 };
 
@@ -198,6 +220,8 @@ export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
   TOOL_INGEST_PAPERS,
   TOOL_GET_REFERENCES,
   TOOL_FIND_SIMILAR,
+  TOOL_SEARCH_CLINICAL_TRIALS,
+  TOOL_GET_TRIAL_DETAILS,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
@@ -208,6 +232,8 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
+  TOOL_SEARCH_CLINICAL_TRIALS,
+  TOOL_GET_TRIAL_DETAILS,
   TOOL_REMOVE_PAPER,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
@@ -219,6 +245,8 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
+  TOOL_SEARCH_CLINICAL_TRIALS,
+  TOOL_GET_TRIAL_DETAILS,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
@@ -229,11 +257,50 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
   TOOL_GET_CORPUS_OVERVIEW,
+  TOOL_SEARCH_CLINICAL_TRIALS,
+  TOOL_GET_TRIAL_DETAILS,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
 ];
 
 // ── Tool Execution ──────────────────────────────────────────
+
+function refreshRegisteredPaperEvidence(ctx: ToolContext): void {
+  if (ctx.evidenceRegistry == null) return;
+  const paperEntries = [...ctx.evidenceRegistry.entries()].filter(
+    (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] => entry[1].kind === "paper_chunk",
+  );
+  if (paperEntries.length === 0) return;
+  const refreshed = annotatePaperEvidence(
+    harmonizePaperEvidence(paperEntries.map(([, evidence]) => evidence.result)),
+    ctx.domainEvidenceStore.list(),
+  );
+  paperEntries.forEach(([canonicalId, evidence], index) => {
+    ctx.evidenceRegistry!.set(canonicalId, { ...evidence, result: refreshed[index]! });
+  });
+}
+
+/** Resolve identities against evidence already shown in earlier tool calls. This keeps sourceUnit
+ * stable across sections, enriches duplicate chunks with the best bibliographic metadata, and still
+ * returns every distinct incoming full-text chunk. */
+function preparePaperEvidenceForTool(incoming: RetrieveResult[], ctx: ToolContext): RetrieveResult[] {
+  const paperEntries =
+    ctx.evidenceRegistry == null
+      ? []
+      : [...ctx.evidenceRegistry.entries()].filter(
+          (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] =>
+            entry[1].kind === "paper_chunk",
+        );
+  const existing = paperEntries.map(([, evidence]) => evidence.result);
+  const combined = annotatePaperEvidence(
+    harmonizePaperEvidence([...existing, ...incoming]),
+    ctx.domainEvidenceStore.list(),
+  );
+  paperEntries.forEach(([canonicalId, evidence], index) => {
+    ctx.evidenceRegistry!.set(canonicalId, { ...evidence, result: combined[index]! });
+  });
+  return dedupeDuplicatePaperWorks(combined.slice(existing.length));
+}
 
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   // Enforce role-based tool access — reject tools not in this role's tool set
@@ -304,10 +371,16 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "search_library": {
       const params = searchLibraryParamsSchema.parse(args);
-      const chunks = await executeSearchLibrary(params, ctx);
+      const chunks = preparePaperEvidenceForTool(await executeSearchLibrary(params, ctx), ctx);
       // Register evidence structurally (Writer reads from registry, not message history)
       if (ctx.evidenceRegistry != null) {
-        for (const chunk of chunks) ctx.evidenceRegistry.set(chunk.objectId, chunk);
+        for (const chunk of chunks) {
+          ctx.evidenceRegistry.set(chunk.objectId, {
+            kind: "paper_chunk",
+            canonicalId: chunk.objectId,
+            result: chunk,
+          });
+        }
       }
       if (chunks.length === 0) {
         const parts = [`No evidence found. Query: "${params.query}"`];
@@ -328,17 +401,24 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "read_paper": {
       const params = readPaperParamsSchema.parse(args);
-      const chunks = executeReadPaper(params, ctx);
+      const chunks = preparePaperEvidenceForTool(executeReadPaper(params, ctx), ctx);
       // Register evidence structurally
       if (ctx.evidenceRegistry != null) {
-        for (const chunk of chunks) ctx.evidenceRegistry.set(chunk.objectId, chunk);
+        for (const chunk of chunks) {
+          ctx.evidenceRegistry.set(chunk.objectId, {
+            kind: "paper_chunk",
+            canonicalId: chunk.objectId,
+            result: chunk,
+          });
+        }
       }
       if (chunks.length === 0) {
         return { result: "No chunks found for the given paper/page range.", isTerminal: false };
       }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const paper = chunks[0]!;
-      const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal} | DOI:${paper.doi ?? "n/a"}\n---`;
+      const studyUnits = paper.linkedNctIds?.length ? ` | studyUnit:${paper.linkedNctIds.join(",")}` : "";
+      const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal || "journal n/a"} | DOI:${paper.doi ?? "n/a"} | PMID:${paper.pmid ?? "n/a"} | sourceUnit:${paper.sourceUnit ?? paper.paperId}${studyUnits}\n---`;
       const body = chunks
         .map((c) => {
           const typeTag = c.chunkType !== "text" ? ` [${c.chunkType}]` : "";
@@ -358,6 +438,27 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "get_corpus_overview": {
       const overview = executeGetCorpusOverview(ctx);
       return { result: JSON.stringify(overview), isTerminal: false };
+    }
+    case "search_clinical_trials": {
+      const params = searchTrialsBodySchema.parse(args);
+      const { trials, cacheHit } = await ctx.domainEvidenceStore.search(params, ctx.signal);
+      const source = cacheHit
+        ? "Run snapshot cache hit (no ClinicalTrials.gov request)."
+        : "Live ClinicalTrials.gov response cached for this DR run.";
+      return { result: `${source}\n\n${formatTrialList(trials)}`, isTerminal: false };
+    }
+    case "get_trial_details": {
+      const params = getTrialBodySchema.parse(args);
+      const { evidence, cacheHit } = await ctx.domainEvidenceStore.getDetail(params.nctId, ctx.signal);
+      ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
+      refreshRegisteredPaperEvidence(ctx);
+      const source = cacheHit
+        ? "Frozen run snapshot reused; no live request was made."
+        : "Live detail frozen into the shared DR run snapshot.";
+      return {
+        result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry)}`,
+        isTerminal: false,
+      };
     }
     case "add_to_library": {
       const params = addToLibraryParamsSchema.parse(args);
@@ -394,7 +495,9 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         }
         case "check": {
           if (params.itemId == null) throw new BadRequestError("manage_todo(check) requires 'itemId'");
-          ctx.todoState.check(params.itemId, params.output ?? {});
+          const rawOutput = params.output ?? {};
+          const validatedOutput = ctx.todoOutputValidator?.(params.itemId, rawOutput) ?? rawOutput;
+          ctx.todoState.check(params.itemId, validatedOutput);
           break;
         }
         case "skip": {
@@ -708,9 +811,10 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
       score: 1.0,
       paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
       authors: meta?.authors ?? [],
-      journal: meta?.journal ?? r.workJournal ?? "Unknown",
+      journal: meta?.journal ?? normalizeMetadataString(r.workJournal) ?? "",
       year: meta?.year ?? r.workYear ?? 0,
       doi: meta?.doi ?? r.workDoi ?? null,
+      pmid: meta?.pmid ?? null,
       impactFactor: meta?.impactFactor ?? null,
       quartile: meta?.quartile ?? null,
       chunkType: "text" as const,
@@ -733,6 +837,7 @@ function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetad
     journal: meta?.journal ?? "",
     year: meta?.year ?? 0,
     doi: meta?.doi ?? null,
+    pmid: meta?.pmid ?? null,
     impactFactor: meta?.impactFactor ?? null,
     quartile: meta?.quartile ?? null,
     chunkType:
@@ -797,26 +902,41 @@ function summarizeArgs(args: Record<string, unknown>): string {
   return parts.join(" ").slice(0, 120);
 }
 
+function normalizeBatchToolName(toolName: string, allowedTools?: ReadonlySet<string>): string {
+  if (allowedTools == null || allowedTools.has(toolName)) return toolName;
+
+  const proxyPrefix = "default_api:";
+  if (toolName.startsWith(proxyPrefix)) {
+    const unprefixed = toolName.slice(proxyPrefix.length);
+    if (allowedTools.has(unprefixed)) return unprefixed;
+  }
+
+  return toolName;
+}
+
 async function executeBatchExecute(
   params: z.infer<typeof batchExecuteParamsSchema>,
   ctx: ToolContext,
 ): Promise<BatchResultItem[]> {
   const FORBIDDEN = new Set(["batch_execute", "manage_todo"]);
   const LOCAL_READONLY = new Set(["get_paper_details", "get_corpus_overview", "read_paper", "search_library"]);
-  const nonLocalCount = params.calls.filter((c) => !LOCAL_READONLY.has(c.tool)).length;
+  const calls = params.calls.map((call) => ({
+    ...call,
+    tool: normalizeBatchToolName(call.tool, ctx.allowedTools),
+  }));
+  const nonLocalCount = calls.filter((c) => !LOCAL_READONLY.has(c.tool)).length;
   if (nonLocalCount > 10) throw new BadRequestError(`batch_execute: max 10 non-local calls, got ${nonLocalCount}`);
-  for (const call of params.calls) {
-    if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
-    // Enforce role-based tool access: batch_execute cannot bypass role restrictions
-    if (ctx.allowedTools != null && !ctx.allowedTools.has(call.tool)) {
-      throw new BadRequestError(
-        `Tool "${call.tool}" is not available to this role. Available: ${[...ctx.allowedTools].join(", ")}`,
-      );
-    }
-  }
 
   const results = await Promise.allSettled(
-    params.calls.map(async (call) => {
+    calls.map(async (call) => {
+      if (FORBIDDEN.has(call.tool)) throw new BadRequestError(`Cannot nest ${call.tool} inside batch_execute`);
+      // Enforce role-based tool access per independent call: one invalid member must not discard
+      // successful evidence returned by the rest of the batch.
+      if (ctx.allowedTools != null && !ctx.allowedTools.has(call.tool)) {
+        throw new BadRequestError(
+          `Tool "${call.tool}" is not available to this role. Available: ${[...ctx.allowedTools].join(", ")}`,
+        );
+      }
       const toolCall: ToolCall = {
         id: `batch-${call.tool}-${Math.random().toString(36).slice(2, 8)}`,
         name: call.tool,
@@ -835,7 +955,7 @@ async function executeBatchExecute(
   }
 
   return results.map((r, i) => {
-    const call = params.calls[i];
+    const call = calls[i];
     const toolName = call != null ? call.tool : "unknown";
     const args = call != null ? summarizeArgs(call.arguments) : "";
     if (r.status === "fulfilled") return r.value;

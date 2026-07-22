@@ -10,6 +10,7 @@ import {
   type ClinicalTrialDetail,
   type TrialOutcomeResult,
   type TrialAdverseEvents,
+  type TrialLinkedPublication,
   type TrialPhase,
   type TrialStatus,
 } from "@/Types/Domain";
@@ -111,6 +112,12 @@ const rawAdverseEventsSchema = z.object({
     .optional(),
 });
 
+const rawReferenceSchema = z.object({
+  pmid: z.string().optional(),
+  type: z.string().optional(),
+  citation: z.string().optional(),
+});
+
 const rawStudySchema = z.object({
   hasResults: z.boolean().optional(),
   protocolSection: z
@@ -120,6 +127,7 @@ const rawStudySchema = z.object({
           nctId: z.string(),
           briefTitle: z.string().optional(),
           officialTitle: z.string().optional(),
+          acronym: z.string().optional(),
         })
         .optional(),
       statusModule: z
@@ -128,6 +136,7 @@ const rawStudySchema = z.object({
           startDateStruct: rawDateStruct,
           completionDateStruct: rawDateStruct,
           lastUpdatePostDateStruct: rawDateStruct,
+          resultsFirstPostDateStruct: rawDateStruct,
         })
         .optional(),
       sponsorCollaboratorsModule: z
@@ -142,6 +151,14 @@ const rawStudySchema = z.object({
           studyType: z.string().optional(),
           phases: z.array(z.string()).optional(),
           enrollmentInfo: z.object({ count: z.number().optional() }).optional(),
+          designInfo: z
+            .object({
+              allocation: z.string().optional(),
+              interventionModel: z.string().optional(),
+              primaryPurpose: z.string().optional(),
+              maskingInfo: z.object({ masking: z.string().optional() }).optional(),
+            })
+            .optional(),
         })
         .optional(),
       armsInterventionsModule: z
@@ -160,6 +177,11 @@ const rawStudySchema = z.object({
           minimumAge: z.string().optional(),
           maximumAge: z.string().optional(),
           healthyVolunteers: z.boolean().optional(),
+        })
+        .optional(),
+      referencesModule: z
+        .object({
+          references: z.array(rawReferenceSchema).optional(),
         })
         .optional(),
     })
@@ -200,12 +222,54 @@ function formatPhase(phases: string[] | undefined): string | null {
   return phases.map((p) => PHASE_LABELS[p] ?? p).join(", ");
 }
 
-function formatStatus(status: string | undefined): string | null {
-  if (status == null) return null;
-  return status
+const TRIAL_STATUS_LABELS: Record<TrialStatus, string> = {
+  RECRUITING: "Recruiting",
+  NOT_YET_RECRUITING: "Not yet recruiting",
+  ACTIVE_NOT_RECRUITING: "Active, not recruiting",
+  COMPLETED: "Completed",
+  ENROLLING_BY_INVITATION: "Enrolling by invitation",
+  SUSPENDED: "Suspended",
+  TERMINATED: "Terminated",
+  WITHDRAWN: "Withdrawn",
+  AVAILABLE: "Available",
+  NO_LONGER_AVAILABLE: "No longer available",
+  TEMPORARILY_NOT_AVAILABLE: "Temporarily not available",
+  APPROVED_FOR_MARKETING: "Approved for marketing",
+  WITHHELD: "Withheld",
+  UNKNOWN: "Unknown status",
+};
+
+function formatEnumLabel(value: string | undefined): string | null {
+  if (value == null) return null;
+  return value
     .split("_")
-    .map((w, i) => (i === 0 ? w.charAt(0) + w.slice(1).toLowerCase() : w.toLowerCase()))
+    .map((word, index) => (index === 0 ? word.charAt(0) + word.slice(1).toLowerCase() : word.toLowerCase()))
     .join(" ");
+}
+
+export function formatTrialStatus(status: string | null | undefined): string | null {
+  if (status == null) return null;
+  const normalized = status.trim().replace(/,\s*/gu, "_").replace(/\s+/gu, "_").toUpperCase();
+  if (normalized === "UNKNOWN_STATUS") return TRIAL_STATUS_LABELS.UNKNOWN;
+  return (
+    TRIAL_STATUS_LABELS[normalized as TrialStatus] ?? (status.includes("_") ? formatEnumLabel(status) : status.trim())
+  );
+}
+
+function extractDoiFromCitation(citation: string): string | null {
+  const match = /\bdoi:\s*(10\.\d{4,9}\/\S+)/iu.exec(citation);
+  return match?.[1]?.replace(/[.;,)]+$/u, "") ?? null;
+}
+
+function normalizeLinkedPublications(s: RawStudy): TrialLinkedPublication[] {
+  return (s.protocolSection?.referencesModule?.references ?? [])
+    .filter((reference) => reference.citation != null && reference.citation.trim().length > 0)
+    .map((reference) => ({
+      pmid: reference.pmid ?? null,
+      type: reference.type ?? null,
+      citation: reference.citation!.trim(),
+      doi: extractDoiFromCitation(reference.citation!),
+    }));
 }
 
 // ── Normalizers (raw → typed output, validated by output schema) ──
@@ -216,9 +280,10 @@ function normalizeSummaryFields(s: RawStudy): z.input<typeof clinicalTrialSummar
   return {
     nctId,
     title: ps?.identificationModule?.briefTitle ?? "Untitled trial",
+    acronym: ps?.identificationModule?.acronym ?? null,
     phase: formatPhase(ps?.designModule?.phases),
-    status: formatStatus(ps?.statusModule?.overallStatus),
-    studyType: formatStatus(ps?.designModule?.studyType),
+    status: formatTrialStatus(ps?.statusModule?.overallStatus),
+    studyType: formatEnumLabel(ps?.designModule?.studyType),
     conditions: ps?.conditionsModule?.conditions ?? [],
     interventions: (ps?.armsInterventionsModule?.interventions ?? [])
       .map((i) => i.name ?? "")
@@ -228,6 +293,7 @@ function normalizeSummaryFields(s: RawStudy): z.input<typeof clinicalTrialSummar
     startDate: ps?.statusModule?.startDateStruct?.date ?? null,
     completionDate: ps?.statusModule?.completionDateStruct?.date ?? null,
     lastUpdate: ps?.statusModule?.lastUpdatePostDateStruct?.date ?? null,
+    resultsFirstPosted: ps?.statusModule?.resultsFirstPostDateStruct?.date ?? null,
     leadSponsor: ps?.sponsorCollaboratorsModule?.leadSponsor?.name ?? null,
     briefSummary: ps?.descriptionModule?.briefSummary ?? null,
     hasResults: s.hasResults ?? false,
@@ -304,6 +370,10 @@ export function normalizeDetail(s: RawStudy): ClinicalTrialDetail {
   const detail: z.input<typeof clinicalTrialDetailSchema> = {
     ...normalizeSummaryFields(s),
     officialTitle: ps?.identificationModule?.officialTitle ?? null,
+    allocation: ps?.designModule?.designInfo?.allocation ?? null,
+    interventionModel: ps?.designModule?.designInfo?.interventionModel ?? null,
+    primaryPurpose: ps?.designModule?.designInfo?.primaryPurpose ?? null,
+    masking: ps?.designModule?.designInfo?.maskingInfo?.masking ?? null,
     detailedDescription: ps?.descriptionModule?.detailedDescription ?? null,
     eligibilityCriteria: ps?.eligibilityModule?.eligibilityCriteria ?? null,
     sex: ps?.eligibilityModule?.sex ?? null,
@@ -322,6 +392,7 @@ export function normalizeDetail(s: RawStudy): ClinicalTrialDetail {
     })),
     outcomeResults: results != null ? normalizeOutcomeResult(results) : [],
     adverseEvents: results?.adverseEventsModule != null ? normalizeAdverseEvents(results.adverseEventsModule) : null,
+    linkedPublications: normalizeLinkedPublications(s),
   };
   return clinicalTrialDetailSchema.parse(detail);
 }
@@ -351,10 +422,12 @@ const MAX_PAGE_SIZE = 50;
 const SEARCH_FIELDS = [
   "protocolSection.identificationModule.nctId",
   "protocolSection.identificationModule.briefTitle",
+  "protocolSection.identificationModule.acronym",
   "protocolSection.statusModule.overallStatus",
   "protocolSection.statusModule.startDateStruct.date",
   "protocolSection.statusModule.completionDateStruct.date",
   "protocolSection.statusModule.lastUpdatePostDateStruct.date",
+  "protocolSection.statusModule.resultsFirstPostDateStruct.date",
   "protocolSection.sponsorCollaboratorsModule.leadSponsor.name",
   "protocolSection.descriptionModule.briefSummary",
   "protocolSection.conditionsModule.conditions",

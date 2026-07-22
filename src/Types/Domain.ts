@@ -117,10 +117,21 @@ export const trialAdverseEventsSchema = z.object({
 });
 export type TrialAdverseEvents = z.infer<typeof trialAdverseEventsSchema>;
 
+/** Publication linked from a ClinicalTrials.gov record. CT.gov supplies the PMID and
+ *  citation; DOI is extracted once in the client so agents do not need to parse prose. */
+export const trialLinkedPublicationSchema = z.object({
+  pmid: z.string().nullable(),
+  type: z.string().nullable(),
+  citation: z.string(),
+  doi: z.string().nullable(),
+});
+export type TrialLinkedPublication = z.infer<typeof trialLinkedPublicationSchema>;
+
 /** Search-result summary for a clinical trial */
 export const clinicalTrialSummarySchema = z.object({
   nctId: z.string(),
   title: z.string(),
+  acronym: z.string().nullable().optional(),
   phase: z.string().nullable(),
   status: z.string().nullable(),
   studyType: z.string().nullable(),
@@ -132,6 +143,7 @@ export const clinicalTrialSummarySchema = z.object({
   startDate: z.string().nullable(),
   completionDate: z.string().nullable(),
   lastUpdate: z.string().nullable(),
+  resultsFirstPosted: z.string().nullable().optional(),
   leadSponsor: z.string().nullable(),
   briefSummary: z.string().nullable(),
   hasResults: z.boolean(),
@@ -143,6 +155,10 @@ export type ClinicalTrialSummary = z.infer<typeof clinicalTrialSummarySchema>;
 /** Full trial detail: protocol + eligibility + declared outcomes + posted results */
 export const clinicalTrialDetailSchema = clinicalTrialSummarySchema.extend({
   officialTitle: z.string().nullable(),
+  allocation: z.string().nullable().optional(),
+  interventionModel: z.string().nullable().optional(),
+  primaryPurpose: z.string().nullable().optional(),
+  masking: z.string().nullable().optional(),
   detailedDescription: z.string().nullable(),
   eligibilityCriteria: z.string().nullable(),
   sex: z.string().nullable(),
@@ -153,6 +169,7 @@ export const clinicalTrialDetailSchema = clinicalTrialSummarySchema.extend({
   secondaryOutcomes: z.array(trialOutcomeSpecSchema),
   outcomeResults: z.array(trialOutcomeResultSchema),
   adverseEvents: trialAdverseEventsSchema.nullable(),
+  linkedPublications: z.array(trialLinkedPublicationSchema).optional(),
 });
 export type ClinicalTrialDetail = z.infer<typeof clinicalTrialDetailSchema>;
 
@@ -160,9 +177,9 @@ export type ClinicalTrialDetail = z.infer<typeof clinicalTrialDetailSchema>;
 
 export const searchTrialsBodySchema = z
   .object({
-    condition: z.string().optional(),
-    intervention: z.string().optional(),
-    term: z.string().optional(),
+    condition: z.string().trim().min(1).optional(),
+    intervention: z.string().trim().min(1).optional(),
+    term: z.string().trim().min(1).optional(),
     status: z.array(trialStatusSchema).optional(),
     phase: trialPhaseSchema.optional(),
     pageSize: z.number().int().positive().max(50).optional(),

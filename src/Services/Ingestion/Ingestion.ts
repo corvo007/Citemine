@@ -28,6 +28,8 @@ import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
+import { enrichMissingWorkMetadata } from "@/Services/Ingestion/IngestionRepository";
+import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -94,11 +96,12 @@ export async function ingestPaperCore(
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
+    const enrichedFields = metadata != null ? enrichMissingWorkMetadata(existing.id, metadata) : [];
     db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
     _t?.event("duplicate_skipped", {
       pid: PID.INGESTION,
       tid: _tid,
-      attrs: { workId, contentHash: contentHash.slice(0, 12) },
+      attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
     });
     log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
@@ -246,11 +249,12 @@ export async function ingestFromFullText(
   // See ingestPaperCore for why contentHash dedup intentionally does not exclude orphans.
   const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
   if (existing !== undefined) {
+    const enrichedFields = metadata != null ? enrichMissingWorkMetadata(existing.id, metadata) : [];
     db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
     _t?.event("duplicate_skipped", {
       pid: PID.INGESTION,
       tid: _tid,
-      attrs: { workId, contentHash: contentHash.slice(0, 12) },
+      attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
     });
     log.debug({ module: "Ingestion" }, `Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
     return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
@@ -549,22 +553,6 @@ function shouldEmbed(viewType: string): boolean {
     viewType === "keywords" ||
     viewType === "visual_embedding"
   );
-}
-
-/**
- * Compute a title-based fingerprint for cross-source dedup.
- * Hash of normalized title (lowercase, strip non-alphanumeric) + first author last name.
- * Returns null if title is missing/empty or too short.
- */
-export function computeTitleFingerprint(
-  title: string | null | undefined,
-  authors: string[] | undefined,
-): string | null {
-  if (title == null || title.length === 0) return null;
-  const norm = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  if (norm.length < 10) return null;
-  const firstAuthor = authors?.[0]?.split(/\s+/).pop()?.toLowerCase() ?? "";
-  return createHash("sha256").update(`${norm}:${firstAuthor}`).digest("hex").slice(0, 24);
 }
 
 import { generateId } from "@/Lib/IdGenerator";

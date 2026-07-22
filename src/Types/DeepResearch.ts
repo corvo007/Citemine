@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
+import type { RetrieveResult } from "@/Types/Library";
+import type { ClinicalTrialDetail } from "@/Types/Domain";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -278,12 +280,97 @@ export const researcherTodoOutputSchema = z.object({
   gaps: z.array(z.string()),
 });
 
+/** Stable source identity for deterministic verification-task grouping. */
+const pmidIdentifierSchema = z
+  .union([
+    z.string(),
+    z
+      .number()
+      .int()
+      .nonnegative()
+      .transform((value) => String(value)),
+  ])
+  .pipe(z.string().trim().min(1));
+
+export const verificationTargetSchema = z
+  .object({
+    entity: z.enum(["publication", "trial"]),
+    /** Publication aliases. Include both when known so DOI- and PMID-led gaps coalesce. */
+    doi: z.string().trim().min(1).optional(),
+    pmid: pmidIdentifierSchema.optional(),
+    /** Trial identity, or optional provenance link for a publication. */
+    nctId: z.string().trim().min(1).optional(),
+  })
+  .superRefine((target, ctx) => {
+    if (target.entity === "publication" && target.doi == null && target.pmid == null) {
+      ctx.addIssue({ code: "custom", message: "Publication verification target requires doi or pmid" });
+    }
+    if (target.entity === "trial" && target.nctId == null) {
+      ctx.addIssue({ code: "custom", message: "Trial verification target requires nctId" });
+    }
+  });
+export type VerificationTarget = z.infer<typeof verificationTargetSchema>;
+
+const mandatoryDisclosureSectionSchema = z.enum(["abstract", "discussion", "conclusion"]);
+const mandatoryDisclosureSectionsSchema = z.array(mandatoryDisclosureSectionSchema).optional();
+
+/** A claim that still needs source verification before or during synthesis. */
+export const unverifiedClaimSchema = z
+  .object({
+    claim: z.string(),
+    verificationQuery: z.string().trim().min(1).optional(),
+    reason: z.string().optional(),
+    /** A material source gap that must trigger another research round. */
+    blocking: z.boolean().optional(),
+    /** Optional canonical source target; absent for open-ended/topic-level non-blocking gaps. */
+    target: verificationTargetSchema.optional(),
+    /** Concrete conclusions whose wording/confidence depends on this missing source. */
+    affectedClaims: z.array(z.string().trim().min(1)).optional(),
+    /** Main-conclusion gaps must remain visible beyond the local evidence paragraph. */
+    materiality: z.enum(["main_conclusion", "section_only"]).optional(),
+    /** High-salience report locations where the limitation must be carried forward. */
+    mandatorySections: mandatoryDisclosureSectionsSchema,
+  })
+  .superRefine((claim, ctx) => {
+    if (
+      (claim.mandatorySections?.length ?? 0) > 0 &&
+      (claim.blocking !== true || claim.materiality !== "main_conclusion")
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mandatorySections"],
+        message: "mandatorySections are reserved for blocking main-conclusion source gaps",
+      });
+    }
+    if (claim.blocking !== true) return;
+    if (claim.verificationQuery == null) {
+      ctx.addIssue({ code: "custom", message: "Blocking claim requires an exact verificationQuery" });
+    }
+    if (claim.target == null) {
+      ctx.addIssue({ code: "custom", message: "Blocking claim requires a structured target" });
+    }
+  });
+export type UnverifiedClaim = z.infer<typeof unverifiedClaimSchema>;
+
+export const resolvedVerificationTargetSchema = z.object({
+  target: verificationTargetSchema,
+  /** Cite-ready corpus papers that resolve this exact target. */
+  evidencePaperIds: z.array(z.string().trim().min(1)).min(1),
+});
+export type ResolvedVerificationTarget = z.infer<typeof resolvedVerificationTargetSchema>;
+
 /** Evaluator: one todo item per sub-question (with Extended CoVe) */
 export const evaluatorTodoOutputSchema = z.object({
   covered: z.boolean(),
   paperCount: z.number(),
-  keyPaperIds: z.array(z.string()),
-  missingAspects: z.array(z.string()),
+  keyPaperIds: z
+    .array(z.string())
+    .optional()
+    .transform((value) => value ?? []),
+  missingAspects: z
+    .array(z.string())
+    .optional()
+    .transform((value) => value ?? []),
   conflicts: z
     .array(
       z.object({
@@ -310,15 +397,8 @@ export const evaluatorTodoOutputSchema = z.object({
     .optional(),
   // Claims with no independent corroboration → next-round research tasks
   // LLM output is probabilistic — all fields optional to avoid parse failures blocking evaluation
-  unverifiedClaims: z
-    .array(
-      z.object({
-        claim: z.string(),
-        verificationQuery: z.string().optional(),
-        reason: z.string().optional(),
-      }),
-    )
-    .optional(),
+  unverifiedClaims: z.array(unverifiedClaimSchema).optional(),
+  resolvedVerificationTargets: z.array(resolvedVerificationTargetSchema).optional(),
 });
 
 // ── Writer Outline Schema ──────────────────────────────────
@@ -326,11 +406,42 @@ export const evaluatorTodoOutputSchema = z.object({
 export const outlineSectionSchema = z.object({
   title: z.string(),
   direction: z.string(),
+  /** Stable semantic role; avoids relying on translated/free-form section titles downstream. */
+  role: z.enum(["introduction", "foundation", "analysis", "application", "discussion", "conclusion"]),
 });
 
-export const writerOutlineSchema = z.object({
-  sections: z.array(outlineSectionSchema).min(3).max(15),
-});
+export const writerOutlineSchema = z
+  .object({
+    /** Eight to ten is the editorial target; twelve remains the absolute structural ceiling. */
+    sections: z.array(outlineSectionSchema).min(8).max(12),
+  })
+  .superRefine((outline, ctx) => {
+    const last = outline.sections.length - 1;
+    const discussion = last - 1;
+    if (outline.sections[0]?.role !== "introduction") {
+      ctx.addIssue({ code: "custom", path: ["sections", 0, "role"], message: "First section must be introduction" });
+    }
+    if (outline.sections[discussion]?.role !== "discussion") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections", discussion, "role"],
+        message: "Penultimate section must be discussion",
+      });
+    }
+    if (outline.sections[last]?.role !== "conclusion") {
+      ctx.addIssue({ code: "custom", path: ["sections", last, "role"], message: "Final section must be conclusion" });
+    }
+    for (let index = 0; index < discussion; index++) {
+      const role = outline.sections[index]?.role;
+      if (role === "discussion" || role === "conclusion") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sections", index, "role"],
+          message: `${role} may appear only in its terminal report position`,
+        });
+      }
+    }
+  });
 export type WriterOutline = z.infer<typeof writerOutlineSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 
@@ -350,7 +461,88 @@ export interface WriterHandoff {
     yearRange: [number, number];
     topJournals: string[];
   };
+  /** Run-scoped clinical-trial snapshots available to the Writer. The typed records stay in
+   *  ToolContext.evidenceRegistry; this compact index only makes them discoverable in the handoff. */
+  clinicalEvidence?: Array<{
+    nctId: string;
+    title: string;
+    acronym: string | null;
+    phase: string | null;
+    status: string | null;
+    hasResults: boolean;
+    linkedPublicationCount: number;
+    linkedPublications?: Array<{
+      pmid: string | null;
+      doi: string | null;
+      type: string | null;
+      citation: string;
+    }>;
+  }>;
+  /** Key papers selected by the Evaluator. Kept compact to balance the salience of the NCT index. */
+  keyPaperIds?: string[];
+  /** Claim-to-paper assignments already cross-checked by the Evaluator. */
+  verifiedClaims?: Array<{ claim: string; corroboratingPaperIds: string[] }>;
+  /** Claims for which the Writer must adjudicate genuinely conflicting evidence. */
+  conflicts?: Array<{ claim: string; papers: string[] }>;
+  /** Unresolved source limitations, including non-blocking registry-only fallbacks. */
+  unresolvedSourceClaims?: UnverifiedClaim[];
 }
+
+// ── DR evidence / report references ─────────────────────────
+
+/** Paper chunks and mutable domain-database snapshots share one citation namespace at the
+ *  Writer boundary, without polluting the persistent works corpus. */
+export interface DrPaperEvidence {
+  kind: "paper_chunk";
+  canonicalId: string;
+  result: RetrieveResult;
+}
+
+export interface DrClinicalTrialEvidence {
+  kind: "clinical_trial";
+  canonicalId: string;
+  nctId: string;
+  snapshot: ClinicalTrialDetail;
+  /** Bounded frozen representation; the tool substitutes the current section's citation label. */
+  formattedSnapshot: string;
+  accessDate: string;
+  url: string;
+}
+
+export type DrEvidenceItem = DrPaperEvidence | DrClinicalTrialEvidence;
+
+export interface DrPaperReportReference {
+  kind: "paper";
+  refNum: number;
+  canonicalId: string;
+  paperId: string;
+  paperTitle: string;
+  authors: string[];
+  year: number;
+  journal: string | null;
+  doi: string | null;
+  pmid?: string | null;
+  quartile: string | null;
+  content: string;
+  pageNumber: number | null;
+}
+
+export interface DrClinicalTrialReportReference {
+  kind: "clinical_trial";
+  refNum: number;
+  canonicalId: string;
+  nctId: string;
+  title: string;
+  phase: string | null;
+  status: string | null;
+  hasResults: boolean;
+  accessDate: string;
+  url: string;
+  /** Full typed response frozen with the report; formatter truncation never destroys source data. */
+  snapshot: ClinicalTrialDetail;
+}
+
+export type DrReportReference = DrPaperReportReference | DrClinicalTrialReportReference;
 
 // ── Agent Communication Schemas ─────────────────────────────
 
@@ -367,6 +559,8 @@ export const researchTaskSchema = z.object({
   searchQueries: z.array(z.string()),
   preferredDatabases: z.array(z.string()).optional(),
   minQualityTier: z.number().optional(),
+  /** Verification-target IDs explicitly covered by this task during re-decomposition. */
+  coversVerificationTargets: z.array(z.string()).optional(),
 });
 export type ResearchTask = z.infer<typeof researchTaskSchema>;
 
@@ -383,6 +577,7 @@ export const evaluationResultSchema = z.object({
     z.object({
       subQuestion: z.string(),
       reason: z.string(),
+      verificationTargets: z.array(verificationTargetSchema).optional(),
     }),
   ),
   conflicts: z.array(
@@ -404,15 +599,8 @@ export const evaluationResultSchema = z.object({
     )
     .optional(),
   // Claims lacking independent corroboration → next-round research tasks
-  unverifiedClaims: z
-    .array(
-      z.object({
-        claim: z.string(),
-        verificationQuery: z.string().optional(),
-        reason: z.string().optional(),
-      }),
-    )
-    .optional(),
+  unverifiedClaims: z.array(unverifiedClaimSchema).optional(),
+  resolvedVerificationTargets: z.array(resolvedVerificationTargetSchema).optional(),
 });
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
 

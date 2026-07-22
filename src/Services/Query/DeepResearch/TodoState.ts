@@ -26,9 +26,24 @@ export type TodoItem = z.infer<typeof todoItemSchema>;
  */
 export class TodoState {
   private items: TodoItem[] = [];
+  private planLocked = false;
 
   /** Replace the entire todo list (plan action). */
   plan(items: Array<{ id: string; description: string; estimatedSteps?: number }>): void {
+    if (this.planLocked) {
+      throw new Error("This agent's todo plan is fixed by the orchestrator and cannot be replaced");
+    }
+    this.replacePlan(items);
+  }
+
+  /** Install an orchestrator-owned plan whose dimensions are code-level invariants. */
+  initializeFixedPlan(items: Array<{ id: string; description: string; estimatedSteps?: number }>): void {
+    if (this.items.length > 0) throw new Error("Todo plan is already initialized");
+    this.replacePlan(items);
+    this.planLocked = true;
+  }
+
+  private replacePlan(items: Array<{ id: string; description: string; estimatedSteps?: number }>): void {
     this.items = items.map((item) => ({
       id: item.id,
       description: item.description,

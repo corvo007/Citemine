@@ -16,6 +16,8 @@ const MAX_OUTCOME_RESULTS = 8; // posted outcome measures shown
 const MAX_OUTCOME_SERIES = 6; // timepoints/subgroups shown per outcome measure
 const MAX_SECONDARY_OUTCOMES = 8; // declared secondary outcomes shown
 const MAX_SERIOUS_AES = 10; // serious adverse-event rows shown
+const MAX_LINKED_PUBLICATIONS = 12; // CT.gov-linked reports shown to the agent
+const MAX_PUBLICATION_CITATION = 500;
 
 function truncate(text: string | null, max: number): string | null {
   if (text == null) return null;
@@ -25,6 +27,7 @@ function truncate(text: string | null, max: number): string | null {
 /** One-block summary for a search-result list item. */
 export function formatTrialSummary(t: ClinicalTrialSummary): string {
   const bits = [
+    t.acronym,
     t.phase,
     t.status,
     t.enrollment != null ? `n=${t.enrollment}` : null,
@@ -81,8 +84,12 @@ function formatOutcomeResult(o: TrialOutcomeResult): string {
 }
 
 /** Full detail block: protocol + eligibility + declared outcomes + posted results, all bounded. */
-export function formatTrialDetail(t: ClinicalTrialDetail): string {
-  const lines: string[] = [`[${t.nctId}] ${t.title}`];
+export function formatTrialDetail(
+  t: ClinicalTrialDetail,
+  accessDate: string = new Date().toISOString().slice(0, 10),
+): string {
+  const acronym = t.acronym != null ? ` (${t.acronym})` : "";
+  const lines: string[] = [`[${t.nctId}] ${t.title}${acronym}`];
   if (t.officialTitle != null && t.officialTitle !== t.title) lines.push(`Official: ${t.officialTitle}`);
   const meta = [
     t.phase,
@@ -93,6 +100,14 @@ export function formatTrialDetail(t: ClinicalTrialDetail): string {
     `${t.startDate ?? "?"}→${t.completionDate ?? "?"}`,
   ].filter((b): b is string => b != null);
   lines.push(meta.join(" | "), `URL: ${t.url}`);
+  const design = [
+    t.allocation != null ? `allocation=${t.allocation}` : null,
+    t.interventionModel != null ? `model=${t.interventionModel}` : null,
+    t.primaryPurpose != null ? `purpose=${t.primaryPurpose}` : null,
+    t.masking != null ? `masking=${t.masking}` : null,
+  ].filter((value): value is string => value != null);
+  if (design.length > 0) lines.push(`Design: ${design.join(" | ")}`);
+  if (t.resultsFirstPosted != null) lines.push(`Results first posted: ${t.resultsFirstPosted}`);
   if (t.conditions.length > 0) lines.push(`Conditions: ${t.conditions.join("; ")}`);
   if (t.interventions.length > 0) lines.push(`Interventions: ${t.interventions.join("; ")}`);
 
@@ -155,8 +170,38 @@ export function formatTrialDetail(t: ClinicalTrialDetail): string {
     }
   }
 
-  lines.push(
-    `\n(Live data from ClinicalTrials.gov; cite as ${t.nctId}, accessed ${new Date().toISOString().slice(0, 10)}.)`,
-  );
+  const linkedPublications = t.linkedPublications ?? [];
+  if (linkedPublications.length > 0) {
+    // CT.gov records can contain many BACKGROUND references before the reports that matter for
+    // outcome interpretation. Preserve API order within each group, but always spend the bounded
+    // display budget on RESULT publications first so truncation cannot preferentially hide them.
+    const resultPublications = linkedPublications.filter(
+      (publication) => publication.type?.trim().toUpperCase() === "RESULT",
+    );
+    const otherPublications = linkedPublications.filter(
+      (publication) => publication.type?.trim().toUpperCase() !== "RESULT",
+    );
+    const shown = [...resultPublications, ...otherPublications].slice(0, MAX_LINKED_PUBLICATIONS);
+    lines.push(
+      "\nLinked publications from this registry record (locate the peer-reviewed primary results paper before using registry results as the main efficacy/safety source):",
+    );
+    for (const publication of shown) {
+      const ids = [
+        publication.pmid != null ? `PMID ${publication.pmid}` : null,
+        publication.doi != null ? `DOI ${publication.doi}` : null,
+        publication.type,
+      ].filter((value): value is string => value != null);
+      const citation = truncate(publication.citation, MAX_PUBLICATION_CITATION) ?? publication.citation;
+      lines.push(`  • ${ids.length > 0 ? `${ids.join(" | ")} | ` : ""}${citation}`);
+    }
+    if (linkedPublications.length > shown.length) {
+      lines.push(`  • … +${linkedPublications.length - shown.length} more linked publications`);
+    }
+    lines.push(
+      "  Registry plus result/protocol publications that explicitly identify this NCT describe one underlying study; BACKGROUND references are discovery leads and do not automatically count as the same studyUnit.",
+    );
+  }
+
+  lines.push(`\n(Live data from ClinicalTrials.gov; record ${t.nctId}, accessed ${accessDate}.)`);
   return lines.join("\n");
 }

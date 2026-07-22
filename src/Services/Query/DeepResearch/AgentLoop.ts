@@ -19,7 +19,9 @@ import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
+import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import type { DomainEvidenceStore } from "./DomainEvidenceStore";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -46,8 +48,14 @@ export interface ToolContext {
   userFilters?: QueryFilters;
   /** Todo state for structured task tracking + auto-termination */
   todoState?: TodoState;
-  /** Structured evidence registry — search_library/read_paper write here, Writer reads. Avoids fragile regex parsing of message history. */
-  evidenceRegistry?: Map<string, RetrieveResult>;
+  /** Optional role-specific validator for manage_todo(check) output. Validation runs before the
+   *  item can transition to done, so malformed structured handoffs cannot fail only at phase end. */
+  todoOutputValidator?: (itemId: string, output: Record<string, unknown>) => Record<string, unknown>;
+  /** Structured mixed evidence registry — paper tools and domain tools write here, Writer reads.
+   *  Avoids fragile regex parsing of message history and keeps domain data out of the paper corpus. */
+  evidenceRegistry?: Map<string, DrEvidenceItem>;
+  /** Run-scoped live-query cache + frozen detailed trial snapshots, shared by all DR roles. */
+  domainEvidenceStore: DomainEvidenceStore;
   /** Section-scoped stable objectId→[E#] tags for the Writer. Present only in a writer-section context;
    *  when set, evidence is shown to the LLM with short [E#] tags that are remapped to canonical ids after
    *  the section (copy-reliable citations). Absent elsewhere → evidence shows canonical [ctx-…] as before. */
@@ -156,6 +164,9 @@ export async function runAgentLoop(opts: {
   preSummaryPrompt?: string;
   /** Custom prompt for the final summary step. Set to `false` to skip summary entirely. */
   summaryPrompt?: string | false;
+  /** Do not accept a text-only completion until at least one of these tools has been called.
+   *  Writer sections use this to prevent evidence-free prose that invents citation IDs from context. */
+  requiredAnyTools?: string[];
 }): Promise<AgentLoopResult> {
   const { systemPrompt, userMessage, tools, config, ctx, maxSteps, terminalTools, executeTool } = opts;
   // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
@@ -177,6 +188,16 @@ export async function runAgentLoop(opts: {
     { role: "system", content: systemPrompt },
     { role: "user", content: userMessage },
   ];
+  const requiredAnyTools = new Set(opts.requiredAnyTools ?? []);
+  const usedToolNames = new Set<string>();
+  const initialShortTagCount = ctx.shortTagRegistry?.size ?? 0;
+  const satisfiesRequiredAnyTools = (): boolean => {
+    if (requiredAnyTools.size === 0) return true;
+    // Writer sections have a fresh short-tag registry. Its growth proves that cite-ready evidence
+    // was actually returned, including evidence tools invoked through batch_execute.
+    if (ctx.shortTagRegistry != null) return ctx.shortTagRegistry.size > initialShortTagCount;
+    return [...requiredAnyTools].some((name) => usedToolNames.has(name));
+  };
   let lastTodoStateKey = "";
 
   const stats: AgentLoopStats = {
@@ -242,6 +263,30 @@ export async function runAgentLoop(opts: {
       `${ctx.agentId} ${label}: ${tokIn.toLocaleString()} in + ${tokOut.toLocaleString()} out`,
     );
     return resp;
+  }
+
+  async function runOptionalPreSummaryStep(context: string): Promise<LlmToolResponse | undefined> {
+    if (opts.preSummaryPrompt == null) return undefined;
+    let response: LlmToolResponse | undefined;
+    for (let proseAttempt = 0; proseAttempt < 2; proseAttempt++) {
+      try {
+        response = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
+        if (response.text.length >= 100) return response;
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} ${context}prose step returned only ${response.text.length} chars (attempt ${proseAttempt + 1}/2), retrying`,
+        );
+        response = undefined;
+      } catch (err) {
+        if (ctx.signal?.aborted) throw err;
+        if (err instanceof ServiceDownError) throw err;
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId} ${context}prose step failed (attempt ${proseAttempt + 1}/2): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+    return response;
   }
 
   // Duplicate detection: track tool call signatures to prevent loops
@@ -427,6 +472,16 @@ export async function runAgentLoop(opts: {
     if (resp.toolCalls.length === 0) {
       consecutiveTextSteps++;
 
+      if (!satisfiesRequiredAnyTools()) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: Before finalizing, retrieve cite-ready evidence with at least one of: ${[
+            ...requiredAnyTools,
+          ].join(", ")}. Do not rely on citation IDs copied from prior prose or handoff notes.`,
+        });
+        continue;
+      }
+
       // Monologue detection: if todo is active and agent outputs text 3+ times without tools, nudge
       if (consecutiveTextSteps >= 3 && ctx.todoState != null && !ctx.todoState.isComplete()) {
         messages.push({
@@ -457,6 +512,7 @@ export async function runAgentLoop(opts: {
     for (const call of resp.toolCalls) {
       let result: string;
       let isTerminal = false;
+      usedToolNames.add(call.name);
 
       // Duplicate detection — skip terminal tools (always allowed)
       if (!terminalTools.includes(call.name)) {
@@ -478,16 +534,33 @@ export async function runAgentLoop(opts: {
         // Specific tools have their own tighter timeouts (ingestPapers: 5min,
         // lanceWriteLock: 30s). This outer timeout catches tools without internal limits.
         const STEP_TIMEOUT_MS = 15 * 60 * 1000;
+        let stepTimer: ReturnType<typeof setTimeout> | undefined;
+        const clearStepTimer = (): void => {
+          if (stepTimer == null) return;
+          clearTimeout(stepTimer);
+          stepTimer = undefined;
+        };
         const stepTimeout = new Promise<"timeout">((resolve) => {
-          const timer = setTimeout(() => resolve("timeout"), STEP_TIMEOUT_MS);
-          ctx.signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
+          stepTimer = setTimeout(() => {
+            stepTimer = undefined;
+            resolve("timeout");
+          }, STEP_TIMEOUT_MS);
+          ctx.signal?.addEventListener("abort", clearStepTimer, { once: true });
         });
-        const outcome = await Promise.race([executeTool(call, ctx), stepTimeout]);
-        if (outcome === "timeout") {
-          result = formatToolError(call, new Error(`Tool ${call.name} timed out after ${STEP_TIMEOUT_MS / 60_000}min`));
-        } else {
-          result = outcome.result;
-          isTerminal = outcome.isTerminal;
+        try {
+          const outcome = await Promise.race([executeTool(call, ctx), stepTimeout]);
+          if (outcome === "timeout") {
+            result = formatToolError(
+              call,
+              new Error(`Tool ${call.name} timed out after ${STEP_TIMEOUT_MS / 60_000}min`),
+            );
+          } else {
+            result = outcome.result;
+            isTerminal = outcome.isTerminal;
+          }
+        } finally {
+          clearStepTimer();
+          ctx.signal?.removeEventListener("abort", clearStepTimer);
         }
       } catch (err) {
         if (ctx.signal?.aborted) throw err;
@@ -580,6 +653,16 @@ export async function runAgentLoop(opts: {
 
     // Todo-complete auto-termination: all items done/skipped → summary step → exit
     if (ctx.todoState != null && ctx.todoState.isComplete()) {
+      if (!satisfiesRequiredAnyTools()) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: The todo list is complete, but you still must retrieve cite-ready evidence with at least one of: ${[
+            ...requiredAnyTools,
+          ].join(", ")}. Call an evidence tool before writing final prose.`,
+        });
+        continue;
+      }
+
       if (ctx.todoState.skipRatio() > 0.5) {
         log.warn(
           { module: "AgentLoop" },
@@ -596,40 +679,10 @@ export async function runAgentLoop(opts: {
         outputTokens,
       });
 
-      // Optional pre-summary step (e.g., section writer prose output).
-      // Skip if the agent already output prose in content during tool-calling steps.
-      // Heuristic: look for assistant messages with ## heading, >500 chars, and no toolCalls.
-      let preSummaryResp: LlmToolResponse | undefined;
-      const alreadyHasProse =
-        opts.preSummaryPrompt != null &&
-        messages.some(
-          (m) =>
-            m.role === "assistant" &&
-            typeof m.content === "string" &&
-            m.content.includes("## ") &&
-            m.content.length > 500 &&
-            m.toolCalls == null,
-        );
-      if (opts.preSummaryPrompt != null && !alreadyHasProse) {
-        for (let proseAttempt = 0; proseAttempt < 2; proseAttempt++) {
-          try {
-            preSummaryResp = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
-            if (preSummaryResp.text.length >= 100) break;
-            log.warn(
-              { module: "AgentLoop" },
-              `${ctx.agentId} prose step returned only ${preSummaryResp.text.length} chars (attempt ${proseAttempt + 1}/2), retrying`,
-            );
-            preSummaryResp = undefined;
-          } catch (err) {
-            if (ctx.signal?.aborted) throw err;
-            if (err instanceof ServiceDownError) throw err;
-            log.warn(
-              { module: "AgentLoop" },
-              `${ctx.agentId} prose step failed (attempt ${proseAttempt + 1}/2): ${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
-        }
-      }
+      // Optional pre-summary step (e.g., section writer prose output). Always run it after todo
+      // completion: an earlier draft may predate the last evidence call or omit the caller's
+      // completion marker, so treating it as final would re-introduce stale/pre-evidence prose.
+      const preSummaryResp = await runOptionalPreSummaryStep("");
 
       // Final summary step: one more LLM turn without tools for free-text handoff to next agent
       let summaryResp = preSummaryResp ?? resp;
@@ -673,9 +726,12 @@ export async function runAgentLoop(opts: {
 
   log.warn({ module: "AgentLoop" }, `${ctx.agentId} hit maxSteps=${maxSteps}`);
 
+  // Preserve the same completion contract as todo-complete exit. Section and revision callers need
+  // their atomic prose output before any final handoff, even when the tool loop exhausts maxSteps.
+  let maxStepsLastResp = await runOptionalPreSummaryStep("maxSteps ");
+
   // Run summary step even on maxSteps exit — agent still has useful findings to hand off
   const maxStepsSummaryPrompt = opts.summaryPrompt !== undefined ? opts.summaryPrompt : defaultSummaryPrompt;
-  let maxStepsLastResp: LlmToolResponse | undefined;
   if (maxStepsSummaryPrompt !== false) {
     try {
       maxStepsLastResp = await runNoToolsStep(maxStepsSummaryPrompt, "(summary)", true);

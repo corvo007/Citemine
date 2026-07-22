@@ -1,9 +1,106 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks } from "@/DB/Schema";
 import { eq, and, exists } from "drizzle-orm";
+import type { IngestionMetadata } from "@/Types/Retrieval";
+import {
+  computeTitleFingerprint,
+  isMissingMetadataString,
+  normalizeMetadataAuthors,
+  normalizeMetadataString,
+} from "@/Services/Ingestion/WorkIdentity";
 
-/** Check if a work already exists globally by DOI or title fingerprint (excludes orphans) */
-export function findExistingWork(doi: string | null, fingerprint: string | null): string | null {
+type WorkRow = typeof works.$inferSelect;
+
+const ENRICHABLE_STRING_FIELDS = [
+  "journal",
+  "pmid",
+  "pmcid",
+  "volume",
+  "issue",
+  "pages",
+  "paperType",
+  "language",
+  "publisher",
+] as const;
+
+type EnrichableStringField = (typeof ENRICHABLE_STRING_FIELDS)[number];
+
+export type MissingWorkMetadataPatch = Partial<
+  Pick<typeof works.$inferInsert, EnrichableStringField | "authors" | "year" | "titleFingerprint">
+>;
+
+function takeMissingString(current: string | null | undefined, incoming: string | undefined): string | undefined {
+  if (!isMissingMetadataString(current)) return undefined;
+  return normalizeMetadataString(incoming) ?? undefined;
+}
+
+function hasStoredAuthors(value: string | null | undefined): boolean {
+  if (value == null || value.trim().length === 0) return false;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed == null) return false;
+    if (!Array.isArray(parsed)) return true;
+    return parsed.some((author) => typeof author === "string" && !isMissingMetadataString(author));
+  } catch {
+    // Preserve a non-empty legacy value instead of overwriting data whose format we do not understand.
+    return true;
+  }
+}
+
+/**
+ * Build a conservative metadata enrichment patch for a duplicate work.
+ * Existing substantive values always win; placeholder values such as "Unknown" are treated as
+ * missing so a later provider can repair them.
+ */
+export function buildMissingWorkMetadataPatch(
+  existing: Pick<WorkRow, EnrichableStringField | "authors" | "year" | "title" | "titleFingerprint">,
+  metadata: IngestionMetadata,
+): MissingWorkMetadataPatch {
+  const patch: MissingWorkMetadataPatch = {};
+
+  for (const field of ENRICHABLE_STRING_FIELDS) {
+    const value = takeMissingString(existing[field], metadata[field]);
+    if (value != null) Object.assign(patch, { [field]: value });
+  }
+
+  const incomingAuthors = normalizeMetadataAuthors(metadata.authors);
+  if (!hasStoredAuthors(existing.authors) && incomingAuthors != null && incomingAuthors.length > 0) {
+    patch.authors = JSON.stringify(incomingAuthors);
+    const titleFingerprint = computeTitleFingerprint(existing.title, incomingAuthors);
+    if (titleFingerprint != null && titleFingerprint !== existing.titleFingerprint) {
+      patch.titleFingerprint = titleFingerprint;
+    }
+  }
+
+  if ((existing.year == null || existing.year <= 0) && metadata.year != null && metadata.year > 0) {
+    patch.year = metadata.year;
+  }
+
+  return patch;
+}
+
+/** Fill missing metadata on an existing duplicate work without overwriting trusted values. */
+export function enrichMissingWorkMetadata(workId: string, metadata: IngestionMetadata): string[] {
+  return db.transaction((tx) => {
+    const existing = tx.select().from(works).where(eq(works.id, workId)).get();
+    if (existing == null) return [];
+
+    const patch = buildMissingWorkMetadataPatch(existing, metadata);
+    const enrichedFields = Object.keys(patch);
+    if (enrichedFields.length === 0) return enrichedFields;
+
+    tx.update(works).set(patch).where(eq(works.id, workId)).run();
+    return enrichedFields;
+  });
+}
+
+export interface ExistingWorkMatch {
+  id: string;
+  matchedBy: "doi" | "fingerprint";
+}
+
+/** Check if a work already exists globally by DOI or title fingerprint (excludes orphans). */
+export function findExistingWork(doi: string | null, fingerprint: string | null): ExistingWorkMatch | null {
   const hasLibrary = exists(db.select().from(libraryWorks).where(eq(libraryWorks.workId, works.id)));
   if (doi != null) {
     const existing = db
@@ -11,7 +108,7 @@ export function findExistingWork(doi: string | null, fingerprint: string | null)
       .from(works)
       .where(and(eq(works.doi, doi), hasLibrary))
       .get();
-    if (existing != null) return existing.id;
+    if (existing != null) return { id: existing.id, matchedBy: "doi" };
   }
   if (fingerprint != null) {
     const existing = db
@@ -19,7 +116,7 @@ export function findExistingWork(doi: string | null, fingerprint: string | null)
       .from(works)
       .where(and(eq(works.titleFingerprint, fingerprint), hasLibrary))
       .get();
-    if (existing != null) return existing.id;
+    if (existing != null) return { id: existing.id, matchedBy: "fingerprint" };
   }
   return null;
 }

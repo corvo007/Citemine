@@ -1,0 +1,34 @@
+import { createHash } from "node:crypto";
+
+const PLACEHOLDER_METADATA =
+  /^(?:unknown(?:\s+(?:author|journal))?|(?:author|journal)\s+unknown|n\/?a|not\s+available|null|undefined|-+)$/iu;
+
+export function isMissingMetadataString(value: string | null | undefined): boolean {
+  if (value == null) return true;
+  const normalized = value.trim();
+  return normalized.length === 0 || PLACEHOLDER_METADATA.test(normalized);
+}
+
+export function normalizeMetadataString(value: string | null | undefined): string | null {
+  return isMissingMetadataString(value) ? null : value!.trim();
+}
+
+export function normalizeMetadataAuthors(authors: string[] | null | undefined): string[] {
+  return (authors ?? []).map((author) => author.trim()).filter((author) => !isMissingMetadataString(author));
+}
+
+/**
+ * Compute a title-based fingerprint for cross-source dedup.
+ * Hash of normalized title (lowercase, strip non-alphanumeric) + first author last name.
+ * Returns null if title is missing/empty or too short.
+ */
+export function computeTitleFingerprint(
+  title: string | null | undefined,
+  authors: string[] | undefined,
+): string | null {
+  if (title == null || title.length === 0) return null;
+  const norm = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  if (norm.length < 10) return null;
+  const firstAuthor = normalizeMetadataAuthors(authors)[0]?.split(/\s+/).pop()?.toLowerCase() ?? "";
+  return createHash("sha256").update(`${norm}:${firstAuthor}`).digest("hex").slice(0, 24);
+}

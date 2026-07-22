@@ -10,6 +10,45 @@ import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
+const optionalStringSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
+
+const optionalStringishSchema = z
+  .union([z.string(), z.number()])
+  .nullable()
+  .optional()
+  .transform((value) => (value == null ? null : String(value)));
+
+const EuropePmcAuthorSchema = z
+  .object({
+    fullName: optionalStringSchema,
+    collectiveName: optionalStringSchema,
+    firstName: optionalStringSchema,
+    lastName: optionalStringSchema,
+    initials: optionalStringSchema,
+  })
+  .passthrough();
+
+const EuropePmcJournalInfoSchema = z
+  .object({
+    volume: optionalStringishSchema,
+    issue: optionalStringishSchema,
+    journal: z
+      .object({
+        title: optionalStringSchema,
+        medlineAbbreviation: optionalStringSchema,
+        isoabbreviation: optionalStringSchema,
+      })
+      .passthrough()
+      .nullable()
+      .optional()
+      .transform((value) => value ?? null),
+  })
+  .passthrough();
+
 const EuropePmcResultSchema = z
   .object({
     id: z.string(),
@@ -30,12 +69,17 @@ const EuropePmcResultSchema = z
       .optional()
       .transform((v) => v ?? null),
     title: z.string(),
-    authorString: z.string().optional(),
-    journalTitle: z
-      .string()
+    authorString: optionalStringSchema,
+    authorList: z
+      .object({ author: z.array(EuropePmcAuthorSchema).optional() })
+      .passthrough()
       .nullable()
       .optional()
-      .transform((v) => v ?? null),
+      .transform((value) => value?.author ?? null),
+    journalTitle: optionalStringSchema,
+    journalInfo: EuropePmcJournalInfoSchema.nullable()
+      .optional()
+      .transform((value) => value ?? null),
     pubYear: z
       .string()
       .nullable()
@@ -55,16 +99,8 @@ const EuropePmcResultSchema = z
       .string()
       .optional()
       .transform((v) => v ?? "N"),
-    journalVolume: z
-      .string()
-      .nullable()
-      .optional()
-      .transform((v) => v ?? null),
-    journalIssueId: z
-      .string()
-      .nullable()
-      .optional()
-      .transform((v) => v ?? null),
+    journalVolume: optionalStringishSchema,
+    journalIssueId: optionalStringishSchema,
     pageInfo: z
       .string()
       .nullable()
@@ -105,6 +141,12 @@ const EuropePmcResponseSchema = z
   })
   .passthrough();
 
+export type EuropePmcResponse = z.infer<typeof EuropePmcResponseSchema>;
+
+export function parseEuropePmcResponse(value: unknown): EuropePmcResponse {
+  return EuropePmcResponseSchema.parse(value);
+}
+
 const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 
 /**
@@ -142,7 +184,7 @@ export async function searchEuropePmc(
         throw new Error(`Europe PMC API error: ${response.status} ${await response.text()}`);
       }
 
-      const data = EuropePmcResponseSchema.parse(await response.json());
+      const data = parseEuropePmcResponse(await response.json());
       return data.resultList?.result ?? [];
     },
     {
@@ -165,17 +207,56 @@ function pickBestPubType(types: string[] | null): string | null {
   return normalizePaperType(types[0]);
 }
 
+function nonEmpty(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed != null && trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeAuthorName(value: string | null | undefined): string | null {
+  const name = nonEmpty(value);
+  return name?.replace(/[.\s]+$/u, "") ?? null;
+}
+
+function normalizeEuropePmcAuthors(p: EuropePmcResult): string[] {
+  const structured = (p.authorList ?? [])
+    .map((author) => {
+      const direct = normalizeAuthorName(author.fullName) ?? normalizeAuthorName(author.collectiveName);
+      if (direct != null) return direct;
+      const surnameInitials = [nonEmpty(author.lastName), nonEmpty(author.initials)].filter(
+        (value): value is string => value != null,
+      );
+      if (surnameInitials.length > 0) return normalizeAuthorName(surnameInitials.join(" "));
+      const fullName = [nonEmpty(author.firstName), nonEmpty(author.lastName)].filter(
+        (value): value is string => value != null,
+      );
+      return normalizeAuthorName(fullName.join(" "));
+    })
+    .filter((value): value is string => value != null);
+  if (structured.length > 0) return structured;
+
+  const authorString = nonEmpty(p.authorString);
+  return authorString == null
+    ? []
+    : authorString
+        .split(/,\s*/)
+        .map(normalizeAuthorName)
+        .filter((value): value is string => value != null);
+}
+
 /** Convert Europe PMC result to NormalizedPaper */
 export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
   // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
   const doi = p.doi ?? null;
-  const journal = p.journalTitle ?? null;
+  const journal =
+    nonEmpty(p.journalInfo?.journal?.title) ??
+    nonEmpty(p.journalTitle) ??
+    nonEmpty(p.journalInfo?.journal?.medlineAbbreviation);
   const htmlEntry = p.fullTextUrlList?.fullTextUrl.find((u) => u.documentStyle === "html" || u.documentStyle === "doi");
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
   return {
     doi,
     title: p.title ?? "Untitled",
-    authors: p.authorString != null ? p.authorString.split(/,\s*/).filter(Boolean) : [],
+    authors: normalizeEuropePmcAuthors(p),
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
     isRetracted: false,
@@ -186,8 +267,8 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     abstract: p.abstractText ?? null,
     pmid: p.pmid,
     pmcid: p.pmcid,
-    volume: p.journalVolume,
-    issue: p.journalIssueId,
+    volume: p.journalInfo?.volume ?? p.journalVolume,
+    issue: p.journalInfo?.issue ?? null,
     pages: p.pageInfo,
     isOpenAccess: p.isOpenAccess === "Y",
     language: normalizeLanguageCode(p.language),

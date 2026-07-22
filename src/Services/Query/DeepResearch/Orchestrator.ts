@@ -12,7 +12,7 @@ import {
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
 import { COORDINATOR_TOOLS, executeTool } from "./Tools";
-import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
+import { getLibraryWorkCount, getPaperExternalIds, getPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
@@ -28,6 +28,9 @@ import {
   type ResearchTask,
   type EvaluationResult,
   type WriterHandoff,
+  type DrEvidenceItem,
+  type UnverifiedClaim,
+  type VerificationTarget,
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -42,9 +45,276 @@ import type { AskUserResponse } from "@/Types/DeepResearch";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
+import { DomainEvidenceStore } from "./DomainEvidenceStore";
+
+interface VerificationWork {
+  id: string;
+  target?: VerificationTarget;
+  claims: string[];
+  affectedClaims: string[];
+  queries: string[];
+  reasons: string[];
+  blocking: boolean;
+  materiality?: "main_conclusion" | "section_only";
+  mandatorySections: Array<"abstract" | "discussion" | "conclusion">;
+}
+
+function normalizeWhitespace(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeDoi(value: string): string {
+  return value
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "")
+    .replace(/[.,;]+$/u, "")
+    .toLowerCase();
+}
+
+function normalizePmid(value: string): string {
+  return value
+    .trim()
+    .replace(/^pmid:\s*/i, "")
+    .replace(/\s+/g, "");
+}
+
+function normalizeNctId(value: string): string {
+  return value.trim().replace(/\s+/g, "").toUpperCase();
+}
+
+function normalizeVerificationTarget(target: VerificationTarget): VerificationTarget {
+  return {
+    entity: target.entity,
+    doi: target.doi != null ? normalizeDoi(target.doi) : undefined,
+    pmid: target.pmid != null ? normalizePmid(target.pmid) : undefined,
+    nctId: target.nctId != null ? normalizeNctId(target.nctId) : undefined,
+  };
+}
+
+function verificationTargetAliases(target: VerificationTarget): string[] {
+  const normalized = normalizeVerificationTarget(target);
+  if (normalized.entity === "trial") {
+    return normalized.nctId != null ? [`trial:nct:${normalized.nctId}`] : [];
+  }
+  return [
+    normalized.doi != null ? `publication:doi:${normalized.doi}` : null,
+    normalized.pmid != null ? `publication:pmid:${normalized.pmid}` : null,
+  ].filter((alias): alias is string => alias != null);
+}
+
+function mergeVerificationTargets(
+  left: VerificationTarget | undefined,
+  right: VerificationTarget | undefined,
+): VerificationTarget | undefined {
+  if (left == null) return right;
+  if (right == null) return left;
+  if (left.entity !== right.entity) return left;
+  return normalizeVerificationTarget({
+    entity: left.entity,
+    doi: left.doi ?? right.doi,
+    pmid: left.pmid ?? right.pmid,
+    nctId: left.nctId ?? right.nctId,
+  });
+}
+
+/**
+ * Build a scheduling-only view of Evaluator claims. The original claim array remains intact for
+ * Writer handoff and audit; grouping here only prevents multiple agents chasing the same source.
+ */
+function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWork[] {
+  type MutableWork = Omit<VerificationWork, "id"> & { aliases: Set<string> };
+  const groups: MutableWork[] = [];
+  const aliasToGroup = new Map<string, MutableWork>();
+
+  for (const claim of claims) {
+    const query = (claim.verificationQuery ?? claim.claim).trim();
+    const target = claim.target != null ? normalizeVerificationTarget(claim.target) : undefined;
+    const aliases =
+      target != null && verificationTargetAliases(target).length > 0
+        ? verificationTargetAliases(target)
+        : [`query:${normalizeWhitespace(query)}`];
+    const matchedGroups = [
+      ...new Set(aliases.map((alias) => aliasToGroup.get(alias)).filter(Boolean)),
+    ] as MutableWork[];
+    let group = matchedGroups[0];
+    if (group == null) {
+      group = {
+        target,
+        claims: [claim.claim],
+        affectedClaims: claim.affectedClaims ?? [],
+        queries: query.length > 0 ? [query] : [],
+        reasons: claim.reason != null ? [claim.reason] : [],
+        blocking: claim.blocking === true,
+        materiality: claim.materiality,
+        mandatorySections: claim.mandatorySections ?? [],
+        aliases: new Set(aliases),
+      };
+      groups.push(group);
+    } else {
+      for (const duplicate of matchedGroups.slice(1)) {
+        group.target = mergeVerificationTargets(group.target, duplicate.target);
+        group.claims.push(...duplicate.claims.filter((value) => !group!.claims.includes(value)));
+        group.affectedClaims.push(
+          ...duplicate.affectedClaims.filter((value) => !group!.affectedClaims.includes(value)),
+        );
+        group.queries.push(...duplicate.queries.filter((value) => !group!.queries.includes(value)));
+        group.reasons.push(...duplicate.reasons.filter((value) => !group!.reasons.includes(value)));
+        group.blocking ||= duplicate.blocking;
+        if (duplicate.materiality === "main_conclusion") group.materiality = "main_conclusion";
+        group.mandatorySections.push(
+          ...duplicate.mandatorySections.filter((value) => !group!.mandatorySections.includes(value)),
+        );
+        for (const alias of duplicate.aliases) group.aliases.add(alias);
+        groups.splice(groups.indexOf(duplicate), 1);
+      }
+      group.target = mergeVerificationTargets(group.target, target);
+      if (!group.claims.includes(claim.claim)) group.claims.push(claim.claim);
+      for (const affectedClaim of claim.affectedClaims ?? []) {
+        if (!group.affectedClaims.includes(affectedClaim)) group.affectedClaims.push(affectedClaim);
+      }
+      if (query.length > 0 && !group.queries.includes(query)) group.queries.push(query);
+      if (claim.reason != null && !group.reasons.includes(claim.reason)) group.reasons.push(claim.reason);
+      group.blocking ||= claim.blocking === true;
+      if (claim.materiality === "main_conclusion") group.materiality = "main_conclusion";
+      for (const section of claim.mandatorySections ?? []) {
+        if (!group.mandatorySections.includes(section)) group.mandatorySections.push(section);
+      }
+      for (const alias of aliases) group.aliases.add(alias);
+    }
+    for (const alias of group.aliases) aliasToGroup.set(alias, group);
+  }
+
+  return groups.map(({ aliases: _aliases, ...work }, index) => ({ id: `V${index + 1}`, ...work }));
+}
+
+function verificationWorkToClaim(work: VerificationWork): UnverifiedClaim {
+  return {
+    claim: work.claims[0] ?? formatVerificationTarget(work.target),
+    verificationQuery: work.queries[0],
+    reason: work.reasons[0],
+    blocking: work.blocking,
+    target: work.target,
+    affectedClaims: work.affectedClaims.length > 0 ? work.affectedClaims : undefined,
+    materiality: work.materiality,
+    mandatorySections: work.mandatorySections.length > 0 ? work.mandatorySections : undefined,
+  };
+}
+
+function targetsOverlap(left: VerificationTarget, right: VerificationTarget): boolean {
+  const rightAliases = new Set(verificationTargetAliases(right));
+  return verificationTargetAliases(left).some((alias) => rightAliases.has(alias));
+}
+
+function paperResolvesPublicationTarget(paperId: string, target: VerificationTarget, libraryId: string): boolean {
+  if (target.entity !== "publication") return false;
+  const paper = getPaperMetadata(paperId, libraryId);
+  if (paper == null || (!paper.fullTextAvailable && (paper.abstract?.trim().length ?? 0) === 0)) return false;
+  const ids = getPaperExternalIds(paperId, libraryId);
+  if (ids == null) return false;
+
+  const comparisons: boolean[] = [];
+  if (target.doi != null && ids.doi != null) comparisons.push(normalizeDoi(target.doi) === normalizeDoi(ids.doi));
+  if (target.pmid != null && ids.pmid != null) comparisons.push(normalizePmid(target.pmid) === normalizePmid(ids.pmid));
+  return comparisons.length > 0 && comparisons.every(Boolean);
+}
+
+export function updateUnresolvedClaimLedger(
+  existing: UnverifiedClaim[],
+  evaluation: EvaluationResult,
+  libraryId: string,
+): UnverifiedClaim[] {
+  const resolvedTargets = (evaluation.resolvedVerificationTargets ?? [])
+    .filter((resolution) =>
+      resolution.evidencePaperIds.some((paperId) =>
+        paperResolvesPublicationTarget(paperId, resolution.target, libraryId),
+      ),
+    )
+    .map((resolution) => resolution.target);
+  const retained = existing.filter(
+    (claim) =>
+      claim.target == null || !resolvedTargets.some((resolvedTarget) => targetsOverlap(claim.target!, resolvedTarget)),
+  );
+  return [...retained, ...(evaluation.unverifiedClaims ?? [])];
+}
+
+function formatVerificationTarget(target: VerificationTarget | undefined): string {
+  if (target == null) return "unspecified source";
+  if (target.entity === "trial") return target.nctId ?? "trial record";
+  return target.doi != null ? `DOI ${target.doi}` : target.pmid != null ? `PMID ${target.pmid}` : "publication";
+}
+
+function mergeNextRoundTasks(gapTasks: ResearchTask[], verificationWork: VerificationWork[]): ResearchTask[] {
+  const workById = new Map(verificationWork.map((work) => [work.id, work]));
+  const taskGroups: Array<{ tasks: ResearchTask[]; ids: Set<string> }> = [];
+
+  for (const task of gapTasks) {
+    const validIds = new Set((task.coversVerificationTargets ?? []).filter((id) => workById.has(id)));
+    const matchedGroups = taskGroups.filter((group) => [...validIds].some((id) => group.ids.has(id)));
+    if (matchedGroups.length === 0) {
+      taskGroups.push({ tasks: [task], ids: validIds });
+      continue;
+    }
+    const primary = matchedGroups[0]!;
+    primary.tasks.push(task);
+    for (const id of validIds) primary.ids.add(id);
+    for (const duplicate of matchedGroups.slice(1)) {
+      primary.tasks.push(...duplicate.tasks);
+      for (const id of duplicate.ids) primary.ids.add(id);
+      taskGroups.splice(taskGroups.indexOf(duplicate), 1);
+    }
+  }
+
+  const claimedTargets = new Set<string>();
+  const mergedGapTasks = taskGroups.map((group) => {
+    const ids = [...group.ids];
+    for (const id of ids) claimedTargets.add(id);
+    const exactQueries = ids.flatMap((id) => workById.get(id)?.queries ?? []);
+    const taskQueries = group.tasks.flatMap((task) => task.searchQueries);
+    const preferredDatabases = [...new Set(group.tasks.flatMap((task) => task.preferredDatabases ?? []))];
+    const qualityTiers = group.tasks.map((task) => task.minQualityTier).filter((tier): tier is number => tier != null);
+    return researchTaskSchema.parse({
+      subQuestion: [...new Set(group.tasks.map((task) => task.subQuestion))].join(" / "),
+      searchQueries: [...new Set([...exactQueries, ...taskQueries])],
+      preferredDatabases: preferredDatabases.length > 0 ? preferredDatabases : undefined,
+      minQualityTier: qualityTiers.length > 0 ? Math.max(...qualityTiers) : undefined,
+      coversVerificationTargets: ids.length > 0 ? ids : undefined,
+    });
+  });
+
+  const forcedBlockingTasks = verificationWork
+    .filter((work) => work.blocking && !claimedTargets.has(work.id))
+    .map((work) =>
+      researchTaskSchema.parse({
+        subQuestion: `Verify blocking source: ${formatVerificationTarget(work.target)}`,
+        searchQueries: work.queries.length > 0 ? work.queries : work.claims,
+        coversVerificationTargets: [work.id],
+      }),
+    );
+
+  const blockingCoveredTasks = mergedGapTasks.filter((task) =>
+    (task.coversVerificationTargets ?? []).some((id) => workById.get(id)?.blocking === true),
+  );
+  const otherTasks = mergedGapTasks.filter(
+    (task) => !(task.coversVerificationTargets ?? []).some((id) => workById.get(id)?.blocking === true),
+  );
+  const ordered = [...blockingCoveredTasks, ...forcedBlockingTasks, ...otherTasks];
+  const seen = new Set<string>();
+  return ordered.filter((task) => {
+    const targetIds = [...(task.coversVerificationTargets ?? [])].sort().join(",");
+    const signature = `${targetIds}\n${normalizeWhitespace(task.subQuestion)}\n${task.searchQueries.map(normalizeWhitespace).join("\n")}`;
+    if (seen.has(signature)) return false;
+    seen.add(signature);
+    return true;
+  });
+}
 
 /** Build context for Round 2+ researchers: carry forward all findings + evaluator assessment. */
-function buildRoundContext(allStatuses: ResearchStatus[], evaluation: EvaluationResult): string {
+function buildRoundContext(
+  allStatuses: ResearchStatus[],
+  evaluation: EvaluationResult,
+  unresolvedClaims: UnverifiedClaim[],
+): string {
   const parts: string[] = [];
   parts.push("## Previous Research Findings");
   for (const s of allStatuses) {
@@ -61,6 +331,14 @@ function buildRoundContext(allStatuses: ResearchStatus[], evaluation: Evaluation
     parts.push("\n## Conflicts Requiring Resolution");
     for (const c of evaluation.conflicts) parts.push(`- ${c.claim} (papers: ${c.papers.join(", ")})`);
   }
+  if (unresolvedClaims.length > 0) {
+    parts.push("\n## Source Verification Claims");
+    for (const claim of unresolvedClaims) {
+      const target = claim.target != null ? ` [${formatVerificationTarget(claim.target)}]` : "";
+      const priority = claim.blocking === true ? "BLOCKING" : "non-blocking";
+      parts.push(`- ${priority}${target}: ${claim.claim}`);
+    }
+  }
   return parts.join("\n");
 }
 
@@ -70,6 +348,8 @@ function buildWriterHandoff(
   allStatuses: ResearchStatus[],
   evaluation: EvaluationResult,
   libraryId: string,
+  domainEvidenceStore: DomainEvidenceStore,
+  unresolvedClaims: UnverifiedClaim[],
 ): WriterHandoff {
   const corpus = getCorpusOverview(libraryId);
   const years = Object.keys(corpus.byYear)
@@ -87,6 +367,11 @@ function buildWriterHandoff(
       yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
       topJournals: corpus.topJournals.slice(0, 5),
     },
+    clinicalEvidence: domainEvidenceStore.handoffIndex(),
+    keyPaperIds: evaluation.keyPaperIds,
+    verifiedClaims: evaluation.verifiedClaims,
+    conflicts: evaluation.conflicts,
+    unresolvedSourceClaims: groupVerificationWork(unresolvedClaims).map(verificationWorkToClaim),
   };
 }
 
@@ -112,8 +397,9 @@ export async function deepResearchExecute(
     const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
     const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
-    const evidenceRegistry = new Map<string, RetrieveResult>();
+    const evidenceRegistry = new Map<string, DrEvidenceItem>();
     const searchLibraryCache = new Map<string, RetrieveResult[]>();
+    const domainEvidenceStore = new DomainEvidenceStore();
 
     const drDisplayName = `DR: ${question.slice(0, 50)}`;
     const drLib = createLibrary(drDisplayName, question);
@@ -142,6 +428,7 @@ export async function deepResearchExecute(
         tracer,
         evidenceRegistry,
         searchLibraryCache,
+        domainEvidenceStore,
       );
       emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
 
@@ -171,7 +458,18 @@ export async function deepResearchExecute(
         }
       }
 
+      // The Evaluator must keep judging the Coordinator's original research dimensions. Round-2
+      // verification tasks are evidence-gathering work, not new independent dimensions.
+      const evaluationDimensions = tasks.map((task) => ({
+        ...task,
+        searchQueries: [...task.searchQueries],
+        preferredDatabases: task.preferredDatabases != null ? [...task.preferredDatabases] : undefined,
+        coversVerificationTargets:
+          task.coversVerificationTargets != null ? [...task.coversVerificationTargets] : undefined,
+      }));
+
       let allStatuses: ResearchStatus[] = [];
+      let unresolvedClaimLedger: UnverifiedClaim[] = [];
 
       for (let round = 0; round < drConfig.maxRounds; round++) {
         if (signal?.aborted === true) {
@@ -207,6 +505,7 @@ export async function deepResearchExecute(
                   tracer,
                   evidenceRegistry,
                   searchLibraryCache,
+                  domainEvidenceStore,
                 },
                 drConfig,
                 coordinatorHandoff,
@@ -251,14 +550,28 @@ export async function deepResearchExecute(
             tracer,
             evidenceRegistry,
             searchLibraryCache,
+            domainEvidenceStore,
           },
           drConfig,
+          evaluationDimensions,
+          unresolvedClaimLedger,
         );
 
-        if (evaluation.sufficient || round === drConfig.maxRounds - 1) {
+        unresolvedClaimLedger = updateUnresolvedClaimLedger(unresolvedClaimLedger, evaluation, libraryId);
+        const unresolvedWork = groupVerificationWork(unresolvedClaimLedger);
+        const hasBlockingSourceGap = unresolvedWork.some((work) => work.blocking);
+
+        if ((evaluation.sufficient && !hasBlockingSourceGap) || round === drConfig.maxRounds - 1) {
           // ⑤ Writer — build structured handoff from Evaluator + Researcher outputs
-          const handoff = buildWriterHandoff(question, allStatuses, evaluation, libraryId);
-          const fullAnswer = await runWriter(
+          const handoff = buildWriterHandoff(
+            question,
+            allStatuses,
+            evaluation,
+            libraryId,
+            domainEvidenceStore,
+            unresolvedClaimLedger,
+          );
+          const writerResult = await runWriter(
             question,
             handoff,
             drLlm.writer,
@@ -277,12 +590,13 @@ export async function deepResearchExecute(
               allLibraryIds,
               evidenceRegistry,
               searchLibraryCache,
+              domainEvidenceStore,
             },
             drConfig,
             signal,
           );
 
-          updateQueryAnswer(queryId, fullAnswer);
+          updateQueryAnswer(queryId, writerResult.text, writerResult.references);
           updateQueryStatus(queryId, "done");
           return;
         }
@@ -293,18 +607,18 @@ export async function deepResearchExecute(
         // ⑥ Re-decompose gaps + unverified claims
         emitDrEvent("dr_progress", { round: round + 1, phase: "re_decomposing", gaps: evaluation.gaps.length });
         tasks.length = 0;
-        const gapTasks = await redecompose(question, allStatuses, evaluation, drLlm.coordinator, signal);
-        // Extended CoVe: add tasks for unverified claims (if any)
-        const unverifiedTasks = (evaluation.unverifiedClaims ?? []).map((uc) =>
-          researchTaskSchema.parse({
-            subQuestion: `Verify: ${uc.claim}`,
-            searchQueries: [uc.verificationQuery ?? uc.claim],
-          }),
+        const gapTasks = await redecompose(
+          question,
+          allStatuses,
+          evaluation,
+          drLlm.coordinator,
+          signal,
+          unresolvedWork,
         );
-        tasks.push(...gapTasks, ...unverifiedTasks);
+        tasks.push(...mergeNextRoundTasks(gapTasks, unresolvedWork));
 
         // Update context for Round 2+ researchers: carry forward all findings + evaluator assessment
-        coordinatorHandoff = buildRoundContext(allStatuses, evaluation);
+        coordinatorHandoff = buildRoundContext(allStatuses, evaluation, unresolvedClaimLedger);
       }
     } catch (err) {
       if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
@@ -361,8 +675,9 @@ async function runCoordinator(
   userFilters: QueryFilters | undefined,
   queryId: string,
   drTracer?: Tracer,
-  evidenceRegistry?: Map<string, RetrieveResult>,
+  evidenceRegistry?: Map<string, DrEvidenceItem>,
   searchLibraryCache?: Map<string, RetrieveResult[]>,
+  domainEvidenceStore?: DomainEvidenceStore,
 ): Promise<{ tasks: ResearchTask[]; coordinatorHandoff: string }> {
   emitDrEvent("dr_progress", { phase: "coordinator_warmup" });
 
@@ -384,6 +699,7 @@ async function runCoordinator(
     tracer: drTracer,
     evidenceRegistry,
     searchLibraryCache: searchLibraryCache ?? new Map(),
+    domainEvidenceStore: domainEvidenceStore ?? new DomainEvidenceStore(),
   };
 
   // Check if existing libraries have papers to seed from
@@ -492,6 +808,7 @@ async function redecompose(
   evaluation: EvaluationResult,
   config: LlmProvider,
   signal?: AbortSignal,
+  verificationWork: VerificationWork[] = [],
 ): Promise<ResearchTask[]> {
   const sections = [
     `# Original Question\n${question}\n`,
@@ -503,10 +820,22 @@ async function redecompose(
   if (evaluation.overallAssessment.length > 0) {
     sections.push(`\n# Evaluator Assessment\n${evaluation.overallAssessment}`);
   }
+  if (verificationWork.length > 0) {
+    sections.push(`\n# Verification Target Manifest`);
+    for (const work of verificationWork) {
+      const target = formatVerificationTarget(work.target);
+      sections.push(
+        `- ${work.id} [${work.blocking ? "BLOCKING" : "non-blocking"}] target=${target}`,
+        ...work.claims.map((claim) => `  claim: ${claim}`),
+        ...work.queries.map((query) => `  exactQuery: ${query}`),
+      );
+    }
+  }
   sections.push(
     `\n# Identified Gaps\n`,
     ...evaluation.gaps.map((g) => `- ${g.subQuestion}: ${g.reason}`),
     `\n# Task`,
+    `For each verification manifest target that a task genuinely covers, include its ID in that task's coversVerificationTargets array. Each target ID may be assigned to at most one task. Preserve the listed exactQuery strings in that task's searchQueries. Blocking targets must be covered; non-blocking targets may be omitted when they do not justify another agent. Do not create a second task for a target already covered by a broader gap task.`,
     `Generate new research tasks for the gaps above. You MUST call the submit_decomposition tool — do NOT output text.`,
   );
   const prompt = sections.join("\n");
@@ -524,11 +853,31 @@ async function redecompose(
     const toolCall = resp.toolCalls.find((c) => c.name === "submit_decomposition");
     if (toolCall != null) {
       const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(toolCall.arguments)));
-      if (parsed.success) return parsed.data.subQuestions;
-      log.warn(
-        { module: "DR" },
-        `Redecompose tool call schema validation failed: ${parsed.error.message.slice(0, 100)}`,
-      );
+      if (parsed.success) {
+        const declaredCounts = new Map<string, number>();
+        for (const task of parsed.data.subQuestions) {
+          for (const id of new Set(task.coversVerificationTargets ?? [])) {
+            declaredCounts.set(id, (declaredCounts.get(id) ?? 0) + 1);
+          }
+        }
+        const invalidBlockingTargets = verificationWork.filter(
+          (work) => work.blocking && declaredCounts.get(work.id) !== 1,
+        );
+        const duplicateTargets = [...declaredCounts.entries()].filter(([, count]) => count > 1);
+        if (invalidBlockingTargets.length === 0 && duplicateTargets.length === 0) {
+          return parsed.data.subQuestions;
+        }
+        log.warn(
+          { module: "DR" },
+          `Redecompose rejected: blocking target coverage invalid (${invalidBlockingTargets.map((work) => work.id).join(", ") || "none"}); duplicate target IDs (${duplicateTargets.map(([id]) => id).join(", ") || "none"})`,
+        );
+      }
+      if (!parsed.success) {
+        log.warn(
+          { module: "DR" },
+          `Redecompose tool call schema validation failed: ${parsed.error.message.slice(0, 100)}`,
+        );
+      }
     }
   } catch (err) {
     log.warn({ module: "DR" }, `Redecompose failed: ${(err as Error).message.slice(0, 100)}`);
@@ -536,9 +885,19 @@ async function redecompose(
 
   // Fallback: create tasks from evaluation gaps directly
   log.warn({ module: "DR" }, "Redecompose using gap-based fallback tasks");
-  return evaluation.gaps.map((g) =>
-    researchTaskSchema.parse({ subQuestion: g.subQuestion, searchQueries: [g.subQuestion] }),
-  );
+  return evaluation.gaps.map((gap) => {
+    const coversVerificationTargets = verificationWork
+      .filter(
+        (work) =>
+          work.target != null && (gap.verificationTargets ?? []).some((target) => targetsOverlap(work.target!, target)),
+      )
+      .map((work) => work.id);
+    return researchTaskSchema.parse({
+      subQuestion: gap.subQuestion,
+      searchQueries: [gap.subQuestion],
+      coversVerificationTargets: coversVerificationTargets.length > 0 ? coversVerificationTargets : undefined,
+    });
+  });
 }
 
 /** Strip markdown code fences from LLM JSON output */

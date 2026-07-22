@@ -2,6 +2,7 @@ import pMap from "p-map";
 import { fullTextStep } from "@/Services/Ingestion/Steps/FullTextStep";
 import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
 import {
+  enrichMissingWorkMetadata,
   findExistingWork,
   findCrossLibraryContent,
   getWorkFileLocation,
@@ -9,7 +10,7 @@ import {
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
-import { computeTitleFingerprint } from "@/Services/Ingestion/Ingestion";
+import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
@@ -133,15 +134,23 @@ async function processPaper(
     attrs: { doi: paper.doi, fresh: config.fresh ?? false },
   });
   const fp = computeTitleFingerprint(paper.title, paper.authors);
-  const existingWorkId = findExistingWork(paper.doi ?? null, fp);
+  const existingMatch = findExistingWork(paper.doi ?? null, fp);
+  const existingWorkId = existingMatch?.id ?? null;
   if (existingWorkId != null && config.fresh !== true) {
+    const metadata = buildMetadata(paper);
+    // Both match modes already reuse the same global work. Enrichment only fills missing/placeholder
+    // fields and never overwrites trusted values, so withholding it on an exact title+first-author
+    // fingerprint would permanently preserve "Unknown" metadata on the reused work.
+    const enrichedFields = enrichMissingWorkMetadata(existingWorkId, metadata);
     db.insert(libraryWorks).values({ libraryId, workId: existingWorkId }).onConflictDoNothing().run();
     dedupSpan?.setAttr("result", "skip_tagged");
+    dedupSpan?.setAttr("matched_by", existingMatch?.matchedBy);
+    dedupSpan?.setAttr("metadata_enriched", enrichedFields);
     dedupSpan?.end();
     config.tracer?.event("paper_skipped_dedup", {
       pid: PID.ACQUISITION,
       tid: dedupTid,
-      attrs: { doi: paper.doi, fingerprint: fp },
+      attrs: { doi: paper.doi, fingerprint: fp, matchedBy: existingMatch?.matchedBy, metadataEnriched: enrichedFields },
     });
     config.funnel?.recordAcquisition(paper, "db_skipped");
     stats.skipped++;
@@ -158,7 +167,6 @@ async function processPaper(
         onSkipped?.(existingWorkId);
         return;
       }
-      const metadata = buildMetadata(paper);
       await onAcquired({
         input: { workId: existingWorkId, pdfPath: existingFileLoc, sourceMode: "online", metadata },
         fulltextSource: "cross_library",

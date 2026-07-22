@@ -28,9 +28,40 @@ export function insertQueryFilters(queryId: string, filters: QueryFilters): void
     .run();
 }
 
-/** Persist the final answer text. */
-export function updateQueryAnswer(queryId: string, answer: string): void {
-  db.update(queries).set({ answer }).where(eq(queries.id, queryId)).run();
+/** Persist the final answer and, for DR, its typed report-reference snapshots. */
+export function updateQueryAnswer(queryId: string, answer: string, references?: unknown[]): void {
+  db.update(queries)
+    .set({ answer, references: references != null ? JSON.stringify(references) : undefined })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** Retrieve one explicitly selected DR report for debug/resume tooling. */
+export function getDrReportSource(queryId: string): {
+  id: string;
+  question: string;
+  libraryId: string;
+  references: unknown[];
+} | null {
+  const row = db
+    .select({
+      id: queries.id,
+      question: queries.question,
+      libraryId: queries.libraryId,
+      references: queries.references,
+    })
+    .from(queries)
+    .where(eq(queries.id, queryId))
+    .get();
+
+  if (row === undefined) return null;
+
+  return {
+    id: row.id,
+    question: row.question,
+    libraryId: row.libraryId,
+    references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : [],
+  };
 }
 
 /** Mark query as done with timing data and candidate trace. */

@@ -60,6 +60,7 @@ export const paperMetadataSchema = z.object({
   journal: z.string(),
   year: z.number(),
   doi: z.string().nullable(),
+  pmid: z.string().nullable().optional(),
   impactFactor: z.number().nullable(),
   quartile: z.string().nullable(),
   citationCount: z.number().nullable(),
@@ -88,12 +89,17 @@ export const retrieveResultSchema = z.object({
   journal: z.string(),
   year: z.number(),
   doi: z.string().nullable(),
+  pmid: z.string().nullable().optional(),
   impactFactor: z.number().nullable(),
   quartile: z.string().nullable(),
   chunkType: z.enum(["text", "table", "figure_caption", "abstract"]),
   pageNumber: z.number().nullable(),
   fullTextAvailable: z.boolean(),
   fulltextSource: z.string().nullable(),
+  /** Bibliographic source unit used to prevent duplicate works from being counted independently. */
+  sourceUnit: z.string().optional(),
+  /** NCT records whose linked-publication aliases match this paper. Paper + registry remain one study unit. */
+  linkedNctIds: z.array(z.string()).optional(),
 });
 export type RetrieveResult = z.infer<typeof retrieveResultSchema>;
 
