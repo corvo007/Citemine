@@ -35,6 +35,18 @@ function splitSystem(messages: ChatMessage[]): { system: string; nonSystem: Chat
   return { system: systemMsg?.content ?? "", nonSystem: messages.filter((m) => m.role !== "system") };
 }
 
+function normalizeToolName(name: string, allowedToolNames: ReadonlySet<string>): string {
+  if (allowedToolNames.has(name)) return name;
+
+  const proxyPrefix = "default_api:";
+  if (name.startsWith(proxyPrefix)) {
+    const unprefixed = name.slice(proxyPrefix.length);
+    if (allowedToolNames.has(unprefixed)) return unprefixed;
+  }
+
+  return name;
+}
+
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
@@ -96,13 +108,16 @@ export const adapter: LlmAdapter = {
   async chatWithTools(messages, tools, config, signal, onText) {
     const { system, nonSystem } = splitSystem(messages);
     const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
-
-    let textContent = "";
+    const allowedToolNames = new Set(tools.map((tool) => tool.name));
     const toolCalls: ToolCall[] = [];
-    let finishReason = "STOP";
-    let usageMeta: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
 
-    const stream = await ai.models.generateContentStream({
+    // Function-call arguments arrive as incremental JSON in the streaming API.
+    // Some Gemini-compatible proxies truncate that JSON while the Google SDK is
+    // assembling it, causing the SDK to throw before the adapter can inspect or
+    // repair the partial call. The non-streaming endpoint returns one complete
+    // response, so tool-call parsing remains atomic. Prose-only adapter methods
+    // above continue to stream normally.
+    const response = await ai.models.generateContent({
       model: config.model,
       contents: toGeminiContents(nonSystem),
       config: {
@@ -122,36 +137,35 @@ export const adapter: LlmAdapter = {
       },
     });
 
-    for await (const chunk of stream) {
-      const candidate = chunk.candidates?.[0];
-      const parts = candidate?.content?.parts ?? [];
-      for (const p of parts) {
-        if ((p as Part).text != null) {
-          const t = (p as Part).text as string;
-          textContent += t;
-          onText?.(t);
-        }
-        if ((p as Part).functionCall != null) {
-          const fc = (p as Part).functionCall as { name: string; args: Record<string, unknown> };
-          const raw = p as Record<string, unknown>;
-          const sig = typeof raw["thoughtSignature"] === "string" ? raw["thoughtSignature"] : undefined;
-          toolCalls.push({
-            id: randomUUID(),
-            name: fc.name,
-            arguments: JSON.stringify(fc.args),
-            thoughtSignature: sig,
-          });
-        }
+    const candidate = response.candidates?.[0];
+    const parts = candidate?.content?.parts ?? [];
+    let textContent = "";
+    for (const p of parts) {
+      if ((p as Part).text != null) {
+        textContent += (p as Part).text as string;
       }
-      if (candidate?.finishReason != null) finishReason = candidate.finishReason;
-      if (chunk.usageMetadata != null) usageMeta = chunk.usageMetadata;
+      if ((p as Part).functionCall != null) {
+        const fc = (p as Part).functionCall;
+        if (fc?.name == null) throw new Error("Gemini returned a function call without a name");
+        const raw = p as Record<string, unknown>;
+        const sig = typeof raw["thoughtSignature"] === "string" ? raw["thoughtSignature"] : undefined;
+        toolCalls.push({
+          id: fc.id ?? randomUUID(),
+          name: normalizeToolName(fc.name, allowedToolNames),
+          arguments: JSON.stringify(fc.args ?? {}),
+          thoughtSignature: sig,
+        });
+      }
     }
+    if (textContent.length > 0) onText?.(textContent);
+
+    const usageMeta = response.usageMetadata;
 
     return {
       type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
       text: textContent,
       toolCalls,
-      stopReason: finishReason,
+      stopReason: candidate?.finishReason ?? "STOP",
       usage: usageMeta
         ? {
             inputTokens: usageMeta.promptTokenCount ?? 0,

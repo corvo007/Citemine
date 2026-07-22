@@ -9,7 +9,7 @@
  */
 
 import { withRetry } from "@/Lib/Retry";
-import { TimeoutError } from "@/Lib/ApiError";
+import { ProviderError, TimeoutError } from "@/Lib/ApiError";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
@@ -162,6 +162,11 @@ export async function chatWithTools(
             `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s (reasoning-only, no content)`,
             config.provider,
           );
+        }
+        if (resp.text.trim().length === 0 && resp.toolCalls.length === 0) {
+          throw new ProviderError(`${config.model}: LLM returned no text or tool calls`, config.provider, true, {
+            stopReason: resp.stopReason,
+          });
         }
         return resp;
       },
