@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   DollarSign,
+  ExternalLink,
   FlaskConical,
   Loader2,
   Send,
@@ -210,7 +211,10 @@ export function DrPage() {
     <div className="flex h-full min-w-0 flex-col bg-white">
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm ${barTone}`}>
         <Metric icon={Clock} label={formatMs(readNumber(stats?.totalDurationMs) || aggregateStats.totalDurationMs)} />
-        <Metric icon={DollarSign} label={formatCost(readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost)} />
+        <Metric
+          icon={DollarSign}
+          label={formatCost(readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost)}
+        />
         <Metric icon={Users} label={`${agentList.length} ${t("dr.agents")}`} />
         <Metric
           icon={BarChart3}
@@ -256,8 +260,12 @@ export function DrPage() {
       </div>
 
       <div className="flex border-b border-slate-200 bg-white">
-        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>{t("dr.timeline")}</TabButton>
-        <TabButton active={tab === "report"} onClick={() => setTab("report")}>{t("dr.report")} {report.length > 0 && "✓"}</TabButton>
+        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>
+          {t("dr.timeline")}
+        </TabButton>
+        <TabButton active={tab === "report"} onClick={() => setTab("report")}>
+          {t("dr.report")} {report.length > 0 && "✓"}
+        </TabButton>
       </div>
 
       {tab === "timeline" ? (
@@ -363,7 +371,9 @@ function Checkpoint({
             onClick={() => onRespond(option.label, freeText.trim().length > 0 ? freeText.trim() : undefined)}
             title={option.description}
             className={`flex flex-col items-start rounded-md px-3 py-1.5 text-left text-xs font-medium ${
-              index === 0 ? "bg-amber-600 text-white hover:bg-amber-700" : "border border-amber-300 text-amber-700 hover:bg-amber-100"
+              index === 0
+                ? "bg-amber-600 text-white hover:bg-amber-700"
+                : "border border-amber-300 text-amber-700 hover:bg-amber-100"
             }`}
           >
             <span>{option.label}</span>
@@ -387,11 +397,17 @@ function TimelineEvent({ event, expanded, toggle }: { event: DrTimelineEvent; ex
       <div className="w-10 shrink-0 text-right font-mono text-[10px] text-slate-400">#{event.seq}</div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${eventPill(summary.kind)}`}>{summary.kind}</span>
+          <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${eventPill(summary.kind)}`}>
+            {summary.kind}
+          </span>
           <span className="min-w-0 flex-1 truncate text-sm text-slate-800">{summary.title}</span>
         </div>
         {summary.detail != null && (
-          <button type="button" onClick={toggle} className="mt-1 flex items-center gap-0.5 text-[10px] text-slate-400 hover:text-slate-600">
+          <button
+            type="button"
+            onClick={toggle}
+            className="mt-1 flex items-center gap-0.5 text-[10px] text-slate-400 hover:text-slate-600"
+          >
             {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
             {t("dr.details")}
           </button>
@@ -408,8 +424,9 @@ function TimelineEvent({ event, expanded, toggle }: { event: DrTimelineEvent; ex
 
 function ReportView({ report, timeline }: { report: string; timeline: DrTimelineEvent[] }) {
   const { t } = useTranslation();
-  const facts = timeline.find((event) => event.type === "dr_writing_facts")?.data;
+  const facts = [...timeline].reverse().find((event) => event.type === "dr_writing_facts")?.data;
   const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
+  const clinicalTrials = readClinicalTrialReferences(facts?.references);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-3xl px-8 py-7">
@@ -419,7 +436,10 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
           </div>
         )}
         {report.length > 0 ? (
-          <Markdown content={report} className="text-slate-800" />
+          <>
+            <Markdown content={report} className="text-slate-800" />
+            {clinicalTrials.length > 0 && <ClinicalTrialCards trials={clinicalTrials} />}
+          </>
         ) : (
           <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-400">
             {t("dr.reportPlaceholder")}
@@ -428,6 +448,93 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
       </div>
     </div>
   );
+}
+
+interface ClinicalTrialReferenceView {
+  refNum: number;
+  nctId: string;
+  title: string;
+  phase: string | null;
+  status: string | null;
+  hasResults: boolean;
+  accessDate: string;
+  url: string;
+  primaryOutcomes: string[];
+}
+
+function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceView[] }) {
+  const { t } = useTranslation();
+  return (
+    <section className="mt-8 border-t border-slate-200 pt-5">
+      <h2 className="mb-3 text-sm font-semibold text-slate-800">{t("dr.clinicalEvidence")}</h2>
+      <div className="space-y-3">
+        {trials.map((trial) => (
+          <article key={trial.nctId} className="rounded-lg border border-violet-200 bg-violet-50/60 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-xs font-semibold text-violet-700">
+                  <span>[{trial.refNum}]</span>
+                  <span>{trial.nctId}</span>
+                </div>
+                <h3 className="mt-1 text-sm font-medium leading-snug text-slate-900">{trial.title}</h3>
+              </div>
+              <a
+                href={trial.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-200 bg-white px-2 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100"
+              >
+                {t("dr.openTrial")} <ExternalLink size={11} />
+              </a>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+              <span className="rounded bg-white px-2 py-0.5">{trial.phase ?? t("dr.phaseUnknown")}</span>
+              <span className="rounded bg-white px-2 py-0.5">{trial.status ?? t("dr.statusUnknown")}</span>
+              <span
+                className={`rounded px-2 py-0.5 ${trial.hasResults ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+              >
+                {trial.hasResults ? t("dr.trialResultsPosted") : t("dr.trialNoResults")}
+              </span>
+              <span className="rounded bg-white px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
+            </div>
+            {trial.primaryOutcomes.length > 0 && (
+              <div className="mt-3 text-xs text-slate-700">
+                <span className="font-medium">{t("dr.primaryOutcomes")}:</span> {trial.primaryOutcomes.join("; ")}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function readClinicalTrialReferences(value: unknown): ClinicalTrialReferenceView[] {
+  if (!Array.isArray(value)) return [];
+  const trials: ClinicalTrialReferenceView[] = [];
+  for (const item of value) {
+    const ref = asRecord(item);
+    if (ref.kind !== "clinical_trial" || typeof ref.nctId !== "string" || typeof ref.url !== "string") continue;
+    const snapshot = asRecord(ref.snapshot);
+    const primaryOutcomes = Array.isArray(snapshot.primaryOutcomes)
+      ? snapshot.primaryOutcomes
+          .map((outcome) => asRecord(outcome).measure)
+          .filter((measure): measure is string => typeof measure === "string" && measure.length > 0)
+          .slice(0, 3)
+      : [];
+    trials.push({
+      refNum: typeof ref.refNum === "number" ? ref.refNum : 0,
+      nctId: ref.nctId,
+      title: typeof ref.title === "string" ? ref.title : ref.nctId,
+      phase: typeof ref.phase === "string" ? ref.phase : null,
+      status: typeof ref.status === "string" ? ref.status : null,
+      hasResults: ref.hasResults === true,
+      accessDate: typeof ref.accessDate === "string" ? ref.accessDate : "",
+      url: ref.url,
+      primaryOutcomes,
+    });
+  }
+  return trials.sort((a, b) => a.refNum - b.refNum);
 }
 
 function summarizeEvent(event: DrTimelineEvent): { kind: string; title: string; detail: string | null } {
@@ -444,13 +551,29 @@ function summarizeEvent(event: DrTimelineEvent): { kind: string; title: string; 
     case "dr_agent_tool":
       return { kind: "tool", title: String(data.tool ?? data.name ?? "tool call"), detail: stringifyCompact(data) };
     case "dr_agent_thinking":
-      return { kind: "thinking", title: readText(data).slice(0, 120) || "thinking", detail: readText(data) || stringifyCompact(data) };
+      return {
+        kind: "thinking",
+        title: readText(data).slice(0, 120) || "thinking",
+        detail: readText(data) || stringifyCompact(data),
+      };
     case "dr_agent_text":
-      return { kind: "text", title: readText(data).slice(0, 120) || "agent text", detail: readText(data) || stringifyCompact(data) };
+      return {
+        kind: "text",
+        title: readText(data).slice(0, 120) || "agent text",
+        detail: readText(data) || stringifyCompact(data),
+      };
     case "dr_ask_user":
-      return { kind: "ask", title: String(data.question ?? data.header ?? "User checkpoint"), detail: stringifyCompact(data) };
+      return {
+        kind: "ask",
+        title: String(data.question ?? data.header ?? "User checkpoint"),
+        detail: stringifyCompact(data),
+      };
     case "dr_writing_section":
-      return { kind: "write", title: `${data.title ?? "section"} · ${data.status ?? ""}`, detail: stringifyCompact(data) };
+      return {
+        kind: "write",
+        title: `${data.title ?? "section"} · ${data.status ?? ""}`,
+        detail: stringifyCompact(data),
+      };
     case "dr_writing_facts":
       return { kind: "facts", title: "Writing facts assembled", detail: stringifyCompact(data) };
     case "dr_evidence_audit":
@@ -458,7 +581,11 @@ function summarizeEvent(event: DrTimelineEvent): { kind: string; title: string; 
     case "answer_delta":
       return { kind: "report", title: "Report text updated", detail: readText(data).slice(0, 1000) };
     default:
-      return { kind: event.type.replace(/^dr_/, ""), title: String(data.title ?? data.phase ?? event.type), detail: stringifyCompact(data) };
+      return {
+        kind: event.type.replace(/^dr_/, ""),
+        title: String(data.title ?? data.phase ?? event.type),
+        detail: stringifyCompact(data),
+      };
   }
 }
 
@@ -471,7 +598,11 @@ function eventPill(kind: string): string {
   return "bg-slate-100 text-slate-600";
 }
 
-function runDemoDr(question: string, handleEvent: (event: { type: string; data: unknown }) => void, timers: Array<ReturnType<typeof setTimeout>>) {
+function runDemoDr(
+  question: string,
+  handleEvent: (event: { type: string; data: unknown }) => void,
+  timers: Array<ReturnType<typeof setTimeout>>,
+) {
   const queryId = `demo-dr-${Date.now()}`;
   let seq = 1;
   const schedule = (ms: number, type: string, data: Record<string, unknown>) =>
@@ -499,7 +630,14 @@ function runDemoDr(question: string, handleEvent: (event: { type: string; data: 
   });
   schedule(8600, "dr_progress", {
     phase: "stats",
-    stats: { agentsCompleted: 3, toolCalls: 18, totalInputTokens: 120000, totalOutputTokens: 9000, estimatedCost: 0.42, totalDurationMs: 8_600 },
+    stats: {
+      agentsCompleted: 3,
+      toolCalls: 18,
+      totalInputTokens: 120000,
+      totalOutputTokens: 9000,
+      estimatedCost: 0.42,
+      totalDurationMs: 8_600,
+    },
   });
   schedule(8900, "done", {});
 }
