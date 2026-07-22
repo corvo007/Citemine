@@ -93,7 +93,9 @@
 
 期刊层级以顶刊和领域核心 Q1 为主：Neuron、Nature Communications、PNAS、Current Biology、Schizophrenia Bulletin（Q1 层）；NeuroImage、J Neuroscience、Brain、Neuroscience & Biobehavioral Reviews、Trends in Cognitive Sciences（领域 Q1 层）；少量 Q2-Q3 论文（Neuropsychologia、Consciousness and Cognition、Psychological Research）提供方法学或补充证据。References 最终成功映射 31 条，格式完整。
 
-论文覆盖率（31/129 = 24%）是一个值得关注的指标。7 个 researcher 并行入库了 129 篇论文，但最终只引用了 31 篇——意味着 76% 的入库论文没有出现在报告中。这部分反映了引用多样性不足（writer 反复引用同一批高分综述），部分反映了 researcher 搜索面广但 writer 只用了与论证最相关的子集。比药学报告（40/40 = 100%）低很多，但绝对引用数（31 vs 33）相当。
+> **2026-07-23 更新**：以下 31/129 是一次运行的 corpus-to-citation utilization 观察，不能单独判定 citation diversity。Raw coverage、Top-k share 和 per-paper count 都会混合题目宽度、source-role fit 与 bibliography size。当前结论及替代诊断见 [`2026-07-23-dr-report-information-architecture-and-provenance.md`](./2026-07-23-dr-report-information-architecture-and-provenance.md)。
+
+论文覆盖率（31/129 = 24%）是一个值得关注的利用率指标。7 个 researcher 并行入库了 129 篇论文，但最终只引用了 31 篇——意味着 76% 的入库论文没有出现在报告中。这可能同时反映 corpus 冗余、writer 选择最相关子集、source-role fit 和重复命中高分来源，不能仅凭该比例归因为“引用多样性不足”。比药学报告（40/40 = 100%）低很多，但绝对引用数（31 vs 33）相当。
 
 ## 4. 与药学 DR 的对比
 
@@ -115,7 +117,7 @@
 
 改进建议按优先级：
 - **P0**：修复 citation mapping，使所有 `[ctx-xxx]` 转为 `[N]` + 参考文献列表完整
-- **P1**：引用多样性——per-paper citation cap + writer 阶段已引用论文降权
+- **P1（2026-07-23 已取代）**：~~引用多样性——per-paper citation cap + writer 阶段已引用论文降权~~。不再采用 global cap 或无条件降权；当前方向是按 study unit、source role、quantitative-anchor replay 和 outline job overlap 做语义审计，详见上述 07-23 文档。
 - **P2**：Writer 完成每个 section 后 emit `dr_section_complete` 事件携带完整 cleaned text，消除对 streaming events 重建的依赖
 - **P3**：E2E check 的讨论矛盾关键词加中文列表（「矛盾」「争议」「异质性」「对比」等）
 

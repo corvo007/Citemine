@@ -1,7 +1,7 @@
 # 领域数据库接入设计文档
 
 > 日期：2026-07-20
-> 状态：设计完成，待实施
+> 状态：Phase 0 / 1a / 1b 已实现并完成 DR E2E；下一步 Phase 2（openFDA + RxNorm）
 > 研究类型：Directional + Validatory
 > 前置依赖：前端 MVP（已完成）
 > 建立在：`docs/research/2026-03-30-domain-database-survey.md`（API 调研，事实层仍有效）
@@ -183,19 +183,30 @@ daemon endpoint ────────┼─ MCP tool（MCP.ts thin adapter，
 
 ## 5. 实施路线图
 
-### Phase 0：引用 remap 层（论文先迁，纯重构）—— **已实现 07-21**
-- **状态**：`ShortTagRegistry`（CitationRepair）+ `formatEvidenceBlocks` 可选 registry + `Tools.ts` search_library/read_paper 双接入 + Writer per-section 建 registry + 写完 remap + Prompts writer 段 `[E#]`。smoke test 13/13、tsc 通过（新增 0 eslint 错，余为既有债）。范围收窄：只改 Writer，revision/reviewer 保持 `ctx-`。**待 DR E2E 验证引用不回归。**
+### Phase 0：引用 remap 层（论文先迁，纯重构）—— **已实现 07-21（commit 5afa345）**
+- **状态**：`ShortTagRegistry`（CitationRepair）+ `formatEvidenceBlocks` 可选 registry + `Tools.ts` search_library/read_paper 双接入 + Writer per-section 建 registry + 写完 remap + Prompts writer 段 `[E#]`。smoke test 13/13、tsc 通过（新增 0 eslint 错，余为既有债）。范围收窄：只改 Writer，revision/reviewer 保持 `ctx-`。**07-21 DR E2E 已验证最终报告 0 个内部 tag 泄漏、35 个连续 reference 无悬空/重复/`[0]`；本轮人工 spot-check 未发现明显错映射。**
 - 范围：`formatEvidenceBlocks` 按 section 发 `E#`；新增 per-section `E#→canonical` remap；`Writer.ts` 组装接 remap；`dropUnmappedCitations` 不变（暂只 ctx/meta）。
 - 变更量：中（碰 LlmHelpers / Writer / Prompts / 新 remap 模块）。
-- 验证：DR E2E 跑固定回归集，引用不回归——重点看 orphan " ." 减少、引用集中度分析仍正常、无新误引用。**这一步隔离验证引用重构，不掺领域复杂度。**
+- 验证：DR E2E 跑固定回归集，引用不回归——重点看 orphan " ." 减少、引用集中度分析仍正常、无新误引用。07-21 首轮实测通过机械完整性与代表性 claim spot-check；uniform `E#` 的 fail-dangerous 风险仍保留在 §6，需固定回归集而非单次运行裁决。
 
 ### Phase 1a：CT.gov client + MCP —— **已完成（committed eb30876 / f51a8da）**
 - `ClinicalTrialsClient`（`searchTrials`/`getTrial`，live 16/16）+ 截断 formatter + daemon endpoint `/api/domain/clinical-trials/{search,detail}` + `MCP.ts` 两工具（对外证据层）。daemon E2E 200/200/422。Opus 审查 1 Critical（outcome flatten，见 §4.3 series）+ 3 项已修 + 二次审确认「Ready to merge」。
 
-### Phase 1b：DR 集成（run-scoped 快照 + 角色流转，见 §4.7）—— **待做**
-- 范围：`search_clinical_trials`/`get_trial_details` 进 `Tools.ts` + role 集 + `domainEvidenceStore`（run-scoped 快照，Writer 引不重搜）+ evidence discriminated union + `nct-` 前缀接入 remap/组装/前端渲染 + Researcher/Writer/Evaluator prompt「何时用」+ handoff 带一句。
-- 变更量：大。
-- 验证：DR 跑一个药学题，确认 Researcher 找到试验 → Writer 引快照（不重搜）→ 引用带 NCT + access date + 外链、快照冻结在报告；MCP 黑盒测试（无关 agent 真实任务法）。
+### Phase 1b：DR 集成（run-scoped 快照 + 角色流转，见 §4.7）—— **已实现并通过 DR E2E（07-21）**
+- **实现**：新增 `DomainEvidenceStore`，search key 覆盖全部规范化维度，同 key 并发请求合并、失败后驱逐；detail 按 NCT 冻结一次。`search_clinical_trials`/`get_trial_details` 已进入 Researcher / Evaluator / Writer / Reviewer role 集，混合 evidence 使用 `paper_chunk | clinical_trial` discriminated union。
+- **角色与引用流**：Researcher/Evaluator 共享同一 run snapshot；Writer 对已审 NCT 调 detail 时复用冻结快照，不发 live request；只有必要 claim 没有已审快照时才允许 live search 兜底。Writer 看到 `[E#]`，section remap 到 `ctx-*`/`nct-NCT*`，最终组装统一转 `[N]`。
+- **持久化与展示**：试验 reference 包含 NCT、状态/phase、results、access date、规范 URL 与完整 typed snapshot；复用 `queries.references`，`dr_writing_facts` 保存同一 payload 供重连；DR 前端按 `clinical_trial` 渲染试验卡。`resume-dr` 只允许从显式 query ID 恢复并校验 library/question，不跨 query 猜快照。
+- **机械验证**：Phase 1b smoke 27/27、short-tag 13/13、CT.gov live 16/16、DrPage 3/3；`yarn typecheck`、`yarn build:check`、frontend build、`git diff --check` 均通过。独立复审无剩余 P0/P1/P2。
+- **DR E2E 实测（2026-07-21）**：
+  - **运行**：query `dr-test-1784629374570`，library `lib-e3eb30f0475f`；题目为 semaglutide vs tirzepatide 肥胖疗效/安全性 + 当前 CT.gov + 机制/局限/未决问题。总时长 2,617.8s（43m38s），总成本约 `$49.5106`。
+  - **产物与基线**：36 篇论文（32 full text），12,122 words，14 sections，2 tables，35 references；报告 `data/dr-report-2026-07-21-11-06.md`，事件 `data/dr-events-2026-07-21-11-06.json`，trace `data/traces/dr-test-1784629374570.trace*.json`。通用脚本 **21/22**：唯一失败是按 `## Discussion` 标题截取并找关键词的启发式；报告实际按主题分节完成 contradiction/trade-off 分析，不是 Phase 1b 功能失败。
+  - **CT.gov 真实调用**：`search_clinical_trials` 20 次 / 6 agents；`get_trial_details` 83 次 / 19 agents；13 个唯一 NCT，最终 13 个均进入引用。代表链 `NCT05822830`：`agent-r1-3@316 → agent-r1-1@367 → evaluator@834 → writer-section-1@957 → writer-section-3@1030 → … → reviewer@1431`；`NCT03574597` 同样跨 Researcher → Evaluator → 10 个 Writer section → Reviewer。
+  - **冻结与重连**：`queries.references` 与最后一个 `dr_writing_facts.references` **exact match = 1**（35/35）；其中 13 个 `clinical_trial` 均满足 canonical/NCT/snapshot NCT/规范 URL/access date/phase/status/results 一致。12 个已 posted results 的试验均有非空 `outcomeResults`；`NCT05556512` 正确保留为 Active not recruiting、无 posted results。DrPage 3/3 覆盖 replay 渲染；因此重连卡片读取的是同一冻结 payload，而非 live 漂移数据。
+  - **引用验收**：完整 namespace（`E#`/`ctx-*`/`meta-*`/`nct-*`/`fda-*`）泄漏数 0；正文 124 次数字引用覆盖 35 个唯一 ref，reference 编号连续，无悬空、重复、未使用或 `[0]`。13 条 CT.gov reference 全部带 NCT、规范 URL 与 `Accessed 2026-07-21`。`dr_evidence_audit` 为 22 cited papers + 13 cited clinical trials，0 unmatched。
+  - **代表性 claim spot-check**：冻结 snapshot 可直接还原 SURMOUNT-5 `−20.2% vs −13.7%`（差 `−6.5` percentage points）、SELECT HR `0.80`（95% CI 0.72–0.89）、SYNERGY-NASH 剂量递增的组织学终点、SUMMIT HF composite HR `0.62`、SURMOUNT-OSA AHI 改善；与最终报告对应声明一致。
+  - **证据边界**：持久化事件只记工具名/参数，不记 `cacheHit` 或 HTTP 计数，因此“Writer 零 live refetch”不是 E2E 直接 telemetry。当前最强组合证据是同 NCT 跨角色有序调用 + smoke 中 upstream `detailCalls=1` + query/facts 冻结 payload 完全一致；文档不夸大成直接观测。
+  - **非阻塞外部问题**：Semantic Scholar 403；OpenAlex 当日预算耗尽后 429；Europe PMC 部分查询缺 `hitCount` 触发 Zod 错误；部分出版社 PDF 403。其他来源、已有 library 与 CT.gov 足以完成，主流程零 crash。E2E 还暴露 `AgentLoop` 每次工具调用的 15 分钟 safety timer 在成功后未清理，导致报告落盘后进程不退出；已按根因在 `finally` 清 timer + 移除 abort listener，独立复审无 P1/P2、`build:check` 通过。未为这项清理修复重复支付整轮 DR 成本。
+  - **参考文献元数据回归及修复**：首轮报告的 22 条论文引用中 9 条期刊显示 `Unknown`，作者实际缺失为 0。根因是 Europe PMC `resultType=core` 将刊名/卷期放在 `journalInfo.journal.title` / `journalInfo.volume` / `journalInfo.issue`，旧 parser 只读顶层字段；随后 duplicate acquisition 只 tag、不补旧记录，使 `works.journal=NULL` 固化。已修正 raw Zod schema + normalizer、结构化作者解析、Writer 缺失值/重复标点渲染，并让 DOI/content-hash 强身份重复只补空白 bibliographic metadata（弱 title fingerprint 命中不改数据，补作者时原子重算 fingerprint）。live DOI 验证返回 `Nature medicine` + 完整作者/卷期；metadata smoke 20/20、完整 build、CT.gov 27/27、short-tag 13/13、前端 42/42 全通过。报告与 default library 复核均为 0 个重复 DOI/fingerprint/reference source。历史报告保持不可变，尚未启动第二次约 `$49.5` 的整轮 DR。
 
 ### Phase 2：openFDA + RxNorm + 交叉验证
 - 范围：`OpenFdaClient`（FAERS + label 章节，实时）+ `RxNormClient`（内部 rxcui 归一化）+ `fda-` 前缀 + `get_drug_safety`/`get_drug_label` 工具。

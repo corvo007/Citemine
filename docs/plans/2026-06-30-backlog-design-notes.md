@@ -59,24 +59,62 @@
 
 ---
 
-## DR 引用多样性不足
+## DR 定量锚点重复与章节职责重叠
 
-**2026-06-04 E2E 测试发现**。第五次 DR 测试（$7.23, 90min, 19/22 checks）报告质量高但引用集中度偏高：
+> 2026-07-23 复审更新。旧标题“DR 引用多样性不足”和旧方案已被最新 E2E、参考综述审计及外部研究修正。完整推理、定量数据与引用见 [`2026-07-23-dr-report-information-architecture-and-provenance.md`](./2026-07-23-dr-report-information-architecture-and-provenance.md)。
 
-- top 1 ref（Fang et al. stimuli-responsive 综述）被引 33 次（占总引用 9%）
-- top 5 占 23%，top 10 占 38%
-- 33/85 refs 被引 4+ 次
-- Section 6 (Miniature CRISPR) 44 cites / 10 unique = 平均每篇被引 4.4 次
+**最初症状（2026-06-04）**：第五次 DR 测试中，top 1 reference 被引 33 次，top 5 / top 10 分别占 23% / 38%，writer 的多个 section 反复命中同一批高分综述。
 
-**根因**：writer 的 `search_library` 每个 section 都搜到同一批高分综述（reranker 分数高），writer 用不同 ctx chunk 绕过"each ctx once"规则但实际引的是同一篇论文。
+**最新判断（2026-07-23）**：raw Top-k share 强烈依赖 bibliography size，不能直接作为跨报告 citation diversity 主指标。最新报告的 normalized citation entropy 约 0.901，与 Hou 2021 约 0.900 接近；当前最直接、证据最明确的剩余问题是同一 `study–outcome–timepoint–estimate` 被多个 argumentative jobs 重复完整报告。例如 SELECT 的该 endpoint 出现在 Abstract、hard-outcomes、registry map 和 Conclusion；Abstract 属于独立可读性的合理重复，病理性 replay 是后面三个正文 job 的重复占有。
 
-**改进方向**：
-1. per-paper citation cap（同一篇论文整篇报告最多引 5 次）
-2. `search_library` 在 writer 阶段降权已引用论文的 paperId（reranker score 打折）
-3. evaluator 把每个 SQ 的 top evidence 预分配给 writer sections，减少 writer 自己搜索时反复命中同一批综述
-4. `[N][N]` 相邻重复合并（assembleReport 的 dedup bug）
+**当前最可信的因果判断，待实施后 E2E 验证**：
 
-方向 2 和 3 同时减少 writer 的搜索 step 数（当前写作 60 min 占比过高，理想应 <30 min）。随 DR 质量优化批次实施。
+1. Outline 同时生成 claim-oriented section、source-oriented ClinicalTrials.gov section、Discussion 和 Conclusion，职责重叠。
+2. 完整前文虽然可见，但高显著定量锚点在长上下文中的 salience 不足。
+3. Reviewer 尚未把跨章节 exact-anchor replay 作为一组全局问题输出。
+
+**用户已确认、尚未实施的两项决策**：
+
+1. ClinicalTrials.gov 默认作为跨章节 evidence source role，不作为正文组织轴；只有用户明确询问 trial landscape/status，或 pending/unpublished trials 本身构成独立论证时，才生成 registry section。
+2. 合并长 Discussion 与长 Conclusion 为一个终端综合区，负责 cross-cutting interpretation、局限、决策意义和 future questions，原则上不完整重报 endpoint tuple。
+
+**后续实施设计须保留的既有/调研约束**：
+
+- 同一完整 endpoint tuple 默认只有一个主要详细 owner；Abstract 可为独立可读性重复极少量 headline number。不同 quantitative inference 可重复最小必要字段，但不得 same-job 整组重播。
+- Reviewer 应报告重复 anchor、涉及 sections、owner 及非 owner 的处理方式；遇到 section job overlap 时升级为受影响 sections 的 merge/reframe/narrow。Revision 继续保持 section-atomic、局部和保守。
+- “单一终端综合区”的具体 role/schema 尚未决定；实施必须同步迁移 outline validator、length budget、mandatory disclosure、Reviewer/Evaluator 假设和测试，不能只改 Prompt。
+
+**明确否决的旧方向**：
+
+- 不设 global per-paper citation cap。
+- 不对所有已引用论文做无条件 rerank penalty。
+- 不恢复 evaluator-to-section evidence preallocation。
+- 不用较弱来源替换最适合当前 claim/source role 的 pivotal source。
+- 不从 prose 用正则抽取 semantic anchor，也不设 semantic fatal gate。
+
+不否决在 claim relevance、source role、质量和独立性近似等价的候选之间，把未使用来源作为 diversity soft tie-breaker；否决的是覆盖 relevance 的全局降权。
+
+候选审计维度包括 unique study units、source-role coverage、quantitative-anchor recurrence 和 same-job reuse；这些尚未全部操作化，初期应由人工/Reviewer 按 rubric 做语义审计，不作为自动 gate。Raw Top-5/Top-10、entropy、Gini 只作为固定回归中的辅助诊断。`[N][N]` 相邻重复已不再与该问题绑定，最新 E2E 中 citation cluster 为 0。
+
+---
+
+## DR Research provenance / 方法透明度（暂缓）
+
+> 用户于 2026-07-23 决定暂缓该修改，待后续讨论；当前只保留调研、候选设计和前置依赖，不进入代码实施或 E2E。详细文档见 [`2026-07-23-dr-report-information-architecture-and-provenance.md` §7](./2026-07-23-dr-report-information-architecture-and-provenance.md)。
+
+**问题**：当前 DR 报告没有向读者说明实际使用的 search concepts、databases/registries、evidence types、迭代式 selection 原则和主要检索限制。SANRA、ICMJE 与现代 narrative-review 方法学支持补充方法透明度，但不要求把非穷尽的 narrative synthesis 伪装成 systematic review。
+
+**候选方向，尚未决策**：报告内提供简短 `Research provenance`，报告外提供完整、可导出的 audit-grade run history。`Run Manifest` 是候选承载形式之一，也可考虑扩展 persisted events + projection 或 versioned research-run record。
+
+**完整 run history 的实施前置条件尚不成立**：
+
+- `dr_agent_tool.detail` 只保存 tool arguments 前 200 字符。
+- tool result count 和完整筛选路径没有稳定持久化。
+- Tracer 可关闭，不能成为报告核心字段的唯一数据源。
+- CandidateCache 仅 run-scoped，不能跨结束或 resume 充当 manifest。
+- `queries.candidateTrace` 不覆盖 DR 多轮搜索、Evaluator 选择和 domain evidence。
+
+当前稳定配置和最终产物至少可能支持有限但诚实的结果级方法说明；无法可靠生成的是每轮 exact query/provider/result/failure/selection path 和跨-resume 连续性。如果恢复两层方案讨论，完整层必须先设计真实 provenance 的采集、持久化、跨 resume 合并、隐私边界、保留周期、UI/导出位置和产品身份，不能只增加一个 Methods Prompt。
 
 ---
 

@@ -149,7 +149,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | MCP 指定源 p50=10-16s / 全源 p50=88s。6 项管线优化 + 06-21 acquisition 提速（Sci-Hub 竞速 / SciBban / Nature·EuropePMC·S2 OA 源 / EMA 打分 / 可疑 PDF 门控）。剩余瓶颈非代码层面 |
 | **本地 PDF 导入元数据补全** | `docs/plans/2026-06-30-backlog-design-notes.md` | 本地 PDF 只提全文+chunk，不补元数据 → 损检索质量 + DR 引用 + 期刊评分。待定是否做 + 方案 |
 | DR 成本优化 | — | `llmRoleAssignments` 基础设施就位（06-23，按角色解析 LLM）→ 分便宜模型已是配置问题。Semaphore(3)：$37→$7。剩余：实际为各角色配置便宜模型 |
-| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 待优化：Context 膨胀（单 step 265K / total 9.3M tokens，topK 降级 / 摘要模式）+ 写作时间占比过高（60min，根因 writer 每 section 重搜同批综述，见引用多样性条目）。chunk 长度上限、MiMo tool call 格式已修 |
+| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 待优化：Context 膨胀（单 step 265K / total 9.3M tokens，topK 降级 / 摘要模式）+ 写作时间占比过高（60min；section 重复搜索仍是成本问题，但报告重复的当前主诊断已改为 outline job overlap，见 07-23 信息架构文档）。chunk 长度上限、MiMo tool call 格式已修 |
 | **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | Writer section 间 handoff note 质量高 → (1) 前端 Research Notes 折叠面板 (2) section 重写 context（价值更高）。随前端 DR 页 |
 | **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | PDF 走 viewer / HTML 走 Markdown 渲染（按 `fulltextSource` 切换）。随前端阅读页详细设计 |
 | **Settings Health Check** | `docs/plans/2026-05-09-settings-healthcheck-design.md` | 后端端点已实现（`POST /api/settings/healthcheck`，供 CLI `settings test`）。剩余：前端 provider 卡片 "Test" 按钮 |
@@ -161,8 +161,9 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | **日志 / Tracing 埋点策略复审** | `docs/plans/2026-06-30-backlog-design-notes.md` | trace event optional chaining 未启用时静默；待统一 log/trace 取舍 + module 覆盖 + attrs taxonomy + 文件体积。配合前端 trace UI |
 | **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | 设计+PoC（MV3+WebSocket+DNR，5/7 出版商；Elsevier/T&F 被 Akamai/CF 拦截）。Patchright 已移除，主走 API 管线+Extension。实施待前端 |
 | **前端聊天 + 追问** | `docs/plans/2026-06-30-backlog-design-notes.md` | 快搜/DR 追问 + 独立聊天 = 同一套（LLM function calling + 14 工具）。后端端点已就绪，工作量在前端 UI（Vercel AI SDK）|
-| **DR 质量回归修复 + 稳定性** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | 一轮（06-04，7 bug）+ 二轮稳定性（06-23~25：HANDOFF fence #69 / 多层超时 / abort signal / lance 写锁 / chatComplete 重试）。06-23 E2E 18/22 零 crash。未修：evaluator 阈值（不紧迫）/ `[N][N]`+R15（并入引用多样性）|
-| **DR 引用多样性不足** | `docs/plans/2026-06-30-backlog-design-notes.md` | 引用集中度高（top 1 被引 33 次 / 9%，根因 writer 每 section 搜到同批综述）。改进：per-paper 引用上限 / 降权已引论文 / evaluator 预分配 evidence / `[N][N]` dedup |
+| **DR 质量回归修复 + 稳定性** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | 一轮（06-04，7 bug）+ 二轮稳定性（06-23~25：HANDOFF fence #69 / 多层超时 / abort signal / lance 写锁 / chatComplete 重试）。06-23 E2E 18/22 零 crash。未修：evaluator 阈值（不紧迫）；报告信息架构问题见下一项 |
+| **DR 定量锚点重复与章节职责重叠** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` | 07-23 两项信息架构决策已确认、尚未实施/E2E：当前最可信的上游诊断是 outline argumentative-job overlap。CT.gov 默认改为跨章节 source role；合并长 Discussion + Conclusion。终端 role/schema 仍待实施设计，须完整迁移 validator/budget/disclosure/reviewer/tests；否决 per-paper cap、全局已引论文降权和 evidence preallocation |
+| **DR Research provenance / 方法透明度（暂缓）** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` §7 | 用户决定后续再讨论。当前可基于稳定配置/最终产物做有限方法说明，但不能诚实生成完整 query/provider/result/selection history。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record，并设计跨 resume、隐私和展示边界。当前不实施、不 E2E |
 | **DR 搜索覆盖率不足** | `docs/plans/2026-06-30-backlog-design-notes.md` | 根因：researcher 选择性过高 + evaluator 阈值过低（search-as-you-write 不解此问题）。修法见 DR 质量回归条目 |
 | **代码全面审计** | `docs/research/2026-05-29-comprehensive-code-audit.md` | 127 条（20 P1 / 42 P2 / 65 P3），已修 57（DR 质量 / abort signal ~22 条 / 数据正确性 / 类型安全 / DB schema / Round 2 handoff）。未修条目及原因见原文档 |
 
