@@ -8,32 +8,658 @@ import { queries } from "@/DB/Schema";
 import { runEvaluator } from "@/Services/Query/DeepResearch/Evaluator";
 import { runWriter } from "@/Services/Query/DeepResearch/Writer";
 import type { SseWriter, SseEventType } from "@/Lib/SSE";
-import type { ResearchStatus, EvaluationResult, WriterHandoff } from "@/Types/DeepResearch";
+import type {
+  DrEvidenceItem,
+  EvaluationResult,
+  ResearchStatus,
+  ResearchTask,
+  UnverifiedClaim,
+  WriterHandoff,
+} from "@/Types/DeepResearch";
+import { unverifiedClaimSchema } from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import { listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
-import { registerUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
+import {
+  registerUserInteraction,
+  updateUnresolvedClaimLedger,
+} from "@/Services/Query/DeepResearch/Orchestrator";
 import { createDrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createTracer, nullTracer, isTracingEnabled } from "@/Lib/Pipeline/Tracer";
-import { writeFileSync, mkdirSync } from "node:fs";
-import { updateQueryStatus, updateQueryAnswer } from "@/Services/Query/QueryRepository";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  getDrReportSource,
+  setQueryError,
+  updateQueryStatus,
+  updateQueryAnswer,
+} from "@/Services/Query/QueryRepository";
+import { findModelEntry, resolveModel, type LlmProvider, type RuntimeSettings } from "@/Types/Settings";
+
+type ResumeMode = "eval" | "write" | "full";
+type ConfiguredRole = "planner" | "answer" | "summarizer" | "coordinator" | "researcher" | "evaluator" | "writer";
+
+interface ResumeOptions {
+  eventsPath: string;
+  mode: ResumeMode;
+  originalQueryId?: string;
+  libraryId?: string;
+  question?: string;
+  outputQueryId?: string;
+  referenceSourceQueryId?: string;
+  evaluatorModelId?: string;
+  evaluatorRole?: ConfiguredRole;
+  writerModelId?: string;
+  writerRole?: ConfiguredRole;
+}
+
+interface CrashEvent {
+  event: string;
+  data?: unknown;
+  ts?: number;
+  queryId?: string;
+}
+
+interface LoadedCrashEvents {
+  events: CrashEvent[];
+  queryId?: string;
+  libraryId?: string;
+  question?: string;
+}
+
+interface RecoveredEvaluatorHandoff {
+  assessment: string | null;
+  keyPaperIds: string[];
+  unresolvedSourceClaims: UnverifiedClaim[];
+}
+
+const HELP = `Usage:
+  yarn -s tsx scripts/resume-dr.ts --events <crash-events.json> [options]
+
+Required:
+  --events <path>                 Crash events JSON. The first positional argument is also accepted.
+
+Source metadata:
+  --query-id <id>                Original crashed query ID. Used to load question/library from DB.
+  --library-id <id>              Override only when the original query row is unavailable.
+  --question <text>              Override only when the original query row is unavailable.
+  --reference-source-query-id <id>
+                                  Optional completed query whose frozen domain references are restored.
+
+Execution:
+  --mode <full|eval|write>        Default: full (Evaluator -> Writer).
+  --output-query-id <id>         New query row ID. Default: dr-resume-<timestamp>.
+
+One-run LLM overrides (settings are NOT modified):
+  --evaluator-model <model-id>    Configured model-entry ID from Settings.
+  --evaluator-role <role>         Reuse a configured role model.
+  --writer-model <model-id>       Configured model-entry ID from Settings.
+  --writer-role <role>            Reuse a configured role model.
+
+Roles: planner, answer, summarizer, coordinator, researcher, evaluator, writer.
+Model and role overrides are mutually exclusive for each phase.`;
+
+function requireArgValue(argv: string[], index: number, flag: string): string {
+  const value = argv[index + 1]?.trim();
+  if (value == null || value.length === 0 || value.startsWith("--")) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  return value;
+}
+
+function parseRole(value: string, flag: string): ConfiguredRole {
+  const normalized = value.startsWith("dr:") ? value.slice(3) : value;
+  const roles = new Set<ConfiguredRole>([
+    "planner",
+    "answer",
+    "summarizer",
+    "coordinator",
+    "researcher",
+    "evaluator",
+    "writer",
+  ]);
+  if (!roles.has(normalized as ConfiguredRole)) {
+    throw new Error(`Invalid ${flag} value "${value}". Expected one of: ${[...roles].join(", ")}`);
+  }
+  return normalized as ConfiguredRole;
+}
+
+function parseArgs(argv: string[]): ResumeOptions | null {
+  if (argv.includes("--help") || argv.includes("-h")) return null;
+
+  const options: Partial<ResumeOptions> = { mode: "full" };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (!arg.startsWith("--")) {
+      if (options.eventsPath != null) throw new Error(`Unexpected positional argument: ${arg}`);
+      options.eventsPath = arg;
+      continue;
+    }
+
+    const value = requireArgValue(argv, i, arg);
+    i++;
+    switch (arg) {
+      case "--events":
+        options.eventsPath = value;
+        break;
+      case "--mode":
+        if (value !== "eval" && value !== "write" && value !== "full") {
+          throw new Error(`Invalid --mode "${value}". Expected full, eval, or write.`);
+        }
+        options.mode = value;
+        break;
+      case "--query-id":
+        options.originalQueryId = value;
+        break;
+      case "--library-id":
+        options.libraryId = value;
+        break;
+      case "--question":
+        options.question = value;
+        break;
+      case "--output-query-id":
+        options.outputQueryId = value;
+        break;
+      case "--reference-source-query-id":
+        options.referenceSourceQueryId = value;
+        break;
+      case "--evaluator-model":
+        options.evaluatorModelId = value;
+        break;
+      case "--evaluator-role":
+        options.evaluatorRole = parseRole(value, arg);
+        break;
+      case "--writer-model":
+        options.writerModelId = value;
+        break;
+      case "--writer-role":
+        options.writerRole = parseRole(value, arg);
+        break;
+      default:
+        throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+
+  if (options.eventsPath == null) throw new Error("--events <path> is required");
+  if (options.evaluatorModelId != null && options.evaluatorRole != null) {
+    throw new Error("Use only one of --evaluator-model or --evaluator-role");
+  }
+  if (options.writerModelId != null && options.writerRole != null) {
+    throw new Error("Use only one of --writer-model or --writer-role");
+  }
+  return options as ResumeOptions;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value != null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
+  const current = unverifiedClaimSchema.safeParse(value);
+  if (current.success) return current.data;
+
+  const legacy = asRecord(value);
+  const claim = nonEmptyString(legacy?.["claim"]);
+  if (claim == null) return null;
+  const verificationQuery = nonEmptyString(legacy?.["verificationQuery"]);
+  const reason = nonEmptyString(legacy?.["reason"]);
+  const blocking = legacy?.["blocking"] === true;
+  const searchable = [verificationQuery, reason, claim].filter((part): part is string => part != null).join(" ");
+  const doi = /\b10\.\d{4,9}\/[\w.()/:;-]+/iu.exec(searchable)?.[0]?.replace(/[.,;)]+$/u, "");
+  const explicitPmid = /\bPMID\s*[:#]?\s*(\d{7,9})\b/iu.exec(searchable)?.[1];
+  const target =
+    doi != null || explicitPmid != null
+      ? {
+          entity: "publication" as const,
+          ...(doi != null ? { doi } : {}),
+          ...(explicitPmid != null ? { pmid: explicitPmid } : {}),
+          ...(/\bNCT\d{8}\b/iu.exec(searchable)?.[0] != null
+            ? { nctId: /\bNCT\d{8}\b/iu.exec(searchable)![0].toUpperCase() }
+            : {}),
+        }
+      : undefined;
+  if (blocking && (verificationQuery == null || target == null)) return null;
+
+  const migrated = unverifiedClaimSchema.safeParse({
+    claim,
+    verificationQuery,
+    reason,
+    blocking,
+    target,
+    affectedClaims: [claim],
+    materiality: blocking ? "main_conclusion" : "section_only",
+    mandatorySections: blocking ? ["abstract", "discussion", "conclusion"] : undefined,
+  });
+  return migrated.success ? migrated.data : null;
+}
+
+function oneDistinct(label: string, values: Array<string | undefined>): string | undefined {
+  const distinct = [...new Set(values.filter((value): value is string => value != null))];
+  if (distinct.length > 1) throw new Error(`Crash events contain multiple ${label} values: ${distinct.join(", ")}`);
+  return distinct[0];
+}
+
+function loadCrashEvents(path: string): LoadedCrashEvents {
+  const absolutePath = resolve(path);
+  const parsed = JSON.parse(readFileSync(absolutePath, "utf-8").replace(/^\uFEFF/, "")) as unknown;
+  if (Array.isArray(parsed)) return { events: parsed as CrashEvent[] };
+
+  const wrapper = asRecord(parsed);
+  if (wrapper == null || !Array.isArray(wrapper["events"])) {
+    throw new Error(`Crash event file must contain an event array: ${absolutePath}`);
+  }
+  return {
+    events: wrapper["events"] as CrashEvent[],
+    queryId: nonEmptyString(wrapper["queryId"]),
+    libraryId: nonEmptyString(wrapper["libraryId"]),
+    question: nonEmptyString(wrapper["question"]),
+  };
+}
+
+function inferEventMetadata(loaded: LoadedCrashEvents): {
+  queryId?: string;
+  libraryId?: string;
+  question?: string;
+} {
+  const queryIds: Array<string | undefined> = [loaded.queryId];
+  const libraryIds: Array<string | undefined> = [loaded.libraryId];
+  const questions: Array<string | undefined> = [loaded.question];
+
+  for (const event of loaded.events) {
+    const data = asRecord(event.data);
+    queryIds.push(nonEmptyString(event.queryId), nonEmptyString(data?.["queryId"]));
+    if (event.event === "dr_library_created") libraryIds.push(nonEmptyString(data?.["libraryId"]));
+    if (event.event === "dr_started" || event.event === "dr_query_started") {
+      questions.push(nonEmptyString(data?.["question"]), nonEmptyString(data?.["originalQuestion"]));
+    }
+  }
+
+  return {
+    queryId: oneDistinct("query ID", queryIds),
+    libraryId: oneDistinct("library ID", libraryIds),
+    question: oneDistinct("question", questions),
+  };
+}
+
+function assertSame(label: string, selected: string, candidate: string | undefined, source: string): void {
+  if (candidate != null && candidate !== selected) {
+    throw new Error(`${label} mismatch: selected "${selected}", but ${source} contains "${candidate}"`);
+  }
+}
+
+interface AgentRecoveryState {
+  agentId: string;
+  startOrder: number;
+  subQuestion?: string;
+  currentText: string;
+  previousText: string;
+  papersIngested: number;
+  done: boolean;
+  todoSnapshot?: unknown[];
+}
+
+function isResearchAgent(agentId: string | undefined): agentId is string {
+  return agentId != null && /^agent-r\d+-\d+$/.test(agentId);
+}
+
+function researchAgentOrder(agentId: string): [number, number] {
+  const match = /^agent-r(\d+)-(\d+)$/.exec(agentId);
+  return match == null ? [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER] : [Number(match[1]), Number(match[2])];
+}
+
+function formatTodoFallback(snapshot: unknown[] | undefined): string {
+  if (snapshot == null) return "";
+  const sections: string[] = [];
+  for (const raw of snapshot) {
+    const item = asRecord(raw);
+    if (item == null || item["status"] !== "done") continue;
+    const description = nonEmptyString(item["description"]) ?? nonEmptyString(item["id"]) ?? "Completed research item";
+    const output = item["output"];
+    if (output == null) continue;
+    sections.push(`### ${description}\n${typeof output === "string" ? output : JSON.stringify(output)}`);
+  }
+  return sections.join("\n\n");
+}
+
+function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
+  statuses: ResearchStatus[];
+  warnings: string[];
+} {
+  const states = new Map<string, AgentRecoveryState>();
+  let startOrder = 0;
+  let initialSubQuestions: string[] = [];
+  const warnings: string[] = [];
+
+  const stateFor = (agentId: string): AgentRecoveryState => {
+    const existing = states.get(agentId);
+    if (existing != null) return existing;
+    const created: AgentRecoveryState = {
+      agentId,
+      startOrder: startOrder++,
+      currentText: "",
+      previousText: "",
+      papersIngested: 0,
+      done: false,
+    };
+    states.set(agentId, created);
+    return created;
+  };
+
+  for (const event of crashEvents) {
+    const data = asRecord(event.data);
+    const decomposed = data?.["subQuestions"];
+    if (event.event === "dr_decomposed" && initialSubQuestions.length === 0 && Array.isArray(decomposed)) {
+      initialSubQuestions = decomposed.filter((value): value is string => typeof value === "string");
+    }
+
+    const agentId = nonEmptyString(data?.["agentId"]);
+    if (!isResearchAgent(agentId)) continue;
+    const state = stateFor(agentId);
+
+    switch (event.event) {
+      case "dr_agent_start":
+        state.subQuestion = nonEmptyString(data?.["subQuestion"]) ?? state.subQuestion;
+        break;
+      case "dr_agent_status":
+        if (data?.["status"] === "running") {
+          state.subQuestion = nonEmptyString(data["subQuestion"]) ?? state.subQuestion;
+        }
+        break;
+      case "dr_agent_text":
+        state.currentText += typeof data?.["text"] === "string" ? data["text"] : "";
+        break;
+      case "dr_agent_tool":
+        if (state.currentText.trim().length > 0) state.previousText = state.currentText;
+        state.currentText = "";
+        break;
+      case "dr_todo_update":
+        if (Array.isArray(data?.["snapshot"])) state.todoSnapshot = data["snapshot"];
+        break;
+      case "dr_agent_done":
+        state.done = true;
+        state.papersIngested = typeof data?.["papersIngested"] === "number" ? data["papersIngested"] : 0;
+        break;
+    }
+  }
+
+  const completed = [...states.values()]
+    .filter((state) => state.done)
+    .sort((a, b) => {
+      const [roundA, indexA] = researchAgentOrder(a.agentId);
+      const [roundB, indexB] = researchAgentOrder(b.agentId);
+      return roundA - roundB || indexA - indexB || a.startOrder - b.startOrder;
+    });
+
+  const statuses: ResearchStatus[] = [];
+  for (const state of completed) {
+    const [round, index] = researchAgentOrder(state.agentId);
+    const subQuestion = state.subQuestion ?? (round === 1 ? initialSubQuestions[index - 1] : undefined);
+    if (subQuestion == null) {
+      warnings.push(`${state.agentId}: completed but no sub-question could be reconstructed; skipped`);
+      continue;
+    }
+
+    let summary = state.currentText.trim() || state.previousText.trim() || formatTodoFallback(state.todoSnapshot).trim();
+    if (summary.length === 0) {
+      summary = `Recovery note: ${state.agentId} completed, but its final text was not present in the crash event export.`;
+      warnings.push(`${state.agentId}: no final dr_agent_text found; inserted a low-confidence recovery note`);
+    }
+    statuses.push({
+      subQuestion,
+      papersIngested: state.papersIngested,
+      summary,
+      confidence: summary.length > 500 ? "high" : summary.length > 100 ? "medium" : "low",
+    });
+  }
+
+  if (statuses.length === 0) {
+    throw new Error("No completed ResearchStatus could be reconstructed from dr_agent_start/text/done events");
+  }
+  return { statuses, warnings };
+}
+
+function reconstructEvaluationDimensions(crashEvents: CrashEvent[]): ResearchTask[] {
+  for (const event of crashEvents) {
+    if (event.event !== "dr_decomposed") continue;
+    const data = asRecord(event.data);
+    const rawSubQuestions = data?.["subQuestions"];
+    if (!Array.isArray(rawSubQuestions)) continue;
+
+    const tasks: ResearchTask[] = [];
+    for (const raw of rawSubQuestions) {
+      if (typeof raw === "string" && raw.trim().length > 0) {
+        const subQuestion = raw.trim();
+        tasks.push({ subQuestion, searchQueries: [subQuestion] });
+        continue;
+      }
+      const record = asRecord(raw);
+      const subQuestion = nonEmptyString(record?.["subQuestion"]);
+      if (subQuestion == null) continue;
+      const rawSearchQueries = record?.["searchQueries"];
+      const rawPreferredDatabases = record?.["preferredDatabases"];
+      const searchQueries = Array.isArray(rawSearchQueries)
+        ? rawSearchQueries.filter((value): value is string => typeof value === "string" && value.length > 0)
+        : [];
+      tasks.push({
+        subQuestion,
+        searchQueries: searchQueries.length > 0 ? searchQueries : [subQuestion],
+        preferredDatabases: Array.isArray(rawPreferredDatabases)
+          ? rawPreferredDatabases.filter((value): value is string => typeof value === "string")
+          : undefined,
+        minQualityTier: typeof record?.["minQualityTier"] === "number" ? record["minQualityTier"] : undefined,
+      });
+    }
+    if (tasks.length > 0) return tasks;
+  }
+  throw new Error("No original evaluation dimensions could be reconstructed from dr_decomposed events");
+}
+
+function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorHandoff {
+  let latestSnapshot: unknown[] | undefined;
+  const evaluatorSnapshots: unknown[][] = [];
+  let evaluationEvent: Record<string, unknown> | null = null;
+  for (const event of crashEvents) {
+    const data = asRecord(event.data);
+    if (event.event === "dr_todo_update" && data?.["agentId"] === "evaluator" && Array.isArray(data["snapshot"])) {
+      latestSnapshot = data["snapshot"];
+      evaluatorSnapshots.push(data["snapshot"]);
+    }
+    if (event.event === "dr_evaluation") evaluationEvent = data;
+  }
+
+  const keyPaperIds = new Set<string>();
+  const unresolvedClaims = new Map<string, UnverifiedClaim>();
+  const sections: string[] = [];
+  for (const raw of latestSnapshot ?? []) {
+    const item = asRecord(raw);
+    if (item == null) continue;
+    const description = nonEmptyString(item["description"]) ?? nonEmptyString(item["id"]) ?? "Evaluator item";
+    const output = asRecord(item["output"]);
+    if (Array.isArray(output?.["keyPaperIds"])) {
+      for (const id of output["keyPaperIds"]) if (typeof id === "string") keyPaperIds.add(id);
+    }
+    sections.push(
+      `### ${description}\nStatus: ${String(item["status"] ?? "unknown")}\n${output == null ? "" : JSON.stringify(output)}`,
+    );
+  }
+  for (const snapshot of evaluatorSnapshots) {
+    for (const raw of snapshot) {
+      const output = asRecord(asRecord(raw)?.["output"]);
+      if (!Array.isArray(output?.["unverifiedClaims"])) continue;
+      for (const candidate of output["unverifiedClaims"]) {
+        const claim = recoverUnverifiedClaim(candidate);
+        if (claim == null) continue;
+        const targetKey =
+          claim.target == null
+            ? claim.claim.toLowerCase()
+            : claim.target.entity === "trial"
+              ? `trial:${claim.target.nctId?.toLowerCase() ?? claim.claim.toLowerCase()}`
+              : claim.target.doi != null
+                ? `doi:${claim.target.doi.toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//u, "")}`
+                : `pmid:${claim.target.pmid ?? claim.claim.toLowerCase()}`;
+        const existing = unresolvedClaims.get(targetKey);
+        unresolvedClaims.set(targetKey, existing == null ? claim : dedupeUnverifiedClaims([existing, claim])[0]!);
+      }
+    }
+  }
+  if (evaluationEvent != null) {
+    sections.push(`### Prior evaluation event\n${JSON.stringify(evaluationEvent)}`);
+  }
+
+  return {
+    assessment: sections.length > 0 ? `Recovered evaluator state from crash events:\n\n${sections.join("\n\n")}` : null,
+    keyPaperIds: [...keyPaperIds],
+    unresolvedSourceClaims: [...unresolvedClaims.values()],
+  };
+}
+
+function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
+  const merged = new Map<string, UnverifiedClaim>();
+  for (const claim of claims) {
+    const key =
+      claim.target == null
+        ? claim.claim.trim().toLowerCase()
+        : claim.target.entity === "trial"
+          ? `trial:${claim.target.nctId?.toLowerCase() ?? claim.claim.trim().toLowerCase()}`
+          : claim.target.doi != null
+            ? `doi:${claim.target.doi.toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//u, "")}`
+            : `pmid:${claim.target.pmid ?? claim.claim.trim().toLowerCase()}`;
+    const existing = merged.get(key);
+    if (existing == null) {
+      merged.set(key, claim);
+      continue;
+    }
+    merged.set(key, {
+      ...existing,
+      blocking: existing.blocking === true || claim.blocking === true,
+      reason: existing.reason ?? claim.reason,
+      verificationQuery: existing.verificationQuery ?? claim.verificationQuery,
+      target: existing.target ?? claim.target,
+      affectedClaims: [...new Set([...(existing.affectedClaims ?? []), ...(claim.affectedClaims ?? [])])],
+      materiality:
+        existing.materiality === "main_conclusion" || claim.materiality === "main_conclusion"
+          ? "main_conclusion"
+          : existing.materiality ?? claim.materiality,
+      mandatorySections: [...new Set([...(existing.mandatorySections ?? []), ...(claim.mandatorySections ?? [])])],
+    });
+  }
+  return [...merged.values()];
+}
+
+function configuredRole(settings: RuntimeSettings, role: ConfiguredRole): LlmProvider {
+  switch (role) {
+    case "planner":
+    case "answer":
+    case "summarizer":
+      return settings.llm[role];
+    case "coordinator":
+    case "researcher":
+    case "evaluator":
+    case "writer":
+      return settings.llm.deepResearch[role];
+  }
+}
+
+function selectLlm(
+  settings: RuntimeSettings,
+  phase: "evaluator" | "writer",
+  modelId: string | undefined,
+  role: ConfiguredRole | undefined,
+): { config: LlmProvider; label: string } {
+  if (modelId != null) {
+    const { provider, model } = findModelEntry(settings.llmProviders, modelId);
+    if (provider.enabled === false) throw new Error(`${phase} override model "${modelId}" belongs to a disabled provider`);
+    return { config: resolveModel(settings.llmProviders, modelId), label: `model ${provider.name}/${model.model}` };
+  }
+  if (role != null) {
+    const config = configuredRole(settings, role);
+    if (config.model === "unconfigured") throw new Error(`${phase} override role "${role}" is not configured`);
+    return { config, label: `role ${role} (${config.model})` };
+  }
+  const config = settings.llm.deepResearch[phase];
+  if (config.model === "unconfigured") throw new Error(`Configured deep-research ${phase} role has no model`);
+  return { config, label: `configured ${phase} role (${config.model})` };
+}
+
+let options: ResumeOptions;
+try {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed == null) {
+    console.log(HELP);
+    process.exit(0);
+  }
+  options = parsed;
+} catch (error) {
+  console.error(`${(error as Error).message}\n\n${HELP}`);
+  process.exit(1);
+}
+
+const loadedCrashEvents = loadCrashEvents(options.eventsPath);
+const inferred = inferEventMetadata(loadedCrashEvents);
 
 await initializeDatabase();
 registerAllProviders();
 
-// ── Configuration ──────────────────────────────────────────
-const LIBRARY_ID = "lib-ed9b38941188";
-const QUESTION = "寒门难出贵子的底层原因和逻辑是什么？请从多方面详细查找资料，并写一个综述，综述目前的研究进展";
-const MODE = (process.argv[2] ?? "full") as "eval" | "write" | "full";
-// eval  = evaluator only (check if library is sufficient)
-// write = skip evaluator, go straight to writer (assumes sufficient)
-// full  = evaluator → (if sufficient) → writer
+const originalQueryId = options.originalQueryId ?? inferred.queryId;
+const originalSource = originalQueryId != null ? getDrReportSource(originalQueryId) : null;
+if (
+  options.originalQueryId != null &&
+  originalSource == null &&
+  ((options.question ?? inferred.question) == null || (options.libraryId ?? inferred.libraryId) == null)
+) {
+  throw new Error(
+    `Original query "${options.originalQueryId}" was not found; provide both --library-id and --question to resume without it`,
+  );
+}
 
-const queryId = `dr-resume-${Date.now()}`;
+// A DR query may be launched from the user's current library (often "default") and then create a
+// dedicated research library. The crash event records the actual corpus used by Researchers and
+// must therefore outrank the query row's launch-library field during recovery.
+const LIBRARY_ID = options.libraryId ?? inferred.libraryId ?? originalSource?.libraryId;
+const QUESTION = options.question ?? originalSource?.question ?? inferred.question;
+if (LIBRARY_ID == null) throw new Error("Could not infer library ID; provide --query-id or --library-id");
+if (QUESTION == null) throw new Error("Could not infer the exact research question; provide --query-id or --question");
+
+assertSame("Library ID", LIBRARY_ID, inferred.libraryId, "crash events");
+if (inferred.libraryId == null) {
+  assertSame("Library ID", LIBRARY_ID, originalSource?.libraryId, `query ${originalQueryId ?? "(unknown)"}`);
+}
+assertSame("Question", QUESTION, originalSource?.question, `query ${originalQueryId ?? "(unknown)"}`);
+assertSame("Question", QUESTION, inferred.question, "crash events");
+
+const MODE = options.mode;
+const queryId = options.outputQueryId ?? `dr-resume-${Date.now()}`;
+const REFERENCE_SOURCE_QUERY_ID =
+  options.referenceSourceQueryId ??
+  (originalSource?.libraryId === LIBRARY_ID && originalSource.question === QUESTION ? originalQueryId ?? null : null);
+const referenceSource = REFERENCE_SOURCE_QUERY_ID != null ? getDrReportSource(REFERENCE_SOURCE_QUERY_ID) : null;
+if (options.referenceSourceQueryId != null && referenceSource === null) {
+  throw new Error(`Reference source query not found: ${options.referenceSourceQueryId}`);
+}
+if (referenceSource != null && referenceSource.libraryId !== LIBRARY_ID) {
+  throw new Error(
+    `Reference source ${referenceSource.id} belongs to library ${referenceSource.libraryId}, expected ${LIBRARY_ID}`,
+  );
+}
+if (referenceSource != null && referenceSource.question !== QUESTION) {
+  throw new Error(`Reference source ${referenceSource.id} was created for a different research question`);
+}
+
+const recovered = reconstructResearchStatuses(loadedCrashEvents.events);
+const evaluationDimensions = reconstructEvaluationDimensions(loadedCrashEvents.events);
+const recoveredEvaluator = recoverEvaluatorHandoff(loadedCrashEvents.events);
+
 const CYAN = "\x1b[36m";
 const DIM = "\x1b[2m";
 const YELLOW = "\x1b[33m";
@@ -46,9 +672,16 @@ const RESET = "\x1b[0m";
 console.log(`\n${BOLD}╔══════════════════════════════════════════════════════════════╗${RESET}`);
 console.log(`${BOLD}║  DR Resume — ${MODE.padEnd(46)}║${RESET}`);
 console.log(`${BOLD}╚══════════════════════════════════════════════════════════════╝${RESET}\n`);
+console.log(`${BOLD}Crash events:${RESET} ${resolve(options.eventsPath)}`);
+console.log(`${BOLD}Original query:${RESET} ${originalQueryId ?? "not available"}`);
 console.log(`${BOLD}Library:${RESET} ${LIBRARY_ID}`);
 console.log(`${BOLD}Question:${RESET} ${QUESTION}`);
 console.log(`${BOLD}Mode:${RESET} ${MODE}`);
+console.log(`${BOLD}Reference source:${RESET} ${REFERENCE_SOURCE_QUERY_ID ?? "none"}`);
+console.log(`${BOLD}Recovered statuses:${RESET} ${recovered.statuses.length}`);
+console.log(`${BOLD}Evaluation dimensions:${RESET} ${evaluationDimensions.length} original sub-questions`);
+console.log(`${BOLD}Recovered unresolved source claims:${RESET} ${recoveredEvaluator.unresolvedSourceClaims.length}`);
+for (const warning of recovered.warnings) console.log(`${YELLOW}Warning:${RESET} ${warning}`);
 console.log(`${DIM}Query ID: ${queryId}${RESET}\n`);
 
 db.insert(queries)
@@ -69,114 +702,6 @@ const fullTextCount = (
     .get(LIBRARY_ID) as { c: number }
 ).c;
 console.log(`${GREEN}Library has ${paperCount} papers (${fullTextCount} with fulltext)${RESET}\n`);
-
-// ── Synthetic ResearchStatus from known sub-questions ───────
-// Reconstructed from DR logs (coordinator decomposition + Round 1+2 agent results)
-// Round 2 completed agents: r2-2(SQ4), r2-6(SQ2), r2-8(SQ2), r2-10(SQ3), r2-11(SQ3),
-// r2-12(SQ3), r2-13(SQ7), r2-14(SQ5), r2-15(SQ5), r2-17(SQ6), r2-18(SQ2)
-const SYNTHETIC_STATUSES: ResearchStatus[] = [
-  {
-    subQuestion:
-      "What are the relative contributions of economic capital, cultural capital, social capital, and psychological capital in transmitting socioeconomic advantage/disadvantage across generations?",
-    papersIngested: 8,
-    confidence: "medium",
-    summary:
-      "Round 1 found Sullivan (2001) showing cultural capital stronger than economic in Poland. Round 2 added Bourdieu cultural capital papers, DiMaggio cultural mobility work, and multi-country comparisons. Gap partially filled but no definitive meta-analysis on relative contributions.",
-  },
-  {
-    subQuestion:
-      "How do cultural capital, habitus, and the 'hidden curriculum' reproduce educational inequality according to Bourdieu's framework?",
-    papersIngested: 18,
-    confidence: "high",
-    summary:
-      "Round 1: 10 papers (Sullivan 2001, Jæger & Breen 2016, Zimdars 2009). Round 2 verification: r2-6 confirmed cultural capital explains part but not all class effect (Gaddis 2013, 155 cit); r2-8 confirmed hidden curriculum reproduces inequality through differentiated pedagogical practices; r2-18 confirmed habitus shapes self-depreciation and resigned attitudes (Jin et al. 2026 China SEM, Tan & Liu 2022 meta-ethnography of 37 studies). Total 18 papers from 12+ independent groups. All Q1/Q2 journals.",
-  },
-  {
-    subQuestion:
-      "Does educational expansion reduce or reinforce socioeconomic inequality? What evidence on meritocratic selection, credential inflation, and the 'effectively maintained inequality' hypothesis?",
-    papersIngested: 22,
-    confidence: "high",
-    summary:
-      "Round 1: 13 papers (Marginson 2016 616 cit, Bernardi & Gil-Hernández 2020, Breen 2009). Round 2 verification: r2-10 confirmed UK inequalities narrowed for recent cohorts but social origins gap persists (Blanden & Macmillan 2016, 9 papers from 7+ groups); r2-11 confirmed parental dependency makes expansion ineffective for mobility (16 papers); r2-12 confirmed tracking places low-SES students in vocational tracks (Kim & Kim 2024, Dumont et al. 2020). Clear pattern: expansion widens access but relative inequality persists via EMI.",
-  },
-  {
-    subQuestion:
-      "How do school-level mechanisms — tracking/streaming, peer composition, instructional strategies — interact with family SES?",
-    papersIngested: 10,
-    confidence: "medium",
-    summary:
-      "Round 1: NO papers (gap). Round 2 (r2-2): 10 papers found. Key: Terrin et al. (2022) meta-analysis — tracking increases inequality without improving efficiency; van de Werfhorst (2018) 9-country DID — de-tracking reforms reduce inequality; Atlay et al. (2019) — cognitive activation widens gaps; Gamoran et al. (2016) — poverty concentration hurts but enhanced resources can compensate. SQ4 gap FILLED by Round 2.",
-  },
-  {
-    subQuestion:
-      "What specific structural barriers in China — hukou system, urban-rural divide, regional disparities, gaokao mechanisms?",
-    papersIngested: 8,
-    confidence: "medium",
-    summary:
-      "Round 1: 5 papers (Wu & Treiman 2007, Yeung 2013). Round 2 verification: r2-14 found hukou restricts educational opportunities (Wu & Treiman hukou mobility, Zhang migrant children, Li & Zhang 2023 gaokao reform DID); r2-15 found gaokao expansion failed to deliver proportional mobility for rural youth (Duan et al. 2022 HE rural mobility, Wu & Marois). Gaps: no evidence on left-behind children (61M), limited magnitude estimates, no cross-national comparison.",
-  },
-  {
-    subQuestion:
-      "What is the role of individual effort, non-cognitive skills, grit, and resilience? Agency vs structure debate.",
-    papersIngested: 7,
-    confidence: "medium",
-    summary:
-      "Round 1: 4 papers (aspirations, Duckworth grit critique). Round 2 (r2-17): 13 papers on resilience costs — De France et al. (2022) physiological cost of resilience, counter-evidence from Meichenbaum. Resilience comes at a physiological cost — 'just work harder' is biologically constrained. Gap partially addressed.",
-  },
-  {
-    subQuestion:
-      "How does childhood poverty affect neurodevelopmental outcomes — brain structure, executive function, language acquisition, stress response?",
-    papersIngested: 14,
-    confidence: "high",
-    summary:
-      "Round 1: 11 papers (JAMA Pediatrics IF=17.1, Annual Review of Psychology IF=41.8). Round 2 verification (r2-13): cognitive stimulation mediates SES→EF→achievement pathway (Rakesh et al. 2024 JCPP Annual Review). Evidence includes meta-analysis of intervention studies, counter-evidence from individual variation in stress reactivity. Total 14 papers from 10+ groups.",
-  },
-  {
-    subQuestion: "What policy interventions are effective in promoting educational mobility?",
-    papersIngested: 5,
-    confidence: "medium",
-    summary:
-      "Round 1: 3 papers (Yuan et al. 2025 CEL, Liu et al. 2025). Round 2: additional papers on mentoring programs and financial aid. Still limited — no RCTs on financial aid or early childhood programs found. CEL benefits urban hukou more than rural hukou (Yuan et al. 2025).",
-  },
-];
-
-// ── Evaluator guidance (from Round 1 evaluator output + Round 2 improvements) ─────
-const EVALUATOR_GUIDANCE = `## Evaluator Assessment (Round 1 + Round 2 updates)
-
-### Coverage After Round 2
-- SQ1 (Capital contributions): MEDIUM — partial, no meta-analysis on relative contributions
-- SQ2 (Bourdieu): HIGH — 18 papers, 12+ groups, all Q1/Q2, verified by 3 agents
-- SQ3 (Education expansion): HIGH — 22 papers, EMI hypothesis well-supported
-- SQ4 (School mechanisms): MEDIUM — **FILLED by Round 2** (10 papers, tracking meta-analysis)
-- SQ5 (China hukou): MEDIUM — 8 papers, hukou + gaokao covered, gaps in left-behind children
-- SQ6 (Individual effort): MEDIUM — 7 papers, resilience costs documented
-- SQ7 (Neurodevelopmental): HIGH — 14 papers, 10+ groups, JAMA/IF=41.8
-- SQ8 (Policy): MEDIUM — 5 papers, CEL evidence strong but limited scope
-
-### Writer Guidance
-
-1. **Frame individual effort as necessary but insufficient** — neurobiological evidence (SQ7) shows poverty literally reshapes the brain, making "just work harder" inadequate.
-
-2. **The Bourdieu framework is your strongest theoretical backbone** — SQ2 has 10 papers with HIGH confidence. Use habitus + cultural capital as the organizing lens.
-
-3. **Education expansion is NOT the great equalizer** — SQ3 has 13 papers showing expansion widens access but preserves relative inequality (EMI hypothesis).
-
-4. **China-specific mechanisms** — hukou, gaokao, urban-rural divide. Partially covered from SQ3/SQ5 papers.
-
-5. **The Agency Question** — SQ6 gap limits this section. Use SQ2 (habitus) and SQ7 (resilience costs) to argue that individual effort is constrained by both cultural dispositions and biological realities.
-
-6. **What Works?** — SQ8 gap. Present CEL evidence as strongest causal evidence for policy effectiveness.
-
-### Key Papers to Feature
-- Sullivan (2001) — cultural capital > economic capital (Poland, causal)
-- Bourdieu (1984) / Jæger & Breen (2016) — habitus reproduction
-- Marginson (2016) — high participation systems (616 cit)
-- Terry et al. (2026) / Hu & Farah (2026) — deficit framework is wrong
-- Rakesh et al. (JCPP Annual Review) — SES-cognition mechanisms
-
-### DO NOT
-- Fabricate claims for SQ1, SQ4, SQ6, SQ8 — acknowledge these as gaps
-- Cite papers not in the library`;
 
 const ac = new AbortController();
 process.on("SIGINT", () => {
@@ -264,15 +789,21 @@ const writeSse: SseWriter = (event, data) => {
       if (stats != null) {
         const steps = stats.steps ?? "?";
         const tools = stats.toolCalls ?? "?";
-        const inTok = typeof stats.totalInputTokens === "number" ? `${(stats.totalInputTokens / 1000).toFixed(1)}K` : "?";
-        const outTok = typeof stats.totalOutputTokens === "number" ? `${(stats.totalOutputTokens / 1000).toFixed(1)}K` : "?";
+        const inTok =
+          typeof stats.totalInputTokens === "number" ? `${(stats.totalInputTokens / 1000).toFixed(1)}K` : "?";
+        const outTok =
+          typeof stats.totalOutputTokens === "number" ? `${(stats.totalOutputTokens / 1000).toFixed(1)}K` : "?";
         const dur = typeof stats.totalDurationMs === "number" ? `${(stats.totalDurationMs / 1000).toFixed(1)}s` : "?";
-        const util = typeof stats.peakUtilization === "number" ? ` peak=${(stats.peakUtilization * 100).toFixed(0)}%` : "";
-        const cached = typeof stats.cachedInputTokens === "number" && stats.cachedInputTokens > 0
-          ? ` cache=${((stats.cachedInputTokens / (stats.totalInputTokens as number)) * 100).toFixed(0)}%`
-          : "";
+        const util =
+          typeof stats.peakUtilization === "number" ? ` peak=${(stats.peakUtilization * 100).toFixed(0)}%` : "";
+        const cached =
+          typeof stats.cachedInputTokens === "number" && stats.cachedInputTokens > 0
+            ? ` cache=${((stats.cachedInputTokens / (stats.totalInputTokens as number)) * 100).toFixed(0)}%`
+            : "";
         const cost = typeof stats.estimatedCost === "number" ? ` ~$${(stats.estimatedCost as number).toFixed(4)}` : "";
-        console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}${cached}${cost}`);
+        console.log(
+          `${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET} ${steps} steps, ${tools} tools, ${inTok} in + ${outTok} out, ${dur}${util}${cached}${cost}`,
+        );
       } else {
         console.log(`${DIM}[${t}]${RESET} ${tag(d.agentId)} ${GREEN}✓ done${RESET}`);
       }
@@ -307,7 +838,9 @@ const writeSse: SseWriter = (event, data) => {
     case "dr_writing_section": {
       const d = data as { sectionIndex: number; title: string; status: string };
       const icon = d.status === "searching" ? "🔍" : d.status === "writing" ? "✍️" : "✅";
-      console.log(`${DIM}[${t}]${RESET} ${GREEN}${icon} Section ${d.sectionIndex + 1}: ${d.title} [${d.status}]${RESET}`);
+      console.log(
+        `${DIM}[${t}]${RESET} ${GREEN}${icon} Section ${d.sectionIndex + 1}: ${d.title} [${d.status}]${RESET}`,
+      );
       break;
     }
     case "dr_review_start": {
@@ -316,7 +849,9 @@ const writeSse: SseWriter = (event, data) => {
     }
     case "dr_review_feedback": {
       const d = data as { scores: Record<string, number>; criticalCount: number };
-      const scoreStr = Object.entries(d.scores).map(([k, v]) => `${k}=${v}`).join(" ");
+      const scoreStr = Object.entries(d.scores)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(" ");
       console.log(`${DIM}[${t}]${RESET} ${YELLOW}📋 Review: ${scoreStr}, ${d.criticalCount} critical${RESET}`);
       break;
     }
@@ -330,11 +865,20 @@ const writeSse: SseWriter = (event, data) => {
       break;
     }
     case "dr_evidence_audit": {
-      const d = data as { totalEvidence: number; coverageRatio: number; totalPapers: number; citedPapers: number; unmatchedCitations?: number };
+      const d = data as {
+        totalEvidence: number;
+        coverageRatio: number;
+        totalPapers: number;
+        citedPapers: number;
+        unmatchedCitations?: number;
+      };
       const pct = (d.coverageRatio * 100).toFixed(0);
       const color = d.coverageRatio >= 0.8 ? GREEN : YELLOW;
-      const unmatched = d.unmatchedCitations != null && d.unmatchedCitations > 0 ? ` (${d.unmatchedCitations} unmatched)` : "";
-      console.log(`${DIM}[${t}]${RESET} ${color}📊 Evidence audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.totalEvidence} evidence chunks (${pct}%)${unmatched}${RESET}`);
+      const unmatched =
+        d.unmatchedCitations != null && d.unmatchedCitations > 0 ? ` (${d.unmatchedCitations} unmatched)` : "";
+      console.log(
+        `${DIM}[${t}]${RESET} ${color}📊 Evidence audit: ${d.citedPapers}/${d.totalPapers} papers, ${d.totalEvidence} evidence chunks (${pct}%)${unmatched}${RESET}`,
+      );
       break;
     }
     case "progress": {
@@ -371,7 +915,14 @@ const writeSse: SseWriter = (event, data) => {
 
 try {
   const settings = getSettings();
-  const drLlm = settings.llm.deepResearch;
+  const evaluatorSelection =
+    MODE === "write"
+      ? null
+      : selectLlm(settings, "evaluator", options.evaluatorModelId, options.evaluatorRole);
+  const writerSelection =
+    MODE === "eval" ? null : selectLlm(settings, "writer", options.writerModelId, options.writerRole);
+  if (evaluatorSelection != null) console.log(`${BOLD}Evaluator LLM:${RESET} ${evaluatorSelection.label}`);
+  if (writerSelection != null) console.log(`${BOLD}Writer LLM:${RESET} ${writerSelection.label}`);
   const drConfig = settings.deepResearch;
   const candidateCache = new CandidateCache();
   const userInteraction = new UserInteractionRegistry();
@@ -379,8 +930,18 @@ try {
   const progress = createProgressReporter({ sseWriter: writeSse, sseLevel: "paper" });
   const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
   registerUserInteraction(queryId, userInteraction);
-  const evidenceRegistry = new Map<string, RetrieveResult>();
+  const evidenceRegistry = new Map<string, DrEvidenceItem>();
   const searchLibraryCache = new Map<string, RetrieveResult[]>();
+  const domainEvidenceStore = new DomainEvidenceStore();
+  const restoredClinicalTrials = domainEvidenceStore.restoreReportReferences(referenceSource?.references);
+  for (const evidence of domainEvidenceStore.list()) {
+    evidenceRegistry.set(evidence.canonicalId, evidence);
+  }
+  if (restoredClinicalTrials > 0) {
+    console.log(
+      `${GREEN}Restored ${restoredClinicalTrials} frozen clinical-trial snapshot(s) from the prior report.${RESET}`,
+    );
+  }
   const allLibraryIds = listLibraries().map((l) => l.id);
 
   updateQueryStatus(queryId, "searching");
@@ -397,10 +958,12 @@ try {
     tracer,
     evidenceRegistry,
     searchLibraryCache,
+    domainEvidenceStore,
     allLibraryIds,
   };
 
   let evaluation: EvaluationResult | null = null;
+  let unresolvedSourceClaims = recoveredEvaluator.unresolvedSourceClaims;
 
   // ── Phase 1: Evaluator ─────────────────────────────────
   if (MODE === "eval" || MODE === "full") {
@@ -409,13 +972,20 @@ try {
 
     evaluation = await runEvaluator(
       QUESTION,
-      SYNTHETIC_STATUSES,
-      drLlm.evaluator,
+      recovered.statuses,
+      evaluatorSelection!.config,
       { ...ctxBase, agentId: "evaluator" },
       drConfig,
+      evaluationDimensions,
+      unresolvedSourceClaims,
+    );
+    unresolvedSourceClaims = dedupeUnverifiedClaims(
+      updateUnresolvedClaimLedger(unresolvedSourceClaims, evaluation, LIBRARY_ID),
     );
 
-    console.log(`\n${YELLOW}📊 Evaluation: ${evaluation.sufficient ? "sufficient" : "insufficient"} (${evaluation.gaps.length} gaps)${RESET}`);
+    console.log(
+      `\n${YELLOW}📊 Evaluation: ${evaluation.sufficient ? "sufficient" : "insufficient"} (${evaluation.gaps.length} gaps)${RESET}`,
+    );
     if (evaluation.gaps.length > 0) {
       for (const g of evaluation.gaps) {
         console.log(`  ${RED}→${RESET} ${g.subQuestion.slice(0, 80)}...`);
@@ -427,6 +997,8 @@ try {
       mkdirSync("data", { recursive: true });
       const ts = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
       writeFileSync(`data/dr-resume-eval-${ts}.json`, JSON.stringify(evaluation, null, 2), "utf-8");
+      writeFileSync(`data/dr-resume-events-${ts}.json`, JSON.stringify(events, null, 2), "utf-8");
+      updateQueryStatus(queryId, "done");
       console.log(`\n${DIM}Evaluation saved: data/dr-resume-eval-${ts}.json${RESET}`);
       process.exit(0);
     }
@@ -441,7 +1013,10 @@ try {
   emitDrEvent("dr_role_handoff", { from: "evaluator", to: "writer" });
 
   // Build handoff
-  const evalAssessment = evaluation?.overallAssessment ?? EVALUATOR_GUIDANCE;
+  const evalAssessment =
+    evaluation?.overallAssessment ??
+    recoveredEvaluator.assessment ??
+    "No completed Evaluator assessment was present in the crash events. Use the recovered Researcher summaries and verify claims against the corpus before synthesis.";
   const corpus = getCorpusOverview(LIBRARY_ID);
   const years = Object.keys(corpus.byYear)
     .map(Number)
@@ -450,7 +1025,7 @@ try {
 
   const handoff: WriterHandoff = {
     question: QUESTION,
-    researchSummaries: SYNTHETIC_STATUSES.map((s) => s.summary).filter((s) => s.length > 0),
+    researchSummaries: recovered.statuses.map((s) => s.summary).filter((s) => s.length > 0),
     evaluatorAssessment: evalAssessment,
     corpusOverview: {
       totalPapers: corpus.totalPapers,
@@ -458,19 +1033,25 @@ try {
       yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
       topJournals: corpus.topJournals.slice(0, 5),
     },
+    clinicalEvidence: domainEvidenceStore.handoffIndex(),
+    keyPaperIds: evaluation?.keyPaperIds ?? recoveredEvaluator.keyPaperIds,
+    verifiedClaims: evaluation?.verifiedClaims,
+    conflicts: evaluation?.conflicts,
+    unresolvedSourceClaims,
   };
 
-  const fullAnswer = await runWriter(
+  const writerResult = await runWriter(
     QUESTION,
     handoff,
-    drLlm.writer,
+    writerSelection!.config,
     { ...ctxBase, agentId: "writer" },
     drConfig,
     ac.signal,
   );
 
   // ── Save ───────────────────────────────────────────────
-  updateQueryAnswer(queryId, fullAnswer);
+  const fullAnswer = writerResult.text;
+  updateQueryAnswer(queryId, fullAnswer, writerResult.references);
   updateQueryStatus(queryId, "done");
 
   const totalElapsed = elapsed();
@@ -504,6 +1085,7 @@ try {
 } catch (err) {
   console.error(`\n  ${RED}${BOLD}CRASHED after ${elapsed()}: ${(err as Error).message}${RESET}`);
   console.error((err as Error).stack);
+  setQueryError(queryId, (err as Error).message);
   mkdirSync("data", { recursive: true });
   const crashTs = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
   writeFileSync(`data/dr-resume-crash-${crashTs}.json`, JSON.stringify(events, null, 2), "utf-8");
