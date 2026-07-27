@@ -54,7 +54,7 @@ export interface ToolContext {
   /** Structured mixed evidence registry — paper tools and domain tools write here, Writer reads.
    *  Avoids fragile regex parsing of message history and keeps domain data out of the paper corpus. */
   evidenceRegistry?: Map<string, DrEvidenceItem>;
-  /** Run-scoped live-query cache + frozen detailed trial snapshots, shared by all DR roles. */
+  /** Run-scoped live-query cache + frozen domain snapshots, shared by all DR roles. */
   domainEvidenceStore: DomainEvidenceStore;
   /** Section-scoped stable objectId→[E#] tags for the Writer. Present only in a writer-section context;
    *  when set, evidence is shown to the LLM with short [E#] tags that are remapped to canonical ids after
@@ -162,6 +162,9 @@ export async function runAgentLoop(opts: {
   /** Extra LLM turn injected after todo-complete but BEFORE the summary step.
    *  Use for section writers: ask the model to output prose before asking for handoff. */
   preSummaryPrompt?: string;
+  /** Optional code-level validation for the pre-summary response. Return a correction message when
+   *  invalid; the loop gives the model one bounded rewrite with the same evidence context. */
+  preSummaryValidator?: (text: string) => string | null;
   /** Custom prompt for the final summary step. Set to `false` to skip summary entirely. */
   summaryPrompt?: string | false;
   /** Do not accept a text-only completion until at least one of these tools has been called.
@@ -265,18 +268,34 @@ export async function runAgentLoop(opts: {
     return resp;
   }
 
-  async function runOptionalPreSummaryStep(context: string): Promise<LlmToolResponse | undefined> {
-    if (opts.preSummaryPrompt == null) return undefined;
-    let response: LlmToolResponse | undefined;
-    for (let proseAttempt = 0; proseAttempt < 2; proseAttempt++) {
+  async function runOptionalPreSummaryStep(
+    context: string,
+    initialResponse?: LlmToolResponse,
+  ): Promise<LlmToolResponse | undefined> {
+    if (opts.preSummaryPrompt == null) return initialResponse;
+    let response = initialResponse;
+    let prompt = opts.preSummaryPrompt;
+    // A natural text-only completion counts as the first attempt. Validate it in place, then give
+    // the model exactly one bounded correction turn if it violates the atomic prose envelope.
+    let proseAttempt = 0;
+    for (; proseAttempt < 2; proseAttempt++) {
       try {
-        response = await runNoToolsStep(opts.preSummaryPrompt, "(prose)", false);
-        if (response.text.length >= 100) return response;
+        if (response == null) response = await runNoToolsStep(prompt, "(prose)", false);
+        const validationIssue =
+          response.text.length < 100
+            ? `response is only ${response.text.length} characters`
+            : (opts.preSummaryValidator?.(response.text) ?? null);
+        if (validationIssue == null) return response;
         log.warn(
           { module: "AgentLoop" },
-          `${ctx.agentId} ${context}prose step returned only ${response.text.length} chars (attempt ${proseAttempt + 1}/2), retrying`,
+          `${ctx.agentId} ${context}prose step failed validation (attempt ${proseAttempt + 1}/2): ${validationIssue}`,
         );
-        response = undefined;
+        prompt =
+          `${opts.preSummaryPrompt}\n\n` +
+          `SYSTEM CORRECTION: Code rejected the previous prose because ${validationIssue}. ` +
+          `Rewrite the complete section now using only the evidence already retrieved. Preserve supported claims, ` +
+          `but satisfy every output invariant exactly; do not explain the correction.`;
+        if (proseAttempt < 1) response = undefined;
       } catch (err) {
         if (ctx.signal?.aborted) throw err;
         if (err instanceof ServiceDownError) throw err;
@@ -284,6 +303,7 @@ export async function runAgentLoop(opts: {
           { module: "AgentLoop" },
           `${ctx.agentId} ${context}prose step failed (attempt ${proseAttempt + 1}/2): ${err instanceof Error ? err.message : String(err)}`,
         );
+        response = undefined;
       }
     }
     return response;
@@ -466,6 +486,7 @@ export async function runAgentLoop(opts: {
       role: "assistant",
       content: resp.text,
       toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
+      reasoningContent: resp.reasoningContent,
     });
 
     // No tool calls → agent finished with text (or monologue)
@@ -492,6 +513,12 @@ export async function runAgentLoop(opts: {
         continue; // Don't exit — force agent to use tools
       }
 
+      // Targeted revision and similar agents may finish naturally with a text-only response
+      // instead of completing a todo list or exhausting maxSteps. Apply the same validation and
+      // one bounded correction turn on this exit path so malformed prose cannot bypass the caller's
+      // atomic output contract.
+      const validatedTextResponse = await runOptionalPreSummaryStep("text-only ", resp);
+
       ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       stats.stepTimings.push({
@@ -503,7 +530,13 @@ export async function runAgentLoop(opts: {
       });
       finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-      return { messages, lastResponse: resp, reason: "no_tools", stats, todoState: ctx.todoState };
+      return {
+        messages,
+        lastResponse: validatedTextResponse ?? resp,
+        reason: "no_tools",
+        stats,
+        todoState: ctx.todoState,
+      };
     }
     consecutiveTextSteps = 0; // Reset on tool usage
 

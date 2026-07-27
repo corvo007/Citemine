@@ -155,12 +155,18 @@ export async function chatWithTools(
         } catch (err) {
           throw wrapLlmError(err, config.provider);
         }
-        // Detect silent stream truncation: timeout fired mid-stream, `for await` exited
-        // without throwing, but response is empty (reasoning tokens consumed the timeout).
-        if (attemptTimeout.aborted && resp.text.length === 0 && resp.toolCalls.length === 0) {
+        // Detect silent stream truncation: some OpenAI-compatible providers end `for await`
+        // without throwing when the timeout aborts. Any response returned after our timeout is
+        // partial, even if it already contains text or tool-call fragments.
+        if (attemptTimeout.aborted) {
           throw new TimeoutError(
-            `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s (reasoning-only, no content)`,
+            `${config.model}: stream truncated after ${CHAT_ATTEMPT_TIMEOUT_MS / 1000}s`,
             config.provider,
+            {
+              partialTextChars: resp.text.length,
+              partialToolCalls: resp.toolCalls.length,
+              stopReason: resp.stopReason,
+            },
           );
         }
         if (resp.text.trim().length === 0 && resp.toolCalls.length === 0) {

@@ -39,6 +39,8 @@ export const llmToolResponseSchema = z.object({
   text: z.string(),
   toolCalls: z.array(toolCallSchema),
   stopReason: z.string(),
+  /** OpenAI-compatible thinking models may require this to be replayed after a tool call. */
+  reasoningContent: z.string().optional(),
   usage: tokenUsageSchema.optional(),
 });
 export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
@@ -48,7 +50,13 @@ export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
 export const chatMessageSchema = z.discriminatedUnion("role", [
   z.object({ role: z.literal("system"), content: z.string() }),
   z.object({ role: z.literal("user"), content: z.string() }),
-  z.object({ role: z.literal("assistant"), content: z.string(), toolCalls: z.array(toolCallSchema).optional() }),
+  z.object({
+    role: z.literal("assistant"),
+    content: z.string(),
+    toolCalls: z.array(toolCallSchema).optional(),
+    /** DeepSeek V4 requires the complete reasoning content in subsequent tool-call turns. */
+    reasoningContent: z.string().optional(),
+  }),
   z.object({ role: z.literal("tool"), toolCallId: z.string(), name: z.string(), content: z.string() }),
 ]);
 export type ChatMessage = z.infer<typeof chatMessageSchema>;

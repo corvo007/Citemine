@@ -45,7 +45,20 @@ export async function withRetry<T>(
       }
       if (signal != null && signal.aborted) throw makeAbortError(label);
 
-      const delay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
+      const exponentialDelay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
+      // A 429 normally represents a quota window, not a transient packet failure. Retrying after
+      // 3-8 seconds only burns the remaining attempts inside the same window. Without an explicit
+      // Retry-After value from the provider, give the first retry a 30s floor and the next 60s.
+      const retryAfterMs =
+        "details" in error &&
+        typeof (error as { details?: { retryAfterMs?: unknown } }).details?.retryAfterMs === "number"
+          ? ((error as { details: { retryAfterMs: number } }).details.retryAfterMs ?? 0)
+          : 0;
+      const rateLimitFloor =
+        "code" in error && (error as { code?: unknown }).code === "RATE_LIMITED"
+          ? Math.min(60_000, 30_000 * 2 ** i)
+          : 0;
+      const delay = Math.max(exponentialDelay, retryAfterMs, rateLimitFloor);
       log.warn(
         { module: "Retry" },
         `${label} failed (attempt ${i + 1}/${attempts}), retrying in ${delay.toFixed(0)}ms: ${error.message}`,

@@ -8,7 +8,11 @@ function toOpenAIMessages(messages: ChatMessage[]): OpenAISDK.ChatCompletionMess
     if (m.role === "system") return [{ role: "system" as const, content: m.content }];
     if (m.role === "user") return [{ role: "user" as const, content: m.content }];
     if (m.role === "tool") return [{ role: "tool" as const, tool_call_id: m.toolCallId, content: m.content }];
-    const base: OpenAISDK.ChatCompletionAssistantMessageParam = { role: "assistant", content: m.content || null };
+    const base = {
+      role: "assistant",
+      content: m.content || null,
+      ...(m.reasoningContent != null ? { reasoning_content: m.reasoningContent } : {}),
+    } as OpenAISDK.ChatCompletionAssistantMessageParam;
     if (m.toolCalls != null && m.toolCalls.length > 0) {
       base.tool_calls = m.toolCalls.map((tc) => ({
         id: tc.id,
@@ -125,6 +129,7 @@ export const adapter: LlmAdapter = {
     );
 
     let text = "";
+    let reasoningContent = "";
     const tcMap = new Map<number, { id: string; name: string; arguments: string }>();
     let finishReason = "";
     let usage: TokenUsage | undefined;
@@ -137,7 +142,10 @@ export const adapter: LlmAdapter = {
       }
       const delta = choice?.delta as Record<string, unknown> | undefined;
       const reasoning = (delta?.reasoning_content ?? delta?.reasoning) as string | undefined;
-      if (reasoning != null && reasoning.length > 0) onReasoning?.(reasoning);
+      if (reasoning != null && reasoning.length > 0) {
+        reasoningContent += reasoning;
+        onReasoning?.(reasoning);
+      }
       if (choice?.delta?.tool_calls != null) {
         for (const tc of choice.delta.tool_calls) {
           const existing = tcMap.get(tc.index) ?? { id: "", name: "", arguments: "" };
@@ -163,7 +171,11 @@ export const adapter: LlmAdapter = {
       type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
       text,
       toolCalls,
-      stopReason: finishReason || "stop",
+      ...(reasoningContent.length > 0 ? { reasoningContent } : {}),
+      // An empty finish reason is meaningful: some OpenAI-compatible providers silently end an
+      // aborted stream without throwing. The facade combines this with its own timeout signal and
+      // must not misclassify a partial response as a normal stop.
+      stopReason: finishReason,
       usage,
     };
   },
