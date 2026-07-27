@@ -11,9 +11,10 @@
  * ```
  */
 import type { MiddlewareHandler } from "hono";
-import { ZodError, type z } from "zod";
+import type { ZodError, z } from "zod";
 import type { Simplify } from "hono/utils/types";
 import { validator as honoValidator } from "hono-openapi";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { ValidationError } from "./ApiError";
 
 type Target = "json" | "form" | "query" | "param" | "header" | "cookie";
@@ -26,13 +27,32 @@ export function formatZodError(
   zodError: ZodError,
   requestId?: string,
 ): { error: ValidationError; body: ReturnType<ValidationError["toJSON"]> } {
-  const formattedIssues = zodError.issues.map((issue) => {
-    const path = issue.path.length > 0 ? issue.path.join(".") : "root";
+  return formatValidationIssues(zodError.issues, requestId);
+}
+
+function formatIssuePath(path: StandardSchemaV1.Issue["path"]): string {
+  if (path == null || path.length === 0) return "root";
+  return path
+    .map((segment) => {
+      if (typeof segment === "object" && segment != null && "key" in segment) return String(segment.key);
+      return String(segment);
+    })
+    .join(".");
+}
+
+/** hono-openapi validates through Standard Schema and passes the hook a raw issues array, not a ZodError. */
+function formatValidationIssues(
+  issues: ReadonlyArray<StandardSchemaV1.Issue>,
+  requestId?: string,
+): { error: ValidationError; body: ReturnType<ValidationError["toJSON"]> } {
+  const formattedIssues = issues.map((issue) => {
+    const path = formatIssuePath(issue.path);
     let message = issue.message;
     if ("expected" in issue && "received" in issue) {
       message += ` (expected ${String(issue.expected)}, got ${String(issue.received)})`;
     }
-    return { path, message, code: issue.code };
+    const code = "code" in issue ? String(issue.code) : "validation";
+    return { path, message, code };
   });
 
   const first = formattedIssues[0];
@@ -65,10 +85,9 @@ export function createValidator() {
   >(target: Target, schema: T): MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }> {
     return honoValidator(target, schema, (result, c) => {
       if (!result.success) {
-        const zodError = result.error instanceof ZodError ? result.error : new ZodError([]);
         // requestId is not available in generic middleware context; App.ts global handler
         // will attach it if this error propagates. For direct responses, omit it.
-        const { error, body } = formatZodError(zodError);
+        const { error, body } = formatValidationIssues(result.error);
         return c.json(body, error.status);
       }
     }) as MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }>;
