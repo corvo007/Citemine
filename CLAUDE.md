@@ -59,9 +59,10 @@ normalize/extract 阶段拿到的 API 数据，如果丢弃了某个字段，下
 
 **17. 能用用户已有条件就优先用——默认值按"谁付代价"决定**
 如果某个操作可以利用用户已经具备的资源（浏览器 session、机构订阅、个人 API key、本地存储、本地算力、已登录的账号等），优先走这条路径而非系统侧兜一份。用户的资源对用户本人是"免费"的（他已经付过代价），系统替他走同样的事意味着系统付额外代价（API quota、带宽、法律/合规风险）。但这个原则的**默认优先级必须按部署形态（谁付代价）决定**：
+
 - **用户付代价的场景**（本地开源版）：即使能利用用户条件，也要评估是否引入新风险（封账号、封 IP、触发反爬）。有风险时 opt-in + 默认兜底（先走安全路径，失败才用用户条件）
 - **系统付代价的场景**（云端托管）：用户条件优先（用户已授权即代表愿意承担代价），系统资源兜底
-同一功能在两种场景下的默认配置可以完全相反。
+  同一功能在两种场景下的默认配置可以完全相反。
 
 CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fallback`（API 管线优先、Extension 兜底，因其引入 IP/账号封禁风险），云端版默认 `primary`（Extension 优先省运营方 quota）；同理用户 API key / 本地 vLLM / 自有 PDF 库优先于系统侧。判断 checklist：(1) 用户已有什么条件？(2) 用它有什么额外风险？(3) 代价归属哪一边？详见 `docs/plans/2026-04-24-browser-download-design.md` §3.8。
 
@@ -73,8 +74,6 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 **20. 前提漂移检测——改变前提时必须追溯所有依赖该前提的下游决策**
 系统中每个设计决策都隐式依赖某些前提。前提被后续改动废除但下游决策没同步更新时，系统处于"隐性不一致"——每个组件孤立看都正确，但组合产生非预期行为。极隐蔽：单次 code review 看不到，只在跨多 commit 追溯时暴露。**诊断方法**：某行为被修改（如搜索范围"只搜本库"→"搜全库"）时，立刻 grep 全项目所有依赖旧行为的代码和文档，逐条确认是否需同步更新。**预防方法**：关键前提变更时在 commit/PR 显式列出"受影响的下游假设"清单。CiteMine 案例：search_library 从第一天就搜全库（偏离"只搜 DR library"设计），但 per-library 物理复制/metadata/corpus overview 都假设"只搜本库"，2 个月后以"38% 存储重复"和"Unknown 作者"暴露。**这不是特定领域 bug，而是组合系统的固有属性**——"局部正确性不能组合出全局正确性"（形式验证称 compositionality problem，经济学称合成谬误，安全工程称 Normal Accident Theory），跨 5 个维度同构：跨时间（Linux CVE-2025-0927，9 年 3 commit）/ 跨组织（npm Shai-Hulud，4 产品信任链）/ 跨执行阶段（NGINX CVE-2026-42945，同一请求内）/ 跨文化（乌伯林根空难，TCAS vs 空管）/ 跨抽象层（Akari，git+fs+agent）。**启示**：单库内前提漂移靠 grep + commit 纪律防御；跨组织/文化的没有等价工具，最终防线是理解整条链路的人做最小权限配置（航空业经验：不消除组合风险，而在每个接口加独立交叉检查降低"所有洞对齐"概率）。5 个案例全文详见 `docs/research/2026-05-15-premise-drift-cross-domain-case-study.md`。
-
-
 
 ## 项目概况
 
@@ -91,6 +90,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`：MuPDF + PP-DocLayoutV3 + TATR + GPU 加速，跨平台预编译）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker + blending）/ 高级 Provider + 策展期刊数据。
 
 **设计原则：**
+
 - 事实声明必须可溯源到原文段落；领域常识和分析性综合不要求引用
 - 论文是存储介质，不做单篇阅读（通用 LLM 已商品化）
 - 用户要可控性（语言、深度、范围、LLM），不是黑盒
@@ -103,7 +103,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 **用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 开源社区。
 
-**短期优先级：** 前端开发 → ClinicalTrials.gov 接入 → 打包分发。
+**短期优先级：** 前端 polish → Phase 3 快搜领域面 + 前端证据卡 → 开源准备。
 
 ### 核心文档
 
@@ -120,89 +120,93 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 后端功能全部就绪；前端 MVP（快搜/DR/论文库/设置/onboarding 五页 + i18n + SSE 实时流）已构建并浏览器实测。详细完成清单见 `docs/plans/completed-archive.md`。
 
-**最近完成（2026-06）：**
+**最近完成（2026-06~07）：**
+
 - **前端 MVP**（06-04~10）：五页接线 → 响应式/重连/DR timeline/设置 bug 修复 → P3 polish（evidence media 渲染 / 全量 i18n / PDF upload 进度恢复 / 快搜 live status / 稳健引用 E# tag）。`docs/plans/2026-06-04-frontend-fix-session-handoff.md`
 - **SEA 打包 + CI**（06-18~19）：L1 esbuild 单入口 + L2 解压即用 + L3 SEA 单 exe，3 平台 GitHub Release
 - **Acquisition 提速**（06-21）：Sci-Hub 并行竞速 + SciBban 镜像 + Nature direct/EuropePMC/S2 OA 源 + EMA 自适应源打分 + 可疑 PDF 门控
 - **DR 稳定性二轮**（06-23~25）：HANDOFF fence（教训 #69）+ ingestion/LLM gate/agent per-step 多层超时 + abort signal 端到端 + lance 写锁。06-23 E2E：106min / $8.17 / 18/22 checks / 41K words / 零 crash
+- **ClinicalTrials.gov 完整闭环**（07-20~23）：Phase 0 引用 remap + Phase 1a client/daemon/MCP + Phase 1b DR run-scoped 快照、Researcher→Evaluator→Writer→Reviewer 角色流、typed `clinical_trial` reference、重连与 DR 前端试验卡。07-23 fresh E2E：7 次 search / 30 次 detail / 12 agents / 2 条 CT.gov 最终引用，`queries.references` 与 `dr_writing_facts` exact match。
+- **openFDA + RxNorm 完整闭环**（07-23~24）：实时 label/FAERS + 内部药物身份归一化、daemon/MCP/Settings、四类 DR agent 共享冻结快照、typed `fda_label`/`fda_safety` reference 与前端证据卡均完成。fresh DR 中断后从 27 次 Researcher 工具调用恢复，Evaluator 独立复核并产出 5,954 words / 23 references（19 paper + 2 trial + 1 label + 1 FAERS）；208/208 专项/集成检查通过。
+- **DR 跨题型自适应 Review**（07-23）：role 只表示叙事功能，题型/来源示例均非穷举；Foundation/Implications 可选，4–12 节 evidence-dependent；claim/target-system matched evidence；105 项专项检查 + build/lint 通过。
 
-**下一步：** 前端 polish + 缺失页面（阅读页 / 追问聊天 / Settings Test 按钮）→ ClinicalTrials.gov 接入 → 开源准备（npm 发布 + patchright/playwright 移除）
+**下一步：** Phase 3 快搜领域面 + 前端证据卡 → 前端阅读页/追问 → 开源准备（npm 发布 + patchright/playwright 移除）
 
 ## 计划状态追踪
 
 > 定期更新：已完成的删除，取消的标注原因，进行中的标注当前步骤。
 
-### 当前决策（2026-06-30 更新）
+### 当前决策（2026-07-24 更新）
 
 **前端 MVP + SEA 打包完成 → 前端 polish + 开源准备。** 前端五页 MVP 已构建并浏览器实测（响应式/重连/i18n/evidence media 全部修复）；SEA 单 exe 三平台 CI 发布完成；acquisition 提速（06-21）+ DR 稳定性二轮修复（06-23~25）完成。后续重心：
 
 1. **前端 polish + 缺失页面** — 文件拆分、阅读页（PDF viewer + HTML fallback）、追问聊天、Settings Test 按钮
-2. **ClinicalTrials.gov 接入** — 短期优先级第二项
+2. **领域数据库 Phase 3** — CT.gov + openFDA + RxNorm 的 DR/MCP/前端引用闭环已完成；下一步给快搜接领域工具和独立证据卡
 3. **开源准备** — npm 发布（package.json 去 `private` + 改名 + 加 `bin`）+ patchright/playwright 从 deps 彻底移除
 
 ### 进行中
 
-| 计划 | 文档 | 状态 |
-|------|------|------|
-| **前端开发** | `docs/plans/2026-06-04-frontend-fix-session-handoff.md` | **MVP 完成**（06-10）：五页（快搜/DR/论文库/设置/onboarding）+ i18n + SSE，浏览器实测。进行中：文件拆分 + P2/P3 polish。待做：阅读页 / 追问聊天 / Settings Test 按钮 |
-| **领域数据库接入** | `docs/plans/2026-07-20-domain-database-integration-design.md`（设计完成）；API 调研 `docs/research/2026-03-30-domain-database-survey.md` | **设计定案（07-20）**：实时工具 Mode B，不持久化（数据会更新）→ 砍 NormalizedDocument 迁移；引用走 canonical 前缀 `nct-`/`fda-` + access date + 快照存 queries；discriminated union 挪到证据/引用层。DR 引用改 per-section 短 tag→canonical remap。Phase 0 引用重构 → P1 CT.gov(DR+MCP) → P2 openFDA+RxNorm → P3 快搜 UI。**已实施 07-20**：CT.gov v2 client + 截断 formatter + daemon endpoint `/api/domain/clinical-trials/*` + MCP 工具 `search_clinical_trials`/`get_trial_details`（E2E 200 验证）。待：DR agent 工具接入 + Phase 0 引用重构 + openFDA |
-| **Online 快搜速度优化** | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | MCP 指定源 p50=10-16s / 全源 p50=88s。6 项管线优化 + 06-21 acquisition 提速（Sci-Hub 竞速 / SciBban / Nature·EuropePMC·S2 OA 源 / EMA 打分 / 可疑 PDF 门控）。剩余瓶颈非代码层面 |
-| **本地 PDF 导入元数据补全** | `docs/plans/2026-06-30-backlog-design-notes.md` | 本地 PDF 只提全文+chunk，不补元数据 → 损检索质量 + DR 引用 + 期刊评分。待定是否做 + 方案 |
-| DR 成本优化 | — | `llmRoleAssignments` 基础设施就位（06-23，按角色解析 LLM）→ 分便宜模型已是配置问题。Semaphore(3)：$37→$7。剩余：实际为各角色配置便宜模型 |
-| **DR Writer 综合分析** | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 待优化：Context 膨胀（单 step 265K / total 9.3M tokens，topK 降级 / 摘要模式）+ 写作时间占比过高（60min；section 重复搜索仍是成本问题，但报告重复的当前主诊断已改为 outline job overlap，见 07-23 信息架构文档）。chunk 长度上限、MiMo tool call 格式已修 |
-| **Handoff Notes 作为研究产物** | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` | Writer section 间 handoff note 质量高 → (1) 前端 Research Notes 折叠面板 (2) section 重写 context（价值更高）。随前端 DR 页 |
-| **HTML 提取内容前端展示** | `docs/plans/2026-05-06-html-content-display-notes.md` | PDF 走 viewer / HTML 走 Markdown 渲染（按 `fulltextSource` 切换）。随前端阅读页详细设计 |
-| **Settings Health Check** | `docs/plans/2026-05-09-settings-healthcheck-design.md` | 后端端点已实现（`POST /api/settings/healthcheck`，供 CLI `settings test`）。剩余：前端 provider 卡片 "Test" 按钮 |
-| **打包与分发** | `docs/research/2026-04-01-single-executable-packaging.md` §Session 3-5 | **L1+L2+L3(SEA) + CI 完成（06-18~19，详见归档）**。只发 SEA 单 exe，3 平台 GitHub Release。**剩余（开源前）**：(1) npm 发布（package.json 去 `private` / 改名 / 加 `bin`）(2) patchright/playwright 从 deps 移除 |
-| **Docker 兜底分发 + 远程后端** | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` | 决策（06-18）：原生 zip 主分发，Docker（linux-x64 后端镜像）**兜底**跑不了原生的平台（Intel Mac/musl/ARM）。thin-client 架构把平台绑定 native 隔离在后端 → 容器化后端+浏览器 UI=全功能，同架构支持远程/自托管后端。落地待前端成熟：Hono 托管 `frontend/dist` + Dockerfile + data 卷 + bind `0.0.0.0`。Docker-on-Mac 走 CPU（docext 一等形态，非妥协）|
-| **代码保护 + Native 核心模块** | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | OCR 已提取为 `@citemine/docext`（C++ addon，strip+LTO，CI 预编译）。检索 + 文本处理 native 迁移待评估 |
-| **商业模式与分发形态再评估** | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 成本建模：单次 DR ¥3-5（LLM 81%），纯 API 转售薄利。方向：开源 + BYOK + 学术服务订阅（OCR API / 扩展+出版商规则 / 期刊数据 / 全文 Provider，高毛利）。条件：前端完成 + 前 10 用户反馈 |
-| **遥测 + 用户反馈收集** | `docs/plans/2026-06-30-backlog-design-notes.md` | 随前端设计：Sentry（错误）+ Mixpanel（行为）+ 自建 Tracer（管线 p50/p95）。先收集，opt-out 后加 |
-| **日志 / Tracing 埋点策略复审** | `docs/plans/2026-06-30-backlog-design-notes.md` | trace event optional chaining 未启用时静默；待统一 log/trace 取舍 + module 覆盖 + attrs taxonomy + 文件体积。配合前端 trace UI |
-| **Browser Download** | `docs/plans/2026-04-24-browser-download-design.md` | 设计+PoC（MV3+WebSocket+DNR，5/7 出版商；Elsevier/T&F 被 Akamai/CF 拦截）。Patchright 已移除，主走 API 管线+Extension。实施待前端 |
-| **前端聊天 + 追问** | `docs/plans/2026-06-30-backlog-design-notes.md` | 快搜/DR 追问 + 独立聊天 = 同一套（LLM function calling + 14 工具）。后端端点已就绪，工作量在前端 UI（Vercel AI SDK）|
-| **DR 质量回归修复 + 稳定性** | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | 一轮（06-04，7 bug）+ 二轮稳定性（06-23~25：HANDOFF fence #69 / 多层超时 / abort signal / lance 写锁 / chatComplete 重试）。06-23 E2E 18/22 零 crash。未修：evaluator 阈值（不紧迫）；报告信息架构问题见下一项 |
-| **DR 定量锚点重复与章节职责重叠** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` | 07-23 两项信息架构决策已确认、尚未实施/E2E：当前最可信的上游诊断是 outline argumentative-job overlap。CT.gov 默认改为跨章节 source role；合并长 Discussion + Conclusion。终端 role/schema 仍待实施设计，须完整迁移 validator/budget/disclosure/reviewer/tests；否决 per-paper cap、全局已引论文降权和 evidence preallocation |
-| **DR Research provenance / 方法透明度（暂缓）** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` §7 | 用户决定后续再讨论。当前可基于稳定配置/最终产物做有限方法说明，但不能诚实生成完整 query/provider/result/selection history。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record，并设计跨 resume、隐私和展示边界。当前不实施、不 E2E |
-| **DR 搜索覆盖率不足** | `docs/plans/2026-06-30-backlog-design-notes.md` | 根因：researcher 选择性过高 + evaluator 阈值过低（search-as-you-write 不解此问题）。修法见 DR 质量回归条目 |
-| **代码全面审计** | `docs/research/2026-05-29-comprehensive-code-audit.md` | 127 条（20 P1 / 42 P2 / 65 P3），已修 57（DR 质量 / abort signal ~22 条 / 数据正确性 / 类型安全 / DB schema / Round 2 handoff）。未修条目及原因见原文档 |
+| 计划                                            | 文档                                                                                                                                     | 状态                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **前端开发**                                    | `docs/plans/2026-06-04-frontend-fix-session-handoff.md`                                                                                  | **MVP 完成**（06-10）：五页（快搜/DR/论文库/设置/onboarding）+ i18n + SSE，浏览器实测。进行中：文件拆分 + P2/P3 polish。待做：阅读页 / 追问聊天 / Settings Test 按钮                                                                                                                                                                                                                                                                         |
+| **领域数据库接入**                              | `docs/plans/2026-07-20-domain-database-integration-design.md`（设计完成）；API 调研 `docs/research/2026-03-30-domain-database-survey.md` | **Phase 0 / 1a / 1b / 2 已完成并经 fresh DR E2E 验证**：CT.gov + openFDA label/FAERS + 内部 RxNorm identity normalization；论文/试验/FDA 统一 `E#`→canonical remap；四类 DR agent 共享 run-scoped frozen snapshot；`clinical_trial` / `fda_label` / `fda_safety` typed reference 持久化到 `queries.references`/`dr_writing_facts` 并 exact match；前端试验/FDA 卡已完成。**下一步 Phase 3**：快搜领域面 + 前端证据卡。    |
+| **Online 快搜速度优化**                         | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5                                                               | MCP 指定源 p50=10-16s / 全源 p50=88s。6 项管线优化 + 06-21 acquisition 提速（Sci-Hub 竞速 / SciBban / Nature·EuropePMC·S2 OA 源 / EMA 打分 / 可疑 PDF 门控）。剩余瓶颈非代码层面                                                                                                                                                                                                                                                             |
+| **本地 PDF 导入元数据补全**                     | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | 本地 PDF 只提全文+chunk，不补元数据 → 损检索质量 + DR 引用 + 期刊评分。待定是否做 + 方案                                                                                                                                                                                                                                                                                                                                                     |
+| DR 成本优化                                     | —                                                                                                                                        | `llmRoleAssignments` 基础设施就位（06-23，按角色解析 LLM）→ 分便宜模型已是配置问题。Semaphore(3)：$37→$7。剩余：实际为各角色配置便宜模型                                                                                                                                                                                                                                                                                                     |
+| **DR Writer 综合分析**                          | `docs/plans/2026-05-07-writer-context-bloat-analysis.md`                                                                                 | 待优化：Context 膨胀（单 step 265K / total 9.3M tokens，topK 降级 / 摘要模式）+ 写作时间占比过高（60min；section 重复搜索仍是成本问题，但报告重复的当前主诊断已改为 outline job overlap，见 07-23 信息架构文档）。chunk 长度上限、MiMo tool call 格式已修                                                                                                                                                                                    |
+| **Handoff Notes 作为研究产物**                  | `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`                                                                            | Writer section 间 handoff note 质量高 → (1) 前端 Research Notes 折叠面板 (2) section 重写 context（价值更高）。随前端 DR 页                                                                                                                                                                                                                                                                                                                  |
+| **HTML 提取内容前端展示**                       | `docs/plans/2026-05-06-html-content-display-notes.md`                                                                                    | PDF 走 viewer / HTML 走 Markdown 渲染（按 `fulltextSource` 切换）。随前端阅读页详细设计                                                                                                                                                                                                                                                                                                                                                      |
+| **Settings Health Check**                       | `docs/plans/2026-05-09-settings-healthcheck-design.md`                                                                                   | 后端端点已实现（`POST /api/settings/healthcheck`，供 CLI `settings test`）。剩余：前端 provider 卡片 "Test" 按钮                                                                                                                                                                                                                                                                                                                             |
+| **打包与分发**                                  | `docs/research/2026-04-01-single-executable-packaging.md` §Session 3-5                                                                   | **L1+L2+L3(SEA) + CI 完成（06-18~19，详见归档）**。只发 SEA 单 exe，3 平台 GitHub Release。**剩余（开源前）**：(1) npm 发布（package.json 去 `private` / 改名 / 加 `bin`）(2) patchright/playwright 从 deps 移除                                                                                                                                                                                                                             |
+| **Docker 兜底分发 + 远程后端**                  | `docs/plans/2026-04-24-deployment-forms-and-defaults.md`                                                                                 | 决策（06-18）：原生 zip 主分发，Docker（linux-x64 后端镜像）**兜底**跑不了原生的平台（Intel Mac/musl/ARM）。thin-client 架构把平台绑定 native 隔离在后端 → 容器化后端+浏览器 UI=全功能，同架构支持远程/自托管后端。落地待前端成熟：Hono 托管 `frontend/dist` + Dockerfile + data 卷 + bind `0.0.0.0`。Docker-on-Mac 走 CPU（docext 一等形态，非妥协）                                                                                        |
+| **代码保护 + Native 核心模块**                  | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md`                                                                  | OCR 已提取为 `@citemine/docext`（C++ addon，strip+LTO，CI 预编译）。检索 + 文本处理 native 迁移待评估                                                                                                                                                                                                                                                                                                                                        |
+| **商业模式与分发形态再评估**                    | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md`                                                                          | 成本建模：单次 DR ¥3-5（LLM 81%），纯 API 转售薄利。方向：开源 + BYOK + 学术服务订阅（OCR API / 扩展+出版商规则 / 期刊数据 / 全文 Provider，高毛利）。条件：前端完成 + 前 10 用户反馈                                                                                                                                                                                                                                                        |
+| **遥测 + 用户反馈收集**                         | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | 随前端设计：Sentry（错误）+ Mixpanel（行为）+ 自建 Tracer（管线 p50/p95）。先收集，opt-out 后加                                                                                                                                                                                                                                                                                                                                              |
+| **日志 / Tracing 埋点策略复审**                 | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | trace event optional chaining 未启用时静默；待统一 log/trace 取舍 + module 覆盖 + attrs taxonomy + 文件体积。配合前端 trace UI                                                                                                                                                                                                                                                                                                               |
+| **Browser Download**                            | `docs/plans/2026-04-24-browser-download-design.md`                                                                                       | 设计+PoC（MV3+WebSocket+DNR，5/7 出版商；Elsevier/T&F 被 Akamai/CF 拦截）。Patchright 已移除，主走 API 管线+Extension。实施待前端                                                                                                                                                                                                                                                                                                            |
+| **前端聊天 + 追问**                             | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | 快搜/DR 追问 + 独立聊天 = 同一套（LLM function calling + 14 工具）。后端端点已就绪，工作量在前端 UI（Vercel AI SDK）                                                                                                                                                                                                                                                                                                                         |
+| **DR 质量回归修复 + 稳定性**                    | `docs/research/2026-05-12-dr-quality-regression-investigation.md`                                                                        | 一轮（06-04，7 bug）+ 二轮稳定性（06-23~25：HANDOFF fence #69 / 多层超时 / abort signal / lance 写锁 / chatComplete 重试）。06-23 E2E 18/22 零 crash。未修：evaluator 阈值（不紧迫）；报告信息架构问题见下一项                                                                                                                                                                                                                               |
+| **DR 信息架构与跨题型适应性**                   | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`                                                             | **07-23 已实施并通过 fresh full-pipeline E2E**：唯一 terminal Discussion、无 Conclusion；来源不是 section axis；Foundation/Implications 可选；4–12 节随证据伸缩；题型和来源示例均非穷举，由 Agent 自主判断。105 项专项检查 + build/lint 通过。fresh 报告 9 节/25 refs/58,512 chars；Unknown/重复 DOI/internal tags 为 0；Top-1 share 9.0%，effective sources 20.1。残余：篇幅普遍超 editorial ceiling、少量 table/prose replay、成本约 $81。 |
+| **DR Research provenance / 方法透明度（暂缓）** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` §7                                                          | 用户决定后续再讨论。当前可基于稳定配置/最终产物做有限方法说明，但不能诚实生成完整 query/provider/result/selection history。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record，并设计跨 resume、隐私和展示边界。当前不实施、不 E2E                                                                                                                                                                       |
+| **DR 搜索覆盖率不足**                           | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | 根因：researcher 选择性过高 + evaluator 阈值过低（search-as-you-write 不解此问题）。修法见 DR 质量回归条目                                                                                                                                                                                                                                                                                                                                   |
+| **代码全面审计**                                | `docs/research/2026-05-29-comprehensive-code-audit.md`                                                                                   | 127 条（20 P1 / 42 P2 / 65 P3），已修 57（DR 质量 / abort signal ~22 条 / 数据正确性 / 类型安全 / DB schema / Round 2 handoff）。未修条目及原因见原文档                                                                                                                                                                                                                                                                                      |
 
 ### 持续
 
 > 没有"完成"状态的长期任务。周期性执行，每轮结果追加到对应文档。
 
-| 计划 | 文档 | 节奏与方法 |
-|------|------|-----------|
+| 计划             | 文档                                                           | 节奏与方法                                                                                                                                                                                                                            |
+| ---------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **社媒痛点调研** | `docs/research/2026-04-14-social-media-pain-point-research.md` | **触发**：每次功能上线前搜一轮。**方法**：Playwright 自动访问小红书/知乎/Reddit。**进度**：第二轮 50 篇（2026-05-08）。核心发现：引用幻觉 56% 提及率（第一痛点）/ 验证开销=自己做（30%）/ 中文 DIY skill 生态爆发。下一轮：前端上线前 |
 
 ### 搁置
 
-| 计划 | 文档 | 原因 |
-|------|------|------|
-| Cloud-First 战略 | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md` | 2026-04-10 修正：技术架构部分恢复参考价值；摩擦转化漏斗仍废弃（详见 `docs/research/2026-04-10-commercial-model-revision.md`） |
-| Go-to-Market 策略 | `docs/plans/2026-03-30-go-to-market-strategy.md` | 2026-04-10 修正：多渠道分发（npm/MCP/OpenClaw/Docker）恢复参考价值；数据飞轮仍废弃 |
-| Provider 插件化 | `docs/research/2026-04-01-provider-plugin-architecture.md` | 2026-04-10 修正：不做 Open Core，但高级 provider 独立包/仓库（法律隔离 + 维护成本），核心代码单仓库开源 |
-| Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 召回效果已满足当前需求，后续需要量化改进时再启动 |
-| Electron 打包 | `docs/plans/2026-03-14-electron-architecture.md` | 功能开发优先，桌面分发延后；打包方案见单文件打包调研 |
-| API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
-| 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低 |
-| Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估 |
-| Google Scholar Provider | `docs/research/2026-04-15-google-scholar-investigation.md` | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
-| **存量 chunk 清洗方案** | `docs/plans/2026-05-06-chunk-cleanup-design.md` | DB 已重建（空库），存量问题暂不存在；projection_version 惰性重投影机制仍有长期价值。前端 PDF 阅读页后继续 |
-| Cross-contamination（跨查询污染） | — | 同 library 旧查询论文被新查询召回（rerank=0.064 仍出现）。待评估：per-query 隔离 / library auto-cleanup / rerank 最低阈值 |
-| CLI `dr status` UX 差 | — | 前端上线后 CLI 监控需求消失 |
-| Provenance funnel `citedInAnswer` | — | funnel 前半段 + 后半段 2/3 已完成。剩余 A5 需解析 LLM 引用标记 + funnel dump 时序后移。可观测性增强，不影响功能 |
-| MuPDF stderr 警告噪声 | — | native addon 内可通过 `fz_set_warning_callback` 重定向。P3 |
-| Watermark detection v2 | — | PPV3 布局检测已排除 header/footer/page-number，前缀检测升级不紧迫。P4 |
+| 计划                              | 文档                                                          | 原因                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloud-First 战略                  | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md`         | 2026-04-10 修正：技术架构部分恢复参考价值；摩擦转化漏斗仍废弃（详见 `docs/research/2026-04-10-commercial-model-revision.md`）               |
+| Go-to-Market 策略                 | `docs/plans/2026-03-30-go-to-market-strategy.md`              | 2026-04-10 修正：多渠道分发（npm/MCP/OpenClaw/Docker）恢复参考价值；数据飞轮仍废弃                                                          |
+| Provider 插件化                   | `docs/research/2026-04-01-provider-plugin-architecture.md`    | 2026-04-10 修正：不做 Open Core，但高级 provider 独立包/仓库（法律隔离 + 维护成本），核心代码单仓库开源                                     |
+| Phase 7 OHR-Bench 评测            | `docs/plans/phase-7-ohr-bench.md`                             | 召回效果已满足当前需求，后续需要量化改进时再启动                                                                                            |
+| Electron 打包                     | `docs/plans/2026-03-14-electron-architecture.md`              | 功能开发优先，桌面分发延后；打包方案见单文件打包调研                                                                                        |
+| API 文档                          | `docs/plans/2026-03-14-api-documentation.md`                  | 前端开发前再写                                                                                                                              |
+| 期刊推荐                          | `docs/plans/2026-03-24-journal-recommendation.md`             | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低                                                                                        |
+| Query Routing + Library Analysis  | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估                                                               |
+| Google Scholar Provider           | `docs/research/2026-04-15-google-scholar-investigation.md`    | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠，边际价值低。代码保留但默认禁用 |
+| **存量 chunk 清洗方案**           | `docs/plans/2026-05-06-chunk-cleanup-design.md`               | DB 已重建（空库），存量问题暂不存在；projection_version 惰性重投影机制仍有长期价值。前端 PDF 阅读页后继续                                   |
+| Cross-contamination（跨查询污染） | —                                                             | 同 library 旧查询论文被新查询召回（rerank=0.064 仍出现）。待评估：per-query 隔离 / library auto-cleanup / rerank 最低阈值                   |
+| CLI `dr status` UX 差             | —                                                             | 前端上线后 CLI 监控需求消失                                                                                                                 |
+| Provenance funnel `citedInAnswer` | —                                                             | funnel 前半段 + 后半段 2/3 已完成。剩余 A5 需解析 LLM 引用标记 + funnel dump 时序后移。可观测性增强，不影响功能                             |
+| MuPDF stderr 警告噪声             | —                                                             | native addon 内可通过 `fz_set_warning_callback` 重定向。P3                                                                                  |
+| Watermark detection v2            | —                                                             | PPV3 布局检测已排除 header/footer/page-number，前缀检测升级不紧迫。P4                                                                       |
 
 ### 放弃
 
 > 明确不做。记录原因避免未来（包括未来的自己）重新考虑。
 
-| 计划 | 文档 | 放弃原因 |
-|------|------|---------|
+| 计划                                        | 文档                                                          | 放弃原因                                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | **2026-04-24 确认放弃**。类目错配：benchmark 测单问-单答事实 QA，CiteMine 价值在多段叙事 + 可溯源 + 跨源关联，无标准答案可判分（详见第一原则 #15）。改用：自用信号 + 实验室盲评 + 20-30 query 固定回归集 |
-| `serve --config` 只接受 JSON | — | dev-only 场景，自己转 JSON 即可，不值得支持 .env 解析 |
+| `serve --config` 只接受 JSON                | —                                                             | dev-only 场景，自己转 JSON 即可，不值得支持 .env 解析                                                                                                                                                    |
 
 ### 已完成
 
@@ -240,7 +244,7 @@ PostProcessor → ParaSplit → TextAssembler → ContentRegion[]
 ```
 
 **包结构**：`packages/docext/`（独立 npm 包 `@citemine/docext`），GitHub Actions 跨平台预编译（win-x64 / darwin-arm64 / darwin-x64 / linux-x64）
-**模型文件**：`resources/models/`（pp_doclayoutv3.onnx + tatr-structure/*.ncnn，Git LFS 追踪）
+**模型文件**：`resources/models/`（pp_doclayoutv3.onnx + tatr-structure/\*.ncnn，Git LFS 追踪）
 **GPU 自动检测**：有 GPU 用 GPU（DML/Vulkan/CoreML/Metal），无 GPU fallback CPU。`CITEMINE_FORCE_CPU=1` 强制 CPU。
 
 ### Library 数据模型（Tag 模型，2026-04-30 重构）
@@ -289,14 +293,15 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 配置源分层（2026-04-25 重构后）：
 
-| 层 | 位置 | 内容 | 何时读取 |
-|---|------|------|---------|
-| 空模板 | `src/Lib/DefaultSettings.ts` `DEFAULT_RUNTIME_SETTINGS` | schema 完整、credentials 全空 | 仅 seed / `settings reset` |
-| 运行时数据 | DB `settings` 表 | 用户实际配置（含 credentials） | 每次 `getSettings()` |
-| 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整 RuntimeSettings 快照（含 credentials） | `preset apply` / `preset save` |
-| Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
+| 层          | 位置                                                    | 内容                                        | 何时读取                       |
+| ----------- | ------------------------------------------------------- | ------------------------------------------- | ------------------------------ |
+| 空模板      | `src/Lib/DefaultSettings.ts` `DEFAULT_RUNTIME_SETTINGS` | schema 完整、credentials 全空               | 仅 seed / `settings reset`     |
+| 运行时数据  | DB `settings` 表                                        | 用户实际配置（含 credentials）              | 每次 `getSettings()`           |
+| 用户预设    | `${DATA_DIR}/presets/<name>.json`                       | 完整 RuntimeSettings 快照（含 credentials） | `preset apply` / `preset save` |
+| Bundle 资源 | `resources/model_capabilities.json`                     | OpenRouter 模型能力快照（只读）             | ModelCapabilities fallback     |
 
 **强制约束：**
+
 - 运行时代码禁止直接读 JSON 文件，**例外**：`ModelCapabilities.ts` 的 cache→bundle 加载、`preset apply --file <path>` 用户主动触发
 - 所有组件通过 `getSettings()` 读取运行参数
 - Git 不追踪 `presets/`（在 `.gitignore`）；用户预设文件含凭证，永远只在用户磁盘上
@@ -318,13 +323,13 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 首条证据 < 5s (p95)，Local 完成 ≤ 30s，Online 完成 ≤ 60s，证据展示不被回答生成阻塞。
 
-| 模式 | 当前实测 | SLO 目标 | 瓶颈 |
-|------|---------|---------|------|
-| Local 快搜 | **9.1s** (p50) | ≤ 30s | planning 4.5s + reranking 3.1s |
-| Online 快搜 | **88.3s** (p50) | ≤ 60s | fulltext API 超时 + Sci-Hub 延迟 |
-| 本地 PDF 提取 (GPU) | **2.7s** / 11 页 | — | PPV3 DML 39ms/page (60%) |
-| 本地 PDF 提取 (CPU) | **7.4s** / 11 页 | — | PPV3 CPU 575ms/page |
-| Deep Research | **90 min** (2026-06-04 E2E) | 未定义 | 30 min 调查 + 60 min 写作；写作占比过高待优化 |
+| 模式                | 当前实测                    | SLO 目标 | 瓶颈                                          |
+| ------------------- | --------------------------- | -------- | --------------------------------------------- |
+| Local 快搜          | **9.1s** (p50)              | ≤ 30s    | planning 4.5s + reranking 3.1s                |
+| Online 快搜         | **88.3s** (p50)             | ≤ 60s    | fulltext API 超时 + Sci-Hub 延迟              |
+| 本地 PDF 提取 (GPU) | **2.7s** / 11 页            | —        | PPV3 DML 39ms/page (60%)                      |
+| 本地 PDF 提取 (CPU) | **7.4s** / 11 页            | —        | PPV3 CPU 575ms/page                           |
+| Deep Research       | **90 min** (2026-06-04 E2E) | 未定义   | 30 min 调查 + 60 min 写作；写作占比过高待优化 |
 
 ### Electron 运行时约束
 
@@ -391,6 +396,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 > 完整版含 58 条教训 + 案例分析见 `docs/architecture-lessons.md`。教训 #1-#9, #15-#17, #19-#22, #29-#33, #37 的核心规则已蒸馏入第一原则 #1-#13，此处只列第一原则未覆盖的具体执行规则。
 
 ### DB 规范 (#10-#14)
+
 - 子表外键必须带 `ON DELETE CASCADE`，Schema.ts 和 Seed.ts 同步
 - Drizzle 查询必须 `.select({ col })` 列投影（例外：单行 `.get()` 或 ≤8 列小表）
 - WHERE + ORDER BY + JOIN 的列组合必须有复合索引
@@ -398,12 +404,14 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 - 事务内零网络 I/O：先收集外部结果到数组，再单个 `db.transaction()` 批量写入
 
 ### Abort Signal 端到端 (#23-#26)
+
 - `Promise.allSettled` 后遍历结果，发现 `AbortError` 立即 re-throw
 - 并发 quota 先 `count++` 预约再 await，失败 `count--` 归还（try/finally）
 - `withRetry` 必须传 `shouldRetry` 排除 AbortError + 传 signal
 - 新函数签名 checklist：调用者有 signal？被调用者接受？中间层透传？
 
 ### Agent / Prompt 规范 (#21, #28, #34-#36, #38-#40)
+
 - prompt 示例 ID / 工具名必须与代码常量同步，改后 grep 全部 prompt 文件
 - 组件间传递数据用结构化通道（typed Map/Registry），不从文本输出正则反向解析
 - ID 格式全链路一致：生成→存储→展示→引用→匹配
@@ -413,21 +421,25 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 - Zod `.default()` 只用于输入 schema（config/API/LLM params），数据 schema 必须 required
 
 ### 截断 / Context (#18, #27, #41-#43)
+
 - Context 管理：append-only 到阈值 → 一次性 LLM compaction，不做渐进压缩（破坏前缀缓存）
 - 用户/LLM 消费的内容不 `.slice()`，只有硬性技术约束（模型上限/DB 字段/安全掩码）才截断
 - 传递已有内容给 LLM 优先全量传入，不手写正则/首尾句摘要（信息失真）
 - 多信号融合管线：中间步骤只评分不淘汰，最终截断在所有信号合并后执行一次
 
 ### 检索管线 (#44-#45)
+
 - 归一化公式代入实际数据 min/max 验证 — signal scale 不匹配 = 无话语权
 - 检索质量需 E2E 回归测试（固定查询集 + 预期命中），不能只靠组件级验证
 
 ### 性能 (#46-#48)
+
 - 优化前先 `--trace` 量化每步，用数据定位瓶颈，不凭直觉
 - 遇到反爬/限流先找替代路径（镜像/fallback），不搞 TLS 对抗
 - 性能配置值（并发/超时/队列）必须有实测数据支撑，定期用 tracing 复验
 
 ### 配置 (#49)
+
 - ~~`settings reset` 区分"配置"和"凭证"，reset 不覆盖 apiKey/token/email~~ [已过时] preset 改为完整快照后，reset 擦除凭证 = 恢复出厂，语义正确。用户可先 `preset save` 备份
 
 ### LLM Agent Loop 与 Prefix Cache (#50-#55, #69)
@@ -478,7 +490,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 
 - **#64 错误码的含义要通过对照实验确认，不要望文生义**：CPE00001 被反复误判为"IP 封禁"，导致多次无意义的换 IP 操作。但 Zotero 在同一 IP 上每次成功——一次对照实验就能排除 IP 因素。CPE00001 实际等价于 HTTP 400（请求不合法：URL 缺 session token），不是 IP 级封禁。**判断错误码含义的方法：找一个已知成功的实现（Zotero），在完全相同的环境下对比，控制变量。**
 
-- **#65 复刻外部系统时，先完整追踪链路再动手**：Zotero 的 PDF 下载链路从用户点击开始：图标 → Translator（content script 在页面内提取带 session token 的 PDF URL）→ _fetchAttachment → bot bypass。我们跳过了 Translator 这一步，直接构造裸 URL，导致后续所有步骤（SW fetch、iframe、popup）全部失败。**在开始复刻之前，必须把参考实现的完整链路画出来，识别每一步的输入输出，不能只复刻最后几步。**
+- **#65 复刻外部系统时，先完整追踪链路再动手**：Zotero 的 PDF 下载链路从用户点击开始：图标 → Translator（content script 在页面内提取带 session token 的 PDF URL）→ \_fetchAttachment → bot bypass。我们跳过了 Translator 这一步，直接构造裸 URL，导致后续所有步骤（SW fetch、iframe、popup）全部失败。**在开始复刻之前，必须把参考实现的完整链路画出来，识别每一步的输入输出，不能只复刻最后几步。**
 
 - **#66 调试时优先使用用户的观察而非自己的推理**：用户说"Zotero 打开一个页面就下下来了"（→ 走的是 popup path）、"Translator 扮演什么作用"（→ 我们缺了 URL 提取步骤）、"IP 一直没被标记"（→ CPE00001 不是 IP 封禁）。每次都是用户的观察推动了突破，而我的推理（"可能是 IP 累积"、"可能是 header 差异"、"可能是 cookie 分区"）全部错误。**在逆向调试中，用户能看到真实行为（Zotero 的 popup、错误页面的内容），这比任何推理都可靠。**
 
@@ -500,6 +512,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 本项目在 Windows 大小写不敏感文件系统上进行过文件名大小写 rename，`git stash`/`git checkout -- <旧路径>` 会覆盖未提交的工作且难以恢复。
 
 **规则：**
+
 1. 做完一批修改通过 tsc/lint 后立即提交，不攒多批未提交改动
 2. 禁止在有未提交更改时执行 `git stash`
 3. 对比历史版本用 `git diff` 或 `git show <ref>:<path>`，不操作工作区
