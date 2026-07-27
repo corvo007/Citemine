@@ -1,10 +1,11 @@
 # DR 报告信息架构与 Research Provenance 调研设计
 
 > 日期：2026-07-23
-> 状态：**两项信息架构决策已确认；Research provenance 暂缓，待后续讨论；未进入代码实施**
+> 状态：**两项信息架构决策已实施，并通过专项回归与受控 Writer-stage E2E；Research provenance 仍暂缓，待后续讨论**
 > 触发：2026-07-22 最新 DR E2E 报告仍存在定量锚点跨章节重复、引用集中度指标失真、终端章节重复，以及 Search Strategy / Selection Criteria 缺失
-> 最新报告：`data/dr-resume-report-2026-07-22-15-39.md`
-> 最新事件：`data/dr-resume-events-2026-07-22-15-39.json`
+> 对照基线：`data/dr-resume-report-2026-07-22-15-39.md`
+> 实施验证报告：`data/dr-resume-report-2026-07-22-18-26.md`
+> 实施验证事件：`data/dr-resume-events-2026-07-22-18-26.json`
 
 ## 1. 问题定义
 
@@ -150,12 +151,12 @@ Reviewer 已抓到重复 source-limit prose，但没有把 SELECT、STEP 4 等 e
 
 对最新报告和三篇参考综述的近似审计：
 
-| 报告 | Unique refs | Citation mentions | Top 10 | Normalized Shannon entropy | Gini |
-|---|---:|---:|---:|---:|---:|
-| 最新 DR | 34 | 138 | 62.3% | 0.901 | 0.448 |
-| Pardi 2018 | 203 | 359 | 20.1% | 0.954 | 0.335 |
-| Hou 2021 | 248 | 720 | 29.6% | 0.900 | 0.496 |
-| Mitchell 2021 | 291 | 621 | 16.6% | 0.952 | 0.364 |
+| 报告          | Unique refs | Citation mentions | Top 10 | Normalized Shannon entropy |  Gini |
+| ------------- | ----------: | ----------------: | -----: | -------------------------: | ----: |
+| 最新 DR       |          34 |               138 |  62.3% |                      0.901 | 0.448 |
+| Pardi 2018    |         203 |               359 |  20.1% |                      0.954 | 0.335 |
+| Hou 2021      |         248 |               720 |  29.6% |                      0.900 | 0.496 |
+| Mitchell 2021 |         291 |               621 |  16.6% |                      0.952 | 0.364 |
 
 近似审计口径：包含 Abstract、正文和表格中的引用，排除 front matter 与 bibliography；citation cluster 内每个 reference 分别计一次，数字 range 展开；normalized Shannon entropy 使用 `H / ln(N)`，Gini 按每条 reference 的 mention count 计算。该口径用于比较趋势，不是已产品化的 evaluator metric。
 
@@ -189,7 +190,7 @@ Reviewer 已抓到重复 source-limit prose，但没有把 SELECT、STEP 4 等 e
 - RWE：persistence、access、external validity。
 - Narrative/scoping review：orientation、mechanism context、evidence-gap framing。
 
-9.4% mention share 本身不足以证明 secondary synthesis 已被压得过低。当前至少存在约六至七个明确的 synthesis-role sources，但它们是否充分覆盖每个重要 cross-study claim，仍应按具体 source role 审计，而不是设置最低比例。删除重复 primary/registry mentions 后，其相对占比会机械回升，但这也不替代 adequacy 判断。
+  9.4% mention share 本身不足以证明 secondary synthesis 已被压得过低。当前至少存在约六至七个明确的 synthesis-role sources，但它们是否充分覆盖每个重要 cross-study claim，仍应按具体 source role 审计，而不是设置最低比例。删除重复 primary/registry mentions 后，其相对占比会机械回升，但这也不替代 adequacy 判断。
 
 ### 4.7 Narrative review 需要搜索透明度，但不需要伪装成 systematic review
 
@@ -343,13 +344,13 @@ Reviewer 已抓到重复 source-limit prose，但没有把 SELECT、STEP 4 等 e
 
 ### 7.3 能力矩阵
 
-| 现有能力 | 完整 tool args | 返回数/失败 | 跨 resume | 支持有限 provenance note | 支持完整 run history |
-|---|---:|---:|---:|---:|---:|
-| DR persisted events | 部分，200 字符截断 | 不完整 | 是 | 部分 | 否 |
-| Tracer / trace files | 较丰富 | 较丰富 | 文件级 | 仅诊断性，且可关闭 | 否，不能作为必需依赖 |
-| CandidateCache | 运行时完整候选 | 部分 | 否 | 否 | 否 |
-| Final references / evidence audit | 只含最终引用 | 不含搜索过程 | 是 | 是，限结果级说明 | 否 |
-| 候选持久化 provenance layer | 目标为完整 | 目标为完整 | 应支持 | 是 | 是 |
+| 现有能力                          |     完整 tool args |  返回数/失败 | 跨 resume | 支持有限 provenance note | 支持完整 run history |
+| --------------------------------- | -----------------: | -----------: | --------: | -----------------------: | -------------------: |
+| DR persisted events               | 部分，200 字符截断 |       不完整 |        是 |                     部分 |                   否 |
+| Tracer / trace files              |             较丰富 |       较丰富 |    文件级 |       仅诊断性，且可关闭 | 否，不能作为必需依赖 |
+| CandidateCache                    |     运行时完整候选 |         部分 |        否 |                       否 |                   否 |
+| Final references / evidence audit |       只含最终引用 | 不含搜索过程 |        是 |         是，限结果级说明 |                   否 |
+| 候选持久化 provenance layer       |         目标为完整 |   目标为完整 |    应支持 |                       是 |                   是 |
 
 当前方案均未覆盖“持久、完整、跨 resume、面向用户的 run provenance”这一能力格。`Run Manifest` 只是候选承载形式之一；也可以扩展 persisted events 并生成 projection，或建立 versioned research-run record。能力矩阵只确认缺口，不决定具体架构，更不等于已证明完整 manifest 的用户价值高于存储、隐私和维护复杂度。
 
@@ -373,7 +374,7 @@ Reviewer 已抓到重复 source-limit prose，但没有把 SELECT、STEP 4 等 e
 
 ## 8. 后续实施前的验证建议
 
-本节只记录未来验证标准，不授权当前实施或 E2E。
+本节记录实施前定义的验证标准；2026-07-23 的实际实施与受控 E2E 结果见 §10。
 
 ### 8.1 信息架构
 
@@ -433,9 +434,201 @@ Reviewer 已抓到重复 source-limit prose，但没有把 SELECT、STEP 4 等 e
 - `docs/research/refs/mitchell-2021-precision-NPs-NatRevDrugDiscov.md`
 - `data/dr-resume-report-2026-07-22-15-39.md`
 - `data/dr-resume-events-2026-07-22-15-39.json`
+- `data/dr-resume-report-2026-07-22-18-26.md`
+- `data/dr-resume-events-2026-07-22-18-26.json`
+- `data/app.db` 中 query `dr-resume-ia-20260723-02` 与对应 `dr_events`
 
 ### 9.3 用户领域判断
 
 - “先给他把框架限死了，所以才会出现只引不论的问题。”——确立 light outline、反对 evidence preallocation。
 - “LLM 天生就会偷懒。”——要求多样性规则必须观察真实 agent behavior，而不是只看表面指标。
 - “先搁置这一个修改，后续讨论，记入待办，写详细文档并引用。”——Research provenance 暂缓，不进入实施。
+
+---
+
+## 10. Session 2：实施与受控 E2E（2026-07-23）
+
+> 本节延续前述调研与讨论，只实施已确认的信息架构决策。Research Provenance / Run Manifest 没有进入代码范围。
+
+### 10.1 实施边界
+
+本轮保持“代码管二值不变量，prompt 管语义质量”的边界：
+
+- **代码层**只强制可判定的结构事实：outline 数量与 role、唯一终端 Discussion、单节唯一 canonical H2、引用映射与最终 References 卫生。
+- **Prompt / Reviewer 层**负责语义职责：argumentative job、定量锚点 owner、CT.gov source role、same-job replay、source maturity、non-owner 的 `reframe/narrow`。
+- 没有新增 per-paper citation cap、全局已引论文降权、evidence preallocation、语义正则 fatal gate 或篇幅硬截断。
+- Revision 仍是原 heading 下的 section-atomic 修改；没有虚构当前实现支持真正的 merge/delete/rename。
+
+主要实现如下：
+
+1. 复用现有 `discussion` 作为唯一 terminal role，不新增同义 `synthesis` role；删除新 outline 中的 `conclusion` role。
+2. Outline schema 硬范围为 7–12 节，prompt 目标为 7–9 节；首节必须是 `introduction`，末节必须且只能有一个 `discussion`。
+3. CT.gov 默认是跨章节 source role。只有用户明确询问 trial landscape/status，或 pending/unpublished trials 本身形成无法压缩进一个 focused paragraph 的独立决策论证时，才允许独立 section。
+4. Reviewer 继续输出自由文本，但重复问题必须写明 Anchor、Sections、same/distinct job、Owner、Non-owner action，并显式标注 `OUTLINE-LEVEL CONFLICT`。
+5. Revision 根据 reviewer 诊断对受影响 section 做 `reframe/narrow`，并要求 terminal Discussion 只做 qualitative callback 或新推论所需的 minimum field。
+6. 新增共享 Markdown H2 scanner，生产写作、revision、assembly 与 E2E 使用同一实现。它识别 CommonMark ATX/Setext H2、前导空格、Tab 和 closing hashes，并忽略 fenced/缩进代码中的伪标题。
+7. 标题身份归一化允许装饰性单双引号与 Unicode 横线差异，但每节仍必须只有一个与 outline 等价的 canonical `##` 标题；额外 Conclusion/Summary H2 会被生产门禁拒绝。
+8. Legacy `mandatorySections` 分两条兼容通道：structured recovery 只保留 `abstract|discussion`；historical free-text 保留旧 `methods/results` 等未知位置，只把 `conclusion` 折叠为 `discussion`，避免恢复旧 E2E 时丢失 target、affectedClaims 或未知字段。
+9. E2E 新增 hard/soft checks。Hard gate 包括完整 `Abstract + outline + References` H2 顺序、唯一 terminal Discussion、无 conclusion role、全部 section 完成、连续 References、无 Unknown、无重复 entry/DOI、无内部 `[E#]`/`ctx-*`/`nct-*` tag；hard failure 以非零退出码结束。
+
+涉及的主要文件：
+
+- `src/Types/DeepResearch.ts`
+- `src/Services/Query/DeepResearch/Prompts.ts`
+- `src/Services/Query/DeepResearch/Writer.ts`
+- `src/Services/Query/DeepResearch/Orchestrator.ts`
+- `src/Lib/MarkdownHeadings.ts`
+- `scripts/resume-dr.ts`
+- `scripts/test-dr-e2e.ts`
+- `scripts/test-dr-report-architecture.ts`
+
+### 10.2 回归验证
+
+实施后重新执行：
+
+- `yarn build:check`：通过。
+- `scripts/test-dr-report-architecture.ts`：30/30。
+- `scripts/test-dr-clinical-trials.ts`：27/27。
+- `scripts/test-reference-metadata.ts`：20/20。
+- `scripts/test-citation-shorttags.ts`：13/13。
+
+共 90 项专项检查通过。全项目 `yarn lint` 仍有 101 个既有错误，本轮没有用 silent fallback 或放宽断言掩盖它们。
+
+真实 legacy fixture 另外确认：
+
+- structured location 为 `abstract|discussion`；
+- historical text 为 `abstract|methods|results|discussion`；
+- SURMOUNT-5 target 与 3 条 affectedClaims 完整保留；
+- 输入对象未被原地修改。
+
+### 10.3 受控 Writer-stage E2E
+
+成功运行：
+
+- Query ID：`dr-resume-ia-20260723-02`
+- 状态：SQLite `queries.status = done`，`error_message = null`
+- 墙钟耗时：946.340 秒（15 分 46.340 秒）
+- 最终报告：53,185 字符，Abstract + 9 个正文 section + References，共 11 个 H2
+- 结构 role：`introduction → foundation → analysis ×5 → application → discussion`
+- References：21 条，其中 15 篇论文、6 个 ClinicalTrials.gov records
+- Evidence audit：211 个 evidence chunks；涉及 43 篇论文；最终引用 15 篇论文和 6 个 trial；coverage 34.88%；unmatched citation 为 0
+- Reviewer：D1=1、D2=2、D3=2、D4=1、D5=1，CRITICAL=0
+- Reviewer 后实际重写 Section 2、3、4、7、9，而不是只生成建议文本。
+
+第一次受控运行 `dr-resume-ia-20260723-01` 在第 6/8 节失败。根因是 outline 的直单引号与模型输出的弯双引号被标题门禁误判为不同，自动重试又把 completion marker 放错位置。修复采用标题身份 canonicalization，并加入回归测试；没有通过关闭 H2 门禁掩盖问题。
+
+本次是 Writer-stage resume：复用已完成的 researcher summaries 和 crash 文件中的部分 evaluator handoff，用于隔离验证信息架构，不是同条件 full-pipeline A/B。问题文本还明确要求 `current ClinicalTrials.gov evidence`，因此该 run 不能证明普通 query 默认绝不生成 CT.gov section；若要验证这个默认行为，需要未来另做一条不显式要求 registry landscape/status 的 fresh query。
+
+### 10.4 相对基线的改善
+
+| 指标                   |                  旧基线 |          新报告 |                   变化 |
+| ---------------------- | ----------------------: | --------------: | ---------------------: |
+| 正文 sections          |                      10 |               9 | 删除双终端结构中的一节 |
+| Terminal structure     | Discussion + Conclusion | 唯一 Discussion |                   通过 |
+| 文件字符数             |                  59,493 |          53,185 |                 −10.6% |
+| 正文约计词数           |                约 7,325 |        约 6,742 |                  −8.0% |
+| Terminal 词数          |                约 1,235 |          约 789 |                 −36.1% |
+| References             |                      34 |              21 |                 −38.2% |
+| 论文来源               |                      28 |              15 |                 −46.4% |
+| 正文 citation mentions |                     138 |             115 |                 −16.7% |
+
+“变短”主要来自三件事：删除重复 Conclusion、Reviewer 删除 Section 3 的异质证据并列表、把多处完整 endpoint replay 改为定性 callback。没有使用字符上限或截断器。SURMOUNT-5 的完整 endpoint tuple 现在只在 Abstract 和详细 owner Section 3 出现；terminal Discussion 不再重放完整 `n/N + estimate + CI`。旧报告中 STEP 4 的 `−7.9% versus +6.9%` 跨 Section 7/8 重复，新报告只保留 chronic-treatment 的定性结论。
+
+引用与结构卫生全部通过：References `[1]`–`[21]` 连续，正文使用全部 21 条，无悬空编号、Unknown、重复 DOI、重复归一化标题、重复 rendered entry、`[N][N]` 同号 cluster 或内部 tag 泄漏。
+
+### 10.5 残余问题与代价
+
+本轮是明显改善，不是问题清零：
+
+1. **Section 7 仍有 657 词。** 它已从旧的 NCT inventory 转为 source maturity / evidence-gap 论证，重点是 primary-paper availability、SURMOUNT-MMO pending status 和哪些结论仍不能成立。由于当前 query 明确要求 CT.gov evidence，且 pending morbidity trial 构成独立决策论证，该节可落入已确认的例外；但仍带有明显 registry/status 组织轴。
+2. **SELECT endpoint tuple 仍在 non-owner Section 7 重放一次。** Section 4 已完整给出 `8.0% → 6.5%, HR 0.80`；Section 7 为说明 primary publication 可直接验证 MACE，定性说明即可，不必再次给完整数字。这是当前最清楚的一处剩余 anchor replay。
+3. **引用来源多样性下降。** Top-1 share 从 14.5% 升到 18.3%，Top-5 从 42.8% 升到 47.0%，HHI 从 0.0566 升到 0.0772；15 篇论文承担 73 次 mentions。另一方面 Gini 从 0.448 降到 0.380，是因为大量只出现一两次的长尾被删除。两者不矛盾：尾部更平，但有效来源数从约 17.7 降到约 13.0。该结果再次证明 raw citation concentration 不能单独代表写作质量。
+4. **来源减少快于篇幅减少。** 正文约缩短 8%，论文来源减少 46%。其中一部分是删除噪声和重复 evidence map，但仍需人工确认 mechanism、安全、精神风险、停药维持和特殊人群是否被压缩过头；不能因为报告更紧凑就自动判定信息覆盖更好。
+5. **成本观测仍不完整。** 11 个 AgentLoop 的事件估算为 $11.8113；按 catalog cache-read 折扣重算同一批 loop 为 $4.5675。Outline 与两次 Abstract 的直接 `chatComplete()` 没有 usage callback，且 `queries.cost/duration/timings` 为空，因此现有数据不能恢复实际完整 Writer-stage 账单。
+
+### 10.6 当前结论
+
+已确认的两项信息架构方向没有被 E2E 推翻：
+
+- 合并 Discussion + Conclusion 是正确的，显著减少 terminal replay，且没有造成报告被硬截断。
+- CT.gov 应按 source role 使用；当 pending trial/source maturity 本身形成独立论证时可以例外成节，但 Reviewer 应继续压缩其中已由 claim owner 完整解释的 published endpoint tuple。
+
+下一轮如果继续优化，优先讨论的不是再加更多 hard gate，而是：
+
+1. 是否在 Reviewer prompt 中把“source-maturity section 不重放已发表 primary endpoint tuple”写成更明确的 owner/non-owner 示例；
+2. 如何在减少 same-job replay 的同时保住独立论文来源与论证宽度；
+3. 是否值得付出一条 fresh non-registry-explicit query 的成本，验证 CT.gov standalone-section 默认策略。
+
+Research Provenance / Run Manifest 仍按用户决定保持在 §7 待办，不因本次信息架构实施而自动恢复。
+
+---
+
+## 11. Session 3：跨题型自适应 Review（2026-07-23）
+
+### 11.1 问题与用户修正
+
+上一轮 full-pipeline E2E 的正文自然形成“疗效、安全、机制、硬终点、持续性、临床应用”结构。这证明临床比较题能够按 claim 组织，但不能据此把该结构当成通用 review 模板。基础机制、早期临床前、方法学、理论、定性研究及未来尚未枚举的题型，可能需要完全不同的证据形态和叙事路径。
+
+用户进一步明确：
+
+> “这些类型都是列举不完的，所以只能说给示例，说包括但不限于这些，给一些示范，让 agent 自主判断，自主决定。”
+
+因此本轮没有建立 research-type classifier、题型枚举、领域路由表或多套固定模板。所有题型与证据类型只作为非穷举示例；Agent 必须根据实际问题、目标系统、证据成熟度、可用来源和论证需要自主决定。
+
+### 11.2 设计边界
+
+继续沿用“代码管不变量，Prompt 管语义判断”的边界：
+
+- **代码硬约束**只保留：4–12 个 section、首节 `introduction`、唯一末节 `discussion`、H2/引用/References 完整性。4 节对应 Introduction + 两个独立正文论证 + terminal Discussion；少于 4 节无法让 Discussion 真正综合多个论证。
+- `foundation` 和内部 `application` role 均为可选。`application` 是兼容旧 outline 的内部名称，语义扩展为 question-appropriate implications/frontiers，不等于临床应用。
+- role 只描述叙事功能，不是研究领域、问题类型、研究设计或来源类型的分类法。
+- Prompt 中出现的机制、临床、方法学、理论、实验、工程、政策等均明确标为 `include, but are not limited to` 的示例，不构成待填满的菜单。
+- 不新增代码层题型判断。Outline Agent 直接根据 Evaluator assessment、Researcher summaries 和 corpus density 形成结构。
+
+### 11.3 实施内容
+
+1. **动态章节数**：schema 从 `min(7)` 放宽为 `min(4)`，通常目标为 4–9；窄题/稀疏题使用 4–5，广题/成熟题使用 6–9，12 仍为上限。四节只在两个正文论证已经足够时使用，禁止把一个 claim 拆开凑数。
+2. **可选中间结构**：Foundations 为 0–1；Implications/Frontiers 为 0–1。没有独立论证价值时必须省略，不能为满足模板而生成临床转化、患者选择或市场应用章节。
+3. **非穷举的 Deep Analysis**：机制、比较、tradeoff、methodological divide、历史转向、模型边界、causal test 等只作为示例。Agent 可根据证据生成其他 argumentative form。
+4. **claim/target-system matched evidence**：非人实验不再因“非人”自动降级。对于限定在细胞、组织、动物、材料或模拟系统内的 claim，匹配系统的 controlled experiment 是直接证据；只有外推到人体或其他系统时才要求 translational bridge。
+5. **跨来源角色**：方法学 claim 优先 primary method paper + independent benchmark/ablation/replication；理论和定性问题使用能检验其 claim 的证据形式。上述规则同样是示例，不能替代 Agent 的现场判断。
+6. **稀疏领域不凑数**：Coordinator 改为 3–8 个 sub-question；Researcher 的固定“8 篇/4 组”改为随成熟度伸缩。稀疏主题可由 3–5 个关键来源和至少两个独立团队支撑，并明确边界，不能塞入弱相关论文。
+7. **Abstract 数字条件触发**：只有存在有意义且可比较的定量测量时才要求 quantitative anchor；定性、理论、机制或稀疏 review 不得虚构数字。
+8. **表格条件触发**：只有三个以上来源在真正可比较的维度上回答同一 claim，且表格比 prose 更能揭示模式时才使用。列名由问题决定，不再默认临床式固定列。
+9. **Writer 临床上下文条件化**：没有 material clinical snapshot 时，不再注入空 trial inventory；明确禁止无依据制造 clinical/regulatory/patient-selection/market-translation frame。
+10. **Reviewer 泛化**：新增 target-system overreach、方法/benchmark source-role mismatch，并明确强共识或证据稀疏领域不需要虚构反方阵营。多个真正独立来源存在时应综合；唯一权威记录、primary experiment、formal result、dataset 或 method paper 可以单独承担边界明确的 claim，不能为凑 citation cluster 引入弱来源。
+
+### 11.4 回归矩阵
+
+零网络架构测试新增非穷举示范 fixture：
+
+| 示例            | 验证目的                                                                     |
+| --------------- | ---------------------------------------------------------------------------- |
+| 基础机制 6 节   | 可有 Foundation，但无 Application；围绕 perturbation、竞争模型和系统边界组织 |
+| 方法学 5 节     | Foundation/Application 均可缺失；验证 focused review                         |
+| 早期临床前 6 节 | `application` 可表示下一步实验与 development implications，不代表临床疗效    |
+| 临床比较 7 节   | 保留既有 clinical source-role 与 terminal Discussion 回归                    |
+| 证据稀疏 4 节   | 两个独立正文论证足以支撑 terminal synthesis，不为达到 5 节制造 filler        |
+| 边界 fixture    | 3 节拒绝、13 节拒绝，确认只保留最小结构不变量                                |
+
+这些 fixture 不断言固定标题，也不定义完整题型集合；它们只证明系统不会把已知示例误当成唯一模板。`scripts/test-dr-report-architecture.ts` 当前为 45/45 通过。
+
+同步回归结果：
+
+- `scripts/test-dr-report-architecture.ts`：45/45；
+- `scripts/test-dr-clinical-trials.ts`：27/27；
+- `scripts/test-reference-metadata.ts`：20/20；
+- `scripts/test-citation-shorttags.ts`：13/13；
+- 合计 105 项专项检查通过；
+- `yarn build:check`：通过；
+- 针对 `DeepResearch.ts`、`Prompts.ts`、`Writer.ts` 的 ESLint：通过。
+
+### 11.5 当前判断
+
+这次修改不是从“一套临床模板”切换到“多套领域模板”，而是删除模板层面的错误前提：
+
+- Agent 决定内容结构；代码只验证可判定的不变量。
+- 来源优先级由 claim 和 target system 决定，不存在全局统一的“人类 > 动物 > 细胞”排序。
+- 示例用于展示可行推理路径，不用于封闭可能空间。
+
+后续若做 live regression，应选择至少一条非临床问题，但测试目标应是发现新的结构偏置，而不是证明几个示例已经覆盖所有研究类型。

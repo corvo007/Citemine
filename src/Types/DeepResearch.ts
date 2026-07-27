@@ -2,7 +2,7 @@ import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
 import type { RetrieveResult } from "@/Types/Library";
-import type { ClinicalTrialDetail } from "@/Types/Domain";
+import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -313,6 +313,24 @@ export type VerificationTarget = z.infer<typeof verificationTargetSchema>;
 
 const mandatoryDisclosureSectionSchema = z.enum(["abstract", "discussion", "conclusion"]);
 const mandatoryDisclosureSectionsSchema = z.array(mandatoryDisclosureSectionSchema).optional();
+export type MandatoryDisclosureSection = z.infer<typeof mandatoryDisclosureSectionSchema>;
+export type CanonicalMandatoryDisclosureSection = Exclude<MandatoryDisclosureSection, "conclusion">;
+
+export function canonicalizeMandatoryDisclosureSections(
+  sections: readonly unknown[] | undefined,
+): CanonicalMandatoryDisclosureSection[] {
+  const canonical = (sections ?? []).flatMap((section): CanonicalMandatoryDisclosureSection[] => {
+    if (section === "abstract") return ["abstract"];
+    if (section === "discussion" || section === "conclusion") return ["discussion"];
+    return [];
+  });
+  return [...new Set(canonical)];
+}
+
+/** Preserve historical free-text context while removing only the obsolete dual-terminal alias. */
+export function canonicalizeHistoricalMandatoryDisclosureSections(sections: readonly unknown[]): unknown[] {
+  return [...new Set(sections.map((section) => (section === "conclusion" ? "discussion" : section)))];
+}
 
 /** A claim that still needs source verification before or during synthesis. */
 export const unverifiedClaimSchema = z
@@ -406,38 +424,38 @@ export const evaluatorTodoOutputSchema = z.object({
 export const outlineSectionSchema = z.object({
   title: z.string(),
   direction: z.string(),
-  /** Stable semantic role; avoids relying on translated/free-form section titles downstream. */
-  role: z.enum(["introduction", "foundation", "analysis", "application", "discussion", "conclusion"]),
+  /**
+   * Stable narrative role. `application` is the legacy-compatible internal name for an
+   * optional implications/frontiers section; it does not require clinical application.
+   * The one terminal synthesis uses discussion.
+   */
+  role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
 });
 
 export const writerOutlineSchema = z
   .object({
-    /** Eight to ten is the editorial target; twelve remains the absolute structural ceiling. */
-    sections: z.array(outlineSectionSchema).min(8).max(12),
+    /** Four to nine is the evidence-dependent editorial target; twelve remains the ceiling for broad reviews. */
+    sections: z.array(outlineSectionSchema).min(4).max(12),
   })
   .superRefine((outline, ctx) => {
     const last = outline.sections.length - 1;
-    const discussion = last - 1;
     if (outline.sections[0]?.role !== "introduction") {
       ctx.addIssue({ code: "custom", path: ["sections", 0, "role"], message: "First section must be introduction" });
     }
-    if (outline.sections[discussion]?.role !== "discussion") {
+    if (outline.sections[last]?.role !== "discussion") {
       ctx.addIssue({
         code: "custom",
-        path: ["sections", discussion, "role"],
-        message: "Penultimate section must be discussion",
+        path: ["sections", last, "role"],
+        message: "Final section must be the single terminal discussion/synthesis section",
       });
     }
-    if (outline.sections[last]?.role !== "conclusion") {
-      ctx.addIssue({ code: "custom", path: ["sections", last, "role"], message: "Final section must be conclusion" });
-    }
-    for (let index = 0; index < discussion; index++) {
+    for (let index = 0; index < last; index++) {
       const role = outline.sections[index]?.role;
-      if (role === "discussion" || role === "conclusion") {
+      if (role === "discussion") {
         ctx.addIssue({
           code: "custom",
           path: ["sections", index, "role"],
-          message: `${role} may appear only in its terminal report position`,
+          message: "discussion may appear only once, in the final terminal position",
         });
       }
     }
@@ -447,6 +465,46 @@ export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 
 // ── Writer Handoff (Evaluator → Writer) ────────────────────
 // Principle: structured for code control flow, free-text for LLM-to-LLM communication.
+
+export interface ClinicalTrialHandoffItem {
+  kind: "clinical_trial";
+  nctId: string;
+  title: string;
+  acronym: string | null;
+  phase: string | null;
+  status: string | null;
+  hasResults: boolean;
+  linkedPublicationCount: number;
+  linkedPublications?: Array<{
+    pmid: string | null;
+    doi: string | null;
+    type: string | null;
+    citation: string;
+  }>;
+}
+
+export interface FdaLabelHandoffItem {
+  kind: "fda_label";
+  setId: string;
+  brandNames: string[];
+  genericNames: string[];
+  applicationNumbers: string[];
+  productTypes: string[];
+  routes: string[];
+  effectiveTime: string | null;
+}
+
+export interface FdaSafetyHandoffItem {
+  kind: "fda_safety";
+  canonicalId: string;
+  drugName: string;
+  queryScope: string;
+  dateRange: { startDate: string | null; endDate: string | null };
+  datasetLastUpdated: string | null;
+  topReactionTerms: string[];
+}
+
+export type DomainEvidenceHandoffItem = ClinicalTrialHandoffItem | FdaLabelHandoffItem | FdaSafetyHandoffItem;
 
 export interface WriterHandoff {
   question: string;
@@ -461,23 +519,9 @@ export interface WriterHandoff {
     yearRange: [number, number];
     topJournals: string[];
   };
-  /** Run-scoped clinical-trial snapshots available to the Writer. The typed records stay in
-   *  ToolContext.evidenceRegistry; this compact index only makes them discoverable in the handoff. */
-  clinicalEvidence?: Array<{
-    nctId: string;
-    title: string;
-    acronym: string | null;
-    phase: string | null;
-    status: string | null;
-    hasResults: boolean;
-    linkedPublicationCount: number;
-    linkedPublications?: Array<{
-      pmid: string | null;
-      doi: string | null;
-      type: string | null;
-      citation: string;
-    }>;
-  }>;
+  /** Compact discovery index for run-scoped domain snapshots. Full typed records stay in
+   *  ToolContext.evidenceRegistry and are fetched by their source-specific tools before citation. */
+  domainEvidence?: DomainEvidenceHandoffItem[];
   /** Key papers selected by the Evaluator. Kept compact to balance the salience of the NCT index. */
   keyPaperIds?: string[];
   /** Claim-to-paper assignments already cross-checked by the Evaluator. */
@@ -509,7 +553,31 @@ export interface DrClinicalTrialEvidence {
   url: string;
 }
 
-export type DrEvidenceItem = DrPaperEvidence | DrClinicalTrialEvidence;
+export interface DrFdaLabelEvidence {
+  kind: "fda_label";
+  canonicalId: string;
+  setId: string;
+  /** Present when the label was selected from a drug-name lookup in this run. */
+  identity: DrugIdentity | null;
+  snapshot: FdaDrugLabel;
+  accessDate: string;
+  /** Human-facing stable label view. */
+  url: string;
+  /** Exact openFDA API query, without secret api_key. */
+  sourceUrl: string;
+}
+
+export interface DrFdaSafetyEvidence {
+  kind: "fda_safety";
+  canonicalId: string;
+  snapshot: FdaAdverseEventSummary;
+  accessDate: string;
+  /** Exact reaction-count query, without secret api_key. */
+  url: string;
+}
+
+export type DrDomainEvidence = DrClinicalTrialEvidence | DrFdaLabelEvidence | DrFdaSafetyEvidence;
+export type DrEvidenceItem = DrPaperEvidence | DrDomainEvidence;
 
 export interface DrPaperReportReference {
   kind: "paper";
@@ -542,7 +610,43 @@ export interface DrClinicalTrialReportReference {
   snapshot: ClinicalTrialDetail;
 }
 
-export type DrReportReference = DrPaperReportReference | DrClinicalTrialReportReference;
+export interface DrFdaLabelReportReference {
+  kind: "fda_label";
+  refNum: number;
+  canonicalId: string;
+  setId: string;
+  brandNames: string[];
+  genericNames: string[];
+  applicationNumbers: string[];
+  productTypes: string[];
+  effectiveTime: string | null;
+  version: string | null;
+  accessDate: string;
+  url: string;
+  sourceUrl: string;
+  identity: DrugIdentity | null;
+  snapshot: FdaDrugLabel;
+}
+
+export interface DrFdaSafetyReportReference {
+  kind: "fda_safety";
+  refNum: number;
+  canonicalId: string;
+  drugName: string;
+  totalReportCount: number;
+  seriousReportCount: number;
+  deathReportCount: number;
+  datasetLastUpdated: string | null;
+  accessDate: string;
+  url: string;
+  snapshot: FdaAdverseEventSummary;
+}
+
+export type DrReportReference =
+  | DrPaperReportReference
+  | DrClinicalTrialReportReference
+  | DrFdaLabelReportReference
+  | DrFdaSafetyReportReference;
 
 // ── Agent Communication Schemas ─────────────────────────────
 

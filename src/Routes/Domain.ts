@@ -1,8 +1,14 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
-import { searchTrialsBodySchema, getTrialBodySchema } from "@/Types/Domain";
+import {
+  searchTrialsBodySchema,
+  getTrialBodySchema,
+  getDrugLabelBodySchema,
+  getDrugSafetyBodySchema,
+} from "@/Types/Domain";
 import { searchTrials, getTrial } from "@/Providers/Domain/ClinicalTrials";
+import { lookupDrugLabel, lookupDrugSafety } from "@/Providers/Domain/OpenFda";
 
 /**
  * Domain-database routes — live structured queries against external DBs (ClinicalTrials.gov, …).
@@ -25,6 +31,42 @@ domainRoute.post(
     const body = c.req.valid("json");
     const trials = await searchTrials(body, c.req.raw.signal);
     return c.json({ trials });
+  },
+);
+
+domainRoute.post(
+  "/fda/drug-label",
+  describeRoute({
+    tags: ["Domain"],
+    summary: "Resolve a drug name to FDA SPL candidates, or fetch one explicitly selected label set",
+    responses: {
+      200: { description: "Candidate list, one complete selected label, or not-found result" },
+      422: { description: "Invalid name/setId/section selection" },
+    },
+  }),
+  zValidator("json", getDrugLabelBodySchema),
+  async (c) => {
+    const body = c.req.valid("json");
+    const result = await lookupDrugLabel(body, c.req.raw.signal);
+    return c.json({ result });
+  },
+);
+
+domainRoute.post(
+  "/fda/drug-safety",
+  describeRoute({
+    tags: ["Domain"],
+    summary: "Fetch a descriptive openFDA FAERS spontaneous-report signal summary for a drug",
+    responses: {
+      200: { description: "Frozen-ready FAERS aggregate, or null when no matching reports exist" },
+      422: { description: "Invalid drug name or date range" },
+    },
+  }),
+  zValidator("json", getDrugSafetyBodySchema),
+  async (c) => {
+    const body = c.req.valid("json");
+    const summary = await lookupDrugSafety(body, c.req.raw.signal);
+    return c.json({ summary });
   },
 );
 

@@ -144,14 +144,14 @@ Before summarizing, analyze:
 2. What searches were run and what did they find?
 3. Which papers were ingested into the library?
 4. Which tool calls failed and why? (critical — prevents retrying identical failed calls)
-5. What evidence sources and exact citation tags were collected (paper chunks or clinical-trial snapshots)?
+5. What evidence sources and exact citation tags were collected (paper chunks, clinical-trial snapshots, selected FDA labels, or FAERS query snapshots)?
 6. What is the todo plan status — which items done, which pending?
 
 ## Research Progress
 - Sub-question or goal being investigated
 - Searches executed: "search_online('query') → N candidates, selected [cand-1, cand-5, ...]"
 - Papers ingested: list each as "paperId: short title (journal, year)"
-- Evidence found: preserve the exact displayed citation tag and source, e.g. "[E3] paper chunk: one-line topic" or "[nct-NCT01234567] trial snapshot: one-line finding"
+- Evidence found: preserve the exact displayed citation tag and source, e.g. "[E3] paper chunk: one-line topic", "[nct-NCT01234567] trial snapshot: one-line finding", "[fda-label-<setId>] FDA label: regulatory claim", or "[fda-faers-<hash>] FAERS signal: query scope + top signal"
 
 ## Failed Calls (DO NOT RETRY these)
 - Tool calls that errored, with the exact error reason
@@ -165,7 +165,7 @@ Before summarizing, analyze:
 ## IDs Registry (EXACT strings — use directly in tool calls)
 - candidateIds: [cand-1, cand-5, ...]
 - paperIds: [paper-xxx, ...]
-- citation tags / canonical IDs: [E1, E3, ctx-xxxxxxxx, nct-NCT01234567, ...]
+- citation tags / canonical IDs: [E1, E3, ctx-xxxxxxxx, nct-NCT01234567, fda-label-..., fda-faers-..., ...]
 
 ## Compression Rules
 - Recent tool calls matter more than early ones

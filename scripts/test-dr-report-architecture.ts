@@ -1,0 +1,620 @@
+/**
+ * Zero-network regression test for DR report information architecture.
+ * Run: yarn -s tsx scripts/test-dr-report-architecture.ts
+ */
+
+import {
+  canonicalizeHistoricalMandatoryDisclosureSections,
+  canonicalizeMandatoryDisclosureSections,
+  unverifiedClaimSchema,
+  writerOutlineSchema,
+} from "@/Types/DeepResearch";
+import {
+  buildAbstractUserPrompt,
+  buildCoordinatorPrompt,
+  buildOutlineUserPrompt,
+  buildResearchAgentPrompt,
+  buildReviewerPrompt,
+  buildRevisionPrompt,
+  buildRevisionProsePrompt,
+  buildWriterSectionPrompt,
+  EVALUATOR_SUMMARY_PROMPT,
+  REVIEWER_SUMMARY_PROMPT,
+  SECTION_PROSE_PROMPT,
+} from "@/Services/Query/DeepResearch/Prompts";
+import {
+  findBracketedSectionCrossReferences,
+  findStaleRegulatoryStatusClaims,
+  remapShortCitationsStrict,
+  sectionHasSingleExpectedH2,
+  stripKnownRevisionTransportResidue,
+  validateRevisionProse,
+  validateWriterSectionProse,
+} from "@/Services/Query/DeepResearch/Writer";
+import { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
+
+let passed = 0;
+let failed = 0;
+
+function check(name: string, condition: boolean, detail?: string): void {
+  if (condition) {
+    passed++;
+    console.log(`  ✓ ${name}${detail != null ? ` — ${detail}` : ""}`);
+  } else {
+    failed++;
+    console.error(`  ✗ ${name}${detail != null ? ` — ${detail}` : ""}`);
+  }
+}
+
+const validSections = [
+  { title: "Why the comparison matters", direction: "Define the decision problem.", role: "introduction" },
+  { title: "Evidence foundations", direction: "Define only concepts needed later.", role: "foundation" },
+  { title: "Direct efficacy", direction: "Compare direct efficacy evidence.", role: "analysis" },
+  { title: "Hard outcomes", direction: "Distinguish outcome evidence from weight loss.", role: "analysis" },
+  { title: "Safety and persistence", direction: "Explain the tradeoff.", role: "analysis" },
+  { title: "Patient selection", direction: "Translate evidence into decisions.", role: "application" },
+  {
+    title: "Discussion, limitations, and future directions",
+    direction: "Integrate interpretation, limitations, implications, future questions, and answer directly.",
+    role: "discussion",
+  },
+] as const;
+
+console.log("=== 1. Canonical outline structure ===");
+const validOutline = writerOutlineSchema.safeParse({ sections: validSections });
+check("accepts 7-section outline with one final discussion", validOutline.success);
+
+const mechanismOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Problem framing", direction: "Bound the mechanistic question.", role: "introduction" },
+    {
+      title: "Necessary pathway concepts",
+      direction: "Define only the causal steps needed later.",
+      role: "foundation",
+    },
+    {
+      title: "Perturbation evidence",
+      direction: "Assess direct evidence for the proposed causal chain.",
+      role: "analysis",
+    },
+    { title: "Competing models", direction: "Adjudicate alternative mechanisms.", role: "analysis" },
+    {
+      title: "Model-system boundaries",
+      direction: "Explain where cell and animal findings do and do not generalize.",
+      role: "analysis",
+    },
+    { title: "Discussion", direction: "Synthesize the mechanism and discriminating experiments.", role: "discussion" },
+  ],
+});
+check("accepts a 6-section basic-mechanism outline without application", mechanismOutline.success);
+
+const methodsOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Problem framing", direction: "Define the method-selection problem.", role: "introduction" },
+    { title: "Assumptions", direction: "Identify assumptions that determine validity.", role: "analysis" },
+    {
+      title: "Benchmark failure modes",
+      direction: "Test whether benchmarks measure the claimed capability.",
+      role: "analysis",
+    },
+    {
+      title: "External validity",
+      direction: "Compare independent validation and boundary conditions.",
+      role: "analysis",
+    },
+    { title: "Discussion", direction: "State when the method should and should not be used.", role: "discussion" },
+  ],
+});
+check("accepts a focused 5-section methods review without foundation or application", methodsOutline.success);
+
+const sparseOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Problem framing", direction: "Bound the narrow question.", role: "introduction" },
+    { title: "What is established", direction: "Assess the first distinct evidence claim.", role: "analysis" },
+    { title: "What remains uncertain", direction: "Assess the second distinct evidence claim.", role: "analysis" },
+    { title: "Discussion", direction: "Synthesize the two claims without adding filler.", role: "discussion" },
+  ],
+});
+check("accepts a 4-section evidence-sparse review with two distinct body arguments", sparseOutline.success);
+
+const preclinicalOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Development question", direction: "Define the preclinical decision boundary.", role: "introduction" },
+    { title: "Target engagement", direction: "Assess whether perturbation is on target.", role: "analysis" },
+    {
+      title: "Model robustness",
+      direction: "Compare efficacy across relevant experimental systems.",
+      role: "analysis",
+    },
+    { title: "PK/PD and therapeutic window", direction: "Connect exposure, response, and toxicity.", role: "analysis" },
+    {
+      title: "Discriminating next experiments",
+      direction: "Prioritize experiments needed before human translation.",
+      role: "application",
+    },
+    { title: "Discussion", direction: "Calibrate readiness without claiming clinical efficacy.", role: "discussion" },
+  ],
+});
+check("accepts application as optional experimental implications in a preclinical review", preclinicalOutline.success);
+
+const tooShortOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Introduction", direction: "Frame.", role: "introduction" },
+    { title: "Analysis", direction: "Only one body claim.", role: "analysis" },
+    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
+  ],
+});
+check("rejects fewer than 4 sections", !tooShortOutline.success);
+
+const tooLongOutline = writerOutlineSchema.safeParse({
+  sections: [
+    { title: "Introduction", direction: "Frame.", role: "introduction" },
+    ...Array.from({ length: 11 }, (_, index) => ({
+      title: `Analysis ${index + 1}`,
+      direction: `Distinct claim ${index + 1}.`,
+      role: "analysis" as const,
+    })),
+    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
+  ],
+});
+check("rejects more than 12 sections", !tooLongOutline.success);
+
+const oldDualTerminal = writerOutlineSchema.safeParse({
+  sections: [
+    ...validSections.slice(0, -1),
+    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
+    { title: "Conclusion", direction: "Close.", role: "conclusion" },
+  ],
+});
+check("rejects legacy Discussion + Conclusion outline", !oldDualTerminal.success);
+
+const earlyDiscussion = writerOutlineSchema.safeParse({
+  sections: [
+    validSections[0],
+    validSections[1],
+    { title: "Premature synthesis", direction: "Too early.", role: "discussion" },
+    ...validSections.slice(2),
+  ],
+});
+check("rejects discussion before the terminal position", !earlyDiscussion.success);
+
+const noIntroduction = writerOutlineSchema.safeParse({
+  sections: [{ ...validSections[0], role: "analysis" }, ...validSections.slice(1)],
+});
+check("rejects outline without an introductory first role", !noIntroduction.success);
+
+let outlineJsonSchemaWorks = true;
+try {
+  writerOutlineSchema.toJSONSchema();
+} catch {
+  outlineJsonSchemaWorks = false;
+}
+check("outline schema remains JSON-schema exportable", outlineJsonSchemaWorks);
+check(
+  "section markdown accepts one matching H2 and lower-level subheadings",
+  sectionHasSingleExpectedH2(
+    "## 7. Discussion, limitations, and future directions\n\nBody.\n\n### Remaining uncertainty\n\nMore body.",
+    "Discussion, limitations, and future directions",
+  ),
+);
+check(
+  "section title identity ignores decorative quote and Unicode dash variants",
+  sectionHasSingleExpectedH2(
+    "## Mechanism should not be reduced to “GLP-1 plus GIP” — uncertainty remains\n\nBody.",
+    "Mechanism should not be reduced to 'GLP-1 plus GIP' - uncertainty remains",
+  ),
+);
+check(
+  "section markdown rejects an appended Conclusion H2",
+  !sectionHasSingleExpectedH2(
+    "## Discussion, limitations, and future directions\n\nBody.\n\n## Conclusion\n\nReplay.",
+    "Discussion, limitations, and future directions",
+  ),
+);
+check(
+  "section markdown rejects CommonMark ATX heading variants",
+  !sectionHasSingleExpectedH2(
+    "## Discussion, limitations, and future directions\n\nBody.\n\n  ## Conclusion\n\nReplay.",
+    "Discussion, limitations, and future directions",
+  ) &&
+    !sectionHasSingleExpectedH2(
+      "## Discussion, limitations, and future directions\n\nBody.\n\n##\tConclusion\n\nReplay.",
+      "Discussion, limitations, and future directions",
+    ),
+);
+check(
+  "section markdown rejects an appended Setext H2",
+  !sectionHasSingleExpectedH2(
+    "## Discussion, limitations, and future directions\n\nBody.\n\nConclusion\n----------\n\nReplay.",
+    "Discussion, limitations, and future directions",
+  ),
+);
+check(
+  "section markdown ignores heading-like text inside code",
+  sectionHasSingleExpectedH2(
+    "## Discussion, limitations, and future directions\n\nBody.\n\n```markdown\n## Conclusion\n```\n\n    ## indented code\n\nMore body.",
+    "Discussion, limitations, and future directions",
+  ),
+);
+check(
+  "section markdown rejects a mismatched or missing H2",
+  !sectionHasSingleExpectedH2("## Different title\n\nBody.", "Expected title") &&
+    !sectionHasSingleExpectedH2("Body without a heading.", "Expected title"),
+);
+const compressedCitationRegistry = new ShortTagRegistry();
+compressedCitationRegistry.tagFor("ctx-known");
+let compressedCitationRejected = false;
+try {
+  remapShortCitationsStrict(
+    "A claim with grouped short tags [E1,E2].",
+    compressedCitationRegistry,
+    new Map(),
+    "test",
+  );
+} catch {
+  compressedCitationRejected = true;
+}
+check("strict citation remap rejects grouped [E1,E2] residue", compressedCitationRejected);
+check(
+  "hard-check helper finds bracketed section-name pseudo-citations",
+  findBracketedSectionCrossReferences([
+    {
+      title: "Introduction: Scope and framing",
+      text: "## 1. Introduction: Scope and framing\n\nSupported framing.",
+      role: "introduction",
+    },
+    {
+      title: "Safety interpretation",
+      text: "## 2. Safety interpretation\n\nA factual claim is attributed to [Introduction].",
+      role: "analysis",
+    },
+    {
+      title: "Discussion",
+      text: "## 3. Discussion\n\nSee the registry [NCT03574597], not a section pseudo-citation.",
+      role: "discussion",
+    },
+  ]).length === 1,
+);
+check(
+  "section completion prompt fences prose and requires the exact heading",
+  SECTION_PROSE_PROMPT.includes("SECTION_PROSE_START") &&
+    SECTION_PROSE_PROMPT.includes("exact ## heading") &&
+    buildWriterSectionPrompt().includes("SECTION_PROSE_START"),
+);
+const fencedSectionBody =
+  "A sufficiently long evidence-backed paragraph ".repeat(8) + "supports the bounded claim [E1].";
+check(
+  "section prose accepts END directly followed by handoff and strips handoff",
+  validateWriterSectionProse(
+    `SECTION_PROSE_START\n## Expected title\n\n${fencedSectionBody}\nSECTION_PROSE_ENDHANDOFF_START\nnotes\nHANDOFF_END`,
+    "Expected title",
+  ).text?.startsWith("## Expected title\n\n") === true,
+);
+check(
+  "section prose deterministically supplies a missing H2 only inside explicit fences",
+  validateWriterSectionProse(
+    `SECTION_PROSE_START\n${fencedSectionBody}\nSECTION_PROSE_END`,
+    "Expected title",
+  ).text?.startsWith("## Expected title\n\n") === true &&
+    validateWriterSectionProse(`${fencedSectionBody}\nSECTION_PROSE_END`, "Expected title").text == null,
+);
+check(
+  "section prose rejects missing citations with a precise reason",
+  validateWriterSectionProse(
+    `SECTION_PROSE_START\n## Expected title\n\n${"Complete uncited prose. ".repeat(15)}\nSECTION_PROSE_END`,
+    "Expected title",
+  ).issue === "contains no cite-ready [E#] evidence tag",
+);
+check(
+  "section prose rejects wrong or additional H2 headings",
+  validateWriterSectionProse(
+    `SECTION_PROSE_START\n## Wrong title\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+    "Expected title",
+  ).text == null &&
+    validateWriterSectionProse(
+      `SECTION_PROSE_START\n## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.\nSECTION_PROSE_END`,
+      "Expected title",
+    ).text == null,
+);
+
+const revisionBody =
+  "A complete evidence-backed revision paragraph ".repeat(8) + "corrects the material claim with support [E1].";
+check(
+  "required revision rejects meta discussion and NO_REVISIONS",
+  validateRevisionProse(
+    `I analyzed the findings.\n\n## 1. Expected title\n\n${revisionBody}`,
+    ["1. Expected title"],
+    true,
+  ).text == null && validateRevisionProse("NO_REVISIONS", ["1. Expected title"], true).text == null,
+);
+check(
+  "optional revision accepts only exact NO_REVISIONS sentinel",
+  validateRevisionProse("NO_REVISIONS", ["1. Expected title"], false).noRevisions === true &&
+    validateRevisionProse("No revisions are needed.", ["1. Expected title"], false).text == null,
+);
+check(
+  "revision accepts a complete exact-title atomic section",
+  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true)
+    .completedSections === 1,
+);
+check(
+  "revision rejects wrong titles, missing markers, and duplicate sections",
+  validateRevisionProse(`## Wrong title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true).text ==
+    null &&
+    validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true).text == null &&
+    validateRevisionProse(
+      `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
+      ["1. Expected title"],
+      true,
+    ).text == null,
+);
+check(
+  "revision strips only bounded DeepSeek DSML transport residue before an exact heading",
+  stripKnownRevisionTransportResidue(
+    `</｜｜DSML｜｜tool_calls>I'll output the section directly.\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
+    ["1. Expected title"],
+  ).startsWith("## 1. Expected title") &&
+    stripKnownRevisionTransportResidue(
+      `I'll output the section directly.\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
+      ["1. Expected title"],
+    ).startsWith("I'll output"),
+);
+const fiveRevisionSections = Array.from(
+  { length: 5 },
+  (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
+).join("\n\n");
+check(
+  "revision bounds one pass to four complete sections",
+  validateRevisionProse(
+    fiveRevisionSections,
+    Array.from({ length: 5 }, (_, index) => `${index + 1}. Title ${index + 1}`),
+    true,
+  ).text == null,
+);
+check(
+  "regulatory freshness catches unpublished EMA status and uncited current psychiatric-label direction",
+  findStaleRegulatoryStatusClaims(
+    "The EMA requested safety study is not yet published. The current prescribing information advises monitoring for depression and suicidal thoughts.",
+    new Map(),
+  ).length === 2,
+);
+
+console.log("\n=== 2. Legacy mandatory disclosure compatibility ===");
+const legacyClaim = unverifiedClaimSchema.safeParse({
+  claim: "Primary publication is unavailable",
+  verificationQuery: "10.1000/example",
+  blocking: true,
+  target: { entity: "publication", doi: "10.1000/example" },
+  materiality: "main_conclusion",
+  mandatorySections: ["abstract", "discussion", "conclusion"],
+});
+check("legacy evaluator claim still parses", legacyClaim.success);
+const canonicalMandatory = legacyClaim.success
+  ? canonicalizeMandatoryDisclosureSections(legacyClaim.data.mandatorySections)
+  : [];
+check(
+  "legacy conclusion disclosure canonicalizes to one discussion",
+  canonicalMandatory.join("|") === "abstract|discussion",
+  canonicalMandatory.join("|"),
+);
+const historicalMandatory = canonicalizeHistoricalMandatoryDisclosureSections([
+  "abstract",
+  "methods",
+  "results",
+  "discussion",
+  "conclusion",
+]);
+check(
+  "historical free-text preserves old locations while deduplicating the terminal alias",
+  historicalMandatory.join("|") === "abstract|methods|results|discussion",
+  historicalMandatory.join("|"),
+);
+check(
+  "structured recovery drops obsolete non-canonical locations",
+  canonicalizeMandatoryDisclosureSections(["abstract", "methods", "results", "discussion", "conclusion"]).join("|") ===
+    "abstract|discussion",
+);
+
+const sectionOnlyWithMandatory = unverifiedClaimSchema.safeParse({
+  claim: "Local evidence gap",
+  blocking: false,
+  materiality: "section_only",
+  mandatorySections: ["discussion"],
+});
+check("section-only claim cannot request terminal disclosure", !sectionOnlyWithMandatory.success);
+
+let claimJsonSchemaWorks = true;
+try {
+  unverifiedClaimSchema.toJSONSchema();
+} catch {
+  claimJsonSchemaWorks = false;
+}
+check("unverified-claim schema remains JSON-schema exportable", claimJsonSchemaWorks);
+
+console.log("\n=== 3. Prompt contracts ===");
+const outlinePrompt = buildOutlineUserPrompt(
+  "Compare two obesity treatments without requesting a trial landscape.",
+  "Evidence is sufficient.",
+  ["Researchers used papers and registry snapshots."],
+  "Corpus: 50 papers.",
+);
+check(
+  "outline role contract removes conclusion",
+  outlinePrompt.includes("introduction|foundation|analysis|application|discussion") &&
+    !outlinePrompt.includes("introduction|foundation|analysis|application|discussion|conclusion"),
+);
+check(
+  "outline uses evidence-dependent 4-9 target",
+  outlinePrompt.includes("Usually 4-9 sections total") &&
+    outlinePrompt.includes("Use 4-5 for a narrow or evidence-sparse review") &&
+    outlinePrompt.includes("6-9 for a broad, evidence-rich review") &&
+    outlinePrompt.includes("never split one claim merely to increase the count"),
+);
+check(
+  "foundation and implications are optional rather than template slots",
+  outlinePrompt.includes("**Foundations** (OPTIONAL, 0-1 section)") &&
+    outlinePrompt.includes("**Implications / Frontiers** (OPTIONAL, 0-1 section") &&
+    !outlinePrompt.includes("**Foundations** (1 section") &&
+    !outlinePrompt.includes("**Applications / Frontiers** (1 section"),
+);
+check(
+  "outline examples are explicitly non-exhaustive and agent-decided",
+  outlinePrompt.includes("examples, not an exhaustive taxonomy") &&
+    outlinePrompt.includes("Decide the structure yourself from the evidence") &&
+    outlinePrompt.includes("include, but are not limited to") &&
+    outlinePrompt.includes("not a taxonomy of research domains, question types, study designs, or source types"),
+);
+check(
+  "application role does not force clinical translation",
+  outlinePrompt.includes("Never create a clinical-application section for a non-clinical question") &&
+    outlinePrompt.includes("Omit it when the evidence does not support a distinct implications argument"),
+);
+check(
+  "sparse evidence can be analyzed without padding to a paper quota",
+  outlinePrompt.includes("2-4 pivotal sources may support a section") &&
+    !outlinePrompt.includes("Deep Analysis sections should each have ≥5 papers"),
+);
+check(
+  "outline treats CT.gov as a cross-section source role",
+  outlinePrompt.includes("ClinicalTrials.gov is normally a cross-section source role"),
+);
+check(
+  "outline limits standalone trial landscape to explicit semantic exceptions",
+  outlinePrompt.includes("user explicitly asks about trial landscape/status") &&
+    outlinePrompt.includes("pending/unpublished trials"),
+);
+check(
+  "outline requires one terminal synthesis and direct answer",
+  outlinePrompt.includes("only report-level synthesis and close") &&
+    outlinePrompt.includes("final paragraph to answer the user's question directly"),
+);
+
+check(
+  "evaluator handoff cannot promote an NCT inventory by default",
+  EVALUATOR_SUMMARY_PROMPT.includes(
+    "Do not turn a source inventory or NCT crosswalk into a writing section by default",
+  ) && EVALUATOR_SUMMARY_PROMPT.includes("cannot fit in one focused paragraph"),
+);
+
+const writerPrompt = buildWriterSectionPrompt();
+check(
+  "writer treats source inventories as evidence pools rather than section checklists",
+  writerPrompt.includes("Source inventories are evidence pools, not section checklists") &&
+    writerPrompt.includes("rather than by database, paper type, model organism, or tool"),
+);
+check(
+  "writer evidence policy is target-system matched and non-exhaustive",
+  writerPrompt.includes("Match mechanistic evidence to the claim's target system") &&
+    writerPrompt.includes("Never downgrade a model-matched experiment merely because it is non-human") &&
+    writerPrompt.includes("examples are illustrative, not an exhaustive taxonomy") &&
+    writerPrompt.includes("Do not force every question into a clinical evidence hierarchy"),
+);
+check(
+  "comparison tables are evidence-triggered and domain-adaptive",
+  writerPrompt.includes("genuinely comparable dimensions") &&
+    writerPrompt.includes("Choose columns that match the domain and inference") &&
+    !writerPrompt.includes("columns: Study/Year, Key Metric, Result, Method, Limitations"),
+);
+check(
+  "terminal discussion overrides the generic closing transition",
+  writerPrompt.includes("For non-terminal sections, the closing move may bridge forward when useful") &&
+    writerPrompt.includes("for role=discussion, end by answering the user's question directly") &&
+    writerPrompt.includes("do not add a forward transition"),
+);
+check(
+  "anchor ownership permits only minimum fields for a distinct inference",
+  writerPrompt.includes("same complete endpoint tuple or conclusion already appears for the same argumentative job") &&
+    writerPrompt.includes("minimum numeric field needed to support that new inference") &&
+    !writerPrompt.includes("redundant even if the surrounding argument differs"),
+);
+
+const coordinatorPrompt = buildCoordinatorPrompt();
+check(
+  "coordinator scales decomposition to question scope",
+  coordinatorPrompt.includes("3-8 focused sub-questions") &&
+    coordinatorPrompt.includes("Use 3-4 for a narrow or evidence-sparse question") &&
+    coordinatorPrompt.includes("Do not invent extra sub-questions"),
+);
+
+const researchPrompt = buildResearchAgentPrompt(20);
+check(
+  "researcher scales evidence targets without padding sparse fields",
+  researchPrompt.includes("For a narrow or emerging theme, 3-5 pivotal sources") &&
+    researchPrompt.includes("instead of padding the corpus with weakly related papers") &&
+    researchPrompt.includes("Examples include, but are not limited to"),
+);
+check(
+  "researcher treats explicitly named domain sources as core work",
+  researchPrompt.includes("EXPLICIT SOURCE REQUESTS ARE CORE WORK") &&
+    researchPrompt.includes("does not replace the requested current authoritative snapshot"),
+);
+
+const explicitDomainRequest = detectRequestedDomainEvidence(
+  "Integrate current FDA labeling, ClinicalTrials.gov status, and FAERS safety signals.",
+);
+check(
+  "explicit domain-source detection covers CT.gov, FDA labeling, and FAERS",
+  explicitDomainRequest.clinicalTrials && explicitDomainRequest.fdaLabel && explicitDomainRequest.faers,
+);
+const inferredClinicalQuestion = detectRequestedDomainEvidence(
+  "Compare the efficacy and safety of two treatments in randomized trials.",
+);
+check(
+  "domain-source detection does not infer unrequested databases",
+  !inferredClinicalQuestion.clinicalTrials && !inferredClinicalQuestion.fdaLabel && !inferredClinicalQuestion.faers,
+);
+
+const abstractPrompt = buildAbstractUserPrompt("Explain a qualitative mechanism.", "Body summary.");
+check(
+  "abstract requests numbers only when the evidence supports them",
+  abstractPrompt.includes("only when the literature provides a meaningful, comparable measurement") &&
+    abstractPrompt.includes("never manufacture a number") &&
+    !abstractPrompt.includes("Include specific numbers"),
+);
+
+const reviewerPrompt = buildReviewerPrompt();
+check(
+  "reviewer diagnoses anchor ownership and outline conflicts",
+  reviewerPrompt.includes("Anchor/claim") &&
+    reviewerPrompt.includes("Non-owner action") &&
+    reviewerPrompt.includes("Outline-level conflict: yes/no"),
+);
+check(
+  "reviewer summary preserves structured redundancy fields",
+  ["Anchor/claim", "Sections", "Argumentative job", "Owner", "Non-owner action", "OUTLINE-LEVEL CONFLICT"].every(
+    (field) => REVIEWER_SUMMARY_PROMPT.includes(field),
+  ),
+);
+check(
+  "reviewer treats FAERS query scope as an estimand invariant",
+  reviewerPrompt.includes("same canonical FAERS query unit") &&
+    reviewerPrompt.includes("different estimands") &&
+    reviewerPrompt.includes("flag a scope mismatch instead of a numerical error"),
+);
+check(
+  "reviewer enforces explicit source coverage and regulatory freshness",
+  reviewerPrompt.includes("Explicit source coverage") &&
+    reviewerPrompt.includes("Regulatory freshness") &&
+    reviewerPrompt.includes("Product-label scope"),
+);
+
+const revisionPrompt = buildRevisionPrompt();
+const revisionProsePrompt = buildRevisionProsePrompt();
+check(
+  "revision narrows affected sections without whole-report rewrite",
+  revisionPrompt.includes("reframe/narrow only the affected sections") &&
+    revisionPrompt.includes("delete the replay") &&
+    revisionPrompt.includes("do not attempt a whole-report rewrite or invent a new heading") &&
+    revisionProsePrompt.includes("reframe or narrow only the affected sections") &&
+    revisionProsePrompt.includes("exact original ## heading") &&
+    revisionProsePrompt.includes("Delete repeated evidence maps"),
+);
+check(
+  "revision rejects FAERS corrections based on a different query scope",
+  revisionPrompt.includes("same canonical FAERS query unit") &&
+    revisionPrompt.includes("different estimand, not contrary evidence"),
+);
+
+console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

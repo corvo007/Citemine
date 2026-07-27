@@ -193,3 +193,187 @@ export const getTrialBodySchema = z.object({
   nctId: z.string().regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567"),
 });
 export type GetTrialBody = z.infer<typeof getTrialBodySchema>;
+
+// ── RxNorm drug identity ───────────────────────────────────
+
+/** One RxNorm concept. RxNorm is an identity-normalization layer, not citeable evidence. */
+export const rxNormConceptSchema = z.object({
+  rxcui: z.string().min(1),
+  name: z.string().min(1),
+  tty: z.string().min(1),
+});
+export type RxNormConcept = z.infer<typeof rxNormConceptSchema>;
+
+export const rxNormIngredientGroupSchema = z.object({
+  ingredient: rxNormConceptSchema,
+  preciseIngredients: z.array(rxNormConceptSchema),
+});
+export type RxNormIngredientGroup = z.infer<typeof rxNormIngredientGroupSchema>;
+
+export const drugQueryScopeSchema = z.enum(["ingredient", "brand", "product"]);
+export type DrugQueryScope = z.infer<typeof drugQueryScopeSchema>;
+
+/** Resolved drug identity plus the exact openFDA query scope selected from the RxNorm concept type. */
+export const drugIdentitySchema = z.object({
+  inputName: z.string().min(1),
+  matchedConcept: rxNormConceptSchema,
+  /** Base ingredients grouped with their RxNorm precise ingredients/salts. */
+  ingredientGroups: z.array(rxNormIngredientGroupSchema).default([]),
+  /** Flattened convenience view of every base + precise ingredient concept. */
+  ingredients: z.array(rxNormConceptSchema),
+  queryScope: drugQueryScopeSchema,
+  /** Simplified typed name; the provider maps this to the actual openFDA field path. */
+  openFdaSearchField: z.enum(["generic_name", "brand_name", "product_rxcui"]),
+  openFdaSearchTerm: z.string().min(1),
+});
+export type DrugIdentity = z.infer<typeof drugIdentitySchema>;
+
+// ── FDA Structured Product Labels ──────────────────────────
+
+/** Supported SPL text sections. This is a source-field list, not a fixed report outline. */
+export const FDA_LABEL_SECTIONS = [
+  "boxed_warning",
+  "indications_and_usage",
+  "dosage_and_administration",
+  "contraindications",
+  "warnings_and_cautions",
+  "adverse_reactions",
+  "drug_interactions",
+  "clinical_pharmacology",
+  "mechanism_of_action",
+  "pharmacodynamics",
+  "pharmacokinetics",
+  "clinical_studies",
+  "pregnancy",
+  "pediatric_use",
+  "geriatric_use",
+  "use_in_specific_populations",
+] as const;
+export const fdaLabelSectionSchema = z.enum(FDA_LABEL_SECTIONS);
+export type FdaLabelSection = z.infer<typeof fdaLabelSectionSchema>;
+
+export const fdaDrugLabelCandidateSchema = z.object({
+  setId: z.string().min(1),
+  splId: z.string().nullable(),
+  version: z.string().nullable(),
+  effectiveTime: z
+    .string()
+    .regex(/^\d{8}$/)
+    .nullable(),
+  applicationNumbers: z.array(z.string()),
+  productTypes: z.array(z.string()).default([]),
+  brandNames: z.array(z.string()),
+  genericNames: z.array(z.string()),
+  substanceNames: z.array(z.string()),
+  manufacturers: z.array(z.string()),
+  routes: z.array(z.string()),
+  productRxcuis: z.array(z.string()),
+  dailymedUrl: z.string().url(),
+});
+export type FdaDrugLabelCandidate = z.infer<typeof fdaDrugLabelCandidateSchema>;
+
+/** Complete normalized content for one explicitly selected SPL set. Display truncation happens later. */
+export const fdaDrugLabelSchema = fdaDrugLabelCandidateSchema.extend({
+  datasetLastUpdated: z.string().nullable(),
+  sourceUrl: z.string().url(),
+  sections: z.partialRecord(fdaLabelSectionSchema, z.array(z.string())),
+});
+export type FdaDrugLabel = z.infer<typeof fdaDrugLabelSchema>;
+
+export const fdaDrugLabelSearchSpecSchema = z.object({
+  identity: drugIdentitySchema,
+  searchExpression: z.string().min(1),
+});
+export type FdaDrugLabelSearchSpec = z.infer<typeof fdaDrugLabelSearchSpecSchema>;
+
+export const fdaDrugLabelLookupSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("label"),
+    identity: drugIdentitySchema.nullable(),
+    label: fdaDrugLabelSchema,
+  }),
+  z.object({
+    status: z.literal("candidates"),
+    identity: drugIdentitySchema,
+    candidates: z.array(fdaDrugLabelCandidateSchema),
+    totalMatches: z.number().int().nonnegative(),
+    datasetLastUpdated: z.string().nullable(),
+    sourceUrl: z.string().url(),
+  }),
+  z.object({
+    status: z.literal("not_found"),
+    identity: drugIdentitySchema.nullable(),
+    sourceUrl: z.string().url(),
+  }),
+]);
+export type FdaDrugLabelLookup = z.infer<typeof fdaDrugLabelLookupSchema>;
+
+export const getDrugLabelBodySchema = z
+  .object({
+    /** Ingredient, brand, or product name. Returns candidates when more than one SPL set matches. */
+    drugName: z.string().trim().min(1).optional(),
+    /** Explicit SPL set id from a prior candidate result. This path returns one cite-ready label. */
+    setId: z.string().trim().min(1).optional(),
+    /** Sections to show to the Agent/MCP caller. The frozen typed snapshot retains every supported section. */
+    sections: z.array(fdaLabelSectionSchema).min(1).max(8).optional(),
+  })
+  .refine((body) => Number(body.drugName != null) + Number(body.setId != null) === 1, {
+    message: "Provide exactly one of drugName or setId",
+  });
+export type GetDrugLabelBody = z.infer<typeof getDrugLabelBodySchema>;
+
+// ── FDA Adverse Event Reporting System (FAERS) ─────────────
+
+export const fdaIsoDateSchema = z.iso.date({ error: "Date must be a valid YYYY-MM-DD calendar date" });
+
+export const getDrugSafetyBodySchema = z
+  .object({
+    drugName: z.string().trim().min(1),
+    startDate: fdaIsoDateSchema.optional(),
+    endDate: fdaIsoDateSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (body) => body.startDate == null || body.endDate == null || body.startDate <= body.endDate,
+    "startDate must be on or before endDate",
+  );
+export type GetDrugSafetyBody = z.infer<typeof getDrugSafetyBodySchema>;
+
+export const FDA_FAERS_TOP_N = 10 as const;
+export const FDA_FAERS_REACTION_COUNT_FIELD = "patient.reaction.reactionmeddrapt.exact" as const;
+
+export const fdaSafetyQuerySpecSchema = z.object({
+  identity: drugIdentitySchema,
+  searchField: z.enum(["generic_name", "brand_name", "product_rxcui"]),
+  searchTerms: z.array(z.string().min(1)).min(1),
+  startDate: fdaIsoDateSchema.nullable(),
+  endDate: fdaIsoDateSchema.nullable(),
+  countField: z.literal(FDA_FAERS_REACTION_COUNT_FIELD),
+  topN: z.literal(FDA_FAERS_TOP_N),
+});
+export type FdaSafetyQuerySpec = z.infer<typeof fdaSafetyQuerySpecSchema>;
+
+export const fdaAdverseEventSummarySchema = z.object({
+  identity: drugIdentitySchema,
+  query: fdaSafetyQuerySpecSchema,
+  /** Number of matching FAERS reports, not exposed patients and not an incidence denominator. */
+  totalReportCount: z.number().int().nonnegative(),
+  seriousReportCount: z.number().int().nonnegative(),
+  deathReportCount: z.number().int().nonnegative(),
+  topReactions: z.array(
+    z.object({
+      term: z.string().min(1),
+      /** Report records containing the MedDRA term; not event incidence or causal risk. */
+      reportCount: z.number().int().nonnegative(),
+    }),
+  ),
+  datasetLastUpdated: z.string().nullable(),
+  /** Exact reproducible API queries without a secret api_key parameter. */
+  sourceUrls: z.object({
+    allReports: z.string().url(),
+    seriousReports: z.string().url(),
+    deathReports: z.string().url(),
+    reactionCounts: z.string().url(),
+  }),
+});
+export type FdaAdverseEventSummary = z.infer<typeof fdaAdverseEventSummarySchema>;

@@ -47,8 +47,14 @@ import {
 import { log } from "@/Lib/Logger";
 import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
 import type { AskUserResponse, DrEvidenceItem } from "@/Types/DeepResearch";
-import { searchTrialsBodySchema, getTrialBodySchema } from "@/Types/Domain";
+import {
+  searchTrialsBodySchema,
+  getTrialBodySchema,
+  getDrugLabelBodySchema,
+  getDrugSafetyBodySchema,
+} from "@/Types/Domain";
 import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
+import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
 import { normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
@@ -165,6 +171,20 @@ const TOOL_GET_TRIAL_DETAILS: ToolSpec = {
   parameters: toParams(getTrialBodySchema),
 };
 
+const TOOL_GET_DRUG_LABEL: ToolSpec = {
+  name: "get_drug_label",
+  description:
+    "Resolve an ingredient/brand/product name to current FDA Structured Product Label candidates, or fetch one exact SPL set by setId. Multiple matches are never selected silently: inspect brand/application/product type/route and call again with the chosen setId. Only a unique or explicitly selected label becomes cite-ready evidence. Use the selected SPL for current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
+  parameters: toParams(getDrugLabelBodySchema),
+};
+
+const TOOL_GET_DRUG_SAFETY: ToolSpec = {
+  name: "get_drug_safety",
+  description:
+    "Get a frozen openFDA FAERS spontaneous-report signal summary for a drug: matching, serious, and death-outcome report-record counts plus top MedDRA reaction report counts. This is hypothesis-generating signal evidence only. It has no exposure denominator and cannot support incidence, prevalence, causality, comparative safety, or absence-of-risk claims. No indication filter is exposed because openFDA cannot safely bind the indication and target drug to the same drug entry. Identical calls reuse the current DR run snapshot.",
+  parameters: toParams(getDrugSafetyBodySchema),
+};
+
 const TOOL_ADD_TO_LIBRARY: ToolSpec = {
   name: "add_to_library",
   description: "Tag a paper from another library into the research library. Instant operation — no data is copied.",
@@ -222,6 +242,8 @@ export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
   TOOL_FIND_SIMILAR,
   TOOL_SEARCH_CLINICAL_TRIALS,
   TOOL_GET_TRIAL_DETAILS,
+  TOOL_GET_DRUG_LABEL,
+  TOOL_GET_DRUG_SAFETY,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
@@ -234,6 +256,8 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
   TOOL_GET_CORPUS_OVERVIEW,
   TOOL_SEARCH_CLINICAL_TRIALS,
   TOOL_GET_TRIAL_DETAILS,
+  TOOL_GET_DRUG_LABEL,
+  TOOL_GET_DRUG_SAFETY,
   TOOL_REMOVE_PAPER,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
@@ -247,6 +271,8 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_GET_CORPUS_OVERVIEW,
   TOOL_SEARCH_CLINICAL_TRIALS,
   TOOL_GET_TRIAL_DETAILS,
+  TOOL_GET_DRUG_LABEL,
+  TOOL_GET_DRUG_SAFETY,
   TOOL_ASK_USER,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
@@ -259,6 +285,8 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
   TOOL_GET_CORPUS_OVERVIEW,
   TOOL_SEARCH_CLINICAL_TRIALS,
   TOOL_GET_TRIAL_DETAILS,
+  TOOL_GET_DRUG_LABEL,
+  TOOL_GET_DRUG_SAFETY,
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
 ];
@@ -266,17 +294,20 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
 // ── Tool Execution ──────────────────────────────────────────
 
 function refreshRegisteredPaperEvidence(ctx: ToolContext): void {
-  if (ctx.evidenceRegistry == null) return;
-  const paperEntries = [...ctx.evidenceRegistry.entries()].filter(
+  const registry = ctx.evidenceRegistry;
+  if (registry == null) return;
+  const paperEntries = [...registry.entries()].filter(
     (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] => entry[1].kind === "paper_chunk",
   );
   if (paperEntries.length === 0) return;
   const refreshed = annotatePaperEvidence(
     harmonizePaperEvidence(paperEntries.map(([, evidence]) => evidence.result)),
-    ctx.domainEvidenceStore.list(),
+    ctx.domainEvidenceStore.listClinicalTrials(),
   );
   paperEntries.forEach(([canonicalId, evidence], index) => {
-    ctx.evidenceRegistry!.set(canonicalId, { ...evidence, result: refreshed[index]! });
+    const refreshedResult = refreshed[index];
+    if (refreshedResult == null) throw new Error(`Missing refreshed paper evidence at index ${index}`);
+    registry.set(canonicalId, { ...evidence, result: refreshedResult });
   });
 }
 
@@ -284,20 +315,23 @@ function refreshRegisteredPaperEvidence(ctx: ToolContext): void {
  * stable across sections, enriches duplicate chunks with the best bibliographic metadata, and still
  * returns every distinct incoming full-text chunk. */
 function preparePaperEvidenceForTool(incoming: RetrieveResult[], ctx: ToolContext): RetrieveResult[] {
+  const registry = ctx.evidenceRegistry;
   const paperEntries =
-    ctx.evidenceRegistry == null
+    registry == null
       ? []
-      : [...ctx.evidenceRegistry.entries()].filter(
+      : [...registry.entries()].filter(
           (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] =>
             entry[1].kind === "paper_chunk",
         );
   const existing = paperEntries.map(([, evidence]) => evidence.result);
   const combined = annotatePaperEvidence(
     harmonizePaperEvidence([...existing, ...incoming]),
-    ctx.domainEvidenceStore.list(),
+    ctx.domainEvidenceStore.listClinicalTrials(),
   );
   paperEntries.forEach(([canonicalId, evidence], index) => {
-    ctx.evidenceRegistry!.set(canonicalId, { ...evidence, result: combined[index]! });
+    const combinedResult = combined[index];
+    if (combinedResult == null) throw new Error(`Missing combined paper evidence at index ${index}`);
+    registry?.set(canonicalId, { ...evidence, result: combinedResult });
   });
   return dedupeDuplicatePaperWorks(combined.slice(existing.length));
 }
@@ -417,7 +451,8 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const paper = chunks[0]!;
-      const studyUnits = paper.linkedNctIds?.length ? ` | studyUnit:${paper.linkedNctIds.join(",")}` : "";
+      const studyUnits =
+        (paper.linkedNctIds?.length ?? 0) > 0 ? ` | studyUnit:${paper.linkedNctIds?.join(",") ?? ""}` : "";
       const header = `Paper: ${paper.paperTitle} (${paper.year}) | ${paper.journal || "journal n/a"} | DOI:${paper.doi ?? "n/a"} | PMID:${paper.pmid ?? "n/a"} | sourceUnit:${paper.sourceUnit ?? paper.paperId}${studyUnits}\n---`;
       const body = chunks
         .map((c) => {
@@ -441,7 +476,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "search_clinical_trials": {
       const params = searchTrialsBodySchema.parse(args);
-      const { trials, cacheHit } = await ctx.domainEvidenceStore.search(params, ctx.signal);
+      const { trials, cacheHit } = await ctx.domainEvidenceStore.searchTrials(params, ctx.signal);
       const source = cacheHit
         ? "Run snapshot cache hit (no ClinicalTrials.gov request)."
         : "Live ClinicalTrials.gov response cached for this DR run.";
@@ -449,12 +484,47 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "get_trial_details": {
       const params = getTrialBodySchema.parse(args);
-      const { evidence, cacheHit } = await ctx.domainEvidenceStore.getDetail(params.nctId, ctx.signal);
+      const { evidence, cacheHit } = await ctx.domainEvidenceStore.getTrialDetail(params.nctId, ctx.signal);
       ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
       refreshRegisteredPaperEvidence(ctx);
       const source = cacheHit
         ? "Frozen run snapshot reused; no live request was made."
         : "Live detail frozen into the shared DR run snapshot.";
+      return {
+        result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry)}`,
+        isTerminal: false,
+      };
+    }
+    case "get_drug_label": {
+      const params = getDrugLabelBodySchema.parse(args);
+      const { lookup, evidence, cacheHit } = await ctx.domainEvidenceStore.getDrugLabel(params, ctx.signal);
+      if (evidence == null) {
+        return { result: formatDrugLabelLookup(lookup, params.sections), isTerminal: false };
+      }
+      ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
+      const source = cacheHit
+        ? "Run snapshot cache hit (no openFDA label request)."
+        : "Live FDA label frozen for this DR run.";
+      return {
+        result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry, {
+          labelSections: params.sections,
+        })}`,
+        isTerminal: false,
+      };
+    }
+    case "get_drug_safety": {
+      const params = getDrugSafetyBodySchema.parse(args);
+      const { evidence, cacheHit } = await ctx.domainEvidenceStore.getDrugSafety(params, ctx.signal);
+      if (evidence == null) {
+        return {
+          result: `No matching FAERS report records were found for ${params.drugName}. Absence of reports is not evidence of absence of risk.`,
+          isTerminal: false,
+        };
+      }
+      ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
+      const source = cacheHit
+        ? "Run snapshot cache hit (no openFDA FAERS request)."
+        : "Live openFDA FAERS aggregate frozen for this DR run.";
       return {
         result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry)}`,
         isTerminal: false,
@@ -629,7 +699,7 @@ async function executeIngestPapers(
     ctx.signal,
     ctx.tracer,
   );
-  if (result.embedFailed) {
+  if (result.embedFailed === true) {
     throw new ServiceDownError("embedding", result.embedError ?? "Embedding failed during ingestion");
   }
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));

@@ -17,11 +17,31 @@ const MAX_OUTCOME_SERIES = 6; // timepoints/subgroups shown per outcome measure
 const MAX_SECONDARY_OUTCOMES = 8; // declared secondary outcomes shown
 const MAX_SERIOUS_AES = 10; // serious adverse-event rows shown
 const MAX_LINKED_PUBLICATIONS = 12; // CT.gov-linked reports shown to the agent
-const MAX_PUBLICATION_CITATION = 500;
+const MAX_PUBLICATION_CITATION = 320;
+const MAX_DETAIL_CHARS = 7900; // final guard against external records growing across several bounded fields
 
 function truncate(text: string | null, max: number): string | null {
   if (text == null) return null;
   return text.length > max ? `${text.slice(0, max).trimEnd()} …[truncated ${text.length - max} chars]` : text;
+}
+
+function boundDetailOutput(body: string, footer: string): string {
+  const unbounded = `${body}\n${footer}`;
+  if (unbounded.length <= MAX_DETAIL_CHARS) return unbounded;
+
+  let omitted = Math.max(body.length - (MAX_DETAIL_CHARS - footer.length - 160), 0);
+  let prefix = body;
+  for (let i = 0; i < 5; i++) {
+    const marker = `\n\n…[bounded display omitted ${omitted} additional characters; use the trial URL or frozen typed snapshot for the complete record]`;
+    const available = Math.max(MAX_DETAIL_CHARS - footer.length - marker.length - 1, 0);
+    prefix = body.slice(0, available).trimEnd();
+    const nextOmitted = body.length - prefix.length;
+    if (nextOmitted === omitted) return `${prefix}${marker}\n${footer}`;
+    omitted = nextOmitted;
+  }
+  const marker = "\n\n…[bounded display truncated; use the trial URL or frozen typed snapshot for the complete record]";
+  const available = Math.max(MAX_DETAIL_CHARS - footer.length - marker.length - 1, 0);
+  return `${body.slice(0, available).trimEnd()}${marker}\n${footer}`;
 }
 
 /** One-block summary for a search-result list item. */
@@ -202,6 +222,6 @@ export function formatTrialDetail(
     );
   }
 
-  lines.push(`\n(Live data from ClinicalTrials.gov; record ${t.nctId}, accessed ${accessDate}.)`);
-  return lines.join("\n");
+  const footer = `(Live data from ClinicalTrials.gov; record ${t.nctId}, accessed ${accessDate}.)`;
+  return boundDetailOutput(lines.join("\n"), footer);
 }

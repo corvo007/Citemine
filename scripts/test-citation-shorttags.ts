@@ -7,7 +7,7 @@
  * and the no-registry path is unchanged (backward compatible).
  */
 
-import { ShortTagRegistry, remapShortCitations } from "@/Services/Query/CitationRepair";
+import { extractCanonicalCitationIds, ShortTagRegistry, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
 import type { RetrieveResult } from "@/Types/Library";
 
@@ -63,7 +63,10 @@ const prose = "Finding X held [E1]; a later study confirmed Y [E3]. An invented 
 const remapped = remapShortCitations(prose, registry.toCanonicalMap()).replace(/\[E\d+\]/g, "");
 check("[E1] → [ctx-aaa]", remapped.includes("[ctx-aaa]"));
 check("[E3] → [ctx-ccc]", remapped.includes("[ctx-ccc]"));
-check("invented [E9] dropped (not remapped, not left)", !remapped.includes("[E9]") && !remapped.includes("[ctx-ccc][ctx"));
+check(
+  "invented [E9] dropped (not remapped, not left)",
+  !remapped.includes("[E9]") && !remapped.includes("[ctx-ccc][ctx"),
+);
 check("no leftover [E#] tags", !/\[E\d+\]/.test(remapped), remapped);
 
 console.log("\n=== 4. Backward compatible (no registry = old behavior) ===");
@@ -71,6 +74,23 @@ const noReg = formatEvidenceBlocks([fake("ctx-aaa", 1)]);
 check("no registry: objectId shown", noReg.includes("objectId: ctx-aaa"));
 check("no registry: [E1] index label", noReg.includes("[E1]"));
 check("no registry: old objectId footer", noReg.includes("Use objectId"));
+
+console.log("\n=== 5. FDA label and FAERS canonical ids share the short-tag pipeline ===");
+const fdaRegistry = new ShortTagRegistry();
+const fdaLabelId = "fda-label-979e4df4-0597-48ea-b51c-0f699fa6d166";
+const fdaFaersId = "fda-faers-0123456789abcdef";
+const labelTag = fdaRegistry.tagFor(fdaLabelId);
+const faersTag = fdaRegistry.tagFor(fdaFaersId);
+const fdaRemapped = remapShortCitations(
+  `Regulatory wording [${labelTag}] and spontaneous-report signal [${faersTag}].`,
+  fdaRegistry.toCanonicalMap(),
+);
+check("FDA label receives and remaps [E1]", labelTag === "E1" && fdaRemapped.includes(`[${fdaLabelId}]`));
+check("FAERS snapshot receives and remaps [E2]", faersTag === "E2" && fdaRemapped.includes(`[${fdaFaersId}]`));
+check(
+  "canonical extractor recognizes fda-label + fda-faers ids",
+  extractCanonicalCitationIds(fdaRemapped).join(",") === `${fdaLabelId},${fdaFaersId}`,
+);
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

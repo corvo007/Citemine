@@ -6,8 +6,15 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { db, sqlite } from "@/DB/Client";
 import { queries } from "@/DB/Schema";
 import { runEvaluator } from "@/Services/Query/DeepResearch/Evaluator";
-import { runWriter } from "@/Services/Query/DeepResearch/Writer";
-import type { SseWriter, SseEventType } from "@/Lib/SSE";
+import {
+  runWriter,
+  sectionHasSingleExpectedH2,
+  type WriterDraftSection,
+  type WriterResumeState,
+} from "@/Services/Query/DeepResearch/Writer";
+import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import type { SseEventType } from "@/Types/Query";
 import type {
   DrEvidenceItem,
   EvaluationResult,
@@ -16,17 +23,19 @@ import type {
   UnverifiedClaim,
   WriterHandoff,
 } from "@/Types/DeepResearch";
-import { unverifiedClaimSchema } from "@/Types/DeepResearch";
+import {
+  canonicalizeHistoricalMandatoryDisclosureSections,
+  canonicalizeMandatoryDisclosureSections,
+  unverifiedClaimSchema,
+  writerOutlineSchema,
+} from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import { listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
-import {
-  registerUserInteraction,
-  updateUnresolvedClaimLedger,
-} from "@/Services/Query/DeepResearch/Orchestrator";
+import { registerUserInteraction, updateUnresolvedClaimLedger } from "@/Services/Query/DeepResearch/Orchestrator";
 import { createDrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
@@ -46,6 +55,8 @@ type ConfiguredRole = "planner" | "answer" | "summarizer" | "coordinator" | "res
 
 interface ResumeOptions {
   eventsPath: string;
+  draftEventsPaths?: string[];
+  draftReportPath?: string;
   mode: ResumeMode;
   originalQueryId?: string;
   libraryId?: string;
@@ -55,6 +66,7 @@ interface ResumeOptions {
   evaluatorModelId?: string;
   evaluatorRole?: ConfiguredRole;
   writerModelId?: string;
+  writerApiModel?: string;
   writerRole?: ConfiguredRole;
 }
 
@@ -90,6 +102,9 @@ Source metadata:
   --question <text>              Override only when the original query row is unavailable.
   --reference-source-query-id <id>
                                   Optional completed query whose frozen domain references are restored.
+  --draft-events <path>           Resume canonical Writer state; repeat to combine section and abstract checkpoints.
+  --draft-report <path>           Overlay a completed numbered report onto --draft-events using the selected
+                                  reference-source query's canonical citation map; the abstract is regenerated.
 
 Execution:
   --mode <full|eval|write>        Default: full (Evaluator -> Writer).
@@ -99,6 +114,7 @@ One-run LLM overrides (settings are NOT modified):
   --evaluator-model <model-id>    Configured model-entry ID from Settings.
   --evaluator-role <role>         Reuse a configured role model.
   --writer-model <model-id>       Configured model-entry ID from Settings.
+  --writer-api-model <name>       One-run API model name on the selected connection; Settings remain unchanged.
   --writer-role <role>            Reuse a configured role model.
 
 Roles: planner, answer, summarizer, coordinator, researcher, evaluator, writer.
@@ -147,6 +163,12 @@ function parseArgs(argv: string[]): ResumeOptions | null {
       case "--events":
         options.eventsPath = value;
         break;
+      case "--draft-events":
+        options.draftEventsPaths = [...(options.draftEventsPaths ?? []), value];
+        break;
+      case "--draft-report":
+        options.draftReportPath = value;
+        break;
       case "--mode":
         if (value !== "eval" && value !== "write" && value !== "full") {
           throw new Error(`Invalid --mode "${value}". Expected full, eval, or write.`);
@@ -177,6 +199,9 @@ function parseArgs(argv: string[]): ResumeOptions | null {
       case "--writer-model":
         options.writerModelId = value;
         break;
+      case "--writer-api-model":
+        options.writerApiModel = value;
+        break;
       case "--writer-role":
         options.writerRole = parseRole(value, arg);
         break;
@@ -205,11 +230,30 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
-  const current = unverifiedClaimSchema.safeParse(value);
-  if (current.success) return current.data;
+function canonicalizeRecoveredClaim(claim: UnverifiedClaim): UnverifiedClaim {
+  const mandatorySections = canonicalizeMandatoryDisclosureSections(claim.mandatorySections);
+  return {
+    ...claim,
+    mandatorySections: mandatorySections.length > 0 ? mandatorySections : undefined,
+  };
+}
 
-  const legacy = asRecord(value);
+function canonicalizeClaimForStructuredRecovery(value: unknown): unknown {
+  const claim = asRecord(value);
+  if (claim == null || !Array.isArray(claim["mandatorySections"])) return value;
+  const mandatorySections = canonicalizeMandatoryDisclosureSections(claim["mandatorySections"]);
+  const canonical = { ...claim };
+  if (mandatorySections.length > 0) canonical["mandatorySections"] = mandatorySections;
+  else delete canonical["mandatorySections"];
+  return canonical;
+}
+
+function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
+  const canonicalValue = canonicalizeClaimForStructuredRecovery(value);
+  const current = unverifiedClaimSchema.safeParse(canonicalValue);
+  if (current.success) return canonicalizeRecoveredClaim(current.data);
+
+  const legacy = asRecord(canonicalValue);
   const claim = nonEmptyString(legacy?.["claim"]);
   if (claim == null) return null;
   const verificationQuery = nonEmptyString(legacy?.["verificationQuery"]);
@@ -239,9 +283,22 @@ function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
     target,
     affectedClaims: [claim],
     materiality: blocking ? "main_conclusion" : "section_only",
-    mandatorySections: blocking ? ["abstract", "discussion", "conclusion"] : undefined,
+    mandatorySections: blocking ? ["abstract", "discussion"] : undefined,
   });
-  return migrated.success ? migrated.data : null;
+  return migrated.success ? canonicalizeRecoveredClaim(migrated.data) : null;
+}
+
+function canonicalizeEvaluatorOutputForText(output: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(output["unverifiedClaims"])) return output;
+  const claims = output["unverifiedClaims"].map((value) => {
+    const claim = asRecord(value);
+    if (claim == null || !Array.isArray(claim["mandatorySections"])) return value;
+    return {
+      ...claim,
+      mandatorySections: canonicalizeHistoricalMandatoryDisclosureSections(claim["mandatorySections"]),
+    };
+  });
+  return { ...output, unverifiedClaims: claims };
 }
 
 function oneDistinct(label: string, values: Array<string | undefined>): string | undefined {
@@ -265,6 +322,190 @@ function loadCrashEvents(path: string): LoadedCrashEvents {
     libraryId: nonEmptyString(wrapper["libraryId"]),
     question: nonEmptyString(wrapper["question"]),
   };
+}
+
+function recoverCanonicalWriterDraft(paths: string[]): {
+  state: WriterResumeState;
+  evidence: DrEvidenceItem[];
+} {
+  const loadedFiles = paths.map(loadCrashEvents);
+  const completed = new Map<number, WriterDraftSection>();
+  const finalCompleted = new Set<number>();
+  const evidence = new Map<string, DrEvidenceItem>();
+  let outline: WriterResumeState["outline"] | null = null;
+  let finalOutline = false;
+  let abstract: string | undefined;
+  let finalAbstract = false;
+
+  for (const event of loadedFiles.flatMap((loaded) => loaded.events)) {
+    if (event.event === "dr_writing_facts") {
+      const facts = asRecord(event.data);
+      if (Array.isArray(facts?.["evidenceChunks"])) {
+        for (const rawResult of facts["evidenceChunks"]) {
+          const result = asRecord(rawResult) as RetrieveResult | null;
+          if (result == null || typeof result.objectId !== "string") continue;
+          evidence.set(result.objectId, { kind: "paper_chunk", canonicalId: result.objectId, result });
+        }
+      }
+      continue;
+    }
+    if (event.event === "dr_progress") {
+      const progress = asRecord(event.data);
+      if (progress?.["phase"] === "writing_abstract_done") {
+        const recoveredAbstract = nonEmptyString(progress["text"]);
+        const isFinal = progress["final"] === true;
+        if (
+          abstract != null &&
+          recoveredAbstract != null &&
+          abstract !== recoveredAbstract &&
+          ((isFinal && finalAbstract) || (!isFinal && !finalAbstract))
+        ) {
+          throw new Error("Draft events contain multiple different Writer abstracts");
+        }
+        if (isFinal || !finalAbstract) abstract = recoveredAbstract ?? abstract;
+        if (isFinal) finalAbstract = true;
+      }
+      continue;
+    }
+    if (event.event === "dr_writing_outline") {
+      const outlineData = asRecord(event.data);
+      if (Array.isArray(outlineData?.["sections"])) {
+        const parsed = writerOutlineSchema.parse({ sections: outlineData["sections"] });
+        const isFinal = outlineData["final"] === true;
+        if (
+          outline != null &&
+          JSON.stringify(outline) !== JSON.stringify(parsed) &&
+          ((isFinal && finalOutline) || (!isFinal && !finalOutline))
+        ) {
+          throw new Error("Draft events contain multiple different Writer outlines");
+        }
+        if (isFinal || !finalOutline) outline = parsed;
+        if (isFinal) finalOutline = true;
+      }
+      continue;
+    }
+    if (event.event !== "dr_writing_section") continue;
+    const data = asRecord(event.data);
+    if (data?.["status"] !== "done") continue;
+    const sectionIndex = data["sectionIndex"];
+    const title = nonEmptyString(data["title"]);
+    const text = nonEmptyString(data["text"]);
+    if (!Number.isInteger(sectionIndex) || typeof sectionIndex !== "number" || sectionIndex < 0) continue;
+    if (title == null || text == null) continue;
+    if (!sectionHasSingleExpectedH2(text, title)) {
+      throw new Error(`Draft section ${sectionIndex + 1} does not begin with its exact persisted H2: ${title}`);
+    }
+    const recoveredSection: WriterDraftSection = {
+      title,
+      text,
+      ...(typeof data["role"] === "string" ? { role: data["role"] as WriterDraftSection["role"] } : {}),
+    };
+    const isFinal = data["final"] === true;
+    const existingSection = completed.get(sectionIndex);
+    const existingIsFinal = finalCompleted.has(sectionIndex);
+    if (
+      existingSection != null &&
+      JSON.stringify(existingSection) !== JSON.stringify(recoveredSection) &&
+      ((isFinal && existingIsFinal) || (!isFinal && !existingIsFinal))
+    ) {
+      throw new Error(`Draft events contain multiple different versions of section ${sectionIndex + 1}`);
+    }
+    if (isFinal || !existingIsFinal) completed.set(sectionIndex, recoveredSection);
+    if (isFinal) finalCompleted.add(sectionIndex);
+    if (Array.isArray(data["evidence"])) {
+      for (const rawEvidence of data["evidence"]) {
+        const item = asRecord(rawEvidence) as DrEvidenceItem | null;
+        if (item != null && typeof item.canonicalId === "string") evidence.set(item.canonicalId, item);
+      }
+    }
+  }
+
+  if (completed.size === 0) {
+    throw new Error(
+      `No canonical completed Writer sections were found in ${paths.map((path) => resolve(path)).join(", ")}. Older crash exports containing only section-local [E#] text cannot be resumed safely.`,
+    );
+  }
+  const indexes = [...completed.keys()].sort((a, b) => a - b);
+  for (let index = 0; index < indexes.length; index++) {
+    if (indexes[index] !== index) throw new Error(`Draft events are missing completed section ${index + 1}`);
+  }
+  const sections = indexes.map((index) => completed.get(index)!);
+  if (outline == null) throw new Error("Draft events do not contain the originating Writer outline");
+  if (sections.length > outline.sections.length) {
+    throw new Error(
+      `Draft has more completed sections (${sections.length}) than its outline (${outline.sections.length})`,
+    );
+  }
+  const missingEvidence = [...new Set(sections.flatMap((section) => extractCanonicalCitationIds(section.text)))].filter(
+    (canonicalId) => !evidence.has(canonicalId),
+  );
+  if (missingEvidence.length > 0) {
+    throw new Error(
+      `Draft persistence is incomplete: ${missingEvidence.length} cited canonical evidence item(s) are missing (${missingEvidence.slice(0, 5).join(", ")})`,
+    );
+  }
+  return { state: { outline, sections, ...(abstract != null ? { abstract } : {}) }, evidence: [...evidence.values()] };
+}
+
+function overlayAssembledReportDraft(
+  reportPath: string,
+  base: WriterResumeState,
+  references: unknown[],
+): WriterResumeState {
+  const refNumToCanonical = new Map<number, string>();
+  for (const rawReference of references) {
+    const reference = asRecord(rawReference);
+    const refNum = reference?.["refNum"];
+    const canonicalId = nonEmptyString(reference?.["canonicalId"]);
+    if (typeof refNum === "number" && Number.isInteger(refNum) && refNum > 0 && canonicalId != null) {
+      refNumToCanonical.set(refNum, canonicalId);
+    }
+  }
+  if (refNumToCanonical.size === 0) {
+    throw new Error("The selected reference-source query has no canonical report-reference map");
+  }
+
+  const report = readFileSync(resolve(reportPath), "utf-8").replace(/^\uFEFF/, "");
+  const headings = [...report.matchAll(/^## ([^\r\n]+)\r?$/gmu)].map((match) => ({
+    title: match[1]!.trim(),
+    start: match.index!,
+  }));
+  const bodyHeadings = headings.filter((heading) => heading.title !== "Abstract" && heading.title !== "References");
+  if (bodyHeadings.length !== base.outline.sections.length) {
+    throw new Error(
+      `Draft report has ${bodyHeadings.length} body sections, expected ${base.outline.sections.length} from the canonical outline`,
+    );
+  }
+
+  const referencesHeading = headings.find((heading) => heading.title === "References");
+  const sections = bodyHeadings.map((heading, index): WriterDraftSection => {
+    const next = bodyHeadings[index + 1];
+    const end = next?.start ?? referencesHeading?.start ?? report.length;
+    const assembledText = report.slice(heading.start, end).trim();
+    const canonicalText = assembledText.replace(/\[(\d+)\]/gu, (_whole, rawRefNum: string) => {
+      const refNum = Number(rawRefNum);
+      const canonicalId = refNumToCanonical.get(refNum);
+      if (canonicalId == null) {
+        throw new Error(`Draft report cites [${refNum}] but the selected reference source does not map it`);
+      }
+      return `[${canonicalId}]`;
+    });
+    const expected = base.outline.sections[index]!;
+    if (!sectionHasSingleExpectedH2(canonicalText, expected.title)) {
+      throw new Error(
+        `Draft report section ${index + 1} does not match canonical outline title "${expected.title}"`,
+      );
+    }
+    return {
+      title: expected.title,
+      text: canonicalText,
+      role: base.sections[index]?.role ?? expected.role,
+    };
+  });
+
+  // The assembled abstract may predate the final body or contain final numbered/transport citation
+  // syntax. Regenerate it from the recovered canonical body instead of reverse-engineering it.
+  return { outline: base.outline, sections };
 }
 
 function inferEventMetadata(loaded: LoadedCrashEvents): {
@@ -304,6 +545,8 @@ interface AgentRecoveryState {
   subQuestion?: string;
   currentText: string;
   previousText: string;
+  transcriptText: string;
+  toolCalls: Array<{ tool: string; detail?: string }>;
   papersIngested: number;
   done: boolean;
   todoSnapshot?: unknown[];
@@ -349,6 +592,8 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
       startOrder: startOrder++,
       currentText: "",
       previousText: "",
+      transcriptText: "",
+      toolCalls: [],
       papersIngested: 0,
       done: false,
     };
@@ -377,11 +622,20 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
         }
         break;
       case "dr_agent_text":
-        state.currentText += typeof data?.["text"] === "string" ? data["text"] : "";
+        if (typeof data?.["text"] === "string") {
+          state.currentText += data["text"];
+          state.transcriptText += data["text"];
+        }
         break;
       case "dr_agent_tool":
         if (state.currentText.trim().length > 0) state.previousText = state.currentText;
         state.currentText = "";
+        if (typeof data?.["tool"] === "string") {
+          state.toolCalls.push({
+            tool: data["tool"],
+            ...(typeof data["detail"] === "string" ? { detail: data["detail"] } : {}),
+          });
+        }
         break;
       case "dr_todo_update":
         if (Array.isArray(data?.["snapshot"])) state.todoSnapshot = data["snapshot"];
@@ -393,8 +647,14 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
     }
   }
 
-  const completed = [...states.values()]
-    .filter((state) => state.done)
+  const recoverable = [...states.values()]
+    .filter(
+      (state) =>
+        state.done ||
+        state.transcriptText.trim().length > 0 ||
+        state.toolCalls.length > 0 ||
+        state.todoSnapshot != null,
+    )
     .sort((a, b) => {
       const [roundA, indexA] = researchAgentOrder(a.agentId);
       const [roundB, indexB] = researchAgentOrder(b.agentId);
@@ -402,15 +662,42 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
     });
 
   const statuses: ResearchStatus[] = [];
-  for (const state of completed) {
+  for (const state of recoverable) {
     const [round, index] = researchAgentOrder(state.agentId);
     const subQuestion = state.subQuestion ?? (round === 1 ? initialSubQuestions[index - 1] : undefined);
     if (subQuestion == null) {
-      warnings.push(`${state.agentId}: completed but no sub-question could be reconstructed; skipped`);
+      warnings.push(
+        `${state.agentId}: ${state.done ? "completed" : "started"} but no sub-question could be reconstructed; skipped`,
+      );
       continue;
     }
 
-    let summary = state.currentText.trim() || state.previousText.trim() || formatTodoFallback(state.todoSnapshot).trim();
+    if (!state.done) {
+      const toolTranscript = state.toolCalls
+        .map(({ tool, detail }) => `- ${tool}${detail != null ? `: ${detail}` : ""}`)
+        .join("\n");
+      const todoTranscript = formatTodoFallback(state.todoSnapshot).trim();
+      const narrative = state.transcriptText.trim();
+      const recoveredParts = [
+        "PARTIAL RECOVERY: this researcher was interrupted before dr_agent_done. Treat every statement below as unverified context and independently re-run source-specific checks before synthesis.",
+        toolTranscript.length > 0 ? `## Observed tool calls\n${toolTranscript}` : "",
+        todoTranscript.length > 0 ? `## Recovered todo state\n${todoTranscript}` : "",
+        narrative.length > 0 ? `## Recovered agent transcript\n${narrative}` : "",
+      ].filter((part) => part.length > 0);
+      statuses.push({
+        subQuestion,
+        papersIngested: 0,
+        summary: recoveredParts.join("\n\n"),
+        confidence: "low",
+      });
+      warnings.push(
+        `${state.agentId}: interrupted before dr_agent_done; recovered transcript and ${state.toolCalls.length} tool call(s) as low-confidence context`,
+      );
+      continue;
+    }
+
+    let summary =
+      state.currentText.trim() || state.previousText.trim() || formatTodoFallback(state.todoSnapshot).trim();
     if (summary.length === 0) {
       summary = `Recovery note: ${state.agentId} completed, but its final text was not present in the crash event export.`;
       warnings.push(`${state.agentId}: no final dr_agent_text found; inserted a low-confidence recovery note`);
@@ -424,7 +711,7 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
   }
 
   if (statuses.length === 0) {
-    throw new Error("No completed ResearchStatus could be reconstructed from dr_agent_start/text/done events");
+    throw new Error("No recoverable ResearchStatus could be reconstructed from researcher events");
   }
   return { statuses, warnings };
 }
@@ -489,8 +776,9 @@ function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorH
     if (Array.isArray(output?.["keyPaperIds"])) {
       for (const id of output["keyPaperIds"]) if (typeof id === "string") keyPaperIds.add(id);
     }
+    const canonicalOutput = output == null ? null : canonicalizeEvaluatorOutputForText(output);
     sections.push(
-      `### ${description}\nStatus: ${String(item["status"] ?? "unknown")}\n${output == null ? "" : JSON.stringify(output)}`,
+      `### ${description}\nStatus: ${String(item["status"] ?? "unknown")}\n${canonicalOutput == null ? "" : JSON.stringify(canonicalOutput)}`,
     );
   }
   for (const snapshot of evaluatorSnapshots) {
@@ -514,7 +802,7 @@ function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorH
     }
   }
   if (evaluationEvent != null) {
-    sections.push(`### Prior evaluation event\n${JSON.stringify(evaluationEvent)}`);
+    sections.push(`### Prior evaluation event\n${JSON.stringify(canonicalizeEvaluatorOutputForText(evaluationEvent))}`);
   }
 
   return {
@@ -537,7 +825,7 @@ function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
             : `pmid:${claim.target.pmid ?? claim.claim.trim().toLowerCase()}`;
     const existing = merged.get(key);
     if (existing == null) {
-      merged.set(key, claim);
+      merged.set(key, canonicalizeRecoveredClaim(claim));
       continue;
     }
     merged.set(key, {
@@ -550,8 +838,11 @@ function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
       materiality:
         existing.materiality === "main_conclusion" || claim.materiality === "main_conclusion"
           ? "main_conclusion"
-          : existing.materiality ?? claim.materiality,
-      mandatorySections: [...new Set([...(existing.mandatorySections ?? []), ...(claim.mandatorySections ?? [])])],
+          : (existing.materiality ?? claim.materiality),
+      mandatorySections: canonicalizeMandatoryDisclosureSections([
+        ...(existing.mandatorySections ?? []),
+        ...(claim.mandatorySections ?? []),
+      ]),
     });
   }
   return [...merged.values()];
@@ -579,7 +870,8 @@ function selectLlm(
 ): { config: LlmProvider; label: string } {
   if (modelId != null) {
     const { provider, model } = findModelEntry(settings.llmProviders, modelId);
-    if (provider.enabled === false) throw new Error(`${phase} override model "${modelId}" belongs to a disabled provider`);
+    if (provider.enabled === false)
+      throw new Error(`${phase} override model "${modelId}" belongs to a disabled provider`);
     return { config: resolveModel(settings.llmProviders, modelId), label: `model ${provider.name}/${model.model}` };
   }
   if (role != null) {
@@ -606,6 +898,7 @@ try {
 }
 
 const loadedCrashEvents = loadCrashEvents(options.eventsPath);
+let recoveredDraft = options.draftEventsPaths != null ? recoverCanonicalWriterDraft(options.draftEventsPaths) : null;
 const inferred = inferEventMetadata(loadedCrashEvents);
 
 await initializeDatabase();
@@ -642,7 +935,7 @@ const MODE = options.mode;
 const queryId = options.outputQueryId ?? `dr-resume-${Date.now()}`;
 const REFERENCE_SOURCE_QUERY_ID =
   options.referenceSourceQueryId ??
-  (originalSource?.libraryId === LIBRARY_ID && originalSource.question === QUESTION ? originalQueryId ?? null : null);
+  (originalSource?.libraryId === LIBRARY_ID && originalSource.question === QUESTION ? (originalQueryId ?? null) : null);
 const referenceSource = REFERENCE_SOURCE_QUERY_ID != null ? getDrReportSource(REFERENCE_SOURCE_QUERY_ID) : null;
 if (options.referenceSourceQueryId != null && referenceSource === null) {
   throw new Error(`Reference source query not found: ${options.referenceSourceQueryId}`);
@@ -654,6 +947,18 @@ if (referenceSource != null && referenceSource.libraryId !== LIBRARY_ID) {
 }
 if (referenceSource != null && referenceSource.question !== QUESTION) {
   throw new Error(`Reference source ${referenceSource.id} was created for a different research question`);
+}
+if (options.draftReportPath != null) {
+  if (recoveredDraft == null) {
+    throw new Error("--draft-report requires at least one --draft-events file for the canonical outline and evidence");
+  }
+  if (referenceSource == null) {
+    throw new Error("--draft-report requires --reference-source-query-id with the report's canonical reference map");
+  }
+  recoveredDraft = {
+    ...recoveredDraft,
+    state: overlayAssembledReportDraft(options.draftReportPath, recoveredDraft.state, referenceSource.references),
+  };
 }
 
 const recovered = reconstructResearchStatuses(loadedCrashEvents.events);
@@ -681,6 +986,11 @@ console.log(`${BOLD}Reference source:${RESET} ${REFERENCE_SOURCE_QUERY_ID ?? "no
 console.log(`${BOLD}Recovered statuses:${RESET} ${recovered.statuses.length}`);
 console.log(`${BOLD}Evaluation dimensions:${RESET} ${evaluationDimensions.length} original sub-questions`);
 console.log(`${BOLD}Recovered unresolved source claims:${RESET} ${recoveredEvaluator.unresolvedSourceClaims.length}`);
+if (recoveredDraft != null) {
+  console.log(
+    `${BOLD}Recovered Writer draft:${RESET} ${recoveredDraft.state.sections.length}/${recoveredDraft.state.outline.sections.length} canonical sections, ${recoveredDraft.evidence.length} evidence items`,
+  );
+}
 for (const warning of recovered.warnings) console.log(`${YELLOW}Warning:${RESET} ${warning}`);
 console.log(`${DIM}Query ID: ${queryId}${RESET}\n`);
 
@@ -916,11 +1226,13 @@ const writeSse: SseWriter = (event, data) => {
 try {
   const settings = getSettings();
   const evaluatorSelection =
-    MODE === "write"
-      ? null
-      : selectLlm(settings, "evaluator", options.evaluatorModelId, options.evaluatorRole);
+    MODE === "write" ? null : selectLlm(settings, "evaluator", options.evaluatorModelId, options.evaluatorRole);
   const writerSelection =
     MODE === "eval" ? null : selectLlm(settings, "writer", options.writerModelId, options.writerRole);
+  if (writerSelection != null && options.writerApiModel != null) {
+    writerSelection.config = { ...writerSelection.config, model: options.writerApiModel };
+    writerSelection.label += ` → API model ${options.writerApiModel}`;
+  }
   if (evaluatorSelection != null) console.log(`${BOLD}Evaluator LLM:${RESET} ${evaluatorSelection.label}`);
   if (writerSelection != null) console.log(`${BOLD}Writer LLM:${RESET} ${writerSelection.label}`);
   const drConfig = settings.deepResearch;
@@ -931,15 +1243,17 @@ try {
   const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
   registerUserInteraction(queryId, userInteraction);
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
+  for (const evidence of recoveredDraft?.evidence ?? []) evidenceRegistry.set(evidence.canonicalId, evidence);
   const searchLibraryCache = new Map<string, RetrieveResult[]>();
   const domainEvidenceStore = new DomainEvidenceStore();
-  const restoredClinicalTrials = domainEvidenceStore.restoreReportReferences(referenceSource?.references);
+  const restoredDomainEvidence = domainEvidenceStore.restoreReportReferences(referenceSource?.references);
   for (const evidence of domainEvidenceStore.list()) {
     evidenceRegistry.set(evidence.canonicalId, evidence);
   }
-  if (restoredClinicalTrials > 0) {
+  if (restoredDomainEvidence.total > 0) {
     console.log(
-      `${GREEN}Restored ${restoredClinicalTrials} frozen clinical-trial snapshot(s) from the prior report.${RESET}`,
+      `${GREEN}Restored ${restoredDomainEvidence.total} frozen domain snapshot(s) from the prior report ` +
+        `(trials=${restoredDomainEvidence.clinicalTrials}, FDA labels=${restoredDomainEvidence.fdaLabels}, FAERS=${restoredDomainEvidence.fdaSafety}).${RESET}`,
     );
   }
   const allLibraryIds = listLibraries().map((l) => l.id);
@@ -1033,7 +1347,7 @@ try {
       yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
       topJournals: corpus.topJournals.slice(0, 5),
     },
-    clinicalEvidence: domainEvidenceStore.handoffIndex(),
+    domainEvidence: domainEvidenceStore.handoffIndex(),
     keyPaperIds: evaluation?.keyPaperIds ?? recoveredEvaluator.keyPaperIds,
     verifiedClaims: evaluation?.verifiedClaims,
     conflicts: evaluation?.conflicts,
@@ -1047,6 +1361,7 @@ try {
     { ...ctxBase, agentId: "writer" },
     drConfig,
     ac.signal,
+    recoveredDraft?.state,
   );
 
   // ── Save ───────────────────────────────────────────────

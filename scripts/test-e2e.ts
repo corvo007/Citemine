@@ -13,7 +13,7 @@ import { getCurrentLibraryId } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { sqlite, db } from "@/DB/Client";
 import { queries } from "@/DB/Schema";
-import type { SseWriter } from "@/Lib/SSE";
+import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { QueryFilters, SseEventType } from "@/Types/Query";
 import * as fs from "fs";
 

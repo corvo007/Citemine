@@ -3,14 +3,16 @@ import type { z } from "zod";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
 import type {
+  CanonicalMandatoryDisclosureSection,
   DeepResearchConfig,
   DrEvidenceItem,
   DrReportReference,
   OutlineSection,
   UnverifiedClaim,
   WriterHandoff,
+  WriterOutline,
 } from "@/Types/DeepResearch";
-import { writerOutlineSchema } from "@/Types/DeepResearch";
+import { canonicalizeMandatoryDisclosureSections, writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   buildWriterSectionPrompt,
@@ -22,6 +24,7 @@ import {
   ABSTRACT_END,
   buildAbstractUserPrompt,
   SECTION_PROSE_PROMPT,
+  SECTION_PROSE_START,
   SECTION_PROSE_END,
   SECTION_HANDOFF_PROMPT,
   buildRevisionProsePrompt,
@@ -29,9 +32,11 @@ import {
 } from "./Prompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
+import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
 import {
   ShortTagRegistry,
+  CANONICAL_CITATION_ID_SOURCE,
   canonicalCitationRegex,
   extractCanonicalCitationIds,
   remapShortCitations,
@@ -44,16 +49,35 @@ import {
   paperIdentityGroups,
   paperSourceUnit,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
 
 export interface WriterResult {
   text: string;
   references: DrReportReference[];
 }
 
-interface WrittenSection {
+export interface WriterDraftSection {
   title: string;
   text: string;
   role?: OutlineSection["role"];
+}
+
+export interface WriterResumeState {
+  outline: WriterOutline;
+  sections: WriterDraftSection[];
+  abstract?: string;
+}
+
+type WrittenSection = WriterDraftSection;
+
+function formatSectionRoleMap(sections: WrittenSection[]): string {
+  return sections
+    .map((section, index) => {
+      const role = section.role ?? (index === sections.length - 1 ? "discussion" : "analysis");
+      const terminal = role === "discussion" ? " (terminal synthesis)" : "";
+      return `${index + 1}. ${section.title} — role=${role}${terminal}`;
+    })
+    .join("\n");
 }
 
 type PaperEvidenceResult = Extract<DrEvidenceItem, { kind: "paper_chunk" }>["result"];
@@ -85,6 +109,7 @@ export async function runWriter(
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
+  resumeState?: WriterResumeState,
 ): Promise<WriterResult> {
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "writing" });
@@ -93,77 +118,118 @@ export async function runWriter(
   ctx.evidenceRegistry = evidenceRegistry;
   let sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   let activeHandoff = sourceReconciliation.handoff;
-
-  // ── Phase 1: Light outline generation ──
-  emit("dr_progress", { phase: "writing_outline" });
-  const outline = await generateOutline(question, activeHandoff, config, signal);
-  emit("dr_writing_outline", { sections: outline.sections });
-  log.info({ module: "Writer" }, `Phase 1: outline with ${outline.sections.length} sections`);
-
-  // ── Phase 2: Sequential section writing (independent agent loop per section) ──
-  emit("dr_progress", { phase: "writing_sections" });
-  const sections = outline.sections;
   const writtenSections: WrittenSection[] = [];
-  let prevSectionHandoff = "";
-
-  for (let i = 0; i < sections.length; i++) {
-    const section = sections[i]!;
-    emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
-    log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
-
-    const writeAttempt = async () => {
-      sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
-      activeHandoff = sourceReconciliation.handoff;
-      const result = await writeSectionWithAgentLoop(
-        question,
-        activeHandoff,
-        outline,
-        writtenSections,
-        section,
-        config,
-        ctx,
-        drConfig,
-        signal,
-        prevSectionHandoff,
+  let outline: WriterOutline;
+  if (resumeState == null) {
+    // ── Phase 1: Light outline generation ──
+    emit("dr_progress", { phase: "writing_outline" });
+    outline = await generateOutline(question, activeHandoff, config, signal);
+    emit("dr_writing_outline", { sections: outline.sections });
+    log.info({ module: "Writer" }, `Phase 1: outline with ${outline.sections.length} sections`);
+  } else {
+    outline = resumeState.outline;
+    if (resumeState.sections.length === 0) {
+      throw new Error("Writer resume requires at least one completed draft section");
+    }
+    if (resumeState.sections.length > outline.sections.length) {
+      throw new Error(
+        `Writer resume contains ${resumeState.sections.length} sections for a ${outline.sections.length}-section outline`,
       );
-      sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
-      activeHandoff = sourceReconciliation.handoff;
-      return result;
-    };
-
-    try {
-      const result = await writeAttempt();
-      writtenSections.push({ title: section.title, text: result.text, role: section.role });
-      prevSectionHandoff = result.handoffNote;
-      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
-    } catch (err) {
-      if (signal?.aborted === true) throw err;
-      const isRetryable = err instanceof Error && "retryable" in err && (err as { retryable: boolean }).retryable;
-      if (!isRetryable) {
-        log.error(
-          { module: "Writer" },
-          `Section "${section.title}" failed (non-retryable): ${err instanceof Error ? err.message : String(err)}`,
-        );
-        throw err;
+    }
+    for (let index = 0; index < resumeState.sections.length; index++) {
+      const restored = resumeState.sections[index]!;
+      const planned = outline.sections[index]!;
+      if (restored.title !== planned.title || (restored.role != null && restored.role !== planned.role)) {
+        throw new Error(`Writer resume section ${index + 1} does not match the persisted outline`);
       }
-      log.warn(
-        { module: "Writer" },
-        `Section "${section.title}" failed (retryable), retrying after 5s: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      try {
-        await new Promise((r) => setTimeout(r, 5000));
-        if (signal?.aborted) throw err;
-        const result = await writeAttempt();
+    }
+    writtenSections.push(...resumeState.sections);
+    emit("dr_progress", {
+      phase: "writing_sections_restored",
+      sectionCount: resumeState.sections.length,
+      totalSectionCount: outline.sections.length,
+    });
+    log.info(
+      { module: "Writer" },
+      `Restored ${resumeState.sections.length}/${outline.sections.length} canonical draft sections`,
+    );
+  }
+
+  if (writtenSections.length < outline.sections.length) {
+    // ── Phase 2: Sequential section writing (independent agent loop per section) ──
+    emit("dr_progress", { phase: "writing_sections" });
+    const sections = outline.sections;
+    let prevSectionHandoff = "";
+
+    for (let i = writtenSections.length; i < sections.length; i++) {
+      const section = sections[i]!;
+      emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "writing" });
+      log.info({ module: "Writer" }, `Phase 2: writing section ${i + 1}/${sections.length} "${section.title}"...`);
+
+      const writeAttempt = async () => {
+        sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
+        activeHandoff = sourceReconciliation.handoff;
+        const result = await writeSectionWithAgentLoop(
+          question,
+          activeHandoff,
+          outline,
+          writtenSections,
+          section,
+          config,
+          ctx,
+          drConfig,
+          signal,
+          prevSectionHandoff,
+        );
+        sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
+        activeHandoff = sourceReconciliation.handoff;
+        return result;
+      };
+
+      const saveCompletedSection = (result: { text: string; handoffNote: string }) => {
         writtenSections.push({ title: section.title, text: result.text, role: section.role });
         prevSectionHandoff = result.handoffNote;
-        emit("dr_writing_section", { sectionIndex: i, title: section.title, status: "done" });
-      } catch (retryErr) {
-        if (signal?.aborted) throw retryErr;
-        log.error(
+        const citedEvidence = [...new Set(extractCanonicalCitationIds(result.text))]
+          .map((canonicalId) => evidenceRegistry.get(canonicalId))
+          .filter((item): item is DrEvidenceItem => item != null);
+        emit("dr_writing_section", {
+          sectionIndex: i,
+          title: section.title,
+          status: "done",
+          role: section.role,
+          text: result.text,
+          evidence: citedEvidence,
+        });
+      };
+
+      try {
+        saveCompletedSection(await writeAttempt());
+      } catch (err) {
+        if (signal?.aborted ?? false) throw err;
+        const isRetryable = err instanceof Error && "retryable" in err && (err as { retryable: boolean }).retryable;
+        if (!isRetryable) {
+          log.error(
+            { module: "Writer" },
+            `Section "${section.title}" failed (non-retryable): ${err instanceof Error ? err.message : String(err)}`,
+          );
+          throw err;
+        }
+        log.warn(
           { module: "Writer" },
-          `Section "${section.title}" failed after retry: ${retryErr instanceof Error ? retryErr.message : String(retryErr)}`,
+          `Section "${section.title}" failed (retryable), retrying after 5s: ${err instanceof Error ? err.message : String(err)}`,
         );
-        throw retryErr;
+        try {
+          await new Promise((r) => setTimeout(r, 5000));
+          if (signal?.aborted ?? false) throw err;
+          saveCompletedSection(await writeAttempt());
+        } catch (retryErr) {
+          if (signal?.aborted ?? false) throw retryErr;
+          log.error(
+            { module: "Writer" },
+            `Section "${section.title}" failed after retry: ${retryErr instanceof Error ? retryErr.message : String(retryErr)}`,
+          );
+          throw retryErr;
+        }
       }
     }
   }
@@ -186,13 +252,21 @@ export async function runWriter(
   }
 
   // ── Phase 3: Abstract (written last) ──
-  log.info({ module: "Writer" }, `Phase 3: generating abstract...`);
-  emit("dr_progress", { phase: "writing_abstract" });
-  let abstract = await generateAbstract(question, writtenSections, activeHandoff, evidenceRegistry, config, signal);
-  log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
+  let abstract: string;
+  if (resumeState?.abstract != null) {
+    abstract = resumeState.abstract;
+    emit("dr_progress", { phase: "writing_abstract_restored" });
+    log.info({ module: "Writer" }, `Restored canonical abstract (${abstract.length} chars)`);
+  } else {
+    log.info({ module: "Writer" }, `Phase 3: generating abstract...`);
+    emit("dr_progress", { phase: "writing_abstract" });
+    abstract = await generateAbstract(question, writtenSections, activeHandoff, evidenceRegistry, config, signal);
+    emit("dr_progress", { phase: "writing_abstract_done", text: abstract });
+    log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
+  }
 
   // ── Phase 4: Code-level hard checks ──
-  const hardCheckResults = runHardChecks(writtenSections, evidenceRegistry);
+  const hardCheckResults = runHardChecks(question, writtenSections, evidenceRegistry);
   if (hardCheckResults.issues.length > 0) {
     log.warn(
       { module: "Writer" },
@@ -229,6 +303,10 @@ export async function runWriter(
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
   if (reviewFeedback.feedbackText.length > 100 || hardCheckResults.issues.length > 0) {
+    const revisionRequired =
+      hardCheckResults.issues.length > 0 ||
+      reviewFeedback.criticalCount > 0 ||
+      Object.values(reviewFeedback.scores).some((score) => score <= 1);
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
@@ -237,6 +315,7 @@ export async function runWriter(
       writtenSections,
       reviewFeedback.feedbackText,
       hardCheckResults.issues,
+      revisionRequired,
       activeHandoff,
       config,
       ctx,
@@ -248,7 +327,7 @@ export async function runWriter(
 
     // Round 2: re-check stop flags after revision
     if (hardCheckResults.stopFlags.length > 0) {
-      const round2Checks = runHardChecks(revisedSections, evidenceRegistry);
+      const round2Checks = runHardChecks(question, revisedSections, evidenceRegistry);
       if (round2Checks.stopFlags.length > 0) {
         log.warn(
           { module: "Writer" },
@@ -276,6 +355,7 @@ export async function runWriter(
       revisedSections,
       `CRITICAL: Integrate every required unresolved evidence boundary into the sentence or paragraph whose conclusion it qualifies. Merge related limitations into one concise paragraph in each required high-salience section. Do not add Source limitation/Evidence limitations headings, bold labels, bullets, or one template paragraph per ledger item. A targetless item is an evidence or design gap, not a source that was not verified.`,
       standaloneBodyIssues,
+      true,
       activeHandoff,
       config,
       ctx,
@@ -290,11 +370,38 @@ export async function runWriter(
     }
   }
 
-  const finalChecks = runHardChecks(revisedSections, evidenceRegistry);
-  const fatalFinalFlags = finalChecks.stopFlags.filter((flag) => flag.startsWith("hallucinated_citations:"));
+  const finalChecks = runHardChecks(question, revisedSections, evidenceRegistry);
+  const fatalFinalFlags = finalChecks.stopFlags.filter(
+    (flag) =>
+      flag.startsWith("hallucinated_citations:") ||
+      flag.startsWith("invalid_section_structure:") ||
+      flag.startsWith("requested_domain_source_missing:") ||
+      flag.startsWith("stale_regulatory_status:") ||
+      flag.startsWith("product_label_class_scope:") ||
+      flag.startsWith("section_cross_reference_labels:"),
+  );
   if (fatalFinalFlags.length > 0) {
-    throw new Error(`Writer could not resolve invalid citations: ${fatalFinalFlags.join("; ")}`);
+    throw new Error(`Writer could not resolve evidence invariants: ${fatalFinalFlags.join("; ")}`);
   }
+
+  // Persist one self-contained canonical post-revision checkpoint. Earlier section events describe
+  // the draft as it existed before independent review; resume tooling must not replay those stale
+  // versions or reconstruct canonical citations from the assembled numbered report.
+  emit("dr_writing_outline", { sections: outline.sections, final: true });
+  revisedSections.forEach((section, sectionIndex) => {
+    const citedEvidence = [...new Set(extractCanonicalCitationIds(section.text))]
+      .map((canonicalId) => evidenceRegistry.get(canonicalId))
+      .filter((item): item is DrEvidenceItem => item != null);
+    emit("dr_writing_section", {
+      sectionIndex,
+      title: section.title,
+      status: "done",
+      role: section.role,
+      text: section.text,
+      evidence: citedEvidence,
+      final: true,
+    });
+  });
 
   // The draft abstract exists only so the independent reviewer can inspect it. This single final
   // generation consumes the revised body plus the review as free-text guidance. The Abstract model
@@ -309,6 +416,7 @@ export async function runWriter(
     signal,
     reviewFeedback.feedbackText,
   );
+  emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
   const standaloneSourceLimitations = findStandaloneSourceLimitationIssues(abstract, revisedSections);
   if (standaloneSourceLimitations.length > 0) {
     throw new Error(`Standalone source-limitation blocks are forbidden: ${standaloneSourceLimitations.join("; ")}`);
@@ -331,7 +439,7 @@ export async function runWriter(
   } else if (audit.citedPapers < 5) {
     log.warn(
       { module: "Writer" },
-      `Final report cites ${audit.citedPapers} paper(s) and ${audit.citedClinicalTrials} clinical-trial record(s); semantic review determines whether that source mix fits the claims`,
+      `Final report cites ${audit.citedPapers} paper(s), ${audit.citedClinicalTrials} clinical-trial record(s), ${audit.citedFdaLabels} FDA label(s), and ${audit.citedFdaSafetySnapshots} FAERS snapshot(s); semantic review determines whether that source mix fits the claims`,
     );
   } else if (audit.unmatchedCitations > 0) {
     log.warn(
@@ -386,7 +494,7 @@ function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
         mandatorySections.length > 0
           ? ` Mandatory disclosure locations: ${mandatorySections.join(", ")}.`
           : claim.materiality === "section_only"
-            ? ` Scope: disclose only where the affected claim is analyzed; do not repeat it in Discussion or Conclusion as a ledger item.`
+            ? ` Scope: disclose only where the affected claim is analyzed; do not repeat it in an unrelated terminal Discussion as a ledger item.`
             : ` Scope: integrate only where relevant; never create a standalone limitation inventory.`;
       return `- [${priority}; ${gapKind}] ${claim.claim}${target}${reason}${affected}${mandatory}`;
     })
@@ -398,13 +506,35 @@ function stripSectionNumber(title: string): string {
 }
 
 function normalizedSectionTitle(title: string): string {
-  return stripSectionNumber(title).toLowerCase().replace(/\s+/gu, " ");
+  return stripSectionNumber(title)
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/['"`‘’“”]/gu, "")
+    .replace(/[‐‑‒–—―−]/gu, "-")
+    .replace(/\s+/gu, " ");
+}
+
+function canonicalAtxH2Title(text: string, start: number, end: number): string | null {
+  const line = text.slice(start, end).replace(/(?:\r\n|\n|\r)$/u, "");
+  return /^## ([^\r\n]+)$/u.exec(line)?.[1]?.trim() ?? null;
+}
+
+export function sectionHasSingleExpectedH2(text: string, expectedTitle: string): boolean {
+  const headings = extractMarkdownH2s(text);
+  const canonicalTitle = headings.length === 1 ? canonicalAtxH2Title(text, headings[0]!.start, headings[0]!.end) : null;
+  return (
+    headings.length === 1 &&
+    headings[0]?.style === "atx" &&
+    canonicalTitle != null &&
+    normalizedSectionTitle(canonicalTitle) === normalizedSectionTitle(expectedTitle)
+  );
 }
 
 function sectionProseIsComplete(text: string): boolean {
   const body = text.replace(/^## .+$/mu, "").trim();
   if (body.length < 200) return false;
-  const withoutTrailingCitations = body.replace(/(?:\[(?:E\d+|ctx-[A-Za-z0-9-]+|nct-NCT\d{8})\]\s*)+$/u, "").trim();
+  const trailingCitationPattern = new RegExp(`(?:\\[(?:E\\d+|${CANONICAL_CITATION_ID_SOURCE})\\]\\s*)+$`, "u");
+  const withoutTrailingCitations = body.replace(trailingCitationPattern, "").trim();
   return /[.!?。！？]["'’”*_\]]*$/u.test(withoutTrailingCitations);
 }
 
@@ -553,11 +683,9 @@ function reconcileSourceClaims(
 
 function mandatoryDisclosureSections(
   claim: NonNullable<WriterHandoff["unresolvedSourceClaims"]>[number],
-): Array<"abstract" | "discussion" | "conclusion"> {
+): CanonicalMandatoryDisclosureSection[] {
   if (claim.blocking !== true || claim.materiality !== "main_conclusion") return [];
-  return [...new Set(["abstract", "discussion", "conclusion", ...(claim.mandatorySections ?? [])])] as Array<
-    "abstract" | "discussion" | "conclusion"
-  >;
+  return canonicalizeMandatoryDisclosureSections(["abstract", "discussion", ...(claim.mandatorySections ?? [])]);
 }
 
 function formatEvaluatorEvidencePlan(handoff: WriterHandoff): string {
@@ -571,15 +699,21 @@ function formatEvaluatorEvidencePlan(handoff: WriterHandoff): string {
   return lines.length > 0 ? lines.join("\n") : "(No structured claim assignments were returned.)";
 }
 
-function formatEvidenceUnitMap(evidenceRegistry: Map<string, DrEvidenceItem>): string {
+export function formatEvidenceUnitMap(evidenceRegistry: Map<string, DrEvidenceItem>): string {
   const paperUnits = new Map<string, { paperIds: Set<string>; linkedNctIds: Set<string> }>();
   const trialUnits = new Set<string>();
+  const fdaLabelUnits = new Set<string>();
+  const fdaSafetyUnits = new Map<string, Extract<DrEvidenceItem, { kind: "fda_safety" }>>();
   const paperResults = harmonizePaperEvidence(
     [...evidenceRegistry.values()]
       .filter((item): item is Extract<DrEvidenceItem, { kind: "paper_chunk" }> => item.kind === "paper_chunk")
       .map((item) => item.result),
   );
-  for (const item of evidenceRegistry.values()) if (item.kind === "clinical_trial") trialUnits.add(item.nctId);
+  for (const item of evidenceRegistry.values()) {
+    if (item.kind === "clinical_trial") trialUnits.add(item.nctId);
+    else if (item.kind === "fda_label") fdaLabelUnits.add(item.setId);
+    else if (item.kind === "fda_safety") fdaSafetyUnits.set(item.canonicalId, item);
+  }
   for (const result of paperResults) {
     const unit = result.sourceUnit ?? paperSourceUnit(result);
     const entry = paperUnits.get(unit) ?? { paperIds: new Set<string>(), linkedNctIds: new Set<string>() };
@@ -593,10 +727,20 @@ function formatEvidenceUnitMap(evidenceRegistry: Map<string, DrEvidenceItem>): s
     return `- ${unit}${duplicate}${studies}`;
   });
   for (const nctId of trialUnits) lines.push(`- registry studyUnit:${nctId}`);
+  for (const setId of fdaLabelUnits) lines.push(`- FDA SPL sourceUnit:${setId}`);
+  for (const [canonicalId, item] of fdaSafetyUnits) {
+    const query = item.snapshot.query;
+    const identity = item.snapshot.identity;
+    const dateStart = query.startDate ?? "earliest available";
+    const dateEnd = query.endDate ?? "latest available";
+    lines.push(
+      `- FAERS queryUnit:${canonicalId} | drug: ${identity.matchedConcept.name} (RxCUI ${identity.matchedConcept.rxcui}) | scope: ${identity.queryScope}, ${query.searchField}.exact ${query.searchTerms.join(" OR ")} | report dates: ${dateStart} to ${dateEnd} | matching reports: ${item.snapshot.totalReportCount} | dataset updated: ${item.snapshot.datasetLastUpdated ?? "n/a"}`,
+    );
+  }
   return lines.length > 0 ? lines.join("\n") : "(No evidence units registered.)";
 }
 
-function remapShortCitationsStrict(
+export function remapShortCitationsStrict(
   text: string,
   registry: ShortTagRegistry,
   evidenceRegistry: Map<string, DrEvidenceItem>,
@@ -618,10 +762,15 @@ function remapShortCitationsStrict(
     throw new WriterCitationInvariantError(`${context} contains an invalid citation placeholder`);
   }
   const remapped = remapShortCitations(text, registry.toCanonicalMap());
-  const unresolved = [...new Set([...remapped.matchAll(/\[(E\d+)\]/g)].map((match) => match[1]!))];
+  // A model may compress adjacent tags into forms such as [E41,E43]. The ordinary remapper only
+  // handles atomic [E#] tags, so reject every bracket expression that still contains a short tag
+  // after remapping rather than leaking it into the assembled report.
+  const unresolved = [
+    ...new Set([...remapped.matchAll(/\[[^\]\r\n]*\b(E\d+)\b[^\]\r\n]*\]/gu)].map((match) => match[0])),
+  ];
   if (unresolved.length > 0) {
     throw new WriterCitationInvariantError(
-      `${context} used citation tags that were never returned by an evidence tool: ${unresolved.join(", ")}`,
+      `${context} used non-atomic or unknown citation syntax; every citation must be its own [E#] tag: ${unresolved.join(", ")}`,
     );
   }
   const unregisteredCanonicalIds = [...new Set(extractCanonicalCitationIds(remapped))].filter(
@@ -699,12 +848,12 @@ async function generateOutline(
       const issues = JSON.stringify(parsed.error.issues).slice(0, 500);
       lastFailure = `schema validation failed: ${issues}`;
       log.warn({ module: "Writer" }, `Outline Zod validation failed: ${issues}`);
-      correction = `The previous outline failed validation: ${issues}. Return valid JSON with 8-10 non-overlapping sections and never more than 12. Keep exactly one Discussion and one short Conclusion; do not add a separate overall-synthesis recap.`;
+      correction = `The previous outline failed validation: ${issues}. Return valid JSON with usually 4-9 non-overlapping sections and never more than 12. Use 4-5 for a narrow or evidence-sparse question and 6-9 for a broad, evidence-rich review. Four sections require two distinct body arguments between the Introduction and terminal Discussion; never split one claim merely to increase the count. Keep exactly one final Discussion/synthesis section. Do not add a separate Conclusion, Summary, or overall-synthesis recap.`;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       lastFailure = `JSON parse failed: ${reason}`;
       log.warn({ module: "Writer" }, `Outline JSON parse failed: ${reason} Response: ${resp.slice(0, 200)}`);
-      correction = `The previous outline was not valid JSON (${reason}). Return only the required JSON object with 8-10 non-overlapping sections and never more than 12.`;
+      correction = `The previous outline was not valid JSON (${reason}). Return only the required JSON object with usually 4-9 non-overlapping sections and never more than 12, ending with exactly one Discussion/synthesis role. Foundations and implications/application are optional; never add a filler section to reach a preferred count.`;
     }
   }
   throw new Error(`Writer outline generation failed after 2 correction attempts: ${lastFailure}`);
@@ -712,36 +861,53 @@ async function generateOutline(
 
 // ── Phase 2: Section writing with independent agent loop ────
 
-const WRITER_EVIDENCE_TOOLS = ["search_library", "read_paper", "get_trial_details", "batch_execute"] as const;
+const WRITER_EVIDENCE_TOOLS = [
+  "search_library",
+  "read_paper",
+  "get_trial_details",
+  "get_drug_label",
+  "get_drug_safety",
+  "batch_execute",
+] as const;
 
-function stripWriterProcessPreamble(content: string): string {
-  let candidate = content.replace(/^[\s\S]*?HANDOFF_END\s*/u, "").trim();
-  const processSentence =
-    /^(?:I'll|I will|Let me|I already|I(?:'m| am) going to|First,? I|Here is|Based on (?:the )?(?:search|evidence))[^.!?]{0,500}[.!?]\s*/iu;
-  for (let i = 0; i < 8 && processSentence.test(candidate); i++) {
-    candidate = candidate.replace(processSentence, "").trimStart();
-  }
-  return candidate;
+export interface WriterSectionProseValidation {
+  text: string | null;
+  issue: string | null;
 }
 
-function extractExpectedSectionText(content: string, expectedTitle: string): string | null {
+export function validateWriterSectionProse(content: string, expectedTitle: string): WriterSectionProseValidation {
   const proseOnly = stripHandoffFromText(content);
-  const completion = new RegExp(`^${SECTION_PROSE_END}\\s*$`, "mu").exec(proseOnly);
-  if (completion == null) return null;
+  const completion = new RegExp(`(?:^|[\\r\\n])${SECTION_PROSE_END}(?=$|[\\r\\n]|HANDOFF_START)`, "u").exec(proseOnly);
+  if (completion == null) return { text: null, issue: `missing ${SECTION_PROSE_END} completion fence` };
 
-  const completed = proseOnly.slice(0, completion.index).trim();
-  const expected = normalizedSectionTitle(expectedTitle);
-  for (const match of completed.matchAll(/^## ([^\n]+)$/gmu)) {
-    const candidateTitle = normalizedSectionTitle(match[1] ?? "");
-    if (candidateTitle === expected || candidateTitle.endsWith(expected) || expected.endsWith(candidateTitle)) {
-      return completed.slice(match.index ?? 0).trim();
-    }
+  let completed = proseOnly.slice(0, completion.index).trim();
+  const start = new RegExp(`^${SECTION_PROSE_START}\\s*$`, "mu").exec(completed);
+  if (start != null) completed = completed.slice(start.index + start[0].length).trim();
+  const headings = extractMarkdownH2s(completed);
+  if (headings.length > 1) {
+    return { text: null, issue: `contains ${headings.length} H2 headings; exactly one is required` };
   }
 
-  // A missing H2 is a formatting defect, not evidence that the prose is stale. This fallback is
-  // still restricted to the post-evidence message and requires the explicit completion marker.
-  const withoutPreamble = stripWriterProcessPreamble(completed);
-  return withoutPreamble.length > 0 ? withoutPreamble : null;
+  let sectionText: string;
+  if (headings.length === 0) {
+    if (start == null) {
+      return { text: null, issue: `missing the exact H2 heading and ${SECTION_PROSE_START} fence` };
+    }
+    sectionText = `## ${expectedTitle}\n\n${completed}`;
+  } else {
+    if (!sectionHasSingleExpectedH2(completed, expectedTitle)) {
+      return { text: null, issue: `H2 heading does not exactly match "${expectedTitle}"` };
+    }
+    sectionText = completed.slice(headings[0]!.start).trim();
+  }
+
+  if (!/\[E\d+\]/u.test(sectionText)) {
+    return { text: null, issue: "contains no cite-ready [E#] evidence tag" };
+  }
+  if (!sectionProseIsComplete(sectionText)) {
+    return { text: null, issue: "body is too short or does not end with a complete sentence" };
+  }
+  return { text: sectionText, issue: null };
 }
 
 async function writeSectionWithAgentLoop(
@@ -763,26 +929,38 @@ async function writeSectionWithAgentLoop(
       ? previousSections.map((s) => `### ${s.title}\n${s.text.replace(canonicalCitationRegex(), "")}`).join("\n\n")
       : "(This is the first section)";
 
-  const clinicalEvidenceText =
-    handoff.clinicalEvidence != null && handoff.clinicalEvidence.length > 0
-      ? handoff.clinicalEvidence
-          .map((trial) => {
-            const linked = (trial.linkedPublications ?? [])
-              .slice(0, 8)
-              .map((publication) => {
-                const id =
-                  publication.doi != null
-                    ? `DOI ${publication.doi}`
-                    : publication.pmid != null
-                      ? `PMID ${publication.pmid}`
-                      : publication.citation.slice(0, 160);
-                return `${publication.type ?? "linked"}: ${id}`;
-              })
-              .join("; ");
-            return `- ${trial.nctId}${trial.acronym != null ? ` (${trial.acronym})` : ""}: ${trial.title} | ${trial.phase ?? "phase n/a"} | ${trial.status ?? "status n/a"} | ${trial.hasResults ? "results posted" : "no posted results"} | ${trial.linkedPublicationCount} linked publication(s)${linked.length > 0 ? ` | ${linked}` : ""}`;
+  const domainEvidence = handoff.domainEvidence ?? [];
+  const hasClinicalEvidence = domainEvidence.some((item) => item.kind === "clinical_trial");
+  const hasFdaLabelEvidence = domainEvidence.some((item) => item.kind === "fda_label");
+  const hasFdaSafetyEvidence = domainEvidence.some((item) => item.kind === "fda_safety");
+  const domainEvidenceText =
+    domainEvidence.length > 0
+      ? domainEvidence
+          .map((item) => {
+            switch (item.kind) {
+              case "clinical_trial": {
+                const linked = (item.linkedPublications ?? [])
+                  .slice(0, 8)
+                  .map((publication) => {
+                    const id =
+                      publication.doi != null
+                        ? `DOI ${publication.doi}`
+                        : publication.pmid != null
+                          ? `PMID ${publication.pmid}`
+                          : publication.citation.slice(0, 160);
+                    return `${publication.type ?? "linked"}: ${id}`;
+                  })
+                  .join("; ");
+                return `- [ClinicalTrials.gov] ${item.nctId}${item.acronym != null ? ` (${item.acronym})` : ""}: ${item.title} | ${item.phase ?? "phase n/a"} | ${item.status ?? "status n/a"} | ${item.hasResults ? "results posted" : "no posted results"} | ${item.linkedPublicationCount} linked publication(s)${linked.length > 0 ? ` | ${linked}` : ""}`;
+              }
+              case "fda_label":
+                return `- [FDA SPL] SPL set ${item.setId}: ${item.brandNames.join("/") || item.genericNames.join("/") || "unnamed"} | generic ${item.genericNames.join("/") || "n/a"} | product type ${item.productTypes.join("/") || "n/a"} | application ${item.applicationNumbers.join("/") || "n/a"} | route ${item.routes.join("/") || "n/a"} | effective ${item.effectiveTime ?? "n/a"}`;
+              case "fda_safety":
+                return `- [FAERS signal] ${item.drugName} (${item.queryScope}) | dates ${item.dateRange.startDate ?? "earliest"} to ${item.dateRange.endDate ?? "latest"} | top terms ${item.topReactionTerms.join(", ") || "none"} | dataset updated ${item.datasetLastUpdated ?? "n/a"}`;
+            }
           })
           .join("\n")
-      : "(No detailed clinical-trial snapshots were reviewed before writing.)";
+      : null;
   const keyPaperText =
     handoff.keyPaperIds != null && handoff.keyPaperIds.length > 0
       ? handoff.keyPaperIds.join(", ")
@@ -791,22 +969,15 @@ async function writeSectionWithAgentLoop(
   const evaluatorEvidencePlan = formatEvaluatorEvidencePlan(handoff);
   const sectionIndex = outline.sections.indexOf(currentSection);
   const inferredRole =
-    currentSection.role ??
-    (sectionIndex === outline.sections.length - 1
-      ? "conclusion"
-      : sectionIndex === outline.sections.length - 2
-        ? "discussion"
-        : "analysis");
+    currentSection.role ?? (sectionIndex === outline.sections.length - 1 ? "discussion" : "analysis");
   const sectionLengthBudget =
     inferredRole === "introduction"
       ? "400-550 words"
       : inferredRole === "foundation"
         ? "350-500 words"
         : inferredRole === "discussion"
-          ? "550-750 words"
-          : inferredRole === "conclusion"
-            ? "300-450 words"
-            : "500-700 words";
+          ? "600-800 words"
+          : "500-700 words";
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -822,15 +993,36 @@ async function writeSectionWithAgentLoop(
     `Evaluator-selected key paper IDs: ${keyPaperText}`,
     `Evaluator claim-to-paper plan:`,
     evaluatorEvidencePlan,
-    `Clinical trial snapshots reviewed in this run:`,
-    clinicalEvidenceText,
+    ...(domainEvidenceText != null ? [`Domain evidence snapshots reviewed in this run:`, domainEvidenceText] : []),
     `Unresolved source limitations:`,
     unresolvedSourceClaims,
     ``,
     `# Reminder`,
-    `Choose the design that can answer the claim, then use the most direct, least biased cite-ready source in that design class. For an NCT ID listed above, call get_trial_details to retrieve the same frozen snapshot and inspect linked publications; do not repeat the live search. Use the primary results paper for that trial's efficacy and common treatment-emergent outcomes, observational evidence for rare/long-term harms or real-world implementation, direct experiments for mechanism, and the registry for status, protocol, posted-only results, or discrepancies.`,
+    `Choose the design that can answer the claim, then use the most direct, least biased cite-ready source in that design class and target system. Examples include controlled experiments for bounded mechanism claims, primary method papers plus independent validation for methodological claims, and systematic reviews for cross-study synthesis, but these examples are not exhaustive. Infer the appropriate evidence design from the actual question and sources. Do not generalize cell, animal, simulation, benchmark, or other single-context evidence beyond the tested system without naming the missing bridge.`,
+    ...(hasClinicalEvidence
+      ? [
+          `For an NCT ID listed above, call get_trial_details to retrieve the same frozen snapshot and inspect linked publications; do not repeat the live search. Use the primary results paper for that trial's efficacy and common treatment-emergent outcomes, observational evidence for rare/long-term harms or real-world implementation, and the registry for status, protocol, posted-only results, or discrepancies.`,
+        ]
+      : [
+          `No material clinical-trial snapshot was reviewed for this run. Do not manufacture a clinical, regulatory, patient-selection, or market-translation frame unless the research question and retrieved evidence actually require one.`,
+        ]),
+    ...(hasFdaLabelEvidence
+      ? [
+          `For an FDA SPL set listed above, call get_drug_label with its exact setId to retrieve the same frozen label. Use it for current labeled uses, dosage, contraindications, warnings, and regulatory wording. Describe a use as individually FDA-approved only when the returned application context supports that wording; OTC monograph or unclassified SPL records are not product-specific approval evidence. Do not treat label summaries of trials as independent trial confirmation.`,
+        ]
+      : []),
+    ...(hasFdaSafetyEvidence
+      ? [
+          `For a FAERS snapshot listed above, call get_drug_safety with the same drug scope and date range to retrieve the frozen aggregate. Describe it only as a spontaneous-report signal; never infer incidence, causality, comparative drug safety, or absence of risk from report counts. The tool intentionally has no indication filter because openFDA cannot safely bind an indication to the same drug entry.`,
+        ]
+      : []),
+    ...(!hasFdaLabelEvidence && !hasFdaSafetyEvidence
+      ? [
+          `No FDA snapshot was reviewed for this run. Use FDA tools only when the section actually depends on current U.S. labeling, regulatory wording, or postmarketing safety signals for a marketed drug; do not impose an FDA frame on non-drug, preclinical, non-U.S., or otherwise unrelated questions.`,
+        ]
+      : []),
     `If an unresolved source limitation is relevant to this section, disclose it and downgrade the conclusion. Blocking gaps cannot be substituted; non-blocking registry-only fallbacks still require explicit labeling. Do not present registry-only or review-only evidence as though an unavailable primary paper had been verified.`,
-    `Write this section using the short [E#] citation tags shown at the start of each paper or trial detail result.`,
+    `Write this section using the short [E#] citation tags shown at the start of each cite-ready paper or domain-evidence result.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
     `# Report Outline`,
@@ -842,12 +1034,22 @@ async function writeSectionWithAgentLoop(
     ``,
     // ── Per-section variable (~600 tokens, past the cache boundary) ──
     `# Your Task: Write "${currentSection.title}"`,
+    `Exact output contract: after ${SECTION_PROSE_START}, the first content line MUST be exactly:`,
+    `## ${currentSection.title}`,
+    `Do not shorten, paraphrase, renumber, or omit that heading.`,
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
-    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument; do not repeat another section's trial map, mechanism primer, or conclusion.`,
-    ...(inferredRole === "discussion" || inferredRole === "conclusion"
+    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument; do not repeat another section's trial map, mechanism primer, or terminal synthesis.`,
+    ...(inferredRole === "application"
       ? [
-          `This is a high-salience ${inferredRole} section. Carry forward every unresolved source limitation assigned to ${inferredRole}; do not repeat an affected headline claim without its confidence downgrade.`,
+          `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
+        ]
+      : []),
+    ...(inferredRole === "discussion"
+      ? [
+          `This is the single terminal Discussion/synthesis section. Carry forward every unresolved source limitation assigned to discussion; do not repeat an affected headline claim without its confidence downgrade.`,
+          `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
+          `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section; retain only the minimum numeric field required for a genuinely new inference.`,
         ]
       : []),
     ``,
@@ -881,6 +1083,7 @@ async function writeSectionWithAgentLoop(
     preSummaryPrompt: SECTION_PROSE_PROMPT,
     summaryPrompt: SECTION_HANDOFF_PROMPT,
     requiredAnyTools: [...WRITER_EVIDENCE_TOOLS],
+    preSummaryValidator: (text) => validateWriterSectionProse(text, currentSection.title).issue,
   });
 
   // Extract section prose: find the last assistant message containing the section heading.
@@ -903,21 +1106,27 @@ async function writeSectionWithAgentLoop(
   }
 
   let sectionText = "";
+  const rejectionReasons: string[] = [];
   for (let i = result.messages.length - 1; i > firstEvidenceToolResult; i--) {
     const msg = result.messages[i];
     if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
-    const candidate = extractExpectedSectionText(msg.content, currentSection.title);
-    if (candidate == null || candidate.length < 500) continue;
-    const proseOnly = stripHandoffFromText(candidate);
-    if (!/\[E\d+\]/u.test(proseOnly)) continue;
-    if (!sectionProseIsComplete(proseOnly)) continue;
-    sectionText = proseOnly;
+    const validation = validateWriterSectionProse(msg.content, currentSection.title);
+    if (validation.text == null) {
+      if (validation.issue != null) rejectionReasons.push(validation.issue);
+      continue;
+    }
+    if (validation.text.length < 500) {
+      rejectionReasons.push(`validated prose is only ${validation.text.length} characters`);
+      continue;
+    }
+    sectionText = validation.text;
     break;
   }
 
   if (sectionText.length === 0) {
+    const details = [...new Set(rejectionReasons)].slice(0, 4).join("; ");
     throw new WriterCitationInvariantError(
-      `Section "${currentSection.title}" produced no complete post-evidence prose with the expected heading`,
+      `Section "${currentSection.title}" produced no valid post-evidence prose${details.length > 0 ? `: ${details}` : ""}`,
     );
   }
 
@@ -1150,11 +1359,130 @@ interface HardCheckResult {
   zeroCitationParagraphRate: number;
 }
 
-function runHardChecks(sections: WrittenSection[], evidenceRegistry: Map<string, DrEvidenceItem>): HardCheckResult {
+function citedEvidenceKinds(text: string, evidenceRegistry: Map<string, DrEvidenceItem>): Set<DrEvidenceItem["kind"]> {
+  const kinds = new Set<DrEvidenceItem["kind"]>();
+  for (const canonicalId of extractCanonicalCitationIds(text)) {
+    const evidence = evidenceRegistry.get(canonicalId);
+    if (evidence != null) kinds.add(evidence.kind);
+  }
+  return kinds;
+}
+
+function proseSentences(text: string): string[] {
+  return text
+    .replace(/^\|.*$/gmu, "")
+    .split(/(?<=[.!?])\s+(?=[\p{L}\p{N}"'“‘])/gu)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+}
+
+export function findStaleRegulatoryStatusClaims(text: string, evidenceRegistry: Map<string, DrEvidenceItem>): string[] {
+  const currentYear = new Date().getUTCFullYear();
+  const regulatorPattern =
+    /\b(?:EMA|PRAC|FDA|European Medicines Agency|Food and Drug Administration|regulatory (?:review|assessment))\b/iu;
+  const unresolvedStatusPattern =
+    /\b(?:pending|ongoing|remains? (?:formally )?(?:under review|unsettled|unresolved|open)|has not (?:concluded|reported)|not yet (?:published|available|reported|completed|concluded)|may ultimately clarify|outcome (?:is )?not (?:available|reported))\b/iu;
+  const labelPattern = /\b(?:FDA\s+)?(?:label(?:ing)?|prescribing information|package insert)\b/iu;
+  const psychiatricRiskPattern = /\b(?:suicid\w*|self[- ]harm|depress\w*)\b/iu;
+  const currentDirectivePattern =
+    /\b(?:advises?|recommends?|warns?|includes?|carries|instructs?|requires?|calls for|directs?)\b/iu;
+
+  const excerptAround = (sentence: string, pattern: RegExp): string => {
+    const match = pattern.exec(sentence);
+    if (match?.index == null || sentence.length <= 520) return sentence;
+    const start = Math.max(0, match.index - 180);
+    const end = Math.min(sentence.length, match.index + match[0].length + 300);
+    return `${start > 0 ? "..." : ""}${sentence.slice(start, end)}${end < sentence.length ? "..." : ""}`;
+  };
+
+  const staleClaims: string[] = [];
+  for (const sentence of proseSentences(text)) {
+    const assertsUnresolvedRegulatorStatus = regulatorPattern.test(sentence) && unresolvedStatusPattern.test(sentence);
+    const assertsCurrentPsychiatricLabelDirection =
+      labelPattern.test(sentence) && psychiatricRiskPattern.test(sentence) && currentDirectivePattern.test(sentence);
+    if (!assertsUnresolvedRegulatorStatus && !assertsCurrentPsychiatricLabelDirection) continue;
+
+    // A frozen SPL is not evidence that a regulator's separate safety review is still open.
+    if (assertsUnresolvedRegulatorStatus) {
+      staleClaims.push(excerptAround(sentence, unresolvedStatusPattern));
+      continue;
+    }
+
+    const cited = extractCanonicalCitationIds(sentence)
+      .map((canonicalId) => evidenceRegistry.get(canonicalId))
+      .filter((evidence): evidence is DrEvidenceItem => evidence != null);
+    const labelSupportsDirective = cited.some((evidence) => {
+      if (evidence.kind !== "fda_label" || !evidence.accessDate.startsWith(String(currentYear))) return false;
+      const labelText = Object.values(evidence.snapshot.sections).flat().join(" ");
+      return (
+        psychiatricRiskPattern.test(labelText) &&
+        /\b(?:monitor|observe|discontinue|avoid|warn|report|counsel)\w*\b/iu.test(labelText)
+      );
+    });
+    if (!labelSupportsDirective) staleClaims.push(excerptAround(sentence, currentDirectivePattern));
+  }
+  return staleClaims;
+}
+
+function findProductLabelClassScopeClaims(text: string, evidenceRegistry: Map<string, DrEvidenceItem>): string[] {
+  const classWidePattern =
+    /\b(?:all|every)\s+(?:FDA[- ]approved\s+|approved\s+)?[^.!?]{0,80}\b(?:class|receptor agonists?|medications?|products?|drugs?)\b/iu;
+
+  return proseSentences(text).filter((sentence) => {
+    if (!classWidePattern.test(sentence)) return false;
+    const cited = extractCanonicalCitationIds(sentence)
+      .map((canonicalId) => evidenceRegistry.get(canonicalId))
+      .filter((evidence): evidence is DrEvidenceItem => evidence != null);
+    return (
+      cited.some((evidence) => evidence.kind === "fda_label") &&
+      cited.every((evidence) => evidence.kind !== "paper_chunk")
+    );
+  });
+}
+
+export function findBracketedSectionCrossReferences(sections: WrittenSection[]): string[] {
+  const normalizedTitles = sections.map((section) => normalizedSectionTitle(section.title));
+  const issues: string[] = [];
+
+  for (const section of sections) {
+    for (const match of section.text.matchAll(/\[([^\]\r\n]{3,120})\]/gu)) {
+      const rawLabel = match[1]?.trim();
+      if (rawLabel == null || rawLabel.length === 0) continue;
+      if (
+        /^(?:E\d+|\d+|(?:ctx|meta|fda)-[A-Za-z0-9-]+|nct-NCT\d{8})$/u.test(rawLabel) ||
+        /^NCT\d{8}$/u.test(rawLabel)
+      ) {
+        continue;
+      }
+      const normalizedLabel = normalizedSectionTitle(rawLabel);
+      if (normalizedLabel.length < 5) continue;
+      const pointsAtSection = normalizedTitles.some(
+        (title) => title === normalizedLabel || title.startsWith(`${normalizedLabel}:`) || title.includes(normalizedLabel),
+      );
+      if (pointsAtSection) issues.push(`${section.title}: [${rawLabel}]`);
+    }
+  }
+
+  return [...new Set(issues)];
+}
+
+function runHardChecks(
+  question: string,
+  sections: WrittenSection[],
+  evidenceRegistry: Map<string, DrEvidenceItem>,
+): HardCheckResult {
   const issues: string[] = [];
   const stopFlags: string[] = [];
 
   const allText = sections.map((s) => s.text).join("\n");
+
+  for (const section of sections) {
+    if (!sectionHasSingleExpectedH2(section.text, section.title)) {
+      const issue = `Section "${section.title}" must contain exactly one H2 matching its outline title`;
+      issues.push(issue);
+      stopFlags.push(`invalid_section_structure: ${section.title}`);
+    }
+  }
 
   // Check 1: Zero-citation paragraphs (> 30% → stop flag)
   const paragraphs = allText
@@ -1173,6 +1501,83 @@ function runHardChecks(sections: WrittenSection[], evidenceRegistry: Map<string,
     const unique = [...new Set(unmatchedCitations)];
     stopFlags.push(`hallucinated_citations: ${unique.length} canonical tags not in evidence registry`);
     issues.push(`Hallucinated citations: ${unique.slice(0, 5).join(", ")}`);
+  }
+
+  // Check 3: an explicitly named domain source is a binary coverage obligation. A paper that
+  // analyzes registry or FAERS data does not replace the current frozen authoritative snapshot.
+  const requested = detectRequestedDomainEvidence(question);
+  const citedKinds = citedEvidenceKinds(allText, evidenceRegistry);
+  const requestedSources: Array<{
+    requested: boolean;
+    kind: DrEvidenceItem["kind"];
+    label: string;
+    repair: string;
+  }> = [
+    {
+      requested: requested.clinicalTrials,
+      kind: "clinical_trial",
+      label: "ClinicalTrials.gov",
+      repair:
+        "Retrieve a material NCT with get_trial_details and add a registry-specific status, protocol, posted-results, or paper-registry-discrepancy sentence with its cite-ready tag. Do not attach the registry tag to a published paper outcome.",
+    },
+    {
+      requested: requested.fdaLabel,
+      kind: "fda_label",
+      label: "current FDA label",
+      repair:
+        "Retrieve the explicitly selected SPL set with get_drug_label and cite a current label-specific indication, dosage, contraindication, warning, or regulatory-wording sentence.",
+    },
+    {
+      requested: requested.faers,
+      kind: "fda_safety",
+      label: "live FAERS snapshot",
+      repair:
+        "Call get_drug_safety for the marketed drug and cite one descriptive current spontaneous-report snapshot sentence. Keep report counts separate from incidence, causality, ROR estimates in papers, and comparative risk.",
+    },
+  ];
+  for (const source of requestedSources) {
+    if (!source.requested || citedKinds.has(source.kind)) continue;
+    stopFlags.push(`requested_domain_source_missing: ${source.kind}`);
+    issues.push(
+      `The user explicitly requested ${source.label}, but the report cites no ${source.kind} evidence. ${source.repair}`,
+    );
+  }
+
+  // Check 4: "pending/ongoing" regulator status is temporally unstable. An older paper cannot
+  // establish that a review is still open today; use current primary regulator evidence or remove
+  // the claim. This catches stale review-status assertions without judging the regulator's outcome.
+  const staleRegulatoryClaims = findStaleRegulatoryStatusClaims(allText, evidenceRegistry);
+  if (staleRegulatoryClaims.length > 0) {
+    stopFlags.push(`stale_regulatory_status: ${staleRegulatoryClaims.length} claim(s)`);
+    issues.push(
+      `Current regulator status is asserted from non-current or non-primary evidence. Verify against a current primary regulator source, or delete the status claim: ${staleRegulatoryClaims
+        .slice(0, 3)
+        .map((claim) => claim.slice(0, 260))
+        .join(" | ")}`,
+    );
+  }
+
+  // Check 5: one product's SPL cannot prove a class-wide "all/every product" statement.
+  const productLabelClassClaims = findProductLabelClassScopeClaims(allText, evidenceRegistry);
+  if (productLabelClassClaims.length > 0) {
+    stopFlags.push(`product_label_class_scope: ${productLabelClassClaims.length} claim(s)`);
+    issues.push(
+      `A single-product FDA label is cited as support for a class-wide claim. Narrow the prose to the selected product or add independent class-level evidence: ${productLabelClassClaims
+        .slice(0, 3)
+        .map((claim) => claim.slice(0, 260))
+        .join(" | ")}`,
+    );
+  }
+
+  // Bracketed prose labels such as [Introduction] look like citations after assembly but map to no
+  // evidence. They also become stale when sections are renamed. Cross-section synthesis must be
+  // stated directly and supported by evidence, never by a pseudo-citation to another heading.
+  const bracketedSectionReferences = findBracketedSectionCrossReferences(sections);
+  if (bracketedSectionReferences.length > 0) {
+    stopFlags.push(`section_cross_reference_labels: ${bracketedSectionReferences.length} label(s)`);
+    issues.push(
+      `Bracketed section-name pseudo-citations are forbidden. Replace each with direct prose and an evidence citation where the factual claim requires one: ${bracketedSectionReferences.join(" | ")}`,
+    );
   }
 
   // Candidate-use percentage is intentionally not a hard check. Reviewer/revision verification
@@ -1226,6 +1631,11 @@ async function runReviewer(
     ``,
     `# Evidence Unit Map`,
     formatEvidenceUnitMap(ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>()),
+    `A FAERS count can verify or contradict another FAERS count only when both resolve to the same canonical FAERS queryUnit above. A different drug identity, ingredient/brand scope, search term set, or report-date range is a different estimand, not contrary evidence.`,
+    ``,
+    `# Section Role Map`,
+    formatSectionRoleMap(sections),
+    `The final role=discussion section is the report's only terminal synthesis, regardless of its translated or argumentative title.`,
     ``,
     `# Full Report to Review (${sections.length} sections)`,
     fullReport,
@@ -1234,7 +1644,7 @@ async function runReviewer(
     `Review this report using the 5-dimension rubric (D1-D5) in your system prompt.`,
     `Use get_corpus_overview to check library coverage. Cite specific sections and paragraphs for every issue.`,
     `Treat silent substitution of registry-only, narrative-review, or indirect evidence for an unresolved blocking primary-source gap as a CRITICAL evidence error. Do not claim a blocking gap is resolved unless cite-ready evidence for that exact source is present.`,
-    `Also flag a non-blocking registry-only limitation when the report materially relies on that fallback but fails to label it or calibrate confidence. Do not demand that section-only limitations be repeated in unrelated Discussion or Conclusion prose.`,
+    `Also flag a non-blocking registry-only limitation when the report materially relies on that fallback but fails to label it or calibrate confidence. Do not demand that section-only limitations be repeated in an unrelated terminal Discussion.`,
     `Treat all chunks/workIds sharing sourceUnit as one paper. Treat a paper and registry sharing studyUnit as one underlying trial; they may serve different source roles but can never count as independent corroboration.`,
     `Check citation adjacency sentence by sentence. A primary-outcome number must be followed by the primary-paper tag in that same sentence; a registry tag elsewhere in the paragraph does not support it.`,
     `End with SCORES: D1=X D2=X D3=X D4=X D5=X and CRITICAL count: N.`,
@@ -1290,21 +1700,172 @@ async function runReviewer(
 
 // ── Phase 6: Targeted Revision ──────────────────────────────
 
-/** Find the longest assistant message containing ## headings (prose output from agent loop). */
-function extractProseFromMessages(messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>): string {
-  let best = "";
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i];
-    if (msg?.role !== "assistant" || typeof msg.content !== "string" || msg.toolCalls != null) continue;
-    if (!msg.content.includes("## ") || msg.content.length < 500) continue;
-    const hIdx = msg.content.indexOf("## ");
-    const candidate = hIdx >= 0 ? msg.content.slice(hIdx) : msg.content;
-    if (candidate.length > best.length) best = candidate;
-  }
-  return best;
+const REVISION_SECTION_END = "REVISION_SECTION_END";
+const MAX_REVISION_SECTIONS = 4;
+
+export interface RevisionProseValidation {
+  text: string | null;
+  issue: string | null;
+  completedSections: number;
+  noRevisions: boolean;
 }
 
-const REVISION_SECTION_END = "REVISION_SECTION_END";
+/**
+ * Validate the revision agent's atomic output before it leaves the evidence-bearing context.
+ * Relevance is semantic, but the output envelope is binary: no preamble, only exact existing H2s,
+ * and every returned section must be complete and explicitly terminated.
+ */
+export function validateRevisionProse(
+  content: string,
+  expectedTitles: string[],
+  requireChanges: boolean,
+): RevisionProseValidation {
+  const trimmed = content.trim();
+  if (trimmed === "NO_REVISIONS") {
+    return requireChanges
+      ? {
+          text: null,
+          issue: "NO_REVISIONS is invalid because blocking, CRITICAL, or MAJOR changes are required",
+          completedSections: 0,
+          noRevisions: true,
+        }
+      : { text: trimmed, issue: null, completedSections: 0, noRevisions: true };
+  }
+
+  const headings = extractMarkdownH2s(trimmed);
+  if (headings.length === 0) {
+    return {
+      text: null,
+      issue: `contains no complete revised section and is not exactly NO_REVISIONS`,
+      completedSections: 0,
+      noRevisions: false,
+    };
+  }
+  if (trimmed.slice(0, headings[0]!.start).trim().length > 0) {
+    return {
+      text: null,
+      issue: "contains a preamble before the first revised section",
+      completedSections: 0,
+      noRevisions: false,
+    };
+  }
+  const maxSections = Math.min(expectedTitles.length, MAX_REVISION_SECTIONS);
+  if (headings.length > maxSections) {
+    return {
+      text: null,
+      issue: `contains ${headings.length} revised sections; the bounded pass allows at most ${maxSections}`,
+      completedSections: 0,
+      noRevisions: false,
+    };
+  }
+
+  const expected = new Set(expectedTitles);
+  const seen = new Set<string>();
+  for (let index = 0; index < headings.length; index++) {
+    const heading = headings[index]!;
+    const title = canonicalAtxH2Title(trimmed, heading.start, heading.end);
+    if (heading.style !== "atx" || title == null || !expected.has(title)) {
+      return {
+        text: null,
+        issue: `H2 heading ${title == null ? "is not canonical" : `does not exactly match an original title: "${title}"`}`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+    if (seen.has(title)) {
+      return {
+        text: null,
+        issue: `returns the original section "${title}" more than once`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+    seen.add(title);
+
+    const end = index + 1 < headings.length ? headings[index + 1]!.start : trimmed.length;
+    const segment = trimmed.slice(heading.start, end).trim();
+    const markers = [...segment.matchAll(new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu"))];
+    if (markers.length !== 1) {
+      return {
+        text: null,
+        issue: `section "${title}" contains ${markers.length} ${REVISION_SECTION_END} markers; exactly one is required`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+    const marker = markers[0]!;
+    const markerEnd = (marker.index ?? 0) + marker[0].length;
+    if (segment.slice(markerEnd).trim().length > 0) {
+      return {
+        text: null,
+        issue: `section "${title}" contains text after ${REVISION_SECTION_END}`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+    const sectionText = segment.slice(0, marker.index).trim();
+    if (!/\[E\d+\]/u.test(sectionText)) {
+      return {
+        text: null,
+        issue: `section "${title}" contains no cite-ready [E#] evidence tag`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+    if (!sectionProseIsComplete(sectionText)) {
+      return {
+        text: null,
+        issue: `section "${title}" is too short or does not end with a complete sentence`,
+        completedSections: index,
+        noRevisions: false,
+      };
+    }
+  }
+
+  return { text: trimmed, issue: null, completedSections: headings.length, noRevisions: false };
+}
+
+function revisionHeadingTitles(sections: WrittenSection[]): string[] {
+  return sections.map((section) => {
+    const headings = extractMarkdownH2s(section.text);
+    if (headings.length !== 1) return section.title;
+    return canonicalAtxH2Title(section.text, headings[0]!.start, headings[0]!.end) ?? section.title;
+  });
+}
+
+export function stripKnownRevisionTransportResidue(content: string, expectedTitles: string[]): string {
+  const headings = extractMarkdownH2s(content);
+  const firstExactHeading = headings.find((heading) => {
+    const title = canonicalAtxH2Title(content, heading.start, heading.end);
+    return title != null && expectedTitles.includes(title);
+  });
+  if (firstExactHeading == null) return content;
+  const prefix = content.slice(0, firstExactHeading.start).trim();
+  // DeepSeek can serialize the closing DSML transport token into the next no-tools turn.
+  // Strip only that known bounded residue before an exact original heading. Arbitrary prose
+  // preambles remain invalid.
+  return prefix.startsWith("</｜｜DSML｜｜tool_calls>") && prefix.length <= 500
+    ? content.slice(firstExactHeading.start)
+    : content;
+}
+
+/** Scan newest-first and accept only an assistant message that satisfies the complete contract. */
+function extractValidatedRevisionFromMessages(
+  messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>,
+  expectedTitles: string[],
+  requireChanges: boolean,
+): RevisionProseValidation {
+  let lastIssue = "revision produced no prose response";
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role !== "assistant" || typeof message.content !== "string" || message.toolCalls != null) continue;
+    const content = stripKnownRevisionTransportResidue(message.content, expectedTitles);
+    const validation = validateRevisionProse(content, expectedTitles, requireChanges);
+    if (validation.issue == null) return validation;
+    if (lastIssue === "revision produced no prose response") lastIssue = validation.issue;
+  }
+  return { text: null, issue: lastIssue, completedSections: 0, noRevisions: false };
+}
 
 function convertCanonicalCitationsToRevisionTags(
   text: string,
@@ -1322,6 +1883,7 @@ async function runTargetedRevision(
   sections: WrittenSection[],
   reviewerFeedback: string,
   codeIssues: string[],
+  requireChanges: boolean,
   handoff: WriterHandoff,
   config: LlmProvider,
   ctx: ToolContext,
@@ -1344,6 +1906,7 @@ async function runTargetedRevision(
   const taggedCodeIssues = codeIssues.map((issue) =>
     convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
   );
+  const expectedTitles = revisionHeadingTitles(sections);
 
   const userMessage = [
     `# Task: Revise Report Based on Reviewer Feedback`,
@@ -1354,6 +1917,10 @@ async function runTargetedRevision(
     `## Full Report Draft`,
     fullDraft,
     ``,
+    `## Section Role Map`,
+    formatSectionRoleMap(sections),
+    `The final role=discussion section is the only terminal synthesis. Preserve that role under its existing heading; do not create a separate Conclusion.`,
+    ``,
     `## Independent Reviewer Feedback`,
     taggedReviewerFeedback,
     ``,
@@ -1363,20 +1930,33 @@ async function runTargetedRevision(
     `## Unresolved Source Limitations`,
     formatUnresolvedSourceClaims(handoff),
     ``,
+    `## Frozen Evidence Unit Map`,
+    formatEvidenceUnitMap(evidenceRegistry),
+    `For FAERS, compare counts only within the same canonical queryUnit. If reviewer feedback used a different queryUnit, the allegation is scope-mismatched and does not authorize replacing the cited snapshot.`,
+    ``,
     `## Instructions`,
     `1. Read the reviewer feedback and code-level findings carefully. Fix every CRITICAL, MAJOR, and invalid-citation issue.`,
-    `2. Use search_library / read_paper for paper claims and get_trial_details for clinical-trial claims when the reviewer flags wrong citations or fabricated claims.`,
+    `- Priority order is strict: code-level blocking findings first, then CRITICAL findings, then MAJOR findings. Ignore every MINOR finding in this pass, even if it looks easy.`,
+    `- Return at most ${MAX_REVISION_SECTIONS} changed sections. Choose the smallest set that resolves the blocking, CRITICAL, and MAJOR findings.`,
+    `2. Use search_library / read_paper for paper claims, get_trial_details for registry claims, get_drug_label for FDA-label claims, and get_drug_safety for FAERS signal claims when the reviewer flags wrong citations or fabricated claims.`,
     `3. Output ONLY the sections that you actually changed. Omit unchanged sections; the code will preserve them verbatim.`,
+    requireChanges
+      ? `- At least one complete revised section is mandatory because blocking, CRITICAL, or MAJOR findings exist. NO_REVISIONS is forbidden.`
+      : `- If verification shows that no CRITICAL, MAJOR, or blocking change is needed, output exactly NO_REVISIONS.`,
     `- Preserve every unresolved source disclosure and confidence downgrade; blocking gaps cannot be substituted, and non-blocking registry-only fallbacks must remain explicitly labeled`,
     `- Integrate limitations into the affected analytical prose and consolidate related items into one concise paragraph per required high-salience section. Never output Source limitation/Evidence limitations headings, bold labels, bullet inventories, or one template paragraph per claim`,
     `- A claim without a structured target is an evidence/design/mechanistic gap, not a missing source. State the absent evidence directly and never say that this claim itself was "not directly verified"`,
     `- Remove any source-unavailable statement identified as stale by the code-level findings; cite-ready evidence in the shared registry supersedes an older ledger entry`,
     `- For exact trial estimands, confidence intervals, subgroup results, or adverse-event percentages, never cite an observational cohort or review as though it were the trial report. If the primary report is unavailable, cite the frozen registry only for posted results and say the primary report was not directly verified`,
+    `- FDA SPL labeling may support current labeled use, dosing, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when the application context supports it; OTC monograph or unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it`,
+    `- FAERS report counts support only a spontaneous-report signal statement. Never rewrite them as incidence, prevalence, absolute/relative risk, causality, comparative safety, or evidence that an unreported risk is absent`,
+    `- A FAERS verification/correction must resolve to the same canonical queryUnit as the cited claim. A different drug identity, ingredient/brand scope, search term set, or report-date range is not a correction. Keep the original snapshot unless the prose explicitly changes the estimand and cites the newly returned snapshot`,
     `- Keep each citation tag attached to the exact sentence it supports. Primary-outcome numbers require the primary-paper tag in the same sentence. Registry tags may support only registry status, protocol, dates, eligibility, or explicitly labeled posted-only fallback results`,
     `- Do not move, merge, or reuse a citation tag across sentences with different source roles during revision`,
-    `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Give each quantitative anchor one owning body section; Discussion advances the synthesis and Conclusion stays short rather than repeating the evidence map`,
+    `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete endpoint tuple in its best-fitting detailed owner. Reframe or narrow the non-owner under its existing heading; the terminal Discussion may use a qualitative callback or minimum field for a new inference but must not replay the evidence map`,
+    `- For an OUTLINE-LEVEL CONFLICT, revise only the named affected sections so their argumentative jobs become distinct. Do not invent a new heading, extra Conclusion, or whole-report structure`,
     `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
-    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools; never type a canonical ctx-/nct- ID yourself`,
+    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools; never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
     `- Every returned section must start with the exact original ## heading and end with ${REVISION_SECTION_END} on its own line`,
     `- Keep the same language as the original`,
   ].join("\n");
@@ -1399,14 +1979,22 @@ async function runTargetedRevision(
     terminalTools: [],
     executeTool,
     preSummaryPrompt: buildRevisionProsePrompt(),
+    preSummaryValidator: (text) => validateRevisionProse(text, expectedTitles, requireChanges).issue,
     summaryPrompt: false,
   });
 
-  const revisedText = extractProseFromMessages(result.messages);
-  if (revisedText.length === 0) {
-    log.warn({ module: "Writer" }, "Revision produced no output, keeping original");
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
+
+  const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges);
+  if (validated.issue != null || validated.text == null) {
+    throw new WriterCitationInvariantError(`Revision failed its atomic output contract: ${validated.issue}`);
+  }
+  if (validated.noRevisions) {
+    log.info({ module: "Writer" }, `Revision verified that no targeted section change is required`);
     return sections;
   }
+  const revisedText = validated.text;
 
   const sectionRegex = /^## .+$/gm;
   const matches: Array<{ title: string; index: number }> = [];
@@ -1449,8 +2037,22 @@ async function runTargetedRevision(
     });
   }
 
-  // Per-section matching: apply only complete returned sections. Unreturned sections are unchanged,
-  // and an output-capped final section is rejected instead of replacing a complete original.
+  const invalidReturned = revisedParsed.filter(
+    (section) =>
+      !section.terminalMarker ||
+      section.citationError != null ||
+      !sectionProseIsComplete(section.text) ||
+      !expectedTitles.includes(section.title),
+  );
+  if (invalidReturned.length > 0) {
+    throw new WriterCitationInvariantError(
+      `Revision returned invalid section(s): ${invalidReturned
+        .map((section) => `${section.title} (${section.citationError ?? "invalid completion envelope"})`)
+        .join("; ")}`,
+    );
+  }
+
+  // Per-section matching: apply only complete returned sections. Unreturned sections are unchanged.
   const revisedByTitle = new Map(revisedParsed.map((s) => [normalizedSectionTitle(s.title), s]));
   let matched = 0;
   const merged = sections.map((orig, index) => {
@@ -1458,43 +2060,20 @@ async function runTargetedRevision(
     const exact = revisedByTitle.get(key);
     if (exact != null) {
       revisedByTitle.delete(key);
-      if (!exact.terminalMarker || exact.citationError != null || !sectionProseIsComplete(exact.text)) {
-        log.warn(
-          { module: "Writer" },
-          `Rejected invalid/incomplete revised section "${exact.title}" (marker=${exact.terminalMarker}, citation=${exact.citationError ?? "valid"})`,
-        );
-        return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
+      if (!sectionHasSingleExpectedH2(exact.text, orig.title)) {
+        throw new WriterCitationInvariantError(`Revised section "${exact.title}" no longer matches its outline title`);
       }
       matched++;
       return { ...orig, text: normalizeSectionHeading(exact.text, index, orig.title) };
     }
-    // Fuzzy fallback for harmless punctuation/title-prefix differences.
-    for (const [rKey, rVal] of revisedByTitle) {
-      if (rKey.includes(key) || key.includes(rKey)) {
-        revisedByTitle.delete(rKey);
-        if (!rVal.terminalMarker || rVal.citationError != null || !sectionProseIsComplete(rVal.text)) {
-          log.warn(
-            { module: "Writer" },
-            `Rejected invalid/incomplete revised section "${rVal.title}" (marker=${rVal.terminalMarker}, citation=${rVal.citationError ?? "valid"})`,
-          );
-          return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
-        }
-        matched++;
-        return { ...orig, text: normalizeSectionHeading(rVal.text, index, orig.title) };
-      }
-    }
     return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
   });
 
-  if (matches.length === 0 || matches.length > sections.length) {
-    log.warn(
-      { module: "Writer" },
-      `Revision returned ${matches.length} section(s) for ${sections.length} originals; matched ${matched} by title`,
+  if (revisedByTitle.size > 0 || (requireChanges && matched === 0)) {
+    throw new WriterCitationInvariantError(
+      `Revision applied ${matched} complete section(s), but ${revisedByTitle.size} returned section(s) did not map to the draft`,
     );
   }
-
-  const emit = ctx.emitDrEvent ?? ctx.write;
-  emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
 
   log.info(
     { module: "Writer" },
@@ -1584,11 +2163,76 @@ function formatPaperReference(refNum: number, paper: PaperEvidenceResult): strin
   return `[${refNum}] ${authorText}"${title}"${journalText} ${year}${doi}${pmid}`;
 }
 
+function evidenceSourceKey(
+  canonicalId: string,
+  evidence: DrEvidenceItem,
+  paperSourceKeyByCanonicalId: Map<string, string>,
+): string | undefined {
+  switch (evidence.kind) {
+    case "paper_chunk":
+      return paperSourceKeyByCanonicalId.get(canonicalId);
+    case "clinical_trial":
+      return `clinical_trial:${evidence.nctId}`;
+    case "fda_label":
+      return `fda_label:${evidence.setId.toLowerCase()}`;
+    case "fda_safety":
+      return `fda_safety:${evidence.canonicalId}`;
+  }
+}
+
+function formatDomainReference(refNum: number, evidence: Exclude<DrEvidenceItem, { kind: "paper_chunk" }>): string {
+  switch (evidence.kind) {
+    case "clinical_trial": {
+      const trialMeta = [evidence.snapshot.phase, evidence.snapshot.status].filter(
+        (value): value is string => value != null,
+      );
+      const metaText = trialMeta.length > 0 ? ` ${trialMeta.join("; ")}.` : "";
+      const resultsText = evidence.snapshot.hasResults ? " Results posted." : " No posted results.";
+      return `[${refNum}] ClinicalTrials.gov. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.nctId}](${evidence.url}).${metaText}${resultsText} Accessed ${evidence.accessDate}.`;
+    }
+    case "fda_label": {
+      const name =
+        evidence.snapshot.brandNames[0] ??
+        evidence.snapshot.genericNames[0] ??
+        evidence.snapshot.substanceNames[0] ??
+        "Drug label";
+      const application =
+        evidence.snapshot.applicationNumbers.length > 0
+          ? ` Application ${evidence.snapshot.applicationNumbers.join(", ")}.`
+          : "";
+      const effective = evidence.snapshot.effectiveTime != null ? ` Effective ${evidence.snapshot.effectiveTime}.` : "";
+      const version = evidence.snapshot.version != null ? ` Version ${evidence.snapshot.version}.` : "";
+      const isOtc = evidence.snapshot.productTypes.some((type) => /\bOTC\b/iu.test(type));
+      const labelTitle = isOtc ? `${name} Drug Facts label` : `${name} Structured Product Label`;
+      return `[${refNum}] U.S. Food and Drug Administration labeling record. "${formatReferenceTitle(labelTitle)}" [SPL set ${evidence.setId}](${evidence.url}).${application}${effective}${version} Accessed ${evidence.accessDate}.`;
+    }
+    case "fda_safety": {
+      const name = evidence.snapshot.identity.matchedConcept.name;
+      const query = evidence.snapshot.query;
+      const searchTerms = query.searchTerms.map((term) => `"${term}"`).join(" OR ");
+      const reportStart = query.startDate ?? "earliest available";
+      const reportEnd = query.endDate ?? "latest available";
+      const scope = ` Query scope: ${evidence.snapshot.identity.queryScope}; ${query.searchField} exact ${searchTerms}; report dates ${reportStart} to ${reportEnd}.`;
+      const updated =
+        evidence.snapshot.datasetLastUpdated != null
+          ? ` Dataset last updated ${evidence.snapshot.datasetLastUpdated}.`
+          : "";
+      return `[${refNum}] openFDA FAERS. "${formatReferenceTitle(`Spontaneous adverse-event report summary for ${name}`)}" [Reproducible query](${evidence.url}).${scope}${updated} Accessed ${evidence.accessDate}.`;
+    }
+  }
+}
+
 export function assembleReport(
   abstract: string,
   sections: WrittenSection[],
   evidenceRegistry: Map<string, DrEvidenceItem>,
 ): AssemblyResult {
+  const invalidSection = sections.find((section) => !sectionHasSingleExpectedH2(section.text, section.title));
+  if (invalidSection != null) {
+    throw new Error(
+      `Report assembly refused section "${invalidSection.title}": expected exactly one H2 matching the outline title`,
+    );
+  }
   const cleanAbstract = abstract.trim();
   const fullText = [cleanAbstract, ...sections.map((s) => s.text)].join("\n\n");
   const preAssemblyNumbered = [...new Set([...fullText.matchAll(/\[(\d+)\]/gu)].map((match) => match[0]))];
@@ -1637,10 +2281,7 @@ export function assembleReport(
   for (const canonicalId of seenCanonicalIds) {
     const evidence = evidenceRegistry.get(canonicalId);
     if (evidence == null) throw new Error(`Evidence registry changed during assembly: ${canonicalId}`);
-    const sourceKey =
-      evidence.kind === "paper_chunk"
-        ? paperSourceKeyByCanonicalId.get(canonicalId)
-        : `clinical_trial:${evidence.nctId}`;
+    const sourceKey = evidenceSourceKey(canonicalId, evidence, paperSourceKeyByCanonicalId);
     if (sourceKey == null) throw new Error(`Missing bibliographic source group for ${canonicalId}`);
     const existingNum = sourceKeyToNum.get(sourceKey);
     if (existingNum != null) {
@@ -1699,10 +2340,7 @@ export function assembleReport(
       if (e.kind === "paper_chunk") {
         return formatPaperReference(ref.num, e.result);
       }
-      const trialMeta = [e.snapshot.phase, e.snapshot.status].filter((value): value is string => value != null);
-      const metaText = trialMeta.length > 0 ? ` ${trialMeta.join("; ")}.` : "";
-      const resultsText = e.snapshot.hasResults ? " Results posted." : " No posted results.";
-      return `[${ref.num}] ClinicalTrials.gov. "${formatReferenceTitle(e.snapshot.title)}" [${e.nctId}](${e.url}).${metaText}${resultsText} Accessed ${e.accessDate}.`;
+      return formatDomainReference(ref.num, e);
     })
     .join("\n");
 
@@ -1712,7 +2350,7 @@ export function assembleReport(
     references.length > 0 ? `## References\n\n${references}` : "",
   ].filter(Boolean);
 
-  const assembledRefs: DrReportReference[] = refList.map((ref) => {
+  const assembledRefs: DrReportReference[] = refList.map((ref): DrReportReference => {
     const evidence = ref.evidence;
     if (evidence.kind === "paper_chunk") {
       const paper = evidence.result;
@@ -1734,19 +2372,54 @@ export function assembleReport(
         pageNumber: paper.pageNumber,
       };
     }
-    return {
-      kind: "clinical_trial",
-      refNum: ref.num,
-      canonicalId: ref.canonicalId,
-      nctId: evidence.nctId,
-      title: evidence.snapshot.title,
-      phase: evidence.snapshot.phase,
-      status: evidence.snapshot.status,
-      hasResults: evidence.snapshot.hasResults,
-      accessDate: evidence.accessDate,
-      url: evidence.url,
-      snapshot: evidence.snapshot,
-    };
+    switch (evidence.kind) {
+      case "clinical_trial":
+        return {
+          kind: "clinical_trial",
+          refNum: ref.num,
+          canonicalId: ref.canonicalId,
+          nctId: evidence.nctId,
+          title: evidence.snapshot.title,
+          phase: evidence.snapshot.phase,
+          status: evidence.snapshot.status,
+          hasResults: evidence.snapshot.hasResults,
+          accessDate: evidence.accessDate,
+          url: evidence.url,
+          snapshot: evidence.snapshot,
+        };
+      case "fda_label":
+        return {
+          kind: "fda_label",
+          refNum: ref.num,
+          canonicalId: ref.canonicalId,
+          setId: evidence.setId,
+          brandNames: [...evidence.snapshot.brandNames],
+          genericNames: [...evidence.snapshot.genericNames],
+          applicationNumbers: [...evidence.snapshot.applicationNumbers],
+          productTypes: [...evidence.snapshot.productTypes],
+          effectiveTime: evidence.snapshot.effectiveTime,
+          version: evidence.snapshot.version,
+          accessDate: evidence.accessDate,
+          url: evidence.url,
+          sourceUrl: evidence.sourceUrl,
+          identity: evidence.identity,
+          snapshot: evidence.snapshot,
+        };
+      case "fda_safety":
+        return {
+          kind: "fda_safety",
+          refNum: ref.num,
+          canonicalId: ref.canonicalId,
+          drugName: evidence.snapshot.identity.matchedConcept.name,
+          totalReportCount: evidence.snapshot.totalReportCount,
+          seriousReportCount: evidence.snapshot.seriousReportCount,
+          deathReportCount: evidence.snapshot.deathReportCount,
+          datasetLastUpdated: evidence.snapshot.datasetLastUpdated,
+          accessDate: evidence.accessDate,
+          url: evidence.url,
+          snapshot: evidence.snapshot,
+        };
+    }
   });
 
   return { text: parts.join("\n\n"), references: assembledRefs };
@@ -1766,6 +2439,10 @@ interface EvidenceAudit {
   unmatchedCitations: number;
   /** Distinct ClinicalTrials.gov records cited alongside the paper corpus. */
   citedClinicalTrials: number;
+  /** Distinct explicitly selected FDA SPL sets cited. */
+  citedFdaLabels: number;
+  /** Distinct frozen FAERS aggregate query snapshots cited. */
+  citedFdaSafetySnapshots: number;
 }
 
 function auditEvidenceCoverage(
@@ -1780,6 +2457,8 @@ function auditEvidenceCoverage(
   const uniquePaperCount = new Set(paperIdentityGroups(paperResults)).size;
   const citedPapers = references.filter((reference) => reference.kind === "paper").length;
   const citedClinicalTrials = references.filter((reference) => reference.kind === "clinical_trial").length;
+  const citedFdaLabels = references.filter((reference) => reference.kind === "fda_label").length;
+  const citedFdaSafetySnapshots = references.filter((reference) => reference.kind === "fda_safety").length;
   // Count canonical tags in pre-assembly text that assembly could not map to the mixed registry.
   const unmatchedCitations = extractCanonicalCitationIds(preAssemblyText).filter(
     (canonicalId) => !evidenceRegistry.has(canonicalId),
@@ -1792,6 +2471,8 @@ function auditEvidenceCoverage(
     coverageRatio: uniquePaperCount > 0 ? Math.min(citedPapers / uniquePaperCount, 1) : 1,
     unmatchedCitations,
     citedClinicalTrials,
+    citedFdaLabels,
+    citedFdaSafetySnapshots,
   };
 }
 

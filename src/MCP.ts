@@ -4,7 +4,7 @@
  * Launched via: citemine --mcp
  * Or configured in MCP client: { "command": "npx", "args": ["tsx", "src/MCP.ts"] }
  *
- * 16 tools + 3 prompts. All tools are synchronous (no polling).
+ * 18 tools + 3 prompts. All tools are synchronous (no polling).
  * MCP.ts is a pure adapter — zero business logic, all calls go through daemonFetch.
  */
 
@@ -17,7 +17,17 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
-import { TRIAL_STATUSES, TRIAL_PHASES, type ClinicalTrialSummary, type ClinicalTrialDetail } from "@/Types/Domain";
+import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
+import {
+  TRIAL_STATUSES,
+  TRIAL_PHASES,
+  FDA_LABEL_SECTIONS,
+  fdaIsoDateSchema,
+  type ClinicalTrialSummary,
+  type ClinicalTrialDetail,
+  type FdaAdverseEventSummary,
+  type FdaDrugLabelLookup,
+} from "@/Types/Domain";
 
 const server = new McpServer({
   name: "citemine",
@@ -508,6 +518,60 @@ server.tool(
       });
       if (result.trial == null) return ok(`No trial found with id ${nctId}.`);
       return ok(formatTrialDetail(result.trial));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "get_drug_label",
+  "Resolve an ingredient/brand/product name to current FDA Structured Product Label (SPL) candidates, or fetch one exact SPL set by setId. Multiple label sets are never selected silently: choose the candidate whose brand/application/product type/route matches the claim, then call again with setId. The selected SPL supports current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
+  {
+    drugName: z.string().optional().describe("Ingredient, brand, or product name, e.g. 'semaglutide' or 'Ozempic'"),
+    setId: z.string().optional().describe("Exact SPL setId returned by a prior candidate result"),
+    sections: z
+      .array(z.enum(FDA_LABEL_SECTIONS))
+      .min(1)
+      .max(8)
+      .optional()
+      .describe("Label sections to display; omit for a clinically useful default set"),
+  },
+  async ({ drugName, setId, sections }, extra) => {
+    await ensureDaemon();
+    try {
+      const response = await daemonFetch<{ result: FdaDrugLabelLookup }>("/api/domain/fda/drug-label", {
+        body: { drugName, setId, sections },
+        signal: extra.signal,
+      });
+      return ok(formatDrugLabelLookup(response.result, sections));
+    } catch (err) {
+      return fail(err);
+    }
+  },
+);
+
+server.tool(
+  "get_drug_safety",
+  "Fetch a descriptive openFDA FAERS spontaneous-report signal summary for a drug: matching, serious, and death-outcome report-record counts plus top reported MedDRA reaction terms. These counts have no exposure denominator and cannot establish incidence, prevalence, causality, comparative safety, or absence of risk. No indication filter is exposed because openFDA cannot safely bind the indication and target drug to the same drug entry. Use trials for common treatment-emergent event rates, observational evidence for comparative/long-term risk, and FAERS only as a signal source.",
+  {
+    drugName: z.string().describe("Ingredient, brand, or product name, e.g. 'semaglutide' or 'Ozempic'"),
+    startDate: fdaIsoDateSchema.optional().describe("Optional start date, YYYY-MM-DD"),
+    endDate: fdaIsoDateSchema.optional().describe("Optional end date, YYYY-MM-DD"),
+  },
+  async ({ drugName, startDate, endDate }, extra) => {
+    await ensureDaemon();
+    try {
+      const response = await daemonFetch<{ summary: FdaAdverseEventSummary | null }>("/api/domain/fda/drug-safety", {
+        body: { drugName, startDate, endDate },
+        signal: extra.signal,
+      });
+      if (response.summary == null) {
+        return ok(
+          `No matching FAERS report records were found for ${drugName}. Absence of reports is not evidence of absence of risk.`,
+        );
+      }
+      return ok(formatDrugSafety(response.summary, new Date().toISOString().slice(0, 10)));
     } catch (err) {
       return fail(err);
     }

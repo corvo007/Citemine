@@ -1,0 +1,510 @@
+import { z } from "zod";
+import { http } from "@/Lib/HttpClient";
+import { BadRequestError, ProviderError, RateLimitError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Retry";
+import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
+import {
+  FDA_FAERS_REACTION_COUNT_FIELD,
+  FDA_FAERS_TOP_N,
+  FDA_LABEL_SECTIONS,
+  drugIdentitySchema,
+  fdaAdverseEventSummarySchema,
+  fdaDrugLabelSearchSpecSchema,
+  fdaDrugLabelLookupSchema,
+  fdaDrugLabelSchema,
+  fdaSafetyQuerySpecSchema,
+  getDrugLabelBodySchema,
+  getDrugSafetyBodySchema,
+  type DrugIdentity,
+  type FdaAdverseEventSummary,
+  type FdaDrugLabel,
+  type FdaDrugLabelCandidate,
+  type FdaDrugLabelLookup,
+  type FdaDrugLabelSearchSpec,
+  type FdaLabelSection,
+  type FdaSafetyQuerySpec,
+  type GetDrugLabelBody,
+  type GetDrugSafetyBody,
+} from "@/Types/Domain";
+
+/**
+ * openFDA live clients for Structured Product Labels and FAERS aggregates.
+ *
+ * No result is persisted into the paper corpus. The DR run store freezes explicitly selected label
+ * sets and FAERS query snapshots. The optional API key is read from CITEMINE_OPENFDA_API_KEY and is
+ * never included in source/provenance URLs.
+ */
+
+const OPENFDA_BASE = "https://api.fda.gov";
+const LABEL_DISCOVERY_LIMIT = 20;
+
+const rawMetaSchema = z.object({
+  last_updated: z.string().optional(),
+  results: z
+    .object({
+      skip: z.number().optional(),
+      limit: z.number().optional(),
+      total: z.number().optional(),
+    })
+    .optional(),
+});
+
+const rawOpenFdaFieldsSchema = z.object({
+  application_number: z.array(z.string()).optional(),
+  product_type: z.array(z.string()).optional(),
+  brand_name: z.array(z.string()).optional(),
+  generic_name: z.array(z.string()).optional(),
+  substance_name: z.array(z.string()).optional(),
+  manufacturer_name: z.array(z.string()).optional(),
+  route: z.array(z.string()).optional(),
+  rxcui: z.array(z.string()).optional(),
+  spl_id: z.array(z.string()).optional(),
+  spl_set_id: z.array(z.string()).optional(),
+});
+
+const rawLabelSchema = z.object({
+  id: z.string().optional(),
+  set_id: z.string().optional(),
+  effective_time: z.string().optional(),
+  version: z.union([z.string(), z.number()]).optional(),
+  openfda: rawOpenFdaFieldsSchema.optional(),
+  boxed_warning: z.array(z.string()).optional(),
+  indications_and_usage: z.array(z.string()).optional(),
+  dosage_and_administration: z.array(z.string()).optional(),
+  contraindications: z.array(z.string()).optional(),
+  warnings_and_cautions: z.array(z.string()).optional(),
+  adverse_reactions: z.array(z.string()).optional(),
+  drug_interactions: z.array(z.string()).optional(),
+  clinical_pharmacology: z.array(z.string()).optional(),
+  mechanism_of_action: z.array(z.string()).optional(),
+  pharmacodynamics: z.array(z.string()).optional(),
+  pharmacokinetics: z.array(z.string()).optional(),
+  clinical_studies: z.array(z.string()).optional(),
+  pregnancy: z.array(z.string()).optional(),
+  pediatric_use: z.array(z.string()).optional(),
+  geriatric_use: z.array(z.string()).optional(),
+  use_in_specific_populations: z.array(z.string()).optional(),
+});
+
+type RawLabel = z.infer<typeof rawLabelSchema>;
+
+const rawLabelResponseSchema = z.object({
+  meta: rawMetaSchema,
+  results: z.array(rawLabelSchema).optional(),
+});
+
+const rawEventResponseSchema = z.object({
+  meta: rawMetaSchema,
+  results: z.array(z.unknown()).optional(),
+});
+
+const rawCountResponseSchema = z.object({
+  meta: rawMetaSchema,
+  results: z
+    .array(
+      z.object({
+        term: z.string(),
+        count: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
+});
+
+const openFdaErrorSchema = z.object({
+  error: z.object({ code: z.string().optional(), message: z.string().optional() }).optional(),
+});
+
+type OpenFdaFetchResult = { found: true; data: unknown } | { found: false };
+
+function openFdaApiUrl(publicUrl: string): string {
+  const apiKey = process.env["CITEMINE_OPENFDA_API_KEY"]?.trim();
+  if (apiKey == null || apiKey.length === 0) return publicUrl;
+  const url = new URL(publicUrl);
+  url.searchParams.set("api_key", apiKey);
+  return url.toString();
+}
+
+async function throwOpenFdaError(
+  response: Awaited<ReturnType<typeof http.fetch>>,
+  context: string,
+  body: string,
+): Promise<never> {
+  if (response.status === 429) throw new RateLimitError(`openFDA ${context} rate-limited`, "openfda");
+  if (response.status === 408) {
+    throw new ProviderError(`openFDA ${context} timed out: ${response.status} ${body}`, "openfda", true);
+  }
+  if (response.status >= 400 && response.status < 500) {
+    throw new BadRequestError(`openFDA ${context} rejected: ${response.status} ${body}`);
+  }
+  throw new ProviderError(`openFDA ${context} error: ${response.status} ${body}`, "openfda", true);
+}
+
+async function fetchOpenFda(publicUrl: string, context: string, signal?: AbortSignal): Promise<OpenFdaFetchResult> {
+  return withRetry(
+    async () => {
+      const response = await http.fetch(openFdaApiUrl(publicUrl), {
+        headers: { Accept: "application/json" },
+        timeout: 20_000,
+        signal,
+      });
+      if (response.ok) return { found: true, data: await response.json() };
+
+      const body = (await response.text()).slice(0, 500);
+      if (response.status === 404) {
+        let code: string | undefined;
+        try {
+          code = openFdaErrorSchema.parse(JSON.parse(body)).error?.code;
+        } catch {
+          // A malformed 404 response is still not a provider success; fall through to the typed error.
+        }
+        if (code === "NOT_FOUND") return { found: false };
+      }
+      return throwOpenFdaError(response, context, body);
+    },
+    { label: `openFDA ${context}`, attempts: 2, baseDelayMs: 1500, signal },
+  );
+}
+
+function uniqueStrings(values: string[] | undefined): string[] {
+  return [...new Set((values ?? []).map((value) => value.trim()).filter((value) => value.length > 0))];
+}
+
+export function dailymedLabelUrl(setId: string): string {
+  return `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${encodeURIComponent(setId)}`;
+}
+
+export function drugLabelBySetIdUrl(setId: string): string {
+  const normalized = setId.trim().toLowerCase();
+  const qs = new URLSearchParams({ search: `set_id:"${escapeSearchValue(normalized)}"`, limit: "1" });
+  return `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`;
+}
+
+function labelSearchField(identity: DrugIdentity): string {
+  switch (identity.openFdaSearchField) {
+    case "generic_name":
+      return "openfda.generic_name.exact";
+    case "brand_name":
+      return "openfda.brand_name.exact";
+    case "product_rxcui":
+      return "openfda.rxcui.exact";
+  }
+}
+
+function eventSearchField(identity: DrugIdentity): string {
+  switch (identity.openFdaSearchField) {
+    case "generic_name":
+      return "patient.drug.openfda.generic_name.exact";
+    case "brand_name":
+      return "patient.drug.openfda.brand_name.exact";
+    case "product_rxcui":
+      return "patient.drug.openfda.rxcui.exact";
+  }
+}
+
+function escapeSearchValue(value: string): string {
+  return value.replace(/\\/gu, "\\\\").replace(/"/gu, '\\"');
+}
+
+function exactClause(field: string, value: string): string {
+  return `${field}:"${escapeSearchValue(value)}"`;
+}
+
+function labelSearchTerm(identity: DrugIdentity): string {
+  const term = identity.openFdaSearchTerm.trim();
+  // SPL generic names are indexed in uppercase, while brand-name casing is source-specific
+  // (for example, Lipitor matches and LIPITOR does not). Product RxCUIs are identifiers.
+  return identity.openFdaSearchField === "generic_name" ? term.toUpperCase() : term;
+}
+
+function exactGroupClause(field: string, terms: string[]): string {
+  const clauses = [...new Set(terms)].map((term) => exactClause(field, term));
+  if (clauses.length === 0) throw new BadRequestError(`At least one exact search term is required for ${field}`);
+  if (clauses.length === 1) return clauses.join("");
+  return `(${clauses.join(" OR ")})`;
+}
+
+function labelSearchExpression(identity: DrugIdentity): string {
+  if (identity.queryScope !== "ingredient") {
+    return exactClause(labelSearchField(identity), labelSearchTerm(identity));
+  }
+
+  const field = "openfda.substance_name.exact";
+  const groups = identity.ingredientGroups.map((group) => {
+    const names =
+      identity.matchedConcept.tty === "PIN"
+        ? group.preciseIngredients
+            .filter((concept) => concept.rxcui === identity.matchedConcept.rxcui)
+            .map((concept) => concept.name)
+        : [group.ingredient.name, ...group.preciseIngredients.map((concept) => concept.name)];
+    return [...new Set(names.map((name) => name.trim().toUpperCase()).filter((name) => name.length > 0))];
+  });
+  const nonEmptyGroups = groups.filter((group) => group.length > 0);
+  if (nonEmptyGroups.length === 0) {
+    return exactClause(field, identity.openFdaSearchTerm.trim().toUpperCase());
+  }
+  return nonEmptyGroups.map((group) => exactGroupClause(field, group)).join(" AND ");
+}
+
+export function buildFdaDrugLabelSearchSpec(identity: DrugIdentity): FdaDrugLabelSearchSpec {
+  const resolvedIdentity = drugIdentitySchema.parse(identity);
+  return fdaDrugLabelSearchSpecSchema.parse({
+    identity: resolvedIdentity,
+    searchExpression: labelSearchExpression(resolvedIdentity),
+  });
+}
+
+function normalizeLabelCandidate(raw: RawLabel): FdaDrugLabelCandidate {
+  const openfda = raw.openfda;
+  const setId = raw.set_id ?? openfda?.spl_set_id?.[0] ?? "";
+  return {
+    setId,
+    splId: raw.id ?? openfda?.spl_id?.[0] ?? null,
+    version: raw.version != null ? String(raw.version) : null,
+    effectiveTime: raw.effective_time ?? null,
+    applicationNumbers: uniqueStrings(openfda?.application_number),
+    productTypes: uniqueStrings(openfda?.product_type),
+    brandNames: uniqueStrings(openfda?.brand_name),
+    genericNames: uniqueStrings(openfda?.generic_name),
+    substanceNames: uniqueStrings(openfda?.substance_name),
+    manufacturers: uniqueStrings(openfda?.manufacturer_name),
+    routes: uniqueStrings(openfda?.route),
+    productRxcuis: uniqueStrings(openfda?.rxcui),
+    dailymedUrl: dailymedLabelUrl(setId),
+  };
+}
+
+function normalizeLabel(raw: RawLabel, datasetLastUpdated: string | null): FdaDrugLabel {
+  const candidate = normalizeLabelCandidate(raw);
+  const sections: Partial<Record<FdaLabelSection, string[]>> = {};
+  for (const key of FDA_LABEL_SECTIONS) {
+    const values = uniqueStrings(raw[key]);
+    if (values.length > 0) sections[key] = values;
+  }
+  return fdaDrugLabelSchema.parse({
+    ...candidate,
+    datasetLastUpdated,
+    sourceUrl: drugLabelBySetIdUrl(candidate.setId),
+    sections,
+  });
+}
+
+function dedupeCandidates(candidates: FdaDrugLabelCandidate[]): FdaDrugLabelCandidate[] {
+  const seen = new Set<string>();
+  return candidates.filter((candidate) => {
+    if (seen.has(candidate.setId)) return false;
+    seen.add(candidate.setId);
+    return true;
+  });
+}
+
+/** Search by a resolved name. Multiple SPL sets remain candidates and are never selected silently. */
+export async function findDrugLabels(identity: DrugIdentity, signal?: AbortSignal): Promise<FdaDrugLabelLookup> {
+  const spec = buildFdaDrugLabelSearchSpec(identity);
+  const resolvedIdentity = spec.identity;
+  const qs = new URLSearchParams({
+    search: spec.searchExpression,
+    limit: String(LABEL_DISCOVERY_LIMIT),
+  });
+  const sourceUrl = `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`;
+  const fetched = await fetchOpenFda(sourceUrl, `label search ${resolvedIdentity.matchedConcept.name}`, signal);
+  if (!fetched.found)
+    return fdaDrugLabelLookupSchema.parse({ status: "not_found", identity: resolvedIdentity, sourceUrl });
+
+  const raw = rawLabelResponseSchema.parse(fetched.data);
+  const datasetLastUpdated = raw.meta.last_updated ?? null;
+  const totalMatches = raw.meta.results?.total ?? raw.results?.length ?? 0;
+  const labels = raw.results ?? [];
+  const candidates = dedupeCandidates(labels.map(normalizeLabelCandidate));
+
+  if (totalMatches === 1 && labels.length === 1 && candidates.length === 1) {
+    const [label] = labels;
+    if (label == null)
+      throw new ProviderError("openFDA label search returned inconsistent result metadata", "openfda", false);
+    return fdaDrugLabelLookupSchema.parse({
+      status: "label",
+      identity: resolvedIdentity,
+      label: normalizeLabel(label, datasetLastUpdated),
+    });
+  }
+  if (candidates.length === 0)
+    return fdaDrugLabelLookupSchema.parse({ status: "not_found", identity: resolvedIdentity, sourceUrl });
+  return fdaDrugLabelLookupSchema.parse({
+    status: "candidates",
+    identity: resolvedIdentity,
+    candidates,
+    totalMatches,
+    datasetLastUpdated,
+    sourceUrl,
+  });
+}
+
+/** Fetch one explicitly selected SPL set. */
+export async function getDrugLabelBySetId(setId: string, signal?: AbortSignal): Promise<FdaDrugLabel | null> {
+  const normalized = setId.trim().toLowerCase();
+  if (normalized.length === 0) throw new BadRequestError("SPL setId is required");
+  const sourceUrl = drugLabelBySetIdUrl(normalized);
+  const fetched = await fetchOpenFda(sourceUrl, `label set ${normalized}`, signal);
+  if (!fetched.found) return null;
+  const raw = rawLabelResponseSchema.parse(fetched.data);
+  const labels = raw.results ?? [];
+  if (labels.length !== 1) {
+    throw new ProviderError(
+      `openFDA returned ${labels.length} current records for SPL set ${normalized}; refusing to choose one implicitly`,
+      "openfda",
+      false,
+    );
+  }
+  const [label] = labels;
+  if (label == null) throw new ProviderError(`openFDA omitted SPL set ${normalized}`, "openfda", false);
+  return normalizeLabel(label, raw.meta.last_updated ?? null);
+}
+
+/** High-level route/MCP helper. DR uses the same low-level functions through its run-scoped store. */
+export async function lookupDrugLabel(params: GetDrugLabelBody, signal?: AbortSignal): Promise<FdaDrugLabelLookup> {
+  const body = getDrugLabelBodySchema.parse(params);
+  if (body.setId != null) {
+    const label = await getDrugLabelBySetId(body.setId, signal);
+    const sourceUrl = drugLabelBySetIdUrl(body.setId);
+    return label != null
+      ? fdaDrugLabelLookupSchema.parse({ status: "label", identity: null, label })
+      : fdaDrugLabelLookupSchema.parse({ status: "not_found", identity: null, sourceUrl });
+  }
+  const drugName = body.drugName;
+  if (drugName == null) throw new BadRequestError("drugName is required when setId is absent");
+  const identity = await resolveDrugIdentity(drugName, signal);
+  if (identity == null) {
+    const qs = new URLSearchParams({ search: exactClause("openfda.generic_name.exact", drugName), limit: "1" });
+    return fdaDrugLabelLookupSchema.parse({
+      status: "not_found",
+      identity: null,
+      sourceUrl: `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`,
+    });
+  }
+  return findDrugLabels(identity, signal);
+}
+
+function canonicalSearchTerm(identity: DrugIdentity): string {
+  return identity.openFdaSearchField === "product_rxcui"
+    ? identity.openFdaSearchTerm.trim()
+    : identity.openFdaSearchTerm.trim().toUpperCase();
+}
+
+function canonicalSafetySearchTerms(identity: DrugIdentity): string[] {
+  if (identity.queryScope !== "ingredient") return [canonicalSearchTerm(identity)];
+  const group = identity.ingredientGroups[0];
+  if (group == null) return [identity.openFdaSearchTerm.trim().toUpperCase()];
+  const concepts =
+    identity.matchedConcept.tty === "PIN"
+      ? group.preciseIngredients.filter((concept) => concept.rxcui === identity.matchedConcept.rxcui)
+      : [group.ingredient, ...group.preciseIngredients];
+  const terms = [
+    ...new Set(concepts.map((concept) => concept.name.trim().toUpperCase()).filter((term) => term.length > 0)),
+  ];
+  return terms.length > 0 ? terms : [identity.openFdaSearchTerm.trim().toUpperCase()];
+}
+
+export function buildFdaSafetyQuerySpec(identity: DrugIdentity, params: GetDrugSafetyBody): FdaSafetyQuerySpec {
+  const body = getDrugSafetyBodySchema.parse(params);
+  const resolvedIdentity = drugIdentitySchema.parse(identity);
+  if (resolvedIdentity.queryScope === "ingredient" && resolvedIdentity.ingredientGroups.length > 1) {
+    throw new BadRequestError(
+      `FAERS cannot safely bind multiple ingredient names to one patient.drug entry for "${resolvedIdentity.matchedConcept.name}". Query a specific brand or product instead.`,
+    );
+  }
+  return fdaSafetyQuerySpecSchema.parse({
+    identity: resolvedIdentity,
+    searchField: resolvedIdentity.openFdaSearchField,
+    searchTerms: canonicalSafetySearchTerms(resolvedIdentity),
+    startDate: body.startDate ?? null,
+    endDate: body.endDate ?? null,
+    countField: FDA_FAERS_REACTION_COUNT_FIELD,
+    topN: FDA_FAERS_TOP_N,
+  });
+}
+
+function compactDate(value: string): string {
+  return value.replace(/-/gu, "");
+}
+
+function buildFaersSearch(spec: FdaSafetyQuerySpec): string {
+  const identity: DrugIdentity = {
+    ...spec.identity,
+    openFdaSearchField: spec.searchField,
+    openFdaSearchTerm: spec.searchTerms[0] ?? spec.identity.openFdaSearchTerm,
+  };
+  const clauses = [exactGroupClause(eventSearchField(identity), spec.searchTerms)];
+  if (spec.startDate != null || spec.endDate != null) {
+    clauses.push(
+      `receivedate:[${spec.startDate != null ? compactDate(spec.startDate) : "19000101"} TO ${
+        spec.endDate != null ? compactDate(spec.endDate) : "99991231"
+      }]`,
+    );
+  }
+  return clauses.join(" AND ");
+}
+
+function eventUrl(search: string, extra: Record<string, string>): string {
+  const qs = new URLSearchParams({ search, ...extra });
+  return `${OPENFDA_BASE}/drug/event.json?${qs.toString()}`;
+}
+
+interface ReportTotal {
+  total: number;
+  datasetLastUpdated: string | null;
+}
+
+async function getReportTotal(publicUrl: string, context: string, signal?: AbortSignal): Promise<ReportTotal | null> {
+  const fetched = await fetchOpenFda(publicUrl, context, signal);
+  if (!fetched.found) return null;
+  const raw = rawEventResponseSchema.parse(fetched.data);
+  return { total: raw.meta.results?.total ?? 0, datasetLastUpdated: raw.meta.last_updated ?? null };
+}
+
+/** Fetch a frozen descriptive FAERS signal summary for an already resolved drug identity. */
+export async function getDrugSafetyForIdentity(
+  identity: DrugIdentity,
+  params: GetDrugSafetyBody,
+  signal?: AbortSignal,
+): Promise<FdaAdverseEventSummary | null> {
+  const spec = buildFdaSafetyQuerySpec(identity, params);
+  const baseSearch = buildFaersSearch(spec);
+  const sourceUrls = {
+    allReports: eventUrl(baseSearch, { limit: "1" }),
+    seriousReports: eventUrl(`${baseSearch} AND serious:1`, { limit: "1" }),
+    deathReports: eventUrl(`${baseSearch} AND seriousnessdeath:1`, { limit: "1" }),
+    reactionCounts: eventUrl(baseSearch, { count: spec.countField, limit: String(spec.topN) }),
+  };
+
+  const searchLabel = spec.searchTerms.join(" OR ");
+  const allReports = await getReportTotal(sourceUrls.allReports, `FAERS reports ${searchLabel}`, signal);
+  if (allReports == null) return null;
+
+  const [seriousReports, deathReports, reactionResponse] = await Promise.all([
+    getReportTotal(sourceUrls.seriousReports, `FAERS serious reports ${searchLabel}`, signal),
+    getReportTotal(sourceUrls.deathReports, `FAERS death reports ${searchLabel}`, signal),
+    fetchOpenFda(sourceUrls.reactionCounts, `FAERS reaction counts ${searchLabel}`, signal),
+  ]);
+  const rawCounts = reactionResponse.found ? rawCountResponseSchema.parse(reactionResponse.data) : null;
+
+  return fdaAdverseEventSummarySchema.parse({
+    identity,
+    query: spec,
+    totalReportCount: allReports.total,
+    seriousReportCount: seriousReports?.total ?? 0,
+    deathReportCount: deathReports?.total ?? 0,
+    topReactions: (rawCounts?.results ?? []).map((item) => ({ term: item.term, reportCount: item.count })),
+    datasetLastUpdated: rawCounts?.meta.last_updated ?? allReports.datasetLastUpdated,
+    sourceUrls,
+  });
+}
+
+/** High-level route/MCP helper. */
+export async function lookupDrugSafety(
+  params: GetDrugSafetyBody,
+  signal?: AbortSignal,
+): Promise<FdaAdverseEventSummary | null> {
+  const body = getDrugSafetyBodySchema.parse(params);
+  const identity = await resolveDrugIdentity(body.drugName, signal);
+  if (identity == null) return null;
+  return getDrugSafetyForIdentity(identity, body, signal);
+}

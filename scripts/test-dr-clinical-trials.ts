@@ -101,9 +101,9 @@ const searchB: SearchTrialsBody = {
   status: ["RECRUITING", "COMPLETED"],
   pageSize: 10,
 };
-const firstSearch = await store.search(searchA);
-const secondSearch = await store.search(searchB);
-await store.search({ ...searchA, phase: "PHASE3" });
+const firstSearch = await store.searchTrials(searchA);
+const secondSearch = await store.searchTrials(searchB);
+await store.searchTrials({ ...searchA, phase: "PHASE3" });
 check("first search is live", !firstSearch.cacheHit);
 check("equivalent status ordering hits run cache", secondSearch.cacheHit);
 check("different phase gets a distinct cache cell", searchCalls === 2, `calls=${searchCalls}`);
@@ -114,8 +114,8 @@ const defaultPageStore = new DomainEvidenceStore({
     return [detail];
   },
 });
-await defaultPageStore.search({ condition: "Example disease" });
-const explicitDefaultPage = await defaultPageStore.search({ condition: "Example disease", pageSize: 20 });
+await defaultPageStore.searchTrials({ condition: "Example disease" });
+const explicitDefaultPage = await defaultPageStore.searchTrials({ condition: "Example disease", pageSize: 20 });
 check(
   "implicit and explicit default pageSize share one cache cell",
   explicitDefaultPage.cacheHit && defaultPageCalls === 1,
@@ -123,13 +123,16 @@ check(
 );
 
 console.log("\n=== 2. Detail snapshot is frozen once and reused ===");
-const firstDetail = await store.getDetail("NCT01234567");
-const secondDetail = await store.getDetail("nct01234567");
+const firstDetail = await store.getTrialDetail("NCT01234567");
+const secondDetail = await store.getTrialDetail("nct01234567");
 check("first detail is live", !firstDetail.cacheHit);
 check("second detail reuses frozen snapshot", secondDetail.cacheHit && detailCalls === 1, `calls=${detailCalls}`);
 check("canonical id uses nct- prefix", firstDetail.evidence.canonicalId === "nct-NCT01234567");
 check("access date is captured once", firstDetail.evidence.accessDate === "2026-07-21");
-check("handoff exposes reviewed NCT", store.handoffIndex()[0]?.nctId === "NCT01234567");
+check(
+  "handoff exposes reviewed NCT",
+  store.handoffIndex().find((item) => item.kind === "clinical_trial")?.nctId === "NCT01234567",
+);
 
 console.log("\n=== 2b. Concurrent requests coalesce; failures remain retryable ===");
 let releaseSearch: (() => void) | undefined;
@@ -144,8 +147,8 @@ const concurrentStore = new DomainEvidenceStore({
     return [detail];
   },
 });
-const concurrentA = concurrentStore.search(searchA);
-const concurrentB = concurrentStore.search(searchA);
+const concurrentA = concurrentStore.searchTrials(searchA);
+const concurrentB = concurrentStore.searchTrials(searchA);
 releaseSearch?.();
 const [, concurrentSecond] = await Promise.all([concurrentA, concurrentB]);
 check(
@@ -165,11 +168,11 @@ const retryStore = new DomainEvidenceStore({
 });
 let firstFailed = false;
 try {
-  await retryStore.getDetail(detail.nctId);
+  await retryStore.getTrialDetail(detail.nctId);
 } catch {
   firstFailed = true;
 }
-const retried = await retryStore.getDetail(detail.nctId);
+const retried = await retryStore.getTrialDetail(detail.nctId);
 check(
   "failed detail request is evicted and succeeds on retry",
   firstFailed && retryAttempts === 2 && !retried.cacheHit,
@@ -292,10 +295,13 @@ try {
     },
   });
   const restoredCount = restoredStore.restoreReportReferences(persisted?.references);
-  const restoredDetail = await restoredStore.getDetail("NCT01234567");
+  const restoredDetail = await restoredStore.getTrialDetail("NCT01234567");
   check(
     "restored report snapshot is reused without a live refetch",
-    restoredCount === 1 && restoredDetail.cacheHit && restoreRefetches === 0,
+    restoredCount.clinicalTrials === 1 &&
+      restoredCount.total === 1 &&
+      restoredDetail.cacheHit &&
+      restoreRefetches === 0,
   );
 
   const factEvent = getDrEvents(persistenceQueryId).find((event) => event.eventType === "dr_writing_facts");

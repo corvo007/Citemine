@@ -146,4 +146,127 @@ describe("DR route replay", () => {
     expect(screen.getByText("Change in symptom score")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT01234567");
   });
+
+  it("renders the latest frozen FDA label and FAERS references with their provenance boundaries", async () => {
+    const dailyMedUrl = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=set-current";
+    const faersUrl =
+      "https://api.fda.gov/drug/event.json?search=patient.drug.openfda.generic_name.exact%3Asemaglutide&count=patient.reaction.reactionmeddrapt.exact";
+
+    reconnectQueryMock.mockImplementation(async (_queryId, _afterSeq, handlers) => {
+      handlers.onEvent({
+        type: "dr_writing_facts",
+        data: {
+          seq: 1,
+          evidenceChunks: [],
+          references: [
+            {
+              kind: "fda_label",
+              refNum: 1,
+              setId: "set-superseded",
+              brandNames: ["Superseded label"],
+              genericNames: ["old drug"],
+              applicationNumbers: [],
+              productTypes: ["HUMAN PRESCRIPTION DRUG"],
+              effectiveTime: null,
+              version: null,
+              accessDate: "2026-07-20",
+              url: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=set-superseded",
+              snapshot: { sections: {} },
+            },
+          ],
+        },
+      });
+      handlers.onEvent({
+        type: "dr_writing_facts",
+        data: {
+          seq: 2,
+          evidenceChunks: [],
+          references: [
+            {
+              kind: "fda_label",
+              refNum: 5,
+              setId: "set-current",
+              brandNames: ["Ozempic"],
+              genericNames: ["semaglutide"],
+              applicationNumbers: ["NDA209637"],
+              productTypes: ["HUMAN PRESCRIPTION DRUG"],
+              effectiveTime: "20260115",
+              version: "8",
+              accessDate: "2026-07-23",
+              url: dailyMedUrl,
+              sourceUrl: "https://api.fda.gov/drug/label.json?search=set_id%3Aset-current",
+              snapshot: {
+                sections: { boxed_warning: ["Risk of thyroid C-cell tumors"] },
+              },
+            },
+            {
+              kind: "fda_safety",
+              refNum: 6,
+              drugName: "semaglutide",
+              totalReportCount: 12345,
+              seriousReportCount: 2500,
+              deathReportCount: 314,
+              datasetLastUpdated: "2026-07-01",
+              accessDate: "2026-07-23",
+              url: faersUrl,
+              snapshot: {
+                identity: {
+                  queryScope: "ingredient",
+                  openFdaSearchTerm: "semaglutide",
+                },
+                query: {
+                  searchField: "generic_name",
+                  searchTerms: ["SEMAGLUTIDE"],
+                  startDate: "2020-01-01",
+                  endDate: "2026-06-30",
+                },
+                totalReportCount: 12345,
+                seriousReportCount: 2500,
+                deathReportCount: 314,
+                topReactions: [
+                  { term: "NAUSEA", reportCount: 4000 },
+                  { term: "VOMITING", reportCount: 1250 },
+                ],
+                datasetLastUpdated: "2026-07-01",
+                sourceUrls: { reactionCounts: faersUrl },
+              },
+            },
+          ],
+        },
+      });
+      handlers.onEvent({ type: "answer", data: { text: "## Report\n\nFDA evidence [5][6]." } });
+      handlers.onEvent({ type: "done", data: {} });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dr/q-fda"]}>
+        <Routes>
+          <Route path="/dr/:id" element={<DrPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(useDrStore.getState().report).toContain("FDA evidence"));
+    fireEvent.click(screen.getByRole("button", { name: /Report/ }));
+
+    expect(await screen.findByText("Ozempic")).toBeInTheDocument();
+    expect(screen.queryByText("Superseded label")).not.toBeInTheDocument();
+    expect(screen.getByText(/SPL set set-current/)).toBeInTheDocument();
+    expect(screen.getByText(/NDA209637/)).toBeInTheDocument();
+    expect(screen.getByText(/HUMAN PRESCRIPTION DRUG/)).toBeInTheDocument();
+    expect(screen.getByText(/2026-01-15/)).toBeInTheDocument();
+    expect(screen.getByText(/黑框警告|Boxed warning/)).toBeInTheDocument();
+
+    expect(screen.getByText(/ingredient/)).toBeInTheDocument();
+    expect(screen.getByText(/2020-01-01.*2026-06-30/)).toBeInTheDocument();
+    expect(screen.getByText("12,345")).toBeInTheDocument();
+    expect(screen.getByText("2,500")).toBeInTheDocument();
+    expect(screen.getByText("314")).toBeInTheDocument();
+    expect(screen.getByText("NAUSEA: 4,000")).toBeInTheDocument();
+    expect(screen.getByText(/spontaneous-report/)).toBeInTheDocument();
+
+    const links = screen.getAllByRole("link");
+    expect(links.some((link) => link.getAttribute("href") === dailyMedUrl)).toBe(true);
+    expect(links.some((link) => link.getAttribute("href") === faersUrl)).toBe(true);
+  });
 });

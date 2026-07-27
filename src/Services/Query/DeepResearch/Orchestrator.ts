@@ -20,6 +20,7 @@ import { runEvaluator } from "./Evaluator";
 import { runWriter } from "./Writer";
 import { buildCoordinatorPrompt } from "./Prompts";
 import {
+  canonicalizeMandatoryDisclosureSections,
   decompositionResultSchema,
   researchTaskSchema,
   coordinatorTodoOutputSchema,
@@ -31,6 +32,7 @@ import {
   type DrEvidenceItem,
   type UnverifiedClaim,
   type VerificationTarget,
+  type CanonicalMandatoryDisclosureSection,
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -56,7 +58,7 @@ interface VerificationWork {
   reasons: string[];
   blocking: boolean;
   materiality?: "main_conclusion" | "section_only";
-  mandatorySections: Array<"abstract" | "discussion" | "conclusion">;
+  mandatorySections: CanonicalMandatoryDisclosureSection[];
 }
 
 function normalizeWhitespace(value: string): string {
@@ -147,7 +149,7 @@ function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWork[] {
         reasons: claim.reason != null ? [claim.reason] : [],
         blocking: claim.blocking === true,
         materiality: claim.materiality,
-        mandatorySections: claim.mandatorySections ?? [],
+        mandatorySections: canonicalizeMandatoryDisclosureSections(claim.mandatorySections),
         aliases: new Set(aliases),
       };
       groups.push(group);
@@ -177,7 +179,7 @@ function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWork[] {
       if (claim.reason != null && !group.reasons.includes(claim.reason)) group.reasons.push(claim.reason);
       group.blocking ||= claim.blocking === true;
       if (claim.materiality === "main_conclusion") group.materiality = "main_conclusion";
-      for (const section of claim.mandatorySections ?? []) {
+      for (const section of canonicalizeMandatoryDisclosureSections(claim.mandatorySections)) {
         if (!group.mandatorySections.includes(section)) group.mandatorySections.push(section);
       }
       for (const alias of aliases) group.aliases.add(alias);
@@ -367,7 +369,7 @@ function buildWriterHandoff(
       yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
       topJournals: corpus.topJournals.slice(0, 5),
     },
-    clinicalEvidence: domainEvidenceStore.handoffIndex(),
+    domainEvidence: domainEvidenceStore.handoffIndex(),
     keyPaperIds: evaluation.keyPaperIds,
     verifiedClaims: evaluation.verifiedClaims,
     conflicts: evaluation.conflicts,
@@ -381,11 +383,20 @@ export async function deepResearchExecute(
   filters: QueryFilters | undefined,
   write: SseWriter,
   signal?: AbortSignal,
+  overrides?: {
+    deepResearchLlm?: {
+      coordinator: LlmProvider;
+      researcher: LlmProvider;
+      evaluator: LlmProvider;
+      writer: LlmProvider;
+    };
+    summarizer?: LlmProvider;
+  },
 ): Promise<void> {
   return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
     const settings = getSettings();
-    const drLlm = settings.llm.deepResearch;
-    const summarizer = settings.llm.summarizer;
+    const drLlm = overrides?.deepResearchLlm ?? settings.llm.deepResearch;
+    const summarizer = overrides?.summarizer ?? settings.llm.summarizer;
     const drConfig = settings.deepResearch;
 
     updateQueryStatus(queryId, "searching");
