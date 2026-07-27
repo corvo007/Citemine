@@ -58,6 +58,7 @@ OHR-Bench/
 realworld/pdf
 .playwright-mcp/
 .playwright/
+.playwright-cli/
 journal_data/
 PDFMathTranslate-next/
 /models/
