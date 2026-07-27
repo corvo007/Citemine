@@ -64,7 +64,17 @@ server.tool(
     maxResults: z.number().int().positive().optional().describe("Max total results (default 40)"),
     sources: z
       .array(
-        z.enum(["semantic_scholar", "crossref", "openalex", "arxiv", "pubmed", "biorxiv", "core", "google_scholar"]),
+        z.enum([
+          "semantic_scholar",
+          "semantic_scholar_internal",
+          "crossref",
+          "openalex",
+          "arxiv",
+          "pubmed",
+          "biorxiv",
+          "core",
+          "google_scholar",
+        ]),
       )
       .optional()
       .describe("Only search these databases (default: all enabled). E.g. ['arxiv', 'semantic_scholar']"),

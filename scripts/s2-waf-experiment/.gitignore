@@ -1,0 +1,5 @@
+pytr/
+__pycache__/
+*.pyc
+s2-token-bundle.json
+results/

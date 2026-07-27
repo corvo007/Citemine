@@ -21,6 +21,7 @@ import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
 import { adapter as s2 } from "@/Providers/Search/SemanticScholar";
+import { adapter as s2Internal } from "@/Providers/Search/SemanticScholarInternal";
 import { adapter as s2Browser } from "@/Providers/Search/SemanticScholarBrowser";
 import { adapter as crossref } from "@/Providers/Search/CrossRef";
 import { adapter as openalex } from "@/Providers/Search/OpenAlex";
@@ -187,6 +188,7 @@ export function registerAllProviders(): void {
 
 function registerSearchProviders(): void {
   registerSearch("semantic_scholar", s2);
+  registerSearch("semantic_scholar_internal", s2Internal);
   registerSearch("semantic_scholar_browser", s2Browser);
   registerSearch("crossref", crossref);
   registerSearch("openalex", openalex);

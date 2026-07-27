@@ -17,6 +17,7 @@ export function newModelId(): string {
 
 export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provider"]; label: string }> = [
   { value: "semantic_scholar", label: "Semantic Scholar" },
+  { value: "semantic_scholar_internal", label: "Semantic Scholar Internal (WAF)" },
   { value: "crossref", label: "CrossRef" },
   { value: "openalex", label: "OpenAlex" },
   { value: "arxiv", label: "arXiv" },
@@ -59,6 +60,8 @@ export function createSearchProvider(provider: SearchProviderConfig["provider"])
   switch (provider) {
     case "semantic_scholar":
       return { provider, enabled: true, apiKey: "", timeoutMs: 15000 };
+    case "semantic_scholar_internal":
+      return { provider, enabled: false, proxyUrl: "", timeoutMs: 45000 };
     case "core":
       return { provider, enabled: true, apiKey: "", timeoutMs: 15000 };
     case "google_scholar":

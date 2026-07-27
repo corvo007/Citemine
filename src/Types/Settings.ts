@@ -143,6 +143,26 @@ export const s2SearchProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(15000),
 });
 
+const optionalProxyUrlSchema = z.string().refine(
+  (value) => {
+    if (value.length === 0) return true;
+    try {
+      return ["http:", "https:", "socks4:", "socks5:"].includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  },
+  { message: "Proxy URL must use http, https, socks4, or socks5" },
+);
+
+export const s2InternalSearchProviderSchema = z.object({
+  provider: z.literal("semantic_scholar_internal"),
+  enabled: z.boolean().default(false),
+  /** Optional dedicated route. May include proxy credentials, so callers should treat it as a secret. */
+  proxyUrl: optionalProxyUrlSchema.default(""),
+  timeoutMs: z.number().int().positive().default(45000),
+});
+
 export const crossrefSearchProviderSchema = z.object({
   provider: z.literal("crossref"),
   enabled: z.boolean().default(true),
@@ -202,6 +222,7 @@ export const coreSearchProviderSchema = z.object({
 
 export const searchProviderSchema = z.discriminatedUnion("provider", [
   s2SearchProviderSchema,
+  s2InternalSearchProviderSchema,
   s2BrowserSearchProviderSchema,
   crossrefSearchProviderSchema,
   openalexSearchProviderSchema,
@@ -532,6 +553,7 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   local_docling: [], // no credentials needed
   // Search
   semantic_scholar: [], // apiKey optional (works without, just rate-limited)
+  semantic_scholar_internal: [],
   semantic_scholar_browser: [],
   crossref: [],
   openalex: [],

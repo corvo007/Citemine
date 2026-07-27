@@ -118,6 +118,14 @@ function SearchProviderList({
           onRemove={() => remove(index)}
         >
           <NumberField label="Timeout ms" value={provider.timeoutMs} onChange={(timeoutMs) => update(index, { timeoutMs })} />
+          {"proxyUrl" in provider && (
+            <Field
+              label="Proxy URL"
+              type="password"
+              value={provider.proxyUrl}
+              onChange={(proxyUrl) => update(index, { proxyUrl } as Partial<SearchProviderConfig>)}
+            />
+          )}
           {"apiKey" in provider && (
             <Field label="API Key" type="password" value={provider.apiKey ?? ""} onChange={(apiKey) => update(index, { apiKey } as Partial<SearchProviderConfig>)} />
           )}

@@ -36,6 +36,7 @@ export function domainToSources(domain: QueryDomain | undefined): string[] | und
   const weights = DOMAIN_WEIGHTS[domain];
   const allProviders = [
     "semantic_scholar",
+    "semantic_scholar_internal",
     "crossref",
     "openalex",
     "arxiv",

@@ -368,6 +368,9 @@ function copyCredentials(current: StoredSettings, target: StoredSettings): Store
   updated.onlineSearch.searchProviders = updated.onlineSearch.searchProviders.map((provider) => {
     const currentProvider = current.onlineSearch.searchProviders.find((p) => p.provider === provider.provider);
     if (currentProvider == null) return provider;
+    if (provider.provider === "semantic_scholar_internal" && currentProvider.provider === "semantic_scholar_internal") {
+      return { ...provider, proxyUrl: currentProvider.proxyUrl };
+    }
     if ("apiKey" in provider && "apiKey" in currentProvider) return { ...provider, apiKey: currentProvider.apiKey };
     return provider;
   });

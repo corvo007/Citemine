@@ -9,6 +9,7 @@ import { queryFiltersSchema } from "@/Types/Query";
 
 export const searchSourceSchema = z.enum([
   "semantic_scholar",
+  "semantic_scholar_internal",
   "crossref",
   "openalex",
   "arxiv",
