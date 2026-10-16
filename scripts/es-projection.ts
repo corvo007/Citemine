@@ -157,7 +157,7 @@ export function* projectedDocuments(
   }
 }
 
-export function experimentMapping(): object {
+export function experimentMapping() {
   const keyword = { type: "keyword" };
   return {
     settings: {
@@ -259,18 +259,42 @@ export const manifestSchema = z.object({
 });
 export type ProjectionManifest = z.infer<typeof manifestSchema>;
 
+/** Shared verification needs the source binding, not a particular projection codec. */
+export const verificationManifestSchema = manifestSchema.extend({
+  source_manifest: manifestSchema.shape.source_manifest.omit({ projection_version: true }),
+});
+export type VerificationManifest = z.infer<typeof verificationManifestSchema>;
+
 const searchResponseSchema = z.object({
   timed_out: z.boolean(),
   _shards: z.object({ failed: z.number().int() }),
   pit_id: z.string().optional(),
   hits: z.object({
     hits: z.array(
-      z.object({ _id: z.string(), _source: documentSchema, sort: z.array(z.union([z.string(), z.number()])) }),
+      z.object({ _id: z.string(), _source: z.unknown(), sort: z.array(z.union([z.string(), z.number()])) }),
     ),
   }),
 });
 
 export async function verifyProjection(manifest: ProjectionManifest, signal?: AbortSignal) {
+  return verifyProjectionWithCodec(
+    manifest,
+    {
+      parse: (value) => documentSchema.parse(value),
+      hash: (doc, parts) => projectionHash(baseDocumentSchema.parse(doc), parts),
+    },
+    signal,
+  );
+}
+
+export async function verifyProjectionWithCodec<T extends ProjectionDocument>(
+  manifest: VerificationManifest,
+  codec: {
+    parse: (value: unknown) => T;
+    hash: (document: T, parts: Pick<z.infer<typeof vectorPartSchema>, "part_id" | "vector_hash">[]) => string;
+  },
+  signal?: AbortSignal,
+) {
   const spool = new Database(manifest.spool_path, { readonly: true, fileMustExist: true });
   const expected = spool.prepare("SELECT projection_hash, vector_count FROM documents WHERE view_id = ?");
   const originalVector = spool.prepare(
@@ -308,7 +332,7 @@ export async function verifyProjection(manifest: ProjectionManifest, signal?: Ab
       if (response.pit_id !== undefined) pit = response.pit_id;
       if (response.hits.hits.length === 0) break;
       for (const hit of response.hits.hits) {
-        const doc = hit._source;
+        const doc = codec.parse(hit._source);
         if (hit._id !== doc.view_id || doc.view_id <= lastId)
           throw new Error(`Duplicate, unordered or mismatched ES view: ${hit._id}`);
         lastId = doc.view_id;
@@ -342,8 +366,8 @@ export async function verifyProjection(manifest: ProjectionManifest, signal?: Ab
             signedZeroNormalizedVectors++;
           }
         }
-        const actualHash = projectionHash(
-          baseDocumentSchema.parse(doc),
+        const actualHash = codec.hash(
+          doc,
           parts.map(({ part_id, vector_hash }) => ({ part_id, vector_hash })),
         );
         if (
@@ -396,7 +420,7 @@ export async function verifyProjection(manifest: ProjectionManifest, signal?: Ab
   }
 }
 
-export async function assertProjectionSnapshot(manifest: ProjectionManifest): Promise<void> {
+export async function assertProjectionSnapshot(manifest: VerificationManifest): Promise<void> {
   const source = openSnapshot(manifest.snapshot_path);
   try {
     if (
