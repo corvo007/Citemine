@@ -167,7 +167,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
-  let results = filterEvidenceCandidates(bestViewPerObject(filterShortChunks(fused)), signal);
+  let results = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(fused), signal));
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Metadata filters

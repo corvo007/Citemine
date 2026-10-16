@@ -7,13 +7,14 @@ import { objectTypeSchema, viewTypeSchema } from "@/Types/Retrieval";
 
 import {
   isLikelyHeading,
+  isExtractionPlaceholder,
   isNonEvidenceSection,
   isReferenceContent,
+  isSubstantiveMediaBody,
   isSubstantiveTextBody,
   stripExtractionMarker,
 } from "@/Lib/ChunkFilter";
 
-const MIN_TABLE_CHARS = 20;
 /** Minimum body length (after stripping context prefix) for text chunks.
  *  Catches table cell fragments ("TABLE 1.: 21"), orphaned numbers, etc. */
 const MIN_TEXT_BODY_CHARS = 30;
@@ -35,9 +36,9 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
   return candidates.filter((c) => {
     if (c.content.length === 0) return false;
 
-    // Tables: only filter by minimum size
-    if (c.objectType === "table") {
-      return c.content.replace(/[\s|.\-:]/g, "").length >= MIN_TABLE_CHARS;
+    // Media captions can contain results without prose punctuation.
+    if (c.objectType !== "text") {
+      return isSubstantiveMediaBody(c.content, null, c.caption, c.objectType === "table");
     }
 
     // caption_text from text regions are almost always section headings
@@ -50,6 +51,7 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
     // lexical_text: strip contextual prefix then check for heading / reference patterns
     const body = stripContextPrefix(c.content);
     if (body.length < MIN_TEXT_BODY_CHARS) return false;
+    if (isExtractionPlaceholder(body)) return false;
     if (isLikelyHeading(body)) return false;
     if (isNonEvidenceSection(body)) return false;
     if (isReferenceContent(body)) return false;
@@ -101,20 +103,26 @@ function readEvidenceBodies(candidates: CandidateEvidence[], signal?: AbortSigna
   return rowsByView;
 }
 
+function matchesStoredView(candidate: CandidateEvidence, row: EvidenceBodyRow | undefined): row is EvidenceBodyRow {
+  return (
+    row != null &&
+    row.objectType === candidate.objectType &&
+    row.viewType === candidate.viewType &&
+    row.objectId === candidate.objectId &&
+    row.workId === candidate.workId &&
+    row.content === candidate.content
+  );
+}
+
 function matchesStoredBody(
   candidate: CandidateEvidence,
   row: EvidenceBodyRow | undefined,
 ): row is EvidenceBodyRow & { body: string } {
   return (
-    row != null &&
+    matchesStoredView(candidate, row) &&
     row.body != null &&
     candidate.objectType === "text" &&
     candidate.viewType === "lexical_text" &&
-    row.objectType === candidate.objectType &&
-    row.viewType === candidate.viewType &&
-    row.objectId === candidate.objectId &&
-    row.workId === candidate.workId &&
-    row.content === candidate.content &&
     row.content.endsWith(row.body)
   );
 }
@@ -134,19 +142,53 @@ export function buildRerankerDocuments(candidates: CandidateEvidence[], signal?:
 }
 
 /**
- * Evaluate text evidence using its stored body and authoritative paper title.
+ * Evaluate each view's actual evidence using stored bodies and authoritative titles.
  * Keeps the original candidate, content, IDs, scores and ordering for citation stability.
- * Other view types and unmappable legacy records retain the existing filter policy.
+ * A parent table's data must not validate a caption-only result. Unmappable records
+ * retain the existing conservative policy without guessing a context-prefix boundary.
  */
 export function filterEvidenceCandidates(candidates: CandidateEvidence[], signal?: AbortSignal): CandidateEvidence[] {
   signal?.throwIfAborted();
-  const textCandidates = candidates.filter((c) => c.objectType === "text" && c.viewType === "lexical_text");
-  const bodies = readEvidenceBodies(textCandidates, signal);
+  const bodies = readEvidenceBodies(candidates, signal);
   const legacyAccepted = new Set(filterShortChunks(candidates));
-  return candidates.filter((candidate) => {
+  const accepted = candidates.filter((candidate) => {
     signal?.throwIfAborted();
     const row = bodies.get(candidate.viewId);
-    if (!matchesStoredBody(candidate, row)) return legacyAccepted.has(candidate);
-    return isSubstantiveTextBody(row.body, row.title, row.caption);
+    if (!matchesStoredView(candidate, row)) return legacyAccepted.has(candidate);
+    if (matchesStoredBody(candidate, row)) return isSubstantiveTextBody(row.body, row.title, row.caption);
+    if (row.objectType !== "text") {
+      if (row.viewType === "caption_text" && row.caption === row.content)
+        return isSubstantiveMediaBody(row.caption, row.title, null, row.objectType === "table");
+      if (row.viewType === "lexical_text" && row.body != null) {
+        // Table projections collapse whitespace; preserve that exact normalization.
+        const normalize = (text: string): string => text.replace(/\s+/g, " ").trim();
+        if (normalize(row.content).endsWith(normalize(row.body)))
+          return isSubstantiveMediaBody(row.body, row.title, row.caption, row.objectType === "table");
+      }
+      if (row.viewType === "keywords" && row.caption != null && isExtractionPlaceholder(row.caption)) return false;
+    }
+    return legacyAccepted.has(candidate);
   });
+  // When the full table is already a candidate and includes its caption, the
+  // independent caption adds no evidence. Keep all text/data in the full view.
+  const completeTables = new Set(
+    accepted
+      .filter((c) => {
+        const row = bodies.get(c.viewId);
+        return (
+          c.objectType === "table" &&
+          c.viewType === "lexical_text" &&
+          matchesStoredView(c, row) &&
+          row.body != null &&
+          row.caption != null &&
+          row.body !== row.caption &&
+          c.content.includes(row.caption) &&
+          row.content.replace(/\s+/g, " ").trim().endsWith(row.body.replace(/\s+/g, " ").trim())
+        );
+      })
+      .map((c) => c.objectId),
+  );
+  return accepted.filter(
+    (c) => !(c.objectType === "table" && c.viewType === "caption_text" && completeTables.has(c.objectId)),
+  );
 }

@@ -20,6 +20,14 @@ export function stripExtractionMarker(text: string): string {
   return text.replace(/^\s*\[\d+:(?:h[1-6]|p|div|figcaption)\]\s*/i, "").trimStart();
 }
 
+/** Publisher navigation in place of an extracted figure, never a scientific caption. */
+export function isExtractionPlaceholder(text: string): boolean {
+  const body = stripExtractionMarker(text).replace(/\s+/g, " ").trim();
+  return /^(?:Details?\s+(?:are|is)\s+in\s+the\s+caption\s+(?:following|below)\s+the\s+image|(?:Click|Tap)\s+(?:here\s+)?to\s+(?:view|open|enlarge)\s+(?:the\s+)?(?:full[- ]size\s+)?(?:image|figure)|\[(?:Image|Figure)\s+(?:on\s+)?page\s+\d+\])\.?$/i.test(
+    body,
+  );
+}
+
 /**
  * Heuristic: is this text a section heading rather than substantive content?
  *
@@ -150,7 +158,9 @@ function isReferenceLine(line: string): boolean {
   if (trimmed.length < 40) return false;
   if (isStandaloneReference(trimmed)) return true;
   // A DOI, patent, standard, or proceedings mention in prose is not a bibliography.
-  return /^(?:\[\d+\]|\(\d+\)|\d+[.)]|[-\u2013\u2022])\s*/.test(trimmed) && REF_ENTRY_PATTERNS.some((p) => p.test(trimmed));
+  return (
+    /^(?:\[\d+\]|\(\d+\)|\d+[.)]|[-\u2013\u2022])\s*/.test(trimmed) && REF_ENTRY_PATTERNS.some((p) => p.test(trimmed))
+  );
 }
 
 /** A single citation needs an author-list opening AND a publication locator.
@@ -200,6 +210,17 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
   return totalChars > 0 && refChars / totalChars >= threshold;
 }
 
+function matchesPaperTitle(body: string, paperTitle: string | null): boolean {
+  const normalize = (text: string): string =>
+    text
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.:。]+$/u, "")
+      .toLowerCase();
+  return paperTitle != null && paperTitle.trim().length > 0 && normalize(body) === normalize(paperTitle);
+}
+
 /** Validate an authoritative text body, without its retrieval context prefix. */
 export function isSubstantiveTextBody(
   body: string,
@@ -207,16 +228,8 @@ export function isSubstantiveTextBody(
   sectionHeading?: string | null,
 ): boolean {
   const trimmed = body.trim();
-  if (trimmed.length < 30) return false;
-  const normalizeTitle = (text: string): string =>
-    text
-      .normalize("NFKC")
-      .replace(/\s+/g, " ")
-      .trim()
-      .replace(/[.:。]+$/u, "")
-      .toLowerCase();
-  if (paperTitle != null && paperTitle.trim().length > 0 && normalizeTitle(trimmed) === normalizeTitle(paperTitle))
-    return false;
+  if (trimmed.length < 30 || isExtractionPlaceholder(trimmed)) return false;
+  if (matchesPaperTitle(trimmed, paperTitle)) return false;
   // A structural bibliography heading is stronger evidence than citation-like prose.
   if (
     sectionHeading != null &&
@@ -224,4 +237,41 @@ export function isSubstantiveTextBody(
   )
     return false;
   return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
+}
+
+function isMediaBoilerplate(text: string): boolean {
+  // Appendix and supplementary labels locate evidence; they do not establish
+  // whether the accompanying table or figure contains scientific results.
+  const supplementary = /^(?:Supplementary\s*(?:Materials?|Information)\b|Appendix\b|补充(?:资料|材料|信息)|附录)/i;
+  return !supplementary.test(stripExtractionMarker(text)) && isNonEvidenceSection(text);
+}
+
+/** Media text must contain evidence too; a table type alone does not validate its caption. */
+export function isSubstantiveMediaBody(
+  body: string,
+  paperTitle: string | null,
+  caption: string | null,
+  isTable: boolean,
+): boolean {
+  if (isExtractionPlaceholder(body) || isMediaBoilerplate(body)) return false;
+  if (caption != null && isMediaBoilerplate(caption)) return false;
+  if (matchesPaperTitle(body, paperTitle)) return false;
+  if (isTable) {
+    // Qualitative and terse numeric tables need not contain prose punctuation.
+    // Require cells after a Markdown header separator, not just a table label/header.
+    const separator = /\|(?:\s*:?-{2,}:?\s*\|)+/.exec(body);
+    if (separator != null) {
+      const data = body.slice(separator.index + separator[0].length);
+      return data.split("\n").some((row) =>
+        row
+          .split("|")
+          .slice(1, -1)
+          .some((cell) => /[^\s:-]/.test(cell)),
+      );
+    }
+  }
+  if (/^\s*\[\d+:h[1-6]\]/i.test(body) && isLikelyHeading(body)) return false;
+  // Captions can report results without terminal punctuation. Ambiguous labels
+  // survive here; a complete sibling table can supersede them at the view layer.
+  return body.trim().length >= (isTable ? 20 : 30) && !isReferenceContent(body);
 }

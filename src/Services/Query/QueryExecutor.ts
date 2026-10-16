@@ -295,7 +295,7 @@ export async function executeQuery(
         } finally {
           fillSpan.end();
         }
-        const withContent = filterEvidenceCandidates(bestViewPerObject(filterShortChunks(fused)), signal);
+        const withContent = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(fused), signal));
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",
