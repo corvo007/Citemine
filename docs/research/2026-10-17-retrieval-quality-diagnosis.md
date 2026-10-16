@@ -153,4 +153,5 @@ measurement. No model API was called for this check.
 
 Full vector completion, new ES publication, same-text comparisons, separate
 corpus-repair comparisons, and live QuickSearch validation remain outstanding.
-The target remains unmet. Further paid calls wait for account restoration.
+The target remains unmet. The user recharged again; a one-vector request
+succeeded and rebuilding resumed from the saved checkpoint at 01:05 JST.

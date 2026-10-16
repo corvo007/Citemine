@@ -1,9 +1,9 @@
 # Retrieval quality: recovery checkpoint
 
-Status: full-model evaluation requires restored SiliconFlow balance. The user
-selected continuation with the same account/model. Paid calls stopped after
-another HTTP 402 on 17 October 2026 at 00:52 JST. Do not mark the 80% objective
-complete. Preserve the original corpus, alias and prior measurements.
+Status: the user recharged again; a one-vector request succeeded and rebuilding
+resumed at 01:05 JST on 17 October 2026 with the same account/model. The saved
+00:52 checkpoint below records the preceding HTTP 402 interruption. Do not mark
+the 80% objective complete. Preserve the original corpus, alias and measurements.
 
 ## Saved work
 

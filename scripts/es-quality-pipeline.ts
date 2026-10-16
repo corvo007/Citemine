@@ -14,6 +14,7 @@ import { assertElasticProjectionFresh } from "../src/Services/Query/Search/Proje
 import { fixtureSchema } from "./fixtures/es-benchmark-types";
 import { queryPlanSchema, candidateEvidenceSchema } from "../src/Types/Query";
 import { required } from "./fixtures/es-benchmark-metrics";
+import { createTracer } from "../src/Lib/Pipeline/Tracer";
 const args = parseArgs({
   options: {
     queries: { type: "string" },
@@ -70,6 +71,8 @@ const queryOutputSchema = z.object({
   query: z.object({ id: z.string(), text: z.string(), criterion: z.string() }).passthrough(),
   candidateCount: z.number(),
   rerankMilliseconds: z.number(),
+  pipelineMilliseconds: z.number(),
+  returnedCount: z.number(),
   rankings: z.record(z.string(), z.array(candidateEvidenceSchema)),
 });
 const old = existsSync(out + "/ablations.json")
@@ -91,7 +94,7 @@ const output = {
     plansHash: hash(plansText),
     plannerFingerprint: plans.fingerprint,
     method:
-      "Actual localRetrieval with cached question-only planner, 100 per independent query route, rerank all surviving candidates, retain first 50; no answer generation. Reported milliseconds include query embedding, retrieval, filtering and reranking; planner timing is separate.",
+      "Actual localRetrieval with cached question-only planner, 100 per independent query route, rerank all surviving candidates, retain first 50; no answer generation. Rerank span and total pipeline milliseconds are separate; planner timing is cached separately. candidateCount is the reranker input count, returnedCount is the output count.",
     ftsOnly: args["fts-only"],
   },
   queries: old?.queries ?? [],
@@ -104,6 +107,7 @@ for (const query of fixture.queries.filter((q) => !q.expectEmpty && q.knownWorkI
     throw new Error("Planner question differs");
   const start = Date.now(),
     degradations: string[] = [];
+  const tracer = createTracer(query.id);
   const results = await localRetrieval(saved.plan, {
     libraryIds,
     topK: 50,
@@ -111,6 +115,7 @@ for (const query of fixture.queries.filter((q) => !q.expectEmpty && q.knownWorkI
     ftsOnly: args["fts-only"],
     signal: AbortSignal.timeout(300000),
     onDegradation: (msg) => degradations.push(msg),
+    tracer,
   });
   if (degradations.some((msg) => msg !== expectedKeywordMessage))
     throw new Error("Unexpected pipeline degradation: " + degradations.join("; "));
@@ -118,8 +123,12 @@ for (const query of fixture.queries.filter((q) => !q.expectEmpty && q.knownWorkI
     throw new Error("Pipeline source/config changed");
   output.queries.push({
     query,
-    candidateCount: results.length,
-    rerankMilliseconds: Date.now() - start,
+    candidateCount: z
+      .number()
+      .parse(tracer.getSpans().find((s) => s.name === "rerank_api")?.attrs["candidateCount"] ?? 0),
+    rerankMilliseconds: tracer.getSpans().find((s) => s.name === "rerank_api")?.durationMs ?? 0,
+    pipelineMilliseconds: Date.now() - start,
+    returnedCount: results.length,
     rankings: { [args["fts-only"] ? "planned-keyword" : "planned-hybrid"]: results },
   });
   writeFileSync(out + "/ablations.json", JSON.stringify(output, null, 2) + "\n", { mode: 0o600 });
