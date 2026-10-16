@@ -190,6 +190,36 @@ function hasInlineReferenceDensity(text: string, threshold: number): boolean {
   return referenceChars / normalized.trim().length >= threshold;
 }
 
+/** Wrapped PMC citations split author, title, year and navigation across lines. */
+function hasWrappedReferenceDensity(text: string, threshold: number): boolean {
+  const navigation = /(?:\[(?:DOI|PMC free article|PubMed|Google Scholar)\][ \t\r\n]*){2,}/g;
+  const numberedStart = /(?:^|\n)[ \t]*(?:\[\^?\d+\]:?|\(\d+\)|\d+[.)])[ \t]*/g;
+  let cursor = 0;
+  let referenceChars = 0;
+  let entries = 0;
+  for (const match of text.matchAll(navigation)) {
+    const before = text.slice(cursor, match.index);
+    const starts = [...before.matchAll(numberedStart)];
+    const start = starts.at(-1);
+    if (start != null) {
+      const body = before.slice(start.index + start[0].length).trim();
+      const fields = body.split(/\r?\n/).map((line) => line.trim());
+      // Recognize the publisher's author / title / locator layout. Unknown
+      // wrapped or interleaved prose stays eligible rather than being absorbed.
+      const titleFields = fields.slice(fields[1] === "et al." ? 2 : 1);
+      const authors = /^[\p{L}'’\-]+\s+[A-Z]{1,4}(?:(?:,\s*|\s*&\s*)[\p{L}'’\-]+\s+[A-Z]{1,4})*$/u;
+      const locator =
+        /^\d{1,4}\s*,\s*(?:\d|[eEsS][a-z]*)[\w.]*(?:\s*[-–−]\s*\d[\w.]*)?\s*\((?:18|19|20)\d{2}[a-z]?\)\s*\.?$/;
+      if (authors.test(fields[0] ?? "") && titleFields.length === 2 && locator.test(titleFields[1] ?? "")) {
+        referenceChars += before.slice(start.index).trim().length + match[0].trim().length;
+        entries++;
+      }
+    }
+    cursor = match.index + match[0].length;
+  }
+  return entries >= 2 && referenceChars / text.trim().length >= threshold;
+}
+
 /**
  * Density-based heuristic: is this chunk a reference list body?
  * Uses character density (not line count) — ≥80% of characters in citation-formatted lines.
@@ -207,7 +237,7 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
     // Inline footnotes are evaluated per line for the same density guarantee.
     if (isReferenceLine(line) || hasInlineReferenceDensity(line, threshold)) refChars += len;
   }
-  return totalChars > 0 && refChars / totalChars >= threshold;
+  return totalChars > 0 && (refChars / totalChars >= threshold || hasWrappedReferenceDensity(text, threshold));
 }
 
 function matchesPaperTitle(body: string, paperTitle: string | null): boolean {

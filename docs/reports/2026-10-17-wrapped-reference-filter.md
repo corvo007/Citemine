@@ -1,0 +1,13 @@
+# Wrapped reference lists in actual QuickSearch
+
+An actual q24 QuickSearch capture returned a bibliography-only passage at rank 5 with reranker score 0.959. Its numbered author, title, publication locator and PMC navigation links occupied separate lines. The prior reference detector assessed individual lines, so none supplied the complete citation structure.
+
+`ChunkFilter` now also recognizes a conservative multiline publisher layout: a complete numbered author line, optional `et al.` line, title/journal line, separate volume/pages-or-article-number/year line, and at least two navigation tags. At least two such entries must cover the existing 80% character-density threshold. Unmatched text does not count toward citation density. Unknown layouts remain available to retrieval.
+
+Independent review rejected an earlier broader implementation because it counted explanatory prose after a citation as reference text. The final rule preserves prose before, after and between entries, including a large prose insertion inside a title. It cannot guarantee semantic separation if extraction has already merged scientific prose into an otherwise valid title line. Source-level bibliography provenance remains stronger than plain-text heuristics.
+
+The offline replay covers 1,444 exact candidates from twelve hash-bound labelled pools. All 502 candidates with any prior grade-2 judgment survive this change. Five additional candidates are excluded; all five had only grade-0 judgments. This is a change-specific regression check, not a corpus-wide false-positive-rate estimate. Five focused boundary cases also pass. Artifacts: `../es-experiment/quality-round/wrapped-reference-audit/`.
+
+Across all 91,742 stored views, the shared evaluator excludes fourteen additional views after this change. Its runtime and index eligibility differ deliberately: 86,854 are index-eligible and 80,199 pass the single-view runtime predicate, leaving 6,655 conservative unknown cases. Neither count measures scientific relevance. The full-runtime equivalence check, twenty-one media cases and seventeen evaluator contract checks pass; the source SQLite hash is unchanged. The final filter source SHA-256 is `3736b8d9efe7d9ddf363b334a9f52f027b20ca5c7096545d62259fe83425a246`.
+
+The second bibliography-only q24 result has mixed citation layouts and remains unresolved under this conservative rule. No relevance improvement is inferred merely from removing the first result: the replacement result must be ranked and judged separately. This final filter is frozen before the new eligibility/body-field index experiment so all arms use the same runtime policy.
