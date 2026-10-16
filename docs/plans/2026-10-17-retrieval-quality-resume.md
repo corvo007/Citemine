@@ -1,11 +1,22 @@
 # Retrieval quality: recovery checkpoint
 
-Status: the user recharged again; a one-vector request succeeded and rebuilding
-resumed at 01:05 JST on 17 October 2026 with the same account/model. The saved
-00:52 checkpoint below records the preceding HTTP 402 interruption. Do not mark
-the 80% objective complete. Preserve the original corpus, alias and measurements.
+Current status (17 October 2026): the funded rebuild completed all 91,742 views
+and 91,756 vectors with no unresolved failures. The fixed-vector and separate
+h08 full-text aliases passed full projection verification. Strict same-text
+development P@10 is 178/260 (68.46%); the harder regression set is 61/160
+(38.13%). Neither is an actual QuickSearch relevance measurement. The 80%
+objective remains active. See [completed results](../reports/2026-10-17-funded-retrieval-results.md).
 
-## Saved work
+The current branch includes media filtering, cross-stage configuration guards,
+and QuickSearch full-pool reranking before the per-work cap. Its latest actual
+smoke passed 13/13 integrity checks. The next isolated A/B/C index experiment
+compares current retrieval, pre-limit structural eligibility, and body-only
+lexical retrieval. Preserve all original data, aliases and measurements.
+
+The saved checkpoint and procedure below document the earlier HTTP 402
+interruption and recovery. They are historical, not remaining rebuild work.
+
+## Historical checkpoint before completed rebuild
 
 - Experimental branch: `codex/elasticsearch-experiment`.
 - Original source guard: `../es-experiment/source-guard.json`; 530 files matched.
@@ -22,7 +33,7 @@ the 80% objective complete. Preserve the original corpus, alias and measurements
 - `partial-vector-assignment-check.json`: 11 available controls all self-rank 1
   in exact cosine search of the incomplete shadow table. No relevance claim.
 
-## Continue after service restoration
+## Historical service-restoration procedure (completed)
 
 1. Confirm one small embedding request succeeds; do not change model or input
    identity. Resume `scripts/es-quality-reindex.ts --concurrency-16` with
