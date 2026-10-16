@@ -10,18 +10,15 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import {
-  localRetrieval,
-  fillContent,
-  filterShortChunks,
-  applyFiltersWithRelaxation,
-} from "@/Services/Query/LocalRetrieval";
+import { localRetrieval, fillContent, applyFiltersWithRelaxation } from "@/Services/Query/LocalRetrieval";
+import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
+import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
 import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
 import { assertElasticProjectionFresh } from "@/Services/Query/Search/ProjectionGuard";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates } from "@/Services/Query/CandidateFusion";
+import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
@@ -185,7 +182,7 @@ export async function executeQuery(
           earlyAnnSpan?.end();
         }
         ctx.checkAbort();
-        const expandedFtsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
+        const expandedFtsQueries = unseenQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])], [question]);
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
@@ -196,49 +193,63 @@ export async function executeQuery(
           tid: 1,
           attrs: { queryCount: expandedFtsQueries.length },
         });
-        const expandedFtsResult = await selectedLexicalSearch(
-          expandedFtsQueries,
-          limit,
-          libraryId,
-          plan.coreEntities,
-          signal,
-        );
-        exFtsSpan.setAttr("resultCount", expandedFtsResult.length);
-        exFtsSpan.end();
-        lists.push(expandedFtsResult);
-        weights.push(ftsWeight);
+        try {
+          const expandedFtsRoutes = await Promise.all(
+            expandedFtsQueries.map((query) =>
+              selectedLexicalSearch([query], limit, libraryId, plan.coreEntities, signal),
+            ),
+          );
+          ctx.checkAbort();
+          exFtsSpan.setAttr(
+            "resultCount",
+            expandedFtsRoutes.reduce((total, route) => total + route.length, 0),
+          );
+          lists.push(...expandedFtsRoutes);
+          weights.push(...expandedFtsRoutes.map(() => ftsWeight));
+        } catch (err) {
+          exFtsSpan.setStatus("error");
+          throw err;
+        } finally {
+          exFtsSpan.end();
+        }
 
         if (!ftsOnly) {
-          const expandedAnnQueries = [...plan.rewrites, ...(plan.nativeRewrites ?? [])];
+          const expandedAnnQueries = unseenQueryTexts([...plan.rewrites, ...(plan.nativeRewrites ?? [])], [question]);
           const exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
             kind: "retriever",
             pid: PID.PIPELINE,
             tid: 1,
             attrs: { queryCount: expandedAnnQueries.length },
           });
-          const expandedAnnResult = await selectedAnnSearch(
-            expandedAnnQueries,
-            limit,
-            libraryId,
-            signal,
-            ctx.tracer,
-          ).catch((err) => {
-            if (
-              err instanceof ElasticSearchError ||
-              signal?.aborted === true ||
-              (err instanceof Error && err.name === "AbortError")
-            )
-              throw err;
-            log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
-            exAnnSpan.setStatus("degraded");
-            notifyDegradation("Expanded vector search skipped; results use the remaining retrieval routes.");
-            return [] as CandidateEvidence[];
-          });
-          exAnnSpan.setAttr("resultCount", expandedAnnResult.length);
-          exAnnSpan.end();
-          if (expandedAnnResult.length > 0) {
-            lists.push(expandedAnnResult);
-            weights.push(annWeight);
+          try {
+            const expandedAnnRoutes = await Promise.all(
+              expandedAnnQueries.map((query) =>
+                selectedAnnSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
+                  if (
+                    err instanceof ElasticSearchError ||
+                    signal?.aborted === true ||
+                    (err instanceof Error && err.name === "AbortError")
+                  )
+                    throw err;
+                  log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
+                  exAnnSpan.setStatus("degraded");
+                  notifyDegradation("Expanded vector search skipped; results use the remaining retrieval routes.");
+                  return [] as CandidateEvidence[];
+                }),
+              ),
+            );
+            ctx.checkAbort();
+            exAnnSpan.setAttr(
+              "resultCount",
+              expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
+            );
+            lists.push(...expandedAnnRoutes);
+            weights.push(...expandedAnnRoutes.map(() => annWeight));
+          } catch (err) {
+            exAnnSpan.setStatus("error");
+            throw err;
+          } finally {
+            exAnnSpan.end();
           }
         }
 
@@ -246,7 +257,7 @@ export async function executeQuery(
         // Searches both English coreEntities and nativeCoreEntities (if available)
         // to handle papers with either English or native-language title prefixes.
         if (plan.coreEntities != null && plan.coreEntities.length > 0) {
-          const allEntities = [...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])];
+          const allEntities = uniqueQueryTexts([...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])]);
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
           const entityFts = await selectedEntitySearch(allEntities, limit, libraryId, signal);
           entSpan.setAttr("resultCount", entityFts.length);
@@ -257,7 +268,7 @@ export async function executeQuery(
           }
         }
 
-        const fused = rrfFuse(lists, retrievalConfig.rrfK, weights);
+        const fused = rrfFuse(lists.map(uniqueRouteCandidates), retrievalConfig.rrfK, weights);
         const fillSpan = ctx.tracer.startSpan("fill_content", { kind: "tool", pid: PID.PIPELINE, tid: 1 });
         try {
           await fillContent(fused);
@@ -267,7 +278,7 @@ export async function executeQuery(
         } finally {
           fillSpan.end();
         }
-        const withContent = filterShortChunks(fused);
+        const withContent = filterEvidenceCandidates(bestViewPerObject(filterShortChunks(fused)), signal);
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",
