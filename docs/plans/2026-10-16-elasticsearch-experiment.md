@@ -28,7 +28,7 @@ Evidence IDs must resolve back to the same SQLite content. Empty scopes, disjoin
 
 This branch first implements a frozen-corpus experiment with guarded opt-in application integration and reproducible backfill/evaluation tools. A frozen index is not a production synchronization service. Before retiring LanceDB/FTS5, implement durable projection updates for ingestion, metadata, library membership, deletion, reindexing, visibility barriers, and recovery; then run live UI/CLI/MCP/DR end-to-end validation.
 
-The initial conclusion will be based on measured results, with remaining requirements recorded here and in the experiment report. No speed or relevance gain is assumed in advance.
+Two full measured rounds are complete; see [results and decision](../research/2026-10-16-elasticsearch-experiment-results.md). The final float-rescored ES configuration matches strict top10 precision but has higher local latency. The original quantized configuration showed an exploratory semantic-precision gain with reduced exact-neighbor fidelity. Keep the existing default backend while investigating these tradeoffs on independent queries.
 
 ## References
 
@@ -44,7 +44,7 @@ The query backend is selected with `CITEMINE_SEARCH_BACKEND=elasticsearch`. Quic
 
 The first measured configuration used int8 HNSW without float rescoring and lost exact-neighbor recall. A separate, post-baseline parameter sweep (`scripts/es-ann-sweep.ts`) compared four settings on the ten fixed oracle queries without semantic labels. Float rescoring with oversample 2 restored Recall@10 from 0.65 to 1.00 and Recall@20 from 0.655 to 0.995. Increasing oversampling or candidate count produced no further recall gain in this sample. The backend now requests oversample 2; the first results remain preserved and the revised configuration receives its own full benchmark directory. This is exploratory tuning, not held-out validation. See [Elastic's rescoring semantics](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-knn-query#knn-query-top-level-params).
 
-Execution artifacts live outside Git at `../es-experiment/`: `snapshot/`, `runtime/`, backfill manifests, and `results/`. The existing six untracked BNCT helper scripts are unrelated and remain untouched. See `scripts/fixtures/es-evaluation-protocol.md` for the fixed queries, scoring definitions, and complete measurement commands.
+Execution artifacts live outside Git at `../es-experiment/`: `snapshot/`, `runtime/`, backfill manifests, `results/`, and `results-rescored/`. Both rounds have complete hybrid-pool judgments and scored summaries. ES was stopped after measurement to release resources; its index remains available. The existing six untracked research helper scripts are unrelated and remain untouched. See `scripts/fixtures/es-evaluation-protocol.md` for the fixed queries, scoring definitions, and complete measurement commands.
 
 ### Local operation
 
@@ -56,10 +56,10 @@ export CITEMINE_DATA_DIR="$(pwd)/../es-experiment/snapshot"
 export CITEMINE_ES_BENCHMARK_SNAPSHOT=1
 node scripts/es-local.mjs start
 node scripts/es-local.mjs status
-node scripts/es-local.mjs run -- node --import tsx scripts/es-benchmark.ts run --warmups 1 --repetitions 5
+node scripts/es-local.mjs run -- node --import tsx scripts/es-benchmark.ts run --warmups 1 --repetitions 5 --out ../es-experiment/results-new --vectors ../es-experiment/results/query-vectors.json
 ```
 
-Application trials must additionally set `CITEMINE_SEARCH_BACKEND=elasticsearch` and use an isolated daemon port. The runtime wrapper supplies TLS trust and credentials without placing secrets in command arguments. Use `node scripts/es-local.mjs stop` to release the local ES process. Native installation currently supports macOS/Linux; the Windows checkout has not been modified or tested.
+Choose an unused output directory for each rerun; existing result files are not append-only. Application trials must additionally set `CITEMINE_SEARCH_BACKEND=elasticsearch` and use an isolated daemon port. The runtime wrapper supplies TLS trust and credentials without placing secrets in command arguments. Use `node scripts/es-local.mjs stop` to release the local ES process. Native installation currently supports macOS/Linux; the Windows checkout has not been modified or tested.
 
 ### Remaining production work
 
