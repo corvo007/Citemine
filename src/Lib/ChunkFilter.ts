@@ -146,17 +146,17 @@ const REF_ENTRY_PATTERNS: RegExp[] = [
 ];
 
 function isReferenceLine(line: string): boolean {
-  const trimmed = line.trim();
+  const trimmed = stripExtractionMarker(line).trim();
   if (trimmed.length < 40) return false;
   if (isStandaloneReference(trimmed)) return true;
   // A DOI, patent, standard, or proceedings mention in prose is not a bibliography.
-  return /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s*/.test(trimmed) && REF_ENTRY_PATTERNS.some((p) => p.test(trimmed));
+  return /^(?:\[\d+\]|\(\d+\)|\d+[.)]|[-\u2013\u2022])\s*/.test(trimmed) && REF_ENTRY_PATTERNS.some((p) => p.test(trimmed));
 }
 
 /** A single citation needs an author-list opening AND a publication locator.
  * Years, DOIs, or numbered citations inside scientific prose are insufficient. */
 function isStandaloneReference(text: string): boolean {
-  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\s*|\d+[.)]\s*)/;
+  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)/;
   const marked = stripExtractionMarker(text);
   const body = marked.replace(prefix, "");
   const authorOpening =
@@ -187,16 +187,15 @@ function hasInlineReferenceDensity(text: string, threshold: number): boolean {
  * prose won't trigger, but a reference list where most text is citations will.
  */
 export function isReferenceContent(text: string, threshold = 0.8): boolean {
-  if (isStandaloneReference(text)) return true;
-  if (hasInlineReferenceDensity(text, threshold)) return true;
   const lines = text.split("\n").filter((l) => l.trim().length > 0);
-  if (lines.length < 3) return false;
   let refChars = 0;
   let totalChars = 0;
   for (const line of lines) {
     const len = line.trim().length;
     totalChars += len;
-    if (isReferenceLine(line)) refChars += len;
+    // A citation at the start of a mixed chunk must not classify its later prose.
+    // Inline footnotes are evaluated per line for the same density guarantee.
+    if (isReferenceLine(line) || hasInlineReferenceDensity(line, threshold)) refChars += len;
   }
   return totalChars > 0 && refChars / totalChars >= threshold;
 }
