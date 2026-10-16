@@ -190,6 +190,8 @@ if (command === "pool") {
   const rows = result.queries.flatMap((q) =>
     pool.systems.map((system) => {
       const candidates = required(q.rankings[system]).slice(0, 10);
+      if (new Set(candidates.map((c) => c.objectId)).size !== candidates.length)
+        throw new Error("Duplicate evidence object in ranking: " + q.query.id + "/" + system);
       const values = candidates.map((c) => grades.get(pairId(q.query.id, c.objectId, c.content)));
       if (values.some((g) => g === undefined))
         throw new Error("Incomplete judgment coverage: " + q.query.id + "/" + system);
@@ -210,6 +212,8 @@ if (command === "pool") {
         queryId: q.query.id,
         system,
         returned: actual.length,
+        returnedPrecision: actual.length ? rel / actual.length : null,
+        slotCoverage: actual.length / 10,
         precision10: rel / 10,
         precision5: actual.slice(0, 5).filter((g) => g === 2).length / 5,
         direct: rel,
@@ -226,11 +230,20 @@ if (command === "pool") {
   );
   const summaries = pool.systems.map((system) => {
     const subset = rows.filter((r) => r.system === system);
+    const returned = subset.reduce((n, r) => n + r.returned, 0);
+    const direct = subset.reduce((n, r) => n + r.direct, 0);
+    const positions = subset.length * 10;
     return {
       system,
       queries: subset.length,
-      positions: subset.length * 10,
-      direct: subset.reduce((n, r) => n + r.direct, 0),
+      positions,
+      returned,
+      missingSlots: positions - returned,
+      returnedMicroPrecision: returned ? direct / returned : null,
+      slotCoverage: positions ? returned / positions : null,
+      nonemptyQueries: subset.filter((r) => r.returned > 0).length,
+      queryCoverage: subset.length ? subset.filter((r) => r.returned > 0).length / subset.length : null,
+      direct,
       background: subset.reduce((n, r) => n + r.background, 0),
       irrelevant: subset.reduce((n, r) => n + r.irrelevant, 0),
       precision10: mean(subset.map((r) => r.precision10)),
