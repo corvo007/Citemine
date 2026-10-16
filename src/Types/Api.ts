@@ -97,12 +97,7 @@ export interface RecentQuery {
   isRunning: boolean;
 }
 
-export type PaperListResponse = {
-  papers: PaperMetadata[];
-  total: number;
-  limit: number;
-  offset: number;
-};
+export type { PaperListResponse } from "@/Types/Library";
 
 export type PaperSortBy = "title" | "year" | "citationCount" | "impactFactor";
 export type PaperSortDir = "asc" | "desc";

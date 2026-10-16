@@ -12,7 +12,7 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, DaemonError } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonListPapers, DaemonError } from "@/Lib/DaemonClient";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
@@ -346,8 +346,7 @@ server.tool(
   async ({ libraryId }, extra) => {
     await ensureDaemon();
     try {
-      const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
-      const papers = await daemonFetch<PaperMetadata[]>(`/api/papers${libParam}`, { signal: extra.signal });
+      const papers = await daemonListPapers(libraryId, extra.signal);
       if (papers.length === 0) return ok("Library is empty. Use search_online + ingest_papers to add papers.");
       const lines = papers.map(
         (p) =>

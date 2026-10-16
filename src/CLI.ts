@@ -18,6 +18,7 @@ import "dotenv/config";
 
 import { Command } from "commander";
 import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
+import { daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
@@ -282,16 +283,7 @@ papers
   .action(async (opts: { library?: string }) => {
     await ensureDaemon();
     const libraryId = await resolveLibrary(opts.library);
-    const paperList = await daemonFetch<
-      Array<{
-        paperId: string;
-        title?: string;
-        year?: number;
-        doi?: string;
-        journal?: string;
-        fullTextAvailable: boolean;
-      }>
-    >(`/api/papers?libraryId=${libraryId}`);
+    const paperList = await daemonListPapers(libraryId, globalAbort.signal);
 
     out(`\n  ${B}Papers in ${libraryId}${X} (${paperList.length})\n`);
     if (paperList.length === 0) {

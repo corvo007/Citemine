@@ -76,6 +76,14 @@ export const paperMetadataSchema = z.object({
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 
+export const paperListResponseSchema = z.object({
+  papers: z.array(paperMetadataSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+export type PaperListResponse = z.infer<typeof paperListResponseSchema>;
+
 // --- Retrieval result (chunk-level search hit) ---
 
 export const retrieveResultSchema = z.object({
