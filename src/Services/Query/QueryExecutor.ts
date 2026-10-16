@@ -1,4 +1,5 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
+import { ConflictError } from "@/Lib/ApiError";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -25,6 +26,7 @@ import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
+import { captureEmbeddingRead, assertEmbeddingReadUnchanged } from "@/Services/Ingestion/EmbeddingProvenance";
 import { preflightCheck } from "@/Services/Preflight";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
@@ -70,6 +72,14 @@ export async function executeQuery(
 
       // FTS-only degradation during reindex (instead of hard 503 block)
       const ftsOnly = isReindexRequired();
+      const embeddingSnapshot = ftsOnly
+        ? null
+        : captureEmbeddingRead(settings.embedding, settings.retrieval.skipImages);
+      const verifyEmbeddingSnapshot = (): void => {
+        if (embeddingSnapshot == null) return;
+        const current = getSettings();
+        assertEmbeddingReadUnchanged(embeddingSnapshot, current.embedding, current.retrieval.skipImages);
+      };
       if (ftsOnly) {
         write("status", {
           step: "degradation",
@@ -117,7 +127,7 @@ export async function executeQuery(
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
           earlyAnnPromise = selectedAnnSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
-            if (err instanceof ElasticSearchError) {
+            if (err instanceof ElasticSearchError || err instanceof ConflictError) {
               earlyAnnFailure = err;
               return [];
             }
@@ -152,6 +162,7 @@ export async function executeQuery(
         if (u.cacheCreationTokens != null) planSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
       });
       planSpan.end();
+      verifyEmbeddingSnapshot();
       progress.timings = ctx.getTimings();
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -182,6 +193,7 @@ export async function executeQuery(
           earlyAnnSpan?.end();
         }
         ctx.checkAbort();
+        verifyEmbeddingSnapshot();
         const expandedFtsQueries = unseenQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])], [question]);
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
@@ -200,6 +212,7 @@ export async function executeQuery(
             ),
           );
           ctx.checkAbort();
+          verifyEmbeddingSnapshot();
           exFtsSpan.setAttr(
             "resultCount",
             expandedFtsRoutes.reduce((total, route) => total + route.length, 0),
@@ -227,6 +240,7 @@ export async function executeQuery(
                 selectedAnnSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
                   if (
                     err instanceof ElasticSearchError ||
+                    err instanceof ConflictError ||
                     signal?.aborted === true ||
                     (err instanceof Error && err.name === "AbortError")
                   )
@@ -239,6 +253,7 @@ export async function executeQuery(
               ),
             );
             ctx.checkAbort();
+            verifyEmbeddingSnapshot();
             exAnnSpan.setAttr(
               "resultCount",
               expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
@@ -347,6 +362,7 @@ export async function executeQuery(
       if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
         throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
       }
+      verifyEmbeddingSnapshot();
       if (ctx.funnel != null && localCandidates.length > 0) {
         const recalledPerWork = new Map<string, number>();
         for (const c of localCandidates) {
@@ -404,6 +420,7 @@ export async function executeQuery(
         notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
         reranked = diverseCandidates;
       }
+      verifyEmbeddingSnapshot();
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
 
@@ -454,6 +471,7 @@ export async function executeQuery(
       if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
         throw new ElasticSearchError("ES projection generation changed before evidence delivery; retry the query");
       }
+      verifyEmbeddingSnapshot();
       ctx.progress.stage("evidence", "start", "Building evidence");
       progress.step = "evidence";
 

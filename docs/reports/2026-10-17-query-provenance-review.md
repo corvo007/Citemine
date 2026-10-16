@@ -1,0 +1,27 @@
+# Quick-search provenance review and smoke plan
+
+Reviewed `e9d9def` and `5be1326` independently. No model request, corpus edit, or running-reindex snapshot was used. The embedding adapter now validates an index bijection within each request, sorts only that request, and `pMap` preserves batch order before flattening. The writer pairs each returned vector with the same expanded input index and checks count, dimensions and finite values. Completed provenance and the active-table switch commit together after successful reconciliation; unknown old vectors are not relabelled from settings.
+
+One orchestration defect was confirmed and fixed: `annSearch` throws `ConflictError` when its embedding identity changes, but QueryExecutor treated that error as a recoverable ANN outage. QueryExecutor also lacked a shared snapshot across its early route, planning, expanded routes and reranking. LocalRetrieval already checks a shared snapshot. Quick search now captures one snapshot and checks it after asynchronous stages and before evidence delivery, while propagating both early and expanded ANN conflicts. Ordinary provider-outage degradation remains unchanged. Ranking and diversity are unchanged.
+
+A focused offline smoke executed the actual old and new `executeQuery` source with isolated dependencies. It made no DB or network calls. Stable configuration completed and delivered evidence in both versions. Five controlled cases—early ANN conflict, expanded ANN conflict, configuration change during planning, during reranking, and before delivery—all previously completed and delivered evidence; the fixed version rejected each with `ConflictError` and delivered no evidence. This is an orchestration smoke, not a live backend end-to-end run. TypeScript and QueryExecutor ESLint passed.
+
+Remaining known differences from the current LocalRetrieval benchmark:
+
+- QueryExecutor still applies `fuseCandidates` with a two-results-per-paper cap before reranking, then position-aware RRF blending, `reranker.topN`, and a minimum score. LocalRetrieval does not apply that tail policy.
+- QueryExecutor has early original-question lexical search and a separate entity-only route; LocalRetrieval searches planner lexical variants and does not add the entity-only route.
+- QueryExecutor merges planner-suggested filters; the current benchmark passes no filters to LocalRetrieval.
+- QueryExecutor searches one selected library and plans using its language distribution; the benchmark searches all listed libraries with a cached plan. These results cannot be described as the same complete user-facing pipeline.
+
+Live QueryExecutor smoke, after the rebuilt clone is complete:
+
+1. Create a separate disposable clone of the finished SQLite database and Lance directory. Do not run against the rebuilding directory or production data. Store it under a directory named `snapshot` so the existing snapshot guard applies. Keep the corpus and embedding provenance unchanged.
+2. Start a one-shot `tsx` harness with `CITEMINE_ES_BENCHMARK_SNAPSHOT=1`, `CITEMINE_DATA_DIR=<disposable>/snapshot`, and `TRACE=1`. Import `scripts/fixtures/es-snapshot-guard` before DB modules, then call `initFromDb()` so the process reads the actual active embedding table. Do not call database initialization or reindex as part of smoke.
+3. Require `isReindexRequired() === false` and completed-identity compatibility before the positive run. For Elasticsearch, also require `assertElasticProjectionFresh()` to succeed on the new verified projection. A legacy run is a separate backend result and must be labelled accordingly.
+4. Select the actual library containing the intended dev evidence. Run one frozen dev question (q09 is useful for single-paper evidence; q24 for multiple sources), using the real planner. Insert a new `q-smoke-*` query with `insertQuery`, then call `executeQuery(id, question, "local", undefined, undefined, writer, libraryId, AbortSignal.timeout(300000), true)`.
+5. `listOnly=true` skips answer generation but still uses the real planner, embedding, retrieval, reranker, evidence builder and persistence. Capture SSE events, final query status, contexts, candidateTrace, scores, work/view/object IDs and exact content hashes. Do not print credential values or entire source passages.
+6. Require status `done`, nonempty evidence, no unexpected degradation or answer events, unique context IDs, correct library membership, valid stored-source identities, and unchanged completed embedding/projection identities before and after. Query-history writes are expected only in the disposable clone and do not belong to the corpus projection fingerprint.
+7. For a live conflict check, use another disposable clone and the legacy backend: when the writer receives `progress` with stage `reranking` and status `start`, change only that clone's embedding `maxInputChars` via `saveEmbedding`. Expect `ConflictError`, persisted error status and zero evidence/context rows. Restore the clone settings afterward. This intentionally exercises real configuration change; it is not a relevance measurement.
+8. Keep actual QuickSearch outcomes separate from cached LocalRetrieval P@10. Compare stage counts and final IDs to explain policy differences before interpreting relevance or paper diversity.
+
+The live steps above remain pending until the parent completes the isolated rebuilt clone and authorizes its model capacity. No smoke model calls were started by this review.
