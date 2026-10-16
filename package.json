@@ -13,7 +13,12 @@
     "format:check": "prettier --check src/",
     "prepare": "git config core.hooksPath .githooks",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "es:local": "node scripts/es-local.mjs",
+    "es:backfill": "tsx scripts/es-backfill.ts",
+    "es:verify": "tsx scripts/es-verify.ts",
+    "es:benchmark": "tsx scripts/es-benchmark.ts",
+    "es:typecheck": "tsc --noEmit -p scripts/tsconfig.es.json"
   },
   "lint-staged": {
     "src/**/*.ts": "prettier --write"

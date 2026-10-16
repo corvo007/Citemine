@@ -1,0 +1,291 @@
+{
+  "version": 1,
+  "description": "Frozen exploratory corpus evaluation. Queries authored before backend results. Known-item targets use catalog metadata only; semantic judgments require the retrieved passage. No statistical holdout or global relevance census.",
+  "queries": [
+    {
+      "id": "q01",
+      "category": "bnct-mechanism",
+      "text": "Why can similar bulk tumor boron concentrations produce different BNCT cell killing?",
+      "phrases": ["BNCT boron microdistribution cell killing"],
+      "entities": ["BNCT"],
+      "criterion": "Evidence connecting microdistribution or cell-to-cell heterogeneity to absorbed dose or biological effect, beyond bulk concentration."
+    },
+    {
+      "id": "q02",
+      "category": "bnct-retention",
+      "text": "Can boron retained after the first neutron irradiation support a second BNCT treatment without another injection?",
+      "phrases": ["BNCT boron retention repeated irradiation"],
+      "entities": ["BNCT"],
+      "criterion": "Evidence concerning retained boron and repeated neutron irradiation, including explicit uncertainty or measurements of post-irradiation boron. Generic long circulation alone is tangential."
+    },
+    {
+      "id": "q03",
+      "category": "bnct-platform",
+      "text": "How does polyglycerol functionalization change boron carbide nanoparticle uptake and antitumor activity?",
+      "phrases": ["polyglycerol boron carbide uptake"],
+      "entities": ["polyglycerol", "boron"],
+      "criterion": "Direct information on polyglycerol-functionalized boron carbide uptake, accumulation, or antitumor action; other nanoparticle coatings alone are tangential."
+    },
+    {
+      "id": "q04",
+      "category": "bnct-microdosimetry",
+      "text": "How do nuclear localization and cell size change the biological effectiveness of boron neutron capture therapy?",
+      "phrases": ["boron nuclear localization cell size biological effectiveness"],
+      "entities": ["boron"],
+      "criterion": "Links subcellular boron location, cell size, or nucleus-to-cytoplasm ratio to dose or cell killing."
+    },
+    {
+      "id": "q05",
+      "category": "bnct-cell-type",
+      "text": "Do macrophages sequester boron carbide nanoparticles and alter delivery to viable tumor cells?",
+      "phrases": ["macrophages boron carbide tumor cells"],
+      "entities": ["boron", "carbide"],
+      "criterion": "Boron carbide uptake by macrophages/phagocytes, transfer, or cell-type distribution affecting tumor-cell exposure."
+    },
+    {
+      "id": "q06",
+      "category": "bnct-transport",
+      "text": "Which amino acid transporters carry BPA and how does LAT1 affect boron uptake?",
+      "phrases": ["BPA LAT1 LAT2 ATB0 transport"],
+      "entities": ["BPA"],
+      "criterion": "Experimental or review evidence identifying BPA transporters or their functional influence on uptake."
+    },
+    {
+      "id": "q07",
+      "category": "bnct-hypoxia",
+      "text": "How does tumor hypoxia affect BPA uptake and the response of quiescent cells to BNCT?",
+      "phrases": ["hypoxia BPA quiescent BNCT"],
+      "entities": ["BPA"],
+      "criterion": "Hypoxia or quiescent-cell boron uptake/radiosensitivity; generic hypoxia in unrelated therapies is not relevant."
+    },
+    {
+      "id": "q08",
+      "category": "bnct-model",
+      "text": "What makes the hamster cheek pouch oral cancer model useful for studying BNCT normal tissue toxicity?",
+      "phrases": ["BNCT hamster cheek pouch normal tissue toxicity"],
+      "entities": ["BNCT", "hamster"],
+      "criterion": "Relevant model characteristics or mucosal normal/premalignant tissue toxicity in hamster cheek pouch BNCT."
+    },
+    {
+      "id": "q09",
+      "category": "bnct-measurement",
+      "text": "How can SIMS measure intracellular and subcellular boron retention after drug washout?",
+      "phrases": ["SIMS boron retention subcellular washout"],
+      "entities": ["boron"],
+      "criterion": "SIMS spatial boron measurement, washout/retention assays, or demonstrated subcellular discrimination."
+    },
+    {
+      "id": "q10",
+      "category": "bnct-measurement",
+      "text": "Can neutron autoradiography distinguish heterogeneous boron distribution in tumor tissue?",
+      "phrases": ["neutron autoradiography boron microdistribution resolution"],
+      "entities": ["boron"],
+      "criterion": "Capabilities, spatial resolution, or limitations of neutron autoradiography for boron microdistribution."
+    },
+    {
+      "id": "q11",
+      "category": "bnct-retreatment",
+      "text": "What preclinical evidence supports fractionated or sequential BNCT for oral tumors?",
+      "phrases": ["BNCT fractionated sequential oral tumor"],
+      "entities": ["BNCT"],
+      "criterion": "Repeated/fractionated/sequential neutron treatment schedules and outcomes; distinguish repeat dosing from irradiation alone."
+    },
+    {
+      "id": "q12",
+      "category": "bnct-immune",
+      "text": "How does BNCT generate extracellular vesicles that activate dendritic cells or antitumor immunity?",
+      "phrases": ["BNCT extracellular vesicles dendritic immunity"],
+      "entities": ["BNCT"],
+      "criterion": "BNCT-derived extracellular vesicle cargo, dendritic-cell activation, or antitumor vaccination mechanisms."
+    },
+    {
+      "id": "q13",
+      "category": "bnct-microenvironment",
+      "text": "How does tissue architecture alter BNCT effectiveness in three-dimensional tumor models?",
+      "phrases": ["BNCT tissue architecture three dimensional spheroid"],
+      "entities": ["BNCT"],
+      "criterion": "Spatial architecture/3D co-culture/spheroid evidence explaining BNCT response differences."
+    },
+    {
+      "id": "q14",
+      "category": "bnct-timing",
+      "text": "Does low-dose irradiation before BPA administration increase subsequent cellular boron uptake?",
+      "phrases": ["low dose irradiation BPA uptake"],
+      "entities": ["BPA"],
+      "criterion": "Pre-irradiation effects on later BPA uptake, including dose and timing; treatment response without uptake evidence is tangential."
+    },
+    {
+      "id": "q15",
+      "category": "bnct-carrier",
+      "text": "How do albumin-conjugated boron clusters change tumor retention and BNCT therapeutic selectivity?",
+      "phrases": ["albumin boron cluster retention MID BSA"],
+      "entities": ["boron"],
+      "criterion": "Boron-albumin conjugate pharmacokinetics, tumor retention, selectivity or BNCT outcomes."
+    },
+    {
+      "id": "q16",
+      "category": "bnct-pet",
+      "text": "What are the limitations of using 18F-FBPA PET to predict boron microdistribution for BNCT?",
+      "phrases": ["18F FBPA PET boron distribution limitations"],
+      "entities": ["boron"],
+      "criterion": "Direct PET-to-boron correspondence or spatial/chemical limitations; generic PET use without this relation is tangential."
+    },
+    {
+      "id": "q17",
+      "category": "nanoparticle-control",
+      "text": "Can fluorescence overestimate intact nanoparticle accumulation because dyes dissociate from the carrier?",
+      "phrases": ["fluorescence nanoparticle dye dissociation biodistribution"],
+      "entities": ["nanoparticle"],
+      "criterion": "Label/carrier dissociation or quantitative fluorescence artifacts affecting inferred nanoparticle distribution."
+    },
+    {
+      "id": "q18",
+      "category": "nanoparticle-control",
+      "text": "What mechanisms allow nanoparticles to cross tumor endothelium besides passive EPR leakage?",
+      "phrases": ["nanoparticle tumor transcytosis EPR endothelial"],
+      "entities": ["nanoparticle"],
+      "criterion": "Active transcytosis or endothelial transport contrasted with passive vascular leakage in tumor delivery."
+    },
+    {
+      "id": "q19",
+      "category": "nanoparticle-control",
+      "text": "How does the protein corona change targeting by triphenylphosphonium-functionalized nanodiamonds?",
+      "phrases": ["protein corona triphenylphosphonium nanodiamond"],
+      "entities": ["nanodiamond"],
+      "criterion": "Corona-dependent effects on mitochondrial targeting or cytotoxicity of TPP nanodiamonds."
+    },
+    {
+      "id": "q20",
+      "category": "cross-language",
+      "text": "肿瘤中的总硼浓度相同，为什么BNCT治疗效果仍然不同？",
+      "phrases": ["肿瘤 总硼浓度 BNCT 治疗效果"],
+      "entities": ["BNCT"],
+      "criterion": "Same semantic target as q01; Chinese query without a generated English rewrite probes multilingual retrieval."
+    },
+    {
+      "id": "q21",
+      "category": "cross-language",
+      "text": "如何区分硼存在于活肿瘤细胞、巨噬细胞和细胞外间质？",
+      "phrases": ["硼 活肿瘤细胞 巨噬细胞 细胞外间质"],
+      "entities": [],
+      "criterion": "Methods or cell-resolved observations separating tumor-cell, macrophage, and extracellular boron; bulk ICP alone is tangential."
+    },
+    {
+      "id": "q22",
+      "category": "bnct-safety",
+      "text": "Why does boron microdistribution in oral mucosa matter for BNCT radiation toxicity?",
+      "phrases": ["boron microdistribution oral mucosa toxicity"],
+      "entities": ["boron"],
+      "criterion": "Mucosal boron microdistribution linked to biological effect or normal-tissue toxicity."
+    },
+    {
+      "id": "q23",
+      "category": "corpus-control",
+      "text": "How does the protein corona govern organ-specific mRNA delivery by SORT lipid nanoparticles?",
+      "phrases": ["SORT lipid nanoparticles protein corona organ targeting"],
+      "entities": ["SORT"],
+      "criterion": "Mechanistic corona composition or uptake pathways explaining SORT organ targeting."
+    },
+    {
+      "id": "q24",
+      "category": "corpus-control",
+      "text": "What limits endosomal escape of siRNA delivered by lipid nanoparticles?",
+      "phrases": ["siRNA lipid nanoparticles endosomal escape recycling"],
+      "entities": ["siRNA"],
+      "criterion": "Mechanistic or quantitative endosomal escape/recycling evidence for LNP siRNA delivery."
+    },
+    {
+      "id": "q25",
+      "category": "corpus-control",
+      "text": "How does semaglutide compare with tirzepatide for body weight reduction in randomized trials?",
+      "phrases": ["semaglutide tirzepatide weight randomized"],
+      "entities": ["semaglutide", "tirzepatide"],
+      "criterion": "Direct or systematic trial comparison of weight reduction; single-drug background alone receives partial credit."
+    },
+    {
+      "id": "q26",
+      "category": "corpus-control",
+      "text": "How do virus-like particles deliver prime editor ribonucleoproteins in vivo?",
+      "phrases": ["virus like particles prime editor ribonucleoprotein"],
+      "entities": ["prime", "editor"],
+      "criterion": "VLP-mediated prime-editor RNP engineering, cargo release, or in vivo editing evidence."
+    },
+    {
+      "id": "q27",
+      "category": "known-item",
+      "text": "Polyglycerol Functionalized 10B Enriched Boron Carbide Nanoparticle as an Effective Bimodal Anticancer Nanosensitizer",
+      "phrases": ["polyglycerol enriched boron carbide bimodal nanosensitizer"],
+      "entities": ["polyglycerol", "boron"],
+      "criterion": "Known source identification only, independently anchored by DOI 10.1002/smll.202204044.",
+      "knownWorkIds": ["7986d9e8-4ae3-4592-90f6-00d731633428"]
+    },
+    {
+      "id": "q28",
+      "category": "known-item",
+      "text": "Boronophenylalanine is transported by ATB0,+, LAT1 and LAT2",
+      "phrases": ["boronophenylalanine transported LAT1 LAT2 ATB0"],
+      "entities": ["boronophenylalanine"],
+      "criterion": "Known source identification only, anchored by DOI 10.1111/cas.12602.",
+      "knownWorkIds": ["bnct3-PMC4376436"]
+    },
+    {
+      "id": "q29",
+      "category": "known-item",
+      "text": "Quantitative evaluation of boron delivery and retention at subcellular scale with imaging SIMS",
+      "phrases": ["boron retention subcellular imaging SIMS"],
+      "entities": ["boron"],
+      "criterion": "Known source identification only, anchored by DOI 10.1111/jmi.12126.",
+      "knownWorkIds": ["bnct3-PMC4069218"]
+    },
+    {
+      "id": "q30",
+      "category": "known-item",
+      "text": "Image-based analysis of lipid nanoparticle-mediated siRNA delivery intracellular trafficking and endosomal escape",
+      "phrases": ["siRNA lipid nanoparticles trafficking endosomal escape image"],
+      "entities": ["siRNA"],
+      "criterion": "Known source identification only, anchored by DOI 10.1038/nbt.2612.",
+      "knownWorkIds": ["bnct4-0f21f4065e90"]
+    },
+    {
+      "id": "q31",
+      "category": "scope-contract",
+      "text": "boron neutron capture therapy",
+      "phrases": ["boron neutron capture therapy"],
+      "entities": [],
+      "criterion": "An explicitly empty library scope must return zero hits.",
+      "libraryIds": [],
+      "expectEmpty": true
+    },
+    {
+      "id": "q32",
+      "category": "scope-contract",
+      "text": "boron neutron capture therapy",
+      "phrases": ["boron neutron capture therapy"],
+      "entities": [],
+      "criterion": "A nonexistent library must return zero hits.",
+      "libraryIds": ["__es_benchmark_nonexistent_library__"],
+      "expectEmpty": true
+    },
+    {
+      "id": "q33",
+      "category": "scope-contract",
+      "text": "boron neutron capture therapy",
+      "phrases": ["boron neutron capture therapy"],
+      "entities": [],
+      "criterion": "An explicitly empty work-ID filter must return zero hits.",
+      "workIds": [],
+      "expectEmpty": true
+    },
+    {
+      "id": "q34",
+      "category": "scope-contract",
+      "text": "boron neutron capture therapy",
+      "phrases": ["boron neutron capture therapy"],
+      "entities": [],
+      "criterion": "Library/work intersection must be enforced even when a real paper exists elsewhere.",
+      "libraryIds": ["__es_benchmark_nonexistent_library__"],
+      "workIds": ["7986d9e8-4ae3-4592-90f6-00d731633428"],
+      "expectEmpty": true
+    }
+  ]
+}

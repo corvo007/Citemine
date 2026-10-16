@@ -34,6 +34,7 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
+import { assertElasticProjectionFresh, assertCorpusMutationSupported } from "@/Services/Query/Search/ProjectionGuard";
 import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
@@ -376,6 +377,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
+      assertCorpusMutationSupported("ingest_papers");
       const result = await executeIngestPapers(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
@@ -532,12 +534,14 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "add_to_library": {
       const params = addToLibraryParamsSchema.parse(args);
+      assertCorpusMutationSupported("add_to_library");
       executeAddToLibrary(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
       const params = removePaperParamsSchema.parse(args);
+      assertCorpusMutationSupported("remove_paper");
       executeRemovePaper(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
@@ -826,13 +830,15 @@ async function executeSearchLibrary(
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
   checkHealth("embedding");
+  const backendIdentity = await assertElasticProjectionFresh(ctx.signal);
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const hasFilters = Object.keys(mergedFilters).length > 0;
   const cacheKey = [
+    backendIdentity,
     params.query.trim().toLowerCase(),
-    (params.paperIds ?? []).sort().join(","),
+    params.paperIds === undefined ? "all-papers" : JSON.stringify([...params.paperIds].sort()),
     params.topK ?? "",
-    (ctx.allLibraryIds ?? [ctx.libraryId]).sort().join(","),
+    [...(ctx.allLibraryIds ?? [ctx.libraryId])].sort().join(","),
     hasFilters ? JSON.stringify(mergedFilters) : "",
   ].join("|");
   const cached = ctx.searchLibraryCache.get(cacheKey);

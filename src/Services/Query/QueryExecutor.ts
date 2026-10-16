@@ -12,13 +12,13 @@ import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import {
   localRetrieval,
-  ftsSearch,
-  ftsEntitySearch,
-  annSearch,
   fillContent,
   filterShortChunks,
   applyFiltersWithRelaxation,
 } from "@/Services/Query/LocalRetrieval";
+import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
+import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
+import { assertElasticProjectionFresh } from "@/Services/Query/Search/ProjectionGuard";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates } from "@/Services/Query/CandidateFusion";
@@ -63,6 +63,11 @@ export async function executeQuery(
     let ctx: PipelineContext | null = null;
     let earlyAnnSpan: SpanHandle | null = null;
     try {
+      if (isElasticBackend() && searchMode !== "local") {
+        throw new ElasticSearchError(
+          "The Elasticsearch experiment supports local search on a frozen snapshot. Use the legacy backend for online or hybrid acquisition.",
+        );
+      }
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
 
@@ -77,6 +82,7 @@ export async function executeQuery(
 
       // Preflight: fail fast if required providers are missing/disabled
       preflightCheck(settings, searchMode, { listOnly, ftsOnly });
+      const backendIdentity = await assertElasticProjectionFresh(signal);
 
       ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
       ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
@@ -106,12 +112,17 @@ export async function executeQuery(
 
       // Launch early retrieval during planning (local/hybrid only)
       let earlyAnnPromise: Promise<CandidateEvidence[]> | null = null;
+      let earlyAnnFailure: Error | null = null;
       let earlyFts: CandidateEvidence[] = [];
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
-          earlyAnnPromise = annSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
+          earlyAnnPromise = selectedAnnSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
+            if (err instanceof ElasticSearchError) {
+              earlyAnnFailure = err;
+              return [];
+            }
             log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
             earlyAnnSpan?.setStatus("degraded");
             notifyDegradation(`Early ANN search failed, using FTS-only results`);
@@ -121,10 +132,11 @@ export async function executeQuery(
         {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
           try {
-            earlyFts = ftsSearch([question], limit, libraryId);
+            earlyFts = await selectedLexicalSearch([question], limit, libraryId, undefined, signal);
             efSpan.setAttr("resultCount", earlyFts.length);
           } catch (err) {
             efSpan.setStatus("error");
+            if (isElasticBackend() || signal?.aborted === true) throw err;
             log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
             notifyDegradation("Early FTS search failed, using ANN-only results");
           } finally {
@@ -162,6 +174,7 @@ export async function executeQuery(
             : null;
         try {
           earlyAnn = earlyAnnPromise !== null ? await earlyAnnPromise : [];
+          if (earlyAnnFailure !== null) throw earlyAnnFailure;
           earlyAnnSpan?.setAttr("resultCount", earlyAnn.length);
         } catch (err) {
           earlyAnnSpan?.setStatus("error");
@@ -182,7 +195,13 @@ export async function executeQuery(
           tid: 1,
           attrs: { queryCount: expandedFtsQueries.length },
         });
-        const expandedFtsResult = ftsSearch(expandedFtsQueries, limit, libraryId, plan.coreEntities);
+        const expandedFtsResult = await selectedLexicalSearch(
+          expandedFtsQueries,
+          limit,
+          libraryId,
+          plan.coreEntities,
+          signal,
+        );
         exFtsSpan.setAttr("resultCount", expandedFtsResult.length);
         exFtsSpan.end();
         lists.push(expandedFtsResult);
@@ -196,13 +215,23 @@ export async function executeQuery(
             tid: 1,
             attrs: { queryCount: expandedAnnQueries.length },
           });
-          const expandedAnnResult = await annSearch(expandedAnnQueries, limit, libraryId, signal, ctx.tracer).catch(
-            (err) => {
-              log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
-              exAnnSpan.setStatus("degraded");
-              return [] as CandidateEvidence[];
-            },
-          );
+          const expandedAnnResult = await selectedAnnSearch(
+            expandedAnnQueries,
+            limit,
+            libraryId,
+            signal,
+            ctx.tracer,
+          ).catch((err) => {
+            if (
+              err instanceof ElasticSearchError ||
+              signal?.aborted === true ||
+              (err instanceof Error && err.name === "AbortError")
+            )
+              throw err;
+            log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
+            exAnnSpan.setStatus("degraded");
+            return [] as CandidateEvidence[];
+          });
           exAnnSpan.setAttr("resultCount", expandedAnnResult.length);
           exAnnSpan.end();
           if (expandedAnnResult.length > 0) {
@@ -217,7 +246,7 @@ export async function executeQuery(
         if (plan.coreEntities != null && plan.coreEntities.length > 0) {
           const allEntities = [...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])];
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          const entityFts = ftsEntitySearch(allEntities, limit, libraryId);
+          const entityFts = await selectedEntitySearch(allEntities, limit, libraryId, signal);
           entSpan.setAttr("resultCount", entityFts.length);
           entSpan.end();
           if (entityFts.length > 0) {
@@ -301,6 +330,9 @@ export async function executeQuery(
       }
 
       // Provenance: record recalled chunk counts per paper
+      if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
+        throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
+      }
       if (ctx.funnel != null && localCandidates.length > 0) {
         const recalledPerWork = new Map<string, number>();
         for (const c of localCandidates) {
@@ -405,6 +437,9 @@ export async function executeQuery(
       }
 
       // ⑤ Build evidence + SSE push
+      if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
+        throw new ElasticSearchError("ES projection generation changed before evidence delivery; retry the query");
+      }
       ctx.progress.stage("evidence", "start", "Building evidence");
       progress.step = "evidence";
 

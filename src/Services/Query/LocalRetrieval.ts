@@ -14,6 +14,9 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
+import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
+import { elasticLexicalSearch, elasticVectorSearch } from "@/Services/Query/Search/ElasticBackend";
+import { assertElasticProjectionFresh, withFreshElasticProjection } from "@/Services/Query/Search/ProjectionGuard";
 
 function getWorkIdsForLibrary(libraryId: string): Set<string> {
   const rows = db
@@ -55,7 +58,10 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const retrieval = opts.retrievalConfig ?? getSettings().retrieval;
   const limit = topK ?? retrieval.maxCandidates;
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
-  if (libraryIds.length === 0) return [];
+  signal?.throwIfAborted();
+  if (libraryIds.length === 0 || paperIds?.length === 0) return [];
+  const elastic = isElasticBackend();
+  const backendIdentity = elastic ? await assertElasticProjectionFresh(signal) : "legacy";
 
   // Queries from plan
   const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
@@ -91,9 +97,29 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   // Single-pass search across all libraries (FTS + ANN in parallel)
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
-    (async () => ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds))(),
-    sharedVectors != null ? annSearchWithVectors(sharedVectors, limit, annWorkIdFilter) : Promise.resolve([]),
+    elastic
+      ? elasticLexicalSearch(
+          ftsQueries,
+          limit,
+          { libraryIds, workIds: [...annWorkIdFilter] },
+          plan.coreEntities,
+          signal,
+        )
+      : (async () => ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds))(),
+    sharedVectors == null
+      ? Promise.resolve([])
+      : elastic
+        ? elasticVectorSearch(sharedVectors, limit, { libraryIds, workIds: [...annWorkIdFilter] }, signal)
+        : annSearchWithVectors(sharedVectors, limit, annWorkIdFilter),
   ]);
+  signal?.throwIfAborted();
+  for (const result of [ftsResult, annResult]) {
+    if (
+      result.status === "rejected" &&
+      (elastic || (result.reason instanceof Error && result.reason.name === "AbortError"))
+    )
+      throw result.reason;
+  }
   const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
   const allAnn: CandidateEvidence[][] = [];
   if (annResult.status === "fulfilled") {
@@ -118,12 +144,24 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     results = applyFiltersWithRelaxation(results, filters, onDegradation);
   }
 
+  if (elastic && (await assertElasticProjectionFresh(signal)) !== backendIdentity) {
+    throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
+  }
   return results.slice(0, limit);
 }
 
 // --- Exported building blocks for overlapped pipeline ---
 
-export { ftsSearch, ftsEntitySearch, annSearch, fillContent, applyFilters, applyFiltersWithRelaxation };
+export {
+  ftsSearch,
+  ftsSearchMulti,
+  ftsEntitySearch,
+  annSearch,
+  annSearchWithVectors,
+  fillContent,
+  applyFilters,
+  applyFiltersWithRelaxation,
+};
 
 // --- FTS5 ---
 
@@ -350,6 +388,7 @@ async function annSearch(
   libraryId: string,
   signal?: AbortSignal,
   tracer?: Tracer,
+  useElastic = false,
 ): Promise<CandidateEvidence[]> {
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
@@ -377,7 +416,7 @@ async function annSearch(
     embedSpan.end();
   }
 
-  const lanceSpan = t.startSpan("ann_lance", {
+  const lanceSpan = t.startSpan(useElastic ? "ann_elasticsearch" : "ann_lance", {
     kind: "retriever",
     pid: PID.PIPELINE,
     tid: 1,
@@ -385,7 +424,12 @@ async function annSearch(
   });
   try {
     const workIds = getWorkIdsForLibrary(libraryId);
-    const results = await annSearchWithVectors(vectors, limit, workIds);
+    const results = useElastic
+      ? await withFreshElasticProjection(
+          () => elasticVectorSearch(vectors, limit, { libraryIds: [libraryId], workIds: [...workIds] }, signal),
+          signal,
+        )
+      : await annSearchWithVectors(vectors, limit, workIds);
     lanceSpan.setAttr("resultCount", results.length);
     return results;
   } catch (err) {
