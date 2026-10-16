@@ -187,6 +187,8 @@ export async function elasticVectorSearch(
                 query_vector: vectorSchema.parse(vector),
                 k: limit,
                 num_candidates: Math.min(10_000, Math.max(100, limit * 4)),
+                // Restore float-vector ordering after int8 candidate generation.
+                rescore_vector: { oversample: Math.min(2, 10_000 / limit) },
                 filter: scopeFilters(scope),
               },
             },

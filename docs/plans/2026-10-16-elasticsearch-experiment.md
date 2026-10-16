@@ -42,6 +42,8 @@ The full snapshot is indexed and verified: 1,725 works, 91,742 retrieval views, 
 
 The query backend is selected with `CITEMINE_SEARCH_BACKEND=elasticsearch`. Quick search accepts local mode only. DR corpus ingestion, tagging, and removal fail before mutation. Startup skips corpus cleanup and Lance compaction so the frozen source remains usable. The projection guard checks the SQLite corpus fingerprint, embedding identity, and Lance version; changing these invalidates retrieval. Standalone management endpoints are not a read-only sandbox and must not be used against the evaluation snapshot.
 
+The first measured configuration used int8 HNSW without float rescoring and lost exact-neighbor recall. A separate, post-baseline parameter sweep (`scripts/es-ann-sweep.ts`) compared four settings on the ten fixed oracle queries without semantic labels. Float rescoring with oversample 2 restored Recall@10 from 0.65 to 1.00 and Recall@20 from 0.655 to 0.995. Increasing oversampling or candidate count produced no further recall gain in this sample. The backend now requests oversample 2; the first results remain preserved and the revised configuration receives its own full benchmark directory. This is exploratory tuning, not held-out validation. See [Elastic's rescoring semantics](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-knn-query#knn-query-top-level-params).
+
 Execution artifacts live outside Git at `../es-experiment/`: `snapshot/`, `runtime/`, backfill manifests, and `results/`. The existing six untracked BNCT helper scripts are unrelated and remain untouched. See `scripts/fixtures/es-evaluation-protocol.md` for the fixed queries, scoring definitions, and complete measurement commands.
 
 ### Local operation
