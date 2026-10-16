@@ -315,6 +315,7 @@ export async function executeQuery(
           retrievalConfig: settings.retrieval,
           signal,
           ftsOnly,
+          rerankResults: false,
           paperIds: onlineResult.ingested.length > 0 ? onlineResult.ingested : undefined,
         });
         ctx.stopTimer("retrieval_expanded");

@@ -5,7 +5,10 @@ import { getCurrentLibraryId } from "@/Services/Library";
 import { eq, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
-import { filterShortChunks } from "@/Services/Query/EvidenceQuality";
+import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
+import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
+import { rerank } from "@/Services/Query/Reranker";
+import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { withRetry } from "@/Lib/Retry";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
@@ -51,13 +54,17 @@ export interface LocalRetrievalOptions {
   topK?: number;
   /** Skip ANN, use FTS only (e.g. during reindex) */
   ftsOnly?: boolean;
+  /** Internal orchestration: skip when the caller reranks the combined pool itself. */
+  rerankResults?: boolean;
+  tracer?: Tracer;
 }
 
-/** Dual-path local retrieval: FTS5 + LanceDB ANN → RRF fusion */
+/** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → rerank. */
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
   const { filters, onDegradation, signal, paperIds, topK } = opts;
   const retrieval = opts.retrievalConfig ?? getSettings().retrieval;
-  const limit = topK ?? retrieval.maxCandidates;
+  const outputK = topK ?? retrieval.maxCandidates;
+  const recallLimit = Math.max(outputK, retrieval.maxCandidates);
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
   signal?.throwIfAborted();
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
@@ -65,11 +72,10 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const backendIdentity = elastic ? await assertElasticProjectionFresh(signal) : "legacy";
 
   // Queries from plan
-  const ftsQueries = [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])];
-  const annQueries = [plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])];
+  const ftsQueries = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
+  const annQueryTexts = uniqueQueryTexts([plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])]);
 
   // Embed queries once, reuse vectors for all libraries
-  const annQueryTexts = annQueries.map((t) => t.trim()).filter((t) => t.length > 0);
   let sharedVectors: number[][] | null = null;
   if (annQueryTexts.length > 0 && opts.ftsOnly !== true) {
     try {
@@ -80,6 +86,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       });
       log.debug({ module: "Retrieval" }, `Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
     } catch (err) {
+      signal?.throwIfAborted();
       if (err instanceof Error && err.name === "AbortError") throw err;
       log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
       onDegradation?.("Query embedding failed, using FTS-only results");
@@ -94,37 +101,40 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const hasPaperScope = paperIds != null && paperIds.length > 0;
   const annWorkIdFilter = hasPaperScope ? new Set(paperIds.filter((id) => libraryWorkIds.has(id))) : libraryWorkIds;
   const ftsWorkIds = hasPaperScope ? paperIds : undefined;
+  if (annWorkIdFilter.size === 0) return [];
+  const scope = { libraryIds, workIds: [...annWorkIdFilter] };
 
-  // Single-pass search across all libraries (FTS + ANN in parallel)
+  // Keep each independent query as its own route so only repeated views within it lose votes.
   const searchStart = Date.now();
   const [ftsResult, annResult] = await Promise.allSettled([
-    elastic
-      ? elasticLexicalSearch(
-          ftsQueries,
-          limit,
-          { libraryIds, workIds: [...annWorkIdFilter] },
-          plan.coreEntities,
-          signal,
-        )
-      : (async () => ftsSearchMulti(ftsQueries, limit, libraryIds, plan.coreEntities, ftsWorkIds))(),
-    sharedVectors == null
-      ? Promise.resolve([])
-      : elastic
-        ? elasticVectorSearch(sharedVectors, limit, { libraryIds, workIds: [...annWorkIdFilter] }, signal)
-        : annSearchWithVectors(sharedVectors, limit, annWorkIdFilter),
+    Promise.all(
+      ftsQueries.map(async (query) => {
+        signal?.throwIfAborted();
+        return elastic
+          ? elasticLexicalSearch([query], recallLimit, scope, plan.coreEntities, signal)
+          : ftsSearchMulti([query], recallLimit, libraryIds, plan.coreEntities, ftsWorkIds);
+      }),
+    ),
+    Promise.all(
+      (sharedVectors ?? []).map(async (vector) => {
+        signal?.throwIfAborted();
+        return elastic
+          ? elasticVectorSearch([vector], recallLimit, scope, signal)
+          : annSearchWithVectors([vector], recallLimit, annWorkIdFilter);
+      }),
+    ),
   ]);
   signal?.throwIfAborted();
-  for (const result of [ftsResult, annResult]) {
-    if (
-      result.status === "rejected" &&
-      (elastic || (result.reason instanceof Error && result.reason.name === "AbortError"))
-    )
-      throw result.reason;
-  }
-  const allFts = [ftsResult.status === "fulfilled" ? ftsResult.value : []];
+  if (ftsResult.status === "rejected") throw ftsResult.reason;
+  if (
+    annResult.status === "rejected" &&
+    (elastic || (annResult.reason instanceof Error && annResult.reason.name === "AbortError"))
+  )
+    throw annResult.reason;
+  const allFts = ftsResult.value.map(uniqueRouteCandidates);
   const allAnn: CandidateEvidence[][] = [];
   if (annResult.status === "fulfilled") {
-    allAnn.push(annResult.value);
+    allAnn.push(...annResult.value.map(uniqueRouteCandidates));
   } else {
     log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${annResult.reason}`);
     onDegradation?.("ANN search failed, using FTS-only results");
@@ -137,7 +147,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
-  let results = filterShortChunks(fused);
+  let results = filterEvidenceCandidates(bestViewPerObject(filterShortChunks(fused)), signal);
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Metadata filters
@@ -145,10 +155,14 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     results = applyFiltersWithRelaxation(results, filters, onDegradation);
   }
 
+  signal?.throwIfAborted();
+  if (opts.rerankResults !== false) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
+  signal?.throwIfAborted();
+
   if (elastic && (await assertElasticProjectionFresh(signal)) !== backendIdentity) {
     throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
   }
-  return results.slice(0, limit);
+  return results.slice(0, outputK);
 }
 
 // --- Exported building blocks for overlapped pipeline ---

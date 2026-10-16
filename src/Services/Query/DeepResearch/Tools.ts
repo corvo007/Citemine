@@ -34,6 +34,7 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
+import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
 import { assertElasticProjectionFresh, assertCorpusMutationSupported } from "@/Services/Query/Search/ProjectionGuard";
 import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
@@ -829,18 +830,22 @@ async function executeSearchLibrary(
   params: z.infer<typeof searchLibraryParamsSchema>,
   ctx: ToolContext,
 ): Promise<RetrieveResult[]> {
+  ctx.signal?.throwIfAborted();
   checkHealth("embedding");
   const backendIdentity = await assertElasticProjectionFresh(ctx.signal);
+  ctx.signal?.throwIfAborted();
+  const configIdentity = getLocalSearchConfigIdentity();
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const hasFilters = Object.keys(mergedFilters).length > 0;
-  const cacheKey = [
+  const cacheKey = JSON.stringify([
     backendIdentity,
-    params.query.trim().toLowerCase(),
-    params.paperIds === undefined ? "all-papers" : JSON.stringify([...params.paperIds].sort()),
-    params.topK ?? "",
-    [...(ctx.allLibraryIds ?? [ctx.libraryId])].sort().join(","),
-    hasFilters ? JSON.stringify(mergedFilters) : "",
-  ].join("|");
+    configIdentity,
+    params.query.trim(),
+    params.paperIds === undefined ? null : [...params.paperIds].sort(),
+    params.topK ?? null,
+    [...(ctx.allLibraryIds ?? [ctx.libraryId])].sort(),
+    hasFilters ? mergedFilters : null,
+  ]);
   const cached = ctx.searchLibraryCache.get(cacheKey);
   if (cached != null) {
     log.debug({ module: "DR" }, `search_library cache hit for "${params.query.slice(0, 60)}"`);
@@ -861,13 +866,15 @@ async function executeSearchLibrary(
     paperIds: params.paperIds,
     topK: params.topK,
     filters: hasFilters ? mergedFilters : undefined,
+    tracer: ctx.tracer,
   });
 
   const workIds = [...new Set(candidates.map((c) => c.workId))];
   const metaMap = batchGetPaperMetadata(workIds);
 
   const results = candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
-  ctx.searchLibraryCache.set(cacheKey, results);
+  ctx.signal?.throwIfAborted();
+  if (getLocalSearchConfigIdentity() === configIdentity) ctx.searchLibraryCache.set(cacheKey, results);
   return results;
 }
 
@@ -907,7 +914,7 @@ function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetad
     paperId: c.workId,
     chunkIndex: index,
     content: c.content,
-    score: c.rrfScore,
+    score: c.rerankScore ?? c.rrfScore,
     paperTitle: meta?.title ?? "",
     authors: meta?.authors ?? [],
     journal: meta?.journal ?? "",
