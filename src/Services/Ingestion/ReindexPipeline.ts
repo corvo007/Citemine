@@ -39,7 +39,7 @@ const reindexCheckpointSchema = z.object({
   lastProcessedRowId: z.number(),
   totalViews: z.number(),
   processedCount: z.number(),
-  failedIds: z.array(z.string()).default([]),
+  failedIds: z.array(z.string()).default([]).transform((ids) => [...new Set(ids)]),
   startedAt: z.string(),
   model: z.string().optional(),
   dimensions: z.number().optional(),
@@ -203,6 +203,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     });
     return;
   } else {
+    saveCheckpoint(checkpoint); // Persist de-duplicated pending IDs from older checkpoints before any retry.
     write("status", {
       step: "prepare",
       detail: `Resuming from checkpoint: ${checkpoint.processedCount}/${checkpoint.totalViews} processed`,
@@ -241,34 +242,35 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         const batch = queryBatch(checkpoint.lastProcessedRowId);
         if (batch.length === 0) break;
 
+        let failureMessage: string | null = null;
         try {
           await batchEmbedChunk(batch, tracer, signal, { config: embeddingConfig, skipImages, tableName: shadowName });
+          const completedIds = new Set(batch.map((item) => item.viewId));
+          checkpoint.failedIds = checkpoint.failedIds.filter((id) => !completedIds.has(id));
           consecutiveFailures = 0;
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
           consecutiveFailures++;
+          failureMessage = err instanceof Error ? err.message : String(err);
           log.warn(
             { module: "Reindex" },
-            `Batch failed (${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}): ${(err as Error).message}`,
+            `Batch failed (${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}): ${failureMessage}`,
           );
-          for (const item of batch) {
-            checkpoint.failedIds.push(item.viewId);
-          }
-          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            saveCheckpoint(checkpoint);
-            const msg = `Reindex aborted: ${MAX_CONSECUTIVE_FAILURES} consecutive batch failures. Last error: ${(err as Error).message}`;
-            log.error({ module: "Reindex" }, msg);
-            write("error", { message: msg });
-            reEmbedSpan.setStatus("error");
-            rollback();
-            return;
-          }
+          checkpoint.failedIds = [...new Set([...checkpoint.failedIds, ...batch.map((item) => item.viewId)])];
         }
 
         const lastRow = batch[batch.length - 1];
         if (lastRow != null) checkpoint.lastProcessedRowId = lastRow.rowid;
         checkpoint.processedCount += batch.length;
         saveCheckpoint(checkpoint);
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES && failureMessage != null) {
+          const msg = `Reindex aborted: ${MAX_CONSECUTIVE_FAILURES} consecutive batch failures. Last error: ${failureMessage}`;
+          log.error({ module: "Reindex" }, msg);
+          write("error", { message: msg });
+          reEmbedSpan.setStatus("error");
+          rollback();
+          return;
+        }
 
         const now = Date.now();
         if (now - lastProgressReport > 500) {
@@ -300,14 +302,15 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
 
     // Retry failed IDs (one round) using direct WHERE id IN (...) query
-    let permanentlyFailed = 0;
     if (checkpoint.failedIds.length > 0) {
       write("status", { step: "reconciliation", detail: `Retrying ${checkpoint.failedIds.length} failed items...` });
       log.info({ module: "Reindex" }, `Retrying ${checkpoint.failedIds.length} failed items`);
       const RETRY_BATCH = 200;
-      for (let i = 0; i < checkpoint.failedIds.length; i += RETRY_BATCH) {
+      // Iterate a stable snapshot while successful batches leave the persisted pending queue.
+      const retryIds = [...checkpoint.failedIds];
+      for (let i = 0; i < retryIds.length; i += RETRY_BATCH) {
         if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
-        const ids = checkpoint.failedIds.slice(i, i + RETRY_BATCH);
+        const ids = retryIds.slice(i, i + RETRY_BATCH);
         const placeholders = ids.map(() => "?").join(",");
         const retryRows = sqlite
           .prepare<string[], BatchRow>(
@@ -334,12 +337,15 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
           });
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
-          permanentlyFailed += retryRows.length;
           log.warn(
             { module: "Reindex" },
-            `Retry batch failed (${retryRows.length} items lost): ${(err as Error).message}`,
+            `Retry batch failed (${retryRows.length} items still pending): ${(err as Error).message}`,
           );
+          continue;
         }
+        const completedIds = new Set(retryRows.map((item) => item.viewId));
+        checkpoint.failedIds = checkpoint.failedIds.filter((id) => !completedIds.has(id));
+        saveCheckpoint(checkpoint);
       }
     }
 
@@ -347,8 +353,8 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
 
     // A completed identity must never attest to a partially failed rebuild.
-    if (permanentlyFailed > 0) {
-      const msg = `Reindex aborted before cutover: ${permanentlyFailed}/${checkpoint.totalViews} items failed. Checkpoint preserved; retry before publishing vectors.`;
+    if (checkpoint.failedIds.length > 0) {
+      const msg = `Reindex aborted before cutover: ${checkpoint.failedIds.length}/${checkpoint.totalViews} items remain unresolved. Checkpoint preserved; retry before publishing vectors.`;
       log.error({ module: "Reindex" }, msg);
       write("error", { message: msg });
       rollback();
@@ -356,7 +362,6 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     }
     const currentSettings = getSettings();
     assertEmbeddingConfigUnchanged(currentSettings.embedding, currentSettings.retrieval.skipImages, identity);
-    checkpoint.failedIds = []; // All retries succeeded; historical failures are no longer final failures.
 
     write("status", { step: "cutover", detail: "Switching to new embeddings..." });
 
