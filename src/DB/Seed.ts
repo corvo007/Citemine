@@ -9,6 +9,7 @@ import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
 import { isElasticBackend } from "@/Services/Query/Search/ElasticClient";
+import { ensureEmbeddingProvenanceSchema } from "@/Services/Ingestion/EmbeddingProvenance";
 
 /**
  * Initialize database: create tables, seed settings, ensure cross-store consistency.
@@ -17,6 +18,7 @@ import { isElasticBackend } from "@/Services/Query/Search/ElasticClient";
 export async function initializeDatabase(): Promise<void> {
   // 1. Create all tables from Drizzle schema (idempotent via IF NOT EXISTS)
   createTables();
+  ensureEmbeddingProvenanceSchema();
 
   // 2. FTS5 virtual table + sync triggers
   createFts5();
@@ -395,8 +397,6 @@ function seedSettings(): void {
         id: 1,
         payload: JSON.stringify(fresh),
         reindexRequired: 0,
-        embeddedWithModel: fresh.embedding.model,
-        embeddedWithDimensions: fresh.embedding.dimensions,
       })
       .run();
     log.info({ module: "DB" }, "Seeded settings from DEFAULT_STORED_SETTINGS");
@@ -451,18 +451,9 @@ function seedSettings(): void {
       db.update(settings)
         .set({
           payload: JSON.stringify(fresh),
-          embeddedWithModel: fresh.embedding.model,
-          embeddedWithDimensions: fresh.embedding.dimensions,
+          reindexRequired: 1,
           updatedAt: new Date().toISOString(),
         })
-        .where(eq(settings.id, 1))
-        .run();
-    }
-    // Backfill embeddedWith columns for pre-migration DBs
-    if (existing.embeddedWithModel == null) {
-      const s = storedSettingsSchema.parse(JSON.parse(existing.payload));
-      db.update(settings)
-        .set({ embeddedWithModel: s.embedding.model, embeddedWithDimensions: s.embedding.dimensions })
         .where(eq(settings.id, 1))
         .run();
     }

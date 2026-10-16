@@ -25,13 +25,6 @@ export function switchWriteToShadow(): void {
   _writeTable = getShadowTableName();
 }
 
-export function completeSwap(): void {
-  const shadow = _writeTable;
-  db.update(settings).set({ activeEmbeddingTable: shadow }).where(eq(settings.id, 1)).run();
-  _readTable = shadow;
-  _writeTable = shadow;
-}
-
 export function rollback(): void {
   _writeTable = _readTable;
 }

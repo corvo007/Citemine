@@ -5,13 +5,16 @@ import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider, EmbeddingUsage } from "./types";
+import { embeddingRequestBatchLimit } from "@/Lib/EmbeddingIdentity";
 
 const DEFAULT_BATCH_SIZE = 64;
 const DEFAULT_CONCURRENCY = 4;
 
 const embeddingResponseSchema = z
   .object({
-    data: z.array(z.object({ index: z.number(), embedding: z.array(z.number()) }).passthrough()),
+    data: z.array(
+      z.object({ index: z.number().int().nonnegative(), embedding: z.array(z.number().finite()) }).passthrough(),
+    ),
   })
   .passthrough();
 
@@ -25,7 +28,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
 
   constructor(config: EmbeddingConfig, serviceName = "openai-embedding") {
     this.config = config;
-    this.batchSize = config.batchSize ?? DEFAULT_BATCH_SIZE;
+    this.batchSize = Math.min(config.batchSize ?? DEFAULT_BATCH_SIZE, embeddingRequestBatchLimit(config) ?? Infinity);
     this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
     this.serviceName = serviceName;
   }
@@ -90,6 +93,22 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
       throw new ProviderError(
         `${this.serviceName}: expected ${texts.length} embeddings, got ${parsed.data.length}`,
         this.serviceName,
+        false,
+      );
+    }
+    const indices = new Set(parsed.data.map((row) => row.index));
+    if (indices.size !== texts.length || parsed.data.some((row) => row.index >= texts.length)) {
+      throw new ProviderError(
+        `${this.serviceName}: response indices must cover each input exactly once`,
+        this.serviceName,
+        false,
+      );
+    }
+    if (parsed.data.some((row) => row.embedding.length !== this.config.dimensions)) {
+      throw new ProviderError(
+        `${this.serviceName}: response vector dimensions differ from configuration`,
+        this.serviceName,
+        false,
       );
     }
     const raw = parsed as unknown as Record<string, unknown>;

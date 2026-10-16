@@ -12,7 +12,7 @@ const DEFAULT_CONCURRENCY = 16;
 
 const vllmEmbeddingResponseSchema = z
   .object({
-    data: z.array(z.object({ embedding: z.array(z.number()) }).passthrough()),
+    data: z.array(z.object({ embedding: z.array(z.number().finite()) }).passthrough()),
   })
   .passthrough();
 
@@ -107,6 +107,12 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     const parsed = vllmEmbeddingResponseSchema.parse(await response.json());
     const vec = parsed.data[0]?.embedding;
     if (vec == null) throw new ProviderError("vllm-embedding: missing embedding in response", "vllm-embedding");
+    if (parsed.data.length !== 1 || vec.length !== this.config.dimensions) {
+      throw new ProviderError(
+        "vllm-embedding: response count or dimensions differ from configuration",
+        "vllm-embedding",
+      );
+    }
     const raw = parsed as unknown as Record<string, unknown>;
     const usage = raw.usage as Record<string, number> | undefined;
     return { vector: vec, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };

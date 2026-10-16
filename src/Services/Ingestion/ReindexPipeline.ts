@@ -3,12 +3,12 @@ import { settings } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { batchEmbedChunk, acquireIndexBuildLock, releaseIndexBuildLock } from "@/Services/Ingestion/EmbeddingWriter";
 import { Index } from "@lancedb/lancedb";
-import { getSettings, isReindexRequired, clearReindexFlag } from "@/Services/Settings";
+import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import {
   getShadowTableName,
   switchWriteToShadow,
-  completeSwap,
+  initFromDb,
   rollback,
   dropShadowTable,
   getReadTableName,
@@ -20,6 +20,17 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 import * as arrow from "apache-arrow";
 import { z } from "zod";
+import {
+  createEmbeddingIdentity,
+  embeddingIdentitySchema,
+  embeddingIdentityFingerprint,
+} from "@/Lib/EmbeddingIdentity";
+import {
+  ensureEmbeddingProvenanceSchema,
+  recordCompletedEmbeddingIdentity,
+  forgetEmbeddingIdentity,
+  assertEmbeddingConfigUnchanged,
+} from "@/Services/Ingestion/EmbeddingProvenance";
 
 const SQL_BATCH_SIZE = 500;
 
@@ -32,6 +43,10 @@ const reindexCheckpointSchema = z.object({
   startedAt: z.string(),
   model: z.string().optional(),
   dimensions: z.number().optional(),
+  identity: z.unknown().transform((value) => {
+    const parsed = embeddingIdentitySchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  }), // Unsupported old identities are discarded through the normal restart path.
 });
 type ReindexCheckpoint = z.infer<typeof reindexCheckpointSchema>;
 
@@ -108,7 +123,7 @@ function queryBatch(afterRowId: number): BatchRow[] {
 
 export async function runReindex(write: SseWriter, signal: AbortSignal): Promise<void> {
   if (!isReindexRequired()) {
-    write("error", { message: "No reindex required — embedding model has not changed." });
+    write("error", { message: "No reindex required — vector provenance matches the embedding configuration." });
     return;
   }
 
@@ -123,7 +138,11 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     return;
   }
 
-  const embeddingConfig = getSettings().embedding;
+  const initialSettings = getSettings();
+  const embeddingConfig = initialSettings.embedding;
+  const skipImages = initialSettings.retrieval.skipImages;
+  const identity = createEmbeddingIdentity(embeddingConfig, skipImages);
+  ensureEmbeddingProvenanceSchema();
   const traceId = `reindex-${Date.now()}`;
   const tracer = isTracingEnabled() ? createTracer(traceId) : nullTracer;
   const rootSpan = tracer.startSpan("reindex", { kind: "chain", pid: PID.INGESTION, tid: 1 });
@@ -153,6 +172,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     if (names.includes(shadowName)) {
       await lanceDb.dropTable(shadowName);
     }
+    forgetEmbeddingIdentity(shadowName);
     await createShadowTable(shadowName, embeddingConfig.dimensions);
 
     const totalViews = getCountQuery().get()?.n ?? 0;
@@ -165,16 +185,22 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       startedAt: new Date().toISOString(),
       model: embeddingConfig.model,
       dimensions: embeddingConfig.dimensions,
+      identity,
     };
     saveCheckpoint(checkpoint);
   } else if (
-    checkpoint.model != null &&
-    (checkpoint.model !== embeddingConfig.model || checkpoint.dimensions !== embeddingConfig.dimensions)
+    checkpoint.identity == null ||
+    embeddingIdentityFingerprint(checkpoint.identity) !== embeddingIdentityFingerprint(identity)
   ) {
-    log.warn({ module: "Reindex" }, "Embedding model changed since checkpoint — starting fresh");
+    log.warn(
+      { module: "Reindex" },
+      "Checkpoint embedding provenance is missing or incompatible — discard before restarting",
+    );
     await dropShadowTable(checkpoint.shadowTable);
     clearCheckpoint();
-    write("error", { message: "Embedding model changed again since last reindex attempt. Please restart reindex." });
+    write("error", {
+      message: "Checkpoint embedding identity is missing or changed. It was discarded; please restart reindex.",
+    });
     return;
   } else {
     write("status", {
@@ -216,7 +242,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         if (batch.length === 0) break;
 
         try {
-          await batchEmbedChunk(batch, tracer, signal);
+          await batchEmbedChunk(batch, tracer, signal, { config: embeddingConfig, skipImages, tableName: shadowName });
           consecutiveFailures = 0;
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
@@ -301,7 +327,11 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
           .all(...ids) as BatchRow[];
         if (retryRows.length === 0) continue;
         try {
-          await batchEmbedChunk(retryRows, tracer, signal);
+          await batchEmbedChunk(retryRows, tracer, signal, {
+            config: embeddingConfig,
+            skipImages,
+            tableName: shadowName,
+          });
         } catch (err) {
           if (err instanceof Error && err.name === "AbortError") throw err;
           permanentlyFailed += retryRows.length;
@@ -316,24 +346,34 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     // ── Phase 5: CUTOVER ──
     if (signal.aborted) throw new DOMException("Reindex cancelled", "AbortError");
 
-    // Gate: refuse cutover if too many items permanently failed
-    const failRate = checkpoint.totalViews > 0 ? permanentlyFailed / checkpoint.totalViews : 0;
-    if (failRate >= 0.05) {
-      const msg = `Reindex aborted before cutover: ${permanentlyFailed}/${checkpoint.totalViews} items failed (${(failRate * 100).toFixed(1)}% >= 5% threshold). Checkpoint preserved.`;
+    // A completed identity must never attest to a partially failed rebuild.
+    if (permanentlyFailed > 0) {
+      const msg = `Reindex aborted before cutover: ${permanentlyFailed}/${checkpoint.totalViews} items failed. Checkpoint preserved; retry before publishing vectors.`;
       log.error({ module: "Reindex" }, msg);
       write("error", { message: msg });
       rollback();
       return;
     }
-    if (permanentlyFailed > 0) {
-      log.warn({ module: "Reindex" }, `${permanentlyFailed} items permanently failed — proceeding with cutover`);
-    }
+    const currentSettings = getSettings();
+    assertEmbeddingConfigUnchanged(currentSettings.embedding, currentSettings.retrieval.skipImages, identity);
+    checkpoint.failedIds = []; // All retries succeeded; historical failures are no longer final failures.
 
     write("status", { step: "cutover", detail: "Switching to new embeddings..." });
 
-    completeSwap();
-    clearReindexFlag(embeddingConfig.model, embeddingConfig.dimensions);
-    clearCheckpoint();
+    sqlite.transaction(() => {
+      recordCompletedEmbeddingIdentity(shadowName, identity);
+      db.update(settings)
+        .set({
+          activeEmbeddingTable: shadowName,
+          reindexRequired: 0,
+          embeddedWithModel: identity.model,
+          embeddedWithDimensions: identity.dimensions,
+          reindexCheckpoint: null,
+        })
+        .where(eq(settings.id, 1))
+        .run();
+    })();
+    initFromDb();
     // Old table cleanup is best-effort — cutover is already committed above.
     // A leftover table wastes disk but causes no correctness issue.
     try {

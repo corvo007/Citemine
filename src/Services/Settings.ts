@@ -25,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { eq, and, sql } from "drizzle-orm";
+import { getEmbeddingCompatibility } from "@/Services/Ingestion/EmbeddingProvenance";
 
 const PRESET_DIR = join(DATA_DIR, "presets");
 
@@ -119,21 +120,11 @@ function pruneStaleRoleAssignments(stored: StoredSettings): void {
   }
 }
 
-/** Check if embedding model was changed and corpus needs re-indexing. */
+/** Unknown legacy provenance is incompatible even when the model name/dimensions match. */
 export function isReindexRequired(): boolean {
   const row = db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get();
-  return row?.r === 1;
-}
-
-/**
- * Clear the reindex flag and record the model used for embedding.
- * Call after re-indexing completes, or on first DB seed.
- */
-export function clearReindexFlag(model?: string, dimensions?: number): void {
-  const update: Record<string, unknown> = { reindexRequired: 0 };
-  if (model != null) update.embeddedWithModel = model;
-  if (dimensions != null) update.embeddedWithDimensions = dimensions;
-  db.update(settings).set(update).where(eq(settings.id, 1)).run();
+  const current = getSettings();
+  return row?.r === 1 || !getEmbeddingCompatibility(current.embedding, current.retrieval.skipImages).compatible;
 }
 
 function getStoredWithVersion(): { stored: StoredSettings; version: number } {
@@ -148,21 +139,7 @@ function getStoredWithVersion(): { stored: StoredSettings; version: number } {
 }
 
 function replaceSettings(validated: StoredSettings, expectedVersion?: number): StoredSettings {
-  const current = getStoredWithVersion();
-
-  const row = db
-    .select({
-      embeddedWithModel: settings.embeddedWithModel,
-      embeddedWithDimensions: settings.embeddedWithDimensions,
-    })
-    .from(settings)
-    .where(eq(settings.id, 1))
-    .get();
-
-  const actualModel = row?.embeddedWithModel ?? current.stored.embedding.model;
-  const actualDims = row?.embeddedWithDimensions ?? current.stored.embedding.dimensions;
-
-  const needsReindex = validated.embedding.model !== actualModel || validated.embedding.dimensions !== actualDims;
+  const needsReindex = !getEmbeddingCompatibility(validated.embedding, validated.retrieval.skipImages).compatible;
 
   if (expectedVersion != null) {
     const result = db

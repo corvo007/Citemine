@@ -1,0 +1,70 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import type { EmbeddingConfig } from "@/Types/Settings";
+
+export const embeddingIdentitySchema = z.object({
+  version: z.literal(1),
+  provider: z.enum(["openai", "vllm", "siliconflow"]),
+  baseUrl: z.string(),
+  model: z.string(),
+  dimensions: z.number().int().positive(),
+  maxInputChars: z.number().int().positive(),
+  inputFormat: z.enum(["messages-user-content-text-v1", "input-string-array-validated-index-v2"]),
+  requestBatchLimit: z.number().int().positive().nullable(),
+  visualCoverage: z.enum(["provider-unsupported", "excluded", "requested-with-text-fallback-v1"]),
+  requestDimensions: z.boolean(),
+  queryInstruction: z.literal("none"),
+  documentInstruction: z.literal("none"),
+  documentChunking: z.literal("intl-en-sentence-academic-merge-v1"),
+  clientNormalization: z.literal("none"),
+  serverInference: z.literal("unspecified"),
+  storagePrecision: z.literal("float32"),
+});
+export type EmbeddingIdentity = z.infer<typeof embeddingIdentitySchema>;
+
+/** Persist the endpoint identity without URL credentials or query-string secrets. */
+function publicEndpoint(baseUrl: string): string {
+  if (baseUrl.length === 0) return "";
+  const endpoint = new URL(baseUrl);
+  const queryHash = endpoint.search.length === 0 ? "" : createHash("sha256").update(endpoint.search).digest("hex");
+  endpoint.username = "";
+  endpoint.password = "";
+  endpoint.search = "";
+  endpoint.hash = "";
+  return `${endpoint.toString()}${queryHash.length === 0 ? "" : `?query-sha256=${queryHash}`}`;
+}
+
+export function embeddingIdentityFingerprint(identity: EmbeddingIdentity): string {
+  return createHash("sha256")
+    .update(JSON.stringify(embeddingIdentitySchema.parse(identity)))
+    .digest("hex");
+}
+
+/** This endpoint emits repeated 0..7 indices for larger batches; each request must stay within eight inputs. */
+export function embeddingRequestBatchLimit(config: EmbeddingConfig): number | null {
+  if (config.provider === "vllm") return 1;
+  return config.provider === "siliconflow" && config.model === "Qwen/Qwen3-VL-Embedding-8B" ? 8 : null;
+}
+
+/** Update protocol/chunking versions whenever their implementations change. */
+export function createEmbeddingIdentity(config: EmbeddingConfig, skipImages: boolean): EmbeddingIdentity {
+  return embeddingIdentitySchema.parse({
+    version: 1,
+    provider: config.provider,
+    baseUrl: publicEndpoint(config.baseUrl),
+    model: config.model,
+    dimensions: config.dimensions,
+    maxInputChars: config.maxInputChars,
+    inputFormat: config.provider === "vllm" ? "messages-user-content-text-v1" : "input-string-array-validated-index-v2",
+    requestBatchLimit: embeddingRequestBatchLimit(config),
+    visualCoverage:
+      config.provider !== "vllm" ? "provider-unsupported" : skipImages ? "excluded" : "requested-with-text-fallback-v1",
+    requestDimensions: config.provider !== "vllm",
+    queryInstruction: "none",
+    documentInstruction: "none",
+    documentChunking: "intl-en-sentence-academic-merge-v1",
+    clientNormalization: "none",
+    serverInference: "unspecified",
+    storagePrecision: "float32",
+  });
+}

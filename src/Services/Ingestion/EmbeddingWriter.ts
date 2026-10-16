@@ -1,7 +1,7 @@
-import { db } from "@/DB/Client";
+import { db, sqlite } from "@/DB/Client";
 import { getLanceDb } from "@/DB/Client";
 import { works, retrievalViews } from "@/DB/Schema";
-import { getEmbeddingProvider } from "@/Services/ProviderInstances";
+import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { InternalError } from "@/Lib/ApiError";
@@ -12,6 +12,13 @@ import { log } from "@/Lib/Logger";
 import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { Index } from "@lancedb/lancedb";
+import { createEmbeddingIdentity } from "@/Lib/EmbeddingIdentity";
+import type { EmbeddingConfig } from "@/Types/Settings";
+import {
+  assertEmbeddingWriteCompatible,
+  assertEmbeddingConfigUnchanged,
+  recordCompletedEmbeddingIdentity,
+} from "@/Services/Ingestion/EmbeddingProvenance";
 
 /**
  * Global LanceDB write lock. LanceDB add() is not transactional —
@@ -27,10 +34,23 @@ export async function batchEmbedChunk(
   embeddings: PendingEmbedding[],
   tracer?: Tracer,
   signal?: AbortSignal,
+  reindex?: { config: EmbeddingConfig; skipImages: boolean; tableName: string },
 ): Promise<void> {
-  const provider = getEmbeddingProvider();
   const settings = getSettings();
-  const maxChars = settings.embedding.maxInputChars;
+  const config = reindex?.config ?? settings.embedding;
+  const skipImages = reindex?.skipImages ?? settings.retrieval.skipImages;
+  const identity = createEmbeddingIdentity(config, skipImages);
+  const tableName = reindex?.tableName ?? getWriteTableName();
+  assertEmbeddingConfigUnchanged(settings.embedding, settings.retrieval.skipImages, identity);
+  if (reindex == null && tableName !== getReadTableName()) {
+    throw new InternalError("Embedding rebuild is active; wait for it to finish before adding new vectors.");
+  }
+  if (reindex != null && (tableName === getReadTableName() || tableName !== getWriteTableName())) {
+    throw new InternalError("Reindex writes must target the active shadow table.");
+  }
+  if (reindex == null) await assertEmbeddingWriteCompatible(config, skipImages, tableName);
+  const provider = createEmbeddingProvider(config);
+  const maxChars = config.maxInputChars;
 
   // Separate visual embeddings from text embeddings
   const textEmbeddings = embeddings.filter((e) => e.viewType !== "visual_embedding");
@@ -54,7 +74,7 @@ export async function batchEmbedChunk(
       kind: "embedding",
       pid: PID.INGESTION,
       tid: TID_BACKGROUND,
-      attrs: { textCount: expanded.length, model: settings.embedding.model, batch_size: settings.embedding.batchSize },
+      attrs: { textCount: expanded.length, model: config.model, batch_size: config.batchSize },
     });
     let vectors: number[][];
     try {
@@ -99,7 +119,6 @@ export async function batchEmbedChunk(
   // - skipImages setting is on (user opted out of image processing)
   // - embedding provider doesn't support multimodal (no point embedding images)
   // Text embeddings via caption_text/keywords views are sufficient for text-based retrieval.
-  const skipImages = settings.retrieval.skipImages;
   if (visualEmbeddings.length > 0 && !skipImages && !provider.supportsVisual) {
     log.info(
       { module: "Embed" },
@@ -111,10 +130,10 @@ export async function batchEmbedChunk(
       visualEmbeddings.map(async (emb) => {
         const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
         const imagePath = meta?.imagePath;
-        if (imagePath == null) return null;
+        if (imagePath == null) throw new InternalError("Visual embedding is enabled but its image path is missing.");
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const vector = await provider.embedVisual!(emb.text, imagePath);
+        const vector = await provider.embedVisual!(emb.text, imagePath, signal);
         return {
           id: emb.viewId,
           vector,
@@ -128,11 +147,12 @@ export async function batchEmbedChunk(
         };
       }),
     );
+    signal?.throwIfAborted();
     for (const result of visualResults) {
       if (result.status === "fulfilled" && result.value != null) {
         allRecords.push(result.value);
       } else if (result.status === "rejected") {
-        log.warn({ module: "Embed" }, `Visual embedding failed: ${(result.reason as Error).message}`);
+        throw result.reason;
       }
     }
   }
@@ -161,6 +181,16 @@ export async function batchEmbedChunk(
   await lanceWriteLock.acquire(lockSignal);
 
   try {
+    signal?.throwIfAborted();
+    const currentSettings = getSettings();
+    assertEmbeddingConfigUnchanged(currentSettings.embedding, currentSettings.retrieval.skipImages, identity);
+    if (getWriteTableName() !== tableName) throw new InternalError("Embedding write target changed; retry indexing.");
+    const initializeIdentity = reindex == null && (await assertEmbeddingWriteCompatible(config, skipImages, tableName));
+    for (const record of liveRecords) {
+      if (record.vector.length !== config.dimensions || record.vector.some((value) => !Number.isFinite(value))) {
+        throw new InternalError("Embedding provider returned invalid dimensions or non-finite values.");
+      }
+    }
     const lanceSpan = tracer?.startSpan("lance_write", {
       kind: "tool",
       pid: PID.INGESTION,
@@ -171,7 +201,6 @@ export async function batchEmbedChunk(
       await withRetry(
         async () => {
           const lanceDb = await getLanceDb();
-          const tableName = getWriteTableName();
           const tableNames = await lanceDb.tableNames();
           if (tableNames.includes(tableName)) {
             // Note: upgraded installations may have a nullable `libraryId` column in the
@@ -198,6 +227,20 @@ export async function batchEmbedChunk(
       throw err;
     } finally {
       lanceSpan?.end();
+    }
+
+    if (initializeIdentity) {
+      // A crash before this commit leaves provenance unknown, requiring a rebuild.
+      sqlite.transaction(() => {
+        recordCompletedEmbeddingIdentity(tableName, identity);
+        const latest = getSettings();
+        assertEmbeddingConfigUnchanged(latest.embedding, latest.retrieval.skipImages, identity);
+        sqlite
+          .prepare(
+            "UPDATE settings SET reindex_required = 0, embedded_with_model = ?, embedded_with_dimensions = ? WHERE id = 1",
+          )
+          .run(config.model, config.dimensions);
+      })();
     }
 
     // Mark works as embedding-ready after successful LanceDB write
@@ -233,8 +276,7 @@ async function maybeRebuildIndex(): Promise<void> {
   // 5-min timeout: if the rebuild hangs (corrupted index, extreme I/O),
   // release the lock so future rebuilds aren't permanently blocked.
   const REBUILD_TIMEOUT_MS = 300_000;
-  // eslint-disable-next-line prefer-const -- assigned inside Promise constructor
-  let timer: NodeJS.Timeout;
+  let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new Error("HNSW rebuild timed out")), REBUILD_TIMEOUT_MS);
     timer.unref();
@@ -244,7 +286,7 @@ async function maybeRebuildIndex(): Promise<void> {
   } catch (err) {
     log.warn({ module: "Embed" }, `Background index rebuild failed: ${(err as Error).message}`);
   } finally {
-    clearTimeout(timer!);
+    if (timer != null) clearTimeout(timer);
     releaseIndexBuildLock();
   }
 }

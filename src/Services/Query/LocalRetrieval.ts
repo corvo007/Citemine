@@ -10,8 +10,13 @@ import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
 import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { withRetry } from "@/Lib/Retry";
-import { getEmbeddingProvider } from "@/Services/ProviderInstances";
+import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
+import {
+  getEmbeddingCompatibility,
+  captureEmbeddingRead,
+  assertEmbeddingReadUnchanged,
+} from "@/Services/Ingestion/EmbeddingProvenance";
 import { log } from "@/Lib/Logger";
 import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
@@ -70,6 +75,18 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
   const elastic = isElasticBackend();
   const backendIdentity = elastic ? await assertElasticProjectionFresh(signal) : "legacy";
+  const currentSettings = getSettings();
+  const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
+  const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
+  const embeddingSnapshot = ftsOnly
+    ? null
+    : captureEmbeddingRead(currentSettings.embedding, currentSettings.retrieval.skipImages);
+  if (!compatibility.compatible) {
+    const message = `${compatibility.reason} Using keyword search only.`;
+    log.warn({ module: "Retrieval" }, message);
+    onDegradation?.(message);
+    opts.tracer?.event("fts_only_degradation", { attrs: { reason: "embedding_provenance_unverified_or_changed" } });
+  }
 
   // Queries from plan
   const ftsQueries = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
@@ -77,10 +94,11 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
 
   // Embed queries once, reuse vectors for all libraries
   let sharedVectors: number[][] | null = null;
-  if (annQueryTexts.length > 0 && opts.ftsOnly !== true) {
+  if (annQueryTexts.length > 0 && embeddingSnapshot != null) {
     try {
       const embedStart = Date.now();
-      sharedVectors = await withRetry(() => getEmbeddingProvider().embedBatch(annQueryTexts, "query", signal), {
+      const provider = createEmbeddingProvider(embeddingSnapshot.config);
+      sharedVectors = await withRetry(() => provider.embedBatch(annQueryTexts, "query", signal), {
         label: "query embedding",
         signal,
       });
@@ -92,6 +110,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       onDegradation?.("Query embedding failed, using FTS-only results");
     }
   }
+  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
 
   // When paperIds specified, narrow both ANN and FTS to those papers (pre-filter).
   // Without this, global limit=topK returns top-K across the entire library,
@@ -125,6 +144,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ),
   ]);
   signal?.throwIfAborted();
+  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
   if (ftsResult.status === "rejected") throw ftsResult.reason;
   if (
     annResult.status === "rejected" &&
@@ -159,10 +179,16 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (opts.rerankResults !== false) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
 
+  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
   if (elastic && (await assertElasticProjectionFresh(signal)) !== backendIdentity) {
     throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
   }
   return results.slice(0, outputK);
+}
+
+function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {
+  const current = getSettings();
+  assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
 }
 
 // --- Exported building blocks for overlapped pipeline ---
@@ -407,6 +433,10 @@ async function annSearch(
 ): Promise<CandidateEvidence[]> {
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
+  signal?.throwIfAborted();
+  const settings = getSettings();
+  const embeddingSnapshot = captureEmbeddingRead(settings.embedding, settings.retrieval.skipImages);
+  const provider = createEmbeddingProvider(embeddingSnapshot.config);
 
   const t = tracer ?? nullTracer;
   const embedSpan = t.startSpan("ann_embed", {
@@ -419,7 +449,7 @@ async function annSearch(
   try {
     vectors = await withRetry(
       () =>
-        getEmbeddingProvider().embedBatch(trimmed, "query", signal, (usage) => {
+        provider.embedBatch(trimmed, "query", signal, (usage) => {
           embedSpan.setAttr("input_tokens", usage.inputTokens);
         }),
       { label: "batch embedding", signal },
@@ -430,6 +460,8 @@ async function annSearch(
   } finally {
     embedSpan.end();
   }
+  signal?.throwIfAborted();
+  verifyEmbeddingRead(embeddingSnapshot);
 
   const lanceSpan = t.startSpan(useElastic ? "ann_elasticsearch" : "ann_lance", {
     kind: "retriever",
@@ -445,6 +477,8 @@ async function annSearch(
           signal,
         )
       : await annSearchWithVectors(vectors, limit, workIds);
+    signal?.throwIfAborted();
+    verifyEmbeddingRead(embeddingSnapshot);
     lanceSpan.setAttr("resultCount", results.length);
     return results;
   } catch (err) {

@@ -76,7 +76,7 @@ export async function executeQuery(
       if (ftsOnly) {
         write("status", {
           step: "degradation",
-          detail: "Reindex in progress — using keyword search only (no vector similarity).",
+          detail: "Embedding provenance is unverified or changed; run citemine reindex. Using keyword search only.",
         });
       }
 
@@ -89,7 +89,8 @@ export async function executeQuery(
       ctx.tracer.nameTid(PID.PIPELINE, 2, "early_ann");
       ctx.tracer.nameTid(PID.PIPELINE, 3, "early_fts");
       ctx.tracer.event("pipeline_mode", { attrs: { searchMode } });
-      if (ftsOnly) ctx.tracer.event("fts_only_degradation", { attrs: { reason: "reindex_in_progress" } });
+      if (ftsOnly)
+        ctx.tracer.event("fts_only_degradation", { attrs: { reason: "embedding_provenance_unverified_or_changed" } });
 
       // Persist query record (status=searching) — row already exists with status "queued" from route
       updateQueryStatus(queryId, "searching");
@@ -230,6 +231,7 @@ export async function executeQuery(
               throw err;
             log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
             exAnnSpan.setStatus("degraded");
+            notifyDegradation("Expanded vector search skipped; results use the remaining retrieval routes.");
             return [] as CandidateEvidence[];
           });
           exAnnSpan.setAttr("resultCount", expandedAnnResult.length);
