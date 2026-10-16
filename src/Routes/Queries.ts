@@ -459,7 +459,7 @@ queriesRoute.post(
         paperId: ce.workId,
         chunkIndex: ce.rank,
         content: ce.content,
-        score: ce.rrfScore,
+        score: ce.rerankScore ?? ce.rrfScore,
         paperTitle: meta?.title ?? "",
         authors: meta?.authors ?? [],
         journal: meta?.journal ?? "",
