@@ -12,6 +12,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
+import { splitJatsPdfText } from "./JatsPdfText";
 
 type Section = ExtractedFullText["sections"][number];
 type Figure = ExtractedFullText["figures"][number];
@@ -57,6 +58,7 @@ const orderParser = new XMLParser({
   parseTagValue: false,
   processEntities: true,
   htmlEntities: true,
+  trimValues: false,
 });
 
 /** Recursively extract text from a parsed XML node (strips all tags) */
@@ -208,7 +210,9 @@ function rowsToMarkdown(headerRows: unknown[][], bodyRows: unknown[][], cellTag:
   if (allRows.length === 0) return "";
 
   // Determine column names from the first row (header)
-  const firstRowEntries = allRows[0]!.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
+  const firstRow = allRows[0];
+  if (firstRow == null) return "";
+  const firstRowEntries = firstRow.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
   const colNames = firstRowEntries.map((n) => attrOfPO(n, "colname") ?? "");
   const numCols = colNames.length;
 
@@ -232,6 +236,7 @@ function rowsToMarkdown(headerRows: unknown[][], bodyRows: unknown[][], cellTag:
     for (let c = 0; c < numCols; c++) {
       const col = colNames[c] ?? `col${c + 1}`;
       const content = byCol.get(col);
+      const span = spanning[c];
       if (content != null) {
         const cellText = clean(textOfPO(content)).replace(/\|/g, "\\|");
         texts.push(cellText);
@@ -239,9 +244,9 @@ function rowsToMarkdown(headerRows: unknown[][], bodyRows: unknown[][], cellTag:
         if (mr != null && parseInt(mr, 10) > 0) {
           spanning[c] = { text: cellText, remaining: parseInt(mr, 10) };
         }
-      } else if (spanning[c] != null && spanning[c]!.remaining > 0) {
-        texts.push(spanning[c]!.text);
-        spanning[c]!.remaining--;
+      } else if (span != null && span.remaining > 0) {
+        texts.push(span.text);
+        span.remaining--;
       } else {
         texts.push("");
       }
@@ -532,6 +537,15 @@ function parseSpringerContent(
   const orderedDoc = orderParser.parse(stripDoctype(xml)) as unknown[];
   const orderedBody = findNestedPO(orderedDoc, "body");
   const sections = orderedBody != null ? extractJatsSectionsOrdered(orderedBody) : extractJatsSections(body);
+  // PMC may supply the entire PDF text instead of JATS sec/p nodes.
+  // Only accept this explicit body node; never fall back to front/back text.
+  let pdfTextIndex = 0;
+  for (const node of orderedBody ?? []) {
+    if (attrOfPO(node, "preformat-type") !== "pmc-pdf-text") continue;
+    const children = findChildPO([node], "preformat");
+    if (children == null) continue;
+    sections.push(...splitJatsPdfText(textOfPO(children), textOf(meta.fpage), textOf(meta.lpage), ++pdfTextIndex));
+  }
 
   const figures = extractJatsFigures(body, doi);
   const references = extractJatsReferences(back);
@@ -651,6 +665,50 @@ function extractJatsReferences(back: unknown): string[] {
   if (refList == null || typeof refList !== "object") return [];
   const refs = asArray((refList as Record<string, unknown>).ref);
   return refs.map((r) => clean(textOf(r))).filter((t) => t.length > 15);
+}
+
+/** Structural guard, not a claim that every section of the original article is present. */
+export function hasArticleBody(content: ExtractedFullText): boolean {
+  return content.sections.some(({ heading, text }) => {
+    const nonBody =
+      /^(?:abstract|graphical abstract|references|bibliography|acknowledg\w*|author information|contributor information|access this article|additional information|rights and permissions|funding|competing interests|conflicts? of interest)$/i;
+    return (
+      text.trim().length > 0 &&
+      !nonBody.test(heading.trim()) &&
+      !/find articles by|search for more papers by this author/i.test(text)
+    );
+  });
+}
+
+/** Parse a saved Europe PMC response without HTTP, settings or database access. */
+export function parsePmcXml(xml: string, pmcid: string, requirePdfText = false): FullTextResult {
+  if (!/^PMC\d+$/.test(pmcid)) return { success: false, error: "Invalid PMCID" };
+  const doc = parser.parse(stripDoctype(xml)) as XmlNode;
+  const meta = xmlGet(doc, "article", "front", "article-meta");
+  if (
+    requirePdfText &&
+    !asArray(xmlGet(doc, "article", "body").preformat).some(
+      (node) => xmlGet(node)["@_preformat-type"] === "pmc-pdf-text",
+    )
+  ) {
+    return { success: false, error: "PMC XML has no PDF-text body; retain existing HTML extraction" };
+  }
+  const articleIds = findAllNested(meta, "article-id");
+  const identity = articleIds.find((n) => xmlGet(n)["@_pub-id-type"] === "pmcid");
+  if (clean(textOf(identity)) !== pmcid) return { success: false, error: "PMC article identity mismatch" };
+  const doi = clean(textOf(articleIds.find((n) => xmlGet(n)["@_pub-id-type"] === "doi")));
+  const parsed = parseSpringerContent(xml, doi);
+  const content: ExtractedFullText = {
+    ...parsed,
+    // Springer image URLs are not valid for PMC; retain captions without inventing asset URLs.
+    figures: parsed.figures.map((figure) => ({ ...figure, imgUrl: "" })),
+    source: "api",
+    sourceUrl: `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`,
+    markdown: sectionsToMarkdown(parsed.sections, parsed.abstract),
+  };
+  return hasArticleBody(content)
+    ? { success: true, content }
+    : { success: false, error: "PMC XML has no article body" };
 }
 
 // ── Shared helpers ───────────────────────────────────────────────

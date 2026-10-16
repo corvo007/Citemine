@@ -15,6 +15,7 @@ import { pmcSelectors } from "./selectors/pmc";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
+import { hasArticleBody, parsePmcXml } from "./ApiExtractor";
 
 /**
  * PMC fetches succeed in 6-8s; failures stretch to 18s+ waiting for timeout.
@@ -106,7 +107,7 @@ export async function tryExtractFullText(
   }
 
   for (const strategy of strategies) {
-    if (signal?.aborted) return null;
+    if (signal?.aborted === true) return null;
     try {
       let result: FullTextResult | null = null;
 
@@ -181,7 +182,7 @@ export async function tryExtractFullText(
               attrs: { pmcid: paper.pmcid },
             });
             try {
-              const pmcResult = await tryPmcFallback(paper.pmcid, providers);
+              const pmcResult = await tryPmcFallback(paper.pmcid, providers, signal);
               pmcSpan?.setAttr("success", pmcResult != null);
               pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
               if (pmcResult != null) {
@@ -238,6 +239,7 @@ export async function tryExtractFullText(
         return result.content;
       }
     } catch (err) {
+      signal?.throwIfAborted();
       log.warn(
         { module: "FullText" },
         `${strategy.type} failed for "${paper.title.slice(0, 50)}": ${err instanceof Error ? err.message : String(err)}`,
@@ -257,7 +259,7 @@ export async function tryExtractFullText(
       attrs: { pmcid: paper.pmcid },
     });
     try {
-      const pmcResult = await tryPmcFallback(paper.pmcid, providers);
+      const pmcResult = await tryPmcFallback(paper.pmcid, providers, signal);
       pmcSpan?.setAttr("success", pmcResult != null);
       pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
       if (pmcResult != null) {
@@ -317,7 +319,7 @@ function isValidContent(content: ExtractedFullText): boolean {
     content.markdown != null
       ? content.markdown.length
       : content.abstract.length + content.sections.reduce((sum, s) => sum + s.text.length, 0);
-  return totalText >= 5000;
+  return totalText >= 5000 && hasArticleBody(content);
 }
 
 /** Check if a paper has potential full-text extraction support */
@@ -332,7 +334,7 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
 // ── PMC fallback ──────────────────────────────────────────────────
 
 /**
- * Extract via PMC HTML using a known PMCID (from search providers).
+ * Recover PMC PDF-only articles from JATS preformat, otherwise retain PMC HTML.
  * Returns null if no html_scraper provider is configured or extraction fails.
  *
  * Note: caller must pre-filter for paper.pmcid != null. We removed the
@@ -340,9 +342,27 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
  * the lookup added 1-5s of waste per query. PubMed/Europe PMC search results
  * already include the pmcid field directly.
  */
-async function tryPmcFallback(pmcid: string, providers: FullTextProviderConfig[]): Promise<ExtractedFullText | null> {
+async function tryPmcFallback(
+  pmcid: string,
+  providers: FullTextProviderConfig[],
+  signal?: AbortSignal,
+): Promise<ExtractedFullText | null> {
   const scraperConfig = providers.find((p) => p.provider === "html_scraper" && p.enabled);
-  if (scraperConfig == null) return null;
+  if (scraperConfig == null || !/^PMC\d+$/.test(pmcid)) return null;
+
+  try {
+    const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`;
+    const response = await http.fetch(url, { timeout: Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS), signal });
+    if (response.ok) {
+      const result = parsePmcXml(await response.text(), pmcid, true);
+      signal?.throwIfAborted();
+      if (result.success && isValidContent(result.content)) return result.content;
+    }
+  } catch (err) {
+    signal?.throwIfAborted();
+    log.debug({ module: "FullText" }, `PMC XML failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  signal?.throwIfAborted();
 
   try {
     const pmcUrl = `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmcid}/`;
@@ -360,9 +380,11 @@ async function tryPmcFallback(pmcid: string, providers: FullTextProviderConfig[]
       capsolverApiKey,
     });
 
+    signal?.throwIfAborted();
     if (result.success && isValidContent(result.content)) return result.content;
     return null;
   } catch (err) {
+    signal?.throwIfAborted();
     log.warn({ module: "FullText" }, `PMC fallback failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
