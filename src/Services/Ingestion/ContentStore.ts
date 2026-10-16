@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   createReadStream,
   existsSync,
@@ -8,6 +8,7 @@ import {
   copyFileSync,
   renameSync,
   unlinkSync,
+  linkSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { join, basename } from "node:path";
@@ -15,9 +16,60 @@ import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+import { validateSourceSnapshot, sourceSnapshotHash } from "@/Lib/SourceProvenance";
+import { sourceHashSchema, type SourceSnapshot } from "@/Types/SourceProvenance";
 
 const PAPERS_DIR = join(DATA_DIR, "papers");
 const OCR_CACHE_DIR = join(DATA_DIR, "ocr-cache");
+const SOURCE_SNAPSHOTS_DIR = join(DATA_DIR, "source-snapshots");
+
+/** Read only a digest-derived local path; malformed or changed snapshots cannot supply parents. */
+export function readSourceSnapshot(sourceSha256: string): SourceSnapshot | null {
+  if (!sourceHashSchema.safeParse(sourceSha256).success) return null;
+  try {
+    const value: unknown = JSON.parse(readFileSync(join(SOURCE_SNAPSHOTS_DIR, `${sourceSha256}.v1.json`), "utf8"));
+    const snapshot = validateSourceSnapshot(value);
+    return snapshot?.sourceSha256 === sourceSha256 ? snapshot : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Atomic no-replace publication: one source/version sidecar, never one copy per child. */
+export function ensureSourceSnapshot(value: unknown): SourceSnapshot | null {
+  const snapshot = validateSourceSnapshot(value);
+  if (snapshot == null) return null;
+  const canonical = join(SOURCE_SNAPSHOTS_DIR, `${snapshot.sourceSha256}.v1.json`);
+  const temporary = `${canonical}.${randomUUID()}.tmp`;
+  try {
+    mkdirSync(SOURCE_SNAPSHOTS_DIR, { recursive: true });
+    if (!existsSync(canonical)) {
+      writeFileSync(temporary, JSON.stringify(snapshot), { flag: "wx", mode: 0o600 });
+      try {
+        linkSync(temporary, canonical);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      }
+    }
+    const stored = readSourceSnapshot(snapshot.sourceSha256);
+    if (stored != null && sourceSnapshotHash(stored) === sourceSnapshotHash(snapshot)) return stored;
+    log.warn({ module: "ContentStore" }, "Conflicting source snapshot; retaining children without parent links");
+    return null;
+  } catch (err) {
+    log.warn(
+      { module: "ContentStore" },
+      `Source snapshot unavailable; retaining children without parent links: ${(err as Error).message}`,
+    );
+    return null;
+  } finally {
+    try {
+      unlinkSync(temporary);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT")
+        log.warn({ module: "ContentStore" }, "Source snapshot temporary-file cleanup failed");
+    }
+  }
+}
 
 /** SHA-256 hash of file contents, hex-encoded */
 export async function computeFileHash(filePath: string): Promise<string> {

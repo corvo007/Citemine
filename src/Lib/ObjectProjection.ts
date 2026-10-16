@@ -2,6 +2,8 @@ import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlToText } from "@/Lib/HtmlParser";
 import { parseHTML } from "linkedom";
+import type { SourceSnapshot } from "@/Types/SourceProvenance";
+import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
 
 const MAX_REGION_CHARS = 3000;
 const MIN_REGION_CHARS = 20;
@@ -199,9 +201,24 @@ function filterNoise(regions: ContentRegion[]): ContentRegion[] {
 }
 
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
-export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
+export function projectRegions(
+  regions: ContentRegion[],
+  title?: string,
+  sourceSnapshot?: SourceSnapshot,
+): ProjectedObject[] {
   const processed = filterNoise(splitOversizedRegions(regions));
-  return processed.map((r, i) => projectSingleRegion({ ...r, pageNum: i + 1 }, title, r.pageNum));
+  const matchSource = createSourceSpanMatcher(sourceSnapshot);
+  return processed.map((r, i) =>
+    projectSingleRegion(
+      {
+        ...r,
+        pageNum: i + 1,
+        sourceSpan: matchSource(r.content) ?? undefined,
+      },
+      title,
+      r.pageNum,
+    ),
+  );
 }
 
 function projectSingleRegion(region: ContentRegion, title?: string, originalPageNum?: number): ProjectedObject {
@@ -215,6 +232,7 @@ function projectSingleRegion(region: ContentRegion, title?: string, originalPage
     rawPayload: JSON.stringify({
       content: region.content,
       imagePath: region.imagePath,
+      ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
     }),
     views,
   };

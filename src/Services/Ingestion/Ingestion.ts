@@ -23,6 +23,7 @@ import {
   getOcrCache,
   setOcrCache,
   contentPath,
+  ensureSourceSnapshot,
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
@@ -278,7 +279,8 @@ export async function ingestFromFullText(
       content.markdown != null && content.markdown.length > 0
         ? markdownToRegions(content.markdown, new Map())
         : convertToContentRegions(content);
-    const projected = projectRegions(regions, metadata?.title ?? content.title);
+    const sourceSnapshot = content.sourceSnapshot != null ? ensureSourceSnapshot(content.sourceSnapshot) : null;
+    const projected = projectRegions(regions, metadata?.title ?? content.title, sourceSnapshot ?? undefined);
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });

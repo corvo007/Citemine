@@ -13,6 +13,8 @@ import { XMLParser } from "fast-xml-parser";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
 import { splitJatsPdfText } from "./JatsPdfText";
+import { sourceTextHash, createSourceParentRecorder, orderSourceParents } from "@/Lib/SourceProvenance";
+import type { SourceSnapshot } from "@/Types/SourceProvenance";
 
 type Section = ExtractedFullText["sections"][number];
 type Figure = ExtractedFullText["figures"][number];
@@ -520,7 +522,14 @@ async function extractFromElsevier(
 function parseSpringerContent(
   xml: string,
   doi: string,
-): { title: string; abstract: string; sections: Section[]; figures: Figure[]; references: string[] } {
+): {
+  title: string;
+  abstract: string;
+  sections: Section[];
+  figures: Figure[];
+  references: string[];
+  sourceSnapshot?: SourceSnapshot;
+} {
   const doc = parser.parse(stripDoctype(xml)) as XmlNode;
   // Springer wraps in <response><records><article>
   const nested = xmlGet(doc, "response", "records", "article");
@@ -536,7 +545,16 @@ function parseSpringerContent(
 
   const orderedDoc = orderParser.parse(stripDoctype(xml)) as unknown[];
   const orderedBody = findNestedPO(orderedDoc, "body");
-  const sections = orderedBody != null ? extractJatsSectionsOrdered(orderedBody) : extractJatsSections(body);
+  const sourceSnapshot: SourceSnapshot = {
+    version: 1,
+    format: "jats",
+    offsetUnit: "utf16",
+    sourceSha256: sourceTextHash(xml),
+    sourceText: xml,
+    parents: [],
+  };
+  const sections =
+    orderedBody != null ? extractJatsSectionsOrdered(orderedBody, sourceSnapshot) : extractJatsSections(body);
   // PMC may supply the entire PDF text instead of JATS sec/p nodes.
   // Only accept this explicit body node; never fall back to front/back text.
   let pdfTextIndex = 0;
@@ -550,7 +568,15 @@ function parseSpringerContent(
   const figures = extractJatsFigures(body, doi);
   const references = extractJatsReferences(back);
 
-  return { title, abstract, sections, figures, references };
+  orderSourceParents(sourceSnapshot.parents);
+  return {
+    title,
+    abstract,
+    sections,
+    figures,
+    references,
+    ...(sourceSnapshot.parents.length > 0 ? { sourceSnapshot } : {}),
+  };
 }
 
 function extractJatsSections(body: unknown): Section[] {
@@ -576,40 +602,67 @@ function extractJatsSections(body: unknown): Section[] {
 }
 
 /** Extract sections from preserveOrder tree — preserves para/table-wrap interleaving */
-function extractJatsSectionsOrdered(children: unknown[]): Section[] {
+function extractJatsSectionsOrdered(
+  children: unknown[],
+  snapshot?: SourceSnapshot,
+  parentPath = "(//body)[1]",
+  parentOrder: number[] = [],
+): Section[] {
   const sections: Section[] = [];
-  for (const child of children) {
+  let sectionOrdinal = 0;
+  for (const [childIndex, child] of children.entries()) {
     if (child == null || typeof child !== "object") continue;
     const obj = child as PONode;
     if (!("sec" in obj)) continue;
     const secChildren = obj["sec"] as unknown[];
+    const sectionPath = `${parentPath}/sec[${++sectionOrdinal}]`;
+    const sectionOrder = [...parentOrder, childIndex];
+    const sourceHeading = clean(textOfPO(findChildPO(secChildren, "title")));
+    const recorder = createSourceParentRecorder(snapshot, sectionPath, attrOfPO(obj, "id") ?? null, sourceHeading);
+    const tagOrdinals = new Map<string, number>();
 
     let heading = "";
     const bodyParts: string[] = [];
-    for (const sc of secChildren) {
+    for (const [nodeIndex, sc] of secChildren.entries()) {
       if (sc == null || typeof sc !== "object") continue;
       const tag = tagOfPO(sc as PONode);
       const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      const ordinal = (tagOrdinals.get(tag ?? "") ?? 0) + 1;
+      tagOrdinals.set(tag ?? "", ordinal);
+      const record = (text: string, kind: "paragraph" | "table") =>
+        recorder.append(text, `${sectionPath}/${tag}[${ordinal}]`, attrOfPO(sc, "id") ?? null, kind, [
+          ...sectionOrder,
+          nodeIndex,
+        ]);
       if (tag === "title") {
         heading = clean(textOfPO(val));
       } else if (tag === "p") {
         // table-wrap can be nested inside <p> in some JATS publishers
         const nestedTable = findChildPO(val, "table-wrap");
         if (nestedTable != null) {
-          bodyParts.push(jatsTableToMarkdownPO(nestedTable));
+          const text = jatsTableToMarkdownPO(nestedTable);
+          bodyParts.push(text);
+          record(text, "table");
         } else {
-          bodyParts.push(clean(textOfPO(val)));
+          const text = clean(textOfPO(val));
+          bodyParts.push(text);
+          record(text, "paragraph");
         }
       } else if (tag === "table-wrap") {
-        bodyParts.push(jatsTableToMarkdownPO(val));
+        const text = jatsTableToMarkdownPO(val);
+        bodyParts.push(text);
+        record(text, "table");
+      } else if (tag !== "#text") {
+        recorder.flush();
       }
     }
+    recorder.flush();
 
     if (heading.length >= 2 && heading.length <= 200) {
       const text = bodyParts.join("\n\n");
       if (text.length > 50) sections.push({ heading, text });
     }
-    sections.push(...extractJatsSectionsOrdered(secChildren));
+    sections.push(...extractJatsSectionsOrdered(secChildren, snapshot, sectionPath, sectionOrder));
   }
   return sections;
 }
@@ -727,7 +780,7 @@ async function extractFromSpringer(
     if (!response.ok) return { success: false, error: `Springer API: ${response.status}` };
 
     const xml = await response.text();
-    const { title, abstract, sections, figures, references } = parseSpringerContent(xml, doi);
+    const { title, abstract, sections, figures, references, sourceSnapshot } = parseSpringerContent(xml, doi);
 
     return {
       success: true,
@@ -740,6 +793,7 @@ async function extractFromSpringer(
         source: "api",
         sourceUrl: `${endpoint}?q=doi:${doi}`,
         markdown: sectionsToMarkdown(sections, abstract),
+        ...(sourceSnapshot != null ? { sourceSnapshot } : {}),
       },
     };
   } catch (err) {
