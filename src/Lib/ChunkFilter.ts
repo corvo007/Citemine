@@ -159,3 +159,29 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
   }
   return totalChars > 0 && refChars / totalChars >= threshold;
 }
+
+/** Validate an authoritative text body, without its retrieval context prefix. */
+export function isSubstantiveTextBody(
+  body: string,
+  paperTitle: string | null,
+  sectionHeading?: string | null,
+): boolean {
+  const trimmed = body.trim();
+  if (trimmed.length < 30) return false;
+  const normalizeTitle = (text: string): string =>
+    text
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.:。]+$/u, "")
+      .toLowerCase();
+  if (paperTitle != null && paperTitle.trim().length > 0 && normalizeTitle(trimmed) === normalizeTitle(paperTitle))
+    return false;
+  // A structural bibliography heading is stronger evidence than citation-like prose.
+  if (
+    sectionHeading != null &&
+    /^(?:\d+(?:\.\d+)*[.)]?\s+)?(?:References|Bibliography|参考文献)\s*[:：.]?$/i.test(sectionHeading.trim())
+  )
+    return false;
+  return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
+}

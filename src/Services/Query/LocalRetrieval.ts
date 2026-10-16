@@ -5,6 +5,7 @@ import { getCurrentLibraryId } from "@/Services/Library";
 import { eq, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
+import { filterShortChunks } from "@/Services/Query/EvidenceQuality";
 import { withRetry } from "@/Lib/Retry";
 import { getEmbeddingProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
@@ -702,51 +703,4 @@ function applyFiltersWithRelaxation(
   return [];
 }
 
-// --- Chunk quality filter ---
-
-import { isLikelyHeading, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
-
-const MIN_TABLE_CHARS = 20;
-/** Minimum body length (after stripping context prefix) for text chunks.
- *  Catches table cell fragments ("TABLE 1.: 21"), orphaned numbers, etc. */
-const MIN_TEXT_BODY_CHARS = 30;
-
-/**
- * Strip the contextual prefix ("Paper Title > Section Heading: ") added by buildContextPrefix.
- */
-function stripContextPrefix(content: string): string {
-  const idx = content.lastIndexOf("> ");
-  return idx >= 0 ? content.slice(idx + 2).trimStart() : content;
-}
-
-/**
- * Remove chunks that are not useful evidence: empty, too short, or section headings.
- * Tables use a lower size threshold (table markdown can be terse but still informative).
- * Exported so QueryExecutor can reuse without duplicating the logic.
- */
-export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvidence[] {
-  return candidates.filter((c) => {
-    if (c.content.length === 0) return false;
-
-    // Tables: only filter by minimum size
-    if (c.objectType === "table") {
-      return c.content.replace(/[\s|.\-:]/g, "").length >= MIN_TABLE_CHARS;
-    }
-
-    // caption_text from text regions are almost always section headings
-    // (8000+ in a typical library). Table/chart/image captions are kept —
-    // they contain useful info like "Figure 3: Dose-response curve...".
-    if (c.viewType === "caption_text" && c.objectType === "text") {
-      return !isLikelyHeading(c.content);
-    }
-
-    // lexical_text: strip contextual prefix then check for heading / reference patterns
-    const body = stripContextPrefix(c.content);
-    if (body.length < MIN_TEXT_BODY_CHARS) return false;
-    if (isLikelyHeading(body)) return false;
-    if (isNonEvidenceSection(body)) return false;
-    if (isReferenceContent(body)) return false;
-
-    return true;
-  });
-}
+export { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
