@@ -140,6 +140,12 @@ jobs:
 
           if [ "${{ matrix.platform }}" = "darwin" ]; then
             cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib "$PKG_DIR/"
+            # Use the bundled library, not the build runner's RPATH/SONAME.
+            ORT_DEP=$(otool -L "$PKG_DIR/docext.node" | awk '/libonnxruntime.*dylib/ {print $1}')
+            test -n "$ORT_DEP"
+            install_name_tool -change "$ORT_DEP" '@loader_path/libonnxruntime.dylib' "$PKG_DIR/docext.node"
+            codesign --force --sign - "$PKG_DIR/docext.node"
+            node -e "if (process.arch === '${{ matrix.arch }}') require('./dist-pkg/docext.node')"
           else
             cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so "$PKG_DIR/"
           fi
