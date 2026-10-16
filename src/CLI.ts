@@ -822,12 +822,12 @@ query
     for (const q of list) {
       const mode = q.searchMode.padEnd(14);
       const status =
-        q.status === "completed"
+        q.status === "done"
           ? `${G}${q.status}${X}`
           : q.status === "error"
             ? `${R}${q.status}${X}`
             : `${Y}${q.status}${X}`;
-      const dur = q.duration != null ? `${(q.duration / 1000).toFixed(1)}s` : "—";
+      const dur = q.duration != null ? `${q.duration.toFixed(1)}s` : "—";
       const date = q.createdAt != null ? q.createdAt.slice(0, 16) : "";
       out(`  ${D}${date}${X} ${mode} ${status.padEnd(20)} ${dur.padStart(6)}  ${q.question}`);
       out(`    ${D}${q.id}${X}`);
