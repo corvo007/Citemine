@@ -1,6 +1,6 @@
 import { createRerankerProvider } from "@/Providers/Reranker/Factory";
 import { getSettings } from "@/Services/Settings";
-import { InternalError } from "@/Lib/ApiError";
+import { ConflictError, InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -24,7 +24,7 @@ export async function rerank(
   const provider = createRerankerProvider(reranker);
   const assertConfiguration = (): void => {
     if (JSON.stringify(getSettings().reranker) !== configIdentity) {
-      throw new InternalError("Reranker configuration changed during scoring; discard results");
+      throw new ConflictError("Reranker configuration changed during scoring; discard results");
     }
   };
 

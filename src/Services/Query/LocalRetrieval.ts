@@ -26,6 +26,7 @@ import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retr
 import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
 import { elasticLexicalSearch, elasticVectorSearch } from "@/Services/Query/Search/ElasticBackend";
 import { assertElasticProjectionFresh, withFreshElasticProjection } from "@/Services/Query/Search/ProjectionGuard";
+import { getLocalSearchSettingsIdentity, assertLocalSearchSettingsUnchanged } from "@/Services/Query/LocalSearchPolicy";
 
 function getWorkIdsForLibrary(libraryId: string): Set<string> {
   const rows = db
@@ -67,7 +68,9 @@ export interface LocalRetrievalOptions {
 /** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → rerank. */
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
   const { filters, onDegradation, signal, paperIds, topK } = opts;
-  const retrieval = opts.retrievalConfig ?? getSettings().retrieval;
+  const currentSettings = getSettings();
+  const searchConfigIdentity = getLocalSearchSettingsIdentity();
+  const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
@@ -75,7 +78,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
   const elastic = isElasticBackend();
   const backendIdentity = elastic ? await assertElasticProjectionFresh(signal) : "legacy";
-  const currentSettings = getSettings();
+  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
   const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
   const embeddingSnapshot = ftsOnly
@@ -176,13 +179,16 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   }
 
   signal?.throwIfAborted();
+  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   if (opts.rerankResults !== false) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
+  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
 
   if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
   if (elastic && (await assertElasticProjectionFresh(signal)) !== backendIdentity) {
     throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
   }
+  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   return results.slice(0, outputK);
 }
 
