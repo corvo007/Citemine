@@ -4,13 +4,13 @@ The frozen dev ranking contains bibliography entries and publication metadata th
 
 Concrete audited examples:
 
-| Query | View ID | Observed failure |
-|---|---|---|
-| q09 | ctx-9bdc2d2df1f7 | A one-line bibliography entry with a SIMS paper-title prefix ranked above direct SIMS evidence. |
-| q09 | ctx-641ac99c3404 | Direct SIMS evidence was rank 14 under the frozen full-context scores. |
-| q03 | ctx-0ace652958b5 | Several numbered references were flattened into a single PDF extraction line. |
-| q19 | ctx-68e423486540 | Bracket-numbered bibliography entries were flattened into one long passage. |
-| q24 | ctx-a1cde302ad3e | Navigation links and numbered Markdown bibliography footnotes became a candidate. |
+| Query | View ID          | Observed failure                                                                                |
+| ----- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| q09   | ctx-9bdc2d2df1f7 | A one-line bibliography entry with a SIMS paper-title prefix ranked above direct SIMS evidence. |
+| q09   | ctx-641ac99c3404 | Direct SIMS evidence was rank 14 under the frozen full-context scores.                          |
+| q03   | ctx-0ace652958b5 | Several numbered references were flattened into a single PDF extraction line.                   |
+| q19   | ctx-68e423486540 | Bracket-numbered bibliography entries were flattened into one long passage.                     |
+| q24   | ctx-a1cde302ad3e | Navigation links and numbered Markdown bibliography footnotes became a candidate.               |
 
 The filter requires an author-list opening plus a publication locator for single citations. A year, DOI, patent mention, or citation in ordinary prose is insufficient. Flattened reference lists require multiple citation entries covering at least 80% of normalized text. Extraction markers are removed for scoring; short Figure/Table captions are conservatively retained. No query IDs or subject keywords control production filtering.
 
@@ -22,7 +22,7 @@ The raw q09 provider check compared one 32-document request with four 8-document
 
 The ablation cache fingerprint includes configuration identity, endpoint and credential digests, input-policy version, and the reranker/body-builder/filter/provider source hashes. New entries also store the hash of each exact truncated scoring input. Historical caches without those fields remain historical artifacts and are rejected for new scoring reuse. No credential values are written to these reports.
 
-The dev-only diversity experiment found 38 exact normalized-body duplicates within the same paper across the full rankings, but removing them changed no top-10 result. A 2% penalty for consecutive same-paper items within the original top 20 raised the total unique-paper count from 135 to 142 while reducing known direct results from 164 to 158 and introducing four unjudged results. Even if all four were direct, this would not preserve the baseline. The penalty is therefore not connected to production. A hard two-results-per-paper cap is also not used; multiple independent findings from one paper remain eligible.
+The dev-only diversity experiment found 38 exact normalized-body duplicates within the same paper across the full rankings, but removing them changed no top-10 result. A 2% penalty for consecutive same-paper items within the original top 20 raised the total unique-paper count from 135 to 142 while reducing known direct results from 164 to 158 and introducing four unjudged results. Even if all four were direct, this would not preserve the baseline. The penalty is therefore not connected to production. The LocalRetrieval/dev arm does not use a hard two-results-per-paper cap; multiple independent findings from one paper remain eligible. QueryExecutor still has its pre-existing cap and position blending, pending a separate alignment decision.
 
 Paper diversity should be measured among direct evidence: unique direct papers, effective direct-paper count `exp(-sum(p_i * log(p_i)))`, and maximum paper share, accompanied by direct P@10 and judgment coverage. A diversified result must preserve the relevance gate; unrelated papers do not satisfy diversity. Work identities should be canonicalized by DOI where available. There is no unconditional minimum paper count when the corpus has fewer directly relevant papers.
 

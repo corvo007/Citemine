@@ -6,8 +6,7 @@ import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { z } from "zod";
 import { sqlite, getLanceDb, DATA_DIR } from "../src/DB/Client";
-import { getSettings } from "../src/Services/Settings";
-import { getEmbeddingProvider } from "../src/Services/ProviderInstances";
+import { createEmbeddingProvider } from "../src/Providers/Embedding/Factory";
 import { initFromDb, getReadTableName } from "../src/Lib/EmbeddingTableRouter";
 import {
   ftsSearchMulti,
@@ -18,6 +17,7 @@ import {
 import { elasticLexicalSearch, elasticVectorSearch } from "../src/Services/Query/Search/ElasticBackend";
 import { getElasticConfig } from "../src/Services/Query/Search/ElasticClient";
 import { assertElasticProjectionFresh } from "../src/Services/Query/Search/ProjectionGuard";
+import { captureBenchmarkEmbedding } from "./fixtures/es-embedding-evaluation";
 import { rrfFuse } from "../src/Services/Query/RRF";
 import type { CandidateEvidence } from "../src/Types/Query";
 import {
@@ -63,25 +63,29 @@ function save(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
 }
-const settings = getSettings();
-const { apiKey: _secret, baseUrl: _endpoint, ...embeddingPublic } = settings.embedding;
-const modelFingerprint = hash(JSON.stringify({ ...embeddingPublic, endpointHash: hash(_endpoint) }));
 initFromDb();
+const embedding = captureBenchmarkEmbedding(args.includes("--strict-provenance"));
+const { settings, modelFingerprint } = embedding;
 
 async function embedQueries(): Promise<void> {
   const previous = existsSync(cachePath) ? vectorCacheSchema.parse(JSON.parse(readFileSync(cachePath, "utf8"))) : null;
-  if (previous != null && previous.modelFingerprint !== modelFingerprint)
-    throw new Error("Embedding cache model differs from snapshot configuration");
+  if (previous != null) embedding.assertCache(previous);
   const cached = new Map(previous?.queries.map((entry) => [entry.queryId, entry]) ?? []);
-  const provider = getEmbeddingProvider();
+  // Never attach current input-policy identity to pre-existing unverified vectors.
+  const cacheIdentity =
+    previous == null || previous.embeddingIdentityFingerprint != null ? embedding.cacheIdentity : {};
+  const provider = createEmbeddingProvider(settings.embedding);
   for (const query of queries) {
+    embedding.assertUnchanged();
     if (cached.get(query.id)?.text === query.text) continue;
     const [vector] = await provider.embedBatch([query.text], "query", AbortSignal.timeout(120_000));
+    embedding.assertUnchanged();
     const valid = z.array(z.number().finite()).length(settings.embedding.dimensions).parse(vector);
     if (!valid.some((value) => value !== 0)) throw new Error(`Zero vector for ${query.id}`);
     cached.set(query.id, { queryId: query.id, text: query.text, vector: valid });
     save(cachePath, {
       modelFingerprint,
+      ...cacheIdentity,
       model: settings.embedding.model,
       dimensions: valid.length,
       createdAt: new Date().toISOString(),
@@ -89,6 +93,7 @@ async function embedQueries(): Promise<void> {
     });
     console.log(`Cached query embedding ${query.id} (${cached.size} total)`);
   }
+  embedding.assertUnchanged();
 }
 
 const libraryIds = z
@@ -193,16 +198,17 @@ async function retrieve(
 }
 
 function readVectors() {
-  const cache = vectorCacheSchema.parse(JSON.parse(readFileSync(cachePath, "utf8")));
-  if (cache.modelFingerprint !== modelFingerprint)
-    throw new Error("Query-vector fingerprint does not match snapshot configuration");
+  const cacheText = readFileSync(cachePath, "utf8");
+  const cache = vectorCacheSchema.parse(JSON.parse(cacheText));
+  embedding.assertCache(cache);
   const vectors = new Map(cache.queries.map((entry) => [entry.queryId, entry]));
   for (const query of queries) {
     const entry = vectors.get(query.id);
     if (entry?.text !== query.text || entry.vector.length !== cache.dimensions)
       throw new Error(`Missing or stale embedding: ${query.id}`);
+    if (!entry.vector.some((value) => value !== 0)) throw new Error(`Zero query vector: ${query.id}`);
   }
-  return vectors;
+  return { vectors, cache, cacheSha256: hash(cacheText) };
 }
 
 async function verifyFrozenProjection(): Promise<string> {
@@ -217,8 +223,9 @@ async function verifyFrozenProjection(): Promise<string> {
 }
 
 async function benchmark(): Promise<void> {
+  embedding.assertUnchanged();
   const projectionIdentity = await verifyFrozenProjection();
-  const vectors = readVectors();
+  const { vectors, cache, cacheSha256 } = readVectors();
   const integer = z.coerce.number().int().positive();
   const topK = integer.parse(option("top-k", "20")),
     limit = integer.parse(option("candidate-limit", "100"));
@@ -234,6 +241,12 @@ async function benchmark(): Promise<void> {
     snapshotVerification: "in-progress",
     fixtureHash: hash(readFileSync(fixturePath, "utf8")),
     modelFingerprint,
+    embeddingProvenance: embedding.metadata,
+    queryVectorIdentity: {
+      embeddingIdentityFingerprint: cache.embeddingIdentityFingerprint ?? null,
+      embeddingPolicyHash: cache.embeddingPolicyHash ?? null,
+      cacheSha256,
+    },
     topK,
     candidateLimit: limit,
     repetitions,
@@ -252,6 +265,7 @@ async function benchmark(): Promise<void> {
   for (let repetition = -warmups; repetition < repetitions; repetition++) {
     for (const query of shuffle(queries, random)) {
       for (const system of shuffle(chosen, random)) {
+        embedding.assertUnchanged();
         const start = performance.now();
         try {
           const hits = await retrieve(query, system, required(vectors.get(query.id)).vector, limit, topK);
@@ -278,6 +292,7 @@ async function benchmark(): Promise<void> {
             error: error instanceof Error ? error.message : "Unknown retrieval error",
           });
         }
+        embedding.assertUnchanged();
       }
     }
     save(resultPath, { metadata, queries, runs });
@@ -286,6 +301,7 @@ async function benchmark(): Promise<void> {
     );
   }
   if ((await verifyFrozenProjection()) !== projectionIdentity) throw new Error("Projection changed during benchmark");
+  embedding.assertUnchanged();
   metadata.snapshotVerification = "verified-before-and-after";
   save(resultPath, { metadata, queries, runs });
   await savePool(resultSchema.parse({ metadata, queries, runs }));
@@ -519,9 +535,10 @@ function summary(): void {
 }
 
 async function oracle(): Promise<void> {
+  embedding.assertUnchanged();
   const projectionIdentity = await verifyFrozenProjection();
-  const vectors = readVectors(),
-    table = await (await getLanceDb()).openTable(getReadTableName());
+  const { vectors, cache, cacheSha256 } = readVectors();
+  const table = await (await getLanceDb()).openTable(getReadTableName());
   const rowSchema = z.array(z.object({ id: z.string(), _distance: z.number() }));
   const selected = queries.filter((query) =>
     ["q01", "q03", "q05", "q08", "q09", "q14", "q17", "q20", "q23", "q25"].includes(query.id),
@@ -533,6 +550,7 @@ async function oracle(): Promise<void> {
     return expectedSet.size === 0 ? null : found.filter((id) => expectedSet.has(id)).length / expectedSet.size;
   };
   for (const query of selected) {
+    embedding.assertUnchanged();
     const selectedScope = scope(query),
       vector = required(vectors.get(query.id)).vector;
     const where = `workId IN (${selectedScope.workIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",")})`;
@@ -577,7 +595,14 @@ async function oracle(): Promise<void> {
       elasticRecallAgainstExactCosineAt20: recall(elastic, exactCosine),
       elapsedMilliseconds: performance.now() - start,
     });
+    embedding.assertUnchanged();
     save(`${outDir}/ann-oracle.json`, {
+      embeddingProvenance: embedding.metadata,
+      queryVectorIdentity: {
+        embeddingIdentityFingerprint: cache.embeddingIdentityFingerprint ?? null,
+        embeddingPolicyHash: cache.embeddingPolicyHash ?? null,
+        cacheSha256,
+      },
       definition:
         "ANN recall against exact flat vector search over the same scoped snapshot, unique view IDs at k=20, request100 before deduplication. This measures neighbor approximation, not scientific relevance. Both L2 and cosine oracles are recorded because old search does not set a distance explicitly.",
       results,
@@ -585,6 +610,7 @@ async function oracle(): Promise<void> {
     console.log(`Exact ANN oracle completed ${query.id}`);
   }
   if ((await verifyFrozenProjection()) !== projectionIdentity) throw new Error("Projection changed during oracle");
+  embedding.assertUnchanged();
 }
 
 try {

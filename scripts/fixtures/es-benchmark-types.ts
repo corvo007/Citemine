@@ -16,6 +16,8 @@ export type BenchQuery = z.infer<typeof querySchema>;
 export const fixtureSchema = z.object({ version: z.number(), description: z.string(), queries: z.array(querySchema) });
 export const vectorCacheSchema = z.object({
   modelFingerprint: z.string(),
+  embeddingIdentityFingerprint: z.string().optional(),
+  embeddingPolicyHash: z.string().optional(),
   model: z.string(),
   dimensions: z.number(),
   createdAt: z.string(),

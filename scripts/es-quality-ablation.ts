@@ -4,7 +4,6 @@ import { resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { z } from "zod";
-import pMap from "p-map";
 import { sqlite } from "../src/DB/Client";
 import { getSettings } from "../src/Services/Settings";
 import { rerank, RERANKER_INPUT_VERSION } from "../src/Services/Query/Reranker";
@@ -61,18 +60,29 @@ if (input.metadata["snapshotVerification"] !== "verified-before-and-after")
   throw new Error("Unverified source capture");
 const settings = getSettings();
 const { apiKey: _key, baseUrl: endpoint, ...publicReranker } = settings.reranker;
-const inputPolicyHash = hash(
-  [
-    "src/Services/Query/Reranker.ts",
-    "src/Services/Query/EvidenceQuality.ts",
-    "src/Lib/ChunkFilter.ts",
-    "src/Lib/RerankerScores.ts",
-    "src/Providers/Reranker/OpenAICompatible.ts",
-    "src/Providers/Reranker/VLLMScore.ts",
-  ]
-    .map((path) => readFileSync(path, "utf8"))
-    .join("\n"),
-);
+const configIdentity = JSON.stringify(settings.reranker);
+const readInputPolicyHash = () =>
+  hash(
+    [
+      "src/Services/Query/Reranker.ts",
+      "src/Services/Query/EvidenceQuality.ts",
+      "src/Lib/ChunkFilter.ts",
+      "src/Lib/RerankerScores.ts",
+      "src/Providers/Reranker/OpenAICompatible.ts",
+      "src/Providers/Reranker/VLLMScore.ts",
+      "src/Providers/Reranker/Factory.ts",
+      "scripts/es-quality-ablation.ts",
+    ]
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n"),
+  );
+const inputPolicyHash = readInputPolicyHash();
+function assertExperimentUnchanged(): void {
+  if (JSON.stringify(getSettings().reranker) !== configIdentity || readInputPolicyHash() !== inputPolicyHash)
+    throw new Error("Reranker experiment configuration/provider/source changed; use a fresh output directory");
+  if (hash(readFileSync(inputPath, "utf8")) !== hash(inputText))
+    throw new Error("Reranker source capture changed during the experiment");
+}
 const fingerprint = hash(
   JSON.stringify({
     ...publicReranker,
@@ -207,6 +217,7 @@ const output = outputSchema.parse({
   queries: [],
 });
 for (const query of input.queries.filter((q) => !q.expectEmpty && q.knownWorkIds.length === 0)) {
+  assertExperimentUnchanged();
   const baseline = hits(query.id, "elastic-hybrid").map((h, i) => hydrate(h, i + 1));
   const candidateHash = hash(JSON.stringify(baseline));
   const scoreInputHashes = buildRerankerDocuments(baseline).map((body, i) => ({
@@ -214,18 +225,16 @@ for (const query of input.queries.filter((q) => !q.expectEmpty && q.knownWorkIds
     hash: hash(body.slice(0, settings.reranker.maxInputChars)),
   }));
   let entry = cache.queries.find((q) => q.queryId === query.id);
+  const isNewEntry = entry == null;
   if (entry && entry.candidateHash !== candidateHash) throw new Error("Candidate cache mismatch");
   if (entry && JSON.stringify(entry.scoreInputHashes) !== JSON.stringify(scoreInputHashes)) {
     throw new Error("Missing or mismatched per-passage scoring input hashes; use a fresh output directory");
   }
   if (!entry) {
     const start = performance.now();
-    const batches = Array.from({ length: Math.ceil(baseline.length / 32) }, (_, i) =>
-      baseline.slice(i * 32, (i + 1) * 32),
-    );
-    const scored = (
-      await pMap(batches, (batch) => rerank(query.text, batch, AbortSignal.timeout(120_000)), { concurrency: 2 })
-    ).flat();
+    // Reranker owns 32-item batches and pins one provider/configuration across the whole query.
+    const scored = await rerank(query.text, baseline, AbortSignal.timeout(300_000));
+    assertExperimentUnchanged();
     entry = {
       queryId: query.id,
       candidateHash,
@@ -233,12 +242,17 @@ for (const query of input.queries.filter((q) => !q.expectEmpty && q.knownWorkIds
       milliseconds: performance.now() - start,
       scores: scored.map((c) => ({ viewId: c.viewId, score: z.number().finite().parse(c.rerankScore) })),
     };
+  }
+  const scoreMap = new Map(entry.scores.map((s) => [s.viewId, s.score]));
+  if (scoreMap.size !== baseline.length || entry.scores.length !== baseline.length)
+    throw new Error("Cached scores do not map one-to-one to captured candidates");
+  const scored = baseline.map((c) => ({ ...c, rerankScore: required(scoreMap.get(c.viewId)) }));
+  if (isNewEntry) {
+    assertExperimentUnchanged();
     cache.queries.push(entry);
     save(cachePath, cache);
     console.log(query.id + ": reranked " + scored.length + " candidates in " + Math.round(entry.milliseconds) + " ms");
   }
-  const scoreMap = new Map(entry.scores.map((s) => [s.viewId, s.score]));
-  const scored = baseline.map((c) => ({ ...c, rerankScore: required(scoreMap.get(c.viewId)) }));
   const sorted = [...scored].sort((a, b) => b.rerankScore - a.rerankScore);
   const rankMap = new Map(baseline.map((c, i) => [c.objectId, i + 1]));
   const rankings = {
@@ -253,6 +267,8 @@ for (const query of input.queries.filter((q) => !q.expectEmpty && q.knownWorkIds
     "quality-rerank": filterEvidenceCandidates(sorted),
   };
   output.queries.push({ query, candidateCount: baseline.length, rerankMilliseconds: entry.milliseconds, rankings });
+  assertExperimentUnchanged();
   save(out + "/ablations.json", output);
 }
+assertExperimentUnchanged();
 console.log("Saved ablations: " + out);

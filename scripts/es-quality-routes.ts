@@ -4,13 +4,13 @@ import { resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { sqlite, DATA_DIR } from "../src/DB/Client";
-import { getSettings } from "../src/Services/Settings";
 import { initFromDb } from "../src/Lib/EmbeddingTableRouter";
 import { elasticLexicalSearch, elasticVectorSearch } from "../src/Services/Query/Search/ElasticBackend";
 import { getElasticConfig } from "../src/Services/Query/Search/ElasticClient";
 import { assertElasticProjectionFresh } from "../src/Services/Query/Search/ProjectionGuard";
 import type { CandidateEvidence } from "../src/Types/Query";
 import { resultSchema, vectorCacheSchema, type BenchQuery } from "./fixtures/es-benchmark-types";
+import { captureBenchmarkEmbedding } from "./fixtures/es-embedding-evaluation";
 
 const args = process.argv.slice(2);
 function option(name: string): string {
@@ -35,14 +35,35 @@ if (input.metadata["snapshotVerification"] !== "verified-before-and-after") thro
 if (input.metadata.candidateLimit !== 100) throw new Error("This capture requires the same 100-candidate routes");
 if (resolve(input.metadata.dataDir) !== resolve(DATA_DIR)) throw new Error("Snapshot directory differs from input");
 if (input.metadata.esIndex !== getElasticConfig().index) throw new Error("ES index differs from input");
-const settings = getSettings();
-const { apiKey: _key, baseUrl: endpoint, ...publicEmbedding } = settings.embedding;
-const modelFingerprint = hash(JSON.stringify({ ...publicEmbedding, endpointHash: hash(endpoint) }));
-if (cache.modelFingerprint !== modelFingerprint || input.metadata.modelFingerprint !== modelFingerprint)
-  throw new Error("Embedding model fingerprint differs from input or cache");
-if (cache.dimensions !== settings.embedding.dimensions) throw new Error("Embedding dimensions differ");
-const vectors = new Map(cache.queries.map((entry) => [entry.queryId, entry]));
 initFromDb();
+const strict = args.includes("--strict-provenance");
+const embedding = captureBenchmarkEmbedding(strict);
+const { modelFingerprint } = embedding;
+embedding.assertCache(cache);
+if (input.metadata.modelFingerprint !== modelFingerprint)
+  throw new Error("Embedding model fingerprint differs from input or cache");
+const vectors = new Map(cache.queries.map((entry) => [entry.queryId, entry]));
+if (strict || input.metadata["queryVectorIdentity"] != null) {
+  const sourceCache = z.object({ cacheSha256: z.string() }).parse(input.metadata["queryVectorIdentity"]);
+  if (sourceCache.cacheSha256 !== hash(vectorText))
+    throw new Error("Route capture must use the exact query-vector cache from the source benchmark");
+}
+if (strict) {
+  const provenance = z
+    .object({
+      mode: z.literal("strict-completed"),
+      activeTable: z.string(),
+      configuredFingerprint: z.string(),
+      completedFingerprint: z.string(),
+    })
+    .parse(input.metadata["embeddingProvenance"]);
+  if (
+    provenance.activeTable !== embedding.metadata.activeTable ||
+    provenance.configuredFingerprint !== embedding.metadata.configuredFingerprint ||
+    provenance.completedFingerprint !== embedding.metadata.completedFingerprint
+  )
+    throw new Error("Strict source capture has a different completed embedding identity");
+}
 
 const libraryIds = z
   .array(z.object({ id: z.string() }))
@@ -69,6 +90,7 @@ const outputSchema = z.object({
     inputHash: z.string(),
     vectorCacheHash: z.string(),
     modelFingerprint: z.string(),
+    embeddingProvenance: z.object({}).passthrough(),
     projectionIdentityBefore: z.string(),
     projectionIdentityAfter: z.string(),
     candidateLimit: z.literal(100),
@@ -93,6 +115,7 @@ function routeRanks(candidates: CandidateEvidence[], allowed: Set<string>) {
 }
 
 const projectionIdentityBefore = await assertElasticProjectionFresh(AbortSignal.timeout(120_000));
+embedding.assertUnchanged();
 if (projectionIdentityBefore !== input.metadata["projectionIdentity"])
   throw new Error("Frozen projection differs from the source capture");
 const output = outputSchema.parse({
@@ -101,6 +124,7 @@ const output = outputSchema.parse({
     inputHash: hash(inputText),
     vectorCacheHash: hash(vectorText),
     modelFingerprint,
+    embeddingProvenance: embedding.metadata,
     projectionIdentityBefore,
     projectionIdentityAfter: "",
     candidateLimit: 100,
@@ -111,6 +135,7 @@ const output = outputSchema.parse({
   queries: [],
 });
 for (const query of input.queries) {
+  embedding.assertUnchanged();
   const entry = vectors.get(query.id);
   if (entry == null || entry.text !== query.text || entry.vector.length !== cache.dimensions)
     throw new Error(`Missing or stale cached query vector: ${query.id}`);
@@ -122,6 +147,7 @@ for (const query of input.queries) {
     elasticVectorSearch([entry.vector], 100, selected, signal),
   ]);
   signal.throwIfAborted();
+  embedding.assertUnchanged();
   output.queries.push({
     queryId: query.id,
     lexical: routeRanks(lexical, selected.allowed),
@@ -131,6 +157,7 @@ for (const query of input.queries) {
 }
 const projectionIdentityAfter = await assertElasticProjectionFresh(AbortSignal.timeout(120_000));
 if (projectionIdentityAfter !== projectionIdentityBefore) throw new Error("Projection changed during capture");
+embedding.assertUnchanged();
 output.metadata.projectionIdentityAfter = projectionIdentityAfter;
 output.metadata.snapshotVerification = "verified-before-and-after";
 mkdirSync(dirname(outputPath), { recursive: true });
