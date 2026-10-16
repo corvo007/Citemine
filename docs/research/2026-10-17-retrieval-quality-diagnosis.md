@@ -107,6 +107,20 @@ per-paper share increased from 39.23% to 41.54%. These distinct measures prevent
 irrelevant variety from being mistaken for useful source diversity. This arm
 still uses the old corrupted vector corpus and is not the final 80% result.
 
+Applying the final reference filter to the saved body-first scores produced
+175/260 (67.31%; 67 background, 18 irrelevant). All 472 pooled pairs in this
+comparison were judged, including eight additional blind assessments. Relevant
+paper diversity stayed at 3.50 papers/question; all-result diversity was 5.73.
+This is a filtering ablation on saved scores, not a new full pipeline run.
+The independent code review subsequently repaired two filter edge cases:
+mixed reference-plus-body passages and unnumbered bullet reference lists.
+
+Body-first scoring took a median 6.39 seconds for the pooled candidates on these
+26 questions. A planner-expanded keyword run reached 19/26 questions before
+the provider returned 402 again; its median retrieval/filter/rerank time was
+10.91 seconds, excluding cached planning. That incomplete run is not reported
+as a full-set relevance estimate.
+
 ## Full-text coverage
 
 The coverage audit found an independently important extraction failure:
@@ -119,3 +133,24 @@ PMC7290789 body; that case is a retrieval/context failure, not absent source tex
 
 The same-text vector repair and any full-text corpus repair use separate
 snapshots and index generations so their contributions remain distinguishable.
+
+## Current recovery state
+
+After the user's recharge, a small request succeeded and rebuilding resumed.
+At 00:52 JST on 17 October, both paid model endpoints again returned 402 for
+insufficient balance. The checkpoint records 50,000/91,742 scanned views and
+3,000 pending retry IDs; the shadow table contains 48,007 vector rows. Scanned
+views and saved vector rows are different units because failures and multipart
+inputs exist. The active original vector table and original ES alias were not
+replaced. Original-source verification checked 530 files with no differences.
+
+An offline partial check found 11 of the 24 previously encoded control views
+already present in the shadow table. All 11 retrieved their own ID at rank one
+under exact cosine search across the saved shadow vectors. Similarity to the
+cached correctly assigned vector ranged from 0.98425 upward. This verifies
+those assignments only; it is neither full-corpus certification nor a relevance
+measurement. No model API was called for this check.
+
+Full vector completion, new ES publication, same-text comparisons, separate
+corpus-repair comparisons, and live QuickSearch validation remain outstanding.
+The target remains unmet. Further paid calls wait for account restoration.

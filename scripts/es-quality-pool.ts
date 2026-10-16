@@ -118,8 +118,7 @@ if (command === "pool") {
   });
   save(poolPath, pool);
   const reused: z.infer<typeof labelSchema>[] = [];
-  const oldPath = option("reuse", "");
-  if (oldPath) {
+  for (const oldPath of option("reuse", "").split(",").filter(Boolean)) {
     const oldPool = z
       .object({
         queries: z.array(
@@ -152,7 +151,10 @@ if (command === "pool") {
             : required(qualityLabels).labels.find(
                 (x) => x.pairId === pairId(q.queryId, previous.objectId, previous.content),
               ));
-        if (label)
+        const existing = reused.find((item) => item.pairId === c.pairId);
+        if (label && existing && existing.grade !== label.grade)
+          throw new Error("Conflicting exact-text labels: " + c.pairId);
+        if (label && !existing)
           reused.push({
             pairId: c.pairId,
             grade: label.grade,

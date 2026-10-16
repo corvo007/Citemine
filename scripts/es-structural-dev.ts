@@ -1,12 +1,14 @@
 import "./fixtures/es-snapshot-guard";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { z } from "zod";
 import { candidateEvidenceSchema } from "../src/Types/Query";
 import { filterEvidenceCandidates, buildRerankerDocuments } from "../src/Services/Query/EvidenceQuality";
 import { rerank } from "../src/Services/Query/Reranker";
 
 const root = "../es-experiment/quality-round";
-const output = root + "/dev-structural-final";
+const args = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
+const output = args.values.out ?? root + "/dev-structural-final";
 mkdirSync(output, { recursive: true });
 const read = (file: string): unknown => JSON.parse(readFileSync(root + file, "utf8"));
 const input = z
@@ -162,7 +164,7 @@ console.log(
 if (lostDirect.length) throw new Error("Structural filter removed known direct evidence");
 if (positiveChecks.some((q) => q.expected !== q.checked || q.removed.length > 0))
   throw new Error("Positive evidence coverage or retention failed");
-const selected = process.argv.slice(2);
+const selected = args.positionals;
 const reranked = [];
 for (const id of selected) {
   const q = input.queries.find((q) => q.query.id === id);
