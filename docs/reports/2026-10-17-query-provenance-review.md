@@ -6,6 +6,8 @@ One orchestration defect was confirmed and fixed: `annSearch` throws `ConflictEr
 
 A focused offline smoke executed the actual old and new `executeQuery` source with isolated dependencies. It made no DB or network calls. Stable configuration completed and delivered evidence in both versions. Five controlled cases—early ANN conflict, expanded ANN conflict, configuration change during planning, during reranking, and before delivery—all previously completed and delivered evidence; the fixed version rejected each with `ConflictError` and delivered no evidence. This is an orchestration smoke, not a live backend end-to-end run. TypeScript and QueryExecutor ESLint passed.
 
+A separate route-identity correction preserves an expanded lexical query whose text equals the early question when the expanded query has entity constraints. The early request omits entities, so these are different backend queries. Entity strings are trimmed, empty entries removed, and duplicate expanded texts still collapse. ANN deduplication is unchanged. Four offline executions of the real executor confirmed one lexical route for missing, empty, or whitespace-only entities, and two routes for the same text with a nonempty entity constraint, including deduplication of repeated entity and query strings. These are integration-contract checks without providers, not relevance measurements.
+
 Remaining known differences from the current LocalRetrieval benchmark:
 
 - QueryExecutor still applies `fuseCandidates` with a two-results-per-paper cap before reranking, then position-aware RRF blending, `reranker.topN`, and a minimum score. LocalRetrieval does not apply that tail policy.

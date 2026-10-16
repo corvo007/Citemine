@@ -194,7 +194,11 @@ export async function executeQuery(
         }
         ctx.checkAbort();
         verifyEmbeddingSnapshot();
-        const expandedFtsQueries = unseenQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])], [question]);
+        const lexicalVariants = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
+        const coreEntities = uniqueQueryTexts(plan.coreEntities ?? []);
+        // The early route has no entity constraint, so identical text with entities is a distinct query.
+        const expandedFtsQueries =
+          coreEntities.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [question]);
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
@@ -207,9 +211,7 @@ export async function executeQuery(
         });
         try {
           const expandedFtsRoutes = await Promise.all(
-            expandedFtsQueries.map((query) =>
-              selectedLexicalSearch([query], limit, libraryId, plan.coreEntities, signal),
-            ),
+            expandedFtsQueries.map((query) => selectedLexicalSearch([query], limit, libraryId, coreEntities, signal)),
           );
           ctx.checkAbort();
           verifyEmbeddingSnapshot();
