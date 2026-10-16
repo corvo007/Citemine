@@ -5,10 +5,12 @@ import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } fro
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
 import { log } from "@/Lib/Logger";
+import { indexedRerankerScoreSchema, orderRerankerScores, rerankerUsageSchema } from "@/Lib/RerankerScores";
 
 const vllmScoreResponseSchema = z
   .object({
-    data: z.array(z.object({ index: z.number(), score: z.number() }).passthrough()),
+    data: z.array(indexedRerankerScoreSchema.passthrough()),
+    usage: rerankerUsageSchema.optional(),
   })
   .passthrough();
 
@@ -87,16 +89,8 @@ export class VLLMScoreReranker implements RerankerProvider {
     }
 
     const parsed = vllmScoreResponseSchema.parse(await response.json());
-    if (parsed.data.length !== documents.length) {
-      throw new ProviderError(
-        `vllm-reranker: expected ${documents.length} scores, got ${parsed.data.length}`,
-        "vllm-reranker",
-      );
-    }
-    const scores = parsed.data.sort((a, b) => a.index - b.index).map((d) => d.score);
-    const raw = parsed as unknown as Record<string, unknown>;
-    const usage = raw.usage as Record<string, number> | undefined;
-    return { scores, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
+    const scores = orderRerankerScores(parsed.data, documents.length, "vllm-reranker");
+    return { scores, inputTokens: parsed.usage?.prompt_tokens ?? parsed.usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {

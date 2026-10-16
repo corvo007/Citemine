@@ -5,7 +5,13 @@ import { objectTypeSchema, viewTypeSchema } from "@/Types/Retrieval";
 
 // --- Chunk quality filter ---
 
-import { isLikelyHeading, isNonEvidenceSection, isReferenceContent, isSubstantiveTextBody } from "@/Lib/ChunkFilter";
+import {
+  isLikelyHeading,
+  isNonEvidenceSection,
+  isReferenceContent,
+  isSubstantiveTextBody,
+  stripExtractionMarker,
+} from "@/Lib/ChunkFilter";
 
 const MIN_TABLE_CHARS = 20;
 /** Minimum body length (after stripping context prefix) for text chunks.
@@ -95,6 +101,38 @@ function readEvidenceBodies(candidates: CandidateEvidence[], signal?: AbortSigna
   return rowsByView;
 }
 
+function matchesStoredBody(
+  candidate: CandidateEvidence,
+  row: EvidenceBodyRow | undefined,
+): row is EvidenceBodyRow & { body: string } {
+  return (
+    row != null &&
+    row.body != null &&
+    candidate.objectType === "text" &&
+    candidate.viewType === "lexical_text" &&
+    row.objectType === candidate.objectType &&
+    row.viewType === candidate.viewType &&
+    row.objectId === candidate.objectId &&
+    row.workId === candidate.workId &&
+    row.content === candidate.content &&
+    row.content.endsWith(row.body)
+  );
+}
+
+/** Score the evidence itself; repeated paper titles must not stand in for passage relevance.
+ * The returned candidate content and citation identity remain unchanged. */
+export function buildRerankerDocuments(candidates: CandidateEvidence[], signal?: AbortSignal): string[] {
+  const bodies = readEvidenceBodies(
+    candidates.filter((c) => c.objectType === "text" && c.viewType === "lexical_text"),
+    signal,
+  );
+  return candidates.map((candidate) => {
+    signal?.throwIfAborted();
+    const row = bodies.get(candidate.viewId);
+    return matchesStoredBody(candidate, row) ? stripExtractionMarker(row.body) : candidate.content;
+  });
+}
+
 /**
  * Evaluate text evidence using its stored body and authoritative paper title.
  * Keeps the original candidate, content, IDs, scores and ordering for citation stability.
@@ -108,19 +146,7 @@ export function filterEvidenceCandidates(candidates: CandidateEvidence[], signal
   return candidates.filter((candidate) => {
     signal?.throwIfAborted();
     const row = bodies.get(candidate.viewId);
-    if (
-      row == null ||
-      row.body == null ||
-      candidate.objectType !== "text" ||
-      candidate.viewType !== "lexical_text" ||
-      row.objectType !== candidate.objectType ||
-      row.viewType !== candidate.viewType ||
-      row.objectId !== candidate.objectId ||
-      row.workId !== candidate.workId ||
-      row.content !== candidate.content ||
-      !row.content.endsWith(row.body)
-    )
-      return legacyAccepted.has(candidate);
+    if (!matchesStoredBody(candidate, row)) return legacyAccepted.has(candidate);
     return isSubstantiveTextBody(row.body, row.title, row.caption);
   });
 }

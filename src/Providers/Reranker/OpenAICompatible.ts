@@ -4,10 +4,14 @@ import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
+import { orderRerankerScores, rerankerUsageSchema } from "@/Lib/RerankerScores";
 
 const rerankResponseSchema = z
   .object({
-    results: z.array(z.object({ index: z.number(), relevance_score: z.number() }).passthrough()),
+    results: z.array(
+      z.object({ index: z.number().int().nonnegative(), relevance_score: z.number().finite() }).passthrough(),
+    ),
+    usage: rerankerUsageSchema.optional(),
   })
   .passthrough();
 
@@ -52,20 +56,17 @@ export class OpenAICompatibleReranker implements RerankerProvider {
   ): Promise<{ scores: number[]; inputTokens: number }> {
     const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
 
-    const body: Record<string, unknown> = {
+    const body = {
       model: this.config.model,
       query,
       documents: truncated,
       top_n: documents.length,
-    };
-    // instruction is Qwen3-Reranker exclusive — sending it to other models causes errors
-    if (
-      this.config.instruction != null &&
+      ...(this.config.instruction != null &&
       this.config.instruction.length > 0 &&
       this.config.model.includes("Qwen3-Reranker")
-    ) {
-      body.instruction = this.config.instruction;
-    }
+        ? { instruction: this.config.instruction }
+        : {}),
+    };
 
     const response = await http.fetch(`${this.config.baseUrl}/rerank`, {
       method: "POST",
@@ -81,16 +82,12 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     }
 
     const parsed = rerankResponseSchema.parse(await response.json());
-    if (parsed.results.length !== documents.length) {
-      throw new ProviderError(`Reranker returned ${parsed.results.length} results for ${documents.length} documents`);
-    }
-    const scores = new Array<number>(documents.length).fill(0);
-    for (const r of parsed.results) {
-      if (r.index < scores.length) scores[r.index] = r.relevance_score;
-    }
-    const raw = parsed as unknown as Record<string, unknown>;
-    const usage = raw.usage as Record<string, number> | undefined;
-    return { scores, inputTokens: usage?.prompt_tokens ?? usage?.total_tokens ?? 0 };
+    const scores = orderRerankerScores(
+      parsed.results.map((r) => ({ index: r.index, score: r.relevance_score })),
+      documents.length,
+      this.serviceName,
+    );
+    return { scores, inputTokens: parsed.usage?.prompt_tokens ?? parsed.usage?.total_tokens ?? 0 };
   }
 
   private authHeaders(): Record<string, string> {

@@ -4,6 +4,13 @@ import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import pMap from "p-map";
+import { buildRerankerDocuments } from "@/Services/Query/EvidenceQuality";
+
+// Keep passage batches below the configured provider timeout; scores are per pair.
+const RERANK_BATCH_SIZE = 32;
+const RERANK_CONCURRENCY = 2;
+export const RERANKER_INPUT_VERSION = "stored-evidence-body-v1";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */
 export async function rerank(
@@ -13,13 +20,20 @@ export async function rerank(
   tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
   const reranker = getSettings().reranker;
+  const configIdentity = JSON.stringify(reranker);
+  const provider = getRerankerProvider();
+  const assertConfiguration = (): void => {
+    if (JSON.stringify(getSettings().reranker) !== configIdentity) {
+      throw new InternalError("Reranker configuration changed during scoring; discard results");
+    }
+  };
 
   if (candidates.length === 0) return [];
 
   const valid = candidates.filter((c) => c.content.length > 0);
   if (valid.length === 0) return [];
 
-  const documents = valid.map((c) => c.content.slice(0, reranker.maxInputChars));
+  const documents = buildRerankerDocuments(valid, signal).map((content) => content.slice(0, reranker.maxInputChars));
   const span = tracer?.startSpan("rerank_api", {
     kind: "reranker",
     pid: PID.PIPELINE,
@@ -27,9 +41,31 @@ export async function rerank(
     attrs: { candidateCount: valid.length, model: reranker.model },
   });
   try {
-    const scores = await getRerankerProvider().rerank(query, documents, signal, (usage) => {
-      span?.setAttr("input_tokens", usage.inputTokens);
-    });
+    let inputTokens = 0;
+    const batches = Array.from({ length: Math.ceil(documents.length / RERANK_BATCH_SIZE) }, (_, i) =>
+      documents.slice(i * RERANK_BATCH_SIZE, (i + 1) * RERANK_BATCH_SIZE),
+    );
+    const scores = (
+      await pMap(
+        batches,
+        async (batch) => {
+          signal?.throwIfAborted();
+          assertConfiguration();
+          const values = await provider.rerank(query, batch, signal, (usage) => {
+            inputTokens += usage.inputTokens;
+          });
+          assertConfiguration();
+          if (values.length !== batch.length || values.some((value) => !Number.isFinite(value))) {
+            throw new InternalError("Reranker returned incomplete or non-finite batch scores");
+          }
+          return values;
+        },
+        { concurrency: RERANK_CONCURRENCY },
+      )
+    ).flat();
+    signal?.throwIfAborted();
+    assertConfiguration();
+    span?.setAttr("input_tokens", inputTokens);
 
     if (scores.length !== valid.length) {
       throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);

@@ -15,6 +15,11 @@ const SECTION_NUM_RE = /^\d+\.(?:\d+\.?)*\s(?!\d)/;
 /** Sentence-level punctuation (Latin + CJK) — indicates structured prose, not just a heading */
 const SENTENCE_PUNCT_RE = /[.!?\u3002\uff01\uff1f\uff1a]\s|[.!?\u3002\uff01\uff1f\uff1a]$|:\s/;
 
+/** Extraction markers describe HTML structure, not scientific content. */
+export function stripExtractionMarker(text: string): string {
+  return text.replace(/^\s*\[\d+:(?:h[1-6]|p|div|figcaption)\]\s*/i, "").trimStart();
+}
+
 /**
  * Heuristic: is this text a section heading rather than substantive content?
  *
@@ -26,7 +31,11 @@ const SENTENCE_PUNCT_RE = /[.!?\u3002\uff01\uff1f\uff1a]\s|[.!?\u3002\uff01\uff1
  * A short text without punctuation is likely a heading even without a number prefix.
  */
 export function isLikelyHeading(text: string): boolean {
-  const trimmed = text.trimStart();
+  const trimmed = stripExtractionMarker(text);
+  // A short extracted HTML heading remains a heading even when it ends in a period.
+  // Full captions and unmarked figure/table prose retain the normal prose checks.
+  if (/^\s*\[\d+:h[1-6]\]/i.test(text) && trimmed.length < 150 && !/^(?:Figure|Fig\.|Table)\s*\d/i.test(trimmed))
+    return true;
   const hasNumber = SECTION_NUM_RE.test(trimmed);
   const hasSentencePunct = SENTENCE_PUNCT_RE.test(trimmed);
 
@@ -62,14 +71,15 @@ const AUTHOR_AFFIL_RE =
   /^[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}:\s*\d+\s*(?:Department|Institute|Center|Centre|School|College|Faculty|Laboratory|University|Hospital)/i;
 
 /** Journal boilerplate that slips through OCR */
-const BOILERPLATE_RE = /^(?:Submit\s*your\s*article|Find\s*articles\s*by\b)/i;
+const BOILERPLATE_RE =
+  /^(?:Authors?['’]?\s+Contributions?\s*:|Submit\s*your\s*article|Find\s*articles\s*by\b|Publisher[’']s\s*Note\s*:|Springer\s+Nature\s+remains\s+neutral|Published\s+in\s+final\s+edited\s+form\s+as\s*:|Copyright\s+and\s+License\s+information\b|Click\s+here\s+for\s+additional\s+data\s+file\b|The\s+publisher[’']s\s+version\s+of\s+this\s+article\s+is\s+available\b)/i;
 
 /**
  * Heuristic: is this chunk a reference list, keyword list, bibliography, author block, or boilerplate?
  * These contain citation metadata, keyword enumerations, or non-research content.
  */
 export function isNonEvidenceSection(text: string): boolean {
-  const trimmed = text.trimStart();
+  const trimmed = stripExtractionMarker(text);
   if (NON_EVIDENCE_RE.test(trimmed)) return true;
   if (AUTHOR_AFFIL_RE.test(trimmed)) return true;
   if (BOILERPLATE_RE.test(trimmed)) return true;
@@ -138,7 +148,36 @@ const REF_ENTRY_PATTERNS: RegExp[] = [
 function isReferenceLine(line: string): boolean {
   const trimmed = line.trim();
   if (trimmed.length < 40) return false;
-  return REF_ENTRY_PATTERNS.some((p) => p.test(trimmed));
+  if (isStandaloneReference(trimmed)) return true;
+  // A DOI, patent, standard, or proceedings mention in prose is not a bibliography.
+  return /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s*/.test(trimmed) && REF_ENTRY_PATTERNS.some((p) => p.test(trimmed));
+}
+
+/** A single citation needs an author-list opening AND a publication locator.
+ * Years, DOIs, or numbered citations inside scientific prose are insufficient. */
+function isStandaloneReference(text: string): boolean {
+  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\s*|\d+[.)]\s*)/;
+  const marked = stripExtractionMarker(text);
+  const body = marked.replace(prefix, "");
+  const authorOpening =
+    /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+[A-Z]{1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
+  if (!authorOpening.test(body) || !/\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)) return false;
+  const locator =
+    /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*\d+\s*[-–−]\s*\d+\s*\(\d{4}\))/i;
+  const navigation = body.match(/\[(?:DOI|PMC free article|PubMed|Google Scholar)\]/g) ?? [];
+  return locator.test(body) || ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body));
+}
+
+/** PDF lines and HTML footnotes may contain several citations without newlines. */
+function hasInlineReferenceDensity(text: string, threshold: number): boolean {
+  const normalized = stripExtractionMarker(text)
+    .replace(/\[(?:Article|CAS|PubMed(?: Central)?|Google Scholar)\]\([^)]*\)/g, "")
+    .replace(/\*+/g, "");
+  const parts = normalized.split(/(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?)\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u);
+  const references = parts.filter(isStandaloneReference);
+  if (references.length < 2) return false;
+  const referenceChars = references.reduce((sum, part) => sum + part.trim().length, 0);
+  return referenceChars / normalized.trim().length >= threshold;
 }
 
 /**
@@ -148,6 +187,8 @@ function isReferenceLine(line: string): boolean {
  * prose won't trigger, but a reference list where most text is citations will.
  */
 export function isReferenceContent(text: string, threshold = 0.8): boolean {
+  if (isStandaloneReference(text)) return true;
+  if (hasInlineReferenceDensity(text, threshold)) return true;
   const lines = text.split("\n").filter((l) => l.trim().length > 0);
   if (lines.length < 3) return false;
   let refChars = 0;
