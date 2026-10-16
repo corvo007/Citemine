@@ -270,7 +270,7 @@ queries (library_id, ...)          ← 一对一，查询属于一个 library（
 ### 检索管线
 
 ```
-用户问题 → Planner（coreEntities + 跨语言 rewrites）→ FTS(AND/OR + entity-only) + ANN 双路召回 → RRF 融合 → Reranker 打分（不截断）→ Position-aware Blending（min-max RRF + reranker）→ Evidence → 流式回答
+用户问题 → Planner（coreEntities + 跨语言 rewrites）→ FTS(AND/OR + entity-only) + ANN 双路召回 → RRF 融合 → 正文质量过滤/对象去重 → Reranker 全候选打分 → 按重排分数选择每篇最多两段（快搜）→ Evidence → 流式回答
 ```
 
 ### 依赖方向

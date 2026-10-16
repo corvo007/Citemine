@@ -60,7 +60,7 @@ export interface LocalRetrievalOptions {
   topK?: number;
   /** Skip ANN, use FTS only (e.g. during reindex) */
   ftsOnly?: boolean;
-  /** Internal orchestration: skip when the caller reranks the combined pool itself. */
+  /** Internal orchestration: return all recalled candidates for a caller's combined rerank, without output truncation. */
   rerankResults?: boolean;
   tracer?: Tracer;
 }
@@ -189,7 +189,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
   }
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-  return results.slice(0, outputK);
+  return opts.rerankResults === false ? results : results.slice(0, outputK);
 }
 
 function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {

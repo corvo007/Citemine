@@ -397,24 +397,17 @@ export async function executeQuery(
         return;
       }
 
-      // ③ Dedup + diversity cap BEFORE reranking — reduces reranker input and
-      // prevents one paper from dominating top-K slots
+      // Score every recalled object before choosing each paper's evidence.
       ctx.checkAbort();
-      const diverseCandidates = fuseCandidates(localCandidates);
+      const rerankCandidates = bestViewPerObject(localCandidates);
 
-      // Record RRF rank for each candidate BEFORE reranking — used for position-aware blending
-      const rrfRankMap = new Map<string, number>();
-      for (const [i, c] of diverseCandidates.entries()) {
-        rrfRankMap.set(c.objectId, i + 1);
-      }
-
-      ctx.progress.stage("reranking", "start", `Reranking ${diverseCandidates.length} candidates`);
+      ctx.progress.stage("reranking", "start", `Reranking ${rerankCandidates.length} candidates`);
       progress.step = "reranking";
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
       try {
         verifyRetrievalSnapshot();
-        reranked = await rerank(question, diverseCandidates, signal, ctx.tracer);
+        reranked = await rerank(question, rerankCandidates, signal, ctx.tracer);
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof ConflictError || (err instanceof Error && err.name === "AbortError")) throw err;
@@ -424,17 +417,15 @@ export async function executeQuery(
         log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
         ctx.tracer.event("reranker_degradation", { attrs: { reason: msg } });
         notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
-        reranked = diverseCandidates;
+        reranked = rerankCandidates;
       }
       verifyRetrievalSnapshot();
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
 
-      // ④ Position-aware blending: mix normalized RRF score with reranker score
-      // based on the candidate's pre-reranker position. Top RRF positions trust
-      // retrieval more (BM25 IDF signal preserved), tail trusts reranker more.
-      // Truncation to topN happens here (moved from reranker — reranker now scores only).
-      let topK = blendAndSort(reranked, rrfRankMap, settings.reranker.topN);
+      // Apply the existing per-paper display cap to its highest reranker scores.
+      // Provider-outage fallback retains the same cap with RRF ordering.
+      let topK = fuseCandidates(reranked).slice(0, settings.reranker.topN);
 
       const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
@@ -697,56 +688,4 @@ function stricterQuartile(
   if (a === undefined) return b;
   if (b === undefined) return a;
   return a <= b ? a : b; // "Q1" < "Q2" lexically, and stricter
-}
-
-/**
- * Position-aware score blending with min-max RRF normalization.
- *
- * Previous approach used saturation normalization x/(1+x) which mapped
- * RRF scores (~0.01-0.16) to ~0.01-0.14, making them negligible vs
- * reranker scores (0-1). This caused the reranker to completely dominate,
- * eliminating cross-language results that had top RRF ranks but low
- * reranker scores (Chinese content for English queries).
- *
- * Fix: min-max normalize RRF scores to [0,1] within the candidate set,
- * so RRF signal competes fairly with reranker signal.
- *
- * Blending weights by pre-reranker RRF rank:
- * - RRF rank 1-5:  60% normalized RRF + 40% reranker (trust retrieval signal)
- * - RRF rank 6-15: 40/60
- * - RRF rank 16+:  20% RRF + 80% reranker (trust reranker for tail)
- */
-function blendAndSort(
-  candidates: CandidateEvidence[],
-  rrfRankMap: Map<string, number>,
-  topN: number,
-): CandidateEvidence[] {
-  if (candidates.length === 0) return candidates;
-
-  // Min-max normalize RRF scores to [0,1]
-  let minRrf = Infinity;
-  let maxRrf = -Infinity;
-  for (const c of candidates) {
-    if (c.rrfScore < minRrf) minRrf = c.rrfScore;
-    if (c.rrfScore > maxRrf) maxRrf = c.rrfScore;
-  }
-  const rrfRange = maxRrf - minRrf;
-
-  const total = candidates.length;
-  const scored = candidates.map((c) => {
-    if (c.rerankScore == null) return { c, score: c.rrfScore };
-
-    const rrfRank = rrfRankMap.get(c.objectId) ?? total;
-    const normRrf = rrfRange > 0 ? (c.rrfScore - minRrf) / rrfRange : 0.5;
-
-    let rrfWeight: number;
-    if (rrfRank <= 5) rrfWeight = 0.6;
-    else if (rrfRank <= 15) rrfWeight = 0.4;
-    else rrfWeight = 0.2;
-
-    return { c, score: rrfWeight * normRrf + (1 - rrfWeight) * c.rerankScore };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, topN).map((s) => s.c);
 }
