@@ -9,6 +9,24 @@ export const rerankerUsageSchema = z.object({
   prompt_tokens: z.number().int().nonnegative().optional(),
   total_tokens: z.number().int().nonnegative().optional(),
 });
+const inputTokenCountSchema = z.object({ input_tokens: z.number().int().nonnegative().optional() });
+export const rerankerUsageEnvelopeSchema = z.object({
+  usage: rerankerUsageSchema.optional(),
+  meta: z
+    .object({ tokens: inputTokenCountSchema.optional(), billed_units: inputTokenCountSchema.optional() })
+    .optional(),
+});
+
+/** Missing usage is unknown; an explicitly reported zero remains a real observation. */
+export function getRerankerInputTokens(envelope: z.infer<typeof rerankerUsageEnvelopeSchema>): number | null {
+  return (
+    envelope.usage?.prompt_tokens ??
+    envelope.meta?.tokens?.input_tokens ??
+    envelope.meta?.billed_units?.input_tokens ??
+    envelope.usage?.total_tokens ??
+    null
+  );
+}
 
 /** An input-output bijection is required; sorting cannot repair repeated or missing indices. */
 export function orderRerankerScores(

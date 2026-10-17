@@ -42,6 +42,7 @@ export async function rerank(
   });
   try {
     let inputTokens = 0;
+    let usageKnownBatches = 0;
     const batches = Array.from({ length: Math.ceil(documents.length / RERANK_BATCH_SIZE) }, (_, i) =>
       documents.slice(i * RERANK_BATCH_SIZE, (i + 1) * RERANK_BATCH_SIZE),
     );
@@ -53,6 +54,7 @@ export async function rerank(
           assertConfiguration();
           const values = await provider.rerank(query, batch, signal, (usage) => {
             inputTokens += usage.inputTokens;
+            usageKnownBatches++;
           });
           assertConfiguration();
           if (values.length !== batch.length || values.some((value) => !Number.isFinite(value))) {
@@ -65,7 +67,10 @@ export async function rerank(
     ).flat();
     signal?.throwIfAborted();
     assertConfiguration();
-    span?.setAttr("input_tokens", inputTokens);
+    if (usageKnownBatches > 0) span?.setAttr("input_tokens", inputTokens);
+    span?.setAttr("usage_known_batches", usageKnownBatches);
+    span?.setAttr("usage_total_batches", batches.length);
+    span?.setAttr("usage_complete", usageKnownBatches === batches.length);
 
     if (scores.length !== valid.length) {
       throw new InternalError(`Reranker score count mismatch: expected ${valid.length}, got ${scores.length}`);

@@ -4,14 +4,13 @@ import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./types";
-import { orderRerankerScores, rerankerUsageSchema } from "@/Lib/RerankerScores";
+import { getRerankerInputTokens, orderRerankerScores, rerankerUsageEnvelopeSchema } from "@/Lib/RerankerScores";
 
-const rerankResponseSchema = z
-  .object({
+const rerankResponseSchema = rerankerUsageEnvelopeSchema
+  .extend({
     results: z.array(
       z.object({ index: z.number().int().nonnegative(), relevance_score: z.number().finite() }).passthrough(),
     ),
-    usage: rerankerUsageSchema.optional(),
   })
   .passthrough();
 
@@ -38,7 +37,7 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     return withRetry(
       async () => {
         const { scores, inputTokens } = await this.request(query, documents, signal);
-        if (onUsage != null && inputTokens > 0) onUsage({ inputTokens });
+        if (onUsage != null && inputTokens != null) onUsage({ inputTokens });
         return scores;
       },
       {
@@ -53,7 +52,7 @@ export class OpenAICompatibleReranker implements RerankerProvider {
     query: string,
     documents: string[],
     signal?: AbortSignal,
-  ): Promise<{ scores: number[]; inputTokens: number }> {
+  ): Promise<{ scores: number[]; inputTokens: number | null }> {
     const truncated = documents.map((d) => d.slice(0, this.config.maxInputChars));
 
     const body = {
@@ -87,7 +86,7 @@ export class OpenAICompatibleReranker implements RerankerProvider {
       documents.length,
       this.serviceName,
     );
-    return { scores, inputTokens: parsed.usage?.prompt_tokens ?? parsed.usage?.total_tokens ?? 0 };
+    return { scores, inputTokens: getRerankerInputTokens(parsed) };
   }
 
   private authHeaders(): Record<string, string> {
