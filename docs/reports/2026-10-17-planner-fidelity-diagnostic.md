@@ -25,7 +25,7 @@ All captures use the same 18 reused questions, actual corpus language counts, an
 
 The five-probe alternative median was 14,386 ms (range 10,967–43,232 ms), versus 2,749 ms for the same five questions with the default planner and v3 prompt. These sequential development samples are not a controlled latency benchmark. Provider/model/temperature change together. The alternative consumed 9,794 observed input tokens and 1,301 output tokens across five successful calls. Streaming usage callbacks are cumulative: the final event per call is counted, not their sum.
 
-Some correct common abbreviation expansions still violate the strict wording; some keyphrases omit comparisons. Five successful defect probes cannot establish general semantic fidelity. The remaining 13 questions are being captured with the alternative configuration; production role settings are unchanged.
+Some correct common abbreviation expansions still violate the strict wording; some keyphrases omit comparisons. Five successful defect probes cannot establish general semantic fidelity. All 18 alternative plans are now captured. Their median latency is 15,623 ms (range 9,826–71,352 ms), versus 2,046 ms for v3 with the default planner. The alternative uses 35,225 observed input tokens and 4,494 output tokens, counting the final cumulative usage event per call. Production role settings are unchanged.
 
 ## Retrieval implications and next validation
 
@@ -33,4 +33,23 @@ Replacing the fixture lexical phrase with the original planner's English/native 
 
 Artifacts live under `../es-experiment/quality-round/`: `planner-recall-pilot`, `planner-faithfulness-v2`, `planner-faithfulness-v3`, `planner-faithfulness-model-probe`, and `planner-sf-v3-full`. Each stores questions, prompt text, source/config fingerprints, first successful outputs, and usage. `planner-lexical-rerank-v1` compares baseline/original-planner/v3-planner candidates using the same exact-body reranker cache and unchanged post-rerank cap. This stage comparison omits ANN rewrites and the Quick entity route; it is not an end-to-end claim.
 
-The next decision requires complete post-rerank passage judgments, relevant-source counts, and false-abstention checks. The 80% relevance objective remains unmet.
+## Completed exact-passage reranking comparison
+
+Both reranking captures completed on the same 18 questions: sixteen hard questions and two broad cross-language questions. The fixed-phrase baseline reproduces its prior top-ten IDs and scores exactly. Each arm preserves the original-question ANN results, uses the same ES index, scores the union with the same body-only reranker, and applies the existing two-per-work cap. Planner arms have larger, variable lexical-route budgets; this is not an equal-budget or actual QuickSearch comparison.
+
+| Lexical-query condition | Direct / 180 | Direct P@10 | Direct P@5 | Mean direct works/query |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed-phrase baseline | 50 | 27.78% | 45.56% | 2.000 |
+| Original planner | 49 | 27.22% | 44.44% | 2.000 |
+| v3 prompt, default planner | 48 | 26.67% | 43.33% | 1.889 |
+| v3 prompt, SF V3.2 | 47 | 26.11% | 40.00% | 1.889 |
+
+All arms fill 180 slots. Relative to baseline, the alternative's paired P@10 change is −1.67 percentage points, with an exploratory question-bootstrap 95% interval of −4.44 to +1.11 points. These repeatedly used questions and provisional AI labels do not establish generalization or a statistically supported quality gain. The 18-question mix differs from the full 42-question series.
+
+The default-planner comparison pools 336 exact question/passage pairs: 190 exact reused judgments and 146 new judgments. The alternative comparison pools 325 pairs: 304 exact reused judgments and 21 new judgments. New passages were read in full with conditions/ranks hidden; prior topic/source exposure is disclosed. Canonical question criteria are unchanged. Root-reviewed AI labels remain provisional, not independent human gold.
+
+The alternative reduces zero-grade passages from 49 to 42 while increasing indirect/background passages from 81 to 91. Better topical targeting does not supply the requested experimental comparison. Observed failures include author affiliations, bibliography/header fragments, ambiguous acronyms, and passages from the correct paper that lack the requested condition. For h13, the recovered result paragraph ranks below the paper's abstract and a broader interpretation paragraph; the per-work cap then excludes it. Candidate recovery and final evidence selection are separate defects.
+
+Completed artifacts: `planner-lexical-rerank-v1` and `planner-lexical-rerank-sf-v1`, including exact pools, qrels, summaries, configuration/source identities, and reranker-cache identities. Alternative pool SHA-256: `7ae180764dfd13d4e1dce5d8605f791c9aab0656c0553e57e5769a5de7d00a78`.
+
+Decision: retain the semantic-fidelity prompt repair as a correctness improvement under evaluation; do not describe it as a demonstrated retrieval improvement, and do not switch the production planner model based on this experiment. The separate evidence-sufficiency run is still in progress. The 80% relevance objective remains unmet.
