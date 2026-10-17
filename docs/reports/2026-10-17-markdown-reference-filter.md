@@ -15,3 +15,13 @@ The changed bodies have misleading headings: 396 `Rights and permissions`, 45 `A
 Twelve diagnostic cases pass, including the two actual failing passages, inline/multiline publisher layouts, plain footnotes, numbered explanatory prose, annotated citations, a DOI in substantive prose, navigation alone and empty text. Full TypeScript, targeted ESLint and diff whitespace checks pass.
 
 Artifacts: `../es-experiment/quality-round/markdown-reference-audit-v3/` contains the pre-edit source, protocol, actual policy outputs, changed-body inventory, residual audit and case results. The policy-2 source corpus and all previously published scores remain controls. No new overall precision claim follows from this filter audit alone; actual QuickSearch validation is recorded separately when complete.
+
+## Actual QuickSearch follow-up
+
+On source commit `43328ab`, q26 completed through the actual planner, recall, filtering, reranker, SSE and persistence in the existing 80-paper genome-editing library. All 13 integration checks passed. It returned 34 contexts from 20 works in 10.136 seconds; all context texts/IDs match stored sources, the corpus and vectors remain unchanged, and real trace files exist. None of the newly excluded views appears among the 34 results. This is current absolute behavior, not a matched before/after effect estimate.
+
+The first ten results contain two direct passages from one work, six background passages and two grade-0 passages under the explicit prime-editor criterion. Two labels are exact frozen reuses; eight are new post-hoc AI assessments with ranks visible. The sample is small and selected for integration diagnosis. It confirms that cleaning bibliography does not solve the remaining prime-editor-versus-Cas9-nuclease mismatch.
+
+Two top-ten entries repeat the same VLP text under a parent-section and subsection prefix. Another pair substantially overlaps but includes an extra heading. Object-ID deduplication cannot catch these cases. Exact authoritative-body deduplication and overlapping section provenance are tracked in the source-context plan; they require checking shared Quick/CLI/MCP/DR consumers before activation.
+
+Artifacts: `../es-experiment/quality-round/markdown-reference-quick-v1/`; result SHA-256 `2ede945249a1aca57a368e438dd5cfcf57aee5d905c080f3372d654adf1a1ccc`. `verification.json` records integration checks; `top10-label-audit.json` and `top10-judgments.json` preserve exact source text, reused/fresh labels and assessment limits.
