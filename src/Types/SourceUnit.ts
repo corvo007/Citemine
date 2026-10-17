@@ -7,7 +7,7 @@ export const sourceUnitSchema = z
   .object({
     version: z.literal(1),
     kind: z.literal("source_parent"),
-    snapshotVersion: z.union([z.literal(1), z.literal(2)]),
+    snapshotVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     sourceSha256: sourceHashSchema,
     snapshotSha256: sourceHashSchema,
     parentId: sourceHashSchema,

@@ -38,3 +38,23 @@ The opt-in core projection now stores a verified whole parent when its complete 
 Four existing XML sources were ingested through the actual core in separate databases. All original objects are retained or source-covered; views fall from 112 to 94 while prepared embedding characters rise from 176,531 to 189,730. Integrity checks and real MCP search/read pass. This establishes a working experiment, not a relevance gain. The small corpus cannot establish source diversity, recall, or the >80% target.
 
 Next: build a broader frozen re-ingestion comparison from the already inventoried exact source archives, keeping acquisition state and query/model settings equal. Measure lost fine-grained retrieval as well as gained condition/result coverage. Judge the changed bodies anew before using the reserved fresh queries. See [Source-parent ingestion experiment](../reports/2026-10-17-source-parent-ingestion.md).
+
+## Broad archive audit and parser repair
+
+The 165-source audit exposed actual extraction loss before vector rebuilding:
+unordered abstract markup, omitted root paragraphs, prose discarded around
+embedded tables, partial table captions, and figure captions missing from
+ordinary retrieval objects. The shared JATS parser now preserves these structures
+and records version 3 provenance while retaining v1/v2 interpretation.
+
+One archived XML contains only a PDF notice and references; retain its existing
+full text in both arms. The other 164 sources passed projection integrity.
+Previously direct-labeled old bodies wholly contained in one new view increased
+from 186 to 213 of 220 occurrences. This is content containment, not relevance
+precision. Six-source ingestion and actual code-blind MCP search/read passed.
+
+Next use the final parser artifacts for the already isolated full-corpus clones,
+then perform the original / repaired child / repaired parent retrieval comparison.
+Generative screening remains disabled; original-corpus replacement and the
+reserved-question run have not occurred. Details and remaining extraction
+issues: [JATS source recovery](../reports/2026-10-17-jats-source-recovery.md).

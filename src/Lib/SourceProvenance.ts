@@ -13,7 +13,12 @@ export function sourceTextHash(text: string): string {
 }
 
 /** Stable identity is a source path/run, never a projected ordinal or heading. */
-export function sourceParentId(sourceSha256: string, path: string, run: number, version: 1 | 2 = 1): string {
+export function sourceParentId(
+  sourceSha256: string,
+  path: string,
+  run: number,
+  version: SourceSnapshot["version"] = 1,
+): string {
   return sourceTextHash(JSON.stringify([version, sourceSha256, path, run]));
 }
 
@@ -115,9 +120,12 @@ function normalizedOffsets(text: string): { text: string; offsets: number[] } {
   return { text: parts.join(""), offsets };
 }
 
-/** v2 removes only captions that the unchanged legacy child renderer omits. */
-function childProjection(parent: SourceParent, version: 1 | 2): { text: string; offsets: number[] } {
-  if (version === 1) return normalizedOffsets(parent.body);
+/** Only v2 omits figure captions from children; v3 renders every recorded block. */
+function childProjection(
+  parent: SourceParent,
+  version: SourceSnapshot["version"],
+): { text: string; offsets: number[] } {
+  if (version !== 2) return normalizedOffsets(parent.body);
   let text = "";
   const parentOffsets: number[] = [];
   for (const block of parent.blocks) {
@@ -133,12 +141,12 @@ function childProjection(parent: SourceParent, version: 1 | 2): { text: string; 
   return { text: normalized.text, offsets: normalized.offsets.map((offset) => parentOffsets[offset] ?? -1) };
 }
 
-function childSegments(parent: SourceParent, start: number, end: number, content: string) {
+function childSegments(parent: SourceParent, start: number, end: number, content: string, version: 2 | 3) {
   const normalized = normalizedOffsets(content);
   const segments: Extract<ChildSourceSpan, { version: 2 }>["segments"] = [];
   let cursor = 0;
   for (const block of parent.blocks) {
-    if (block.kind === "figure_caption" || block.start >= end || block.end <= start) continue;
+    if ((version === 2 && block.kind === "figure_caption") || block.start >= end || block.end <= start) continue;
     const from = Math.max(start, block.start),
       to = Math.min(end, block.end);
     const part = normalizedOffsets(parent.body.slice(from, to)).text;
@@ -181,12 +189,12 @@ export function createSourceSpanMatcher(value: unknown): (content: string) => Ch
         parentSha256: parent.bodySha256,
         childSha256: sourceTextHash(content),
       };
-      const segments = snapshot.version === 2 ? childSegments(parent, start, end, content) : null;
-      if (snapshot.version === 2 && segments == null) return null;
+      const segments = snapshot.version !== 1 ? childSegments(parent, start, end, content, snapshot.version) : null;
+      if (snapshot.version !== 1 && segments == null) return null;
       result = childSourceSpanSchema.parse(
         snapshot.version === 1
           ? { ...identity, version: 1, start, end, nodePaths }
-          : { ...identity, version: 2, segments },
+          : { ...identity, version: snapshot.version, segments },
       );
     }
     return result;
@@ -214,7 +222,7 @@ export function resolveSourceParent(snapshotValue: unknown, spanValue: unknown, 
     if (segment.start < previousEnd || segment.start >= segment.end || segment.end > parent.body.length) return null;
     previousEnd = segment.end;
   }
-  if (span.version === 2) {
+  if (span.version !== 1) {
     let childEnd = 0;
     for (const segment of span.segments) {
       if (segment.childStart < childEnd || segment.childEnd <= segment.childStart || segment.childEnd > content.length)

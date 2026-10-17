@@ -40,7 +40,12 @@ const sourceSnapshotV2Schema = sourceSnapshotV1Schema.extend({
   version: z.literal(2),
   parents: z.array(sourceParentV2Schema),
 });
-export const sourceSnapshotSchema = z.discriminatedUnion("version", [sourceSnapshotV1Schema, sourceSnapshotV2Schema]);
+const sourceSnapshotV3Schema = sourceSnapshotV2Schema.extend({ version: z.literal(3) });
+export const sourceSnapshotSchema = z.discriminatedUnion("version", [
+  sourceSnapshotV1Schema,
+  sourceSnapshotV2Schema,
+  sourceSnapshotV3Schema,
+]);
 export type SourceSnapshot = z.infer<typeof sourceSnapshotSchema>;
 export type SourceParent = z.infer<typeof sourceParentV2Schema>;
 const childSourceSpanV1Schema = z
@@ -73,5 +78,6 @@ const childSourceSpanV2Schema = childSourceSpanV1Schema.omit({ start: true, end:
 export const childSourceSpanSchema = z.discriminatedUnion("version", [
   childSourceSpanV1Schema,
   childSourceSpanV2Schema,
+  childSourceSpanV2Schema.extend({ version: z.literal(3) }),
 ]);
 export type ChildSourceSpan = z.infer<typeof childSourceSpanSchema>;

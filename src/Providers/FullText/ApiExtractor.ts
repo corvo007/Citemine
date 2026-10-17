@@ -299,7 +299,11 @@ function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
   if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(wrapChildren));
 
   const renderRow = (rowChildren: unknown[]): string => {
-    const cells = [...findAllChildrenPO(rowChildren, "th"), ...findAllChildrenPO(rowChildren, "td")];
+    const cells = rowChildren.flatMap((node) => {
+      if (node == null || typeof node !== "object") return [];
+      const tag = tagOfPO(node as PONode);
+      return tag === "th" || tag === "td" ? [(node as PONode)[tag]] : [];
+    });
     return "| " + cells.map((c) => clean(textOfPO(c)).replace(/\|/g, "\\|")).join(" | ") + " |";
   };
   const lines: string[] = [];
@@ -315,9 +319,8 @@ function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
 
   const label = findChildPO(wrapChildren, "label");
   const captionNode = findChildPO(wrapChildren, "caption");
-  const captionTitle = captionNode ? findChildPO(captionNode, "title") : null;
   const footnote = findChildPO(wrapChildren, "table-wrap-foot");
-  const prefix = [label ? clean(textOfPO(label)) : "", captionTitle ? clean(textOfPO(captionTitle)) : ""].filter(
+  const prefix = [label ? clean(textOfPO(label)) : "", captionNode ? clean(textOfPO(captionNode)) : ""].filter(
     (s) => s.length > 0,
   );
   const parts: string[] = [];
@@ -540,13 +543,16 @@ function parseSpringerContent(
   const back = xmlGet(resolved, "back");
 
   const meta = xmlGet(front, "article-meta");
-  const title = clean(textOf(xmlGet(meta, "title-group")["article-title"]));
-  const abstract = clean(textOf(meta["abstract"]));
-
   const orderedDoc = orderParser.parse(stripDoctype(xml)) as unknown[];
+  const orderedMeta = findNestedPO(orderedDoc, "article-meta") ?? [];
+  const titleGroup = findChildPO(orderedMeta, "title-group") ?? [];
+  const title = clean(textOfPO(findChildPO(titleGroup, "article-title")));
+  const abstract = findAllChildrenPO(orderedMeta, "abstract")
+    .map((node) => clean(textOfPO(node)))
+    .join("\n\n");
   const orderedBody = findNestedPO(orderedDoc, "body");
   const sourceSnapshot: SourceSnapshot = {
-    version: 2,
+    version: 3,
     format: "jats",
     offsetUnit: "utf16",
     sourceSha256: sourceTextHash(xml),
@@ -645,72 +651,121 @@ function extractJatsSectionsOrdered(
   snapshot?: SourceSnapshot,
   parentPath = "(//body)[1]",
   parentOrder: number[] = [],
+  heading = "Body",
+  sectionId: string | null = null,
 ): Section[] {
   const sections: Section[] = [];
-  let sectionOrdinal = 0;
-  for (const [childIndex, child] of children.entries()) {
-    if (child == null || typeof child !== "object") continue;
-    const obj = child as PONode;
-    if (!("sec" in obj)) continue;
-    const secChildren = obj["sec"] as unknown[];
-    const sectionPath = `${parentPath}/sec[${++sectionOrdinal}]`;
-    const sectionOrder = [...parentOrder, childIndex];
-    const sourceHeading = clean(textOfPO(findChildPO(secChildren, "title")));
-    const recorder = createSourceParentRecorder(snapshot, sectionPath, attrOfPO(obj, "id") ?? null, sourceHeading);
+  const recorder = createSourceParentRecorder(snapshot, parentPath, sectionId, heading);
+  const bodyParts: string[] = [];
+  const flush = () => {
+    recorder.flush();
+    const text = bodyParts.splice(0).join("\n\n");
+    if (text.length > 0) sections.push({ heading, text });
+  };
+  const visit = (nodes: unknown[], path: string, order: number[], from = 0, to = nodes.length) => {
     const tagOrdinals = new Map<string, number>();
-
-    let heading = "";
-    const bodyParts: string[] = [];
-    for (const [nodeIndex, sc] of secChildren.entries()) {
+    for (const [nodeIndex, sc] of nodes.entries()) {
       if (sc == null || typeof sc !== "object") continue;
       const tag = tagOfPO(sc as PONode);
-      const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
+      if (tag == null || tag === "#text") continue;
+      const val = (sc as PONode)[tag] as unknown[];
       const ordinal = (tagOrdinals.get(tag ?? "") ?? 0) + 1;
       tagOrdinals.set(tag ?? "", ordinal);
+      if (nodeIndex < from || nodeIndex >= to) continue;
       const record = (text: string, kind: "paragraph" | "table" | "figure_caption") =>
-        recorder.append(text, `${sectionPath}/${tag}[${ordinal}]`, attrOfPO(sc, "id") ?? null, kind, [
-          ...sectionOrder,
-          nodeIndex,
-        ]);
-      if (tag === "title") {
-        heading = clean(textOfPO(val));
+        recorder.append(text, `${path}/${tag}[${ordinal}]`, attrOfPO(sc, "id") ?? null, kind, [...order, nodeIndex]);
+      if (tag === "sec") {
+        flush();
+        if (["pdf-only-notice", "ref-list"].includes(attrOfPO(sc, "sec-type") ?? "")) continue;
+        const sourceHeading = clean(textOfPO(findChildPO(val, "title"))) || heading;
+        sections.push(
+          ...extractJatsSectionsOrdered(
+            val,
+            snapshot,
+            `${path}/sec[${ordinal}]`,
+            [...order, nodeIndex],
+            sourceHeading,
+            attrOfPO(sc, "id") ?? null,
+          ),
+        );
       } else if (tag === "p") {
-        // table-wrap can be nested inside <p> in some JATS publishers
-        const nestedTable = findChildPO(val, "table-wrap");
-        if (nestedTable != null) {
-          const text = jatsTableToMarkdownPO(nestedTable);
-          bodyParts.push(text);
-          record(text, "table");
-        } else {
+        const embedded = val.some(
+          (node) => node != null && typeof node === "object" && ("table-wrap" in node || "fig" in node),
+        );
+        if (!embedded) {
           const text = clean(textOfPO(val));
           bodyParts.push(text);
-          if (snapshot?.version === 2 && !canRecordInlinePO(val)) recorder.flush();
+          if (!canRecordInlinePO(val)) recorder.flush();
           else record(text, "paragraph");
+        } else {
+          visitParagraph(val, `${path}/p[${ordinal}]`, [...order, nodeIndex]);
         }
       } else if (tag === "table-wrap") {
         const text = jatsTableToMarkdownPO(val);
         bodyParts.push(text);
         record(text, "table");
-      } else if (tag === "fig" && snapshot?.version === 2) {
+      } else if (tag === "fig") {
         const label = clean(textOfPO(findChildPO(val, "label")));
         const captionNode = findChildPO(val, "caption");
         const caption = clean(textOfPO(captionNode));
-        // Caption text only: the original child renderer and image handling are unchanged.
+        const text = [label, caption].filter(Boolean).join(": ");
+        if (caption.length > 0) bodyParts.push(text);
         if (caption.length > 0 && captionNode != null && canRecordCaptionPO(captionNode))
-          record([label, caption].filter(Boolean).join(": "), "figure_caption");
+          record(text, "figure_caption");
         else recorder.flush();
-      } else if (tag !== "#text") {
+        const descriptionOrdinals = new Map<string, number>();
+        for (const [index, node] of val.entries()) {
+          if (node == null || typeof node !== "object") continue;
+          const descriptionTag = tagOfPO(node as PONode);
+          if (descriptionTag !== "long-desc" && descriptionTag !== "alt-text") continue;
+          const children = (node as PONode)[descriptionTag] as unknown[];
+          const description = clean(textOfPO(children));
+          const count = (descriptionOrdinals.get(descriptionTag) ?? 0) + 1;
+          descriptionOrdinals.set(descriptionTag, count);
+          if (description.length === 0) continue;
+          const text = `${label || "Figure"} (${descriptionTag}): ${description}`;
+          bodyParts.push(text);
+          if (canRecordInlinePO(children) || canRecordCaptionPO(children))
+            recorder.append(
+              text,
+              `${path}/fig[${ordinal}]/${descriptionTag}[${count}]`,
+              attrOfPO(node, "id") ?? null,
+              "paragraph",
+              [...order, nodeIndex, index],
+            );
+          else recorder.flush();
+        }
+      } else if (tag !== "title") {
         recorder.flush();
       }
     }
-    recorder.flush();
-
-    if (heading.length >= 2 && heading.length <= 200) {
-      const text = bodyParts.join("\n\n");
-      if (text.length > 50) sections.push({ heading, text });
+  };
+  const visitParagraph = (nodes: unknown[], path: string, order: number[]) => {
+    let start = 0;
+    const flushInline = (end: number) => {
+      const inline = nodes.slice(start, end),
+        text = clean(textOfPO(inline));
+      if (text.length > 0) {
+        bodyParts.push(text);
+        if (canRecordInlinePO(inline))
+          recorder.append(text, `${path}/node()[position()>=${start + 1} and position()<=${end}]`, null, "paragraph", [
+            ...order,
+            start,
+          ]);
+        else recorder.flush();
+      }
+    };
+    for (const [index, node] of nodes.entries()) {
+      if (node == null || typeof node !== "object" || !("table-wrap" in node || "fig" in node)) continue;
+      flushInline(index);
+      // Count original siblings for stable XML ordinals, but render only this block.
+      visit(nodes, path, order, index, index + 1);
+      start = index + 1;
     }
-    sections.push(...extractJatsSectionsOrdered(secChildren, snapshot, sectionPath, sectionOrder));
-  }
+    flushInline(nodes.length);
+  };
+  visit(children, parentPath, parentOrder);
+  flush();
   return sections;
 }
 
