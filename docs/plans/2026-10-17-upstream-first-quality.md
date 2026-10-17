@@ -146,3 +146,12 @@ Next investigate query-encoding/provider instruction compatibility and semantic
 candidate coverage. An unused query/document mode is an observation, not yet a
 confirmed defect: verify the VL model and provider contract before any change.
 Keep unused challenges, original corpus and exact-body criteria preserved.
+
+The query-format contract was rechecked without finding a supported missing VL
+parameter. A separate [text-embedding pilot](2026-10-17-text-embedding-discrimination-pilot.md)
+stopped at 32/288 successful batches after two provider failures; no aggregate
+quality inference or model switch follows. Cached progress and usage are retained.
+A read-only source audit then located an eligible q02 exposure-schedule paragraph
+missing from the pool although the same paper had six other candidates. Next
+investigate [within-paper coverage](2026-10-17-within-paper-candidate-coverage.md)
+with a fixed candidate budget before spending on additional ranking calls.
