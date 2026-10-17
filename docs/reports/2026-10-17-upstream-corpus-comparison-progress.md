@@ -89,3 +89,26 @@ and retrieval files, `additional-judgments.jsonl`, `assessment-input.json`,
 `non-evidence-diagnostic.json`, and `run-state.json`. Incomplete arms deliberately
 have null aggregate precision in the metrics artifact. No revised-arm gain is
 claimed at this checkpoint.
+
+## Later assessment checkpoint
+
+An additional 100 full question/body pairs have now been assessed using the
+unchanged criteria, with arm and rank omitted from the displayed review input.
+Prior topical exposure remains a limitation. The supplemental file contains
+450 provisional judgments, and 89 exact pairs still need assessment. No new
+model API calls were needed for this review. The original arm remains unchanged.
+
+A whitespace-equivalent consistency check exposed a background/non-evidence
+category mismatch in a new judgment. Five newly assigned labels were adjudicated:
+four grade-0 labels became grade 1 to retain the frozen interpretation of
+analogous background evidence, and one design-only albumin-carrier passage was
+revised from direct to background. Original blind decisions and reasons are
+retained in `judgment-adjudications-upstream-20261017.jsonl`; frozen labels and
+criteria were not changed. The renewed whitespace-equivalent audit has no
+conflicting observed labels. This does not establish independent human validity.
+
+With existing labels held fixed, raw direct P@10 is bounded by 48.57–57.38% for
+repaired ordinary chunks and 46.67–56.67% for source parents. Capped bounds are
+39.52–50.00% and 37.38–50.24%, respectively. These remain bounds, not measured
+aggregate precision. They reinforce the decision to investigate representation
+and candidate recall while completing the remaining source-unit assessment.
