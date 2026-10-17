@@ -134,6 +134,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [重排模型官方资料汇编](./2026-10-18-reranker-model-source-survey.md) | Qwen、Voyage 3、Cohere 4、Jina v3.5 等；长度、费用、许可证、Mac/ES 接入资料和 9 篇论文入口。仅收集资料，未测试或切换模型。 | 2026-10-18 |
 | [性能审计发现](./2026-04-01-performance-audit-findings.md) | Claude + Codex 双审计原始发现 | 2026-04-01 |
 | [统一性能排名](./2026-04-01-unified-performance-ranking.md) | 42 条发现合并排序，25 条已实施 | 2026-04-01 |
 | [Codex 性能审查](./2026-04-01-codex-performance-review.md) | Codex CLI 审查 11 条发现 | 2026-04-01 |
