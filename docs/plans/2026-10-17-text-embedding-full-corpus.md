@@ -5,8 +5,10 @@
 The [completed pilot](../reports/2026-10-17-text-embedding-discrimination.md)
 passes its prospective discrimination gate and improves known-positive retention
 with cross-question distractors. Neither result meets the full-system goal.
-The query protocol and batch controls now pass; an isolated full-corpus rebuild
-is running. The original model/index remain available, and the generative
+The query protocol, batch controls and isolated full-corpus rebuild now pass.
+All 91,742 views are covered, and the text arm has completed 42 recalls; matched
+reranking and relevance assessment are in progress. The original model/index
+remain available, and the generative
 evidence checker remains disabled. See the
 [implementation/preflight record](../reports/2026-10-17-text-embedding-query-protocol.md).
 

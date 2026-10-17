@@ -24,7 +24,7 @@ not a completed quality improvement or a default-model recommendation.
 - Main and ES-script TypeScript checks, touched-file lint and formatting pass.
   Global lint remains at the same 90 errors and two warnings; no new messages.
 
-## Integration and ongoing rebuild
+## Integration and completed rebuild
 
 A fresh code-blind MCP agent completed nine successful tool calls on the existing
 VL disposable clone: search/read, create collection, add two works, verify both,
@@ -36,10 +36,25 @@ The text-model corpus rebuild uses the shared `runReindex` in an APFS clone with
 91,742 stored views, batches of 32 and concurrency four. The first audit wrapper
 attempted to replace a read-only native response method; it was stopped after
 32 submitted requests with unknown usage and 1,000 pending views. The repaired
-observer reads a cloned response. Resumption preserves the pending IDs for final
-reconciliation; no incomplete index is published as compatible. Frozen originals
-and the unused 16 challenges remain protected. Full coverage, new-model MCP and
-actual-route quality/diversity validation remain outstanding.
+observer reads a cloned response. Resumption reconciled all pending IDs and
+completed with zero failed views on 2026-10-17 at 07:26 UTC. The cutover applies
+only to the isolated clone. Frozen originals and the unused 16 challenges remain
+protected.
+
+The completed index contains 91,756 finite, nonzero, 4,096-dimensional vectors
+covering all 91,742 views. Old and new tables have identical per-view vector
+multiplicity and source associations. The source-content fingerprint is
+unchanged; all 30 sampled self-retrieval checks return the expected view with
+distance zero. Vector HNSW/scalar-quantization and work-ID indexes are present.
+These checks establish index integrity, not relevance.
+
+The audit records 2,939 successful embedding requests and 28,797,290 reported
+tokens, plus 24,399 preflight tokens. The initial 32 observer-failed requests have
+unknown usage and are not counted as free. No monetary estimate is asserted
+without verified account-region pricing. Fresh baseline scoring and both arms'
+42 recalls are complete. Text-arm scoring, repeatability sentinels, full-body
+relevance judgments, new-model MCP and actual-route quality/diversity validation
+remain outstanding.
 
 Artifacts: `work/es-experiment/source-parent-corpus-v1/text-embedding-corpus-v1/`
 contains controls, clone manifests, request/progress logs and raw MCP feedback.
