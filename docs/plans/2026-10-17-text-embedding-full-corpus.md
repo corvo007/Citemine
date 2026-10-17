@@ -6,8 +6,10 @@ The [completed pilot](../reports/2026-10-17-text-embedding-discrimination.md)
 passes its prospective discrimination gate and improves known-positive retention
 with cross-question distractors. Neither result meets the full-system goal.
 The query protocol, batch controls and isolated full-corpus rebuild now pass.
-All 91,742 views are covered, and the text arm has completed 42 recalls; matched
-reranking and relevance assessment are in progress. The original model/index
+All 91,742 views are covered, and both arms' 42 recalls, matched reranking and
+selected-body judgments are complete. Capped direct precision rises from
+41.67% to 43.81%; the [result report](../reports/2026-10-17-text-embedding-full-corpus-result.md)
+records the limitations and next source-structure audit. The original model/index
 remain available, and the generative
 evidence checker remains disabled. See the
 [implementation/preflight record](../reports/2026-10-17-text-embedding-query-protocol.md).

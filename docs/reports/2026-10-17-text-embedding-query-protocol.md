@@ -51,10 +51,11 @@ These checks establish index integrity, not relevance.
 The audit records 2,939 successful embedding requests and 28,797,290 reported
 tokens, plus 24,399 preflight tokens. The initial 32 observer-failed requests have
 unknown usage and are not counted as free. No monetary estimate is asserted
-without verified account-region pricing. Fresh baseline scoring and both arms'
-42 recalls are complete. Text-arm scoring, repeatability sentinels, full-body
-relevance judgments, new-model MCP and actual-route quality/diversity validation
-remain outstanding.
+without verified account-region pricing. Both arms' 42 recalls/scoring,
+repeatability sentinels and selected-body judgments are complete. New-model MCP
+and an actual-route integration smoke pass. The [full-corpus result](2026-10-17-text-embedding-full-corpus-result.md)
+shows a modest component gain; actual-route quality/diversity acceptance and the
+80% objective remain outstanding.
 
 Artifacts: `work/es-experiment/source-parent-corpus-v1/text-embedding-corpus-v1/`
 contains controls, clone manifests, request/progress logs and raw MCP feedback.
