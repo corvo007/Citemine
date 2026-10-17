@@ -32,3 +32,28 @@ and exact-body assessment. Freeze any implementation before fresh challenges.
 Both legacy and ES lexical routes need equivalent semantics before adoption.
 Production behavior stays unchanged during this diagnostic; implementation
 and real-route validation remain part of the existing task.
+
+## Frozen-score selection diagnostic
+
+Before changing production code, append the audited additions to the captured
+original candidates and apply current shared evidence/object filters identically.
+Verify every reused baseline scoring body against its captured hash. Preserve
+baseline scores and existing object representatives; this isolates additions
+without another full-corpus rerank. It is a counterfactual, not an actual-route
+or latency measurement. It cannot capture a changed RRF representative.
+
+Score at most the 636 absent additions plus two repetitions of 24 deterministic
+baseline sentinel pairs with the same dedicated reranker and body-only input.
+Persist input identities, exact bodies, usage and resumable batches. No judgment
+or expected answer enters model input. Evaluate raw top ten and two-per-work
+selection over all 42 questions; reuse only exact question/work/body labels.
+Read new selected bodies before reporting complete precision. Report gained/lost
+direct passages, direct works, question coverage, score drift and candidate cost.
+Do not adopt a small unstable gain as proof; a positive diagnostic must still
+pass fresh actual shared-route evaluation, including ES, before the goal audit.
+
+Preparation found additions beyond the current 8,000 UTF-16-unit input limit.
+Retain those candidates, apply the same production truncation during scoring,
+record full-body and scored-input hashes separately, and grade the full returned
+body. Do not exclude long tables to simplify the comparison. This clarification
+is recorded before the first scoring request.

@@ -68,16 +68,36 @@ the same 100-view route limit, scope and current structural policy apply.
   h02 (4), h11 (2), and h16 (1). These are candidate gains, not selected top-ten
   gains. Additional candidates can increase downstream reranking costs.
 
-The audit uses no generative, embedding or reranking calls. It supports a bounded
-selection replay before implementation. It does not yet justify a default
-change. Check the new candidates after shared object selection/reranking, grade
-new selected bodies, and inspect known-direct losses and relevant work counts.
-An adopted change must cover legacy and ES lexical routes and pass actual-route
-validation before the reserved fresh questions are used.
+The recall audit used no model calls. Its subsequent selection diagnostic is
+complete: 634 eligible additions were scored, plus 24 sentinels before and after,
+for 682 pairs, 62 requests and 268,728 observed input tokens. Other captured scores
+and object representatives were held fixed, so this is a counterfactual rather
+than a full RRF/actual-route replay. One added table exceeded the 8,000 UTF-16-unit
+scoring limit; production truncation was retained and full returned bodies were
+used for assessment. Seventeen newly selected bodies received provisional labels.
+
+| Selection | Baseline direct / 420 | With additions | Baseline direct works/query | With additions |
+| --- | ---: | ---: | ---: | ---: |
+| Raw top ten | 222 (52.86%) | 226 (53.81%) | 2.762 | 2.786 |
+| Maximum two passages/work | 174 (41.43%) | 176 (41.90%) | 3.071 | 3.071 |
+
+Both selections increase question coverage from 37 to 38 of 42. Raw selection
+gains seven direct bodies and loses three; capped selection gains six and loses
+four. The h02 trigger improves from zero to two capped direct passages, but q05
+loses one direct passage and one relevant work. Four caption representations
+change through existing pool competition; none enters the selected ten, and no
+label is inferred for an unjudged replacement. Independent aggregation and the
+exact-body consistency audit pass. Maximum sentinel difference is 0.01613 versus
+cached scores and 0.00991 between repetitions.
+
+Keep lexical defaults unchanged. The capped net gain is two slots, with no
+increase in direct-work diversity and extra scoring candidates. It does not
+justify a broader paid rerun or production adoption by itself. A future change
+must cover legacy and ES and pass actual-route validation before fresh challenges.
 
 ## Assessment checkpoint and artifacts
 
-The separate parser/parent assessment now contains 327 additional provisional
+At this diagnostic checkpoint the shared ledger contains 344 additional provisional
 judgments, with 190 unique query/body pairs outstanding. The original capture
 remains fully judged. Current revised-arm raw upper bounds are 63.10% (child)
 and 64.05% (parent); capped bounds are 58.33% and 60.00%. These are upper bounds
@@ -87,6 +107,9 @@ consistency audit reports no whitespace-equivalent conflicts.
 Artifacts relative to the repository: `../es-experiment/source-parent-corpus-v1/`
 contains `context-diagnostic/{input,manifest,complete,evaluation,selections}.json`,
 `context-diagnostic/scores.jsonl`, `context-diagnostic/evaluate.py`, and
-`lexical-underfill/{audit.mts,audit.json}`.
+`lexical-underfill/{audit.mts,audit.json,selection-input.json,score-input.json,
+score-manifest.json,scoring-complete.json,selection-metrics.json}` and its raw
+`scores.jsonl`. The underfill scoring identity is
+`d456f6a7657be387dfd06a1ebcf0f9b5b644b2c74c23f1cf41bb0d39f64e9a18`.
 The context identity is `b9dc7b6dd4a7cc9f3899bd0de002466e54619589dd618e716934fd74c1e90f75`.
 Original source/index data, production configuration and Windows remain intact.
