@@ -155,3 +155,23 @@ A read-only source audit then located an eligible q02 exposure-schedule paragrap
 missing from the pool although the same paper had six other candidates. Next
 investigate [within-paper coverage](2026-10-17-within-paper-candidate-coverage.md)
 with a fixed candidate budget before spending on additional ranking calls.
+
+## Current result: text embedding qualifies for full-corpus comparison
+
+The completed neighbor expansion has no capped precision/diversity gain and is
+not adopted. The resumed 288-batch text embedding pilot and five fresh controls
+are complete. Text embedding with the frozen query task prefix improves capped
+direct selection 142→167/420 and direct query/work pairs 112→123 within the judged
+subset; exact-body dedup leaves the result unchanged. The prospective expansion
+gate passes, although one supported question is lost in final cosine selection.
+
+A separately frozen, API-free pooled retrieval screen recovers 436/464 known
+direct identities in text top100 versus 215/464 for VL, and 180 versus 117 direct
+query/work pairs. These are selected-pool recall diagnostics, not corpus recall
+or final relevance. The downstream reranker remains necessary and the 80% goal
+remains unmet. See [complete results](../reports/2026-10-17-text-embedding-discrimination.md).
+
+Next follow the [isolated full-corpus protocol](2026-10-17-text-embedding-full-corpus.md):
+preserve document inputs/splitting, add explicit text-model query provenance,
+validate batching, and rebuild only a separate snapshot/index before actual-route
+comparison. No full-corpus text run or production model switch has started.

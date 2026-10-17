@@ -1,0 +1,50 @@
+# Isolated full-corpus text embedding comparison
+
+## Why and current state
+
+The [completed pilot](../reports/2026-10-17-text-embedding-discrimination.md)
+passes its prospective discrimination gate and improves known-positive retention
+with cross-question distractors. Neither result meets the full-system goal.
+No new full-corpus embedding run has started. The original model/index remain
+available, and the generative evidence checker remains disabled.
+
+## Controlled implementation boundary
+
+Compare the existing repaired VL representation against Qwen3-Embedding-8B with
+the pilot's exact task prefix on queries. Keep stored document view content,
+sentence splitting/merging, dimensions, source corpus, lexical routes, question
+plans, reranker and final selection policy unchanged for this first comparison.
+The pilot used body-only documents; its vector cache is reusable only where the
+complete submitted text is identical. Do not silently substitute body-only
+vectors into a stored-view index or attribute combined representation changes
+solely to model choice.
+
+Add model-specific query formatting through the existing embedding provider's
+query/document mode. Preserve all other models' request text. Include the exact
+query protocol in the shared embedding identity and cache/index compatibility
+checks. Reuse existing rebuild/checkpoint paths in a separate snapshot and
+index; no active-table cutover and no Windows writes. An incompatible or partial
+new index must not be used for queries or relabelled as the original model.
+
+## Resource and integrity preflight
+
+The original snapshot contains 91,742 retrieval views and 110,128,487 stored
+content characters, before the existing provider splitting rules. These are
+input-volume counts, not token, cost or latency estimates. Before bulk calls,
+verify the text model's response assignment and repeatability at the proposed
+batch size against cached eight-input controls, including a reversed-order
+control. Use a bounded request/concurrency setting; persist exact submitted
+hashes, vector/model identity, successful usage and failures for safe resumption.
+Reuse cache entries only on exact input/protocol identity.
+
+## Required validation and decision
+
+First check complete vector coverage, no mixed identities, self-retrieval and
+cross-batch assignment. Then capture the unchanged 42 development questions
+through shared retrieval/reranking, judge new exact returned bodies, and compare
+fixed-slot and returned precision, retained direct evidence, direct work counts,
+supported questions and matched latency. Inspect losses such as h03 rather than
+relying on the aggregate gain. Production backend edits require the repository's
+code-blind MCP real-task validation and normal TypeScript/lint checks. Preserve
+the 16 unused challenges until the revised pipeline is frozen for validation.
+Completion still requires verified relevance above 80% with source diversity.

@@ -42,7 +42,7 @@ application default change. Record failure or neutrality without tuning prompts.
 Use no generative calls, new rerank calls, app configuration or index mutations.
 The 16 unused challenge questions and original corpus remain preserved.
 
-## State and next step
+## Initial provider checkpoint
 
 Protocol was frozen before requests. Both models accepted initial normal batches
 and passed the sampled repeatability controls. Stopped after 32/288 successful
@@ -52,3 +52,52 @@ No aggregate quality result or model switch is justified. All cache entries and
 the hash-bound input survive. See the [checkpoint report](../reports/2026-10-17-text-embedding-pilot-checkpoint.md).
 Continue source/candidate coverage analysis without further immediate API retries.
 The 80% relevance-and-diversity objective remains unmet.
+
+## Bounded resumption after candidate-coverage diagnosis
+
+The intervening neighbor expansion completed and failed its capped
+precision/diversity criterion. Read-only reconciliation finds 101 exact known
+direct eligible text identities outside the current baseline pools, alongside
+421 known direct eligible text identities inside them. These are judged-pool
+counts, not corpus recall. Both coverage and discrimination therefore remain
+relevant; the existing small embedding comparison is still informative.
+
+Resume the same hash-bound 288-batch protocol once, reusing all 32 successful
+batches after local cache validation. Preserve both prior failure records and
+their unknown usage. Stop at the first new provider error rather than retrying
+automatically. No prompt, label, query, dimension, gate or application setting
+changes. After completion, validate model repeatability across the resumed run
+before interpreting aggregate results. No whole-corpus rebuild is authorized by
+this resumption alone; the original prospective expansion gate still applies.
+
+## Follow-up recall screen frozen before scoring
+
+All 288 batches and five fresh eight-item controls completed successfully.
+The task-prefixed text arm passes the original capped-slot/work/hard-subset gate;
+same-work exact-body deduplication does not change that capped result. A supported
+question is lost, so a default switch remains unwarranted.
+
+Before any full-corpus rebuild, reuse only these cached vectors in a bounded
+retrieval screen. Every query searches the union of all original candidate
+work/body identities, adding cross-question distractors. Use cosine, deterministic
+work/body tie breaks and top 20/50/100. Measure retention of original frozen
+known-direct identities and their works; unjudged other-question results stay
+unknown. Compare each arm plus a fixed 50-VL + 50-text-instruct union against
+VL top100 at at most 100 candidates. Report loss/gain and question coverage,
+including the hard subset. This is known-pool recall, not corpus recall or
+precision. No new API calls, labels, instruction tuning or challenge questions.
+
+## Completed result and next gate
+
+The task-prefixed text model passes the predeclared discrimination gate (+25
+capped direct slots, +11 direct query/work pairs, +5 hard-subset direct slots).
+Five exact-body duplicate identities do not change that capped result. Fresh
+repeatability minimum cosine is 0.999634. In the pooled screen, top100 known
+direct retention is 436/464 for text/task-prefix versus 215/464 for VL, with
+180 versus 117 direct query/work pairs. These are reused-pool results only.
+
+Advance to the [isolated full-corpus comparison](2026-10-17-text-embedding-full-corpus.md).
+The [result report](../reports/2026-10-17-text-embedding-discrimination.md)
+records source losses, h03 selection failure, usage, limits and reproducibility.
+The complete protocol has 803,066 reported input tokens, plus 6,828 for fresh
+controls; two earlier failed requests retain unknown usage. No defaults changed.
