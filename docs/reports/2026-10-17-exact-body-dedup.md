@@ -12,4 +12,8 @@ The 34 actual q26 contexts reduce to 33, preserving every distinct authoritative
 
 Thirteen diagnostic checks cover the real result set, full corpus work coverage, winning-score/tie selection, unknown or altered identity, different works, media and cancellation. Full TypeScript, targeted ESLint and formatting checks pass. No model requests or source rewrites were used in this replay.
 
-Artifacts: `../es-experiment/quality-round/exact-body-dedup-v1/`, with pre-edit source, frozen protocol, `replay.json`, and `integration-check.json`. Actual QuickSearch and MCP validation will follow against a dedicated clone. The 80% relevance/diversity objective remains unmet; this repair removes duplicate evidence without improving semantic discrimination by itself.
+Artifacts: `../es-experiment/quality-round/exact-body-dedup-v1/`, with pre-edit source, frozen protocol, `replay.json`, and `integration-check.json`.
+
+Actual q26 QuickSearch against a dedicated clone passes all thirteen integration checks, returns 36 contexts from 21 works, and completes in 13,037 ms. This run includes live planner variation and is not a matched relevance comparison with the previous 34-context run. The result and traces are under `quality-round/dedup-live-v1/`. Independent MCP use then exposed separate library-scope and source-coordinate bugs, investigated and repaired in [the source-location report](2026-10-17-mcp-source-locations.md).
+
+The 80% relevance/diversity objective remains unmet; exact-body deduplication removes repeated evidence without improving semantic discrimination by itself.

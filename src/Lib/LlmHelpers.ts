@@ -6,8 +6,8 @@
 import type { RetrieveResult } from "@/Types/Library";
 import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
 
-export function formatChunkLabel(pageNumber: number | null): string {
-  return pageNumber != null ? `chunk ${pageNumber}` : "";
+export function formatChunkLabel(chunkIndex: number): string {
+  return `chunk ${chunkIndex}`;
 }
 
 // ── Evidence Block Formatting ──────────────────────────────
@@ -36,7 +36,7 @@ export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: Shor
       authorStr.length > 0
         ? `${label} ${authorStr} (${r.year}). "${r.paperTitle}". ${journal}${ifStr}`
         : `${label} ${r.paperTitle} (${r.year}), ${journal}${ifStr}`;
-    const chunk = r.pageNumber != null ? `, ${formatChunkLabel(r.pageNumber)}` : "";
+    const chunk = `, ${formatChunkLabel(r.chunkIndex)}`;
     // Chunk quality flags: type (table/figure/abstract), DOI, full-text status
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
     const doiStr = r.doi != null ? ` | DOI:${r.doi}` : "";

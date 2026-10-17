@@ -5,7 +5,7 @@ import { ConflictError } from "@/Lib/ApiError";
 
 function readSettingsPolicy() {
   const { embedding, reranker, retrieval } = getSettings();
-  return { policyVersion: 5, embedding, reranker, retrieval };
+  return { policyVersion: 6, embedding, reranker, retrieval };
 }
 
 /** Only the digest enters cache keys; credentials and endpoints are never exposed. */

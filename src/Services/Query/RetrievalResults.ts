@@ -1,0 +1,49 @@
+import { ConflictError } from "@/Lib/ApiError";
+import { batchGetPaperMetadata, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
+import type { CandidateEvidence } from "@/Types/Query";
+import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
+
+/** Shared MCP/DR result projection: chunkIndex is a source locator, never a search rank. */
+export function buildRetrieveResults(candidates: CandidateEvidence[], signal?: AbortSignal): RetrieveResult[] {
+  signal?.throwIfAborted();
+  const workIds = [...new Set(candidates.map((candidate) => candidate.workId))];
+  const locations = batchGetReadingLocations(workIds, signal);
+  const metadata = batchGetPaperMetadata(workIds);
+  return candidates.map((candidate) => {
+    signal?.throwIfAborted();
+    const location = locations.get(candidate.viewId);
+    if (
+      location == null ||
+      location.objectId !== candidate.objectId ||
+      location.workId !== candidate.workId ||
+      location.content !== candidate.content
+    ) {
+      throw new ConflictError("Search evidence changed before its reading location was resolved; retry the query");
+    }
+    const meta = metadata.get(candidate.workId);
+    return retrieveResultSchema.parse({
+      objectId: candidate.objectId,
+      paperId: candidate.workId,
+      chunkIndex: location.chunkIndex,
+      content: candidate.content,
+      score: candidate.rerankScore ?? candidate.rrfScore,
+      paperTitle: meta?.title ?? "",
+      authors: meta?.authors ?? [],
+      journal: meta?.journal ?? "",
+      year: meta?.year ?? 0,
+      doi: meta?.doi ?? null,
+      pmid: meta?.pmid ?? null,
+      impactFactor: meta?.impactFactor ?? null,
+      quartile: meta?.quartile ?? null,
+      chunkType:
+        candidate.objectType === "table"
+          ? "table"
+          : candidate.objectType === "chart" || candidate.objectType === "diagram"
+            ? "figure_caption"
+            : "text",
+      pageNumber: candidate.pageNum,
+      fullTextAvailable: meta?.fullTextAvailable ?? true,
+      fulltextSource: meta?.fulltextSource ?? null,
+    });
+  });
+}

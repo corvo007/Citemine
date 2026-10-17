@@ -100,8 +100,8 @@ export const readPaperParamsSchema = z
     end: z.number().int().min(0).describe("End chunk index (inclusive, max 5 chunks per call)"),
   })
   .refine((v) => v.end >= v.start, { message: "read_paper: end must be >= start" })
-  .refine((v) => v.end - v.start <= 5, {
-    message: "read_paper: max 5 chunks per call (end - start ≤ 5). Use multiple calls or batch_execute for more.",
+  .refine((v) => v.end - v.start + 1 <= 5, {
+    message: "read_paper: max 5 chunks per call (end - start + 1 ≤ 5). Use multiple calls or batch_execute for more.",
   })
   .transform((v) => ({
     paperIds: [v.paperId],

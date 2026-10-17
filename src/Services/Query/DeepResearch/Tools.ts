@@ -34,6 +34,7 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
+import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
 import { assertElasticProjectionFresh, assertCorpusMutationSupported } from "@/Services/Query/Search/ProjectionGuard";
 import { getSettings } from "@/Services/Settings";
@@ -47,7 +48,7 @@ import {
   harmonizePaperEvidence,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { log } from "@/Lib/Logger";
-import type { QueryPlan, CandidateEvidence } from "@/Types/Query";
+import type { QueryPlan } from "@/Types/Query";
 import type { AskUserResponse, DrEvidenceItem } from "@/Types/DeepResearch";
 import {
   searchTrialsBodySchema,
@@ -141,7 +142,7 @@ const TOOL_SEARCH_LIBRARY: ToolSpec = {
 const TOOL_READ_PAPER: ToolSpec = {
   name: "read_paper",
   description:
-    "Read chunks from a single paper by chunk number range. Pass one paperId and a start/end range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start ≤ 5). For multiple papers, use batch_execute.",
+    "Read chunks from a single paper by zero-based chunk number range. Pass one paperId and an inclusive start/end range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start + 1 ≤ 5). For multiple papers, use batch_execute.",
   parameters: toParams(readPaperParamsSchema),
 };
 
@@ -460,7 +461,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const body = chunks
         .map((c) => {
           const typeTag = c.chunkType !== "text" ? ` [${c.chunkType}]` : "";
-          const cl = formatChunkLabel(c.pageNumber);
+          const cl = formatChunkLabel(c.chunkIndex);
           // Match search_library: short [E#] tag when a section registry is active, else the canonical objectId.
           const tag = ctx.shortTagRegistry != null ? ctx.shortTagRegistry.tagFor(c.objectId) : c.objectId;
           return `[${tag}]${cl ? ` ${cl}` : ""}${typeTag}\n${c.content}`;
@@ -869,10 +870,7 @@ async function executeSearchLibrary(
     tracer: ctx.tracer,
   });
 
-  const workIds = [...new Set(candidates.map((c) => c.workId))];
-  const metaMap = batchGetPaperMetadata(workIds);
-
-  const results = candidates.map((c, i) => toRetrieveResult(c, i, metaMap.get(c.workId)));
+  const results = buildRetrieveResults(candidates, ctx.signal);
   ctx.signal?.throwIfAborted();
   if (getLocalSearchConfigIdentity() === configIdentity) ctx.searchLibraryCache.set(cacheKey, results);
   return results;
@@ -906,33 +904,6 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
       fulltextSource: meta?.fulltextSource ?? r.fulltextSource ?? null,
     };
   });
-}
-
-function toRetrieveResult(c: CandidateEvidence, index: number, meta?: PaperMetadata): RetrieveResult {
-  return {
-    objectId: c.objectId,
-    paperId: c.workId,
-    chunkIndex: index,
-    content: c.content,
-    score: c.rerankScore ?? c.rrfScore,
-    paperTitle: meta?.title ?? "",
-    authors: meta?.authors ?? [],
-    journal: meta?.journal ?? "",
-    year: meta?.year ?? 0,
-    doi: meta?.doi ?? null,
-    pmid: meta?.pmid ?? null,
-    impactFactor: meta?.impactFactor ?? null,
-    quartile: meta?.quartile ?? null,
-    chunkType:
-      c.objectType === "table"
-        ? "table"
-        : c.objectType === "chart" || c.objectType === "diagram"
-          ? "figure_caption"
-          : "text",
-    pageNumber: c.pageNum,
-    fullTextAvailable: meta?.fullTextAvailable ?? true,
-    fulltextSource: meta?.fulltextSource ?? null,
-  };
 }
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {

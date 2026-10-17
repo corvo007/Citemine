@@ -275,17 +275,18 @@ server.tool(
 
 server.tool(
   "read_paper",
-  "Read chunks from a paper by chunk index range. search_library results show 'chunk N' — use that N with startChunk/endChunk to read surrounding context. Max 5 chunks per call (endChunk - startChunk ≤ 5).",
+  "Read chunks from a paper by zero-based chunk index range. search_library results show 'chunk N' — use that N with startChunk/endChunk to read surrounding context. Pass the same libraryId used for search_library. The range is inclusive, with at most 5 chunks (endChunk - startChunk + 1 ≤ 5).",
   {
     paperId: z.string().min(1).describe("Paper ID"),
     startChunk: z.number().int().min(0).describe("Start chunk index"),
-    endChunk: z.number().int().min(0).describe("End chunk index (endChunk - startChunk ≤ 5)"),
+    endChunk: z.number().int().min(0).describe("Inclusive end chunk index (endChunk - startChunk + 1 ≤ 5)"),
+    libraryId: z.string().optional().describe("Same libraryId as search_library (default: current active)"),
   },
-  async ({ paperId, startChunk, endChunk }, extra) => {
+  async ({ paperId, startChunk, endChunk, libraryId }, extra) => {
     await ensureDaemon();
     try {
       const result = await daemonFetch<{ chunks: ChunkEntry[] }>("/api/papers/read", {
-        body: { paperId, startChunk, endChunk },
+        body: { paperId, startChunk, endChunk, libraryId },
         signal: extra.signal,
       });
       if (result.chunks.length === 0) return ok("No chunks found for the given range.");
@@ -736,7 +737,7 @@ function formatEvidence(results: RetrieveResult[]): string {
   const lines = results.map((r, i) => {
     const authors = r.authors.slice(0, 3).join(", ");
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
-    const chunk = r.pageNumber != null ? ` chunk ${r.pageNumber}` : "";
+    const chunk = ` chunk ${r.chunkIndex}`;
     return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${r.content}`;
   });
   return `${results.length} evidence passages:\n\n${lines.join("\n\n")}`;
@@ -795,7 +796,7 @@ function formatResolveAndIngestResult(result: IngestResult): string {
 }
 
 function formatPaperDetails(p: PaperMetadata): string {
-  const authors = p.authors.slice(0, 5).join(", ") + (p.authors.length > 5 ? ` +${p.authors.length - 5} more` : "");
+  const authors = p.authors.join(", ");
   const lines = [
     `Title: ${p.title}`,
     `Authors: ${authors}`,

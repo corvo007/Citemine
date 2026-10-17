@@ -9,7 +9,7 @@ import {
   paperReferences,
   libraryWorks,
 } from "@/DB/Schema";
-import { eq, and, inArray, asc, count } from "drizzle-orm";
+import { eq, and, inArray, asc, count, sql } from "drizzle-orm";
 import {
   cachedReferenceSchema,
   type PaperMetadata,
@@ -222,7 +222,10 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
     abstractOnly: totalPapers - fullText,
     byJournalTier,
     byYear,
-    topJournals: journalRows.slice(0, 10).map((r) => normalizeMetadataString(r.journal)!),
+    topJournals: journalRows
+      .slice(0, 10)
+      .map((r) => normalizeMetadataString(r.journal))
+      .filter((journal): journal is string => journal != null),
     recentSearchQueries: [],
   };
 }
@@ -255,6 +258,40 @@ export function removePaperFromLibrary(paperId: string, libraryId: string): void
 
 // ── Full text read (page-ordered chunks) ────────────────────
 
+const paperReadingOrder = [asc(retrievalViews.workId), asc(evidenceObjects.pageNum), asc(retrievalViews.id)];
+const readingChunkIndex = sql<number>`row_number() over (
+  partition by ${retrievalViews.workId} order by ${sql.join(paperReadingOrder, sql`, `)}
+) - 1`;
+
+/** Resolve search views against exactly the same per-paper order used by readPaperChunks. */
+export function batchGetReadingLocations(
+  paperIds: string[],
+  signal?: AbortSignal,
+): Map<string, Pick<FullTextReadRow, "objectId" | "workId" | "content" | "chunkIndex">> {
+  signal?.throwIfAborted();
+  const locations = new Map<string, Pick<FullTextReadRow, "objectId" | "workId" | "content" | "chunkIndex">>();
+  const uniqueIds = [...new Set(paperIds)];
+  for (let i = 0; i < uniqueIds.length; i += 900) {
+    signal?.throwIfAborted();
+    const rows = db
+      .select({
+        id: retrievalViews.id,
+        objectId: retrievalViews.objectId,
+        workId: retrievalViews.workId,
+        content: retrievalViews.content,
+        chunkIndex: readingChunkIndex,
+      })
+      .from(retrievalViews)
+      .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
+      .innerJoin(works, eq(works.id, retrievalViews.workId))
+      .where(inArray(retrievalViews.workId, uniqueIds.slice(i, i + 900)))
+      .all();
+    for (const row of rows) locations.set(row.id, row);
+  }
+  signal?.throwIfAborted();
+  return locations;
+}
+
 export function readPaperChunks(
   paperIds: string[],
   topK: number,
@@ -264,10 +301,7 @@ export function readPaperChunks(
   /** When provided, only return chunks for papers belonging to this library */
   libraryId?: string,
 ): FullTextReadRow[] {
-  // Fetch every chunk for the requested papers in stable reading order, then assign a dense
-  // 0-based ordinal PER PAPER and slice [startChunk, endChunk] by ordinal. The old code filtered
-  // evidenceObjects.pageNum directly, so a paper whose content starts at pageNum>endChunk (or has
-  // gaps) returned a blank first window — a contract mismatch since callers page by 0-based index.
+  // Assign ordinals before slicing; page numbers can be missing, repeated or non-contiguous.
   const rows = db
     .select({
       id: retrievalViews.id,
@@ -275,6 +309,7 @@ export function readPaperChunks(
       workId: retrievalViews.workId,
       content: retrievalViews.content,
       objectType: retrievalViews.objectType,
+      chunkIndex: readingChunkIndex,
       pageNum: evidenceObjects.pageNum,
       workTitle: works.title,
       workJournal: works.journal,
@@ -291,19 +326,15 @@ export function readPaperChunks(
         libraryId != null ? inArray(retrievalViews.workId, worksInLibrary(libraryId)) : undefined,
       ),
     )
-    .orderBy(asc(retrievalViews.workId), asc(evidenceObjects.pageNum), asc(retrievalViews.id))
+    .orderBy(...paperReadingOrder)
     .all();
 
   const lo = startChunk ?? 0;
   const hi = endChunk ?? Number.MAX_SAFE_INTEGER;
-  const ordinalByWork = new Map<string, number>();
   const out: FullTextReadRow[] = [];
   for (const row of rows) {
-    const workId = row.workId ?? "";
-    const ordinal = ordinalByWork.get(workId) ?? 0;
-    ordinalByWork.set(workId, ordinal + 1);
-    if (ordinal >= lo && ordinal <= hi) {
-      out.push({ ...row, chunkIndex: ordinal });
+    if (row.chunkIndex >= lo && row.chunkIndex <= hi) {
+      out.push(row);
       if (out.length >= topK) break;
     }
   }

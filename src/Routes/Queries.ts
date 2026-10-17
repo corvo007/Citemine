@@ -21,7 +21,7 @@ import {
 import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
 import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
 
 export const queriesRoute = new Hono();
@@ -450,34 +450,7 @@ queriesRoute.post(
       filters: body.filters,
       signal: c.req.raw.signal,
     });
-    const workIds = [...new Set(candidates.map((ce) => ce.workId))];
-    const metaMap = batchGetPaperMetadata(workIds);
-    const results = candidates.map((ce) => {
-      const meta = metaMap.get(ce.workId);
-      return {
-        objectId: ce.objectId,
-        paperId: ce.workId,
-        chunkIndex: ce.rank,
-        content: ce.content,
-        score: ce.rerankScore ?? ce.rrfScore,
-        paperTitle: meta?.title ?? "",
-        authors: meta?.authors ?? [],
-        journal: meta?.journal ?? "",
-        year: meta?.year ?? 0,
-        doi: meta?.doi ?? null,
-        impactFactor: meta?.impactFactor ?? null,
-        quartile: meta?.quartile ?? null,
-        chunkType:
-          ce.objectType === "table"
-            ? "table"
-            : ce.objectType === "chart" || ce.objectType === "diagram"
-              ? "figure_caption"
-              : "text",
-        pageNumber: ce.pageNum,
-        fullTextAvailable: meta?.fullTextAvailable ?? true,
-        fulltextSource: meta?.fulltextSource ?? null,
-      };
-    });
+    const results = buildRetrieveResults(candidates, c.req.raw.signal);
     return c.json({ results });
   },
 );

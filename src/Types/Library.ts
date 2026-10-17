@@ -89,7 +89,8 @@ export type PaperListResponse = z.infer<typeof paperListResponseSchema>;
 export const retrieveResultSchema = z.object({
   objectId: z.string(),
   paperId: z.string(),
-  chunkIndex: z.number(),
+  /** Dense 0-based per-paper reading ordinal, shared with read_paper. */
+  chunkIndex: z.number().int().nonnegative(),
   content: z.string(),
   score: z.number(),
   paperTitle: z.string(),
@@ -133,7 +134,7 @@ export const fullTextReadRowSchema = z.object({
   content: z.string(),
   objectType: z.string().nullable(),
   /** Dense 0-based per-paper ordinal in reading order (NOT the PDF pageNum). */
-  chunkIndex: z.number(),
+  chunkIndex: z.number().int().nonnegative(),
   pageNum: z.number().nullable(),
   workTitle: z.string().nullable(),
   workJournal: z.string().nullable(),
