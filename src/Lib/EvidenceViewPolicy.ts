@@ -12,7 +12,7 @@ import {
   stripExtractionMarker,
 } from "@/Lib/ChunkFilter";
 
-export const EVIDENCE_POLICY_VERSION = 2;
+export const EVIDENCE_POLICY_VERSION = 3;
 export const EVIDENCE_BODY_VERSION = 1;
 /** Hash these complete files plus both versions at the projection boundary. */
 export const EVIDENCE_POLICY_SOURCE_FILES = ["src/Lib/EvidenceViewPolicy.ts", "src/Lib/ChunkFilter.ts"] as const;

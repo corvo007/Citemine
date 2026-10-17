@@ -179,15 +179,38 @@ function isStandaloneReference(text: string): boolean {
 }
 
 /** PDF lines and HTML footnotes may contain several citations without newlines. */
-function hasInlineReferenceDensity(text: string, threshold: number): boolean {
-  const normalized = stripExtractionMarker(text)
+function referenceDisplayText(text: string): string {
+  return stripExtractionMarker(text)
     .replace(/\[(?:Article|CAS|PubMed(?: Central)?|Google Scholar)\]\([^)]*\)/g, "")
     .replace(/\*+/g, "");
+}
+
+function hasInlineReferenceDensity(text: string, threshold: number): boolean {
+  const normalized = referenceDisplayText(text);
   const parts = normalized.split(/(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?)\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u);
   const references = parts.filter(isStandaloneReference);
   if (references.length < 2) return false;
   const referenceChars = references.reduce((sum, part) => sum + part.trim().length, 0);
   return referenceChars / normalized.trim().length >= threshold;
+}
+
+/** Footnote definitions remain citations across Markdown emphasis and publisher links.
+ * Require complete publication entries; appended explanatory prose stays in the denominator. */
+function hasMarkdownReferenceDensity(text: string, threshold: number): boolean {
+  const normalized = referenceDisplayText(text).trim();
+  const parts = normalized.split(/(?=\[\^\d{1,4}\]:\s)/u);
+  const references = parts.filter((part) => {
+    const entry = part.trim();
+    return (
+      /^\[\^\d{1,4}\]:\s+[A-Z][\p{L}'’\-]+,\s+[A-Z]\./u.test(entry) &&
+      /\((?:18|19|20)\d{2}[a-z]?\)\.?$/.test(entry) &&
+      (isStandaloneReference(entry) || /\b\d{1,4},\s*[eEsS]?\d+\s*\(\d{4}\)\.?$/.test(entry))
+    );
+  });
+  return (
+    references.length >= 2 &&
+    references.reduce((sum, part) => sum + part.trim().length, 0) / normalized.length >= threshold
+  );
 }
 
 /** Wrapped PMC citations split author, title, year and navigation across lines. */
@@ -237,7 +260,12 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
     // Inline footnotes are evaluated per line for the same density guarantee.
     if (isReferenceLine(line) || hasInlineReferenceDensity(line, threshold)) refChars += len;
   }
-  return totalChars > 0 && (refChars / totalChars >= threshold || hasWrappedReferenceDensity(text, threshold));
+  return (
+    totalChars > 0 &&
+    (refChars / totalChars >= threshold ||
+      hasWrappedReferenceDensity(text, threshold) ||
+      hasMarkdownReferenceDensity(text, threshold))
+  );
 }
 
 /** Exact structural labels only; words such as "contribution" in scientific headings remain valid. */
