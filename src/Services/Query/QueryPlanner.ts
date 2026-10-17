@@ -101,7 +101,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   const domainResult = queryDomainSchema.safeParse(llm.domain);
   const domain = domainResult.success ? domainResult.data : undefined;
 
-  // Native (source-language) fields — only present for non-English input
+  // Supplemental language fields: input language, or dominant library language for English input.
   const sourceLanguage =
     typeof llm.sourceLanguage === "string" && llm.sourceLanguage.length > 0 ? llm.sourceLanguage : undefined;
 

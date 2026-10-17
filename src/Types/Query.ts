@@ -130,13 +130,13 @@ export const queryPlanSchema = z.object({
   suggestedFilters: queryFiltersSchema.optional(),
   /** Core entities the user is searching for — used for FTS AND constraints */
   coreEntities: z.array(z.string()).optional(),
-  /** ISO 639-1 code of detected source language; undefined when English */
+  /** Supplemental retrieval language: non-English input, or dominant library language for English input */
   sourceLanguage: z.string().optional(),
-  /** Source-language rewrites for ANN search; undefined when source is English */
+  /** Rewrites in sourceLanguage for ANN search */
   nativeRewrites: z.array(z.string()).optional(),
-  /** Source-language keyphrases for FTS5 search; undefined when source is English */
+  /** Keyphrases in sourceLanguage for lexical search */
   nativeKeyphrases: z.array(z.string()).optional(),
-  /** Source-language core entities for entity-only FTS; undefined when source is English */
+  /** Core entities in sourceLanguage for entity-only lexical search */
   nativeCoreEntities: z.array(z.string()).optional(),
   /** Inferred academic domain — drives search provider selection */
   domain: queryDomainSchema.optional(),

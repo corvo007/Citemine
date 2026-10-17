@@ -16,11 +16,20 @@ Analyze the research question and produce a structured query plan as JSON.
 
 - rewrites, keyphrases, and keywords MUST be in English, even if input is in another language. Translate academic concepts into standard English terminology.
 - cleanedQuestion preserves the user's original language.
+- Preserve the question's entities, intervention, comparator, population, outcome, timing, and uncertainty. Changing one of these changes the research question.
+- The first rewrite must be a faithful English rendering of the complete research question. Other rewrites may change terminology but must preserve the relationships being investigated.
+- Copy every abbreviation and named compound exactly as written. Add a spelled-out expansion only when that expansion is explicitly provided in the question itself. This applies to ALL fields, including keyphrases and coreEntities.
+- Questions asking which mechanism explains an observation must remain open questions. Do not assume a transporter, reaction, material modification, mechanism, or direction of effect in a rewrite.
+- Keyphrases should connect the distinctive entity or intervention to the requested outcome or relationship; isolated broad background terms are weak retrieval routes.
+- Every rewrite and keyphrase must be supported by the question text. A plausible answer is not a search synonym. Preserve unknown mechanisms as unknown.
+  Example: "How does compound Q retain an ion inside cells?" → "compound Q intracellular ion retention mechanism"; do not insert a transporter, conjugation, or chemical reaction.
+  Example: "Does XYZ treatment change cell survival?" → retain "XYZ" in every rewrite; do not guess a full compound name for XYZ.
 - If the input question is NOT in English, also produce:
   - sourceLanguage: the ISO 639-1 code (e.g. "zh", "ja", "ko", "de", "fr")
   - nativeRewrites: 2-3 search query rewrites in the original language (parallel to the English rewrites but phrased naturally in that language, NOT literal translations)
   - nativeKeyphrases: 3-5 multi-word academic keyphrases in the original language
-- If the input is in English and the library contains ONLY English content, omit sourceLanguage, nativeRewrites, and nativeKeyphrases entirely.${langSection.length > 0 ? `\n${langSection}` : ""}
+- For non-English input, sourceLanguage and all native fields always use the input language, regardless of library composition.
+- For English input, omit sourceLanguage and all native fields unless the library-language guidance below identifies a dominant non-English language.${langSection.length > 0 ? `\n${langSection}` : ""}
 - Strip ALL filtering/quality/source instructions from the question (e.g. "只看顶刊", "from Nature only", "recent papers") — keep only the pure research question in cleanedQuestion.
 - Extract coreEntities: the specific compounds, genes, proteins, methods, diseases, or named concepts that the user is actually searching for. These are the "what" of the query, not the "about what" context. Usually 1-3 terms. Include synonyms and abbreviations.
   Example: "apoferritin drug delivery in cancer" → coreEntities: ["apoferritin"]
@@ -29,7 +38,7 @@ Analyze the research question and produce a structured query plan as JSON.
   Example: "recent advances in cancer immunotherapy" → coreEntities: [] (no specific entity, broad topic)
 - When sourceLanguage is set and coreEntities are identified, also produce nativeCoreEntities: the same entities translated to the source language. Use the standard academic term in that language, not a literal translation.
   Example: coreEntities: ["apoferritin"] + sourceLanguage: "zh" → nativeCoreEntities: ["去铁铁蛋白", "脱铁铁蛋白"]
-- Generate 2-3 semantically different search query rewrites.
+- Generate 2-3 search query rewrites that preserve the same research question.
 - Extract 3-5 multi-word academic keyphrases for full-text search.
 - Extract 5-8 single-term keywords for broad recall.
 - Extract filtering intent ONLY when the user explicitly implies a filter. Set suggestedFilters to null if no filtering intent is detected.
@@ -78,7 +87,7 @@ Respond with ONLY a JSON object matching this structure:
 - cleanedQuestion (string): question with filtering instructions removed
 - domain (string): one of "biomedical" | "life_sciences" | "chemistry" | "physics" | "cs_math" | "engineering" | "social_humanities" | "interdisciplinary"
 - coreEntities (string[]): 0-3 specific named entities the user is searching for. Empty array if the query is a broad topic.
-- rewrites (string[]): 2-3 semantically different search queries
+- rewrites (string[]): 2-3 faithful search queries; the first preserves the full question
 - keyphrases (string[]): 3-5 multi-word academic phrases
 - keywords (string[]): 5-8 single-term keywords
 - queryIntent (string): one of "comparison" | "survey" | "factual" | "mechanism" | "trend" | "controversy" | "other"
@@ -87,7 +96,7 @@ Respond with ONLY a JSON object matching this structure:
   - maxYear (integer): latest year
   - minSourceQuality (integer 1-4): 1=top journals, 2=high quality, 3=medium, 4=low
   - excludeRetracted (boolean): exclude retracted papers
-- sourceLanguage (string, optional): ISO 639-1 code of the input language. Omit if input is English and library is English-only.
+- sourceLanguage (string, optional): ISO 639-1 code for supplemental retrieval: the non-English input language, or for English input the dominant non-English library language identified above. Omit otherwise.
 - nativeRewrites (string[], optional): 2-3 source-language search queries. Required when sourceLanguage is set.
 - nativeKeyphrases (string[], optional): 3-5 source-language academic keyphrases. Required when sourceLanguage is set.`;
 }
@@ -95,26 +104,22 @@ Respond with ONLY a JSON object matching this structure:
 const LANG_NAMES: Record<string, string> = { zh: "Chinese", ja: "Japanese", ko: "Korean", en: "English" };
 
 /**
- * Build a prompt section instructing the planner to generate cross-language rewrites
- * when the library contains non-English content. Returns empty string when not needed.
+ * English questions may add the dominant library language. Non-English questions
+ * retain their own native routes; a minority corpus language must not replace them.
  */
 function buildLanguageSection(libraryLanguages?: Record<string, number>): string {
   if (libraryLanguages == null) return "";
 
-  // Filter out "unknown" and "en", count only non-English identified languages
-  const nonEnglish = Object.entries(libraryLanguages).filter(([lang]) => lang !== "en" && lang !== "unknown");
-  if (nonEnglish.length === 0) return "";
+  const languages = Object.entries(libraryLanguages)
+    .filter(([lang, n]) => lang !== "unknown" && Number.isFinite(n) && n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const dominant = languages[0];
+  if (dominant === undefined) return "";
+  const langParts = languages.map(([lang, n]) => `${LANG_NAMES[lang] ?? lang} (${n} works)`).join(", ");
 
-  const total = Object.values(libraryLanguages).reduce((a, b) => a + b, 0);
-  if (total === 0) return "";
-
-  const langParts = Object.entries(libraryLanguages)
-    .filter(([lang]) => lang !== "unknown")
-    .sort((a, b) => b[1] - a[1])
-    .map(([lang, n]) => `${LANG_NAMES[lang] ?? lang} (${Math.round((n / total) * 100)}%)`)
-    .join(", ");
-
-  const targetLangs = nonEnglish.map(([lang]) => LANG_NAMES[lang] ?? lang).join(" and ");
-
-  return `- This library contains content in: ${langParts}. Even for English input, also set sourceLanguage to the dominant non-English language and produce nativeRewrites and nativeKeyphrases in ${targetLangs} to ensure cross-language recall.`;
+  const guidance =
+    dominant[0] === "en"
+      ? "English is the dominant library language; English input requires no native fields."
+      : `For English input only, set sourceLanguage to "${dominant[0]}" and produce native fields in ${LANG_NAMES[dominant[0]] ?? dominant[0]}.`;
+  return `- This library contains content in: ${langParts}. ${guidance} For non-English input, keep sourceLanguage and native fields in the input language.`;
 }
