@@ -94,3 +94,28 @@ promotion to complete evidence, and the MCP reader's heading-only caption views
 and repeated object-ID description. These reader findings are distinct from
 unwanted search results. Validate the final pipeline on the actual QuickSearch
 and ES routes, then the reserved questions, before claiming the objective met.
+
+## Context scoring rejected; lexical underfill identified
+
+The completed 1,243-pair title/section scoring comparison adds only one direct
+result under the two-per-work cap (184 to 185 of 420) and lowers relevant work
+diversity. Keep body-only scoring and the generative checker disabled. Source
+context still matters for specific passages, but this scoring variant does not
+justify a default change. Full artifact identities and usage are recorded in
+[context and lexical diagnostics](../reports/2026-10-17-context-and-lexical-underfill.md).
+
+The h02 audit distinguishes retrieval failure from source loss: four direct
+bodies already exist in the original corpus but miss all captured routes.
+`normal bone tolerance` returns one strict match, so zero-only fallback never
+relaxes the missing context word. A read-only entity-backfill experiment expands
+20 routes while retaining the same per-route limit and all original candidates.
+It adds 14 known-direct passages beyond the broader capture across six questions,
+with 670 additional eligible query/view occurrences overall. No model is called.
+
+Next run the bounded selection replay specified in
+[lexical underfill protocol](2026-10-17-lexical-underfill-diagnostic.md), with
+new-body judgments and source-diversity/loss accounting. Only then implement a
+validated shared legacy/ES change and complete actual-route checks. The separate
+parser comparison still has 190 exact query/body pairs requiring judgment;
+current bounds and artifacts are in the diagnostic report. The goal remains
+unmet and reserved challenge questions remain unused.
