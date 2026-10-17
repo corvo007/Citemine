@@ -25,7 +25,7 @@ Add model-specific query formatting through the existing embedding provider's
 query/document mode. Preserve all other models' request text. Include the exact
 query protocol in the shared embedding identity and cache/index compatibility
 checks. Reuse existing rebuild/checkpoint paths in a separate snapshot and
-index; no active-table cutover and no Windows writes. An incompatible or partial
+index; no primary-index cutover and no Windows writes. An incompatible or partial
 new index must not be used for queries or relabelled as the original model.
 
 ## Resource and integrity preflight
@@ -50,3 +50,25 @@ relying on the aggregate gain. Production backend edits require the repository's
 code-blind MCP real-task validation and normal TypeScript/lint checks. Preserve
 the 16 unused challenges until the revised pipeline is frozen for validation.
 Completion still requires verified relevance above 80% with source diversity.
+
+## Matched scoring protocol, frozen before new rankings
+
+The fresh VL baseline has completed 42 recalls on its own copy. Use a new,
+initially empty exact-body reranker cache for this comparison, with the existing
+shared reranker implementation and configuration. Score baseline candidates now;
+after the text corpus passes integrity checks, reuse those exact query/body
+scores for overlapping text candidates and score only new pairs. Keep the
+historical caches intact. Record each request's input hashes, usage or unknown
+usage, failures and time. Cached-scoring wall time is not a service-speed result.
+Before inspecting text-model rankings, freeze 48 repeatability controls: choose
+12 questions by SHA-256 of question ID, then four unique work/body pairs in each
+by SHA-256 of `workId|bodyHash`. Repeat these after text scoring and report the
+score drift, including whether ranking changes are vulnerable to that drift.
+
+The staged capture uses shared `localRetrieval` and `fuseCandidates`; it is a
+component comparison. Evaluate both raw and capped top ten with 420 fixed slots,
+separate returned precision, direct work counts, supported questions and losses.
+Use unchanged exact query/work/body labels where available; blind new selected
+bodies to arm/rank and retain unknowns until judged. These are provisional AI
+development labels. Actual `executeQuery` and new-model MCP validation remain
+required, followed by the unused challenges only after the pipeline is frozen.
