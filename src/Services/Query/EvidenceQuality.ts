@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
+import { deduplicateExactTextEvidence } from "@/Lib/EvidenceDedup";
+import { effectiveScore } from "@/Services/Query/Evidence";
 import {
   authoritativeEvidenceViewSchema,
   evaluateEvidenceView,
@@ -97,7 +99,9 @@ export function filterEvidenceCandidates(candidates: CandidateEvidence[], signal
       })
       .map((c) => c.objectId),
   );
-  return accepted.filter(
+  const distinctViews = accepted.filter(
     (c) => !(c.objectType === "table" && c.viewType === "caption_text" && completeTables.has(c.objectId)),
   );
+  signal?.throwIfAborted();
+  return deduplicateExactTextEvidence(distinctViews, bodies, effectiveScore);
 }
