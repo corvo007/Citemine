@@ -119,3 +119,25 @@ validated shared legacy/ES change and complete actual-route checks. The separate
 parser comparison still has 190 exact query/body pairs requiring judgment;
 current bounds and artifacts are in the diagnostic report. The goal remains
 unmet and reserved challenge questions remain unused.
+
+## Latest bounded representation experiments completed
+
+Complete-table recovery and the lexical diagnostic are finished; see the
+[table report](../reports/2026-10-17-table-evidence-completion.md). The current
+complete-table capped counterfactual has 175/420 direct slots, with no target
+achievement. Condition auditing isolated 13 same-work ranking failures across
+10 questions where complete direct evidence already exists in the candidate pool.
+
+A query-independent ingestion annotation pilot and its separately frozen
+regression control are now complete. Free-form cards needed six manual fallbacks.
+Exact excerpts corrected four failed contrasts but broke two of 12 previously
+correct controls, while increasing reranker input. Neither prefix is adopted;
+no whole-corpus generation or new per-query checker is enabled. See
+[pilot](../reports/2026-10-17-ingestion-evidence-card-pilot.md) and
+[control results](../reports/2026-10-17-excerpt-regression-control.md).
+
+Next implement and verify the narrowly audited
+[title metadata repair](2026-10-17-title-metadata-normalization.md), then continue
+condition/coverage diagnosis. Four affected views per corpus are a correctness
+issue, not a plausible route by themselves to 80%. Keep the unused challenges,
+original corpus and unchanged exact-body criteria preserved.

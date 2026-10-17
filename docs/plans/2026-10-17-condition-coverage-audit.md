@@ -38,3 +38,19 @@ The audit and complete, untruncated comparison bodies are stored relative to
 the repo at `../es-experiment/source-parent-corpus-v1/condition-coverage/`
 in `audit.py` and `audit.json`. No source data, retrieval defaults, vectors or
 reserved fresh questions are changed. The 80% goal remains open.
+
+## Completed refinement
+
+Exact selected-body comparison reduces the 22 same-work cases to 13 with an
+unselected known-direct passage, across 10 questions. In the remaining nine,
+the sole known-direct body is already selected. These are ranking opportunities
+within a partly judged pool, not evidence that all missing answers are present.
+The full refinement is `condition-coverage/refined-audit.json`.
+
+A query-independent representation pilot on the 23 unique source bodies has
+completed. Free-form cards required six manual fallbacks and corrected only two
+contrasts. Exact source excerpts corrected four contrasts across three questions,
+with no baseline-correct controls available to measure regression. See the
+[results](../reports/2026-10-17-ingestion-evidence-card-pilot.md) and the separately
+frozen [regression control](2026-10-17-excerpt-regression-control.md). Defaults
+and the original source/index remain unchanged by these diagnostic trials.
