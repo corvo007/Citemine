@@ -5,6 +5,8 @@
  *   - Ingestion (ObjectProjection to avoid creating standalone heading views)
  */
 
+import { htmlToText } from "@/Lib/HtmlParser";
+
 /**
  * Numbered section heading: "3. Title", "3.4. Title", "28.3.4.2 Title".
  * Requires the dot to be followed by a space or another digit (not a letter),
@@ -295,7 +297,7 @@ export function isNonEvidenceSectionHeading(heading: string): boolean {
   );
 }
 
-function matchesPaperTitle(body: string, paperTitle: string | null): boolean {
+function matchesPaperTitle(body: string, paperTitle: string | null, sectionHeading?: string | null): boolean {
   const normalize = (text: string): string =>
     text
       .normalize("NFKC")
@@ -305,8 +307,14 @@ function matchesPaperTitle(body: string, paperTitle: string | null): boolean {
       .replace(/[.:。]+$/u, "")
       .toLowerCase();
   if (paperTitle == null || paperTitle.trim().length === 0) return false;
-  const title = normalize(paperTitle);
-  if (normalize(body.replace(/^Title:\s*/i, "")) === title) return true;
+  const hasMarkup = /<\/?[a-z][^>]*>|&(?:#\w+|\w+);/i.test(paperTitle);
+  const title = normalize(hasMarkup ? htmlToText(paperTitle) : paperTitle);
+  const normalizedBody = normalize(body.replace(/^Title:\s*/i, ""));
+  if (normalizedBody === title) return true;
+  // A notice can repeat the original article title without its notice prefix.
+  // Require that exact title and matching stored section; retain correction prose.
+  const notice = /^(corrigendum|correction|erratum):\s+(.+)$/.exec(title);
+  if (notice != null && normalize(sectionHeading ?? "") === notice[1] && normalizedBody === notice[2]) return true;
   // A running footer must end with this paper's exact title. A page number or
   // DOI in a scientific paragraph alone never establishes a metadata block.
   const footer = /^\d+\s+of\s+\d+\s+[^\n]{0,160}?https?:\/\/doi\.org\/10\.\d{4,9}\/\S+\s+(.+)$/i.exec(body);
@@ -321,7 +329,7 @@ export function isSubstantiveTextBody(
 ): boolean {
   const trimmed = body.trim();
   if (trimmed.length < 30 || isExtractionPlaceholder(trimmed)) return false;
-  if (matchesPaperTitle(trimmed, paperTitle)) return false;
+  if (matchesPaperTitle(trimmed, paperTitle, sectionHeading)) return false;
   // Use stored structural metadata, never a guessed split of the displayed prefix.
   if (sectionHeading != null && isNonEvidenceSectionHeading(sectionHeading)) return false;
   return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
@@ -343,7 +351,7 @@ export function isSubstantiveMediaBody(
 ): boolean {
   if (isExtractionPlaceholder(body) || isMediaBoilerplate(body)) return false;
   if (caption != null && isMediaBoilerplate(caption)) return false;
-  if (matchesPaperTitle(body, paperTitle)) return false;
+  if (matchesPaperTitle(body, paperTitle, caption)) return false;
   if (isTable) {
     // Qualitative and terse numeric tables need not contain prose punctuation.
     // Require cells after a Markdown header separator, not just a table label/header.

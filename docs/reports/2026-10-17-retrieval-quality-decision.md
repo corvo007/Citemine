@@ -38,7 +38,7 @@
 
 ## 复查入口
 
-新增的入库时提取试验也未达到采用条件：自由改写的 23 段中六段需要回退；原句摘录虽然修正四组已知错误，却在另行冻结的 12 组正确对照中造成两组退步，并增加重排输入。两者均不启用。记录见[小样本试验](2026-10-17-ingestion-evidence-card-pilot.md)与[回归对照](2026-10-17-excerpt-regression-control.md)。下一项已审计的共享修复是[标题元数据匹配](../plans/2026-10-17-title-metadata-normalization.md)，范围为每个副本四条视图，不作为显著语义增益的承诺。
+新增的入库时提取试验也未达到采用条件：自由改写的 23 段中六段需要回退；原句摘录虽然修正四组已知错误，却在另行冻结的 12 组正确对照中造成两组退步，并增加重排输入。两者均不启用。记录见[小样本试验](2026-10-17-ingestion-evidence-card-pilot.md)与[回归对照](2026-10-17-excerpt-regression-control.md)。[标题元数据匹配修复](2026-10-17-title-metadata-normalization.md)已完成三库回放、双后端实际快搜和 MCP 验证：每库四条标题视图被排除，已知直接证据全部保留；当前完整表格对照的 capped direct P@10 仍为 175/420（41.67%）。这项正确性修复没有提高直接相关率。
 
 - [完整候选标签与可用性审计](2026-10-17-complete-candidate-label-audit.md)
 - [重建结果及旧版判据对照](2026-10-17-funded-retrieval-results.md)

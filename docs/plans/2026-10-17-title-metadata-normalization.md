@@ -24,7 +24,7 @@ No source/index/policy has been changed by this audit; no model calls were made.
 The narrow scope is a correctness repair, with no expectation of meeting the
 80% objective from four view exclusions.
 
-## Planned shared repair and validation
+## Shared repair and validation contract
 
 Reuse `htmlToText` for authoritative title comparison, with a fast path when no
 markup/entity is present. Keep scientific body text unchanged. A notice alias
@@ -44,7 +44,16 @@ committing the backend batch. Preserve original data and unrelated bridge files.
 
 ## Current state
 
-Diagnosis and read-only full-store audit complete. Shared implementation,
-selection replay and actual-route validation remain required; this plan records
-the work rather than claiming a repair. Main semantic condition/coverage failures
-remain after this small structural issue, and the 16 reserved questions stay unused.
+Implemented as shared policy v5. All 267,585 corpus views replayed with exactly
+four audited exclusions per corpus, zero body changes and no known-direct loss.
+Frozen-score selections preserve every selected direct identity; capped direct
+P@10 remains 175/420. Both actual QuickSearch backends passed 12 checks, and the
+required code-blind MCP task completed. See the
+[verification report](../reports/2026-10-17-title-metadata-normalization.md).
+
+The MCP feedback identified incomplete/inconsistent author, journal and DOI
+display between search, read and list tools, plus repeated same-paper passages.
+Next audit the shared metadata serializers and exact versus overlapping bodies
+before changing display or deduplication. Preserve citation/source identity and
+distinct evidence; these findings are not attributed to this narrow title repair.
+Main condition/coverage failures remain; the 16 reserved questions stay unused.

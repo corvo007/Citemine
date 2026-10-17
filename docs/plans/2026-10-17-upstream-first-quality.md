@@ -136,8 +136,13 @@ no whole-corpus generation or new per-query checker is enabled. See
 [pilot](../reports/2026-10-17-ingestion-evidence-card-pilot.md) and
 [control results](../reports/2026-10-17-excerpt-regression-control.md).
 
-Next implement and verify the narrowly audited
-[title metadata repair](2026-10-17-title-metadata-normalization.md), then continue
-condition/coverage diagnosis. Four affected views per corpus are a correctness
-issue, not a plausible route by themselves to 80%. Keep the unused challenges,
-original corpus and unchanged exact-body criteria preserved.
+The narrowly audited [title metadata repair](2026-10-17-title-metadata-normalization.md)
+is implemented and verified on all three corpora, both actual QuickSearch backends
+and the required code-blind MCP task. Four exclusions per corpus preserve all
+known direct evidence; capped direct P@10 stays 175/420. See the
+[report](../reports/2026-10-17-title-metadata-normalization.md).
+
+Next investigate query-encoding/provider instruction compatibility and semantic
+candidate coverage. An unused query/document mode is an observation, not yet a
+confirmed defect: verify the VL model and provider contract before any change.
+Keep unused challenges, original corpus and exact-body criteria preserved.
