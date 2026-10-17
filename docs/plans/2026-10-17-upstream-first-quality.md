@@ -76,3 +76,21 @@ title matching, numbered headings, and caption-only labels. The diagnostic has
 60 non-evidence pairs / 34 unique views; preserve scientific prose mixed with
 citations and verify known-direct retention before changing the shared policy.
 See [comparison checkpoint](../reports/2026-10-17-upstream-corpus-comparison-progress.md).
+
+## Separate structural-policy experiment
+
+The parser-only captures remain frozen. Their established upper bounds justify
+starting a separately logged structural-policy change before completing all 213
+new-body judgments. Policy v4 extends the existing shared filter and preserves
+exact body identities. Full-corpus replay and known-label retention checks are
+complete; the frozen-rank counterfactual indicates only a small quality gain.
+The >80% objective remains unmet. See
+[policy v4 evidence](../reports/2026-10-17-structural-evidence-policy-v4.md).
+
+Next inspect answer-bearing candidate coverage and specific experimental-condition
+matching, retaining the exact-body assessment work. Keep generative screening
+disabled. Outstanding structural work includes fragmented citations, table-label
+promotion to complete evidence, and the MCP reader's heading-only caption views
+and repeated object-ID description. These reader findings are distinct from
+unwanted search results. Validate the final pipeline on the actual QuickSearch
+and ES routes, then the reserved questions, before claiming the objective met.

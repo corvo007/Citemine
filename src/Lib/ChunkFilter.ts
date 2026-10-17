@@ -45,7 +45,10 @@ export function isLikelyHeading(text: string): boolean {
   if (/^\s*\[\d+:h[1-6]\]/i.test(text) && trimmed.length < 150 && !/^(?:Figure|Fig\.|Table)\s*\d/i.test(trimmed))
     return true;
   const hasNumber = SECTION_NUM_RE.test(trimmed);
-  const hasSentencePunct = SENTENCE_PUNCT_RE.test(trimmed);
+  // Nested section numbering is layout punctuation. Keep single-level numbered
+  // lists conservative: they can contain methods or results without a final dot.
+  const withoutSectionNumber = /^\d+\.\d/.test(trimmed) ? trimmed.replace(SECTION_NUM_RE, "") : trimmed;
+  const hasSentencePunct = SENTENCE_PUNCT_RE.test(withoutSectionNumber);
 
   // If numbered, check if there's substantive content after the heading part.
   // "1.1 试验材料: 氟苯尼考由浙江万方..." has real content after the colon → NOT a heading.
@@ -59,7 +62,7 @@ export function isLikelyHeading(text: string): boolean {
       if (afterColon.length > 20) return false;
     }
     // No colon, or nothing after it → short numbered text is a heading
-    if (!hasSentencePunct) return true;
+    if (!hasSentencePunct) return trimmed.length < 150;
     if (trimmed.length < 80) return true;
     return false;
   }
@@ -91,6 +94,7 @@ export function isNonEvidenceSection(text: string): boolean {
   if (NON_EVIDENCE_RE.test(trimmed)) return true;
   if (AUTHOR_AFFIL_RE.test(trimmed)) return true;
   if (BOILERPLATE_RE.test(trimmed)) return true;
+  if (/^Available\s+online\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}\s+Keywords\s*:/i.test(trimmed)) return true;
   // "Find articles by X" anywhere in chunk (PMC author blocks)
   if (trimmed.includes("Find articles by")) return true;
   return false;
@@ -166,16 +170,19 @@ function isReferenceLine(line: string): boolean {
 /** A single citation needs an author-list opening AND a publication locator.
  * Years, DOIs, or numbered citations inside scientific prose are insufficient. */
 function isStandaloneReference(text: string): boolean {
-  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)/;
+  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\.?\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)/;
   const marked = stripExtractionMarker(text);
   const body = marked.replace(prefix, "");
   const authorOpening =
-    /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+[A-Z]{1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
+    /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+(?:[A-Z][‐‑-]?){1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
   if (!authorOpening.test(body) || !/\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)) return false;
   const locator =
-    /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*\d+\s*[-–−]\s*\d+\s*\(\d{4}\))/i;
+    /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*[A-Za-z]*\d+(?:\s*[-–−]\s*[A-Za-z]*\d+)?\s*\(\d{4}\))/i;
   const navigation = body.match(/\[(?:DOI|PMC free article|PubMed|Google Scholar)\]/g) ?? [];
-  return locator.test(body) || ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body));
+  const bookChapter = /\bIn:\s/.test(body) && /\beditors?\b/i.test(body) && /\bpp\.\s*\d+\s*[-–−]\s*\d+/.test(body);
+  return (
+    locator.test(body) || bookChapter || ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body))
+  );
 }
 
 /** PDF lines and HTML footnotes may contain several citations without newlines. */
@@ -187,11 +194,19 @@ function referenceDisplayText(text: string): string {
 
 function hasInlineReferenceDensity(text: string, threshold: number): boolean {
   const normalized = referenceDisplayText(text);
-  const parts = normalized.split(/(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?)\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u);
-  const references = parts.filter(isStandaloneReference);
-  if (references.length < 2) return false;
-  const referenceChars = references.reduce((sum, part) => sum + part.trim().length, 0);
-  return referenceChars / normalized.trim().length >= threshold;
+  // Preserve bracketed formats independently: extra numeric boundaries must
+  // not split years or page locators inside otherwise complete citations.
+  const separators = [
+    /(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?)\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u,
+    // Split explanatory numbered notes too, then classify each part. Otherwise
+    // a citation would absorb the scientific prose in the following footnote.
+    /(?=(?:\(\d{1,3}\)\.?|\[\^?\d{1,4}\]:?|\b\d{1,3}[.)])\s*\p{L})/u,
+  ];
+  return separators.some((separator) => {
+    const references = normalized.split(separator).filter(isStandaloneReference);
+    const referenceChars = references.reduce((sum, part) => sum + part.trim().length, 0);
+    return references.length >= 2 && referenceChars / normalized.trim().length >= threshold;
+  });
 }
 
 /** Footnote definitions remain citations across Markdown emphasis and publisher links.
@@ -230,7 +245,8 @@ function hasWrappedReferenceDensity(text: string, threshold: number): boolean {
       // Recognize the publisher's author / title / locator layout. Unknown
       // wrapped or interleaved prose stays eligible rather than being absorbed.
       const titleFields = fields.slice(fields[1] === "et al." ? 2 : 1);
-      const authors = /^[\p{L}'’\-]+\s+[A-Z]{1,4}(?:(?:,\s*|\s*&\s*)[\p{L}'’\-]+\s+[A-Z]{1,4})*$/u;
+      const authors =
+        /^[\p{L}'’\-]+(?:\s+[\p{L}'’\-]+){0,2}\s+[A-Z]{1,4}(?:(?:,\s*|\s*&\s*)[\p{L}'’\-]+(?:\s+[\p{L}'’\-]+){0,2}\s+[A-Z]{1,4})*$/u;
       const locator =
         /^\d{1,4}\s*,\s*(?:\d|[eEsS][a-z]*)[\w.]*(?:\s*[-–−]\s*\d[\w.]*)?\s*\((?:18|19|20)\d{2}[a-z]?\)\s*\.?$/;
       if (authors.test(fields[0] ?? "") && titleFields.length === 2 && locator.test(titleFields[1] ?? "")) {
@@ -283,11 +299,18 @@ function matchesPaperTitle(body: string, paperTitle: string | null): boolean {
   const normalize = (text: string): string =>
     text
       .normalize("NFKC")
+      .replace(/[‐‑‒–—−]/g, "-")
       .replace(/\s+/g, " ")
       .trim()
       .replace(/[.:。]+$/u, "")
       .toLowerCase();
-  return paperTitle != null && paperTitle.trim().length > 0 && normalize(body) === normalize(paperTitle);
+  if (paperTitle == null || paperTitle.trim().length === 0) return false;
+  const title = normalize(paperTitle);
+  if (normalize(body.replace(/^Title:\s*/i, "")) === title) return true;
+  // A running footer must end with this paper's exact title. A page number or
+  // DOI in a scientific paragraph alone never establishes a metadata block.
+  const footer = /^\d+\s+of\s+\d+\s+[^\n]{0,160}?https?:\/\/doi\.org\/10\.\d{4,9}\/\S+\s+(.+)$/i.exec(body);
+  return footer?.[1] != null && normalize(footer[1]) === title;
 }
 
 /** Validate an authoritative text body, without its retrieval context prefix. */
