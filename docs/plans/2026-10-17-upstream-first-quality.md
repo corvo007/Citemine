@@ -58,3 +58,21 @@ then perform the original / repaired child / repaired parent retrieval compariso
 Generative screening remains disabled; original-corpus replacement and the
 reserved-question run have not occurred. Details and remaining extraction
 issues: [JATS source recovery](../reports/2026-10-17-jats-source-recovery.md).
+
+## Full-corpus comparison in progress
+
+Both revised stores are fully embedded and verified. All three recall and ranking
+captures are complete and pass integrity replay. The original arm
+is fully judged at 52.38% raw direct P@10 and 41.19% with the analysis-only two-per-work
+cap, with 2.74 and 3.07 directly relevant works/query respectively. These are the
+current experiment's baselines, not measured parser gains. New-body judgments
+remain in progress. Given the provisional labels already assigned, raw P@10
+upper bounds are 67.62% for revised chunks and 68.33% for parents even if every
+unjudged result is direct; parser/context recovery alone cannot meet 80% here.
+
+After completing this controlled comparison, address verified structural-policy
+gaps: wrapped and fragmented bibliography, running footers, typography-sensitive
+title matching, numbered headings, and caption-only labels. The diagnostic has
+60 non-evidence pairs / 34 unique views; preserve scientific prose mixed with
+citations and verify known-direct retention before changing the shared policy.
+See [comparison checkpoint](../reports/2026-10-17-upstream-corpus-comparison-progress.md).
