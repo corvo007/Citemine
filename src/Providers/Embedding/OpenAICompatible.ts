@@ -6,6 +6,7 @@ import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } fro
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider, EmbeddingUsage } from "./types";
 import { embeddingRequestBatchLimit } from "@/Lib/EmbeddingIdentity";
+import { formatEmbeddingInput } from "@/Lib/EmbeddingInput";
 
 const DEFAULT_BATCH_SIZE = 64;
 const DEFAULT_CONCURRENCY = 4;
@@ -15,6 +16,12 @@ const embeddingResponseSchema = z
     data: z.array(
       z.object({ index: z.number().int().nonnegative(), embedding: z.array(z.number().finite()) }).passthrough(),
     ),
+    usage: z
+      .object({
+        prompt_tokens: z.number().int().nonnegative().optional(),
+        total_tokens: z.number().int().nonnegative().optional(),
+      })
+      .optional(),
   })
   .passthrough();
 
@@ -35,13 +42,13 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
 
   async embedBatch(
     texts: string[],
-    _mode: "query" | "document",
+    mode: "query" | "document",
     signal?: AbortSignal,
     onUsage?: (usage: EmbeddingUsage) => void,
   ): Promise<number[][]> {
     const batches: string[][] = [];
     for (let i = 0; i < texts.length; i += this.batchSize) {
-      batches.push(texts.slice(i, i + this.batchSize));
+      batches.push(texts.slice(i, i + this.batchSize).map((text) => formatEmbeddingInput(text, mode, this.config)));
     }
 
     let totalInputTokens = 0;
@@ -111,9 +118,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
         false,
       );
     }
-    const raw = parsed as unknown as Record<string, unknown>;
-    const usage = raw.usage as Record<string, number> | undefined;
-    const inputTokens = usage?.prompt_tokens ?? usage?.total_tokens ?? 0;
+    const inputTokens = parsed.usage?.prompt_tokens ?? parsed.usage?.total_tokens ?? 0;
     // Sort by index to ensure original order (OpenAI may reorder)
     return { vectors: parsed.data.sort((a, b) => a.index - b.index).map((d) => d.embedding), inputTokens };
   }

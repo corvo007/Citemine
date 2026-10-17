@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EmbeddingConfig } from "@/Types/Settings";
+import { embeddingQueryInstruction, embeddingQueryInstructionSchema } from "@/Lib/EmbeddingInput";
 
 export const embeddingIdentitySchema = z.object({
   version: z.literal(1),
@@ -13,7 +14,7 @@ export const embeddingIdentitySchema = z.object({
   requestBatchLimit: z.number().int().positive().nullable(),
   visualCoverage: z.enum(["provider-unsupported", "excluded", "requested-with-text-fallback-v1"]),
   requestDimensions: z.boolean(),
-  queryInstruction: z.literal("none"),
+  queryInstruction: embeddingQueryInstructionSchema,
   documentInstruction: z.literal("none"),
   documentChunking: z.literal("intl-en-sentence-academic-merge-v1"),
   clientNormalization: z.literal("none"),
@@ -60,7 +61,7 @@ export function createEmbeddingIdentity(config: EmbeddingConfig, skipImages: boo
     visualCoverage:
       config.provider !== "vllm" ? "provider-unsupported" : skipImages ? "excluded" : "requested-with-text-fallback-v1",
     requestDimensions: config.provider !== "vllm",
-    queryInstruction: "none",
+    queryInstruction: embeddingQueryInstruction(config),
     documentInstruction: "none",
     documentChunking: "intl-en-sentence-academic-merge-v1",
     clientNormalization: "none",

@@ -16,6 +16,7 @@ const policyHash = () =>
   hash(
     [
       "src/Lib/EmbeddingIdentity.ts",
+      "src/Lib/EmbeddingInput.ts",
       "src/Providers/Embedding/Factory.ts",
       "src/Providers/Embedding/OpenAICompatible.ts",
       "src/Providers/Embedding/VLLMMessages.ts",
