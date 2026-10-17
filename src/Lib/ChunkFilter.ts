@@ -240,6 +240,17 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
   return totalChars > 0 && (refChars / totalChars >= threshold || hasWrappedReferenceDensity(text, threshold));
 }
 
+/** Exact structural labels only; words such as "contribution" in scientific headings remain valid. */
+export function isNonEvidenceSectionHeading(heading: string): boolean {
+  const normalized = stripExtractionMarker(heading)
+    .replace(/\s*\[[^\]\r\n]*\]\s*$/, "")
+    .replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+\.)\s+/i, "")
+    .trim();
+  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献))\s*[:：.]?$/i.test(
+    normalized,
+  );
+}
+
 function matchesPaperTitle(body: string, paperTitle: string | null): boolean {
   const normalize = (text: string): string =>
     text
@@ -260,12 +271,8 @@ export function isSubstantiveTextBody(
   const trimmed = body.trim();
   if (trimmed.length < 30 || isExtractionPlaceholder(trimmed)) return false;
   if (matchesPaperTitle(trimmed, paperTitle)) return false;
-  // A structural bibliography heading is stronger evidence than citation-like prose.
-  if (
-    sectionHeading != null &&
-    /^(?:\d+(?:\.\d+)*[.)]?\s+)?(?:References|Bibliography|参考文献)\s*[:：.]?$/i.test(sectionHeading.trim())
-  )
-    return false;
+  // Use stored structural metadata, never a guessed split of the displayed prefix.
+  if (sectionHeading != null && isNonEvidenceSectionHeading(sectionHeading)) return false;
   return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
 }
 
