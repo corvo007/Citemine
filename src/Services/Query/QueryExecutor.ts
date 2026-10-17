@@ -13,6 +13,7 @@ import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { localRetrieval, fillContent, applyFiltersWithRelaxation } from "@/Services/Query/LocalRetrieval";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
+import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
 import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
@@ -298,7 +299,8 @@ export async function executeQuery(
         } finally {
           fillSpan.end();
         }
-        const withContent = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(fused), signal));
+        const complete = completeTableEvidence(fused, signal);
+        const withContent = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(complete), signal));
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",

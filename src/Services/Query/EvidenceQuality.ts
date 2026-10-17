@@ -3,11 +3,11 @@ import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
 import { deduplicateExactTextEvidence } from "@/Lib/EvidenceDedup";
 import { effectiveScore } from "@/Services/Query/Evidence";
+import { isCompleteTableView } from "@/Lib/TableEvidence";
 import {
   authoritativeEvidenceViewSchema,
   evaluateEvidenceView,
   isLegacyShortViewEligible,
-  matchesAuthoritativeEvidenceView,
   type AuthoritativeEvidenceView,
 } from "@/Lib/EvidenceViewPolicy";
 
@@ -21,7 +21,7 @@ export function filterShortChunks(candidates: CandidateEvidence[]): CandidateEvi
 }
 
 /** Resolve bodies through the view's actual parent; never infer offsets from punctuation. */
-function readEvidenceBodies(
+export function readEvidenceBodies(
   candidates: CandidateEvidence[],
   signal?: AbortSignal,
 ): Map<string, AuthoritativeEvidenceView> {
@@ -83,21 +83,7 @@ export function filterEvidenceCandidates(candidates: CandidateEvidence[], signal
   // When the full table is already a candidate and includes its caption, the
   // independent caption adds no evidence. Keep all text/data in the full view.
   const completeTables = new Set(
-    accepted
-      .filter((c) => {
-        const row = bodies.get(c.viewId);
-        return (
-          c.objectType === "table" &&
-          c.viewType === "lexical_text" &&
-          matchesAuthoritativeEvidenceView(c, row) &&
-          row.body != null &&
-          row.caption != null &&
-          row.body !== row.caption &&
-          c.content.includes(row.caption) &&
-          row.content.replace(/\s+/g, " ").trim().endsWith(row.body.replace(/\s+/g, " ").trim())
-        );
-      })
-      .map((c) => c.objectId),
+    accepted.filter((c) => isCompleteTableView(c, bodies.get(c.viewId))).map((c) => c.objectId),
   );
   const distinctViews = accepted.filter(
     (c) => !(c.objectType === "table" && c.viewType === "caption_text" && completeTables.has(c.objectId)),

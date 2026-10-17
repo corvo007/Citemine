@@ -6,6 +6,7 @@ import { eq, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
+import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
 import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
@@ -170,7 +171,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     ...allAnn.map(() => retrieval.annWeight),
   ]);
   await fillContent(fused);
-  let results = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(fused), signal));
+  const complete = completeTableEvidence(fused, signal);
+  let results = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(complete), signal));
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
 
   // Metadata filters
