@@ -4,6 +4,9 @@ import { htmlToText } from "@/Lib/HtmlParser";
 import { parseHTML } from "linkedom";
 import type { SourceSnapshot } from "@/Types/SourceProvenance";
 import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
+import { buildContextPrefix } from "@/Lib/ContextPrefix";
+import { sourceParentRegions } from "@/Lib/SourceParentProjection";
+import { objectProjectionOptionsSchema, type ObjectProjectionOptions, type SourceUnit } from "@/Types/SourceUnit";
 
 const MAX_REGION_CHARS = 3000;
 const MIN_REGION_CHARS = 20;
@@ -205,23 +208,35 @@ export function projectRegions(
   regions: ContentRegion[],
   title?: string,
   sourceSnapshot?: SourceSnapshot,
+  options: ObjectProjectionOptions = {},
 ): ProjectedObject[] {
+  const { sourceParentMaxViewChars } = objectProjectionOptionsSchema.parse(options);
   const processed = filterNoise(splitOversizedRegions(regions));
+  const prepared =
+    sourceParentMaxViewChars == null
+      ? processed.map((region) => ({ region, sourceUnit: undefined }))
+      : sourceParentRegions(processed, sourceSnapshot, title, sourceParentMaxViewChars);
   const matchSource = createSourceSpanMatcher(sourceSnapshot);
-  return processed.map((r, i) =>
+  return prepared.map(({ region: r, sourceUnit }, i) =>
     projectSingleRegion(
       {
         ...r,
         pageNum: i + 1,
-        sourceSpan: matchSource(r.content) ?? undefined,
+        sourceSpan: sourceUnit == null ? (matchSource(r.content) ?? undefined) : undefined,
       },
       title,
-      r.pageNum,
+      sourceUnit == null ? r.pageNum : undefined,
+      sourceUnit,
     ),
   );
 }
 
-function projectSingleRegion(region: ContentRegion, title?: string, originalPageNum?: number): ProjectedObject {
+function projectSingleRegion(
+  region: ContentRegion,
+  title?: string,
+  originalPageNum?: number,
+  sourceUnit?: SourceUnit,
+): ProjectedObject {
   const views = generateViews(region, title);
   return {
     objectType: region.type,
@@ -233,6 +248,7 @@ function projectSingleRegion(region: ContentRegion, title?: string, originalPage
       content: region.content,
       imagePath: region.imagePath,
       ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
+      ...(sourceUnit != null ? { sourceUnit } : {}),
     }),
     views,
   };
@@ -304,15 +320,6 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
   }
 
   return views;
-}
-
-/** Build contextual prefix from paper title and section heading. Empty string if neither available. */
-function buildContextPrefix(title: string | undefined, caption: string | null): string {
-  const parts: string[] = [];
-  if (title != null && title.length > 0) parts.push(title);
-  if (caption != null && caption.length > 0) parts.push(caption);
-  if (parts.length === 0) return "";
-  return parts.join(" > ") + ": ";
 }
 
 /** Strip HTML tags, decode all entities, collapse whitespace. Backed by linkedom. */

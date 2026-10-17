@@ -16,7 +16,7 @@ The latest checker pilot was stopped at the user's direction: six of 36 batches 
 
 1. Trace missing evidence through source acquisition, extraction, chunk formation, raw recall, fusion and final selection. Reuse saved queries, pools, source archives and exact labels. Separate missing content from present-but-fragmented content and wrong-condition matches. Do not interpret an unjudged passage as irrelevant.
 2. Prioritize verified source-context reconstruction and the known incomplete-JATS extraction route. Start with isolated existing fixtures and uniquely matched legacy/OCR archives. Preserve original text and IDs; record renderer/version, source hash and exact spans. Unknown or ambiguous provenance falls back to the child.
-3. Implement the separate presented-evidence contract in the linked plan before exposing parents in the application. Score, display, cite and persist the same complete body; deduplicate shared parents before scoring. Do not overwrite child text under its old identity or mutate the indexed corpus during search.
+3. First test complete source parents as ordinary evidence objects during isolated re-ingestion. This lets complete context participate in lexical and vector recall and reuses the existing object/view identity, body scoring, reading and citation paths. Assign new object/view IDs; retain source/snapshot/parent/body hashes in raw provenance. Do not overwrite old objects or mutate the corpus during queries. A separate query-time presented-evidence contract remains necessary only if that alternative is pursued.
 4. Measure candidate coverage and ranking on unchanged source acquisition and question sets. Use the existing dedicated Qwen reranker for a bounded child/parent comparison; no added generative LLM stage. Expanded bodies require new exact-body judgments. Run the actual shared routes after component validation.
 
 ## Avoid repeating completed negative experiments
@@ -29,4 +29,12 @@ Report direct/returned precision, fixed-slot precision, known-direct retention, 
 
 Implementation contract: [Source-context evidence units](2026-10-17-source-context-evidence-units.md). Prior comparisons: [Controlled retrieval experiments](../reports/2026-10-17-controlled-retrieval-relevance.md) and [Actual QuickSearch/context diagnostic](../reports/2026-10-17-actual-quick-and-context-regression.md).
 
-Validation of this documentation-only change: TypeScript passes and `git diff --check` passes. The canonical `eslint src/` command reports 90 errors and two warnings in 18 existing source files; `src/`, scripts and dependency files have no diff. Raw diagnostics are saved in the audit directory. This does not certify a clean global lint baseline; unrelated source changes are outside this decision update.
+Validation of the earlier documentation-only decision: TypeScript and `git diff --check` passed. The canonical `eslint src/` baseline had 90 errors and two warnings in 18 existing files. The current implementation's validation is recorded in the report below; this is not a clean global lint baseline.
+
+## First ingestion experiment completed
+
+The opt-in core projection now stores a verified whole parent when its complete view fits the supplied budget. Missing/ambiguous/oversized source mappings retain the child. Normal callers still use the original projection. There is no new query-time LLM stage, setting, or automatic corpus migration.
+
+Four existing XML sources were ingested through the actual core in separate databases. All original objects are retained or source-covered; views fall from 112 to 94 while prepared embedding characters rise from 176,531 to 189,730. Integrity checks and real MCP search/read pass. This establishes a working experiment, not a relevance gain. The small corpus cannot establish source diversity, recall, or the >80% target.
+
+Next: build a broader frozen re-ingestion comparison from the already inventoried exact source archives, keeping acquisition state and query/model settings equal. Measure lost fine-grained retrieval as well as gained condition/result coverage. Judge the changed bodies anew before using the reserved fresh queries. See [Source-parent ingestion experiment](../reports/2026-10-17-source-parent-ingestion.md).

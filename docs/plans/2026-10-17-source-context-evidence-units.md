@@ -4,7 +4,7 @@
 
 The five-question actual QuickSearch diagnostic recovers two direct passages by expanding exact child matches to their source sections. Existing candidate identity means a stored retrieval view, whereas an expanded section has different text and often multiple triggering children. The current application has no typed identity/persistence path for that expanded unit. Simply replacing `candidate.content` would break authoritative-view checks and citation correspondence.
 
-The v1/v2 source recorder and conservative resolver are implemented. Legacy XML and OCR recovery are offline diagnostics. No application context expansion is enabled. This plan records the concrete remaining work; it is not a claim that the feature is implemented or that context solves semantic mismatch.
+The v1/v2 source recorder and conservative resolver are implemented. Legacy XML and OCR recovery are offline diagnostics. No default application context expansion is enabled. The query-time design below remains an alternative; the first integration experiment now uses ingestion-time ordinary evidence objects, as described in the update at the end.
 
 ## Reuse and data contract
 
@@ -39,3 +39,13 @@ The policy-3 actual q26 QuickSearch in `markdown-reference-quick-v1` returns obj
 Add a separate controlled step before semantic scoring: use validated authoritative body identity plus work ID to suppress exact text repeats while retaining one original citation identity and deterministic representative selection. Missing/mismatched source identity must retain the candidate. Do not strip guessed headings or use similarity thresholds for the near-duplicate pair. Audit all frozen pools for direct-evidence loss and compare actual Quick/CLI/MCP/DR behavior, including mixed table/caption candidates, cancellation and source drift. This stored-body step and the parent-context replacement require separate ablations; neither is currently enabled.
 
 Status update: exact authoritative text-body deduplication is implemented through the shared evidence filter, with score-stable original citation selection and local search cache policy 5. The 42-question replay preserves every evaluated result; the actual q26 stored-result replay removes one duplicate without losing a distinct body or source. See the exact-body deduplication report. Near-duplicate merging and source-parent presentation remain unimplemented and require the wider contract above.
+
+## 2026-10-17 ingestion-time alternative
+
+The upstream-first decision favors testing complete context in recall as well as scoring. `projectRegions` and `ingestFromFullText` now accept an explicit optional maximum parent-view length. This is an isolated experiment option, not a runtime user setting. All normal callers retain the old behavior.
+
+After ordinary splitting, validated text children can resolve to one complete supported source run. Only runs whose entire body plus title/heading prefix fits the budget are substituted. Same-parent siblings collapse; nontext regions, ambiguous mappings and oversized runs remain. The parent receives new ordinary object/view IDs during insertion and a versioned raw `sourceUnit` reference containing source, snapshot, parent and body hashes. This raw record is distinct from DR's existing string-valued source-unit grouping. No old child identity is reused. Physical page/image/bounding-box information is cleared for the new text parent.
+
+Because the new body is already indexed and persisted as its own evidence, the existing authoritative-body reranker, result/read locator, and citation identity can be reused. The query-time `CandidateEvidence` contract and SQLite query-context schema do not need the presented-unit migration for this arm. There is no query-time corpus mutation. Existing content-hash dedup deliberately does not reproject an already stored work; use a separate re-ingestion database for comparisons.
+
+Four actual ingestion fixtures, v1 archive compatibility, and a limited MCP task pass. The BNCT target condition passage stays at rank 2 in both small-corpus arms; this provides no demonstrated ranking gain. Complete app SSE/history/answer generation and full-corpus ES projection remain outside this first experiment. See [validation and limits](../reports/2026-10-17-source-parent-ingestion.md).

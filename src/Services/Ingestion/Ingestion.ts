@@ -3,6 +3,7 @@ import { works, evidenceObjects, retrievalViews, journalQualityCache, libraryWor
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
+import type { ObjectProjectionOptions } from "@/Types/SourceUnit";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type {
@@ -234,6 +235,7 @@ export async function ingestFromFullText(
   },
   libraryId?: string,
   traceOpts?: { tracer?: Tracer; tid?: number },
+  projectionOptions?: ObjectProjectionOptions,
 ): Promise<IngestCoreResult> {
   const { workId, content, sourceMode, metadata } = input;
   const timings: Record<string, number> = {};
@@ -280,7 +282,12 @@ export async function ingestFromFullText(
         ? markdownToRegions(content.markdown, new Map())
         : convertToContentRegions(content);
     const sourceSnapshot = content.sourceSnapshot != null ? ensureSourceSnapshot(content.sourceSnapshot) : null;
-    const projected = projectRegions(regions, metadata?.title ?? content.title, sourceSnapshot ?? undefined);
+    const projected = projectRegions(
+      regions,
+      metadata?.title ?? content.title,
+      sourceSnapshot ?? undefined,
+      projectionOptions,
+    );
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });
