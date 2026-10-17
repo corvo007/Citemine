@@ -24,12 +24,14 @@ const OCR_CACHE_DIR = join(DATA_DIR, "ocr-cache");
 const SOURCE_SNAPSHOTS_DIR = join(DATA_DIR, "source-snapshots");
 
 /** Read only a digest-derived local path; malformed or changed snapshots cannot supply parents. */
-export function readSourceSnapshot(sourceSha256: string): SourceSnapshot | null {
-  if (!sourceHashSchema.safeParse(sourceSha256).success) return null;
+export function readSourceSnapshot(sourceSha256: string, version: 1 | 2 = 1): SourceSnapshot | null {
+  if (!sourceHashSchema.safeParse(sourceSha256).success || (version !== 1 && version !== 2)) return null;
   try {
-    const value: unknown = JSON.parse(readFileSync(join(SOURCE_SNAPSHOTS_DIR, `${sourceSha256}.v1.json`), "utf8"));
+    const value: unknown = JSON.parse(
+      readFileSync(join(SOURCE_SNAPSHOTS_DIR, `${sourceSha256}.v${version}.json`), "utf8"),
+    );
     const snapshot = validateSourceSnapshot(value);
-    return snapshot?.sourceSha256 === sourceSha256 ? snapshot : null;
+    return snapshot?.sourceSha256 === sourceSha256 && snapshot.version === version ? snapshot : null;
   } catch {
     return null;
   }
@@ -39,7 +41,7 @@ export function readSourceSnapshot(sourceSha256: string): SourceSnapshot | null 
 export function ensureSourceSnapshot(value: unknown): SourceSnapshot | null {
   const snapshot = validateSourceSnapshot(value);
   if (snapshot == null) return null;
-  const canonical = join(SOURCE_SNAPSHOTS_DIR, `${snapshot.sourceSha256}.v1.json`);
+  const canonical = join(SOURCE_SNAPSHOTS_DIR, `${snapshot.sourceSha256}.v${snapshot.version}.json`);
   const temporary = `${canonical}.${randomUUID()}.tmp`;
   try {
     mkdirSync(SOURCE_SNAPSHOTS_DIR, { recursive: true });
@@ -51,7 +53,7 @@ export function ensureSourceSnapshot(value: unknown): SourceSnapshot | null {
         if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
       }
     }
-    const stored = readSourceSnapshot(snapshot.sourceSha256);
+    const stored = readSourceSnapshot(snapshot.sourceSha256, snapshot.version);
     if (stored != null && sourceSnapshotHash(stored) === sourceSnapshotHash(snapshot)) return stored;
     log.warn({ module: "ContentStore" }, "Conflicting source snapshot; retaining children without parent links");
     return null;

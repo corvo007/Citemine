@@ -546,7 +546,7 @@ function parseSpringerContent(
   const orderedDoc = orderParser.parse(stripDoctype(xml)) as unknown[];
   const orderedBody = findNestedPO(orderedDoc, "body");
   const sourceSnapshot: SourceSnapshot = {
-    version: 1,
+    version: 2,
     format: "jats",
     offsetUnit: "utf16",
     sourceSha256: sourceTextHash(xml),
@@ -601,6 +601,44 @@ function extractJatsSections(body: unknown): Section[] {
   return sections;
 }
 
+/** Preserve only text markup whose existing renderer has an unambiguous textual meaning. */
+function canRecordInlinePO(children: unknown[]): boolean {
+  const inlineTags = new Set([
+    "xref",
+    "ext-link",
+    "italic",
+    "bold",
+    "underline",
+    "sc",
+    "monospace",
+    "sub",
+    "sup",
+    "named-content",
+    "styled-content",
+    "break",
+    "abbrev",
+    "email",
+    "uri",
+  ]);
+  return children.every((child) => {
+    if (child == null || typeof child !== "object") return false;
+    const tag = tagOfPO(child as PONode);
+    if (tag === "#text") return true;
+    const value = tag == null ? null : (child as PONode)[tag];
+    return tag != null && inlineTags.has(tag) && Array.isArray(value) && canRecordInlinePO(value);
+  });
+}
+
+function canRecordCaptionPO(children: unknown[]): boolean {
+  return children.every((child) => {
+    if (child == null || typeof child !== "object") return false;
+    const tag = tagOfPO(child as PONode);
+    if (tag === "#text") return true;
+    const value = tag == null ? null : (child as PONode)[tag];
+    return (tag === "title" || tag === "p") && Array.isArray(value) && canRecordInlinePO(value);
+  });
+}
+
 /** Extract sections from preserveOrder tree — preserves para/table-wrap interleaving */
 function extractJatsSectionsOrdered(
   children: unknown[],
@@ -629,7 +667,7 @@ function extractJatsSectionsOrdered(
       const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
       const ordinal = (tagOrdinals.get(tag ?? "") ?? 0) + 1;
       tagOrdinals.set(tag ?? "", ordinal);
-      const record = (text: string, kind: "paragraph" | "table") =>
+      const record = (text: string, kind: "paragraph" | "table" | "figure_caption") =>
         recorder.append(text, `${sectionPath}/${tag}[${ordinal}]`, attrOfPO(sc, "id") ?? null, kind, [
           ...sectionOrder,
           nodeIndex,
@@ -646,12 +684,21 @@ function extractJatsSectionsOrdered(
         } else {
           const text = clean(textOfPO(val));
           bodyParts.push(text);
-          record(text, "paragraph");
+          if (snapshot?.version === 2 && !canRecordInlinePO(val)) recorder.flush();
+          else record(text, "paragraph");
         }
       } else if (tag === "table-wrap") {
         const text = jatsTableToMarkdownPO(val);
         bodyParts.push(text);
         record(text, "table");
+      } else if (tag === "fig" && snapshot?.version === 2) {
+        const label = clean(textOfPO(findChildPO(val, "label")));
+        const captionNode = findChildPO(val, "caption");
+        const caption = clean(textOfPO(captionNode));
+        // Caption text only: the original child renderer and image handling are unchanged.
+        if (caption.length > 0 && captionNode != null && canRecordCaptionPO(captionNode))
+          record([label, caption].filter(Boolean).join(": "), "figure_caption");
+        else recorder.flush();
       } else if (tag !== "#text") {
         recorder.flush();
       }
