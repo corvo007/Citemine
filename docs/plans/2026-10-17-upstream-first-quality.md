@@ -171,7 +171,21 @@ query/work pairs. These are selected-pool recall diagnostics, not corpus recall
 or final relevance. The downstream reranker remains necessary and the 80% goal
 remains unmet. See [complete results](../reports/2026-10-17-text-embedding-discrimination.md).
 
-Next follow the [isolated full-corpus protocol](2026-10-17-text-embedding-full-corpus.md):
-preserve document inputs/splitting, add explicit text-model query provenance,
-validate batching, and rebuild only a separate snapshot/index before actual-route
-comparison. No full-corpus text run or production model switch has started.
+The [isolated full-corpus protocol](2026-10-17-text-embedding-full-corpus.md) is now
+running. Query provenance and batch controls pass, and the shared rebuild is
+processing a separate clone of all 91,742 views. Document inputs and splitting
+remain unchanged. No production model switch has occurred.
+
+The fresh VL comparison has completed all 42 recall and scoring captures with
+zero generative calls. Its 681 dedicated-reranker requests report 9,343,226 input
+tokens. Freeze 48 deterministic repeatability controls before text-model ranking.
+Reuse exact query/body scores across arms, and score only genuinely new pairs.
+After the text rebuild, require full vector/source integrity before its capture.
+Compare fixed-slot relevance, direct evidence retention and source diversity;
+then validate the actual route. Component improvements alone do not meet the goal.
+
+Track rebuild usage separately from recurring query usage. The public CN pages
+checked so far do not establish the current account price for the text embedding
+and reranker models; token usage is measured, monetary cost remains unverified.
+The initial rebuild observer failure has 32 requests with unknown usage; those
+requests must not be counted as free. No per-query generative checker is enabled.
