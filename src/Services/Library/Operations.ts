@@ -515,6 +515,12 @@ export async function ingestPapers(
         onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
       } else if (result.status === "duplicate") {
         skipped.push(result.workId);
+      } else if (result.status === "abstract-only") {
+        failed.push({
+          title: item.input.metadata?.title ?? "Untitled",
+          doi: item.input.metadata?.doi ?? null,
+          reason: `abstract-only: ${result.workId}; metadata retained, no body indexed`,
+        });
       }
     },
     (paper, reason) => failed.push({ title: paper.title, doi: paper.doi, reason }),

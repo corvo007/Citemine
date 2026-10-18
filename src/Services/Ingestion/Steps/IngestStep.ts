@@ -15,6 +15,7 @@ export interface IngestOutput {
   contentHash: string;
   pendingEmbeddings: PendingEmbedding[];
   isDuplicate: boolean;
+  abstractOnly?: boolean;
   /** Number of evidence objects (chunks-as-objects) created — comparable across PDF and fulltext paths. */
   objectCount: number;
   timings?: Record<string, number>;
@@ -39,6 +40,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       contentHash: result.contentHash,
       pendingEmbeddings: result.pendingEmbeddings,
       isDuplicate: result.isDuplicate,
+      abstractOnly: result.abstractOnly,
       objectCount: result.objectCount,
       timings: result.timings,
     };

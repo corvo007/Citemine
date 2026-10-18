@@ -1,6 +1,6 @@
 # Separate content availability from index readiness and relevance
 
-Status: audited and probed in isolated stores, not implemented. The user narrowed the design to a binary body-present decision and requested real pipeline investigation before changes. See `../reports/2026-10-18-body-presence-pipeline-probe.md`.
+Status: implemented after the user's subsequent authorization. The binary body-presence gate and PDF-source download failover are covered in `../reports/2026-10-18-body-presence-fix-validation.md`. The deprecated browser fallback stays disabled. The notes below preserve the original pre-change diagnosis and scope; their earlier authorization limits have been superseded.
 
 ## Observed implementation
 

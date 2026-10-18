@@ -1,19 +1,12 @@
 import { db } from "@/DB/Client";
-import { works, evidenceObjects, retrievalViews, journalQualityCache, libraryWorks } from "@/DB/Schema";
+import { works, evidenceObjects, retrievalViews, libraryWorks } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import type { ObjectProjectionOptions } from "@/Types/SourceUnit";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
-import type {
-  IngestionInput,
-  IngestionMetadata,
-  PendingEmbedding,
-  IngestCoreResult,
-  SourceMode,
-  ProjectedObject,
-} from "@/Types/Retrieval";
+import type { IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
@@ -32,6 +25,9 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { enrichMissingWorkMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { assessBodyPresence } from "@/Lib/BodyPresence";
+import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
+import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -44,7 +40,7 @@ import { basename, join } from "node:path";
 /** Guard concurrent processing of identical content (same PDF via different search results).
  * Stores workId + pending library tags from concurrent duplicates that arrive before the
  * canonical works row is committed (avoids FK violation on library_works). */
-const activeHashes = new Map<string, { workId: string; pendingLibraries: Set<string> }>();
+const activeHashes = new Map<string, { workId: string; pendingLibraries: Set<string>; done: Promise<void> }>();
 
 /**
  * Full ingestion pipeline: OCR → project → SQLite → embed → LanceDB.
@@ -82,7 +78,8 @@ export async function ingestPaperCore(
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
-  const { workId, pdfPath, sourceMode, metadata } = input;
+  const { pdfPath, sourceMode, metadata } = input;
+  const workId = ingestionWorkId(input);
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
 
@@ -106,7 +103,15 @@ export async function ingestPaperCore(
       attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
     });
     log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
-    return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    return {
+      workId: existing.id,
+      isDuplicate: true,
+      abstractOnly: existing.fulltextSource === "abstract_only",
+      contentHash,
+      objectCount: 0,
+      pendingEmbeddings: [],
+      timings,
+    };
   }
   const hashKey = contentHash;
   const active = activeHashes.get(hashKey);
@@ -116,9 +121,21 @@ export async function ingestPaperCore(
     active.pendingLibraries.add(libId);
     _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId: active.workId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped: ${canonicalPath}`);
-    return { workId: active.workId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    await active.done;
+    const completed = db.select().from(works).where(eq(works.id, active.workId)).get();
+    if (completed == null) throw new InternalError("Concurrent ingestion failed");
+    return {
+      workId: active.workId,
+      isDuplicate: true,
+      abstractOnly: completed.fulltextSource === "abstract_only",
+      contentHash,
+      objectCount: 0,
+      pendingEmbeddings: [],
+      timings,
+    };
   }
-  activeHashes.set(hashKey, { workId, pendingLibraries: new Set() });
+  const completion = Promise.withResolvers<void>();
+  activeHashes.set(hashKey, { workId, pendingLibraries: new Set(), done: completion.promise });
   timings["hash"] = Date.now() - t;
 
   try {
@@ -148,6 +165,21 @@ export async function ingestPaperCore(
       log.debug({ module: "Ingestion" }, `OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
     }
     timings["ocr"] = Date.now() - t;
+
+    const assessment = assessBodyPresence(regions, metadata?.abstract);
+    if (!assessment.bodyPresent) {
+      log.warn({ module: "Ingestion" }, `abstract-only: ${workId} (${assessment.reason})`);
+      const result = retainAbstractOnly(
+        { ...input, workId, pdfPath: canonicalPath },
+        libId,
+        contentHash,
+        assessment,
+        timings,
+      );
+      for (const libraryId of activeHashes.get(contentHash)?.pendingLibraries ?? [])
+        db.insert(libraryWorks).values({ libraryId, workId: result.workId }).onConflictDoNothing().run();
+      return result;
+    }
 
     // Strip image paths when skipImages is enabled — prevents visual_embedding views
     // and downstream visual embedding API calls. OCR cache retains full data so
@@ -218,6 +250,7 @@ export async function ingestPaperCore(
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(contentHash);
+    completion.resolve();
   }
 }
 
@@ -237,7 +270,8 @@ export async function ingestFromFullText(
   traceOpts?: { tracer?: Tracer; tid?: number },
   projectionOptions?: ObjectProjectionOptions,
 ): Promise<IngestCoreResult> {
-  const { workId, content, sourceMode, metadata } = input;
+  const { content, sourceMode, metadata } = input;
+  const workId = ingestionWorkId({ ...input, pdfPath: content.sourceUrl });
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
   const fingerprint = computeTitleFingerprint(metadata?.title, metadata?.authors);
@@ -260,7 +294,15 @@ export async function ingestFromFullText(
       attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
     });
     log.debug({ module: "Ingestion" }, `Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
-    return { workId: existing.id, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    return {
+      workId: existing.id,
+      isDuplicate: true,
+      abstractOnly: existing.fulltextSource === "abstract_only",
+      contentHash,
+      objectCount: 0,
+      pendingEmbeddings: [],
+      timings,
+    };
   }
 
   const hashKey = contentHash;
@@ -269,9 +311,21 @@ export async function ingestFromFullText(
     active.pendingLibraries.add(libId);
     _t?.event("inflight_duplicate", { pid: PID.INGESTION, tid: _tid, attrs: { workId, activeWorkId: active.workId } });
     log.debug({ module: "Ingestion" }, `In-flight duplicate skipped (fulltext): ${workId}`);
-    return { workId: active.workId, isDuplicate: true, contentHash, objectCount: 0, pendingEmbeddings: [], timings };
+    await active.done;
+    const completed = db.select().from(works).where(eq(works.id, active.workId)).get();
+    if (completed == null) throw new InternalError("Concurrent ingestion failed");
+    return {
+      workId: active.workId,
+      isDuplicate: true,
+      abstractOnly: completed.fulltextSource === "abstract_only",
+      contentHash,
+      objectCount: 0,
+      pendingEmbeddings: [],
+      timings,
+    };
   }
-  activeHashes.set(hashKey, { workId, pendingLibraries: new Set() });
+  const completion = Promise.withResolvers<void>();
+  activeHashes.set(hashKey, { workId, pendingLibraries: new Set(), done: completion.promise });
   timings["hash"] = Date.now() - t;
 
   try {
@@ -281,6 +335,20 @@ export async function ingestFromFullText(
       content.markdown != null && content.markdown.length > 0
         ? markdownToRegions(content.markdown, new Map())
         : convertToContentRegions(content);
+    const assessment = assessBodyPresence(regions, metadata?.abstract ?? content.abstract);
+    if (!assessment.bodyPresent) {
+      log.warn({ module: "Ingestion" }, `abstract-only: ${workId} (${assessment.reason})`);
+      const result = retainAbstractOnly(
+        { ...input, workId, pdfPath: content.sourceUrl },
+        libId,
+        contentHash,
+        assessment,
+        timings,
+      );
+      for (const libraryId of activeHashes.get(hashKey)?.pendingLibraries ?? [])
+        db.insert(libraryWorks).values({ libraryId, workId: result.workId }).onConflictDoNothing().run();
+      return result;
+    }
     const sourceSnapshot = content.sourceSnapshot != null ? ensureSourceSnapshot(content.sourceSnapshot) : null;
     const projected = projectRegions(
       regions,
@@ -344,6 +412,7 @@ export async function ingestFromFullText(
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
     activeHashes.delete(hashKey);
+    completion.resolve();
   }
 }
 
@@ -407,165 +476,6 @@ function isContentShared(contentHash: string, excludeWorkId: string): boolean {
   return other != null;
 }
 
-/** Shared SQLite transaction: insert work + objects + views + library tag, collect pending embeddings */
-function writeProjectedToSqlite(
-  projected: ProjectedObject[],
-  libraryId: string,
-  workRow: {
-    id: string;
-    fileLocation: string;
-    sourceMode: SourceMode;
-    contentHash: string;
-    title: string | null;
-    doi: string | null;
-    authors: string[] | undefined;
-    year: number | null;
-    journal: string | null;
-    pdfUrl: string | null;
-    titleFingerprint?: string | null;
-    abstract?: string | null;
-    citationCount?: number | null;
-    isRetracted?: boolean | null;
-    s2Id?: string | null;
-    landingPageUrl?: string | null;
-    publisherDomain?: string | null;
-    impactFactor?: number | null;
-    sciQuartile?: string | null;
-    pmid?: string | null;
-    pmcid?: string | null;
-    arxivId?: string | null;
-    volume?: string | null;
-    issue?: string | null;
-    pages?: string | null;
-    paperType?: string | null;
-    isOpenAccess?: boolean | null;
-    language?: string | null;
-    publisher?: string | null;
-    primaryCategory?: string | null;
-    sources?: string[] | null;
-  },
-): PendingEmbedding[] {
-  const pendingEmbeddings: PendingEmbedding[] = [];
-
-  const cachedQ = lookupCachedQuality(workRow.journal ?? undefined);
-
-  db.transaction((tx) => {
-    tx.insert(works)
-      .values({
-        id: workRow.id,
-        fileLocation: workRow.fileLocation,
-        sourceMode: workRow.sourceMode,
-        contentHash: workRow.contentHash,
-        embeddingStatus: "pending",
-        title: workRow.title,
-        doi: workRow.doi,
-        authors: workRow.authors !== undefined ? JSON.stringify(workRow.authors) : null,
-        year: workRow.year,
-        journal: workRow.journal,
-        pdfUrl: workRow.pdfUrl,
-        titleFingerprint: workRow.titleFingerprint ?? null,
-        sourceQuality: cachedQ.tier,
-        abstract: workRow.abstract ?? null,
-        citationCount: workRow.citationCount ?? null,
-        isRetracted: workRow.isRetracted === true ? 1 : 0,
-        s2Id: workRow.s2Id ?? null,
-        landingPageUrl: workRow.landingPageUrl ?? null,
-        publisherDomain: workRow.publisherDomain ?? null,
-        impactFactor: workRow.impactFactor ?? cachedQ.impactFactor,
-        sciQuartile: workRow.sciQuartile ?? cachedQ.sciQuartile,
-        pmid: workRow.pmid ?? null,
-        pmcid: workRow.pmcid ?? null,
-        arxivId: workRow.arxivId ?? null,
-        volume: workRow.volume ?? null,
-        issue: workRow.issue ?? null,
-        pages: workRow.pages ?? null,
-        paperType: workRow.paperType ?? null,
-        isOpenAccess: workRow.isOpenAccess === true ? 1 : 0,
-        language: workRow.language ?? null,
-        publisher: workRow.publisher ?? null,
-        primaryCategory: workRow.primaryCategory ?? null,
-        sources: workRow.sources != null && workRow.sources.length > 0 ? JSON.stringify(workRow.sources) : null,
-      })
-      .run();
-
-    // Collect all values for batch insert (avoid 500+ individual INSERTs)
-    const objValues: Array<typeof evidenceObjects.$inferInsert> = [];
-    const viewValues: Array<typeof retrievalViews.$inferInsert> = [];
-
-    for (const obj of projected) {
-      const objectId = generateId();
-      objValues.push({
-        id: objectId,
-        workId: workRow.id,
-        objectType: obj.objectType,
-        pageNum: obj.pageNum,
-        sourcePage: obj.sourcePage,
-        caption: obj.caption,
-        semanticSummary: obj.semanticSummary,
-        rawPayload: obj.rawPayload,
-      });
-
-      for (const view of obj.views) {
-        const viewId = generateId();
-        viewValues.push({
-          id: viewId,
-          workId: workRow.id,
-          objectId,
-          objectType: obj.objectType,
-          viewType: view.viewType,
-          pageNum: obj.pageNum,
-          content: view.content,
-          metadata: view.metadata,
-        });
-
-        if (shouldEmbed(view.viewType)) {
-          pendingEmbeddings.push({
-            viewId,
-            objectId,
-            workId: workRow.id,
-            sourceMode: workRow.sourceMode,
-            text: view.content,
-            viewType: view.viewType,
-            objectType: obj.objectType,
-            pageNum: obj.pageNum,
-            caption: obj.caption ?? "",
-            metadata: view.metadata,
-          });
-        }
-      }
-    }
-
-    // Batch insert with SQLite 999-variable guard (8 cols → 112 rows/batch)
-    const OBJ_BATCH = 112;
-    for (let i = 0; i < objValues.length; i += OBJ_BATCH) {
-      tx.insert(evidenceObjects)
-        .values(objValues.slice(i, i + OBJ_BATCH))
-        .run();
-    }
-    const VIEW_BATCH = 112; // 8 cols → 112 rows/batch
-    for (let i = 0; i < viewValues.length; i += VIEW_BATCH) {
-      tx.insert(retrievalViews)
-        .values(viewValues.slice(i, i + VIEW_BATCH))
-        .run();
-    }
-
-    tx.insert(libraryWorks).values({ libraryId, workId: workRow.id }).onConflictDoNothing().run();
-  });
-
-  return pendingEmbeddings;
-}
-
-function shouldEmbed(viewType: string): boolean {
-  return (
-    viewType === "lexical_text" ||
-    viewType === "caption_text" ||
-    viewType === "keywords" ||
-    viewType === "visual_embedding"
-  );
-}
-
-import { generateId } from "@/Lib/IdGenerator";
-
 /**
  * Resolve final language code for storage. Provider-supplied language (already
  * normalized to ISO 639-1 by search provider normalizers) takes precedence;
@@ -580,27 +490,4 @@ function resolveLanguage(providerLang: string | undefined, textChunks: string[])
   if (providerLang != null && providerLang.length > 0) return providerLang;
   const detected = detectLanguageFromChunks(textChunks);
   return detected !== "other" ? detected : null;
-}
-
-/** Read quality tier from cache (populated during online search). No API call. */
-function lookupCachedQuality(journal: string | undefined): {
-  tier: number | null;
-  impactFactor: number | null;
-  sciQuartile: string | null;
-} {
-  if (journal === undefined) return { tier: null, impactFactor: null, sciQuartile: null };
-  const row = db
-    .select({
-      qualityTier: journalQualityCache.qualityTier,
-      impactFactor: journalQualityCache.impactFactor,
-      sciQuartile: journalQualityCache.sciQuartile,
-    })
-    .from(journalQualityCache)
-    .where(eq(journalQualityCache.journalName, journal.toLowerCase().trim()))
-    .get();
-  return {
-    tier: row?.qualityTier ?? null,
-    impactFactor: row?.impactFactor ?? null,
-    sciQuartile: row?.sciQuartile ?? null,
-  };
 }

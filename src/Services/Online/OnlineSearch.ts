@@ -124,7 +124,7 @@ export async function onlineSearch(
           if (ingested.length >= TARGET_INGESTED) quotaAc.abort();
         } else {
           ingestedCount--; // Release reservation on non-ingested outcome
-          if (result.status === "failed") {
+          if (result.status === "failed" || result.status === "abstract-only") {
             const paper = ranked.find((p) => item.input.metadata?.title === p.title);
             if (paper != null) collectFallback(metadataFallbacks, paper, plan);
           }

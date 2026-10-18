@@ -9,7 +9,7 @@ import {
   paperReferences,
   libraryWorks,
 } from "@/DB/Schema";
-import { eq, and, inArray, asc, count, sql } from "drizzle-orm";
+import { eq, and, inArray, asc, count, sql, or, isNull } from "drizzle-orm";
 import {
   cachedReferenceSchema,
   type PaperMetadata,
@@ -75,7 +75,10 @@ function mapRowToPaperMetadata(
     quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
     abstract: w.abstract ?? null,
-    fullTextAvailable: w.embeddingStatus === "ready",
+    fullTextAvailable:
+      w.fulltextSource === "abstract_only"
+        ? false
+        : ["html_api", "pdf_ocr", "cross_library"].includes(w.fulltextSource ?? "") || w.embeddingStatus === "ready",
     fulltextSource: w.fulltextSource ?? null,
     isRetracted: w.isRetracted === 1,
     paperType: w.paperType ?? null,
@@ -191,7 +194,15 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
     db
       .select({ n: count() })
       .from(works)
-      .where(and(libFilter, eq(works.embeddingStatus, "ready")))
+      .where(
+        and(
+          libFilter,
+          or(
+            inArray(works.fulltextSource, ["html_api", "pdf_ocr", "cross_library"]),
+            and(isNull(works.fulltextSource), eq(works.embeddingStatus, "ready")),
+          ),
+        ),
+      )
       .get()?.n ?? 0;
 
   const yearRows = db.select({ year: works.year, n: count() }).from(works).where(libFilter).groupBy(works.year).all();

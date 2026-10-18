@@ -48,7 +48,7 @@ export interface PipelineItem {
 /** Result for a single paper */
 export interface PipelineResult {
   workId: string;
-  status: "ingested" | "duplicate" | "failed" | "skipped";
+  status: "ingested" | "duplicate" | "failed" | "skipped" | "abstract-only";
   contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
@@ -162,7 +162,7 @@ export async function runIngestionPipeline(
         }
 
         // Track downloaded files for cleanup
-        if (item.fullText == null) {
+        if (item.fullText == null && ingestResult.status !== "abstract-only") {
           downloadedFiles.push({
             workId: item.input.workId,
             path: item.input.pdfPath,
@@ -185,7 +185,7 @@ export async function runIngestionPipeline(
   );
 
   clearInterval(stallDetector);
-  if (config?.signal?.aborted) {
+  if (config?.signal?.aborted === true) {
     const err = new Error("Ingestion aborted");
     err.name = "AbortError";
     throw err;
@@ -379,6 +379,11 @@ async function runFullTextPath(
       stepCtx,
     );
 
+    if (result.output.abstractOnly === true) {
+      ctx.progress?.paper(input.workId, "fulltext", "done", "abstract-only: no body; indexing skipped", title);
+      return { workId: result.output.workId, status: "abstract-only", contentHash: result.output.contentHash };
+    }
+
     if (result.output.isDuplicate) {
       ctx.funnel?.recordIngestDuplicate(input.workId);
       ctx.progress?.paper(input.workId, "fulltext", "done", "Duplicate detected, skipped", title);
@@ -453,6 +458,11 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       },
       stepCtx,
     );
+
+    if (result.output.abstractOnly === true) {
+      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "abstract-only: no body; indexing skipped", title);
+      return { workId: result.output.workId, status: "abstract-only", contentHash: result.output.contentHash };
+    }
 
     if (result.output.isDuplicate) {
       ctx.funnel?.recordIngestDuplicate(item.input.workId);

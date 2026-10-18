@@ -21,6 +21,7 @@ import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, Da
 import { daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import type { UploadResultEvent } from "@/Types/Api";
 
 // CLI resolves DATA_DIR inline (importing from DB/Client would trigger SQLite init)
 const cliDataDir = (): string => process.env["CITEMINE_DATA_DIR"] ?? "data";
@@ -262,7 +263,7 @@ lib
     }>(`/api/papers/stats${libraryParam}`);
 
     out(`\n  ${B}Library: ${libraryId ?? "current"}${X}`);
-    out(`  Papers: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+    out(`  Papers: ${overview.totalPapers} (${overview.fullText} with article body)`);
     if (overview.byYear != null && Object.keys(overview.byYear).length > 0) {
       const years = Object.entries(overview.byYear).sort((a, b) => a[0].localeCompare(b[0]));
       out(`  Years: ${years.map(([y, n]) => `${y}(${n})`).join(" ")}`);
@@ -297,7 +298,7 @@ papers
       out(`  ${emb} ${D}${p.paperId}${X}  ${p.title ?? "Untitled"} ${year}${doi}`);
       out(`    ${D}${p.journal ?? ""}${X}`);
     }
-    out(`\n  ${G}●${X} embedded  ${R}○${X} not embedded\n`);
+    out(`\n  ${G}●${X} article body available  ${R}○${X} abstract-only\n`);
   });
 
 papers
@@ -367,7 +368,7 @@ papers
         },
         progress: () => {},
         upload_result: (data) => {
-          const d = data as { ingested: number; duplicates: number; failed: number; total: number };
+          const d = data as UploadResultEvent;
           ingested = d.ingested;
           failed = d.failed;
           const dup = d.duplicates;
@@ -376,6 +377,8 @@ papers
           out(
             `  Ingested: ${G}${ingested}${X}  Duplicates: ${Y}${dup}${X}  Failed: ${failed > 0 ? R : ""}${failed}${X}`,
           );
+          if ((d.abstractOnly ?? 0) > 0)
+            out(`  Abstract-only: ${Y}${d.abstractOnly}${X} (metadata retained; no article body indexed)`);
         },
         done: () => {},
         error: (data) => {
@@ -412,7 +415,7 @@ papers
     }>(`/api/papers/stats?libraryId=${libraryId}`);
 
     out(`\n  ${B}Papers in ${libraryId}${X}`);
-    out(`  Total: ${overview.totalPapers} (${overview.fullText} with embeddings)`);
+    out(`  Total: ${overview.totalPapers} (${overview.fullText} with article body)`);
     if (sources.length > 0) {
       out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.count})`).join(", ")}`);
     }

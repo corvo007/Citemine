@@ -1,5 +1,7 @@
 # Body presence checks in the current acquisition pipeline
 
+Historical diagnosis before implementation. The subsequent authorized fixes and verification are recorded in [Body presence and PDF failover validation](2026-10-18-body-presence-fix-validation.md). The browser fallback remains deprecated and disabled.
+
 The current PDF ingestion path accepts a captured abstract-only PDF and exposes it as full text. A subsequent browser-captured preview also passes the browser parser's content gate in an isolated replay; that fallback is currently disabled in daily settings. Two fresh Elsevier acquisitions retrieve substantive body text through the configured API. These results support adding a body-presence check before projection and indexing. No production code, settings or corpus were changed.
 
 ## Scope and method

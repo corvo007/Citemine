@@ -11,6 +11,7 @@ import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
@@ -358,11 +359,23 @@ async function processPaper(
     const failures = trace.filter((t) => !t.success);
     const lastFailure = failures.at(-1);
     const failDetail = failures.map((t) => `${t.provider}:${t.category ?? "?"}`).join(", ");
+    const retained = retainAbstractOnly(
+      { workId, pdfPath: paper.landingPageUrl ?? "", sourceMode: "online", metadata },
+      libraryId,
+      null,
+      {
+        bodyPresent: false,
+        reason: failDetail || "all_providers_failed",
+        bodyChars: 0,
+        abstract: paper.abstract ?? "",
+        title: paper.title,
+      },
+    );
     config.funnel?.recordAcquisition(paper, "failed", {
       category: lastFailure?.category ?? "all_providers_failed",
       detail: failDetail,
     });
-    onFallback?.(paper, failDetail || "all_providers_failed");
+    onFallback?.(paper, `abstract-only: ${retained.workId}; ${failDetail || "all_providers_failed"}`);
     stats.fallback++;
   }); // end runWithLogContext
 }

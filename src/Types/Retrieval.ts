@@ -222,6 +222,7 @@ export type PendingEmbedding = z.infer<typeof pendingEmbeddingSchema>;
 export const ingestCoreResultSchema = z.object({
   workId: z.string(),
   isDuplicate: z.boolean(),
+  abstractOnly: z.boolean().optional(),
   contentHash: z.string(),
   objectCount: z.number(),
   pendingEmbeddings: z.array(pendingEmbeddingSchema),

@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks } from "@/DB/Schema";
-import { eq, and, exists } from "drizzle-orm";
+import { eq, and, exists, or, isNull, ne } from "drizzle-orm";
 import type { IngestionMetadata } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
@@ -100,13 +100,20 @@ export interface ExistingWorkMatch {
 }
 
 /** Check if a work already exists globally by DOI or title fingerprint (excludes orphans). */
-export function findExistingWork(doi: string | null, fingerprint: string | null): ExistingWorkMatch | null {
+export function findExistingWork(
+  doi: string | null,
+  fingerprint: string | null,
+  includeAbstractOnly = false,
+): ExistingWorkMatch | null {
   const hasLibrary = exists(db.select().from(libraryWorks).where(eq(libraryWorks.workId, works.id)));
+  const usable = includeAbstractOnly
+    ? undefined
+    : or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"));
   if (doi != null) {
     const existing = db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.doi, doi), hasLibrary))
+      .where(and(eq(works.doi, doi), hasLibrary, usable))
       .get();
     if (existing != null) return { id: existing.id, matchedBy: "doi" };
   }
@@ -114,7 +121,7 @@ export function findExistingWork(doi: string | null, fingerprint: string | null)
     const existing = db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.titleFingerprint, fingerprint), hasLibrary))
+      .where(and(eq(works.titleFingerprint, fingerprint), hasLibrary, usable))
       .get();
     if (existing != null) return { id: existing.id, matchedBy: "fingerprint" };
   }
@@ -139,7 +146,11 @@ export function getWorkEmbeddingStatus(workId: string): string | null {
  */
 export function findCrossLibraryContent(doi: string): { contentHash: string } | null {
   if (doi.length === 0) return null;
-  const row = db.select({ contentHash: works.contentHash }).from(works).where(eq(works.doi, doi)).get();
+  const row = db
+    .select({ contentHash: works.contentHash })
+    .from(works)
+    .where(and(eq(works.doi, doi), or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"))))
+    .get();
   if (row?.contentHash == null) return null;
   return { contentHash: row.contentHash };
 }

@@ -160,7 +160,7 @@ export interface RemovePaperResponse {
 
 export interface UploadPipelineResult {
   workId: string;
-  status: "ingested" | "duplicate" | "failed" | "skipped";
+  status: "ingested" | "duplicate" | "failed" | "skipped" | "abstract-only";
   contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
@@ -171,6 +171,7 @@ export interface UploadResultEvent {
   ingested: number;
   duplicates: number;
   failed: number;
+  abstractOnly: number;
   results: UploadPipelineResult[];
 }
 

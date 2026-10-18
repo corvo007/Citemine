@@ -411,13 +411,18 @@ papersRoute.post(
     summary: "Read paper content by chunk range",
     responses: {
       200: { description: "Paper chunks" },
-      400: { description: "Invalid range" },
+      400: { description: "Invalid range or abstract-only paper" },
     },
   }),
   zValidator("json", mcpReadPaperSchema),
   async (c) => {
     const body = c.req.valid("json");
     const libraryId = body.libraryId ?? getCurrentLibraryId();
+    if (getPaperMetadata(body.paperId, libraryId)?.fulltextSource === "abstract_only") {
+      throw new BadRequestError(
+        "This paper is abstract-only: no article body is indexed. Use get_paper_details to read the retained abstract and metadata.",
+      );
+    }
     const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk, libraryId);
     const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
     const metaMap = batchGetPaperMetadata(workIds);
@@ -547,6 +552,7 @@ papersRoute.post(
           ingested: results.filter((r) => r.status === "ingested").length,
           duplicates: results.filter((r) => r.status === "duplicate").length,
           failed: results.filter((r) => r.status === "failed").length,
+          abstractOnly: results.filter((r) => r.status === "abstract-only").length,
         };
 
         if (summary.failed > 0) {
