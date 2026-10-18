@@ -21,6 +21,14 @@ The code contains `.ru`, `.se`, `.box`, `.ee`, `.ren`, `.vg` and `sci.bban.top`.
 
 Bounded direct DOI-page requests: `.ru` and `.box` redirect to `.jp` and return verification HTML; `.se` fails at the connection layer; `.ee/.ren/.vg` initially return HTML without an identified PDF iframe and one later `.ee` request returns 403. The relay's `/{doi}` route returns 404; that does not test every `/pdf/...` URL. Fresh production probes of `10.1371/journal.pone.0021659` and `10.1021/acs.molpharmaceut.0c00478` return no URL. Historical logs contain four Sci-Hub URL-resolution wins, including links hosted by the relay; URL-resolution wins are not independently verified full downloads.
 
+## Follow-up: additional mirror candidates
+
+The current [Sci-Hub `.su` homepage](https://sci-hub.su/) links `.su`, `.st`, `.red`, `.box` and `.ru`. The first three are absent from the project's current fallback list; this establishes candidates omitted by the project, not newly registered domains. The `.jp` redirect target is also not an explicit fallback.
+
+Local probes on 2026-10-18: `.su` and `.st` DOI paths return 403 DDoS-Guard through both ordinary HTTP and the project's shared HTTP client; their `www` variants redirect to `.jp` and return a robot-verification page. `.red` and its `www` variant return 502. `.jp` homepage loads, but the DOI path returns verification HTML without a PDF link. Third-party `.al`, `.mk` and `.in` load proxy/search pages, with no PDF links for the tested DOI path. None is demonstrated as a working new automated source in this bounded test. Production mirror configuration is unchanged.
+
+Additional raw records: `new-mirrors.json`, `new-mirrors-production.json` and `www-mirror-results.json` in the private audit folder. A homepage accessible through the web research service does not establish access through the Mac's production HTTP downloader.
+
 ## Routing qualifications
 
 The production PMC XML recovery currently passes `requirePdfText=true`, accepting special PDF-text JATS bodies. Both ordinary XML samples are intentionally rejected by that gate even though their bodies parse in the general parser; the normal HTML route remains available. This is an application routing restriction, not a dead Europe PMC service. The general browser flag does not disable the separate PMC-specific browser fallback call.
