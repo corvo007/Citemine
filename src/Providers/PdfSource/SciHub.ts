@@ -6,25 +6,19 @@ import type { PdfSourceAdapter } from "./types";
 import { log } from "@/Lib/Logger";
 import { getSourceScore, recordSourceResult } from "@/Lib/SourceScoring";
 
-/**
- * Active mirrors as of 2026-06-21 probe. Layout intentionally splits two
- * fronting infras to spread single-point-of-failure risk:
- *   - DDG fronts (sci-hub.ru/.se/.box) all 302 to sci-hub.jp; first request
- *     receives DDG cookies without a JS challenge, and the shared cookie jar
- *     reuses them across calls to lower challenge-trigger probability.
- *   - CF fronts (sci-hub.ee/.ren/.vg) serve real Sci-Hub HTML directly with no
- *     CF challenge in the "easy tier" (matches scihub-cli mirror config).
- *   - SciBban (sci.bban.top) is a Sci-Hub PDF relay verified by scansci-pdf.
- * sci-hub.mk dropped (CiteMine historical failure rate too high).
+/** DOI pages and linked PDFs verified on 2026-10-18 with 10.1021/acs.molpharmaceut.0c00478.
+ * Keep the direct site and relay-backed mirrors first; scores adapt within the session.
+ * sci.bban.top serves linked /pdf/ files, but is not a DOI-page mirror.
  */
 const FALLBACK_MIRRORS = [
-  "https://sci-hub.ru",
-  "https://sci-hub.se",
-  "https://sci-hub.box",
+  "https://sci-hub.jp",
   "https://sci-hub.ee",
-  "https://sci-hub.ren",
   "https://sci-hub.vg",
-  "https://sci.bban.top",
+  "https://sci-hub.ren",
+  "https://www.sci-hub.su",
+  "https://sci-hub.al",
+  "https://sci-hub.mk",
+  "https://sci-hub.in",
 ];
 
 // ─── Cooldown state (module-level, ephemeral across daemon restarts) ───
@@ -78,9 +72,9 @@ export const adapter: PdfSourceAdapter<"scihub"> = {
 /**
  * Resolve a DOI to a direct PDF URL via Sci-Hub.
  *
- * Strategy: race top 3 mirrors simultaneously (sorted by EMA score), first
- * success wins, remaining aborted. Mirrors on cooldown are excluded from the
- * race pool. If all racing mirrors fail, records global exponential backoff.
+ * Race mirrors in groups of three, sorted by EMA score. Each failed group
+ * advances to the next; success cancels its peers. Global backoff applies
+ * only when every available mirror is blocked, not when a DOI is absent.
  */
 export async function getScihubPdfUrl(doi: string, mirror: string, signal?: AbortSignal): Promise<string | null> {
   if (shouldSkipDoi(doi)) {
@@ -108,55 +102,61 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
 
   if (available.length === 0) {
     log.debug({ module: "SciHub" }, "All mirrors on cooldown");
-    doiResultCache.set(doi, null);
     return null;
   }
 
-  // Sort by EMA score (best first) and take top 3 for parallel race
+  // Preserve configured order for equal scores, advancing through every available group.
   const ranked = available.sort((a, b) => getSourceScore(`scihub:${b}`) - getSourceScore(`scihub:${a}`));
-  const racePool = ranked.slice(0, 3);
+  let blockedCount = 0;
+  for (let offset = 0; offset < ranked.length; offset += 3) {
+    const racePool = ranked.slice(offset, offset + 3);
 
-  log.debug({ module: "SciHub" }, `Racing ${racePool.length} mirrors for ${doi}`);
+    log.debug({ module: "SciHub" }, `Racing ${racePool.length} mirrors for ${doi}`);
 
-  // Race: first success wins, AbortController cancels the rest
-  const raceController = new AbortController();
-  const linkedSignal = signal != null ? AbortSignal.any([signal, raceController.signal]) : raceController.signal;
+    // Race: first success wins, AbortController cancels the rest
+    const raceController = new AbortController();
+    const linkedSignal = signal != null ? AbortSignal.any([signal, raceController.signal]) : raceController.signal;
 
-  const racePromises = racePool.map(async (m): Promise<{ mirror: string; url: string } | null> => {
-    const t0 = Date.now();
-    const outcome = await tryMirror(doi, m, linkedSignal);
-    const durationMs = Date.now() - t0;
-    if (outcome.kind === "success") {
-      recordSourceResult(`scihub:${m}`, true, durationMs);
-      return { mirror: m, url: outcome.url };
+    const racePromises = racePool.map(async (m): Promise<{ mirror: string; url: string } | null> => {
+      const t0 = Date.now();
+      const outcome = await tryMirror(doi, m, linkedSignal);
+      const durationMs = Date.now() - t0;
+      if (outcome.kind === "success") {
+        recordSourceResult(`scihub:${m}`, true, durationMs);
+        return { mirror: m, url: outcome.url };
+      }
+      if (outcome.kind === "blocked") {
+        blockedCount++;
+        recordMirrorBlocked(m, Date.now());
+        recordSourceResult(`scihub:${m}`, false, durationMs);
+      }
+      // "not_found" — mirror alive but DOI not available; don't penalize score
+      return null;
+    });
+
+    const result = await raceFirstSuccess(racePromises);
+    raceController.abort();
+
+    // C2: propagate abort after race resolves
+    if (signal?.aborted === true) {
+      const err = new Error("SciHub resolve aborted");
+      err.name = "AbortError";
+      throw err;
     }
-    if (outcome.kind === "blocked") {
-      recordMirrorBlocked(m, Date.now());
-      recordSourceResult(`scihub:${m}`, false, durationMs);
+
+    if (result != null) {
+      recordSuccess();
+      doiResultCache.set(doi, result.url);
+      return result.url;
     }
-    // "not_found" — mirror alive but DOI not available; don't penalize score
-    return null;
-  });
-
-  const result = await raceFirstSuccess(racePromises);
-  raceController.abort();
-
-  // C2: propagate abort after race resolves
-  if (signal?.aborted === true) {
-    const err = new Error("SciHub resolve aborted");
-    err.name = "AbortError";
-    throw err;
   }
 
-  if (result != null) {
+  if (blockedCount === ranked.length) {
+    recordAllMirrorsFailed(Date.now());
+  } else {
     recordSuccess();
-    doiResultCache.set(doi, result.url);
-    return result.url;
+    doiResultCache.set(doi, null);
   }
-
-  // All mirrors failed
-  recordAllMirrorsFailed(Date.now());
-  doiResultCache.set(doi, null);
   return null;
 }
 
