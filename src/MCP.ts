@@ -61,6 +61,46 @@ function fail(err: unknown): McpResult {
 // ── Discovery tools ────────────────────────────────────────────
 
 server.tool(
+  "browser_download",
+  "Save one article to a CiteMine library through the paired, signed-in Edge/Chrome connector. Always runs the standard OCR, body-text gate and indexing pipeline after PDF retrieval. Returns a job ID immediately; poll browser_download_status until ingestion finishes. Login stays in the browser.",
+  {
+    articleUrl: z.string().url(),
+    doi: z.string().optional(),
+    title: z.string().optional(),
+    libraryId: z.string().optional().describe("Target library; defaults to the current library"),
+  },
+  async (request, extra) => {
+    try {
+      await ensureDaemon();
+      return ok(
+        JSON.stringify(await daemonFetch("/api/browser-connector/request", { body: request, signal: extra.signal })),
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
+server.tool(
+  "browser_download_status",
+  "Read a browser library-import job, or connector connection status when jobId is omitted. done means ingestion finished; abstract-only means no qualifying body text was indexed. Can cancel a pending job.",
+  { jobId: z.string().optional(), cancel: z.boolean().default(false) },
+  async ({ jobId, cancel }, extra) => {
+    try {
+      await ensureDaemon();
+      if (cancel && (jobId == null || jobId === "")) throw new Error("jobId is required to cancel");
+      const path = jobId != null ? `/jobs/${encodeURIComponent(jobId)}${cancel ? "/cancel" : ""}` : "/status";
+      return ok(
+        JSON.stringify(
+          await daemonFetch("/api/browser-connector" + path, { method: cancel ? "POST" : "GET", signal: extra.signal }),
+        ),
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
+
+server.tool(
   "search_online",
   "Search academic databases (PubMed, Semantic Scholar, CrossRef, OpenAlex). Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Each call should target ONE search topic. Multiple queries should be reformulations of the SAME topic (synonyms, abbreviation expansions, translations) — NOT independent topics. For independent topics, make separate calls.",
   {

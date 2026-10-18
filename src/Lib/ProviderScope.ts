@@ -28,6 +28,7 @@ export const PROVIDER_SCOPE: Record<string, ProviderScope> = {
   html_scraper: { type: "universal" },
 
   // Download providers
+  browser_extension: { type: "universal" },
   fetch: { type: "universal" },
   browser: { type: "universal" },
 };

@@ -1,0 +1,195 @@
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFile, rename, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { DATA_DIR } from "@/DB/Client";
+import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import { resolveDoiUrl } from "@/Lib/DoiResolver";
+
+export const MAX_PDF_BYTES = 100 * 1024 * 1024;
+export const targetSchema = z.object({
+  articleUrl: z.string().url(),
+  pdfUrl: z.string().url().optional(),
+  doi: z.string().max(300).optional(),
+  title: z.string().max(2000).optional(),
+  tabId: z.number().int().optional(),
+});
+export type BrowserTarget = z.infer<typeof targetSchema>;
+const credentialsSchema = z.object({ token: z.string(), origin: z.string() });
+export const receiptSchema = z.object({
+  finalUrl: z.string().url(),
+  articleUrl: z.string().url(),
+  doi: z.string().max(300).optional(),
+  title: z.string().max(2000).optional(),
+  elapsedMs: z.number().nonnegative(),
+});
+export type BrowserReceipt = z.infer<typeof receiptSchema>;
+const credentialsPath = join(DATA_DIR, "browser-connector.json");
+let credentials = existsSync(credentialsPath)
+  ? credentialsSchema.parse(JSON.parse(readFileSync(credentialsPath, "utf8")))
+  : null;
+let pairing: { code: string; expires: number } | null = null;
+let lastSeen = 0;
+const connectionWaiters = new Set<() => void>();
+
+type Task = {
+  id: string;
+  target: BrowserTarget;
+  savePath: string;
+  deadline: number;
+  lease: string | null;
+  leaseUntil: number;
+  writing: boolean;
+  finish: (error?: Error, receipt?: BrowserReceipt) => void;
+};
+const tasks = new Map<string, Task>();
+
+export function connectorStatus() {
+  return { paired: credentials != null, connected: Date.now() - lastSeen < 45_000, pending: tasks.size };
+}
+export function newPairingCode() {
+  pairing = { code: randomBytes(6).toString("hex"), expires: Date.now() + 300_000 };
+  return { code: pairing.code, expiresAt: pairing.expires };
+}
+export function pairConnector(code: string, origin: string) {
+  if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) throw new Error("Use the CiteMine extension to pair");
+  if (!pairing || Date.now() > pairing.expires || code !== pairing.code)
+    throw new Error("Pairing code expired or incorrect");
+  for (const task of tasks.values()) task.finish(new Error("Browser connector was paired again"));
+  credentials = { token: randomBytes(32).toString("hex"), origin };
+  writeFileSync(credentialsPath, JSON.stringify(credentials), { mode: 0o600 });
+  pairing = null;
+  lastSeen = Date.now();
+  return { token: credentials.token };
+}
+export function authenticateConnector(token: string | undefined, origin: string | undefined): boolean {
+  if (credentials == null || token == null || token === "" || origin !== credentials.origin) return false;
+  const expected = Buffer.from(credentials.token),
+    actual = Buffer.from(token);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+export function heartbeat(id?: string, lease?: string): boolean {
+  lastSeen = Date.now();
+  if (id == null || id === "") return true;
+  const task = tasks.get(id);
+  if (!task || task.lease !== lease || task.deadline <= Date.now()) return false;
+  task.leaseUntil = Date.now() + 30_000;
+  return true;
+}
+export async function nextBrowserTask(signal?: AbortSignal) {
+  heartbeat();
+  const take = () => {
+    for (const task of tasks.values()) {
+      if (!task.writing && (task.lease == null || task.leaseUntil < Date.now())) {
+        task.lease = randomUUID();
+        task.leaseUntil = Date.now() + 30_000;
+        return { id: task.id, lease: task.lease, deadline: task.deadline, ...task.target };
+      }
+    }
+    return null;
+  };
+  let task = take();
+  if (!task && signal?.aborted !== true) {
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        connectionWaiters.delete(done);
+        signal?.removeEventListener("abort", done);
+        resolve();
+      };
+      const timer = setTimeout(done, 15_000);
+      connectionWaiters.add(done);
+      signal?.addEventListener("abort", done, { once: true });
+    });
+    signal?.throwIfAborted();
+    task = take();
+  }
+  return task;
+}
+export async function downloadUsingBrowser(
+  target: BrowserTarget,
+  savePath: string,
+  timeoutMs = 120_000,
+  signal?: AbortSignal,
+): Promise<BrowserReceipt> {
+  target = targetSchema.parse(target);
+  validateDownloadUrl(target.articleUrl);
+  if (target.pdfUrl != null) validateDownloadUrl(target.pdfUrl);
+  if (!connectorStatus().connected)
+    return Promise.reject(new Error("Browser connector is offline; open Edge and pair the extension"));
+  if (tasks.size >= 64) return Promise.reject(new Error("Browser download queue is full"));
+  signal?.throwIfAborted();
+  // Resolve DOI redirects server-side first. Browser fetch may reject a publisher
+  // redirect before exposing its URL, preventing institutional proxy routing.
+  if (target.pdfUrl == null && /^(dx\.)?doi\.org$/.test(new URL(target.articleUrl).hostname)) {
+    const publisherUrl = await resolveDoiUrl(target.articleUrl, signal);
+    signal?.throwIfAborted();
+    if (publisherUrl != null) {
+      validateDownloadUrl(publisherUrl);
+      target = { ...target, articleUrl: publisherUrl };
+    }
+  }
+  return new Promise<BrowserReceipt>((resolve, reject) => {
+    const id = randomUUID();
+    const abort = () => finish(new DOMException("Browser download cancelled", "AbortError"));
+    const timer = setTimeout(
+      () => finish(new Error("Browser download timed out; check the publisher or institutional login")),
+      timeoutMs,
+    );
+    const finish = (error?: Error, receipt?: BrowserReceipt) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      tasks.delete(id);
+      if (error) reject(error);
+      else if (receipt) resolve(receipt);
+      else reject(new Error("No PDF receipt"));
+    };
+    tasks.set(id, {
+      id,
+      target,
+      savePath,
+      deadline: Date.now() + timeoutMs,
+      lease: null,
+      leaseUntil: 0,
+      writing: false,
+      finish,
+    });
+    signal?.addEventListener("abort", abort, { once: true });
+    for (const wake of connectionWaiters) wake();
+  });
+}
+export function browserTaskActive(id: string, lease: string) {
+  const task = tasks.get(id);
+  return !!task && task.lease === lease && task.deadline > Date.now() && !task.writing;
+}
+export function failBrowserTask(id: string, lease: string, message: string) {
+  const task = tasks.get(id);
+  if (task?.lease === lease) task.finish(new Error(message.slice(0, 500)));
+}
+export async function acceptBrowserPdf(id: string, lease: string, bytes: Uint8Array, receipt: BrowserReceipt) {
+  const task = tasks.get(id);
+  if (!task || !browserTaskActive(id, lease)) throw new Error("Download task expired or already completed");
+  if (
+    bytes.byteLength < 5 ||
+    bytes.byteLength > MAX_PDF_BYTES ||
+    Buffer.from(bytes.subarray(0, 5)).toString("ascii") !== "%PDF-"
+  )
+    throw new Error("Response is not a valid PDF payload");
+  validateDownloadUrl(receipt.finalUrl);
+  validateDownloadUrl(receipt.articleUrl);
+  if (task.target.doi != null && receipt.doi != null && task.target.doi.toLowerCase() !== receipt.doi.toLowerCase())
+    throw new Error("Article DOI differs from requested DOI");
+  task.writing = true;
+  const temporary = task.savePath + "." + id + ".part";
+  try {
+    await writeFile(temporary, bytes, { mode: 0o600 });
+    if (!tasks.has(id) || task.deadline <= Date.now()) throw new Error("Download task expired before saving");
+    await rename(temporary, task.savePath);
+    task.finish(undefined, receipt);
+  } catch (error) {
+    await unlink(temporary).catch(() => {});
+    task.finish(error instanceof Error ? error : new Error(String(error)));
+    throw error;
+  }
+}

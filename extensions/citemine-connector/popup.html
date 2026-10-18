@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <title>CiteMine Connector</title>
+    <style>
+      body {
+        font: 14px system-ui;
+        width: 340px;
+        padding: 16px;
+        color: #17212c;
+      }
+      h2 {
+        margin: 0 0 12px;
+      }
+      input,
+      select,
+      button {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 9px;
+        margin: 5px 0;
+      }
+      button {
+        background: #17634c;
+        color: white;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #status,
+      #job {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+      }
+      small {
+        color: #59646e;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>CiteMine Connector</h2>
+    <div id="status">正在连接…</div>
+    <details id="pairing">
+      <summary>连接本机 CiteMine</summary>
+      <input id="server" value="http://127.0.0.1:3000" aria-label="Server" /><input
+        id="code"
+        placeholder="输入配对码"
+        aria-label="Pairing code"
+      /><button id="pair">配对</button><small>在终端运行 citemine browser pair 获取配对码。登录信息留在 Edge。</small>
+    </details>
+    <p id="title"></p>
+    <select id="library" aria-label="文献库"></select>
+    <button id="ingest">保存到文献库</button>
+    <div id="job"></div>
+    <button id="cancel" hidden>取消任务</button>
+    <script src="popup.js"></script>
+  </body>
+</html>

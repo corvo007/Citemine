@@ -1,0 +1,435 @@
+importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js");
+let polling = false;
+async function config() {
+  return chrome.storage.local.get(["server", "token"]);
+}
+async function api(path, init = {}) {
+  const { server = "http://127.0.0.1:3000", token } = await config();
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(server))
+    throw new Error("Only a local CiteMine server is supported");
+  const response = await fetch(server + "/api/browser-connector" + path, {
+    ...init,
+    headers: { ...init.headers, Authorization: "Bearer " + (token || "") },
+  });
+  const value = await response.json();
+  if (!response.ok)
+    throw new Error(value.error?.message || value.message || "CiteMine request failed (" + response.status + ")");
+  return value;
+}
+const post = (path, value) =>
+  api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
+function readArticle() {
+  const meta = (name) => document.querySelector('meta[name="' + name + '"]')?.content;
+  // IEEE exposes article metadata in a JSON assignment before its app renders.
+  // Parse only that JSON value; never execute publisher scripts.
+  let ieee;
+  const pageUrl = new URL(location.href);
+  const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
+  if (ieeeId && /^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(pageUrl.hostname)) {
+    for (const script of document.querySelectorAll("script")) {
+      const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
+      if (!value) continue;
+      try {
+        const data = JSON.parse(value[1]);
+        if (String(data.articleNumber) === ieeeId) ieee = data;
+      } catch {
+        /* unrelated or invalid data */
+      }
+    }
+  }
+  // Dublin Core identifiers may include a local article ID before the DOI.
+  const doi = [
+    ieee?.doi,
+    meta("citation_doi"),
+    ...Array.from(
+      document.querySelectorAll('meta[name="dc.Identifier"], meta[name="DC.Identifier"], meta[name="dc.identifier"]'),
+    ).map((m) => m.getAttribute("content")),
+    document.querySelector('a[href*="doi.org/10."]')?.getAttribute("href")?.split("doi.org/")[1],
+  ].find((value) => /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?10\.\d{4,9}\/\S+$/i.test((value || "").trim()));
+  const candidates = [
+    ieee?.pdfPath,
+    ...Array.from(
+      document.querySelectorAll(
+        '#article a[href*="pdfft"], .content-details-actions a[href*="pdfft"], a[href*="pdfft?md5="], #pdfLink',
+      ),
+    ).map((a) => a.href),
+    meta("citation_pdf_url"),
+    ...Array.from(document.querySelectorAll("a[href]"))
+      .filter((a) =>
+        /^(?:(view|download)\s*(full.text\s*)?pdf|article\s+pdf$|pdf(?:\/epub)?$)/i.test(
+          (a.textContent || a.getAttribute("aria-label") || "").trim(),
+        ),
+      )
+      .sort((a, b) => {
+        const rank = (link) =>
+          /^download\s/i.test((link.textContent || link.getAttribute("aria-label") || "").trim()) ? 0 : 1;
+        return rank(a) - rank(b);
+      })
+      .map((a) => a.href),
+  ];
+  for (const script of document.querySelectorAll('script[type="application/json"]')) {
+    try {
+      const m = JSON.parse(script.textContent)?.article?.pdfDownload?.urlMetadata;
+      if (m?.path && m?.pii && m?.pdfExtension && m?.queryParams?.md5 && m?.queryParams?.pid)
+        candidates.push(
+          new URL(`/${m.path}/${m.pii}${m.pdfExtension}?${new URLSearchParams(m.queryParams)}`, location.href).href,
+        );
+    } catch {
+      /* unrelated data */
+    }
+  }
+  const signed = candidates.find((value) => {
+    try {
+      const u = new URL(value);
+      return (
+        (u.searchParams.has("md5") && u.searchParams.has("pid")) || /(^|\.)sciencedirectassets\.com$/.test(u.hostname)
+      );
+    } catch {
+      return false;
+    }
+  });
+  return {
+    articleUrl: location.href,
+    title: ieee?.title || meta("citation_title") || document.title,
+    doi: doi
+      ? decodeURIComponent(doi)
+          .trim()
+          .replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "")
+      : undefined,
+    pdfUrl:
+      signed ||
+      candidates.find((value) => {
+        if (!value || value === "#") return false;
+        try {
+          return new URL(value, location.href).protocol === "https:";
+        } catch {
+          return false;
+        }
+      }),
+  };
+}
+async function inspect(tabId, signal) {
+  signal?.throwIfAborted();
+  let timer;
+  let cancel;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Article tab did not respond")), 5000);
+      cancel = () => reject(new Error("Article inspection cancelled"));
+      signal?.addEventListener("abort", cancel, { once: true });
+    });
+    const result = await Promise.race([
+      chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle }),
+      deadline,
+    ]);
+    const article = result[0]?.result;
+    if (article?.pdfUrl) article.pdfUrl = CiteMineCore.normalizePdfUrl(article.pdfUrl, article.articleUrl);
+    return article;
+  } finally {
+    clearTimeout(timer);
+    if (cancel) signal?.removeEventListener("abort", cancel);
+  }
+}
+// Prefer direct requests. Failed article/PDF requests can use a new owned page
+// and the validated browser-session flow; ScienceDirect starts with that flow.
+// Publisher families covered by the previous live acquisition round. This
+// list enables routing only; each article still requires university access.
+const KYOTO_PROXY_PUBLISHERS = [
+  "nature.com", "wiley.com", "sciencedirect.com", "springer.com",
+  "acs.org", "rsc.org", "tandfonline.com", "science.org", "pnas.org",
+  "cell.com", "oup.com", "cambridge.org", "bmj.com", "jamanetwork.com",
+  "nejm.org", "lww.com", "sagepub.com", "karger.com", "thieme-connect.de",
+  "frontiersin.org", "mdpi.com", "plos.org", "elifesciences.org",
+  "ieeexplore.ieee.org", "iop.org", "aip.org", "aps.org",
+];
+function accessUrl(value) {
+  const u = CiteMineCore.validateRemoteUrl(value);
+  if (KYOTO_PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
+    return "https://kyoto-u.idm.oclc.org/login?qurl=" + encodeURIComponent(u.href);
+  }
+  return u.href;
+}
+async function fetchArticle(task, signal, progress) {
+  signal.throwIfAborted();
+  CiteMineCore.validateRemoteUrl(task.articleUrl);
+  // Popup requests already carry the selected page's metadata and PDF URL.
+  if (task.pdfUrl)
+    return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl) }, pdf: null };
+  const request = async (url) => {
+    try {
+      return await fetch(url, { credentials: "include", redirect: "follow", signal });
+    } catch (error) {
+      signal.throwIfAborted();
+      throw new Error("Article request to " + new URL(url).hostname + " failed: " + error.message);
+    }
+  };
+  const response = await request(task.articleUrl);
+  // Preserve the resolved publisher URL for a later institutional fallback.
+  // Do not switch a successful direct response to the proxy preemptively.
+  try {
+    if (!response.ok) throw new Error("Article request returned HTTP " + response.status);
+    if (/^application\/pdf/i.test(response.headers.get("content-type") || "")) {
+      return { article: { ...task, articleUrl: response.url }, pdf: await readPdf(response, progress) };
+    }
+    const html = await response.text();
+    const article = CiteMineHTML.parseArticle(html, response.url);
+    // Resolve DOI requests against the actual publisher URL, while always rejecting
+    // an explicit mismatching DOI supplied by the publisher metadata.
+    const expected = { ...task, articleUrl: response.url };
+    if (!CiteMineCore.matchesArticle(expected, article)) {
+      const error = new Error("Publisher article DOI does not match the requested paper");
+      error.identityMismatch = true;
+      throw error;
+    }
+    if (!article.pdfUrl)
+      throw new Error("No PDF link in the article response; check institutional login or publisher access");
+    return { article, pdf: null };
+  } catch (error) {
+    error.articleUrl = response.url;
+    throw error;
+  }
+}
+async function fetchPdf(url, signal, progress, request) {
+  const initial = CiteMineCore.validateRemoteUrl(url);
+  const fetcher = request || ((target) => fetch(target, { credentials: "include", redirect: "follow", signal }));
+  let response = await fetcher(url);
+  const final = new URL(response.url);
+  if (
+    response.ok &&
+    /text\/html/i.test(response.headers.get("content-type") || "") &&
+    /^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(final.hostname) &&
+    final.pathname === "/stamp/stamp.jsp"
+  ) {
+    const expectedId = initial.searchParams.get("arnumber") || initial.pathname.match(/\/(\d+)\.pdf$/)?.[1];
+    const pdfUrl = CiteMineHTML.parseIeeePdfViewer(await response.text(), response.url, expectedId);
+    if (!pdfUrl) throw new Error("IEEE PDF reader did not expose a matching article PDF");
+    signal.throwIfAborted();
+    response = await fetcher(pdfUrl);
+  }
+  return readPdf(response, progress);
+}
+async function readPdf(response, progress) {
+  progress?.();
+  if (!response.ok) throw new Error("Publisher returned HTTP " + response.status);
+  if (Number(response.headers.get("content-length")) > 104857600) throw new Error("PDF exceeds 100 MB");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      progress?.();
+      size += value.length;
+      if (size > 104857600) {
+        await reader.cancel();
+        throw new Error("PDF exceeds 100 MB");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const blob = new Blob(chunks, { type: "application/pdf" });
+  if ((await blob.slice(0, 5).text()) !== "%PDF-") {
+    const url = new URL(response.url);
+    const preview = await blob.slice(0, 4096).text();
+    const title = preview.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.slice(0, 120) || "untitled";
+    throw new Error(
+      `Publisher returned non-PDF content (${response.headers.get("content-type")}; ${size} bytes; ${url.hostname}${url.pathname}; ${title})`,
+    );
+  }
+  return { blob, finalUrl: response.url };
+}
+// Bound each request attempt so an unresponsive direct request cannot consume
+// the entire task deadline before the authenticated browser fallback can run.
+async function networkAttempt(operation, parentSignal, timeoutMs = 20000) {
+  parentSignal.throwIfAborted();
+  const controller = new AbortController();
+  const cancel = () => controller.abort(parentSignal.reason);
+  parentSignal.addEventListener("abort", cancel, { once: true });
+  let timer;
+  const progress = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => controller.abort(new Error("Publisher request had no response for " + timeoutMs / 1000 + " seconds")),
+      timeoutMs,
+    );
+  };
+  progress();
+  try {
+    return await operation(controller.signal, progress);
+  } finally {
+    clearTimeout(timer);
+    parentSignal.removeEventListener("abort", cancel);
+  }
+}
+async function acquireAtUrl(task, signal, report) {
+  if (/(^|\.)sciencedirect\.com$/.test(new URL(task.articleUrl).hostname))
+    return CiteMinePublisherSession.acquire(task, signal, report);
+  let directError;
+  let resolvedUrl = task.articleUrl;
+  try {
+    const acquired = await networkAttempt(
+      (attemptSignal, progress) => fetchArticle(task, attemptSignal, progress),
+      signal,
+    );
+    resolvedUrl = acquired.article.articleUrl;
+    if (acquired.pdf) return acquired;
+    await report("fetching-pdf");
+    try {
+      acquired.pdf = await networkAttempt(
+        (attemptSignal, progress) => fetchPdf(acquired.article.pdfUrl, attemptSignal, progress),
+        signal,
+      );
+    } catch (error) {
+      signal.throwIfAborted();
+      // Retry with scoped Referer and browser-only session cookies before
+      // spending time opening a page. No cookie values leave the extension.
+      acquired.pdf = await networkAttempt(
+        async (attemptSignal, progress) =>
+          fetchPdf(acquired.article.pdfUrl, attemptSignal, progress, (url) =>
+            CiteMinePublisherSession.sessionFetch(url, attemptSignal, acquired.article.articleUrl),
+          ),
+        signal,
+      );
+    }
+    return acquired;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error.identityMismatch) throw error;
+    directError = error;
+  }
+  try {
+    return await CiteMinePublisherSession.acquire(task, signal, report);
+  } catch (error) {
+    signal.throwIfAborted();
+    const failure = new Error(`Direct request: ${directError.message}; browser session: ${error.message}`);
+    failure.articleUrl = directError.articleUrl || resolvedUrl;
+    failure.identityMismatch = error.identityMismatch;
+    throw failure;
+  }
+}
+async function acquirePaper(task, signal, report) {
+  try {
+    return await acquireAtUrl(task, signal, report);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error.identityMismatch) throw error;
+    const originalUrl = error.articleUrl || task.articleUrl;
+    const proxyUrl = accessUrl(originalUrl);
+    // Explicit proxy input is honored as supplied; it must not loop or nest.
+    if (proxyUrl === originalUrl) throw error;
+    await report("proxy-fallback");
+    try {
+      return await acquireAtUrl({ ...task, articleUrl: proxyUrl, pdfUrl: undefined }, signal, report);
+    } catch (proxyError) {
+      signal.throwIfAborted();
+      throw new Error(`Publisher access: ${error.message}; proxy fallback: ${proxyError.message}`);
+    }
+  }
+}
+
+async function processTask(task) {
+  const started = Date.now(),
+    controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Math.max(1, task.deadline - Date.now()));
+  const pulse = setInterval(
+    () =>
+      post("/heartbeat", { id: task.id, lease: task.lease })
+        .then((r) => {
+          if (!r.active) controller.abort();
+        })
+        .catch(() => controller.abort()),
+    10000,
+  );
+  const report = (phase) => post("/heartbeat", { id: task.id, lease: task.lease, phase });
+  try {
+    await report("finding-article");
+    const acquired = await acquirePaper(task, controller.signal, report);
+    const { article } = acquired;
+    let pdf = acquired.pdf;
+    if (!pdf) {
+      await report("fetching-pdf");
+      pdf = await fetchPdf(article.pdfUrl, controller.signal);
+    }
+    await report("uploading-pdf");
+    await api("/upload?id=" + task.id + "&lease=" + task.lease, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/pdf",
+        "X-CiteMine-Receipt": encodeURIComponent(
+          JSON.stringify({ ...article, finalUrl: pdf.finalUrl, elapsedMs: Date.now() - started }),
+        ),
+      },
+      body: pdf.blob,
+    });
+  } catch (error) {
+    await post("/failure", { id: task.id, lease: task.lease, error: error.message || String(error) }).catch(() => {});
+  } finally {
+    clearTimeout(timeout);
+    clearInterval(pulse);
+  }
+}
+async function poll() {
+  if (polling || !(await config()).token) return;
+  polling = true;
+  try {
+    while ((await config()).token) {
+      const { task } = await post("/next", {});
+      if (task) await processTask(task);
+    }
+  } catch (error) {
+    await chrome.storage.local.set({ connectionError: error.message });
+  } finally {
+    polling = false;
+  }
+}
+chrome.alarms.create("citemine-connect", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(() => void poll());
+chrome.runtime.onStartup.addListener(() => void poll());
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || message.type === "attachment-monitor-loaded") return;
+  (async () => {
+    switch (message.type) {
+      case "pair": {
+        if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(message.server))
+          throw new Error("Use a localhost server URL");
+        await chrome.storage.local.set({ server: message.server });
+        const paired = await post("/pair", { code: message.code.trim() });
+        await chrome.storage.local.set({ token: paired.token });
+        void poll();
+        return { ok: true };
+      }
+      case "status":
+        void poll();
+        return api("/status");
+      case "libraries":
+        return api("/libraries");
+      case "job":
+        return api("/jobs/" + encodeURIComponent(message.id));
+      case "cancel":
+        return post("/jobs/" + encodeURIComponent(message.id) + "/cancel", {});
+      case "save": {
+        const article = await inspect(message.tabId);
+        CiteMineCore.validateRemoteUrl(article.articleUrl);
+        const job = await post("/request", {
+          ...article,
+          tabId: message.tabId,
+          libraryId: message.libraryId,
+        });
+        await chrome.storage.local.set({ lastJob: job.id });
+        void poll();
+        return job;
+      }
+      default:
+        throw new Error("Unknown message");
+    }
+  })().then(
+    (value) => reply({ value }),
+    (error) => reply({ error: error.message }),
+  );
+  return true;
+});
+void poll();

@@ -1,0 +1,92 @@
+# CiteMine Connector (development build)
+
+Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. PDF retrieval is an intermediate step in the import pipeline. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
+
+## Install once
+
+1. Start CiteMine (`citemine serve --daemon --port 3000`).
+2. In Edge, open `edge://extensions`, enable Developer mode, choose **Load unpacked**, and select this directory (the directory containing `manifest.json`).
+3. Run `citemine browser pair`, or open CiteMine Settings → Search → Edge / Chrome Connector → Generate pairing code.
+4. Open the extension popup and enter the code. The default server is `http://127.0.0.1:3000`. Codes expire after five minutes.
+5. Open a publisher article with full-text access. Choose a library and click **保存到文献库**.
+
+Every save runs the existing OCR, minimum-body-word, deduplication and embedding pipeline. The popup reports success only after ingestion completes. A paper with insufficient body text is classified `abstract-only` by the existing 1,000-word gate and its body is not indexed. Intermediate PDFs are cached under `data/browser-downloads/` for processing; there is no standalone download mode.
+
+## Daily CLI and MCP
+
+```sh
+citemine browser status
+citemine browser save 'https://www.sciencedirect.com/science/article/pii/S0960894X18302804' --doi '10.1016/j.bmcl.2018.03.075'
+citemine browser save 'https://www-nature-com.kyoto-u.idm.oclc.org/articles/s41586-026-11115-0' --doi '10.1038/s41586-026-11115-0'
+# Add --library LIBRARY_ID to select a library; otherwise the current library is used.
+```
+
+MCP tools: `browser_download` always imports and returns a job ID; `browser_download_status` reads connection/import status or cancels a job. The CLI alias `browser download` is retained and also always imports. The optional `ingest` switch has been removed; old HTTP requests with `ingest: false` receive HTTP 400. A job is `done` only after ingestion or duplicate reuse completes; `abstract-only`, failed and cancelled jobs are reported separately. Reconnect the MCP client after updating the backend to discover new tools.
+
+To include the connector in ordinary `ingest_papers` / online acquisition, add **Edge / Chrome Connector** to Download Providers and save. When connected and enabled, it is attempted once after full-text API/HTTP extraction and ordinary PDF sources fail. Existing cross-library reuse retains its earlier order. A disconnected connector is skipped immediately. This provider is not enabled automatically by installation.
+
+The explicit popup / CLI / MCP library-save entry starts directly with the browser, avoiding unrelated acquisition fallbacks.
+
+## Supported access routes
+
+- ScienceDirect with institutional access attached to an already signed-in account.
+- Nature and Wiley via Kyoto's `*.kyoto-u.idm.oclc.org` proxy.
+- Publisher PDF links / citation metadata on public HTTPS websites; manifest host permissions cover all HTTP/HTTPS sites.
+
+ScienceDirect acquisition restores the validated publisher-session workflow: create a new temporary article page, wait for its rendered signed PDF link, request it with the browser session, and use a temporary verification window when required. The monitor captures the publisher's final PDF response; the extension then retrieves and uploads the PDF. The request layer includes partitioned/clearance cookies and the article Referer, scoped to extension-origin requests on the target host. These headers are never forced on browser navigations. Existing user tabs are never enumerated or reused for automatic acquisition. Only task-owned pages/windows are closed.
+
+Version 0.3.5 tries the publisher's original site first, including the existing owned-page/session recovery. The configured publisher families use Kyoto's institutional proxy only after that route fails. Their returned HTML is parsed with a bundled inert parser. A DOI is resolved before publisher routing. Publisher DOI mismatches and non-PDF responses are rejected. The manual popup reads metadata from the page selected by the user. Interactive login or CAPTCHA may require user action; access is provided by the user's existing publisher/university entitlement.
+
+Version 0.3.0 requests all HTTP/HTTPS host permissions, as requested by the user. This permits publisher and PDF-asset requests without a per-publisher allowlist. Article acquisition still accepts public HTTPS URLs; local/private targets remain rejected. Cookies remain inside the browser and are not exported to CiteMine. Version 0.3.6 expands automatic Kyoto proxy fallback to all 27 publisher platforms covered by the preceding live acquisition round; explicit proxy URLs remain supported. Failed direct acquisition retries scoped session headers, then a new task-owned article page and verification window. DOI mismatches and cancellation do not trigger fallback. Taylor & Francis ePDF viewer links are normalized to its PDF download route. Broader permissions require browser approval when loading the update.
+
+## Publisher compatibility in 0.3.4
+
+Repeated Dublin Core identifiers are scanned for a valid DOI, including case variants and the `doi:` prefix. HTTPS download links take precedence over insecure metadata, and actual Download PDF links precede generic PDF reader icons. SAGE reader links are mapped to its observed PDF route; eLife Article PDF links are distinguished from Figures PDF links. IEEE article JSON is parsed without executing scripts, and its stamp reader is followed only to a same-origin PDF iframe with the same article number. A mismatching DOI or article number remains an error. Rendered-page inspection reads the available DOM immediately and polls missing metadata instead of waiting for the page to become idle.
+
+Network attempts have an idle deadline so an unresponsive request can reach the established browser fallback. Every received PDF chunk refreshes that deadline; healthy transfers may continue until the task's overall deadline. Slow proxy transfers still need time: the normal CLI/MCP import and configured daily provider allow 240 seconds. The broad validation report distinguishes parser failures, short test deadlines, and missing subscription coverage.
+
+## Security / operational boundaries
+
+- Pairing binds a random local bearer token to the extension origin; subsequent polling and uploads require both.
+- Only loopback hosts are accepted by the bridge. Webpage origins cannot pair, queue downloads or submit PDFs.
+- PDF byte magic is checked (not only Content-Type), with a 100 MB size cap. OCR/body checks happen separately.
+- Downloads are serialized in the extension; server tasks have leases, timeouts, cancellation and atomic file replacement.
+- ScienceDirect tasks may open temporary article/verification windows. The default acquisition allowance is 240 seconds, including up to 120 seconds for the rendered link and 60 seconds for verification. Cancellation removes owned pages and temporary rules.
+- A PDF for an already indexed DOI reuses the existing record and index, preserving its prior text. Metadata-only records still follow the body-upgrade path. The downloaded PDF is retained in content-addressed storage.
+- Jobs are in memory and do not survive daemon restart. Downloaded files do survive; expired jobs cannot upload late.
+- Keep Edge running. A sleeping/disconnected extension reconnects via an alarm; startup may take about 30 seconds.
+- The Zotero-derived attachment monitor is covered by the included AGPL-3.0 COPYING and THIRD_PARTY.md.
+
+## Build and validation
+
+After changing `articleParser.mjs`, run `node scripts/build-connector.mjs` from the repository root to regenerate `htmlParser.js`. The bundle uses the existing locked `linkedom` dependency; no remotely loaded code is used. Reload the installed extension after copying the updated folder.
+
+Run the regression suites with:
+
+```sh
+node --experimental-test-module-mocks --import tsx --test scripts/test-browser-connector.ts scripts/test-connector-direct.mjs scripts/test-connector-session.mjs scripts/test-browser-pdf-dedup.ts scripts/test-body-presence.ts scripts/test-html-body.ts
+```
+
+The suites cover pairing/origin authorization, leases, cancellation, queue identity, upload/import lifecycle, proxy routing, DOI/body qualification, temporary-page cleanup, signed-link selection, scoped session headers, and HTML-to-PDF DOI deduplication. Successful direct-request tests reject tab/window use; ordering tests cover original-site failure before proxy fallback; ScienceDirect tests reject existing-tab enumeration and check owned-page cleanup. Controlled tests are separate from live acceptance in `docs/reports/2026-10-18-browser-connector-live-validation.md`.
+
+Version 0.2.0 was previously installed and paired in Edge; 0.3.0 live validation is recorded separately. Since 0.3.5, ordinary acquisition invokes `browser_extension` only after ordinary PDF acquisition fails; earlier full-text API stages retain priority. The long-poll uses POST to preserve Origin authentication, and closes its socket after each response so daemon restarts do not retain an old process connection.
+
+Live acceptance on 2026-10-18: ScienceDirect DOI `10.1016/j.actbio.2019.01.002` downloaded through the restored browser flow in 6.4 seconds, then entered the validation library as a new `pdf_ocr` record: 13 pages, 4,693,794 bytes, 61 retrieval views, embedding status `ready`. MCP search and body readback passed. The publisher page confirmed Kyoto University institutional access. Earlier Nature/Wiley main-pipeline acceptance remains recorded in the report. These are acquisition checks, not a comprehensive retrieval-quality benchmark.
+
+0.3.0 live acceptance: ACS, RSC and Taylor & Francis article-URL requests succeeded from both canonical and explicit Kyoto-proxy entries, with matching 10/27/5-page PDFs. Existing DOI records followed deduplication. ScienceDirect CLI regression also passed. See `docs/reports/2026-10-18-connector-all-sites-fixes.md` for evidence and route/access limitations.
+
+
+### Acquisition order (0.3.5)
+
+The ordinary ingestion chain attempts configured full-text APIs/HTTP extraction, then ordinary PDF sources/downloaders, and finally the browser connector. A successful earlier stage does not invoke later stages. Existing local-content reuse/deduplication remains available.
+
+Inside the connector, original publisher access precedes configured institutional proxy fallback. ScienceDirect retains its validated new-page/session/PDF flow on the original site. Explicit proxy URLs selected or supplied by the user are honored directly. Automatic proxy routing is limited to the configured publisher families. Cancellation and paper identity errors do not trigger proxy retries. Explicit `browser save` requests intentionally enter the connector directly, bypassing the main chain.
+
+
+### Expanded proxy fallback (0.3.6)
+
+Configured platforms: Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP and APS.
+
+For original publisher URLs, the existing direct/session route runs first; failure invokes the Kyoto login URL with the original publisher URL encoded as `qurl`. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task.
+
+This update changes only the fallback publisher list and version/docs. No automated tests or live acquisition reruns were performed, as requested. Previous acquisition evidence includes both original-site and explicit-proxy samples; it does not establish proxy entitlement for every listed platform/article (IOP's selected subscription sample remained inaccessible).

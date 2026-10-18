@@ -1546,6 +1546,54 @@ settings
     out(`${G}Provider caches invalidated.${X} Next request will re-read embedding/reranker config from DB.`);
   });
 
+// Browser session download bridge (cookies remain in the browser).
+const browserConnector = program
+  .command("browser")
+  .description("Save to a library using the signed-in Edge/Chrome connector");
+for (const action of ["status", "pair"] as const) {
+  browserConnector.command(action).action(async () => {
+    await ensureDaemon();
+    const result = await daemonFetch(
+      `/api/browser-connector/${action === "pair" ? "pairing" : "status"}`,
+      action === "pair" ? { method: "POST" } : {},
+    );
+    out(JSON.stringify(result, null, 2));
+  });
+}
+browserConnector
+  .command("save <url>")
+  .alias("download")
+  .description("Retrieve a paper through the browser and save it to the library")
+  .option("--doi <doi>")
+  .option("--title <title>")
+  .option("--library <id>", "Target library (default: current library)")
+  .action(async (url: string, opts: { doi?: string; title?: string; library?: string }) => {
+    await ensureDaemon();
+    const job = await daemonFetch<{ id: string }>("/api/browser-connector/request", {
+      method: "POST",
+      body: {
+        articleUrl: url,
+        doi: opts.doi,
+        title: opts.title,
+        libraryId: opts.library,
+      },
+    });
+    activeCancel = { path: "/api/browser-connector/jobs", taskId: job.id };
+    try {
+      while (!globalAbort.signal.aborted) {
+        const result = await daemonFetch<{ state: string; error?: string }>(`/api/browser-connector/jobs/${job.id}`);
+        if (!["downloading", "ingesting"].includes(result.state)) {
+          out(JSON.stringify(result, null, 2));
+          if (result.state !== "done") process.exitCode = 1;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    } finally {
+      activeCancel = undefined;
+    }
+  });
+
 // ─── Parse and execute ───
 
 program.parseAsync(process.argv).catch((err) => {

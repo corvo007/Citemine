@@ -1,3 +1,4 @@
+import { connectorStatus, downloadUsingBrowser } from "@/Services/BrowserConnector/Bridge";
 import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { safeAwait } from "@/Lib/Result";
@@ -45,33 +46,64 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
   }
 
   protected async execute(input: DownloadInput, ctx: StepContext): Promise<DownloadOutput | null> {
-    const { paper, savePath, pdfSourceProviders, downloadProviders, acquisitionMode } = input;
+    const { paper, savePath, pdfSourceProviders, acquisitionMode } = input;
+    const downloadProviders = input.downloadProviders.filter((p) => p.provider !== "browser_extension");
+    const extension = input.downloadProviders.find((p) => p.provider === "browser_extension" && p.enabled);
     const signal = ctx.signal;
     const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
 
     // Phase 1: Resolve URL — race or fallback based on config
     const resolve = acquisitionMode === "race" ? resolvePdfUrlRace : resolvePdfUrl;
-    const resolved = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
-    if (resolved == null) return null;
+    try {
+      const resolved = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
+      if (resolved != null) {
+        const result = await this.tryDownload(
+          paper,
+          resolved,
+          savePath,
+          pdfSourceProviders,
+          downloadProviders,
+          signal,
+          traceOpts,
+        );
+        if (result != null)
+          return {
+            pdfPath: savePath,
+            provider: result.provider,
+            resolveAttempts: result.resolveAttempts ?? resolved.attempts,
+            downloadAttempts: result.downloadAttempts,
+          };
+      }
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      log.warn(
+        { module: "DownloadStep" },
+        `Ordinary PDF acquisition failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
-    // Phase 2: exhaust download candidates, including resolver-selected failures.
-    const result = await this.tryDownload(
-      paper,
-      resolved,
-      savePath,
-      pdfSourceProviders,
-      downloadProviders,
-      signal,
-      traceOpts,
-    );
-    if (result == null) return null;
-
-    return {
-      pdfPath: savePath,
-      provider: result.provider,
-      resolveAttempts: result.resolveAttempts ?? resolved.attempts,
-      downloadAttempts: result.downloadAttempts,
-    };
+    // Browser authentication is the final acquisition fallback, after ordinary
+    // PDF sources/downloaders are exhausted (including no URL being resolved).
+    const articleUrl = paper.landingPageUrl ?? (paper.doi != null ? `https://doi.org/${paper.doi}` : paper.pdfUrl);
+    if (extension != null && articleUrl != null && connectorStatus().connected) {
+      try {
+        await downloadUsingBrowser(
+          { articleUrl, doi: paper.doi ?? undefined, title: paper.title },
+          savePath,
+          extension.timeoutMs,
+          ctx.signal,
+        );
+        return { pdfPath: savePath, provider: "browser_extension" };
+      } catch (error) {
+        ctx.signal?.throwIfAborted();
+        log.warn(
+          { module: "DownloadStep" },
+          `Browser connector: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    return null;
   }
 
   /**

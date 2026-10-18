@@ -248,9 +248,16 @@ export const browserDownloadProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(60000),
 });
 
+export const extensionDownloadProviderSchema = z.object({
+  provider: z.literal("browser_extension"),
+  enabled: z.boolean().default(true),
+  timeoutMs: z.number().int().positive().default(240000),
+});
+
 export const downloadProviderSchema = z.discriminatedUnion("provider", [
   fetchDownloadProviderSchema,
   browserDownloadProviderSchema,
+  extensionDownloadProviderSchema,
 ]);
 export type DownloadProviderConfig = z.infer<typeof downloadProviderSchema>;
 

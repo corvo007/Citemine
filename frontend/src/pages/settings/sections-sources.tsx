@@ -1,3 +1,4 @@
+import { BrowserConnectorCard } from "./BrowserConnectorCard";
 import { useTranslation } from "react-i18next";
 import type {
   DownloadProviderConfig,
@@ -86,6 +87,7 @@ export function SearchSection({
 
         <SearchProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
         <PdfSourceProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
+        <BrowserConnectorCard />
         <DownloadProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
         <FullTextProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
       </div>

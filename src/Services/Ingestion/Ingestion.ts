@@ -91,7 +91,19 @@ export async function ingestPaperCore(
   // contentHash dedup intentionally does NOT exclude orphans (works with no library_works rows).
   // findExistingWork (acquisition layer) excludes orphans because orphan fileLocations may be stale,
   // but here the works row + chunks + embeddings are intact — reusing them avoids redundant OCR+embed.
-  const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
+  const byHash = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
+  // Browser imports can supply a PDF for a DOI already indexed from HTML.
+  // Preserve that usable record and its evidence instead of violating works.doi.
+  // Metadata-only records still proceed through the existing upgrade path.
+  const byDoi =
+    metadata?.doi != null && metadata.doi.length > 0
+      ? db
+          .select()
+          .from(works)
+          .where(and(eq(works.doi, metadata.doi), eq(works.embeddingStatus, "ready")))
+          .get()
+      : undefined;
+  const existing = byHash ?? (byDoi?.fulltextSource !== "abstract_only" ? byDoi : undefined);
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
@@ -107,7 +119,7 @@ export async function ingestPaperCore(
       workId: existing.id,
       isDuplicate: true,
       abstractOnly: existing.fulltextSource === "abstract_only",
-      contentHash,
+      contentHash: existing.contentHash ?? contentHash,
       objectCount: 0,
       pendingEmbeddings: [],
       timings,

@@ -35,6 +35,7 @@ export const PDF_SOURCE_OPTIONS: Array<{ value: PdfSourceProviderConfig["provide
 ];
 
 export const DOWNLOAD_PROVIDER_OPTIONS: Array<{ value: DownloadProviderConfig["provider"]; label: string }> = [
+  { value: "browser_extension", label: "Edge / Chrome Connector" },
   { value: "fetch", label: "Fetch" },
   { value: "browser", label: "Browser" },
 ];
@@ -89,7 +90,11 @@ export function createPdfSourceProvider(provider: PdfSourceProviderConfig["provi
 }
 
 export function createDownloadProvider(provider: DownloadProviderConfig["provider"]): DownloadProviderConfig {
-  return { provider, enabled: true, timeoutMs: provider === "browser" ? 60000 : 30000 };
+  return {
+    provider,
+    enabled: true,
+    timeoutMs: provider === "browser_extension" ? 240000 : provider === "browser" ? 60000 : 30000,
+  };
 }
 
 export function createFullTextProvider(provider: FullTextProviderConfig["provider"]): FullTextProviderConfig {
@@ -108,7 +113,14 @@ export function createOcrProvider(provider: OcrProviderConfig["provider"]): OcrP
     case "paddleocr":
       return { provider, enabled: true, serviceUrl: "http://127.0.0.1:8000", token: "", timeoutMs: 30000 };
     case "mineru":
-      return { provider, enabled: true, token: "", modelVersion: "vlm", apiUrl: "https://mineru.net/api/v4", timeoutMs: 180000 };
+      return {
+        provider,
+        enabled: true,
+        token: "",
+        modelVersion: "vlm",
+        apiUrl: "https://mineru.net/api/v4",
+        timeoutMs: 180000,
+      };
     case "glm_ocr":
       return { provider, enabled: true, apiKey: "", timeoutMs: 60000 };
     case "local_docling":

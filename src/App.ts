@@ -1,3 +1,4 @@
+import { browserConnectorRoute } from "@/Routes/BrowserConnector";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { describeRoute, openAPIRouteHandler } from "hono-openapi";
@@ -133,6 +134,7 @@ app.onError((err, c) => {
   return c.json(internalErr.toJSON(requestId), internalErr.status);
 });
 
+app.route("/api/browser-connector", browserConnectorRoute);
 app.route("/api/settings", settingsRoute);
 app.route("/api/papers", papersRoute);
 app.route("/api/queries", queriesRoute);
