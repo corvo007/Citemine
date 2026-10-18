@@ -54,7 +54,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     const resolved = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
     if (resolved == null) return null;
 
-    // Phase 2: Download with DOI re-resolve retry
+    // Phase 2: exhaust download candidates, including resolver-selected failures.
     const result = await this.tryDownload(
       paper,
       resolved,
@@ -66,25 +66,17 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     );
     if (result == null) return null;
 
-    // Suspicious PDF gate: reject 1-page tiny PDFs (publisher preview/cover pages)
-    if (await isSuspiciousPdf(savePath)) {
-      log.warn({ module: "DownloadStep" }, `Suspicious PDF (likely preview page), rejecting: ${paper.doi ?? savePath}`);
-      await unlink(savePath).catch(() => {});
-      return null;
-    }
-
     return {
       pdfPath: savePath,
       provider: result.provider,
-      resolveAttempts: resolved.attempts,
+      resolveAttempts: result.resolveAttempts ?? resolved.attempts,
       downloadAttempts: result.downloadAttempts,
     };
   }
 
   /**
-   * Attempt download with DOI fallback.
-   * Attempt 1: initialUrl via downloadPdf (fetch → browser cascade in DownloadDispatch).
-   * Attempt 2: If initialUrl was a direct pdfUrl and DOI is available, re-resolve via DOI providers.
+   * Keep trying sources until a candidate downloads as an accepted PDF.
+   * Each URL is attempted once across the winner, supplied alternates and DOI sources.
    */
   private async tryDownload(
     paper: NormalizedPaper,
@@ -94,35 +86,50 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     downloadProviders: DownloadProviderConfig[],
     signal?: AbortSignal,
     traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
-  ): Promise<{ provider: string; downloadAttempts: DownloadAttempt[] } | null> {
-    // Attempt 1: the initially resolved URL
-    const r1 = await safeAwait(downloadPdf(initial.url, savePath, downloadProviders, signal, traceOpts));
-    if (r1.ok) return { provider: initial.provider, downloadAttempts: r1.data.attempts };
-    log.warn({ module: "DownloadStep" }, `Primary URL failed: ${r1.error.message}`);
+  ): Promise<{ provider: string; downloadAttempts: DownloadAttempt[]; resolveAttempts?: ResolveAttempt[] } | null> {
+    const tried = new Set<string>();
+    let downloadAttempts: DownloadAttempt[] = [];
+    const accept = async (candidate: ResolvedPdf): Promise<boolean> => {
+      signal?.throwIfAborted();
+      if (tried.has(candidate.url)) return false;
+      tried.add(candidate.url);
+      const result = await safeAwait(downloadPdf(candidate.url, savePath, downloadProviders, signal, traceOpts));
+      signal?.throwIfAborted();
+      if (!result.ok) {
+        if (result.error.name === "AbortError") throw result.error;
+        log.warn({ module: "DownloadStep" }, `${candidate.provider} download failed: ${result.error.message}`);
+        return false;
+      }
+      if (await isSuspiciousPdf(savePath)) {
+        log.warn({ module: "DownloadStep" }, `${candidate.provider} returned a suspicious PDF; trying other sources`);
+        await unlink(savePath);
+        return false;
+      }
+      downloadAttempts = result.data.attempts;
+      return true;
+    };
+    if (await accept(initial)) return { provider: initial.provider, downloadAttempts };
 
     // Attempt 2: try alternate PDF URLs before expensive DOI re-resolve
     if (paper.pdfUrlAlternates != null && paper.pdfUrlAlternates.length > 0) {
       for (const alt of paper.pdfUrlAlternates) {
-        if (alt === initial.url) continue;
-        const rAlt = await safeAwait(downloadPdf(alt, savePath, downloadProviders, signal, traceOpts));
-        if (rAlt.ok) return { provider: `${initial.provider}:alternate`, downloadAttempts: rAlt.data.attempts };
+        const provider = `${initial.provider}:alternate`;
+        if (await accept({ url: alt, provider })) return { provider, downloadAttempts };
       }
     }
 
-    // Attempt 3: DOI re-resolve (only when initial was a direct pdfUrl from search results)
-    if (paper.pdfUrl != null && paper.pdfUrl === initial.url && paper.doi != null) {
+    // DOI fallback validates the download itself, so a failed URL cannot end the search.
+    if (paper.doi != null) {
       const doiResolved = await resolvePdfUrl(
         { pdfUrl: null, doi: paper.doi },
         pdfSourceProviders,
         headCheckPdfUrl,
         signal,
         traceOpts,
+        accept,
       );
-      if (doiResolved != null && doiResolved.url !== initial.url) {
-        const r2 = await safeAwait(downloadPdf(doiResolved.url, savePath, downloadProviders, signal, traceOpts));
-        if (r2.ok) return { provider: doiResolved.provider, downloadAttempts: r2.data.attempts };
-        log.warn({ module: "DownloadStep" }, `DOI fallback failed: ${r2.error.message}`);
-      }
+      if (doiResolved != null)
+        return { provider: doiResolved.provider, downloadAttempts, resolveAttempts: doiResolved.attempts };
     }
 
     return null;

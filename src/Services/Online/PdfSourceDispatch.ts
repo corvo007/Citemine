@@ -25,6 +25,8 @@ export interface ResolvedPdf {
   attempts?: ResolveAttempt[];
 }
 
+type AcceptPdf = (candidate: ResolvedPdf) => Promise<boolean>;
+
 /**
  * Resolve a paper to a downloadable PDF URL.
  *
@@ -42,10 +44,12 @@ export async function resolvePdfUrl(
   validate?: (url: string) => Promise<boolean>,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
+  accept?: AcceptPdf,
 ): Promise<ResolvedPdf | null> {
   // 1. Direct URL from search results — trust it (browser can handle 403s that HEAD can't)
   if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
-    return { url: paper.pdfUrl, provider: "direct" };
+    const candidate = { url: paper.pdfUrl, provider: "direct" };
+    if (accept == null || (await accept(candidate))) return candidate;
   }
 
   // 2. DOI-based providers
@@ -107,7 +111,7 @@ export async function resolvePdfUrl(
     const t0 = Date.now();
     try {
       if (cfg.provider === "unpaywall") {
-        const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried);
+        const result = await tryUnpaywallMulti(cfg, paper.doi, validate, tried, signal, accept);
         const durationMs = Date.now() - t0;
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
@@ -129,7 +133,7 @@ export async function resolvePdfUrl(
         recordSourceResult(cfg.provider, false, durationMs);
         log.warn({ module: "PdfSource" }, `unpaywall: ${result.error.message}`);
       } else {
-        const result = await tryProvider(cfg, paper.doi, validate, tried, signal);
+        const result = await tryProvider(cfg, paper.doi, validate, tried, signal, accept);
         const durationMs = Date.now() - t0;
         if (result.ok) {
           sp?.setAttr("resolved_url", result.data.slice(0, 100));
@@ -276,7 +280,7 @@ export async function resolvePdfUrlRace(
   const raceMs = Date.now() - raceStart;
   raceController.abort();
 
-  if (signal?.aborted) {
+  if (signal?.aborted === true) {
     const err = new Error("PdfSource race aborted");
     err.name = "AbortError";
     throw err;
@@ -310,6 +314,7 @@ async function tryProvider(
   validate: ((url: string) => Promise<boolean>) | undefined,
   tried: Set<string>,
   signal?: AbortSignal,
+  accept?: AcceptPdf,
 ): Promise<Result<string>> {
   try {
     const url = await getPdfSourceProvider(config.provider)(config, doi, signal);
@@ -322,6 +327,9 @@ async function tryProvider(
       if (!valid) return fail(new Error(`URL failed HEAD validation: ${url.slice(0, 80)}`));
     }
 
+    signal?.throwIfAborted();
+    if (accept != null && !(await accept({ url, provider: config.provider })))
+      return fail(new Error("Resolved PDF failed download validation"));
     return ok(url);
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
@@ -336,16 +344,26 @@ async function tryUnpaywallMulti(
   validate: ((url: string) => Promise<boolean>) | undefined,
   tried: Set<string>,
   signal?: AbortSignal,
+  accept?: AcceptPdf,
 ): Promise<Result<string>> {
   if (config.provider !== "unpaywall") return fail(new Error("not unpaywall"));
-  if (signal?.aborted === true) return fail(new Error("aborted before Unpaywall fetch"));
+  signal?.throwIfAborted();
   try {
     const urls = await getUnpaywallUrls(doi, config.email);
-    if (signal != null && signal.aborted) return fail(new Error("aborted after Unpaywall fetch"));
+    signal?.throwIfAborted();
     if (urls.length === 0) return fail(new Error("no OA locations found"));
 
     const untried = urls.filter((u) => !tried.has(u));
     for (const u of untried) tried.add(u);
+
+    if (accept != null) {
+      for (const url of untried) {
+        signal?.throwIfAborted();
+        if (!config.skipHeadValidation && validate != null && !(await validate(url))) continue;
+        if (await accept({ url, provider: config.provider })) return ok(url);
+      }
+      return fail(new Error("All Unpaywall locations failed download validation"));
+    }
 
     if (config.skipHeadValidation || validate == null) {
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
