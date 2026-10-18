@@ -1,6 +1,6 @@
 # Body presence checks in the current acquisition pipeline
 
-The current PDF ingestion path accepts a captured abstract-only PDF and exposes it as full text. Two fresh Elsevier acquisitions instead retrieve substantive body text through the configured API. These results support adding a body-presence check before projection and indexing. No production code, settings or corpus were changed.
+The current PDF ingestion path accepts a captured abstract-only PDF and exposes it as full text. A subsequent browser-captured preview also passes the browser parser's content gate in an isolated replay; that fallback is currently disabled in daily settings. Two fresh Elsevier acquisitions retrieve substantive body text through the configured API. These results support adding a body-presence check before projection and indexing. No production code, settings or corpus were changed.
 
 ## Scope and method
 
@@ -22,7 +22,24 @@ The ACS PDF in this run is a different file from the previously captured 10-page
 
 A separate live Wiley TDM probe for the failed Wiley DOI returned a signed URL (302), followed by HTTP 200/application-pdf, 3,941,669 bytes and a PDF signature. Thus a usable download route existed while normal acquisition stopped after the winning Unpaywall URL failed. `DownloadStep.tryDownload` only re-resolves DOI after a failing direct search-result PDF URL; this resolver-selected URL does not meet that condition. Track source failover separately from body classification. This component probe did not ingest the Wiley file or certify its body completeness.
 
-Direct calls to the production HTTP HTML extractor returned 403/null for both ScienceDirect preview URLs. This run therefore does not reproduce preview snippets being accepted. A PLOS full article (`10.1371/journal.pone.0021659`) returned 60,330 Markdown characters / 7,747 words and passed the current HTML gate; this is a component-level check, not another completed ingestion.
+Initial direct calls to the production HTTP HTML extractor returned 403/null for both ScienceDirect preview URLs. A PLOS full article (`10.1371/journal.pone.0021659`) returned 60,330 Markdown characters / 7,747 words and passed the current HTML gate; this is a component-level check, not another completed ingestion.
+
+## Browser capture and parser replay
+
+The in-app browser subsequently opened the real [ScienceDirect preview for the 2018 article](https://www.sciencedirect.com/science/article/abs/pii/S0960894X18302804). Its rendered page contains Introduction, an organizational-access prompt, and explicit Section snippets with truncated Results and discussion / Conclusion. No institutional sign-in or full-text purchase was performed.
+
+Saved the entire rendered DOM (458,138 characters), verified the closing HTML tag and absence of transport truncation, then replayed it through two existing parsing paths. The HTTP extractor received the captured HTML through an isolated replacement for its HTTP response. The browser path ran the unchanged `EXTRACT_FN` from `HtmlExtractor.ts` with the current ScienceDirect selectors on an offline linkedom DOM. Its Markdown assembly and the existing 5,000-character plus `hasArticleBody` gate were evaluated without ingestion. This tests captured-document parsing, not the application's browser navigation or a completed CLI/MCP acquisition.
+
+| Parser | Actual output | Current gate |
+| --- | --- | --- |
+| HTTP/Defuddle, selector and generic modes | 719 words; 5,938 Markdown characters before the minimum-word check | Rejected: below 1,500 words |
+| Browser extraction function, offline DOM replay | 6,686 Markdown characters; `hasArticleBody=true` | Accepted, despite explicit truncated snippets |
+
+The captured page has no `#body` or `.Body`; the browser parser falls back to `main`. It extracts Highlights (276 characters), Abstract (658), Introduction (2,340), the Section snippets parent (1,310), Results and discussion (494), Conclusion (499), Acknowledgments (267) and References (15) (680). Parent and child snippet extraction duplicates text, while front matter and references inflate the length gate. The existing body guard recognizes the Introduction/Results headings without checking the snippet container or truncation. The individual Results and Conclusion excerpts end mid-sentence.
+
+Current daily settings have `html_scraper.enabled=true` and `browserFallback=false`. The normal acquisition of this DOI already succeeded via Elsevier API. Therefore this demonstrates a parser acceptance defect in the disabled fallback; it does not establish that this preview was indexed by the daily route. No preview was inserted into any evidence or vector store during this follow-up.
+
+Private evidence: `browser/sd2018-preview.html`, `browser/sd2018-preview-visible.txt`, both Defuddle Markdown outputs, browser-parser JSON/Markdown and `browser/replay-results.json` under the existing experiment directory. HTML SHA-256: `c4d99bca0df175ccdfa2e3b65278c69fab4395d722988e943281ebc4af4fa2f7`. The external helper `browser-replay.mts` retains the replay procedure.
 
 ## Why the abstract PDF passes
 
@@ -34,7 +51,7 @@ The OCR cache has nine regions. It correctly labels the 1,342-character abstract
 
 Keep a binary body-present decision. Assess PDF regions before projection, using existing layout labels and normalized section boundaries to exclude abstract, front matter and footnotes. Require affirmative evidence of substantive body paragraphs; remaining `Text` regions can still be authors or affiliations. The successful ACS sample has no recognized section-header regions, so a mandatory Methods/Results heading rule would reject valid content. For HTML/XML, assess actual body content and exclude explicit preview/snippet containers when available. Preserve a no-body reason and expose `abstract-only` without indexing the rejected content. Propagate that decision instead of deriving it from vector readiness.
 
-Validate against the captured controls and genuine short/heading-free articles before rollout. An accessible real preview sample remains necessary to validate preview detection. The user has requested investigation only; no classifier implementation is included.
+Validate against the captured controls and genuine short/heading-free articles before rollout. The real preview above is now available as a negative control: exclude its explicit snippet container, remove duplicated/non-body content from length checks, and assess whether substantive body remains beyond the public introduction. Keep article-access links alone insufficient for rejection because they can coexist with accessible content. The user has requested investigation only; no classifier implementation is included.
 
 ## Preservation and evidence
 
