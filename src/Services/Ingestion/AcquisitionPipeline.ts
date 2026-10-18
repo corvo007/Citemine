@@ -367,6 +367,7 @@ async function processPaper(
         bodyPresent: false,
         reason: failDetail || "all_providers_failed",
         bodyChars: 0,
+        bodyWords: 0,
         abstract: paper.abstract ?? "",
         title: paper.title,
       },

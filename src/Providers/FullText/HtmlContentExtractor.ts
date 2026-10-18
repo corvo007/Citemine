@@ -13,8 +13,46 @@
 import { http } from "@/Lib/HttpClient";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
+import { MIN_ARTICLE_WORDS } from "@/Lib/BodyPresence";
 
-const MIN_WORD_COUNT = 1500;
+// Remove publisher navigation and article back matter before readability extraction.
+// Paywalled Nature pages expose long reference lists even when the body is absent.
+const NON_BODY_SELECTORS = [
+  "style",
+  "script",
+  "nav",
+  "aside",
+  '[role="complementary"]',
+  '[role="navigation"]',
+  ...[
+    "References",
+    "Rights and permissions",
+    "Acknowledgements",
+    "Funding",
+    "Author information",
+    "Ethics declarations",
+    "Peer review",
+    "Additional information",
+    "Supplementary information",
+    "About this article",
+    "Inline Recommendations",
+    "Similar content being viewed by others",
+    "Further reading",
+    "Data availability",
+    "Code availability",
+    "Source data",
+    "Extended data figures and tables",
+  ].map((title) => `section[data-title="${title}"]`),
+  ".c-article-references",
+  "#Bib1",
+  "#rightslink-section",
+  ".sprcom-buybox-articleDarwin",
+  ".c-article-access-provider",
+  ".c-article-metrics",
+  ".c-article-footer",
+  "#article-comments-section",
+  '[aria-labelledby="content-related-subjects"]',
+].join(", ");
 
 interface ExtractedHtmlContent {
   title: string;
@@ -51,11 +89,16 @@ export async function extractHtmlViaHttp(
   // Cloudflare challenge pages are very short HTML with JS challenge
   if (html.length < 2000 && /challenge|Checking your browser/i.test(html)) return null;
 
-  // Pre-sanitize: remove <style> and <script> tags via linkedom DOM API.
-  // Previously only <style> was stripped (via regex). Now using linkedom which handles
-  // nesting correctly for both. Section removal (Nature data-title) is still only done
-  // in Layer 3 (EXTRACT_FN) because it requires publisher-specific selectors.
-  html = removeElements(html, "style, script");
+  return extractHtmlContent(html, url, contentSelector);
+}
+
+/** Parse already-fetched HTML; both selector and generic fallback use cleaned DOM. */
+export async function extractHtmlContent(
+  html: string,
+  url: string,
+  contentSelector?: string,
+): Promise<ExtractedHtmlContent | null> {
+  html = removeElements(html, NON_BODY_SELECTORS);
 
   // Lazy-import Defuddle (ESM, heavy deps — only load when needed)
   const { Defuddle } = await import("defuddle/node");
@@ -63,7 +106,7 @@ export async function extractHtmlViaHttp(
   // Layer 1: with contentSelector (precise, per-publisher)
   if (contentSelector != null && contentSelector.length > 0) {
     const result = await Defuddle(html, url, { markdown: true, contentSelector });
-    if (result.wordCount >= MIN_WORD_COUNT) {
+    if (result.wordCount >= MIN_ARTICLE_WORDS) {
       log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${result.wordCount} words`);
       return toExtractedContent(result);
     }
@@ -75,7 +118,7 @@ export async function extractHtmlViaHttp(
 
   // Layer 2: generic mode (no selector, heuristic detection)
   const result = await Defuddle(html, url, { markdown: true });
-  if (result.wordCount >= MIN_WORD_COUNT) {
+  if (result.wordCount >= MIN_ARTICLE_WORDS) {
     log.debug({ module: "HtmlContentExtractor" }, `Layer 2 success: generic → ${result.wordCount} words`);
     return toExtractedContent(result);
   }
