@@ -1,23 +1,23 @@
 # Separate content availability from index readiness and relevance
 
-Status: audited, not implemented. User asked whether the current system distinguishes abstract-only, irrelevant content and full text. Scope of this turn is diagnosis. This is a cross-layer change rather than a provider-only fix.
+Status: audited and probed in isolated stores, not implemented. The user narrowed the design to a binary body-present decision and requested real pipeline investigation before changes. See `../reports/2026-10-18-body-presence-pipeline-probe.md`.
 
 ## Observed implementation
 
 - `Services/Library/PaperRepository.ts` maps `fullTextAvailable` from `embeddingStatus === 'ready'`. `EmbeddingWriter` sets that status after vector writes, so it proves index readiness rather than document completeness.
 - `Providers/FullText/FullTextExtractor.ts` requires at least 5,000 characters and `hasArticleBody`. This is a structural gate, not a completeness certificate. It does not prove all original sections, tables or figures were retrieved.
 - The PDF downloader checks HTTP success, nonempty bytes and PDF signature. It rejects HTML masquerading as PDF, but it does not establish that a genuine PDF contains more than an abstract.
-- `ingestPaperCore` requires usable projected regions but has no common abstract-only/partial-document classification before indexing. A genuine one-page abstract PDF has a possible path to an index-ready/full-text label. The specific recent abstract PDF has not been ingested as part of this audit; no production mislabel is claimed as experimentally reproduced.
+- `ingestPaperCore` requires usable projected regions but has no body-presence gate. An isolated replay now reproduces the one-page abstract PDF being indexed and labeled full text by the deployed HTTP/CLI entry. The daily library was not used for this replay.
 - Search metadata fallback is explicitly emitted as `[Abstract only]` with `fullTextAvailable=false`; regular retrieved contexts are emitted with `fullTextAvailable=true`. MCP list/detail output consumes these flags.
 - Structural evidence filters remove some headings, placeholders and reference fragments. They do not classify semantic relevance. Embedding/reranking ranks relevance; the earlier generative evidence checker is not enabled by default.
 - Some source-specific identity checks exist (e.g. PMCID in XML), but there is no uniform final DOI/title/content identity check across all acquisition routes.
 
 ## Required design before claiming reliable classification
 
-Store index readiness independently from observed content coverage. Apply a shared acquisition/ingestion assessment to both HTML/XML and PDF-derived content, with distinct states for abstract-only, partial body, body verified, invalid/wrong document and uncertain. Define “verified” narrowly from evidence; presence of body text does not prove every source component is complete.
+Keep the user's binary rule: usable body present versus `abstract-only`. No-body content must not enter the evidence/keyword/vector indexes. Store index readiness independently. Do not introduce the previously proposed multi-state completeness classifier.
 
-Retain reasons and source measurements, support honest unknown states, and propagate the assessment consistently through library metadata, retrieval contexts, CLI/MCP and DR. Keep query-specific relevance separate: a complete article can still be irrelevant to a question, while an abstract can answer a limited question.
+Assess OCR regions before projection: the captured abstract is already correctly labeled `Abstract`, but that label is absent from the stored object representation. Exclude front matter as well; authors and affiliations can be labeled `Text`. Do not require fixed English headings, because the successful ACS PDF has none recognized as section headers. Retain a diagnostic reason and propagate the binary result through library metadata, retrieval contexts, CLI/MCP and DR.
 
-Validate with the recently captured one-page abstract PDF and its full XML body, wrong-article PDFs, challenge/login pages, genuine short articles and incomplete extracts. Preserve originals, use an isolated copy, and assess source diversity/false exclusion before adopting semantic filtering. Do not use page count or a fixed length threshold alone to reject short publications.
+The isolated run covers a real abstract PDF, substantive Elsevier API bodies, a full ACS PDF and rejected HTML masquerading as a PDF. ScienceDirect preview requests returned 403, leaving preview acceptance unverified. Obtain an accessible real preview before validating explicit snippet rejection; add genuine short and heading-free articles to check false exclusions. No production source, index or settings changes are authorized by this investigation.
 
 Evidence pointers: `docs/reports/2026-10-18-paywalled-2025-fulltext-check.md`, `src/Lib/EvidenceViewPolicy.ts`, `src/Services/Query/EvidenceBuilder.ts`. No production source, index or settings change was made by this audit.
