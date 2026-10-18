@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { ProviderError, RateLimitError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
@@ -208,6 +210,45 @@ const S2CitationsResponseSchema = z
   })
   .passthrough();
 
+/** Public citation graph endpoints can be read without credentials. A rejected
+ * stored key must not make them less accessible than an anonymous request.
+ * Never fall back on rate limits, server errors or cancellation. */
+async function fetchCitationGraph(
+  url: string,
+  apiKey: string | undefined,
+  signal: AbortSignal | undefined,
+  label: string,
+) {
+  const request = (key?: string) => http.fetch(url, { headers: s2Headers(key), timeout: 15_000, signal });
+  let response = await request(apiKey);
+  if (apiKey != null && apiKey.length > 0 && (response.status === 401 || response.status === 403)) {
+    await response.body?.cancel();
+    signal?.throwIfAborted();
+    log.warn(
+      { module: "SemanticScholar", status: response.status },
+      `${label}: stored API key rejected; trying public access`,
+    );
+    response = await request();
+  }
+  if (!response.ok) {
+    const status = response.status;
+    await response.body?.cancel();
+    if (status === 429) {
+      throw new RateLimitError(
+        `${label}: Semantic Scholar rate limit reached; please retry later.`,
+        "semantic_scholar",
+      );
+    }
+    throw new ProviderError(
+      `${label}: Semantic Scholar returned HTTP ${status}${status === 401 || status === 403 ? "; public access was also denied. Check service access and API credentials." : "."}`,
+      "semantic_scholar",
+      status >= 500 || status === 408,
+      { upstreamStatus: status },
+    );
+  }
+  return response;
+}
+
 /** Get papers referenced BY the given paper (backward citation chasing) */
 export async function getS2References(
   paperId: string,
@@ -218,17 +259,12 @@ export async function getS2References(
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citedPaper.${S2_FIELDS}`, limit: String(limit) });
-      const response = await http.fetch(
+      const response = await fetchCitationGraph(
         `${S2_BASE}/paper/${encodeURIComponent(paperId)}/references?${params.toString()}`,
-        {
-          headers: s2Headers(apiKey),
-          timeout: 15_000,
-          signal,
-        },
+        apiKey,
+        signal,
+        "S2 references",
       );
-      if (!response.ok) {
-        throw new Error(`S2 references error: ${response.status} ${await response.text()}`);
-      }
       const data = S2ReferencesResponseSchema.parse(await response.json());
       return data.data.map((d) => d.citedPaper).filter((p): p is S2Paper => p !== null);
     },
@@ -252,17 +288,12 @@ export async function getS2Citations(
   return withRetry(
     async () => {
       const params = new URLSearchParams({ fields: `citingPaper.${S2_FIELDS}`, limit: String(limit) });
-      const response = await http.fetch(
+      const response = await fetchCitationGraph(
         `${S2_BASE}/paper/${encodeURIComponent(paperId)}/citations?${params.toString()}`,
-        {
-          headers: s2Headers(apiKey),
-          timeout: 15_000,
-          signal,
-        },
+        apiKey,
+        signal,
+        "S2 citations",
       );
-      if (!response.ok) {
-        throw new Error(`S2 citations error: ${response.status} ${await response.text()}`);
-      }
       const data = S2CitationsResponseSchema.parse(await response.json());
       return data.data.map((d) => d.citingPaper).filter((p): p is S2Paper => p !== null);
     },
