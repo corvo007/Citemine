@@ -1,9 +1,8 @@
 {
   "mcpServers": {
     "citemine": {
-      "command": "npx",
-      "args": ["tsx", "src/CLI.ts", "--mcp"],
-      "cwd": "D:\\onedrive\\codelab\\paper-qa-ui"
+      "command": "node",
+      "args": ["dist/citemine.js", "mcp"]
     },
     "google-scholar": {
       "command": "C:\\Users\\oscar\\.codex\\mcp\\academic\\.venv311\\Scripts\\python.exe",
