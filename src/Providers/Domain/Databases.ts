@@ -8,17 +8,18 @@ import {
   type DatabasePage,
   type DatabaseRecord,
 } from "@/Types/Database";
-import { searchJrct, readJrct } from "./Jrct";
-import { searchUniprot, readUniprot, searchHpa, readHpa } from "./ProteinDatabases";
-import { searchChembl, readChembl, searchPubchem, readPubchem } from "./ChemistryDatabases";
-import { searchReactome, readReactome } from "./Reactome";
-import { searchGeo, readGeo } from "./Geo";
-import { searchOpenTargets, readOpenTargets } from "./OpenTargets";
-import { searchPmda, readPmda } from "./Pmda";
+import { getDatabaseProvider } from "@/Lib/ProviderRegistry";
 
 export const DATABASE_GUIDE = [
   "Scientific database discovery → selected record → complete section/raw continuation. Search hits are discovery leads; cite records after reading them.",
   "jrct: free-text official Japanese registry search, then exact jRCT ID. Public HTML, all recruitment statuses.",
+  "ClinicalTrials.gov (U.S. NLM, worldwide studies) uses search_clinical_trials/get_trial_details, or CLI domain trials/trial. For U.S. locations combine the term with AREA[LocationCountry]United States; country of recruitment is distinct from sponsor or regulator.",
+  "ctis: EU/EEA CTIS public free-text search, then exact EU CT number. Full published JSON includes results/documents metadata and cross-registration IDs when available.",
+  "euctr: legacy EU trial register free-text search, then returned trial/country ID or trial/results. Native pages contain up to 20 trials, so pageSize above 20 can return fewer items with nextCursor. Search both ctis and euctr; match cross-registration IDs before counting independent trials.",
+  "drugsfda: U.S. approval/application records by drug, ingredient, sponsor or exact NDA/ANDA/BLA number; read returned application ID. Distinguish original approval, supplements and current product marketing status. FDA SPL and NDC listing alone do not establish approval.",
+  "ema: EMA centralised-procedure human medicine metadata, name/substance/indication/EMA ID text search; read exact EMA product number. Status may be authorised, refused, withdrawn or pending; inspect dates and status.",
+  "eu_union: European Commission human-product decisions by name/substance/indication/EU number; read returned h-number. Orphan designations are excluded. These EU sources do not cover every national authorisation. Official datasets are cached in memory for up to 10 minutes; cold reads may take about a minute.",
+  "China: ChiCTR (405 query page), CDE drug-trial public search (JavaScript security challenge), and NMPA (412 query page) are deferred as of 2026-10-20. They are not searchable sources here; CT.gov China records are a supplemental source, not a replacement for Chinese registries.",
   "uniprot: UniProt query (e.g. gene:SLC7A5), optional taxonId; then accession Q01650. Resolve organism before cross-source lookup.",
   "hpa: gene-symbol search (e.g. SLC7A5), then human ENSG ID. Human only.",
   "pubchem: compound name lookup, then numeric CID. Check stereochemistry/isotopes.",
@@ -41,60 +42,11 @@ export async function searchDatabase(input: DatabaseSearch, signal?: AbortSignal
     throw new BadRequestError(
       "taxonId is supported only by UniProt, ChEMBL and GEO; other sources retain their native organism scope.",
     );
-  let page: DatabasePage;
-  switch (p.source) {
-    case "jrct":
-      page = await searchJrct(p, signal);
-      break;
-    case "pmda":
-      page = await searchPmda(p, signal);
-      break;
-    case "uniprot":
-      page = await searchUniprot(p, signal);
-      break;
-    case "hpa":
-      page = await searchHpa(p, signal);
-      break;
-    case "pubchem":
-      page = await searchPubchem(p, signal);
-      break;
-    case "chembl":
-      page = await searchChembl(p, signal);
-      break;
-    case "reactome":
-      page = await searchReactome(p, signal);
-      break;
-    case "geo":
-      page = await searchGeo(p, signal);
-      break;
-    case "opentargets":
-      page = await searchOpenTargets(p, signal);
-      break;
-  }
-  return databasePageSchema.parse(page);
+  return databasePageSchema.parse(await getDatabaseProvider(p.source).search(p, signal));
 }
 export async function readDatabase(input: DatabaseRead, signal?: AbortSignal): Promise<DatabaseRecord> {
   const p = databaseReadSchema.parse(input);
   if (p.dataCursor != null && (p.source !== "opentargets" || !p.id.startsWith("association:")))
     throw new BadRequestError("dataCursor is supported only for Open Targets association evidence pages.");
-  switch (p.source) {
-    case "jrct":
-      return readJrct(p.id, signal);
-    case "pmda":
-      return readPmda(p.id, signal);
-    case "uniprot":
-      return readUniprot(p.id, signal);
-    case "hpa":
-      return readHpa(p.id, signal);
-    case "pubchem":
-      return readPubchem(p.id, signal);
-    case "chembl":
-      return readChembl(p.id, signal);
-    case "reactome":
-      return readReactome(p.id, signal);
-    case "geo":
-      return readGeo(p.id, signal);
-    case "opentargets":
-      return readOpenTargets(p.id, signal, p.dataCursor);
-  }
+  return getDatabaseProvider(p.source).read(p, signal);
 }

@@ -18,6 +18,19 @@ import type {
 } from "@/Types/Settings";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
+import type { DatabaseSource, DatabaseSearch, DatabaseRead, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import { searchJrct, readJrct } from "@/Providers/Domain/Jrct";
+import { searchPmda, readPmda } from "@/Providers/Domain/Pmda";
+import { searchUniprot, readUniprot, searchHpa, readHpa } from "@/Providers/Domain/ProteinDatabases";
+import { searchPubchem, readPubchem, searchChembl, readChembl } from "@/Providers/Domain/ChemistryDatabases";
+import { searchReactome, readReactome } from "@/Providers/Domain/Reactome";
+import { searchGeo, readGeo } from "@/Providers/Domain/Geo";
+import { searchOpenTargets, readOpenTargets } from "@/Providers/Domain/OpenTargets";
+import { searchCtis, readCtis } from "@/Providers/Domain/Ctis";
+import { searchEuTrials, readEuTrial } from "@/Providers/Domain/EuClinicalTrials";
+import { searchDrugsFda, readDrugsFda } from "@/Providers/Domain/DrugsFda";
+import { searchEmaMedicines, readEmaMedicines } from "@/Providers/Domain/EmaMedicines";
+import { searchUnionRegister, readUnionRegister } from "@/Providers/Domain/UnionRegister";
 import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/Providers/FullText/types";
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
@@ -85,6 +98,31 @@ const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderF
 const downloadRegistry = new Map<DownloadProviderConfig["provider"], DownloadProviderFactory>();
 const ocrRegistry = new Map<OcrProviderConfig["provider"], OcrProviderFactory>();
 const pdfSourceRegistry = new Map<PdfSourceProviderConfig["provider"], PdfSourceProviderFactory>();
+
+type DatabaseAdapter = {
+  search: (params: DatabaseSearch, signal?: AbortSignal) => Promise<DatabasePage>;
+  read: (params: DatabaseRead, signal?: AbortSignal) => Promise<DatabaseRecord>;
+};
+// Static registration is also available to CLI/isolated readers without daemon startup.
+const databaseRegistry: Record<DatabaseSource, DatabaseAdapter> = {
+  jrct: { search: searchJrct, read: (p, s) => readJrct(p.id, s) },
+  pmda: { search: searchPmda, read: (p, s) => readPmda(p.id, s) },
+  uniprot: { search: searchUniprot, read: (p, s) => readUniprot(p.id, s) },
+  hpa: { search: searchHpa, read: (p, s) => readHpa(p.id, s) },
+  pubchem: { search: searchPubchem, read: (p, s) => readPubchem(p.id, s) },
+  chembl: { search: searchChembl, read: (p, s) => readChembl(p.id, s) },
+  reactome: { search: searchReactome, read: (p, s) => readReactome(p.id, s) },
+  geo: { search: searchGeo, read: (p, s) => readGeo(p.id, s) },
+  opentargets: { search: searchOpenTargets, read: (p, s) => readOpenTargets(p.id, s, p.dataCursor) },
+  ctis: { search: searchCtis, read: (p, s) => readCtis(p.id, s) },
+  euctr: { search: searchEuTrials, read: (p, s) => readEuTrial(p.id, s) },
+  drugsfda: { search: searchDrugsFda, read: (p, s) => readDrugsFda(p.id, s) },
+  ema: { search: searchEmaMedicines, read: (p, s) => readEmaMedicines(p.id, s) },
+  eu_union: { search: searchUnionRegister, read: (p, s) => readUnionRegister(p.id, s) },
+};
+export function getDatabaseProvider(source: DatabaseSource): DatabaseAdapter {
+  return databaseRegistry[source];
+}
 
 let htmlExtractor: HtmlExtractorFactory | null = null;
 let apiExtractor: ApiExtractorFactory | null = null;

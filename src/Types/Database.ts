@@ -11,6 +11,11 @@ export const databaseSourceSchema = z.enum([
   "reactome",
   "geo",
   "opentargets",
+  "ctis",
+  "euctr",
+  "drugsfda",
+  "ema",
+  "eu_union",
 ]);
 export type DatabaseSource = z.infer<typeof databaseSourceSchema>;
 export const databaseResourceSchema = z.enum(["target", "molecule", "activity", "assay", "document", "disease"]);

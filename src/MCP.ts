@@ -18,7 +18,7 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
-import { databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
+import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import {
   TRIAL_STATUSES,
@@ -79,7 +79,7 @@ server.tool(
 );
 server.tool(
   "search_database",
-  "Discover records in jRCT, PMDA, UniProt, HPA, PubChem, ChEMBL, Reactome, GEO or Open Targets. Use database_guide for source-specific syntax. Returns discovery leads, total and nextCursor. Keep query, filters and pageSize unchanged for continuation. Read selected records before citing.",
+  `Discover records from ${databaseSourceSchema.options.join(", ")}. Use database_guide for source-specific syntax and regional coverage. Returns discovery leads, total and nextCursor. Keep query, filters and pageSize unchanged for continuation. Read selected records before citing.`,
   databaseSearchSchema.shape,
   async (params, extra) => {
     try {

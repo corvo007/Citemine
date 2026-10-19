@@ -27,7 +27,7 @@ async function paceRequest(url: string, signal?: AbortSignal): Promise<void> {
 export async function databaseFetch(
   url: string,
   signal?: AbortSignal,
-  options: { html?: boolean; body?: string } = {},
+  options: { html?: boolean; body?: string; timeoutMs?: number } = {},
 ) {
   return withRetry(
     async () => {
@@ -39,7 +39,7 @@ export async function databaseFetch(
           ...(options.body == null ? {} : { "Content-Type": "application/json" }),
         },
         ...(options.body == null ? {} : { body: options.body }),
-        timeout: 30000,
+        timeout: options.timeoutMs ?? 30000,
         signal,
       });
       if (response.status === 404) throw new NotFoundError("Database record was not found: " + url);
@@ -124,7 +124,7 @@ export function formatDatabaseRecord(record: DatabaseRecord, options: Partial<Da
 export function canonicalDatabaseId(record: Pick<DatabaseRecord, "source" | "id" | "dataCursor">): string {
   return (
     "db-" +
-    record.source +
+    record.source.replaceAll("_", "-") +
     "-" +
     createHash("sha256")
       .update(record.id + (record.dataCursor == null ? "" : "\n" + record.dataCursor))
