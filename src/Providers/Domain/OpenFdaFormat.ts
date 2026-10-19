@@ -143,7 +143,13 @@ export function formatDrugSafety(summary: FdaAdverseEventSummary, accessDate?: s
     `[openFDA FAERS] ${identity.openFdaSearchTerm}`,
     `RxNorm identity: ${identity.matchedConcept.name} (${identity.matchedConcept.tty}, RxCUI ${identity.matchedConcept.rxcui})`,
     `Query scope: ${identity.queryScope} via ${summary.query.searchField} in [${summary.query.searchTerms.map((term) => `"${term}"`).join(", ")}]; date range: ${dateRange}.`,
+    "Coverage: exact matching on openFDA harmonized drug fields; records lacking those fields are outside this query. Dates filter FDA receipt dates (receivedate), not event onset dates.",
     `Matching report records: ${summary.totalReportCount}; serious report records: ${summary.seriousReportCount}; report records with death outcome: ${summary.deathReportCount}.`,
+    ...(summary.totalReportCount === 0
+      ? [
+          "No report records matched this exact query scope. Subset counts follow from the empty parent result; no separate aggregation queries were needed.",
+        ]
+      : []),
     `FDA dataset updated: ${summary.datasetLastUpdated ?? "n/a"}${accessDate != null ? ` | Accessed: ${accessDate}` : ""}`,
     "",
     `Top reported MedDRA reaction terms (reportCount; top ${summary.query.topN}):`,

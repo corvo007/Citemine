@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
-import { BadRequestError, ProviderError, RateLimitError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/ApiError";
 import { withRetry } from "@/Lib/Retry";
 import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
 import {
@@ -190,8 +190,10 @@ function labelSearchField(identity: DrugIdentity): string {
   }
 }
 
-function eventSearchField(identity: DrugIdentity): string {
-  switch (identity.openFdaSearchField) {
+function eventSearchField(field: FdaSafetyQuerySpec["searchField"]): string {
+  switch (field) {
+    case "substance_name":
+      return "patient.drug.openfda.substance_name.exact";
     case "generic_name":
       return "patient.drug.openfda.generic_name.exact";
     case "brand_name":
@@ -413,7 +415,7 @@ export function buildFdaSafetyQuerySpec(identity: DrugIdentity, params: GetDrugS
   }
   return fdaSafetyQuerySpecSchema.parse({
     identity: resolvedIdentity,
-    searchField: resolvedIdentity.openFdaSearchField,
+    searchField: resolvedIdentity.queryScope === "ingredient" ? "substance_name" : resolvedIdentity.openFdaSearchField,
     searchTerms: canonicalSafetySearchTerms(resolvedIdentity),
     startDate: body.startDate ?? null,
     endDate: body.endDate ?? null,
@@ -427,12 +429,7 @@ function compactDate(value: string): string {
 }
 
 function buildFaersSearch(spec: FdaSafetyQuerySpec): string {
-  const identity: DrugIdentity = {
-    ...spec.identity,
-    openFdaSearchField: spec.searchField,
-    openFdaSearchTerm: spec.searchTerms[0] ?? spec.identity.openFdaSearchTerm,
-  };
-  const clauses = [exactGroupClause(eventSearchField(identity), spec.searchTerms)];
+  const clauses = [exactGroupClause(eventSearchField(spec.searchField), spec.searchTerms)];
   if (spec.startDate != null || spec.endDate != null) {
     clauses.push(
       `receivedate:[${spec.startDate != null ? compactDate(spec.startDate) : "19000101"} TO ${
@@ -477,7 +474,20 @@ export async function getDrugSafetyForIdentity(
 
   const searchLabel = spec.searchTerms.join(" OR ");
   const allReports = await getReportTotal(sourceUrls.allReports, `FAERS reports ${searchLabel}`, signal);
-  if (allReports == null) return null;
+  if (allReports == null) {
+    // Preserve the completed query even when openFDA returns NOT_FOUND. Empty subsets
+    // follow from the empty parent scope; no further aggregation requests are needed.
+    return fdaAdverseEventSummarySchema.parse({
+      identity,
+      query: spec,
+      totalReportCount: 0,
+      seriousReportCount: 0,
+      deathReportCount: 0,
+      topReactions: [],
+      datasetLastUpdated: null,
+      sourceUrls,
+    });
+  }
 
   const [seriousReports, deathReports, reactionResponse] = await Promise.all([
     getReportTotal(sourceUrls.seriousReports, `FAERS serious reports ${searchLabel}`, signal),
@@ -498,13 +508,22 @@ export async function getDrugSafetyForIdentity(
   });
 }
 
+/** Identity failure is distinct from a completed FAERS query with no matches. */
+export function requireDrugSafetyIdentity(identity: DrugIdentity | null, drugName: string): DrugIdentity {
+  if (identity == null) {
+    throw new NotFoundError(
+      `RxNorm could not resolve drug identity: "${drugName}". No FAERS query was executed. Check the spelling or use an exact ingredient, brand, or product name supported by RxNorm. This does not establish absence of reports or risk.`,
+    );
+  }
+  return identity;
+}
+
 /** High-level route/MCP helper. */
 export async function lookupDrugSafety(
   params: GetDrugSafetyBody,
   signal?: AbortSignal,
 ): Promise<FdaAdverseEventSummary | null> {
   const body = getDrugSafetyBodySchema.parse(params);
-  const identity = await resolveDrugIdentity(body.drugName, signal);
-  if (identity == null) return null;
+  const identity = requireDrugSafetyIdentity(await resolveDrugIdentity(body.drugName, signal), body.drugName);
   return getDrugSafetyForIdentity(identity, body, signal);
 }

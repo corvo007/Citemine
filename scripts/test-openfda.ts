@@ -8,6 +8,7 @@
  */
 
 import "dotenv/config";
+import { NotFoundError } from "@/Lib/ApiError";
 import {
   buildFdaSafetyQuerySpec,
   getDrugLabelBySetId,
@@ -96,8 +97,9 @@ check(
 );
 const metforminSafetySpec = metformin == null ? null : buildFdaSafetyQuerySpec(metformin, { drugName: "metformin" });
 check(
-  "single-ingredient FAERS identity includes base and precise generic-name variants",
-  metforminSafetySpec?.searchTerms.includes("METFORMIN") === true &&
+  "single-ingredient FAERS query uses substance names and retains base and precise variants",
+  metforminSafetySpec?.searchField === "substance_name" &&
+    metforminSafetySpec.searchTerms.includes("METFORMIN") &&
     metforminSafetySpec.searchTerms.includes("METFORMIN HYDROCHLORIDE"),
   metforminSafetySpec?.searchTerms.join(" | "),
 );
@@ -149,14 +151,19 @@ check(
 
 const unknown = await resolveDrugIdentity("citeminezzqxvnonexistentdrug20260723");
 check("unknown drug is not silently approximate-matched", unknown === null);
+let unknownSafetyRejected = false;
+try {
+  await lookupDrugSafety({ drugName: "citeminezzqxvnonexistentdrug20260723" });
+} catch (error) {
+  unknownSafetyRejected = error instanceof NotFoundError && error.message.includes("No FAERS query was executed");
+}
+check("unresolved drug identity is an actionable error instead of an empty FAERS result", unknownSafetyRejected);
 
 console.log("\n=== 2. Label discovery preserves ambiguity; exact setId retrieval is cite-ready ===");
 const candidateLookups = [metforminLabel, combinationLabel, acetaminophenLabel].flatMap((lookup) =>
   lookup.status === "candidates" ? [lookup] : [],
 );
-const labelLookup = candidateLookups.find(
-  (lookup) => lookup.candidates.length > 1 && lookup.totalMatches > 1,
-);
+const labelLookup = candidateLookups.find((lookup) => lookup.candidates.length > 1 && lookup.totalMatches > 1);
 check(
   "a live multi-match discovery returns candidates instead of silently choosing the first SPL set",
   labelLookup != null,
@@ -217,8 +224,39 @@ check(
     Object.values(safety.sourceUrls).every((url) => !new URL(url).searchParams.has("api_key")),
 );
 
+const semaglutide = await lookupDrugSafety({
+  drugName: "semaglutide",
+  startDate: "2024-01-01",
+  endDate: "2024-12-31",
+});
+check(
+  "semaglutide ingredient search retrieves reports missed by generic-name exact matching",
+  semaglutide != null && semaglutide.query.searchField === "substance_name" && semaglutide.totalReportCount > 0,
+  semaglutide == null ? "null" : `total=${semaglutide.totalReportCount}`,
+);
+check(
+  "all FAERS aggregates use the same ingredient and receipt-date scope",
+  semaglutide != null &&
+    Object.values(semaglutide.sourceUrls).every((url) => {
+      const query = new URL(url).searchParams.get("search") ?? "";
+      return (
+        query.includes('patient.drug.openfda.substance_name.exact:"SEMAGLUTIDE"') &&
+        query.includes("receivedate:[20240101 TO 20241231]")
+      );
+    }),
+);
+
 const noMatch = await lookupDrugSafety({ drugName: "aspirin", startDate: "2099-01-01", endDate: "2099-12-31" });
-check("valid drug plus a future report window returns typed no-match", noMatch === null);
+check(
+  "valid drug plus a future window preserves the empty query's scope and provenance",
+  noMatch != null &&
+    noMatch.totalReportCount === 0 &&
+    noMatch.topReactions.length === 0 &&
+    noMatch.query.startDate === "2099-01-01" &&
+    noMatch.query.endDate === "2099-12-31" &&
+    noMatch.query.searchField === "substance_name" &&
+    (new URL(noMatch.sourceUrls.allReports).searchParams.get("search") ?? "").includes("20990101 TO 20991231"),
+);
 check(
   "invalid calendar dates and unsupported report-level indication filters are rejected before openFDA",
   !getDrugSafetyBodySchema.safeParse({ drugName: "aspirin", startDate: "2025-02-31" }).success &&

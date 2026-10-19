@@ -344,7 +344,8 @@ export const FDA_FAERS_REACTION_COUNT_FIELD = "patient.reaction.reactionmeddrapt
 
 export const fdaSafetyQuerySpecSchema = z.object({
   identity: drugIdentitySchema,
-  searchField: z.enum(["generic_name", "brand_name", "product_rxcui"]),
+  // Keep generic_name readable for frozen snapshots from earlier query versions.
+  searchField: z.enum(["substance_name", "generic_name", "brand_name", "product_rxcui"]),
   searchTerms: z.array(z.string().min(1)).min(1),
   startDate: fdaIsoDateSchema.nullable(),
   endDate: fdaIsoDateSchema.nullable(),

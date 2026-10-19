@@ -8,6 +8,7 @@ import {
   findDrugLabels,
   getDrugLabelBySetId,
   getDrugSafetyForIdentity,
+  requireDrugSafetyIdentity,
 } from "@/Providers/Domain/OpenFda";
 import { formatDrugLabel, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
 import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
@@ -245,8 +246,7 @@ export class DomainEvidenceStore {
 
   async getDrugSafety(params: GetDrugSafetyBody, signal?: AbortSignal): Promise<DomainDrugSafetyResult> {
     const body = getDrugSafetyBodySchema.parse(params);
-    const identity = await this.resolveDrug(body.drugName, signal);
-    if (identity == null) throw new NotFoundError(`RxNorm drug identity not found: ${body.drugName}`);
+    const identity = requireDrugSafetyIdentity(await this.resolveDrug(body.drugName, signal), body.drugName);
     const spec = buildFdaSafetyQuerySpec(identity, body);
     const key = normalizedSafetyKey(spec);
     const canonicalId = canonicalFdaSafetyId(spec);

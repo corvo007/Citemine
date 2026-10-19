@@ -602,14 +602,14 @@ check(
     assembly.text.includes("openFDA FAERS") &&
     assembly.text.includes("Reproducible query") &&
     assembly.text.includes(
-      'Query scope: ingredient; generic_name exact "EXAMPLEDRUG"; report dates 2025-01-01 to 2025-12-31.',
+      'Query scope: ingredient; substance_name exact "EXAMPLEDRUG"; report dates 2025-01-01 to 2025-12-31.',
     ),
 );
 const evidenceUnitMap = formatEvidenceUnitMap(evidenceRegistry);
 check(
   "review evidence map makes each FAERS estimand and count explicit",
   evidenceUnitMap.includes(`FAERS queryUnit:${safetyCanonicalId}`) &&
-    evidenceUnitMap.includes("scope: ingredient, generic_name.exact EXAMPLEDRUG") &&
+    evidenceUnitMap.includes("scope: ingredient, substance_name.exact EXAMPLEDRUG") &&
     evidenceUnitMap.includes("report dates: 2025-01-01 to 2025-12-31") &&
     evidenceUnitMap.includes("matching reports: 120"),
 );
@@ -685,7 +685,35 @@ try {
   );
 
   const invalidDateSnapshot = structuredClone(safety);
+  const legacySnapshot = structuredClone(safety);
+  legacySnapshot.query.searchField = "generic_name";
+  const legacyRestoreCounts = new DomainEvidenceStore().restoreReportReferences([
+    { kind: "fda_safety", accessDate: "2026-07-23", snapshot: legacySnapshot },
+  ]);
+  check(
+    "legacy generic-name snapshots remain readable and cannot collide with substance-name queries",
+    legacyRestoreCounts.fdaSafety === 1 &&
+      canonicalFdaSafetyId(legacySnapshot.query) !== canonicalFdaSafetyId(safety.query),
+  );
   invalidDateSnapshot.query.startDate = "2025-02-31";
+  const emptySnapshot = {
+    ...safety,
+    totalReportCount: 0,
+    seriousReportCount: 0,
+    deathReportCount: 0,
+    topReactions: [],
+  };
+  const emptyStore = new DomainEvidenceStore();
+  const emptyRestore = emptyStore.restoreReportReferences([
+    { kind: "fda_safety", accessDate: "2026-07-23", snapshot: emptySnapshot },
+  ]);
+  const emptyEvidence = emptyStore.get(canonicalFdaSafetyId(emptySnapshot.query));
+  check(
+    "empty query snapshots survive restore with readable scope and coverage",
+    emptyRestore.fdaSafety === 1 &&
+      emptyEvidence != null &&
+      emptyStore.formatForAgent(emptyEvidence).includes("No report records matched this exact query scope"),
+  );
   const invalidRestoreCounts = new DomainEvidenceStore().restoreReportReferences([
     { kind: "fda_safety", accessDate: "2026-07-23", snapshot: invalidDateSnapshot },
   ]);
