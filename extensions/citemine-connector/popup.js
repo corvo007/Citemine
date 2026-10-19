@@ -81,7 +81,7 @@ async function save() {
   if (busy || active || !eligible || !connected) return;
   busy = true;
   controls();
-  notice("准备保存", "正在读取当前论文信息…");
+  notice("准备保存", "进度会持续显示在原论文页右下角；弹窗关闭后任务仍会继续。");
   try {
     const r = await send({ type: "save", tabId: currentTab.id, libraryId: $("library").value });
     jobId = r.id;
@@ -107,7 +107,8 @@ async function update() {
     active = ["downloading", "ingesting"].includes(j.state);
     const labels = {
       downloading: "正在获取全文", ingesting: "正在解析并入库",
-      done: "已保存到文献库", "abstract-only": "仅摘要 · 正文未入库",
+      done: j.result?.some((r) => r.status === "duplicate") ? "文献库已收录，已复用已有记录" : "已保存到文献库",
+      "abstract-only": "仅摘要 · 正文未入库",
       failed: "保存失败", cancelled: "已取消保存",
     };
     const tone = j.state === "done" ? "success" : j.state === "failed" ? "error"

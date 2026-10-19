@@ -1,4 +1,4 @@
-importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js");
+importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
 let polling = false;
 async function config() {
   return chrome.storage.local.get(["server", "token"]);
@@ -393,8 +393,9 @@ async function poll() {
   }
 }
 chrome.alarms.create("citemine-connect", { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener(() => void poll());
-chrome.runtime.onStartup.addListener(() => void poll());
+const resume = () => { void poll(); void CiteMineSaveFeedback.watch(); };
+chrome.alarms.onAlarm.addListener(resume);
+chrome.runtime.onStartup.addListener(resume);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message.type === "attachment-monitor-loaded") return;
   (async () => {
@@ -421,6 +422,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       case "cancel":
         return post("/jobs/" + encodeURIComponent(message.id) + "/cancel", {});
       case "save": {
+        void CiteMineSaveFeedback.publish({ id: "preparing", tabId: message.tabId,
+          badge: "…", label: "正在准备保存…", detail: "正在读取论文信息并提交任务。" });
+        try {
         const article = await inspect(message.tabId);
         CiteMineCore.validateRemoteUrl(article.articleUrl);
         const job = await post("/request", {
@@ -429,8 +433,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           libraryId: message.libraryId,
         });
         await chrome.storage.local.set({ lastJob: job.id });
+        await CiteMineSaveFeedback.start(job, message.tabId);
         void poll();
         return job;
+        } catch (error) {
+          await CiteMineSaveFeedback.publish({ id: "prepare-failed", tabId: message.tabId,
+            badge: "!", tone: "error", label: "未能开始保存", detail: error.message });
+          throw error;
+        }
       }
       default:
         throw new Error("Unknown message");
@@ -441,4 +451,4 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   );
   return true;
 });
-void poll();
+resume();
