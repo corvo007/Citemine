@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
+import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
@@ -443,6 +444,7 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
             {clinicalTrials.length > 0 && <ClinicalTrialCards trials={clinicalTrials} />}
             {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
             {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
+            <DatabaseEvidenceCards references={facts?.references} />
           </>
         ) : (
           <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-400">

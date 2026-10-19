@@ -18,12 +18,15 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
+import { databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
+import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import {
   TRIAL_STATUSES,
   TRIAL_PHASES,
-  FDA_LABEL_SECTIONS,
   fdaIsoDateSchema,
-  type ClinicalTrialSummary,
+  getTrialBodySchema,
+  getDrugLabelBodySchema,
+  type TrialSearchPage,
   type ClinicalTrialDetail,
   type FdaAdverseEventSummary,
   type FdaDrugLabelLookup,
@@ -59,6 +62,52 @@ function fail(err: unknown): McpResult {
 }
 
 // ── Discovery tools ────────────────────────────────────────────
+
+server.tool(
+  "database_guide",
+  "Read source-specific query syntax and evidence scope for scientific databases.",
+  {},
+  async (_params, extra) => {
+    try {
+      await ensureDaemon();
+      const result = await daemonFetch<{ guide: string }>("/api/domain/databases/guide", { signal: extra.signal });
+      return ok(result.guide);
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
+server.tool(
+  "search_database",
+  "Discover records in jRCT, PMDA, UniProt, HPA, PubChem, ChEMBL, Reactome, GEO or Open Targets. Use database_guide for source-specific syntax. Returns discovery leads, total and nextCursor. Keep query, filters and pageSize unchanged for continuation. Read selected records before citing.",
+  databaseSearchSchema.shape,
+  async (params, extra) => {
+    try {
+      await ensureDaemon();
+      return ok(
+        JSON.stringify(await daemonFetch("/api/domain/databases/search", { body: params, signal: extra.signal })),
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
+server.tool(
+  "get_database_record",
+  "Read a scientific database record by source and exact ID returned from search_database. Includes source/version/coverage and lossless text pagination. Select section=raw for the full captured payload. Continue with the same source/id/section and nextCursor; changed content rejects stale cursors.",
+  databaseReadSchema.shape,
+  async (params, extra) => {
+    try {
+      await ensureDaemon();
+      const record = databaseRecordSchema.parse(
+        await daemonFetch("/api/domain/databases/read", { body: params, signal: extra.signal }),
+      );
+      return ok(formatDatabaseRecord(record, params));
+    } catch (error) {
+      return fail(error);
+    }
+  },
+);
 
 server.tool(
   "browser_download",
@@ -525,15 +574,16 @@ server.tool(
       .optional()
       .describe("Filter by phase — inclusive of combined phases (PHASE3 also matches Phase 2/3)"),
     pageSize: z.number().int().positive().max(50).optional().describe("Max results (default 20, max 50)"),
+    cursor: z.string().optional().describe("nextCursor from the previous page; keep the same filters"),
   },
-  async ({ condition, intervention, term, status, phase, pageSize }, extra) => {
+  async ({ condition, intervention, term, status, phase, pageSize, cursor }, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<{ trials: ClinicalTrialSummary[] }>("/api/domain/clinical-trials/search", {
-        body: { condition, intervention, term, status, phase, pageSize },
+      const result = await daemonFetch<TrialSearchPage>("/api/domain/clinical-trials/search", {
+        body: { condition, intervention, term, status, phase, pageSize, cursor },
         signal: extra.signal,
       });
-      return ok(formatTrialList(result.trials));
+      return ok(formatTrialList(result.trials, result));
     } catch (err) {
       return fail(err);
     }
@@ -543,21 +593,17 @@ server.tool(
 server.tool(
   "get_trial_details",
   "Fetch one clinical trial's full record from ClinicalTrials.gov by NCT id: protocol, eligibility, declared outcomes, and — when posted — outcome results (per-arm measured values + statistics) and serious adverse events. Live data — cite as the NCT id + access date.",
-  {
-    nctId: z
-      .string()
-      .regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567")
-      .describe("NCT id, e.g. NCT01234567"),
-  },
-  async ({ nctId }, extra) => {
+  getTrialBodySchema.shape,
+  async (params, extra) => {
+    const { nctId } = params;
     await ensureDaemon();
     try {
       const result = await daemonFetch<{ trial: ClinicalTrialDetail | null }>("/api/domain/clinical-trials/detail", {
-        body: { nctId },
+        body: params,
         signal: extra.signal,
       });
       if (result.trial == null) return ok(`No trial found with id ${nctId}.`);
-      return ok(formatTrialDetail(result.trial));
+      return ok(formatTrialDetail(result.trial, undefined, params));
     } catch (err) {
       return fail(err);
     }
@@ -567,24 +613,15 @@ server.tool(
 server.tool(
   "get_drug_label",
   "Resolve an ingredient/brand/product name to current FDA Structured Product Label (SPL) candidates, or fetch one exact SPL set by setId. Multiple label sets are never selected silently: choose the candidate whose brand/application/product type/route matches the claim, then call again with setId. The selected SPL supports current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
-  {
-    drugName: z.string().optional().describe("Ingredient, brand, or product name, e.g. 'semaglutide' or 'Ozempic'"),
-    setId: z.string().optional().describe("Exact SPL setId returned by a prior candidate result"),
-    sections: z
-      .array(z.enum(FDA_LABEL_SECTIONS))
-      .min(1)
-      .max(8)
-      .optional()
-      .describe("Label sections to display; omit for a clinically useful default set"),
-  },
-  async ({ drugName, setId, sections }, extra) => {
+  getDrugLabelBodySchema.shape,
+  async (params, extra) => {
     await ensureDaemon();
     try {
       const response = await daemonFetch<{ result: FdaDrugLabelLookup }>("/api/domain/fda/drug-label", {
-        body: { drugName, setId, sections },
+        body: params,
         signal: extra.signal,
       });
-      return ok(formatDrugLabelLookup(response.result, sections));
+      return ok(formatDrugLabelLookup(response.result, params.sections, params));
     } catch (err) {
       return fail(err);
     }

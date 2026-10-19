@@ -1,0 +1,118 @@
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
+/// <reference lib="dom.asynciterable" />
+import { parseHTML } from "linkedom";
+import { z } from "zod";
+import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
+import { databaseFetch, searchCursor, searchToken } from "./DatabaseShared";
+
+const BASE = "https://jrct.mhlw.go.jp";
+const COVERAGE =
+  "jRCT public registry record. Registration/planned outcomes do not establish efficacy. Publications describing the same trial are not independent study replication.";
+const positionSchema = z.object({ page: z.number().int().positive(), skip: z.number().int().nonnegative() });
+function clean(text: string | null): string {
+  return (text ?? "").replace(/\s+/gu, " ").trim();
+}
+
+export async function searchJrct(params: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
+  const token = searchToken(params);
+  const position = token == null ? { page: 1, skip: 0 } : positionSchema.parse(JSON.parse(token));
+  const url = new URL("/search", BASE);
+  const fields = {
+    searched: "1",
+    page: String(position.page),
+    rec: "1,2,3,4,5",
+    dis_op: "0",
+    free: params.query,
+    free_op: "1",
+  };
+  for (const [k, v] of Object.entries(fields)) url.searchParams.set(k, v);
+  const response = await databaseFetch(url.href, signal, { html: true });
+  const { document } = parseHTML(await response.text());
+  const count = clean(document.querySelector(".alert-success")?.textContent ?? null).match(/([\d,]+)件/u);
+  const table = document.querySelector("table.table-search");
+  if (table == null && count == null)
+    throw new ProviderError("jRCT search page layout was not recognized.", "jrct", false);
+  const rows = Array.from(document.querySelectorAll("table.table-search tbody tr")).flatMap((row) => {
+    const cells = Array.from(row.querySelectorAll("td")).map((td) => clean(td.textContent));
+    const id = cells[0];
+    if (id == null || !/^jRCT[a-z]?\d+$/iu.test(id)) return [];
+    return [
+      {
+        id,
+        title: cells[1] ?? id,
+        url: BASE + "/latest-detail/" + id,
+        description: cells.slice(2, 5).join(" | "),
+        taxonId: 9606,
+      },
+    ];
+  });
+  const items = rows.slice(position.skip, position.skip + params.pageSize);
+  const nextSkip = position.skip + items.length;
+  const morePages = Array.from(document.querySelectorAll(".pagination a")).some((a) => {
+    const n = Number(clean(a.textContent));
+    return Number.isInteger(n) && n > position.page;
+  });
+  const next =
+    nextSkip < rows.length
+      ? { page: position.page, skip: nextSkip }
+      : morePages
+        ? { page: position.page + 1, skip: 0 }
+        : null;
+  return {
+    source: "jrct",
+    query: params.query,
+    sourceUrl: url.href,
+    items,
+    total: count == null ? null : Number(count[1]?.replaceAll(",", "")),
+    nextCursor: searchCursor(params, next == null ? null : JSON.stringify(next)),
+    coverage: COVERAGE + " Search titles may be abbreviated by jRCT; read the selected ID for full details.",
+  };
+}
+
+export async function readJrct(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
+  if (!/^jRCT[a-z]?\d+$/u.test(id)) throw new BadRequestError("Use the exact jRCT registration ID returned by search.");
+  const url = BASE + "/latest-detail/" + id;
+  const response = await databaseFetch(url, signal, { html: true });
+  const { document } = parseHTML(await response.text());
+  const fields = Array.from(document.querySelectorAll("table tr")).flatMap((row) => {
+    const headers = Array.from(row.children)
+      .filter((el) => el.tagName === "TH")
+      .map((el) => clean(el.textContent));
+    const values = Array.from(row.children)
+      .filter((el) => el.tagName === "TD")
+      .map((el) => clean(el.textContent));
+    const name = headers.join(" / ");
+    return name.length > 0 && values.length > 0 ? [{ name, value: values.join(" | ") }] : [];
+  });
+  const title = fields.find((f) => f.name === "研究名称")?.value;
+  if (title == null || title.length === 0 || !document.body.textContent.includes(id)) {
+    throw new ProviderError(
+      "jRCT detail identity/title was not recognized; refusing an incomplete record.",
+      "jrct",
+      false,
+    );
+  }
+  const links = Array.from(document.querySelectorAll("table a[href]")).flatMap((a) => {
+    const href = a.getAttribute("href");
+    if (href == null || !/^https?:/u.test(new URL(href, url).protocol)) return [];
+    return [{ title: clean(a.textContent), url: new URL(href, url).href }];
+  });
+  return databaseRecordSchema.parse({
+    source: "jrct",
+    id,
+    title,
+    url,
+    sourceUrl: url,
+    accessedAt: new Date().toISOString(),
+    version: fields.find((f) => f.name === "最終公表日")?.value ?? null,
+    taxonId: 9606,
+    coverage: COVERAGE,
+    raw: { registrationId: id, fields, links },
+    sections: [
+      ...fields.map((f, index) => ({ id: "field-" + index, title: f.name, text: f.value || "(not reported)" })),
+      { id: "links", title: "Registered document and publication links", text: JSON.stringify(links, null, 2) },
+    ],
+  });
+}

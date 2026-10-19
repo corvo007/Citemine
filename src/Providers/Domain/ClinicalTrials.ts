@@ -5,6 +5,8 @@ import { BadRequestError, ProviderError, RateLimitError } from "@/Lib/ApiError";
 import {
   clinicalTrialSummarySchema,
   clinicalTrialDetailSchema,
+  trialSearchPageSchema,
+  type TrialSearchPage,
   TRIAL_STATUSES,
   type ClinicalTrialSummary,
   type ClinicalTrialDetail,
@@ -74,6 +76,7 @@ const rawOutcomeMeasureSchema = z.object({
         paramValue: z.string().optional(),
         ciLowerLimit: z.string().optional(),
         ciUpperLimit: z.string().optional(),
+        ciPctValue: z.string().optional(),
       }),
     )
     .optional(),
@@ -267,8 +270,8 @@ function normalizeLinkedPublications(s: RawStudy): TrialLinkedPublication[] {
     .map((reference) => ({
       pmid: reference.pmid ?? null,
       type: reference.type ?? null,
-      citation: reference.citation!.trim(),
-      doi: extractDoiFromCitation(reference.citation!),
+      citation: (reference.citation ?? "").trim(),
+      doi: extractDoiFromCitation(reference.citation ?? ""),
     }));
 }
 
@@ -332,6 +335,7 @@ function normalizeOutcomeResult(m: NonNullable<RawStudy["resultsSection"]>): Tri
         paramValue: a.paramValue ?? null,
         ciLower: a.ciLowerLimit ?? null,
         ciUpper: a.ciUpperLimit ?? null,
+        ciPercent: a.ciPctValue ?? null,
       })),
     };
   });
@@ -412,6 +416,7 @@ export interface TrialSearchParams {
   phase?: TrialPhase;
   /** Max results (default 20, capped at 50) */
   pageSize?: number;
+  cursor?: string;
 }
 
 /** Max results per search — guards against context-bloating result sets. */
@@ -460,7 +465,7 @@ async function throwCtgovError(response: Awaited<ReturnType<typeof http.fetch>>,
 }
 
 /** Search trials by structured filters. Returns lightweight summaries. */
-export async function searchTrials(params: TrialSearchParams, signal?: AbortSignal): Promise<ClinicalTrialSummary[]> {
+export async function searchTrialPage(params: TrialSearchParams, signal?: AbortSignal): Promise<TrialSearchPage> {
   // Input guards — deterministic, so validate once outside the retry loop.
   const hasQuery = [params.condition, params.intervention, params.term].some((v) => v != null && v.length > 0);
   if (!hasQuery) {
@@ -485,6 +490,8 @@ export async function searchTrials(params: TrialSearchParams, signal?: AbortSign
       if (params.status != null && params.status.length > 0) qs.set("filter.overallStatus", params.status.join(","));
       if (params.phase != null) qs.set("filter.advanced", `AREA[Phase]${params.phase}`);
       qs.set("pageSize", String(pageSize));
+      qs.set("countTotal", "true");
+      if (params.cursor != null) qs.set("pageToken", params.cursor);
       qs.set("fields", SEARCH_FIELDS);
 
       const response = await http.fetch(`${CTGOV_BASE}/studies?${qs.toString()}`, {
@@ -494,13 +501,23 @@ export async function searchTrials(params: TrialSearchParams, signal?: AbortSign
       });
       if (!response.ok) await throwCtgovError(response, "search");
       const data = rawSearchResponseSchema.parse(await response.json());
-      return (data.studies ?? []).map(normalizeSummary);
+      return trialSearchPageSchema.parse({
+        trials: (data.studies ?? []).map(normalizeSummary),
+        totalCount: data.totalCount ?? null,
+        nextCursor: data.nextPageToken ?? null,
+        sourceUrl: `${CTGOV_BASE}/studies?${qs.toString()}`,
+      });
     },
     { label: "ClinicalTrials.gov search", attempts: 2, baseDelayMs: 1500, signal },
   );
 }
 
 /** Fetch one trial's full record (protocol + posted results). Returns null if not found. */
+export async function searchTrials(params: TrialSearchParams, signal?: AbortSignal): Promise<ClinicalTrialSummary[]> {
+  return (await searchTrialPage(params, signal)).trials;
+}
+
+/** Full raw payload is retained beside normalized fields for lossless continuation. */
 export async function getTrial(nctId: string, signal?: AbortSignal): Promise<ClinicalTrialDetail | null> {
   return withRetry(
     async () => {
@@ -511,8 +528,9 @@ export async function getTrial(nctId: string, signal?: AbortSignal): Promise<Cli
       });
       if (response.status === 404) return null;
       if (!response.ok) await throwCtgovError(response, `study ${nctId}`);
-      const raw = rawStudySchema.parse(await response.json());
-      return normalizeDetail(raw);
+      const rawRecord = z.json().parse(await response.json());
+      const raw = rawStudySchema.parse(rawRecord);
+      return clinicalTrialDetailSchema.parse({ ...normalizeDetail(raw), rawRecord });
     },
     { label: `ClinicalTrials.gov getTrial ${nctId}`, attempts: 2, baseDelayMs: 1500, signal },
   );

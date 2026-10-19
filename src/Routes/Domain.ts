@@ -7,8 +7,10 @@ import {
   getDrugLabelBodySchema,
   getDrugSafetyBodySchema,
 } from "@/Types/Domain";
-import { searchTrials, getTrial } from "@/Providers/Domain/ClinicalTrials";
+import { searchTrialPage, getTrial } from "@/Providers/Domain/ClinicalTrials";
 import { lookupDrugLabel, lookupDrugSafety } from "@/Providers/Domain/OpenFda";
+import { searchDatabase, readDatabase, DATABASE_GUIDE } from "@/Providers/Domain/Databases";
+import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 
 /**
  * Domain-database routes — live structured queries against external DBs (ClinicalTrials.gov, …).
@@ -18,6 +20,14 @@ import { lookupDrugLabel, lookupDrugSafety } from "@/Providers/Domain/OpenFda";
  * by canonical id + access date. See docs/plans/2026-07-20-domain-database-integration-design.md.
  */
 export const domainRoute = new Hono();
+
+domainRoute.get("/databases/guide", (c) => c.json({ guide: DATABASE_GUIDE }));
+domainRoute.post("/databases/search", zValidator("json", databaseSearchSchema), async (c) =>
+  c.json(await searchDatabase(c.req.valid("json"), c.req.raw.signal)),
+);
+domainRoute.post("/databases/read", zValidator("json", databaseReadSchema), async (c) =>
+  c.json(await readDatabase(c.req.valid("json"), c.req.raw.signal)),
+);
 
 domainRoute.post(
   "/clinical-trials/search",
@@ -29,8 +39,7 @@ domainRoute.post(
   zValidator("json", searchTrialsBodySchema),
   async (c) => {
     const body = c.req.valid("json");
-    const trials = await searchTrials(body, c.req.raw.signal);
-    return c.json({ trials });
+    return c.json(await searchTrialPage(body, c.req.raw.signal));
   },
 );
 

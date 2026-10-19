@@ -727,6 +727,12 @@ export function formatEvidenceUnitMap(evidenceRegistry: Map<string, DrEvidenceIt
     return `- ${unit}${duplicate}${studies}`;
   });
   for (const nctId of trialUnits) lines.push(`- registry studyUnit:${nctId}`);
+  for (const item of evidenceRegistry.values()) {
+    if (item.kind === "database_record")
+      lines.push(
+        `- database sourceUnit:${item.canonicalId} | ${item.snapshot.source}:${item.snapshot.id} | ${item.snapshot.coverage}`,
+      );
+  }
   for (const setId of fdaLabelUnits) lines.push(`- FDA SPL sourceUnit:${setId}`);
   for (const [canonicalId, item] of fdaSafetyUnits) {
     const query = item.snapshot.query;
@@ -862,6 +868,7 @@ async function generateOutline(
 // ── Phase 2: Section writing with independent agent loop ────
 
 const WRITER_EVIDENCE_TOOLS = [
+  "get_database_record",
   "search_library",
   "read_paper",
   "get_trial_details",
@@ -930,7 +937,9 @@ async function writeSectionWithAgentLoop(
       : "(This is the first section)";
 
   const domainEvidence = handoff.domainEvidence ?? [];
-  const hasClinicalEvidence = domainEvidence.some((item) => item.kind === "clinical_trial");
+  const hasClinicalEvidence = domainEvidence.some(
+    (item) => item.kind === "clinical_trial" || (item.kind === "database_record" && item.source === "jrct"),
+  );
   const hasFdaLabelEvidence = domainEvidence.some((item) => item.kind === "fda_label");
   const hasFdaSafetyEvidence = domainEvidence.some((item) => item.kind === "fda_safety");
   const domainEvidenceText =
@@ -938,6 +947,8 @@ async function writeSectionWithAgentLoop(
       ? domainEvidence
           .map((item) => {
             switch (item.kind) {
+              case "database_record":
+                return `- [${item.source}] ${item.id}: ${item.title} | ${item.coverage}. Read with get_database_record(${JSON.stringify({ source: item.source, id: item.id, dataCursor: item.dataCursor })}).`;
               case "clinical_trial": {
                 const linked = (item.linkedPublications ?? [])
                   .slice(0, 8)
@@ -1449,7 +1460,7 @@ export function findBracketedSectionCrossReferences(sections: WrittenSection[]):
       const rawLabel = match[1]?.trim();
       if (rawLabel == null || rawLabel.length === 0) continue;
       if (
-        /^(?:E\d+|\d+|(?:ctx|meta|fda)-[A-Za-z0-9-]+|nct-NCT\d{8})$/u.test(rawLabel) ||
+        /^(?:E\d+|\d+|(?:ctx|meta|fda|db)-[A-Za-z0-9-]+|nct-NCT\d{8})$/u.test(rawLabel) ||
         /^NCT\d{8}$/u.test(rawLabel)
       ) {
         continue;
@@ -1457,7 +1468,8 @@ export function findBracketedSectionCrossReferences(sections: WrittenSection[]):
       const normalizedLabel = normalizedSectionTitle(rawLabel);
       if (normalizedLabel.length < 5) continue;
       const pointsAtSection = normalizedTitles.some(
-        (title) => title === normalizedLabel || title.startsWith(`${normalizedLabel}:`) || title.includes(normalizedLabel),
+        (title) =>
+          title === normalizedLabel || title.startsWith(`${normalizedLabel}:`) || title.includes(normalizedLabel),
       );
       if (pointsAtSection) issues.push(`${section.title}: [${rawLabel}]`);
     }
@@ -2169,6 +2181,8 @@ function evidenceSourceKey(
   paperSourceKeyByCanonicalId: Map<string, string>,
 ): string | undefined {
   switch (evidence.kind) {
+    case "database_record":
+      return evidence.canonicalId;
     case "paper_chunk":
       return paperSourceKeyByCanonicalId.get(canonicalId);
     case "clinical_trial":
@@ -2182,6 +2196,8 @@ function evidenceSourceKey(
 
 function formatDomainReference(refNum: number, evidence: Exclude<DrEvidenceItem, { kind: "paper_chunk" }>): string {
   switch (evidence.kind) {
+    case "database_record":
+      return `[${refNum}] ${evidence.snapshot.source}. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.snapshot.id}](${evidence.url}). Version ${evidence.snapshot.version ?? "not supplied"}. Accessed ${evidence.accessDate}.`;
     case "clinical_trial": {
       const trialMeta = [evidence.snapshot.phase, evidence.snapshot.status].filter(
         (value): value is string => value != null,
@@ -2373,6 +2389,8 @@ export function assembleReport(
       };
     }
     switch (evidence.kind) {
+      case "database_record":
+        return { ...evidence, refNum: ref.num };
       case "clinical_trial":
         return {
           kind: "clinical_trial",
@@ -2443,6 +2461,7 @@ interface EvidenceAudit {
   citedFdaLabels: number;
   /** Distinct frozen FAERS aggregate query snapshots cited. */
   citedFdaSafetySnapshots: number;
+  citedDatabaseRecords: number;
 }
 
 function auditEvidenceCoverage(
@@ -2473,6 +2492,7 @@ function auditEvidenceCoverage(
     citedClinicalTrials,
     citedFdaLabels,
     citedFdaSafetySnapshots,
+    citedDatabaseRecords: references.filter((reference) => reference.kind === "database_record").length,
   };
 }
 

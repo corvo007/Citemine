@@ -1,4 +1,11 @@
-import type { ClinicalTrialSummary, ClinicalTrialDetail, TrialOutcomeResult } from "@/Types/Domain";
+import type {
+  ClinicalTrialSummary,
+  ClinicalTrialDetail,
+  TrialOutcomeResult,
+  GetTrialBody,
+  TrialSearchPage,
+} from "@/Types/Domain";
+import { readEvidencePage } from "@/Lib/EvidenceRead";
 
 /**
  * LLM-facing formatting for ClinicalTrials.gov data, with truncation to bound context.
@@ -19,6 +26,35 @@ const MAX_SERIOUS_AES = 10; // serious adverse-event rows shown
 const MAX_LINKED_PUBLICATIONS = 12; // CT.gov-linked reports shown to the agent
 const MAX_PUBLICATION_CITATION = 320;
 const MAX_DETAIL_CHARS = 7900; // final guard against external records growing across several bounded fields
+
+function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTrialBody["section"]>): string {
+  if (section === "raw")
+    return t.rawRecord == null
+      ? "This historical snapshot has no raw payload. Use section=all for all preserved fields; raw data was not fetched during restore."
+      : JSON.stringify(t.rawRecord, null, 2);
+  const raw = t.rawRecord;
+  if (raw != null && typeof raw === "object" && !Array.isArray(raw)) {
+    const protocol = raw["protocolSection"];
+    const results = raw["resultsSection"];
+    if (section === "protocol") return JSON.stringify(protocol ?? null, null, 2);
+    if (section === "results") return JSON.stringify(results ?? null, null, 2);
+    if (section === "eligibility" || section === "publications") {
+      if (protocol != null && typeof protocol === "object" && !Array.isArray(protocol))
+        return JSON.stringify(
+          protocol[section === "eligibility" ? "eligibilityModule" : "referencesModule"] ?? null,
+          null,
+          2,
+        );
+    }
+    if (section === "adverse_events" && results != null && typeof results === "object" && !Array.isArray(results))
+      return JSON.stringify(results["adverseEventsModule"] ?? null, null, 2);
+  }
+  if (section === "eligibility") return t.eligibilityCriteria ?? "No eligibility criteria in snapshot.";
+  if (section === "results") return JSON.stringify(t.outcomeResults, null, 2);
+  if (section === "adverse_events") return JSON.stringify(t.adverseEvents, null, 2);
+  if (section === "publications") return JSON.stringify(t.linkedPublications ?? [], null, 2);
+  return JSON.stringify(t, null, 2);
+}
 
 function truncate(text: string | null, max: number): string | null {
   if (text == null) return null;
@@ -65,10 +101,14 @@ export function formatTrialSummary(t: ClinicalTrialSummary): string {
 }
 
 /** Format a list of search results. */
-export function formatTrialList(trials: ClinicalTrialSummary[]): string {
-  if (trials.length === 0) return "No clinical trials found.";
+export function formatTrialList(trials: ClinicalTrialSummary[], page?: TrialSearchPage): string {
+  const paging =
+    page == null
+      ? ""
+      : `\nSearch pagination: ${JSON.stringify({ totalCount: page.totalCount, returned: trials.length, nextCursor: page.nextCursor, sourceUrl: page.sourceUrl })}\nRepeat the same filters with cursor=nextCursor to continue.\n`;
+  if (trials.length === 0) return `No clinical trials found.${paging}`;
   return (
-    `${trials.length} trial(s):\n\n` +
+    `${trials.length} trial(s):\n${paging}\n` +
     trials.map(formatTrialSummary).join("\n\n") +
     "\n\nUse get_trial_details with an nctId for full protocol + posted results."
   );
@@ -95,7 +135,9 @@ function formatOutcomeResult(o: TrialOutcomeResult): string {
         a.pValue != null ? `p=${a.pValue}` : null,
         a.statisticalMethod,
         a.paramType != null && a.paramValue != null ? `${a.paramType} ${a.paramValue}` : null,
-        a.ciLower != null && a.ciUpper != null ? `95%CI [${a.ciLower}, ${a.ciUpper}]` : null,
+        a.ciLower != null && a.ciUpper != null
+          ? `${a.ciPercent != null ? a.ciPercent + "% " : ""}CI [${a.ciLower}, ${a.ciUpper}]`
+          : null,
       ].filter((p): p is string => p != null);
       return parts.length > 0 ? `  analysis: ${parts.join(", ")}` : null;
     })
@@ -107,7 +149,17 @@ function formatOutcomeResult(o: TrialOutcomeResult): string {
 export function formatTrialDetail(
   t: ClinicalTrialDetail,
   accessDate: string = new Date().toISOString().slice(0, 10),
+  options: Partial<GetTrialBody> = {},
 ): string {
+  if ((options.section != null && options.section !== "summary") || options.cursor != null) {
+    const section = options.section ?? "all";
+    const content = trialSectionContent(t, section);
+    return readEvidencePage(
+      content,
+      `[${t.nctId}] ${t.title}\n${t.url}\nAccessed: ${accessDate}; section: ${section}; record updated: ${t.lastUpdate ?? "unknown"}`,
+      options,
+    );
+  }
   const acronym = t.acronym != null ? ` (${t.acronym})` : "";
   const lines: string[] = [`[${t.nctId}] ${t.title}${acronym}`];
   if (t.officialTitle != null && t.officialTitle !== t.title) lines.push(`Official: ${t.officialTitle}`);
@@ -222,6 +274,6 @@ export function formatTrialDetail(
     );
   }
 
-  const footer = `(Live data from ClinicalTrials.gov; record ${t.nctId}, accessed ${accessDate}.)`;
+  const footer = `(ClinicalTrials.gov; record ${t.nctId}, accessed ${accessDate}.)\nRead complete content with get_trial_details(nctId, section="all" or "raw" or a named section); use returned nextCursor for continuation.`;
   return boundDetailOutput(lines.join("\n"), footer);
 }

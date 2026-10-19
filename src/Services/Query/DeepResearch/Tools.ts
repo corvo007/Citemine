@@ -59,6 +59,8 @@ import {
 import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
 import { normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
+import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
+import { DATABASE_GUIDE } from "@/Providers/Domain/Databases";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -188,6 +190,16 @@ const TOOL_GET_DRUG_SAFETY: ToolSpec = {
   parameters: toParams(getDrugSafetyBodySchema),
 };
 
+const DATABASE_TOOLS: ToolSpec[] = [
+  { name: "search_database", description: DATABASE_GUIDE, parameters: toParams(databaseSearchSchema) },
+  {
+    name: "get_database_record",
+    description:
+      "Read a selected scientific database record by source and exact returned ID. Freezes complete source response for this run. Use section=all/raw or a returned section ID, then cursor=nextCursor to continue without losing content. Cite only the returned evidence tag; inspect source-specific coverage limits.",
+    parameters: toParams(databaseReadSchema),
+  },
+];
+
 const TOOL_ADD_TO_LIBRARY: ToolSpec = {
   name: "add_to_library",
   description: "Tag a paper from another library into the research library. Instant operation — no data is copied.",
@@ -236,6 +248,7 @@ export const COORDINATOR_TOOLS: ToolSpec[] = [
 ];
 
 export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
+  ...DATABASE_TOOLS,
   TOOL_SEARCH_LIBRARY,
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
@@ -253,6 +266,7 @@ export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
 ];
 
 export const EVALUATOR_TOOLS: ToolSpec[] = [
+  ...DATABASE_TOOLS,
   TOOL_SEARCH_LIBRARY,
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
@@ -268,6 +282,7 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
 ];
 
 export const WRITER_TOOLS: ToolSpec[] = [
+  ...DATABASE_TOOLS,
   TOOL_SEARCH_LIBRARY,
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
@@ -282,6 +297,7 @@ export const WRITER_TOOLS: ToolSpec[] = [
 ];
 
 export const REVIEWER_TOOLS: ToolSpec[] = [
+  ...DATABASE_TOOLS,
   TOOL_SEARCH_LIBRARY,
   TOOL_READ_PAPER,
   TOOL_GET_PAPER_DETAILS,
@@ -478,13 +494,27 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const overview = executeGetCorpusOverview(ctx);
       return { result: JSON.stringify(overview), isTerminal: false };
     }
+    case "search_database": {
+      const params = databaseSearchSchema.parse(args);
+      const page = await ctx.domainEvidenceStore.databases.search(params, ctx.signal);
+      return { result: JSON.stringify(page), isTerminal: false };
+    }
+    case "get_database_record": {
+      const params = databaseReadSchema.parse(args);
+      const evidence = await ctx.domainEvidenceStore.databases.read(params, ctx.signal);
+      ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
+      return {
+        result: ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry, { databaseRead: params }),
+        isTerminal: false,
+      };
+    }
     case "search_clinical_trials": {
       const params = searchTrialsBodySchema.parse(args);
-      const { trials, cacheHit } = await ctx.domainEvidenceStore.searchTrials(params, ctx.signal);
+      const { trials, page, cacheHit } = await ctx.domainEvidenceStore.searchTrials(params, ctx.signal);
       const source = cacheHit
         ? "Run snapshot cache hit (no ClinicalTrials.gov request)."
         : "Live ClinicalTrials.gov response cached for this DR run.";
-      return { result: `${source}\n\n${formatTrialList(trials)}`, isTerminal: false };
+      return { result: `${source}\n\n${formatTrialList(trials, page)}`, isTerminal: false };
     }
     case "get_trial_details": {
       const params = getTrialBodySchema.parse(args);
@@ -495,7 +525,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         ? "Frozen run snapshot reused; no live request was made."
         : "Live detail frozen into the shared DR run snapshot.";
       return {
-        result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry)}`,
+        result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry, { trialRead: params })}`,
         isTerminal: false,
       };
     }
@@ -503,7 +533,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const params = getDrugLabelBodySchema.parse(args);
       const { lookup, evidence, cacheHit } = await ctx.domainEvidenceStore.getDrugLabel(params, ctx.signal);
       if (evidence == null) {
-        return { result: formatDrugLabelLookup(lookup, params.sections), isTerminal: false };
+        return { result: formatDrugLabelLookup(lookup, params.sections, params), isTerminal: false };
       }
       ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
       const source = cacheHit
@@ -512,6 +542,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return {
         result: `${source}\n\n${ctx.domainEvidenceStore.formatForAgent(evidence, ctx.shortTagRegistry, {
           labelSections: params.sections,
+          labelRead: params,
         })}`,
         isTerminal: false,
       };

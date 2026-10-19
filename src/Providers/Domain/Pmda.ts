@@ -1,0 +1,124 @@
+import { createHash } from "node:crypto";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseHTML } from "linkedom";
+import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
+import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
+import { databaseFetch, pageOffset, searchCursor } from "./DatabaseShared";
+const CONTEXT =
+  "PMDA official document. Confirm product, indication, approval date and document type. A regulatory review and its cited trials are overlapping evidence.";
+function officialUrl(input: string): URL {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new BadRequestError(
+      "PMDA requires an official https://www.pmda.go.jp/drugs/... product page or document URL.",
+    );
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "www.pmda.go.jp" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    !url.pathname.startsWith("/drugs/")
+  )
+    throw new BadRequestError("Only official PMDA /drugs/ URLs are supported.");
+  return url;
+}
+async function readPage(url: URL, signal?: AbortSignal) {
+  const response = await databaseFetch(url.href, signal, { html: true });
+  officialUrl(response.url || url.href);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const encoding =
+    bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
+  const { document } = parseHTML(new TextDecoder(encoding).decode(bytes));
+  return document;
+}
+export async function searchPmda(p: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
+  const url = officialUrl(p.query);
+  if (url.pathname.endsWith(".pdf"))
+    throw new BadRequestError("Use get_database_record for a PDF; discovery requires its PMDA product landing page.");
+  const document = await readPage(url, signal);
+  const byUrl = new Map<string, { id: string; title: string; url: string }>();
+  for (const link of document.querySelectorAll("a")) {
+    const target = Array.from(link.attributes).find((a) => a.name.toLowerCase() === "href")?.value;
+    if (target == null) continue;
+    const href = new URL(target.trim(), url);
+    if (href.hostname !== "www.pmda.go.jp" || !href.pathname.startsWith("/drugs/") || !href.pathname.endsWith(".pdf"))
+      continue;
+    const text = link.textContent?.replace(/\s+/gu, " ").trim() ?? "";
+    const title = text.length > 0 ? text : (href.pathname.split("/").at(-1) ?? href.href);
+    byUrl.set(href.href, { id: href.href, title, url: href.href });
+  }
+  const hits = [...byUrl.values()],
+    offset = pageOffset(p);
+  return {
+    source: "pmda",
+    query: p.query,
+    sourceUrl: url.href,
+    total: hits.length,
+    items: hits.slice(offset, offset + p.pageSize),
+    nextCursor: searchCursor(p, offset + p.pageSize < hits.length ? String(offset + p.pageSize) : null),
+    coverage:
+      CONTEXT +
+      " Targeted document discovery within the supplied product landing page; no claim of full-site drug-name search.",
+  };
+}
+export async function readPmda(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
+  const url = officialUrl(id);
+  if (!url.pathname.endsWith(".pdf")) {
+    const document = await readPage(url, signal);
+    for (const el of document.querySelectorAll("script,style,nav")) el.remove();
+    const text = document.body.textContent.trim();
+    const title = document.querySelector("title")?.textContent ?? id;
+    return databaseRecordSchema.parse({
+      source: "pmda",
+      id,
+      title,
+      url: id,
+      sourceUrl: id,
+      accessedAt: new Date().toISOString(),
+      version: null,
+      taxonId: null,
+      coverage: CONTEXT + " Product landing-page text; follow PDF links for the review itself.",
+      raw: { text },
+      sections: [{ id: "page", title, text }],
+    });
+  }
+  const response = await databaseFetch(id, signal);
+  officialUrl(response.url || id);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.subarray(0, 1024).includes(Buffer.from("%PDF-")))
+    throw new ProviderError("PMDA returned non-PDF content.", "pmda", false);
+  const dir = await mkdtemp(join(tmpdir(), "citemine-pmda-"));
+  try {
+    signal?.throwIfAborted();
+    const path = join(dir, "document.pdf");
+    await writeFile(path, bytes);
+    const regions = await extractWithLocalDocling(path, { skipImages: true, enableTableRecognition: false, signal });
+    const sections = regions.flatMap((r, index) =>
+      r.content.trim() ? [{ id: "region-" + index, title: "Page " + (r.pageNum + 1), text: r.content }] : [],
+    );
+    if (sections.length === 0) throw new ProviderError("PMDA PDF has no extracted text.", "pmda", false);
+    return databaseRecordSchema.parse({
+      source: "pmda",
+      id,
+      title: sections[0]?.text.slice(0, 160) ?? url.pathname,
+      url: id,
+      sourceUrl: id,
+      accessedAt: new Date().toISOString(),
+      version: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+      taxonId: null,
+      coverage:
+        CONTEXT + " PDF text extraction; inspect the linked PDF for figures/tables and layout-dependent claims.",
+      sections,
+      raw: { sections },
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

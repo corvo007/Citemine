@@ -4,20 +4,14 @@ import {
   type FdaDrugLabelCandidate,
   type FdaDrugLabelLookup,
   type FdaLabelSection,
+  type GetDrugLabelBody,
+  FDA_LABEL_SECTIONS,
 } from "@/Types/Domain";
+import { readEvidencePage } from "@/Lib/EvidenceRead";
 
 /** Single display choke point: snapshots retain complete supported text; Agent/MCP output is bounded here. */
 
-const DEFAULT_LABEL_SECTIONS: FdaLabelSection[] = [
-  "boxed_warning",
-  "indications_and_usage",
-  "contraindications",
-  "warnings_and_cautions",
-  "adverse_reactions",
-  "drug_interactions",
-  "mechanism_of_action",
-  "clinical_pharmacology",
-];
+const DEFAULT_LABEL_SECTIONS: FdaLabelSection[] = [...FDA_LABEL_SECTIONS];
 
 const SECTION_TITLES: Record<FdaLabelSection, string> = {
   boxed_warning: "Boxed warning",
@@ -61,13 +55,6 @@ function labelRegulatoryContext(label: Pick<FdaDrugLabelCandidate, "applicationN
   return "SPL listing context; this snapshot alone does not establish individual FDA approval";
 }
 
-function truncateWithCount(text: string, maxChars: number): string {
-  const compact = text.replace(/\s+/gu, " ").trim();
-  if (compact.length <= maxChars) return compact;
-  const omitted = compact.length - maxChars;
-  return `${compact.slice(0, maxChars).trimEnd()} … [${omitted} additional characters omitted]`;
-}
-
 function formatCandidate(candidate: FdaDrugLabelCandidate, index: number): string {
   const name = candidate.brandNames[0] ?? candidate.genericNames[0] ?? candidate.substanceNames[0] ?? "Unnamed label";
   return [
@@ -91,6 +78,7 @@ export function formatDrugLabelCandidates(lookup: Extract<FdaDrugLabelLookup, { 
     `Resolved drug scope: ${identity.queryScope} via ${identity.openFdaSearchField}="${identity.openFdaSearchTerm}"`,
     `openFDA SPL discovery query: ${discoveryQuery}`,
     `Found ${lookup.totalMatches} current SPL label match(es); showing ${shown}${omitted > 0 ? ` (+${omitted} not shown)` : ""}.`,
+    `Pagination: offset=${lookup.offset ?? 0}; nextOffset=${lookup.nextOffset ?? "none"}. Continue with the same drugName and offset=nextOffset.`,
     `No cite-ready label was selected. Choose the label whose brand/application/product type/route matches the claim, then call get_drug_label again with its exact setId. Do not cite this candidate list.`,
     "",
     ...lookup.candidates.map(formatCandidate),
@@ -101,6 +89,7 @@ export function formatDrugLabel(
   label: FdaDrugLabel,
   sections: FdaLabelSection[] = DEFAULT_LABEL_SECTIONS,
   accessDate?: string,
+  options: Partial<GetDrugLabelBody> = {},
 ): string {
   const name = label.brandNames[0] ?? label.genericNames[0] ?? label.substanceNames[0] ?? "Unnamed label";
   const lines = [
@@ -117,20 +106,31 @@ export function formatDrugLabel(
   for (const section of [...new Set(sections)]) {
     const values = label.sections[section] ?? [];
     if (values.length === 0) continue;
-    lines.push("", `### ${SECTION_TITLES[section]}`, truncateWithCount(values.join("\n\n"), 1800));
+    lines.push("", `### ${SECTION_TITLES[section]}`, values.join("\n\n"));
   }
 
   lines.push(
     "",
     "Source-role boundary: this is a current Structured Product Label snapshot submitted/listed through FDA labeling systems. It supports what the selected label says about use, dosage, contraindications, warnings, and other SPL content. Describe a use as individually FDA-approved only when the application context above supports that wording; OTC monograph and unclassified SPL records are not product-specific approval evidence. The label is not an independent replication of the clinical trials summarized in it.",
   );
-  return lines.join("\n");
+  const content =
+    options.raw === true
+      ? label.rawRecord == null
+        ? "Historical snapshot has no raw payload; read supported sections without raw=true."
+        : JSON.stringify(label.rawRecord, null, 2)
+      : lines.join("\n");
+  const header = `[FDA SPL ${label.setId}] ${name}\n${label.dailymedUrl}\nVersion: ${label.version ?? "unknown"}; sections: ${options.raw === true ? "raw" : sections.join(",")}\nRegulatory context: ${labelRegulatoryContext(label)}. This SPL is not independent trial replication.`;
+  return `Accessed: ${accessDate ?? "unknown"}\n` + readEvidencePage(content, header, options);
 }
 
-export function formatDrugLabelLookup(lookup: FdaDrugLabelLookup, sections?: FdaLabelSection[]): string {
+export function formatDrugLabelLookup(
+  lookup: FdaDrugLabelLookup,
+  sections?: FdaLabelSection[],
+  options: Partial<GetDrugLabelBody> = {},
+): string {
   if (lookup.status === "candidates") return formatDrugLabelCandidates(lookup);
   if (lookup.status === "not_found") return "No matching current FDA Structured Product Label was found.";
-  return formatDrugLabel(lookup.label, sections, new Date().toISOString().slice(0, 10));
+  return formatDrugLabel(lookup.label, sections, new Date().toISOString().slice(0, 10), options);
 }
 
 export function formatDrugSafety(summary: FdaAdverseEventSummary, accessDate?: string): string {

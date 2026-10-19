@@ -1,0 +1,157 @@
+import { z } from "zod";
+import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import { databaseJson, recordFromJson, searchCursor, pageOffset } from "./DatabaseShared";
+
+const CHEMBL = "https://www.ebi.ac.uk/chembl/api/data/";
+const CONTEXT =
+  "ChEMBL curated assay data. Preserve assay, organism, units, relation and publication; database and original paper are not independent replications. Binding, inhibition and cellular effects differ.";
+const rowSchema = z.object({
+  target_chembl_id: z.string().nullish(),
+  molecule_chembl_id: z.string().nullish(),
+  assay_chembl_id: z.string().nullish(),
+  document_chembl_id: z.string().nullish(),
+  activity_id: z.number().optional(),
+  pref_name: z.string().nullish(),
+  assay_description: z.string().nullish(),
+  title: z.string().nullish(),
+  standard_type: z.string().nullish(),
+  standard_value: z.string().nullish(),
+  standard_units: z.string().nullish(),
+  tax_id: z.number().nullish(),
+});
+const resourceSchema = z.enum(["target", "molecule", "activity", "assay", "document"]);
+function chemblId(row: z.infer<typeof rowSchema>, resource: z.infer<typeof resourceSchema>): string {
+  const id =
+    resource === "activity"
+      ? row.activity_id
+      : row[
+          resource === "target"
+            ? "target_chembl_id"
+            : resource === "molecule"
+              ? "molecule_chembl_id"
+              : resource === "assay"
+                ? "assay_chembl_id"
+                : "document_chembl_id"
+        ];
+  if (id == null) throw new ProviderError("ChEMBL response missing resource identifier.", "chembl", false);
+  return resource + ":" + id;
+}
+function chemblUrl(id: string): string {
+  return CHEMBL + id.replace(":", "/") + ".json";
+}
+export async function searchChembl(p: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
+  const resource = resourceSchema.parse(p.resource ?? "target"),
+    offset = pageOffset(p);
+  const accession = /^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$/u.test(p.query);
+  const filter = resource === "activity" || (resource === "target" && accession);
+  const url = new URL(CHEMBL + resource + (filter ? ".json" : "/search.json"));
+  if (resource === "activity") {
+    if (!/^CHEMBL\d+$/u.test(p.query)) throw new BadRequestError("ChEMBL activity search requires a target CHEMBL ID.");
+    url.searchParams.set("target_chembl_id", p.query);
+  } else url.searchParams.set(filter ? "target_components__accession" : "q", p.query);
+  url.searchParams.set("limit", String(p.pageSize));
+  url.searchParams.set("offset", String(offset));
+  if (p.taxonId != null) {
+    if (!["target", "activity", "assay"].includes(resource))
+      throw new BadRequestError("ChEMBL taxonId applies to targets, assays and activities.");
+    url.searchParams.set(
+      resource === "activity" ? "target_tax_id" : resource === "assay" ? "assay_tax_id" : "tax_id",
+      String(p.taxonId),
+    );
+  }
+  const raw = await databaseJson(url.href, signal);
+  const data = z
+    .object({ page_meta: z.object({ total_count: z.number().int(), next: z.string().nullable() }) })
+    .catchall(z.json())
+    .parse(raw);
+  const key = resource === "activity" ? "activities" : resource + "s",
+    rows = z.array(rowSchema).parse(data[key]);
+  return {
+    source: "chembl",
+    query: p.query,
+    sourceUrl: url.href,
+    total: data.page_meta.total_count,
+    items: rows.map((row) => {
+      const id = chemblId(row, resource);
+      return {
+        id,
+        title: row.pref_name ?? row.title ?? row.assay_description ?? id,
+        url: chemblUrl(id),
+        description: [row.standard_type, row.standard_value, row.standard_units].filter((v) => v != null).join(" "),
+        taxonId: row.tax_id ?? null,
+      };
+    }),
+    nextCursor: searchCursor(p, data.page_meta.next == null ? null : String(offset + rows.length)),
+    coverage: CONTEXT,
+  };
+}
+export async function readChembl(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
+  const match = id.match(/^(target|molecule|activity|assay|document):(CHEMBL\d+|\d+)$/u);
+  if (match == null) throw new BadRequestError("Use a typed ChEMBL ID, e.g. target:CHEMBL4459 or activity:3307971.");
+  const resource = resourceSchema.parse(match[1]),
+    sourceUrl = chemblUrl(id),
+    raw = await databaseJson(sourceUrl, signal),
+    row = rowSchema.parse(raw);
+  if (chemblId(row, resource) !== id) throw new ProviderError("ChEMBL identity mismatch.", "chembl", false);
+  return recordFromJson(
+    {
+      source: "chembl",
+      id,
+      title: row.pref_name ?? row.title ?? row.assay_description ?? id,
+      url: sourceUrl,
+      sourceUrl,
+      version: null,
+      taxonId: row.tax_id ?? null,
+      coverage: CONTEXT,
+    },
+    raw,
+  );
+}
+const PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/";
+const COMPOUND_CONTEXT =
+  "PubChem compound identity and properties. Confirm stereochemistry, isotopes and salt form; chemical identity does not establish efficacy.";
+export async function searchPubchem(p: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
+  const sourceUrl = PUBCHEM + "name/" + encodeURIComponent(p.query) + "/cids/JSON";
+  const data = z
+    .object({ IdentifierList: z.object({ CID: z.array(z.number().int()) }) })
+    .parse(await databaseJson(sourceUrl, signal));
+  const ids = data.IdentifierList.CID,
+    offset = pageOffset(p);
+  return {
+    source: "pubchem",
+    query: p.query,
+    sourceUrl,
+    total: ids.length,
+    items: ids.slice(offset, offset + p.pageSize).map((id) => ({
+      id: String(id),
+      title: p.query + " (CID " + id + ")",
+      url: "https://pubchem.ncbi.nlm.nih.gov/compound/" + id,
+    })),
+    nextCursor: searchCursor(p, offset + p.pageSize < ids.length ? String(offset + p.pageSize) : null),
+    coverage: COMPOUND_CONTEXT,
+  };
+}
+export async function readPubchem(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
+  if (!/^\d+$/u.test(id)) throw new BadRequestError("PubChem requires a numeric CID.");
+  const sourceUrl = PUBCHEM + "cid/" + id + "/JSON",
+    raw = await databaseJson(sourceUrl, signal);
+  const data = z
+    .object({ PC_Compounds: z.array(z.object({ id: z.object({ id: z.object({ cid: z.number() }) }) })) })
+    .parse(raw);
+  if (String(data.PC_Compounds[0]?.id.id.cid) !== id)
+    throw new ProviderError("PubChem identity mismatch.", "pubchem", false);
+  return recordFromJson(
+    {
+      source: "pubchem",
+      id,
+      title: "PubChem compound CID " + id,
+      url: "https://pubchem.ncbi.nlm.nih.gov/compound/" + id,
+      sourceUrl,
+      version: null,
+      taxonId: null,
+      coverage: COMPOUND_CONTEXT,
+    },
+    raw,
+  );
+}

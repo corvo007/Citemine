@@ -49,42 +49,46 @@ const rawMetaSchema = z.object({
     .optional(),
 });
 
-const rawOpenFdaFieldsSchema = z.object({
-  application_number: z.array(z.string()).optional(),
-  product_type: z.array(z.string()).optional(),
-  brand_name: z.array(z.string()).optional(),
-  generic_name: z.array(z.string()).optional(),
-  substance_name: z.array(z.string()).optional(),
-  manufacturer_name: z.array(z.string()).optional(),
-  route: z.array(z.string()).optional(),
-  rxcui: z.array(z.string()).optional(),
-  spl_id: z.array(z.string()).optional(),
-  spl_set_id: z.array(z.string()).optional(),
-});
+const rawOpenFdaFieldsSchema = z
+  .object({
+    application_number: z.array(z.string()).optional(),
+    product_type: z.array(z.string()).optional(),
+    brand_name: z.array(z.string()).optional(),
+    generic_name: z.array(z.string()).optional(),
+    substance_name: z.array(z.string()).optional(),
+    manufacturer_name: z.array(z.string()).optional(),
+    route: z.array(z.string()).optional(),
+    rxcui: z.array(z.string()).optional(),
+    spl_id: z.array(z.string()).optional(),
+    spl_set_id: z.array(z.string()).optional(),
+  })
+  .catchall(z.json());
 
-const rawLabelSchema = z.object({
-  id: z.string().optional(),
-  set_id: z.string().optional(),
-  effective_time: z.string().optional(),
-  version: z.union([z.string(), z.number()]).optional(),
-  openfda: rawOpenFdaFieldsSchema.optional(),
-  boxed_warning: z.array(z.string()).optional(),
-  indications_and_usage: z.array(z.string()).optional(),
-  dosage_and_administration: z.array(z.string()).optional(),
-  contraindications: z.array(z.string()).optional(),
-  warnings_and_cautions: z.array(z.string()).optional(),
-  adverse_reactions: z.array(z.string()).optional(),
-  drug_interactions: z.array(z.string()).optional(),
-  clinical_pharmacology: z.array(z.string()).optional(),
-  mechanism_of_action: z.array(z.string()).optional(),
-  pharmacodynamics: z.array(z.string()).optional(),
-  pharmacokinetics: z.array(z.string()).optional(),
-  clinical_studies: z.array(z.string()).optional(),
-  pregnancy: z.array(z.string()).optional(),
-  pediatric_use: z.array(z.string()).optional(),
-  geriatric_use: z.array(z.string()).optional(),
-  use_in_specific_populations: z.array(z.string()).optional(),
-});
+const rawLabelSchema = z
+  .object({
+    id: z.string().optional(),
+    set_id: z.string().optional(),
+    effective_time: z.string().optional(),
+    version: z.union([z.string(), z.number()]).optional(),
+    openfda: rawOpenFdaFieldsSchema.optional(),
+    boxed_warning: z.array(z.string()).optional(),
+    indications_and_usage: z.array(z.string()).optional(),
+    dosage_and_administration: z.array(z.string()).optional(),
+    contraindications: z.array(z.string()).optional(),
+    warnings_and_cautions: z.array(z.string()).optional(),
+    adverse_reactions: z.array(z.string()).optional(),
+    drug_interactions: z.array(z.string()).optional(),
+    clinical_pharmacology: z.array(z.string()).optional(),
+    mechanism_of_action: z.array(z.string()).optional(),
+    pharmacodynamics: z.array(z.string()).optional(),
+    pharmacokinetics: z.array(z.string()).optional(),
+    clinical_studies: z.array(z.string()).optional(),
+    pregnancy: z.array(z.string()).optional(),
+    pediatric_use: z.array(z.string()).optional(),
+    geriatric_use: z.array(z.string()).optional(),
+    use_in_specific_populations: z.array(z.string()).optional(),
+  })
+  .catchall(z.json());
 
 type RawLabel = z.infer<typeof rawLabelSchema>;
 
@@ -284,6 +288,7 @@ function normalizeLabel(raw: RawLabel, datasetLastUpdated: string | null): FdaDr
   }
   return fdaDrugLabelSchema.parse({
     ...candidate,
+    rawRecord: z.json().parse(raw),
     datasetLastUpdated,
     sourceUrl: drugLabelBySetIdUrl(candidate.setId),
     sections,
@@ -300,12 +305,18 @@ function dedupeCandidates(candidates: FdaDrugLabelCandidate[]): FdaDrugLabelCand
 }
 
 /** Search by a resolved name. Multiple SPL sets remain candidates and are never selected silently. */
-export async function findDrugLabels(identity: DrugIdentity, signal?: AbortSignal): Promise<FdaDrugLabelLookup> {
+export async function findDrugLabels(
+  identity: DrugIdentity,
+  signal?: AbortSignal,
+  options: Pick<GetDrugLabelBody, "offset" | "pageSize"> = {},
+): Promise<FdaDrugLabelLookup> {
   const spec = buildFdaDrugLabelSearchSpec(identity);
   const resolvedIdentity = spec.identity;
   const qs = new URLSearchParams({
     search: spec.searchExpression,
-    limit: String(LABEL_DISCOVERY_LIMIT),
+    limit: String(options.pageSize ?? LABEL_DISCOVERY_LIMIT),
+    skip: String(options.offset ?? 0),
+    sort: "set_id:asc",
   });
   const sourceUrl = `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`;
   const fetched = await fetchOpenFda(sourceUrl, `label search ${resolvedIdentity.matchedConcept.name}`, signal);
@@ -335,6 +346,8 @@ export async function findDrugLabels(identity: DrugIdentity, signal?: AbortSigna
     identity: resolvedIdentity,
     candidates,
     totalMatches,
+    offset: options.offset ?? 0,
+    nextOffset: (options.offset ?? 0) + labels.length < totalMatches ? (options.offset ?? 0) + labels.length : null,
     datasetLastUpdated,
     sourceUrl,
   });
@@ -382,7 +395,7 @@ export async function lookupDrugLabel(params: GetDrugLabelBody, signal?: AbortSi
       sourceUrl: `${OPENFDA_BASE}/drug/label.json?${qs.toString()}`,
     });
   }
-  return findDrugLabels(identity, signal);
+  return findDrugLabels(identity, signal, body);
 }
 
 function canonicalSearchTerm(identity: DrugIdentity): string {

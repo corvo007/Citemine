@@ -30,6 +30,10 @@ const TOOL_GUIDE_SEARCH = `
 
 const TOOL_GUIDE_CLINICAL = `
 ### Live Domain Evidence
+- search_database / get_database_record: query jRCT, PMDA, UniProt, HPA, PubChem, ChEMBL, Reactome, GEO and Open Targets using source-specific syntax in the tool description. Normalize gene/protein/compound identifiers and organism before crossing sources; choose sources according to the claim.
+- Search hits are discovery only. Read the exact source/id to obtain a frozen [E#] record. Preserve section and ID when continuing nextCursor. Read section=raw for all captured fields, and respect the returned coverage statement.
+- jRCT registration describes a protocol/status; PMDA review documents describe Japanese regulatory evidence. Expression, pathway annotation, assay activity and target-disease association each support distinct claims. Expression alone does not establish delivery, activity or therapeutic efficacy.
+- Trace database-derived findings to original publications and experimental context. Database records plus the papers they summarize are not independent replications. If a named source cannot be accessed, report the source gap.
 - \`search_clinical_trials\`: Search current ClinicalTrials.gov records when the question involves a drug/therapy's clinical efficacy, safety, recruitment/status, enrollment, or translation to patients
 - \`get_trial_details\`: Fetch a cite-ready frozen NCT snapshot with protocol, posted results, adverse events, trial design, and CT.gov-linked publications. A search-list summary is not evidence
 - CT.gov is authoritative for current registry state, not automatically the preferred source for published outcome interpretation
@@ -297,6 +301,8 @@ export function buildWriterSectionPrompt(): string {
 ## Tools
 
 Your first response MUST be an evidence-tool call. Do not draft, outline, or stream any section prose before cite-ready evidence has been returned.
+
+${TOOL_GUIDE_CLINICAL}
 
 Use \`search_library\` first to locate the best evidence for the section's claim and target system. Use \`read_paper\` when you need context around a found chunk. Match the tool and study design to the question: direct experiments for bounded mechanistic claims, primary method papers plus independent validation for methodological claims, and clinical evidence only for clinical claims. If the question or section is not clinical, do not call clinical-trial tools and do not manufacture a clinical-translation frame. For an NCT already present in a domain handoff, call \`get_trial_details\` to inspect its frozen registry snapshot and linked publications. A trial's published efficacy and common treatment-emergent outcomes should come from its primary results paper when available; use observational evidence for rare/long-term harms or real-world implementation, and the registry for registry-specific facts or explicit fallback. Only use \`search_clinical_trials\` when no reviewed snapshot covers an essential clinical claim. For an FDA SPL set in the handoff, call \`get_drug_label\` with the exact setId. Use the label for current labeled use, application context, dosing, contraindications, warnings, and regulatory wording, not as a second trial; say individually FDA-approved only when the returned application/product-type context supports it. Use \`get_drug_safety\` only when a marketed drug's spontaneous-report signal materially informs the section, and never turn its report counts into incidence, causality, comparative safety, or absence-of-risk claims. When the question explicitly requests one of these current source roles, the report must include at least one source-specific claim with the matching cite-ready snapshot; a paper derived from that database is complementary evidence, not a substitute. Do not call FDA tools for unrelated, preclinical, non-drug, or non-U.S. questions. Use \`batch_execute\` to run independent calls in parallel.
 

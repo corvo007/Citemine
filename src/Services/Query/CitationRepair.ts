@@ -46,7 +46,7 @@ export class ShortTagRegistry {
 
 /** Canonical DR citation namespaces. `fda-` is reserved here so Phase 2 does not require another
  *  regex migration across the report pipeline. */
-export const CANONICAL_CITATION_ID_SOURCE = "(?:(?:ctx|meta|fda)-[A-Za-z0-9-]+|nct-NCT\\d{8})";
+export const CANONICAL_CITATION_ID_SOURCE = "(?:(?:ctx|meta|fda|db)-[A-Za-z0-9-]+|nct-NCT\\d{8})";
 
 export function canonicalCitationRegex(flags = "g"): RegExp {
   return new RegExp(`\\[(${CANONICAL_CITATION_ID_SOURCE})\\]`, flags);

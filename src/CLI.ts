@@ -22,6 +22,7 @@ import { daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { UploadResultEvent } from "@/Types/Api";
+import { registerDomainCommands } from "@/CLI/Domain";
 
 // CLI resolves DATA_DIR inline (importing from DB/Client would trigger SQLite init)
 const cliDataDir = (): string => process.env["CITEMINE_DATA_DIR"] ?? "data";
@@ -126,6 +127,7 @@ function deepSet(obj: Record<string, unknown>, path: string, value: unknown): vo
 
 const program = new Command();
 program.name("citemine").description("Pharma-focused cross-source evidence retrieval engine").version("0.1.0");
+registerDomainCommands(program, globalAbort.signal);
 
 // ─── serve / stop ───
 

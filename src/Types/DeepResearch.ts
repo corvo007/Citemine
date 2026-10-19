@@ -3,6 +3,7 @@ import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
 import type { RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
+import type { DatabaseEvidence, DatabaseHandoff, DatabaseReference } from "@/Types/Database";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -504,7 +505,11 @@ export interface FdaSafetyHandoffItem {
   topReactionTerms: string[];
 }
 
-export type DomainEvidenceHandoffItem = ClinicalTrialHandoffItem | FdaLabelHandoffItem | FdaSafetyHandoffItem;
+export type DomainEvidenceHandoffItem =
+  | ClinicalTrialHandoffItem
+  | FdaLabelHandoffItem
+  | FdaSafetyHandoffItem
+  | DatabaseHandoff;
 
 export interface WriterHandoff {
   question: string;
@@ -576,7 +581,7 @@ export interface DrFdaSafetyEvidence {
   url: string;
 }
 
-export type DrDomainEvidence = DrClinicalTrialEvidence | DrFdaLabelEvidence | DrFdaSafetyEvidence;
+export type DrDomainEvidence = DrClinicalTrialEvidence | DrFdaLabelEvidence | DrFdaSafetyEvidence | DatabaseEvidence;
 export type DrEvidenceItem = DrPaperEvidence | DrDomainEvidence;
 
 export interface DrPaperReportReference {
@@ -646,7 +651,8 @@ export type DrReportReference =
   | DrPaperReportReference
   | DrClinicalTrialReportReference
   | DrFdaLabelReportReference
-  | DrFdaSafetyReportReference;
+  | DrFdaSafetyReportReference
+  | DatabaseReference;
 
 // ── Agent Communication Schemas ─────────────────────────────
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { evidenceReadShape } from "@/Types/EvidenceRead";
 
 /**
  * Domain-database evidence types (clinical trials, FDA data, …).
@@ -61,6 +62,7 @@ export const trialAnalysisSchema = z.object({
   paramValue: z.string().nullable(),
   ciLower: z.string().nullable(),
   ciUpper: z.string().nullable(),
+  ciPercent: z.string().nullable().optional(),
 });
 export type TrialAnalysis = z.infer<typeof trialAnalysisSchema>;
 
@@ -154,6 +156,7 @@ export type ClinicalTrialSummary = z.infer<typeof clinicalTrialSummarySchema>;
 
 /** Full trial detail: protocol + eligibility + declared outcomes + posted results */
 export const clinicalTrialDetailSchema = clinicalTrialSummarySchema.extend({
+  rawRecord: z.json().optional(),
   officialTitle: z.string().nullable(),
   allocation: z.string().nullable().optional(),
   interventionModel: z.string().nullable().optional(),
@@ -183,14 +186,26 @@ export const searchTrialsBodySchema = z
     status: z.array(trialStatusSchema).optional(),
     phase: trialPhaseSchema.optional(),
     pageSize: z.number().int().positive().max(50).optional(),
+    cursor: z.string().min(1).optional(),
   })
   .refine((b) => [b.condition, b.intervention, b.term].some((v) => v != null && v.length > 0), {
     message: "At least one of condition, intervention, or term is required",
   });
 export type SearchTrialsBody = z.infer<typeof searchTrialsBodySchema>;
+export const trialSearchPageSchema = z.object({
+  trials: z.array(clinicalTrialSummarySchema),
+  totalCount: z.number().int().nonnegative().nullable(),
+  nextCursor: z.string().nullable(),
+  sourceUrl: z.string().url(),
+});
+export type TrialSearchPage = z.infer<typeof trialSearchPageSchema>;
 
 export const getTrialBodySchema = z.object({
   nctId: z.string().regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567"),
+  section: z
+    .enum(["summary", "all", "protocol", "eligibility", "results", "adverse_events", "publications", "raw"])
+    .optional(),
+  ...evidenceReadShape,
 });
 export type GetTrialBody = z.infer<typeof getTrialBodySchema>;
 
@@ -274,6 +289,7 @@ export type FdaDrugLabelCandidate = z.infer<typeof fdaDrugLabelCandidateSchema>;
 
 /** Complete normalized content for one explicitly selected SPL set. Display truncation happens later. */
 export const fdaDrugLabelSchema = fdaDrugLabelCandidateSchema.extend({
+  rawRecord: z.json().optional(),
   datasetLastUpdated: z.string().nullable(),
   sourceUrl: z.string().url(),
   sections: z.partialRecord(fdaLabelSectionSchema, z.array(z.string())),
@@ -297,6 +313,8 @@ export const fdaDrugLabelLookupSchema = z.discriminatedUnion("status", [
     identity: drugIdentitySchema,
     candidates: z.array(fdaDrugLabelCandidateSchema),
     totalMatches: z.number().int().nonnegative(),
+    offset: z.number().int().nonnegative().optional(),
+    nextOffset: z.number().int().nonnegative().nullable().optional(),
     datasetLastUpdated: z.string().nullable(),
     sourceUrl: z.string().url(),
   }),
@@ -315,7 +333,11 @@ export const getDrugLabelBodySchema = z
     /** Explicit SPL set id from a prior candidate result. This path returns one cite-ready label. */
     setId: z.string().trim().min(1).optional(),
     /** Sections to show to the Agent/MCP caller. The frozen typed snapshot retains every supported section. */
-    sections: z.array(fdaLabelSectionSchema).min(1).max(8).optional(),
+    sections: z.array(fdaLabelSectionSchema).min(1).optional(),
+    raw: z.boolean().optional(),
+    offset: z.number().int().min(0).max(25000).optional(),
+    pageSize: z.number().int().min(1).max(100).optional(),
+    ...evidenceReadShape,
   })
   .refine((body) => Number(body.drugName != null) + Number(body.setId != null) === 1, {
     message: "Provide exactly one of drugName or setId",

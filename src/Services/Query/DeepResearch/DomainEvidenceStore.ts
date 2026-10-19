@@ -1,5 +1,12 @@
-import { createHash } from "node:crypto";
-import { searchTrials, getTrial, formatTrialStatus } from "@/Providers/Domain/ClinicalTrials";
+import {
+  canonicalTrialId,
+  canonicalFdaLabelId,
+  normalizedSafetyKey,
+  canonicalFdaSafetyId,
+  normalizeTrialSearchParams,
+} from "./DomainEvidenceIdentity";
+export { canonicalTrialId, canonicalFdaLabelId, canonicalFdaSafetyId } from "./DomainEvidenceIdentity";
+import { searchTrialPage, getTrial, formatTrialStatus } from "@/Providers/Domain/ClinicalTrials";
 import { formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import {
   buildFdaDrugLabelSearchSpec,
@@ -27,10 +34,11 @@ import {
   type FdaDrugLabel,
   type FdaDrugLabelLookup,
   type FdaLabelSection,
-  type FdaSafetyQuerySpec,
   type GetDrugLabelBody,
   type GetDrugSafetyBody,
   type SearchTrialsBody,
+  type TrialSearchPage,
+  type GetTrialBody,
 } from "@/Types/Domain";
 import type {
   DrClinicalTrialEvidence,
@@ -41,11 +49,17 @@ import type {
 } from "@/Types/DeepResearch";
 import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { DatabaseEvidenceStore } from "./DatabaseEvidenceStore";
+import type { DatabaseRead } from "@/Types/Database";
 
 type SearchTrialsFn = (params: SearchTrialsBody, signal?: AbortSignal) => Promise<ClinicalTrialSummary[]>;
 type GetTrialFn = (nctId: string, signal?: AbortSignal) => Promise<ClinicalTrialDetail | null>;
 type ResolveDrugFn = (name: string, signal?: AbortSignal) => Promise<DrugIdentity | null>;
-type FindDrugLabelsFn = (identity: DrugIdentity, signal?: AbortSignal) => Promise<FdaDrugLabelLookup>;
+type FindDrugLabelsFn = (
+  identity: DrugIdentity,
+  signal?: AbortSignal,
+  options?: Pick<GetDrugLabelBody, "offset" | "pageSize">,
+) => Promise<FdaDrugLabelLookup>;
 type GetDrugLabelFn = (setId: string, signal?: AbortSignal) => Promise<FdaDrugLabel | null>;
 type GetDrugSafetyFn = (
   identity: DrugIdentity,
@@ -65,6 +79,7 @@ export interface DomainEvidenceStoreOptions {
 
 export interface DomainSearchResult {
   trials: ClinicalTrialSummary[];
+  page: TrialSearchPage;
   cacheHit: boolean;
 }
 
@@ -85,37 +100,11 @@ export interface DomainDrugSafetyResult {
 }
 
 export interface DomainRestoreCounts {
+  databaseRecords: number;
   clinicalTrials: number;
   fdaLabels: number;
   fdaSafety: number;
   total: number;
-}
-
-export function canonicalTrialId(nctId: string): string {
-  return `nct-${nctId.toUpperCase()}`;
-}
-
-export function canonicalFdaLabelId(setId: string): string {
-  return `fda-label-${setId.trim().toLowerCase()}`;
-}
-
-function normalizedSafetyKey(spec: FdaSafetyQuerySpec): string {
-  return JSON.stringify({
-    matchedRxcui: spec.identity.matchedConcept.rxcui,
-    matchedTty: spec.identity.matchedConcept.tty,
-    ingredientRxcuis: spec.identity.ingredients.map((item) => item.rxcui).sort(),
-    searchField: spec.searchField,
-    searchTerms: spec.searchTerms.map((term) => term.trim().toUpperCase()).sort(),
-    startDate: spec.startDate,
-    endDate: spec.endDate,
-    countField: spec.countField,
-    topN: spec.topN,
-  });
-}
-
-export function canonicalFdaSafetyId(spec: FdaSafetyQuerySpec): string {
-  const hash = createHash("sha256").update(normalizedSafetyKey(spec)).digest("hex").slice(0, 16);
-  return `fda-faers-${hash}`;
 }
 
 /**
@@ -126,7 +115,8 @@ export function canonicalFdaSafetyId(spec: FdaSafetyQuerySpec): string {
  * in-flight entries are always evicted so a later call can retry the real source.
  */
 export class DomainEvidenceStore {
-  private readonly searchTrialsFn: SearchTrialsFn;
+  readonly databases = new DatabaseEvidenceStore();
+  private readonly searchTrialsFn: (params: SearchTrialsBody, signal?: AbortSignal) => Promise<TrialSearchPage>;
   private readonly getTrialFn: GetTrialFn;
   private readonly resolveDrugFn: ResolveDrugFn;
   private readonly findDrugLabelsFn: FindDrugLabelsFn;
@@ -134,7 +124,7 @@ export class DomainEvidenceStore {
   private readonly getDrugSafetyFn: GetDrugSafetyFn;
   private readonly today: () => string;
 
-  private readonly trialSearchRequests = new Map<string, Promise<ClinicalTrialSummary[]>>();
+  private readonly trialSearchRequests = new Map<string, Promise<TrialSearchPage>>();
   private readonly trialRequests = new Map<string, Promise<DrClinicalTrialEvidence>>();
   private readonly drugIdentityRequests = new Map<string, Promise<DrugIdentity | null>>();
   private readonly labelLookupRequests = new Map<string, Promise<FdaDrugLabelLookup>>();
@@ -147,7 +137,16 @@ export class DomainEvidenceStore {
   private readonly labelIdentities = new Map<string, DrugIdentity>();
 
   constructor(options: DomainEvidenceStoreOptions = {}) {
-    this.searchTrialsFn = options.searchTrials ?? searchTrials;
+    const customSearch = options.searchTrials;
+    this.searchTrialsFn =
+      customSearch == null
+        ? searchTrialPage
+        : async (params, signal) => ({
+            trials: await customSearch(params, signal),
+            totalCount: null,
+            nextCursor: null,
+            sourceUrl: "https://clinicaltrials.gov/api/v2/studies",
+          });
     this.getTrialFn = options.getTrial ?? getTrial;
     this.resolveDrugFn = options.resolveDrug ?? resolveDrugIdentity;
     this.findDrugLabelsFn = options.findDrugLabels ?? findDrugLabels;
@@ -160,12 +159,16 @@ export class DomainEvidenceStore {
     const normalized = normalizeTrialSearchParams(params);
     const key = JSON.stringify(normalized);
     const cached = this.trialSearchRequests.get(key);
-    if (cached != null) return { trials: await cached, cacheHit: true };
+    if (cached != null) {
+      const page = await cached;
+      return { trials: page.trials, page, cacheHit: true };
+    }
 
     const request = this.searchTrialsFn(normalized, signal);
     this.trialSearchRequests.set(key, request);
     try {
-      return { trials: await request, cacheHit: false };
+      const page = await request;
+      return { trials: page.trials, page, cacheHit: false };
     } catch (error) {
       if (this.trialSearchRequests.get(key) === request) this.trialSearchRequests.delete(key);
       throw error;
@@ -214,6 +217,8 @@ export class DomainEvidenceStore {
     const key = JSON.stringify({
       matchedRxcui: labelSearchSpec.identity.matchedConcept.rxcui,
       searchExpression: labelSearchSpec.searchExpression,
+      offset: body.offset ?? 0,
+      pageSize: body.pageSize ?? 20,
     });
     const cached = this.labelLookupRequests.get(key);
     let lookup: FdaDrugLabelLookup;
@@ -221,7 +226,7 @@ export class DomainEvidenceStore {
     if (cached != null) {
       lookup = await cached;
     } else {
-      const request = this.findDrugLabelsFn(identity, signal);
+      const request = this.findDrugLabelsFn(identity, signal, body);
       this.labelLookupRequests.set(key, request);
       try {
         lookup = await request;
@@ -270,11 +275,11 @@ export class DomainEvidenceStore {
   }
 
   get(canonicalId: string): DrDomainEvidence | undefined {
-    return this.evidence.get(canonicalId);
+    return this.evidence.get(canonicalId) ?? this.databases.get(canonicalId);
   }
 
   list(): DrDomainEvidence[] {
-    return [...this.evidence.values()];
+    return [...this.evidence.values(), ...this.databases.list()];
   }
 
   listClinicalTrials(): DrClinicalTrialEvidence[] {
@@ -283,7 +288,13 @@ export class DomainEvidenceStore {
 
   /** Hydrate frozen domain references from a completed DR query (used by resume/debug paths). */
   restoreReportReferences(references: unknown): DomainRestoreCounts {
-    const counts: DomainRestoreCounts = { clinicalTrials: 0, fdaLabels: 0, fdaSafety: 0, total: 0 };
+    const counts: DomainRestoreCounts = {
+      clinicalTrials: 0,
+      fdaLabels: 0,
+      fdaSafety: 0,
+      databaseRecords: this.databases.restore(references),
+      total: 0,
+    };
     if (!Array.isArray(references)) return counts;
 
     for (const reference of references) {
@@ -350,13 +361,15 @@ export class DomainEvidenceStore {
         }
       }
     }
-    counts.total = counts.clinicalTrials + counts.fdaLabels + counts.fdaSafety;
+    counts.total = counts.clinicalTrials + counts.fdaLabels + counts.fdaSafety + counts.databaseRecords;
     return counts;
   }
 
   handoffIndex(): NonNullable<WriterHandoff["domainEvidence"]> {
     return this.list().map((item) => {
       switch (item.kind) {
+        case "database_record":
+          return this.databases.handoff(item);
         case "clinical_trial":
           return {
             kind: "clinical_trial",
@@ -405,16 +418,27 @@ export class DomainEvidenceStore {
   formatForAgent(
     item: DrDomainEvidence,
     shortTags?: ShortTagRegistry,
-    options: { labelSections?: FdaLabelSection[] } = {},
+    options: {
+      labelSections?: FdaLabelSection[];
+      trialRead?: Partial<GetTrialBody>;
+      labelRead?: Partial<GetDrugLabelBody>;
+      databaseRead?: Partial<DatabaseRead>;
+    } = {},
   ): string {
     const citationId = shortTags?.tagFor(item.canonicalId) ?? item.canonicalId;
     switch (item.kind) {
+      case "database_record":
+        return this.databases.format(item, shortTags, options.databaseRead);
       case "clinical_trial": {
         const sourceLabel = `[${item.nctId}]`;
         const citedLabel = `[${citationId}] Trial ${item.nctId} —`;
-        const body = item.formattedSnapshot.startsWith(sourceLabel)
-          ? citedLabel + item.formattedSnapshot.slice(sourceLabel.length)
-          : `${citedLabel}\n${item.formattedSnapshot}`;
+        const formatted =
+          options.trialRead == null
+            ? item.formattedSnapshot
+            : formatTrialDetail(item.snapshot, item.accessDate, options.trialRead);
+        const body = formatted.startsWith(sourceLabel)
+          ? citedLabel + formatted.slice(sourceLabel.length)
+          : `${citedLabel}\n${formatted}`;
         const instruction =
           shortTags != null
             ? `Cite this frozen trial snapshot with [${citationId}] exactly. Study unit: ${item.nctId}. The registry and result/protocol publications that explicitly identify this trial are one underlying study, not independent confirmation; BACKGROUND references are discovery leads only.`
@@ -422,7 +446,7 @@ export class DomainEvidenceStore {
         return `${body}\n\n${instruction}`;
       }
       case "fda_label": {
-        const body = formatDrugLabel(item.snapshot, options.labelSections, item.accessDate);
+        const body = formatDrugLabel(item.snapshot, options.labelSections, item.accessDate, options.labelRead);
         const instruction =
           shortTags != null
             ? `Cite this frozen FDA label with [${citationId}] exactly. Use it for current regulatory labeling; do not present it as an independent replication of the trials summarized in the label.`
@@ -572,15 +596,4 @@ export class DomainEvidenceStore {
       this.drugIdentityRequests.set(key, Promise.resolve(identity));
     }
   }
-}
-
-function normalizeTrialSearchParams(params: SearchTrialsBody): SearchTrialsBody {
-  return {
-    condition: params.condition?.trim(),
-    intervention: params.intervention?.trim(),
-    term: params.term?.trim(),
-    status: params.status != null ? [...params.status].sort() : undefined,
-    phase: params.phase,
-    pageSize: params.pageSize ?? 20,
-  };
 }
