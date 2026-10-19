@@ -12,8 +12,14 @@ async function api(path, init = {}) {
     headers: { ...init.headers, Authorization: "Bearer " + (token || "") },
   });
   const value = await response.json();
-  if (!response.ok)
-    throw new Error(value.error?.message || value.message || "CiteMine request failed (" + response.status + ")");
+  if (!response.ok) {
+    const error = new Error(
+      (typeof value.error === "string" ? value.error : value.error?.message) ||
+      value.message || "CiteMine request failed (" + response.status + ")",
+    );
+    error.status = response.status;
+    throw error;
+  }
   return value;
 }
 const post = (path, value) =>
@@ -403,8 +409,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         return { ok: true };
       }
       case "status":
+        if (!(await config()).token) return { paired: false, connected: false };
         void poll();
         return api("/status");
+      case "preview":
+        return inspect(message.tabId);
       case "libraries":
         return api("/libraries");
       case "job":
@@ -428,7 +437,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
   })().then(
     (value) => reply({ value }),
-    (error) => reply({ error: error.message }),
+    (error) => reply({ error: error.message, status: error.status }),
   );
   return true;
 });

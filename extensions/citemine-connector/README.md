@@ -90,3 +90,11 @@ Configured platforms: Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor &
 For original publisher URLs, the existing direct/session route runs first; failure invokes the Kyoto login URL with the original publisher URL encoded as `qurl`. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task.
 
 This update changes only the fallback publisher list and version/docs. No automated tests or live acquisition reruns were performed, as requested. Previous acquisition evidence includes both original-site and explicit-proxy samples; it does not establish proxy entitlement for every listed platform/article (IOP's selected subscription sample remained inaccessible).
+
+### Popup and restart recovery (0.3.7)
+
+The popup separates service connection, the current page and the most recent save. It checks connection every ten seconds, disables saving on browser-internal or unreadable pages, and prevents duplicate clicks while an import is active. The connection badge also retries page inspection. Pairing controls are collapsed during normal use.
+
+Daemon import jobs are held in memory, while the extension's last-job pointer survives restarts. A missing job (HTTP 404) now clears only that obsolete pointer and shows a neutral expired-history notice. It does not clear pairing or remove library papers. Finished jobs stop polling; active jobs continue to show their own progress independently from connection state. An interrupted import is not automatically resumed.
+
+Live Edge verification on 2026-10-19: the existing pairing remained connected after reboot; the previous job returned 404 and the new popup showed the expired-history notice. Edge displayed the updated 0.3.7 version. Site-level extension access was paused on the active ScienceDirect page, so page-reading failure is displayed separately and saving is disabled until access is restored. No publisher acquisition workflow or permissions changed in this update.

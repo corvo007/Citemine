@@ -1,76 +1,164 @@
 const $ = (id) => document.getElementById(id);
 const send = async (message) => {
   const r = await chrome.runtime.sendMessage(message);
-  if (r.error) throw new Error(r.error);
+  if (r.error) throw Object.assign(new Error(r.error), { status: r.status });
   return r.value;
 };
 let currentTab, jobId;
+let connected = false, eligible = false, busy = false, active = false;
+let checking = false, updating = false, librariesLoaded = false;
+function controls() {
+  $("ingest").disabled = !connected || !eligible || !$("library").value || busy || active;
+  $("library").disabled = !connected || busy || active;
+  $("save-label").textContent = busy || active ? "正在保存…" : "保存到文献库";
+}
+function connection(label, tone, note = "") {
+  $("status").textContent = label;
+  $("refresh").setAttribute("aria-label", label + "，重新检查连接");
+  $("refresh").dataset.tone = tone;
+  $("connection-note").textContent = note;
+  $("connection-note").hidden = !note;
+  controls();
+}
+function notice(label, detail = "", tone = "neutral") {
+  $("job-panel").hidden = false;
+  $("job-panel").dataset.tone = tone;
+  $("job-label").textContent = label;
+  $("job").textContent = detail;
+  $("cancel").hidden = !active;
+}
 async function status() {
+  if (checking) return;
+  checking = true;
   try {
     const r = await send({ type: "status" });
-    $("status").textContent = r.connected ? "已连接本机 CiteMine" : "等待连接";
-    const libs = await send({ type: "libraries" });
-    $("library").replaceChildren(
-      ...libs.libraries.map((l) => {
-        const o = document.createElement("option");
-        o.value = l.id;
-        o.textContent = l.displayName;
-        o.selected = l.id === libs.currentLibrary;
+    connected = r.connected && r.paired;
+    if (!r.paired) {
+      connection("未配对", "neutral", "请在下方连接设置中输入配对码。");
+      $("pairing").open = true;
+      return;
+    }
+    if (!connected) {
+      connection("重连中", "neutral", "配对已保留，正在等待浏览器连接。");
+      return;
+    }
+    if (!librariesLoaded) {
+      const libs = await send({ type: "libraries" });
+      const selected = $("library").value || libs.currentLibrary;
+      $("library").replaceChildren(...libs.libraries.map((l) => {
+        const o = new Option(l.displayName, l.id, false, l.id === selected);
         return o;
-      }),
-    );
+      }));
+      librariesLoaded = true;
+    }
+    connection("已连接", "success");
   } catch (e) {
-    $("status").textContent = e.message;
-    $("pairing").open = true;
-  }
+    connected = false;
+    const auth = e.status === 401 || e.status === 403;
+    connection(auth ? "需重新配对" : "服务不可用", "error", auth
+      ? "配对验证失败，请在连接设置中重新配对。"
+      : "无法连接本机 CiteMine。请启动服务，再点右上角重试。");
+    if (auth) $("pairing").open = true;
+  } finally { checking = false; }
 }
+$("refresh").onclick = () => Promise.all([status(), page()]);
+$("library").onchange = controls;
 $("pair").onclick = async () => {
+  $("pair").disabled = true;
+  $("pair-error").hidden = true;
   try {
     await send({ type: "pair", server: $("server").value, code: $("code").value });
     $("code").value = "";
     $("pairing").open = false;
+    librariesLoaded = false;
     await status();
   } catch (e) {
-    $("status").textContent = e.message;
-  }
+    $("pair-error").textContent = e.message;
+    $("pair-error").hidden = false;
+  } finally { $("pair").disabled = false; }
 };
 async function save() {
+  if (busy || active || !eligible || !connected) return;
+  busy = true;
+  controls();
+  notice("准备保存", "正在读取当前论文信息…");
   try {
-    if (!currentTab?.url?.startsWith("https://")) throw new Error("请在论文正文网页上打开插件");
     const r = await send({ type: "save", tabId: currentTab.id, libraryId: $("library").value });
     jobId = r.id;
+    active = true;
     await update();
   } catch (e) {
-    $("job").textContent = e.message;
-  }
+    notice("未能开始保存", e.message, "error");
+    void status();
+  } finally { busy = false; controls(); }
 }
 $("ingest").onclick = save;
-$("cancel").onclick = () => send({ type: "cancel", id: jobId });
+$("cancel").onclick = async () => {
+  try { await send({ type: "cancel", id: jobId }); await update(); }
+  catch (e) { notice("取消未完成", e.message, "error"); }
+};
 async function update() {
-  if (!jobId) return;
+  if (!jobId || updating) return;
+  updating = true;
+  const id = jobId;
   try {
-    const j = await send({ type: "job", id: jobId });
+    const j = await send({ type: "job", id });
+    if (jobId !== id) return;
+    active = ["downloading", "ingesting"].includes(j.state);
     const labels = {
-      downloading: "正在获取全文…",
-      ingesting: "正在入库…",
-      done: "已保存到文献库",
-      "abstract-only": "正文不足，已标记为仅摘要",
-      failed: "入库失败",
-      cancelled: "已取消",
+      downloading: "正在获取全文", ingesting: "正在解析并入库",
+      done: "已保存到文献库", "abstract-only": "仅摘要 · 正文未入库",
+      failed: "保存失败", cancelled: "已取消保存",
     };
-    $("job").textContent = [labels[j.state] || j.state, j.title, j.error].filter(Boolean).join("\n");
-    $("cancel").hidden = !["downloading", "ingesting"].includes(j.state);
+    const tone = j.state === "done" ? "success" : j.state === "failed" ? "error"
+      : j.state === "abstract-only" ? "warning" : "neutral";
+    notice(labels[j.state] || j.state, [j.title, j.error].filter(Boolean).join("\n"), tone);
   } catch (e) {
-    $("job").textContent = e.message;
+    if (jobId !== id) return;
+    if (e.status === 404) {
+      // Import jobs live in daemon memory; browser storage survives a restart.
+      // Only forget this stale pointer, never a newer job or the pairing token.
+      jobId = undefined;
+      active = false;
+      const saved = await chrome.storage.local.get("lastJob");
+      if (saved.lastJob === id) await chrome.storage.local.remove("lastJob");
+      notice("历史任务记录已过期", "服务重启或记录过期后，旧进度不再可查。已入库的论文不受影响；未完成的保存可重新发起。");
+    } else {
+      notice("暂时无法读取保存进度", "正在重新检查连接。连接恢复后可继续查看。", "warning");
+      void status();
+    }
+  } finally { updating = false; controls(); }
+}
+async function page() {
+  [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  eligible = !!currentTab?.url?.startsWith("https://");
+  $("title").textContent = currentTab?.title || "尚未打开论文页面";
+  $("site").textContent = eligible ? new URL(currentTab.url).hostname.replace(/^www\./, "") : "浏览器页面";
+  if (!eligible) {
+    $("article-note").textContent = "请切换到论文详情页后再打开插件。";
+    controls();
+    return;
   }
+  try {
+    const article = await send({ type: "preview", tabId: currentTab.id });
+    $("title").textContent = article.title || currentTab.title;
+    $("article-note").textContent = article.doi ? "DOI · " + article.doi
+      : article.pdfUrl ? "已识别 PDF 链接" : "未识别到论文元数据，保存时将尝试获取全文。";
+  } catch (e) {
+    eligible = false;
+    $("article-note").textContent = "无法读取此页面。请检查 Edge 是否暂停了此网站的扩展，并刷新论文页。";
+    $("article-note").title = e.message;
+  }
+  controls();
 }
 (async () => {
-  [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  $("title").textContent = currentTab?.title || "";
+  $("version").textContent = "v" + chrome.runtime.getManifest().version;
   const saved = await chrome.storage.local.get(["server", "lastJob"]);
   if (saved.server) $("server").value = saved.server;
   jobId = saved.lastJob;
-  await status();
+  active = !!jobId;
+  await Promise.all([status(), page()]);
   await update();
-  setInterval(update, 1000);
-})();
+  setInterval(() => { if (active) void update(); }, 1500);
+  setInterval(status, 10000);
+})().catch((e) => notice("插件初始化失败", e.message, "error"));

@@ -1,60 +1,43 @@
 <!doctype html>
-<html lang="zh">
-  <head>
-    <meta charset="utf-8" />
-    <title>CiteMine Connector</title>
-    <style>
-      body {
-        font: 14px system-ui;
-        width: 340px;
-        padding: 16px;
-        color: #17212c;
-      }
-      h2 {
-        margin: 0 0 12px;
-      }
-      input,
-      select,
-      button {
-        box-sizing: border-box;
-        width: 100%;
-        padding: 9px;
-        margin: 5px 0;
-      }
-      button {
-        background: #17634c;
-        color: white;
-        border: 0;
-        border-radius: 6px;
-        cursor: pointer;
-      }
-      #status,
-      #job {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        line-height: 1.5;
-      }
-      small {
-        color: #59646e;
-      }
-    </style>
-  </head>
-  <body>
-    <h2>CiteMine Connector</h2>
-    <div id="status">正在连接…</div>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CiteMine Connector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">C<span>M</span></span><div><h1>CiteMine</h1><p>浏览器文献助手</p></div></div>
+    <button id="refresh" class="badge" data-tone="neutral" title="重新检查连接" aria-label="重新检查连接"><i></i><span id="status" role="status">检查连接…</span></button>
+  </header>
+  <main>
+    <p id="connection-note" class="connection-note" hidden></p>
+    <section class="article" aria-label="当前页面">
+      <div class="eyebrow"><span>当前页面</span><span id="site"></span></div>
+      <h2 id="title">正在读取页面…</h2>
+      <p id="article-note" class="muted">打开论文详情页，即可保存全文。</p>
+    </section>
+    <label for="library">保存至文献库</label>
+    <select id="library" disabled><option value="">正在读取文献库…</option></select>
+    <button id="ingest" class="primary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5" /></svg><span id="save-label">保存到文献库</span></button>
+    <section id="job-panel" class="notice" data-tone="neutral" role="status" aria-live="polite" hidden>
+      <div class="notice-heading"><strong id="job-label"></strong><button id="cancel" class="text-button" hidden>取消</button></div>
+      <p id="job"></p>
+    </section>
+    <p class="privacy">复用浏览器登录状态 · Cookie 留在本机</p>
+  </main>
+  <footer>
     <details id="pairing">
-      <summary>连接本机 CiteMine</summary>
-      <input id="server" value="http://127.0.0.1:3000" aria-label="Server" /><input
-        id="code"
-        placeholder="输入配对码"
-        aria-label="Pairing code"
-      /><button id="pair">配对</button><small>在终端运行 citemine browser pair 获取配对码。登录信息留在 Edge。</small>
+      <summary>连接设置 <span id="version"></span></summary>
+      <div class="settings">
+        <label for="server">本机服务地址</label><input id="server" value="http://127.0.0.1:3000" spellcheck="false" />
+        <label for="code">配对码</label><div class="pair-row"><input id="code" placeholder="输入配对码" autocomplete="off" /><button id="pair" class="secondary">配对</button></div>
+        <p class="muted">在 CiteMine 设置中生成配对码。已配对的设备重启后会自动重连。</p>
+        <p id="pair-error" class="error" role="alert" hidden></p>
+      </div>
     </details>
-    <p id="title"></p>
-    <select id="library" aria-label="文献库"></select>
-    <button id="ingest">保存到文献库</button>
-    <div id="job"></div>
-    <button id="cancel" hidden>取消任务</button>
-    <script src="popup.js"></script>
-  </body>
+  </footer>
+  <script src="popup.js"></script>
+</body>
 </html>
