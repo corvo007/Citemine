@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
-import { works, libraryWorks } from "@/DB/Schema";
-import { eq, and, exists, or, isNull, ne } from "drizzle-orm";
+import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
+import { eq, and, exists, or, isNull, ne, sql } from "drizzle-orm";
 import type { IngestionMetadata } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
@@ -97,6 +97,34 @@ export function enrichMissingWorkMetadata(workId: string, metadata: IngestionMet
 export interface ExistingWorkMatch {
   id: string;
   matchedBy: "doi" | "fingerprint";
+}
+
+/** Pre-download reuse requires indexed text, not just a matching catalogue record. */
+export function findReusableFullTextByDoi(doi: string) {
+  return db
+    .select({ id: works.id, title: works.title, doi: works.doi, contentHash: works.contentHash })
+    .from(works)
+    .where(
+      and(
+        sql`${works.doi} = ${doi} COLLATE NOCASE`,
+        eq(works.embeddingStatus, "ready"),
+        or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only")),
+        exists(db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.workId, works.id))),
+        exists(
+          db
+            .select({ id: retrievalViews.id })
+            .from(retrievalViews)
+            .where(
+              and(
+                eq(retrievalViews.workId, works.id),
+                eq(retrievalViews.objectType, "text"),
+                sql`length(trim(${retrievalViews.content})) > 0`,
+              ),
+            ),
+        ),
+      ),
+    )
+    .get();
 }
 
 /** Check if a work already exists globally by DOI or title fingerprint (excludes orphans). */

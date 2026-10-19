@@ -5,8 +5,10 @@ import { z } from "zod";
 import { DATA_DIR } from "@/DB/Client";
 import { downloadUsingBrowser, targetSchema } from "./Bridge";
 import { runIngestionPipeline, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
-import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
+import { addPaperToLibrary, getCurrentLibraryId, getLibrary } from "@/Services/Library";
 import { computeFileHash, ensureContentAddressed } from "@/Services/Ingestion/ContentStore";
+import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
+import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
 
 export const browserRequestSchema = targetSchema.extend({
   // Accept legacy explicit imports, but reject old download-only requests.
@@ -24,6 +26,7 @@ const jobs = new Map<
     doi?: string;
     file?: string;
     elapsedMs?: number;
+    downloadSkipped?: boolean;
     error?: string;
     result?: PipelineResult[];
     controller: AbortController;
@@ -57,11 +60,23 @@ export function startBrowserImport(request: BrowserRequest) {
     createdAt: started,
   } as NonNullable<ReturnType<typeof jobs.get>>;
   jobs.set(id, job);
-  const dir = join(DATA_DIR, "browser-downloads");
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, id + ".pdf");
   void (async () => {
     try {
+      const doi = normalizeDoiIdentity(request.doi ?? request.articleUrl);
+      const existing = doi == null ? undefined : findReusableFullTextByDoi(doi);
+      if (existing != null) {
+        addPaperToLibrary(existing.id, libraryId);
+        job.result = [{ workId: existing.id, status: "duplicate", contentHash: existing.contentHash ?? undefined }];
+        job.title = existing.title ?? request.title;
+        job.doi = existing.doi ?? doi ?? undefined;
+        job.downloadSkipped = true;
+        job.elapsedMs = Date.now() - started;
+        job.state = "done";
+        return;
+      }
+      const dir = join(DATA_DIR, "browser-downloads");
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, id + ".pdf");
       const receipt = await downloadUsingBrowser(request, file, request.timeoutMs, controller.signal);
       job.file = ensureContentAddressed(file, await computeFileHash(file));
       job.doi = receipt.doi ?? request.doi;
