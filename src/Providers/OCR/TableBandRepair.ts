@@ -1,0 +1,172 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- array bounds checked before indexed access */
+import type { NativeTextLine } from "@citemine/docext";
+import type { BBox } from "@/Types/Retrieval";
+
+/** Exclude orthogonal marginal text whose center lies outside the table. */
+export function isOutsideMarginalLine(line: NativeTextLine, box: BBox): boolean {
+  const x = line.x + line.w / 2,
+    y = line.y + line.h / 2;
+  return (
+    Math.abs(line.direction.y) > Math.abs(line.direction.x) && (x < box.x1 || x > box.x2 || y < box.y1 || y > box.y2)
+  );
+}
+
+/** Independently spaced numeric columns can reveal two side-by-side tables. */
+export function splitIndependentTableBoxes(
+  columns: BBox[],
+  spans: BBox[],
+  lines: NativeTextLine[],
+  zoom: number,
+  box: BBox,
+) {
+  const sorted = [...columns].sort((a, b) => a.x1 - b.x1);
+  const numeric = (column: BBox) =>
+    lines.filter(
+      (line) =>
+        /^\d+(?:\.\d+)?$/.test(line.text.trim()) &&
+        Math.abs(line.direction.y) < 0.5 &&
+        (line.x + line.w / 2) * zoom >= column.x1 &&
+        (line.x + line.w / 2) * zoom <= column.x2,
+    );
+  for (let i = 2; i <= sorted.length - 2; i++) {
+    const left = numeric(sorted[i - 1]!),
+      right = numeric(sorted[i]!);
+    if (
+      Math.min(left.length, right.length) < 5 ||
+      Math.abs(left.length - right.length) < 2 ||
+      Math.min(left.length, right.length) / Math.max(left.length, right.length) < 0.65
+    )
+      continue;
+    const aligned = right.filter((line) =>
+      left.some((other) => Math.abs(line.y + line.h / 2 - other.y - other.h / 2) < Math.min(line.h, other.h) * 0.2),
+    );
+    if (aligned.length >= Math.min(left.length, right.length) / 2) continue;
+    const boundary =
+      ((Math.max(...left.map((line) => line.x + line.w)) + Math.min(...right.map((line) => line.x))) * zoom) / 2;
+    if (spans.some((span) => span.x1 < boundary && span.x2 > boundary)) continue;
+    const ink = lines.filter((line) => Math.abs(line.direction.y) < 0.5);
+    if (ink.some((line) => line.x * zoom < boundary && (line.x + line.w) * zoom > boundary)) continue;
+    return [
+      { ...box, x2: boundary },
+      { ...box, x1: boundary },
+    ];
+  }
+  return [box];
+}
+
+/** Centered values repeated at the same sparse columns describe whole row groups. */
+export function inferSharedValueSpans(
+  rows: BBox[],
+  columns: BBox[],
+  headers: BBox[],
+  lines: NativeTextLine[],
+  zoom: number,
+) {
+  const first = columns[0];
+  if (!first) return [];
+  const inside = (line: NativeTextLine, band: BBox) =>
+    (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2;
+  const starts = rows.flatMap((row, i) => {
+    const content = lines.filter((line) => inside(line, row));
+    return row.y1 >= Math.max(0, ...headers.map((h) => h.y2)) &&
+      content.length === 1 &&
+      (content[0]!.x + content[0]!.w / 2) * zoom <= first.x2
+      ? [i]
+      : [];
+  });
+  if (starts.length < 2) return [];
+  const groups = starts.map((start, i) => rows.slice(start, starts[i + 1] ?? rows.length));
+  const spans: BBox[] = [];
+  for (const column of columns.slice(1)) {
+    const candidates = groups.map((group) => {
+      const top = group[0],
+        bottom = group.at(-1);
+      if (!top || !bottom || group.length < 3) return null;
+      const band = { ...column, y1: top.y1, y2: bottom.y2 };
+      const content = lines.filter(
+        (line) =>
+          inside(line, band) && (line.x + line.w / 2) * zoom >= column.x1 && (line.x + line.w / 2) * zoom <= column.x2,
+      );
+      if (content.length !== 1) return null;
+      const line = content[0]!;
+      const rowHeight = group.map((row) => row.y2 - row.y1).sort((a, b) => a - b)[Math.floor(group.length / 2)]!;
+      return Math.abs((line.y + line.h / 2) * zoom - (band.y1 + band.y2) / 2) <= rowHeight ? band : null;
+    });
+    if (candidates.every((band): band is BBox => band != null)) spans.push(...candidates);
+  }
+  return spans;
+}
+
+function fitLabelBands(rows: BBox[], centers: number[]) {
+  let states = new Map<number, { cost: number; bands: BBox[] }>([[0, { cost: 0, bands: [] }]]);
+  for (const center of centers) {
+    const next = new Map<number, { cost: number; bands: BBox[] }>();
+    for (const [start, state] of states) {
+      const first = rows[start];
+      if (!first || center < first.y1) continue;
+      for (let end = start + 1; end <= rows.length; end++) {
+        const last = rows[end - 1];
+        if (!last || center > last.y2) continue;
+        const cost = state.cost + ((first.y1 + last.y2) / 2 - center) ** 2;
+        if (cost >= (next.get(end)?.cost ?? Infinity)) continue;
+        next.set(end, { cost, bands: [...state.bands, { ...first, y2: last.y2 }] });
+      }
+    }
+    states = next;
+  }
+  return states.get(rows.length)?.bands;
+}
+
+/** Resolve overlapping vertical detections by fitting cell centers to visible labels. */
+export function repairVerticalSpans(
+  spans: BBox[],
+  rows: BBox[],
+  columns: BBox[],
+  headers: BBox[],
+  lines: NativeTextLine[],
+  zoom: number,
+): BBox[] {
+  const result = [...spans];
+  for (const column of columns) {
+    const center = (column.x1 + column.x2) / 2;
+    const candidates = spans
+      .filter(
+        (span) =>
+          span.x1 <= center &&
+          span.x2 >= center &&
+          span.x2 - span.x1 < (column.x2 - column.x1) * 1.5 &&
+          span.y2 > Math.max(0, ...headers.map((header) => header.y2)) + 2,
+      )
+      .sort((a, b) => a.y1 - b.y1);
+    const groups: BBox[][] = [];
+    for (const span of candidates) {
+      const group = groups.at(-1);
+      if (group && span.y1 <= Math.max(...group.map((item) => item.y2))) group.push(span);
+      else groups.push([span]);
+    }
+    for (const group of groups) {
+      if (group.length < 2) continue;
+      const top = Math.min(...group.map((span) => span.y1));
+      const bottom = Math.max(...group.map((span) => span.y2));
+      const bands = rows.filter((row) => (row.y1 + row.y2) / 2 >= top && (row.y1 + row.y2) / 2 <= bottom);
+      const labels = lines
+        .filter(
+          (line) =>
+            (line.x + line.w / 2) * zoom >= column.x1 &&
+            (line.x + line.w / 2) * zoom <= column.x2 &&
+            (line.y + line.h / 2) * zoom >= top &&
+            (line.y + line.h / 2) * zoom <= bottom,
+        )
+        .sort((a, b) => a.y - b.y);
+      if (labels.length < 2 || bands.length < labels.length) continue;
+      const fitted = fitLabelBands(
+        bands,
+        labels.map((line) => (line.y + line.h / 2) * zoom),
+      );
+      if (!fitted) continue;
+      for (const span of group) result.splice(result.indexOf(span), 1);
+      result.push(...fitted.map((band) => ({ ...column, y1: band.y1, y2: band.y2 })));
+    }
+  }
+  return result;
+}

@@ -10,7 +10,7 @@ export const SEARCH_DEADLINE_MS = 10_000;
 export const PDF_RENDER_ZOOM = 2.0;
 
 /** Extraction semantics and media namespace: validated table assignments and reconstruction retries. */
-export const OCR_CACHE_VERSION = 9;
+export const OCR_CACHE_VERSION = 10;
 
 /** Max concurrent paper acquisitions (download + fulltext + OCR + embed buffer) */
 export const ACQUISITION_CONCURRENCY = 15;

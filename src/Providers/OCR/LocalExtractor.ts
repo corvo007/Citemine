@@ -24,6 +24,7 @@ import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
 import { reconstructTable, TableReconstructionError } from "./TableStructure";
+import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
 import { assertUsableNativeText, preserveNumericScripts } from "./PdfNativeText";
 import { completeFigureRegions } from "./PdfFigureRegions";
 import { mergeContinuedTables } from "./TableContinuation";
@@ -620,6 +621,26 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               tableBox.x2,
               tableBox.y2,
             );
+            const parts = splitIndependentTableBoxes(
+              result.cols,
+              result.spanningCells,
+              textIndex.linesInPdfBox(detBoxToPdfBbox(det.box)),
+              zoom,
+              tableBox,
+            );
+            if (parts.length > 1) {
+              for (const part of parts) {
+                const child: NativeDetection = { ...det, box: [part.x1, part.y1, part.x2, part.y2] };
+                tableDets.push(child);
+                const caption = captionMap.get(det);
+                if (caption != null) captionMap.set(child, caption);
+              }
+              log.info(
+                { module: "LocalExtractor", page: pageNum + 1, parts },
+                "Re-recognizing independent side-by-side tables",
+              );
+              continue;
+            }
             tableMarkdown = buildMarkdownFromStructure(
               result.rows,
               result.cols,
@@ -659,7 +680,12 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           }
         }
 
-        const sourceLines = matchTextLinesInBox(textIndex, tableBox).map((line) => ({
+        const sourceIndex = new TextLineIndex(
+          textIndex
+            .linesInPdfBox(detBoxToPdfBbox(det.box))
+            .filter((line) => !isOutsideMarginalLine(line, detBoxToPdfBbox(det.box))),
+        );
+        const sourceLines = matchTextLinesInBox(sourceIndex, tableBox).map((line) => ({
           ...line,
           bbox: {
             x1: line.bbox.x1 / zoom,

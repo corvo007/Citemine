@@ -3,9 +3,10 @@ import { tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 import { z } from "zod";
+import { inferSharedValueSpans, isOutsideMarginalLine, repairVerticalSpans } from "./TableBandRepair";
 
 const tableAttemptSchema = z.object({
-  strategy: z.enum(["model", "aligned-columns", "aligned-grid"]),
+  strategy: z.enum(["model", "repaired-model", "aligned-columns", "aligned-grid"]),
   issues: z.array(z.string()),
 });
 type TableAttempt = z.infer<typeof tableAttemptSchema>;
@@ -83,18 +84,90 @@ function parseCandidate(
     x2: layoutBox.x2 / zoom,
     y2: layoutBox.y2 / zoom,
   };
-  const lines = textIndex.linesInPdfBox(pdfBox).filter((line) => line.text.trim().length > 0);
+  const lines = textIndex
+    .linesInPdfBox(pdfBox)
+    .filter(
+      (line) =>
+        line.text.trim().length > 0 &&
+        !isOutsideMarginalLine(line, pdfBox) &&
+        !(/^Table\s+\d+[.:]/i.test(line.text.trim()) && line.y + line.h / 2 < pdfBox.y1),
+    );
   if (lines.length === 0) throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
+  headers = [...headers];
   const validBands = (bands: BBox[], start: "x1" | "y1", end: "x2" | "y2") =>
     bands.filter((b) => Number.isFinite(b[start]) && Number.isFinite(b[end]) && b[end] > b[start]);
   const inferred = reconstructBands(lines, zoom);
   const detectedRows = validBands(sourceRows, "y1", "y2");
   const detectedColumns = validBands(sourceColumns, "x1", "x2");
   const issues: string[] = [];
-  const rows = [...(strategy === "aligned-grid" ? inferred.rows : detectedRows)].sort((a, b) => a.y1 - b.y1);
-  const cols = [...(strategy === "model" ? detectedColumns : inferred.columns)].sort((a, b) => a.x1 - b.x1);
+  const rows = (strategy === "aligned-grid" ? inferred.rows : detectedRows)
+    .map((row) => ({ ...row }))
+    .sort((a, b) => a.y1 - b.y1);
+  const cols = [...(strategy === "model" || strategy === "repaired-model" ? detectedColumns : inferred.columns)].sort(
+    (a, b) => a.x1 - b.x1,
+  );
+  if (
+    strategy === "model" &&
+    rows.some(
+      (row, i) => i > 0 && rows[i - 1]!.y2 - row.y1 > Math.min(row.y2 - row.y1, rows[i - 1]!.y2 - rows[i - 1]!.y1) / 2,
+    )
+  ) {
+    issues.push("Duplicate overlapping row detections");
+  }
+  if (strategy !== "model" && strategy !== "aligned-grid") {
+    for (let i = rows.length - 1; i > 0; i--) {
+      const previous = rows[i - 1]!,
+        current = rows[i]!;
+      const overlap = previous.y2 - current.y1;
+      if (overlap > Math.min(previous.y2 - previous.y1, current.y2 - current.y1) / 2) {
+        previous.y2 = Math.max(previous.y2, current.y2);
+        rows.splice(i, 1);
+      }
+    }
+    for (const band of inferred.rows) {
+      const aboveGrid = rows[0] != null && band.y2 < rows[0].y1;
+      const labels = lines.filter(
+        (line) => (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2,
+      );
+      if (aboveGrid && labels.length >= 2 && labels.every((line) => !isNumericRun(line.text))) {
+        const coveredColumns = new Set(
+          labels.map((line) =>
+            cols.findIndex(
+              (column) => (line.x + line.w / 2) * zoom >= column.x1 && (line.x + line.w / 2) * zoom <= column.x2,
+            ),
+          ),
+        );
+        if (!coveredColumns.has(-1) && coveredColumns.size === cols.length) {
+          rows.unshift({ ...band });
+          headers.unshift({ ...band });
+        }
+      }
+      const numeric = lines.filter(
+        (line) =>
+          isNumericRun(line.text) && (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2,
+      );
+      const center = (band.y1 + band.y2) / 2;
+      if (numeric.length >= 2 && !rows.some((row) => center >= row.y1 && center <= row.y2)) {
+        rows.push({ ...band });
+      }
+    }
+    rows.sort((a, b) => a.y1 - b.y1);
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i]!;
+      if (!lines.some((line) => (line.y + line.h / 2) * zoom >= row.y1 && (line.y + line.h / 2) * zoom <= row.y2))
+        rows.splice(i, 1);
+    }
+  }
   if (!rows.length || !cols.length)
     throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
+  if (
+    headers.length &&
+    !rows.some((row) =>
+      headers.some((header) => (row.y1 + row.y2) / 2 >= header.y1 && (row.y1 + row.y2) / 2 <= header.y2),
+    )
+  ) {
+    issues.push("Row grid does not cover the detected header");
+  }
   if (cols.length > 256) throw new Error("Table exceeds the Markdown formatter's 256-column limit.");
   const rowEdges = [rows[0]!.y1, ...rows.slice(1).map((r, i) => (rows[i]!.y2 + r.y1) / 2), rows.at(-1)!.y2];
   const colEdges = [cols[0]!.x1, ...cols.slice(1).map((c, i) => (cols[i]!.x2 + c.x1) / 2), cols.at(-1)!.x2];
@@ -111,14 +184,58 @@ function parseCandidate(
   }
   const owners: Cell[][] = rows.map((_, row) => cols.map((_, column) => createCell(row, column)));
   const claimed = new Set<Cell>();
-  for (const span of spans) {
+  const sharedSpans = inferSharedValueSpans(rows, cols, headers, lines, zoom);
+  if (
+    strategy === "model" &&
+    sharedSpans.some(
+      (shared) =>
+        !spans.some(
+          (span) =>
+            span.x1 <= (shared.x1 + shared.x2) / 2 &&
+            span.x2 >= (shared.x1 + shared.x2) / 2 &&
+            span.y1 <= shared.y1 + 2 &&
+            span.y2 >= shared.y2 - 2,
+        ),
+    )
+  ) {
+    issues.push("Centered shared values lack row-group spans");
+  }
+  const resolvedSpans =
+    strategy === "model" ? spans : [...repairVerticalSpans(spans, rows, cols, headers, lines, zoom), ...sharedSpans];
+  if (strategy !== "model")
+    resolvedSpans.sort((a, b) => {
+      const coverage = (span: BBox) =>
+        rows.flatMap((row, i) => ((row.y1 + row.y2) / 2 >= span.y1 && (row.y1 + row.y2) / 2 <= span.y2 ? [i] : []));
+      const aa = coverage(a),
+        bb = coverage(b);
+      return (aa[0] ?? Infinity) - (bb[0] ?? Infinity) || aa.length - bb.length;
+    });
+  for (const span of resolvedSpans) {
     let rr = rows.flatMap((r, i) => ((r.y1 + r.y2) / 2 >= span.y1 && (r.y1 + r.y2) / 2 <= span.y2 ? [i] : []));
-    const cc = cols.flatMap((c, i) => ((c.x1 + c.x2) / 2 >= span.x1 && (c.x1 + c.x2) / 2 <= span.x2 ? [i] : []));
+    const cc = cols.flatMap((c, i) =>
+      (
+        strategy === "model"
+          ? (c.x1 + c.x2) / 2 >= span.x1 && (c.x1 + c.x2) / 2 <= span.x2
+          : Math.min(c.x2, span.x2) - Math.max(c.x1, span.x1) > (c.x2 - c.x1) * 0.25
+      )
+        ? [i]
+        : [],
+    );
     if (!rr.length || !cc.length) {
       if (strategy === "model") issues.push("Merged span has no matching rows or columns");
       continue;
     }
     if (rr.length * cc.length === 1) continue;
+    if (strategy !== "model" && rr.length > 1 && headers.some((h) => span.y1 < h.y2)) {
+      const cutsParent = lines.some(
+        (line) =>
+          rr.includes(rowAt((line.y + line.h / 2) * zoom)) &&
+          line.x * zoom < colEdges[cc[0]!]! &&
+          (line.x + line.w) * zoom > colEdges[cc[0]!]! &&
+          !cc.includes(columnAt((line.x + line.w / 2) * zoom)),
+      );
+      if (cutsParent) continue;
+    }
     // A conflicting span does not invalidate the underlying rows and columns.
     if (rr.some((r) => cc.some((c) => claimed.has(owners[r]![c]!)))) {
       if (strategy === "model") {
@@ -131,6 +248,7 @@ function parseCandidate(
     if (rr.length * cc.length > 1) {
       const crossesRowHeading =
         rr.length > 1 &&
+        !sharedSpans.includes(span) &&
         lines.some(
           (line) =>
             rr.includes(rowAt((line.y + line.h / 2) * zoom)) &&
@@ -148,6 +266,16 @@ function parseCandidate(
         (line) =>
           rr.includes(rowAt((line.y + line.h / 2) * zoom)) && cc.includes(columnAt((line.x + line.w / 2) * zoom)),
       );
+      const withinHeader = span.y2 <= Math.max(0, ...headers.map((h) => h.y2)) + 2;
+      if (
+        withinHeader &&
+        rr.length > 1 &&
+        cc.length === 1 &&
+        contents.some((line) => line.x * zoom < colEdges[cc[0]!]! || (line.x + line.w) * zoom > colEdges[cc[0]! + 1]!)
+      ) {
+        if (strategy === "model") issues.push("Vertical header span cuts a parent heading");
+        continue;
+      }
       const conflicting = contents.some((line, i) =>
         contents.slice(i + 1).some((other) => {
           const separateRows = Math.abs(line.y - other.y) > Math.min(line.h, other.h) / 2;
@@ -160,7 +288,9 @@ function parseCandidate(
             ),
           );
           return (
-            (separateRows && ((isNumericRun(line.text) && isNumericRun(other.text)) || independentRows)) ||
+            (!withinHeader &&
+              separateRows &&
+              ((isNumericRun(line.text) && isNumericRun(other.text)) || independentRows)) ||
             (!separateRows && gap > Math.min(line.h, other.h))
           );
         }),
@@ -176,28 +306,59 @@ function parseCandidate(
     for (const r of rr) for (const c of cc) owners[r]![c] = resolvedOwner;
     claimed.add(resolvedOwner);
   }
-  if (strategy !== "model")
-    for (const line of lines) {
-      const ri = rowAt((line.y + line.h / 2) * zoom);
-      const left = columnAt((line.x + Math.min(line.h / 4, line.w / 4)) * zoom);
-      let right = columnAt((line.x + line.w - Math.min(line.h / 4, line.w / 4)) * zoom);
-      if (ri < 0 || left < 0 || right <= left) continue;
-      const occupied = lines.some(
+  for (const line of lines) {
+    const ri = rowAt((line.y + line.h / 2) * zoom);
+    let left = columnAt((line.x + Math.min(line.h / 4, line.w / 4)) * zoom);
+    let right = columnAt((line.x + line.w - Math.min(line.h / 4, line.w / 4)) * zoom);
+    if (ri >= 0 && left >= 0 && headers.some((h) => (line.y + line.h / 2) * zoom <= h.y2)) {
+      let start = left,
+        end = right;
+      const free = (c: number) => owners[ri]![c]!.row === ri && owners[ri]![c]!.rowSpan === 1;
+      while (start > 0 && free(start - 1)) start--;
+      while (end + 1 < cols.length && free(end + 1)) end++;
+      const onlyHeading = !lines.some(
         (other) =>
           other !== line &&
           rowAt((other.y + other.h / 2) * zoom) === ri &&
-          columnAt((other.x + other.w / 2) * zoom) >= left &&
-          columnAt((other.x + other.w / 2) * zoom) <= right,
+          columnAt((other.x + other.w / 2) * zoom) >= start &&
+          columnAt((other.x + other.w / 2) * zoom) <= end,
       );
-      if (occupied) continue;
-      if (left === 0 && !lines.some((other) => other !== line && rowAt((other.y + other.h / 2) * zoom) === ri))
-        right = cols.length - 1;
-      const owner = owners[ri]![left]!;
-      if (owner.rowSpan > 1 || owner.column !== left) continue;
-      owner.colSpan = right - left + 1;
-      for (let ci = left; ci <= right; ci++) owners[ri]![ci] = owner;
-      claimed.add(owner);
+      const descendants = new Set(
+        lines
+          .filter(
+            (other) =>
+              other.y > line.y + line.h / 2 && (other.y + other.h / 2) * zoom <= Math.max(...headers.map((h) => h.y2)),
+          )
+          .map((other) => columnAt((other.x + other.w / 2) * zoom))
+          .filter((c) => c >= start && c <= end),
+      );
+      if (onlyHeading && descendants.size > 1 && (start > 0 || end < cols.length - 1)) {
+        left = start;
+        right = end;
+      }
     }
+    if (ri < 0 || left < 0 || right <= left) continue;
+    const occupied = lines.some(
+      (other) =>
+        other !== line &&
+        rowAt((other.y + other.h / 2) * zoom) === ri &&
+        columnAt((other.x + other.w / 2) * zoom) >= left &&
+        columnAt((other.x + other.w / 2) * zoom) <= right,
+    );
+    if (occupied) continue;
+    if (left === 0 && !lines.some((other) => other !== line && rowAt((other.y + other.h / 2) * zoom) === ri))
+      right = cols.length - 1;
+    const owner = owners[ri]![left]!;
+    if (owner.rowSpan > 1 || owner.column !== left) continue;
+    if (owner.colSpan >= right - left + 1) continue;
+    if (strategy === "model") {
+      issues.push(`Unresolved horizontal heading span: ${line.text}`);
+      continue;
+    }
+    owner.colSpan = right - left + 1;
+    for (let ci = left; ci <= right; ci++) owners[ri]![ci] = owner;
+    claimed.add(owner);
+  }
   const place = (line: NativeTextLine) => {
     const ri = rowAt((line.y + line.h / 2) * zoom);
     const ci = columnAt((line.x + line.w / 2) * zoom);
@@ -261,6 +422,19 @@ function parseCandidate(
         : headers.some((h) => (row.y1 + row.y2) / 2 >= h.y1 && (row.y1 + row.y2) / 2 <= h.y2);
     if (!header) break;
     headerCount++;
+  }
+  if (headerCount > 0 && headerCount + 1 < rows.length) {
+    const next = [...new Set(owners[headerCount]!)].flatMap((cell) => cell.lines);
+    const following = [...new Set(owners[headerCount + 1]!)].flatMap((cell) => cell.lines);
+    const occupied = new Set(next.map((line) => columnAt((line.x + line.w / 2) * zoom))).size;
+    if (
+      occupied >= Math.ceil(cols.length / 2) &&
+      !next.some((line) => isNumericRun(line.text)) &&
+      following.filter((line) => isNumericRun(line.text)).length >= Math.ceil(cols.length / 2)
+    ) {
+      if (strategy === "model") issues.push("Header detection stops before the leaf column labels");
+      else headerCount++;
+    }
   }
   // Keep ambiguous header rows as ordinary rows instead of rejecting their content.
   while ([...claimed].some((cell) => cell.row < headerCount && cell.row + cell.rowSpan > headerCount)) {
