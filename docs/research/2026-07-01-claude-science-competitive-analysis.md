@@ -8,6 +8,8 @@
 
 ---
 
+> ⚠️ **2026-10-20 更正**：§6 能力矩阵「③ 全文深度证据 CiteMine 独占」在开放获取范围内已不成立——OpenScholar / Ai2 Scholar QA（开源）与 Edison / Consensus（商业）均做全文段落级检索。仍独占的是「段落级 × 用户自有权限的付费全文 × 本地表格解析 × 监管库」组合，见 [2026-10-20 竞品复核 §4](./2026-10-20-competitor-recheck.md)。
+
 ## 0. TL;DR
 
 **Claude Science 不是"综述生成器"，是 dry-lab 计算生物学的全流程 workstation。** 实地看 Example project 的 5 个 session，4 个在真跑代码（scanpy / Harmony / 系统发育 / guide 筛选 / 蛋白工程），产出十几个可复现 artifact；文献综述只是 60+ skill 里挂载 MCP 连接器的一小块。

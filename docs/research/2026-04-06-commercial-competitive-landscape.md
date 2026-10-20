@@ -3,6 +3,8 @@
 > 日期：2026-04-06
 > 目的：全面梳理所有商业/SaaS 学术 AI 工具，评估对 CiteMine 的竞争威胁
 > 方法：WebSearch + SimilarWeb + Crunchbase + Chrome Web Store + App Store 数据交叉验证
+>
+> ⚠️ **2026-10-20 更正**：「无竞品交叉引用临床试验」已失效（Elicit 已接入 CT.gov）；「无竞品做全文段落检索」需加限定——竞品已能读全文，但多数仍以论文/摘要为检索单位。最新口径见 [2026-10-20 竞品复核](./2026-10-20-competitor-recheck.md)。
 
 ---
 
