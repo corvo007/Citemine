@@ -997,7 +997,8 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
             fz_pixmap* rgbPix = nullptr;
             if (pix->n != 3 || pix->alpha) {
                 fz_colorspace* cs = fz_device_rgb(g_fz_ctx);
-                rgbPix = fz_convert_pixmap(g_fz_ctx, pix, cs, nullptr, nullptr, fz_default_color_params, 0);
+                // MuPDF cannot discard alpha-only masks during colorspace conversion.
+                rgbPix = fz_convert_pixmap(g_fz_ctx, pix, cs, nullptr, nullptr, fz_default_color_params, 1);
                 fz_drop_pixmap(g_fz_ctx, pix);
                 pix = rgbPix;
                 w = fz_pixmap_width(g_fz_ctx, pix);
@@ -1008,9 +1009,22 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
             unsigned char* samples = fz_pixmap_samples(g_fz_ctx, pix);
             int stride = fz_pixmap_stride(g_fz_ctx, pix);
 
-            // Copy to contiguous RGB if stride != w*3
+            // Composite premultiplied RGBA on white for JPEG; retain all RGB samples.
             const uint8_t* writeData = samples;
-            if (stride != w * 3) {
+            if (pix->alpha) {
+                if (pix->n != 4)
+                    fz_throw(g_fz_ctx, FZ_ERROR_FORMAT, "Expected RGBA after image conversion");
+                contiguous.resize(w * h * 3);
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        const auto* pixel = samples + static_cast<size_t>(y) * stride + static_cast<size_t>(x) * 4;
+                        for (int c = 0; c < 3; c++)
+                            contiguous[(y * w + x) * 3 + c] =
+                                static_cast<uint8_t>(std::min(255, pixel[c] + 255 - pixel[3]));
+                    }
+                }
+                writeData = contiguous.data();
+            } else if (stride != w * 3) {
                 contiguous.resize(w * h * 3);
                 for (int y = 0; y < h; y++)
                     memcpy(&contiguous[y * w * 3], samples + y * stride, w * 3);
