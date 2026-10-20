@@ -20,17 +20,44 @@ export const databaseSourceSchema = z.enum([
 export type DatabaseSource = z.infer<typeof databaseSourceSchema>;
 export const databaseResourceSchema = z.enum(["target", "molecule", "activity", "assay", "document", "disease"]);
 export const databaseSearchSchema = z.object({
-  source: databaseSourceSchema,
-  query: z.string().trim().min(1).max(1000),
-  resource: databaseResourceSchema.optional(),
-  taxonId: z.number().int().positive().optional(),
+  source: databaseSourceSchema.describe(
+    "One database per call. Choose it from the research question; use separate calls for complementary sources and synthesize their records. See the database guide for capabilities and suggested order.",
+  ),
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .describe(
+      "Source-specific text, identifier or URL; see the database guide. Reactome requires a UniProt accession, ChEMBL activity a target CHEMBL ID, Open Targets disease an ENSG ID, and PMDA a product landing URL.",
+    ),
+  resource: databaseResourceSchema
+    .optional()
+    .describe(
+      "Only ChEMBL (target/molecule/activity/assay/document) and Open Targets (target/disease). Omit for other sources.",
+    ),
+  taxonId: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "NCBI taxonomy ID; supported only by UniProt, ChEMBL and GEO. Confirm organism before combining records.",
+    ),
   pageSize: z.number().int().min(1).max(50).default(10),
   cursor: z.string().min(1).max(5000).optional(),
 });
 export type DatabaseSearch = z.infer<typeof databaseSearchSchema>;
 export const databaseReadSchema = z.object({
-  source: databaseSourceSchema,
-  id: z.string().trim().min(1).max(2000),
+  source: databaseSourceSchema.describe("The source that returned the selected search hit."),
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .describe(
+      "Exact ID returned by that source. Preserve typed prefixes; do not reuse another database's ID without resolving the mapping.",
+    ),
   dataCursor: z
     .string()
     .min(1)

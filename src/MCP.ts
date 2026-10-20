@@ -65,7 +65,7 @@ function fail(err: unknown): McpResult {
 
 server.tool(
   "database_guide",
-  "Read source-specific query syntax and evidence scope for scientific databases.",
+  "Read the scientific database selection guide: what each source can answer, supported query syntax/IDs, regional coverage, and suggested cross-source workflows. Choose sources yourself from the user's research question; do not require the user to name databases. Consult this guide before using unfamiliar sources or planning a cross-database investigation.",
   {},
   async (_params, extra) => {
     try {
@@ -79,7 +79,7 @@ server.tool(
 );
 server.tool(
   "search_database",
-  `Discover records from ${databaseSourceSchema.options.join(", ")}. Use database_guide for source-specific syntax and regional coverage. Returns discovery leads, total and nextCursor. Keep query, filters and pageSize unchanged for continuation. Read selected records before citing.`,
+  `Search ONE source per call: ${databaseSourceSchema.options.join(", ")}. Choose the source according to the user's question and evidence needed; the user need not specify it. For cross-database questions, consult database_guide, make separate calls to relevant sources, read selected records, then synthesize with source attribution. Resolve identifiers before dependent lookups; independent lookups may run in parallel. Use only sources relevant to the question. Returns discovery leads, total and nextCursor. Keep query, source, resource, taxonId and pageSize unchanged for continuation.`,
   databaseSearchSchema.shape,
   async (params, extra) => {
     try {
@@ -94,7 +94,7 @@ server.tool(
 );
 server.tool(
   "get_database_record",
-  "Read a scientific database record by source and exact ID returned from search_database. Includes source/version/coverage and lossless text pagination. Select section=raw for the full captured payload. Continue with the same source/id/section and nextCursor; changed content rejects stale cursors.",
+  "Read a scientific database record using the same source and exact ID returned from search_database. Read records before citing or using their identifiers for cross-source lookups. Verify entity, organism and relevant experimental/regulatory context before combining evidence; preserve source attribution and disagreements. For large records, start with section=index to choose relevant sections. all/raw can span multiple text pages: pass returned nextCursor as cursor, keeping source/id/section unchanged, until the needed content is read. A single page is not the complete record; changed content rejects stale cursors.",
   databaseReadSchema.shape,
   async (params, extra) => {
     try {
