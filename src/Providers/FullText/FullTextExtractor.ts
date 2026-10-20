@@ -4,11 +4,11 @@
  * API keys come from Settings DB (fullTextProviders), not environment variables.
  */
 
-import type { FullTextResult, ExtractedFullText, HtmlStrategy, ApiStrategy } from "./types";
+import type { FullTextResult, ExtractedFullText, ApiStrategy } from "./types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { getStrategiesForUrl, getStrategiesForDomain, getStrategiesByDoiPrefix } from "./PublisherStrategies";
-import { getHtmlExtractor, getApiExtractor } from "@/Lib/ProviderRegistry";
+import { getApiExtractor } from "@/Lib/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
@@ -64,7 +64,7 @@ export async function tryExtractFullText(
     const cleanId = paper.arxivId.replace(/v\d+$/, ""); // strip version suffix
     landingUrl = `https://ar5iv.labs.arxiv.org/html/${cleanId}`;
   }
-  // SSRF guard: validate landingUrl before browser navigation or API calls
+  // SSRF guard: validate landingUrl before publisher requests.
   if (landingUrl != null) {
     try {
       validateDownloadUrl(landingUrl);
@@ -187,39 +187,10 @@ export async function tryExtractFullText(
           httpSpan?.end();
         }
 
-        // Try the independent PMC path before optional browser rendering.
+        // Independent PMC recovery remains available after publisher HTTP failure.
         if (result == null || !result.success || !isValidContent(result.content)) {
           const pmc = await attemptPmc();
           if (pmc != null) return pmc;
-        }
-
-        // Layer 4: Patchright browser fallback (JS rendering / Cloudflare) — last resort
-        if (result == null || !result.success || !isValidContent(result.content)) {
-          result = null;
-          const scraperConfig = providerMap.get("html_scraper");
-          const browserEnabled = scraperConfig?.provider === "html_scraper" && scraperConfig.browserFallback === true;
-          if (scraperConfig != null && browserEnabled) {
-            const capsolverApiKey =
-              scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
-                ? scraperConfig.capsolverApiKey
-                : undefined;
-            const brSpan = traceOpts?.tracer?.startSpan("ft:html:browser", {
-              kind: "tool",
-              pid: traceOpts?.pid,
-              tid: traceOpts?.tid,
-              attrs: { url: landingUrl.slice(0, 80) },
-            });
-            try {
-              result = await tryExtractFromHtml(landingUrl, strategy, scraperConfig.timeoutMs, capsolverApiKey);
-              brSpan?.setAttr("success", result?.success ?? false);
-              brSpan?.setStatus(result?.success === true ? "ok" : "error");
-            } catch (err) {
-              brSpan?.setStatus("error");
-              throw err;
-            } finally {
-              brSpan?.end();
-            }
-          }
         }
       }
 
@@ -246,25 +217,6 @@ export async function tryExtractFullText(
   }
 
   return null;
-}
-
-async function tryExtractFromHtml(
-  url: string,
-  strategy: HtmlStrategy,
-  timeoutMs: number,
-  capsolverApiKey?: string,
-): Promise<FullTextResult> {
-  return getHtmlExtractor()({ url: rewriteToHtmlUrl(url), selectors: strategy.selectors, timeoutMs, capsolverApiKey });
-}
-
-/** Rewrite URLs to HTML-friendly versions (e.g., arXiv → ar5iv) */
-function rewriteToHtmlUrl(url: string): string {
-  // arxiv.org/abs/2301.00234 → ar5iv.labs.arxiv.org/html/2301.00234
-  const arxivMatch = url.match(/arxiv\.org\/(?:abs|pdf)\/(\d+\.\d+)/);
-  if (arxivMatch) return `https://ar5iv.labs.arxiv.org/html/${arxivMatch[1]}`;
-
-  // MDPI article pages are already full-text (no URL rewrite needed)
-  return url;
 }
 
 async function tryExtractFromApi(
@@ -329,22 +281,6 @@ async function tryPmcFallback(
       };
       if (isValidContent(result)) return result;
     }
-    if (scraperConfig?.provider !== "html_scraper" || !scraperConfig.browserFallback) return null;
-
-    const capsolverApiKey =
-      scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
-        ? scraperConfig.capsolverApiKey
-        : undefined;
-
-    const result = await getHtmlExtractor()({
-      url: pmcUrl,
-      selectors: pmcSelectors,
-      timeoutMs,
-      capsolverApiKey,
-    });
-
-    signal?.throwIfAborted();
-    if (result.success && isValidContent(result.content)) return result.content;
     return null;
   } catch (err) {
     signal?.throwIfAborted();

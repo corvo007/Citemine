@@ -324,9 +324,13 @@ export const htmlScraperFullTextProviderSchema = z.object({
   provider: z.literal("html_scraper"),
   enabled: z.boolean().default(true),
   timeoutMs: z.number().int().positive().default(30000),
-  capsolverApiKey: z.string().default(""),
-  /** When false, skip Patchright browser fallback (Layer 4) — HTTP extraction (Layer 2) still runs. */
-  browserFallback: z.boolean().default(false),
+  /** @deprecated Retained for old presets; the retired browser renderer no longer uses this key. */
+  capsolverApiKey: z.string().default("").describe("Deprecated; ignored by full-text acquisition."),
+  /** @deprecated Retained for old presets; ignored even when true. Use the browser connector for PDF fallback. */
+  browserFallback: z
+    .boolean()
+    .default(false)
+    .describe("Deprecated; ignored. Patchright full-text fallback is retired."),
 });
 
 export const fullTextProviderSchema = z.discriminatedUnion("provider", [

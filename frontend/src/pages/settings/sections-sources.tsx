@@ -244,16 +244,9 @@ function FullTextProviderList({
         >
           {"apiKey" in provider && <Field label="API Key" type="password" value={provider.apiKey} onChange={(apiKey) => update(index, { apiKey } as Partial<FullTextProviderConfig>)} />}
           {"insttoken" in provider && <Field label="Inst Token" type="password" value={provider.insttoken} onChange={(insttoken) => update(index, { insttoken } as Partial<FullTextProviderConfig>)} />}
-          {"capsolverApiKey" in provider && (
-            <Field label="Capsolver Key" type="password" value={provider.capsolverApiKey} onChange={(capsolverApiKey) => update(index, { capsolverApiKey } as Partial<FullTextProviderConfig>)} />
-          )}
           <NumberField label="Timeout ms" value={provider.timeoutMs} onChange={(timeoutMs) => update(index, { timeoutMs })} />
-          {"browserFallback" in provider && (
-            <CheckboxField
-              label="Browser Fallback"
-              checked={provider.browserFallback}
-              onChange={(browserFallback) => update(index, { browserFallback } as Partial<FullTextProviderConfig>)}
-            />
+          {provider.provider === "html_scraper" && (
+            <p className="text-sm text-muted-foreground">Browser Fallback: deprecated and disabled. HTTP extraction remains available.</p>
           )}
         </ProviderRow>
       ))}

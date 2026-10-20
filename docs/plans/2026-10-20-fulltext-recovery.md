@@ -1,5 +1,7 @@
 # Generic HTML and PMC acquisition recovery
 
+Subsequent update: the optional built-in browser rendering branches described below have been retired; see `2026-10-20-browser-fallback-retirement.md`. Europe PMC XML and lightweight PMC HTML remain active.
+
 ## Why
 
 JAMA DOI `10.1001/jamaophthalmol.2024.2296` remained abstract-only after acquisition.
