@@ -10,7 +10,7 @@ export function isMissingMetadataString(value: string | null | undefined): boole
 }
 
 export function normalizeMetadataString(value: string | null | undefined): string | null {
-  return isMissingMetadataString(value) ? null : value!.trim();
+  return value == null || isMissingMetadataString(value) ? null : value.trim();
 }
 
 export function normalizeMetadataAuthors(authors: string[] | null | undefined): string[] {

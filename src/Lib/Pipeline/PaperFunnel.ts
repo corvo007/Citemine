@@ -258,7 +258,7 @@ export class PaperFunnel {
     const entry = this.entries.get(key);
     if (entry == null) return;
     entry.ingestedChunkCount = 0;
-    if (entry.death == null) entry.death = "db_dedup_skip";
+    entry.death ??= "db_dedup_skip";
   }
 
   recordIngestFailure(workId: string): void {
@@ -266,7 +266,7 @@ export class PaperFunnel {
     if (key == null) return;
     const entry = this.entries.get(key);
     if (entry == null) return;
-    if (entry.death == null) entry.death = "ingest_failed";
+    entry.death ??= "ingest_failed";
   }
 
   recordRecalledChunks(workId: string, count: number): void {
@@ -282,7 +282,7 @@ export class PaperFunnel {
     if (key == null) return;
     const entry = this.entries.get(key);
     if (entry == null) return;
-    if (entry.death == null) entry.death = "rerank_below_threshold";
+    entry.death ??= "rerank_below_threshold";
   }
 
   recordEvidence(workId: string, chunkCount: number, rerankerMaxScore: number | null): void {

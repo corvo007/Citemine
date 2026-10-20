@@ -10,7 +10,9 @@
  * synchronous docext() accessor is used by downstream (possibly sync) helpers.
  */
 
-export type DocextModule = typeof import("@citemine/docext");
+import type * as Docext from "@citemine/docext";
+
+export type DocextModule = typeof Docext;
 
 let mod: DocextModule | null = null;
 

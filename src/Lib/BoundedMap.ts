@@ -11,7 +11,7 @@ export class BoundedMap<K, V> {
     this.map.set(key, value);
     if (this.map.size > this.maxSize) {
       const { value: k, done } = this.map.keys().next();
-      if (!done) this.map.delete(k);
+      if (done !== true) this.map.delete(k);
     }
   }
 

@@ -172,6 +172,8 @@ export async function runAgentLoop(opts: {
   requiredAnyTools?: string[];
 }): Promise<AgentLoopResult> {
   const { systemPrompt, userMessage, tools, config, ctx, maxSteps, terminalTools, executeTool } = opts;
+  // Read the mutable signal afresh after awaits rather than retaining a narrowed flag.
+  const isAborted = (): boolean => ctx.signal?.aborted === true;
   // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
   ctx.allowedTools = new Set(tools.map((t) => t.name));
   const loopStart = Date.now();
@@ -181,7 +183,7 @@ export async function runAgentLoop(opts: {
   if (modelCaps == null) {
     log.warn(
       { module: "AgentLoop" },
-      `No model capabilities found for "${config.model}"${config.baseModel ? ` / "${config.baseModel}"` : ""}. ` +
+      `No model capabilities found for "${config.model}"${config.baseModel != null && config.baseModel.length > 0 ? ` / "${config.baseModel}"` : ""}. ` +
         `Token budget enforcement and cost estimation disabled for ${ctx.agentId}. ` +
         `Set baseModel in LLM config or update resources/model_capabilities.json.`,
     );
@@ -280,7 +282,7 @@ export async function runAgentLoop(opts: {
     let proseAttempt = 0;
     for (; proseAttempt < 2; proseAttempt++) {
       try {
-        if (response == null) response = await runNoToolsStep(prompt, "(prose)", false);
+        response ??= await runNoToolsStep(prompt, "(prose)", false);
         const validationIssue =
           response.text.length < 100
             ? `response is only ${response.text.length} characters`
@@ -297,7 +299,7 @@ export async function runAgentLoop(opts: {
           `but satisfy every output invariant exactly; do not explain the correction.`;
         if (proseAttempt < 1) response = undefined;
       } catch (err) {
-        if (ctx.signal?.aborted) throw err;
+        if (isAborted()) throw err;
         if (err instanceof ServiceDownError) throw err;
         log.warn(
           { module: "AgentLoop" },
@@ -328,16 +330,14 @@ export async function runAgentLoop(opts: {
   const tokenBudget = contextWindow != null ? Math.floor(contextWindow * 0.8) : null;
 
   for (let step = 0; step < maxSteps; step++) {
-    if (ctx.signal?.aborted === true) {
+    if (isAborted()) {
       const err = new Error(`Agent ${ctx.agentId} aborted`);
       err.name = "AbortError";
       throw err;
     }
 
     // Token budget: force output when last step's input tokens approach context window limit
-    const lastInputTokens =
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      stats.stepTimings.length > 0 ? stats.stepTimings[stats.stepTimings.length - 1]!.inputTokens : 0;
+    const lastInputTokens = stats.stepTimings.at(-1)?.inputTokens ?? 0;
     if (tokenBudget != null && lastInputTokens > tokenBudget) {
       log.warn(
         { module: "AgentLoop" },
@@ -596,7 +596,7 @@ export async function runAgentLoop(opts: {
           ctx.signal?.removeEventListener("abort", clearStepTimer);
         }
       } catch (err) {
-        if (ctx.signal?.aborted) throw err;
+        if (isAborted()) throw err;
         if (err instanceof ServiceDownError) throw err;
         const message = err instanceof Error ? err.message : String(err);
         log.warn({ module: "AgentLoop" }, `${ctx.agentId} tool ${call.name} failed: ${message}`);
@@ -656,9 +656,10 @@ export async function runAgentLoop(opts: {
 
     // Deferred consecutive-error injection: must be AFTER all tool responses to avoid
     // breaking the assistant(toolCalls) → tool response message sequence (LLM API requirement)
-    if (consecutiveErrors.length >= 3) {
-      const toolName = consecutiveErrors[consecutiveErrors.length - 1]!.tool;
-      const errorSample = consecutiveErrors[consecutiveErrors.length - 1]!.error;
+    const lastError = consecutiveErrors.at(-1);
+    if (consecutiveErrors.length >= 3 && lastError != null) {
+      const toolName = lastError.tool;
+      const errorSample = lastError.error;
       messages.push({
         role: "user",
         content: `SYSTEM: ${consecutiveErrors.length} consecutive errors from "${toolName}" (${errorSample}). You are repeating the same mistake. Do NOT call ${toolName} again with similar parameters. Read the error messages carefully — they contain hints. Proceed with the data you already have.`,
@@ -719,7 +720,7 @@ export async function runAgentLoop(opts: {
 
       // Final summary step: one more LLM turn without tools for free-text handoff to next agent
       let summaryResp = preSummaryResp ?? resp;
-      const finalSummaryPrompt = opts.summaryPrompt !== undefined ? opts.summaryPrompt : defaultSummaryPrompt;
+      const finalSummaryPrompt = opts.summaryPrompt ?? defaultSummaryPrompt;
       if (finalSummaryPrompt === false) {
         ctx.emitDrEvent?.flush();
         stats.totalDurationMs = Date.now() - loopStart;
@@ -730,7 +731,7 @@ export async function runAgentLoop(opts: {
       try {
         summaryResp = await runNoToolsStep(finalSummaryPrompt, "(summary)", true);
       } catch (err) {
-        if (ctx.signal?.aborted) throw err;
+        if (isAborted()) throw err;
         if (err instanceof ServiceDownError) throw err;
         log.warn(
           { module: "AgentLoop" },
@@ -764,12 +765,12 @@ export async function runAgentLoop(opts: {
   let maxStepsLastResp = await runOptionalPreSummaryStep("maxSteps ");
 
   // Run summary step even on maxSteps exit — agent still has useful findings to hand off
-  const maxStepsSummaryPrompt = opts.summaryPrompt !== undefined ? opts.summaryPrompt : defaultSummaryPrompt;
+  const maxStepsSummaryPrompt = opts.summaryPrompt ?? defaultSummaryPrompt;
   if (maxStepsSummaryPrompt !== false) {
     try {
       maxStepsLastResp = await runNoToolsStep(maxStepsSummaryPrompt, "(summary)", true);
     } catch (err) {
-      if (ctx.signal?.aborted) throw err;
+      if (isAborted()) throw err;
       if (err instanceof ServiceDownError) throw err;
       log.warn(
         { module: "AgentLoop" },

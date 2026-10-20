@@ -497,7 +497,7 @@ export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmP
     },
   };
 
-  return result;
+  return llmRolesSchema.parse(result);
 }
 
 // --- Per-page POST body schemas (Settings routes) ---

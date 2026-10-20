@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
 import type { RetrieveResult } from "@/Types/Library";
 import type { DrClinicalTrialEvidence } from "@/Types/DeepResearch";
 import type { ClinicalTrialDetail, TrialLinkedPublication } from "@/Types/Domain";
@@ -50,9 +51,10 @@ function normalizeFirstAuthor(authors: string[]): string | null {
   const commaSurname = raw.split(",", 1)[0]?.trim();
   if (raw.includes(",") && commaSurname != null) return normalizeIdentityToken(commaSurname);
   const tokens = raw.trim().split(/\s+/u).filter(Boolean);
-  if (tokens.length === 0) return null;
-  const last = tokens[tokens.length - 1]!;
-  const surname = /^[A-Z.\-]{1,5}$/u.test(last) && tokens.length > 1 ? tokens[0]! : last;
+  const first = tokens[0];
+  const last = tokens.at(-1);
+  if (first == null || last == null) return null;
+  const surname = /^[A-Z.\-]{1,5}$/u.test(last) && tokens.length > 1 ? first : last;
   return normalizeIdentityToken(surname);
 }
 
@@ -161,11 +163,15 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
 
   const find = (index: number): number => {
     let current = index;
-    while (parent[current] !== current) {
-      parent[current] = parent[parent[current]!]!;
-      current = parent[current]!;
+    while (true) {
+      const next = parent[current];
+      assert(next != null, `Missing identity parent for index ${current}`);
+      if (next === current) return current;
+      const grandparent = parent[next];
+      assert(grandparent != null, `Missing identity parent for index ${next}`);
+      parent[current] = grandparent;
+      current = grandparent;
     }
-    return current;
   };
   const mergeSets = <T>(target: Set<T>, source: Set<T>): void => {
     for (const value of source) target.add(value);
@@ -177,8 +183,9 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
     const root = Math.min(leftRoot, rightRoot);
     const child = root === leftRoot ? rightRoot : leftRoot;
     parent[child] = root;
-    const target = components[root]!;
-    const source = components[child]!;
+    const target = components[root];
+    const source = components[child];
+    assert(target != null && source != null, "Identity union requires both components");
     mergeSets(target.dois, source.dois);
     mergeSets(target.pmids, source.pmids);
     mergeSets(target.years, source.years);
@@ -215,10 +222,16 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
     const roots = [...new Set(indices.map(find))];
     for (let i = 0; i < roots.length; i++) {
       for (let j = i + 1; j < roots.length; j++) {
-        const leftRoot = find(roots[i]!);
-        const rightRoot = find(roots[j]!);
+        const leftIndex = roots[i];
+        const rightIndex = roots[j];
+        assert(leftIndex != null && rightIndex != null, "Missing title bucket root");
+        const leftRoot = find(leftIndex);
+        const rightRoot = find(rightIndex);
         if (leftRoot === rightRoot) continue;
-        if (weakComponentsCompatible(components[leftRoot]!, components[rightRoot]!)) {
+        const left = components[leftRoot];
+        const right = components[rightRoot];
+        assert(left != null && right != null, "Missing title bucket component");
+        if (weakComponentsCompatible(left, right)) {
           const merged = union(leftRoot, rightRoot);
           roots[i] = merged;
           roots[j] = merged;
@@ -230,10 +243,15 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
   const groups = results.map((_, index) => find(index));
   const unitByRoot = new Map<number, string>();
   for (const root of new Set(groups)) {
-    const component = components[root]!;
+    const component = components[root];
+    assert(component != null, "Missing resolved identity component");
     const stickyUnit = [...component.indices]
       .sort((left, right) => left - right)
-      .map((index) => results[index]!.sourceUnit?.trim())
+      .map((index) => {
+        const paper = results[index];
+        assert(paper != null, "Identity component references missing evidence");
+        return paper.sourceUnit?.trim();
+      })
       .find((unit): unit is string => unit != null && unit.length > 0);
     if (stickyUnit != null) {
       unitByRoot.set(root, stickyUnit);
@@ -268,7 +286,8 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
   for (const [unit, roots] of rootsByUnit) {
     if (roots.length < 2) continue;
     for (const root of roots) {
-      const component = components[root]!;
+      const component = components[root];
+      assert(component != null, "Missing colliding identity component");
       const discriminator = [
         ...[...component.dois].map((value) => `doi:${value}`),
         ...[...component.pmids].map((value) => `pmid:${value}`),
@@ -279,7 +298,12 @@ export function resolvePaperIdentities(results: RetrieveResult[]): ResolvedPaper
       unitByRoot.set(root, `${unit}:variant:${shortHash(discriminator || String(root))}`);
     }
   }
-  return { groups, sourceUnits: groups.map((root) => unitByRoot.get(root)!) };
+  const sourceUnits = groups.map((root) => {
+    const unit = unitByRoot.get(root);
+    assert(unit != null, "Resolved identity has no source unit");
+    return unit;
+  });
+  return { groups, sourceUnits };
 }
 
 /** Merge only bibliographic fields within a resolved component. Chunk content, objectId, paperId,
@@ -297,7 +321,11 @@ export function harmonizePaperEvidence(results: RetrieveResult[]): RetrieveResul
   const metadataByRoot = new Map<number, Partial<RetrieveResult>>();
   for (const [root, indices] of indicesByRoot) {
     const candidates = indices
-      .map((index) => results[index]!)
+      .map((index) => {
+        const paper = results[index];
+        assert(paper != null, "Identity group references missing evidence");
+        return paper;
+      })
       .sort(
         (left, right) =>
           metadataCompleteness(right) - metadataCompleteness(left) ||
@@ -311,7 +339,8 @@ export function harmonizePaperEvidence(results: RetrieveResult[]): RetrieveResul
       }
       return undefined;
     };
-    const fallback = candidates[0]!;
+    const fallback = candidates[0];
+    assert(fallback != null, "Identity group must contain evidence");
     metadataByRoot.set(root, {
       paperTitle:
         firstWith((paper) => (normalizeEvidenceTitle(paper.paperTitle) != null ? paper.paperTitle : null)) ??
@@ -332,11 +361,15 @@ export function harmonizePaperEvidence(results: RetrieveResult[]): RetrieveResul
     });
   }
 
-  return results.map((paper, index) => ({
-    ...paper,
-    ...metadataByRoot.get(resolved.groups[index]!),
-    sourceUnit: resolved.sourceUnits[index],
-  }));
+  return results.map((paper, index) => {
+    const root = resolved.groups[index];
+    assert(root != null, "Evidence has no resolved identity group");
+    return {
+      ...paper,
+      ...metadataByRoot.get(root),
+      sourceUnit: resolved.sourceUnits[index],
+    };
+  });
 }
 
 /** Remove only exact duplicate chunks. Distinct content from duplicate work records is preserved,
@@ -356,7 +389,8 @@ export function dedupeDuplicatePaperWorks(results: RetrieveResult[]): RetrieveRe
       output.push(paper);
       continue;
     }
-    const existing = output[existingIndex]!;
+    const existing = output[existingIndex];
+    assert(existing != null, "Duplicate evidence index is out of bounds");
     const existingScore = metadataCompleteness(existing) * 100 + existing.score;
     const candidateScore = metadataCompleteness(paper) * 100 + paper.score;
     if (candidateScore > existingScore) output[existingIndex] = paper;

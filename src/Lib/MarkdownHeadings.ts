@@ -48,8 +48,7 @@ export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
   const headings: MarkdownH2[] = [];
   let fence: { marker: "`" | "~"; length: number } | null = null;
 
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]!;
+  for (const [index, line] of lines.entries()) {
     if (fence != null) {
       const close = new RegExp(`^ {0,3}${fence.marker === "`" ? "`" : "~"}{${fence.length},}[ \\t]*$`, "u");
       if (close.test(line.text)) fence = null;
@@ -57,9 +56,9 @@ export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
     }
 
     const fenceStart = /^ {0,3}(`{3,})(?:[^`]*)$/u.exec(line.text) ?? /^ {0,3}(~{3,}).*$/u.exec(line.text);
-    if (fenceStart != null) {
-      const sequence = fenceStart[1]!;
-      fence = { marker: sequence[0] as "`" | "~", length: sequence.length };
+    const sequence = fenceStart?.[1];
+    if (sequence != null) {
+      fence = { marker: sequence.startsWith("`") ? "`" : "~", length: sequence.length };
       continue;
     }
 
@@ -70,7 +69,8 @@ export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
     }
 
     if (!/^ {0,3}-+[ \t]*$/u.test(line.text) || index === 0) continue;
-    const previous = lines[index - 1]!;
+    const previous = lines[index - 1];
+    if (previous == null) continue;
     const title = setextTitleCandidate(previous.text);
     if (title == null) continue;
     headings.push({ title, start: previous.start, end: line.end, style: "setext" });

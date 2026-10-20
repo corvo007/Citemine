@@ -187,9 +187,9 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
     for (const pid of data.keyPaperIds) allKeyPaperIds.add(pid);
 
     if (!data.covered) {
-      const verificationTargets = (data.unverifiedClaims ?? [])
-        .filter((claim) => claim.blocking === true && claim.target != null)
-        .map((claim) => claim.target!);
+      const verificationTargets = (data.unverifiedClaims ?? []).flatMap((claim) =>
+        claim.blocking === true && claim.target != null ? [claim.target] : [],
+      );
       gaps.push({
         subQuestion: dimension.description,
         reason: data.missingAspects.join("; ") || "Insufficient coverage",

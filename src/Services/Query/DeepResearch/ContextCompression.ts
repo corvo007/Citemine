@@ -16,6 +16,7 @@
  *   See: "Don't Break the Cache" (arXiv:2601.06007)
  */
 
+import assert from "node:assert/strict";
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete, type TokenUsage } from "@/Providers/LLM";
@@ -48,7 +49,8 @@ export function parseTurns(messages: ChatMessage[]): Turn[] {
   let i = messages[0]?.role === "system" ? 1 : 0;
 
   while (i < messages.length) {
-    const msg = messages[i]!;
+    const msg = messages[i];
+    assert(msg != null, `Missing message at index ${i}`);
 
     if (msg.role === "user") {
       turns.push({ startIdx: i, endIdx: i + 1, type: "user" });
@@ -60,14 +62,14 @@ export function parseTurns(messages: ChatMessage[]): Turn[] {
         i++;
       } else {
         let j = i + 1;
-        while (j < messages.length && messages[j]!.role === "tool") j++;
+        while (j < messages.length && messages[j]?.role === "tool") j++;
         turns.push({ startIdx: i, endIdx: j, type: "tool_call" });
         i = j;
       }
     } else if (msg.role === "tool") {
       // Orphan tool message — should not happen, but defensive: wrap as turn
       let j = i;
-      while (j < messages.length && messages[j]!.role === "tool") j++;
+      while (j < messages.length && messages[j]?.role === "tool") j++;
       turns.push({ startIdx: i, endIdx: j, type: "tool_call" });
       i = j;
     } else {
@@ -90,16 +92,15 @@ export function parseTurns(messages: ChatMessage[]): Turn[] {
  * 4. No consecutive user messages (Anthropic/Gemini reject)
  */
 export function validateMessageStructure(messages: ChatMessage[]): string | null {
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i]!;
-
+  for (const [i, msg] of messages.entries()) {
     if (msg.role === "tool") {
       const toolCallId = msg.toolCallId;
       let found = false;
       for (let j = i - 1; j >= 0; j--) {
-        const prev = messages[j]!;
+        const prev = messages[j];
+        if (prev == null) return `Missing message at index ${j}`;
         if (prev.role === "assistant") {
-          if (prev.toolCalls?.some((c) => c.id === toolCallId)) found = true;
+          if (prev.toolCalls?.some((c) => c.id === toolCallId) === true) found = true;
           break;
         }
         if (prev.role !== "tool") break;
@@ -112,8 +113,9 @@ export function validateMessageStructure(messages: ChatMessage[]): string | null
     if (msg.role === "assistant" && msg.toolCalls != null && msg.toolCalls.length > 0) {
       const expectedIds = new Set(msg.toolCalls.map((c) => c.id));
       let j = i + 1;
-      while (j < messages.length && messages[j]!.role === "tool") {
-        const toolMsg = messages[j]! as { role: "tool"; toolCallId: string };
+      while (j < messages.length) {
+        const toolMsg = messages[j];
+        if (toolMsg?.role !== "tool") break;
         expectedIds.delete(toolMsg.toolCallId);
         j++;
       }
@@ -123,11 +125,11 @@ export function validateMessageStructure(messages: ChatMessage[]): string | null
     }
 
     if (i > 0) {
-      const prev = messages[i - 1]!;
-      if (msg.role === "assistant" && prev.role === "assistant") {
+      const prev = messages[i - 1];
+      if (msg.role === "assistant" && prev?.role === "assistant") {
         return `Consecutive assistant messages at index ${i - 1} and ${i}`;
       }
-      if (msg.role === "user" && prev.role === "user") {
+      if (msg.role === "user" && prev?.role === "user") {
         return `Consecutive user messages at index ${i - 1} and ${i}`;
       }
     }
@@ -220,7 +222,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
   const recentTurns = turns.slice(-KEEP_RECENT_TURNS);
   let oldTurns = turns.slice(0, turns.length - KEEP_RECENT_TURNS);
   // oldTurns[0] is the initial user prompt turn — skip it from summarization (it's preserved separately)
-  const initialUserTurn = oldTurns.length > 0 && oldTurns[0]!.type === "user" ? oldTurns.shift()! : null;
+  const initialUserTurn = oldTurns[0]?.type === "user" ? (oldTurns.shift() ?? null) : null;
 
   if (oldTurns.length < 2) return false;
 
@@ -284,13 +286,16 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
     compactSpan?.end();
 
     // Extract recent messages from turns
-    const keepFromIdx = recentTurns[0]!.startIdx;
+    const firstRecentTurn = recentTurns[0];
+    assert(firstRecentTurn != null, "Compaction must retain a recent turn");
+    const keepFromIdx = firstRecentTurn.startIdx;
     const recentMessages = messages.slice(keepFromIdx);
 
     // Assemble new messages array
-    const system = messages[0]!; // system prompt
+    const system = messages[0]; // system prompt
+    assert(system != null, "Compaction must retain the system prompt");
     const userInitial =
-      initialUserTurn != null ? messages.slice(initialUserTurn.startIdx, initialUserTurn.endIdx) : [messages[1]!];
+      initialUserTurn != null ? messages.slice(initialUserTurn.startIdx, initialUserTurn.endIdx) : messages.slice(1, 2);
     const summaryAssistant: ChatMessage = {
       role: "assistant",
       content: `[Context compacted — earlier tool calls summarized]\n\n${summary}`,
@@ -341,8 +346,7 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
 function serializeTurns(turns: Turn[], messages: ChatMessage[]): string {
   const parts: string[] = [];
   for (const turn of turns) {
-    for (let i = turn.startIdx; i < turn.endIdx; i++) {
-      const m = messages[i]!;
+    for (const m of messages.slice(turn.startIdx, turn.endIdx)) {
       if (m.role === "assistant") {
         const toolHint =
           m.toolCalls != null && m.toolCalls.length > 0

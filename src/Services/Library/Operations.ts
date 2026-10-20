@@ -590,8 +590,8 @@ function emitDedupEvent(
   // merged sources — no need to re-seed here.
   const uniqueByProvider: Record<string, number> = {};
   for (const p of deduped) {
-    if ((p.sources?.length ?? 0) === 1) {
-      const only = p.sources![0]!;
+    const only = p.sources?.[0];
+    if (p.sources?.length === 1 && only != null) {
       uniqueByProvider[only] = (uniqueByProvider[only] ?? 0) + 1;
     }
   }
@@ -682,7 +682,7 @@ function summarizeProviderBatch(papers: NormalizedPaper[], requested: number): R
   let withAbstract = 0;
   let withDoi = 0;
   let withFulltextUrl = 0;
-  const yearBuckets: Record<string, number> = {
+  const yearBuckets = {
     ">2024": 0,
     "2020-2024": 0,
     "2015-2019": 0,
@@ -698,12 +698,12 @@ function summarizeProviderBatch(papers: NormalizedPaper[], requested: number): R
     if (p.abstract != null && p.abstract.length > 0) withAbstract++;
     if (p.pdfUrl != null || p.landingPageUrl != null) withFulltextUrl++;
     const y = p.year;
-    if (y == null) yearBuckets["unknown"]!++;
-    else if (y > 2024) yearBuckets[">2024"]!++;
-    else if (y >= 2020) yearBuckets["2020-2024"]!++;
-    else if (y >= 2015) yearBuckets["2015-2019"]!++;
-    else if (y >= 2010) yearBuckets["2010-2014"]!++;
-    else yearBuckets["<2010"]!++;
+    if (y == null) yearBuckets["unknown"]++;
+    else if (y > 2024) yearBuckets[">2024"]++;
+    else if (y >= 2020) yearBuckets["2020-2024"]++;
+    else if (y >= 2015) yearBuckets["2015-2019"]++;
+    else if (y >= 2010) yearBuckets["2010-2014"]++;
+    else yearBuckets["<2010"]++;
   }
   return {
     dois,

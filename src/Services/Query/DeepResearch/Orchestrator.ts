@@ -137,8 +137,8 @@ function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWork[] {
         ? verificationTargetAliases(target)
         : [`query:${normalizeWhitespace(query)}`];
     const matchedGroups = [
-      ...new Set(aliases.map((alias) => aliasToGroup.get(alias)).filter(Boolean)),
-    ] as MutableWork[];
+      ...new Set(aliases.map((alias) => aliasToGroup.get(alias)).filter((group) => group != null)),
+    ];
     let group = matchedGroups[0];
     if (group == null) {
       group = {
@@ -154,18 +154,19 @@ function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWork[] {
       };
       groups.push(group);
     } else {
+      const primaryGroup = group;
       for (const duplicate of matchedGroups.slice(1)) {
         group.target = mergeVerificationTargets(group.target, duplicate.target);
-        group.claims.push(...duplicate.claims.filter((value) => !group!.claims.includes(value)));
+        group.claims.push(...duplicate.claims.filter((value) => !primaryGroup.claims.includes(value)));
         group.affectedClaims.push(
-          ...duplicate.affectedClaims.filter((value) => !group!.affectedClaims.includes(value)),
+          ...duplicate.affectedClaims.filter((value) => !primaryGroup.affectedClaims.includes(value)),
         );
-        group.queries.push(...duplicate.queries.filter((value) => !group!.queries.includes(value)));
-        group.reasons.push(...duplicate.reasons.filter((value) => !group!.reasons.includes(value)));
+        group.queries.push(...duplicate.queries.filter((value) => !primaryGroup.queries.includes(value)));
+        group.reasons.push(...duplicate.reasons.filter((value) => !primaryGroup.reasons.includes(value)));
         group.blocking ||= duplicate.blocking;
         if (duplicate.materiality === "main_conclusion") group.materiality = "main_conclusion";
         group.mandatorySections.push(
-          ...duplicate.mandatorySections.filter((value) => !group!.mandatorySections.includes(value)),
+          ...duplicate.mandatorySections.filter((value) => !primaryGroup.mandatorySections.includes(value)),
         );
         for (const alias of duplicate.aliases) group.aliases.add(alias);
         groups.splice(groups.indexOf(duplicate), 1);
@@ -233,10 +234,10 @@ export function updateUnresolvedClaimLedger(
       ),
     )
     .map((resolution) => resolution.target);
-  const retained = existing.filter(
-    (claim) =>
-      claim.target == null || !resolvedTargets.some((resolvedTarget) => targetsOverlap(claim.target!, resolvedTarget)),
-  );
+  const retained = existing.filter((claim) => {
+    const target = claim.target;
+    return target == null || !resolvedTargets.some((resolvedTarget) => targetsOverlap(target, resolvedTarget));
+  });
   return [...retained, ...(evaluation.unverifiedClaims ?? [])];
 }
 
@@ -253,11 +254,11 @@ function mergeNextRoundTasks(gapTasks: ResearchTask[], verificationWork: Verific
   for (const task of gapTasks) {
     const validIds = new Set((task.coversVerificationTargets ?? []).filter((id) => workById.has(id)));
     const matchedGroups = taskGroups.filter((group) => [...validIds].some((id) => group.ids.has(id)));
-    if (matchedGroups.length === 0) {
+    const primary = matchedGroups[0];
+    if (primary == null) {
       taskGroups.push({ tasks: [task], ids: validIds });
       continue;
     }
-    const primary = matchedGroups[0]!;
     primary.tasks.push(task);
     for (const id of validIds) primary.ids.add(id);
     for (const duplicate of matchedGroups.slice(1)) {
@@ -898,10 +899,12 @@ async function redecompose(
   log.warn({ module: "DR" }, "Redecompose using gap-based fallback tasks");
   return evaluation.gaps.map((gap) => {
     const coversVerificationTargets = verificationWork
-      .filter(
-        (work) =>
-          work.target != null && (gap.verificationTargets ?? []).some((target) => targetsOverlap(work.target!, target)),
-      )
+      .filter((work) => {
+        const workTarget = work.target;
+        return (
+          workTarget != null && (gap.verificationTargets ?? []).some((target) => targetsOverlap(workTarget, target))
+        );
+      })
       .map((work) => work.id);
     return researchTaskSchema.parse({
       subQuestion: gap.subQuestion,

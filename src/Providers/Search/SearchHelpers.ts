@@ -9,7 +9,11 @@ export async function dualSearchHelper<T>(
 ): Promise<NormalizedPaper[]> {
   const [r1, r2] = await Promise.allSettled([structured(), plain()]);
   for (const r of [r1, r2]) {
-    if (r.status === "rejected" && r.reason?.name === "AbortError") throw r.reason;
+    if (r.status === "rejected") {
+      const reason: unknown = r.reason;
+      if (typeof reason === "object" && reason != null && "name" in reason && reason.name === "AbortError")
+        throw reason;
+    }
   }
   const papers: NormalizedPaper[] = [];
   if (r1.status === "fulfilled") papers.push(...r1.value.map(normalize));
