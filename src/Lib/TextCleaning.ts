@@ -3,6 +3,42 @@ import type { ContentRegion, SourceLink } from "@/Types/Retrieval";
 import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
 import { readableInlineText } from "@/Lib/HtmlParser";
 
+/** Escaped SVG is text to HTML parsers; isolate complete graphics before decoding them. */
+function cleanEscapedSvg(text: string): string {
+  const lt = "&(?:amp;)*(?:lt|#0*60|#x0*3c);";
+  const gt = "&(?:amp;)*(?:gt|#0*62|#x0*3e);";
+  const tags = new RegExp(`${lt}(/?)svg(?=[\\s/&])[\\s\\S]*?${gt}`, "gi");
+  const selfClosing = new RegExp(`/\\s*${gt}$`, "i");
+  let depth = 0;
+  let start = 0;
+  let cursor = 0;
+  let result = "";
+  for (const match of text.matchAll(tags)) {
+    if (match[1] === "/") {
+      if (depth === 0) continue;
+      depth--;
+    } else {
+      if (depth === 0) start = match.index;
+      depth++;
+      if (selfClosing.test(match[0])) depth--;
+    }
+    if (depth !== 0) continue;
+    let fragment = text.slice(start, match.index + match[0].length);
+    // Decode only this SVG, including repeated escaping; prose entities stay untouched.
+    while (fragment.startsWith("&")) {
+      const { document } = parseHTML(fragment);
+      const decoded = [...document.childNodes].map((node) => node.textContent ?? "").join("");
+      if (decoded === fragment) break;
+      fragment = decoded;
+    }
+    const { document } = parseHTML(fragment);
+    const svg = document.querySelector("svg");
+    result += text.slice(cursor, start) + (svg == null ? "" : readableInlineText(svg));
+    cursor = match.index + match[0].length;
+  }
+  return result + text.slice(cursor);
+}
+
 /** Embedded payloads are neither evidence text nor useful resource locators, regardless of MIME type. */
 function isDataUrl(url: string): boolean {
   return /^data:/i.test(url.trim());
@@ -44,7 +80,10 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
     return label.length === 0 || label === url ? url : `${label} (${url})`;
   };
   // OCR often inserts a line break after the scheme or www.; join only a recognizable host.
-  let text = input.replace(/((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}\u200b\u00ad-]+[./:])/giu, "$1");
+  let text = cleanEscapedSvg(input).replace(
+    /((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}\u200b\u00ad-]+[./:])/giu,
+    "$1",
+  );
   if (/<(?:a|img)\b[^>]*>/i.test(text)) {
     const { document } = parseHTML(`<div id="evidence-cleaning-root">${text}</div>`);
     const root = document.getElementById("evidence-cleaning-root");
