@@ -138,11 +138,10 @@ export function contentPath(contentHash: string): string {
   return join(PAPERS_DIR, `${contentHash}.pdf`);
 }
 
-// ── OCR Cache (two-layer: raw + processed, versioned) ─────
+// ── OCR Cache (extracted regions + media, versioned) ─────
 
-/** Bump this when post-processing logic changes — invalidates processed layer only.
- *  Bump RAW_VERSION when detection/extraction changes — invalidates entire cache. */
-const CACHE_VERSION = 5; // v5: PP-DocLayoutV3 (25-class) + TATR (NCNN+Vulkan) via native addon
+/** Bump when extraction or post-processing changes. A mismatch reruns the full OCR pipeline. */
+const CACHE_VERSION = 6; // v6: audit fixes for gutters, reading order, captions, tables and source pages
 
 const ocrRawPageSchema = z.object({
   pageNum: z.number(),
@@ -196,9 +195,11 @@ export function getOcrCache(contentHash: string): ContentRegion[] | null {
   }
 }
 
-/** Persist OCR result to cache. Copies images into cache dir. */
-export function setOcrCache(contentHash: string, regions: ContentRegion[]): void {
-  const cacheDir = join(OCR_CACHE_DIR, contentHash);
+/** Persist OCR results and return regions pointing to the same versioned media used by cache hits. */
+export function setOcrCache(contentHash: string, regions: ContentRegion[]): ContentRegion[] {
+  // Old evidence may still reference previous images. Isolate new media instead
+  // of reusing same-named crops from an earlier extraction version.
+  const cacheDir = join(OCR_CACHE_DIR, contentHash, `v${CACHE_VERSION}`);
   mkdirSync(cacheDir, { recursive: true });
 
   const relocated = regions.map((r) => {
@@ -224,4 +225,5 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): void
   const tmpPath = `${metaPath}.tmp`;
   writeFileSync(tmpPath, JSON.stringify(envelope));
   renameSync(tmpPath, metaPath);
+  return relocated;
 }

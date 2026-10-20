@@ -165,7 +165,7 @@ export async function ingestPaperCore(
         signal,
         traceOpts != null ? { tracer: traceOpts.tracer, pid: PID.INGESTION, tid: _tid } : undefined,
       );
-      setOcrCache(contentHash, regions);
+      regions = setOcrCache(contentHash, regions);
       log.debug({ module: "Ingestion" }, `OCR cached: ${contentHash.slice(0, 12)} (${regions.length} regions)`);
     }
     timings["ocr"] = Date.now() - t;

@@ -39,3 +39,13 @@
 5. 浏览器入口已统一使用共享 HTML 提取器；本轮未做真实浏览器导航回归。外部 OCR 服务只验证元数据后处理，没有重新调用远端服务。
 
 复现入口：`scripts/verify-audit-html.ts AUDIT_ROOT OUTPUT_JSON`、`scripts/replay-audited-tables.ts AUDIT_ROOT`。源全文留在审计工作区，不提交到仓库。详细回放结果、原文片段和完整黑盒反馈见任务 `outputs/code-fix-validation/`。
+
+## 补充：OCR 缓存失效
+
+用户指出抽取逻辑修复后旧缓存应失效。首次修复遗漏了 ContentStore 的版本升级，旧 v5 regions 仍会直接命中。本次补成 v6，读取 v5 时返回 cache miss，随后完整重跑 OCR。原注释提到的独立 RAW_VERSION/仅重跑后处理路径并不存在，注释已按实际行为更正。
+
+图片缓存改为 `<contentHash>/v6/`，避免同名图沿用旧版本裁图。`setOcrCache` 返回已搬入版本目录的 regions，首次提取与缓存命中统一使用持久化图片路径。旧文件保留，不主动删除用户缓存。
+
+用两份真实 v5 缓存的隔离副本验证版本拒绝，并写入已验证的两篇新版 PDF regions 后正常回读（287、378 个 regions）；同名图片验证新图字节正确、旧图保留、首次写入返回路径与缓存命中一致。结果在任务 `outputs/code-fix-validation/cache-invalidation.json`。新版代码需由运行服务重新加载后生效。
+
+存量作品在 OCR 缓存读取之前按 contentHash/已 ready DOI 去重；普通重复导入或现有 reindex 不会重跑 OCR。后续重提取需要明确替换已有 evidence、retrieval views 与 embeddings 的流程，保留快照和原始文件。另有既有配置维度缺口：缓存键未区分 skipImages 等提取设置，后续应将影响结果的配置纳入缓存身份。
