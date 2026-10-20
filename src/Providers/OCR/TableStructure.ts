@@ -2,11 +2,26 @@
 import { tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
+import { z } from "zod";
+
+const tableAttemptSchema = z.object({
+  strategy: z.enum(["model", "aligned-columns", "aligned-grid"]),
+  issues: z.array(z.string()),
+});
+type TableAttempt = z.infer<typeof tableAttemptSchema>;
+
+export class TableReconstructionError extends Error {
+  constructor(readonly attempts: TableAttempt[]) {
+    super(`Table reconstruction needs further recognition: ${JSON.stringify(attempts)}`);
+    this.name = "TableReconstructionError";
+  }
+}
 
 function createCell(row: number, column: number) {
   return { row, column, rowSpan: 1, colSpan: 1, lines: [] as NativeTextLine[] };
 }
 type Cell = ReturnType<typeof createCell>;
+const isNumericRun = (text: string) => /^[<>≤≥+-]?\d[\d.,%()+−±/:\s]*$/u.test(text.trim());
 
 /** Reconstruct missing model bands from aligned PDF text runs. */
 function reconstructBands(lines: NativeTextLine[], zoom: number) {
@@ -25,19 +40,33 @@ function reconstructBands(lines: NativeTextLine[], zoom: number) {
   }));
   // The row with most separate runs supplies column anchors; spanning titles do not.
   const anchors = [...grouped].sort((a, b) => b.length - a.length)[0] ?? [];
-  const columns = [...anchors]
-    .sort((a, b) => a.x - b.x)
-    .map((line) => ({
-      x1: line.x * zoom,
-      x2: (line.x + line.w) * zoom,
-      y1: boxes[0]?.y1 ?? 0,
-      y2: boxes.at(-1)?.y2 ?? 0,
-    }));
+  const aligned = grouped
+    .filter((group) => group.length === anchors.length)
+    .map((group) => [...group].sort((a, b) => a.x - b.x));
+  const columns = anchors.map((_, i) => ({
+    x1: Math.min(...aligned.map((group) => group[i]!.x)) * zoom,
+    x2: Math.max(...aligned.map((group) => group[i]!.x + group[i]!.w)) * zoom,
+    y1: boxes[0]?.y1 ?? 0,
+    y2: boxes.at(-1)?.y2 ?? 0,
+  }));
+  // Wrapped headings can be wider than numeric body cells. Extend only into a
+  // measured gutter, anchored by the same horizontal text position.
+  for (let i = 0; i < columns.length; i++) {
+    const column = columns[i]!,
+      next = columns[i + 1];
+    const anchored = lines.filter(
+      (line) =>
+        line.x * zoom >= column.x1 &&
+        line.x * zoom <= column.x2 &&
+        (next == null || (line.x + line.w) * zoom < next.x1),
+    );
+    column.x2 = Math.max(column.x2, ...anchored.map((line) => (line.x + line.w) * zoom));
+  }
   return { rows: boxes, columns };
 }
 
 /** Reconstruct the grid and assign complete native text runs to single cell owners. */
-export function tableStructureToMarkdown(
+function parseCandidate(
   sourceRows: BBox[],
   sourceColumns: BBox[],
   headers: BBox[],
@@ -45,7 +74,8 @@ export function tableStructureToMarkdown(
   textIndex: { linesInPdfBox(box: BBox): NativeTextLine[] },
   zoom: number,
   layoutBox: BBox,
-): string {
+  strategy: TableAttempt["strategy"],
+) {
   if (!Number.isFinite(zoom) || zoom <= 0) throw new Error("Invalid table coordinate scale.");
   const pdfBox: BBox = {
     x1: layoutBox.x1 / zoom,
@@ -60,46 +90,149 @@ export function tableStructureToMarkdown(
   const inferred = reconstructBands(lines, zoom);
   const detectedRows = validBands(sourceRows, "y1", "y2");
   const detectedColumns = validBands(sourceColumns, "x1", "x2");
-  const rows = (detectedRows.length > 0 ? detectedRows : inferred.rows).sort((a, b) => a.y1 - b.y1);
-  const cols = (detectedColumns.length > 0 ? detectedColumns : inferred.columns).sort((a, b) => a.x1 - b.x1);
+  const issues: string[] = [];
+  const rows = [...(strategy === "aligned-grid" ? inferred.rows : detectedRows)].sort((a, b) => a.y1 - b.y1);
+  const cols = [...(strategy === "model" ? detectedColumns : inferred.columns)].sort((a, b) => a.x1 - b.x1);
   if (!rows.length || !cols.length)
     throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
   if (cols.length > 256) throw new Error("Table exceeds the Markdown formatter's 256-column limit.");
+  const rowEdges = [rows[0]!.y1, ...rows.slice(1).map((r, i) => (rows[i]!.y2 + r.y1) / 2), rows.at(-1)!.y2];
+  const colEdges = [cols[0]!.x1, ...cols.slice(1).map((c, i) => (cols[i]!.x2 + c.x1) / 2), cols.at(-1)!.x2];
+  if (strategy !== "model") {
+    rowEdges[0] = Math.min(rowEdges[0]!, ...lines.map((line) => line.y * zoom));
+    rowEdges[rowEdges.length - 1] = Math.max(rowEdges.at(-1)!, ...lines.map((line) => (line.y + line.h) * zoom));
+    colEdges[0] = Math.min(colEdges[0]!, ...lines.map((line) => line.x * zoom));
+    colEdges[colEdges.length - 1] = Math.max(colEdges.at(-1)!, ...lines.map((line) => (line.x + line.w) * zoom));
+  }
+  const rowAt = (y: number) => rows.findIndex((_, i) => y >= rowEdges[i]! && y <= rowEdges[i + 1]!);
+  const columnAt = (x: number) => cols.findIndex((_, i) => x >= colEdges[i]! && x <= colEdges[i + 1]!);
+  if ([rowEdges, colEdges].some((edges) => edges.some((edge, i) => i > 0 && edge <= edges[i - 1]!))) {
+    issues.push("Grid boundaries are not strictly ordered");
+  }
   const owners: Cell[][] = rows.map((_, row) => cols.map((_, column) => createCell(row, column)));
   const claimed = new Set<Cell>();
   for (const span of spans) {
-    const rr = rows.flatMap((r, i) => ((r.y1 + r.y2) / 2 >= span.y1 && (r.y1 + r.y2) / 2 <= span.y2 ? [i] : []));
+    let rr = rows.flatMap((r, i) => ((r.y1 + r.y2) / 2 >= span.y1 && (r.y1 + r.y2) / 2 <= span.y2 ? [i] : []));
     const cc = cols.flatMap((c, i) => ((c.x1 + c.x2) / 2 >= span.x1 && (c.x1 + c.x2) / 2 <= span.x2 ? [i] : []));
-    if (!rr.length || !cc.length) continue;
+    if (!rr.length || !cc.length) {
+      if (strategy === "model") issues.push("Merged span has no matching rows or columns");
+      continue;
+    }
     if (rr.length * cc.length === 1) continue;
-    const owner = owners[rr[0]!]![cc[0]!]!;
     // A conflicting span does not invalidate the underlying rows and columns.
-    if (rr.some((r) => cc.some((c) => claimed.has(owners[r]![c]!)))) continue;
-    owner.rowSpan = rr.length;
-    owner.colSpan = cc.length;
-    for (const r of rr) for (const c of cc) owners[r]![c] = owner;
-    claimed.add(owner);
+    if (rr.some((r) => cc.some((c) => claimed.has(owners[r]![c]!)))) {
+      if (strategy === "model") {
+        issues.push(`Conflicting span at rows ${rr.join(",")}, columns ${cc.join(",")}`);
+        continue;
+      }
+      rr = rr.filter((r) => cc.every((c) => !claimed.has(owners[r]![c]!)));
+      if (!rr.length || rr.some((r, i) => i > 0 && r !== rr[i - 1]! + 1)) continue;
+    }
+    if (rr.length * cc.length > 1) {
+      const crossesRowHeading =
+        rr.length > 1 &&
+        lines.some(
+          (line) =>
+            rr.includes(rowAt((line.y + line.h / 2) * zoom)) &&
+            ((line.x * zoom < colEdges[cc[0]!]! && (line.x + line.w) * zoom > colEdges[cc.at(-1)! + 1]!) ||
+              (columnAt((line.x + line.w / 2) * zoom) === 0 &&
+                !isNumericRun(line.text) &&
+                lines.filter((other) => rowAt((other.y + other.h / 2) * zoom) === rowAt((line.y + line.h / 2) * zoom))
+                  .length === 1)),
+        );
+      if (crossesRowHeading) {
+        if (strategy === "model") issues.push("Vertical span crosses an independent row heading");
+        continue;
+      }
+      const contents = lines.filter(
+        (line) =>
+          rr.includes(rowAt((line.y + line.h / 2) * zoom)) && cc.includes(columnAt((line.x + line.w / 2) * zoom)),
+      );
+      const conflicting = contents.some((line, i) =>
+        contents.slice(i + 1).some((other) => {
+          const separateRows = Math.abs(line.y - other.y) > Math.min(line.h, other.h) / 2;
+          const gap = Math.max(line.x, other.x) - Math.min(line.x + line.w, other.x + other.w);
+          const independentRows = [line, other].every((member) =>
+            lines.some(
+              (neighbor) =>
+                rowAt((neighbor.y + neighbor.h / 2) * zoom) === rowAt((member.y + member.h / 2) * zoom) &&
+                !cc.includes(columnAt((neighbor.x + neighbor.w / 2) * zoom)),
+            ),
+          );
+          return (
+            (separateRows && ((isNumericRun(line.text) && isNumericRun(other.text)) || independentRows)) ||
+            (!separateRows && gap > Math.min(line.h, other.h))
+          );
+        }),
+      );
+      if (conflicting) {
+        if (strategy === "model") issues.push("Merged span combines independently aligned text");
+        continue;
+      }
+    }
+    const resolvedOwner = owners[rr[0]!]![cc[0]!]!;
+    resolvedOwner.rowSpan = rr.length;
+    resolvedOwner.colSpan = cc.length;
+    for (const r of rr) for (const c of cc) owners[r]![c] = resolvedOwner;
+    claimed.add(resolvedOwner);
   }
-  const cellAt = (x: number, y: number): Cell => {
-    // Partition both overlaps and gaps once, instead of requiring perfect model boxes.
-    const ri = rows.findIndex((r, i) => i === rows.length - 1 || y < (r.y2 + rows[i + 1]!.y1) / 2);
-    const ci = cols.findIndex((c, i) => i === cols.length - 1 || x < (c.x2 + cols[i + 1]!.x1) / 2);
-    return owners[ri]![ci]!;
+  if (strategy !== "model")
+    for (const line of lines) {
+      const ri = rowAt((line.y + line.h / 2) * zoom);
+      const left = columnAt((line.x + Math.min(line.h / 4, line.w / 4)) * zoom);
+      let right = columnAt((line.x + line.w - Math.min(line.h / 4, line.w / 4)) * zoom);
+      if (ri < 0 || left < 0 || right <= left) continue;
+      const occupied = lines.some(
+        (other) =>
+          other !== line &&
+          rowAt((other.y + other.h / 2) * zoom) === ri &&
+          columnAt((other.x + other.w / 2) * zoom) >= left &&
+          columnAt((other.x + other.w / 2) * zoom) <= right,
+      );
+      if (occupied) continue;
+      if (left === 0 && !lines.some((other) => other !== line && rowAt((other.y + other.h / 2) * zoom) === ri))
+        right = cols.length - 1;
+      const owner = owners[ri]![left]!;
+      if (owner.rowSpan > 1 || owner.column !== left) continue;
+      owner.colSpan = right - left + 1;
+      for (let ci = left; ci <= right; ci++) owners[ri]![ci] = owner;
+      claimed.add(owner);
+    }
+  const place = (line: NativeTextLine) => {
+    const ri = rowAt((line.y + line.h / 2) * zoom);
+    const ci = columnAt((line.x + line.w / 2) * zoom);
+    const cell = owners[ri]?.[ci];
+    if (cell == null) {
+      issues.push(`Outside grid: ${line.text}`);
+      return;
+    }
+    const ink = line.chars.filter((char) => char.text.trim().length > 0);
+    const left = ink.length ? Math.min(...ink.map((c) => (c.x + c.w / 2) * zoom)) : line.x * zoom;
+    const right = ink.length ? Math.max(...ink.map((c) => (c.x + c.w / 2) * zoom)) : (line.x + line.w) * zoom;
+    if (left < colEdges[cell.column]! || right > colEdges[cell.column + cell.colSpan]!) {
+      issues.push(`Column boundary cuts run at row ${ri}, column ${ci}: ${line.text}`);
+      return;
+    }
+    cell.lines.push(line);
   };
   for (const line of lines) {
     if (line.chars.length > 0 && line.chars.map((char) => char.text).join("") === line.text) {
-      const fragments = new Map<Cell, typeof line.chars>();
       let token: typeof line.chars = [];
       const placeToken = () => {
         const ink = token.filter((c) => c.text.trim().length > 0);
         if (ink.length === 0) return;
         // Native text runs keep labels and value/error pairs together.
-        const x = (Math.min(...ink.map((c) => c.x)) + Math.max(...ink.map((c) => c.x + c.w))) / 2;
-        const y = (Math.min(...ink.map((c) => c.y)) + Math.max(...ink.map((c) => c.y + c.h))) / 2;
-        const cell = cellAt(x * zoom, y * zoom);
-        const fragment = fragments.get(cell) ?? [];
-        fragment.push(...token);
-        fragments.set(cell, fragment);
+        const x = Math.min(...ink.map((c) => c.x)),
+          y = Math.min(...ink.map((c) => c.y));
+        place({
+          ...line,
+          x,
+          y,
+          w: Math.max(...ink.map((c) => c.x + c.w)) - x,
+          h: Math.max(...ink.map((c) => c.y + c.h)) - y,
+          chars: token,
+          text: token.map((c) => c.text).join(""),
+        });
       };
       for (const char of line.chars) {
         const previous = token.at(-1);
@@ -115,22 +248,67 @@ export function tableStructureToMarkdown(
         }
       }
       placeToken();
-      for (const [cell, chars] of fragments) {
-        cell.lines.push({ ...line, chars, text: chars.map((c) => c.text).join("") });
-      }
       continue;
     }
-    const cell = cellAt((line.x + line.w / 2) * zoom, (line.y + line.h / 2) * zoom);
-    cell.lines.push(line);
+    place(line);
   }
   let headerCount = 0;
+  const firstHeader = [...headers].sort((a, b) => a.y1 - b.y1)[0];
   for (const row of rows) {
-    if (!headers.some((h) => (row.y1 + row.y2) / 2 >= h.y1 && (row.y1 + row.y2) / 2 <= h.y2)) break;
+    const header =
+      strategy === "aligned-grid" && firstHeader != null
+        ? (row.y1 + row.y2) / 2 <= firstHeader.y2
+        : headers.some((h) => (row.y1 + row.y2) / 2 >= h.y1 && (row.y1 + row.y2) / 2 <= h.y2);
+    if (!header) break;
     headerCount++;
   }
   // Keep ambiguous header rows as ordinary rows instead of rejecting their content.
   while ([...claimed].some((cell) => cell.row < headerCount && cell.row + cell.rowSpan > headerCount)) {
     headerCount--;
+  }
+  for (const cell of new Set(owners.flat())) {
+    for (let i = 0; i < cell.lines.length; i++)
+      for (const other of cell.lines.slice(i + 1)) {
+        const line = cell.lines[i]!;
+        const separated = Math.abs(line.y - other.y) > Math.min(line.h, other.h) / 2;
+        const distinctRows = rowAt((line.y + line.h / 2) * zoom) !== rowAt((other.y + other.h / 2) * zoom);
+        const supportedRows =
+          distinctRows &&
+          [line, other].every((member) =>
+            lines.some((neighbor) => {
+              const column = columnAt((neighbor.x + neighbor.w / 2) * zoom);
+              return (
+                rowAt((neighbor.y + neighbor.h / 2) * zoom) === rowAt((member.y + member.h / 2) * zoom) &&
+                (column < cell.column || column >= cell.column + cell.colSpan)
+              );
+            }),
+          );
+        if (cell.row >= headerCount && supportedRows) {
+          issues.push(`Independent rows merged at row ${cell.row}, column ${cell.column}`);
+        }
+        if (
+          isNumericRun(line.text) &&
+          isNumericRun(other.text) &&
+          line.text.trim() !== other.text.trim() &&
+          Math.abs(line.x - other.x) < 0.01 &&
+          Math.abs(line.y - other.y) < 0.01
+        ) {
+          issues.push(
+            `Overlapping distinct numeric runs at row ${cell.row}, column ${cell.column}: ${line.text} / ${other.text}`,
+          );
+        }
+        if (cell.row >= headerCount && separated && isNumericRun(line.text) && isNumericRun(other.text)) {
+          issues.push(
+            `Distinct numeric rows collapsed in row ${cell.row}, column ${cell.column}: ${line.text} / ${other.text}`,
+          );
+        }
+        if (
+          !separated &&
+          Math.max(line.x, other.x) > Math.min(line.x + line.w, other.x + other.w) + Math.min(line.h, other.h)
+        ) {
+          issues.push(`Separate horizontal runs collapsed in row ${cell.row}, column ${cell.column}`);
+        }
+      }
   }
   const cells: TableCell[][] = owners.map((row, ri) =>
     row.flatMap((cell, ci) => {
@@ -144,5 +322,30 @@ export function tableStructureToMarkdown(
   );
   const markdown = tableRowsToMarkdown(cells, headerCount);
   if (!markdown) throw new Error("Table grid could not be serialized.");
-  return markdown;
+  return { markdown, issues: [...new Set(issues)] };
+}
+
+/** Each rejected assignment triggers a different reconstruction, never an edge-cell clamp. */
+export function reconstructTable(
+  rows: BBox[],
+  columns: BBox[],
+  headers: BBox[],
+  spans: BBox[],
+  textIndex: { linesInPdfBox(box: BBox): NativeTextLine[] },
+  zoom: number,
+  layoutBox: BBox,
+) {
+  const attempts: TableAttempt[] = [];
+  for (const strategy of tableAttemptSchema.shape.strategy.options) {
+    try {
+      const candidate = parseCandidate(rows, columns, headers, spans, textIndex, zoom, layoutBox, strategy);
+      attempts.push(tableAttemptSchema.parse({ strategy, issues: candidate.issues }));
+      if (candidate.issues.length === 0) return { markdown: candidate.markdown, attempts };
+    } catch (error) {
+      attempts.push(
+        tableAttemptSchema.parse({ strategy, issues: [error instanceof Error ? error.message : String(error)] }),
+      );
+    }
+  }
+  throw new TableReconstructionError(attempts);
 }

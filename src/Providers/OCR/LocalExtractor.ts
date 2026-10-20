@@ -23,7 +23,7 @@ import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, Nativ
 import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
-import { tableStructureToMarkdown } from "./TableStructure";
+import { reconstructTable, TableReconstructionError } from "./TableStructure";
 import { assertUsableNativeText, preserveNumericScripts } from "./PdfNativeText";
 import { completeFigureRegions } from "./PdfFigureRegions";
 import { mergeContinuedTables } from "./TableContinuation";
@@ -283,7 +283,11 @@ function buildMarkdownFromStructure(
   textIndex: TextLineIndex,
   layoutBox: BBox,
 ): string {
-  return tableStructureToMarkdown(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox);
+  const result = reconstructTable(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox);
+  if (result.attempts.length > 1) {
+    log.info({ module: "LocalExtractor", attempts: result.attempts }, "Table assignment repaired and revalidated");
+  }
+  return result.markdown;
 }
 
 const mergeCrossPageTables = mergeContinuedTables;
@@ -574,6 +578,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         let tableMarkdown = "";
         let structureIndex = textIndex;
         let structureBox = tableBox;
+        let structureImage = { rgbBuffer: pageData.rgbBuffer, width: pageData.width, height: pageData.height };
         try {
           const rotated = isTableRotated(textIndex, tableBox);
 
@@ -587,6 +592,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             );
             structureIndex = new TextLineIndex(prep.textLines);
             structureBox = prep.tableBox;
+            structureImage = prep;
             const result = await docext().detectTableFromPage(
               prep.rgbBuffer,
               prep.width,
@@ -628,7 +634,29 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             { module: "LocalExtractor" },
             `Reconstructing table from PDF text geometry on p${pageNum + 1}: ${(err as Error).message?.slice(0, 100)}`,
           );
-          tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
+          if (err instanceof TableReconstructionError) {
+            // A different crop gives the recognizer new context after all geometric repairs failed.
+            const padding = PDF_RENDER_ZOOM * 12;
+            const retry = await docext().detectTableFromPage(
+              structureImage.rgbBuffer,
+              structureImage.width,
+              structureImage.height,
+              Math.max(0, structureBox.x1 - padding),
+              Math.max(0, structureBox.y1 - padding),
+              Math.min(structureImage.width, structureBox.x2 + padding),
+              Math.min(structureImage.height, structureBox.y2 + padding),
+            );
+            tableMarkdown = buildMarkdownFromStructure(
+              retry.rows,
+              retry.cols,
+              retry.headers,
+              retry.spanningCells,
+              structureIndex,
+              structureBox,
+            );
+          } else {
+            tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
+          }
         }
 
         const sourceLines = matchTextLinesInBox(textIndex, tableBox).map((line) => ({
