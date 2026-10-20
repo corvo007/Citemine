@@ -2,6 +2,7 @@
   "name": "paper-qa-ui",
   "type": "module",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "tsx --watch src/DevServer.ts",
     "cli": "tsx src/CLI.ts",
