@@ -39,8 +39,8 @@ interface InternalSearchOptions {
 
 interface PageBootstrap {
   pageUrl: string;
-  challengeUrl: string;
-  uiVersion: string;
+  challengeUrl: string | undefined;
+  uiVersion: string | undefined;
 }
 
 /**
@@ -62,9 +62,15 @@ export async function searchS2Internal(
     proxyUrl: options.proxyUrl,
   });
 
-  const bootstrap = await loadPageBootstrap(client, query, options);
-  const token = await solveWafToken(client, bootstrap.challengeUrl, options);
-  await jar.setCookie(`aws-waf-token=${token}; Domain=.semanticscholar.org; Path=/; Secure; SameSite=None`, S2_ORIGIN);
+  let bootstrap = await loadPageBootstrap(client, query, options);
+  if (bootstrap.challengeUrl != null) {
+    const token = await solveWafToken(client, bootstrap.challengeUrl, options);
+    await jar.setCookie(`aws-waf-token=${token}; Domain=.semanticscholar.org; Path=/; Secure; SameSite=None`, S2_ORIGIN);
+    // A 202 interstitial contains the challenge but no application metadata.
+    if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
+      bootstrap = await loadPageBootstrap(client, query, options);
+    }
+  }
 
   return requestInternalSearch(client, bootstrap, query, limit, options);
 }
@@ -85,12 +91,12 @@ async function loadPageBootstrap(client: Impit, query: string, options: Internal
   const challengeUrl = extractChallengeUrl(html);
   const uiVersion = extractMetaContent(html, "s2-ui-version");
 
-  if (challengeUrl == null || uiVersion == null || uiVersion.length === 0) {
+  if (challengeUrl == null && (uiVersion == null || uiVersion.length === 0)) {
     throw new Error(
       `S2 internal bootstrap metadata missing: challenge=${challengeUrl != null}, uiVersion=${uiVersion != null}`,
     );
   }
-  validateChallengeUrl(challengeUrl);
+  if (challengeUrl != null) validateChallengeUrl(challengeUrl);
 
   return { pageUrl: pageUrl.toString(), challengeUrl, uiVersion };
 }
@@ -140,6 +146,9 @@ async function requestInternalSearch(
   limit: number,
   options: InternalSearchOptions,
 ): Promise<S2Paper[]> {
+  if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
+    throw new Error("S2 internal bootstrap metadata missing after WAF verification: uiVersion=false");
+  }
   const pageSize = clampInternalPageSize(limit);
   const payload = {
     queryString: query,
