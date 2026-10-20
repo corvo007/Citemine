@@ -1,235 +1,256 @@
 <div align="center">
+  <img src="./docs/assets/logo.svg" alt="CiteMine" width="96" height="96">
 
-# CiteMine
+  <h1>CiteMine</h1>
 
-**Search 100 papers, read full text, find evidence — in one query.**
+  <p><strong>从文献中挖掘证据，用引证回答问题。</strong></p>
+  <p>一个问题，读完全文、查完试验、核完 FDA 说明书——<br>给你一份<strong>每句话都能点回原文</strong>的报告。</p>
 
-An open-source academic evidence search engine with Deep Research capabilities.<br>
-The open alternative to [Undermind](https://undermind.ai).
+  <p>
+    📚 <b>97</b> 条可溯源引用 / 一次调研 ·
+    🧪 <b>18</b> 个试验与监管数据库 ·
+    ⚡ <b>2.7 秒</b>解析一篇 PDF ·
+    🤖 <b>23</b> 个 MCP 工具
+  </p>
 
-[Features](#features) · [How It Works](#how-it-works) · [Quick Start](#quick-start) · [Self-Hosting](#self-hosting) · [Roadmap](#roadmap)
+  <p>
+    <a href="#快速开始">🚀 快速开始</a> ·
+    <a href="#效果展示">📄 效果展示</a> ·
+    <a href="https://github.com/corvo007/Citemine/releases">📥 下载</a> ·
+    <a href="https://github.com/corvo007/Citemine/issues">🐛 反馈问题</a> ·
+    <a href="./docs/README_en.md">🌐 English</a>
+  </p>
 
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+    <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" alt="React">
+    <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
+    <img src="https://img.shields.io/badge/MCP-23_tools-8A2BE2?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
+    <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
+  </p>
 </div>
 
 ---
 
-## Why CiteMine?
+## 还在一篇篇下 PDF、Ctrl+F 找原文？
 
-Most academic search tools only search titles and abstracts. CiteMine goes deeper — it downloads full papers, reads every paragraph, and finds the exact evidence you need. Every claim in the output links back to a specific passage in a specific paper.
+查一个药的证据，通常要：搜 PubMed → 一篇篇下载全文 → 翻到方法和结果找数字 → 再去 ClinicalTrials.gov 核对试验设计 → 再去 FDA 说明书确认适应证和剂量 → 最后把散落在十几个标签页里的东西拼成一段话。
 
-| | Google Scholar | Undermind | **CiteMine** |
-|---|---|---|---|
-| Full-text paragraph search | — | Yes | **Yes** |
-| Deep Research reports | — | Yes | **Yes** |
-| Open source | — | — | **Yes** |
-| Data stays on your machine | — | — | **Yes** |
-| Choose your own LLM | — | — | **Yes** |
-| Multi-source aggregation | — | Limited | **4 sources** |
-| Self-hostable | — | — | **Yes** |
+而通用 AI 的回答，往往只引用摘要或网页，数字从哪来、是不是幻觉，还得你自己再查一遍。
 
-## Features
+**CiteMine 不一样。** 问一个问题，它自己检索、下载、读全文、查试验登记和监管数据，给你一份**每个事实都能点回原文段落**的答案。
 
-### Evidence Search
+---
 
-Ask a research question in natural language. CiteMine searches across Semantic Scholar, CrossRef, OpenAlex, and arXiv, downloads the relevant papers, extracts full text, and returns paragraph-level evidence — streamed in real time.
+## 为什么是 CiteMine？
 
-- **Full-text retrieval**: Not just abstracts. CiteMine reads the actual paper content — extracted from HTML (13 publishers supported) or via PDF OCR
-- **Hybrid search**: Combines keyword search (FTS5) with semantic vector search (LanceDB), fused with Reciprocal Rank Fusion and neural reranking
-- **Streaming results**: Evidence cards appear as they're found, no waiting for all papers to finish processing
-- **Cited answers**: LLM-generated answers with `[ctx-N]` citations traceable to source paragraphs
+|  | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
+| :-- | :--: | :--: | :--: | :--: | :--: |
+| 🔍 全文**段落级**检索，不止摘要 | ✅ | ❌ | ✅ | ❌ | ❌ |
+| 🔐 用**你自己的机构订阅**获取付费全文 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 💊 论文 × **FDA 说明书 / FAERS / EMA** 同一报告交叉核对 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🏠 文献库、全文、报告**全部存在本地** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🔓 **开源**，可自部署 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🧠 **自选模型**：DeepSeek / Claude / GPT / 本地 vLLM… | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ♾️ Deep Research **不限次数**，按 API 用量付费 | ✅ | ❌ | ❌ | ❌ | ❌ |
 
-### Deep Research
+> 📈 **按段落检索为什么重要？** 不良事件、次要终点、亚组和剂量数据往往只藏在 Results 和表格里，摘要根本不写。研究表明，以段落为检索单位比只检索摘要 **MAP 高 47%**[¹](#ref-lin2009)。
 
-For complex questions that need more than a single search, CiteMine runs a multi-agent research workflow:
+<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · 对比基于各产品公开信息，截至 2026 年 10 月。</sub>
 
-- **Coordinator** decomposes your question into sub-questions and research strategies
-- **Research Agents** run parallel searches, iteratively expanding the evidence base
-- **Evaluator** checks coverage gaps and directs additional searches
-- **Writer** produces a structured report (3,000–8,000 words) with traceable citations
+---
 
-The output is a full research report — not a list of links.
+## 核心特性
 
-### Library Management
+|        类别         | 亮点                                                                                  |
+| :-----------------: | ------------------------------------------------------------------------------------- |
+|  🔍 **读全文**  | 不止摘要——下载并解析全文，段落 / 表格 / 图片级检索，引用精确到原文段落           |
+| 🧪 **跨源证据** | 论文 + ClinicalTrials.gov / FDA 说明书 / FAERS / EMA 等 18 个领域数据库，同一份报告交叉核对 |
+| 🧠 **Deep Research** | 多 Agent 协作调研：检索 → 独立评估 → 写作 → 审稿，产出可核查的叙事综述 |
+|  📄 **本地 PDF 解析**  | 自研 native 提取管线，GPU 加速，11 页论文 2.7 秒，表格结构完整还原        |
+|   🔐 **数据在本地**   | SQLite + LanceDB 存在你的电脑上；LLM / Embedding / Reranker 自带 Key，自己选模型 |
+| 🤖 **接入 Agent**  | 23 个 MCP 工具，Claude Code / Cursor 等 Agent 直接调用你的文献库                    |
 
-- **Multiple libraries**: Organize papers by project or topic
-- **Content-addressed storage**: PDFs are stored once by SHA-256, shared across libraries
-- **Zotero import**: Batch import from your existing Zotero library
-- **Cross-library reuse**: Papers already processed in one library skip re-ingestion (~3s vs 60-120s)
+---
 
-### Privacy & Flexibility
+## 界面预览
 
-- **100% local data**: SQLite + LanceDB on your machine. Nothing leaves your computer unless you choose to use cloud LLM APIs
-- **Bring your own LLM**: Works with OpenAI, Anthropic, Gemini, or any OpenAI-compatible endpoint (local vLLM, Ollama, etc.)
-- **Configurable ML pipeline**: Choose your own embedding model, reranker, and OCR provider
+<div align="center">
+  <img src="./docs/assets/quick-search.png" alt="CiteMine 快搜" width="800">
+  <p><em>快搜：本地文献库检索，答案中的每个编号都对应右侧一段原文证据</em></p>
+  <br>
+  <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research" width="800">
+  <p><em>Deep Research：13 个 Agent 协作，审计 545 段证据后成稿</em></p>
+</div>
 
-## How It Works
+---
+
+## 效果展示
+
+**一次 Deep Research，无人工修改**：「请用中文撰写一份详细、可核查的司美格鲁肽调研报告，结合原始论文正文与官方数据库……」
+
+- 10 个章节：分子设计 → 给药途径 → 疗效与 estimand → 肥胖 → 心肾硬终点 → MASH → 超说明书适应证 → 安全性 → 讨论
+- **97 条引用**：84 篇论文 + 13 条数据库记录（ClinicalTrials.gov、EU CTR、FDA 说明书、FAERS、EMA、欧盟上市登记）
+- 主动区分证据类型，而不是罗列结论：
+
+> ……在持续用药且剂量到位的高风险人群中，减重和心肾获益方向稳定——STEP 1 68 周 −14.9% 对 −2.4% [5]，SELECT MACE HR 0.80 [6]，FLOW 肾脏复合终点 HR 0.76 [7]；但效应量随人群、剂量与 estimand 移动，STEP 2 糖尿病队列仅 −9.6% [8]。……安全性须分级：胆囊事件合并 RR 2.08 [13]，胰腺炎随机数据无信号 [14]，FAERS 计数不能换算发生率 [15]。
+
+引用不只是 DOI，数据库记录同样可复现：
 
 ```
-Your question
-  ↓
-LLM expands into multiple search queries
-  ↓
-Parallel: keyword search (FTS5) + vector search (LanceDB)
-  ↓
-Reciprocal Rank Fusion → Neural Reranker
-  ↓
-Evidence cards stream to you in real time
-  ↓
-LLM generates an answer with [ctx-N] citations
+[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+     Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
 ```
 
-For online search, CiteMine additionally:
-1. Searches academic databases (Semantic Scholar, CrossRef, OpenAlex, arXiv)
-2. Finds open-access PDFs via Unpaywall
-3. Extracts full text (HTML scraping or PDF → OCR)
-4. Indexes and retrieves from the expanded corpus
+---
 
-## Quick Start
+## 两种模式
 
-### Prerequisites
+|              | ⚡ 快搜                        | 🧠 Deep Research                          |
+| :----------- | :----------------------------- | :---------------------------------------- |
+| 目标         | 帮你**找到**信息               | 帮你**理解**一个领域                      |
+| 产出         | 证据列表 + 带引用的简短回答    | 多章节叙事综述，识别争议、裁决矛盾        |
+| 耗时         | 本地 ~10 秒 / 联网 1–2 分钟    | 约 40 分钟 – 2 小时                       |
+| 适合         | 查一个数字、一个机制、一个结论 | 开题调研、journal club、进入新领域        |
 
-- **Node.js** ≥ 20 and **yarn**
-- **Embedding service** — vLLM with `Qwen3-VL-Embedding-2B` (port 8080), or any OpenAI-compatible embedding API
-- **Reranker service** — vLLM with `Qwen3-Reranker-0.6B` (port 8081), or any compatible reranker
-- **OCR service** — MineU, PaddleOCR, or GLM (needed for PDF-heavy workflows)
-- **LLM API key** — OpenAI, Anthropic, or Gemini (at least one)
+> Deep Research 不是"替你写综述"，而是"替你读文献"——用一小时读完一个月的量，你拿着这张地图去做只有你能做的事：精读关键论文、跨领域推论、形成自己的研究想法。
 
-### Install & Run
+---
+
+---
+
+## 快速开始
+
+### 系统要求
+
+| 平台    | 版本                          |
+| :------ | :---------------------------- |
+| Windows | 10/11 (x64)                   |
+| macOS   | Apple Silicon（暂不支持 Intel） |
+| Linux   | x64                           |
+
+### 三步上手
+
+1. **下载** — 在 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应平台的压缩包并解压
+2. **配置** — 设置一个 [SiliconFlow](https://cloud.siliconflow.cn) API Key，LLM、Embedding、Reranker 一次配齐
+3. **开始** — 启动服务，用 CLI 或接入 MCP 开始提问
 
 ```bash
-git clone https://github.com/citemine/citemine.git
-cd citemine
+export CITEMINE_API_KEY=sk-...
+./citemine serve --daemon
 
-# Install dependencies
+./citemine search "为什么 BNCT 中硼的细胞内定位会影响治疗效果？"
+./citemine dr "司美格鲁肽在 MASH 中的证据现状"
+```
+
+> **提示**
+>
+> - 也可以在设置里换成 OpenAI 兼容端点（DeepSeek、OpenRouter、本地 vLLM / Ollama 等）、Anthropic 或 Gemini，并为 Deep Research 的每个角色单独指定模型来控制成本
+> - Deep Research 依赖稳定的 function calling，Agent 角色建议使用能力较强的模型
+> - Web 界面目前需要从源码运行（见下方[本地开发](#本地开发)），后端托管前端正在开发中
+
+### 接入 Claude Code / Cursor（MCP）
+
+```json
+{
+  "mcpServers": {
+    "citemine": { "command": "/path/to/citemine", "args": ["mcp"] }
+  }
+}
+```
+
+Agent 可以直接搜索在线文献、入库、检索段落、查询临床试验和 FDA 数据。
+
+---
+
+## 支持的数据源
+
+| 类别           | 数据源                                                                         |
+| :------------- | :----------------------------------------------------------------------------- |
+| 文献检索       | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv              |
+| 临床试验       | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT                                   |
+| 监管           | openFDA 说明书 + FAERS · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm        |
+| 分子 / 组学    | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
+| 文献库导入     | Zotero 导入与同步 · 本地 PDF 上传                                              |
+
+全文获取走出版商 HTML 提取 + 开放获取 PDF。如果你有机构订阅，可以用 [浏览器 Connector](extensions/citemine-connector) 借助自己已登录的浏览器保存论文，Cookie 不离开浏览器。
+
+---
+
+## 工作原理
+
+```
+问题 → Planner（核心实体 + 跨语言改写）
+     → FTS 关键词检索 ∥ 向量检索
+     → RRF 融合 → 质量过滤 / 去重 → Reranker 重排
+     → 证据流式推送 → 带引用的回答
+```
+
+PDF 由 [`@citemine/docext`](packages/docext) 解析：MuPDF 渲染与文字提取 → PP-DocLayoutV3 版面检测 → TATR 表格结构识别，GPU（DirectML / CoreML / Vulkan / Metal）自动加速，无 GPU 回退 CPU。
+
+更多技术细节见 [English README](docs/README_en.md#architecture)。
+
+---
+
+## 本地开发
+
+**前提条件**：Node.js 24、yarn 1、Git LFS
+
+```bash
+git clone https://github.com/corvo007/Citemine.git
+cd Citemine
+git lfs pull
 yarn
 
-# Configure
-cp .env.example .env
-# Edit .env with your API keys
-
-# Start
-yarn dev
-# → http://127.0.0.1:3000
+yarn dev                          # 后端 → http://127.0.0.1:3000
+cd frontend && yarn && yarn dev   # Web 界面 → http://localhost:5173
 ```
-
-### Verify
 
 ```bash
-curl http://127.0.0.1:3000/health
+yarn typecheck   # 类型检查
+yarn lint        # ESLint
+yarn build       # 打包
+node scripts/build-sea.mjs   # 构建单文件可执行程序
 ```
 
-API documentation available at `http://127.0.0.1:3000/api/ui` (Swagger UI).
+编码约定与架构原则见 [`CLAUDE.md`](CLAUDE.md)。
 
-## Self-Hosting
+---
 
-CiteMine is designed for self-hosting. All data stays local — the only external calls are to the LLM/embedding/reranker APIs you configure.
+## 贡献 & 支持
 
-### Configuration
+- [反馈问题](https://github.com/corvo007/Citemine/issues) — Bug、检索质量问题、想要的数据源都欢迎
+- [提交 PR](https://github.com/corvo007/Citemine/pulls) — 欢迎贡献代码
+- ⭐ **觉得有用？给个 Star**——这是让更多科研人发现 CiteMine 最直接的方式
 
-On first run, the database is seeded from `src/Lib/DefaultSettings.ts` (empty template — schema-complete, credentials blank). Configure via CLI (`citemine settings set`) or apply a saved preset (`citemine settings preset apply <name>`). After initialization, the database is the single source of truth.
+---
 
-| Source | Purpose |
-|--------|---------|
-| `src/Lib/DefaultSettings.ts` | Empty-template defaults (used for seed / reset) |
-| `${DATA_DIR}/presets/<name>.json` | User-saved config snapshots (full RuntimeSettings) |
-| `resources/model_capabilities.json` | Bundled OpenRouter model registry (fallback) |
+## 致谢
 
-### Architecture
+[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
 
-```
-src/
-├── Lib/          Core utilities (registry, pipeline, retry, fusion)
-├── Providers/    External service adapters (LLM, search, download, OCR, fulltext)
-├── Services/     Business orchestration (ingestion, query, online search, deep research)
-├── Routes/       HTTP endpoints
-├── DB/           Schema, migrations, seed data
-└── Types/        Zod schemas (single source of truth for all types)
-```
+以及所有提供开放 API 的学术与公共数据库：NCBI / NLM、FDA、EMA、EMBL-EBI、Semantic Scholar、OpenAlex、CrossRef。
 
-**Tech stack**: Node.js (tsx) · Hono · SQLite (better-sqlite3) · LanceDB · Drizzle ORM · Zod
+---
 
-### Performance Targets
+本项目基于 [AGPL-3.0 License](LICENSE) 开源。浏览器 Connector 部分代码源自 Zotero Connectors（同为 AGPL-3.0），版权声明见 [`COPYING`](extensions/citemine-connector/COPYING)。
 
-| Metric | Target |
-|--------|--------|
-| First evidence | < 5 seconds (p95) |
-| Local search complete | ≤ 30 seconds (p95) |
-| Online search complete | ≤ 60 seconds (p95) |
+<sub>Made with ❤️ for researchers who want proof, not just answers</sub>
 
-## Model Recommendations
+---
 
-CiteMine works with any OpenAI-compatible API, including local models via [Ollama](https://ollama.com), [vLLM](https://docs.vllm.ai), or [llama.cpp](https://github.com/ggml-org/llama.cpp). However, the two search modes have very different requirements:
+<details>
+<summary>🔍 关键词</summary>
 
-### Quick Search (local / online / hybrid)
+**中文**：`AI文献检索` · `文献综述生成` · `Deep Research` · `循证医学` · `药学文献` · `临床试验检索` · `FDA说明书` · `药物警戒` · `全文检索` · `段落级引用` · `PDF表格提取` · `本地知识库` · `Zotero` · `MCP` · `Elicit替代` · `Undermind替代` · `开源科研工具`
 
-Quick search only makes **2 LLM calls** — one to plan search queries, one to generate the answer. No tool calling required. Local models work well here.
+**English**: `AI literature search` · `deep research` · `evidence retrieval` · `systematic review assistant` · `biomedical RAG` · `clinical trials search` · `openFDA` · `pharmacovigilance` · `full-text paper search` · `citation grounding` · `PDF table extraction` · `local-first` · `Zotero` · `MCP server` · `Elicit alternative` · `Undermind alternative`
 
-| Model | VRAM | Quality | Notes |
-|-------|------|---------|-------|
-| Qwen2.5-7B | 6 GB | Usable | Good for simple factual queries |
-| Qwen2.5-14B | 12 GB | Good | Best balance for consumer GPUs |
-| Qwen2.5-32B | 24 GB | Very good | Comparable to cloud APIs for most queries |
-| Llama 3.1 8B | 6 GB | Usable | Strong English performance |
-
-**Fully local setup** (zero internet for LLM):
-
-```
-Embedding:  Qwen3-VL-Embedding-2B via vLLM (:8080)  — 4 GB VRAM
-Reranker:   Qwen3-Reranker-0.6B via vLLM (:8081)    — 2 GB VRAM
-LLM:        Qwen2.5-14B-Instruct via Ollama          — 12 GB VRAM
-OCR:        PaddleOCR (CPU, bundled)                  — 0 GB VRAM
-─────────────────────────────────────────────────────
-Total:      ~18 GB VRAM (fits on RTX 4090 / dual 3090)
-```
-
-### Deep Research
-
-Deep Research runs a **multi-agent loop with 50–100+ LLM calls**, each requiring reliable [function calling](https://platform.openai.com/docs/guides/function-calling) (structured JSON tool parameters). This is where local models struggle:
-
-- Small models (<32B) frequently produce malformed tool-call JSON → wasted steps → degraded quality
-- Each failed step consumes limited budget (agents have max 15–25 steps)
-- Extended verification workflows need multi-step reasoning that small models can't sustain
-- Reports require 4,000+ words of coherent academic prose across multiple sections
-
-**Recommendation: Use a cloud API for Deep Research.** The cost is modest — a typical DR query uses ~$0.10–0.30 on Gemini 2.5 Flash.
-
-| Provider | Model | Cost per DR query | Quality |
-|----------|-------|-------------------|---------|
-| Google | Gemini 2.5 Flash | ~$0.05–0.15 | Good (128K context, reliable tool calling) |
-| Google | Gemini 2.5 Pro | ~$0.30–0.80 | Excellent |
-| OpenAI | GPT-4o | ~$0.20–0.50 | Very good |
-| Anthropic | Claude Sonnet 4 | ~$0.30–0.80 | Excellent |
-
-**Hybrid approach** (recommended for privacy-conscious users): Use local models for Quick Search (data never leaves your machine), switch to a cloud API only for Deep Research. Configure per-role models via `citemine settings set llm` or `citemine settings set providers --file <config.json>`.
-
-> **Why not local for DR?** We tested Qwen2.5-32B and Llama 3.1 70B as DR agents. Both showed >30% tool-call failure rates in multi-step loops, resulting in reports significantly shorter and less accurate than cloud API outputs. When local models improve their function calling reliability, this recommendation will change. We track this in our [benchmark evaluations](docs/research/).
-
-## Development
-
-```bash
-yarn dev          # Dev server with hot reload
-yarn typecheck    # TypeScript strict mode check
-yarn lint         # ESLint
-yarn format       # Prettier
-```
-
-## Roadmap
-
-- [x] Hybrid retrieval pipeline (FTS + vector + reranker)
-- [x] Multi-source online search & auto-ingestion
-- [x] Full-text extraction (13 publishers + 2 APIs)
-- [x] Deep Research multi-agent framework
-- [x] Zotero import
-- [x] Content-addressed storage & cross-library reuse
-- [ ] Web frontend (React 19 + shadcn/ui)
-- [ ] Electron desktop app
-- [ ] Cloud-hosted version with team collaboration
-- [ ] Query routing & adaptive search strategies
-
-## Contributing
-
-CiteMine is under active development. Contributions, bug reports, and feature requests are welcome.
-
-## License
-
-MIT
+</details>

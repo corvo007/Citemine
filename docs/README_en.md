@@ -1,0 +1,277 @@
+<div align="center">
+  <img src="./assets/logo.svg" alt="CiteMine" width="96" height="96">
+
+  <h1>CiteMine</h1>
+
+  <p><strong>Mine the evidence. Answer with proof.</strong></p>
+  <p>Ask one question. CiteMine reads the full texts, checks the trial registries and the FDA labels —<br>and hands back a report where <strong>every sentence links to its source</strong>.</p>
+
+  <p>
+    📚 <b>97</b> traceable citations per report ·
+    🧪 <b>18</b> trial &amp; regulatory databases ·
+    ⚡ <b>2.7 s</b> to parse a PDF ·
+    🤖 <b>23</b> MCP tools
+  </p>
+
+  <p>
+    <a href="#quick-start">🚀 Quick Start</a> ·
+    <a href="#example-output">📄 Example</a> ·
+    <a href="https://github.com/corvo007/Citemine/releases">📥 Download</a> ·
+    <a href="https://github.com/corvo007/Citemine/issues">🐛 Issues</a> ·
+    <a href="../README.md">🌐 中文</a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+    <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" alt="React">
+    <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
+    <img src="https://img.shields.io/badge/MCP-23_tools-8A2BE2?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
+    <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
+  </p>
+</div>
+
+---
+
+## Still downloading PDFs one by one and Ctrl+F-ing for the numbers?
+
+Checking the evidence on one drug usually means: search PubMed → download each full text → dig through Methods and Results → cross-check trial design on ClinicalTrials.gov → confirm the indication on the FDA label → stitch a dozen browser tabs into one paragraph.
+
+Generic AI answers mostly cite abstracts or web pages, so you still have to verify every number yourself.
+
+**CiteMine is different.** Ask one question. It searches, downloads, reads the full text, checks trial registries and regulatory records, and returns an answer where **every factual claim links back to a source paragraph**.
+
+---
+
+## Why CiteMine?
+
+|  | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
+| :-- | :--: | :--: | :--: | :--: | :--: |
+| 🔍 **Paragraph-level** full-text retrieval, not just abstracts | ✅ | ❌ | ✅ | ❌ | ❌ |
+| 🔐 Paywalled full text via **your own institutional subscription** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 💊 Papers × **FDA labels / FAERS / EMA** cross-checked in one report | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🏠 Library, full texts and reports **stay on your machine** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🔓 **Open source**, self-hostable | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🧠 **Bring your own model**: DeepSeek / Claude / GPT / local vLLM… | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ♾️ **Unlimited** Deep Research, pay only for API usage | ✅ | ❌ | ❌ | ❌ | ❌ |
+
+> 📈 **Why paragraph-level retrieval matters:** adverse events, secondary endpoints, subgroups and dosing data often live only in Results and tables — the abstract never mentions them. Paragraph-level retrieval beats abstract-only search by **47% MAP**[¹](#ref-lin2009).
+
+<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · Comparison based on each product's public information as of October 2026.</sub>
+
+---
+
+## Highlights
+
+|        | |
+| :-----: | --- |
+| 🔍 **Full text** | Not just abstracts — paragraph-, table- and figure-level retrieval with citations down to the passage |
+| 🧪 **Cross-source** | Papers + 18 domain databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in one report |
+| 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review |
+| 📄 **Local PDF extraction** | Native pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
+| 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys |
+| 🤖 **Agent-ready** | 23 MCP tools for Claude Code, Cursor and other agents |
+
+---
+
+## Screenshots
+
+<div align="center">
+  <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
+  <p><em>Quick Search — every citation number in the answer maps to an evidence passage on the right</em></p>
+  <br>
+  <img src="./assets/deep-research.png" alt="CiteMine Deep Research" width="800">
+  <p><em>Deep Research — 13 agents, 545 evidence chunks audited before the report was finalized</em></p>
+</div>
+
+---
+
+## Example Output
+
+**One Deep Research run, unedited** — *"Write a detailed, verifiable report on semaglutide in Chinese, combining full-text papers with official databases…"*
+
+- 10 sections: molecular design → routes of administration → efficacy & estimands → obesity → cardio-renal outcomes → MASH → off-label indications → safety → discussion
+- **97 references**: 84 papers + 13 database records (ClinicalTrials.gov, EU CTR, FDA labels, FAERS, EMA, EU Union Register)
+- Evidence is graded by type rather than listed — e.g. *"FAERS counts cannot be converted into incidence"*, *"STEP 1 −14.9% vs −2.4% at 68 weeks, but effect size shifts with population, dose and estimand"*
+
+Database records are cited as reproducibly as papers:
+
+```
+[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+     Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+```
+
+---
+
+## Two Modes
+
+| | ⚡ Quick Search | 🧠 Deep Research |
+| :-- | :-- | :-- |
+| Goal | **Find** the information | **Understand** a field |
+| Output | Evidence list + short cited answer | Multi-section narrative review that surfaces debates and adjudicates conflicts |
+| Time | ~10 s local / 1–2 min online | ~40 min – 2 h |
+| Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
+
+> Deep Research doesn't write your review for you — it reads the literature for you. One hour, a month's worth of reading; you take the map and do what only you can: close-read the key papers, connect fields, form your own hypotheses.
+
+---
+
+---
+
+## Quick Start
+
+### Requirements
+
+| Platform | |
+| :-- | :-- |
+| Windows | 10/11 (x64) |
+| macOS | Apple Silicon (Intel not supported — LanceDB ships no `darwin-x64` binary) |
+| Linux | x64 |
+
+### Three steps
+
+1. **Download** the archive for your platform from [Releases](https://github.com/corvo007/Citemine/releases) and unzip it
+2. **Configure** — one [SiliconFlow](https://cloud.siliconflow.cn) API key sets up the LLM, embedding and reranker at once
+3. **Go** — start the server and ask from the CLI or via MCP
+
+```bash
+export CITEMINE_API_KEY=sk-...
+./citemine serve --daemon
+
+./citemine search "Why does intracellular boron localization affect BNCT efficacy?"
+./citemine dr "State of the evidence for semaglutide in MASH"
+```
+
+> **Notes**
+>
+> - Swap in any OpenAI-compatible endpoint (DeepSeek, OpenRouter, local vLLM / Ollama …), Anthropic or Gemini, and assign a model per Deep Research role to control cost
+> - Deep Research relies on reliable function calling — use a capable model for agent roles
+> - The web UI currently runs from source (see [Development](#development)); serving it from the backend is in progress
+
+### MCP (Claude Code / Cursor)
+
+```json
+{
+  "mcpServers": {
+    "citemine": { "command": "/path/to/citemine", "args": ["mcp"] }
+  }
+}
+```
+
+---
+
+## Data Sources
+
+| Area | Sources |
+| :-- | :-- |
+| Literature | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv |
+| Clinical trials | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT |
+| Regulatory | openFDA labels + FAERS · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
+| Molecular / omics | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
+| Import | Zotero import & sync · local PDF upload |
+
+Full text comes from publisher HTML extraction plus open-access PDFs. With an institutional subscription, the [browser connector](../extensions/citemine-connector) saves papers through your own signed-in browser — cookies never leave it.
+
+---
+
+## Configuration
+
+Settings live in the database and are edited from the web UI or the CLI:
+
+```bash
+citemine settings show
+citemine settings preset save my-setup      # full snapshot incl. credentials, in DATA_DIR/presets/
+citemine settings preset apply my-setup
+citemine settings reset                     # factory reset (wipes credentials)
+```
+
+| Environment variable | Purpose |
+| :-- | :-- |
+| `CITEMINE_API_KEY` | SiliconFlow one-key setup (fills LLM + embedding + reranker) |
+| `CITEMINE_PORT` / `PORT` | Server port (default `3000`) |
+| `CITEMINE_DATA_DIR` | Data directory (default `data/`) |
+| `CITEMINE_MODELS_DIR` | OCR model directory |
+| `CITEMINE_FORCE_CPU=1` | Disable GPU for local PDF extraction |
+| `CITEMINE_OPENFDA_API_KEY` | Optional openFDA key for higher rate limits |
+| `TRACE` / `LOG_LEVEL` | Pipeline tracing (`data/traces/`) and log verbosity |
+
+---
+
+## Architecture
+
+```
+Question → Planner (core entities + cross-lingual rewrites)
+         → FTS (AND/OR + entity-only) ∥ ANN
+         → RRF fusion → quality filter / dedup → Reranker
+         → Evidence (SSE) → cited answer
+```
+
+Deep Research: **Coordinator → Researchers → Evaluator → Writer → Reviewer**, sharing a run-scoped frozen snapshot of trial / FDA records so every role cites the same data. Reports are 4–12 evidence-dependent sections with typed references (`paper`, `clinical_trial`, `fda_label`, `fda_safety`) and can resume after interruption.
+
+PDFs are processed by [`@citemine/docext`](../packages/docext): MuPDF rendering and text → PP-DocLayoutV3 layout detection (ONNX Runtime) → TATR table structure (ncnn). GPU via DirectML / CoreML / Vulkan / Metal, CPU fallback.
+
+```
+src/
+├── Lib/          Pure utilities, provider registry, pipeline context, retry, fusion
+├── Providers/    Search, Domain, FullText, PdfSource, Download, OCR, LLM, Embedding, Reranker, Zotero
+├── Services/     Ingestion, Query (quick search + Deep Research), Online, Library, BrowserConnector
+├── Routes/       HTTP endpoints (Hono, Swagger UI at /api/ui)
+├── DB/           Drizzle schema + migrations
+└── Types/        Zod schemas — the single source of types
+frontend/         React 19 + Vite + Tailwind + Radix UI
+packages/docext/  Native PDF extraction addon
+extensions/       Browser connector (MV3)
+```
+
+**Stack**: Node.js · Hono · SQLite (better-sqlite3, FTS5) · LanceDB · Drizzle ORM · Zod · React 19
+
+---
+
+## Development
+
+**Prerequisites**: Node.js 24, yarn 1, Git LFS
+
+```bash
+git clone https://github.com/corvo007/Citemine.git
+cd Citemine
+git lfs pull
+yarn
+
+yarn dev                          # backend → http://127.0.0.1:3000
+cd frontend && yarn && yarn dev   # web UI → http://localhost:5173
+```
+
+```bash
+yarn typecheck               # tsc --noEmit (strict)
+yarn lint                    # ESLint
+yarn build                   # esbuild bundle
+node scripts/build-sea.mjs   # single-executable build
+```
+
+Conventions and architecture principles: [`CLAUDE.md`](../CLAUDE.md) · [`docs/architecture-lessons.md`](architecture-lessons.md) · API: [`docs/api-endpoints.md`](api-endpoints.md)
+
+---
+
+## Contributing
+
+- [Issues](https://github.com/corvo007/Citemine/issues) — bugs, retrieval-quality problems, data sources you want
+- [Pull requests](https://github.com/corvo007/Citemine/pulls) welcome
+- ⭐ **Find it useful? Star the repo** — it's the most direct way to help other researchers find CiteMine
+
+## Acknowledgements
+
+[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
+
+And every academic and public database with an open API: NCBI / NLM, FDA, EMA, EMBL-EBI, Semantic Scholar, OpenAlex, CrossRef.
+
+---
+
+Licensed under [AGPL-3.0](../LICENSE). Parts of the browser connector derive from Zotero Connectors (also AGPL-3.0) — see [`COPYING`](../extensions/citemine-connector/COPYING).
+
+<sub>Made with ❤️ for researchers who want proof, not just answers</sub>
