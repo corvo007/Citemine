@@ -16,8 +16,6 @@ import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/Ev
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
-import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
-import { assertElasticProjectionFresh } from "@/Services/Query/Search/ProjectionGuard";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
@@ -64,11 +62,6 @@ export async function executeQuery(
     let ctx: PipelineContext | null = null;
     let earlyAnnSpan: SpanHandle | null = null;
     try {
-      if (isElasticBackend() && searchMode !== "local") {
-        throw new ElasticSearchError(
-          "The Elasticsearch experiment supports local search on a frozen snapshot. Use the legacy backend for online or hybrid acquisition.",
-        );
-      }
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
       const searchConfigIdentity = getLocalSearchSettingsIdentity();
@@ -93,7 +86,6 @@ export async function executeQuery(
 
       // Preflight: fail fast if required providers are missing/disabled
       preflightCheck(settings, searchMode, { listOnly, ftsOnly });
-      const backendIdentity = await assertElasticProjectionFresh(signal);
 
       ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
       ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
@@ -131,7 +123,7 @@ export async function executeQuery(
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
           earlyAnnPromise = selectedAnnSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
-            if (err instanceof ElasticSearchError || err instanceof ConflictError) {
+            if (err instanceof ConflictError) {
               earlyAnnFailure = err;
               return [];
             }
@@ -148,7 +140,7 @@ export async function executeQuery(
             efSpan.setAttr("resultCount", earlyFts.length);
           } catch (err) {
             efSpan.setStatus("error");
-            if (isElasticBackend() || signal?.aborted === true) throw err;
+            if (signal?.aborted === true) throw err;
             log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
             notifyDegradation("Early FTS search failed, using ANN-only results");
           } finally {
@@ -245,7 +237,6 @@ export async function executeQuery(
               expandedAnnQueries.map((query) =>
                 selectedAnnSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
                   if (
-                    err instanceof ElasticSearchError ||
                     err instanceof ConflictError ||
                     signal?.aborted === true ||
                     (err instanceof Error && err.name === "AbortError")
@@ -366,9 +357,6 @@ export async function executeQuery(
       }
 
       // Provenance: record recalled chunk counts per paper
-      if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
-        throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
-      }
       verifyRetrievalSnapshot();
       if (ctx.funnel != null && localCandidates.length > 0) {
         const recalledPerWork = new Map<string, number>();
@@ -467,9 +455,6 @@ export async function executeQuery(
       }
 
       // ⑤ Build evidence + SSE push
-      if ((await assertElasticProjectionFresh(signal)) !== backendIdentity) {
-        throw new ElasticSearchError("ES projection generation changed before evidence delivery; retry the query");
-      }
       verifyRetrievalSnapshot();
       ctx.progress.stage("evidence", "start", "Building evidence");
       progress.step = "evidence";

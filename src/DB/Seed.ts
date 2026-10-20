@@ -8,7 +8,6 @@ import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
-import { isElasticBackend } from "@/Services/Query/Search/ElasticClient";
 import { ensureEmbeddingProvenanceSchema } from "@/Services/Ingestion/EmbeddingProvenance";
 
 /**
@@ -29,21 +28,15 @@ export async function initializeDatabase(): Promise<void> {
   // 4. Seed settings from DEFAULT_STORED_SETTINGS (if empty)
   seedSettings();
 
-  // The ES experiment binds a frozen source/Lance version. Startup compaction,
-  // orphan cleanup, and pending-work recovery would silently invalidate that snapshot.
-  if (!isElasticBackend()) {
-    // Defer cross-store maintenance until after the server is ready.
-    const consistencyTimer = setTimeout(() => {
-      ensureCrossStoreConsistency().catch((err) =>
-        log.warn({ module: "DB" }, `Cross-store consistency check failed: ${(err as Error).message}`),
-      );
-    }, 5_000);
-    consistencyTimer.unref();
-    cleanupOrphanWorks();
-    recoverStalePendingWorks();
-  } else {
-    log.info({ module: "DB" }, "ES frozen-snapshot mode: corpus cleanup and Lance maintenance are disabled");
-  }
+  // Defer cross-store maintenance until after the server is ready.
+  const consistencyTimer = setTimeout(() => {
+    ensureCrossStoreConsistency().catch((err) =>
+      log.warn({ module: "DB" }, `Cross-store consistency check failed: ${(err as Error).message}`),
+    );
+  }, 5_000);
+  consistencyTimer.unref();
+  cleanupOrphanWorks();
+  recoverStalePendingWorks();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
 

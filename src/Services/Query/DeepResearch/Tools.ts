@@ -36,7 +36,6 @@ import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
-import { assertElasticProjectionFresh, assertCorpusMutationSupported } from "@/Services/Query/Search/ProjectionGuard";
 import { getSettings } from "@/Services/Settings";
 import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
@@ -395,7 +394,6 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "ingest_papers": {
       const params = ingestPapersParamsSchema.parse(args);
-      assertCorpusMutationSupported("ingest_papers");
       const result = await executeIngestPapers(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
@@ -567,14 +565,12 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "add_to_library": {
       const params = addToLibraryParamsSchema.parse(args);
-      assertCorpusMutationSupported("add_to_library");
       executeAddToLibrary(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
       const params = removePaperParamsSchema.parse(args);
-      assertCorpusMutationSupported("remove_paper");
       executeRemovePaper(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
@@ -864,13 +860,10 @@ async function executeSearchLibrary(
 ): Promise<RetrieveResult[]> {
   ctx.signal?.throwIfAborted();
   checkHealth("embedding");
-  const backendIdentity = await assertElasticProjectionFresh(ctx.signal);
-  ctx.signal?.throwIfAborted();
   const configIdentity = getLocalSearchConfigIdentity();
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const hasFilters = Object.keys(mergedFilters).length > 0;
   const cacheKey = JSON.stringify([
-    backendIdentity,
     configIdentity,
     params.query.trim(),
     params.paperIds === undefined ? null : [...params.paperIds].sort(),

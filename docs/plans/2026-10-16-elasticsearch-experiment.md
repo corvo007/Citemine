@@ -1,5 +1,7 @@
 # Elasticsearch retrieval experiment
 
+Status (2026-10-20): retired after explicit user approval. The experimental code, scripts and local ES runtime/index directory have been removed. SQLite FTS5 + LanceDB remain the only application retrieval backend. See [retirement decision](2026-10-20-elasticsearch-retirement.md). The design and measurements below are historical records.
+
 ## Purpose and scope
 
 The experiment compares Elasticsearch with the existing SQLite FTS5 and LanceDB retrieval path on the same local literature corpus. It measures engine latency, candidate quality, evidence identity, and scope correctness before choosing a production migration. The branch starts at `70268050f62fe44fb6721f2ab7beada95dc6cac9`.
@@ -24,11 +26,11 @@ Topical relevance requires blinded pooled evidence judgments. Report judged cove
 
 Evidence IDs must resolve back to the same SQLite content. Empty scopes, disjoint library/paper scopes, missing vectors, and unavailable ES are explicit correctness checks. A service failure must not masquerade as an empty literature result.
 
-## Current stage and production gate
+## Historical production gate
 
-This branch first implements a frozen-corpus experiment with guarded opt-in application integration and reproducible backfill/evaluation tools. A frozen index is not a production synchronization service. Before retiring LanceDB/FTS5, implement durable projection updates for ingestion, metadata, library membership, deletion, reindexing, visibility barriers, and recovery; then run live UI/CLI/MCP/DR end-to-end validation.
+The experiment implemented a frozen-corpus backend with guarded opt-in integration. Durable projection updates for ingestion, metadata, library membership, deletion, reindexing, visibility barriers and recovery were not implemented.
 
-Two full measured rounds are complete; see [results and decision](../research/2026-10-16-elasticsearch-experiment-results.md). The final float-rescored ES configuration matches strict top10 precision but has higher local latency. The original quantized configuration showed an exploratory semantic-precision gain with reduced exact-neighbor fidelity. Keep the existing default backend while investigating these tradeoffs on independent queries.
+Two full measured rounds were completed; see [results](../research/2026-10-16-elasticsearch-experiment-results.md). The final float-rescored ES configuration matched strict top10 precision but had higher local latency. The original quantized configuration showed an exploratory semantic-precision gain with reduced exact-neighbor fidelity. These tradeoffs did not justify maintaining a second backend for the current deployment.
 
 ## References
 
@@ -44,26 +46,6 @@ The query backend is selected with `CITEMINE_SEARCH_BACKEND=elasticsearch`. Quic
 
 The first measured configuration used int8 HNSW without float rescoring and lost exact-neighbor recall. A separate, post-baseline parameter sweep (`scripts/es-ann-sweep.ts`) compared four settings on the ten fixed oracle queries without semantic labels. Float rescoring with oversample 2 restored Recall@10 from 0.65 to 1.00 and Recall@20 from 0.655 to 0.995. Increasing oversampling or candidate count produced no further recall gain in this sample. The backend now requests oversample 2; the first results remain preserved and the revised configuration receives its own full benchmark directory. This is exploratory tuning, not held-out validation. See [Elastic's rescoring semantics](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-knn-query#knn-query-top-level-params).
 
-Execution artifacts live outside Git at `../es-experiment/`: `snapshot/`, `runtime/`, backfill manifests, `results/`, and `results-rescored/`. Both rounds have complete hybrid-pool judgments and scored summaries. ES was stopped after measurement to release resources; its index remains available. The existing six untracked research helper scripts are unrelated and remain untouched. See `scripts/fixtures/es-evaluation-protocol.md` for the fixed queries, scoring definitions, and complete measurement commands.
+Historical artifacts remain outside Git at `../es-experiment/`, except `runtime/`, which was explicitly approved for deletion on 2026-10-20. That directory contained the ES installation, archive, indices, logs and credentials. It cannot be restarted from this checkout.
 
-### Local operation
-
-Run from the repository root, with the project's Node runtime on PATH:
-
-```sh
-export CITEMINE_ES_RUNTIME_DIR="$(pwd)/../es-experiment/runtime"
-export CITEMINE_DATA_DIR="$(pwd)/../es-experiment/snapshot"
-export CITEMINE_ES_BENCHMARK_SNAPSHOT=1
-node scripts/es-local.mjs start
-node scripts/es-local.mjs status
-node scripts/es-local.mjs run -- node --import tsx scripts/es-benchmark.ts run --warmups 1 --repetitions 5 --out ../es-experiment/results-new --vectors ../es-experiment/results/query-vectors.json
-```
-
-Choose an unused output directory for each rerun; existing result files are not append-only. Application trials must additionally set `CITEMINE_SEARCH_BACKEND=elasticsearch` and use an isolated daemon port. The runtime wrapper supplies TLS trust and credentials without placing secrets in command arguments. Use `node scripts/es-local.mjs stop` to release the local ES process. Native installation currently supports macOS/Linux; the Windows checkout has not been modified or tested.
-
-### Remaining production work
-
-1. Durable outbox and idempotent projection updates for ingestion, metadata, membership, deletion, and embedding changes, with retry and visibility barriers.
-2. Recovery/rebuild lifecycle and live UI/CLI/MCP/DR validation, including acquisition followed immediately by search.
-3. Native metadata prefilters, analyzer/ranking tuning on a development set, and a separately judged holdout. This first comparison retains shared fusion and postfilter policy.
-4. Concurrent-load, cold-start, memory, and end-to-end measurements before choosing a default backend. The current benchmark measures warm single-request retrieval.
+The experimental protocol, fixed-query fixtures and scripts were removed with the backend. Their historical versions remain in Git, including commit `891c9cc`. Raw measurements and mixed-purpose follow-up experiments were not included in the approved deletion scope. Unrelated research helper scripts remain untouched.

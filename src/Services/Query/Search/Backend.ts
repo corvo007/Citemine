@@ -1,7 +1,4 @@
 import { ftsSearch, ftsEntitySearch, annSearch } from "@/Services/Query/LocalRetrieval";
-import { elasticLexicalSearch, elasticEntitySearch } from "@/Services/Query/Search/ElasticBackend";
-import { isElasticBackend } from "@/Services/Query/Search/ElasticClient";
-import { withFreshElasticProjection } from "@/Services/Query/Search/ProjectionGuard";
 import type { CandidateEvidence } from "@/Types/Query";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 
@@ -14,11 +11,7 @@ export async function selectedLexicalSearch(
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   signal?.throwIfAborted();
-  if (!isElasticBackend()) return ftsSearch(phrases, limit, libraryId, coreEntities);
-  return withFreshElasticProjection(
-    () => elasticLexicalSearch(phrases, limit, { libraryIds: [libraryId] }, coreEntities, signal),
-    signal,
-  );
+  return ftsSearch(phrases, limit, libraryId, coreEntities);
 }
 
 export async function selectedEntitySearch(
@@ -28,11 +21,7 @@ export async function selectedEntitySearch(
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   signal?.throwIfAborted();
-  if (!isElasticBackend()) return ftsEntitySearch(entities, limit, libraryId);
-  return withFreshElasticProjection(
-    () => elasticEntitySearch(entities, limit, { libraryIds: [libraryId] }, signal),
-    signal,
-  );
+  return ftsEntitySearch(entities, limit, libraryId);
 }
 
 export async function selectedAnnSearch(
@@ -42,5 +31,5 @@ export async function selectedAnnSearch(
   signal?: AbortSignal,
   tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
-  return annSearch(texts, limit, libraryId, signal, tracer, isElasticBackend());
+  return annSearch(texts, limit, libraryId, signal, tracer);
 }

@@ -24,9 +24,6 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
-import { isElasticBackend, ElasticSearchError } from "@/Services/Query/Search/ElasticClient";
-import { elasticLexicalSearch, elasticVectorSearch } from "@/Services/Query/Search/ElasticBackend";
-import { assertElasticProjectionFresh, withFreshElasticProjection } from "@/Services/Query/Search/ProjectionGuard";
 import { getLocalSearchSettingsIdentity, assertLocalSearchSettingsUnchanged } from "@/Services/Query/LocalSearchPolicy";
 
 function getWorkIdsForLibrary(libraryId: string): Set<string> {
@@ -77,8 +74,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
   signal?.throwIfAborted();
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
-  const elastic = isElasticBackend();
-  const backendIdentity = elastic ? await assertElasticProjectionFresh(signal) : "legacy";
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
   const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
@@ -125,7 +120,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const annWorkIdFilter = hasPaperScope ? new Set(paperIds.filter((id) => libraryWorkIds.has(id))) : libraryWorkIds;
   const ftsWorkIds = hasPaperScope ? paperIds : undefined;
   if (annWorkIdFilter.size === 0) return [];
-  const scope = { libraryIds, workIds: [...annWorkIdFilter] };
 
   // Keep each independent query as its own route so only repeated views within it lose votes.
   const searchStart = Date.now();
@@ -133,27 +127,20 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     Promise.all(
       ftsQueries.map(async (query) => {
         signal?.throwIfAborted();
-        return elastic
-          ? elasticLexicalSearch([query], recallLimit, scope, plan.coreEntities, signal)
-          : ftsSearchMulti([query], recallLimit, libraryIds, plan.coreEntities, ftsWorkIds);
+        return ftsSearchMulti([query], recallLimit, libraryIds, plan.coreEntities, ftsWorkIds);
       }),
     ),
     Promise.all(
       (sharedVectors ?? []).map(async (vector) => {
         signal?.throwIfAborted();
-        return elastic
-          ? elasticVectorSearch([vector], recallLimit, scope, signal)
-          : annSearchWithVectors([vector], recallLimit, annWorkIdFilter);
+        return annSearchWithVectors([vector], recallLimit, annWorkIdFilter);
       }),
     ),
   ]);
   signal?.throwIfAborted();
   if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
   if (ftsResult.status === "rejected") throw ftsResult.reason;
-  if (
-    annResult.status === "rejected" &&
-    (elastic || (annResult.reason instanceof Error && annResult.reason.name === "AbortError"))
-  )
+  if (annResult.status === "rejected" && annResult.reason instanceof Error && annResult.reason.name === "AbortError")
     throw annResult.reason;
   const allFts = ftsResult.value.map(uniqueRouteCandidates);
   const allAnn: CandidateEvidence[][] = [];
@@ -187,9 +174,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
 
   if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
-  if (elastic && (await assertElasticProjectionFresh(signal)) !== backendIdentity) {
-    throw new ElasticSearchError("ES projection generation changed during retrieval; retry the query");
-  }
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   return opts.rerankResults === false ? results : results.slice(0, outputK);
 }
@@ -437,7 +421,6 @@ async function annSearch(
   libraryId: string,
   signal?: AbortSignal,
   tracer?: Tracer,
-  useElastic = false,
 ): Promise<CandidateEvidence[]> {
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
@@ -471,7 +454,7 @@ async function annSearch(
   signal?.throwIfAborted();
   verifyEmbeddingRead(embeddingSnapshot);
 
-  const lanceSpan = t.startSpan(useElastic ? "ann_elasticsearch" : "ann_lance", {
+  const lanceSpan = t.startSpan("ann_lance", {
     kind: "retriever",
     pid: PID.PIPELINE,
     tid: 1,
@@ -479,12 +462,7 @@ async function annSearch(
   });
   try {
     const workIds = getWorkIdsForLibrary(libraryId);
-    const results = useElastic
-      ? await withFreshElasticProjection(
-          () => elasticVectorSearch(vectors, limit, { libraryIds: [libraryId], workIds: [...workIds] }, signal),
-          signal,
-        )
-      : await annSearchWithVectors(vectors, limit, workIds);
+    const results = await annSearchWithVectors(vectors, limit, workIds);
     signal?.throwIfAborted();
     verifyEmbeddingRead(embeddingSnapshot);
     lanceSpan.setAttr("resultCount", results.length);
