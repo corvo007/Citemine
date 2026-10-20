@@ -115,6 +115,13 @@ export const textLineSchema = z.object({
 });
 export type TextLine = z.infer<typeof textLineSchema>;
 
+export const sourceLinkSchema = z.object({
+  url: z.string(),
+  label: z.string(),
+  kind: z.enum(["link", "image"]),
+});
+export type SourceLink = z.infer<typeof sourceLinkSchema>;
+
 export const contentRegionSchema = z.object({
   type: objectTypeSchema,
   pageNum: z.number(),
@@ -125,6 +132,8 @@ export const contentRegionSchema = z.object({
   layoutLabel: z.string(),
   lines: z.array(textLineSchema),
   sourceSpan: childSourceSpanSchema.optional(),
+  /** Addresses removed from evidence text; retained for provenance/resource access. */
+  sourceLinks: z.array(sourceLinkSchema).optional(),
 });
 export type ContentRegion = z.infer<typeof contentRegionSchema>;
 

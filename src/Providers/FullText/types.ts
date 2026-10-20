@@ -133,6 +133,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
       pageNum: pageNum++,
       content: figure.caption,
       caption: figure.caption,
+      sourceLinks: [{ url: figure.imgUrl, label: figure.caption, kind: "image" }],
       imagePath: figure.localPath ?? null,
       bbox: ZERO_BBOX,
       layoutLabel: "Picture",

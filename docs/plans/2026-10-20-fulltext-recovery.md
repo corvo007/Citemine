@@ -40,4 +40,4 @@ The old connector message `Publisher verification timed out` comes from waiting 
 ## Boundaries / follow-up
 
 No DR test, browser-extension change or model/index migration was performed. Conditional publisher challenges can still occur; PMC and PDF/provider fallbacks remain necessary.
-Independent reader feedback notes long signed figure URLs and image-form tables in JAMA HTML; structured table/figure presentation remains a separate follow-up.
+Signed URLs are addressed by common pre-chunk cleaning and verified MCP readback; see `2026-10-20-common-text-cleaning.md`. Image-form tables still need structured extraction, tracked there alongside reader presentation issues.

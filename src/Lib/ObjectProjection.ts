@@ -7,6 +7,7 @@ import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { sourceParentRegions } from "@/Lib/SourceParentProjection";
 import { objectProjectionOptionsSchema, type ObjectProjectionOptions, type SourceUnit } from "@/Types/SourceUnit";
+import { cleanEvidenceRegion, cleanEvidenceText } from "@/Lib/TextCleaning";
 
 const MAX_REGION_CHARS = 3000;
 const MIN_REGION_CHARS = 20;
@@ -117,11 +118,10 @@ function htmlTableToMarkdown(html: string): string {
   const trs = document.querySelectorAll("tr");
   if (trs.length === 0) return htmlToText(html);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getRow = (tr: any): string => {
+  const getRow = (tr: Element): string => {
     const cells: string[] = [];
     for (const cell of tr.querySelectorAll("td, th")) {
-      cells.push(((cell.textContent as string) ?? "").trim().replace(/\|/g, "\\|"));
+      cells.push((cell.textContent ?? "").trim().replace(/\|/g, "\\|"));
     }
     return "| " + cells.join(" | ") + " |";
   };
@@ -133,12 +133,10 @@ function htmlTableToMarkdown(html: string): string {
       ? thead.querySelectorAll("tr")
       : (() => {
           const first = trs[0];
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-call
           return first?.querySelector("th") != null ? [first] : [];
         })();
 
   const headerRows: string[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   const headerSet = new Set(Array.from(headerTrs));
   for (const tr of headerTrs) {
     headerRows.push(getRow(tr));
@@ -211,24 +209,29 @@ export function projectRegions(
   options: ObjectProjectionOptions = {},
 ): ProjectedObject[] {
   const { sourceParentMaxViewChars } = objectProjectionOptionsSchema.parse(options);
-  const processed = filterNoise(splitOversizedRegions(regions));
+  // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
+  const processed = filterNoise(splitOversizedRegions(regions.map(cleanEvidenceRegion)));
+  title = title == null ? undefined : cleanEvidenceText(title).text;
   const prepared =
     sourceParentMaxViewChars == null
       ? processed.map((region) => ({ region, sourceUnit: undefined }))
       : sourceParentRegions(processed, sourceSnapshot, title, sourceParentMaxViewChars);
   const matchSource = createSourceSpanMatcher(sourceSnapshot);
-  return prepared.map(({ region: r, sourceUnit }, i) =>
-    projectSingleRegion(
+  return prepared.map(({ region: r, sourceUnit }, i) => {
+    // Source-parent expansion may restore raw source text. Clean it too, without claiming unchanged offsets.
+    const cleaned = cleanEvidenceRegion(r);
+    const unchanged = cleaned.content === r.content;
+    return projectSingleRegion(
       {
-        ...r,
+        ...cleaned,
         pageNum: i + 1,
-        sourceSpan: sourceUnit == null ? (matchSource(r.content) ?? undefined) : undefined,
+        sourceSpan: sourceUnit == null && unchanged ? (matchSource(cleaned.content) ?? undefined) : undefined,
       },
       title,
-      sourceUnit == null ? r.pageNum : undefined,
-      sourceUnit,
-    ),
-  );
+      sourceUnit == null || !unchanged ? r.pageNum : undefined,
+      unchanged ? sourceUnit : undefined,
+    );
+  });
 }
 
 function projectSingleRegion(
@@ -247,6 +250,7 @@ function projectSingleRegion(
     rawPayload: JSON.stringify({
       content: region.content,
       imagePath: region.imagePath,
+      ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
       ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
       ...(sourceUnit != null ? { sourceUnit } : {}),
     }),
