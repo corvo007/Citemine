@@ -10,7 +10,7 @@ import { buildRerankerDocuments } from "@/Services/Query/EvidenceQuality";
 // Keep passage batches below the configured provider timeout; scores are per pair.
 const RERANK_BATCH_SIZE = 32;
 const RERANK_CONCURRENCY = 2;
-export const RERANKER_INPUT_VERSION = "stored-evidence-body-v1";
+export const RERANKER_INPUT_VERSION = "stored-evidence-body-qwen-title-v2";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */
 export async function rerank(
@@ -33,12 +33,15 @@ export async function rerank(
   const valid = candidates.filter((c) => c.content.length > 0);
   if (valid.length === 0) return [];
 
-  const documents = buildRerankerDocuments(valid, signal).map((content) => content.slice(0, reranker.maxInputChars));
+  const includeTitle = reranker.model.includes("Qwen3-Reranker");
+  const documents = buildRerankerDocuments(valid, signal, includeTitle).map((content) =>
+    content.slice(0, reranker.maxInputChars),
+  );
   const span = tracer?.startSpan("rerank_api", {
     kind: "reranker",
     pid: PID.PIPELINE,
     tid: 1,
-    attrs: { candidateCount: valid.length, model: reranker.model },
+    attrs: { candidateCount: valid.length, model: reranker.model, inputVersion: RERANKER_INPUT_VERSION, includeTitle },
   });
   try {
     let inputTokens = 0;

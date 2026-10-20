@@ -8,6 +8,7 @@ import {
   authoritativeEvidenceViewSchema,
   evaluateEvidenceView,
   isLegacyShortViewEligible,
+  matchesAuthoritativeEvidenceView,
   type AuthoritativeEvidenceView,
 } from "@/Lib/EvidenceViewPolicy";
 
@@ -53,17 +54,25 @@ export function readEvidenceBodies(
   return rowsByView;
 }
 
-/** Score the evidence itself; repeated paper titles must not stand in for passage relevance.
- * The returned candidate content and citation identity remain unchanged. */
-export function buildRerankerDocuments(candidates: CandidateEvidence[], signal?: AbortSignal): string[] {
+/** Build source-bound scoring input, optionally adding the paper title as context.
+ * Evidence eligibility, returned content and citation identity remain body-based. */
+export function buildRerankerDocuments(
+  candidates: CandidateEvidence[],
+  signal?: AbortSignal,
+  includeTitle = false,
+): string[] {
   const bodies = readEvidenceBodies(
-    candidates.filter((c) => c.objectType === "text" && c.viewType === "lexical_text"),
+    includeTitle ? candidates : candidates.filter((c) => c.objectType === "text" && c.viewType === "lexical_text"),
     signal,
   );
   return candidates.map((candidate) => {
     signal?.throwIfAborted();
-    const result = evaluateEvidenceView(candidate, bodies.get(candidate.viewId));
-    return result.bodySource === "raw_text" ? result.body : candidate.content;
+    const source = bodies.get(candidate.viewId);
+    const result = evaluateEvidenceView(candidate, source);
+    const body = result.bodySource === "raw_text" ? result.body : candidate.content;
+    const title =
+      includeTitle && matchesAuthoritativeEvidenceView(candidate, source) ? source.title?.trim() : undefined;
+    return title != null && title.length > 0 ? `${title} ${body}` : body;
   });
 }
 
