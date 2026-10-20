@@ -79,6 +79,17 @@ export function persistAndStreamEvidence(
 ): void {
   // Load media info (table markdown + image paths) from evidence objects
   const mediaInfo = loadMediaInfo(topK);
+  const objectIds = [...new Set(topK.map((candidate) => candidate.objectId))];
+  const sourcePages = new Map(
+    objectIds.length === 0
+      ? []
+      : db
+          .select({ id: evidenceObjects.id, sourcePage: evidenceObjects.sourcePage })
+          .from(evidenceObjects)
+          .where(inArray(evidenceObjects.id, objectIds))
+          .all()
+          .map((row) => [row.id, row.sourcePage]),
+  );
 
   const insertContexts = sqlite.transaction(() => {
     // Collect all context rows for batch insert
@@ -93,7 +104,7 @@ export function persistAndStreamEvidence(
         score,
         sourceText: candidate.content,
         objectType: candidate.objectType,
-        pageNum: candidate.pageNum ?? null,
+        pageNum: sourcePages.get(candidate.objectId) ?? null,
         rank: index + 1,
         docTitle: doc?.title ?? null,
         docAuthors: doc?.authors ?? null,
@@ -166,7 +177,7 @@ export function persistAndStreamEvidence(
             filePath: m.filePath,
             tableMarkdown: m.tableMarkdown,
             description: m.description,
-            pageNum: candidate.pageNum,
+            pageNum: sourcePages.get(candidate.objectId) ?? null,
           });
         }
       }
@@ -214,7 +225,7 @@ export function persistAndStreamEvidence(
       strategy: candidate.strategy,
       sourceText: candidate.content,
       objectType: candidate.objectType,
-      pageNum: candidate.pageNum ?? null,
+      pageNum: sourcePages.get(candidate.objectId) ?? null,
       docTitle: doc?.title ?? null,
       docAuthors: safeParseAuthors(doc?.authors),
       docYear: doc?.year ?? null,
@@ -296,7 +307,7 @@ function loadMediaInfo(candidates: CandidateEvidence[]): Map<string, MediaEntry[
       const rawPayloadSchema = z
         .object({
           content: z.string().optional(),
-          imagePath: z.string().optional(),
+          imagePath: z.string().nullish(),
         })
         .passthrough();
       const payload = rawPayloadSchema.parse(JSON.parse(row.rawPayload));
@@ -310,12 +321,13 @@ function loadMediaInfo(candidates: CandidateEvidence[]): Map<string, MediaEntry[
         });
       }
 
-      if ((row.objectType === "image" || row.objectType === "chart") && payload.imagePath != null) {
+      if (["image", "chart", "table"].includes(row.objectType) && payload.imagePath != null) {
         entries.push({
-          type: row.objectType,
+          type: row.objectType === "table" ? "image" : row.objectType,
           filePath: payload.imagePath,
           tableMarkdown: null,
-          description: row.caption,
+          description:
+            row.objectType === "table" ? `Source table${row.caption != null ? `: ${row.caption}` : ""}` : row.caption,
         });
       }
     } catch {

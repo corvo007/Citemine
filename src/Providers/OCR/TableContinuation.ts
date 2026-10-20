@@ -41,6 +41,9 @@ export function mergeContinuedTables(regions: ContentRegion[]): ContentRegion[] 
     if (
       current?.type === "table" &&
       next.type === "table" &&
+      // Each rendered fragment keeps its own physical page, crop and text coordinates.
+      current.imagePath == null &&
+      next.imagePath == null &&
       next.pageNum === previousPage + 1 &&
       /续|\bcontinued\b|\bcont(?:['’]?d\b|\.)/i.test(next.caption ?? "") &&
       // Footnotes and prose need independent placement; keep such fragments separate.

@@ -205,7 +205,8 @@ function isTableRotated(index: TextLineIndex, imageBox: BBox): boolean {
   let normal = 0;
 
   for (const line of lines) {
-    if (line.w < line.h * 0.5) rotated++;
+    // Short vertical numbers can have wide boxes; PDF writing direction is authoritative.
+    if (line.direction.y < -Math.abs(line.direction.x)) rotated++;
     else normal++;
   }
 
@@ -571,6 +572,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       for (const det of tableDets) {
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
         let tableMarkdown = "";
+        let structureIndex = textIndex;
+        let structureBox = tableBox;
         try {
           const rotated = isTableRotated(textIndex, tableBox);
 
@@ -582,6 +585,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               tableBox,
               pageTextLines,
             );
+            structureIndex = new TextLineIndex(prep.textLines);
+            structureBox = prep.tableBox;
             const result = await docext().detectTableFromPage(
               prep.rgbBuffer,
               prep.width,
@@ -596,8 +601,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               result.cols,
               result.headers,
               result.spanningCells,
-              new TextLineIndex(prep.textLines),
-              prep.tableBox,
+              structureIndex,
+              structureBox,
             );
           } else {
             const result = await docext().detectTableFromPage(
@@ -621,37 +626,52 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         } catch (err) {
           log.warn(
             { module: "LocalExtractor" },
-            `Table recognition failed on p${pageNum}: ${(err as Error).message?.slice(0, 100)}`,
+            `Reconstructing table from PDF text geometry on p${pageNum + 1}: ${(err as Error).message?.slice(0, 100)}`,
           );
+          tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
         }
 
-        const detBbox = detBoxToPdfBbox(det.box);
-        if (tableMarkdown.includes("|") && tableMarkdown.includes("---")) {
-          allRegions.push({
-            type: "table",
-            pageNum: pageNum + 1,
-            content: tableMarkdown,
-            caption: captionMap.get(det) ?? null,
-            imagePath: null,
-            bbox: detBbox,
-            layoutLabel: det.label,
-            lines: [],
-          });
-        } else {
-          const rawText = matchTextInBox(textIndex, tableBox);
-          if (rawText.trim().length > 0) {
-            allRegions.push({
-              type: "text",
-              pageNum: pageNum + 1,
-              content: rawText,
-              caption: captionMap.get(det) ?? null,
-              imagePath: null,
-              bbox: detBbox,
-              layoutLabel: det.label,
-              lines: [],
-            });
-          }
+        const sourceLines = matchTextLinesInBox(textIndex, tableBox).map((line) => ({
+          ...line,
+          bbox: {
+            x1: line.bbox.x1 / zoom,
+            y1: line.bbox.y1 / zoom,
+            x2: line.bbox.x2 / zoom,
+            y2: line.bbox.y2 / zoom,
+          },
+        }));
+        const detBbox = boundsOfLines([{ text: "", bbox: detBoxToPdfBbox(det.box) }, ...sourceLines]);
+        let imagePath: string | null = null;
+        if (!skipImages) {
+          const mediaDir = join(DATA_DIR, "media", contentHash, `v${OCR_CACHE_VERSION}`);
+          mkdirSync(mediaDir, { recursive: true });
+          const key = createHash("sha256").update(JSON.stringify(detBbox)).digest("hex").slice(0, 16);
+          const path = join(mediaDir, `${contentHash}_p${pageNum}_table_${key}.png`);
+          if (
+            docext().cropAndSavePng(
+              pageData.rgbBuffer,
+              pageData.width,
+              pageData.height,
+              Math.max(0, Math.floor(detBbox.x1 * zoom)),
+              Math.max(0, Math.floor(detBbox.y1 * zoom)),
+              Math.min(pageData.width, Math.ceil(detBbox.x2 * zoom)),
+              Math.min(pageData.height, Math.ceil(detBbox.y2 * zoom)),
+              path,
+            )
+          )
+            imagePath = path;
+          else log.warn({ module: "LocalExtractor" }, `Could not save source table from PDF page ${pageNum + 1}.`);
         }
+        allRegions.push({
+          type: "table",
+          pageNum: pageNum + 1,
+          content: tableMarkdown,
+          caption: captionMap.get(det) ?? null,
+          imagePath,
+          bbox: detBbox,
+          layoutLabel: det.label,
+          lines: sourceLines,
+        });
       }
     }
 

@@ -9,8 +9,8 @@ export const SEARCH_DEADLINE_MS = 10_000;
 /** PDF page rendering zoom factor (2x = 144 DPI). Used by mupdf and coordinate conversion. */
 export const PDF_RENDER_ZOOM = 2.0;
 
-/** Extraction semantics and media namespace: native chars, full figures, PDF links and table coverage. */
-export const OCR_CACHE_VERSION = 7;
+/** Extraction semantics and media namespace: recoverable table structure and source-table crops. */
+export const OCR_CACHE_VERSION = 8;
 
 /** Max concurrent paper acquisitions (download + fulltext + OCR + embed buffer) */
 export const ACQUISITION_CONCURRENCY = 15;

@@ -199,6 +199,7 @@ function projectSingleRegion(
     rawPayload: JSON.stringify({
       content: region.content,
       imagePath: region.imagePath,
+      ...(region.type === "table" ? { bbox: region.bbox, lines: region.lines } : {}),
       ...(region.sectionHeading != null ? { sectionHeading: region.sectionHeading } : {}),
       ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
       ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),

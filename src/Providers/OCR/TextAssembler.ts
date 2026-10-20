@@ -307,7 +307,7 @@ export function removePublisherBoilerplate(regions: ContentRegion[]): ContentReg
 /** Remove tables that have structure markers but no actual content */
 export function filterEmptyTables(regions: ContentRegion[]): ContentRegion[] {
   return regions.filter((r) => {
-    if (r.type !== "table") return true;
+    if (r.type !== "table" || r.imagePath != null) return true;
     // Strip markdown table structure characters, check if any content remains
     const stripped = r.content.replace(/[|\-\s:]/g, "").trim();
     return stripped.length > 5;

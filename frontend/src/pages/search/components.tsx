@@ -205,6 +205,8 @@ export function EvidenceSkeleton() {
  * text that has no table separator.
  */
 function normalizeInlineTable(text: string): string {
+  // Real row boundaries preserve empty cells; only repair legacy flattened tables.
+  if (/\r?\n\s*\|/.test(text)) return text;
   if (!/\|\s*:?-{3,}/.test(text)) return text;
   const firstPipe = text.indexOf("|");
   if (firstPipe < 0) return text;
@@ -243,6 +245,16 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
               className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-100"
             >
               DOI
+            </a>
+          )}
+          {item.pdfUrl != null && (
+            <a
+              href={`${apiUrl(item.pdfUrl)}${item.pageNum != null ? `#page=${item.pageNum}` : ""}`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-100"
+            >
+              PDF{item.pageNum != null ? ` · ${t("search.page")} ${item.pageNum}` : ""}
             </a>
           )}
           {item.externalUrl != null && (
