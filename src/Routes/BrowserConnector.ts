@@ -4,6 +4,7 @@ import { z } from "zod";
 import { log } from "@/Lib/Logger";
 import {
   acceptBrowserPdf,
+  acceptBrowserHtml,
   authenticateConnector,
   connectorStatus,
   failBrowserTask,
@@ -14,6 +15,7 @@ import {
   pairConnector,
   receiptSchema,
 } from "@/Services/BrowserConnector/Bridge";
+import { MAX_HTML_BYTES } from "@/Services/BrowserConnector/Html";
 import {
   browserRequestSchema,
   cancelBrowserJob,
@@ -33,7 +35,7 @@ browserConnectorRoute.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   if (path.endsWith("/pair")) {
     if (!origin?.match(/^chrome-extension:\/\/[a-p]{32}$/)) throw new HTTPException(403);
-  } else if (["/next", "/heartbeat", "/upload", "/failure"].some((s) => path.endsWith(s))) {
+  } else if (["/next", "/heartbeat", "/upload", "/html", "/failure"].some((s) => path.endsWith(s))) {
     if (!extension) throw new HTTPException(403);
   } else if (path.endsWith("/pairing")) {
     if (!local) throw new HTTPException(403);
@@ -75,6 +77,7 @@ browserConnectorRoute.post("/heartbeat", async (c) => {
           "fetching-pdf",
           "visible-window-fallback",
           "uploading-pdf",
+          "checking-html",
         ])
         .optional(),
     })
@@ -87,13 +90,16 @@ browserConnectorRoute.post("/failure", async (c) => {
   failBrowserTask(id, lease, error);
   return c.json({ ok: true });
 });
-browserConnectorRoute.post("/upload", async (c) => {
+browserConnectorRoute.on("POST", ["/upload", "/html"], async (c) => {
   const { id, lease } = leaseSchema.parse({ id: c.req.query("id"), lease: c.req.query("lease") });
+  const isHtml = c.req.path.endsWith("/html");
+  const maxBytes = isHtml ? MAX_HTML_BYTES : MAX_PDF_BYTES;
+  const tooLarge = isHtml ? "HTML exceeds 8 MB" : "PDF exceeds 100 MB";
   try {
     const receipt = receiptSchema.parse(JSON.parse(decodeURIComponent(c.req.header("x-citemine-receipt") ?? "")));
-    if (Number(c.req.header("content-length")) > MAX_PDF_BYTES) throw new Error("PDF exceeds 100 MB");
+    if (Number(c.req.header("content-length")) > maxBytes) throw new Error(tooLarge);
     const reader = (c.req.raw.body as ReadableStream<Uint8Array> | null)?.getReader();
-    if (!reader) throw new Error("Empty PDF");
+    if (!reader) throw new Error("Empty article payload");
     const parts: Uint8Array[] = [];
     let total = 0;
     try {
@@ -101,15 +107,16 @@ browserConnectorRoute.post("/upload", async (c) => {
         const { value, done } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > MAX_PDF_BYTES) {
+        if (total > maxBytes) {
           await reader.cancel();
-          throw new Error("PDF exceeds 100 MB");
+          throw new Error(tooLarge);
         }
         parts.push(value);
       }
     } finally {
       reader.releaseLock();
     }
+    if (isHtml) return c.json(await acceptBrowserHtml(id, lease, Buffer.concat(parts), receipt));
     await acceptBrowserPdf(id, lease, Buffer.concat(parts), receipt);
     return c.json({ ok: true });
   } catch (error) {

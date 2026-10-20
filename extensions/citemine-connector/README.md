@@ -1,6 +1,6 @@
 # CiteMine Connector (development build)
 
-Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. PDF retrieval is an intermediate step in the import pipeline. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
+Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.0 sends available article HTML to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
 
 ## Install once
 
@@ -10,7 +10,7 @@ Saves papers to a CiteMine library through the user's signed-in Edge/Chrome sess
 4. Open the extension popup and enter the code. The default server is `http://127.0.0.1:3000`. Codes expire after five minutes.
 5. Open a publisher article with full-text access. Choose a library and click **保存到文献库**.
 
-Every save runs the existing OCR, minimum-body-word, deduplication and embedding pipeline. The popup reports success only after ingestion completes. A paper with insufficient body text is classified `abstract-only` by the existing 1,000-word gate and its body is not indexed. Intermediate PDFs are cached under `data/browser-downloads/` for processing; there is no standalone download mode.
+Every save uses the existing body qualification, cleaning, deduplication and embedding pipeline. PDF input additionally uses OCR. HTML below the existing 1,000-word body threshold is rejected without ending acquisition, allowing PDF fallback. The popup reports success only after ingestion completes. Intermediate PDFs are cached under `data/browser-downloads/` for processing; there is no standalone download mode.
 
 ## Daily CLI and MCP
 
@@ -28,6 +28,8 @@ To include the connector in ordinary `ingest_papers` / online acquisition, add *
 The explicit popup / CLI / MCP library-save entry starts directly with the browser, avoiding unrelated acquisition fallbacks.
 
 ## Supported access routes
+
+Within each direct or proxy route, HTML from the response or task-owned article page is offered to the backend first. Manual saves can offer the exact user-selected page's DOM. The server checks article identity and uses `extractHtmlContent` plus `assessBodyPresence`; it does not launch the retired built-in browser renderer. Accepted HTML goes to the existing full-text ingestion path without a PDF/OCR round trip. Rejected HTML leaves the PDF/session workflow available. The authenticated `/html` endpoint accepts at most 8 MB; scripts, forms and executable attributes are removed before transmission. Old backend tasks that do not advertise HTML support keep the existing PDF behavior. Import job status exposes `acquisitionFormat` as `html` or `pdf`.
 
 - ScienceDirect with institutional access attached to an already signed-in account.
 - Nature and Wiley via Kyoto's `*.kyoto-u.idm.oclc.org` proxy.

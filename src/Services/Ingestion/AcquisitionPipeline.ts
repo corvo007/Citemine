@@ -303,7 +303,12 @@ async function processPaper(
             });
         }
       }
-      trace.push({ provider: `download:${dlProvider}`, success: true, durationMs: dlMs });
+      const browserHtml = dlResult.output.fullText;
+      trace.push({
+        provider: `${browserHtml ? "fulltext" : "download"}:${dlProvider}`,
+        success: true,
+        durationMs: dlMs,
+      });
       config.funnel?.recordAcquisition(paper, "success");
       tracer?.addCompletedSpan("download", dlStart, dlMs, {
         kind: "tool",
@@ -321,9 +326,10 @@ async function processPaper(
           workId,
           pdfPath: dlResult.output.pdfPath,
           sourceMode: "online",
-          metadata: { ...metadata, pdfUrl: savePath },
+          metadata: browserHtml ? metadata : { ...metadata, pdfUrl: savePath },
         },
-        fulltextSource: "pdf_ocr",
+        fullText: browserHtml,
+        fulltextSource: browserHtml ? "html_api" : "pdf_ocr",
         acquisitionTrace: trace,
       });
       stats.acquired++;

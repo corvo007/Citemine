@@ -8,6 +8,7 @@ function worker(fetcher) {
     throw new Error("Automatic acquisition touched a browser tab/window");
   };
   const context = vm.createContext({
+    CiteMineSaveFeedback: { watch() {} },
     URL,
     URLSearchParams,
     AbortController,

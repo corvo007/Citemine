@@ -91,6 +91,7 @@ function worker(options = {}) {
     },
   };
   const ctx = vm.createContext({
+    CiteMineSaveFeedback: { watch() {} },
     chrome,
     URL,
     URLSearchParams,

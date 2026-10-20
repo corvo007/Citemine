@@ -24,7 +24,7 @@ async function api(path, init = {}) {
 }
 const post = (path, value) =>
   api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
-function readArticle() {
+function readArticle(includeHtml = false) {
   const meta = (name) => document.querySelector('meta[name="' + name + '"]')?.content;
   // IEEE exposes article metadata in a JSON assignment before its app renders.
   // Parse only that JSON value; never execute publisher scripts.
@@ -96,6 +96,7 @@ function readArticle() {
   });
   return {
     articleUrl: location.href,
+    ...(includeHtml ? { html: document.documentElement.outerHTML } : {}),
     title: ieee?.title || meta("citation_title") || document.title,
     doi: doi
       ? decodeURIComponent(doi)
@@ -114,7 +115,7 @@ function readArticle() {
       }),
   };
 }
-async function inspect(tabId, signal) {
+async function inspect(tabId, signal, includeHtml = false) {
   signal?.throwIfAborted();
   let timer;
   let cancel;
@@ -125,7 +126,7 @@ async function inspect(tabId, signal) {
       signal?.addEventListener("abort", cancel, { once: true });
     });
     const result = await Promise.race([
-      chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle }),
+      chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml] }),
       deadline,
     ]);
     const article = result[0]?.result;
@@ -155,11 +156,34 @@ function accessUrl(value) {
   }
   return u.href;
 }
-async function fetchArticle(task, signal, progress) {
+async function tryHtml(task, article, html, signal, report) {
+  if (!task.acceptHtml || !html) return false;
+  const clean = CiteMineHTML.cleanSnapshot(html);
+  const bytes = new TextEncoder().encode(clean);
+  if (bytes.length > 8 * 1024 * 1024) return false;
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).join(",");
+  task.checkedHtml ??= new Set();
+  if (task.checkedHtml.has(hash)) return false;
+  task.checkedHtml.add(hash);
+  await report("checking-html");
+  const result = await api("/html?id=" + task.id + "&lease=" + task.lease, {
+    method: "POST", signal,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-CiteMine-Receipt": encodeURIComponent(JSON.stringify({
+        articleUrl: article.articleUrl, finalUrl: article.articleUrl,
+        doi: article.doi, title: article.title, elapsedMs: Date.now() - task.started,
+      })),
+    },
+    body: bytes,
+  });
+  return result.accepted === true;
+}
+async function fetchArticle(task, signal, progress, report) {
   signal.throwIfAborted();
   CiteMineCore.validateRemoteUrl(task.articleUrl);
   // Popup requests already carry the selected page's metadata and PDF URL.
-  if (task.pdfUrl)
+  if (task.pdfUrl && !task.acceptHtml)
     return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl) }, pdf: null };
   const request = async (url) => {
     try {
@@ -187,6 +211,8 @@ async function fetchArticle(task, signal, progress) {
       error.identityMismatch = true;
       throw error;
     }
+    if (await tryHtml(task, article, html, signal, report)) return { article, htmlAccepted: true };
+    article.pdfUrl ??= task.pdfUrl;
     if (!article.pdfUrl)
       throw new Error("No PDF link in the article response; check institutional login or publisher access");
     return { article, pdf: null };
@@ -277,11 +303,11 @@ async function acquireAtUrl(task, signal, report) {
   let resolvedUrl = task.articleUrl;
   try {
     const acquired = await networkAttempt(
-      (attemptSignal, progress) => fetchArticle(task, attemptSignal, progress),
+      (attemptSignal, progress) => fetchArticle(task, attemptSignal, progress, report),
       signal,
     );
     resolvedUrl = acquired.article.articleUrl;
-    if (acquired.pdf) return acquired;
+    if (acquired.pdf || acquired.htmlAccepted) return acquired;
     await report("fetching-pdf");
     try {
       acquired.pdf = await networkAttempt(
@@ -339,6 +365,7 @@ async function acquirePaper(task, signal, report) {
 async function processTask(task) {
   const started = Date.now(),
     controller = new AbortController();
+  task.started = started;
   const timeout = setTimeout(() => controller.abort(), Math.max(1, task.deadline - Date.now()));
   const pulse = setInterval(
     () =>
@@ -352,7 +379,17 @@ async function processTask(task) {
   const report = (phase) => post("/heartbeat", { id: task.id, lease: task.lease, phase });
   try {
     await report("finding-article");
+    // Manual save may use its explicitly selected page; automated jobs own new pages.
+    if (task.acceptHtml && task.tabId != null) {
+      const article = await inspect(task.tabId, controller.signal, true).catch(() => {
+        controller.signal.throwIfAborted();
+        return null;
+      });
+      if (article && CiteMineCore.matchesArticle(task, article) &&
+          await tryHtml(task, article, article.html, controller.signal, report)) return;
+    }
     const acquired = await acquirePaper(task, controller.signal, report);
+    if (acquired.htmlAccepted) return;
     const { article } = acquired;
     let pdf = acquired.pdf;
     if (!pdf) {

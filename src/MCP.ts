@@ -111,7 +111,7 @@ server.tool(
 
 server.tool(
   "browser_download",
-  "Save one article to a CiteMine library. First reuses existing indexed full text by DOI, without downloading. Otherwise retrieves a PDF through the paired, signed-in Edge/Chrome connector, then runs the standard OCR, body-text gate and indexing pipeline. Returns a job ID immediately; poll browser_download_status until finished. Login stays in the browser.",
+  "Save one article to a CiteMine library. First reuses existing indexed full text by DOI. Otherwise the paired, signed-in Edge/Chrome connector sends available article HTML for shared server-side extraction and body qualification before trying PDF/OCR. Both paths use the standard cleaning and indexing pipeline. Returns a job ID immediately; poll browser_download_status until finished. Login stays in the browser.",
   {
     articleUrl: z.string().url(),
     doi: z.string().optional(),
@@ -131,7 +131,7 @@ server.tool(
 );
 server.tool(
   "browser_download_status",
-  "Read a browser library-import job, or connector connection status when jobId is omitted. done means saved or reused; downloadSkipped=true means existing indexed full text was linked before any PDF download. abstract-only means no qualifying body text was indexed. Can cancel a pending job.",
+  "Read a browser library-import job, or connector connection status when jobId is omitted. done means saved or reused; acquisitionFormat identifies html or pdf for a new acquisition. downloadSkipped=true means existing indexed full text was reused without acquisition. abstract-only means no qualifying body text was indexed. Can cancel a pending job.",
   { jobId: z.string().optional(), cancel: z.boolean().default(false) },
   async ({ jobId, cancel }, extra) => {
     try {

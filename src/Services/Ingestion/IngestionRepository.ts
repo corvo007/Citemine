@@ -99,6 +99,22 @@ export interface ExistingWorkMatch {
   matchedBy: "doi" | "fingerprint";
 }
 
+/** Reuse indexed evidence across acquisition formats, including unlinked works. */
+export function findIndexedWorkByDoi(doi: string | null | undefined) {
+  if (doi == null || doi.length === 0) return undefined;
+  return db
+    .select()
+    .from(works)
+    .where(
+      and(
+        sql`${works.doi} = ${doi} COLLATE NOCASE`,
+        eq(works.embeddingStatus, "ready"),
+        or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only")),
+      ),
+    )
+    .get();
+}
+
 /** Pre-download reuse requires indexed text, not just a matching catalogue record. */
 export function findReusableFullTextByDoi(doi: string) {
   return db

@@ -27,6 +27,7 @@ const jobs = new Map<
     file?: string;
     elapsedMs?: number;
     downloadSkipped?: boolean;
+    acquisitionFormat?: "html" | "pdf";
     error?: string;
     result?: PipelineResult[];
     controller: AbortController;
@@ -77,8 +78,9 @@ export function startBrowserImport(request: BrowserRequest) {
       const dir = join(DATA_DIR, "browser-downloads");
       mkdirSync(dir, { recursive: true });
       const file = join(dir, id + ".pdf");
-      const receipt = await downloadUsingBrowser(request, file, request.timeoutMs, controller.signal);
-      job.file = ensureContentAddressed(file, await computeFileHash(file));
+      const receipt = await downloadUsingBrowser(request, file, request.timeoutMs, controller.signal, true);
+      if (!receipt.fullText) job.file = ensureContentAddressed(file, await computeFileHash(file));
+      job.acquisitionFormat = receipt.fullText ? "html" : "pdf";
       job.doi = receipt.doi ?? request.doi;
       job.title = receipt.title ?? request.title;
       job.elapsedMs = Date.now() - started;
@@ -88,10 +90,15 @@ export function startBrowserImport(request: BrowserRequest) {
           {
             input: {
               workId: `browser-${id}`,
-              pdfPath: job.file,
+              pdfPath: job.file ?? "",
               sourceMode: "online",
               metadata: { doi: job.doi, title: job.title, landingPageUrl: receipt.articleUrl },
             },
+            fullText: receipt.fullText,
+            fulltextSource: receipt.fullText ? "html_api" : "pdf_ocr",
+            acquisitionTrace: [
+              { provider: `browser_extension:${job.acquisitionFormat}`, success: true, durationMs: receipt.elapsedMs },
+            ],
           },
         ],
         { libraryId, signal: controller.signal },

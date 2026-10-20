@@ -56,13 +56,18 @@ const CiteMinePublisherSession = (() => {
         signal.throwIfAborted();
         let article;
         try {
-          article = await bounded(() => inspect(tab.id, signal), 5000, signal);
+          article = await bounded(() => inspect(tab.id, signal, task.acceptHtml === true), 5000, signal);
         } catch {
           signal.throwIfAborted();
         }
         if (article?.doi && task.doi && !CiteMineCore.matchesArticle(task, article)) {
           throw new Error("Rendered publisher article DOI does not match the requested paper");
         }
+        if (article && CiteMineCore.matchesArticle(task, article) &&
+            await tryHtml(task, article, article.html, signal, report)) {
+          return { tab, article, close, htmlAccepted: true };
+        }
+        if (article) delete article.html;
         if (
           article &&
           CiteMineCore.matchesArticle(task, article) &&
@@ -208,6 +213,7 @@ const CiteMinePublisherSession = (() => {
   async function acquire(task, signal, report) {
     const owned = await articlePage(task, signal, report);
     try {
+      if (owned.htmlAccepted) return { article: owned.article, htmlAccepted: true };
       await report("fetching-pdf");
       let pdf;
       try {

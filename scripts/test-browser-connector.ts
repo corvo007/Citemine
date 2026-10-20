@@ -18,6 +18,7 @@ mock.module("../src/Services/Ingestion/IngestionPipeline.ts", {
 });
 mock.module("../src/Services/Library/index.ts", {
   namedExports: {
+    addPaperToLibrary: () => {},
     getCurrentLibraryId: () => "default",
     getLibrary: (id: string) => {
       if (!["default", "selected"].includes(id)) throw new Error("Library not found");
@@ -25,6 +26,9 @@ mock.module("../src/Services/Library/index.ts", {
     },
     listLibraries: () => [{ id: "default", displayName: "Default" }],
   },
+});
+mock.module("../src/Services/Ingestion/IngestionRepository.ts", {
+  namedExports: { findReusableFullTextByDoi: () => undefined },
 });
 const doiResolver = mock.fn(
   async (_url: string, _signal?: AbortSignal): Promise<string | null> => "https://www.nature.com/articles/test",

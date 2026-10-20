@@ -6,6 +6,8 @@ import { z } from "zod";
 import { DATA_DIR } from "@/DB/Client";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
+import { extractBrowserHtml, MAX_HTML_BYTES } from "./Html";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
 
 export const MAX_PDF_BYTES = 100 * 1024 * 1024;
 export const targetSchema = z.object({
@@ -25,6 +27,7 @@ export const receiptSchema = z.object({
   elapsedMs: z.number().nonnegative(),
 });
 export type BrowserReceipt = z.infer<typeof receiptSchema>;
+export type BrowserAcquisition = BrowserReceipt & { fullText?: ExtractedFullText };
 const credentialsPath = join(DATA_DIR, "browser-connector.json");
 let credentials = existsSync(credentialsPath)
   ? credentialsSchema.parse(JSON.parse(readFileSync(credentialsPath, "utf8")))
@@ -41,7 +44,8 @@ type Task = {
   lease: string | null;
   leaseUntil: number;
   writing: boolean;
-  finish: (error?: Error, receipt?: BrowserReceipt) => void;
+  acceptHtml: boolean;
+  finish: (error?: Error, receipt?: BrowserAcquisition) => void;
 };
 const tasks = new Map<string, Task>();
 
@@ -84,7 +88,7 @@ export async function nextBrowserTask(signal?: AbortSignal) {
       if (!task.writing && (task.lease == null || task.leaseUntil < Date.now())) {
         task.lease = randomUUID();
         task.leaseUntil = Date.now() + 30_000;
-        return { id: task.id, lease: task.lease, deadline: task.deadline, ...task.target };
+        return { id: task.id, lease: task.lease, deadline: task.deadline, acceptHtml: task.acceptHtml, ...task.target };
       }
     }
     return null;
@@ -112,7 +116,8 @@ export async function downloadUsingBrowser(
   savePath: string,
   timeoutMs = 120_000,
   signal?: AbortSignal,
-): Promise<BrowserReceipt> {
+  acceptHtml = false,
+): Promise<BrowserAcquisition> {
   target = targetSchema.parse(target);
   validateDownloadUrl(target.articleUrl);
   if (target.pdfUrl != null) validateDownloadUrl(target.pdfUrl);
@@ -130,20 +135,20 @@ export async function downloadUsingBrowser(
       target = { ...target, articleUrl: publisherUrl };
     }
   }
-  return new Promise<BrowserReceipt>((resolve, reject) => {
+  return new Promise<BrowserAcquisition>((resolve, reject) => {
     const id = randomUUID();
     const abort = () => finish(new DOMException("Browser download cancelled", "AbortError"));
     const timer = setTimeout(
       () => finish(new Error("Browser download timed out; check the publisher or institutional login")),
       timeoutMs,
     );
-    const finish = (error?: Error, receipt?: BrowserReceipt) => {
+    const finish = (error?: Error, receipt?: BrowserAcquisition) => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
       tasks.delete(id);
       if (error) reject(error);
       else if (receipt) resolve(receipt);
-      else reject(new Error("No PDF receipt"));
+      else reject(new Error("No article receipt"));
     };
     tasks.set(id, {
       id,
@@ -153,6 +158,7 @@ export async function downloadUsingBrowser(
       lease: null,
       leaseUntil: 0,
       writing: false,
+      acceptHtml,
       finish,
     });
     signal?.addEventListener("abort", abort, { once: true });
@@ -166,6 +172,25 @@ export function browserTaskActive(id: string, lease: string) {
 export function failBrowserTask(id: string, lease: string, message: string) {
   const task = tasks.get(id);
   if (task?.lease === lease) task.finish(new Error(message.slice(0, 500)));
+}
+export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8Array, receipt: BrowserReceipt) {
+  const task = tasks.get(id);
+  if (!task || !browserTaskActive(id, lease)) throw new Error("Article task expired or already completed");
+  if (!task.acceptHtml) return { accepted: false, reason: "pdf_required" };
+  if (bytes.byteLength > MAX_HTML_BYTES) return { accepted: false, reason: "html_too_large" };
+  validateDownloadUrl(receipt.articleUrl);
+  validateDownloadUrl(receipt.finalUrl);
+  task.writing = true;
+  try {
+    const fullText = await extractBrowserHtml(Buffer.from(bytes).toString("utf8"), receipt.articleUrl, task.target);
+    if (!tasks.has(id) || task.deadline <= Date.now() || task.lease !== lease)
+      throw new Error("Article task expired during HTML parsing");
+    if (!fullText) return { accepted: false, reason: "no_qualifying_body" };
+    task.finish(undefined, { ...receipt, doi: task.target.doi ?? receipt.doi, fullText });
+    return { accepted: true };
+  } finally {
+    task.writing = false;
+  }
 }
 export async function acceptBrowserPdf(id: string, lease: string, bytes: Uint8Array, receipt: BrowserReceipt) {
   const task = tasks.get(id);

@@ -1,12 +1,11 @@
 /**
  * Lightweight HTML content extraction using Defuddle + linkedom.
  *
- * Three-layer fallback (called from FullTextExtractor):
+ * Shared extraction for HTTP responses and HTML returned by the browser connector:
  *   Layer 1: Defuddle with contentSelector (per-publisher precision)
  *   Layer 2: Defuddle generic mode (selector failed / publisher unknown)
- *   Layer 3: Patchright browser (JS rendering / Cloudflare) — handled by HtmlExtractor.ts
  *
- * This module handles Layers 1 & 2 via HTTP fetch + server-side DOM parsing.
+ * Both acquisition paths use the same server-side DOM parsing and body threshold.
  * No browser needed — fast (~200ms) and memory-efficient.
  */
 

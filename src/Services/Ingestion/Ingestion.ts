@@ -23,7 +23,7 @@ import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
-import { enrichMissingWorkMetadata } from "@/Services/Ingestion/IngestionRepository";
+import { enrichMissingWorkMetadata, findIndexedWorkByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
 import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
@@ -95,15 +95,7 @@ export async function ingestPaperCore(
   // Browser imports can supply a PDF for a DOI already indexed from HTML.
   // Preserve that usable record and its evidence instead of violating works.doi.
   // Metadata-only records still proceed through the existing upgrade path.
-  const byDoi =
-    metadata?.doi != null && metadata.doi.length > 0
-      ? db
-          .select()
-          .from(works)
-          .where(and(eq(works.doi, metadata.doi), eq(works.embeddingStatus, "ready")))
-          .get()
-      : undefined;
-  const existing = byHash ?? (byDoi?.fulltextSource !== "abstract_only" ? byDoi : undefined);
+  const existing = byHash ?? findIndexedWorkByDoi(metadata?.doi);
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
@@ -296,7 +288,8 @@ export async function ingestFromFullText(
   const contentHash = createHash("sha256").update(hashInput).digest("hex");
 
   // See ingestPaperCore for why contentHash dedup intentionally does not exclude orphans.
-  const existing = db.select().from(works).where(eq(works.contentHash, contentHash)).get();
+  const existing =
+    db.select().from(works).where(eq(works.contentHash, contentHash)).get() ?? findIndexedWorkByDoi(metadata?.doi);
   if (existing !== undefined) {
     const enrichedFields = metadata != null ? enrichMissingWorkMetadata(existing.id, metadata) : [];
     db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
@@ -310,7 +303,7 @@ export async function ingestFromFullText(
       workId: existing.id,
       isDuplicate: true,
       abstractOnly: existing.fulltextSource === "abstract_only",
-      contentHash,
+      contentHash: existing.contentHash ?? contentHash,
       objectCount: 0,
       pendingEmbeddings: [],
       timings,

@@ -11,6 +11,7 @@ import {
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf, type DownloadAttempt } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -26,6 +27,7 @@ export interface DownloadInput {
 
 export interface DownloadOutput {
   pdfPath: string;
+  fullText?: ExtractedFullText;
   provider: string;
   resolveAttempts?: ResolveAttempt[];
   downloadAttempts?: DownloadAttempt[];
@@ -88,13 +90,18 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     const articleUrl = paper.landingPageUrl ?? (paper.doi != null ? `https://doi.org/${paper.doi}` : paper.pdfUrl);
     if (extension != null && articleUrl != null && connectorStatus().connected) {
       try {
-        await downloadUsingBrowser(
+        const receipt = await downloadUsingBrowser(
           { articleUrl, doi: paper.doi ?? undefined, title: paper.title },
           savePath,
           extension.timeoutMs,
           ctx.signal,
+          true,
         );
-        return { pdfPath: savePath, provider: "browser_extension" };
+        return {
+          pdfPath: receipt?.fullText ? "" : savePath,
+          fullText: receipt?.fullText,
+          provider: "browser_extension",
+        };
       } catch (error) {
         ctx.signal?.throwIfAborted();
         log.warn(

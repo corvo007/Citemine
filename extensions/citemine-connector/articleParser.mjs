@@ -2,6 +2,20 @@
 import { DOMParser } from "linkedom/worker";
 import "./connectorCore.js";
 
+// Send inert article markup to the local parser, excluding scripts and form data.
+export function cleanSnapshot(html) {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  for (const node of document.querySelectorAll("script, style, input, textarea, select, iframe, object, embed, template")) node.remove();
+  // ASP.NET publishers can wrap the entire article in a form; retain its body.
+  for (const form of document.querySelectorAll("form")) form.replaceWith(...form.childNodes);
+  for (const node of document.querySelectorAll("*")) {
+    for (const attribute of [...node.attributes]) {
+      if (/^on/i.test(attribute.name) || attribute.name === "srcdoc") node.removeAttribute(attribute.name);
+    }
+  }
+  return document.toString();
+}
+
 export function parseArticle(html, articleUrl) {
   const document = new DOMParser().parseFromString(html, "text/html");
   const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content");
