@@ -5,7 +5,7 @@
  *                       para_split → text assembly → short filter → empty tables → dedup.
  *
  * Removed steps (now handled by PPV3 25-class detection in LocalExtractor):
- * - removeLineNumbers — PPV3 `number`/`aside_text` filtered upstream
+ * - removeLineNumbers — geometry-validated margin sequences filtered upstream
  * - removePublisherBoilerplate — PPV3 `header`/`footer` filtered upstream
  * - detectAbstract — PPV3 `abstract` class assigns layoutLabel directly
  */
@@ -13,6 +13,8 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import { paraSplit } from "./ParaSplit";
 import { assembleAllRegionTexts, filterEmptyTables, filterShortRegions } from "./TextAssembler";
+import { withTextLines, type PageDimensions } from "./PdfTextGeometry";
+import type { TextLine } from "@/Types/Retrieval";
 
 /**
  * Full post-processing for LocalExtractor regions (MuPDF raw output).
@@ -22,10 +24,11 @@ export function postProcessLocalRegions(
   regions: ContentRegion[],
   pageCount: number,
   defaultPageWidth?: number,
+  pageDimensions?: Map<number, PageDimensions>,
 ): ContentRegion[] {
   let result = regions;
   result = removeEmptyRegions(result);
-  result = removeWatermarks(result, pageCount);
+  result = removeWatermarks(result, pageCount, pageDimensions);
   result = collapseSpuriousSectionHeaders(result);
   result = mergeAbstractRegions(result);
   result = paraSplit(result, defaultPageWidth);
@@ -122,6 +125,8 @@ function mergeAbstractRegions(regions: ContentRegion[]): ContentRegion[] {
       result.push({
         ...merged[0]!,
         content: merged.map((r) => r.content).join("\n"),
+        sourceSpan: undefined,
+        sourceLinks: merged.flatMap((r) => r.sourceLinks ?? []),
         caption: "Abstract",
         bbox: {
           x1: Math.min(...merged.map((r) => r.bbox.x1)),
@@ -139,86 +144,63 @@ function mergeAbstractRegions(regions: ContentRegion[]): ContentRegion[] {
 
 // ── 2. Watermark / repeated header-footer detection ─────────
 
-const WATERMARK_URL_PATTERNS = [
-  /https?:\/\/onlinelibrary\.wiley\.com\//i,
-  /https?:\/\/doi\.org\//i,
-  /Downloaded from/i,
-  /Terms of Use/i,
-  /This article is protected by copyright/i,
-  /Authorized licensed use limited to/i,
-  /Published by.*(?:Elsevier|Wiley|Springer|IEEE|ACM|Nature|Oxford|Cambridge)/i,
+const PUBLISHER_NOTICE_PATTERNS = [
+  /^Downloaded from\b/i,
+  /^This article is protected by copyright\b/i,
+  /^Authorized licensed use limited to\b/i,
+  /^(?:Terms of Use|All rights reserved)[.\s]*$/i,
+  /^Published by.*(?:Elsevier|Wiley|Springer|IEEE|ACM|Nature|Oxford|Cambridge)/i,
 ];
 
 function normalizeForWatermark(text: string): string {
-  return text
-    .replace(/[\uff01-\uff5e]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
-    .replace(/\u3000/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-    .replace(/\d+/g, "#");
+  return text.replace(/\s+/g, " ").trim().toLowerCase().replace(/\d+/g, "#");
 }
 
-function removeWatermarks(regions: ContentRegion[], pageCount: number): ContentRegion[] {
-  const watermarkNormalized = new Set<string>();
-  const normToOriginals = new Map<string, Set<string>>();
-
-  if (pageCount >= 3) {
-    const linePageSets = new Map<string, Set<number>>();
-    for (const r of regions) {
-      if (r.type !== "text" && r.type !== "table") continue;
-      for (const line of r.content.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length < 5) continue;
-        const norm = normalizeForWatermark(trimmed);
-        if (norm.length < 3) continue;
-
-        const existing = linePageSets.get(norm);
-        if (existing != null) {
-          existing.add(r.pageNum);
-        } else {
-          linePageSets.set(norm, new Set([r.pageNum]));
-        }
-        const origSet = normToOriginals.get(norm);
-        if (origSet != null) origSet.add(trimmed);
-        else normToOriginals.set(norm, new Set([trimmed]));
-      }
-    }
-
-    const threshold = Math.max(3, pageCount * 0.15);
-    for (const [norm, pages] of linePageSets) {
-      if (pages.size >= threshold) {
-        watermarkNormalized.add(norm);
-      }
+/** Only repeated text at physical page edges is a header/footer candidate. */
+export function removeWatermarks(
+  regions: ContentRegion[],
+  pageCount: number,
+  dimensions?: Map<number, PageDimensions>,
+): ContentRegion[] {
+  const edge = (line: TextLine, page: number): "top" | "bottom" | null => {
+    const size = dimensions?.get(page);
+    if (size == null || size.height <= 0) return null;
+    if (line.bbox.y2 < size.height * 0.08) return "top";
+    if (line.bbox.y1 > size.height * 0.92) return "bottom";
+    return null;
+  };
+  const protectedLabels = new Set(["Footnote", "Caption", "Title", "Section-header", "Abstract"]);
+  const repeated = new Map<string, Set<number>>();
+  for (const region of regions) {
+    if (region.type !== "text" || protectedLabels.has(region.layoutLabel)) continue;
+    for (const line of region.lines) {
+      const side = edge(line, region.pageNum);
+      if (side == null || line.text.trim().length < 5) continue;
+      const key = `${side}:${normalizeForWatermark(line.text)}`;
+      const pages = repeated.get(key) ?? new Set<number>();
+      pages.add(region.pageNum);
+      repeated.set(key, pages);
     }
   }
-
-  for (const r of regions) {
-    if (r.type !== "text" && r.type !== "table") continue;
-    for (const line of r.content.split("\n")) {
-      const trimmed = line.trim();
-      if (WATERMARK_URL_PATTERNS.some((p) => p.test(trimmed))) {
-        watermarkNormalized.add(normalizeForWatermark(trimmed));
-        const origSet = normToOriginals.get(normalizeForWatermark(trimmed));
-        if (origSet != null) origSet.add(trimmed);
-        else normToOriginals.set(normalizeForWatermark(trimmed), new Set([trimmed]));
-      }
+  const threshold = Math.max(3, Math.ceil(pageCount * 0.15));
+  return regions.flatMap((region) => {
+    // Repeated table labels and footnotes carry evidence and are not watermarks.
+    if (region.type !== "text" || protectedLabels.has(region.layoutLabel)) return [region];
+    if (/^(?:Header|Footer|Page-header|Page-footer)$/i.test(region.layoutLabel)) return [];
+    if (region.lines.length === 0) {
+      const text = region.content.trim();
+      return text.length < 280 && PUBLISHER_NOTICE_PATTERNS.some((p) => p.test(text)) ? [] : [region];
     }
-  }
-
-  if (watermarkNormalized.size === 0) return regions;
-
-  return regions
-    .map((r) => {
-      if (r.type !== "text" && r.type !== "table") return r;
-      const cleanedLines = r.content
-        .split("\n")
-        .filter((line) => !watermarkNormalized.has(normalizeForWatermark(line)))
-        .join("\n")
-        .trim();
-      return { ...r, content: cleanedLines };
-    })
-    .filter((r) => r.type === "image" || r.content.trim().length > 0);
+    const lines = region.lines.filter((line) => {
+      const side = edge(line, region.pageNum);
+      if (side == null) return true;
+      if (/^\d{1,5}$/.test(line.text.trim())) return false;
+      if (line.text.length < 280 && PUBLISHER_NOTICE_PATTERNS.some((p) => p.test(line.text.trim()))) return false;
+      return (repeated.get(`${side}:${normalizeForWatermark(line.text)}`)?.size ?? 0) < threshold;
+    });
+    if (lines.length === 0) return [];
+    return [lines.length === region.lines.length ? region : withTextLines(region, lines)];
+  });
 }
 
 // ── 3. Duplicate region removal ─────────────────────────────

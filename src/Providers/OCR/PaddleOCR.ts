@@ -84,7 +84,7 @@ export async function parsePdfWithPaddleOcr(
     if (firstText !== null) anchors.push({ page: pageNum, text: firstText });
   }
 
-  regions = annotateWithMetadata(regions, fullMarkdown, anchors, refSnippets);
+  regions = annotateWithMetadata(regions, fullMarkdown, anchors, refSnippets, pages.length);
 
   regions = postProcessOnlineRegions(regions, pages.length);
   log.debug({ module: "PaddleOCR" }, `${regions.length} regions from ${pages.length} pages`);

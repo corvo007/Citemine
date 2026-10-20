@@ -4,7 +4,7 @@
  *
  * Operates on ContentRegion[] with bbox + lines data. Groups adjacent text blocks,
  * detects list/index patterns, and merges blocks that belong to the same paragraph.
- * Cross-page merging is supported.
+ * Merges stay on one physical page so the region bbox and source locator remain valid.
  *
  * Key adaptation: MinerU works with block→line→span hierarchy. Our ContentRegion has
  * block→line (with optional font). We use line.text instead of span.content, and
@@ -39,6 +39,7 @@ const GROUP_BREAKING_LABELS = new Set([
   "Section-header", // font-based detection
   "Formula", // DocLayout-YOLO
   "Abstract",
+  "Caption",
 ]);
 
 /** Layout labels that are text content (can be merged) */
@@ -71,6 +72,7 @@ export function paraSplit(regions: ContentRegion[], defaultPageWidth?: number): 
   // Convert to ParaBlocks
   const blocks: ParaBlock[] = regions.map((r) => ({
     ...r,
+    lines: [...r.lines],
     bboxFs: computeBboxFs(r),
     blockClass: "text" as const,
     pageWidth: defaultPageWidth ?? 1000,
@@ -84,16 +86,16 @@ export function paraSplit(regions: ContentRegion[], defaultPageWidth?: number): 
   // Convert back to ContentRegion[], removing deleted blocks
   return blocks
     .filter((b) => !b.linesDeleted)
-    .map((b) => ({
-      type: b.type,
-      pageNum: b.pageNum,
-      content: b.content,
-      caption: b.caption,
-      imagePath: b.imagePath,
-      bbox: b.bbox,
-      layoutLabel: b.layoutLabel,
-      lines: b.lines,
-    }));
+    .map(
+      ({
+        bboxFs: _bboxFs,
+        blockClass: _blockClass,
+        pageWidth: _pageWidth,
+        linesDeleted: _linesDeleted,
+        crossPage: _crossPage,
+        ...region
+      }) => region,
+    );
 }
 
 // ── bbox_fs computation (from line boundaries) ──────────────
@@ -115,23 +117,18 @@ function groupBlocksByStructure(blocks: ParaBlock[]): ParaBlock[][] {
   const result: ParaBlock[][] = [];
   let currentGroup: ParaBlock[] = [];
 
-  for (let i = 0; i < blocks.length; i++) {
-    const current = blocks[i]!;
-
-    if (isTextBlock(current)) {
-      currentGroup.push(current);
+  for (const current of blocks) {
+    const previous = currentGroup[currentGroup.length - 1];
+    const separates =
+      !isTextBlock(current) ||
+      (previous != null &&
+        (previous.pageNum !== current.pageNum ||
+          (previous.layoutLabel === "Footnote") !== (current.layoutLabel === "Footnote")));
+    if (separates && currentGroup.length > 0) {
+      result.push(currentGroup);
+      currentGroup = [];
     }
-
-    // Check if next block breaks the group
-    if (i + 1 < blocks.length) {
-      const next = blocks[i + 1]!;
-      if (GROUP_BREAKING_LABELS.has(next.layoutLabel)) {
-        if (currentGroup.length > 0) {
-          result.push(currentGroup);
-          currentGroup = [];
-        }
-      }
-    }
+    if (isTextBlock(current)) currentGroup.push(current);
   }
 
   if (currentGroup.length > 0) result.push(currentGroup);
@@ -267,8 +264,19 @@ function isListGroup(group: ParaBlock[]): boolean {
 /** Max chars per merged region — prevents entire pages from collapsing into one region */
 const MAX_REGION_CHARS = 2000;
 
+function spatiallyAdjacent(below: ParaBlock, above: ParaBlock): boolean {
+  if (below.pageNum !== above.pageNum) return false;
+  const first = below.lines[0];
+  const last = above.lines[above.lines.length - 1];
+  if (first == null || last == null) return false;
+  const height = Math.max(first.bbox.y2 - first.bbox.y1, last.bbox.y2 - last.bbox.y1);
+  if (height <= 0) return false;
+  const gap = first.bbox.y1 - last.bbox.y2;
+  return gap >= -height * 0.2 && gap <= height * 1.6 && Math.abs(below.bboxFs.x1 - above.bboxFs.x1) <= height * 1.5;
+}
+
 function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
-  if (block1.lines.length === 0 || block2.lines.length === 0) return false;
+  if (!spatiallyAdjacent(block1, block2)) return false;
 
   // Hard limit: don't merge if the receiver is already large enough
   if (block2.content.length >= MAX_REGION_CHARS) return false;
@@ -319,13 +327,11 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
     // 5. Next block doesn't start with uppercase (relaxed when prev line is full / CJK / hyphen)
     (relaxDigitUpper || !/[A-Z]/.test(firstChar))
   ) {
-    // Mark cross-page if different pages
-    if (block1.pageNum !== block2.pageNum) {
-      block1.crossPage = true;
-    }
     // Merge: block1's lines go into block2
     block2.lines.push(...block1.lines);
     block2.content = block2.content + " " + block1.content;
+    block2.sourceSpan = undefined;
+    if (block1.sourceLinks != null) block2.sourceLinks = [...(block2.sourceLinks ?? []), ...block1.sourceLinks];
     // Expand block2's bbox
     block2.bbox = {
       x1: Math.min(block2.bbox.x1, block1.bbox.x1),
@@ -342,11 +348,15 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
   return false;
 }
 
-/** Merge two list blocks unconditionally (MinerU __merge_2_list_blocks) */
+/** Merge contiguous list blocks on the same page/column. */
 function mergeListBlocks(block1: ParaBlock, block2: ParaBlock): void {
-  if (block1.pageNum !== block2.pageNum) block1.crossPage = true;
+  if (!spatiallyAdjacent(block1, block2)) return;
   block2.lines.push(...block1.lines);
   block2.content = block2.content + "\n" + block1.content;
+  block2.sourceSpan = undefined;
+  if (block1.sourceLinks != null) block2.sourceLinks = [...(block2.sourceLinks ?? []), ...block1.sourceLinks];
+  block2.bbox = computeBboxFs(block2);
+  block2.bboxFs = block2.bbox;
   block1.lines = [];
   block1.linesDeleted = true;
 }

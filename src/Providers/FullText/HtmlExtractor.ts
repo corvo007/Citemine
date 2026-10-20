@@ -12,6 +12,7 @@ import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, HtmlExtractionInput, ExtractedFullText } from "./types";
 import type { Page } from "patchright";
 import { log } from "@/Lib/Logger";
+import { extractHtmlContent } from "./HtmlContentExtractor";
 
 const capsCreateResponseSchema = z
   .object({
@@ -31,7 +32,6 @@ const capsResultResponseSchema = z
 interface PageData {
   title: string;
   abstract: string;
-  sections: Array<{ heading: string; text: string }>;
   figureUrls: Array<{ id: string; caption: string; imgUrl: string }>;
   references: string[];
 }
@@ -67,20 +67,21 @@ export async function extractFromHtml(input: HtmlExtractionInput): Promise<FullT
       .catch(() => log.warn({ module: "HtmlExtractor" }, `Body selector not found within 10s for ${url.slice(0, 80)}`));
     await scrollForContent(page);
 
+    const extracted = await extractHtmlContent(await page.content(), url, selectors.body[0]);
+    if (extracted == null) return { success: false, error: "HTML has insufficient article body" };
     // String template — avoids closure capture + DOM type errors in Node.js tsc
     const selsJson = JSON.stringify(selectors);
     const data = (await page.evaluate(`(${EXTRACT_FN})(${selsJson})`)) as PageData;
     const figures = resolveFigureUrls(data.figureUrls, url);
-    const markdown = data.sections.map((s) => `## ${s.heading}\n\n${s.text}`).join("\n\n");
     const content: ExtractedFullText = {
       title: data.title,
       abstract: data.abstract,
-      sections: data.sections,
+      sections: extracted.sections,
       figures,
       references: data.references,
       source: "html",
       sourceUrl: url,
-      markdown,
+      markdown: extracted.markdown,
     };
     return { success: true, content };
   } finally {
@@ -193,40 +194,6 @@ function resolveFigureUrls(
 /** Browser-side extraction — plain JS string, no closures, no TS types */
 
 const EXTRACT_FN = `function(sels) {
-  function tableToMarkdown(tbl) {
-    var rows = tbl.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tr");
-    if (rows.length === 0) return (tbl.textContent || "").trim();
-    var lines = [];
-    var isFirst = true;
-    for (var r = 0; r < rows.length; r++) {
-      var cells = rows[r].querySelectorAll(":scope > th, :scope > td");
-      var texts = [];
-      for (var c = 0; c < cells.length; c++) {
-        texts.push((cells[c].textContent || "").replace(/\\s+/g, " ").trim().replace(/\\|/g, "\\\\|"));
-      }
-      lines.push("| " + texts.join(" | ") + " |");
-      if (isFirst) {
-        lines.push("| " + texts.map(function() { return "---"; }).join(" | ") + " |");
-        isFirst = false;
-      }
-    }
-    return lines.join("\\n");
-  }
-  function extractTable(el) {
-    var tbl = (el.tagName === "TABLE") ? el : el.querySelector("table");
-    if (!tbl) return null;
-    var hasSpan = tbl.querySelector("[colspan], [rowspan]");
-    var hasNested = tbl.querySelector(":scope table");
-    var md;
-    if (hasSpan || hasNested) {
-      md = tbl.outerHTML;
-    } else {
-      md = tableToMarkdown(tbl);
-    }
-    var foot = el.querySelector(".table-wrap-foot, .table-footnote");
-    if (foot && foot.textContent) md += "\\n" + foot.textContent.trim();
-    return md;
-  }
   var title = "";
   for (var i = 0; i < sels.title.length; i++) {
     var el = document.querySelector(sels.title[i]);
@@ -236,61 +203,6 @@ const EXTRACT_FN = `function(sels) {
   for (var i = 0; i < sels.abstract.length; i++) {
     var el = document.querySelector(sels.abstract[i]);
     if (el && el.textContent && el.textContent.trim() && el.textContent.length > 50) { abstract = el.textContent.trim(); break; }
-  }
-  var sections = [];
-  var bodyEl = null;
-  for (var i = 0; i < sels.body.length; i++) {
-    var el = document.querySelector(sels.body[i]);
-    if (el && el.textContent && el.textContent.length > 500) { bodyEl = el; break; }
-  }
-  if (bodyEl) {
-    var scripts = bodyEl.querySelectorAll('style, script');
-    for (var k = 0; k < scripts.length; k++) scripts[k].remove();
-    var junk = bodyEl.querySelectorAll(
-      'nav, aside, [role="complementary"], [role="navigation"], ' +
-      'div[class*="c-article-recommendations"], ' +
-      'div[class*="c-article-supplementary"], ' +
-      'div[class*="c-article-figshare"], ' +
-      'div[class*="figshare_widget"], ' +
-      'div[class*="hum-recommendation"], ' +
-      'div[class*="recommend"], div[class*="related-content"], div[class*="similar-content"], ' +
-      'section[data-title="References"], ' +
-      'section[data-title="Rights and permissions"], ' +
-      'section[data-title="Acknowledgements"], ' +
-      'section[data-title="Author information"], ' +
-      'section[data-title="Ethics declarations"], ' +
-      'section[data-title="Additional information"], ' +
-      'section[data-title="Supplementary information"], ' +
-      'section[data-title="About this article"], ' +
-      'section[data-title="Inline Recommendations"], ' +
-      'section[data-title="Similar content being viewed by others"], ' +
-      'section[data-title="Further reading"], ' +
-      '#rightslink-section, ' +
-      '.sprcom-buybox-articleDarwin, ' +
-      '.c-article-access-provider, ' +
-      '.c-article-metrics, ' +
-      '.c-article-footer, ' +
-      '#article-comments-section'
-    );
-    for (var k = 0; k < junk.length; k++) junk[k].remove();
-    var hs = bodyEl.querySelectorAll("h2, h3");
-    for (var j = 0; j < hs.length; j++) {
-      var heading = (hs[j].textContent || "").trim();
-      if (heading.length > 3 && heading.length < 200) {
-        var nx = hs[j].nextElementSibling, txt = "";
-        while (nx && !nx.matches("h2, h3")) {
-          if (nx.matches("figure")) { nx = nx.nextElementSibling; continue; }
-          var tblMd = extractTable(nx);
-          if (tblMd) {
-            txt += "\\n\\n" + tblMd + "\\n\\n";
-          } else {
-            if (nx.textContent) txt += nx.textContent + " ";
-          }
-          nx = nx.nextElementSibling;
-        }
-        if (txt.length > 100) sections.push({ heading: heading, text: txt.trim() });
-      }
-    }
   }
   var figureUrls = [];
   for (var i = 0; i < sels.figures.length; i++) {
@@ -313,5 +225,5 @@ const EXTRACT_FN = `function(sels) {
       break;
     }
   }
-  return { title: title, abstract: abstract, sections: sections, figureUrls: figureUrls, references: references };
+  return { title: title, abstract: abstract, figureUrls: figureUrls, references: references };
 }`;

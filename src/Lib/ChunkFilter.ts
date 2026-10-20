@@ -25,8 +25,15 @@ export function stripExtractionMarker(text: string): string {
 /** Publisher navigation in place of an extracted figure, never a scientific caption. */
 export function isExtractionPlaceholder(text: string): boolean {
   const body = stripExtractionMarker(text).replace(/\s+/g, " ").trim();
-  return /^(?:Details?\s+(?:are|is)\s+in\s+the\s+caption\s+(?:following|below)\s+the\s+image|(?:Click|Tap)\s+(?:here\s+)?to\s+(?:view|open|enlarge)\s+(?:the\s+)?(?:full[- ]size\s+)?(?:image|figure)|\[(?:Image|Figure)\s+(?:on\s+)?page\s+\d+\])\.?$/i.test(
+  return /^(?:Details?\s+(?:are|is)\s+in\s+the\s+caption\s+(?:following|below)\s+the\s+image|Refer\s+to\s+(?:the\s+)?caption|(?:Click|Tap)\s+(?:here\s+)?to\s+(?:view|open|enlarge)\s+(?:the\s+)?(?:full[- ]size\s+)?(?:image|figure)|\[(?:Image|Figure)\s+(?:on\s+)?page\s+\d+\])\.?$/i.test(
     body,
+  );
+}
+
+/** Exact publisher interface headings, never inferred from short scientific text. */
+export function isPublisherNavigationLabel(text: string): boolean {
+  return /^(?:Rights and permissions|Access options|Citing Literature|Open in (?:a )?new tab|Open in figure viewer|Download (?:slide|PowerPoint)|Go to Figure in Article)\s*[.:]?$/i.test(
+    stripExtractionMarker(text).trim(),
   );
 }
 

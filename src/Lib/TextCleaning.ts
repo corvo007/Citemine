@@ -1,12 +1,47 @@
 import { parseHTML } from "linkedom";
 import type { ContentRegion, SourceLink } from "@/Types/Retrieval";
+import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
+import { readableInlineText } from "@/Lib/HtmlParser";
 
-/** Keep readable evidence and retain removed addresses outside embedding/readback text. */
+/** Embedded payloads are neither evidence text nor useful resource locators, regardless of MIME type. */
+function isDataUrl(url: string): boolean {
+  return /^data:/i.test(url.trim());
+}
+
+function stripDataUrls(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{N}_])data:(?:[\w.+-]+\/[\w.+-]+)?(?:;[\w.+-]+(?:=[^,\s;<>"']+)?)*,[^\s<>"'`)\]}]*/giu,
+    "",
+  );
+}
+
+/** Stable public resource addresses remain readable; transport URLs stay in provenance. */
+function displayUrl(url: string): boolean {
+  if (url.length > 256 || !/^(?:https?:\/\/|ftp:\/\/|www\.)/i.test(url)) return false;
+  const address = /^www\./i.test(url) ? `https://${url}` : url;
+  if (!URL.canParse(address)) return false;
+  const parsed = new URL(address);
+  return (
+    parsed.username.length === 0 &&
+    parsed.password.length === 0 &&
+    ![...parsed.searchParams.keys()].some((key) =>
+      /^(?:x-amz-.+|x-goog-.+|signature|sig|token|access_token|auth|authorization|api[_-]?key|expires|policy|key-pair-id)$/i.test(
+        key,
+      ),
+    )
+  );
+}
+
+/** Keep readable evidence and retain addresses for provenance/resource access. */
 export function cleanEvidenceText(input: string): { text: string; links: SourceLink[] } {
   const links: SourceLink[] = [];
   const retain = (url: string, label: string, kind: SourceLink["kind"] = "link") => {
+    if (isDataUrl(url)) return stripDataUrls(label);
     links.push({ url, label, kind });
-    return label;
+    if (kind !== "link" || !displayUrl(url)) return label;
+    // Inline citations already have a readable identity; keep their fragment target in provenance.
+    if (label.length > 0 && url.includes("#")) return label;
+    return label.length === 0 || label === url ? url : `${label} (${url})`;
   };
   // OCR often inserts a line break after the scheme or www.; join only a recognizable host.
   let text = input.replace(/((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}\u200b\u00ad-]+[./:])/giu, "$1");
@@ -21,7 +56,7 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
       }
       for (const anchor of root.querySelectorAll("a[href]")) {
         anchor.replaceWith(
-          document.createTextNode(retain(anchor.getAttribute("href") ?? "", anchor.textContent ?? "")),
+          document.createTextNode(retain(anchor.getAttribute("href") ?? "", readableInlineText(anchor))),
         );
       }
       text = root.innerHTML;
@@ -51,7 +86,12 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
     });
   } while (text !== previous);
   text = cleanRemainingUrls(text, retain);
+  text = stripDataUrls(text);
   text = text.replace(/\bGo to Figure in Article\b/gi, "");
+  text = text
+    .replace(/(^|\n)[ \t]*\[\d+:(?:h[1-6]|p|div|figcaption)\][ \t]*/gi, "$1")
+    .replace(/^--- PDF PAGE \d+ ---[ \t]*$/gm, "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
   return { text: text === input ? input : text.replace(/[\t ]{2,}/g, " ").trim(), links };
 }
 
@@ -67,6 +107,10 @@ export function cleanAbstractText(input: string | null | undefined): string | nu
     const root = document.getElementById("abstract-cleaning-root");
     if (root != null) {
       for (const node of root.querySelectorAll("script, style")) node.remove();
+      for (const node of root.querySelectorAll("sup, sub")) {
+        const value = node.textContent ?? "";
+        node.replaceWith(document.createTextNode(`${node.localName === "sup" ? "^" : "_"}(${value})`));
+      }
       const blocks = new Set(["p", "div", "section", "title", "h1", "h2", "h3", "h4", "h5", "h6", "li", "br"]);
       for (const node of root.querySelectorAll("*")) {
         if (blocks.has(node.localName.split(":").pop() ?? "")) {
@@ -87,7 +131,7 @@ function cleanRemainingUrls(
   // Reference definitions carry addresses rather than prose; preserve footnotes with actual text.
   const definitions = new Map<string, string>();
   text = text.replace(
-    /^ {0,3}\[([^\]^][^\]]*)\]:\s*<?((?:https?:\/\/|ftp:\/\/|www\.)[^\s>]+)>?[^\n]*$/gm,
+    /^ {0,3}\[([^\]^][^\]]*)\]:\s*<?((?:https?:\/\/|ftp:\/\/|www\.|data:)[^\s>]+)>?[^\n]*$/gim,
     (_match, id: string, url: string) => {
       definitions.set(id.toLowerCase(), url);
       return "";
@@ -101,9 +145,17 @@ function cleanRemainingUrls(
   text = text.replace(/<((?:https?:\/\/|ftp:\/\/|www\.)[^<>\s]+)>/gi, (_match, url: string) => retain(url, ""));
   // Footnote numbers may touch the scheme; OCR can also leave a scheme-only fragment.
   return text.replace(/(?:https?:\/\/|ftp:\/\/|w{3,4}\.)[^\s<>"|]*/gi, (match) => {
-    const punctuation = match.match(/[.,;:!?\])}，。；：！？）】]+$/u)?.[0] ?? "";
-    retain(match.slice(0, match.length - punctuation.length), "");
-    return punctuation;
+    let end = match.length;
+    while (end > 0 && /[.,;:!?\])}，。；：！？）】]/u.test(match[end - 1] ?? "")) {
+      const closer = match[end - 1] ?? "";
+      const opener = closer === ")" ? "(" : closer === "]" ? "[" : closer === "}" ? "{" : null;
+      if (opener != null) {
+        const address = match.slice(0, end);
+        if (address.split(closer).length <= address.split(opener).length) break;
+      }
+      end--;
+    }
+    return retain(match.slice(0, end), "") + match.slice(end);
   });
 }
 
@@ -111,13 +163,16 @@ function cleanRemainingUrls(
 export function cleanEvidenceRegion(region: ContentRegion): ContentRegion {
   const content = cleanEvidenceText(region.content);
   const caption = region.caption == null ? null : cleanEvidenceText(region.caption);
+  const captionText = caption == null ? null : cleanAbstractText(caption.text);
   const links = [...(region.sourceLinks ?? []), ...content.links, ...(caption?.links ?? [])];
-  const unique = [...new Map(links.map((link) => [JSON.stringify(link), link])).values()];
+  const unique = [
+    ...new Map(links.filter((link) => !isDataUrl(link.url)).map((link) => [JSON.stringify(link), link])).values(),
+  ];
   return {
     ...region,
     content: content.text,
-    caption: caption?.text ?? null,
-    ...(unique.length > 0 ? { sourceLinks: unique } : {}),
+    caption: captionText != null && !isPublisherNavigationLabel(captionText) ? captionText : null,
+    ...(region.sourceLinks != null || unique.length > 0 ? { sourceLinks: unique } : {}),
     ...(content.text !== region.content ? { sourceSpan: undefined } : {}),
   };
 }

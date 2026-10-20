@@ -105,6 +105,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
     regions.push({
       type: "text",
       pageNum: pageNum++,
+      sourcePage: null,
       content: extracted.abstract,
       caption: "Abstract",
       imagePath: null,
@@ -118,6 +119,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
     regions.push({
       type: "text",
       pageNum: pageNum++,
+      sourcePage: null,
       content: section.text,
       caption: section.heading,
       imagePath: null,
@@ -131,6 +133,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
     regions.push({
       type: inferFigureType(figure.caption),
       pageNum: pageNum++,
+      sourcePage: null,
       content: figure.caption,
       caption: figure.caption,
       sourceLinks: [{ url: figure.imgUrl, label: figure.caption, kind: "image" }],
@@ -145,9 +148,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
 }
 
 function inferFigureType(caption: string): ContentRegion["type"] {
-  const lower = caption.toLowerCase();
-  if (lower.includes("table")) return "table";
-  if (lower.includes("chart") || lower.includes("graph")) return "chart";
-  if (lower.includes("diagram")) return "diagram";
+  // A figure can discuss a table, micrograph or stable material without changing its object type.
+  if (/^\s*Table\s+[A-Z]?\d+(?:\b|[.:])/i.test(caption)) return "table";
   return "image";
 }

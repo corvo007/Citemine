@@ -10,11 +10,13 @@
  */
 
 import { XMLParser } from "fast-xml-parser";
+import { htmlTableToMarkdown, tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
 import { splitJatsPdfText } from "./JatsPdfText";
 import { sourceTextHash, createSourceParentRecorder, orderSourceParents } from "@/Lib/SourceProvenance";
 import type { SourceSnapshot } from "@/Types/SourceProvenance";
+import { readablePrivateCharacter, readableTex } from "@/Lib/HtmlParser";
 
 type Section = ExtractedFullText["sections"][number];
 type Figure = ExtractedFullText["figures"][number];
@@ -149,7 +151,7 @@ function clean(text: string): string {
 
 type PONode = Record<string, unknown>;
 
-/** Extract text from a preserveOrder children array (recursively collects #text nodes) */
+/** Render inline nodes in source order; markup boundaries are not word boundaries. */
 function textOfPO(children: unknown): string {
   if (!Array.isArray(children)) return typeof children === "string" ? children : "";
   const parts: string[] = [];
@@ -159,12 +161,47 @@ function textOfPO(children: unknown): string {
     if ("#text" in obj) {
       parts.push(String(obj["#text"]));
     } else {
-      for (const [key, val] of Object.entries(obj)) {
-        if (key !== ":@") parts.push(textOfPO(val));
-      }
+      const tag = tagOfPO(obj);
+      if (tag != null) parts.push(inlineTextPO(tag, obj[tag], child));
     }
   }
-  return parts.join(" ");
+  return parts.join("");
+}
+
+function inlineTextPO(tag: string, children: unknown, node: unknown): string {
+  const local = tag.replace(/^.*:/, "");
+  if (tag.startsWith("?") || ["glyph-data", "svg", "graphic", "inline-graphic"].includes(local)) return "";
+  if (local === "private-char")
+    return readablePrivateCharacter(attrOfPO(node, "description") ?? attrOfPO(node, "name") ?? "");
+  if (local === "alternatives" && Array.isArray(children)) {
+    for (const name of ["tex-math", "mml:math", "math", "alt-text"]) {
+      const alternative = findChildPO(children, name);
+      if (alternative != null) return inlineTextPO(name, alternative, node);
+    }
+    return "[unresolved formula]";
+  }
+  const text = textOfPO(children);
+  if (local === "tex-math") return readableTex(text);
+  if (local === "break" || local === "br") return "\n";
+  if (local === "sup" || local === "sub") return `${local === "sup" ? "^" : "_"}(${text})`;
+  if (["msup", "msub", "msubsup", "mfrac", "msqrt"].includes(local) && Array.isArray(children))
+    return mathTextPO(local, children);
+  if (["annotation", "annotation-xml"].includes(local)) return "";
+  if (["p", "title", "ce:para", "ce:simple-para"].includes(tag)) return `\n${text}\n`;
+  return text;
+}
+
+function mathTextPO(tag: string, children: unknown[]): string {
+  const atoms = children.flatMap((child) => {
+    if (child == null || typeof child !== "object") return [];
+    if ("#text" in child && String(child["#text"]).trim().length === 0) return [];
+    return [textOfPO([child])];
+  });
+  const base = atoms[0] ?? "";
+  if (tag === "mfrac") return `(${base})/(${atoms[1] ?? ""})`;
+  if (tag === "msqrt") return `sqrt(${atoms.join("")})`;
+  if (tag === "msubsup") return `${base}_(${atoms[1] ?? ""})^(${atoms[2] ?? ""})`;
+  return `${base}${tag === "msup" ? "^" : "_"}(${atoms[1] ?? ""})`;
 }
 
 /** Find first child with a given tag in preserveOrder array, return its children */
@@ -201,133 +238,134 @@ function attrOfPO(nodeWrapper: unknown, attr: string): string | undefined {
   return attrs?.[`@_${attr}`] as string | undefined;
 }
 
-/**
- * Render table rows as Markdown pipe table with CALS morerows fill-down.
- * CALS morerows: the spanning entry appears once with @_morerows="N", and the
- * next N rows simply omit that column's entry. We use @_colname to map entries
- * to correct column positions, filling gaps from the spanning state.
- */
-function rowsToMarkdown(headerRows: unknown[][], bodyRows: unknown[][], cellTag: string): string {
+/** Render CALS entries using colspec positions when supplied; unnamed cells remain positional. */
+function rowsToMarkdown(
+  headerRows: unknown[][],
+  bodyRows: unknown[][],
+  cellTag: string,
+  colSpecs: unknown[] = [],
+  spanSpecs: unknown[] = [],
+): string {
   const allRows = [...headerRows, ...bodyRows];
-  if (allRows.length === 0) return "";
-
-  // Determine column names from the first row (header)
-  const firstRow = allRows[0];
-  if (firstRow == null) return "";
-  const firstRowEntries = firstRow.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
-  const colNames = firstRowEntries.map((n) => attrOfPO(n, "colname") ?? "");
-  const numCols = colNames.length;
-
-  // Spanning state: per-column { text, remaining }
-  const spanning = new Array<{ text: string; remaining: number } | null>(numCols).fill(null);
-
-  const lines: string[] = [];
-  let isFirst = true;
-  for (const rowChildren of allRows) {
-    const entries = rowChildren.filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode));
-    // Map entries by colname for fast lookup
-    const byCol = new Map<string, unknown>();
-    const entryAttrs = new Map<string, unknown>();
-    for (const e of entries) {
-      const col = attrOfPO(e, "colname") ?? "";
-      byCol.set(col, (e as PONode)[cellTag]);
-      entryAttrs.set(col, e);
-    }
-
-    const texts: string[] = [];
-    for (let c = 0; c < numCols; c++) {
-      const col = colNames[c] ?? `col${c + 1}`;
-      const content = byCol.get(col);
-      const span = spanning[c];
-      if (content != null) {
-        const cellText = clean(textOfPO(content)).replace(/\|/g, "\\|");
-        texts.push(cellText);
-        const mr = attrOfPO(entryAttrs.get(col), "morerows");
-        if (mr != null && parseInt(mr, 10) > 0) {
-          spanning[c] = { text: cellText, remaining: parseInt(mr, 10) };
-        }
-      } else if (span != null && span.remaining > 0) {
-        texts.push(span.text);
-        span.remaining--;
-      } else {
-        texts.push("");
-      }
-    }
-
-    lines.push("| " + texts.join(" | ") + " |");
-    if (isFirst) {
-      lines.push("| " + colNames.map(() => "---").join(" | ") + " |");
-      isFirst = false;
+  const columns = new Map<string, number>();
+  let nextColumn = 0;
+  for (const spec of colSpecs) {
+    const declared = Number(attrOfPO(spec, "colnum"));
+    const index = Number.isInteger(declared) && declared > 0 ? declared - 1 : nextColumn;
+    const name = attrOfPO(spec, "colname");
+    if (index > 255 || (name != null && columns.has(name))) return "";
+    if (name != null && name.length > 0) columns.set(name, index);
+    nextColumn = index + 1;
+  }
+  // Some publisher XML omits colspec but names every column in its first row.
+  if (colSpecs.length === 0) {
+    const names = (allRows[0] ?? [])
+      .filter((n) => n != null && typeof n === "object" && cellTag in (n as PONode))
+      .map((n) => attrOfPO(n, "colname"));
+    if (names.length > 0 && names.every(Boolean) && new Set(names).size === names.length) {
+      names.forEach((name, i) => {
+        if (name != null && name.length > 0) columns.set(name, i);
+      });
     }
   }
-  return lines.join("\n");
+  let invalid = false;
+  const rows = allRows.map((row, rowIndex) =>
+    row.flatMap((node): TableCell[] => {
+      if (node == null || typeof node !== "object" || !(cellTag in (node as PONode))) return [];
+      const spanName = attrOfPO(node, "spanname");
+      const span = spanName != null ? spanSpecs.find((s) => attrOfPO(s, "spanname") === spanName) : undefined;
+      if (spanName != null && span == null) invalid = true;
+      const startName = attrOfPO(node, "namest") ?? attrOfPO(span, "namest") ?? attrOfPO(node, "colname");
+      const endName = attrOfPO(node, "nameend") ?? attrOfPO(span, "nameend");
+      const column = startName != null ? columns.get(startName) : undefined;
+      const end = endName != null ? columns.get(endName) : column;
+      if ((startName != null && column == null) || (endName != null && (column == null || end == null || end < column)))
+        invalid = true;
+      const more = Number(attrOfPO(node, "morerows") ?? 0);
+      const groupRemaining = rowIndex < headerRows.length ? headerRows.length - rowIndex : allRows.length - rowIndex;
+      return [
+        {
+          text: clean(textOfPO((node as PONode)[cellTag])),
+          column,
+          colSpan: column != null && end != null ? end - column + 1 : 1,
+          rowSpan: Number.isInteger(more) && more >= 0 ? Math.min(more + 1, groupRemaining) : 1,
+        },
+      ];
+    }),
+  );
+  return invalid ? "" : tableRowsToMarkdown(rows, headerRows.length);
 }
 
-/** Convert Elsevier ce:table (preserveOrder children) to Markdown pipe table */
-function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
-  // Elsevier uses CALS table model: tgroup may appear as "ce:tgroup" or "tgroup" (xmlns change)
-  const tgroup = findChildPO(tableChildren, "ce:tgroup") ?? findChildPO(tableChildren, "tgroup");
-  if (!tgroup) return clean(textOfPO(tableChildren));
-  const thead = findChildPO(tgroup, "ce:thead") ?? findChildPO(tgroup, "thead");
-  const tbody = findChildPO(tgroup, "ce:tbody") ?? findChildPO(tgroup, "tbody");
-  // CALS rows/entries can appear with or without ce: prefix
-  const rowTag = thead && findAllChildrenPO(thead, "ce:row").length > 0 ? "ce:row" : "row";
-  const entryTag = rowTag === "ce:row" ? "ce:entry" : "entry";
-  const headerRows = thead ? findAllChildrenPO(thead, rowTag) : [];
-  const bodyRows = tbody ? findAllChildrenPO(tbody, rowTag) : [];
-  if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(tableChildren));
-
+/** Convert Elsevier ce:table (preserveOrder children) to Markdown pipe table. */
+export function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
+  // Keep sibling groups in source order, including documents mixing namespace prefixes.
+  const groups = tableChildren.flatMap((node): unknown[][] => {
+    if (node == null || typeof node !== "object") return [];
+    const tag = tagOfPO(node as PONode);
+    if (tag !== "ce:tgroup" && tag !== "tgroup") return [];
+    const children = (node as PONode)[tag];
+    return Array.isArray(children) ? [children] : [];
+  });
+  if (groups.length === 0) return clean(textOfPO(tableChildren));
+  const tables = groups.map((tgroup) => {
+    const thead = findChildPO(tgroup, "ce:thead") ?? findChildPO(tgroup, "thead");
+    const tbody = findChildPO(tgroup, "ce:tbody") ?? findChildPO(tgroup, "tbody");
+    const rowTag = [thead, tbody, tgroup].some(
+      (group) => group != null && findAllChildrenPO(group, "ce:row").length > 0,
+    )
+      ? "ce:row"
+      : "row";
+    const entryTag = rowTag === "ce:row" ? "ce:entry" : "entry";
+    const headerRows = thead ? findAllChildrenPO(thead, rowTag) : [];
+    const bodyRows = findAllChildrenPO(tbody ?? tgroup, rowTag);
+    const specs = (tag: string) =>
+      tgroup.filter((n) => n != null && typeof n === "object" && (tag in n || `ce:${tag}` in n));
+    return (
+      rowsToMarkdown(headerRows, bodyRows, entryTag, specs("colspec"), specs("spanspec")) || clean(textOfPO(tgroup))
+    );
+  });
   const label = findChildPO(tableChildren, "ce:label");
   const caption = findChildPO(tableChildren, "ce:caption");
-  const footnote = findChildPO(tableChildren, "ce:table-footnote") ?? findChildPO(tableChildren, "ce:legend");
-  const prefix = [label, caption].filter(Boolean).map((n) => clean(textOfPO(n!))); // eslint-disable-line @typescript-eslint/no-non-null-assertion
-  const parts: string[] = [];
-  if (prefix.some((p) => p.length > 0)) parts.push(prefix.filter((p) => p.length > 0).join(": "));
-  parts.push(rowsToMarkdown(headerRows, bodyRows, entryTag));
-  if (footnote) parts.push(clean(textOfPO(footnote)));
-  return parts.join("\n");
+  const footnotes = tableChildren.flatMap((node): string[] => {
+    if (node == null || typeof node !== "object") return [];
+    const tag = tagOfPO(node as PONode);
+    return tag === "ce:table-footnote" || tag === "ce:legend" ? [clean(textOfPO((node as PONode)[tag]))] : [];
+  });
+  const prefix = [label, caption].flatMap((n) => (n ? [clean(textOfPO(n))] : [])).filter(Boolean);
+  return [prefix.join(": "), ...tables, ...footnotes].filter(Boolean).join("\n\n");
 }
 
-/** Convert JATS table-wrap (preserveOrder children) to Markdown pipe table */
-function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
+/** Convert JATS spans before flattening cells, including direct tr and multiple tbody groups. */
+export function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
   const table = findChildPO(wrapChildren, "table");
   if (!table) return clean(textOfPO(wrapChildren));
-  const thead = findChildPO(table, "thead");
-  const tbody = findChildPO(table, "tbody");
-  const headerRows = thead ? findAllChildrenPO(thead, "tr") : [];
-  const bodyRows = tbody ? findAllChildrenPO(tbody, "tr") : [];
-  if (headerRows.length + bodyRows.length === 0) return clean(textOfPO(wrapChildren));
-
-  const renderRow = (rowChildren: unknown[]): string => {
-    const cells = rowChildren.flatMap((node) => {
-      if (node == null || typeof node !== "object") return [];
-      const tag = tagOfPO(node as PONode);
-      return tag === "th" || tag === "td" ? [(node as PONode)[tag]] : [];
-    });
-    return "| " + cells.map((c) => clean(textOfPO(c)).replace(/\|/g, "\\|")).join(" | ") + " |";
-  };
-  const lines: string[] = [];
-  let isFirst = true;
-  for (const row of [...headerRows, ...bodyRows]) {
-    lines.push(renderRow(row));
-    if (isFirst) {
-      const cellCount = findAllChildrenPO(row, "th").length + findAllChildrenPO(row, "td").length;
-      lines.push("| " + Array(cellCount).fill("---").join(" | ") + " |");
-      isFirst = false;
-    }
-  }
-
+  const escape = (text: string) =>
+    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const renderRows = (nodes: unknown[]): string =>
+    nodes
+      .map((node) => {
+        if (node == null || typeof node !== "object") return "";
+        const tag = tagOfPO(node as PONode);
+        if (tag == null) return "";
+        const children = (node as PONode)[tag] as unknown[];
+        if (["thead", "tbody", "tfoot", "tr"].includes(tag)) return `<${tag}>${renderRows(children)}</${tag}>`;
+        if (tag !== "td" && tag !== "th") return "";
+        const attrs = ["rowspan", "colspan", "scope"]
+          .flatMap((name) => {
+            const value = attrOfPO(node, name);
+            return value == null ? [] : [`${name}="${escape(String(value))}"`];
+          })
+          .join(" ");
+        return `<${tag} ${attrs}>${escape(clean(textOfPO(children)))}</${tag}>`;
+      })
+      .join("");
+  const markdown = htmlTableToMarkdown(`<table>${renderRows(table)}</table>`);
+  if (!markdown) return clean(textOfPO(wrapChildren));
   const label = findChildPO(wrapChildren, "label");
-  const captionNode = findChildPO(wrapChildren, "caption");
+  const caption = findChildPO(wrapChildren, "caption");
   const footnote = findChildPO(wrapChildren, "table-wrap-foot");
-  const prefix = [label ? clean(textOfPO(label)) : "", captionNode ? clean(textOfPO(captionNode)) : ""].filter(
-    (s) => s.length > 0,
-  );
-  const parts: string[] = [];
-  if (prefix.length > 0) parts.push(prefix.join(": "));
-  parts.push(lines.join("\n"));
-  if (footnote) parts.push(clean(textOfPO(footnote)));
-  return parts.join("\n");
+  const prefix = [label, caption].flatMap((n) => (n ? [clean(textOfPO(n))] : [])).filter(Boolean);
+  return [prefix.join(": "), markdown, footnote ? clean(textOfPO(footnote)) : ""].filter(Boolean).join("\n");
 }
 
 /** Extract full text from publisher API */
@@ -571,7 +609,7 @@ function parseSpringerContent(
     sections.push(...splitJatsPdfText(textOfPO(children), textOf(meta.fpage), textOf(meta.lpage), ++pdfTextIndex));
   }
 
-  const figures = extractJatsFigures(body, doi);
+  const figures = extractJatsFigures(orderedBody ?? [], doi);
   const references = extractJatsReferences(back);
 
   orderSourceParents(sourceSnapshot.parents);
@@ -704,6 +742,11 @@ function extractJatsSectionsOrdered(
         const text = jatsTableToMarkdownPO(val);
         bodyParts.push(text);
         record(text, "table");
+      } else if (tag === "disp-formula") {
+        const text = clean(textOfPO(val));
+        if (text.length > 0) bodyParts.push(text);
+        // Complex formula renderings do not yet have an exact source span representation.
+        recorder.flush();
       } else if (tag === "fig") {
         const label = clean(textOfPO(findChildPO(val, "label")));
         const captionNode = findChildPO(val, "caption");
@@ -786,27 +829,32 @@ function findNestedPO(tree: unknown[], tag: string): unknown[] | null {
   return null;
 }
 
-function extractJatsFigures(body: unknown, doi: string): Figure[] {
+function extractJatsFigures(body: unknown[], doi: string): Figure[] {
   const figures: Figure[] = [];
-  const allFigs = findAllNested(body, "fig");
+  const allFigs: unknown[] = [];
+  const visit = (nodes: unknown[]) => {
+    for (const node of nodes) {
+      if (node == null || typeof node !== "object") continue;
+      const tag = tagOfPO(node as PONode);
+      if (tag === "fig") allFigs.push(node);
+      else if (tag != null && Array.isArray((node as PONode)[tag])) visit((node as PONode)[tag] as unknown[]);
+    }
+  };
+  visit(body);
   const encodedDoi = encodeURIComponent(`10.${doi.split("10.")[1] ?? ""}`);
 
   for (const [i, fig] of allFigs.entries()) {
-    if (fig == null || typeof fig !== "object") continue;
-    const obj = fig as Record<string, unknown>;
-    const id = (obj["@_id"] as string) ?? `fig${i + 1}`;
+    const children = findChildPO([fig], "fig") ?? [];
+    const id = attrOfPO(fig, "id") ?? `fig${i + 1}`;
 
-    // Caption: prefer <caption><title>, fall back to <caption><p>, then <label>
-    const captionNode = obj.caption as Record<string, unknown> | undefined;
-    const captionTitle = captionNode ? clean(textOf(captionNode.title)) : "";
-    const captionPara = !captionTitle && captionNode ? clean(textOf(asArray(captionNode.p)[0])) : "";
-    const label = clean(textOf(obj.label));
-    const caption = captionTitle || captionPara || label || `Figure ${i + 1}`;
+    // The title and every caption paragraph are complementary parts of one figure caption.
+    const label = clean(textOfPO(findChildPO(children, "label")));
+    const captionBody = clean(textOfPO(findChildPO(children, "caption")));
+    const caption = [label, captionBody].filter(Boolean).join(": ") || `Figure ${i + 1}`;
 
     // Image URL from <graphic xlink:href="...">
-    const graphics = asArray(obj.graphic);
-    const href =
-      graphics.length > 0 ? (((graphics[0] as Record<string, unknown>)["@_xlink:href"] as string) ?? "") : "";
+    const graphic = children.find((node) => node != null && typeof node === "object" && "graphic" in node);
+    const href = attrOfPO(graphic, "xlink:href") ?? "";
     const imgUrl = href ? `https://static-content.springer.com/image/art%3A${encodedDoi}/${href}` : "";
 
     figures.push({ id, caption, imgUrl, downloaded: false });

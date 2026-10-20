@@ -119,7 +119,7 @@ export async function parsePdfWithGlmOcr(
     if (firstText !== null) anchors.push({ page: page.pageNum, text: firstText });
   }
 
-  regions = annotateWithMetadata(regions, result.markdown, anchors, refSnippets);
+  regions = annotateWithMetadata(regions, result.markdown, anchors, refSnippets, result.pages.length);
 
   regions = postProcessOnlineRegions(regions, Math.max(1, result.pages.length));
   log.debug(

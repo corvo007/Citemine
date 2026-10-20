@@ -24,36 +24,49 @@ function buildPageBoundaries(
     const snippet = prefix(text);
     if (snippet.length < 10) continue;
     const pos = markdown.indexOf(snippet);
-    if (pos >= 0) {
+    if (pos >= 0 && markdown.indexOf(snippet, pos + 1) < 0) {
       boundaries.push({ page, pos });
     }
   }
-  boundaries.sort((a, b) => a.pos - b.pos);
-  return boundaries;
+  // Repeated/conflicting anchors for one physical page cannot define a boundary.
+  const counts = new Map<number, number>();
+  for (const boundary of boundaries) counts.set(boundary.page, (counts.get(boundary.page) ?? 0) + 1);
+  const unique = boundaries.filter((boundary) => counts.get(boundary.page) === 1);
+  unique.sort((a, b) => a.pos - b.pos);
+  // A page-order inversion signals an incorrect anchor match. Do not fabricate a
+  // monotonic page map from those positions.
+  return unique.some((boundary, i) => i > 0 && boundary.page <= (unique[i - 1]?.page ?? -1)) ? [] : unique;
 }
 
 /**
- * Assign pageNum to each region based on where its content appears in the markdown
- * relative to page boundaries.
+ * Assign a physical page only when the complete region occurs once in the raw
+ * Markdown and fits inside a reliable page interval. Missing page anchors leave
+ * that interval unknown; a section spanning pages must not inherit its first page.
  */
 function assignPageNumbers(
   regions: ContentRegion[],
   markdown: string,
   boundaries: Array<{ page: number; pos: number }>,
+  pageCount?: number,
 ): void {
-  if (boundaries.length === 0) return;
   for (const r of regions) {
-    const snippet = prefix(r.content);
-    if (snippet.length < 5) continue;
-    const pos = markdown.indexOf(snippet);
-    if (pos < 0) continue;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    let page = boundaries[0]!.page;
-    for (const b of boundaries) {
-      if (b.pos <= pos) page = b.page;
-      else break;
-    }
-    r.pageNum = page + 1;
+    r.sourcePage = null;
+    const text = r.content.trim();
+    if (text.length < 5) continue;
+    const pos = markdown.indexOf(text);
+    if (pos < 0 || markdown.indexOf(text, pos + 1) >= 0) continue;
+    const end = pos + text.length;
+    const boundaryIndex = boundaries.findLastIndex((boundary) => boundary.pos <= pos);
+    const boundary = boundaries[boundaryIndex];
+    if (boundary == null) continue;
+    const next = boundaries[boundaryIndex + 1];
+    // The final interval needs the provider's actual page count. An absent final
+    // anchor must not assign trailing pages to the last page that happened to match.
+    const reliableEnd =
+      next == null ? pageCount != null && boundary.page === pageCount - 1 : next.page === boundary.page + 1;
+    if (!reliableEnd || end > (next?.pos ?? markdown.length)) continue;
+    r.pageNum = boundary.page + 1;
+    r.sourcePage = boundary.page + 1;
   }
 }
 
@@ -78,8 +91,9 @@ export function annotateWithMetadata(
   markdown: string,
   anchors: Array<{ page: number; text: string }>,
   referenceSnippets: Set<string>,
+  pageCount?: number,
 ): ContentRegion[] {
   const boundaries = buildPageBoundaries(markdown, anchors);
-  assignPageNumbers(regions, markdown, boundaries);
+  assignPageNumbers(regions, markdown, boundaries, pageCount);
   return filterReferenceRegions(regions, referenceSnippets);
 }

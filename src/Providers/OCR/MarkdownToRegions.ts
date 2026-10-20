@@ -8,33 +8,52 @@
  */
 
 import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
-import { htmlToText, querySelectorAttr } from "@/Lib/HtmlParser";
+import { htmlToText, querySelectorAttr, readableInlineText } from "@/Lib/HtmlParser";
 import { basename } from "node:path";
+import { parseHTML } from "linkedom";
+import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
+import { cleanEvidenceText } from "@/Lib/TextCleaning";
+
+/** A table caption must identify a table, not merely inherit its surrounding section. */
+function tableCaption(text: string): string | null {
+  const plain = text.replace(/^\*{1,2}|\*{1,2}$/g, "").trim();
+  return /^(?:Table|Tab\.?|表)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)/i.test(
+    plain,
+  )
+    ? plain
+    : null;
+}
 
 export function markdownToRegions(md: string, imageMap: Map<string, string>): ContentRegion[] {
   const regions: ContentRegion[] = [];
   const lines = md.replace(/\n{3,}/g, "\n\n").split("\n");
 
   let currentHeading: string | null = null;
+  let pendingTableCaption: string | null = null;
   let currentParagraphs: string[] = [];
   let currentTable: string[] = [];
   let currentHtmlTable: string[] = [];
-  let pageNum = 1;
+  const pageNum = 1;
 
   const flushText = () => {
-    let text = currentParagraphs.join("\n\n").trim();
+    let text = currentParagraphs.join("\n").trim();
     if (text.length === 0) {
       currentParagraphs = [];
       return;
     }
-    // Strip residual HTML tags (e.g. <div style>) from text content, preserving plain text
+    const cleaned = cleanEvidenceText(text);
+    text = cleaned.text;
+    // Preserve inline image alt text and link labels before removing residual markup.
     if (text.includes("<") && /<[a-z][^>]*>/i.test(text)) {
-      text = htmlToText(text);
+      const { document } = parseHTML(text);
+      text = [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
     }
     if (text.length > 0) {
       regions.push({
         type: "text",
         pageNum,
+        sourcePage: null,
+        sourceLinks: cleaned.links,
         content: text,
         caption: currentHeading,
         imagePath: null,
@@ -46,14 +65,32 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     currentParagraphs = [];
   };
 
+  const takeTableCaption = () => {
+    let caption = pendingTableCaption;
+    pendingTableCaption = null;
+    while (currentParagraphs.at(-1)?.trim() === "") currentParagraphs.pop();
+    const last = currentParagraphs.at(-1);
+    if (last != null && (currentParagraphs.length === 1 || currentParagraphs.at(-2)?.trim() === "")) {
+      const explicit = tableCaption(last);
+      if (explicit != null) {
+        caption = explicit;
+        currentParagraphs.pop();
+      }
+    }
+    return caption;
+  };
+  let activeTableCaption: string | null = null;
+
   const flushTable = () => {
     const tableContent = currentTable.join("\n").trim();
     if (tableContent.length > 0) {
       regions.push({
         type: "table",
         pageNum,
+        sourcePage: null,
         content: tableContent,
-        caption: currentHeading,
+        caption: activeTableCaption,
+        sectionHeading: currentHeading,
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Table",
@@ -61,16 +98,21 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       });
     }
     currentTable = [];
+    activeTableCaption = null;
   };
 
   const flushHtmlTable = () => {
     const tableContent = currentHtmlTable.join("\n").trim();
     if (tableContent.length > 0) {
+      const { document } = parseHTML(tableContent);
+      const ownCaption = document.querySelector("table > caption")?.textContent?.trim();
       regions.push({
         type: "table",
         pageNum,
+        sourcePage: null,
         content: tableContent,
-        caption: currentHeading,
+        caption: ownCaption != null && ownCaption.length > 0 ? ownCaption : activeTableCaption,
+        sectionHeading: currentHeading,
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Table",
@@ -78,6 +120,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       });
     }
     currentHtmlTable = [];
+    activeTableCaption = null;
   };
 
   for (const line of lines) {
@@ -91,14 +134,20 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     // Heading — start a new section
     if (/^#{1,6}\s/.test(line)) {
       flushTable();
+      if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption);
       flushText();
-      currentHeading = line.replace(/^#{1,6}\s+/, "").trim();
+      const heading = line.replace(/^#{1,6}\s+/, "").trim();
+      pendingTableCaption = tableCaption(heading);
+      if (pendingTableCaption == null) currentHeading = isPublisherNavigationLabel(heading) ? null : heading;
       continue;
     }
 
     // Markdown table row
-    if (line.startsWith("|") || /^\+[-=+]+\+$/.test(line)) {
-      if (currentParagraphs.length > 0) flushText();
+    if (line.trimStart().startsWith("|") || /^\+[-=+]+\+$/.test(line)) {
+      if (currentTable.length === 0) {
+        activeTableCaption = takeTableCaption();
+        flushText();
+      }
       currentTable.push(line);
       continue;
     }
@@ -108,6 +157,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
 
     // HTML table start
     if (line.includes("<table")) {
+      activeTableCaption = takeTableCaption();
       flushText();
       currentHtmlTable.push(line);
       if (line.includes("</table>")) flushHtmlTable();
@@ -115,7 +165,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     }
 
     // HTML image: <img src="..."> or <div><img src="..."></div>
-    if (line.includes("<img") && line.includes("src")) {
+    if (line.includes("<img") && line.includes("src") && htmlToText(line).trim().length === 0) {
       flushText();
       const src = querySelectorAttr(line, "img[src]", "src");
       if (src != null) {
@@ -124,6 +174,8 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         regions.push({
           type: "image",
           pageNum,
+          sourcePage: null,
+          sectionHeading: currentHeading,
           content: alt ?? "",
           caption: alt,
           sourceLinks: [{ url: src, label: alt ?? "", kind: "image" }],
@@ -137,7 +189,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     }
 
     // Markdown image: ![caption](path)
-    const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
+    const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)\s*$/);
     if (imgMatch != null) {
       flushText();
       const caption = imgMatch[1] ?? null;
@@ -146,6 +198,8 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       regions.push({
         type: "image",
         pageNum,
+        sourcePage: null,
+        sectionHeading: currentHeading,
         content: caption ?? "",
         caption,
         sourceLinks: [{ url: imgRef, label: caption ?? "", kind: "image" }],
@@ -167,35 +221,38 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     }
 
     // Regular text line
+    if (pendingTableCaption != null) {
+      currentParagraphs.push(pendingTableCaption, "");
+      pendingTableCaption = null;
+    }
     currentParagraphs.push(line);
   }
 
   flushTable();
   flushHtmlTable();
+  if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption);
   flushText();
 
-  // Filter OCR-specific boilerplate (publisher notices on first pages)
+  // Remove standalone publisher labels without discarding adjacent prose.
   return regions.filter((r) => {
     if (r.type !== "text") return true;
     const text = r.content.trim();
-    if (r.pageNum <= 1 && text.length < 200 && BOILERPLATE_RE.some((p) => p.test(text))) return false;
+    if (isPublisherNavigationLabel(text)) return false;
+    if (!text.includes("\n") && text.length < 200 && BOILERPLATE_RE.some((p) => p.test(text))) return false;
     return true;
   });
 }
 
 const BOILERPLATE_RE = [
   /^Contents?\s+lists?\s+(available|accessible)/i,
-  /^Available\s+online/i,
+  /^Available\s+online\s+\d+\s+\w+\s+\d{4}$/i,
   /^journal\s+homepage/i,
-  /在线查看|查看期刊|查看本期|Check for updates/i,
-  /^https?:\/\//,
+  /^(?:在线查看|查看期刊|查看本期|Check for updates)$/i,
   /^ISSN\s+\d/,
-  /^DOI:\s*10\./i,
   /^Received\s+\d+\s+\w+\s+\d{4}/i,
   /^Accepted\s+\d+\s+\w+\s+\d{4}/i,
   /^Article\s+(history|info)/i,
   /^\*\s*Corresponding\s+author/i,
   /^E-mail\s+address/i,
   /^©\s*\d{4}/,
-  /^Elsevier|^Springer|^Wiley|^MDPI|^IEEE/i,
 ];

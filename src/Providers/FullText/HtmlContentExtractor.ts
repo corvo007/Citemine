@@ -19,7 +19,7 @@ import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
 // Paywalled Nature pages expose long reference lists even when the body is absent.
 const NON_BODY_SELECTORS = [
   "style",
-  "script",
+  "script:not([type^='math/'])",
   "template",
   "dialog",
   "nav",
@@ -107,7 +107,7 @@ export async function extractHtmlContent(
   contentSelector?: string,
 ): Promise<ExtractedHtmlContent | null> {
   html = removeElements(html, NON_BODY_SELECTORS);
-  const prepared = prepareArticleHtml(html);
+  const prepared = prepareArticleHtml(html, url);
   html = prepared.html;
 
   // Lazy-import Defuddle (ESM, heavy deps — only load when needed)
@@ -118,7 +118,7 @@ export async function extractHtmlContent(
     const result = await Defuddle(html, url, { markdown: true, contentSelector });
     if (result.wordCount >= MIN_ARTICLE_WORDS) {
       log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${result.wordCount} words`);
-      return toExtractedContent({ ...result, content: prepared.restoreTables(result.content) });
+      return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
     }
     log.debug(
       { module: "HtmlContentExtractor" },
@@ -130,7 +130,7 @@ export async function extractHtmlContent(
   const result = await Defuddle(html, url, { markdown: true });
   if (result.wordCount >= MIN_ARTICLE_WORDS) {
     log.debug({ module: "HtmlContentExtractor" }, `Layer 2 success: generic → ${result.wordCount} words`);
-    return toExtractedContent({ ...result, content: prepared.restoreTables(result.content) });
+    return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
   }
 
   log.debug({ module: "HtmlContentExtractor" }, `Layer 2 insufficient: generic → ${result.wordCount} words`);

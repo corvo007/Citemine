@@ -22,6 +22,9 @@ import type { OcrAdapter } from "./types";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
+import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
+import { tableStructureToMarkdown } from "./TableStructure";
+import { mergeContinuedTables } from "./TableContinuation";
 import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
 import { createHash } from "node:crypto";
@@ -72,6 +75,7 @@ const PPV3_TO_LAYOUT_LABEL: Record<string, string> = {
   aside_text: "Text",
   vertical_text: "Text",
   inline_formula: "Text",
+  figure_title: "Caption",
 };
 
 function ppv3ToLayoutLabel(ppv3Label: string): string {
@@ -258,7 +262,6 @@ function prepareRotatedTable(
 const MIN_IMAGE_DIM = 120;
 
 // ── Table Markdown Builder ──────────────────────────────────
-
 function buildMarkdownFromStructure(
   rows: NativeBBox[],
   cols: NativeBBox[],
@@ -266,179 +269,10 @@ function buildMarkdownFromStructure(
   spanningCells: NativeBBox[],
   textIndex: TextLineIndex,
 ): string {
-  if (rows.length === 0 || cols.length === 0) return "";
-
-  const zoom = PDF_RENDER_ZOOM;
-  const numRows = rows.length;
-  const numCols = cols.length;
-
-  // Build cell grid — each cell gets text from its row×col intersection
-  const grid: string[][] = [];
-  for (let r = 0; r < numRows; r++) {
-    const row: string[] = [];
-    for (let c = 0; c < numCols; c++) {
-      const pdfBox = {
-        x1: cols[c]!.x1 / zoom,
-        y1: rows[r]!.y1 / zoom,
-        x2: cols[c]!.x2 / zoom,
-        y2: rows[r]!.y2 / zoom,
-      };
-
-      const matched = textIndex.linesInPdfBox(pdfBox);
-      matched.sort((a, b) => {
-        const dy = a.y - b.y;
-        if (Math.abs(dy) > 2) return dy;
-        return a.x - b.x;
-      });
-
-      row.push(
-        matched
-          .map((t) => t.text)
-          .join(" ")
-          .trim(),
-      );
-    }
-    grid.push(row);
-  }
-
-  // Handle spanning cells: merge content into the top-left cell, blank the rest
-  for (const span of spanningCells) {
-    const spanPdf = { x1: span.x1 / zoom, y1: span.y1 / zoom, x2: span.x2 / zoom, y2: span.y2 / zoom };
-    let r0 = -1,
-      r1 = -1,
-      c0 = -1,
-      c1 = -1;
-    for (let r = 0; r < numRows; r++) {
-      const ry = (rows[r]!.y1 + rows[r]!.y2) / (2 * zoom);
-      if (ry >= spanPdf.y1 && ry <= spanPdf.y2) {
-        if (r0 < 0) r0 = r;
-        r1 = r;
-      }
-    }
-    for (let c = 0; c < numCols; c++) {
-      const cx = (cols[c]!.x1 + cols[c]!.x2) / (2 * zoom);
-      if (cx >= spanPdf.x1 && cx <= spanPdf.x2) {
-        if (c0 < 0) c0 = c;
-        c1 = c;
-      }
-    }
-    if (r0 < 0 || c0 < 0) continue;
-
-    // Collect all text from the spanning region
-    const spanText = textIndex.linesInPdfBox(spanPdf);
-    spanText.sort((a, b) => {
-      const dy = a.y - b.y;
-      if (Math.abs(dy) > 2) return dy;
-      return a.x - b.x;
-    });
-    const mergedContent = spanText
-      .map((t) => t.text)
-      .join(" ")
-      .trim();
-
-    // Fill every covered cell with the merged content (aids downstream projection)
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        grid[r]![c] = mergedContent;
-      }
-    }
-  }
-
-  // Determine header rows
-  let headerRows = 0;
-  if (headers.length > 0) {
-    for (let r = 0; r < numRows; r++) {
-      const rowMidY = (rows[r]!.y1 + rows[r]!.y2) / 2;
-      if (headers.some((h) => rowMidY >= h.y1 && rowMidY <= h.y2)) {
-        headerRows = r + 1;
-      }
-    }
-  }
-  if (headerRows === 0) headerRows = 1;
-
-  const lines: string[] = [];
-  for (let r = 0; r < grid.length; r++) {
-    lines.push("| " + grid[r]!.join(" | ") + " |");
-    if (r === headerRows - 1) {
-      lines.push("| " + grid[r]!.map(() => "---").join(" | ") + " |");
-    }
-  }
-
-  return lines.join("\n");
+  return tableStructureToMarkdown(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM);
 }
 
-// ── Cross-Page Table Merging ───────────────────────────────
-
-function mergeCrossPageTables(regions: ContentRegion[]): ContentRegion[] {
-  if (regions.length < 2) return regions;
-
-  const toRemove = new Set<number>();
-
-  for (let i = 0; i < regions.length - 1; i++) {
-    if (toRemove.has(i)) continue;
-    const curr = regions[i]!;
-    const next = regions[i + 1]!;
-
-    if (curr.type !== "table" || next.type !== "table") continue;
-    if (next.pageNum !== curr.pageNum + 1) continue;
-
-    const laterOnSamePage = regions
-      .slice(i + 1)
-      .some((r) => r.pageNum === curr.pageNum && r.type === "text" && r.content.length > 50);
-    if (laterOnSamePage) continue;
-
-    const earlierOnNextPage = regions.slice(0, i + 1).some((r) => r.pageNum === next.pageNum);
-    if (earlierOnNextPage) continue;
-
-    const currWidth = curr.bbox.x2 - curr.bbox.x1;
-    const nextWidth = next.bbox.x2 - next.bbox.x1;
-    if (currWidth > 0 && nextWidth > 0 && Math.abs(currWidth - nextWidth) / Math.min(currWidth, nextWidth) >= 0.15)
-      continue;
-
-    const currCols = countTableCols(curr.content);
-    const nextCols = countTableCols(next.content);
-    if (currCols !== nextCols || currCols === 0) continue;
-
-    const CONTINUATION_RE = /续|continued|cont['.]?d?\b/i;
-    const hasContinuation = next.caption != null && CONTINUATION_RE.test(next.caption);
-
-    const currHeader = getTableHeader(curr.content);
-    const nextHeader = getTableHeader(next.content);
-    const headerRepeated = currHeader.length > 0 && currHeader === nextHeader;
-
-    const nextRows = next.content.split("\n").filter((l) => l.startsWith("|") && !l.includes("---"));
-    const skipRows = headerRepeated ? 1 : 0;
-    const dataRows = nextRows.slice(skipRows);
-    if (dataRows.length === 0) continue;
-
-    regions[i] = {
-      ...curr,
-      content: curr.content + "\n" + dataRows.join("\n"),
-      bbox: {
-        x1: Math.min(curr.bbox.x1, next.bbox.x1),
-        y1: curr.bbox.y1,
-        x2: Math.max(curr.bbox.x2, next.bbox.x2),
-        y2: next.bbox.y2,
-      },
-      caption: curr.caption ?? (hasContinuation ? null : next.caption),
-      lines: [...curr.lines, ...next.lines],
-    };
-    toRemove.add(i + 1);
-  }
-
-  return regions.filter((_, i) => !toRemove.has(i));
-}
-
-function countTableCols(markdown: string): number {
-  const firstRow = markdown.split("\n").find((l) => l.startsWith("|") && !l.includes("---"));
-  if (firstRow == null) return 0;
-  return firstRow.split("|").length - 2;
-}
-
-function getTableHeader(markdown: string): string {
-  const firstRow = markdown.split("\n").find((l) => l.startsWith("|") && !l.includes("---"));
-  return firstRow != null ? firstRow.replace(/\s+/g, " ").trim().toLowerCase() : "";
-}
+const mergeCrossPageTables = mergeContinuedTables;
 
 // ── PPV3 label for MuPDF blocks ─────────────────────────────
 
@@ -568,10 +402,11 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const medianBodySize = computeModeFontSize(allFontSizes);
 
   const allRegions: ContentRegion[] = [];
+  const pageDimensions = new Map<number, PageDimensions>();
   let pageWidth = 595;
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       const err = new Error("OCR aborted");
       err.name = "AbortError";
       throw err;
@@ -583,7 +418,27 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
     const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
     const detections = removeOverlappingDetections(rawDetections);
-    const textIndex = new TextLineIndex(pageData.textLines);
+    pageDimensions.set(pageNum + 1, { width: pageData.pageWidth, height: pageData.pageHeight });
+    const marginNumbers = findMarginLineNumbers(
+      pageData.blocks.flatMap((block) => block.lines),
+      pageData.pageWidth,
+      scaleDetsToPdf(
+        detections.filter((det) => det.label === TABLE_LABEL || IMAGE_LABELS.has(det.label)),
+        PDF_RENDER_ZOOM,
+      ),
+    );
+    // Apply the same gutter filter to prose, captions and table text matching.
+    const pageTextLines = pageData.textLines.filter(
+      (line) =>
+        !isMarginLineNumber(
+          {
+            text: line.text,
+            bbox: { x1: line.x, y1: line.y, x2: line.x + line.w, y2: line.y + line.h },
+          },
+          marginNumbers,
+        ),
+    );
+    const textIndex = new TextLineIndex(pageTextLines);
 
     // ── Phase 2: Classify detections by PPV3 label ──
     const excludeDets: NativeDetection[] = [];
@@ -622,17 +477,20 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
       let bestDist = Infinity;
       let bestTarget: NativeDetection | null = null;
-      for (const target of [...tableDets, ...imageDets]) {
+      const tableCaption = /^\s*(?:Table|Tab\.|表)\s*\w/i.test(capText);
+      const figureCaption = /^\s*(?:Fig(?:ure)?\.?|Scheme|图)\s*\w/i.test(capText);
+      const targets = tableCaption ? tableDets : figureCaption ? imageDets : [...tableDets, ...imageDets];
+      for (const target of targets) {
         const hOverlap = Math.min(capDet.box[2], target.box[2]) - Math.max(capDet.box[0], target.box[0]);
-        const capWidth = capDet.box[2] - capDet.box[0];
-        if (capWidth > 0 && hOverlap / capWidth < 0.3) continue;
-        const dist = Math.abs((capDet.box[1] + capDet.box[3]) / 2 - (target.box[1] + target.box[3]) / 2);
+        const minWidth = Math.min(capDet.box[2] - capDet.box[0], target.box[2] - target.box[0]);
+        if (minWidth <= 0 || hOverlap / minWidth < 0.3) continue;
+        const dist = Math.max(0, capDet.box[1] - target.box[3], target.box[1] - capDet.box[3]);
         if (dist < bestDist) {
           bestDist = dist;
           bestTarget = target;
         }
       }
-      if (bestTarget != null && bestDist < 500) {
+      if (bestTarget != null && bestDist < PDF_RENDER_ZOOM * 80) {
         const existing = captionMap.get(bestTarget);
         captionMap.set(bestTarget, existing != null ? existing + " " + capText.trim() : capText.trim());
       }
@@ -640,14 +498,21 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
     // ── Phase 4: Pre-scale detections to PDF coords + exclude MuPDF blocks ──
     const zoom = PDF_RENDER_ZOOM;
-    const excludeBoxesPdf = scaleDetsToPdf([...excludeDets, ...tableDets, ...imageDets, ...captionDets], zoom);
-    const scaledTextDets = scaleDetsToPdf(textDets, zoom);
+    const excludeBoxesPdf = scaleDetsToPdf([...excludeDets, ...(enableTables ? tableDets : []), ...imageDets], zoom);
+    // Keep caption text as independently locatable evidence, including vector
+    // figures or skipImages requests where no image object will be emitted.
+    const scaledTextDets = scaleDetsToPdf([...textDets, ...captionDets], zoom);
 
-    const textBlocks = pageData.blocks.filter((block: NativeBlock) => {
-      if (block.lines.length === 0) return false;
-      const totalChars = block.lines.reduce((s, l) => s + l.text.length, 0);
-      if (totalChars < 3) return false;
-      return !excludeBoxesPdf.some((exc) => bboxOverlapRatio(block.bbox, exc) > 0.5);
+    // A MuPDF block may contain both a gutter label and actual prose. Filter
+    // individual lines, then recompute its bounds; do not drop the whole block.
+    const textBlocks: NativeBlock[] = pageData.blocks.flatMap((block) => {
+      const lines = block.lines.filter(
+        (line) =>
+          line.text.trim().length > 0 &&
+          !isMarginLineNumber(line, marginNumbers) &&
+          !excludeBoxesPdf.some((exc) => bboxOverlapRatio(line.bbox, exc) > 0.5),
+      );
+      return lines.length === 0 ? [] : [{ ...block, lines, bbox: boundsOfLines(lines) }];
     });
 
     // ── Phase 5: Convert MuPDF blocks to text ContentRegions with PPV3 labels ──
@@ -692,7 +557,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               pageData.width,
               pageData.height,
               tableBox,
-              pageData.textLines,
+              pageTextLines,
             );
             const result = await docext().detectTableFromPage(
               prep.rgbBuffer,
@@ -773,6 +638,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       for (const img of images) {
         // Match caption from PPV3 figure_title by proximity to image bbox
         let caption: string | null = null;
+        let bestCaptionDistance = Infinity;
         for (const capDet of captionDets) {
           const capBox = {
             x1: capDet.box[0] / zoom,
@@ -783,15 +649,18 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           const hOverlap = Math.min(img.bbox.x2, capBox.x2) - Math.max(img.bbox.x1, capBox.x1);
           const imgWidth = img.bbox.x2 - img.bbox.x1;
           if (imgWidth > 0 && hOverlap / imgWidth > 0.3) {
-            const dist = Math.abs((img.bbox.y1 + img.bbox.y2) / 2 - (capBox.y1 + capBox.y2) / 2);
-            if (dist < 200) {
+            const dist = Math.max(0, capBox.y1 - img.bbox.y2, img.bbox.y1 - capBox.y2);
+            if (dist < 80 && dist < bestCaptionDistance) {
               const capText = matchTextInBox(textIndex, {
                 x1: capDet.box[0],
                 y1: capDet.box[1],
                 x2: capDet.box[2],
                 y2: capDet.box[3],
               });
-              if (capText.trim().length > 0) caption = capText.trim();
+              if (capText.trim().length > 0 && !/^\s*(?:Table|Tab\.|表)\s*\w/i.test(capText)) {
+                caption = capText.trim();
+                bestCaptionDistance = dist;
+              }
             }
           }
         }
@@ -810,7 +679,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   }
 
   const merged = mergeCrossPageTables(allRegions);
-  return postProcessLocalRegions(merged, realPageCount, pageWidth);
+  return postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions);
 }
 
 // ── Helpers ──────────────────────────────────────────────────

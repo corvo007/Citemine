@@ -112,7 +112,7 @@ export async function parsePdfWithMineru(
 
   // 6. Annotate with metadata: pageNum + reference_list filtering
   if (metadata.pageCount > 0) {
-    regions = annotateWithMetadata(regions, markdown, metadata.anchors, metadata.refSnippets);
+    regions = annotateWithMetadata(regions, markdown, metadata.anchors, metadata.refSnippets, metadata.pageCount);
   }
 
   regions = postProcessOnlineRegions(regions, Math.max(1, metadata.pageCount));

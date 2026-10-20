@@ -1,16 +1,14 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
-import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
-import { htmlToText } from "@/Lib/HtmlParser";
+import { isExtractionPlaceholder, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import type { SourceSnapshot } from "@/Types/SourceProvenance";
 import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { sourceParentRegions } from "@/Lib/SourceParentProjection";
 import { objectProjectionOptionsSchema, type ObjectProjectionOptions, type SourceUnit } from "@/Types/SourceUnit";
-import { cleanEvidenceRegion, cleanEvidenceText } from "@/Lib/TextCleaning";
+import { cleanAbstractText, cleanEvidenceRegion } from "@/Lib/TextCleaning";
 
 const MAX_REGION_CHARS = 3000;
-const MIN_REGION_CHARS = 20;
 
 /** Split oversized text regions at paragraph boundaries; split oversized tables at row boundaries. */
 function splitOversizedRegions(regions: ContentRegion[]): ContentRegion[] {
@@ -57,20 +55,18 @@ function splitTableAtRows(region: ContentRegion): ContentRegion[] {
 
   // Header = all lines before the separator (| --- | --- |), including the separator itself.
   // Supports multi-row headers (e.g., merged column groups in academic tables).
-  const headerLines: string[] = [];
-  let dataStart = 0;
-  for (let i = 0; i < lines.length; i++) {
-    headerLines.push(lines[i] ?? "");
-    if (/^\|[\s\-:|]+\|$/.test(lines[i]?.trim() ?? "")) {
-      dataStart = i + 1;
-      break;
-    }
+  const separatorIndex = lines.findIndex((line) => /^\|[\s\-:|]+\|$/.test(line.trim()));
+  if (separatorIndex < 0) {
+    // A raw-text fallback has no reliable header. Preserve its text without
+    // repeating a guessed first row or treating the whole table as a header.
+    return splitAtBoundaries(md, MAX_REGION_CHARS).map((content, i) => ({
+      ...region,
+      content,
+      caption: i === 0 ? region.caption : continuedCaption(region.caption),
+    }));
   }
-  if (dataStart === 0) {
-    // No separator found — treat first line as header
-    dataStart = 1;
-  }
-
+  const dataStart = separatorIndex + 1;
+  const headerLines = lines.slice(0, dataStart);
   const header = headerLines.join("\n");
   const maxDataChars = MAX_REGION_CHARS - header.length - 1;
   if (maxDataChars <= 0) return [{ ...region, content: md }];
@@ -107,9 +103,9 @@ function splitTableAtRows(region: ContentRegion): ContentRegion[] {
   return chunks.length > 0 ? chunks : [{ ...region, content: md }];
 }
 
-function continuedCaption(caption: string | null): string {
-  if (caption == null || caption.length === 0) return "(continued)";
-  return `${caption} (continued)`;
+function continuedCaption(caption: string | null): string | null {
+  if (caption == null || caption.length === 0) return null;
+  return /\(continued\)\s*$/i.test(caption) ? caption : `${caption} (continued)`;
 }
 
 const SENTENCE_END_RE = /(?<=[.!?\u3002\uff01\uff1f])\s+/;
@@ -145,11 +141,12 @@ function greedySplit(text: string, sep: RegExp, max: number, onOversized?: (chun
   return result;
 }
 
-/** Filter regions that are too short to be useful (panel labels, page numbers, etc.) */
+/** Discard layout artifacts by their upstream identity, not by the length of scientific text. */
 function filterNoise(regions: ContentRegion[]): ContentRegion[] {
   return regions.filter((r) => {
+    if (/^(?:Header|Footer|Page[-_ ]?(?:header|footer|number)|Number)$/i.test(r.layoutLabel)) return false;
     if (r.type !== "text") return true;
-    return r.content.replace(/\s/g, "").length >= MIN_REGION_CHARS;
+    return r.content.trim().length > 0;
   });
 }
 
@@ -163,7 +160,7 @@ export function projectRegions(
   const { sourceParentMaxViewChars } = objectProjectionOptionsSchema.parse(options);
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
   const processed = filterNoise(splitOversizedRegions(regions.map(cleanEvidenceRegion)));
-  title = title == null ? undefined : cleanEvidenceText(title).text;
+  title = cleanAbstractText(title) ?? undefined;
   const prepared =
     sourceParentMaxViewChars == null
       ? processed.map((region) => ({ region, sourceUnit: undefined }))
@@ -180,7 +177,7 @@ export function projectRegions(
         sourceSpan: sourceUnit == null && unchanged ? (matchSource(cleaned.content) ?? undefined) : undefined,
       },
       title,
-      sourceUnit == null || !unchanged ? r.pageNum : undefined,
+      sourceUnit == null || !unchanged ? (r.sourcePage === undefined ? r.pageNum : r.sourcePage) : null,
       unchanged ? sourceUnit : undefined,
     );
   });
@@ -189,7 +186,7 @@ export function projectRegions(
 function projectSingleRegion(
   region: ContentRegion,
   title?: string,
-  originalPageNum?: number,
+  originalPageNum?: number | null,
   sourceUnit?: SourceUnit,
 ): ProjectedObject {
   const views = generateViews(region, title);
@@ -202,6 +199,7 @@ function projectSingleRegion(
     rawPayload: JSON.stringify({
       content: region.content,
       imagePath: region.imagePath,
+      ...(region.sectionHeading != null ? { sectionHeading: region.sectionHeading } : {}),
       ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
       ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
       ...(sourceUnit != null ? { sourceUnit } : {}),
@@ -214,10 +212,9 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
   const views: ProjectedObject["views"] = [];
 
   // Text content → lexical_text (for FTS5 + embedding)
-  if (region.content.length > 0) {
-    // For tables: collapse newlines into single line for FTS5 (content is already
-    // markdown-normalized by splitOversizedRegions; stripHtmlTags is a no-op for pipes)
-    const ftsContent = region.type === "table" ? stripHtmlTags(region.content) : region.content;
+  if (region.content.length > 0 && !isExtractionPlaceholder(region.content)) {
+    // FTS accepts newlines. Keep normalized table row boundaries for evidence readback.
+    const ftsContent = region.content;
     // Skip heading-only chunks for text regions — these pollute retrieval with
     // section titles like "3.4. Methods" or "Polymeric nanoparticles". The heading
     // is already included as a contextual prefix on the next substantive chunk.
@@ -250,6 +247,7 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     (region.type !== "table" || !views.some((view) => view.viewType === "lexical_text")) &&
     region.caption !== null &&
     region.caption.length > 0 &&
+    !isExtractionPlaceholder(region.caption) &&
     region.caption !== region.content
   ) {
     views.push({ viewType: "caption_text", content: region.caption, metadata: null });
@@ -257,7 +255,7 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
 
   // Chart/diagram/image: ensure at least 1 view exists for discoverability
   if (region.type === "chart" || region.type === "diagram" || region.type === "image") {
-    if (region.caption !== null && region.caption.length > 0) {
+    if (region.caption !== null && region.caption.length > 0 && !isExtractionPlaceholder(region.caption)) {
       const kw = extractKeywords(region.caption);
       if (kw.length > 0) {
         views.push({ viewType: "keywords", content: kw, metadata: null });
@@ -271,18 +269,13 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
     if (region.imagePath !== null && region.imagePath.length > 0) {
       views.push({
         viewType: "visual_embedding",
-        content: region.caption ?? "",
+        content: region.caption != null && !isExtractionPlaceholder(region.caption) ? region.caption : "",
         metadata: JSON.stringify({ imagePath: region.imagePath }),
       });
     }
   }
 
   return views;
-}
-
-/** Strip HTML tags, decode all entities, collapse whitespace. Backed by linkedom. */
-function stripHtmlTags(html: string): string {
-  return htmlToText(html);
 }
 
 const STOP_WORDS = new Set([
@@ -302,7 +295,6 @@ const STOP_WORDS = new Set([
   "and",
   "or",
   "but",
-  "not",
 ]);
 
 function extractKeywords(text: string): string {

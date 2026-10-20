@@ -125,6 +125,10 @@ export type SourceLink = z.infer<typeof sourceLinkSchema>;
 export const contentRegionSchema = z.object({
   type: objectTypeSchema,
   pageNum: z.number(),
+  /** Verified physical page; null for HTML or Markdown without page metadata. Omission uses pageNum. */
+  sourcePage: z.number().int().positive().nullable().optional(),
+  /** Media can have both a surrounding section and its own caption. */
+  sectionHeading: z.string().nullable().optional(),
   content: z.string(),
   caption: z.string().nullable(),
   imagePath: z.string().nullable(),

@@ -206,8 +206,7 @@ function shouldDehyphenate(before: string, after: string): boolean {
   // Greek letters or single capital letters → keep (e.g., α-helix, N-terminal)
   if (/^[α-ωΑ-Ω]$/.test(before) || /^[A-Z]$/.test(before)) return false;
 
-  // Very short fragment (1 char) → likely a line-break, merge
-  if (before.length <= 1) return true;
+  // A single letter can be a scientific symbol; require lexical evidence below.
 
   // Tier 1: Dictionary lookup (Freiburg thesis — most reliable)
   const dict = getDictionary();
@@ -223,8 +222,8 @@ function shouldDehyphenate(before: string, after: string): boolean {
     // Neither in dict → fall through to default rule
   }
 
-  // Default: remove hyphen (line-break hyphens are more common than real hyphens in academic text)
-  return true;
+  // Unknown words and identifiers are ambiguous. Preserve their original hyphen.
+  return false;
 }
 
 // ── Text assembly (MinerU _merge_para_text simplified) ──────
@@ -240,34 +239,33 @@ export function assembleRegionText(region: ContentRegion): string {
   const texts = region.lines.map((l) => l.text.trim()).filter((t) => t.length > 0);
   if (texts.length === 0) return region.content;
 
-  const fullText = texts.join("");
-  const cjk = isCjkDominant(fullText);
-
+  const cjk = isCjkDominant(texts.join(""));
   const parts: string[] = [];
   for (let i = 0; i < texts.length; i++) {
-    let current = texts[i]!;
-
-    if (i < texts.length - 1 && !cjk && isHyphenAtLineEnd(current)) {
-      // Western text with line-end hyphen
-      const before = current.trimEnd().slice(0, -1); // remove trailing hyphen
-      const lastWord = before.split(/\s+/).pop() ?? "";
-      const nextLine = texts[i + 1] ?? "";
-      const firstWord = nextLine.split(/\s+/)[0] ?? "";
-
-      if (shouldDehyphenate(lastWord, firstWord)) {
-        // Merge: remove hyphen, next line's first word joins
-        parts.push(before);
-        continue; // no separator — next line starts with the continuation
+    const original = texts[i]!;
+    let current = original.replace(/\u00ad/g, "");
+    const nextLine = texts[i + 1] ?? "";
+    let separator = cjk ? "" : " ";
+    if (!cjk && nextLine.length > 0) {
+      // Soft hyphens are explicit discretionary break marks, including rare words.
+      if (/\p{L}\u00ad$/u.test(original) && /^\p{L}/u.test(nextLine)) {
+        separator = "";
+      } else if (isHyphenAtLineEnd(current)) {
+        const before = current.trimEnd().slice(0, -1);
+        const lastWord = before.match(/[\p{L}\p{N}]+$/u)?.[0] ?? "";
+        const firstWord = nextLine.match(/^[\p{L}\p{N}]+/u)?.[0] ?? "";
+        if (lastWord.length > 0 && firstWord.length > 0) {
+          if (shouldDehyphenate(lastWord, firstWord)) current = before;
+          // Keep a genuine or uncertain compound's hyphen, without a spurious space.
+          separator = "";
+        } else if (/(?:^|\s)-$/.test(current) && /^\d/.test(nextLine)) {
+          separator = "";
+        }
       }
     }
-
     parts.push(current);
-    // Add separator between lines
-    if (i < texts.length - 1) {
-      parts.push(cjk ? "" : " ");
-    }
+    if (i < texts.length - 1) parts.push(separator);
   }
-
   return parts.join("").replace(/  +/g, " ").trim();
 }
 
@@ -318,49 +316,13 @@ export function filterEmptyTables(regions: ContentRegion[]): ContentRegion[] {
 
 // ── Short region filtering (pre-embedding) ──────────────────
 
-const MIN_TEXT_CHARS = 30;
-const MIN_TABLE_CHARS = 10;
-
-/** Filter out regions too short to be useful evidence. Section headings merged into next region's caption. */
+/**
+ * Keep short evidence fragments and explicit headings. A short author name,
+ * number or sentence ending may complete the adjacent paragraph; converting it
+ * into a caption silently removes evidence and invents a section title.
+ */
 export function filterShortRegions(regions: ContentRegion[]): ContentRegion[] {
-  const result: ContentRegion[] = [];
-
-  for (let i = 0; i < regions.length; i++) {
-    const r = regions[i]!;
-
-    // Non-text always pass
-    if (r.type !== "text") {
-      if (r.type === "table") {
-        const stripped = r.content.replace(/[|\-\s:]/g, "").trim();
-        if (stripped.length < MIN_TABLE_CHARS) continue;
-      }
-      result.push(r);
-      continue;
-    }
-
-    const textLen = r.content.replace(/\s/g, "").length;
-    if (textLen >= MIN_TEXT_CHARS) {
-      result.push(r);
-      continue;
-    }
-
-    // Short text region — try to merge as caption into next text region
-    if (i + 1 < regions.length) {
-      const next = regions[i + 1]!;
-      if (next.type === "text" && next.caption == null) {
-        next.caption = r.content.trim();
-        continue; // skip this short region
-      }
-    }
-
-    // Can't merge — still skip if too short (noise)
-    if (textLen < 5) continue;
-
-    // Keep marginal-length regions
-    result.push(r);
-  }
-
-  return result;
+  return regions.filter((region) => region.type === "image" || region.content.trim().length > 0);
 }
 
 // ── Full text assembly pipeline ─────────────────────────────
