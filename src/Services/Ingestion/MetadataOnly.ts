@@ -5,6 +5,7 @@ import type { IngestionInput, IngestCoreResult } from "@/Types/Retrieval";
 import type { BodyAssessment } from "@/Lib/BodyPresence";
 import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 function findStoredWork(input: IngestionInput) {
   const metadata = input.metadata;
@@ -56,7 +57,9 @@ export function retainAbstractOnly(
     sourceMode: input.sourceMode,
     contentHash: contentHash ?? stored?.contentHash ?? null,
     title: metadata?.title ?? (assessment.title.length > 0 ? assessment.title : (stored?.title ?? "Untitled")),
-    abstract: metadata?.abstract ?? (assessment.abstract.length > 0 ? assessment.abstract : (stored?.abstract ?? null)),
+    abstract: cleanAbstractText(
+      metadata?.abstract ?? (assessment.abstract.length > 0 ? assessment.abstract : stored?.abstract),
+    ),
     authors: metadata?.authors != null ? JSON.stringify(metadata.authors) : stored?.authors,
     sources: metadata?.sources != null ? JSON.stringify(metadata.sources) : stored?.sources,
     isRetracted: metadata?.isRetracted == null ? stored?.isRetracted : Number(metadata.isRetracted),

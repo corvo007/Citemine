@@ -2,6 +2,7 @@ import { db } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, libraryWorks, journalQualityCache } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { generateId } from "@/Lib/IdGenerator";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 import type { PendingEmbedding, ProjectedObject } from "@/Types/Retrieval";
 
 /** Shared SQLite transaction: insert work + objects + views + library tag, collect pending embeddings */
@@ -37,7 +38,7 @@ export function writeProjectedToSqlite(
       pdfUrl: workRow.pdfUrl,
       titleFingerprint: workRow.titleFingerprint ?? null,
       sourceQuality: cachedQ.tier,
-      abstract: workRow.abstract ?? null,
+      abstract: cleanAbstractText(workRow.abstract),
       citationCount: workRow.citationCount ?? null,
       isRetracted: workRow.isRetracted === true ? 1 : 0,
       s2Id: workRow.s2Id ?? null,

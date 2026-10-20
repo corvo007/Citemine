@@ -1,7 +1,7 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlToText } from "@/Lib/HtmlParser";
-import { parseHTML } from "linkedom";
+import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import type { SourceSnapshot } from "@/Types/SourceProvenance";
 import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
@@ -110,54 +110,6 @@ function splitTableAtRows(region: ContentRegion): ContentRegion[] {
 function continuedCaption(caption: string | null): string {
   if (caption == null || caption.length === 0) return "(continued)";
   return `${caption} (continued)`;
-}
-
-/** Convert HTML <table> to markdown pipe format. Falls back to htmlToText for non-table HTML. */
-function htmlTableToMarkdown(html: string): string {
-  const { document } = parseHTML(html);
-  const trs = document.querySelectorAll("tr");
-  if (trs.length === 0) return htmlToText(html);
-
-  const getRow = (tr: Element): string => {
-    const cells: string[] = [];
-    for (const cell of tr.querySelectorAll("td, th")) {
-      cells.push((cell.textContent ?? "").trim().replace(/\|/g, "\\|"));
-    }
-    return "| " + cells.join(" | ") + " |";
-  };
-
-  // Detect header rows: <thead> rows, or first row if it contains <th>
-  const thead = document.querySelector("thead");
-  const headerTrs =
-    thead != null
-      ? thead.querySelectorAll("tr")
-      : (() => {
-          const first = trs[0];
-          return first?.querySelector("th") != null ? [first] : [];
-        })();
-
-  const headerRows: string[] = [];
-  const headerSet = new Set(Array.from(headerTrs));
-  for (const tr of headerTrs) {
-    headerRows.push(getRow(tr));
-  }
-
-  const dataRows: string[] = [];
-  for (const tr of trs) {
-    if (!headerSet.has(tr)) dataRows.push(getRow(tr));
-  }
-
-  const allRows = [...headerRows, ...dataRows];
-  if (allRows.length === 0) return htmlToText(html);
-
-  // Insert separator after header rows
-  if (headerRows.length > 0) {
-    const cellCount = (headerRows[0] ?? "").split("|").length - 2;
-    const sep = "| " + Array.from({ length: Math.max(cellCount, 1) }, () => "---").join(" | ") + " |";
-    allRows.splice(headerRows.length, 0, sep);
-  }
-
-  return allRows.join("\n");
 }
 
 const SENTENCE_END_RE = /(?<=[.!?\u3002\uff01\uff1f])\s+/;
@@ -294,6 +246,8 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
   // retrieval results with short heading-only chunks.
   if (
     region.type !== "text" &&
+    // Table captions already prefix lexical_text; a separate heading-only view duplicates readback.
+    (region.type !== "table" || !views.some((view) => view.viewType === "lexical_text")) &&
     region.caption !== null &&
     region.caption.length > 0 &&
     region.caption !== region.content

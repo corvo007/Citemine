@@ -9,7 +9,7 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
     return label;
   };
   // OCR often inserts a line break after the scheme or www.; join only a recognizable host.
-  let text = input.replace(/\b((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}-]+[./])/giu, "$1");
+  let text = input.replace(/((?:https?|ftp):\/\/|www\.)\s+(?=[\p{L}\p{N}\u200b\u00ad-]+[./:])/giu, "$1");
   if (/<(?:a|img)\b[^>]*>/i.test(text)) {
     const { document } = parseHTML(`<div id="evidence-cleaning-root">${text}</div>`);
     const root = document.getElementById("evidence-cleaning-root");
@@ -28,26 +28,56 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
     }
   }
   // Markdown links/images, including escaped labels and one level of nested URL parentheses.
-  const inlineLink = /(!?)\[((?:\\.|[^\[\]\\]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\\]|\([^()]*\))*)\s*\)/g;
-  text = text.replace(inlineLink, (match, image: string, label: string, destination: string) => {
-    const url = destination
-      .trim()
-      .replace(/^<([^>]*)>.*$/, "$1")
-      .replace(/\s+["'][\s\S]*$/, "");
-    // Bracketed scientific notation can resemble a link; require an address-like destination.
-    if (
-      image !== "!" &&
-      !/^(?:(?:https?|ftp):\/\/|www\.|mailto:|data:|[/#?]|\.\.?\/)|^[^\s]+\/[^\s]+|\.(?:html?|pdf|png|jpe?g|gif|svg|webp)(?:[?#]|$)/i.test(
-        url,
+  const inlineLink = /(?<!\\)(!?)\[((?:\\.|[^\[\]\\]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\\]|\([^()]*\))*)\s*\)/g;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(inlineLink, (match, image: string, label: string, destination: string) => {
+      const url = destination
+        .trim()
+        .replace(/^<([^>]*)>.*$/, "$1")
+        .replace(/\s+["'][\s\S]*$/, "");
+      // Bracketed scientific notation can resemble a link; require an address-like destination.
+      if (
+        image !== "!" &&
+        !/^(?:(?:https?|ftp):\/\/|www\.|mailto:|data:|[/#?]|\.\.?\/)|^[^\s]+\/[^\s]+|\.(?:html?|pdf|png|jpe?g|gif|svg|webp)(?:[?#]|$)/i.test(
+          url,
+        )
       )
-    )
-      return match;
-    const nested = cleanEvidenceText(label);
-    links.push(...nested.links);
-    return retain(url, nested.text, image === "!" ? "image" : "link");
-  });
+        return match;
+      const nested = cleanEvidenceText(label);
+      links.push(...nested.links);
+      return retain(url, nested.text, image === "!" ? "image" : "link");
+    });
+  } while (text !== previous);
   text = cleanRemainingUrls(text, retain);
+  text = text.replace(/\bGo to Figure in Article\b/gi, "");
   return { text: text === input ? input : text.replace(/[\t ]{2,}/g, " ").trim(), links };
+}
+
+/** Abstracts are plain metadata, including those supplied as HTML or JATS fragments. */
+export function cleanAbstractText(input: string | null | undefined): string | null {
+  if (input == null) return null;
+  let text = input;
+  let previous: string;
+  do {
+    previous = text;
+    if (!/<\/?[a-z][\w:-]*(?:\s[^<>]*)?>|&(?:#\d+|#x[\da-f]+|\w+);/i.test(text)) break;
+    const { document } = parseHTML(`<div id="abstract-cleaning-root">${text}</div>`);
+    const root = document.getElementById("abstract-cleaning-root");
+    if (root != null) {
+      for (const node of root.querySelectorAll("script, style")) node.remove();
+      const blocks = new Set(["p", "div", "section", "title", "h1", "h2", "h3", "h4", "h5", "h6", "li", "br"]);
+      for (const node of root.querySelectorAll("*")) {
+        if (blocks.has(node.localName.split(":").pop() ?? "")) {
+          node.before(document.createTextNode(" "));
+          node.after(document.createTextNode(" "));
+        }
+      }
+      text = root.textContent ?? "";
+    }
+  } while (text !== previous);
+  return cleanEvidenceText(text).text.replace(/\s+/g, " ").trim() || null;
 }
 
 function cleanRemainingUrls(
@@ -69,7 +99,8 @@ function cleanRemainingUrls(
   });
   for (const [id, url] of definitions) retain(url, id);
   text = text.replace(/<((?:https?:\/\/|ftp:\/\/|www\.)[^<>\s]+)>/gi, (_match, url: string) => retain(url, ""));
-  return text.replace(/\b(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"|]+/gi, (match) => {
+  // Footnote numbers may touch the scheme; OCR can also leave a scheme-only fragment.
+  return text.replace(/(?:https?:\/\/|ftp:\/\/|w{3,4}\.)[^\s<>"|]*/gi, (match) => {
     const punctuation = match.match(/[.,;:!?\])}，。；：！？）】]+$/u)?.[0] ?? "";
     retain(match.slice(0, match.length - punctuation.length), "");
     return punctuation;

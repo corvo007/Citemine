@@ -19,6 +19,7 @@ import {
   type CacheReferenceInput,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 /** Subquery: work IDs belonging to a library */
 function worksInLibrary(libraryId: string) {
@@ -74,7 +75,7 @@ function mapRowToPaperMetadata(
     impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
     quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
-    abstract: w.abstract ?? null,
+    abstract: cleanAbstractText(w.abstract),
     fullTextAvailable:
       w.fulltextSource === "abstract_only"
         ? false
