@@ -423,7 +423,13 @@ function parseCandidate(
     if (!header) break;
     headerCount++;
   }
-  if (headerCount > 0 && headerCount + 1 < rows.length) {
+  // Leaf labels need a grouped parent header. A categorical first data row
+  // followed by numbers is not evidence of another header level.
+  if (
+    headerCount > 0 &&
+    headerCount + 1 < rows.length &&
+    owners[headerCount - 1]!.some((cell) => cell.colSpan > 1 && cell.colSpan < cols.length)
+  ) {
     const next = [...new Set(owners[headerCount]!)].flatMap((cell) => cell.lines);
     const following = [...new Set(owners[headerCount + 1]!)].flatMap((cell) => cell.lines);
     const occupied = new Set(next.map((line) => columnAt((line.x + line.w / 2) * zoom))).size;
