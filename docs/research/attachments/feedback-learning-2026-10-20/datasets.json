@@ -1,0 +1,28 @@
+[
+  {
+    "dataset_id": "Bannach-Brown_2019",
+    "url": "https://raw.githubusercontent.com/asreview/systematic-review-datasets/metadata-v1-final/datasets/Bannach-Brown_2019/output/Bannach-Brown_2019.csv",
+    "reference": "https://doi.org/10.1186/s13643-019-0942-7",
+    "link": "http://doi.org/10.5281/zenodo.151190",
+    "license": "CC-BY Attribution 4.0 International",
+    "title": "Machine learning algorithms for systematic review: reducing workload in a preclinical review of animal studies and reducing human screening error",
+    "authors": "Bannach-Brown, A.; Przybyla, P.; Thomas, J.; Rice, A. S. C.; Ananiadou, S.; Liao, J.; Macleod, M. R.",
+    "year": "2019",
+    "topic": "Animal Model of Depression",
+    "final_inclusions": "True",
+    "title_abstract_inclusions": "False",
+    "n_papers": "1993",
+    "n_included": "280",
+    "n_excluded": "1713",
+    "n_unlabeled": "0",
+    "n_missing_title": "0",
+    "n_missing_title_included": "0",
+    "n_missing_abstract": "394",
+    "n_missing_abstract_included": "29",
+    "title_length": "105.39036628198696",
+    "abstract_length": "1146.7812343201203",
+    "n_keywords": "",
+    "sha256": "89c6d6a57ed6c4849f8f95d2816c4b577d3a02e857b1dd2e44b96f2c19b846c2",
+    "bytes": 2635942
+  }
+]

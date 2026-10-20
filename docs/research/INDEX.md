@@ -137,6 +137,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [检索反馈学习与 ASReview 主动学习调研](./2026-10-20-feedback-learning-asreview.md) | 用户已确认后续开发方向。固定源码分析 TF-IDF/SVM、类别权重、主动选样和神经表示；公开数据机制复现；CiteMine 课题标签、快搜/DR/MCP 排序与缓存接入、无 Python 生产方案及评价边界。附[开发追踪](../plans/2026-10-20-feedback-learning-roadmap.md)。 | 2026-10-20 |
 | [重排模型官方资料汇编](./2026-10-18-reranker-model-source-survey.md) | Qwen、Voyage 3、Cohere 4、Jina v3.5 等；长度、费用、许可证、Mac/ES 接入资料和 9 篇论文入口。仅收集资料，未测试或切换模型。 | 2026-10-18 |
 | [性能审计发现](./2026-04-01-performance-audit-findings.md) | Claude + Codex 双审计原始发现 | 2026-04-01 |
 | [统一性能排名](./2026-04-01-unified-performance-ranking.md) | 42 条发现合并排序，25 条已实施 | 2026-04-01 |
@@ -259,6 +260,7 @@
 | ScienceClaw (TaichuAI) | AgentTeam-TaichuAI/ScienceClaw | 398 | [OpenClaw 调研](./2026-04-04-openclaw-ecosystem-survey.md) | OpenClaw fork + 285 SKILL.md。🔬 **数据库查询百科**：ClinicalTrials.gov 字段路径、Open Targets 7 证据类型、ChEMBL pchembl_value、PubMed MeSH 子标题、KEGG 跨库转换、UniProt 双级质量 |
 | Claude Code | anthropics/claude-code | — | [Claude Code 架构](./2026-04-01-claude-code-architecture-survey.md) | 三层 compaction + streaming tool exec |
 | PaperQA2 | Future-House/paper-qa | — | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | RCS 双输出 + citation traversal。🔬 假设驱动检索（Patience 系统）、RCS 上下文摘要+评分双输出、citation traversal 自动触发 |
+| ASReview | asreview/asreview | — | [反馈学习调研](./2026-10-20-feedback-learning-asreview.md) | 课题内显式反馈驱动轻量排序；源码与公开数据复现完成，已列入后续开发方向，产品尚未接入 |
 | BabelDOC | funstory-ai/BabelDOC | — | [BabelDOC 分析](./2026-04-01-babeldoc-architecture-analysis.md) | ParagraphFinder R-tree，Node.js 无等价实现 |
 | DeepScientist | ResearAI/DeepScientist | 1.4K | [DeepScientist 分析](./2026-04-06-deepscientist-analysis.md) | ICLR 2026，Codex CLI harness。🔬 **最高质量科研 prompt**（8905 行/13 skills）：evidence-first 写作、outline-as-evidence-contract、3 Morandi 色板图表美学、Review≠Write≠Rebuttal 三分离、idea 评估（novelty+feasibility+defensibility）、experiment 设计、rebuttal 写作、finalization gate |
 
