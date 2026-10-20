@@ -8,7 +8,7 @@ import type { PublisherSelectors } from "../types";
 export const pmcSelectors: PublisherSelectors = {
   title: ["h1.content-title", "h1.article-title", "h1"],
   abstract: ["div#abstract-1", "div#eng-abstract", "div.abstract", "div.tsec.sec"],
-  body: ["main", "article", "div#mc", "div.jig-ncbiinpagenav"],
+  body: [".main-article-body", "main", "article", "div#mc", "div.jig-ncbiinpagenav"],
   figures: ["figure", ".figure", "div.fig"],
   references: ["ol.ref-list li", "div.ref-list li", "ol.cit-list li"],
 };

@@ -2,6 +2,9 @@ import type { PdfSourceAdapter } from "./types";
 import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
+import { getEuropePmcPdfUrls, lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
+import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
+import { z } from "zod";
 
 /** Encode DOI for use in URL path segments (encode everything except `/`). */
 function encodeDoiPath(doi: string): string {
@@ -25,22 +28,16 @@ const OA_PDF_TEMPLATES: Record<string, (doi: string) => string | null> = {
 };
 
 /**
- * Try EuropePMC for free full-text PDF (covers PMC-deposited articles).
- * Returns a PDF render URL if the paper has a PMCID.
+ * Reuse the same DOI metadata and explicit PDF links as the search provider.
  */
 async function tryEuropePmc(doi: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    const resp = await http.fetch(
-      `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:${encodeURIComponent(doi)}&format=json&pageSize=1`,
-      { timeout: 6_000, signal: signal ?? undefined },
-    );
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as { resultList?: { result?: Array<{ pmcid?: string }> } };
-    const pmcid = data?.resultList?.result?.[0]?.pmcid;
-    if (pmcid == null || pmcid.length === 0) return null;
-    return `https://europepmc.org/articles/${pmcid}?pdf=render`;
+    const paper = await lookupEuropePmcByDoi(doi, signal);
+    return paper == null ? null : (getEuropePmcPdfUrls(paper)[0] ?? null);
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
+    signal?.throwIfAborted();
+    log.warn({ module: "OaDirect" }, `Europe PMC lookup failed: ${String(err)}`);
     return null;
   }
 }
@@ -56,12 +53,16 @@ async function trySemanticScholarOa(doi: string, signal?: AbortSignal): Promise<
       { timeout: 6_000, signal: signal ?? undefined },
     );
     if (!resp.ok) return null;
-    const data = (await resp.json()) as { openAccessPdf?: { url?: string } };
+    const data = z
+      .object({ openAccessPdf: z.object({ url: z.string().nullish() }).nullish() })
+      .parse(await resp.json());
     const url = data?.openAccessPdf?.url;
-    if (url == null || url.length === 0) return null;
+    if (url == null || url.length === 0 || !isArticlePdfCandidate(url)) return null;
     return url;
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
+    signal?.throwIfAborted();
+    log.warn({ module: "OaDirect" }, `S2 OA lookup failed: ${String(err)}`);
     return null;
   }
 }

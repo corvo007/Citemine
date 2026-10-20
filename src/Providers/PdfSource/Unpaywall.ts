@@ -1,6 +1,7 @@
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
+import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 import type { PdfSourceAdapter } from "./types";
 
 export const adapter: PdfSourceAdapter<"unpaywall"> = {
@@ -52,7 +53,7 @@ export async function getAllPdfUrls(doi: string, email: string, signal?: AbortSi
       }
 
       const data = unpaywallResponseSchema.parse(await response.json());
-      const locations = data.oa_locations ?? (data.best_oa_location ? [data.best_oa_location] : []);
+      const locations = [...(data.oa_locations ?? []), ...(data.best_oa_location ? [data.best_oa_location] : [])];
 
       // Collect unique PDF URLs, sorted: repository first, then publisher
       const seen = new Set<string>();
@@ -61,7 +62,7 @@ export async function getAllPdfUrls(doi: string, email: string, signal?: AbortSi
 
       for (const loc of locations) {
         const pdfUrl = loc.url_for_pdf;
-        if (pdfUrl == null || pdfUrl.length === 0 || seen.has(pdfUrl)) continue;
+        if (pdfUrl == null || pdfUrl.length === 0 || seen.has(pdfUrl) || !isArticlePdfCandidate(pdfUrl)) continue;
         seen.add(pdfUrl);
         if (loc.host_type === "repository") repoUrls.push(pdfUrl);
         else pubUrls.push(pdfUrl);
@@ -74,6 +75,7 @@ export async function getAllPdfUrls(doi: string, email: string, signal?: AbortSi
       attempts: 2,
       baseDelayMs: 1000,
       signal,
+      shouldRetry: (err) => err.name !== "AbortError",
     },
   );
 }

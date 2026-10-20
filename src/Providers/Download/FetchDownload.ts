@@ -5,6 +5,7 @@ import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { sniffContent } from "@/Lib/ContentSniff";
 import { classifyHtmlBytes } from "@/Lib/HtmlChallengeDetector";
 import { isFastFailHost } from "@/Lib/PaywallHosts";
+import { log } from "@/Lib/Logger";
 import type { DownloadAdapter, DownloadMeta } from "./types";
 
 export const adapter: DownloadAdapter = { download: downloadWithFetch };
@@ -39,9 +40,15 @@ export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<bo
       timeout: timeoutMs,
       redirect: "follow",
     });
-    if (!response.ok) return false;
+    // Some asset servers do not implement HEAD; let GET perform byte validation.
+    if (response.status === 405 || response.status === 501) return true;
+    if (!response.ok) {
+      log.debug({ module: "Download" }, `PDF HEAD HTTP ${response.status}: ${url}`);
+      return false;
+    }
     const ct = (response.headers.get("content-type") ?? "").toLowerCase();
     if (ct.startsWith("text/html") || ct.startsWith("text/plain") || ct.startsWith("application/json")) {
+      log.debug({ module: "Download" }, `PDF HEAD content type ${ct}: ${url}`);
       return false;
     }
     return true;

@@ -16,7 +16,10 @@ import { pmcSelectors } from "./selectors/pmc";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
-import { hasArticleBody, parsePmcXml } from "./ApiExtractor";
+import { parsePmcXml } from "./ApiExtractor";
+import { convertToContentRegions } from "./types";
+import { assessBodyPresence } from "@/Lib/BodyPresence";
+import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 
 /**
  * PMC fetches succeed in 6-8s; failures stretch to 18s+ waiting for timeout.
@@ -80,7 +83,15 @@ export async function tryExtractFullText(
     strategies = getStrategiesByDoiPrefix(paper.doi);
   }
 
-  if (strategies.length === 0) return null;
+  // Unknown publishers and API-only publishers still get lightweight generic HTML extraction.
+  if (landingUrl != null && !strategies.some((strategy) => strategy.type === "html")) {
+    strategies.push({
+      type: "html",
+      priority: 100,
+      domainPattern: /.*/,
+      selectors: { title: ["h1"], abstract: [], body: [], figures: [], references: [] },
+    });
+  }
 
   // Build lookup: providerType → config (only enabled + configured)
   const providerMap = new Map<string, FullTextProviderConfig>();
@@ -88,6 +99,31 @@ export async function tryExtractFullText(
     if (!p.enabled) continue;
     providerMap.set(p.provider, p);
   }
+
+  // Shared by HTML and API-only/no-strategy paths. Never repeat the same PMC attempt.
+  let pmcAttempted = false;
+  const attemptPmc = async (): Promise<ExtractedFullText | null> => {
+    if (pmcAttempted) return null;
+    pmcAttempted = true;
+    signal?.throwIfAborted();
+    const span = traceOpts?.tracer?.startSpan("ft:pmc", { kind: "tool", pid: traceOpts.pid, tid: traceOpts.tid });
+    try {
+      const pmcid =
+        paper.pmcid ??
+        (paper.doi != null && paper.doi !== "" ? (await lookupEuropePmcByDoi(paper.doi, signal))?.pmcid : null);
+      span?.setAttr("pmcid", pmcid ?? "unavailable");
+      const content = pmcid != null && pmcid !== "" ? await tryPmcFallback(pmcid, providers, signal) : null;
+      span?.setStatus(content ? "ok" : "error");
+      return content;
+    } catch (err) {
+      span?.setStatus("error");
+      signal?.throwIfAborted();
+      log.warn({ module: "FullText" }, `PMC fallback failed: ${String(err)}`);
+      return null;
+    } finally {
+      span?.end();
+    }
+  };
 
   for (const strategy of strategies) {
     if (signal?.aborted === true) return null;
@@ -126,7 +162,7 @@ export async function tryExtractFullText(
           attrs: { url: landingUrl.slice(0, 80) },
         });
         try {
-          const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0]);
+          const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0], 15000, signal);
           if (httpContent != null) {
             result = {
               success: true,
@@ -151,40 +187,10 @@ export async function tryExtractFullText(
           httpSpan?.end();
         }
 
-        // Layer 3: PMC fallback BEFORE browser — PMC is fast (8-9s, ~100% success)
-        // while browser is slow (18s+) and often fails. Try PMC first.
-        // Only attempt when PMCID is known from search (PubMed/Europe PMC return
-        // it directly). Skipping the idconv DOI→PMCID lookup avoids ~1-5s waste
-        // on the majority of papers that have no PMC version.
+        // Try the independent PMC path before optional browser rendering.
         if (result == null || !result.success || !isValidContent(result.content)) {
-          if (paper.pmcid != null) {
-            const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", {
-              kind: "tool",
-              pid: traceOpts?.pid,
-              tid: traceOpts?.tid,
-              attrs: { pmcid: paper.pmcid },
-            });
-            try {
-              const pmcResult = await tryPmcFallback(paper.pmcid, providers, signal);
-              pmcSpan?.setAttr("success", pmcResult != null);
-              pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
-              if (pmcResult != null) {
-                log.info({ module: "FullText" }, `PMC success for "${paper.title.slice(0, 50)}"`);
-                return pmcResult;
-              }
-            } catch (err) {
-              pmcSpan?.setStatus("error");
-              throw err;
-            } finally {
-              pmcSpan?.end();
-            }
-          } else {
-            traceOpts?.tracer?.event("ft:pmc:skip", {
-              pid: traceOpts.pid,
-              tid: traceOpts.tid,
-              attrs: { reason: "no_pmcid", doi: paper.doi },
-            });
-          }
+          const pmc = await attemptPmc();
+          if (pmc != null) return pmc;
         }
 
         // Layer 4: Patchright browser fallback (JS rendering / Cloudflare) — last resort
@@ -231,37 +237,9 @@ export async function tryExtractFullText(
     }
   }
 
-  // Final PMC attempt for papers that had no html strategy (e.g. API-only publishers).
-  // Same PMCID-only gating: skip the DOI→PMCID idconv lookup, since most papers
-  // here lack PMC content and idconv adds 1-5s of waste per query.
-  if (paper.pmcid != null) {
-    const pmcSpan = traceOpts?.tracer?.startSpan("ft:pmc", {
-      kind: "tool",
-      pid: traceOpts?.pid,
-      tid: traceOpts?.tid,
-      attrs: { pmcid: paper.pmcid },
-    });
-    try {
-      const pmcResult = await tryPmcFallback(paper.pmcid, providers, signal);
-      pmcSpan?.setAttr("success", pmcResult != null);
-      pmcSpan?.setStatus(pmcResult != null ? "ok" : "error");
-      if (pmcResult != null) {
-        log.info({ module: "FullText" }, `PMC fallback success for "${paper.title.slice(0, 50)}"`);
-        return pmcResult;
-      }
-    } catch (err) {
-      pmcSpan?.setStatus("error");
-      throw err;
-    } finally {
-      pmcSpan?.end();
-    }
-  } else if (paper.doi != null) {
-    traceOpts?.tracer?.event("ft:pmc:skip", {
-      pid: traceOpts?.pid,
-      tid: traceOpts?.tid,
-      attrs: { reason: "no_pmcid", doi: paper.doi },
-    });
-  }
+  // Also reached after API errors, DOI resolution failures and unknown publishers.
+  const pmc = await attemptPmc();
+  if (pmc != null) return pmc;
 
   if (globalConfig.fallbackToPdf) {
     log.info({ module: "FullText" }, `All strategies failed, falling back to PDF for "${paper.title.slice(0, 50)}"`);
@@ -298,32 +276,19 @@ async function tryExtractFromApi(
 }
 
 function isValidContent(content: ExtractedFullText): boolean {
-  const totalText =
-    content.markdown != null
-      ? content.markdown.length
-      : content.abstract.length + content.sections.reduce((sum, s) => sum + s.text.length, 0);
-  return totalText >= 5000 && hasArticleBody(content);
+  return assessBodyPresence(convertToContentRegions(content), content.abstract).bodyPresent;
 }
 
 /** Check if a paper has potential full-text extraction support */
 export function canExtractFullText(paper: NormalizedPaper): boolean {
-  if (paper.landingPageUrl != null && paper.landingPageUrl !== "")
-    return getStrategiesForUrl(paper.landingPageUrl).length > 0;
-  if (paper.publisherDomain != null && paper.publisherDomain !== "")
-    return getStrategiesForDomain(paper.publisherDomain).length > 0;
-  return false;
+  return [paper.landingPageUrl, paper.doi, paper.pmcid, paper.arxivId].some((value) => value != null && value !== "");
 }
 
 // ── PMC fallback ──────────────────────────────────────────────────
 
 /**
- * Recover PMC PDF-only articles from JATS preformat, otherwise retain PMC HTML.
- * Returns null if no html_scraper provider is configured or extraction fails.
- *
- * Note: caller must pre-filter for paper.pmcid != null. We removed the
- * historic DOI→PMCID idconv lookup because most papers lack PMC content and
- * the lookup added 1-5s of waste per query. PubMed/Europe PMC search results
- * already include the pmcid field directly.
+ * Accept standard JATS and PDF-text JATS, then try lightweight PMC HTML.
+ * XML access is independent of publisher/browser configuration.
  */
 async function tryPmcFallback(
   pmcid: string,
@@ -331,16 +296,17 @@ async function tryPmcFallback(
   signal?: AbortSignal,
 ): Promise<ExtractedFullText | null> {
   const scraperConfig = providers.find((p) => p.provider === "html_scraper" && p.enabled);
-  if (scraperConfig == null || !/^PMC\d+$/.test(pmcid)) return null;
+  if (!/^PMC\d+$/.test(pmcid)) return null;
+  const timeoutMs = Math.min(scraperConfig?.timeoutMs ?? PMC_TIMEOUT_MS, PMC_TIMEOUT_MS);
 
   try {
     const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/${pmcid}/fullTextXML`;
-    const response = await http.fetch(url, { timeout: Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS), signal });
+    const response = await http.fetch(url, { timeout: timeoutMs, signal });
     if (response.ok) {
-      const result = parsePmcXml(await response.text(), pmcid, true);
+      const result = parsePmcXml(await response.text(), pmcid);
       signal?.throwIfAborted();
       if (result.success && isValidContent(result.content)) return result.content;
-    }
+    } else log.debug({ module: "FullText" }, `PMC XML HTTP ${response.status}: ${pmcid}`);
   } catch (err) {
     signal?.throwIfAborted();
     log.debug({ module: "FullText" }, `PMC XML failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -348,8 +314,22 @@ async function tryPmcFallback(
   signal?.throwIfAborted();
 
   try {
-    const pmcUrl = `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmcid}/`;
+    const pmcUrl = `https://pmc.ncbi.nlm.nih.gov/articles/${pmcid}/`;
     log.info({ module: "FullText" }, `Extracting PMC HTML: ${pmcid}`);
+
+    const content = await extractHtmlViaHttp(pmcUrl, pmcSelectors.body[0], timeoutMs, signal);
+    if (content != null) {
+      const result: ExtractedFullText = {
+        ...content,
+        abstract: "",
+        figures: [],
+        references: [],
+        source: "html",
+        sourceUrl: pmcUrl,
+      };
+      if (isValidContent(result)) return result;
+    }
+    if (scraperConfig?.provider !== "html_scraper" || !scraperConfig.browserFallback) return null;
 
     const capsolverApiKey =
       scraperConfig.provider === "html_scraper" && scraperConfig.capsolverApiKey
@@ -359,7 +339,7 @@ async function tryPmcFallback(
     const result = await getHtmlExtractor()({
       url: pmcUrl,
       selectors: pmcSelectors,
-      timeoutMs: Math.min(scraperConfig.timeoutMs, PMC_TIMEOUT_MS),
+      timeoutMs,
       capsolverApiKey,
     });
 

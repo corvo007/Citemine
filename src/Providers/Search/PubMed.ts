@@ -8,6 +8,7 @@ import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
+import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 import type { SearchAdapter } from "./types";
 
 const optionalStringSchema = z
@@ -149,6 +150,43 @@ export function parseEuropePmcResponse(value: unknown): EuropePmcResponse {
 
 const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 
+/** Shared DOI lookup for acquisition; require an exact DOI match before using a PMCID. */
+export async function lookupEuropePmcByDoi(doi: string, signal?: AbortSignal): Promise<EuropePmcResult | null> {
+  return withRetry(
+    async () => {
+      signal?.throwIfAborted();
+      const params = new URLSearchParams({
+        query: `DOI:"${doi.replace(/"/g, "")}"`,
+        format: "json",
+        resultType: "core",
+        pageSize: "5",
+      });
+      const response = await http.fetch(`${EPMC_BASE}?${params}`, { timeout: 6000, signal });
+      if (!response.ok) throw new Error(`Europe PMC DOI lookup: HTTP ${response.status}`);
+      const data = parseEuropePmcResponse(await response.json());
+      return data.resultList?.result?.find((entry) => entry.doi?.toLowerCase() === doi.toLowerCase()) ?? null;
+    },
+    {
+      label: "Europe PMC DOI lookup",
+      attempts: 2,
+      baseDelayMs: 1000,
+      signal,
+      shouldRetry: (err) => err.name !== "AbortError",
+    },
+  );
+}
+
+/** Use explicit PDF links from the API; never construct the legacy pdf=render endpoint. */
+export function getEuropePmcPdfUrls(paper: EuropePmcResult): string[] {
+  return [
+    ...new Set(
+      (paper.fullTextUrlList?.fullTextUrl ?? [])
+        .filter((entry) => entry.documentStyle.toLowerCase() === "pdf" && isArticlePdfCandidate(entry.url))
+        .map((entry) => entry.url),
+    ),
+  ];
+}
+
 /**
  * Search PubMed/MEDLINE via Europe PMC REST API.
  * Europe PMC mirrors the full MEDLINE corpus and provides a clean JSON API
@@ -245,7 +283,6 @@ function normalizeEuropePmcAuthors(p: EuropePmcResult): string[] {
 
 /** Convert Europe PMC result to NormalizedPaper */
 export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
-  // europepmc pdf=render endpoint is unreliable (HTTP/2 errors), skip PDF URL
   const doi = p.doi ?? null;
   const journal =
     nonEmpty(p.journalInfo?.journal?.title) ??
@@ -260,7 +297,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
     isRetracted: false,
-    pdfUrl: getPreprintPdfUrl(doi, journal),
+    pdfUrl: getPreprintPdfUrl(doi, journal) ?? getEuropePmcPdfUrls(p)[0] ?? null,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,

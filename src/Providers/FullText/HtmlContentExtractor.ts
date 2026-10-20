@@ -20,6 +20,8 @@ import { MIN_ARTICLE_WORDS } from "@/Lib/BodyPresence";
 const NON_BODY_SELECTORS = [
   "style",
   "script",
+  "template",
+  "dialog",
   "nav",
   "aside",
   '[role="complementary"]',
@@ -44,6 +46,9 @@ const NON_BODY_SELECTORS = [
     "Extended data figures and tables",
   ].map((title) => `section[data-title="${title}"]`),
   ".c-article-references",
+  "section.ref-list",
+  "section.associated-data",
+  "section.supplementary-materials",
   "#Bib1",
   "#rightslink-section",
   ".sprcom-buybox-articleDarwin",
@@ -69,11 +74,13 @@ export async function extractHtmlViaHttp(
   url: string,
   contentSelector?: string,
   timeoutMs = 15000,
+  signal?: AbortSignal,
 ): Promise<ExtractedHtmlContent | null> {
   // Fetch HTML
   let html: string;
   try {
-    const resp = await http.fetch(url, { timeout: timeoutMs, redirect: "follow" });
+    signal?.throwIfAborted();
+    const resp = await http.fetch(url, { timeout: timeoutMs, redirect: "follow", signal });
     if (!resp.ok) {
       log.debug({ module: "FullText" }, `HTML fetch ${resp.status} for ${url}`);
       return null;
@@ -82,6 +89,7 @@ export async function extractHtmlViaHttp(
     if (!contentType.includes("html")) return null;
     html = await resp.text();
   } catch (err) {
+    signal?.throwIfAborted();
     log.debug({ module: "FullText" }, `HTML fetch failed for ${url}: ${err instanceof Error ? err.message : err}`);
     return null;
   }
@@ -142,11 +150,11 @@ function toExtractedContent(result: { title?: string; content: string; wordCount
 function parseMarkdownSections(md: string): Array<{ heading: string; text: string }> {
   const lines = md.split("\n");
   const sections: Array<{ heading: string; text: string }> = [];
-  let currentHeading = "";
+  let currentHeading = "Body";
   let currentText: string[] = [];
 
   for (const line of lines) {
-    const match = line.match(/^#{1,3}\s+(.+)/);
+    const match = line.match(/^#{1,6}\s+(.+)/);
     if (match) {
       if (currentHeading && currentText.length > 0) {
         const text = currentText.join("\n").trim();

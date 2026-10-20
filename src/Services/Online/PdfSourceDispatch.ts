@@ -10,6 +10,7 @@ import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { isScopeMismatch } from "@/Lib/ProviderScope";
 import { validateDoi } from "@/Lib/DoiQuality";
 import { recordSourceResult, sortProvidersByScore } from "@/Lib/SourceScoring";
+import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 
 export interface ResolveAttempt {
   provider: string;
@@ -47,7 +48,7 @@ export async function resolvePdfUrl(
   accept?: AcceptPdf,
 ): Promise<ResolvedPdf | null> {
   // 1. Direct URL from search results — trust it (browser can handle 403s that HEAD can't)
-  if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
+  if (paper.pdfUrl != null && paper.pdfUrl.length > 0 && isArticlePdfCandidate(paper.pdfUrl)) {
     const candidate = { url: paper.pdfUrl, provider: "direct" };
     if (accept == null || (await accept(candidate))) return candidate;
   }
@@ -186,7 +187,7 @@ export async function resolvePdfUrlRace(
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ResolvedPdf | null> {
-  if (paper.pdfUrl != null && paper.pdfUrl.length > 0) {
+  if (paper.pdfUrl != null && paper.pdfUrl.length > 0 && isArticlePdfCandidate(paper.pdfUrl)) {
     return { url: paper.pdfUrl, provider: "direct" };
   }
   if (paper.doi == null) return null;
@@ -319,6 +320,7 @@ async function tryProvider(
   try {
     const url = await getPdfSourceProvider(config.provider)(config, doi, signal);
     if (url == null || url.length === 0) return fail(new Error("returned null"));
+    if (!isArticlePdfCandidate(url)) return fail(new Error("Supplementary asset or legacy PMC renderer excluded"));
     if (tried.has(url)) return fail(new Error(`duplicate URL: ${url.slice(0, 60)}`));
     tried.add(url);
 
@@ -349,7 +351,7 @@ async function tryUnpaywallMulti(
   if (config.provider !== "unpaywall") return fail(new Error("not unpaywall"));
   signal?.throwIfAborted();
   try {
-    const urls = await getUnpaywallUrls(doi, config.email);
+    const urls = (await getUnpaywallUrls(doi, config.email, signal)).filter(isArticlePdfCandidate);
     signal?.throwIfAborted();
     if (urls.length === 0) return fail(new Error("no OA locations found"));
 
