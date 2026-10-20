@@ -322,7 +322,9 @@ export function filterEmptyTables(regions: ContentRegion[]): ContentRegion[] {
  * into a caption silently removes evidence and invents a section title.
  */
 export function filterShortRegions(regions: ContentRegion[]): ContentRegion[] {
-  return regions.filter((region) => region.type === "image" || region.content.trim().length > 0);
+  return regions.filter(
+    (region) => region.type === "image" || region.imagePath != null || region.content.trim().length > 0,
+  );
 }
 
 // ── Full text assembly pipeline ─────────────────────────────

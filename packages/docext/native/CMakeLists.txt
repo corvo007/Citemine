@@ -50,6 +50,13 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
   PREFIX ""
   SUFFIX ".node"
 )
+if(UNIX AND NOT APPLE)
+  # Packaged ONNX Runtime lives beside the addon; prefer it to the build tree.
+  set_target_properties(${PROJECT_NAME} PROPERTIES
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+  )
+endif()
 
 # Link libraries — platform-specific
 target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB})

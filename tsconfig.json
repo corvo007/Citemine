@@ -22,7 +22,8 @@
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@citemine/docext": ["./packages/docext/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "bench/**/*.ts"],

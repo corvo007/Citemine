@@ -57,7 +57,7 @@ export function postProcessOnlineRegions(regions: ContentRegion[], pageCount: nu
 
 function removeEmptyRegions(regions: ContentRegion[]): ContentRegion[] {
   return regions.filter((r) => {
-    if (r.type === "image") return true;
+    if (r.type === "image" || r.imagePath != null) return true;
     return r.content.trim().length > 0;
   });
 }

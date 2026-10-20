@@ -68,8 +68,8 @@ jobs:
       - name: Install dependencies
         run: |
           yarn install --frozen-lockfile --ignore-scripts
-          # This package is independent of the root install.
-          yarn --cwd packages/docext install --ignore-scripts
+          # Platform packages for this version may not have been published yet.
+          npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
 
       - name: Download & build native dependencies
         working-directory: packages/docext
@@ -87,6 +87,15 @@ jobs:
           else
             "$CMAKE_JS" build -d native -O native/build
           fi
+
+      - name: Smoke test native API and PDF extraction
+        if: matrix.rosetta != true
+        working-directory: packages/docext
+        run: node scripts/smoke-test.mjs
+
+      - name: Report cross-architecture smoke limitation
+        if: matrix.rosetta == true
+        run: echo "Runtime smoke skipped; this arm64 Node cannot load the cross-compiled x64 addon."
 
       # ── Package per-platform npm package ──
       - name: Determine version
@@ -150,7 +159,8 @@ jobs:
             codesign --force --sign - "$PKG_DIR/docext.node"
             node -e "if (process.arch === '${{ matrix.arch }}') require('./dist-pkg/docext.node')"
           else
-            cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so "$PKG_DIR/"
+            # npm excludes symbolic links, so ship real files for every ELF SONAME.
+            cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so* "$PKG_DIR/"
           fi
 
           cat > "$PKG_DIR/package.json" << EOF

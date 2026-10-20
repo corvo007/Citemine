@@ -7,16 +7,17 @@
  * a copy of resources/ beside it so resolveResource() finds them.
  *
  * Run:  node scripts/build.mjs        (or `yarn build`)
- * Test: node dist/citemine.js --help  (natives resolve from repo node_modules)
+ * Test: node dist/citemine.js --help
  *
  * The L2 packaging step (separate) copies a pruned node_modules + a Node runtime
- * into dist/ and zips it. This script only does the JS bundle + resources.
+ * into dist/ and zips it. This script also stages the matching local docext runtime.
  */
 
 import { build } from "esbuild";
 import { rmSync, mkdirSync, cpSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stageLocalDocext } from "./stage-docext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outdir = join(root, "dist");
@@ -35,6 +36,7 @@ const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
 
 rmSync(outdir, { recursive: true, force: true });
 mkdirSync(outdir, { recursive: true });
+stageLocalDocext(join(outdir, "node_modules"));
 
 await build({
   // Single entry — Entry.ts dispatches to CLI/daemon/MCP by role. With one entry
@@ -60,4 +62,4 @@ await build({
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
 
-console.log("Build complete → dist/citemine.js + dist/resources/");
+console.log("Build complete → dist/citemine.js + dist/resources/ + matching docext runtime");

@@ -118,7 +118,8 @@ export type TextLine = z.infer<typeof textLineSchema>;
 export const sourceLinkSchema = z.object({
   url: z.string(),
   label: z.string(),
-  kind: z.enum(["link", "image"]),
+  /** pdf_destination retains an internal PDF URI, not a web address. */
+  kind: z.enum(["link", "image", "pdf_destination"]),
 });
 export type SourceLink = z.infer<typeof sourceLinkSchema>;
 

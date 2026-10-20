@@ -74,14 +74,13 @@ jobs:
           restore-keys: |
             docext-deps-v2-${{ matrix.platform }}-${{ matrix.arch }}-
 
-      # ── Install deps via yarn (consistent with project) ──
+      # ── Root dependencies and independent native build tools ──
       - name: Install dependencies
         run: |
           yarn install --frozen-lockfile --ignore-scripts
-          # cmake-js + node-addon-api live in packages/docext, which is NOT a yarn
-          # workspace — the root install above doesn't fetch them, so `yarn bin
-          # cmake-js` in the Build step fails with exit 127. Install them here.
-          yarn --cwd packages/docext install --ignore-scripts
+          # Independent package: install build tools without resolving unpublished
+          # optional platform versions (Yarn 1 resolves them even when omitted).
+          npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
 
       - name: Download & build native dependencies
         working-directory: packages/docext
@@ -140,6 +139,10 @@ jobs:
           cp packages/docext/native/build/Release/docext.node artifacts/ || \
             cp packages/docext/native/build/docext.node artifacts/
           cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib artifacts/
+          ORT_DEP=$(otool -L artifacts/docext.node | awk '/libonnxruntime.*dylib/ {print $1}')
+          test -n "$ORT_DEP"
+          install_name_tool -change "$ORT_DEP" '@loader_path/libonnxruntime.dylib' artifacts/docext.node
+          codesign --force --sign - artifacts/docext.node
           ls -lh artifacts/
 
       - name: Collect build artifacts (Linux)
@@ -148,7 +151,7 @@ jobs:
           mkdir -p artifacts
           cp packages/docext/native/build/Release/docext.node artifacts/ || \
             cp packages/docext/native/build/docext.node artifacts/
-          cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so artifacts/
+          cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so* artifacts/
           ls -lh artifacts/
 
       # ── Upload ──

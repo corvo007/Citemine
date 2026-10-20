@@ -24,10 +24,22 @@
  *      node scripts/package.mjs --zip      (+ final zip)
  */
 
-import { existsSync, readFileSync, cpSync, mkdirSync, rmSync, writeFileSync, copyFileSync, chmodSync, statSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  cpSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  copyFileSync,
+  chmodSync,
+  statSync,
+  readdirSync,
+} from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
+import { stageLocalDocext } from "./stage-docext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -134,6 +146,8 @@ console.log(`→ copying ${deps.size} runtime packages into node_modules`);
 for (const name of deps) {
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });
 }
+// Override the installed wrapper/binary together after the dependency copy.
+stageLocalDocext(join(stage, "node_modules"));
 
 // 5. launcher (cmd on Windows, sh elsewhere)
 const launcher = isWin ? "citemine.cmd" : "citemine";

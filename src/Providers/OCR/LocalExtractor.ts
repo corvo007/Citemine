@@ -17,30 +17,23 @@
  *   8. PostProcessor (ParaSplit + TextAssembler)
  */
 
-import type { ContentRegion, TextLine } from "@/Types/Retrieval";
+import type { BBox, ContentRegion, TextLine } from "@/Types/Retrieval";
 import type { OcrAdapter } from "./types";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
 import { tableStructureToMarkdown } from "./TableStructure";
+import { assertUsableNativeText, preserveNumericScripts } from "./PdfNativeText";
+import { completeFigureRegions } from "./PdfFigureRegions";
 import { mergeContinuedTables } from "./TableContinuation";
-import { PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
+import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
 import { resolveResource } from "@/Lib/Paths";
 import { mkdirSync } from "node:fs";
 import { log } from "@/Lib/Logger";
-
-// ── BBox type (inlined — no longer depends on ImagePreprocess) ──
-
-interface BBox {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
 
 // ── PPV3 Label Classification ─────────────────────────────────
 
@@ -106,8 +99,11 @@ export const adapter: OcrAdapter<"local_docling"> = {
 
 class TextLineIndex {
   private sorted: NativeTextLine[];
+  private maximumBottom: number[];
   constructor(lines: NativeTextLine[]) {
     this.sorted = [...lines].sort((a, b) => a.y - b.y);
+    let bottom = -Infinity;
+    this.maximumBottom = this.sorted.map((line) => (bottom = Math.max(bottom, line.y + line.h)));
   }
 
   linesInPdfBox(box: { x1: number; y1: number; x2: number; y2: number }): NativeTextLine[] {
@@ -116,13 +112,13 @@ class TextLineIndex {
     let hi = lines.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (lines[mid]!.y + lines[mid]!.h <= box.y1) lo = mid + 1;
+      if (this.maximumBottom[mid]! <= box.y1) lo = mid + 1;
       else hi = mid;
     }
     const result: NativeTextLine[] = [];
     for (let i = lo; i < lines.length && lines[i]!.y < box.y2; i++) {
       const l = lines[i]!;
-      if (l.x < box.x2 && l.x + l.w > box.x1) result.push(l);
+      if (l.y + l.h > box.y1 && l.x < box.x2 && l.x + l.w > box.x1) result.push(l);
     }
     return result;
   }
@@ -227,7 +223,7 @@ function prepareRotatedTable(
   width: number;
   height: number;
   tableBox: BBox;
-  textLines: Array<{ text: string; x: number; y: number; w: number; h: number }>;
+  textLines: NativeTextLine[];
 } {
   const z = PDF_RENDER_ZOOM;
   const left = Math.max(0, Math.round(tableBox.x1));
@@ -238,16 +234,32 @@ function prepareRotatedTable(
   const rotated = docext().cropRotateRgb(rgbBuffer, pageW, pageH, left, top, left + width, top + height, 90);
   const newTableBox: BBox = { x1: 0, y1: 0, x2: height, y2: width };
 
-  const pdfCrop = { x1: tableBox.x1 / z, y1: tableBox.y1 / z, x2: tableBox.x2 / z, y2: tableBox.y2 / z };
+  const pdfCrop = { x1: left / z, y1: top / z, x2: (left + width) / z, y2: (top + height) / z };
   const cropH = pdfCrop.y2 - pdfCrop.y1;
 
-  const newTextLines: Array<{ text: string; x: number; y: number; w: number; h: number }> = [];
+  const newTextLines: NativeTextLine[] = [];
   for (const line of textLines) {
     if (line.x + line.w <= pdfCrop.x1 || line.x >= pdfCrop.x2) continue;
     if (line.y + line.h <= pdfCrop.y1 || line.y >= pdfCrop.y2) continue;
     const relX = line.x - pdfCrop.x1;
     const relY = line.y - pdfCrop.y1;
-    newTextLines.push({ text: line.text, x: cropH - relY - line.h, y: relX, w: line.h, h: line.w });
+    newTextLines.push({
+      ...line,
+      x: cropH - relY - line.h,
+      y: relX,
+      w: line.h,
+      h: line.w,
+      direction: { x: -line.direction.y, y: line.direction.x },
+      chars: line.chars.map((char) => ({
+        ...char,
+        x: cropH - (char.y - pdfCrop.y1) - char.h,
+        y: char.x - pdfCrop.x1,
+        w: char.h,
+        h: char.w,
+        originX: cropH - (char.originY - pdfCrop.y1),
+        originY: char.originX - pdfCrop.x1,
+      })),
+    });
   }
 
   return {
@@ -268,8 +280,9 @@ function buildMarkdownFromStructure(
   headers: NativeBBox[],
   spanningCells: NativeBBox[],
   textIndex: TextLineIndex,
+  layoutBox: BBox,
 ): string {
-  return tableStructureToMarkdown(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM);
+  return tableStructureToMarkdown(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox);
 }
 
 const mergeCrossPageTables = mergeContinuedTables;
@@ -335,7 +348,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const signal = config?.signal;
 
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
-  await docext().init({ modelDir: resolveModelDir() });
+  await docext().init({ modelDir: resolveModelDir(), forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1" });
 
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
 
@@ -350,6 +363,11 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     let pg = pageCache.get(p);
     if (pg == null) {
       pg = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
+      pg = {
+        ...pg,
+        textLines: pg.textLines.map(preserveNumericScripts),
+        blocks: pg.blocks.map((block) => ({ ...block, lines: block.lines.map(preserveNumericScripts) })),
+      };
       pageCache.set(p, pg);
     }
     return pg;
@@ -358,8 +376,6 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // ── Quality preflight on first 3 pages ──
   const samplePages = Math.min(3, realPageCount);
 
-  let sampleChars = 0;
-  let replacementChars = 0;
   const perPageChars: number[] = [];
   const preflightPages: NativePageData[] = [];
   for (let p = 0; p < samplePages; p++) preflightPages.push(getPage(p));
@@ -368,12 +384,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     for (const block of pg.blocks) {
       for (const line of block.lines) {
         pageChars += line.text.length;
-        for (const ch of line.text) {
-          if (ch === "�") replacementChars++;
-        }
       }
     }
-    sampleChars += pageChars;
     perPageChars.push(pageChars);
   }
   perPageChars.sort((a, b) => a - b);
@@ -381,11 +393,6 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   if (medianChars < 300) {
     throw new Error(
       `PDF appears to be scanned or low-quality (median ${medianChars} chars/page, need ≥300). Use OCR API instead.`,
-    );
-  }
-  if (sampleChars > 0 && replacementChars / sampleChars > 0.02) {
-    throw new Error(
-      `PDF has ${((replacementChars / sampleChars) * 100).toFixed(1)}% replacement characters (U+FFFD). Use OCR API instead.`,
     );
   }
 
@@ -406,6 +413,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   let pageWidth = 595;
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
+    const pageRegionStart = allRegions.length;
     if (signal?.aborted === true) {
       const err = new Error("OCR aborted");
       err.name = "AbortError";
@@ -462,6 +470,21 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         }
         textDets.push(det);
       }
+    }
+
+    const nonTextBoxes = scaleDetsToPdf([...excludeDets, ...imageDets], PDF_RENDER_ZOOM);
+    const qualityLines = pageTextLines.filter(
+      (line) =>
+        !nonTextBoxes.some(
+          (box) => bboxOverlapRatio({ x1: line.x, y1: line.y, x2: line.x + line.w, y2: line.y + line.h }, box) > 0.5,
+        ),
+    );
+    const damagedGlyphs = assertUsableNativeText(qualityLines, pageNum + 1);
+    if (damagedGlyphs > 0) {
+      log.warn(
+        { module: "LocalExtractor" },
+        `PDF p${pageNum + 1} retains ${damagedGlyphs} unmapped U+FFFD glyphs; text has not been silently repaired.`,
+      );
     }
 
     // ── Phase 3: Caption matching ──
@@ -574,6 +597,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               result.headers,
               result.spanningCells,
               new TextLineIndex(prep.textLines),
+              prep.tableBox,
             );
           } else {
             const result = await docext().detectTableFromPage(
@@ -591,6 +615,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               result.headers,
               result.spanningCells,
               textIndex,
+              tableBox,
             );
           }
         } catch (err) {
@@ -630,12 +655,55 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       }
     }
 
-    // ── Phase 7: Image extraction via MuPDF embedded images (not PPV3 detection) ──
+    // ── Phase 7: Complete page-rendered figures, then unmatched embedded images ──
     if (!skipImages) {
-      const mediaDir = join(DATA_DIR, "media", contentHash);
+      const mediaDir = join(DATA_DIR, "media", contentHash, `v${OCR_CACHE_VERSION}`);
       mkdirSync(mediaDir, { recursive: true });
       const images = docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85);
+      const exportedFigureBoxes: BBox[] = [];
+      for (const figure of completeFigureRegions(imageDets, images, captionMap, zoom)) {
+        const [x1, y1, x2, y2] = figure.box;
+        const box = {
+          x1: Math.max(0, Math.floor(x1)),
+          y1: Math.max(0, Math.floor(y1)),
+          x2: Math.min(pageData.width, Math.ceil(x2)),
+          y2: Math.min(pageData.height, Math.ceil(y2)),
+        };
+        if (box.x2 - box.x1 < MIN_IMAGE_DIM || box.y2 - box.y1 < MIN_IMAGE_DIM) continue;
+        const figureKey = createHash("sha256").update(JSON.stringify(box)).digest("hex").slice(0, 16);
+        const imagePath = join(mediaDir, `${contentHash}_p${pageNum}_figure_${figureKey}.png`);
+        if (
+          !docext().cropAndSavePng(
+            pageData.rgbBuffer,
+            pageData.width,
+            pageData.height,
+            box.x1,
+            box.y1,
+            box.x2,
+            box.y2,
+            imagePath,
+          )
+        ) {
+          throw new Error(`Could not save complete figure from PDF page ${pageNum + 1}.`);
+        }
+        const bbox = detBoxToPdfBbox([box.x1, box.y1, box.x2, box.y2]);
+        exportedFigureBoxes.push(bbox);
+        const caption = figure.caption;
+        allRegions.push({
+          type: figure.label === "chart" ? "chart" : "image",
+          pageNum: pageNum + 1,
+          content: caption ?? matchTextInBox(textIndex, box),
+          caption,
+          imagePath,
+          bbox,
+          layoutLabel: figure.label,
+          lines: [],
+        });
+      }
       for (const img of images) {
+        if (exportedFigureBoxes.some((box) => bboxOverlapRatio(img.bbox, box) > 0.5)) continue;
+        if (scaleDetsToPdf([...excludeDets, ...tableDets], zoom).some((box) => bboxOverlapRatio(img.bbox, box) > 0.5))
+          continue;
         // Match caption from PPV3 figure_title by proximity to image bbox
         let caption: string | null = null;
         let bestCaptionDistance = Infinity;
@@ -675,6 +743,32 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           lines: [],
         });
       }
+    }
+    for (const region of allRegions.slice(pageRegionStart)) {
+      const sourceLinks = pageData.links
+        .filter((link) => bboxOverlapRatio(link.bbox, region.bbox) > 0)
+        .map((link) => {
+          const label = textIndex
+            .linesInPdfBox(link.bbox)
+            .map((line) =>
+              line.chars
+                .filter((char) => {
+                  const x = char.x + char.w / 2,
+                    y = char.y + char.h / 2;
+                  return x >= link.bbox.x1 && x <= link.bbox.x2 && y >= link.bbox.y1 && y <= link.bbox.y2;
+                })
+                .map((char) => char.text)
+                .join(""),
+            )
+            .join(" ")
+            .trim();
+          return {
+            url: link.uri,
+            label,
+            kind: link.uri.startsWith("#") ? ("pdf_destination" as const) : ("link" as const),
+          };
+        });
+      if (sourceLinks.length > 0) region.sourceLinks = sourceLinks;
     }
   }
 

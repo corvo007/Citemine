@@ -8,7 +8,7 @@ function createCell(row: number, column: number) {
 }
 type Cell = ReturnType<typeof createCell>;
 
-/** Each PDF text line belongs to one detected cell. Ambiguous geometry falls back to raw text. */
+/** Every character in the full layout region must have one cell owner. */
 export function tableStructureToMarkdown(
   sourceRows: BBox[],
   sourceColumns: BBox[],
@@ -16,6 +16,7 @@ export function tableStructureToMarkdown(
   spans: BBox[],
   textIndex: { linesInPdfBox(box: BBox): NativeTextLine[] },
   zoom: number,
+  layoutBox: BBox,
 ): string {
   const rows = [...sourceRows].sort((a, b) => a.y1 - b.y1);
   const cols = [...sourceColumns].sort((a, b) => a.x1 - b.x1);
@@ -49,17 +50,13 @@ export function tableStructureToMarkdown(
     for (const r of rr) for (const c of cc) owners[r]![c] = owner;
     claimed.add(owner);
   }
-  const tableBox = {
-    x1: cols[0]!.x1 / zoom,
-    x2: cols.at(-1)!.x2 / zoom,
-    y1: rows[0]!.y1 / zoom,
-    y2: rows.at(-1)!.y2 / zoom,
+  const pdfBox: BBox = {
+    x1: layoutBox.x1 / zoom,
+    y1: layoutBox.y1 / zoom,
+    x2: layoutBox.x2 / zoom,
+    y2: layoutBox.y2 / zoom,
   };
-  let assignedLines = 0;
-  for (const line of textIndex.linesInPdfBox(tableBox)) {
-    if (!line.text.trim()) continue;
-    const x = (line.x + line.w / 2) * zoom,
-      y = (line.y + line.h / 2) * zoom;
+  const cellAt = (x: number, y: number): Cell | undefined => {
     const candidates = new Set<Cell>();
     rows.forEach((r, ri) => {
       if (y < r.y1 || y > r.y2) return;
@@ -67,8 +64,38 @@ export function tableStructureToMarkdown(
         if (x >= c.x1 && x <= c.x2) candidates.add(owners[ri]![ci]!);
       });
     });
-    if (candidates.size !== 1) return "";
-    const cell = [...candidates][0]!;
+    return candidates.size === 1 ? [...candidates][0] : undefined;
+  };
+  let assignedCharacters = 0;
+  for (const line of textIndex.linesInPdfBox(pdfBox)) {
+    if (line.text.trim().length === 0) continue;
+    if (line.chars.length > 0) {
+      const fragments = new Map<Cell, typeof line.chars>();
+      for (const char of line.chars) {
+        const x = char.x + char.w / 2,
+          y = char.y + char.h / 2;
+        if (x < pdfBox.x1 || x > pdfBox.x2 || y < pdfBox.y1 || y > pdfBox.y2) {
+          // Prose extraction may already exclude this whole crossing line.
+          if (char.text.trim().length > 0) return "";
+          continue;
+        }
+        const cell = cellAt(x * zoom, y * zoom);
+        if (cell == null) {
+          if (char.text.trim().length > 0) return "";
+          continue;
+        }
+        const fragment = fragments.get(cell) ?? [];
+        fragment.push(char);
+        fragments.set(cell, fragment);
+        if (char.text.trim().length > 0) assignedCharacters++;
+      }
+      for (const [cell, chars] of fragments) {
+        cell.lines.push({ ...line, chars, text: chars.map((c) => c.text).join("") });
+      }
+      continue;
+    }
+    const cell = cellAt((line.x + line.w / 2) * zoom, (line.y + line.h / 2) * zoom);
+    if (cell == null) return "";
     const left = cols[cell.column]!.x1 / zoom,
       right = cols[cell.column + cell.colSpan - 1]!.x2 / zoom;
     const top = rows[cell.row]!.y1 / zoom,
@@ -78,9 +105,9 @@ export function tableStructureToMarkdown(
     const coveredHeight = Math.max(0, Math.min(bottom, line.y + line.h) - Math.max(top, line.y));
     if (coveredWidth < line.w * 0.85 || coveredHeight < line.h * 0.85) return "";
     cell.lines.push(line);
-    assignedLines++;
+    assignedCharacters += line.text.trim().length;
   }
-  if (assignedLines === 0) return "";
+  if (assignedCharacters === 0) return "";
   let headerCount = 0;
   for (const row of rows) {
     if (!headers.some((h) => (row.y1 + row.y2) / 2 >= h.y1 && (row.y1 + row.y2) / 2 <= h.y2)) break;

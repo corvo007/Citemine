@@ -3,7 +3,7 @@
  * Smoke test — verify the built .node addon can load and perform basic operations.
  * Runs after cmake-js build in CI. Does NOT require model files (no layout/table detection).
  *
- * Tests: addon loading, getGpuInfo, getPageCount, extractPage (MuPDF core).
+ * Tests: API version, getPageCount, extractPage and character/link contracts.
  */
 
 import { createRequire } from "node:module";
@@ -18,21 +18,16 @@ const candidates = [
   join(__dirname, "..", "native", "build", "Release", "docext.node"),
   join(__dirname, "..", "native", "build", "docext.node"),
 ];
-const addonPath = candidates.find(p => existsSync(p));
+const addonPath = candidates.find((p) => existsSync(p));
 if (!addonPath) {
   console.error("FAIL: docext.node not found at:", candidates.join(", "));
   process.exit(1);
 }
 
-// Load ORT dynamic library first (required before any ORT API call)
-const ortLibDir = join(__dirname, "..", "native", "lib", "onnxruntime", "lib");
-const ext = process.platform === "darwin" ? "dylib" : process.platform === "win32" ? "dll" : "so";
-const prefix = process.platform === "win32" ? "" : "lib";
-const ortLib = join(ortLibDir, `${prefix}onnxruntime.${ext}`);
-
 let addon;
 try {
   addon = require(addonPath);
+  if (addon.getApiVersion?.() !== 2) throw new Error("Expected native API v2");
   console.log(`OK: addon loaded from ${addonPath}`);
 } catch (e) {
   console.error(`FAIL: cannot load addon: ${e.message}`);
@@ -61,7 +56,9 @@ try {
 // Test 3: extractPage (render page 0)
 try {
   const page = addon.extractPage(pdfPath, 0, 1.0);
-  console.log(`OK: extractPage(0) → ${page.width}x${page.height}, ${page.textLines.length} textLines, ${page.blocks.length} blocks`);
+  console.log(
+    `OK: extractPage(0) → ${page.width}x${page.height}, ${page.textLines.length} textLines, ${page.blocks.length} blocks`,
+  );
   if (!page.rgbBuffer || page.width === 0 || page.height === 0) {
     console.error("FAIL: extractPage returned empty data");
     process.exit(1);
@@ -70,9 +67,25 @@ try {
     console.error("FAIL: extractPage returned 0 textLines");
     process.exit(1);
   }
+  if (!Array.isArray(page.links)) throw new Error("Missing page.links");
+  for (const line of [...page.textLines, ...page.blocks.flatMap((block) => block.lines)]) {
+    if (!Array.isArray(line.chars) || line.chars.map((char) => char.text).join("") !== line.text) {
+      throw new Error("Character text does not reconstruct its line");
+    }
+    if (!Number.isFinite(line.direction?.x) || !Number.isFinite(line.direction?.y)) {
+      throw new Error("Missing finite line direction");
+    }
+    for (const char of line.chars) {
+      if (![char.x, char.y, char.w, char.h, char.originX, char.originY, char.size].every(Number.isFinite)) {
+        throw new Error("Invalid character geometry");
+      }
+    }
+  }
+  console.log("OK: API v2 character geometry, directions and links contract");
 } catch (e) {
   console.error(`FAIL: extractPage() → ${e.message}`);
   process.exit(1);
 }
 
+addon.dispose();
 console.log("\n=== All smoke tests passed ===");

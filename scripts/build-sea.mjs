@@ -16,10 +16,21 @@
  */
 
 import { build } from "esbuild";
-import { rmSync, mkdirSync, cpSync, copyFileSync, writeFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+  rmSync,
+  mkdirSync,
+  cpSync,
+  copyFileSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
+import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -79,6 +90,7 @@ function dirSizeMB(p) {
 }
 
 // ── 1. CJS bundle ────────────────────────────────────────────────────────────
+verifyDocextRuntime();
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 console.log("→ esbuild CJS bundle…");
@@ -114,7 +126,10 @@ const seaConfig = {
 };
 writeFileSync(join(work, "sea-config.json"), JSON.stringify(seaConfig));
 console.log("→ generating SEA blob…");
-execSync(`"${process.execPath}" --experimental-sea-config "${join(work, "sea-config.json")}"`, { cwd: root, stdio: "inherit" });
+execSync(`"${process.execPath}" --experimental-sea-config "${join(work, "sea-config.json")}"`, {
+  cwd: root,
+  stdio: "inherit",
+});
 
 // ── 3. stage: exe + resources + node_modules ─────────────────────────────────
 rmSync(stage, { recursive: true, force: true });
@@ -143,6 +158,8 @@ cpSync(join(root, "resources"), join(stage, "resources"), {
 const deps = collectDeps();
 console.log(`→ copying ${deps.size} runtime packages into node_modules`);
 for (const name of deps) cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });
+// SEA does not run build.mjs; stage the same wrapper/binary contract here too.
+stageLocalDocext(join(stage, "node_modules"));
 
 writeFileSync(
   join(stage, "README.txt"),

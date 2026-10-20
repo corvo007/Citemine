@@ -3,6 +3,7 @@ export interface NativeDetection {
   labelId: number;
   score: number;
   box: [number, number, number, number];
+  readOrder?: number;
 }
 
 export interface NativeBBox {
@@ -36,12 +37,27 @@ export interface NativeTextLine {
   y: number;
   w: number;
   h: number;
+  chars: Array<{
+    text: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    originX: number;
+    originY: number;
+    size: number;
+  }>;
+  direction: { x: number; y: number };
+  writingMode: number;
   font?: { name: string; family: string; size: number; weight: string; style: string };
 }
 
 export interface NativeBlockLine {
   text: string;
   bbox: { x1: number; y1: number; x2: number; y2: number };
+  chars: NativeTextLine["chars"];
+  direction: NativeTextLine["direction"];
+  writingMode: number;
   font?: { name: string; family: string; size: number; weight: string; style: string };
 }
 
@@ -58,6 +74,7 @@ export interface NativePageData {
   pageHeight: number;
   textLines: NativeTextLine[];
   blocks: NativeBlock[];
+  links: Array<{ bbox: NativeBBox; uri: string }>;
 }
 
 export interface InitOptions {
@@ -66,28 +83,48 @@ export interface InitOptions {
 }
 
 export interface NativeAddon {
+  getApiVersion(): number;
   initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean): void;
   initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
   detectLayout(rgbBuffer: Buffer, width: number, height: number, threshold: number): Promise<NativeDetection[]>;
   detectTableFromPage(
-    rgbBuffer: Buffer, pageW: number, pageH: number,
-    x1: number, y1: number, x2: number, y2: number,
+    rgbBuffer: Buffer,
+    pageW: number,
+    pageH: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
   ): Promise<TableStructureResult>;
   cropAndSavePng(
-    rgbBuffer: Buffer, pageW: number, pageH: number,
-    x1: number, y1: number, x2: number, y2: number,
+    rgbBuffer: Buffer,
+    pageW: number,
+    pageH: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
     filePath: string,
   ): boolean;
   cropRotateRgb(
-    rgbBuffer: Buffer, pageW: number, pageH: number,
-    x1: number, y1: number, x2: number, y2: number,
+    rgbBuffer: Buffer,
+    pageW: number,
+    pageH: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
     rotateCW: number,
   ): DecodedImage;
   getPageCount(pdfPath: string): number;
   extractPage(pdfPath: string, pageNum: number, zoom: number): NativePageData;
   extractImages(
-    pdfPath: string, pageNum: number, outDir: string, prefix: string,
-    minDim: number, jpegQuality?: number,
+    pdfPath: string,
+    pageNum: number,
+    outDir: string,
+    prefix: string,
+    minDim: number,
+    jpegQuality?: number,
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
   dispose(): void;
   getGpuInfo(): GpuInfo;

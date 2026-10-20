@@ -29,6 +29,7 @@ export type {
 
 let addon: NativeAddon | null = null;
 let initPromise: Promise<void> | null = null;
+export const NATIVE_API_VERSION = 2;
 
 function ensureInit(): NativeAddon {
   if (addon == null) throw new Error("@citemine/docext not initialized. Call init() first.");
@@ -39,24 +40,32 @@ export async function init(options: InitOptions): Promise<void> {
   if (initPromise != null) return initPromise;
 
   const p = (async () => {
-    addon = loadAddon();
+    const loaded = loadAddon();
+    if (typeof loaded.getApiVersion !== "function" || loaded.getApiVersion() !== NATIVE_API_VERSION) {
+      throw new Error("@citemine/docext requires native API v2. Rebuild or install matching platform binaries.");
+    }
 
     const { modelDir, forceCpu = false } = options;
-    const gpuInfo = addon.getGpuInfo();
-    const useVulkan = !forceCpu && gpuInfo.vulkanGpuCount > 0;
+    const useVulkan = !forceCpu && loaded.getGpuInfo().vulkanGpuCount > 0;
 
     // TATR before PPV3 — TATR triggers Vulkan instance creation in NCNN
-    addon.initTatr(
-      join(modelDir, "tatr-structure", "model_merged.ncnn.param"),
-      join(modelDir, "tatr-structure", "model_merged.ncnn.bin"),
-      useVulkan,
-    );
+    try {
+      loaded.initTatr(
+        join(modelDir, "tatr-structure", "model_merged.ncnn.param"),
+        join(modelDir, "tatr-structure", "model_merged.ncnn.bin"),
+        useVulkan,
+      );
 
-    addon.initLayout(
-      join(modelDir, "pp_doclayoutv3.onnx"),
-      resolveOrtDllPath(),
-      !forceCpu,
-    );
+      loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu);
+      addon = loaded;
+    } catch (error) {
+      try {
+        loaded.dispose();
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], "Native initialization and cleanup failed");
+      }
+      throw error;
+    }
   })();
 
   initPromise = p;
@@ -90,8 +99,12 @@ export function extractPage(pdfPath: string, pageNum: number, zoom: number): Nat
 }
 
 export function extractImages(
-  pdfPath: string, pageNum: number, outDir: string, prefix: string,
-  minDim: number, jpegQuality?: number,
+  pdfPath: string,
+  pageNum: number,
+  outDir: string,
+  prefix: string,
+  minDim: number,
+  jpegQuality?: number,
 ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }> {
   return ensureInit().extractImages(pdfPath, pageNum, outDir, prefix, minDim, jpegQuality);
 }
@@ -99,7 +112,10 @@ export function extractImages(
 // ── Layout detection (PPV3 ORT+DML, async) ──
 
 export async function detectLayout(
-  rgbBuffer: Buffer, width: number, height: number, threshold: number,
+  rgbBuffer: Buffer,
+  width: number,
+  height: number,
+  threshold: number,
 ): Promise<NativeDetection[]> {
   return ensureInit().detectLayout(rgbBuffer, width, height, threshold);
 }
@@ -107,8 +123,13 @@ export async function detectLayout(
 // ── Table structure (TATR NCNN+Vulkan, async) ──
 
 export async function detectTableFromPage(
-  rgbBuffer: Buffer, pageW: number, pageH: number,
-  x1: number, y1: number, x2: number, y2: number,
+  rgbBuffer: Buffer,
+  pageW: number,
+  pageH: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
 ): Promise<TableStructureResult> {
   return ensureInit().detectTableFromPage(rgbBuffer, pageW, pageH, x1, y1, x2, y2);
 }
@@ -116,15 +137,27 @@ export async function detectTableFromPage(
 // ── Image operations (STB, sync) ──
 
 export function cropAndSavePng(
-  rgbBuffer: Buffer, pageW: number, pageH: number,
-  x1: number, y1: number, x2: number, y2: number, filePath: string,
+  rgbBuffer: Buffer,
+  pageW: number,
+  pageH: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  filePath: string,
 ): boolean {
   return ensureInit().cropAndSavePng(rgbBuffer, pageW, pageH, x1, y1, x2, y2, filePath);
 }
 
 export function cropRotateRgb(
-  rgbBuffer: Buffer, pageW: number, pageH: number,
-  x1: number, y1: number, x2: number, y2: number, rotateCW: number,
+  rgbBuffer: Buffer,
+  pageW: number,
+  pageH: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  rotateCW: number,
 ): DecodedImage {
   return ensureInit().cropRotateRgb(rgbBuffer, pageW, pageH, x1, y1, x2, y2, rotateCW);
 }

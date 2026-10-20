@@ -18,6 +18,7 @@ import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 import { validateSourceSnapshot, sourceSnapshotHash } from "@/Lib/SourceProvenance";
 import { sourceHashSchema, type SourceSnapshot } from "@/Types/SourceProvenance";
+import { OCR_CACHE_VERSION } from "@/Lib/Pipeline/PipelineConstants";
 
 const PAPERS_DIR = join(DATA_DIR, "papers");
 const OCR_CACHE_DIR = join(DATA_DIR, "ocr-cache");
@@ -141,7 +142,7 @@ export function contentPath(contentHash: string): string {
 // ── OCR Cache (extracted regions + media, versioned) ─────
 
 /** Bump when extraction or post-processing changes. A mismatch reruns the full OCR pipeline. */
-const CACHE_VERSION = 6; // v6: audit fixes for gutters, reading order, captions, tables and source pages
+const CACHE_VERSION = OCR_CACHE_VERSION;
 
 const ocrRawPageSchema = z.object({
   pageNum: z.number(),

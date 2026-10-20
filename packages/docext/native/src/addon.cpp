@@ -2,12 +2,12 @@
  * CiteMine native addon — PP-DocLayoutV3 (ORT+DML) + TATR (NCNN+Vulkan) + image ops (stb).
  *
  * Exports:
- *   initLayout(modelPath, ortDllPath): void
+ *   initLayout(modelPath, ortDllPath, useGpu): void
  *   initTatr(paramPath, binPath, useVulkan): void
- *   detectLayout(pngBuffer, threshold): Promise<Detection[]>
- *   detectTableFromPage(pngBuffer, x1, y1, x2, y2): Promise<TableStructureResult>
- *   cropAndSavePng(pngBuffer, x1, y1, x2, y2, filePath): void
- *   decodePng(pngBuffer): { rgbBuffer, width, height }
+ *   detectLayout(rgbBuffer, width, height, threshold): Promise<Detection[]>
+ *   detectTableFromPage(rgbBuffer, width, height, x1, y1, x2, y2): Promise<TableStructureResult>
+ *   cropAndSavePng(rgbBuffer, width, height, x1, y1, x2, y2, filePath): boolean
+ *   getApiVersion(): number
  *   dispose(): void
  *   getGpuInfo(): { vulkanGpuCount }
  */
@@ -25,7 +25,6 @@
 #include <ncnn/net.h>
 #include <ncnn/mat.h>
 #include <ncnn/gpu.h>
-#include "stb_image.h"
 #include "stb_image_write.h"
 #include <vector>
 #include <string>
@@ -34,6 +33,10 @@
 #include <memory>
 #include <mutex>
 #include <cstdlib>
+#include <map>
+#include <limits>
+#include <exception>
+#include "native_validation.h"
 
 // ── PPV3 Labels ──
 
@@ -64,22 +67,26 @@ static HMODULE g_ort_dll = nullptr;
 static void* g_ort_dll = nullptr;
 #endif
 static ncnn::Net* g_tatr_net = nullptr;
-static bool g_tatr_vulkan = false;
+static bool g_gpu_instance_created = false;
 static std::mutex g_layout_mutex;
 static std::mutex g_tatr_mutex;
 static std::mutex g_fz_mutex;
+static uint64_t g_layout_generation = 0;
+static uint64_t g_tatr_generation = 0;
 
 static void cleanup_mupdf_cache(); // forward decl
 
 static void cleanup_globals() {
     std::scoped_lock lock(g_layout_mutex, g_tatr_mutex, g_fz_mutex);
+    ++g_layout_generation;
+    ++g_tatr_generation;
     cleanup_mupdf_cache();
     delete g_layout_session; g_layout_session = nullptr;
     delete g_ort_env; g_ort_env = nullptr;
     delete g_tatr_net; g_tatr_net = nullptr;
-    if (g_tatr_vulkan) {
+    if (g_gpu_instance_created) {
         ncnn::destroy_gpu_instance();
-        g_tatr_vulkan = false;
+        g_gpu_instance_created = false;
     }
 #ifdef _WIN32
     if (g_ort_dll) { FreeLibrary(g_ort_dll); g_ort_dll = nullptr; }
@@ -99,57 +106,6 @@ static std::wstring utf8_to_wstring(const std::string& s) {
     return ws;
 }
 #endif
-
-// ── Bilinear resize (RGB, uint8) ──
-
-static void resize_bilinear_rgb(
-    const uint8_t* src, int sw, int sh,
-    uint8_t* dst, int dw, int dh)
-{
-    const float sx = static_cast<float>(sw) / dw;
-    const float sy = static_cast<float>(sh) / dh;
-    for (int y = 0; y < dh; y++) {
-        float fy = (y + 0.5f) * sy - 0.5f;
-        int iy = static_cast<int>(fy);
-        float vy = fy - iy;
-        if (iy < 0) { iy = 0; vy = 0.0f; }
-        if (iy >= sh - 1) { iy = sh - 2; vy = 1.0f; }
-        for (int x = 0; x < dw; x++) {
-            float fx = (x + 0.5f) * sx - 0.5f;
-            int ix = static_cast<int>(fx);
-            float vx = fx - ix;
-            if (ix < 0) { ix = 0; vx = 0.0f; }
-            if (ix >= sw - 1) { ix = sw - 2; vx = 1.0f; }
-            for (int c = 0; c < 3; c++) {
-                float v =
-                    src[(iy * sw + ix) * 3 + c] * (1 - vx) * (1 - vy) +
-                    src[(iy * sw + ix + 1) * 3 + c] * vx * (1 - vy) +
-                    src[((iy + 1) * sw + ix) * 3 + c] * (1 - vx) * vy +
-                    src[((iy + 1) * sw + ix + 1) * 3 + c] * vx * vy;
-                dst[(y * dw + x) * 3 + c] = static_cast<uint8_t>(std::min(255.0f, std::max(0.0f, v + 0.5f)));
-            }
-        }
-    }
-}
-
-// ── PNG decode (stb_image, from memory buffer) ──
-
-struct DecodedImage {
-    std::vector<uint8_t> rgb;
-    int width = 0;
-    int height = 0;
-};
-
-static bool decode_png(const uint8_t* data, size_t len, DecodedImage& out) {
-    int w, h, channels;
-    uint8_t* pixels = stbi_load_from_memory(data, static_cast<int>(len), &w, &h, &channels, 3);
-    if (!pixels) return false;
-    out.width = w;
-    out.height = h;
-    out.rgb.assign(pixels, pixels + w * h * 3);
-    stbi_image_free(pixels);
-    return true;
-}
 
 // ── RGB crop (pixel copy, no allocation if empty) ──
 
@@ -178,13 +134,15 @@ struct Detection {
     int labelId;
     float score;
     float x1, y1, x2, y2;
+    float readOrder;
 };
 
 Napi::Value InitLayout(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string modelPath = info[0].As<Napi::String>().Utf8Value();
-    std::string ortDllPath = info[1].As<Napi::String>().Utf8Value();
-    bool useGpu = info.Length() > 2 ? info[2].As<Napi::Boolean>().Value() : true;
+    std::string modelPath = string_arg(info, 0);
+    std::string ortDllPath = string_arg(info, 1);
+    bool useGpu = bool_arg(info, 2, true);
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
 
     try {
         // Pre-load the correct onnxruntime.dll before any ORT API call.
@@ -221,8 +179,8 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
 #else
                 opts.AppendExecutionProvider("DML", {});
 #endif
-            } catch (...) {
-                // GPU EP not available — CPU fallback
+            } catch (const std::exception& error) {
+                std::fprintf(stderr, "Layout GPU provider unavailable; using CPU: %s\n", error.what());
             }
         }
 
@@ -233,6 +191,7 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
 #endif
         delete g_layout_session;
         g_layout_session = newSession;
+        ++g_layout_generation;
     } catch (const Ort::Exception& e) {
         Napi::Error::New(env, std::string("ORT init failed: ") + e.what()).ThrowAsJavaScriptException();
     }
@@ -242,18 +201,23 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
 class LayoutDetectWorker : public Napi::AsyncWorker {
 public:
     LayoutDetectWorker(Napi::Env env,
-                       std::vector<uint8_t> pixels, int width, int height, float threshold)
+                       std::vector<uint8_t> pixels, int width, int height, float threshold, uint64_t generation)
         : Napi::AsyncWorker(env),
           deferred_(Napi::Promise::Deferred::New(env)),
-          pixels_(std::move(pixels)), width_(width), height_(height), threshold_(threshold) {}
+          pixels_(std::move(pixels)), width_(width), height_(height), threshold_(threshold), generation_(generation) {}
 
-    void Execute() override {
+    void Execute() override try {
+        // The lock also protects ORT tensor creation/destruction from library unload.
+        std::lock_guard<std::mutex> lock(g_layout_mutex);
+        if (!g_layout_session || generation_ != g_layout_generation)
+            throw std::runtime_error("Layout model not initialized, replaced or disposed");
         const int MODEL_SIZE = 800;
         const int pixels = MODEL_SIZE * MODEL_SIZE;
 
         // NCNN SIMD resize: uint8 HWC → float CHW in one step
         ncnn::Mat resized = ncnn::Mat::from_pixels_resize(
             pixels_.data(), ncnn::Mat::PIXEL_RGB, width_, height_, MODEL_SIZE, MODEL_SIZE);
+        if (resized.empty()) throw std::runtime_error("Layout image resize failed");
 
         // Copy CHW float from ncnn::Mat to ORT tensor with /255 normalization
         std::vector<float> imageData(3 * pixels);
@@ -291,30 +255,38 @@ public:
         inputTensors.push_back(std::move(imageTensor));
         inputTensors.push_back(std::move(scaleTensor));
 
-        std::vector<Ort::Value> outputs;
-        {
-            std::lock_guard<std::mutex> lock(g_layout_mutex);
-            if (!g_layout_session) {
-                SetError("Layout model not initialized or disposed.");
-                return;
-            }
-            outputs = g_layout_session->Run(Ort::RunOptions{nullptr},
-                inputNames, inputTensors.data(), inputTensors.size(),
-                outputNames, 2);
-        }
+        auto outputs = g_layout_session->Run(Ort::RunOptions{nullptr},
+            inputNames, inputTensors.data(), inputTensors.size(), outputNames, 2);
 
         // fetch_name_0: [300, 7] = [class_id, score, x1, y1, x2, y2, read_order]
         // fetch_name_1: [1] int32 = number of valid detections
+        if (outputs.size() != 2 || !outputs[0].IsTensor() || !outputs[1].IsTensor())
+            throw std::runtime_error("Layout model returned invalid output tensors");
+        auto detectionInfo = outputs[0].GetTensorTypeAndShapeInfo();
+        auto countInfo = outputs[1].GetTensorTypeAndShapeInfo();
+        auto shape = detectionInfo.GetShape();
+        if (detectionInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            countInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32 ||
+            shape.size() != 2 || shape[0] < 0 || shape[1] != 7 ||
+            countInfo.GetElementCount() != 1)
+            throw std::runtime_error("Layout model output dtype or shape does not match [N,7] and int32[1]");
         const float* data = outputs[0].GetTensorData<float>();
-        const int32_t* countData = outputs[1].GetTensorData<int32_t>();
-        int64_t numDets = static_cast<int64_t>(countData[0]);
-        auto shape = outputs[0].GetTensorTypeAndShapeInfo().GetShape();
+        int64_t numDets = outputs[1].GetTensorData<int32_t>()[0];
+        if (numDets < 0 || numDets > shape[0])
+            throw std::runtime_error("Layout model detection count is outside output bounds");
         int64_t cols = shape[1];
 
         for (int64_t i = 0; i < numDets; i++) {
             int64_t off = i * cols;
+            for (int64_t c = 0; c < cols; ++c)
+                if (!std::isfinite(data[off + c]))
+                    throw std::runtime_error("Layout model returned non-finite detections");
+            if (data[off] < 0 || data[off] >= PPV3_NUM_LABELS || std::floor(data[off]) != data[off])
+                throw std::runtime_error("Layout model returned an invalid class index");
             int classId = static_cast<int>(data[off]);
             float score = data[off + 1];
+            if (score < 0 || score > 1)
+                throw std::runtime_error("Layout model returned an invalid score");
             if (score < threshold_ || classId < 0 || classId >= PPV3_NUM_LABELS) continue;
 
             Detection det;
@@ -325,8 +297,15 @@ public:
             det.y1 = data[off + 3];
             det.x2 = data[off + 4];
             det.y2 = data[off + 5];
+            det.readOrder = data[off + 6];
+            if (det.x2 <= det.x1 || det.y2 <= det.y1)
+                throw std::runtime_error("Layout model returned a non-positive detection box");
             detections_.push_back(det);
         }
+    } catch (const std::exception& error) {
+        SetError(std::string("Layout inference failed: ") + error.what());
+    } catch (...) {
+        SetError("Layout inference failed with an unknown exception");
     }
 
     void OnOK() override {
@@ -338,6 +317,7 @@ public:
             obj.Set("label", d.label);
             obj.Set("labelId", d.labelId);
             obj.Set("score", d.score);
+            obj.Set("readOrder", d.readOrder);
             Napi::Array box = Napi::Array::New(env, 4);
             box.Set(0u, d.x1);
             box.Set(1u, d.y1);
@@ -360,19 +340,20 @@ private:
     std::vector<uint8_t> pixels_;
     int width_, height_;
     float threshold_;
+    uint64_t generation_;
     std::vector<Detection> detections_;
 };
 
 // detectLayout(rgbBuffer, width, height, threshold) — accepts raw RGB directly
 Napi::Value DetectLayout(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    auto buf = info[0].As<Napi::Buffer<uint8_t>>();
-    int width = info[1].As<Napi::Number>().Int32Value();
-    int height = info[2].As<Napi::Number>().Int32Value();
-    float threshold = info[3].As<Napi::Number>().FloatValue();
-
-    std::vector<uint8_t> pixels(buf.Data(), buf.Data() + buf.Length());
-    auto* worker = new LayoutDetectWorker(env, std::move(pixels), width, height, threshold);
+    auto input = rgb_args(info);
+    double threshold = number_arg(info, 3);
+    if (threshold < 0 || threshold > 1) throw std::invalid_argument("Threshold must be between 0 and 1");
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+    std::vector<uint8_t> pixels(input.buffer.Data(), input.buffer.Data() + input.bytes);
+    auto* worker = new LayoutDetectWorker(env, std::move(pixels), input.width, input.height,
+                                         static_cast<float>(threshold), g_layout_generation);
     auto promise = worker->GetPromise();
     worker->Queue();
     return promise;
@@ -388,12 +369,13 @@ struct BBox {
 
 Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string paramPath = info[0].As<Napi::String>().Utf8Value();
-    std::string binPath = info[1].As<Napi::String>().Utf8Value();
-    bool useVulkan = info[2].As<Napi::Boolean>().Value();
+    std::string paramPath = string_arg(info, 0);
+    std::string binPath = string_arg(info, 1);
+    bool useVulkan = bool_arg(info, 2, false);
+    std::lock_guard<std::mutex> lock(g_tatr_mutex);
+    auto newNet = std::make_unique<ncnn::Net>();
 
-    auto* newNet = new ncnn::Net();
-
+    if (useVulkan) g_gpu_instance_created = true;
     if (useVulkan && ncnn::get_gpu_count() > 0) {
         newNet->opt.use_vulkan_compute = true;
         newNet->opt.use_fp16_packed = false;
@@ -406,20 +388,18 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info) {
 
     int ret = newNet->load_param(paramPath.c_str());
     if (ret != 0) {
-        delete newNet;
         Napi::Error::New(env, "Failed to load TATR param: " + paramPath).ThrowAsJavaScriptException();
         return env.Undefined();
     }
     ret = newNet->load_model(binPath.c_str());
     if (ret != 0) {
-        delete newNet;
         Napi::Error::New(env, "Failed to load TATR model: " + binPath).ThrowAsJavaScriptException();
         return env.Undefined();
     }
 
     delete g_tatr_net;
-    g_tatr_net = newNet;
-    g_tatr_vulkan = useVulkan && ncnn::get_gpu_count() > 0;
+    g_tatr_net = newNet.release();
+    ++g_tatr_generation;
 
     return env.Undefined();
 }
@@ -428,34 +408,38 @@ class TableStructureWorker : public Napi::AsyncWorker {
 public:
     TableStructureWorker(Napi::Env env,
                          std::vector<uint8_t> pixels, int width, int height,
-                         float cropW, float cropH, float offsetX, float offsetY)
+                         float cropW, float cropH, float offsetX, float offsetY, uint64_t generation)
         : Napi::AsyncWorker(env),
           deferred_(Napi::Promise::Deferred::New(env)),
           pixels_(std::move(pixels)), width_(width), height_(height),
-          cropW_(cropW), cropH_(cropH), offsetX_(offsetX), offsetY_(offsetY) {}
+          cropW_(cropW), cropH_(cropH), offsetX_(offsetX), offsetY_(offsetY), generation_(generation) {}
 
-    void Execute() override {
+    void Execute() override try {
+        std::lock_guard<std::mutex> lock(g_tatr_mutex);
+        if (!g_tatr_net || generation_ != g_tatr_generation)
+            throw std::runtime_error("TATR model not initialized, replaced or disposed");
         const int MODEL_SIZE = 800;
 
         // NCNN SIMD-optimized resize + pixel conversion in one step
         ncnn::Mat in = ncnn::Mat::from_pixels_resize(
             pixels_.data(), ncnn::Mat::PIXEL_RGB, width_, height_, MODEL_SIZE, MODEL_SIZE);
+        if (in.empty()) throw std::runtime_error("TATR image resize failed");
         const float mean_vals[] = {IMAGENET_MEAN[0] * 255.0f, IMAGENET_MEAN[1] * 255.0f, IMAGENET_MEAN[2] * 255.0f};
         const float norm_vals[] = {1.0f / (IMAGENET_STD[0] * 255.0f), 1.0f / (IMAGENET_STD[1] * 255.0f), 1.0f / (IMAGENET_STD[2] * 255.0f)};
         in.substract_mean_normalize(mean_vals, norm_vals);
 
         ncnn::Mat logits_mat, boxes_mat;
-        {
-            std::lock_guard<std::mutex> lock(g_tatr_mutex);
-            if (!g_tatr_net) {
-                SetError("TATR model not initialized or disposed.");
-                return;
-            }
-            ncnn::Extractor ex = g_tatr_net->create_extractor();
-            ex.input("in0", in);
-            ex.extract("out0", logits_mat);
-            ex.extract("out1", boxes_mat);
-        }
+        ncnn::Extractor ex = g_tatr_net->create_extractor();
+        if (ex.input("in0", in) != 0 || ex.extract("out0", logits_mat) != 0 ||
+            ex.extract("out1", boxes_mat) != 0)
+            throw std::runtime_error("TATR input or output extraction failed");
+        if (logits_mat.empty() || boxes_mat.empty() ||
+            logits_mat.dims != 2 || boxes_mat.dims != 2 ||
+            logits_mat.w != TATR_NUM_CLASSES || logits_mat.h != TATR_NUM_QUERIES ||
+            boxes_mat.w != 4 || boxes_mat.h != TATR_NUM_QUERIES ||
+            logits_mat.elempack != 1 || boxes_mat.elempack != 1 ||
+            logits_mat.elemsize != sizeof(float) || boxes_mat.elemsize != sizeof(float))
+            throw std::runtime_error("TATR output shape or dtype is invalid");
 
         // Parse: logits [125, 7], boxes [125, 4]
         int nq = logits_mat.h;
@@ -464,8 +448,14 @@ public:
         const float* bd = (const float*)boxes_mat.data;
 
         for (int i = 0; i < nq; i++) {
+            for (int c = 0; c < nc; ++c)
+                if (!std::isfinite(ld[i * nc + c]))
+                    throw std::runtime_error("TATR returned non-finite logits");
+            for (int c = 0; c < 4; ++c)
+                if (!std::isfinite(bd[i * 4 + c]))
+                    throw std::runtime_error("TATR returned non-finite boxes");
             // Softmax — heap-free: find best class without allocating probs vector
-            float maxL = -1e30f;
+            float maxL = std::numeric_limits<float>::lowest();
             for (int c = 0; c < nc; c++) {
                 float v = ld[i * nc + c];
                 if (v > maxL) maxL = v;
@@ -479,6 +469,8 @@ public:
                 if (ev > bestExp) { bestExp = ev; bestClass = c; }
             }
             float bestProb = bestExp / sumExp;
+            if (!std::isfinite(sumExp) || sumExp <= 0 || !std::isfinite(bestProb))
+                throw std::runtime_error("TATR softmax returned invalid probabilities");
 
             // Skip "no object" (last class) and low confidence
             if (bestClass == nc - 1 || bestProb < 0.5f) continue;
@@ -488,12 +480,18 @@ public:
             float cy = bd[i * 4 + 1] * cropH_ + offsetY_;
             float bw = bd[i * 4 + 2] * cropW_;
             float bh = bd[i * 4 + 3] * cropH_;
+            if (bw <= 0 || bh <= 0 || !std::isfinite(cx) || !std::isfinite(cy) ||
+                !std::isfinite(bw) || !std::isfinite(bh))
+                throw std::runtime_error("TATR returned an invalid detection box");
 
             BBox bb;
             bb.x1 = cx - bw / 2.0f;
             bb.y1 = cy - bh / 2.0f;
             bb.x2 = cx + bw / 2.0f;
             bb.y2 = cy + bh / 2.0f;
+            if (!std::isfinite(bb.x1) || !std::isfinite(bb.y1) ||
+                !std::isfinite(bb.x2) || !std::isfinite(bb.y2))
+                throw std::runtime_error("TATR returned non-finite mapped coordinates");
 
             // TATR labels: 0=table, 1=column, 2=row, 3=column_header, 4=projected_row_header, 5=spanning_cell
             if (bestClass == 1) cols_.push_back(bb);
@@ -506,6 +504,10 @@ public:
         // Sort rows by Y, columns by X
         std::sort(rows_.begin(), rows_.end(), [](const BBox& a, const BBox& b) { return a.y1 < b.y1; });
         std::sort(cols_.begin(), cols_.end(), [](const BBox& a, const BBox& b) { return a.x1 < b.x1; });
+    } catch (const std::exception& error) {
+        SetError(std::string("TATR inference failed: ") + error.what());
+    } catch (...) {
+        SetError("TATR inference failed with an unknown exception");
     }
 
     void OnOK() override {
@@ -544,6 +546,7 @@ private:
     std::vector<uint8_t> pixels_;
     int width_, height_;
     float cropW_, cropH_, offsetX_, offsetY_;
+    uint64_t generation_;
     std::vector<BBox> rows_;
     std::vector<BBox> cols_;
     std::vector<BBox> headers_;
@@ -554,29 +557,14 @@ private:
 // detectTableFromPage(rgbBuffer, pageW, pageH, x1, y1, x2, y2) — crops from raw RGB, runs TATR
 Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    auto buf = info[0].As<Napi::Buffer<uint8_t>>();
-    int pageW = info[1].As<Napi::Number>().Int32Value();
-    int pageH = info[2].As<Napi::Number>().Int32Value();
-    float bx1 = info[3].As<Napi::Number>().FloatValue();
-    float by1 = info[4].As<Napi::Number>().FloatValue();
-    float bx2 = info[5].As<Napi::Number>().FloatValue();
-    float by2 = info[6].As<Napi::Number>().FloatValue();
-
-    int cx = std::max(0, std::min(static_cast<int>(std::round(bx1)), pageW - 1));
-    int cy = std::max(0, std::min(static_cast<int>(std::round(by1)), pageH - 1));
-    int cw = std::max(1, std::min(static_cast<int>(std::round(bx2 - bx1)), pageW - cx));
-    int ch = std::max(1, std::min(static_cast<int>(std::round(by2 - by1)), pageH - cy));
-
+    auto input = rgb_args(info);
+    auto crop = crop_args(info, input.width, input.height);
     std::vector<uint8_t> cropPixels;
-    crop_rgb(buf.Data(), pageW, pageH, cx, cy, cw, ch, cropPixels);
-    if (cropPixels.empty()) {
-        Napi::Error::New(env, "Table crop is empty").ThrowAsJavaScriptException();
-        return env.Undefined();
-    }
-
-    auto* worker = new TableStructureWorker(env, std::move(cropPixels), cw, ch,
-                                            static_cast<float>(cw), static_cast<float>(ch),
-                                            static_cast<float>(cx), static_cast<float>(cy));
+    crop_rgb(input.buffer.Data(), input.width, input.height, crop.x, crop.y, crop.width, crop.height, cropPixels);
+    std::lock_guard<std::mutex> lock(g_tatr_mutex);
+    auto* worker = new TableStructureWorker(env, std::move(cropPixels), crop.width, crop.height,
+                                            static_cast<float>(crop.width), static_cast<float>(crop.height),
+                                            static_cast<float>(crop.x), static_cast<float>(crop.y), g_tatr_generation);
     auto promise = worker->GetPromise();
     worker->Queue();
     return promise;
@@ -595,15 +583,6 @@ static void rotate90cw_rgb(const uint8_t* src, int sw, int sh, std::vector<uint8
     }
 }
 
-// ── stb_image_write to memory callback ──
-
-struct PngWriteCtx { std::vector<uint8_t> data; };
-static void png_write_cb(void* ctx, void* data, int size) {
-    auto* c = static_cast<PngWriteCtx*>(ctx);
-    auto* p = static_cast<uint8_t*>(data);
-    c->data.insert(c->data.end(), p, p + size);
-}
-
 // ═══════════════════════════════════════════════════════════════
 //  Image operations (stb_image)
 // ═══════════════════════════════════════════════════════════════
@@ -611,68 +590,28 @@ static void png_write_cb(void* ctx, void* data, int size) {
 // cropAndSavePng(rgbBuffer, pageW, pageH, x1, y1, x2, y2, filePath) — crop from RGB, save PNG
 Napi::Value CropAndSavePng(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    auto buf = info[0].As<Napi::Buffer<uint8_t>>();
-    int pageW = info[1].As<Napi::Number>().Int32Value();
-    int pageH = info[2].As<Napi::Number>().Int32Value();
-    int bx1 = info[3].As<Napi::Number>().Int32Value();
-    int by1 = info[4].As<Napi::Number>().Int32Value();
-    int bx2 = info[5].As<Napi::Number>().Int32Value();
-    int by2 = info[6].As<Napi::Number>().Int32Value();
-    std::string filePath = info[7].As<Napi::String>().Utf8Value();
-
-    int cx = std::max(0, std::min(bx1, pageW - 1));
-    int cy = std::max(0, std::min(by1, pageH - 1));
-    int cw = std::max(1, std::min(bx2 - cx, pageW - cx));
-    int ch = std::max(1, std::min(by2 - cy, pageH - cy));
-
+    auto input = rgb_args(info);
+    auto crop = crop_args(info, input.width, input.height);
+    std::string filePath = string_arg(info, 7);
     std::vector<uint8_t> cropPixels;
-    crop_rgb(buf.Data(), pageW, pageH, cx, cy, cw, ch, cropPixels);
-    if (cropPixels.empty()) {
-        return Napi::Boolean::New(env, false);
-    }
-
-    int ok = stbi_write_png(filePath.c_str(), cw, ch, 3, cropPixels.data(), cw * 3);
-    return Napi::Boolean::New(env, ok != 0);
-}
-
-// decodePng(pngBuffer) → { rgbBuffer, width, height } — sync
-Napi::Value DecodePng(const Napi::CallbackInfo& info) {
-    Napi::Env env = info.Env();
-    auto buf = info[0].As<Napi::Buffer<uint8_t>>();
-
-    DecodedImage img;
-    if (!decode_png(buf.Data(), buf.Length(), img)) {
-        Napi::Error::New(env, "Failed to decode PNG").ThrowAsJavaScriptException();
-        return env.Undefined();
-    }
-
-    Napi::Object result = Napi::Object::New(env);
-    auto rgbBuf = Napi::Buffer<uint8_t>::Copy(env, img.rgb.data(), img.rgb.size());
-    result.Set("rgbBuffer", rgbBuf);
-    result.Set("width", img.width);
-    result.Set("height", img.height);
-    return result;
+    crop_rgb(input.buffer.Data(), input.width, input.height, crop.x, crop.y, crop.width, crop.height, cropPixels);
+    write_image_atomic(filePath, [&](auto callback, void* context) {
+        return stbi_write_png_to_func(callback, context, crop.width, crop.height, 3,
+                                     cropPixels.data(), crop.width * 3);
+    });
+    return Napi::Boolean::New(env, true);
 }
 
 // cropRotateRgb(rgbBuffer, pageW, pageH, x1, y1, x2, y2, rotateCW) → { rgbBuffer, width, height }
 Napi::Value CropRotateRgb(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    auto buf = info[0].As<Napi::Buffer<uint8_t>>();
-    int pageW = info[1].As<Napi::Number>().Int32Value();
-    int pageH = info[2].As<Napi::Number>().Int32Value();
-    int bx1 = info[3].As<Napi::Number>().Int32Value();
-    int by1 = info[4].As<Napi::Number>().Int32Value();
-    int bx2 = info[5].As<Napi::Number>().Int32Value();
-    int by2 = info[6].As<Napi::Number>().Int32Value();
-    int rotate = info[7].As<Napi::Number>().Int32Value();
-
-    int cx = std::max(0, std::min(bx1, pageW - 1));
-    int cy = std::max(0, std::min(by1, pageH - 1));
-    int cw = std::max(1, std::min(bx2 - cx, pageW - cx));
-    int ch = std::max(1, std::min(by2 - cy, pageH - cy));
-
+    auto input = rgb_args(info);
+    auto crop = crop_args(info, input.width, input.height);
+    int rotate = integer_arg(info, 7, 0, 90);
+    if (rotate != 0 && rotate != 90) throw std::invalid_argument("Only 0 and 90 degree rotation supported");
+    int cw = crop.width, ch = crop.height;
     std::vector<uint8_t> cropPixels;
-    crop_rgb(buf.Data(), pageW, pageH, cx, cy, cw, ch, cropPixels);
+    crop_rgb(input.buffer.Data(), input.width, input.height, crop.x, crop.y, cw, ch, cropPixels);
 
     int outW = cw, outH = ch;
     std::vector<uint8_t> rotated;
@@ -680,9 +619,6 @@ Napi::Value CropRotateRgb(const Napi::CallbackInfo& info) {
     if (rotate == 90) {
         rotate90cw_rgb(cropPixels.data(), cw, ch, rotated);
         outW = ch; outH = cw;
-    } else if (rotate != 0) {
-        Napi::Error::New(env, "cropRotateRgb: only 0 and 90 degree rotation supported").ThrowAsJavaScriptException();
-        return env.Undefined();
     }
 
     const auto& outPixels = (rotate == 90) ? rotated : cropPixels;
@@ -708,6 +644,7 @@ static std::string g_cached_doc_path;
 static void ensure_fz_ctx() {
     if (!g_fz_ctx) {
         g_fz_ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+        if (!g_fz_ctx) throw std::runtime_error("Cannot allocate MuPDF context");
         fz_register_document_handlers(g_fz_ctx);
     }
 }
@@ -721,6 +658,7 @@ static void cleanup_mupdf_cache() {
 static fz_document* get_document(const std::string& path) {
     if (g_cached_doc && g_cached_doc_path == path) return g_cached_doc;
     if (g_cached_doc) { fz_drop_document(g_fz_ctx, g_cached_doc); g_cached_doc = nullptr; }
+    g_cached_doc_path.clear();
     g_cached_doc = fz_open_document(g_fz_ctx, path.c_str());
     g_cached_doc_path = path;
     return g_cached_doc;
@@ -729,28 +667,38 @@ static fz_document* get_document(const std::string& path) {
 // getPageCount(pdfPath) → number
 Napi::Value GetPageCount(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string pdfPath = info[0].As<Napi::String>().Utf8Value();
+    std::string pdfPath = string_arg(info, 0);
 
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     ensure_fz_ctx();
     int count = 0;
+    std::exception_ptr nativeFailure;
     fz_try(g_fz_ctx) {
+      try {
         fz_document* doc = get_document(pdfPath);
         count = fz_count_pages(g_fz_ctx, doc);
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
     }
     fz_catch(g_fz_ctx) {
         Napi::Error::New(env, std::string("MuPDF error: ") + fz_caught_message(g_fz_ctx)).ThrowAsJavaScriptException();
         return env.Undefined();
     }
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
     return Napi::Number::New(env, count);
 }
 
-// extractPage(pdfPath, pageNum, zoom) → { pngBuffer, width, height, textLines, blocks }
+// extractPage(pdfPath, pageNum, zoom) → { rgbBuffer, width, height, textLines, blocks, links }
 Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string pdfPath = info[0].As<Napi::String>().Utf8Value();
-    int pageNum = info[1].As<Napi::Number>().Int32Value();
-    float zoom = info[2].As<Napi::Number>().FloatValue();
+    std::string pdfPath = string_arg(info, 0);
+    int pageNum = integer_arg(info, 1, 0);
+    double requestedZoom = number_arg(info, 2);
+    if (requestedZoom <= 0 || requestedZoom > std::numeric_limits<float>::max())
+        throw std::invalid_argument("Zoom must be positive and representable as float");
+    float zoom = static_cast<float>(requestedZoom);
+    if (zoom <= 0) throw std::invalid_argument("Zoom is too small to represent as float");
 
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     ensure_fz_ctx();
@@ -758,12 +706,25 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
     fz_page* page = nullptr;
     fz_pixmap* pix = nullptr;
     fz_stext_page* tp = nullptr;
+    fz_link* pageLinks = nullptr;
+    fz_var(page);
+    fz_var(pix);
+    fz_var(tp);
+    fz_var(pageLinks);
 
     Napi::Object result = Napi::Object::New(env);
+    std::exception_ptr nativeFailure;
 
     fz_try(g_fz_ctx) {
+      try {
         fz_document* doc = get_document(pdfPath);
         page = fz_load_page(g_fz_ctx, doc, pageNum);
+        fz_rect pageBounds = fz_bound_page(g_fz_ctx, page);
+        double renderW = std::ceil((pageBounds.x1 - pageBounds.x0) * requestedZoom) + 2;
+        double renderH = std::ceil((pageBounds.y1 - pageBounds.y0) * requestedZoom) + 2;
+        if (!std::isfinite(renderW) || !std::isfinite(renderH) || renderW <= 0 || renderH <= 0 ||
+            renderW * renderH > INT_MAX / 3)
+            fz_throw(g_fz_ctx, FZ_ERROR_ARGUMENT, "Rendered page exceeds native pixel indexing");
 
         // Render to pixmap (RGB, no alpha)
         fz_matrix ctm = fz_scale(zoom, zoom);
@@ -776,13 +737,12 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
 
         // Copy pixmap to contiguous RGB buffer (pixmap stride may differ from w*3)
         size_t rgbBytes = static_cast<size_t>(w) * h * 3;
-        auto* rgbOwned = static_cast<uint8_t*>(std::malloc(rgbBytes));
+        auto rgbBuf = Napi::Buffer<uint8_t>::New(env, rgbBytes);
+        if (rgbBuf.IsEmpty()) throw std::runtime_error("Cannot allocate rendered RGB buffer");
         for (int y = 0; y < h; y++) {
-            std::memcpy(rgbOwned + static_cast<size_t>(y) * w * 3,
+            std::memcpy(rgbBuf.Data() + static_cast<size_t>(y) * w * 3,
                         samples + static_cast<size_t>(y) * stride, w * 3);
         }
-        auto rgbBuf = Napi::Buffer<uint8_t>::New(
-            env, rgbOwned, rgbBytes, [](Napi::Env, uint8_t* p) { std::free(p); });
         result.Set("rgbBuffer", rgbBuf);
         result.Set("width", w);
         result.Set("height", h);
@@ -794,7 +754,6 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         tp = fz_new_stext_page_from_page(g_fz_ctx, page, &opts);
 
         // Page dimensions in PDF units (unzoomed)
-        fz_rect pageBounds = fz_bound_page(g_fz_ctx, page);
         result.Set("pageWidth", pageBounds.x1 - pageBounds.x0);
         result.Set("pageHeight", pageBounds.y1 - pageBounds.y0);
 
@@ -807,7 +766,10 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         auto deriveFontFamily = [](const char* name) -> std::string {
             if (!name) return "";
             std::string s(name);
-            auto pos = s.find_first_of("-,+");
+            if (s.size() > 7 && s[6] == '+' &&
+                std::all_of(s.begin(), s.begin() + 6, [](char c) { return c >= 'A' && c <= 'Z'; }))
+                s.erase(0, 7);
+            auto pos = s.find_first_of("-,");
             return pos != std::string::npos ? s.substr(0, pos) : s;
         };
 
@@ -830,23 +792,57 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
             fz_rect blockBbox = fz_empty_rect;
 
             for (fz_stext_line* line = block->u.t.first_line; line; line = line->next) {
+                std::vector<fz_stext_char*> characters;
+                for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) characters.push_back(ch);
+                auto isSpace = [](fz_stext_char* ch) {
+                    return ch->c == ' ' || ch->c == '\t' || ch->c == '\r' || ch->c == '\n';
+                };
+                auto first = std::find_if_not(characters.begin(), characters.end(), isSpace);
+                auto last = std::find_if_not(characters.rbegin(), characters.rend(), isSpace).base();
+                if (first == characters.end()) continue;
+                characters = std::vector<fz_stext_char*>(first, last);
                 std::string text;
-                for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                for (fz_stext_char* ch : characters) {
                     char buf[4];
                     int n = fz_runetochar(buf, ch->c);
                     text.append(buf, n);
                 }
-                size_t start = text.find_first_not_of(" \t\r\n");
-                if (start == std::string::npos) continue;
-                size_t end = text.find_last_not_of(" \t\r\n");
-                text = text.substr(start, end - start + 1);
-                if (text.empty()) continue;
-
                 fz_rect bbox = fz_empty_rect;
-                for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                for (fz_stext_char* ch : characters) {
                     bbox = fz_union_rect(bbox, fz_rect_from_quad(ch->quad));
                 }
                 blockBbox = fz_union_rect(blockBbox, bbox);
+                std::map<float, size_t> sizeCounts;
+                for (auto* ch : characters)
+                    if (!isSpace(ch) && ch->font && std::isfinite(ch->size)) ++sizeCounts[ch->size];
+                fz_stext_char* representative = nullptr;
+                if (!sizeCounts.empty()) {
+                    float dominantSize = std::max_element(sizeCounts.begin(), sizeCounts.end(),
+                        [](const auto& a, const auto& b) { return a.second < b.second; })->first;
+                    std::map<fz_font*, size_t> fontCounts;
+                    size_t greatest = 0;
+                    for (auto* ch : characters) {
+                        if (isSpace(ch) || !ch->font || ch->size != dominantSize) continue;
+                        size_t count = ++fontCounts[ch->font];
+                        if (count > greatest) { greatest = count; representative = ch; }
+                    }
+                }
+                Napi::Array chars = Napi::Array::New(env, characters.size());
+                for (size_t i = 0; i < characters.size(); ++i) {
+                    auto* ch = characters[i];
+                    fz_rect cb = fz_rect_from_quad(ch->quad);
+                    char utf8[4];
+                    int length = fz_runetochar(utf8, ch->c);
+                    Napi::Object character = Napi::Object::New(env);
+                    character.Set("text", std::string(utf8, length));
+                    character.Set("x", cb.x0); character.Set("y", cb.y0);
+                    character.Set("w", cb.x1 - cb.x0); character.Set("h", cb.y1 - cb.y0);
+                    character.Set("originX", ch->origin.x); character.Set("originY", ch->origin.y);
+                    character.Set("size", ch->size);
+                    chars.Set(static_cast<uint32_t>(i), character);
+                }
+                Napi::Object direction = Napi::Object::New(env);
+                direction.Set("x", line->dir.x); direction.Set("y", line->dir.y);
 
                 // Flat textLine (PDF coords, x/y/w/h format)
                 Napi::Object flatLine = Napi::Object::New(env);
@@ -855,8 +851,10 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
                 flatLine.Set("y", bbox.y0);
                 flatLine.Set("w", bbox.x1 - bbox.x0);
                 flatLine.Set("h", bbox.y1 - bbox.y0);
-                fz_stext_char* firstCh = line->first_char;
-                if (firstCh && firstCh->font) flatLine.Set("font", makeFontObj(firstCh));
+                flatLine.Set("chars", chars);
+                flatLine.Set("direction", direction);
+                flatLine.Set("writingMode", line->wmode);
+                if (representative) flatLine.Set("font", makeFontObj(representative));
                 textLines.Set(lineIdx++, flatLine);
 
                 // Block-grouped line (PDF coords, bbox format)
@@ -866,7 +864,10 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
                 lbbox.Set("x1", bbox.x0); lbbox.Set("y1", bbox.y0);
                 lbbox.Set("x2", bbox.x1); lbbox.Set("y2", bbox.y1);
                 blLine.Set("bbox", lbbox);
-                if (firstCh && firstCh->font) blLine.Set("font", makeFontObj(firstCh));
+                blLine.Set("chars", chars);
+                blLine.Set("direction", direction);
+                blLine.Set("writingMode", line->wmode);
+                if (representative) blLine.Set("font", makeFontObj(representative));
                 blockLines.Set(blLineIdx++, blLine);
             }
 
@@ -882,8 +883,26 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         }
         result.Set("textLines", textLines);
         result.Set("blocks", blocks);
+        pageLinks = fz_load_links(g_fz_ctx, page);
+        Napi::Array links = Napi::Array::New(env);
+        uint32_t linkIndex = 0;
+        for (fz_link* link = pageLinks; link; link = link->next) {
+            if (!link->uri || !*link->uri) continue;
+            Napi::Object entry = Napi::Object::New(env);
+            Napi::Object bbox = Napi::Object::New(env);
+            bbox.Set("x1", link->rect.x0); bbox.Set("y1", link->rect.y0);
+            bbox.Set("x2", link->rect.x1); bbox.Set("y2", link->rect.y1);
+            entry.Set("bbox", bbox);
+            entry.Set("uri", link->uri);
+            links.Set(linkIndex++, entry);
+        }
+        result.Set("links", links);
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
     }
     fz_always(g_fz_ctx) {
+        if (pageLinks) fz_drop_link(g_fz_ctx, pageLinks);
         if (tp) fz_drop_stext_page(g_fz_ctx, tp);
         if (pix) fz_drop_pixmap(g_fz_ctx, pix);
         if (page) fz_drop_page(g_fz_ctx, page);
@@ -893,6 +912,7 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         return env.Undefined();
     }
 
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
     return result;
 }
 
@@ -907,9 +927,15 @@ Napi::Value Dispose(const Napi::CallbackInfo& info) {
 
 Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
+    std::lock_guard<std::mutex> lock(g_tatr_mutex);
     Napi::Object result = Napi::Object::New(env);
+    g_gpu_instance_created = true;
     result.Set("vulkanGpuCount", ncnn::get_gpu_count());
     return result;
+}
+
+Napi::Value GetApiVersion(const Napi::CallbackInfo& info) {
+    return Napi::Number::New(info.Env(), 2);
 }
 
 // extractImages(pdfPath, pageNum, outDir, prefix, minDim, jpegQuality)
@@ -917,21 +943,31 @@ Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {
 // Extracts embedded images from PDF page, renders to JPEG, saves to outDir.
 Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string pdfPath = info[0].As<Napi::String>().Utf8Value();
-    int pageNum = info[1].As<Napi::Number>().Int32Value();
-    std::string outDir = info[2].As<Napi::String>().Utf8Value();
-    std::string prefix = info[3].As<Napi::String>().Utf8Value();
-    int minDim = info[4].As<Napi::Number>().Int32Value();
-    int jpegQuality = info.Length() > 5 ? info[5].As<Napi::Number>().Int32Value() : 85;
+    std::string pdfPath = string_arg(info, 0);
+    int pageNum = integer_arg(info, 1, 0);
+    std::string outDir = string_arg(info, 2);
+    std::string prefix = string_arg(info, 3);
+    if (prefix.find_first_of("/\\") != std::string::npos)
+        throw std::invalid_argument("Image prefix must be a filename component");
+    int minDim = integer_arg(info, 4, 1);
+    int jpegQuality = info.Length() > 5 && !info[5].IsUndefined() ? integer_arg(info, 5, 1, 100) : 85;
 
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     ensure_fz_ctx();
 
     fz_page* page = nullptr;
     fz_stext_page* tp = nullptr;
+    fz_pixmap* pix = nullptr;
+    fz_var(page);
+    fz_var(tp);
+    fz_var(pix);
+    std::vector<uint8_t> contiguous;
+    std::string filePath;
+    std::exception_ptr nativeFailure;
     Napi::Array result = Napi::Array::New(env);
 
     fz_try(g_fz_ctx) {
+      try {
         fz_document* doc = get_document(pdfPath);
         page = fz_load_page(g_fz_ctx, doc, pageNum);
 
@@ -944,15 +980,18 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
         int imgIdx = 0;
         for (fz_stext_block* block = tp->first_block; block; block = block->next) {
             if (block->type != FZ_STEXT_BLOCK_IMAGE) continue;
+            int sourceImageIndex = imgIdx++;
             fz_image* img = block->u.i.image;
             if (!img || img->w < minDim || img->h < minDim) continue;
 
             // Render image to pixmap (handles all formats: flate, jpeg, jbig2, etc.)
-            fz_pixmap* pix = fz_get_pixmap_from_image(g_fz_ctx, img, nullptr, nullptr, nullptr, nullptr);
+            pix = fz_get_pixmap_from_image(g_fz_ctx, img, nullptr, nullptr, nullptr, nullptr);
             if (!pix) continue;
 
             int w = fz_pixmap_width(g_fz_ctx, pix);
             int h = fz_pixmap_height(g_fz_ctx, pix);
+            if (w <= 0 || h <= 0 || static_cast<uint64_t>(w) * h > INT_MAX / 3)
+                fz_throw(g_fz_ctx, FZ_ERROR_LIMIT, "Image dimensions exceed native pixel indexing");
 
             // Convert to RGB if needed (some images are CMYK or grayscale)
             fz_pixmap* rgbPix = nullptr;
@@ -970,7 +1009,6 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
             int stride = fz_pixmap_stride(g_fz_ctx, pix);
 
             // Copy to contiguous RGB if stride != w*3
-            std::vector<uint8_t> contiguous;
             const uint8_t* writeData = samples;
             if (stride != w * 3) {
                 contiguous.resize(w * h * 3);
@@ -979,12 +1017,15 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
                 writeData = contiguous.data();
             }
 
-            std::string filename = prefix + "_p" + std::to_string(pageNum) + "_" + std::to_string(imgIdx) + ".jpg";
-            std::string filePath = outDir + "/" + filename;
-            int ok = stbi_write_jpg(filePath.c_str(), w, h, 3, writeData, jpegQuality);
+            filePath = outDir + "/" + prefix + "_p" + std::to_string(pageNum)
+                + "_" + std::to_string(sourceImageIndex) + ".jpg";
+            write_image_atomic(filePath, [&](auto callback, void* context) {
+                return stbi_write_jpg_to_func(callback, context, w, h, 3, writeData, jpegQuality);
+            });
             fz_drop_pixmap(g_fz_ctx, pix);
+            pix = nullptr;
 
-            if (ok) {
+            {
                 Napi::Object entry = Napi::Object::New(env);
                 entry.Set("filePath", filePath);
                 entry.Set("width", w);
@@ -996,17 +1037,22 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
                 bbox.Set("y2", block->bbox.y1);
                 entry.Set("bbox", bbox);
                 result.Set(idx++, entry);
-                imgIdx++;
             }
         }
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
     }
     fz_always(g_fz_ctx) {
+        if (pix) fz_drop_pixmap(g_fz_ctx, pix);
         if (tp) fz_drop_stext_page(g_fz_ctx, tp);
         if (page) fz_drop_page(g_fz_ctx, page);
     }
     fz_catch(g_fz_ctx) {
         Napi::Error::New(env, std::string("MuPDF image extraction error: ") + fz_caught_message(g_fz_ctx)).ThrowAsJavaScriptException();
+        return env.Undefined();
     }
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
     return result;
 }
 
@@ -1014,17 +1060,18 @@ static void cleanup_hook(void*) { cleanup_globals(); }
 
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
     napi_add_env_cleanup_hook(env, cleanup_hook, nullptr);
-    exports.Set("initLayout", Napi::Function::New(env, InitLayout));
-    exports.Set("initTatr", Napi::Function::New(env, InitTatr));
-    exports.Set("detectLayout", Napi::Function::New(env, DetectLayout));
-    exports.Set("detectTableFromPage", Napi::Function::New(env, DetectTableFromPage));
-    exports.Set("cropAndSavePng", Napi::Function::New(env, CropAndSavePng));
-    exports.Set("cropRotateRgb", Napi::Function::New(env, CropRotateRgb));
-    exports.Set("getPageCount", Napi::Function::New(env, GetPageCount));
-    exports.Set("extractPage", Napi::Function::New(env, ExtractPage));
-    exports.Set("extractImages", Napi::Function::New(env, ExtractImages));
-    exports.Set("dispose", Napi::Function::New(env, Dispose));
-    exports.Set("getGpuInfo", Napi::Function::New(env, GetGpuInfo));
+    exports.Set("initLayout", Napi::Function::New(env, checked_callback<InitLayout>));
+    exports.Set("initTatr", Napi::Function::New(env, checked_callback<InitTatr>));
+    exports.Set("detectLayout", Napi::Function::New(env, checked_callback<DetectLayout>));
+    exports.Set("detectTableFromPage", Napi::Function::New(env, checked_callback<DetectTableFromPage>));
+    exports.Set("cropAndSavePng", Napi::Function::New(env, checked_callback<CropAndSavePng>));
+    exports.Set("cropRotateRgb", Napi::Function::New(env, checked_callback<CropRotateRgb>));
+    exports.Set("getPageCount", Napi::Function::New(env, checked_callback<GetPageCount>));
+    exports.Set("extractPage", Napi::Function::New(env, checked_callback<ExtractPage>));
+    exports.Set("extractImages", Napi::Function::New(env, checked_callback<ExtractImages>));
+    exports.Set("dispose", Napi::Function::New(env, checked_callback<Dispose>));
+    exports.Set("getGpuInfo", Napi::Function::New(env, checked_callback<GetGpuInfo>));
+    exports.Set("getApiVersion", Napi::Function::New(env, checked_callback<GetApiVersion>));
     return exports;
 }
 
