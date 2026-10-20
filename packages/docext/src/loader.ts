@@ -23,17 +23,17 @@ export function loadAddon(): NativeAddon {
   const pkg = `@citemine/docext-${platform}-${arch}`;
   try {
     return nodeRequire(pkg) as NativeAddon;
-  } catch {
+  } catch (cause) {
     throw new Error(
-      `@citemine/docext: unsupported platform ${platform}-${arch}. ` +
-      `Install the platform package: npm install ${pkg}`,
+      `@citemine/docext: failed to load ${pkg}. ` +
+        `Check that the platform package and its native libraries are installed.`,
+      { cause },
     );
   }
 }
 
 export function resolveOrtDllPath(): string {
-  const ext = process.platform === "darwin" ? "dylib"
-    : process.platform === "win32" ? "dll" : "so";
+  const ext = process.platform === "darwin" ? "dylib" : process.platform === "win32" ? "dll" : "so";
   const prefix = process.platform === "win32" ? "" : "lib";
   const filename = `${prefix}onnxruntime.${ext}`;
 
@@ -48,7 +48,7 @@ export function resolveOrtDllPath(): string {
   try {
     const pkgMain = nodeRequire.resolve(pkg);
     return join(dirname(pkgMain), filename);
-  } catch {
-    throw new Error(`@citemine/docext: cannot resolve ORT library for ${platform}-${arch}`);
+  } catch (cause) {
+    throw new Error(`@citemine/docext: cannot resolve ORT library for ${platform}-${arch}`, { cause });
   }
 }
