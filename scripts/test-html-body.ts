@@ -8,6 +8,7 @@ const section = (title: string, text: string) =>
 const article = (body: string) =>
   `<html><head><title>Publisher article fixture</title></head><body><article><h1>Publisher article fixture</h1><div class="c-article-body">${body}</div></article></body></html>`;
 const url = "https://www.nature.com/articles/test";
+const MIN_ARTICLE_WORDS = 1000;
 const backMatter =
   section("References", words(2500, "citation")) +
   section("Rights and permissions", words(800, "rights")) +
@@ -20,7 +21,7 @@ for (const selector of ["div.c-article-body", undefined]) {
         `<div class="c-article-access-provider">Access options: subscribe or log in</div>` +
         backMatter,
     );
-    assert.equal(await extractHtmlContent(html, url, selector), null);
+    assert.equal(await extractHtmlContent(html, url, MIN_ARTICLE_WORDS, selector), null);
   });
 }
 
@@ -31,7 +32,7 @@ test("real body and methods survive cleanup; references and access text do not i
       section("Methods", words(800, "experiment")) +
       backMatter,
   );
-  const result = await extractHtmlContent(html, url, "div.c-article-body");
+  const result = await extractHtmlContent(html, url, MIN_ARTICLE_WORDS, "div.c-article-body");
   assert.ok(result);
   assert.ok(result.sections.some((s) => s.heading === "Methods"));
   assert.match(result.markdown, /experiment799/);
@@ -39,7 +40,12 @@ test("real body and methods survive cleanup; references and access text do not i
 });
 
 test("a long section mislabeled Abstract still passes the shared 1000-word gate", async () => {
-  const result = await extractHtmlContent(article(section("Abstract", words(1200, "body"))), url, "div.c-article-body");
+  const result = await extractHtmlContent(
+    article(section("Abstract", words(1200, "body"))),
+    url,
+    MIN_ARTICLE_WORDS,
+    "div.c-article-body",
+  );
   assert.ok(result);
   assert.match(result.markdown, /body1199/);
 });

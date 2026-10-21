@@ -14,6 +14,7 @@ import { projectRegions } from "../src/Lib/ObjectProjection";
 import type { SourceSnapshot } from "../src/Types/SourceProvenance";
 import { parseHTML } from "linkedom";
 
+const MIN_ARTICLE_WORDS = 1000;
 const [auditRoot, output] = process.argv.slice(2);
 assert.ok(auditRoot && output, "Pass the existing audit workspace and an output JSON path");
 const sources = [
@@ -78,7 +79,7 @@ for (const source of sources) {
     title = result.content.title;
     snapshot = result.content.sourceSnapshot;
   } else {
-    const result = await extractHtmlContent(input, source.url!, source.selector);
+    const result = await extractHtmlContent(input, source.url!, MIN_ARTICLE_WORDS, source.selector);
     assert.ok(result, `${source.id}: HTML extraction failed`);
     markdown = result.markdown;
     title = result.title;
@@ -131,7 +132,7 @@ The linked chemical is <a href="#audit-chemical" class="ArticleReference">H<sub>
 const introduction = [...body.querySelectorAll("h2")].find((heading) => heading.textContent === "Introduction");
 assert.ok(introduction?.parentElement);
 introduction.parentElement.appendChild(fixture);
-const extracted = await extractHtmlContent(document.toString(), carrier.url!, carrier.selector);
+const extracted = await extractHtmlContent(document.toString(), carrier.url!, MIN_ARTICLE_WORDS, carrier.selector);
 assert.ok(extracted);
 const projected = projectRegions(markdownToRegions(extracted.markdown, new Map()), extracted.title);
 const linkedText = projected.flatMap((object) => object.views.map((view) => view.content)).join("\n\n");
