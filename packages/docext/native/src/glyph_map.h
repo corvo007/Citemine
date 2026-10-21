@@ -38,9 +38,14 @@ std::string fingerprint(fz_context* ctx, fz_font* font, int gid);
 void reset_cache(fz_context* ctx);
 
 void set_table(std::unordered_map<std::string, int> table);
+// Glyph names that identify a symbol whatever the font's encoding says (Linotype "H9262", TeX
+// "parenlefttp"); TeX size variants such as "parenleftBig" resolve through their base name.
+void set_names(std::unordered_map<std::string, int> names);
 bool table_empty();
 // Unicode code point for a fingerprint, or -1.
 int lookup(const std::string& fp);
+// Code point for a glyph: by outline fingerprint, else by glyph name; -1 when neither knows it.
+int target(fz_context* ctx, fz_font* font, int gid);
 
 // Every glyph drawn, clipped or ignored on a display list, unique per (font, gid).
 GlyphUses collect(fz_context* ctx, fz_display_list* list);

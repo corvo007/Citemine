@@ -78,6 +78,9 @@ export function extractImages(
 /** Replace the glyph outline fingerprint → code point table applied by extractPage. */
 export function setGlyphMap(fingerprints: string[], codePoints: number[]): void;
 
+/** Replace the glyph name → code point table (TeX size variants resolve through their base name). */
+export function setGlyphNames(names: string[], codePoints: number[]): void;
+
 /** Unique glyphs on a page with fingerprints, claimed Unicode and optional coverage bitmaps. */
 export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
 

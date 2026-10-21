@@ -44,6 +44,9 @@ const LOOKALIKES = [
   "'‘’‛`´′",
   '"“”‟″',
   "|∣│/",
+  "[⌈⌊",
+  "]⌉⌋",
+  "℃(⟨",
   "lI1|J",
   "O0Οo○◯◦°θ",
   "oο",
@@ -71,8 +74,8 @@ const LOOKALIKES = [
   "Z2",
 ];
 const lookalike = (a: number, b: number) => {
-  const [x, y] = [String.fromCodePoint(a), String.fromCodePoint(b)].map((c) => c.normalize("NFKC").toLowerCase());
-  return x === y || LOOKALIKES.some((group) => group.includes(x!) && group.includes(y!));
+  const [x, y] = [String.fromCodePoint(a), String.fromCodePoint(b)].map((c) => c.normalize("NFKC"));
+  return x!.toLowerCase() === y!.toLowerCase() || LOOKALIKES.some((group) => group.includes(x!) && group.includes(y!));
 };
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -186,7 +189,9 @@ interface Mismatch {
   fingerprint: string;
   font: string;
   glyphName: string;
+  /** Character extraction emits: the glyph map's when it knows the glyph, else the PDF's. */
   claimed: number;
+  mapped: number;
   claimedScore: number;
   best: number;
   bestScore: number;
@@ -328,18 +333,20 @@ function scan(pdfs: string[]): ScanResult {
 function classify(glyph: GlyphInfo, family: string, pdf: string): Mismatch | null {
   const shape = shapeOf(glyph.bitmap, SIZE);
   if (shape == null || glyph.bitmap == null || glyph.unicode === -2 || glyph.ligature) return null;
+  // Judge the character extraction will emit: the glyph map's, else the PDF's claim.
+  const claim = glyph.mapped > 0 ? glyph.mapped : glyph.unicode;
   // Without a reference drawing (CJK, rare scripts) the claim cannot be judged.
-  if (glyph.unicode > 0 && glyph.unicode !== REPLACEMENT && referenceShapes(glyph.unicode).length === 0) return null;
-  const claimedScore = glyph.unicode > 0 && glyph.unicode !== REPLACEMENT ? scoreAgainst(shape, glyph.unicode) : -1;
+  if (claim > 0 && claim !== REPLACEMENT && referenceShapes(claim).length === 0) return null;
+  const claimedScore = claim > 0 && claim !== REPLACEMENT ? scoreAgainst(shape, claim) : -1;
   if (claimedScore >= CLEAR_MATCH) return null;
   const best = bestMatch(shape);
-  if (claimedScore > -1 && (best.score - claimedScore < MARGIN || lookalike(glyph.unicode, best.codePoint)))
-    return null;
+  if (claimedScore > -1 && (best.score - claimedScore < MARGIN || lookalike(claim, best.codePoint))) return null;
   return {
     fingerprint: glyph.fingerprint,
     font: family,
     glyphName: glyph.glyphName,
-    claimed: glyph.unicode,
+    claimed: claim,
+    mapped: glyph.mapped,
     claimedScore,
     best: best.codePoint,
     bestScore: best.score,
@@ -362,6 +369,7 @@ const partSchema = z.object({
       font: z.string(),
       glyphName: z.string(),
       claimed: z.number(),
+      mapped: z.number(),
       claimedScore: z.number(),
       best: z.number(),
       bestScore: z.number(),

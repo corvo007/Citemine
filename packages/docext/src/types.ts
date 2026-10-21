@@ -101,7 +101,7 @@ export interface GlyphInfo {
   count: number;
   /** Outline fingerprint; empty for glyphs without an outline (Type 3, bitmap fonts). */
   fingerprint: string;
-  /** Code point from the glyph map, or -1. */
+  /** Code point from the glyph map (by fingerprint, else by glyph name), or -1. */
   mapped: number;
   bitmap: GlyphBitmap | null;
 }
@@ -156,6 +156,7 @@ export interface NativeAddon {
     jpegQuality?: number,
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
   setGlyphMap(fingerprints: string[], codePoints: number[]): void;
+  setGlyphNames(names: string[], codePoints: number[]): void;
   inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
   renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null;
   dispose(): void;

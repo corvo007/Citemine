@@ -15,7 +15,7 @@ import type {
   GlyphInfo,
   GlyphBitmap,
 } from "./types.js";
-import { GLYPH_MAP } from "./glyph-map.js";
+import { GLYPH_MAP, GLYPH_NAMES } from "./glyph-map.js";
 
 export type {
   NativeDetection,
@@ -67,6 +67,10 @@ export async function init(options: InitOptions): Promise<void> {
       loaded.setGlyphMap(
         GLYPH_MAP.map((entry) => entry.fingerprint),
         GLYPH_MAP.map((entry) => entry.codePoint),
+      );
+      loaded.setGlyphNames(
+        GLYPH_NAMES.map(([name]) => name),
+        GLYPH_NAMES.map(([, codePoint]) => codePoint),
       );
       addon = loaded;
     } catch (error) {

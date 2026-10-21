@@ -3,12 +3,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <tuple>
 
 namespace glyphmap {
 namespace {
 
 std::unordered_map<std::string, int> g_table;
+std::unordered_map<std::string, int> g_names;
 std::map<std::pair<fz_font*, int>, std::string> g_fingerprints;
 
 struct Hasher {
@@ -137,12 +139,39 @@ void reset_cache(fz_context* ctx) {
 }
 
 void set_table(std::unordered_map<std::string, int> table) { g_table = std::move(table); }
-bool table_empty() { return g_table.empty(); }
+void set_names(std::unordered_map<std::string, int> names) { g_names = std::move(names); }
+bool table_empty() { return g_table.empty() && g_names.empty(); }
 
 int lookup(const std::string& fp) {
     if (fp.empty()) return -1;
     auto found = g_table.find(fp);
     return found == g_table.end() ? -1 : found->second;
+}
+
+int name_target(fz_context* ctx, fz_font* font, int gid) {
+    if (g_names.empty()) return -1;
+    char buffer[64];
+    fz_get_glyph_name(ctx, font, gid, buffer, sizeof(buffer));
+    std::string name(buffer);
+    auto found = g_names.find(name);
+    if (found != g_names.end()) return found->second;
+    // TeX size variants (parenleftBig, summationdisplay) stand for their base glyph. Only these
+    // stripped names consult the Adobe Glyph List: a bare AGL name may be a font's lie ("five" drawn as "=").
+    for (const char* suffix : {"Bigg", "bigg", "Big", "big", "display", "text"}) {
+        size_t length = std::strlen(suffix);
+        if (name.size() <= length || name.compare(name.size() - length, length, suffix) != 0) continue;
+        std::string base = name.substr(0, name.size() - length);
+        auto table = g_names.find(base);
+        if (table != g_names.end()) return table->second;
+        int unicode = fz_unicode_from_glyph_name_strict(base.c_str());
+        return unicode > 0 ? unicode : -1;
+    }
+    return -1;
+}
+
+int target(fz_context* ctx, fz_font* font, int gid) {
+    int mapped = lookup(fingerprint(ctx, font, gid));
+    return mapped >= 0 ? mapped : name_target(ctx, font, gid);
 }
 
 GlyphUses collect(fz_context* ctx, fz_display_list* list) {
@@ -167,17 +196,17 @@ GlyphUses collect(fz_context* ctx, fz_display_list* list) {
 }
 
 int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page) {
-    if (g_table.empty()) return 0;
+    if (table_empty()) return 0;
     // (font, origin) → {target, claimed}; a placement two glyphs disagree on is dropped.
     std::map<std::tuple<fz_font*, long long, long long>, std::pair<int, int>> targets;
     for (const auto& entry : uses) {
         const GlyphUse& use = entry.second;
-        int target = lookup(fingerprint(ctx, use.font, use.gid));
-        if (target < 0) continue;
+        int mapped = target(ctx, use.font, use.gid);
+        if (mapped < 0) continue;
         for (const Placement& placement : use.placements) {
             int claimed = placement.ucs < 0 ? 0xFFFD : placement.ucs;
-            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), std::make_pair(target, claimed));
-            if (!inserted && found->second != std::make_pair(target, claimed)) found->second.first = -1;
+            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), std::make_pair(mapped, claimed));
+            if (!inserted && found->second != std::make_pair(mapped, claimed)) found->second.first = -1;
         }
     }
     int changed = 0;

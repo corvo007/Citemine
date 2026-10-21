@@ -8,6 +8,7 @@
  *   detectTableFromPage(rgbBuffer, width, height, x1, y1, x2, y2): Promise<TableStructureResult>
  *   cropAndSavePng(rgbBuffer, width, height, x1, y1, x2, y2, filePath): boolean
  *   setGlyphMap(fingerprints, codePoints): void
+ *   setGlyphNames(names, codePoints): void
  *   inspectGlyphs(pdfPath, pageNum, renderSize): GlyphInfo[]
  *   renderFontGlyph(source, codePoint, size): GlyphBitmap | null
  *   getApiVersion(): number
@@ -653,8 +654,13 @@ static void ensure_fz_ctx() {
     }
 }
 
+// Reference fonts opened by renderFontGlyph, kept until cleanup: system CJK fonts are tens of MB.
+static std::map<std::string, fz_font*> g_reference_fonts;
+
 static void cleanup_mupdf_cache() {
     if (g_fz_ctx) glyphmap::reset_cache(g_fz_ctx);
+    for (auto& entry : g_reference_fonts) fz_drop_font(g_fz_ctx, entry.second);
+    g_reference_fonts.clear();
     if (g_cached_doc && g_fz_ctx) { fz_drop_document(g_fz_ctx, g_cached_doc); g_cached_doc = nullptr; }
     g_cached_doc_path.clear();
     if (g_fz_ctx) { fz_drop_context(g_fz_ctx); g_fz_ctx = nullptr; }
@@ -932,29 +938,44 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
     return result;
 }
 
-// setGlyphMap(fingerprints: string[], codePoints: number[]) — replaces the remap table.
-Napi::Value SetGlyphMap(const Napi::CallbackInfo& info) {
+// Parallel key and code point arrays → table; keys must satisfy `validKey`.
+template <typename Valid>
+static std::unordered_map<std::string, int> code_point_table(const Napi::CallbackInfo& info, Valid validKey) {
     if (info.Length() < 2 || !info[0].IsArray() || !info[1].IsArray())
-        throw std::invalid_argument("Expected fingerprint and code point arrays");
-    Napi::Array fingerprints = info[0].As<Napi::Array>();
+        throw std::invalid_argument("Expected key and code point arrays");
+    Napi::Array keys = info[0].As<Napi::Array>();
     Napi::Array codePoints = info[1].As<Napi::Array>();
-    if (fingerprints.Length() != codePoints.Length())
-        throw std::invalid_argument("Fingerprint and code point arrays differ in length");
+    if (keys.Length() != codePoints.Length()) throw std::invalid_argument("Key and code point arrays differ in length");
     std::unordered_map<std::string, int> table;
-    for (uint32_t i = 0; i < fingerprints.Length(); ++i) {
-        Napi::Value fp = fingerprints.Get(i);
+    for (uint32_t i = 0; i < keys.Length(); ++i) {
+        Napi::Value key = keys.Get(i);
         Napi::Value cp = codePoints.Get(i);
-        if (!fp.IsString() || !cp.IsNumber()) throw std::invalid_argument("Malformed glyph map entry");
-        std::string key = fp.As<Napi::String>().Utf8Value();
+        if (!key.IsString() || !cp.IsNumber()) throw std::invalid_argument("Malformed glyph map entry");
+        std::string text = key.As<Napi::String>().Utf8Value();
         double value = cp.As<Napi::Number>().DoubleValue();
-        if (key.size() != 16 || key.find_first_not_of("0123456789abcdef") != std::string::npos)
-            throw std::invalid_argument("Glyph fingerprints are 16 lowercase hex characters");
+        if (!validKey(text)) throw std::invalid_argument("Malformed glyph map key: " + text);
         if (std::floor(value) != value || value < 1 || value > 0x10FFFF)
             throw std::invalid_argument("Glyph map code points must be valid Unicode scalars");
-        table[key] = static_cast<int>(value);
+        table[text] = static_cast<int>(value);
     }
+    return table;
+}
+
+// setGlyphMap(fingerprints: string[], codePoints: number[]) — replaces the fingerprint table.
+Napi::Value SetGlyphMap(const Napi::CallbackInfo& info) {
+    auto table = code_point_table(info, [](const std::string& key) {
+        return key.size() == 16 && key.find_first_not_of("0123456789abcdef") == std::string::npos;
+    });
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     glyphmap::set_table(std::move(table));
+    return info.Env().Undefined();
+}
+
+// setGlyphNames(names: string[], codePoints: number[]) — replaces the glyph name table.
+Napi::Value SetGlyphNames(const Napi::CallbackInfo& info) {
+    auto names = code_point_table(info, [](const std::string& key) { return !key.empty() && key.size() < 64; });
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    glyphmap::set_names(std::move(names));
     return info.Env().Undefined();
 }
 
@@ -1015,7 +1036,7 @@ Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
             glyph.Set("ligature", use.ligature);
             glyph.Set("count", use.count);
             glyph.Set("fingerprint", fp);
-            glyph.Set("mapped", glyphmap::lookup(fp));
+            glyph.Set("mapped", glyphmap::target(g_fz_ctx, use.font, use.gid));
             glyph.Set("bitmap", renderSize > 0 ? glyph_bitmap(env, use.font, use.gid, renderSize) : env.Null());
             result.Set(index++, glyph);
         }
@@ -1047,29 +1068,34 @@ Napi::Value RenderFontGlyph(const Napi::CallbackInfo& info) {
 
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     ensure_fz_ctx();
-    fz_font* font = nullptr;
-    fz_var(font);
     Napi::Value result = env.Null();
     std::exception_ptr nativeFailure;
     fz_try(g_fz_ctx) {
       try {
-        int length = 0;
-        const unsigned char* data = nullptr;
-        if (source == "noto-math") data = fz_lookup_noto_math_font(g_fz_ctx, &length);
-        else if (source == "noto-symbol1") data = fz_lookup_noto_symbol1_font(g_fz_ctx, &length);
-        else if (source == "noto-symbol2") data = fz_lookup_noto_symbol2_font(g_fz_ctx, &length);
-        if (data) font = fz_new_font_from_memory(g_fz_ctx, source.c_str(), data, length, 0, 0);
-        else if (source.find_first_of("/\\") != std::string::npos)
-            font = fz_new_font_from_file(g_fz_ctx, nullptr, source.c_str(), 0, 0);
-        else font = fz_new_base14_font(g_fz_ctx, source.c_str());
+        fz_font*& font = g_reference_fonts[source];
+        if (!font) {
+            int length = 0;
+            const unsigned char* data = nullptr;
+            if (source == "noto-math") data = fz_lookup_noto_math_font(g_fz_ctx, &length);
+            else if (source == "noto-symbol1") data = fz_lookup_noto_symbol1_font(g_fz_ctx, &length);
+            else if (source == "noto-symbol2") data = fz_lookup_noto_symbol2_font(g_fz_ctx, &length);
+            if (data) font = fz_new_font_from_memory(g_fz_ctx, source.c_str(), data, length, 0, 0);
+            else if (source.find_first_of("/\\") != std::string::npos)
+                font = fz_new_font_from_file(g_fz_ctx, nullptr, source.c_str(), 0, 0);
+            else font = fz_new_base14_font(g_fz_ctx, source.c_str());
+        }
         int gid = fz_encode_character(g_fz_ctx, font, codePoint);
-        if (gid > 0) result = glyph_bitmap(env, font, gid, size);
+        if (gid > 0) {
+            result = glyph_bitmap(env, font, gid, size);
+            if (result.IsObject())
+                result.As<Napi::Object>().Set("fingerprint", glyphmap::fingerprint(g_fz_ctx, font, gid));
+        }
       } catch (...) {
         nativeFailure = std::current_exception();
       }
     }
-    fz_always(g_fz_ctx) fz_drop_font(g_fz_ctx, font);
     fz_catch(g_fz_ctx) {
+        g_reference_fonts.erase(source);
         Napi::Error::New(env, std::string("MuPDF font error: ") + fz_caught_message(g_fz_ctx)).ThrowAsJavaScriptException();
         return env.Undefined();
     }
@@ -1245,6 +1271,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("extractPage", Napi::Function::New(env, checked_callback<ExtractPage>));
     exports.Set("extractImages", Napi::Function::New(env, checked_callback<ExtractImages>));
     exports.Set("setGlyphMap", Napi::Function::New(env, checked_callback<SetGlyphMap>));
+    exports.Set("setGlyphNames", Napi::Function::New(env, checked_callback<SetGlyphNames>));
     exports.Set("inspectGlyphs", Napi::Function::New(env, checked_callback<InspectGlyphs>));
     exports.Set("renderFontGlyph", Napi::Function::New(env, checked_callback<RenderFontGlyph>));
     exports.Set("dispose", Napi::Function::New(env, checked_callback<Dispose>));
