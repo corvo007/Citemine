@@ -12,7 +12,10 @@ import type {
   NativeBlock,
   NativeBlockLine,
   InitOptions,
+  GlyphInfo,
+  GlyphBitmap,
 } from "./types.js";
+import { GLYPH_MAP } from "./glyph-map.js";
 
 export type {
   NativeDetection,
@@ -25,11 +28,13 @@ export type {
   NativeBlock,
   NativeBlockLine,
   InitOptions,
+  GlyphInfo,
+  GlyphBitmap,
 };
 
 let addon: NativeAddon | null = null;
 let initPromise: Promise<void> | null = null;
-export const NATIVE_API_VERSION = 2;
+export const NATIVE_API_VERSION = 3;
 
 function ensureInit(): NativeAddon {
   if (addon == null) throw new Error("@citemine/docext not initialized. Call init() first.");
@@ -42,7 +47,9 @@ export async function init(options: InitOptions): Promise<void> {
   const p = (async () => {
     const loaded = loadAddon();
     if (typeof loaded.getApiVersion !== "function" || loaded.getApiVersion() !== NATIVE_API_VERSION) {
-      throw new Error("@citemine/docext requires native API v2. Rebuild or install matching platform binaries.");
+      throw new Error(
+        `@citemine/docext requires native API v${NATIVE_API_VERSION}. Rebuild or install matching platform binaries.`,
+      );
     }
 
     const { modelDir, forceCpu = false } = options;
@@ -57,6 +64,10 @@ export async function init(options: InitOptions): Promise<void> {
       );
 
       loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu);
+      loaded.setGlyphMap(
+        GLYPH_MAP.map((entry) => entry.fingerprint),
+        GLYPH_MAP.map((entry) => entry.codePoint),
+      );
       addon = loaded;
     } catch (error) {
       try {
@@ -96,6 +107,16 @@ export function getPageCount(pdfPath: string): number {
 
 export function extractPage(pdfPath: string, pageNum: number, zoom: number): NativePageData {
   return ensureInit().extractPage(pdfPath, pageNum, zoom);
+}
+
+/** Unique glyphs on a page with outline fingerprints, for auditing and extending the glyph map. */
+export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[] {
+  return ensureInit().inspectGlyphs(pdfPath, pageNum, renderSize);
+}
+
+/** Render a reference character from a built-in font or a font file; null when the font lacks it. */
+export function renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null {
+  return ensureInit().renderFontGlyph(source, codePoint, size);
 }
 
 export function extractImages(

@@ -7,6 +7,9 @@
  *   detectLayout(rgbBuffer, width, height, threshold): Promise<Detection[]>
  *   detectTableFromPage(rgbBuffer, width, height, x1, y1, x2, y2): Promise<TableStructureResult>
  *   cropAndSavePng(rgbBuffer, width, height, x1, y1, x2, y2, filePath): boolean
+ *   setGlyphMap(fingerprints, codePoints): void
+ *   inspectGlyphs(pdfPath, pageNum, renderSize): GlyphInfo[]
+ *   renderFontGlyph(source, codePoint, size): GlyphBitmap | null
  *   getApiVersion(): number
  *   dispose(): void
  *   getGpuInfo(): { vulkanGpuCount }
@@ -636,6 +639,7 @@ Napi::Value CropRotateRgb(const Napi::CallbackInfo& info) {
 extern "C" {
 #include <mupdf/fitz.h>
 }
+#include "glyph_map.h"
 
 static fz_context* g_fz_ctx = nullptr;
 static fz_document* g_cached_doc = nullptr;
@@ -650,6 +654,7 @@ static void ensure_fz_ctx() {
 }
 
 static void cleanup_mupdf_cache() {
+    if (g_fz_ctx) glyphmap::reset_cache(g_fz_ctx);
     if (g_cached_doc && g_fz_ctx) { fz_drop_document(g_fz_ctx, g_cached_doc); g_cached_doc = nullptr; }
     g_cached_doc_path.clear();
     if (g_fz_ctx) { fz_drop_context(g_fz_ctx); g_fz_ctx = nullptr; }
@@ -657,6 +662,7 @@ static void cleanup_mupdf_cache() {
 
 static fz_document* get_document(const std::string& path) {
     if (g_cached_doc && g_cached_doc_path == path) return g_cached_doc;
+    glyphmap::reset_cache(g_fz_ctx);
     if (g_cached_doc) { fz_drop_document(g_fz_ctx, g_cached_doc); g_cached_doc = nullptr; }
     g_cached_doc_path.clear();
     g_cached_doc = fz_open_document(g_fz_ctx, path.c_str());
@@ -704,10 +710,12 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
     ensure_fz_ctx();
 
     fz_page* page = nullptr;
+    fz_display_list* list = nullptr;
     fz_pixmap* pix = nullptr;
     fz_stext_page* tp = nullptr;
     fz_link* pageLinks = nullptr;
     fz_var(page);
+    fz_var(list);
     fz_var(pix);
     fz_var(tp);
     fz_var(pageLinks);
@@ -726,10 +734,13 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
             renderW * renderH > INT_MAX / 3)
             fz_throw(g_fz_ctx, FZ_ERROR_ARGUMENT, "Rendered page exceeds native pixel indexing");
 
+        // Interpret the page once; rendering, text and glyph collection replay the list.
+        list = fz_new_display_list_from_page(g_fz_ctx, page);
+
         // Render to pixmap (RGB, no alpha)
         fz_matrix ctm = fz_scale(zoom, zoom);
         fz_colorspace* cs = fz_device_rgb(g_fz_ctx);
-        pix = fz_new_pixmap_from_page(g_fz_ctx, page, ctm, cs, 0);
+        pix = fz_new_pixmap_from_display_list(g_fz_ctx, list, ctm, cs, 0);
         int w = fz_pixmap_width(g_fz_ctx, pix);
         int h = fz_pixmap_height(g_fz_ctx, pix);
         int stride = fz_pixmap_stride(g_fz_ctx, pix);
@@ -751,7 +762,11 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         fz_stext_options opts;
         memset(&opts, 0, sizeof(opts));
         opts.flags = FZ_STEXT_PRESERVE_WHITESPACE;
-        tp = fz_new_stext_page_from_page(g_fz_ctx, page, &opts);
+        tp = fz_new_stext_page_from_display_list(g_fz_ctx, list, &opts);
+        int remappedGlyphs = 0;
+        if (!glyphmap::table_empty())
+            remappedGlyphs = glyphmap::apply(g_fz_ctx, glyphmap::collect(g_fz_ctx, list), tp);
+        result.Set("remappedGlyphs", remappedGlyphs);
 
         // Page dimensions in PDF units (unzoomed)
         result.Set("pageWidth", pageBounds.x1 - pageBounds.x0);
@@ -905,6 +920,7 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         if (pageLinks) fz_drop_link(g_fz_ctx, pageLinks);
         if (tp) fz_drop_stext_page(g_fz_ctx, tp);
         if (pix) fz_drop_pixmap(g_fz_ctx, pix);
+        if (list) fz_drop_display_list(g_fz_ctx, list);
         if (page) fz_drop_page(g_fz_ctx, page);
     }
     fz_catch(g_fz_ctx) {
@@ -912,6 +928,151 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         return env.Undefined();
     }
 
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
+    return result;
+}
+
+// setGlyphMap(fingerprints: string[], codePoints: number[]) — replaces the remap table.
+Napi::Value SetGlyphMap(const Napi::CallbackInfo& info) {
+    if (info.Length() < 2 || !info[0].IsArray() || !info[1].IsArray())
+        throw std::invalid_argument("Expected fingerprint and code point arrays");
+    Napi::Array fingerprints = info[0].As<Napi::Array>();
+    Napi::Array codePoints = info[1].As<Napi::Array>();
+    if (fingerprints.Length() != codePoints.Length())
+        throw std::invalid_argument("Fingerprint and code point arrays differ in length");
+    std::unordered_map<std::string, int> table;
+    for (uint32_t i = 0; i < fingerprints.Length(); ++i) {
+        Napi::Value fp = fingerprints.Get(i);
+        Napi::Value cp = codePoints.Get(i);
+        if (!fp.IsString() || !cp.IsNumber()) throw std::invalid_argument("Malformed glyph map entry");
+        std::string key = fp.As<Napi::String>().Utf8Value();
+        double value = cp.As<Napi::Number>().DoubleValue();
+        if (key.size() != 16 || key.find_first_not_of("0123456789abcdef") != std::string::npos)
+            throw std::invalid_argument("Glyph fingerprints are 16 lowercase hex characters");
+        if (std::floor(value) != value || value < 1 || value > 0x10FFFF)
+            throw std::invalid_argument("Glyph map code points must be valid Unicode scalars");
+        table[key] = static_cast<int>(value);
+    }
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    glyphmap::set_table(std::move(table));
+    return info.Env().Undefined();
+}
+
+static Napi::Value glyph_bitmap(Napi::Env env, fz_font* font, int gid, int size) {
+    fz_matrix trm = fz_make_matrix(static_cast<float>(size), 0, 0, -static_cast<float>(size), 0, 0);
+    fz_pixmap* glyph = fz_render_glyph_pixmap(g_fz_ctx, font, gid, &trm, nullptr, 8);
+    if (!glyph) return env.Null();
+    int w = fz_pixmap_width(g_fz_ctx, glyph), h = fz_pixmap_height(g_fz_ctx, glyph);
+    int stride = fz_pixmap_stride(g_fz_ctx, glyph), n = fz_pixmap_components(g_fz_ctx, glyph);
+    int left = fz_pixmap_x(g_fz_ctx, glyph), top = fz_pixmap_y(g_fz_ctx, glyph);
+    const unsigned char* samples = fz_pixmap_samples(g_fz_ctx, glyph);
+    auto data = Napi::Buffer<uint8_t>::New(env, static_cast<size_t>(w) * h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) data.Data()[y * w + x] = samples[y * stride + x * n + n - 1];
+    fz_drop_pixmap(g_fz_ctx, glyph);
+    Napi::Object bitmap = Napi::Object::New(env);
+    bitmap.Set("width", w);
+    bitmap.Set("height", h);
+    bitmap.Set("left", left);
+    bitmap.Set("top", top);
+    bitmap.Set("data", data);
+    return bitmap;
+}
+
+// inspectGlyphs(pdfPath, pageNum, renderSize) → unique glyphs on the page with fingerprints,
+// claimed Unicode and (renderSize > 0) an alpha bitmap, for building and auditing the glyph map.
+Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    std::string pdfPath = string_arg(info, 0);
+    int pageNum = integer_arg(info, 1, 0);
+    int renderSize = integer_arg(info, 2, 0, 512);
+
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    ensure_fz_ctx();
+    fz_page* page = nullptr;
+    fz_display_list* list = nullptr;
+    fz_var(page);
+    fz_var(list);
+    Napi::Array result = Napi::Array::New(env);
+    std::exception_ptr nativeFailure;
+    fz_try(g_fz_ctx) {
+      try {
+        page = fz_load_page(g_fz_ctx, get_document(pdfPath), pageNum);
+        list = fz_new_display_list_from_page(g_fz_ctx, page);
+        uint32_t index = 0;
+        for (const auto& entry : glyphmap::collect(g_fz_ctx, list)) {
+            const glyphmap::GlyphUse& use = entry.second;
+            std::string fp = glyphmap::fingerprint(g_fz_ctx, use.font, use.gid);
+            char glyphName[64];
+            fz_get_glyph_name(g_fz_ctx, use.font, use.gid, glyphName, sizeof(glyphName));
+            const char* fontName = fz_font_name(g_fz_ctx, use.font);
+            Napi::Object glyph = Napi::Object::New(env);
+            glyph.Set("fontName", fontName ? fontName : "");
+            glyph.Set("gid", use.gid);
+            glyph.Set("glyphName", glyphName);
+            glyph.Set("unicode", use.ucs);
+            glyph.Set("code", use.code);
+            glyph.Set("ligature", use.ligature);
+            glyph.Set("count", use.count);
+            glyph.Set("fingerprint", fp);
+            glyph.Set("mapped", glyphmap::lookup(fp));
+            glyph.Set("bitmap", renderSize > 0 ? glyph_bitmap(env, use.font, use.gid, renderSize) : env.Null());
+            result.Set(index++, glyph);
+        }
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
+    }
+    fz_always(g_fz_ctx) {
+        if (list) fz_drop_display_list(g_fz_ctx, list);
+        if (page) fz_drop_page(g_fz_ctx, page);
+    }
+    fz_catch(g_fz_ctx) {
+        Napi::Error::New(env, std::string("MuPDF glyph inspection error: ") + fz_caught_message(g_fz_ctx))
+            .ThrowAsJavaScriptException();
+        return env.Undefined();
+    }
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
+    return result;
+}
+
+// renderFontGlyph(source, codePoint, size) → bitmap of a reference character, or null when the
+// font has no glyph for it. source: a base-14 name, "noto-math", "noto-symbol1", "noto-symbol2",
+// or a font file path.
+Napi::Value RenderFontGlyph(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    std::string source = string_arg(info, 0);
+    int codePoint = integer_arg(info, 1, 1, 0x10FFFF);
+    int size = integer_arg(info, 2, 1, 512);
+
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    ensure_fz_ctx();
+    fz_font* font = nullptr;
+    fz_var(font);
+    Napi::Value result = env.Null();
+    std::exception_ptr nativeFailure;
+    fz_try(g_fz_ctx) {
+      try {
+        int length = 0;
+        const unsigned char* data = nullptr;
+        if (source == "noto-math") data = fz_lookup_noto_math_font(g_fz_ctx, &length);
+        else if (source == "noto-symbol1") data = fz_lookup_noto_symbol1_font(g_fz_ctx, &length);
+        else if (source == "noto-symbol2") data = fz_lookup_noto_symbol2_font(g_fz_ctx, &length);
+        if (data) font = fz_new_font_from_memory(g_fz_ctx, source.c_str(), data, length, 0, 0);
+        else if (source.find_first_of("/\\") != std::string::npos)
+            font = fz_new_font_from_file(g_fz_ctx, nullptr, source.c_str(), 0, 0);
+        else font = fz_new_base14_font(g_fz_ctx, source.c_str());
+        int gid = fz_encode_character(g_fz_ctx, font, codePoint);
+        if (gid > 0) result = glyph_bitmap(env, font, gid, size);
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
+    }
+    fz_always(g_fz_ctx) fz_drop_font(g_fz_ctx, font);
+    fz_catch(g_fz_ctx) {
+        Napi::Error::New(env, std::string("MuPDF font error: ") + fz_caught_message(g_fz_ctx)).ThrowAsJavaScriptException();
+        return env.Undefined();
+    }
     if (nativeFailure) std::rethrow_exception(nativeFailure);
     return result;
 }
@@ -935,7 +1096,7 @@ Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {
 }
 
 Napi::Value GetApiVersion(const Napi::CallbackInfo& info) {
-    return Napi::Number::New(info.Env(), 2);
+    return Napi::Number::New(info.Env(), 3);
 }
 
 // extractImages(pdfPath, pageNum, outDir, prefix, minDim, jpegQuality)
@@ -1083,6 +1244,9 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("getPageCount", Napi::Function::New(env, checked_callback<GetPageCount>));
     exports.Set("extractPage", Napi::Function::New(env, checked_callback<ExtractPage>));
     exports.Set("extractImages", Napi::Function::New(env, checked_callback<ExtractImages>));
+    exports.Set("setGlyphMap", Napi::Function::New(env, checked_callback<SetGlyphMap>));
+    exports.Set("inspectGlyphs", Napi::Function::New(env, checked_callback<InspectGlyphs>));
+    exports.Set("renderFontGlyph", Napi::Function::New(env, checked_callback<RenderFontGlyph>));
     exports.Set("dispose", Napi::Function::New(env, checked_callback<Dispose>));
     exports.Set("getGpuInfo", Napi::Function::New(env, checked_callback<GetGpuInfo>));
     exports.Set("getApiVersion", Napi::Function::New(env, checked_callback<GetApiVersion>));

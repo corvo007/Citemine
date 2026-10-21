@@ -1,0 +1,53 @@
+#pragma once
+// Glyph outline fingerprints and the verified fingerprint → Unicode table.
+//
+// Some typesetting fonts (Advent 3B2 Pi/symbol fonts, for example) embed symbols at ASCII
+// positions under ASCII glyph names and ship no ToUnicode map, so the text layer says "$"
+// where the page shows "≥". Only the glyph outline identifies such a symbol, so text is
+// corrected by outline fingerprint before structured-text output is built.
+extern "C" {
+#include <mupdf/fitz.h>
+}
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace glyphmap {
+
+struct Placement {
+    fz_point origin;  // page space, as structured text reports it
+    int ucs;          // Unicode the PDF claims here; -1 when it has none
+};
+
+struct GlyphUse {
+    fz_font* font = nullptr;
+    int gid = 0;
+    int ucs = -1;   // Unicode the PDF claims for this glyph; -2 when uses disagree
+    int code = -1;  // raw character code (CID for CJK fonts)
+    int count = 0;
+    bool ligature = false;  // followed by continuation items: one glyph, several characters
+    std::vector<Placement> placements;
+};
+using GlyphUses = std::map<std::pair<fz_font*, int>, GlyphUse>;
+
+// 16 hex chars over the outline quantized to 1/1000 em; empty when the glyph has no outline.
+// Cached per (font, gid) until reset_cache(); the cache keeps its fonts alive.
+std::string fingerprint(fz_context* ctx, fz_font* font, int gid);
+void reset_cache(fz_context* ctx);
+
+void set_table(std::unordered_map<std::string, int> table);
+bool table_empty();
+// Unicode code point for a fingerprint, or -1.
+int lookup(const std::string& fp);
+
+// Every glyph drawn, clipped or ignored on a display list, unique per (font, gid).
+GlyphUses collect(fz_context* ctx, fz_display_list* list);
+
+// Rewrite characters drawn by a glyph whose fingerprint is in the table, matched by font and
+// origin, when the character still is what the PDF claimed there (U+FFFD when it claimed
+// nothing). Returns the number of characters changed.
+int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page);
+
+}  // namespace glyphmap

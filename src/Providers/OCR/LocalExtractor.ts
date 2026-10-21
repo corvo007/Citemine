@@ -429,6 +429,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const allRegions: ContentRegion[] = [];
   const pageDimensions = new Map<number, PageDimensions>();
   let pageWidth = 595;
+  let remappedGlyphs = 0;
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
     const pageRegionStart = allRegions.length;
@@ -441,6 +442,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     const pageData = getPage(pageNum);
     if (pageNum > 0) pageCache.delete(pageNum - 1);
     if (pageNum === 0) pageWidth = pageData.pageWidth;
+    remappedGlyphs += pageData.remappedGlyphs;
 
     const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
     const detections = removeOverlappingDetections(rawDetections);
@@ -890,6 +892,9 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     }
   }
 
+  // Symbols whose PDF text layer is wrong (e.g. "$" drawn as "≥"), restored from the docext glyph map.
+  if (remappedGlyphs > 0)
+    log.info({ module: "LocalExtractor", remappedGlyphs }, `Restored ${remappedGlyphs} mis-encoded symbols`);
   const merged = mergeCrossPageTables(allRegions);
   return flagUnrecognizedGlyphs(postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions));
 }

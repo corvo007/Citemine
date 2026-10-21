@@ -44,6 +44,7 @@ endif()
 # ── Source ──
 add_library(${PROJECT_NAME} SHARED
   src/addon.cpp
+  src/glyph_map.cpp
   src/stb_impl.cpp
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES

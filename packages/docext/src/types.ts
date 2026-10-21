@@ -75,6 +75,35 @@ export interface NativePageData {
   textLines: NativeTextLine[];
   blocks: NativeBlock[];
   links: Array<{ bbox: NativeBBox; uri: string }>;
+  /** Characters corrected by the glyph map on this page. */
+  remappedGlyphs: number;
+}
+
+/** 8-bit coverage, row-major, `width * height` bytes; left/top place it relative to the glyph origin (y down). */
+export interface GlyphBitmap {
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  data: Buffer;
+}
+
+export interface GlyphInfo {
+  fontName: string;
+  gid: number;
+  glyphName: string;
+  /** Unicode the PDF claims for the glyph; -1 none, -2 inconsistent across uses. */
+  unicode: number;
+  /** Raw character code (CID for CJK fonts). */
+  code: number;
+  /** The glyph stands for several characters (a ligature such as "fi"). */
+  ligature: boolean;
+  count: number;
+  /** Outline fingerprint; empty for glyphs without an outline (Type 3, bitmap fonts). */
+  fingerprint: string;
+  /** Code point from the glyph map, or -1. */
+  mapped: number;
+  bitmap: GlyphBitmap | null;
 }
 
 export interface InitOptions {
@@ -126,6 +155,9 @@ export interface NativeAddon {
     minDim: number,
     jpegQuality?: number,
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
+  setGlyphMap(fingerprints: string[], codePoints: number[]): void;
+  inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
+  renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null;
   dispose(): void;
   getGpuInfo(): GpuInfo;
 }

@@ -6,8 +6,8 @@
 import type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 export type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 
-import type { NativePageData } from "../dist/types.js";
-export type { NativeTextLine, NativeBlockLine, NativeBlock, NativePageData } from "../dist/types.js";
+import type { NativePageData, GlyphInfo, GlyphBitmap } from "../dist/types.js";
+export type { NativeTextLine, NativeBlockLine, NativeBlock, NativePageData, GlyphInfo, GlyphBitmap } from "../dist/types.js";
 
 export function getApiVersion(): number;
 
@@ -74,6 +74,15 @@ export function extractImages(
   minDim: number,
   jpegQuality?: number,
 ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
+
+/** Replace the glyph outline fingerprint → code point table applied by extractPage. */
+export function setGlyphMap(fingerprints: string[], codePoints: number[]): void;
+
+/** Unique glyphs on a page with fingerprints, claimed Unicode and optional coverage bitmaps. */
+export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
+
+/** Render a character from a base-14 font, "noto-math"/"noto-symbol1"/"noto-symbol2" or a font file. */
+export function renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null;
 
 export function dispose(): void;
 export function getGpuInfo(): GpuInfo;
