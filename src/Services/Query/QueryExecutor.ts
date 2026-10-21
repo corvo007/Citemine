@@ -11,11 +11,17 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import { localRetrieval, fillContent, applyFiltersWithRelaxation } from "@/Services/Query/LocalRetrieval";
+import {
+  localRetrieval,
+  ftsSearch,
+  ftsEntitySearch,
+  annSearch,
+  fillContent,
+  applyFiltersWithRelaxation,
+} from "@/Services/Query/LocalRetrieval";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
-import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
 import { localConceptGroups } from "@/Lib/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
@@ -110,7 +116,7 @@ export async function executeQuery(
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
-          earlyAnnPromise = selectedAnnSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
+          earlyAnnPromise = annSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
             if (err instanceof ConflictError) {
               earlyAnnFailure = err;
@@ -125,7 +131,7 @@ export async function executeQuery(
         {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
           try {
-            earlyFts = await selectedLexicalSearch([question], limit, libraryId, undefined, signal);
+            earlyFts = ftsSearch([question], limit, libraryId);
             efSpan.setAttr("resultCount", earlyFts.length);
           } catch (err) {
             efSpan.setStatus("error");
@@ -193,9 +199,7 @@ export async function executeQuery(
           attrs: { queryCount: expandedFtsQueries.length },
         });
         try {
-          const expandedFtsRoutes = await Promise.all(
-            expandedFtsQueries.map((query) => selectedLexicalSearch([query], limit, libraryId, concepts, signal)),
-          );
+          const expandedFtsRoutes = expandedFtsQueries.map((query) => ftsSearch([query], limit, libraryId, concepts));
           ctx.checkAbort();
           exFtsSpan.setAttr(
             "resultCount",
@@ -221,7 +225,7 @@ export async function executeQuery(
           try {
             const expandedAnnRoutes = await Promise.all(
               expandedAnnQueries.map((query) =>
-                selectedAnnSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
+                annSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
                   if (
                     err instanceof ConflictError ||
                     signal?.aborted === true ||
@@ -254,7 +258,7 @@ export async function executeQuery(
         // accepts English or aligned source-language terms, so either language can match.
         if (concepts.length > 0) {
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          const entityFts = await selectedEntitySearch(concepts, limit, libraryId, signal);
+          const entityFts = ftsEntitySearch(concepts, limit, libraryId);
           entSpan.setAttr("resultCount", entityFts.length);
           entSpan.end();
           if (entityFts.length > 0) {

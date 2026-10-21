@@ -7,7 +7,8 @@
 import { getSettings } from "@/Services/Settings";
 import { getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import { ftsSearch, ftsEntitySearch, annSearch, fillContent, filterShortChunks } from "@/Services/Query/LocalRetrieval";
+import { ftsSearch, ftsEntitySearch, annSearch, fillContent } from "@/Services/Query/LocalRetrieval";
+import { filterShortChunks } from "@/Services/Query/EvidenceQuality";
 import { rrfFuse } from "@/Lib/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates } from "@/Lib/CandidateFusion";

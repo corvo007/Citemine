@@ -181,16 +181,7 @@ function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>):
 
 // --- Exported building blocks for overlapped pipeline ---
 
-export {
-  ftsSearch,
-  ftsSearchMulti,
-  ftsEntitySearch,
-  annSearch,
-  annSearchWithVectors,
-  fillContent,
-  applyFilters,
-  applyFiltersWithRelaxation,
-};
+export { ftsSearch, ftsEntitySearch, annSearch, fillContent, applyFiltersWithRelaxation };
 
 // --- FTS5 ---
 
@@ -633,11 +624,6 @@ function applyFiltersWithMeta(
   });
 }
 
-function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
-  const meta = prefetchFilterMetadata(candidates);
-  return applyFiltersWithMeta(candidates, filters, meta);
-}
-
 const QUARTILE_ORDER: Record<string, number> = { Q1: 1, Q2: 2, Q3: 3, Q4: 4 };
 
 function quartileRank(q: string): number {
@@ -683,5 +669,3 @@ function applyFiltersWithRelaxation(
   onDegradation?.("No results even after filter relaxation");
   return [];
 }
-
-export { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
