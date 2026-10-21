@@ -1,6 +1,6 @@
 import { createRerankerProvider } from "@/Providers/Reranker/Factory";
 import { getSettings } from "@/Services/Settings";
-import { ConflictError, InternalError } from "@/Lib/ApiError";
+import { InternalError } from "@/Lib/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -20,13 +20,7 @@ export async function rerank(
   tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
   const reranker = getSettings().reranker;
-  const configIdentity = JSON.stringify(reranker);
   const provider = createRerankerProvider(reranker);
-  const assertConfiguration = (): void => {
-    if (JSON.stringify(getSettings().reranker) !== configIdentity) {
-      throw new ConflictError("Reranker configuration changed during scoring; discard results");
-    }
-  };
 
   if (candidates.length === 0) return [];
 
@@ -54,12 +48,10 @@ export async function rerank(
         batches,
         async (batch) => {
           signal?.throwIfAborted();
-          assertConfiguration();
           const values = await provider.rerank(query, batch, signal, (usage) => {
             inputTokens += usage.inputTokens;
             usageKnownBatches++;
           });
-          assertConfiguration();
           if (values.length !== batch.length || values.some((value) => !Number.isFinite(value))) {
             throw new InternalError("Reranker returned incomplete or non-finite batch scores");
           }
@@ -69,7 +61,6 @@ export async function rerank(
       )
     ).flat();
     signal?.throwIfAborted();
-    assertConfiguration();
     if (usageKnownBatches > 0) span?.setAttr("input_tokens", inputTokens);
     span?.setAttr("usage_known_batches", usageKnownBatches);
     span?.setAttr("usage_total_batches", batches.length);

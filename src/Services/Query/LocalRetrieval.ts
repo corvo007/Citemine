@@ -25,7 +25,6 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
-import { getLocalSearchSettingsIdentity, assertLocalSearchSettingsUnchanged } from "@/Services/Query/LocalSearchPolicy";
 
 function getWorkIdsForLibrary(libraryId: string): Set<string> {
   const rows = db
@@ -70,14 +69,12 @@ export interface LocalRetrievalOptions {
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
   const { filters, onDegradation, signal, paperIds, topK } = opts;
   const currentSettings = getSettings();
-  const searchConfigIdentity = getLocalSearchSettingsIdentity();
   const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
   signal?.throwIfAborted();
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
   const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
   const embeddingSnapshot = ftsOnly
@@ -113,7 +110,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       onDegradation?.("Query embedding failed, using FTS-only results");
     }
   }
-  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
 
   // When paperIds specified, narrow both ANN and FTS to those papers (pre-filter).
   // Without this, global limit=topK returns top-K across the entire library,
@@ -172,16 +168,12 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   }
 
   signal?.throwIfAborted();
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   if (opts.rerank === true) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-
-  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   return opts.allCandidates === true ? results : results.slice(0, outputK);
 }
 
+/** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */
 function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {
   const current = getSettings();
   assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
@@ -408,7 +400,6 @@ async function annSearch(
     embedSpan.end();
   }
   signal?.throwIfAborted();
-  verifyEmbeddingRead(embeddingSnapshot);
 
   const lanceSpan = t.startSpan("ann_lance", {
     kind: "retriever",

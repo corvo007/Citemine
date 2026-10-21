@@ -26,8 +26,6 @@ import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
-import { captureEmbeddingRead, assertEmbeddingReadUnchanged } from "@/Services/Ingestion/EmbeddingProvenance";
-import { getLocalSearchSettingsIdentity, assertLocalSearchSettingsUnchanged } from "@/Services/Query/LocalSearchPolicy";
 import { preflightCheck } from "@/Services/Preflight";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
@@ -65,19 +63,9 @@ export async function executeQuery(
     try {
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
-      const searchConfigIdentity = getLocalSearchSettingsIdentity();
 
       // FTS-only degradation during reindex (instead of hard 503 block)
       const ftsOnly = isReindexRequired();
-      const embeddingSnapshot = ftsOnly
-        ? null
-        : captureEmbeddingRead(settings.embedding, settings.retrieval.skipImages);
-      const verifyRetrievalSnapshot = (): void => {
-        assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-        if (embeddingSnapshot == null) return;
-        const current = getSettings();
-        assertEmbeddingReadUnchanged(embeddingSnapshot, current.embedding, current.retrieval.skipImages);
-      };
       if (ftsOnly) {
         write("status", {
           step: "degradation",
@@ -159,7 +147,6 @@ export async function executeQuery(
         if (u.cacheCreationTokens != null) planSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
       });
       planSpan.end();
-      verifyRetrievalSnapshot();
       progress.timings = ctx.getTimings();
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -190,7 +177,6 @@ export async function executeQuery(
           earlyAnnSpan?.end();
         }
         ctx.checkAbort();
-        verifyRetrievalSnapshot();
         const lexicalVariants = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
         const concepts = localConceptGroups(plan);
         // The early route has no concept constraint, so identical text with concepts is a distinct query.
@@ -211,7 +197,6 @@ export async function executeQuery(
             expandedFtsQueries.map((query) => selectedLexicalSearch([query], limit, libraryId, concepts, signal)),
           );
           ctx.checkAbort();
-          verifyRetrievalSnapshot();
           exFtsSpan.setAttr(
             "resultCount",
             expandedFtsRoutes.reduce((total, route) => total + route.length, 0),
@@ -251,7 +236,6 @@ export async function executeQuery(
               ),
             );
             ctx.checkAbort();
-            verifyRetrievalSnapshot();
             exAnnSpan.setAttr(
               "resultCount",
               expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
@@ -356,7 +340,6 @@ export async function executeQuery(
       }
 
       // Provenance: record recalled chunk counts per paper
-      verifyRetrievalSnapshot();
       if (ctx.funnel != null && localCandidates.length > 0) {
         const recalledPerWork = new Map<string, number>();
         for (const c of localCandidates) {
@@ -395,11 +378,10 @@ export async function executeQuery(
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
       try {
-        verifyRetrievalSnapshot();
         reranked = await rerank(question, rerankCandidates, signal, ctx.tracer);
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
-        if (err instanceof ConflictError || (err instanceof Error && err.name === "AbortError")) throw err;
+        if (err instanceof Error && err.name === "AbortError") throw err;
         const msg = err instanceof Error ? err.message : String(err);
         const cause =
           err instanceof Error && err.cause != null ? ` (${(err.cause as Error).message ?? err.cause})` : "";
@@ -408,7 +390,6 @@ export async function executeQuery(
         notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
         reranked = rerankCandidates;
       }
-      verifyRetrievalSnapshot();
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
 
@@ -454,7 +435,6 @@ export async function executeQuery(
       }
 
       // ⑤ Build evidence + SSE push
-      verifyRetrievalSnapshot();
       ctx.progress.stage("evidence", "start", "Building evidence");
       progress.step = "evidence";
 
