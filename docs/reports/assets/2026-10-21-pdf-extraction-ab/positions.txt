@@ -1,0 +1,17 @@
+89 tables on 25 papers extracted by all of ['old', 'base', 'fixB2', 'fixR']
+  old      position accuracy 0.754   rows with no same-width match 0.056
+  base     position accuracy 0.803   rows with no same-width match 0.056
+  fixB2    position accuracy 0.835   rows with no same-width match 0.045
+  fixR     position accuracy 0.835   rows with no same-width match 0.045
+largest drops old->fixR:
+   PMC10796114 T1 (4 rows): 0.96 -> 0.50
+   PMC11112442 T2 (6 rows): 0.97 -> 0.72
+   PMC13183005 T6 (7 rows): 0.38 -> 0.14
+   PMC9542252 T2 (14 rows): 0.74 -> 0.58
+   PMC11372653 T3 (24 rows): 1.00 -> 0.87
+   PMC11372654 T2 (11 rows): 1.00 -> 0.88
+largest gains old->fixR:
+   PMC13183005 T3 (4 rows): 0.00 -> 1.00
+   PMC13183005 T5 (6 rows): 0.22 -> 1.00
+   PMC5649788 T4 (3 rows): 0.20 -> 0.93
+   PMC5649788 T3 (3 rows): 0.20 -> 0.93
