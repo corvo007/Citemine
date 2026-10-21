@@ -200,13 +200,13 @@ const S2RecsResponseSchema = z
 
 const S2ReferencesResponseSchema = z
   .object({
-    data: z.array(z.object({ citedPaper: s2PaperSchema.nullable() }).passthrough()),
+    data: z.array(z.object({ citedPaper: s2PaperSchema.nullable() }).passthrough()).nullable(),
   })
   .passthrough();
 
 const S2CitationsResponseSchema = z
   .object({
-    data: z.array(z.object({ citingPaper: s2PaperSchema.nullable() }).passthrough()),
+    data: z.array(z.object({ citingPaper: s2PaperSchema.nullable() }).passthrough()).nullable(),
   })
   .passthrough();
 
@@ -266,6 +266,14 @@ export async function getS2References(
         "S2 references",
       );
       const data = S2ReferencesResponseSchema.parse(await response.json());
+      if (data.data === null) {
+        throw new ProviderError(
+          "Semantic Scholar does not provide this paper's reference list (it may be withheld by the publisher).",
+          "semantic_scholar",
+          false,
+          { referenceDataUnavailable: true },
+        );
+      }
       return data.data.map((d) => d.citedPaper).filter((p): p is S2Paper => p !== null);
     },
     {
@@ -295,6 +303,13 @@ export async function getS2Citations(
         "S2 citations",
       );
       const data = S2CitationsResponseSchema.parse(await response.json());
+      if (data.data === null) {
+        throw new ProviderError(
+          "Semantic Scholar does not provide this paper's citing-paper list.",
+          "semantic_scholar",
+          false,
+        );
+      }
       return data.data.map((d) => d.citingPaper).filter((p): p is S2Paper => p !== null);
     },
     {

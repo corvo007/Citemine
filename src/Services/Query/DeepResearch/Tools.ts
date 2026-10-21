@@ -29,17 +29,15 @@ import {
   readPaperChunks,
   getWorkS2Id,
   listLibraryPapers,
-  getCachedReferences,
-  cacheReferences,
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
+import { getPaperReferences } from "@/Services/Library/References";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
 import { getSettings } from "@/Services/Settings";
-import { getS2References, getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
+import { getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import type { NormalizedPaper } from "@/Types/Retrieval";
 import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
 import {
   annotatePaperEvidence,
@@ -404,7 +402,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       if (candidates.length === 0) {
         return {
           result:
-            "No references/citations found for this paper. The paper may not have citation data in Semantic Scholar.",
+            "No references/citations returned by the available sources. This does not establish that the paper has none.",
           isTerminal: false,
         };
       }
@@ -766,30 +764,12 @@ async function executeGetReferences(
 ): Promise<SearchCandidate[]> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
-  // Check local cache first (only for "references" — cache doesn't distinguish direction)
   if (params.direction === "references") {
-    const cached = getCachedReferences(params.paperId);
-    if (cached.length > 0) {
-      // Convert cached references to NormalizedPaper-like objects for candidate cache
-      const papers: NormalizedPaper[] = cached.slice(0, params.limit).map((r) => ({
-        doi: r.citedDoi,
-        title: r.citedTitle,
-        authors: r.citedAuthors ?? [],
-        year: r.citedYear,
-        citationCount: null,
-        isRetracted: false,
-        pdfUrl: null,
-        landingPageUrl: r.citedDoi != null ? `https://doi.org/${r.citedDoi}` : null,
-        publisherDomain: null,
-        journal: r.citedJournal,
-        abstract: null,
-        s2Id: r.citedS2Id ?? undefined,
-      }));
-      return ctx.candidateCache.addCandidates(papers);
-    }
+    const papers = await getPaperReferences(params.paperId, params.limit, ctx.signal);
+    return ctx.candidateCache.addCandidates(papers);
   }
 
-  // Cache miss — call S2 API
+  // Forward citations use live S2 data; never reuse the backward-reference cache.
   const s2Id = getWorkS2Id(params.paperId);
   if (s2Id == null) {
     throw new BadRequestError(
@@ -801,29 +781,9 @@ async function executeGetReferences(
   const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
-  const s2Papers =
-    params.direction === "references"
-      ? await getS2References(s2Id, params.limit, apiKey, ctx.signal)
-      : await getS2Citations(s2Id, params.limit, apiKey, ctx.signal);
+  const s2Papers = await getS2Citations(s2Id, params.limit, apiKey, ctx.signal);
 
   if (s2Papers.length === 0) return [];
-
-  // Cache results (only references — citations change over time and the table is directional)
-  if (params.direction === "references") {
-    cacheReferences(
-      params.paperId,
-      s2Papers.map((p, i) => ({
-        refIndex: i,
-        citedDoi: p.externalIds?.DOI ?? null,
-        citedS2Id: p.paperId ?? null,
-        citedTitle: p.title,
-        citedAuthors: p.authors?.map((a) => a.name) ?? null,
-        citedYear: p.year ?? null,
-        citedJournal: p.journal?.name ?? null,
-      })),
-      "s2_api",
-    );
-  }
 
   // Normalize and add to candidate cache
   const normalized = s2Papers.map((p) => normalizeS2Paper(p));

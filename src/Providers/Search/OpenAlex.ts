@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Retry";
+import { ProviderError } from "@/Lib/ApiError";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
@@ -45,6 +46,44 @@ const OpenAlexSearchResponseSchema = z
   .passthrough();
 
 const OA_BASE = "https://api.openalex.org/works";
+
+/** Resolve outgoing citation IDs, then fetch their metadata in one bounded batch. */
+export async function getOpenAlexReferences(
+  doi: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<NormalizedPaper[]> {
+  const work = z.object({ referenced_works: z.array(z.string().regex(/^https:\/\/openalex\.org\/W\d+$/)) });
+  const seed = work.parse(
+    await fetchOpenAlexReferenceJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal),
+  );
+  const ids = [...new Set(seed.referenced_works)].slice(0, Math.min(limit, 100));
+  if (ids.length === 0) return [];
+  const params = new URLSearchParams({ filter: `openalex_id:${ids.join("|")}`, per_page: String(ids.length) });
+  const result = OpenAlexSearchResponseSchema.parse(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal));
+  const byId = new Map(result.results.map((paper) => [paper.id, paper]));
+  return ids.flatMap((id) => {
+    const paper = byId.get(id);
+    return paper == null ? [] : [normalizeOpenAlexWork(paper)];
+  });
+}
+
+async function fetchOpenAlexReferenceJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  return withRetry(
+    async () => {
+      const response = await http.fetch(url, { timeout: 15_000, signal });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new ProviderError(`OpenAlex references: HTTP ${response.status}`, "openalex", response.status >= 500, {
+          upstreamStatus: response.status,
+        });
+      }
+      const payload: unknown = await response.json();
+      return payload;
+    },
+    { label: "OpenAlex references", attempts: 2, signal },
+  );
+}
 
 /** Search OpenAlex */
 export async function searchOpenAlex(query: string, limit: number = 20, signal?: AbortSignal): Promise<OpenAlexWork[]> {

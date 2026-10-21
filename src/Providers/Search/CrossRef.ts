@@ -1,5 +1,8 @@
 import { z } from "zod";
+import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
+import { ProviderError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
@@ -40,6 +43,68 @@ const CrossRefSearchResponseSchema = z
   .passthrough();
 
 const CR_BASE = "https://api.crossref.org/works";
+
+const CrossRefRecordSchema = z.object({
+  message: CrossRefWorkSchema.extend({
+    reference: z
+      .array(z.object({ DOI: z.string().nullish() }).passthrough())
+      .optional()
+      .default([]),
+  }),
+});
+
+async function fetchCrossRefRecord(doi: string, signal?: AbortSignal) {
+  return withRetry(
+    async () => {
+      const response = await http.fetch(`${CR_BASE}/${encodeURIComponent(doi)}`, { timeout: 15_000, signal });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new ProviderError(`Crossref references: HTTP ${response.status}`, "crossref", response.status >= 500, {
+          upstreamStatus: response.status,
+        });
+      }
+      return CrossRefRecordSchema.parse(await response.json()).message;
+    },
+    { label: "Crossref references", attempts: 2, signal },
+  );
+}
+
+/** Resolve exact deposited reference DOIs; never substitute fuzzy title matches. */
+export async function getCrossRefReferences(
+  doi: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<NormalizedPaper[]> {
+  const seed = await fetchCrossRefRecord(doi, signal);
+  const dois = [...new Set(seed.reference.flatMap((ref) => (ref.DOI == null ? [] : [ref.DOI.toLowerCase()])))].slice(
+    0,
+    Math.min(limit, 100),
+  );
+  if (dois.length === 0) return [];
+  const papers = await pMap(
+    dois,
+    async (refDoi) => {
+      signal?.throwIfAborted();
+      try {
+        return normalizeCrossRefWork(await fetchCrossRefRecord(refDoi, signal));
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        log.warn({ module: "CrossrefReferences", doi: refDoi, err: error }, "Reference metadata unavailable");
+        return null;
+      }
+    },
+    { concurrency: 3, signal },
+  );
+  const resolved = papers.filter((paper): paper is NormalizedPaper => paper !== null);
+  if (resolved.length === 0)
+    throw new ProviderError(
+      "Crossref reference DOIs were found, but their metadata could not be retrieved.",
+      "crossref",
+      true,
+    );
+  return resolved;
+}
 
 /** Search CrossRef */
 export async function searchCrossRef(query: string, limit: number = 20, signal?: AbortSignal): Promise<CrossRefWork[]> {

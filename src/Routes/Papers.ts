@@ -13,10 +13,9 @@ import {
   readPaperChunks,
   batchGetPaperMetadata,
   getWorkS2Id,
-  getCachedReferences,
-  cacheReferences,
 } from "@/Services/Library/PaperRepository";
 import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
+import { getPaperReferences } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { removePaperBodySchema } from "@/Types/Library";
@@ -39,12 +38,7 @@ import {
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings } from "@/Services/Settings";
-import {
-  getS2References,
-  getS2Citations,
-  getS2Recommendations,
-  normalizeS2Paper,
-} from "@/Providers/Search/SemanticScholar";
+import { getS2Citations, getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { checkHealth } from "@/Lib/ServiceHealth";
 import type {
   PaperListResponse,
@@ -128,71 +122,18 @@ papersRoute.get(
     const rawLimit = Number(c.req.query("limit") ?? "20");
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
 
-    if (direction === "references") {
-      const cached = getCachedReferences(paperId);
-      if (cached.length > 0) {
-        const norms: NormalizedPaper[] = cached.slice(0, limit).map((r) => ({
-          doi: r.citedDoi,
-          s2Id: r.citedS2Id ?? undefined,
-          title: r.citedTitle ?? "Untitled",
-          authors: r.citedAuthors ?? [],
-          year: r.citedYear,
-          journal: r.citedJournal,
-          citationCount: null,
-          isRetracted: false,
-          pdfUrl: null,
-          landingPageUrl: null,
-          publisherDomain: null,
-          abstract: null,
-          isOpenAccess: false,
-        }));
-        const candMap = cacheCandidates(norms);
-        const papers = [...candMap.entries()].map(([candidateId, p]) => ({
-          candidateId,
-          doi: p.doi,
-          s2Id: p.s2Id,
-          title: p.title,
-          authors: p.authors,
-          year: p.year,
-          journal: p.journal,
-          citationCount: null,
-          isOpenAccess: false,
-          abstract: null,
-        }));
-        return c.json({ papers });
-      }
-    }
-
     const s2Id = getWorkS2Id(paperId);
-    if (s2Id == null) {
+    if (direction === "citations" && s2Id == null) {
       throw new BadRequestError(`Paper "${paperId}" has no Semantic Scholar ID or DOI — cannot look up references.`);
     }
 
     const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
     const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
 
-    const s2Papers =
+    const norms =
       direction === "references"
-        ? await getS2References(s2Id, limit, apiKey)
-        : await getS2Citations(s2Id, limit, apiKey);
-
-    if (direction === "references" && s2Papers.length > 0) {
-      cacheReferences(
-        paperId,
-        s2Papers.map((p, i) => ({
-          refIndex: i,
-          citedDoi: p.externalIds?.DOI ?? null,
-          citedS2Id: p.paperId ?? null,
-          citedTitle: p.title,
-          citedAuthors: p.authors?.map((a) => a.name) ?? null,
-          citedYear: p.year ?? null,
-          citedJournal: p.journal?.name ?? null,
-        })),
-        "s2_api",
-      );
-    }
-
-    const norms = s2Papers.map((p) => normalizeS2Paper(p));
+        ? await getPaperReferences(paperId, limit, c.req.raw.signal)
+        : (await getS2Citations(s2Id ?? "", limit, apiKey, c.req.raw.signal)).map(normalizeS2Paper);
     const cached = cacheCandidates(norms);
     const papers = [...cached.entries()].map(([candidateId, norm]) => ({
       candidateId,
@@ -203,6 +144,7 @@ papersRoute.get(
       year: norm.year,
       journal: norm.journal,
       citationCount: norm.citationCount,
+      sources: norm.sources,
       isOpenAccess: norm.isOpenAccess ?? false,
       abstract: norm.abstract,
     }));
