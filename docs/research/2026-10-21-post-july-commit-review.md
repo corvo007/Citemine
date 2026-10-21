@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | P0 | 本地 PDF 提取升级让一半带表格的 PDF 整篇失败，表格结构退步 | 50 篇 A/B：新版 25/50 整篇失败（旧 0/50）；行完整度 0.883→0.811 | `fde4b7e` `f949336` `ec93353` `dd390b8` `88b373f` |
 | P0 | 1000 词入库门槛对中文严重不公平；被拦的文献整篇不索引 | 纯中文 8,534 字→288 "词"；现有 OCR 缓存 35/1,199 篇会被拦 | `9e29792` `cbc6a78` |
-| P1 | Embedding provenance 升级陷阱：存量库静默降级为纯关键词检索，新论文向量写入报错 | 隔离复现：`isReindexRequired()=true`，`batchEmbedChunk` 抛 `ConflictError` | `e9d9def` `a503cb1` |
+| P2 | 旧向量库必须重建（保护正确：7 月默认配置的向量大面积挂错段落）；重建前新入库论文被整篇回滚 | 实测 T5：模拟旧库上论文全文已写入后被删除，`ingested=0, failed=[]`；对照库正常 | `e9d9def` |
 | P1 | DR 每次 `search_library` 都调用重排 | 每次 +4.9～8.2 s；最近一次 DR 有 272 次 search_library 事件 | `dba0523` |
 | P1 | 10,174 字符的数据库指南写进四个 DR 角色的工具定义 | 每步约 +2.5～3K tokens；Writer/Reviewer 也能查询 14 个数据源 | `636ca12` `891c9cc` |
 | P2 | ES 实验脚手架留在生产代码中，另有从未启用的功能 | 见第 2 节 | `721efd0` `330eb10` `15a5d1f` `04b6090` `6244beb` |
@@ -52,18 +52,28 @@
 - 正式库已有 3 篇已下载的 PDF 因此未索引（EHJ 2024 中介分析、Nature Aging 2025、PDS 2005 disproportionality measures 方法学论文）。
 - 阈值是代码常量而非设置项，开源后所有用户都会继承"<1000 词丢弃"。
 
-### 1.3 Embedding provenance 升级陷阱（P1）
+### 1.3 旧向量库必须重建：保护正确，重建前的入库体验有缺陷（P2）
 
-`EmbeddingProvenance.ts` 有意不给存量向量写身份（"existing vectors deliberately receive no identity"）。对 10 月前建的库（有向量、无 `embedding_provenance` 行），隔离复现结果如下：
+**更正**：初版把这一项写成 P1"升级陷阱"，定性不准。
 
-```
-compatible: false | reason: Embedding provenance is missing or unverified; run citemine reindex before vector search.
-isReindexRequired(): true => quick search runs FTS-only
-batchEmbedChunk (new paper ingestion): ConflictError: Embedding provenance is missing or unverified; ...
-```
+`docs/plans/2026-10-17-embedding-provenance.md` 记录了一个 7 月前就存在的严重 bug：
 
-- 快搜不报错，只是静默降级为纯关键词检索；新论文的向量写入抛错，embed flusher 随之关闭队列。只能全库重新 embedding 才能恢复。用户本机库已在 10-17 重建，不受影响；其他升级用户和迁移到新机器的库会受影响。
-- 身份字段过严：`baseUrl`、`maxInputChars`、`queryInstruction`（只影响 query 端，不影响文档向量）任一变化都会判为不兼容并要求全库重建；另有 `serverInference: "unspecified"`、`storagePrecision: "float32"` 等永不变化的常量字段。
+- SiliconFlow `Qwen3-VL-Embedding-8B` 在单次请求超过 8 条时会重复返回下标 0..7；
+- 7 月版客户端按 `index` 排序（`OpenAICompatible.ts:99`），当时默认配置正是该模型、`batchSize: 64`，于是向量被挂到别的段落上；
+- 对当时语料抽查 24 条，21 条挂错（cosine > 0.99 对应到其他段落）。
+
+也就是说，按 7 月默认配置建的库，语义检索实际返回的是错位段落。因此：
+
+- "旧向量一律不信任（不回填身份）、要求全库重建"是正确的保护；
+- 快搜也不是静默降级：有常驻的"索引需要重建"横幅和每次查询的"降级"标签；
+- 用户本机库已于 10-16～17 重建，不受影响。
+
+仍然存在的问题：
+
+- **重建前新入库的论文会被整篇回滚**（实测 T5）。同一篇 PLOS ONE（10.1371/journal.pone.0187458）在模拟旧库上：全文已写入（`Ingested 1/1`），随后向量写入被 `ConflictError` 拒绝；`ingestPapers` 删除了论文记录、证据和检索视图（PDF 来源会连文件一起删），返回 `ingested=0, failed=[]`，只有 `embedFailed` 标记。对照库同一篇正常入库：18 个 view，embedding ready。更合理的做法是保留 SQLite 记录（关键词可检索）并标记待向量化，由重建统一补齐。
+- **前端没有重建入口**：只有横幅，需要 CLI `citemine reindex` 或 `POST /api/reindex`。
+- **没有认领路径**：不受该 bug 影响的旧配置（vLLM、其他模型）也一律要求重建。保守，可以接受。
+- **撤回初版的部分批评**：`maxInputChars` 会改变文档截断，版本常量是有意的版本戳，二者列入身份都有依据。只有 `queryInstruction` 不影响文档向量，但它由模型推导、很少单独变化，影响很小。
 - `readCompletedEmbeddingIdentity` 和 `readSourceSnapshot` 使用 `catch { return null }`，违反错误处理规则。
 - 视觉 embedding：单张图片失败从"warn 并跳过"改为抛错，整批 flush 失败（只影响 vLLM VL 且 `skipImages=false` 的配置）。
 
@@ -89,7 +99,7 @@ batchEmbedChunk (new paper ingestion): ConflictError: Embedding provenance is mi
 
 ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结语料实验服务的机制仍在生产路径上。这些机制的前提（实验期间语料、配置不可变）已不成立，属于第一原则 #20 所说的前提漂移。
 
-- 设置一致性断言：`assertLocalSearchSettingsUnchanged` / `verifyRetrievalSnapshot` / `verifyEmbeddingRead` / reranker `assertConfiguration` 在 `LocalRetrieval.ts` 和 `QueryExecutor.ts` 中有二十多处调用，每次计算 `sha256(JSON(settings))` 并查询 DB。用户在查询进行中保存设置，快搜请求直接失败；在 DR 中会变成可重试的工具错误。
+- 设置一致性断言：`assertLocalSearchSettingsUnchanged` / `verifyRetrievalSnapshot` / `verifyEmbeddingRead` / reranker `assertConfiguration` 在 `LocalRetrieval.ts` 和 `QueryExecutor.ts` 中有二十多处调用，每次计算 `sha256(JSON(settings))` 并查询 DB。其中在异步过程中固定 embedding 身份有依据（防止查询向量与索引来自不同模型，见 1.3）；但 reranker 和检索参数一变就中断整次查询，属于过度设计。用户在查询进行中保存设置，快搜请求直接失败；在 DR 中会变成可重试的工具错误。
 - `src/Services/Query/Search/Backend.ts`：三个 `selected*` 纯转发函数，是 ES 后端选择器的残留。
 - `EvidenceViewPolicy.ts`：`EVIDENCE_POLICY_SOURCE_FILES` / `EVIDENCE_POLICY_VERSION` / `EVIDENCE_BODY_VERSION` 无任何引用；`eligible`/`reason`（8 种原因）运行时无人读取，但每个候选都要计算，并对正文做一次 sha256。
 - Source-parent projection（`04b6090` `6244beb` `6369c64`，标为 opt-in）：没有任何调用方传 `sourceParentMaxViewChars`，从未启用；但 JATS 入库时仍会写 `data/source-snapshots/*.json`。
@@ -98,6 +108,7 @@ ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结�
 
 ## 3. 有数据支撑的取舍与改进（不是劣化）
 
+- **发现并修复 7 月前就存在的向量错配 bug**（`e9d9def`）：SiliconFlow VL embedding 批量超过 8 条时下标重复，旧客户端按下标排序后向量挂错段落（抽查 21/24）。修复为按模型限制批量为 8、逐条校验返回的数量、下标、维度和数值，并重建了全库。这是 10 月工作中价值最大的一项，初版审查漏记。
 - **证据资格过滤（T4）**：在 102,170 个 view 上对比 7 月过滤器和 HEAD 运行时资格判断。HEAD 新增剔除 10,660 个（10.4%，涉及 1,011 篇），新增保留 249 个。抽样基本是参考文献条目、页眉页脚、作者单位、"Author information"、广告、图片占位符、空表和缩写表；两例疑似误杀（一个正文段、一张 HR 表）均另有被保留的副本，实际没有丢失证据。结论：净改进。
 - **移除 position-aware blending、改为重排后每篇最多两段**（`035b139`）：离线冻结池 26 题 P@10 49.2%→60.0%，标注由 AI 辅助完成。blending 原本是为保护跨语言（中文正文对英文问题）结果，当前语料没有中文论文，这一场景未验证。CLAUDE.md 的管线图已更新，但"差异化壁垒"一行仍写着 blending。
 - **快搜全量重排的代价（T3）**：同一候选池上，重排输入从 46～86 增至 84～180（约 2×）；分批并发抵消了大部分延迟，均值 5.8 s→6.6 s（+14%），token 约 2×。10-21 正式验收的快搜中位数为 12.9 s（CLAUDE.md 基线 9.1 s），重排占主导，其余差异主要来自 SiliconFlow 重排服务自身的延迟波动。
@@ -113,7 +124,7 @@ ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结�
 
 1. **PDF 提取**：按 10-21 A/B 报告的三项修复——失败范围收窄到表/行、续行合并、rowspan 边界校验——并以该 50 篇作为合并前的固定回归集。修复前不要大规模重新提取库内 PDF。
 2. **入库门槛**（需用户决定）：把词数改成语言无关的度量（例如 `Intl.Segmenter` 按词切分，或 CJK 按字符折算），阈值改为设置项；被拦文献至少保留摘要可检索，而不是零索引。
-3. **Embedding provenance**：为存量库提供一次性认领迁移（`embedded_with_model` / dimensions 与当前设置一致时写入身份）；身份只保留会改变文档向量的字段。
+3. **重建前的入库**：向量表未验证时不要回滚新论文。保留 SQLite 记录（关键词可检索）、标记待向量化，由 `citemine reindex` 统一补齐；返回结果把这些论文明确列出，而不是 `failed=[]`。前端横幅旁加重建入口。重建要求本身保持不变。
 4. **DR 重排**（需用户决定）：DR 的 `search_library` 默认不重排或提供单独开关，用 DR 回归验证后再定。
 5. **数据库指南**：移出 tool description，改为按需读取（复用 MCP 的 `database_guide` 模式），只给 Researcher/Evaluator，删除开发状态描述。
 6. **清理第 2 节的实验残留**；根目录 bridge 脚本移出仓库。
@@ -126,3 +137,4 @@ ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结�
 - T2（会 DROP 表，脚本拒绝指向 `data/`）：`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t2-legacy-provenance.mts`
 - T3（会调用 planner 与 reranker API，有少量费用）：`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t3-rerank.mts`
 - T4（只读）：先运行 `git show d5d2b0a:src/Lib/ChunkFilter.ts > <ASSETS>/ChunkFilterJuly.mts`，再 `CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t4-filter.mts`
+- T5（真实入库一篇 PLOS ONE，会联网获取全文；`control` 模式会调用 embedding API，`legacy` 模式会 DROP 表）：每种模式各用一份新副本，`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t5-ingest-legacy.mts legacy|control`
