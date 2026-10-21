@@ -61,6 +61,48 @@ export function mergeWrappedBands(bands: BBox[], detectedRows: BBox[], lines: Na
   return groups.map((group) => group.box);
 }
 
+/**
+ * Rows a vertical body span may keep. Body labels are top- or center-aligned, so a span reaching
+ * further above its label than below it has grown over another group's empty cells; and a child
+ * group cannot cross its parent's boundary, where a label starts (after an empty row) in the
+ * column to the left. Returns the reason when the span had to shrink.
+ */
+export function trimBodySpan(
+  spanRows: number[],
+  column: number,
+  contents: NativeTextLine[],
+  lines: NativeTextLine[],
+  rowEdges: number[],
+  zoom: number,
+  rowAt: (y: number) => number,
+  columnAt: (x: number) => number,
+): { rows: number[]; issue: string | null } {
+  let rows = spanRows;
+  let issue: string | null = null;
+  const label =
+    (Math.min(...contents.map((line) => line.y)) + Math.max(...contents.map((line) => line.y + line.h))) / 2;
+  const lowLabel = (r: number[]) =>
+    label * zoom - (rowEdges[r[0]!]! + rowEdges[r.at(-1)! + 1]!) / 2 >
+    (rowEdges[r.at(-1)! + 1]! - rowEdges[r[0]!]!) / r.length / 4;
+  if (lowLabel(rows)) {
+    issue = "Vertical span extends above its label";
+    while (rows.length > 1 && lowLabel(rows)) rows = rows.slice(1);
+  }
+  const rowOf = (line: NativeTextLine) => rowAt((line.y + line.h / 2) * zoom);
+  const parentRows = new Set(
+    column > 0 ? lines.filter((line) => columnAt((line.x + line.w / 2) * zoom) === column - 1).map(rowOf) : [],
+  );
+  const labelRows = contents.map(rowOf);
+  const groupStarts = rows.filter((r, i) => i > 0 && parentRows.has(r) && !parentRows.has(r - 1));
+  const lo = Math.max(rows[0]!, ...groupStarts.filter((r) => r <= Math.min(...labelRows)));
+  const hi = Math.min(rows.at(-1)!, ...groupStarts.filter((r) => r > Math.max(...labelRows)).map((r) => r - 1));
+  if (lo > rows[0]! || hi < rows.at(-1)!) {
+    issue ??= "Vertical span crosses a parent group";
+    rows = rows.filter((r) => r >= lo && r <= hi);
+  }
+  return { rows, issue };
+}
+
 /** Exclude orthogonal marginal text whose center lies outside the table. */
 export function isOutsideMarginalLine(line: NativeTextLine, box: BBox): boolean {
   const x = line.x + line.w / 2,

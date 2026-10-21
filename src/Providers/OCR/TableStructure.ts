@@ -9,6 +9,7 @@ import {
   isOutsideMarginalLine,
   mergeWrappedBands,
   repairVerticalSpans,
+  trimBodySpan,
 } from "./TableBandRepair";
 
 const tableAttemptSchema = z.object({
@@ -325,6 +326,17 @@ function parseCandidate(
       ) {
         if (strategy === "model") issues.push("Vertical header span cuts a parent heading");
         continue;
+      }
+      if (!withinHeader && rr.length > 1 && contents.length > 0) {
+        const trimmed = trimBodySpan(rr, cc[0]!, contents, lines, rowEdges, zoom, rowAt, columnAt);
+        if (trimmed.issue != null) {
+          if (strategy === "model") {
+            issues.push(`${trimmed.issue} at rows ${rr.join(",")}, columns ${cc.join(",")}`);
+            continue;
+          }
+          rr = trimmed.rows;
+          if (rr.length * cc.length <= 1) continue;
+        }
       }
       const conflicting = contents.some((line, i) =>
         contents.slice(i + 1).some((other) => {
