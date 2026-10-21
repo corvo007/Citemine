@@ -30,6 +30,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [Asta 搜索流程与 Insights：定位差异与选择性借鉴](./2026-10-21-asta-search-insights-positioning.md) | Safari BNCT 页面与固定源码核查：条件提取、引用扩展、逐篇相关性依据和结果分类。保留 CiteMine 跨源证据检索定位，明确预建语料差异与接入条件；仅调研归档，未立项或实施。 | 2026-10-21 |
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
 | [ScholarAIO 竞品分析](./2026-04-02-scholaraio-competitive-analysis.md) | Python 开源学术工具（258 ★），定位"coding agent 知识基础设施"。26 个 agent skills + BERTopic + 引用图谱。检索仅 title+abstract 级——persistent notes / L1-L4 分层阅读都是弱检索补偿方案。不同赛道，威胁低。验证了 CiteMine 段落级检索的产品判断。 | 2026-04-02 |
@@ -241,6 +242,7 @@
 
 | 项目 | GitHub | ★ | 调研文档 | 一句话结论 |
 |------|--------|---|---------|-----------|
+| Asta PaperFinder | allenai/asta-paper-finder | — | [搜索与 Insights 调研](./2026-10-21-asta-search-insights-positioning.md) | 按条件筛选、相关段落引用扩展、逐篇依据与分类导航可借鉴；大规模预建索引是数据依赖。🔬 区分明确要求、推测偏好、材料不足和研究空白；保持 CiteMine 定位 |
 | AI-Scientist-v2 | SakanaAI/AI-Scientist-v2 | 4K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | Journal 树 + BFTS 实验搜索。🔬 自动化 ML 实验设计（4 阶段树搜索）、VLM 审稿、structured output 决策 |
 | hermes-agent | NousResearch/hermes-agent | 18K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | compaction 4 项改进可迁移。🔬 agent context 管理最佳实践（cheap pre-pass + iterative summary） |
 | AI-Researcher | HKUDS/AI-Researcher | 5K | [全景调研](./2026-03-30-open-source-landscape-survey.md) | fn_call_converter 降级适配。🔬 per-section LaTeX 论文写作模板（Introduction/Methodology/Related Work）、writing template style transfer |
