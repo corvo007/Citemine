@@ -139,6 +139,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [**7 月后提交审查**](./2026-10-21-post-july-commit-review.md) | 141 个提交（10-16～10-21 为主）逐模块审查 + 隔离实测。P0：本地 PDF 提取升级 25/50 整篇失败、1000 词门槛对中文系统性偏差（纯中文 8,534 字计 288 词）；P1：provenance 升级陷阱（存量库纯关键词 + 新向量写入报错）、DR 每次 search_library 重排、10K 字符数据库指南进全部 DR 角色；P2：ES 实验残留与未启用功能。证据资格过滤实测为净改进。 | 2026-10-21 |
 | [检索反馈学习与 ASReview 主动学习调研](./2026-10-20-feedback-learning-asreview.md) | 用户已确认后续开发方向。固定源码分析 TF-IDF/SVM、类别权重、主动选样和神经表示；公开数据机制复现；CiteMine 课题标签、快搜/DR/MCP 排序与缓存接入、无 Python 生产方案及评价边界。附[开发追踪](../plans/2026-10-20-feedback-learning-roadmap.md)。 | 2026-10-20 |
 | [重排模型官方资料汇编](./2026-10-18-reranker-model-source-survey.md) | Qwen、Voyage 3、Cohere 4、Jina v3.5 等；长度、费用、许可证、Mac/ES 接入资料和 9 篇论文入口。仅收集资料，未测试或切换模型。 | 2026-10-18 |
 | [性能审计发现](./2026-04-01-performance-audit-findings.md) | Claude + Codex 双审计原始发现 | 2026-04-01 |
