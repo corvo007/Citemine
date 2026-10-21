@@ -31,7 +31,7 @@ import { searchEuTrials, readEuTrial } from "@/Providers/Domain/EuClinicalTrials
 import { searchDrugsFda, readDrugsFda } from "@/Providers/Domain/DrugsFda";
 import { searchEmaMedicines, readEmaMedicines } from "@/Providers/Domain/EmaMedicines";
 import { searchUnionRegister, readUnionRegister } from "@/Providers/Domain/UnionRegister";
-import type { FullTextResult, HtmlExtractionInput, ApiExtractionInput } from "@/Providers/FullText/types";
+import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/types";
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
 import { adapter as s2 } from "@/Providers/Search/SemanticScholar";
@@ -51,7 +51,6 @@ import { adapter as paddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { adapter as mineru } from "@/Providers/OCR/MinerU";
 import { adapter as glmOcr } from "@/Providers/OCR/GlmOcr";
 import { adapter as localDocling } from "@/Providers/OCR/LocalExtractor";
-import { extractFromHtml } from "@/Providers/FullText/HtmlExtractor";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { adapter as scihub } from "@/Providers/PdfSource/SciHub";
 import { adapter as unpaywall } from "@/Providers/PdfSource/Unpaywall";
@@ -81,8 +80,6 @@ export type OcrProviderFactory = (
   pdfPath: string,
   options?: OcrParseOptions,
 ) => Promise<ContentRegion[]>;
-
-export type HtmlExtractorFactory = (input: HtmlExtractionInput) => Promise<FullTextResult>;
 
 export type ApiExtractorFactory = (input: ApiExtractionInput) => Promise<FullTextResult>;
 
@@ -124,7 +121,6 @@ export function getDatabaseProvider(source: DatabaseSource): DatabaseAdapter {
   return databaseRegistry[source];
 }
 
-let htmlExtractor: HtmlExtractorFactory | null = null;
 let apiExtractor: ApiExtractorFactory | null = null;
 
 // ── Register functions ──
@@ -151,10 +147,6 @@ function registerOcr<P extends OcrProviderConfig["provider"]>(name: P, adapter: 
 
 function registerPdfSource<P extends PdfSourceProviderConfig["provider"]>(name: P, adapter: PdfSourceAdapter<P>): void {
   pdfSourceRegistry.set(name, adapter.resolve as PdfSourceProviderFactory);
-}
-
-export function registerHtmlExtractor(factory: HtmlExtractorFactory): void {
-  htmlExtractor = factory;
 }
 
 export function registerApiExtractor(factory: ApiExtractorFactory): void {
@@ -185,11 +177,6 @@ export function getPdfSourceProvider(name: PdfSourceProviderConfig["provider"]):
   const factory = pdfSourceRegistry.get(name);
   if (factory == null) throw new Error(`[ProviderRegistry] PdfSource provider not registered: ${name}`);
   return factory;
-}
-
-export function getHtmlExtractor(): HtmlExtractorFactory {
-  if (htmlExtractor == null) throw new Error("[ProviderRegistry] HTML extractor not registered");
-  return htmlExtractor;
 }
 
 export function getApiExtractor(): ApiExtractorFactory {
@@ -261,7 +248,6 @@ function registerOcrProviders(): void {
 // ── Full-text extractors ──
 
 function registerFullTextExtractors(): void {
-  registerHtmlExtractor(extractFromHtml);
   registerApiExtractor(extractFromApi);
 }
 

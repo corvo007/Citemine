@@ -75,15 +75,6 @@ export type FullTextResult = { success: true; content: ExtractedFullText } | { s
 
 // ── Extraction inputs ──
 
-/** Input for extraction from HTML */
-export interface HtmlExtractionInput {
-  url: string;
-  selectors: PublisherSelectors;
-  timeoutMs: number;
-  /** CapSolver API key — if set, used to auto-solve Cloudflare Turnstile challenges */
-  capsolverApiKey?: string;
-}
-
 /** Input for extraction from API */
 export interface ApiExtractionInput {
   doi: string;

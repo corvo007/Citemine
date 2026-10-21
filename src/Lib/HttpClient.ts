@@ -11,8 +11,8 @@
  *   2. Polite UA `citemine/1.0 (... mailto:<contactEmail>)` — default. CrossRef,
  *      OpenAlex, and Unpaywall promote requests with `mailto:` to the polite
  *      pool (higher rate limits + email warning before bans).
- *   3. Caller-supplied `User-Agent` header wins over both — the only path used
- *      to opt into a browser UA (HtmlExtractor scraping landing pages).
+ *   3. Caller-supplied `User-Agent` header wins over both (e.g. Zotero and the
+ *      S2 internal client).
  *
  * Usage: import { http } from "@/Lib/HttpClient";
  *        const res = await http.fetch(url, { timeout: 10_000 });
