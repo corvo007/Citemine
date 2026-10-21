@@ -30,6 +30,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [快搜问题理解与检索式生成：外部实践](./2026-10-21-query-understanding-best-practices.md) | Cochrane 检索式结构、LLM Boolean 查询复现/AutoBool、ReDI 拆解、LLM 扩展失败条件、Scholar QA、PaSa。发现本地 FTS 未用概念组（同义词与跨语言实体被 AND）、结局被当必需概念、零结果无放宽；仅调研，未实施。 | 2026-10-21 |
 | [Asta 搜索流程与 Insights：定位差异与选择性借鉴](./2026-10-21-asta-search-insights-positioning.md) | Safari BNCT 页面与固定源码核查：条件提取、引用扩展、逐篇相关性依据和结果分类。保留 CiteMine 跨源证据检索定位，明确预建语料差异与接入条件；仅调研归档，未立项或实施。 | 2026-10-21 |
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
