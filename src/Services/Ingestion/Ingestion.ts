@@ -3,7 +3,6 @@ import { works, evidenceObjects, retrievalViews, libraryWorks } from "@/DB/Schem
 import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
-import type { ObjectProjectionOptions } from "@/Types/SourceUnit";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type { IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
@@ -17,7 +16,6 @@ import {
   getOcrCache,
   setOcrCache,
   contentPath,
-  ensureSourceSnapshot,
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
@@ -272,7 +270,6 @@ export async function ingestFromFullText(
   },
   libraryId?: string,
   traceOpts?: { tracer?: Tracer; tid?: number },
-  projectionOptions?: ObjectProjectionOptions,
 ): Promise<IngestCoreResult> {
   const { content, sourceMode, metadata } = input;
   const workId = ingestionWorkId({ ...input, pdfPath: content.sourceUrl });
@@ -358,13 +355,7 @@ export async function ingestFromFullText(
         db.insert(libraryWorks).values({ libraryId, workId: result.workId }).onConflictDoNothing().run();
       return result;
     }
-    const sourceSnapshot = content.sourceSnapshot != null ? ensureSourceSnapshot(content.sourceSnapshot) : null;
-    const projected = projectRegions(
-      regions,
-      metadata?.title ?? content.title,
-      sourceSnapshot ?? undefined,
-      projectionOptions,
-    );
+    const projected = projectRegions(regions, metadata?.title ?? content.title);
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });

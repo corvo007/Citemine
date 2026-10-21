@@ -11,7 +11,6 @@ import { extractHtmlContent } from "../src/Providers/FullText/HtmlContentExtract
 import { parsePmcXml } from "../src/Providers/FullText/ApiExtractor";
 import { markdownToRegions } from "../src/Providers/OCR/MarkdownToRegions";
 import { projectRegions } from "../src/Lib/ObjectProjection";
-import type { SourceSnapshot } from "../src/Types/SourceProvenance";
 import { parseHTML } from "linkedom";
 
 const MIN_ARTICLE_WORDS = 1000;
@@ -70,14 +69,12 @@ const results = [];
 for (const source of sources) {
   const input = readFileSync(resolve(auditRoot, source.file), "utf8");
   let markdown = "",
-    title = "",
-    snapshot: SourceSnapshot | undefined;
+    title = "";
   if (source.pmcid != null) {
     const result = parsePmcXml(input, source.pmcid);
     assert.ok(result.success, `${source.id}: XML extraction failed`);
     markdown = result.content.markdown ?? "";
     title = result.content.title;
-    snapshot = result.content.sourceSnapshot;
   } else {
     const result = await extractHtmlContent(input, source.url!, MIN_ARTICLE_WORDS, source.selector);
     assert.ok(result, `${source.id}: HTML extraction failed`);
@@ -85,7 +82,7 @@ for (const source of sources) {
     title = result.title;
   }
   const regions = markdownToRegions(markdown, new Map());
-  const objects = projectRegions(regions, title, snapshot);
+  const objects = projectRegions(regions, title);
   const text = objects
     .flatMap((object) => object.views.filter((view) => view.viewType === "lexical_text").map((view) => view.content))
     .join("\n\n");

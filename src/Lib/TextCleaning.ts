@@ -212,6 +212,5 @@ export function cleanEvidenceRegion(region: ContentRegion): ContentRegion {
     content: content.text,
     caption: captionText != null && !isPublisherNavigationLabel(captionText) ? captionText : null,
     ...(region.sourceLinks != null || unique.length > 0 ? { sourceLinks: unique } : {}),
-    ...(content.text !== region.content ? { sourceSpan: undefined } : {}),
   };
 }

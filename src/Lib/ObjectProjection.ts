@@ -1,11 +1,7 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isExtractionPlaceholder, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
-import type { SourceSnapshot } from "@/Types/SourceProvenance";
-import { createSourceSpanMatcher } from "@/Lib/SourceProvenance";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
-import { sourceParentRegions } from "@/Lib/SourceParentProjection";
-import { objectProjectionOptionsSchema, type ObjectProjectionOptions, type SourceUnit } from "@/Types/SourceUnit";
 import { cleanAbstractText, cleanEvidenceRegion } from "@/Lib/TextCleaning";
 
 const MAX_REGION_CHARS = 3000;
@@ -151,44 +147,16 @@ function filterNoise(regions: ContentRegion[]): ContentRegion[] {
 }
 
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
-export function projectRegions(
-  regions: ContentRegion[],
-  title?: string,
-  sourceSnapshot?: SourceSnapshot,
-  options: ObjectProjectionOptions = {},
-): ProjectedObject[] {
-  const { sourceParentMaxViewChars } = objectProjectionOptionsSchema.parse(options);
+export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
   const processed = filterNoise(splitOversizedRegions(regions.map(cleanEvidenceRegion)));
   title = cleanAbstractText(title) ?? undefined;
-  const prepared =
-    sourceParentMaxViewChars == null
-      ? processed.map((region) => ({ region, sourceUnit: undefined }))
-      : sourceParentRegions(processed, sourceSnapshot, title, sourceParentMaxViewChars);
-  const matchSource = createSourceSpanMatcher(sourceSnapshot);
-  return prepared.map(({ region: r, sourceUnit }, i) => {
-    // Source-parent expansion may restore raw source text. Clean it too, without claiming unchanged offsets.
-    const cleaned = cleanEvidenceRegion(r);
-    const unchanged = cleaned.content === r.content;
-    return projectSingleRegion(
-      {
-        ...cleaned,
-        pageNum: i + 1,
-        sourceSpan: sourceUnit == null && unchanged ? (matchSource(cleaned.content) ?? undefined) : undefined,
-      },
-      title,
-      sourceUnit == null || !unchanged ? (r.sourcePage === undefined ? r.pageNum : r.sourcePage) : null,
-      unchanged ? sourceUnit : undefined,
-    );
-  });
+  return processed.map((r, i) =>
+    projectSingleRegion({ ...r, pageNum: i + 1 }, title, r.sourcePage === undefined ? r.pageNum : r.sourcePage),
+  );
 }
 
-function projectSingleRegion(
-  region: ContentRegion,
-  title?: string,
-  originalPageNum?: number | null,
-  sourceUnit?: SourceUnit,
-): ProjectedObject {
+function projectSingleRegion(region: ContentRegion, title?: string, originalPageNum?: number | null): ProjectedObject {
   const views = generateViews(region, title);
   return {
     objectType: region.type,
@@ -202,8 +170,6 @@ function projectSingleRegion(
       ...(region.type === "table" ? { bbox: region.bbox, lines: region.lines } : {}),
       ...(region.sectionHeading != null ? { sectionHeading: region.sectionHeading } : {}),
       ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
-      ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
-      ...(sourceUnit != null ? { sourceUnit } : {}),
     }),
     views,
   };

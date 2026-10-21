@@ -330,7 +330,6 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
     // Merge: block1's lines go into block2
     block2.lines.push(...block1.lines);
     block2.content = block2.content + " " + block1.content;
-    block2.sourceSpan = undefined;
     if (block1.sourceLinks != null) block2.sourceLinks = [...(block2.sourceLinks ?? []), ...block1.sourceLinks];
     // Expand block2's bbox
     block2.bbox = {
@@ -353,7 +352,6 @@ function mergeListBlocks(block1: ParaBlock, block2: ParaBlock): void {
   if (!spatiallyAdjacent(block1, block2)) return;
   block2.lines.push(...block1.lines);
   block2.content = block2.content + "\n" + block1.content;
-  block2.sourceSpan = undefined;
   if (block1.sourceLinks != null) block2.sourceLinks = [...(block2.sourceLinks ?? []), ...block1.sourceLinks];
   block2.bbox = computeBboxFs(block2);
   block2.bboxFs = block2.bbox;

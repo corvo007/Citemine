@@ -97,6 +97,5 @@ export function withTextLines<T extends ContentRegion>(region: T, lines: TextLin
     lines,
     content: lines.map((line) => line.text).join("\n"),
     bbox: lines.length > 0 ? boundsOfLines(lines) : region.bbox,
-    sourceSpan: undefined,
   };
 }

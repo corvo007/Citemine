@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { PAPER_TYPES } from "@/Lib/PaperTypeNormalize";
-import { childSourceSpanSchema } from "./SourceProvenance";
 
 export const sciQuartileSchema = z.enum(["Q1", "Q2", "Q3", "Q4"]);
 export const paperTypeSchema = z.enum(PAPER_TYPES);
@@ -136,7 +135,6 @@ export const contentRegionSchema = z.object({
   bbox: bboxSchema,
   layoutLabel: z.string(),
   lines: z.array(textLineSchema),
-  sourceSpan: childSourceSpanSchema.optional(),
   /** Addresses removed from evidence text; retained for provenance/resource access. */
   sourceLinks: z.array(sourceLinkSchema).optional(),
 });

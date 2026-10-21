@@ -61,7 +61,6 @@ export function mergeContinuedTables(regions: ContentRegion[]): ContentRegion[] 
       result[result.length - 1] = {
         ...current,
         sourcePage: null,
-        sourceSpan: undefined,
         bbox: { ...ZERO_BBOX },
         sourceLinks: [...(current.sourceLinks ?? []), ...(next.sourceLinks ?? [])],
         content:
