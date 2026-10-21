@@ -7,7 +7,10 @@ import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 export function buildRetrieveResults(candidates: CandidateEvidence[], signal?: AbortSignal): RetrieveResult[] {
   signal?.throwIfAborted();
   const workIds = [...new Set(candidates.map((candidate) => candidate.workId))];
-  const locations = batchGetReadingLocations(workIds, signal);
+  const locations = batchGetReadingLocations(
+    candidates.map((candidate) => ({ viewId: candidate.viewId, workId: candidate.workId })),
+    signal,
+  );
   const metadata = batchGetPaperMetadata(workIds);
   return candidates.map((candidate) => {
     signal?.throwIfAborted();
