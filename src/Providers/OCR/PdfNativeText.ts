@@ -1,4 +1,5 @@
 import type { NativeBlockLine, NativeTextLine } from "@citemine/docext";
+import type { ContentRegion } from "@/Types/Retrieval";
 
 const SUPERSCRIPT = new Map([..."0123456789+-=()−"].map((c, i) => [c, [..."⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾⁻"][i] ?? c]));
 const SUBSCRIPT = new Map([..."0123456789+-=()−"].map((c, i) => [c, [..."₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎₋"][i] ?? c]));
@@ -44,29 +45,43 @@ export function preserveNumericScripts<T extends NativeTextLine | NativeBlockLin
   return { ...line, chars, text: chars.map((c) => c.text).join("") };
 }
 
-/** Inspect every page and line, so dense prose cannot dilute a broken formula. */
-export function assertUsableNativeText(lines: NativeTextLine[], pageNum: number): number {
-  let damaged = 0;
-  let total = 0;
-  for (const line of lines) {
-    const text = [...line.text];
-    const replacements = text.filter((c) => c === "\uFFFD").length;
-    const controls = text.filter((c) => {
-      const code = c.codePointAt(0) ?? 0;
-      return (code < 32 && c !== "\t" && c !== "\n" && c !== "\r") || (code >= 127 && code <= 159);
-    }).length;
-    total += text.length;
-    damaged += replacements;
-    if (controls > 0 || (replacements >= 2 && replacements / Math.max(1, text.length) >= 0.05)) {
-      throw new Error(
-        `OCR_API_REQUIRED: PDF page ${pageNum} contains a damaged text region ` +
-          `(${replacements} U+FFFD, ${controls} non-whitespace control glyphs in ${text.length} characters ` +
-          `at ${line.x.toFixed(1)},${line.y.toFixed(1)}).`,
-      );
-    }
-  }
-  if (damaged > 0 && damaged / Math.max(1, total) > 0.02) {
-    throw new Error(`OCR_API_REQUIRED: PDF page ${pageNum} contains ${damaged}/${total} U+FFFD glyphs.`);
-  }
-  return damaged;
+const isControl = (ch: string) => {
+  const code = ch.codePointAt(0) ?? 0;
+  return (code < 32 && ch !== "\t" && ch !== "\n" && ch !== "\r") || (code >= 127 && code <= 159);
+};
+
+/**
+ * Control code points are never document text: fonts map bullets and ornaments to them.
+ * Drop them from both the characters and the line text so geometry and text stay aligned.
+ */
+export function stripControlGlyphs<T extends NativeTextLine | NativeBlockLine>(line: T): T {
+  if (![...line.text].some(isControl)) return line;
+  const chars = line.chars
+    .map((c) => ({ ...c, text: [...c.text].filter((ch) => !isControl(ch)).join("") }))
+    .filter((c) => c.text.length > 0);
+  return { ...line, chars, text: [...line.text].filter((ch) => !isControl(ch)).join("") };
+}
+
+/** U+FFFD marks a glyph the PDF gives no character for; it stays in the text and is counted. */
+export function countUnrecognizedGlyphs(lines: NativeTextLine[]): number {
+  return lines.reduce((sum, line) => sum + [...line.text].filter((ch) => ch === "\uFFFD").length, 0);
+}
+
+/**
+ * Keep regions with unmapped glyphs and mark them, rather than discarding the paper: the text
+ * around the glyph is intact, but a missing character can be a minus sign or a marker.
+ */
+export function flagUnrecognizedGlyphs<T extends ContentRegion>(regions: T[]): T[] {
+  return regions.map((region) => {
+    const count = [...region.content].filter((ch) => ch === "\uFFFD").length;
+    if (count === 0) return region;
+    const note = `${count} unrecognized character${count === 1 ? "" : "s"} (U+FFFD): the PDF maps no text to these glyphs; a missing character may be a minus sign or marker`;
+    return {
+      ...region,
+      extractionIssue:
+        region.extractionIssue != null
+          ? { ...region.extractionIssue, detail: `${region.extractionIssue.detail}; ${note}` }
+          : { kind: "unrecognized_glyphs" as const, detail: note },
+    };
+  });
 }

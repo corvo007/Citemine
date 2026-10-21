@@ -8,6 +8,7 @@ import {
   isNumericRun,
   isOutsideMarginalLine,
   mergeWrappedBands,
+  reconstructBands,
   repairVerticalSpans,
   trimBodySpan,
 } from "./TableBandRepair";
@@ -19,7 +20,11 @@ const tableAttemptSchema = z.object({
 type TableAttempt = z.infer<typeof tableAttemptSchema>;
 
 export class TableReconstructionError extends Error {
-  constructor(readonly attempts: TableAttempt[]) {
+  /** The grid with the fewest issues, every text run kept, for output flagged as unverified. */
+  constructor(
+    readonly attempts: TableAttempt[],
+    readonly bestEffort: string | null = null,
+  ) {
     super(`Table reconstruction needs further recognition: ${JSON.stringify(attempts)}`);
     this.name = "TableReconstructionError";
   }
@@ -67,48 +72,6 @@ function splitAtColumnEdge(line: NativeTextLine, edge: number, zoom: number): Na
     }
   }
   return null;
-}
-
-/** Reconstruct missing model bands from aligned PDF text runs. */
-function reconstructBands(lines: NativeTextLine[], zoom: number) {
-  const grouped: NativeTextLine[][] = [];
-  for (const line of [...lines].sort((a, b) => a.y + a.h / 2 - b.y - b.h / 2)) {
-    const center = line.y + line.h / 2;
-    const row = grouped.find((group) => group.some((other) => center >= other.y && center <= other.y + other.h));
-    if (row == null) grouped.push([line]);
-    else row.push(line);
-  }
-  const boxes = grouped.map((group) => ({
-    x1: Math.min(...group.map((line) => line.x)) * zoom,
-    y1: Math.min(...group.map((line) => line.y)) * zoom,
-    x2: Math.max(...group.map((line) => line.x + line.w)) * zoom,
-    y2: Math.max(...group.map((line) => line.y + line.h)) * zoom,
-  }));
-  // The row with most separate runs supplies column anchors; spanning titles do not.
-  const anchors = [...grouped].sort((a, b) => b.length - a.length)[0] ?? [];
-  const aligned = grouped
-    .filter((group) => group.length === anchors.length)
-    .map((group) => [...group].sort((a, b) => a.x - b.x));
-  const columns = anchors.map((_, i) => ({
-    x1: Math.min(...aligned.map((group) => group[i]!.x)) * zoom,
-    x2: Math.max(...aligned.map((group) => group[i]!.x + group[i]!.w)) * zoom,
-    y1: boxes[0]?.y1 ?? 0,
-    y2: boxes.at(-1)?.y2 ?? 0,
-  }));
-  // Wrapped headings can be wider than numeric body cells. Extend only into a
-  // measured gutter, anchored by the same horizontal text position.
-  for (let i = 0; i < columns.length; i++) {
-    const column = columns[i]!,
-      next = columns[i + 1];
-    const anchored = lines.filter(
-      (line) =>
-        line.x * zoom >= column.x1 &&
-        line.x * zoom <= column.x2 &&
-        (next == null || (line.x + line.w) * zoom < next.x1),
-    );
-    column.x2 = Math.max(column.x2, ...anchored.map((line) => (line.x + line.w) * zoom));
-  }
-  return { rows: boxes, columns };
 }
 
 /** Reconstruct the grid and assign complete native text runs to single cell owners. */
@@ -424,11 +387,14 @@ function parseCandidate(
   const place = (line: NativeTextLine) => {
     const ri = rowAt((line.y + line.h / 2) * zoom);
     const ci = columnAt((line.x + line.w / 2) * zoom);
-    const cell = owners[ri]?.[ci];
-    if (cell == null) {
-      issues.push(`Outside grid: ${line.text}`);
-      return;
-    }
+    // An issue rejects the candidate; the run still joins its nearest cell for best-effort output.
+    const clamp = (i: number, n: number, at: number, edges: number[]) => (i >= 0 ? i : at < edges[0]! ? 0 : n - 1);
+    const cell =
+      owners[ri]?.[ci] ??
+      owners[clamp(ri, rows.length, (line.y + line.h / 2) * zoom, rowEdges)]![
+        clamp(ci, cols.length, (line.x + line.w / 2) * zoom, colEdges)
+      ]!;
+    if (owners[ri]?.[ci] == null) issues.push(`Outside grid: ${line.text}`);
     const ink = line.chars.filter(hasInk);
     const left = ink.length ? Math.min(...ink.map((c) => (c.x + c.w / 2) * zoom)) : line.x * zoom;
     const right = ink.length ? Math.max(...ink.map((c) => (c.x + c.w / 2) * zoom)) : (line.x + line.w) * zoom;
@@ -441,7 +407,6 @@ function parseCandidate(
         return;
       }
       issues.push(`Column boundary cuts run at row ${ri}, column ${ci}: ${line.text}`);
-      return;
     }
     cell.lines.push(line);
   };
@@ -574,16 +539,19 @@ export function reconstructTable(
   layoutBox: BBox,
 ) {
   const attempts: TableAttempt[] = [];
+  let best: { markdown: string; issues: number } | null = null;
   for (const strategy of tableAttemptSchema.shape.strategy.options) {
     try {
       const candidate = parseCandidate(rows, columns, headers, spans, textIndex, zoom, layoutBox, strategy);
       attempts.push(tableAttemptSchema.parse({ strategy, issues: candidate.issues }));
       if (candidate.issues.length === 0) return { markdown: candidate.markdown, attempts };
+      if (best == null || candidate.issues.length < best.issues)
+        best = { markdown: candidate.markdown, issues: candidate.issues.length };
     } catch (error) {
       attempts.push(
         tableAttemptSchema.parse({ strategy, issues: [error instanceof Error ? error.message : String(error)] }),
       );
     }
   }
-  throw new TableReconstructionError(attempts);
+  throw new TableReconstructionError(attempts, best?.markdown ?? null);
 }

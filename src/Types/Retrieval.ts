@@ -123,6 +123,16 @@ export const sourceLinkSchema = z.object({
 });
 export type SourceLink = z.infer<typeof sourceLinkSchema>;
 
+/**
+ * A region kept despite an extraction problem, so its text is not lost; consumers must not treat
+ * it as verified. Online OCR may later replace it (structure or glyphs it could not recover locally).
+ */
+export const extractionIssueSchema = z.object({
+  kind: z.enum(["table_structure_unverified", "table_image_only", "unrecognized_glyphs"]),
+  detail: z.string(),
+});
+export type ExtractionIssue = z.infer<typeof extractionIssueSchema>;
+
 export const contentRegionSchema = z.object({
   type: objectTypeSchema,
   pageNum: z.number(),
@@ -139,6 +149,7 @@ export const contentRegionSchema = z.object({
   sourceSpan: childSourceSpanSchema.optional(),
   /** Addresses removed from evidence text; retained for provenance/resource access. */
   sourceLinks: z.array(sourceLinkSchema).optional(),
+  extractionIssue: extractionIssueSchema.optional(),
 });
 export type ContentRegion = z.infer<typeof contentRegionSchema>;
 

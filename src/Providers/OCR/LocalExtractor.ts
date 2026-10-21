@@ -17,7 +17,7 @@
  *   8. PostProcessor (ParaSplit + TextAssembler)
  */
 
-import type { BBox, ContentRegion, TextLine } from "@/Types/Retrieval";
+import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
 import type { OcrAdapter } from "./types";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Docext";
@@ -25,7 +25,13 @@ import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
 import { reconstructTable, TableReconstructionError } from "./TableStructure";
 import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
-import { assertUsableNativeText, preserveNumericScripts } from "./PdfNativeText";
+import {
+  countUnrecognizedGlyphs,
+  flagUnrecognizedGlyphs,
+  preserveNumericScripts,
+  stripControlGlyphs,
+} from "./PdfNativeText";
+import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
 import { mergeContinuedTables } from "./TableContinuation";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
@@ -369,23 +375,29 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     let pg = pageCache.get(p);
     if (pg == null) {
       pg = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
+      const readable = <T extends { text: string }>(line: T) => line.text.trim().length > 0;
       pg = {
         ...pg,
-        textLines: pg.textLines.map(preserveNumericScripts),
-        blocks: pg.blocks.map((block) => ({ ...block, lines: block.lines.map(preserveNumericScripts) })),
+        textLines: pg.textLines.map(stripControlGlyphs).filter(readable).map(preserveNumericScripts),
+        blocks: pg.blocks
+          .map((block) => ({
+            ...block,
+            lines: block.lines.map(stripControlGlyphs).filter(readable).map(preserveNumericScripts),
+          }))
+          .filter((block) => block.lines.length > 0),
       };
       pageCache.set(p, pg);
     }
     return pg;
   }
 
-  // ── Quality preflight on first 3 pages ──
-  const samplePages = Math.min(3, realPageCount);
-
+  // ── Quality preflight: is there a text layer at all? ──
+  // Sample pages across the document, not the front matter: a cover sheet, blank page or
+  // full-page figure must not make a text PDF look scanned. Samples stay out of the page cache.
+  const samples = [...new Set([0, 1, 2, 3, 4].map((i) => Math.floor((i * (realPageCount - 1)) / 4)))];
   const perPageChars: number[] = [];
-  const preflightPages: NativePageData[] = [];
-  for (let p = 0; p < samplePages; p++) preflightPages.push(getPage(p));
-  for (const pg of preflightPages) {
+  for (const p of samples) {
+    const pg = getPage(p);
     let pageChars = 0;
     for (const block of pg.blocks) {
       for (const line of block.lines) {
@@ -393,13 +405,13 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       }
     }
     perPageChars.push(pageChars);
+    if (p > 0) pageCache.delete(p);
   }
   perPageChars.sort((a, b) => a - b);
   const medianChars = perPageChars[Math.floor(perPageChars.length / 2)] ?? 0;
-  if (medianChars < 300) {
-    throw new Error(
-      `PDF appears to be scanned or low-quality (median ${medianChars} chars/page, need ≥300). Use OCR API instead.`,
-    );
+  // Only a missing text layer stops local extraction; short or figure-heavy pages are still extracted.
+  if (medianChars < 50) {
+    throw new Error(`PDF has no usable text layer (median ${medianChars} chars/page); it needs an OCR provider.`);
   }
 
   // ── Compute body font size from first 5 pages ──
@@ -485,11 +497,11 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           (box) => bboxOverlapRatio({ x1: line.x, y1: line.y, x2: line.x + line.w, y2: line.y + line.h }, box) > 0.5,
         ),
     );
-    const damagedGlyphs = assertUsableNativeText(qualityLines, pageNum + 1);
+    const damagedGlyphs = countUnrecognizedGlyphs(qualityLines);
     if (damagedGlyphs > 0) {
       log.warn(
         { module: "LocalExtractor" },
-        `PDF p${pageNum + 1} retains ${damagedGlyphs} unmapped U+FFFD glyphs; text has not been silently repaired.`,
+        `PDF p${pageNum + 1} retains ${damagedGlyphs} unmapped U+FFFD glyphs; affected regions are flagged, not repaired.`,
       );
     }
 
@@ -577,6 +589,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       for (const det of tableDets) {
         const tableBox: BBox = { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] };
         let tableMarkdown = "";
+        let extractionIssue: ExtractionIssue | undefined;
         let structureIndex = textIndex;
         let structureBox = tableBox;
         let structureImage = { rgbBuffer: pageData.rgbBuffer, width: pageData.width, height: pageData.height };
@@ -655,28 +668,58 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             { module: "LocalExtractor" },
             `Reconstructing table from PDF text geometry on p${pageNum + 1}: ${(err as Error).message?.slice(0, 100)}`,
           );
-          if (err instanceof TableReconstructionError) {
-            // A different crop gives the recognizer new context after all geometric repairs failed.
-            const padding = PDF_RENDER_ZOOM * 12;
-            const retry = await docext().detectTableFromPage(
-              structureImage.rgbBuffer,
-              structureImage.width,
-              structureImage.height,
-              Math.max(0, structureBox.x1 - padding),
-              Math.max(0, structureBox.y1 - padding),
-              Math.min(structureImage.width, structureBox.x2 + padding),
-              Math.min(structureImage.height, structureBox.y2 + padding),
+          try {
+            if (err instanceof TableReconstructionError) {
+              // A different crop gives the recognizer new context after all geometric repairs failed.
+              const padding = PDF_RENDER_ZOOM * 12;
+              const retry = await docext().detectTableFromPage(
+                structureImage.rgbBuffer,
+                structureImage.width,
+                structureImage.height,
+                Math.max(0, structureBox.x1 - padding),
+                Math.max(0, structureBox.y1 - padding),
+                Math.min(structureImage.width, structureBox.x2 + padding),
+                Math.min(structureImage.height, structureBox.y2 + padding),
+              );
+              tableMarkdown = buildMarkdownFromStructure(
+                retry.rows,
+                retry.cols,
+                retry.headers,
+                retry.spanningCells,
+                structureIndex,
+                structureBox,
+              );
+            } else {
+              tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
+            }
+          } catch (retryErr) {
+            if (!(retryErr instanceof TableReconstructionError)) throw retryErr;
+            // One unresolved table must not discard the paper. Prefer the grid with the fewest issues,
+            // then the table's native text in reading order, then only its image.
+            const pdfBox = {
+              x1: structureBox.x1 / zoom,
+              y1: structureBox.y1 / zoom,
+              x2: structureBox.x2 / zoom,
+              y2: structureBox.y2 / zoom,
+            };
+            const grid = retryErr.bestEffort ?? (err instanceof TableReconstructionError ? err.bestEffort : null);
+            tableMarkdown = grid ?? tableTextInReadingOrder(structureIndex.linesInPdfBox(pdfBox), pdfBox);
+            extractionIssue =
+              grid != null
+                ? {
+                    kind: "table_structure_unverified",
+                    detail: "Cell structure could not be validated; rows or columns may be misaligned",
+                  }
+                : tableMarkdown.length > 0
+                  ? {
+                      kind: "table_structure_unverified",
+                      detail: "No cell grid could be built; the table's PDF text is kept in reading order",
+                    }
+                  : { kind: "table_image_only", detail: "The PDF has no text for this table; only its image is kept" };
+            log.warn(
+              { module: "LocalExtractor", attempts: retryErr.attempts },
+              `Table on p${pageNum + 1} kept as ${extractionIssue.kind}`,
             );
-            tableMarkdown = buildMarkdownFromStructure(
-              retry.rows,
-              retry.cols,
-              retry.headers,
-              retry.spanningCells,
-              structureIndex,
-              structureBox,
-            );
-          } else {
-            tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
           }
         }
 
@@ -696,7 +739,8 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         }));
         const detBbox = boundsOfLines([{ text: "", bbox: detBoxToPdfBbox(det.box) }, ...sourceLines]);
         let imagePath: string | null = null;
-        if (!skipImages) {
+        // An unverified or image-only table needs its source image for checking and later OCR.
+        if (!skipImages || extractionIssue != null) {
           const mediaDir = join(DATA_DIR, "media", contentHash, `v${OCR_CACHE_VERSION}`);
           mkdirSync(mediaDir, { recursive: true });
           const key = createHash("sha256").update(JSON.stringify(detBbox)).digest("hex").slice(0, 16);
@@ -725,6 +769,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           bbox: detBbox,
           layoutLabel: det.label,
           lines: sourceLines,
+          extractionIssue,
         });
       }
     }
@@ -746,20 +791,19 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         if (box.x2 - box.x1 < MIN_IMAGE_DIM || box.y2 - box.y1 < MIN_IMAGE_DIM) continue;
         const figureKey = createHash("sha256").update(JSON.stringify(box)).digest("hex").slice(0, 16);
         const imagePath = join(mediaDir, `${contentHash}_p${pageNum}_figure_${figureKey}.png`);
-        if (
-          !docext().cropAndSavePng(
-            pageData.rgbBuffer,
-            pageData.width,
-            pageData.height,
-            box.x1,
-            box.y1,
-            box.x2,
-            box.y2,
-            imagePath,
-          )
-        ) {
-          throw new Error(`Could not save complete figure from PDF page ${pageNum + 1}.`);
-        }
+        const saved = docext().cropAndSavePng(
+          pageData.rgbBuffer,
+          pageData.width,
+          pageData.height,
+          box.x1,
+          box.y1,
+          box.x2,
+          box.y2,
+          imagePath,
+        );
+        // A figure image that cannot be written must not discard the paper; its caption is still evidence.
+        if (!saved)
+          log.warn({ module: "LocalExtractor" }, `Could not save complete figure from PDF page ${pageNum + 1}.`);
         const bbox = detBoxToPdfBbox([box.x1, box.y1, box.x2, box.y2]);
         exportedFigureBoxes.push(bbox);
         const caption = figure.caption;
@@ -768,7 +812,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           pageNum: pageNum + 1,
           content: caption ?? matchTextInBox(textIndex, box),
           caption,
-          imagePath,
+          imagePath: saved ? imagePath : null,
           bbox,
           layoutLabel: figure.label,
           lines: [],
@@ -847,7 +891,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   }
 
   const merged = mergeCrossPageTables(allRegions);
-  return postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions);
+  return flagUnrecognizedGlyphs(postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions));
 }
 
 // ── Helpers ──────────────────────────────────────────────────

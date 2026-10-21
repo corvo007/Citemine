@@ -103,6 +103,48 @@ export function trimBodySpan(
   return { rows, issue };
 }
 
+/** Reconstruct missing model bands from aligned PDF text runs. */
+export function reconstructBands(lines: NativeTextLine[], zoom: number) {
+  const grouped: NativeTextLine[][] = [];
+  for (const line of [...lines].sort((a, b) => a.y + a.h / 2 - b.y - b.h / 2)) {
+    const center = line.y + line.h / 2;
+    const row = grouped.find((group) => group.some((other) => center >= other.y && center <= other.y + other.h));
+    if (row == null) grouped.push([line]);
+    else row.push(line);
+  }
+  const boxes = grouped.map((group) => ({
+    x1: Math.min(...group.map((line) => line.x)) * zoom,
+    y1: Math.min(...group.map((line) => line.y)) * zoom,
+    x2: Math.max(...group.map((line) => line.x + line.w)) * zoom,
+    y2: Math.max(...group.map((line) => line.y + line.h)) * zoom,
+  }));
+  // The row with most separate runs supplies column anchors; spanning titles do not.
+  const anchors = [...grouped].sort((a, b) => b.length - a.length)[0] ?? [];
+  const aligned = grouped
+    .filter((group) => group.length === anchors.length)
+    .map((group) => [...group].sort((a, b) => a.x - b.x));
+  const columns = anchors.map((_, i) => ({
+    x1: Math.min(...aligned.map((group) => group[i]!.x)) * zoom,
+    x2: Math.max(...aligned.map((group) => group[i]!.x + group[i]!.w)) * zoom,
+    y1: boxes[0]?.y1 ?? 0,
+    y2: boxes.at(-1)?.y2 ?? 0,
+  }));
+  // Wrapped headings can be wider than numeric body cells. Extend only into a
+  // measured gutter, anchored by the same horizontal text position.
+  for (let i = 0; i < columns.length; i++) {
+    const column = columns[i]!,
+      next = columns[i + 1];
+    const anchored = lines.filter(
+      (line) =>
+        line.x * zoom >= column.x1 &&
+        line.x * zoom <= column.x2 &&
+        (next == null || (line.x + line.w) * zoom < next.x1),
+    );
+    column.x2 = Math.max(column.x2, ...anchored.map((line) => (line.x + line.w) * zoom));
+  }
+  return { rows: boxes, columns };
+}
+
 /** Exclude orthogonal marginal text whose center lies outside the table. */
 export function isOutsideMarginalLine(line: NativeTextLine, box: BBox): boolean {
   const x = line.x + line.w / 2,
