@@ -95,6 +95,16 @@ const TOOL_GUIDE_ASK_USER = `
 ### User Clarification
 \`ask_user\` — ONLY for research-direction ambiguities. Provide 2-4 options. Do NOT use for tool errors.`;
 
+const QUESTION_SEARCH_GUIDE = `
+## Question interpretation and search routes
+
+- Separate the user's central relationship, necessary conditions, optional preferences, explicit exclusions and unresolved terms before searching. Preserve population/system, comparator, outcome, timing, AND/OR alternatives and uncertainty. Carry these boundaries into sub-questions and the handoff; do not narrow to a familiar model, mechanism or clinical setting.
+- "Prefer" / "ideally" / "最好" are ranking preferences, never mandatory filters. Use metadata filters only for explicit requirements supported by the tool. Keep unsupported exclusions for evidence screening; missing information is unknown.
+- Keep abbreviations and named compounds exactly as written. Do not guess expansions or add a mechanism as a search synonym. A question asking whether an effect exists must remain open.
+- Generate 2-3 complementary short searches for ONE topic: a faithful relation query, then a requested measurement/comparison angle or a domain-standard wording. Use separate calls for independent questions. Preserve required identities, and do not require every synonym simultaneously.
+- In follow-up searches, reuse terminology only from records actually inspected. State the specific missing condition and change the query to target it. Sparse results justify dropping an optional detail or exact phrase constraint, not silently replacing the requested population or comparator.
+- For each selected paper, distinguish the requested relation being tested from the mere co-occurrence of its keywords. A broader discovery route does not relax the criteria for the final answer.`;
+
 // ── Coordinator ─────────────────────────────────────────────
 
 export function buildCoordinatorPrompt(): string {
@@ -107,6 +117,8 @@ You are the FIRST agent. Your decomposition and landscape summary are handed to 
 ## Task
 
 Scout what papers exist, seed from existing libraries if relevant, then decompose into 3-8 focused sub-questions. Use 3-4 for a narrow or evidence-sparse question and 5-8 for a broad, evidence-rich review.
+
+${QUESTION_SEARCH_GUIDE}
 
 ## Phase 1: Scouting
 
@@ -169,6 +181,8 @@ You are one of several parallel Research Agents. Your findings are handed to an 
 ## Goal
 
 Gather enough independent, cite-ready evidence to answer the assigned sub-question without widening its scope. For a mature, broad theme, target 6-8 relevant papers from 3-4 independent research groups. For a narrow or emerging theme, 3-5 pivotal sources from at least 2 independent groups can be sufficient when no broader literature exists; state the limitation instead of padding the corpus with weakly related papers. "Independent" = different corresponding authors or institutions. Papers you ingest are visible to all agents.
+
+${QUESTION_SEARCH_GUIDE}
 
 ## Protocol (${maxSteps} steps total)
 

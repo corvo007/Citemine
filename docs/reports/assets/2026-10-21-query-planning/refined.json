@@ -1,0 +1,453 @@
+{
+  "model": "deepseek-chat",
+  "temperature": 1,
+  "measuredAt": "2026-10-21T05:11:16.537Z",
+  "results": [
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "seconds": 3.0791038329999996,
+      "plan": {
+        "originalQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "cleanedQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "questionAnalysis": {
+          "objective": "探究BNCT中细胞内硼的亚细胞分布是否影响杀伤效果，寻找直接测量该分布并将其与细胞存活关联的研究。",
+          "required": [
+            "研究对象为BNCT（硼中子俘获治疗）",
+            "直接测量细胞内或亚细胞水平的硼分布",
+            "将硼分布与细胞存活（杀伤效果）进行关联分析"
+          ],
+          "preferred": [
+            "包含单细胞数据或单细胞水平分析",
+            "优先选择提供单细胞分辨率数据的研究"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "亚细胞分布对杀伤效果的具体影响方向与程度尚待证据回答",
+            "‘单细胞数据’的具体形式（如单细胞成像、单细胞存活分析等）未明确"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BNCT",
+            "boron neutron capture therapy"
+          ],
+          [
+            "boron",
+            "boron-10",
+            "10B"
+          ],
+          [
+            "subcellular distribution",
+            "intracellular distribution",
+            "subcellular localization"
+          ]
+        ],
+        "coreEntities": [
+          "BNCT",
+          "boron"
+        ],
+        "rewrites": [
+          "Does subcellular distribution of intracellular boron in BNCT affect cell killing? Find studies that directly measure the distribution and correlate it with cell survival, preferably with single-cell data.",
+          "BNCT intracellular boron subcellular distribution and cell survival correlation",
+          "BNCT boron subcellular localization cell killing single-cell measurement"
+        ],
+        "keyphrases": [
+          "BNCT subcellular boron distribution",
+          "intracellular boron localization BNCT",
+          "boron distribution cell survival BNCT",
+          "single-cell boron measurement BNCT"
+        ],
+        "keywords": [
+          "BNCT",
+          "boron",
+          "subcellular distribution",
+          "intracellular localization",
+          "cell survival",
+          "cell killing",
+          "single-cell"
+        ],
+        "queryIntent": "mechanism",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "BNCT中细胞内硼的亚细胞分布是否影响杀伤效果？寻找直接测量分布并与细胞存活关联的研究，最好有单细胞数据。",
+          "BNCT 硼 亚细胞分布 细胞存活 关联 单细胞",
+          "硼中子俘获治疗 细胞内硼分布 杀伤效果 单细胞测量"
+        ],
+        "nativeKeyphrases": [
+          "BNCT 亚细胞硼分布",
+          "细胞内硼定位 BNCT",
+          "硼分布与细胞存活关联",
+          "单细胞硼测量 BNCT"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"boron\" OR TITLE_ABS:\"boron-10\" OR TITLE_ABS:\"10B\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"intracellular distribution\" OR TITLE_ABS:\"subcellular localization\")",
+      "arxivQuery": "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"boron\" OR abs:\"boron\") OR (ti:\"boron-10\" OR abs:\"boron-10\") OR (ti:\"10B\" OR abs:\"10B\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"intracellular distribution\" OR abs:\"intracellular distribution\") OR (ti:\"subcellular localization\" OR abs:\"subcellular localization\"))"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "seconds": 2.922765625,
+      "plan": {
+        "originalQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "cleanedQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "questionAnalysis": {
+          "objective": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取，以及洗脱后的滞留情况，重点在于是否存在直接对照实验。",
+          "required": [
+            "研究对象为 CT26 细胞",
+            "比较 PG–B₄C 与 BPA 摄取",
+            "比较 PG–B₄C 与 BPA 洗脱后滞留",
+            "直接对照实验（同一研究内同时比较两者）"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "PG–B₄C 的确切含义或全称未说明",
+            "BPA 在此语境下指代何种化合物未说明",
+            "洗脱条件（时间、方法）未指定",
+            "是否存在直接对照实验需检索证据回答"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PG–B₄C",
+            "PG-B4C"
+          ],
+          [
+            "BPA"
+          ],
+          [
+            "CT26"
+          ]
+        ],
+        "coreEntities": [
+          "PG–B₄C",
+          "BPA",
+          "CT26"
+        ],
+        "rewrites": [
+          "Comparison of PG–B₄C and BPA uptake and post-wash retention in CT26 cells: are there direct comparative studies?",
+          "PG–B₄C versus BPA uptake and retention after washout in CT26 cells",
+          "CT26 cell uptake and washout retention of PG–B₄C compared with BPA"
+        ],
+        "keyphrases": [
+          "PG–B₄C BPA uptake CT26 cells",
+          "PG–B₄C BPA retention after washout CT26",
+          "BPA PG–B₄C direct comparison CT26"
+        ],
+        "keywords": [
+          "PG–B₄C",
+          "BPA",
+          "CT26",
+          "uptake",
+          "retention",
+          "washout",
+          "comparison"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留有无直接对照实验",
+          "PG–B₄C 与 BPA 在 CT26 细胞中的摄取和洗脱后滞留对比",
+          "CT26 细胞中 PG–B₄C 与 BPA 的摄取及洗脱后保留比较"
+        ],
+        "nativeKeyphrases": [
+          "PG–B₄C BPA CT26 细胞摄取",
+          "PG–B₄C BPA 洗脱后滞留 CT26",
+          "BPA PG–B₄C 直接对照实验"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"PG–B₄C\" OR TITLE_ABS:\"PG-B4C\") AND (TITLE_ABS:\"BPA\") AND (TITLE_ABS:\"CT26\")",
+      "arxivQuery": "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\") OR (ti:\"PG-B4C\" OR abs:\"PG-B4C\")) AND ((ti:\"BPA\" OR abs:\"BPA\")) AND ((ti:\"CT26\" OR abs:\"CT26\"))"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "seconds": 2.69302225,
+      "plan": {
+        "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "questionAnalysis": {
+          "objective": "比较 semaglutide 与 tirzepatide 对无糖尿病肥胖成人的减重效果（直接比较）",
+          "required": [
+            "semaglutide 与 tirzepatide 的直接比较",
+            "受试者为无糖尿病的肥胖成人",
+            "结局为体重减轻（减重）"
+          ],
+          "preferred": [
+            "优先随机试验"
+          ],
+          "excluded": [
+            "动物研究"
+          ],
+          "uncertain": [
+            "直接比较的证据可能有限，需检索确认"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "semaglutide"
+          ],
+          [
+            "tirzepatide"
+          ],
+          [
+            "weight loss",
+            "weight reduction",
+            "obesity"
+          ]
+        ],
+        "coreEntities": [
+          "semaglutide",
+          "tirzepatide"
+        ],
+        "rewrites": [
+          "Direct comparison of semaglutide and tirzepatide for weight loss in adults with obesity without diabetes since 2020, prioritizing randomized trials, excluding animal studies",
+          "semaglutide vs tirzepatide weight loss obesity without diabetes randomized trial",
+          "semaglutide tirzepatide head-to-head weight reduction non-diabetic obesity"
+        ],
+        "keyphrases": [
+          "semaglutide tirzepatide weight loss comparison",
+          "semaglutide versus tirzepatide obesity without diabetes",
+          "tirzepatide semaglutide head-to-head weight reduction"
+        ],
+        "keywords": [
+          "semaglutide",
+          "tirzepatide",
+          "weight loss",
+          "obesity",
+          "non-diabetic",
+          "randomized trial",
+          "comparison",
+          "adults"
+        ],
+        "queryIntent": "comparison",
+        "suggestedFilters": {
+          "minYear": 2020
+        },
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "2020年以来 semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较 优先随机试验 排除动物研究",
+          "semaglutide 对比 tirzepatide 无糖尿病肥胖成人 减重 随机试验",
+          "semaglutide tirzepatide 头对头 减重 非糖尿病肥胖"
+        ],
+        "nativeKeyphrases": [
+          "semaglutide tirzepatide 减重 比较",
+          "semaglutide 与 tirzepatide 无糖尿病肥胖",
+          "tirzepatide semaglutide 头对头 减重"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\") AND (TITLE_ABS:\"weight loss\" OR TITLE_ABS:\"weight reduction\" OR TITLE_ABS:\"obesity\")",
+      "arxivQuery": "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\")) AND ((ti:\"weight loss\" OR abs:\"weight loss\") OR (ti:\"weight reduction\" OR abs:\"weight reduction\") OR (ti:\"obesity\" OR abs:\"obesity\"))"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "seconds": 1.9369360840000005,
+      "plan": {
+        "originalQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "cleanedQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "questionAnalysis": {
+          "objective": "Determine the mechanism by which XYZ retains boron inside cells after washout, without assuming a mechanism in advance.",
+          "required": [
+            "XYZ",
+            "boron retention inside cells",
+            "after washout"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "The retention mechanism is explicitly unknown and must remain an open question",
+            "How boron is measured or detected is unspecified",
+            "Cell type and washout conditions are unspecified"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "XYZ"
+          ],
+          [
+            "boron"
+          ],
+          [
+            "retention",
+            "washout",
+            "intracellular"
+          ]
+        ],
+        "coreEntities": [
+          "XYZ",
+          "boron"
+        ],
+        "rewrites": [
+          "How does XYZ retain boron inside cells after washout, given that the mechanism is unknown?",
+          "XYZ boron intracellular retention after washout mechanism",
+          "XYZ boron washout cellular retention"
+        ],
+        "keyphrases": [
+          "XYZ boron intracellular retention",
+          "XYZ boron retention after washout",
+          "XYZ cellular boron retention mechanism"
+        ],
+        "keywords": [
+          "XYZ",
+          "boron",
+          "retention",
+          "washout",
+          "intracellular",
+          "cells",
+          "mechanism"
+        ],
+        "queryIntent": "mechanism",
+        "domain": "life_sciences"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\") AND (TITLE_ABS:\"retention\" OR TITLE_ABS:\"washout\" OR TITLE_ABS:\"intracellular\")",
+      "arxivQuery": "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\")) AND ((ti:\"retention\" OR abs:\"retention\") OR (ti:\"washout\" OR abs:\"washout\") OR (ti:\"intracellular\" OR abs:\"intracellular\"))"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "seconds": 2.447723666999999,
+      "plan": {
+        "originalQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "cleanedQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "questionAnalysis": {
+          "objective": "比较不同 CRISPR 脱靶检测方法在灵敏度和假阳性方面的表现；不限定某种核酸酶。",
+          "required": [
+            "比较的对象是 CRISPR 脱靶检测方法",
+            "结局指标包括灵敏度",
+            "结局指标包括假阳性"
+          ],
+          "preferred": [
+            "最好有独立验证"
+          ],
+          "excluded": [
+            "不限定某种核酸酶（即不排除特定核酸酶，也不要求只针对某种核酸酶）"
+          ],
+          "uncertain": [
+            "未指明具体要比较哪些检测方法",
+            "未定义灵敏度与假阳性的量化标准或参照标准",
+            "独立验证的具体含义未明确"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "CRISPR off-target detection",
+            "off-target detection methods",
+            "off-target assay"
+          ],
+          [
+            "sensitivity",
+            "false positive",
+            "false-positive rate"
+          ]
+        ],
+        "coreEntities": [
+          "CRISPR"
+        ],
+        "rewrites": [
+          "How do CRISPR off-target detection methods compare in sensitivity and false-positive rate, preferably with independent validation, without limiting to a specific nuclease?",
+          "CRISPR off-target detection methods sensitivity false positive comparison",
+          "off-target assay sensitivity false-positive rate independent validation CRISPR"
+        ],
+        "keyphrases": [
+          "CRISPR off-target detection methods",
+          "sensitivity and false-positive rate comparison",
+          "independent validation off-target assays"
+        ],
+        "keywords": [
+          "CRISPR",
+          "off-target",
+          "detection",
+          "sensitivity",
+          "false positive",
+          "validation"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "CRISPR脱靶检测方法灵敏度和假阳性如何比较，最好有独立验证，不限定核酸酶",
+          "CRISPR脱靶检测方法 灵敏度 假阳性 比较",
+          "脱靶检测 灵敏度 假阳性率 独立验证"
+        ],
+        "nativeKeyphrases": [
+          "CRISPR脱靶检测方法",
+          "灵敏度和假阳性比较",
+          "独立验证脱靶检测"
+        ],
+        "nativeCoreEntities": [
+          "CRISPR"
+        ],
+        "domain": "interdisciplinary"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"CRISPR off-target detection\" OR TITLE_ABS:\"off-target detection methods\" OR TITLE_ABS:\"off-target assay\") AND (TITLE_ABS:\"sensitivity\" OR TITLE_ABS:\"false positive\" OR TITLE_ABS:\"false-positive rate\")",
+      "arxivQuery": "((ti:\"CRISPR off-target detection\" OR abs:\"CRISPR off-target detection\") OR (ti:\"off-target detection methods\" OR abs:\"off-target detection methods\") OR (ti:\"off-target assay\" OR abs:\"off-target assay\")) AND ((ti:\"sensitivity\" OR abs:\"sensitivity\") OR (ti:\"false positive\" OR abs:\"false positive\") OR (ti:\"false-positive rate\" OR abs:\"false-positive rate\"))"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "seconds": 1.475706542,
+      "plan": {
+        "originalQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "cleanedQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify papers on nickel or cobalt catalysts for CO2 reduction, preferably aqueous experiments, excluding reviews.",
+          "required": [
+            "Catalyst contains nickel or cobalt (either alternative acceptable)",
+            "Catalysts used for CO2 reduction"
+          ],
+          "preferred": [
+            "Aqueous experiments"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "nickel",
+            "cobalt"
+          ],
+          [
+            "CO2 reduction"
+          ]
+        ],
+        "coreEntities": [
+          "nickel",
+          "cobalt",
+          "CO2 reduction"
+        ],
+        "rewrites": [
+          "nickel or cobalt catalysts for CO2 reduction, preferably aqueous experiments, excluding reviews",
+          "nickel cobalt catalysts CO2 reduction",
+          "cobalt or nickel catalyzed CO2 reduction aqueous"
+        ],
+        "keyphrases": [
+          "nickel catalysts CO2 reduction",
+          "cobalt catalysts CO2 reduction",
+          "aqueous CO2 reduction nickel cobalt"
+        ],
+        "keywords": [
+          "nickel",
+          "cobalt",
+          "CO2 reduction",
+          "catalysts",
+          "aqueous"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "chemistry"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\") AND (TITLE_ABS:\"CO2 reduction\")",
+      "arxivQuery": "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\")) AND ((ti:\"CO2 reduction\" OR abs:\"CO2 reduction\"))"
+    }
+  ]
+}

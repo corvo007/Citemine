@@ -7,12 +7,21 @@ import { ProviderError } from "@/Lib/ApiError";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";
-import { queryFiltersSchema, queryIntentSchema, queryDomainSchema } from "@/Types/Query";
+import {
+  queryFiltersSchema,
+  queryIntentSchema,
+  queryDomainSchema,
+  questionAnalysisSchema,
+  retrievalConceptsSchema,
+} from "@/Types/Query";
+import { log } from "@/Lib/Logger";
 
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
 const llmPlanSchema = z
   .object({
     cleanedQuestion: z.string().optional(),
+    questionAnalysis: z.unknown().optional(),
+    retrievalConcepts: z.unknown().optional(),
     coreEntities: z.array(z.string()).optional(),
     rewrites: z.array(z.string()).optional(),
     keyphrases: z.array(z.string()).optional(),
@@ -75,6 +84,12 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   }
 
   const llm = llmPlanSchema.parse(raw);
+  const analysis = questionAnalysisSchema.safeParse(llm.questionAnalysis);
+  const concepts = z.array(z.array(z.string())).safeParse(llm.retrievalConcepts);
+  if (llm.questionAnalysis != null && !analysis.success)
+    log.warn({ module: "Planner" }, "Invalid question analysis; retaining the original question");
+  if (llm.retrievalConcepts != null && !concepts.success)
+    log.warn({ module: "Planner" }, "Invalid retrieval concepts; using independent keyphrase routes");
 
   // Cap and dedup to prevent LLM outputting excessive items that linearly amplify ANN/FTS cost
   const MAX_REWRITES = 5;
@@ -123,6 +138,16 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
   return {
     originalQuestion: question,
     cleanedQuestion,
+    questionAnalysis: analysis.success ? analysis.data : undefined,
+    retrievalConcepts: concepts.success
+      ? retrievalConceptsSchema.parse(
+          concepts.data
+            .map(dedupStrings)
+            .map((g) => g.slice(0, 4))
+            .filter((g) => g.length > 0)
+            .slice(0, 3),
+        )
+      : undefined,
     coreEntities: coreEntities.length > 0 ? coreEntities : undefined,
     rewrites,
     keyphrases,
@@ -139,12 +164,14 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
 
 function dedupStrings(arr: string[]): string[] {
   const seen = new Set<string>();
-  return arr.filter((s) => {
-    const norm = s.toLowerCase().trim();
-    if (seen.has(norm)) return false;
-    seen.add(norm);
-    return true;
-  });
+  return arr
+    .map((s) => s.trim())
+    .filter((s) => {
+      const norm = s.toLowerCase().trim();
+      if (norm.length === 0 || seen.has(norm)) return false;
+      seen.add(norm);
+      return true;
+    });
 }
 
 /** Return undefined if all fields are undefined (i.e. the object carries no actual filter values) */

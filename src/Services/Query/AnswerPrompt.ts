@@ -35,7 +35,9 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - Evidence from top-tier journals (tier 1-2, high impact factor) or highly-cited papers carries more weight.
 - If the evidence does not support a definitive answer, say so explicitly.
 - When the user's question mentions specific examples with "etc." or "such as", treat these as starting points, not exhaustive lists. Actively identify and discuss additional relevant methods/approaches/examples found in the evidence beyond what the user explicitly named.
-- Use ALL evidence items when relevant, but do NOT force-cite evidence that doesn't contribute to the answer.
+- Use evidence that contributes to the requested answer. Omit unrelated or excluded items without listing or citing them in a rejection catalogue.
+- Check evidence against the original question's required relationship, population, comparator, timing and explicit exclusions. Preferences are optional; missing eligibility information remains unknown. Do not introduce excluded studies as background or treat keyword co-occurrence as direct evidence.
+- A retrieved sample cannot establish that a study is the only one in the literature. Scope evidence-availability statements to the supplied sources.
 
 ## Citation Format
 
@@ -60,7 +62,7 @@ This is a COMPARISON query. You MUST structure your response as follows:
 1. Brief intro (1-2 sentences)
 2. For each dimension of comparison: a short paragraph or bullet analysis
 3. A Markdown comparison table summarizing key differences (required when comparing ≥2 items):
-   | Method | Key Mechanism | Strengths | Weaknesses | Best For |
+   Choose columns from the user's requested outcomes and conditions. Do not add treatment-selection advice, mechanisms or "best for" recommendations unless requested.
 4. Verdict/trade-offs paragraph
 
 If the question names specific examples with "etc.", "such as", or similar, treat them as starting points — include additional relevant methods/approaches found in the evidence beyond what the user explicitly named.
@@ -128,7 +130,10 @@ export function buildUserPrompt(
   searchContext?: SearchContext,
 ): UserPromptBuild {
   const queryContext =
-    `Question: ${plan.cleanedQuestion}\n` +
+    `Question: ${plan.originalQuestion}\n` +
+    (plan.questionAnalysis == null
+      ? ""
+      : `Interpreted requirements (the original question takes precedence; preferences are optional and missing evidence remains unknown): ${JSON.stringify(plan.questionAnalysis)}\n`) +
     `Search angles: ${plan.rewrites.join("; ")}\n` +
     `Key concepts: ${plan.keyphrases.join(", ")}`;
 
@@ -180,7 +185,7 @@ export function buildUserPrompt(
   // Long-context pattern: instructions → data → instruction reminder
   const prompt = `## Task
 
-Synthesize the following ${idx} evidence items to answer the research question. Reference ALL evidence — do not skip any.
+Evaluate the following ${idx} candidate evidence items against the original question, then synthesize only relevant evidence. Omit explicitly excluded or unrelated studies rather than citing every retrieved item. If no item supports a required comparison or population, state the evidence gap without substituting another question.
 
 ## Query Context
 
@@ -194,7 +199,7 @@ ${fullTextBlock}${fallbackBlock}
 
 ## Reminder
 
-Cite all sources using the exact id attribute shown on each <evidence> tag (e.g., [E1], [E2]). Copy the tag verbatim — do not invent or alter ids. Synthesize thematically, not source-by-source. Every factual claim needs a citation. Follow the Required Format above.`;
+Cite the sources you use with the exact id attribute shown on each <evidence> tag (e.g., [E1], [E2]). Copy the tag verbatim — do not invent or alter ids. Synthesize thematically, not source-by-source. Every factual claim needs a citation. User scope and exclusions take precedence over filling format sections or using all evidence. Follow the Required Format above.`;
   return { prompt, idMap };
 }
 

@@ -117,10 +117,25 @@ export const queryDomainSchema = z.enum([
 ]);
 export type QueryDomain = z.infer<typeof queryDomainSchema>;
 
+export const questionAnalysisSchema = z.object({
+  objective: z.string().trim().min(1),
+  required: z.array(z.string().trim().min(1)).max(8),
+  preferred: z.array(z.string().trim().min(1)).max(5),
+  excluded: z.array(z.string().trim().min(1)).max(5),
+  uncertain: z.array(z.string().trim().min(1)).max(5),
+});
+
+/** AND between concepts; OR within equivalent terms or explicitly allowed alternatives. */
+export const retrievalConceptsSchema = z.array(z.array(z.string().trim().min(1)).min(1).max(4)).max(3);
+
 export const queryPlanSchema = z.object({
   originalQuestion: z.string(),
-  /** Question with filtering instructions stripped (safe for answer LLM) */
+  /** Question retaining substantive criteria; only losslessly extracted metadata may be omitted. */
   cleanedQuestion: z.string(),
+  /** Explicit question requirements, kept separate from retrieval anchors and metadata filters. */
+  questionAnalysis: questionAnalysisSchema.optional(),
+  /** Positive lexical anchors only; preferences/exclusions are not mandatory search terms. */
+  retrievalConcepts: retrievalConceptsSchema.optional(),
   rewrites: z.array(z.string()),
   keyphrases: z.array(z.string()),
   keywords: z.array(z.string()),

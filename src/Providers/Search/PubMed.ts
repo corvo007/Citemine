@@ -206,7 +206,7 @@ export async function searchEuropePmc(
   return withRetry(
     async () => {
       const params = new URLSearchParams({
-        query: `${query} AND (SRC:${source}) AND (PUB_TYPE:"Journal Article" OR PUB_TYPE:"Review" OR PUB_TYPE:"Preprint")`,
+        query: `(${query}) AND (SRC:${source}) AND (PUB_TYPE:"Journal Article" OR PUB_TYPE:"Review" OR PUB_TYPE:"Preprint")`,
         format: "json",
         pageSize: String(limit),
         resultType: "core",

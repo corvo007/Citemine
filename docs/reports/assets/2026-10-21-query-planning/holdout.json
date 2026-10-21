@@ -1,0 +1,230 @@
+{
+  "model": "deepseek-chat",
+  "temperature": 1,
+  "measuredAt": "2026-10-21T05:13:18.653Z",
+  "results": [
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "seconds": 1.835438542,
+      "plan": {
+        "originalQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "cleanedQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify human studies that measure microplastics in placenta or breast milk, published 2018–2024.",
+          "required": [
+            "Human studies",
+            "Measurement of microplastics",
+            "Biological matrix is placenta or breast milk",
+            "Publication year 2018–2024"
+          ],
+          "preferred": [
+            "Raman measurements"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "microplastics"
+          ],
+          [
+            "placenta",
+            "breast milk"
+          ]
+        ],
+        "coreEntities": [
+          "microplastics",
+          "placenta",
+          "breast milk"
+        ],
+        "rewrites": [
+          "human studies measuring microplastics in placenta or breast milk published 2018 to 2024, preferably Raman, excluding reviews",
+          "microplastics detection in human placenta",
+          "microplastics in human breast milk"
+        ],
+        "keyphrases": [
+          "microplastics in human placenta",
+          "microplastics in breast milk",
+          "Raman microplastics detection"
+        ],
+        "keywords": [
+          "microplastics",
+          "placenta",
+          "breast milk",
+          "human",
+          "Raman"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "minYear": 2018,
+          "maxYear": 2024,
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "biomedical"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"microplastics\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"breast milk\")",
+      "arxivQuery": "((ti:\"microplastics\" OR abs:\"microplastics\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"breast milk\" OR abs:\"breast milk\"))"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "seconds": 2.2514235,
+      "plan": {
+        "originalQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "cleanedQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "questionAnalysis": {
+          "objective": "比较 BM25 与 dense retrieval 在多语言问题上的召回率，不预设哪种方法更优。",
+          "required": [
+            "BM25 与 dense retrieval 的召回率对比",
+            "多语言问题场景"
+          ],
+          "preferred": [
+            "独立基准评估"
+          ],
+          "excluded": [
+            "仅限于英语的研究"
+          ],
+          "uncertain": [
+            "多语言问题的具体语言范围未指定",
+            "召回率评估的具体基准和指标未指定"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BM25",
+            "dense retrieval"
+          ],
+          [
+            "multilingual",
+            "cross-lingual"
+          ],
+          [
+            "recall"
+          ]
+        ],
+        "coreEntities": [
+          "BM25",
+          "dense retrieval"
+        ],
+        "rewrites": [
+          "Compare BM25 and dense retrieval recall for multilingual questions, preferably with independent benchmarks, not limited to English.",
+          "BM25 dense retrieval recall multilingual questions",
+          "multilingual information retrieval recall BM25 vs dense retrieval benchmark"
+        ],
+        "keyphrases": [
+          "BM25 dense retrieval recall multilingual",
+          "multilingual retrieval recall comparison",
+          "BM25 versus dense retrieval benchmark"
+        ],
+        "keywords": [
+          "BM25",
+          "dense retrieval",
+          "multilingual",
+          "recall",
+          "cross-lingual",
+          "information retrieval",
+          "benchmark"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 BM25 与 dense retrieval 在多语言问题上的召回率，最好有独立基准，不限于英语",
+          "BM25 与 dense retrieval 多语言召回率对比",
+          "多语言信息检索 召回率 BM25 dense retrieval 基准"
+        ],
+        "nativeKeyphrases": [
+          "BM25 与 dense retrieval 召回率 多语言",
+          "多语言检索 召回率 对比",
+          "BM25 与 dense retrieval 基准评估"
+        ],
+        "domain": "cs_math"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"BM25\" OR TITLE_ABS:\"dense retrieval\") AND (TITLE_ABS:\"multilingual\" OR TITLE_ABS:\"cross-lingual\") AND (TITLE_ABS:\"recall\")",
+      "arxivQuery": "((ti:\"BM25\" OR abs:\"BM25\") OR (ti:\"dense retrieval\" OR abs:\"dense retrieval\")) AND ((ti:\"multilingual\" OR abs:\"multilingual\") OR (ti:\"cross-lingual\" OR abs:\"cross-lingual\")) AND ((ti:\"recall\" OR abs:\"recall\"))"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "seconds": 2.9266567090000004,
+      "plan": {
+        "originalQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "cleanedQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "questionAnalysis": {
+          "objective": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探す。どちらが滞留しやすいかという方向性や機構は未確定。",
+          "required": [
+            "PLGA と chitosan の比較",
+            "経口投与後の腸管滞留の評価",
+            "方向性や優劣は仮定しない"
+          ],
+          "preferred": [
+            "マウス実験",
+            "機構の解明"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "腸管滞留の機構はまだ不明",
+            "どちらがより滞留するかは未確定",
+            "滞留の測定方法や指標は指定なし"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PLGA"
+          ],
+          [
+            "chitosan"
+          ],
+          [
+            "intestinal retention",
+            "gastrointestinal retention",
+            "gut retention",
+            "oral administration"
+          ]
+        ],
+        "coreEntities": [
+          "PLGA",
+          "chitosan"
+        ],
+        "rewrites": [
+          "Studies comparing intestinal retention of PLGA and chitosan after oral administration, preferring mouse experiments, with mechanism still unknown",
+          "PLGA versus chitosan intestinal retention after oral administration",
+          "oral PLGA chitosan gastrointestinal retention comparison mouse"
+        ],
+        "keyphrases": [
+          "PLGA chitosan intestinal retention comparison",
+          "oral administration PLGA chitosan gastrointestinal retention",
+          "PLGA versus chitosan gut retention mouse"
+        ],
+        "keywords": [
+          "PLGA",
+          "chitosan",
+          "intestinal retention",
+          "oral administration",
+          "gastrointestinal retention",
+          "mouse",
+          "comparison"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "PLGA と chitosan の経口投与後の腸管滞留を比較した研究、マウス実験を優先、機構は不明",
+          "PLGA と chitosan の腸管滞留性の比較 経口投与",
+          "経口投与後の PLGA chitosan 消化管滞留 比較 マウス"
+        ],
+        "nativeKeyphrases": [
+          "PLGA chitosan 腸管滞留 比較",
+          "経口投与 PLGA chitosan 消化管滞留",
+          "PLGA chitosan 腸管滞留 マウス"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQuery": "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\") AND (TITLE_ABS:\"intestinal retention\" OR TITLE_ABS:\"gastrointestinal retention\" OR TITLE_ABS:\"gut retention\" OR TITLE_ABS:\"oral administration\")",
+      "arxivQuery": "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\")) AND ((ti:\"intestinal retention\" OR abs:\"intestinal retention\") OR (ti:\"gastrointestinal retention\" OR abs:\"gastrointestinal retention\") OR (ti:\"gut retention\" OR abs:\"gut retention\") OR (ti:\"oral administration\" OR abs:\"oral administration\"))"
+    }
+  ]
+}
