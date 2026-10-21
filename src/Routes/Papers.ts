@@ -15,7 +15,7 @@ import {
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
 import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
-import { getPaperReferences } from "@/Services/Library/References";
+import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { removePaperBodySchema } from "@/Types/Library";
@@ -38,7 +38,7 @@ import {
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings } from "@/Services/Settings";
-import { getS2Citations, getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { checkHealth } from "@/Lib/ServiceHealth";
 import type {
   PaperListResponse,
@@ -103,7 +103,7 @@ papersRoute.get(
   },
 );
 
-/** GET /api/papers/:id/references — get references or citations via S2 */
+/** GET /api/papers/:id/references — shared citation-graph lookup with provider fallback */
 papersRoute.get(
   "/:id/references",
   describeRoute({
@@ -111,7 +111,7 @@ papersRoute.get(
     summary: "Get paper references or citations",
     responses: {
       200: { description: "Reference list" },
-      400: { description: "No S2 ID available" },
+      400: { description: "No DOI or S2 ID available" },
       404: { description: "Paper not found" },
     },
   }),
@@ -122,18 +122,10 @@ papersRoute.get(
     const rawLimit = Number(c.req.query("limit") ?? "20");
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
 
-    const s2Id = getWorkS2Id(paperId);
-    if (direction === "citations" && s2Id == null) {
-      throw new BadRequestError(`Paper "${paperId}" has no Semantic Scholar ID or DOI — cannot look up references.`);
-    }
-
-    const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-    const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
-
     const norms =
       direction === "references"
         ? await getPaperReferences(paperId, limit, c.req.raw.signal)
-        : (await getS2Citations(s2Id ?? "", limit, apiKey, c.req.raw.signal)).map(normalizeS2Paper);
+        : await getPaperCitations(paperId, limit, c.req.raw.signal);
     const cached = cacheCandidates(norms);
     const papers = [...cached.entries()].map(([candidateId, norm]) => ({
       candidateId,

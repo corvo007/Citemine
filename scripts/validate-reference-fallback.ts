@@ -13,6 +13,7 @@ const originalHttp = await import("../src/Lib/HttpClient.ts");
 let mode = "openalex";
 let calls: string[] = [];
 let controller: AbortController | undefined;
+let forwardMode: string | undefined;
 const paper = {
   paperId: "s2-ref",
   externalIds: { DOI: "10.1234/ref1" },
@@ -33,14 +34,35 @@ mock.module("../src/Lib/HttpClient.ts", {
         calls.push(url);
         if (url.includes("semanticscholar.org")) {
           if (mode === "abort") controller?.abort();
+          if (url.includes("/citations?") && forwardMode != null) {
+            if (forwardMode === "abort") controller?.abort();
+            if (forwardMode === "http-error") return response({}, 403);
+            return response({ data: forwardMode === "empty" || forwardMode === "all-empty" ? [] : null });
+          }
           return response(url.includes("/citations?") ? { data: [{ citingPaper: paper }] } : { data: null });
         }
         if (url.includes("openalex.org")) {
+          if (
+            forwardMode === "opencitations" ||
+            forwardMode === "none" ||
+            forwardMode === "metadata-fail" ||
+            forwardMode === "no-doi"
+          )
+            return response({}, 403);
           if (mode !== "openalex") return response({}, 403);
           const parsed = new URL(url);
           const filter = parsed.searchParams.get("filter");
-          if (filter == null) return response({ referenced_works: [1, 2, 3].map((i) => `https://openalex.org/W${i}`) });
-          const ids = filter.replace("openalex_id:", "").split("|");
+          if (filter == null)
+            return response({
+              id: "https://openalex.org/W123",
+              referenced_works: [1, 2, 3].map((i) => `https://openalex.org/W${i}`),
+            });
+          if (filter.startsWith("cites:")) assert.equal(filter, "cites:https://openalex.org/W123");
+          const ids = filter.startsWith("cites:")
+            ? forwardMode === "all-empty"
+              ? []
+              : ["https://openalex.org/W9", "https://openalex.org/W9"]
+            : filter.replace("openalex_id:", "").split("|");
           return response({
             meta: { count: ids.length },
             results: ids.reverse().map((id) => ({
@@ -58,7 +80,7 @@ mock.module("../src/Lib/HttpClient.ts", {
           });
         }
         if (url.includes("crossref.org")) {
-          if (mode === "none") return response({}, 403);
+          if (mode === "none" || forwardMode === "metadata-fail") return response({}, 403);
           const doi = decodeURIComponent(new URL(url).pathname.replace("/works/", ""));
           return response({
             message: {
@@ -68,6 +90,15 @@ mock.module("../src/Lib/HttpClient.ts", {
               reference: doi.includes("seed") ? [{ DOI: "10.1234/ref1" }] : [],
             },
           });
+        }
+        if (url.includes("opencitations.net")) {
+          if (forwardMode === "none") return response({}, 403);
+          if (forwardMode === "all-empty") return response([]);
+          const citing = forwardMode === "no-doi" ? "omid:br/123" : "omid:br/123 doi:10.1234/citing openalex:W9";
+          return response([
+            { citing, cited: "doi:10.1234/seed-openalex" },
+            { citing, cited: "doi:10.1234/seed-openalex" },
+          ]);
         }
         throw new Error(`Unexpected external request: ${url}`);
       },
@@ -86,7 +117,7 @@ for (const name of ["openalex", "crossref", "none", "abort"]) {
   db.insert(libraryWorks).values({ libraryId: "default", workId: name }).run();
 }
 const { papersRoute } = await import("../src/Routes/Papers.ts");
-const { getPaperReferences } = await import("../src/Services/Library/References.ts");
+const { getPaperReferences, getPaperCitations } = await import("../src/Services/Library/References.ts");
 const { getCachedCandidate } = await import("../src/Services/Library/Operations.ts");
 const { executeTool } = await import("../src/Services/Query/DeepResearch/Tools.ts");
 const { CandidateCache } = await import("../src/Services/Query/DeepResearch/CandidateCache.ts");
@@ -159,5 +190,56 @@ const forward = await papersRoute.request("/openalex/references?direction=citati
 assert.equal(forward.status, 200);
 assert(calls.length === 1 && calls[0]?.includes("/citations?"));
 console.log("PASS forward citations bypass backward cache and fallback");
+for (const scenario of ["null", "empty", "http-error"]) {
+  forwardMode = scenario;
+  calls = [];
+  const result = routeResult.parse(
+    await (await papersRoute.request("/openalex/references?direction=citations&limit=3")).json(),
+  );
+  assert.equal(result.papers.length, 1);
+  assert.equal(result.papers[0]?.doi, "10.1234/ref9");
+  assert.deepEqual(result.papers[0]?.sources, ["openalex"]);
+  assert.equal(getCachedCandidate(result.papers[0]!.candidateId)?.doi, "10.1234/ref9");
+  assert.equal(calls.length, 3);
+}
+console.log("PASS forward HTTP S2 null/empty/error → OpenAlex, dedup and candidate readback");
+forwardMode = "opencitations";
+calls = [];
+const forwardCandidates = new CandidateCache();
+const forwardDr = await executeTool(
+  {
+    id: "forward",
+    name: "get_references",
+    arguments: JSON.stringify({ paperId: "openalex", direction: "citations", limit: 3 }),
+  },
+  {
+    libraryId: "default",
+    queryId: "forward",
+    agentId: "researcher",
+    write: () => {},
+    progress: nullReporter,
+    candidateCache: forwardCandidates,
+    domainEvidenceStore: new DomainEvidenceStore(),
+    searchLibraryCache: new Map(),
+  },
+);
+assert.match(forwardDr.result, /Crossref reference/);
+assert.deepEqual(forwardCandidates.getCandidate("cand-1")?.sources, ["opencitations", "crossref"]);
+assert.equal(calls.filter((url) => url.includes("crossref.org")).length, 1);
+assert.equal(db.select().from(paperReferences).where(eq(paperReferences.workId, "openalex")).all().length, 3);
+console.log("PASS forward DR S2 → OpenAlex → OpenCitations, DOI enrichment, dedup and backward-cache isolation");
+forwardMode = "all-empty";
+assert.deepEqual(await getPaperCitations("openalex", 3), []);
+for (const scenario of ["none", "metadata-fail", "no-doi"]) {
+  forwardMode = scenario;
+  await assert.rejects(getPaperCitations("openalex", 3), /does not mean the paper has no citations/);
+}
+forwardMode = "abort";
+calls = [];
+controller = new AbortController();
+await assert.rejects(getPaperCitations("openalex", 3, controller.signal), /abort/i);
+assert.equal(calls.length, 1);
+await assert.rejects(getPaperCitations("missing", 3), /Paper not found/);
+console.log("PASS forward empty/exhausted/unresolvable/missing-paper and cancellation semantics");
 sqlite.close();
 console.log("Reference fallback integration replay passed.");

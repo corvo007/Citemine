@@ -59,13 +59,13 @@ async function fetchCrossRefRecord(doi: string, signal?: AbortSignal) {
       const response = await http.fetch(`${CR_BASE}/${encodeURIComponent(doi)}`, { timeout: 15_000, signal });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new ProviderError(`Crossref references: HTTP ${response.status}`, "crossref", response.status >= 500, {
+        throw new ProviderError(`Crossref metadata: HTTP ${response.status}`, "crossref", response.status >= 500, {
           upstreamStatus: response.status,
         });
       }
       return CrossRefRecordSchema.parse(await response.json()).message;
     },
-    { label: "Crossref references", attempts: 2, signal },
+    { label: "Crossref metadata", attempts: 2, signal },
   );
 }
 
@@ -80,6 +80,11 @@ export async function getCrossRefReferences(
     0,
     Math.min(limit, 100),
   );
+  return getCrossRefWorksByDoi(dois, signal);
+}
+
+/** Shared exact-DOI metadata resolution for deposited references and external citation graphs. */
+export async function getCrossRefWorksByDoi(dois: string[], signal?: AbortSignal): Promise<NormalizedPaper[]> {
   if (dois.length === 0) return [];
   const papers = await pMap(
     dois,
@@ -90,7 +95,7 @@ export async function getCrossRefReferences(
       } catch (error) {
         signal?.throwIfAborted();
         if (error instanceof Error && error.name === "AbortError") throw error;
-        log.warn({ module: "CrossrefReferences", doi: refDoi, err: error }, "Reference metadata unavailable");
+        log.warn({ module: "CrossrefMetadata", doi: refDoi, err: error }, "DOI metadata unavailable");
         return null;
       }
     },
@@ -98,11 +103,7 @@ export async function getCrossRefReferences(
   );
   const resolved = papers.filter((paper): paper is NormalizedPaper => paper !== null);
   if (resolved.length === 0)
-    throw new ProviderError(
-      "Crossref reference DOIs were found, but their metadata could not be retrieved.",
-      "crossref",
-      true,
-    );
+    throw new ProviderError("DOIs were found, but their Crossref metadata could not be retrieved.", "crossref", true);
   return resolved;
 }
 

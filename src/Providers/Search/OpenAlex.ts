@@ -68,20 +68,43 @@ export async function getOpenAlexReferences(
   });
 }
 
+/** Resolve the seed by DOI, then query works that cite its OpenAlex ID. */
+export async function getOpenAlexCitations(
+  doi: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<NormalizedPaper[]> {
+  const seed = z
+    .object({ id: z.string().regex(/^https:\/\/openalex\.org\/W\d+$/) })
+    .parse(await fetchOpenAlexReferenceJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal));
+  const params = new URLSearchParams({
+    filter: `cites:${seed.id}`,
+    per_page: String(Math.min(z.number().int().positive().parse(limit), 100)),
+    sort: "cited_by_count:desc",
+  });
+  const result = OpenAlexSearchResponseSchema.parse(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal));
+  return result.results.map(normalizeOpenAlexWork);
+}
+
 async function fetchOpenAlexReferenceJson(url: string, signal?: AbortSignal): Promise<unknown> {
   return withRetry(
     async () => {
       const response = await http.fetch(url, { timeout: 15_000, signal });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new ProviderError(`OpenAlex references: HTTP ${response.status}`, "openalex", response.status >= 500, {
-          upstreamStatus: response.status,
-        });
+        throw new ProviderError(
+          `OpenAlex citation graph: HTTP ${response.status}`,
+          "openalex",
+          response.status >= 500,
+          {
+            upstreamStatus: response.status,
+          },
+        );
       }
       const payload: unknown = await response.json();
       return payload;
     },
-    { label: "OpenAlex references", attempts: 2, signal },
+    { label: "OpenAlex citation graph", attempts: 2, signal },
   );
 }
 

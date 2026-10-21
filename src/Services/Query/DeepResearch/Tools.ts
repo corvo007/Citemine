@@ -31,12 +31,12 @@ import {
   listLibraryPapers,
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
-import { getPaperReferences } from "@/Services/Library/References";
+import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
 import { getSettings } from "@/Services/Settings";
-import { getS2Citations, getS2Recommendations } from "@/Providers/Search/SemanticScholar";
+import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
 import {
@@ -764,30 +764,11 @@ async function executeGetReferences(
 ): Promise<SearchCandidate[]> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
 
-  if (params.direction === "references") {
-    const papers = await getPaperReferences(params.paperId, params.limit, ctx.signal);
-    return ctx.candidateCache.addCandidates(papers);
-  }
-
-  // Forward citations use live S2 data; never reuse the backward-reference cache.
-  const s2Id = getWorkS2Id(params.paperId);
-  if (s2Id == null) {
-    throw new BadRequestError(
-      `Paper "${params.paperId}" has no Semantic Scholar ID or DOI — cannot look up references. ` +
-        `Try search_online to find related papers instead.`,
-    );
-  }
-
-  const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
-
-  const s2Papers = await getS2Citations(s2Id, params.limit, apiKey, ctx.signal);
-
-  if (s2Papers.length === 0) return [];
-
-  // Normalize and add to candidate cache
-  const normalized = s2Papers.map((p) => normalizeS2Paper(p));
-  return ctx.candidateCache.addCandidates(normalized);
+  const papers =
+    params.direction === "references"
+      ? await getPaperReferences(params.paperId, params.limit, ctx.signal)
+      : await getPaperCitations(params.paperId, params.limit, ctx.signal);
+  return ctx.candidateCache.addCandidates(papers);
 }
 
 async function executeFindSimilar(

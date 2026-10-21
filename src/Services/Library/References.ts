@@ -1,12 +1,88 @@
 import { z } from "zod";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { getS2References, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { getOpenAlexReferences } from "@/Providers/Search/OpenAlex";
+import { getS2References, getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { getOpenAlexReferences, getOpenAlexCitations } from "@/Providers/Search/OpenAlex";
 import { getCrossRefReferences } from "@/Providers/Search/CrossRef";
+import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperMetadata, getWorkS2Id, getCachedReferences, cacheReferences } from "./PaperRepository";
+
+/** Live forward lookup; never read or write the outgoing-reference cache. */
+export async function getPaperCitations(
+  paperId: string,
+  requestedLimit: number,
+  signal?: AbortSignal,
+): Promise<NormalizedPaper[]> {
+  signal?.throwIfAborted();
+  const limit = Math.min(z.number().int().positive().parse(requestedLimit), 100);
+  const paper = batchGetPaperMetadata([paperId]).get(paperId);
+  if (paper == null) throw new NotFoundError(`Paper not found: ${paperId}`);
+  const s2Id = getWorkS2Id(paperId);
+  const doi = paper.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
+  if (s2Id == null && doi == null) {
+    throw new BadRequestError(`Paper "${paperId}" has no DOI or Semantic Scholar ID for citation lookup.`);
+  }
+  const config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
+  const apiKey = config != null && "apiKey" in config ? config.apiKey : undefined;
+  const providers = [
+    {
+      source: "semantic_scholar",
+      enabled: s2Id != null,
+      fetch: async () => (await getS2Citations(s2Id ?? "", limit, apiKey, signal)).map(normalizeS2Paper),
+    },
+    { source: "openalex", enabled: doi != null, fetch: async () => getOpenAlexCitations(doi ?? "", limit, signal) },
+    {
+      source: "opencitations",
+      enabled: doi != null,
+      fetch: async () => getOpenCitationsCitations(doi ?? "", limit, signal),
+    },
+  ];
+  const failures: string[] = [];
+  for (const provider of providers) {
+    if (!provider.enabled) continue;
+    signal?.throwIfAborted();
+    try {
+      const results = await provider.fetch();
+      signal?.throwIfAborted();
+      if (results.length === 0) {
+        log.warn(
+          { module: "Citations", paperId, source: provider.source },
+          "No citing papers returned; trying next provider",
+        );
+        continue;
+      }
+      const papers = [
+        ...new Map(
+          results.map((ref) => [
+            ref.doi?.toLowerCase() ?? ref.s2Id ?? ref.title,
+            normalizedPaperSchema.parse({ ...ref, sources: [...new Set([provider.source, ...(ref.sources ?? [])])] }),
+          ]),
+        ).values(),
+      ].slice(0, limit);
+      log.info(
+        { module: "Citations", paperId, source: provider.source, count: papers.length },
+        "Citation lookup completed",
+      );
+      return papers;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      failures.push(`${provider.source}: ${reason}`);
+      log.warn({ module: "Citations", paperId, source: provider.source, reason }, "Trying next citation provider");
+    }
+  }
+  if (failures.length > 0) {
+    throw new ProviderError(
+      `Citation data unavailable from the available providers; this does not mean the paper has no citations. ${failures.join("; ")}`,
+      "citations",
+      false,
+    );
+  }
+  return [];
+}
 
 /** Shared backward-citation lookup for HTTP/MCP and DR. Forward citations stay separate. */
 export async function getPaperReferences(
