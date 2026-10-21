@@ -35,10 +35,19 @@
 4. **参考文献显示格式**：数据库记录以内部源代号（`ema.`、`eu_union.`）作作者、版本显示为 `sha256:…`。
 5. **依赖方向违规**：`src/Lib/ProviderRegistry.ts` 引用 `@/Services/BrowserConnector/Bridge`（Lib → Services）。
 6. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
-7. **根目录一次性脚本**：`bnct-*-bridge.mts` ×5、`oa-bridge.mts`（硬编码 library ID 与私人路径）。
-8. **脚本失效**：`scripts/debug-recall.ts` 仍引用已不存在的 `@/Lib/RRF`、`@/Lib/CandidateFusion`。
-9. **docext 版本错位**：`node_modules` 为 0.1.1、本地 `dist/` 为 0.2.0；新 worktree 中 `scripts/build.mjs` 因要求原生 API v2 而失败。
-10. **旧向量库重建前入库被回滚**（审查 1.3，用户决定暂不处理）。
-11. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
+7. **docext 版本错位**：`node_modules` 为 0.1.1、本地 `dist/` 为 0.2.0；新 worktree 中 `scripts/build.mjs` 因要求原生 API v2 而失败。
+8. **旧向量库重建前入库被回滚**（审查 1.3，用户决定暂不处理）。
+9. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
 
-已有来源快照 `data/source-snapshots/*.json` 不再被读写，可手动删除。
+## 仓库清理（2026-10-22，经用户确认）
+
+从仓库移除（可从提交 `acc760c` 用 `git show acc760c:<path>` 取回）：
+
+- 根目录一次性入库脚本：`bnct-expansion/recovery/round2/round3/top-bridge.mts`、`oa-bridge.mts`
+- 10 月一次性探针与回放：`scripts/probe-planned-searches.ts`、`probe-relaxation.ts`、`replay-answer-evidence.ts`、`replay-audited-tables.ts`、`verify-audit-html.ts`、`test-s2-citation-auth.ts`。部分报告的"复现"命令引用它们，按上面的方法取回后可照常运行
+- 旧的一次性或已失效脚本：`scripts/debug-recall.ts`（引用已不存在的模块）、`debug-retrieval.ts`、`dump-evidence.ts`、`paper-metadata-stats.ts`、`provider-stats.ts`、`search-source-stats.ts`、`probe-llm.ts`、`backfill-pubmed-metadata.ts`
+- 本次审查的验证脚本：`docs/research/assets/2026-10-21-post-july-review/`（T1–T9）
+
+另外删除：已被取代的分支 `worktree-post-july-review`（内容已并入本分支）及其 worktree；已合并进 main 的 `codex/core-frontend`、`codex/elasticsearch-experiment`、`codex/fix-native-ci` 远端分支（本地 `codex/fix-native-ci` 仍被另一个 worktree 使用，保留）；未合并的旧分支 `add-claude-github-actions-1774419645006`（3 月工作流，整合时有意未保留）；空目录 `work/`；不再读写的 `data/source-snapshots/`。
+
+已提交原先未跟踪的调研文档 `docs/research/2026-10-20-openscholar-component-integration.md`。

@@ -131,7 +131,7 @@ ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结�
 
 ## 6. 复现
 
-脚本在 [assets/2026-10-21-post-july-review](assets/2026-10-21-post-july-review)。先复制数据：`sqlite3 data/app.db ".backup '<COPY>/app.db'"`，然后 `cp -c -R data/lancedb <COPY>/`。从仓库根目录运行：
+验证脚本已在 2026-10-22 的仓库清理中移除，可从提交 `acc760c` 取回到临时目录（`<ASSETS>`），例如 `git show acc760c:docs/research/assets/2026-10-21-post-july-review/t1-cjk-gate.ts > <ASSETS>/t1-cjk-gate.ts`。先复制数据：`sqlite3 data/app.db ".backup '<COPY>/app.db'"`，然后 `cp -c -R data/lancedb <COPY>/`。从仓库根目录运行：
 
 - T1（纯函数）：`npx tsx --tsconfig ./tsconfig.json <ASSETS>/t1-cjk-gate.ts <中文 md 文件...>`
 - T2（会 DROP 表，脚本拒绝指向 `data/`）：`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t2-legacy-provenance.mts`
