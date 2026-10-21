@@ -7,7 +7,7 @@ import { ServiceUnavailableError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
-import type { NormalizedPaper } from "@/Types/Retrieval";
+import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
 export { normalizeS2Paper };
@@ -173,20 +173,29 @@ export function annotateProvenance(papers: NormalizedPaper[], providerName: stri
 }
 
 /** Merge per-provider tracking arrays from `source` into `target` (target is mutated). */
+/** Copy one field the kept record lacks (null, undefined or empty list) from its duplicate. */
+function fillMissing<K extends keyof NormalizedPaper>(target: NormalizedPaper, source: NormalizedPaper, key: K): void {
+  const value = target[key];
+  if (value == null || (Array.isArray(value) && value.length === 0)) target[key] = source[key];
+}
+
+/**
+ * Merge a duplicate of the same paper from another provider into the kept record. Every field the
+ * kept record lacks is filled (identifiers such as arxivId/s2Id drive later full-text sources), a
+ * second PDF link becomes an alternate download, and retraction or open access from any source wins.
+ */
 function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void {
   target.sources = unionStrings(target.sources, source.sources);
   target.abstractFromProviders = unionStrings(target.abstractFromProviders, source.abstractFromProviders);
   target.fulltextUrlFromProviders = unionStrings(target.fulltextUrlFromProviders, source.fulltextUrlFromProviders);
-  target.abstract ??= source.abstract;
-  target.journal ??= source.journal;
-  target.pmcid ??= source.pmcid;
-  target.pmid ??= source.pmid;
-  target.pdfUrl ??= source.pdfUrl;
-  target.landingPageUrl ??= source.landingPageUrl;
-  target.language ??= source.language;
-  target.volume ??= source.volume;
-  target.issue ??= source.issue;
-  target.pages ??= source.pages;
+  const alternates = unionStrings(target.pdfUrlAlternates, [
+    ...(source.pdfUrl != null ? [source.pdfUrl] : []),
+    ...(source.pdfUrlAlternates ?? []),
+  ]).filter((url) => url !== (target.pdfUrl ?? source.pdfUrl));
+  for (const key of normalizedPaperSchema.keyof().options) fillMissing(target, source, key);
+  target.pdfUrlAlternates = alternates.length > 0 ? alternates : target.pdfUrlAlternates;
+  target.isRetracted = target.isRetracted || source.isRetracted;
+  if (source.isOpenAccess === true) target.isOpenAccess = true;
 }
 
 // --- Dedup + filters ---
