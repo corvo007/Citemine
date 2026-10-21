@@ -1,0 +1,32 @@
+[
+ {
+  "agent": "evaluator",
+  "query": "semaglutide C18 fatty acid side chain Aib8 substitution albumin binding DPP-4 resistance structure-activity",
+  "topK": 8
+ },
+ {
+  "agent": "evaluator",
+  "query": "semaglutide GLP-1 receptor affinity IC50 albumin binding ratio potency cAMP",
+  "topK": 6
+ },
+ {
+  "agent": "writer-section",
+  "query": "semaglutide molecular design acylation albumin binding half-life once weekly",
+  "topK": 6
+ },
+ {
+  "agent": "writer-section",
+  "query": "semaglutide estimand treatment policy versus trial product efficacy interpretation",
+  "topK": 6
+ },
+ {
+  "agent": "reviewer",
+  "query": "STEP 1 semaglutide 2.4 mg 68 weeks body weight change 14.9% placebo estimand",
+  "topK": 5
+ },
+ {
+  "agent": "reviewer",
+  "query": "SOUL oral semaglutide MACE hazard ratio 0.86 secondary kidney composite 8.4% 9.0%",
+  "topK": 5
+ }
+]

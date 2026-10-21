@@ -138,3 +138,15 @@ ES 撤除文档写明"不保留休眠的 ES 代码路径"，但以下为冻结�
 - T3（会调用 planner 与 reranker API，有少量费用）：`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t3-rerank.mts`
 - T4（只读）：先运行 `git show d5d2b0a:src/Lib/ChunkFilter.ts > <ASSETS>/ChunkFilterJuly.mts`，再 `CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t4-filter.mts`
 - T5（真实入库一篇 PLOS ONE，会联网获取全文；`control` 模式会调用 embedding API，`legacy` 模式会 DROP 表）：每种模式各用一份新副本，`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t5-ingest-legacy.mts legacy|control`
+- T6（6 条 10-19 DR 真实查询的重排开销与前 K 变化，会调用 reranker）：`CITEMINE_DATA_DIR=<COPY> npx tsx --tsconfig ./tsconfig.json <ASSETS>/t6-dr-rerank.mts <ASSETS>/t6-dr-queries.json`
+- T7–T9 是清理时的等价验证（证据资格判断、JATS 解析与投影、阅读位置），用法见各脚本头部注释；T7 需先 `git show 70fe921^:src/Lib/EvidenceViewPolicy.ts > <ASSETS>/EvidenceViewPolicyOld.mts`，T8 在改动前后各运行一次并比较输出。
+
+T3、T6 使用修复后的 `localRetrieval` 选项（`allCandidates: true`）。
+
+## 7. 决定与实施（2026-10-22）
+
+用户决定：门槛先做方案 A、方案 C 记录待做（后续可能让摘要入库）；DR 移除重排；数据库指南按 A+C（原则常驻、细节按需）；实验残留全部清理，重排无条件拼标题；向量库 provenance 保持现状。
+
+已在分支 `post-july-review-fixes` 实施并验证，提交清单与验证结果、以及未处理事项见 [2026-10-22-post-july-review-followups.md](../plans/2026-10-22-post-july-review-followups.md)。
+
+补充实测（T6）：6 条真实 DR 查询中，重排后前 K 与 RRF 顺序只有 18/36 相同；两次把原始研究 Lau 2015 *J Med Chem* 挤出前 K，一次把 STEP 1 原文降到第 5；分数饱和严重（某查询 72 个候选中 55 个 ≥0.99）。这是 DR 移除重排的直接依据。

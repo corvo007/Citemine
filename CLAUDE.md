@@ -87,7 +87,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 **运营模式：** 核心代码 100% 开源；高级全文 Provider + 期刊数据闭源（法律隔离 + 维护成本）；SiliconFlow 为默认一键 provider。不在 0 用户阶段实施商业化。详见 `docs/research/2026-04-10-commercial-model-revision.md`。
 
-**差异化壁垒：** PDF 提取质量（`@citemine/docext`：MuPDF + PP-DocLayoutV3 + TATR + GPU 加速，跨平台预编译）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker + blending）/ 高级 Provider + 策展期刊数据。
+**差异化壁垒：** PDF 提取质量（`@citemine/docext`：MuPDF + PP-DocLayoutV3 + TATR + GPU 加速，跨平台预编译）/ 跨源关联智能 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
 **设计原则：**
 
@@ -170,6 +170,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | **DR Research provenance / 方法透明度（暂缓）** | `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md` §7                                                          | 用户决定后续再讨论。当前可基于稳定配置/最终产物做有限方法说明，但不能诚实生成完整 query/provider/result/selection history。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record，并设计跨 resume、隐私和展示边界。当前不实施、不 E2E                                                                                                                                                                       |
 | **DR 搜索覆盖率不足**                           | `docs/plans/2026-06-30-backlog-design-notes.md`                                                                                          | 根因：researcher 选择性过高 + evaluator 阈值过低（search-as-you-write 不解此问题）。修法见 DR 质量回归条目                                                                                                                                                                                                                                                                                                                                   |
 | **代码全面审计**                                | `docs/research/2026-05-29-comprehensive-code-audit.md`                                                                                   | 127 条（20 P1 / 42 P2 / 65 P3），已修 57（DR 质量 / abort signal ~22 条 / 数据正确性 / 类型安全 / DB schema / Round 2 handoff）。未修条目及原因见原文档                                                                                                                                                                                                                                                                                      |
+| **7 月后提交审查后续**                          | `docs/plans/2026-10-22-post-july-review-followups.md`                                                                                    | 10-22 已实施：Unicode 计词 + `retrieval.minArticleWords`、DR search_library 去重排、数据库指南原则常驻/细节按需、ES 实验残留与未启用来源快照清理、重排无条件拼标题。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库、MCP 搜索是否保留重排、参考文献显示格式、Lib→Services 依赖违规、根目录 bridge 脚本、docext 版本错位                                                                                                       |
 
 ### 持续
 

@@ -24,7 +24,7 @@ for (const [i, q] of questions.entries()) {
   const plan = await planQuery(q, getSettings().llm.planner);
   const planMs = Date.now() - tp;
   const tr = Date.now();
-  const pool = await localRetrieval(plan, { libraryIds: libs, rerankResults: false });
+  const pool = await localRetrieval(plan, { libraryIds: libs, allCandidates: true });
   const recallMs = Date.now() - tr;
   const oldInput = fuseCandidates(pool);
   const newInput = bestViewPerObject(pool);
