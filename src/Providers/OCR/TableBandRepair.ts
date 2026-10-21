@@ -2,6 +2,65 @@
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 
+export const isNumericRun = (text: string) => /^[<>≤≥+-]?\d[\d.,%()+−±/:\s]*$/u.test(text.trim());
+
+/**
+ * Line bands inside one detected row are the wrapped lines of one table row. Bands stay separate
+ * when they stack numeric runs in the same horizontal range (the detector merged two data rows)
+ * or when they belong to the closing notes, which keep one row per line.
+ */
+export function mergeWrappedBands(bands: BBox[], detectedRows: BBox[], lines: NativeTextLine[], zoom: number) {
+  if (detectedRows.length === 0) return bands;
+  const center = (band: BBox) => (band.y1 + band.y2) / 2;
+  const linesIn = (band: BBox) =>
+    lines.filter((line) => (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2);
+  const numericIn = (band: BBox) => linesIn(band).filter((line) => isNumericRun(line.text));
+  const stacksNumbers = (upper: BBox, lower: BBox) =>
+    numericIn(upper).some((a) => numericIn(lower).some((b) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x)));
+  const tableWidth = Math.max(...bands.map((band) => band.x2)) - Math.min(...bands.map((band) => band.x1));
+  // Notes may be typeset in two text columns; every run is prose-wide, unlike a row of cells.
+  const isNote = (band: BBox) => {
+    const runs = linesIn(band);
+    const widths = runs.map((line) => line.w * zoom);
+    return (
+      runs.length > 0 &&
+      widths.every((w) => w >= tableWidth * 0.3) &&
+      widths.reduce((sum, w) => sum + w, 0) >= tableWidth * 0.6
+    );
+  };
+  const sorted = [...bands].sort((a, b) => a.y1 - b.y1);
+  // Notes close a table: from the first note band down, no later band carries a numeric cell.
+  const firstNote = sorted.findIndex(
+    (band, i) => isNote(band) && sorted.slice(i + 1).every((later) => numericIn(later).length === 0),
+  );
+  const inNotes = (band: BBox) => firstNote >= 0 && sorted.indexOf(band) >= firstNote;
+  const groups: { box: BBox; last: BBox }[] = [];
+  for (const band of sorted) {
+    const group = groups.at(-1);
+    const sameRow =
+      group != null &&
+      !inNotes(group.last) &&
+      !inNotes(band) &&
+      detectedRows.some(
+        (row) =>
+          center(group.last) >= row.y1 &&
+          center(group.last) <= row.y2 &&
+          center(band) >= row.y1 &&
+          center(band) <= row.y2,
+      );
+    if (group != null && sameRow && !stacksNumbers(group.box, band)) {
+      group.box = {
+        x1: Math.min(group.box.x1, band.x1),
+        y1: group.box.y1,
+        x2: Math.max(group.box.x2, band.x2),
+        y2: Math.max(group.box.y2, band.y2),
+      };
+      group.last = band;
+    } else groups.push({ box: { ...band }, last: band });
+  }
+  return groups.map((group) => group.box);
+}
+
 /** Exclude orthogonal marginal text whose center lies outside the table. */
 export function isOutsideMarginalLine(line: NativeTextLine, box: BBox): boolean {
   const x = line.x + line.w / 2,

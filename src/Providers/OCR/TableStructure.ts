@@ -3,7 +3,13 @@ import { tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 import { z } from "zod";
-import { inferSharedValueSpans, isOutsideMarginalLine, repairVerticalSpans } from "./TableBandRepair";
+import {
+  inferSharedValueSpans,
+  isNumericRun,
+  isOutsideMarginalLine,
+  mergeWrappedBands,
+  repairVerticalSpans,
+} from "./TableBandRepair";
 
 const tableAttemptSchema = z.object({
   strategy: z.enum(["model", "repaired-model", "aligned-columns", "aligned-grid"]),
@@ -22,7 +28,45 @@ function createCell(row: number, column: number) {
   return { row, column, rowSpan: 1, colSpan: 1, lines: [] as NativeTextLine[] };
 }
 type Cell = ReturnType<typeof createCell>;
-const isNumericRun = (text: string) => /^[<>≤≥+-]?\d[\d.,%()+−±/:\s]*$/u.test(text.trim());
+const hasInk = (char: NativeTextLine["chars"][number]) => char.text.trim().length > 0;
+
+/** A sub-run keeps the source line's identity; its box is the ink of the given characters. */
+function runFromChars(line: NativeTextLine, chars: NativeTextLine["chars"]): NativeTextLine | null {
+  const ink = chars.filter(hasInk);
+  if (ink.length === 0) return null;
+  const x = Math.min(...ink.map((c) => c.x)),
+    y = Math.min(...ink.map((c) => c.y));
+  return {
+    ...line,
+    x,
+    y,
+    w: Math.max(...ink.map((c) => c.x + c.w)) - x,
+    h: Math.max(...ink.map((c) => c.y + c.h)) - y,
+    chars,
+    text: chars.map((c) => c.text).join(""),
+  };
+}
+
+/**
+ * Split a run whose words straddle a column edge, only at a word space where the edge falls
+ * between the preceding and following ink. An edge through a word is still a reconstruction issue.
+ */
+function splitAtColumnEdge(line: NativeTextLine, edge: number, zoom: number): NativeTextLine[] | null {
+  const chars = line.chars;
+  if (chars.map((c) => c.text).join("") !== line.text) return null;
+  const center = (c: NativeTextLine["chars"][number]) => (c.x + c.w / 2) * zoom;
+  for (let k = 1; k < chars.length - 1; k++) {
+    if (hasInk(chars[k]!)) continue;
+    const before = chars.slice(0, k).filter(hasInk);
+    const after = chars.slice(k + 1).filter(hasInk);
+    if (!before.length || !after.length) continue;
+    if (Math.max(...before.map(center)) <= edge && Math.min(...after.map(center)) >= edge) {
+      const parts = [runFromChars(line, chars.slice(0, k)), runFromChars(line, chars.slice(k + 1))];
+      return parts.every((part) => part != null) ? (parts as NativeTextLine[]) : null;
+    }
+  }
+  return null;
+}
 
 /** Reconstruct missing model bands from aligned PDF text runs. */
 function reconstructBands(lines: NativeTextLine[], zoom: number) {
@@ -100,7 +144,9 @@ function parseCandidate(
   const detectedRows = validBands(sourceRows, "y1", "y2");
   const detectedColumns = validBands(sourceColumns, "x1", "x2");
   const issues: string[] = [];
-  const rows = (strategy === "aligned-grid" ? inferred.rows : detectedRows)
+  const rows = (
+    strategy === "aligned-grid" ? mergeWrappedBands(inferred.rows, detectedRows, lines, zoom) : detectedRows
+  )
     .map((row) => ({ ...row }))
     .sort((a, b) => a.y1 - b.y1);
   const cols = [...(strategy === "model" || strategy === "repaired-model" ? detectedColumns : inferred.columns)].sort(
@@ -124,8 +170,12 @@ function parseCandidate(
         rows.splice(i, 1);
       }
     }
+    // Notes below the detected rows (abbreviations, footnote markers) inside the layout box are
+    // table content, not part of the last row: each line band gets its own full-width row.
+    const gridBottom = rows.length > 0 ? Math.max(...rows.map((row) => row.y2)) : Infinity;
     for (const band of inferred.rows) {
       const aboveGrid = rows[0] != null && band.y2 < rows[0].y1;
+      const belowGrid = band.y1 >= gridBottom;
       const labels = lines.filter(
         (line) => (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2,
       );
@@ -147,7 +197,7 @@ function parseCandidate(
           isNumericRun(line.text) && (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2,
       );
       const center = (band.y1 + band.y2) / 2;
-      if (numeric.length >= 2 && !rows.some((row) => center >= row.y1 && center <= row.y2)) {
+      if ((numeric.length >= 2 || belowGrid) && !rows.some((row) => center >= row.y1 && center <= row.y2)) {
         rows.push({ ...band });
       }
     }
@@ -367,10 +417,17 @@ function parseCandidate(
       issues.push(`Outside grid: ${line.text}`);
       return;
     }
-    const ink = line.chars.filter((char) => char.text.trim().length > 0);
+    const ink = line.chars.filter(hasInk);
     const left = ink.length ? Math.min(...ink.map((c) => (c.x + c.w / 2) * zoom)) : line.x * zoom;
     const right = ink.length ? Math.max(...ink.map((c) => (c.x + c.w / 2) * zoom)) : (line.x + line.w) * zoom;
-    if (left < colEdges[cell.column]! || right > colEdges[cell.column + cell.colSpan]!) {
+    const start = colEdges[cell.column]!,
+      end = colEdges[cell.column + cell.colSpan]!;
+    if (left < start || right > end) {
+      const parts = splitAtColumnEdge(line, left < start ? start : end, zoom);
+      if (parts != null) {
+        parts.forEach(place);
+        return;
+      }
       issues.push(`Column boundary cuts run at row ${ri}, column ${ci}: ${line.text}`);
       return;
     }
@@ -379,21 +436,10 @@ function parseCandidate(
   for (const line of lines) {
     if (line.chars.length > 0 && line.chars.map((char) => char.text).join("") === line.text) {
       let token: typeof line.chars = [];
+      // Native text runs keep labels and value/error pairs together.
       const placeToken = () => {
-        const ink = token.filter((c) => c.text.trim().length > 0);
-        if (ink.length === 0) return;
-        // Native text runs keep labels and value/error pairs together.
-        const x = Math.min(...ink.map((c) => c.x)),
-          y = Math.min(...ink.map((c) => c.y));
-        place({
-          ...line,
-          x,
-          y,
-          w: Math.max(...ink.map((c) => c.x + c.w)) - x,
-          h: Math.max(...ink.map((c) => c.y + c.h)) - y,
-          chars: token,
-          text: token.map((c) => c.text).join(""),
-        });
+        const run = runFromChars(line, token);
+        if (run != null) place(run);
       };
       for (const char of line.chars) {
         const previous = token.at(-1);
