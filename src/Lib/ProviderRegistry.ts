@@ -1,4 +1,3 @@
-import { downloadUsingBrowser } from "@/Services/BrowserConnector/Bridge";
 /**
  * Typed provider registry — replaces dynamic imports throughout the codebase.
  *
@@ -229,9 +228,8 @@ function registerSearchProviders(): void {
 // ── Download providers ──
 
 function registerDownloadProviders(): void {
-  registerDownload("browser_extension", async (url, path, timeout, signal) => {
-    await downloadUsingBrowser({ articleUrl: url, pdfUrl: url }, path, timeout, signal);
-  });
+  // browser_extension is not a registry provider: DownloadStep calls the browser connector
+  // itself as the last acquisition fallback, after these downloaders are exhausted.
   registerDownload("fetch", fetchDownload.download);
   registerDownload("browser", browserDownload.download);
 }
