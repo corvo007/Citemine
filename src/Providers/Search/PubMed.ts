@@ -4,7 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
+import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
@@ -316,7 +316,13 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
 export const adapter: SearchAdapter<"pubmed"> = {
   async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => firstNonEmptySearch(buildEuropePmcQueries(plan), (query) => searchPubMed(query, limit, signal)),
+      () =>
+        cascadeSearch(
+          buildEuropePmcQueries(plan),
+          (query) => searchPubMed(query, limit, signal),
+          limit,
+          (r) => r.id,
+        ),
       () => searchPubMed(plain, limit, signal),
       normalizeEuropePmcEntry,
     );

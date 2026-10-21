@@ -10,7 +10,7 @@
  *   Layer 5: Full SearchDispatch pipeline (quality enrichment + filtering)
  */
 
-import { buildEuropePmcQuery, buildArxivQuery, buildGoogleScholarQuery } from "@/Services/Online/QueryBuilder";
+import { buildEuropePmcQueries, buildArxivQueries, buildGoogleScholarQueries } from "@/Providers/Search/QueryBuilder";
 import { searchArxiv } from "@/Providers/Search/ArXiv";
 import { searchPubMed } from "@/Providers/Search/PubMed";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
@@ -20,7 +20,13 @@ import { searchOpenAlex } from "@/Providers/Search/OpenAlex";
 import { lookupEasyScholar } from "@/Providers/Metadata/EasyScholar";
 import { lookupOpenAlexSource } from "@/Providers/Metadata/OpenAlexSource";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
-import { streamSearchProviders, enrichPapers, deduplicateByDoi, applyMetadataFiltersWithRelaxation, dedup } from "@/Services/Online/SearchDispatch";
+import {
+  streamSearchProviders,
+  enrichPapers,
+  deduplicateByDoi,
+  applyMetadataFiltersWithRelaxation,
+  dedup,
+} from "@/Services/Online/SearchDispatch";
 import { getSettings } from "@/Services/Settings";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import type { QueryPlan } from "@/Types/Query";
@@ -54,13 +60,17 @@ function assert(condition: boolean, msg: string): void {
 const PLAN: QueryPlan = {
   originalQuestion: "What are the effects of transformers on protein folding prediction?",
   cleanedQuestion: "What are the effects of transformers on protein folding prediction?",
-  rewrites: [
-    "transformer architecture protein structure prediction",
-    "deep learning methods for protein folding",
-  ],
+  rewrites: ["transformer architecture protein structure prediction", "deep learning methods for protein folding"],
   keyphrases: ["transformer protein folding", "attention mechanism structural biology", "AlphaFold"],
   keywords: ["transformer", "protein", "folding", "attention", "structure", "prediction", "deep learning"],
+  queryIntent: "mechanism",
+  retrievalConcepts: [
+    ["transformer", "attention mechanism"],
+    ["protein folding", "protein structure prediction"],
+  ],
 };
+/** Agent/MCP plans carry no concept groups; keyphrases become OR alternatives. */
+const KEYPHRASE_PLAN: QueryPlan = { ...PLAN, retrievalConcepts: undefined };
 
 // ============================================================
 // Layer 1: Query Builders (pure functions, no network)
@@ -69,35 +79,46 @@ const PLAN: QueryPlan = {
 async function testQueryBuilders(): Promise<void> {
   console.log("\n── Layer 1: Query Builders ──");
 
-  await test("buildEuropePmcQuery generates TITLE_ABS fields", async () => {
-    const q = buildEuropePmcQuery(PLAN);
-    assert(q.includes('TITLE_ABS:"'), `Expected TITLE_ABS field, got: ${q}`);
-    assert(q.includes(" AND "), `Expected AND operator, got: ${q}`);
-    // Keyphrases are wrapped in quotes; inner quotes are stripped to prevent syntax injection
-    const injectionPlan: QueryPlan = { ...PLAN, keyphrases: ['test "injection" phrase'] };
-    const iq = buildEuropePmcQuery(injectionPlan);
-    assert(!iq.includes('"injection"'), `Expected inner quotes stripped, got: ${iq}`);
-    console.log(`      → ${q}`);
+  await test("buildEuropePmcQueries: OR within concept, AND between, one relaxation", async () => {
+    const [strict, relaxed, ...rest] = buildEuropePmcQueries(PLAN);
+    assert(
+      strict ===
+        '(TITLE_ABS:"transformer" OR TITLE_ABS:"attention mechanism") AND (TITLE_ABS:"protein folding" OR TITLE_ABS:"protein structure prediction")',
+      `Unexpected strict query: ${strict}`,
+    );
+    assert(
+      relaxed === '(TITLE_ABS:"transformer" OR TITLE_ABS:"attention mechanism")',
+      `Relaxed level should drop the last group, got: ${relaxed}`,
+    );
+    assert(rest.length === 0, `Expected at most two levels, got ${rest.length + 2}`);
+    const injection = buildEuropePmcQueries({ ...PLAN, retrievalConcepts: [['test "injection" phrase']] })[0] ?? "";
+    assert(!injection.includes('"injection"'), `Expected inner quotes stripped, got: ${injection}`);
+    console.log(`      → ${strict}`);
   });
 
-  await test("buildArxivQuery generates ti/abs fields", async () => {
-    const q = buildArxivQuery(PLAN);
-    assert(q.startsWith('ti:"'), `Expected ti: prefix, got: ${q}`);
-    assert(q.includes('abs:"'), `Expected abs: prefix, got: ${q}`);
-    console.log(`      → ${q}`);
+  await test("buildArxivQueries: each concept matches title or abstract", async () => {
+    const [strict] = buildArxivQueries(PLAN);
+    assert(
+      strict?.includes('(ti:"transformer" OR abs:"transformer")') === true,
+      `Expected ti/abs pair, got: ${strict}`,
+    );
+    console.log(`      → ${strict}`);
   });
 
-  await test("buildGoogleScholarQuery generates intitle field", async () => {
-    const q = buildGoogleScholarQuery(PLAN);
-    assert(q.startsWith('intitle:"'), `Expected intitle: prefix, got: ${q}`);
-    assert(q.includes("transformer"), `Expected keywords in query, got: ${q}`);
-    console.log(`      → ${q}`);
+  await test("buildGoogleScholarQueries: quoted OR groups, no intitle", async () => {
+    const [strict] = buildGoogleScholarQueries(PLAN);
+    assert(
+      strict === '("transformer" OR "attention mechanism") ("protein folding" OR "protein structure prediction")',
+      `Unexpected query: ${strict}`,
+    );
+    console.log(`      → ${strict}`);
   });
 
-  await test("buildEuropePmcQuery falls back to originalQuestion on empty keyphrases", async () => {
-    const emptyPlan: QueryPlan = { ...PLAN, keyphrases: [] };
-    const q = buildEuropePmcQuery(emptyPlan);
-    assert(q === PLAN.originalQuestion, `Expected fallback to original question, got: ${q}`);
+  await test("keyphrase plans OR their phrases; empty keyphrases fall back to the question", async () => {
+    const [q] = buildEuropePmcQueries(KEYPHRASE_PLAN);
+    assert(q?.split(" OR ").length === 3, `Expected three OR-ed keyphrases, got: ${q}`);
+    const [fallback] = buildEuropePmcQueries({ ...KEYPHRASE_PLAN, keyphrases: [] });
+    assert(fallback === PLAN.originalQuestion, `Expected fallback to original question, got: ${fallback}`);
   });
 }
 
@@ -167,14 +188,14 @@ async function testSearchProviders(): Promise<void> {
   });
 
   await test("arXiv structured query returns results", async () => {
-    const structured = buildArxivQuery(PLAN);
+    const structured = buildArxivQueries(PLAN)[0] ?? "";
     const results = await searchArxiv(structured, limit);
     // Structured query might be more restrictive — 0 results is acceptable but not an error
     console.log(`      → ${results.length} results for structured query: ${structured}`);
   });
 
   await test("PubMed structured query returns results", async () => {
-    const structured = buildEuropePmcQuery(PLAN);
+    const structured = buildEuropePmcQueries(PLAN)[0] ?? "";
     const results = await searchPubMed(structured, limit);
     console.log(`      → ${results.length} results for structured query: ${structured}`);
   });
@@ -281,11 +302,11 @@ async function searchAcademicDatabases(
   plan: QueryPlan,
   maxResults: number,
   overFetchMultiplier: number,
-  filters: any
+  filters: any,
 ): Promise<NormalizedPaper[]> {
   const allPapers: NormalizedPaper[] = [];
-  const seenDoi = new Set<string>();
-  const seenTitle = new Set<string>();
+  const seenDoi = new Map<string, NormalizedPaper>();
+  const seenTitle = new Map<string, NormalizedPaper>();
 
   // Use streamSearchProviders to fetch papers
   const fetchLimit = Math.ceil(maxResults * overFetchMultiplier);
@@ -300,7 +321,7 @@ async function searchAcademicDatabases(
     },
     (providerName, error) => {
       console.warn(`[Test] ${providerName} failed: ${error}`);
-    }
+    },
   );
 
   // Wait for all providers to complete

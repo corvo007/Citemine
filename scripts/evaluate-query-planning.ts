@@ -51,6 +51,10 @@ const everyRewrite = (term: string): Check => ({
   name: `every rewrite keeps ${term}`,
   pass: (p) => p.rewrites.every((r) => r.includes(term)),
 });
+const firstRewrite = (term: string): Check => ({
+  name: `first rewrite keeps ${term}`,
+  pass: (p) => p.rewrites[0]?.includes(term) === true,
+});
 const nativeAligned: Check = {
   name: "native concepts aligned",
   pass: (p) => p.nativeRetrievalConcepts?.length === groups(p).length,
@@ -61,12 +65,16 @@ const developmentCases = [
   {
     id: "boron-distribution",
     question: "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
-    checks: [nowhere(/neutron capture/i, "BNCT expansion"), noGroup(/surviv|kill|viab/i, "survival outcome")],
+    checks: [firstRewrite("BNCT"), firstGroup("BNCT"), noGroup(/surviv|kill|viab/i, "survival outcome")],
   },
   {
     id: "material-comparison",
     question: "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
-    checks: [separateGroups("PG–B₄C", "BPA"), noGroup(/retention|uptake|washout/i, "uptake/retention outcome")],
+    checks: [
+      separateGroups("PG–B₄C", "BPA"),
+      noGroup(/retention|uptake|washout/i, "uptake/retention outcome"),
+      nowhere(/polyglycer|propylene glycol/i, "PG–B₄C expansion"),
+    ],
   },
   {
     id: "clinical-constraints",

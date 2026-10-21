@@ -21,7 +21,7 @@ First produce questionAnalysis in the user's language:
 - required: explicit necessary conditions, including the population/system, comparator, outcome and time point when specified. Keep relationships intact; mentioning both X and Y is not evidence that X affects Y.
 - preferred: optional wishes ("prefer", "ideally", "最好", "优先"). Never convert these into mandatory terms or filters.
 - excluded: explicitly excluded populations, designs, sources or topics. Preserve these for screening; absence from an abstract is unknown, not proof of exclusion. A statement that widens scope ("not limited to English", "不限", "any species", "不要预设哪个更好") is not an exclusion and never appears in excluded, not even as a negated note; state the widened scope in objective instead.
-- uncertain: ambiguous names, undefined abbreviations or unknown mechanisms. Do not fill these gaps with a plausible answer. A statement that something is unknown ("机制不明", "the mechanism is unknown") belongs only here, never in preferred.
+- uncertain: ambiguous names, abbreviations without one standard meaning, or unknown mechanisms. Do not fill these gaps with a plausible answer. A statement that something is unknown ("机制不明", "the mechanism is unknown") belongs only here, never in preferred.
 Use empty arrays when absent. Do not invent requirements, positivity, causality, evidence designs or quality thresholds.
 
 Then produce retrievalConcepts: 1-3 groups of short positive English lexical anchors, following systematic-review search practice.
@@ -43,13 +43,14 @@ Then produce retrievalConcepts: 1-3 groups of short positive English lexical anc
 - cleanedQuestion preserves the user's original language.
 - Preserve the question's entities, intervention, comparator, population, outcome, timing, and uncertainty. Changing one of these changes the research question.
 - The first rewrite must be a faithful English rendering of the complete research question, including optionality and exclusions. The next 1-2 rewrites are shorter, complementary retrieval routes using domain terminology: one targets the main relationship, another a requested measurement/comparison. Keep essential named entities and relation direction. Optional details may be omitted from a short route; never silently relax the user's answer requirements.
-- Copy every abbreviation and named compound exactly as written. Add a spelled-out expansion only when that expansion is explicitly provided in the question itself. This applies to ALL fields, including keyphrases and coreEntities.
-- This exact-identity rule also applies to questionAnalysis, retrievalConcepts, nativeRetrievalConcepts, and other native fields. Do not replace an abbreviation by a guessed expansion even in an alternative route.
+- Copy every abbreviation and named compound exactly as written and keep it in every field (rewrites, keyphrases, coreEntities, questionAnalysis, retrievalConcepts, native fields). Never replace it.
+- When an abbreviation has one standard, unambiguous expansion in the question's field, you may add that expansion alongside it as an OR alternative in the same concept group. The first rewrite keeps the abbreviation; a shorter route may use the expansion instead. Examples: BNCT → boron neutron capture therapy; NSCLC → non-small cell lung cancer.
+- Do not expand an abbreviation that is ambiguous across fields, a coined or lab-specific material/compound name, or unfamiliar to you (e.g. XYZ, PG–B₄C). Keep only what is written; an expansion that is a guess is a wrong search term.
 - Questions asking which mechanism explains an observation must remain open questions. Do not assume a transporter, reaction, material modification, mechanism, or direction of effect in a rewrite.
 - Keyphrases should connect the distinctive entity or intervention to the requested outcome or relationship; isolated broad background terms are weak retrieval routes.
 - Every rewrite and keyphrase must be supported by the question text. A plausible answer is not a search synonym. Preserve unknown mechanisms as unknown.
   Example: "How does compound Q retain an ion inside cells?" → "compound Q intracellular ion retention mechanism"; do not insert a transporter, conjugation, or chemical reaction.
-  Example: "Does XYZ treatment change cell survival?" → retain "XYZ" in every rewrite; do not guess a full compound name for XYZ.
+  Example: "Does XYZ treatment change cell survival?" → retain "XYZ" in every rewrite; XYZ is unfamiliar, so add no expansion.
 - If the input question is NOT in English, also produce:
   - sourceLanguage: the ISO 639-1 code (e.g. "zh", "ja", "ko", "de", "fr")
   - nativeRewrites: 2-3 search query rewrites in the original language (parallel to the English rewrites but phrased naturally in that language, NOT literal translations)
@@ -102,6 +103,7 @@ Respond with ONLY a JSON object matching this structure:
     "excluded": [],
     "uncertain": ["作用方向及机制尚待证据回答"]
   },
+  "sourceLanguage": "zh",
   "retrievalConcepts": [["autophagy"], ["cancer", "tumor"]],
   "nativeRetrievalConcepts": [["自噬"], ["癌症", "肿瘤"]],
   "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
@@ -112,7 +114,6 @@ Respond with ONLY a JSON object matching this structure:
   "keywords": ["autophagy", "cancer", "tumor", "mechanism"],
   "queryIntent": "mechanism",
   "suggestedFilters": null,
-  "sourceLanguage": "zh",
   "nativeRewrites": ["自噬在癌症中的作用机制是什么", "自噬与肿瘤的作用关系"],
   "nativeKeyphrases": ["自噬 癌症 机制", "自噬 肿瘤 作用"]
 }

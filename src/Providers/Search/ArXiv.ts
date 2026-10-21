@@ -4,7 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain, parseYear } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
+import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /** arXiv Atom entry (parsed from XML response) */
@@ -178,7 +178,13 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
 export const adapter: SearchAdapter<"arxiv"> = {
   async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => firstNonEmptySearch(buildArxivQueries(plan), (query) => searchArxiv(query, limit, signal)),
+      () =>
+        cascadeSearch(
+          buildArxivQueries(plan),
+          (query) => searchArxiv(query, limit, signal),
+          limit,
+          (r) => r.arxivId,
+        ),
       () => searchArxiv(plain, limit, signal),
       normalizeArxivEntry,
     );

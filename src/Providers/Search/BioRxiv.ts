@@ -1,6 +1,6 @@
 import { searchEuropePmc, normalizeEuropePmcEntry, type EuropePmcResult } from "@/Providers/Search/PubMed";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
+import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 export type { EuropePmcResult };
@@ -19,7 +19,13 @@ export async function searchBioRxiv(query: string, limit: number, signal?: Abort
 export const adapter: SearchAdapter<"biorxiv"> = {
   async search(_config, plan, plain, limit, signal) {
     return dualSearchHelper(
-      () => firstNonEmptySearch(buildEuropePmcQueries(plan), (query) => searchBioRxiv(query, limit, signal)),
+      () =>
+        cascadeSearch(
+          buildEuropePmcQueries(plan),
+          (query) => searchBioRxiv(query, limit, signal),
+          limit,
+          (r) => r.id,
+        ),
       () => searchBioRxiv(plain, limit, signal),
       normalizeEuropePmcEntry,
     );

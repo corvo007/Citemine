@@ -3,7 +3,7 @@ import { getBrowserContext } from "@/Lib/Browser";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildGoogleScholarQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
+import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /** Raw result scraped from Google Scholar DOM */
@@ -156,8 +156,11 @@ export const adapter: SearchAdapter<"google_scholar"> = {
   async search(config, plan, plain, limit, _signal) {
     return dualSearchHelper(
       () =>
-        firstNonEmptySearch(buildGoogleScholarQueries(plan), (query) =>
-          searchGoogleScholar(query, limit, config.timeoutMs),
+        cascadeSearch(
+          buildGoogleScholarQueries(plan),
+          (query) => searchGoogleScholar(query, limit, config.timeoutMs),
+          limit,
+          (r) => r.title,
         ),
       () => searchGoogleScholar(plain, limit, config.timeoutMs),
       normalizeGoogleScholarEntry,

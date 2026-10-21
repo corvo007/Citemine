@@ -3,7 +3,7 @@ import { normalizeArxivEntry } from "@/Providers/Search/ArXiv";
 import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
+import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /**
@@ -122,7 +122,13 @@ async function extractArxivEntry(entry: Locator): Promise<ArxivEntry | null> {
 export const adapter: SearchAdapter<"arxiv_browser"> = {
   async search(config, plan, plain, limit, _signal) {
     return dualSearchHelper(
-      () => firstNonEmptySearch(buildArxivQueries(plan), (query) => searchArxivBrowser(query, limit, config.timeoutMs)),
+      () =>
+        cascadeSearch(
+          buildArxivQueries(plan),
+          (query) => searchArxivBrowser(query, limit, config.timeoutMs),
+          limit,
+          (r) => r.arxivId,
+        ),
       () => searchArxivBrowser(plain, limit, config.timeoutMs),
       normalizeArxivEntry,
     );
