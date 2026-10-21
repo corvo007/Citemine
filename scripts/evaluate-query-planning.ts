@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pMap from "p-map";
+import { z } from "zod";
 import { getSettings } from "@/Services/Settings";
 import { resolveModel } from "@/Types/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";
@@ -205,9 +206,8 @@ const temperature = option("--temperature");
 const modelName = option("--model-name");
 const resolved = modelId == null ? getSettings().llm.planner : resolveModel(getSettings().llmProviders, modelId);
 const baseConfig = modelName == null ? resolved : { ...resolved, model: modelName };
-const thinking = option("--thinking");
-if (thinking != null && thinking !== "enabled" && thinking !== "disabled")
-  throw new Error("--thinking must be enabled or disabled");
+const thinkingArg = option("--thinking");
+const thinking = thinkingArg == null ? undefined : z.enum(["enabled", "disabled"]).parse(thinkingArg);
 const config = {
   ...baseConfig,
   ...(temperature == null ? {} : { temperature: Number(temperature) }),
