@@ -1,7 +1,7 @@
 /**
  * Live planner evaluation with annotated binary checks.
  * Usage: node --import tsx scripts/evaluate-query-planning.ts LABEL [--holdout | --all] [--runs N]
- *        [--model MODEL_ENTRY_ID] [--model-name NAME] [--temperature T]   (defaults: the configured planner)
+ *        [--model MODEL_ENTRY_ID] [--model-name NAME] [--temperature T] [--thinking enabled|disabled]   (defaults: the configured planner)
  *        --model-name reuses the entry's connection with another model served by the same provider.
  * Each question is sampled N times (default 3); single samples are too noisy to compare.
  */
@@ -205,7 +205,14 @@ const temperature = option("--temperature");
 const modelName = option("--model-name");
 const resolved = modelId == null ? getSettings().llm.planner : resolveModel(getSettings().llmProviders, modelId);
 const baseConfig = modelName == null ? resolved : { ...resolved, model: modelName };
-const config = temperature == null ? baseConfig : { ...baseConfig, temperature: Number(temperature) };
+const thinking = option("--thinking");
+if (thinking != null && thinking !== "enabled" && thinking !== "disabled")
+  throw new Error("--thinking must be enabled or disabled");
+const config = {
+  ...baseConfig,
+  ...(temperature == null ? {} : { temperature: Number(temperature) }),
+  ...(thinking == null ? {} : { thinking }),
+};
 const outputDir = join("docs/reports/assets/2026-10-21-query-planning");
 mkdirSync(outputDir, { recursive: true });
 
@@ -265,7 +272,7 @@ const sortedSeconds = results.map((r) => r.seconds).sort((a, b) => a - b);
 const medianSeconds = sortedSeconds[Math.floor(sortedSeconds.length / 2)] ?? 0;
 const errors = results.filter((r) => "error" in r).length;
 console.log(
-  `\n${label} (${config.model} @ ${config.temperature}): ${(passRate * 100).toFixed(1)}% of ${total.length} check evaluations passed; median ${medianSeconds.toFixed(1)}s; ${errors} planner errors`,
+  `\n${label} (${config.model} @ ${config.temperature}${config.thinking == null ? "" : `, thinking ${config.thinking}`}): ${(passRate * 100).toFixed(1)}% of ${total.length} check evaluations passed; median ${medianSeconds.toFixed(1)}s; ${errors} planner errors`,
 );
 for (const row of summary)
   for (const check of row.checks)

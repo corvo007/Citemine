@@ -15,6 +15,8 @@ export const llmModelEntrySchema = z.object({
   baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
+  /** Hybrid-thinking models on OpenAI-compatible APIs (e.g. DeepSeek V4): sent as `thinking: { type }`. Omit for the provider default. */
+  thinking: z.enum(["enabled", "disabled"]).optional(),
 });
 export type LlmModelEntry = z.infer<typeof llmModelEntrySchema>;
 
@@ -42,6 +44,7 @@ export const llmProviderSchema = z.object({
   baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
+  thinking: z.enum(["enabled", "disabled"]).optional(),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
@@ -466,6 +469,7 @@ export function resolveModel(providers: LlmProviderConfig[], modelId: string): L
     baseModel: model.baseModel,
     maxTokens: model.maxTokens,
     temperature: model.temperature,
+    thinking: model.thinking,
   });
 }
 

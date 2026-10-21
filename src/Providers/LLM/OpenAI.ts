@@ -1,5 +1,6 @@
 import OpenAISDK from "openai";
 import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./types";
+import type { LlmProvider } from "@/Types/Settings";
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -38,6 +39,11 @@ function parseUsage(raw: Record<string, unknown>, promptTokens: number, completi
   };
 }
 
+/** DeepSeek-style hybrid thinking switch; absent when the model entry leaves it to the provider default. */
+function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
+  return config.thinking != null ? { thinking: { type: config.thinking } } : {};
+}
+
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
@@ -52,6 +58,7 @@ export const adapter: LlmAdapter = {
         ],
         max_tokens: config.maxTokens,
         temperature: config.temperature,
+        ...thinkingParam(config),
         stream: true,
         ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
       },
@@ -85,6 +92,7 @@ export const adapter: LlmAdapter = {
         messages: toOpenAIMessages(messages),
         max_tokens: config.maxTokens,
         temperature: config.temperature,
+        ...thinkingParam(config),
         stream: true,
         ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
       },
@@ -117,6 +125,7 @@ export const adapter: LlmAdapter = {
         model: config.model,
         max_tokens: config.maxTokens,
         temperature: config.temperature,
+        ...thinkingParam(config),
         stream: true,
         stream_options: { include_usage: true },
         messages: toOpenAIMessages(messages),
