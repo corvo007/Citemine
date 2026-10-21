@@ -1,0 +1,4 @@
+base {'aligned-grid': 39, 'repaired-model': 32, 'aligned-columns': 11}
+fixA {'aligned-grid': 31, 'repaired-model': 39, 'aligned-columns': 11}
+fixC {'aligned-grid': 27, 'repaired-model': 43, 'aligned-columns': 11}
+fixB2 {'aligned-grid': 24, 'repaired-model': 43, 'aligned-columns': 11}

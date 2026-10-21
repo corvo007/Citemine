@@ -1,0 +1,17 @@
+papers extracted: base 25/50, fixB2 25/50
+90 GT tables on papers both extracted: {'better': 13, 'flat': 77}
+  mean cell base 0.926 -> fixB2 0.956 | row 0.878 -> 0.935 | extra rows 23.5 -> 19.8
+worse (0)
+better (13)
+   PMC13511285 T2 (7 rows): cell 0.00->1.00 row 0.00->1.00 extra -7->+1
+   PMC13129745 T3 (6 rows): cell 0.29->1.00 row 0.17->1.00 extra +12->+0
+   PMC13129745 T2 (5 rows): cell 0.60->1.00 row 0.20->1.00 extra +15->+8
+   PMC13096618 T1 (16 rows): cell 0.70->1.00 row 0.62->1.00 extra +38->+6
+   PMC11372653 T4 (38 rows): cell 0.93->1.00 row 0.39->0.97 extra +119->+83
+   PMC12964131 T1 (34 rows): cell 0.94->1.00 row 0.71->1.00 extra +87->+57
+   PMC12964131 T4 (42 rows): cell 0.96->0.98 row 0.55->0.86 extra +83->+53
+   PMC11372653 T3 (33 rows): cell 0.95->1.00 row 0.75->1.00 extra +124->+88
+   PMC12503508 T1 (88 rows): cell 0.93->0.93 row 0.67->0.93 extra +26->+4
+   PMC10520839 T5 (32 rows): cell 0.98->1.00 row 0.83->1.00 extra +80->+69
+   PMC10520839 T4 (34 rows): cell 0.99->1.00 row 0.85->1.00 extra +39->+31
+   PMC10520839 T1 (37 rows): cell 0.98->1.00 row 0.94->1.00 extra +2->-1
