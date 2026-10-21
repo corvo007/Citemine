@@ -8,7 +8,9 @@ import type {
 
 export const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
 export const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
-export const SILICONFLOW_DEFAULT_MODEL_ID = "sf_deepseek_v3";
+export const SILICONFLOW_DEFAULT_MODEL_ID = "sf_deepseek_v41_flash";
+/** Planner sits on the quick-search critical path, so its entry turns thinking off. */
+export const SILICONFLOW_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
 
 export interface SiliconFlowConfig {
   provider: LlmProviderConfig;
@@ -28,10 +30,18 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
     models: [
       {
         id: SILICONFLOW_DEFAULT_MODEL_ID,
-        name: "DeepSeek V3.2",
-        model: "deepseek-ai/DeepSeek-V3.2",
+        name: "DeepSeek V4.1 Flash",
+        model: "deepseek-ai/DeepSeek-V4.1-Flash",
         maxTokens: 8192,
         temperature: 0.3,
+      },
+      {
+        id: SILICONFLOW_PLANNER_MODEL_ID,
+        name: "DeepSeek V4.1 Flash (planner, no thinking)",
+        model: "deepseek-ai/DeepSeek-V4.1-Flash",
+        maxTokens: 8192,
+        temperature: 0.2,
+        thinking: "disabled",
       },
     ],
   };
@@ -52,7 +62,7 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
     },
     roleAssignments: {
       defaultModelId: SILICONFLOW_DEFAULT_MODEL_ID,
-      planner: "",
+      planner: SILICONFLOW_PLANNER_MODEL_ID,
       answer: "",
       summarizer: "",
       deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },

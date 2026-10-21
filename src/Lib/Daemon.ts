@@ -17,7 +17,14 @@ import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from 
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
-import { getSettings, saveLlmProviders, saveEmbedding, saveReranker, isReindexRequired } from "@/Services/Settings";
+import {
+  getSettings,
+  saveLlmProviders,
+  saveLlm,
+  saveEmbedding,
+  saveReranker,
+  isReindexRequired,
+} from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { closeBrowser } from "@/Lib/Browser";
 import { disposeDocextIfLoaded } from "@/Lib/Docext";
@@ -96,6 +103,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   if (apiKey != null && apiKey.length > 0) {
     const SILICONFLOW_PROVIDER_NAME = "SiliconFlow";
     const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
+    const SF_DEFAULT_MODEL_ID = "sf_deepseek_v41_flash";
+    const SF_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
     const s = getSettings();
 
     // LLM: create or update the "SiliconFlow" provider, don't touch others
@@ -108,13 +117,22 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       apiHost: SILICONFLOW_HOST,
       apiKey,
       enabled: true,
+      // Planner sits on the quick-search critical path: thinking off (≈5 s vs 25–64 s on SiliconFlow).
       models: existing?.models ?? [
         {
-          id: "sf_deepseek_v3",
-          name: "DeepSeek V3.2",
-          model: "deepseek-ai/DeepSeek-V3.2",
+          id: SF_DEFAULT_MODEL_ID,
+          name: "DeepSeek V4.1 Flash",
+          model: "deepseek-ai/DeepSeek-V4.1-Flash",
           maxTokens: 8192,
           temperature: 0.3,
+        },
+        {
+          id: SF_PLANNER_MODEL_ID,
+          name: "DeepSeek V4.1 Flash (planner, no thinking)",
+          model: "deepseek-ai/DeepSeek-V4.1-Flash",
+          maxTokens: 8192,
+          temperature: 0.2,
+          thinking: "disabled" as const,
         },
       ],
     };
@@ -123,6 +141,16 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
         ? s.llmProviders.map((p, i) => (i === existingIdx ? sfProvider : p))
         : [...s.llmProviders, sfProvider];
     saveLlmProviders(providers);
+
+    // Roles: fill only unassigned ones, so the one key runs every LLM role without overriding user choices
+    const roles = getSettings().llmRoleAssignments;
+    const modelIds = new Set(sfProvider.models.map((m) => m.id));
+    const fallbackDefault = modelIds.has(SF_DEFAULT_MODEL_ID) ? SF_DEFAULT_MODEL_ID : (sfProvider.models[0]?.id ?? "");
+    saveLlm({
+      ...roles,
+      defaultModelId: roles.defaultModelId.length > 0 ? roles.defaultModelId : fallbackDefault,
+      planner: roles.planner.length > 0 || !modelIds.has(SF_PLANNER_MODEL_ID) ? roles.planner : SF_PLANNER_MODEL_ID,
+    });
 
     // Embedding: point to SiliconFlow (must set provider type to avoid vLLM messages format)
     saveEmbedding({

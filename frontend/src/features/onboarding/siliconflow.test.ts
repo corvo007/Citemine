@@ -16,7 +16,8 @@ describe("SiliconFlow onboarding config", () => {
       apiHost: "https://api.siliconflow.cn/v1",
       apiKey: "sk-test",
     });
-    expect(config.provider.models[0]?.id).toBe("sf_deepseek_v3");
+    expect(config.provider.models.map((m) => m.id)).toEqual(["sf_deepseek_v41_flash", "sf_deepseek_v41_flash_planner"]);
+    expect(config.provider.models[1]?.thinking).toBe("disabled");
     expect(config.embedding).toMatchObject({
       provider: "siliconflow",
       baseUrl: "https://api.siliconflow.cn/v1",
@@ -27,6 +28,7 @@ describe("SiliconFlow onboarding config", () => {
       baseUrl: "https://api.siliconflow.cn/v1",
       apiKey: "sk-test",
     });
-    expect(config.roleAssignments.defaultModelId).toBe("sf_deepseek_v3");
+    expect(config.roleAssignments.defaultModelId).toBe("sf_deepseek_v41_flash");
+    expect(config.roleAssignments.planner).toBe("sf_deepseek_v41_flash_planner");
   });
 });
