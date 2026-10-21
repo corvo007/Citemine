@@ -1,4 +1,13 @@
-import { Check, Copy, ExternalLink, FileText, Image as ImageIcon, Loader2, Table as TableIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Loader2,
+  Table as TableIcon,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import { Markdown } from "@/components/Markdown";
@@ -7,6 +16,23 @@ import type { SearchMode } from "@/types/api";
 import { formatScore } from "./demo";
 
 /** A short type chip for non-text evidence (extracted tables / figures). */
+/** Evidence kept despite an extraction problem; the tooltip carries the full note. */
+function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] }) {
+  const { t } = useTranslation();
+  if (issue == null) return null;
+  const label =
+    issue.kind === "table_image_only"
+      ? t("search.extractionImageOnly")
+      : issue.kind === "table_structure_unverified"
+        ? t("search.extractionUnverified")
+        : t("search.extractionGlyphs");
+  return (
+    <span title={issue.detail} className="flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+      <AlertTriangle size={10} /> {label}
+    </span>
+  );
+}
+
 function ObjectTypeBadge({ objectType }: { objectType: string | undefined }) {
   if (objectType === "table") {
     return (
@@ -127,6 +153,7 @@ export function EvidenceCard({
         </span>
         <QualityBadge value={item.sourceQuality} />
         <ObjectTypeBadge objectType={item.objectType} />
+        <ExtractionBadge issue={item.extractionIssue} />
         {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">{t("search.abs")}</span>}
         <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
       </div>
@@ -231,6 +258,7 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
         <div className="text-xs text-slate-500">{item.docJournal ?? t("search.journalUnknown")}</div>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <ObjectTypeBadge objectType={item.objectType} />
+          <ExtractionBadge issue={item.extractionIssue} />
           {item.pageNum != null && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{t("search.page")} {item.pageNum}</span>
           )}

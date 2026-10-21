@@ -6,6 +6,7 @@ import {
   sciQuartileSchema,
   paperTypeSchema,
   languageCodeSchema,
+  extractionIssueSchema,
 } from "@/Types/Retrieval";
 
 // --- Enums ---
@@ -313,6 +314,8 @@ export const sseEvidenceEventSchema = z.object({
   fulltextSource: z.string().nullable().optional(),
   externalUrl: z.string().nullable().optional(),
   media: z.array(sseMediaEntrySchema),
+  /** Present when the source region was kept despite an extraction problem */
+  extractionIssue: extractionIssueSchema.nullable().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

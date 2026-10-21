@@ -205,6 +205,8 @@ export const contexts = sqliteTable(
     rrfScore: real("rrf_score"),
     rerankScore: real("rerank_score"),
     strategy: text("strategy"),
+    /** JSON ExtractionIssue when the source region was kept despite an extraction problem */
+    extractionIssue: text("extraction_issue"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

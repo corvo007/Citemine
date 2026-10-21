@@ -3,6 +3,7 @@ import { queries, queryFilters, contexts, media, works } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
+import { extractionIssueSchema } from "@/Types/Retrieval";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 
@@ -274,6 +275,8 @@ export function getQueryWithContexts(queryId: string) {
         ...ctx,
         paperId: ctx.workId ?? null,
         docAuthors: safeParseAuthors(ctx.docAuthors),
+        extractionIssue:
+          ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
         pdfUrl: work != null && work.fulltextSource !== "html_api" ? `/api/papers/${work.id}/pdf` : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:

@@ -204,6 +204,7 @@ function projectSingleRegion(
       ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
       ...(region.sourceSpan != null ? { sourceSpan: region.sourceSpan } : {}),
       ...(sourceUnit != null ? { sourceUnit } : {}),
+      ...(region.extractionIssue != null ? { extractionIssue: region.extractionIssue } : {}),
     }),
     views,
   };

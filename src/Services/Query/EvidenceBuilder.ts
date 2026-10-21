@@ -4,7 +4,8 @@ import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
 import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Services/Query/Evidence";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
-import { eq, inArray } from "drizzle-orm";
+import { extractionIssueSchema, type ExtractionIssue } from "@/Types/Retrieval";
+import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 
 export interface DocMeta {
@@ -61,8 +62,9 @@ export function persistAndStreamEvidence(
   metadataFallbacks: MetadataFallback[],
   write: SseWriter,
 ): void {
-  // Load media info (table markdown + image paths) from evidence objects
+  // Load media info (table markdown + image paths) and extraction issues from evidence objects
   const mediaInfo = loadMediaInfo(topK);
+  const issues = loadExtractionIssues(topK);
   const objectIds = [...new Set(topK.map((candidate) => candidate.objectId))];
   const sourcePages = new Map(
     objectIds.length === 0
@@ -102,6 +104,7 @@ export function persistAndStreamEvidence(
         rrfScore: candidate.rrfScore,
         rerankScore: candidate.rerankScore ?? null,
         strategy: candidate.strategy,
+        extractionIssue: issues.has(candidate.objectId) ? JSON.stringify(issues.get(candidate.objectId)) : null,
       };
     });
 
@@ -127,10 +130,11 @@ export function persistAndStreamEvidence(
         rrfScore: null,
         rerankScore: null,
         strategy: null,
+        extractionIssue: null,
       });
     }
 
-    // Batch insert contexts (20 cols × 45 rows = 900 params < 999)
+    // Batch insert contexts (21 cols × 45 rows = 945 params < 999)
     const CTX_BATCH = 45;
     for (let i = 0; i < contextValues.length; i += CTX_BATCH) {
       db.insert(contexts)
@@ -230,6 +234,7 @@ export function persistAndStreamEvidence(
           description: m.description,
         };
       }),
+      extractionIssue: issues.get(candidate.objectId) ?? null,
     });
   }
 
@@ -266,6 +271,35 @@ interface MediaEntry {
   description: string | null;
 }
 
+/** Extraction problems recorded on evidence objects (unverified table structure, unmapped glyphs). */
+export function loadExtractionIssues(candidates: CandidateEvidence[]): Map<string, ExtractionIssue> {
+  const objectIds = [...new Set(candidates.map((c) => c.objectId))];
+  if (objectIds.length === 0) return new Map();
+  const rows = db
+    .select({
+      id: evidenceObjects.id,
+      issue: sql<string | null>`json_extract(${evidenceObjects.rawPayload}, '$.extractionIssue')`,
+    })
+    .from(evidenceObjects)
+    .where(inArray(evidenceObjects.id, objectIds))
+    .all();
+  const result = new Map<string, ExtractionIssue>();
+  for (const row of rows) {
+    if (row.issue == null) continue;
+    const parsed = extractionIssueSchema.safeParse(JSON.parse(row.issue));
+    if (parsed.success) result.set(row.id, parsed.data);
+    else log.warn({ module: "EvidenceBuilder" }, `Invalid extraction issue on ${row.id}: ${parsed.error.message}`);
+  }
+  return result;
+}
+
+const rawPayloadMediaSchema = z
+  .object({
+    content: z.string().optional(),
+    imagePath: z.string().nullish(),
+  })
+  .passthrough();
+
 /** Load rawPayload from evidence_objects to extract imagePath and table content for each candidate */
 function loadMediaInfo(candidates: CandidateEvidence[]): Map<string, MediaEntry[]> {
   const result = new Map<string, MediaEntry[]>();
@@ -286,36 +320,37 @@ function loadMediaInfo(candidates: CandidateEvidence[]): Map<string, MediaEntry[
   for (const row of rows) {
     if (row.rawPayload == null) continue;
     const entries: MediaEntry[] = [];
-
+    let json: unknown;
     try {
-      const rawPayloadSchema = z
-        .object({
-          content: z.string().optional(),
-          imagePath: z.string().nullish(),
-        })
-        .passthrough();
-      const payload = rawPayloadSchema.parse(JSON.parse(row.rawPayload));
+      json = JSON.parse(row.rawPayload);
+    } catch (err) {
+      log.warn({ module: "EvidenceBuilder" }, `Malformed raw payload on ${row.id}: ${(err as Error).message}`);
+      continue;
+    }
+    const parsed = rawPayloadMediaSchema.safeParse(json);
+    if (!parsed.success) {
+      log.warn({ module: "EvidenceBuilder" }, `Unexpected raw payload on ${row.id}: ${parsed.error.message}`);
+      continue;
+    }
+    const payload = parsed.data;
 
-      if (row.objectType === "table" && payload.content != null && payload.content.length > 0) {
-        entries.push({
-          type: "table",
-          filePath: null,
-          tableMarkdown: payload.content, // raw HTML or markdown — frontend decides how to render
-          description: row.caption,
-        });
-      }
+    if (row.objectType === "table" && payload.content != null && payload.content.length > 0) {
+      entries.push({
+        type: "table",
+        filePath: null,
+        tableMarkdown: payload.content, // raw HTML or markdown — frontend decides how to render
+        description: row.caption,
+      });
+    }
 
-      if (["image", "chart", "table"].includes(row.objectType) && payload.imagePath != null) {
-        entries.push({
-          type: row.objectType === "table" ? "image" : row.objectType,
-          filePath: payload.imagePath,
-          tableMarkdown: null,
-          description:
-            row.objectType === "table" ? `Source table${row.caption != null ? `: ${row.caption}` : ""}` : row.caption,
-        });
-      }
-    } catch {
-      // malformed JSON, skip
+    if (["image", "chart", "table"].includes(row.objectType) && payload.imagePath != null) {
+      entries.push({
+        type: row.objectType === "table" ? "image" : row.objectType,
+        filePath: payload.imagePath,
+        tableMarkdown: null,
+        description:
+          row.objectType === "table" ? `Source table${row.caption != null ? `: ${row.caption}` : ""}` : row.caption,
+      });
     }
 
     if (entries.length > 0) result.set(row.id, entries);

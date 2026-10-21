@@ -1,5 +1,6 @@
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
+import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
 
 /** Search context passed to prompt builder for empty-result guidance */
@@ -39,6 +40,7 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - Check evidence against the original question's required relationship, population, comparator, timing and explicit exclusions. Preferences are optional; missing eligibility information remains unknown. Do not introduce excluded studies as background or treat keyword co-occurrence as direct evidence.
 - A retrieved sample cannot establish that a study is the only, first or largest one in the literature. Scope availability to the supplied sources ("among the supplied evidence", "在提供的证据中"), never "the only trial" / "唯一" for the literature as a whole.
 - Describe a source by its Title and type line: an original trial is not a review because one of its paragraphs discusses other studies.
+- An "Extraction note" means the PDF could not be extracted cleanly: table rows/columns may be misaligned, or a character such as a minus sign may be missing (shown as \uFFFD). Do not restore missing characters or infer cell alignment; when a claim depends on such evidence, say the value is unverified.
 
 ## Citation Format
 
@@ -129,6 +131,7 @@ export function buildUserPrompt(
   docMeta: Map<string, DocMeta>,
   metadataFallbacks?: MetadataFallback[],
   searchContext?: SearchContext,
+  extractionIssues?: Map<string, ExtractionIssue>,
 ): UserPromptBuild {
   const queryContext =
     `Question: ${plan.originalQuestion}\n` +
@@ -160,9 +163,11 @@ export function buildUserPrompt(
       const score = effectiveScore(e).toFixed(3);
       const sourceLine = formatSourceLine(docMeta.get(e.workId));
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
+      const issue = extractionIssues?.get(e.objectId);
+      const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
       return (
         `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
-        `${sourceLine}${captionLine}${e.content}\n` +
+        `${sourceLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
     })

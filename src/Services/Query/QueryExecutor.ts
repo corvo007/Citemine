@@ -21,7 +21,7 @@ import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
-import { loadDocMetadata, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
+import { loadDocMetadata, loadExtractionIssues, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
@@ -548,7 +548,14 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getLibraryWorkCount(libraryId),
         };
-        const { prompt: userPrompt, idMap } = buildUserPrompt(topK, plan, docMeta, worthyFallbacks, searchContext);
+        const { prompt: userPrompt, idMap } = buildUserPrompt(
+          topK,
+          plan,
+          docMeta,
+          worthyFallbacks,
+          searchContext,
+          loadExtractionIssues(topK),
+        );
         const validCitationIds = new Set(idMap.values());
 
         let fullAnswer = "";

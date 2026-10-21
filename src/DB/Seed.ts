@@ -230,12 +230,20 @@ function createTables(): void {
       rrf_score REAL,
       rerank_score REAL,
       strategy TEXT,
+      extraction_issue TEXT,
       PRIMARY KEY (query_id, id)
     )
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
   // Additive columns for existing DBs
-  for (const col of ["work_id TEXT", "page_num INTEGER", "rrf_score REAL", "rerank_score REAL", "strategy TEXT"]) {
+  for (const col of [
+    "work_id TEXT",
+    "page_num INTEGER",
+    "rrf_score REAL",
+    "rerank_score REAL",
+    "strategy TEXT",
+    "extraction_issue TEXT",
+  ]) {
     try {
       sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
     } catch {
