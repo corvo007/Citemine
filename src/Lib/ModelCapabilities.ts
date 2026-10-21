@@ -43,28 +43,41 @@ export type ModelCapabilities = z.infer<typeof modelCapabilitiesSchema>;
 
 // ── Alias table: direct-API model names → OpenRouter stripped names ──
 // OpenRouter registers models as "provider/model-name", stripped to "model-name".
-// Direct-API users use different names for the same model (e.g. deepseek-reasoner
-// vs deepseek-r1). This table bridges the gap so capability lookup works either way.
-const MODEL_ALIASES: Record<string, string> = {
-  // Since 2026-04-24: deepseek-reasoner routes to v4-flash (thinking mode),
-  // deepseek-chat routes to v4-flash (non-thinking). Both retire 2026-07-24.
-  "deepseek-reasoner": "deepseek-v4-flash",
-  "deepseek-chat": "deepseek-v4-flash",
+// Direct-API users use different names for the same model (e.g. deepseek-flash vs
+// deepseek-flash-latest). An alias wins over a direct match: OpenRouter's own
+// "deepseek-chat" is the retired V3, not what the DeepSeek API serves under that name.
+// Targets are tried in order; "-latest" slugs exist only in the refreshed cache, so a
+// dated slug present in the bundled snapshot follows as fallback.
+const DEEPSEEK_FLASH = ["deepseek-flash-latest", "deepseek-v4-flash"];
+const MODEL_ALIASES: Record<string, string[]> = {
+  // DeepSeek API (2026-10): deepseek-flash and deepseek-v4-pro; the legacy
+  // deepseek-chat / deepseek-reasoner names still route to the flash model.
+  "deepseek-flash": DEEPSEEK_FLASH,
+  "deepseek-chat": DEEPSEEK_FLASH,
+  "deepseek-reasoner": DEEPSEEK_FLASH,
 };
+
+/** Hosted names carry vendor prefixes ("Pro/deepseek-ai/DeepSeek-V4.1-Flash"); keys are bare lowercase slugs. */
+function lookupNames(name: string): string[] {
+  const bare = name.split("/").pop()?.toLowerCase() ?? name;
+  return [...(MODEL_ALIASES[name] ?? []), name, bare];
+}
 
 // ── In-memory cache ─────────────────────────────────────────
 
 let cache: Map<string, ModelCapabilities> | null = null;
 
 /**
- * Get model capabilities by name. Tries baseModel first, falls back to model,
- * then checks MODEL_ALIASES for direct-API → OpenRouter name mapping.
+ * Get model capabilities by name. Tries baseModel first, falls back to model; each name
+ * resolves via MODEL_ALIASES first, then as written, then as a bare lowercase slug.
  */
 export async function getModelCapabilities(model: string, baseModel?: string): Promise<ModelCapabilities | null> {
   const data = ensureLoaded();
   const candidates = baseModel != null ? [baseModel, model] : [model];
   for (const name of candidates) {
-    const found = data.get(name) ?? data.get(MODEL_ALIASES[name] ?? "");
+    const found = lookupNames(name)
+      .map((key) => data.get(key))
+      .find((caps) => caps != null);
     if (found != null) return found;
   }
   return null;
