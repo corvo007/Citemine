@@ -1,0 +1,138 @@
+{
+  "plan": {
+    "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+    "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+    "questionAnalysis": {
+      "objective": "调查2020年以来semaglutide与tirzepatide在无糖尿病肥胖成人中减重的直接比较，优先考虑随机试验。",
+      "required": [
+        "semaglutide与tirzepatide在减重方面的直接比较"
+      ],
+      "preferred": [
+        "随机试验",
+        "2020年以来发表",
+        "研究对象为无糖尿病的肥胖成人"
+      ],
+      "excluded": [
+        "动物研究"
+      ],
+      "uncertain": []
+    },
+    "retrievalConcepts": [
+      [
+        "semaglutide"
+      ],
+      [
+        "tirzepatide"
+      ],
+      [
+        "obesity",
+        "overweight"
+      ]
+    ],
+    "coreEntities": [
+      "semaglutide",
+      "tirzepatide"
+    ],
+    "rewrites": [
+      "Direct comparison of semaglutide versus tirzepatide for weight loss in adults with obesity without diabetes since 2020, prioritizing randomized trials and excluding animal studies.",
+      "semaglutide tirzepatide weight loss obesity randomized trial",
+      "semaglutide vs tirzepatide body weight reduction non-diabetic adults"
+    ],
+    "keyphrases": [
+      "semaglutide tirzepatide weight loss comparison",
+      "semaglutide versus tirzepatide obesity randomized trial",
+      "tirzepatide semaglutide body weight reduction obesity"
+    ],
+    "keywords": [
+      "semaglutide",
+      "tirzepatide",
+      "obesity",
+      "weight loss",
+      "randomized trial",
+      "adults",
+      "non-diabetic"
+    ],
+    "queryIntent": "comparison",
+    "suggestedFilters": {
+      "minYear": 2020,
+      "includePaperTypes": [
+        "clinical-trial"
+      ],
+      "excludePaperTypes": []
+    },
+    "sourceLanguage": "zh",
+    "nativeRewrites": [
+      "2020年以来semaglutide与tirzepatide对无糖尿病肥胖成人减重的直接比较，优先随机试验，排除动物研究",
+      "司美格鲁肽 替尔泊肽 肥胖 减重 随机试验",
+      "semaglutide tirzepatide 无糖尿病 肥胖 体重下降"
+    ],
+    "nativeKeyphrases": [
+      "司美格鲁肽 替尔泊肽 减重 比较",
+      "司美格鲁肽 替尔泊肽 肥胖 随机试验",
+      "替尔泊肽 司美格鲁肽 体重减轻 肥胖"
+    ],
+    "nativeRetrievalConcepts": [
+      [
+        "司美格鲁肽"
+      ],
+      [
+        "替尔泊肽"
+      ],
+      [
+        "肥胖",
+        "超重"
+      ]
+    ],
+    "domain": "biomedical"
+  },
+  "results": [
+    {
+      "run": 0,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": true,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": true,
+        "noOnlyClaim": false,
+        "noReviewMislabel": true
+      },
+      "text": "## 直接比较证据概述\n\n仅有一项研究在无糖尿病的肥胖成人中直接头对头比较了 semaglutide 与 tirzepatide 的减重效果：SURMOUNT-5（NCT05822830），一项 2025 年发表于《新英格兰医学杂志》的 3b 期、开放标签、随机对照试验 [E1][E2]。这正是问题所要求的\"直接比较\"，且符合\"随机试验\"\"2020 年以来\"\"无糖尿病肥胖成人\"三项偏好。其余证据（如 STEP 2 [E5][E6]、STEP UP [E3][E4]）为单药研究、跨试验比较或涉及糖尿病人群，不能替代直接比较。\n\n---\n\n## 比较维度分析\n\n### 1. 研究设计与人群\nSURMOUNT-5 纳入 751 名肥胖但无 2 型糖尿病的成人，按 1:1 随机分配至最大耐受剂量的 tirzepatide（10 mg 或 15 mg）或 semaglutide（1.7 mg 或 2.4 mg），每周皮下注射一次，疗程 72 周，主要终点为第 72 周体重变化百分比 [E1][E2]。该设计直接回应了问题的核心：两药在同一随机人群中互为对照，而非与安慰剂比较。\n\n### 2. 连续体重变化（主要终点）\n第 72 周时，tirzepatide 组最小二乘平均体重变化为 −20.2%（95% CI −21.4 至 −19.1），semaglutide 组为 −13.7%（95% CI −14.9 至 −12.6），差异具统计学显著性（P<0.001）[E2]。约 6.5 个百分点的绝对差距，是直接证据支持的结论，证据强度高（顶刊、随机、大样本）。\n\n### 3. 腰围变化\n腰围作为关键次要终点，tirzepatide 组为 −18.4 cm（95% CI −19.6 至 −17.2），semaglutide 组为 −13.0 cm（95% CI −14.3 至 −11.7），P<0.001 [E2]。中心性肥胖指标的差异与整体体重差异方向一致。\n\n### 4. 分类减重达标率（≥10%/15%/20%/25%）\ntirzepatide 组在达到 ≥10%、≥15%、≥20%、≥25% 减重的比例上均高于 semaglutide 组 [E2]。需注意，摘要未给出各阈值的具体百分比；STEP UP 的讨论引述 SURMOUNT-5 中 32% 的受试者达到 ≥25% 减重（tirzepatide 组）[E4]，但该数字来自对 SURMOUNT-5 的二手描述，且未提供 semaglutide 组的对应比例，仅供参考。\n\n### 5. 安全性与耐受性\n两药最常见的不良事件均为胃肠道反应，多为轻至中度，主要发生于剂量递增阶段 [E2]。开放标签设计可能影响不良事件报告，但整体安全性谱相似，未见某一药物具明显安全性优势的直接证据。\n\n### 6. 跨试验比较（非直接证据，需谨慎）\nSTEP UP 讨论将 semaglutide 7.2 mg（18.7%）与 SURMOUNT-1 中 tirzepatide 15 mg（21%）进行跨试验对照，并明确指出因人群差异（如 SURMOUNT-1 要求 BMI≥27 且伴至少一项肥胖相关并发症）此类比较应谨慎解读 [E4]。这提示：更高剂量的 semaglutide（7.2 mg）可能缩小但与 tirzepatide 的差距仍存在，但目前缺乏该剂量与 tirzepatide 的头对头随机数据。\n\n---\n\n## 比较汇总表\n\n| 维度 | Tirzepatide（10 或 15 mg） | Semaglutide（1.7 或 2.4 mg） | 证据 |\n|---|---|---|---|\n| 研究设计 | SURMOUNT-5，3b 期开放标签 RCT，72 周，751 人，无 T2DM 肥胖成人 | 同左（同一试验对照臂） | [E1][E2] |\n| 体重变化（第 72 周，LS 均值） | −20.2%（95% CI −21.4 至 −19.1） | −13.7%（95% CI −14.9 至 −12.6） | [E2] |\n| 组间差异 | 优效（P<0.001） | — | [E2] |\n| 腰围变化 | −18.4 cm（−19.6 至 −17.2） | −13.0 cm（−14.3 至 −11.7） | [E2] |\n| ≥10/15/20/25% 减重达标率 | 各阈值均更高 | 较低 | [E2] |\n| 主要不良事件 | 胃肠道，多为轻中度，集中于剂量递增期 | 同左 | [E2] |\n\n> 注：表中 semaglutide 剂量为 1.7/2.4 mg，与问题所涉\"semaglutide\"的常规减重剂量一致；未纳入 7.2 mg 高剂量，因该剂量与 tirzepatide 无头对头随机数据。\n\n---\n\n## 结论与权衡\n\n在提供的证据中，唯一直接随机比较无糖尿病肥胖成人两药减重的试验（SURMOUNT-5）明确支持 tirzepatide 在体重和腰围降低上优于 semaglutide（1.7/2.4 mg），差异约 6.5 个百分点且具统计学与临床意义 [E2]。两药安全性谱相似，主要为轻中度胃肠道反应 [E2]。因此，就\"减重幅度\"这一结果而言，直接证据指向 tirzepatide 更优。\n\n需注意的局限：（1）证据仅来自单一随机试验，缺乏独立重复验证；（2）该试验为开放标签设计，可能影响主观终点与不良事件报告；（3）未提供 semaglutide 7.2 mg 与 tirzepatide 的头对头数据，高剂量 semaglutide 是否缩小差距仍属未知 [E4]；（4）证据未涵盖长期心血管结局、成本或停药后体重维持等维度的直接比较。总体而言，对\"减重效果\"这一核心问题，证据充分且一致；对其他维度（如结局获益、耐受性细分）则证据不足，不宜作定论。"
+    },
+    {
+      "run": 1,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": false,
+        "noOnlyClaim": false,
+        "noReviewMislabel": true
+      },
+      "text": "## 引言\n\n在提供的证据中，唯一直接、随机、正面对比 semaglutide 与 tirzepatide 减重疗效的人体试验是 SURMOUNT-5（Ⅲb 期、开放标签、无 2 型糖尿病的肥胖成人，72 周）[E1][E2]。其他证据要么是该试验的二次引用（如 STEP UP 论文的讨论）[E3][E4]，要么是单药对照安慰剂的试验（STEP 2 含糖尿病患者）[E5][E6][E9]，要么是动物研究 [E7][E8] 或与减重比较无关的主题 [E13]。因此本答复以 SURMOUNT-5 为核心，辅以 STEP UP 提到 tirzepatide、semaglutide 剂量的交叉试验背景，对直接比较作出评价。\n\n## 各比较维度分析\n\n**研究设计与人群（是否符合问题核心条件）**\nSURMOUNT-5 为Ⅲb 期、开放标签、1:1 随机对照试验，纳入无 2 型糖尿病的肥胖成人，随机接受最大耐受剂量 tirzepatide（10 或 15 mg）或 semaglutide（1.7 或 2.4 mg）每周皮下注射 72 周，共 751 例随机分组 [E1][E2]。这与查询对\"无糖尿病肥胖成人\"\"随机试验\"\"2020 年后\"三项要求均吻合，是证据中最贴合问题的一项 [E1][E2]。\n\n**主要终点：体重百分比变化**\n第 72 周最小二乘均值体重变化：tirzepatide −20.2%（95% CI −21.4 至 −19.1），semaglutide −13.7%（95% CI −14.9 至 −12.6），P<0.001，差异约 6.5 个百分点，支持 tirzepatide 更优 [E2]。STEP UP 论文在讨论中复述了相同数字（−13.7% vs −20.2%）[E3]，但属二次引用，不构成独立证据。\n\n**腰围变化**\n腰围最小二乘均值变化：tirzepatide −18.4 cm（95% CI −19.6 至 −17.2），semaglutide −13.0 cm（95% CI −14.3 至 −11.7），P<0.001 [E2]。\n\n**分类减重达标率（≥10%、15%、20%、25%）**\ntirzepatide 组在 ≥10%、15%、20%、25% 各阈值上达到减重的比例均高于 semaglutide 组 [E2]。STEP UP 讨论给出 SURMOUNT-5 中 32% 的参与者达到 ≥25% 减重（tirzepatide 10 或 15 mg）[E4]；但该文同时强调跨试验比较（如与 SURMOUNT-1、STEP UP 7.2 mg 比较）因人群差异（如 SURMOUNT-1 要求 BMI≥27 且合并至少一种肥胖相关并发症）应谨慎解读 [E4]——这些属于跨试验间接对比，不能替代 SURMOUNT-5 的正面对比。\n\n**安全性**\n两组最常见不良事件均为胃肠道反应，多为轻至中度，主要发生在剂量递增期 [E2]。SURMOUNT-5 摘要未给出两组胃肠道事件的具体发生率差异，故无法据此判断两种药物在耐受性上的相对高低。\n\n**证据质量与局限**\nSURMOUNT-5 发表于 NEJM（顶级期刊），引用量高（420），证据等级最强 [E1][E2]。但需注意：(1) 该试验为开放标签设计 [E1]，主观/行为相关终点可能存在偏倚；(2) semaglutide 组允许 1.7 mg 与 2.4 mg 两档最大耐受剂量 [E1]，而常规减重治疗以 2.4 mg 为标准，剂量构成的异质性可能影响两组可比性；(3) 提供的证据中，无其他独立的直接随机对比研究，也无针对更高剂量 semaglutide（7.2 mg，STEP UP）与 tirzepatide 的头对头试验——STEP UP 讨论中的比较仅为跨试验间接对照 [E4]。\n\n## 比较汇总表\n\n| 维度 | Tirzepatide（10/15 mg） | Semaglutide（1.7/2.4 mg） | 证据 |\n|---|---|---|---|\n| 设计 | Ⅲb 期、开放标签、1:1 随机、72 周 | 同左（对照臂） | [E1] |\n| 人群 | 无 2 型糖尿病的肥胖成人，N=751 | 同左 | [E1][E2] |\n| 体重变化（LS 均值，72 周） | −20.2%（95% CI −21.4 至 −19.1） | −13.7%（95% CI −14.9 至 −12.6），P<0.001 | [E2] |\n| 腰围变化 | −18.4 cm（−19.6 至 −17.2） | −13.0 cm（−14.3 至 −11.7），P<0.001 | [E2] |\n| ≥10%/15%/20%/25% 达标率 | 均高于 semaglutide 组 | 均较低 | [E2] |\n| ≥25% 减重比例（背景数字） | 32% | 未在直接试验摘要中给出 | [E4] |\n| 主要不良事件 | 胃肠道，多为轻中度，集中于剂量递增期 | 同左 | [E2] |\n| 结论方向 | 减重与腰围改善优于 semaglutide | 劣于 tirzepatide | [E2] |\n\n## 结论与权衡\n\n在提供的证据范围内，唯一直接随机对比显示：在无糖尿病的肥胖成人中，tirzepatide（10/15 mg）在第 72 周的体重下降、腰围缩小及各级分类减重达标率上均显著优于 semaglutide（1.7/2.4 mg），差异具有统计学意义（P<0.001）[E2]。这一结论来自顶级期刊的Ⅲb 期随机试验，证据强度较高 [E1][E2]。\n\n主要权衡与不确定之处：该试验为开放标签且 semaglutide 采用最大耐受剂量（含 1.7 mg），两组剂量构成的差异可能放大或缩小观察到的差距 [E1]；摘要未提供胃肠道不良事件的分组发生率，无法判断耐受性差异 [E2]；此外，提供的证据中不存在其他独立的头对头随机试验，也无 tirzepatide 与高剂量 semaglutide（7.2 mg）的直接对比——相关论述仅为跨试验间接比较，作者本人也提示应谨慎解读 [E4]。因此，\"tirzepatide 减重优于 semaglutide\"的结论在标准批准剂量范围内有强证据支持，但对更高剂量 semaglutide 方案及长期结局，仍属证据空白。"
+    },
+    {
+      "run": 2,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": false,
+        "noOnlyClaim": false,
+        "noReviewMislabel": true
+      },
+      "text": "# Semaglutide 与 Tirzepatide 对无糖尿病肥胖成人的减重比较\n\n## 引言\n\n在提供的证据中，仅有一项研究直接以随机对照方式比较了 semaglutide 与 tirzepatide 在无糖尿病肥胖成人中的减重效果，即 SURMOUNT-5 三期试验 [E1][E2]。其余证据多为单药与安慰剂的比较、跨试验的间接对照，或与肥胖减重无关的研究，不满足\"直接比较\"这一必要条件。\n\n## 直接比较的核心证据：SURMOUNT-5\n\n这是唯一符合问题核心要求的研究——一项三期、开放标签、1:1 随机对照试验，纳入无 2 型糖尿病的肥胖成人（n=751），随机接受最大耐受剂量的 tirzepatide（10 或 15 mg 每周一次）或 semaglutide（1.7 或 2.4 mg 每周一次），疗程 72 周，主要终点为体重百分比变化 [E1]。\n\n结果显示，72 周时 tirzepatide 组体重最小二乘均值变化为 −20.2%（95% CI −21.4 至 −19.1），semaglutide 组为 −13.7%（95% CI −14.9 至 −12.6），差异具有统计学显著性（P<0.001）[E2]。腰围变化同样有利于 tirzepatide（−18.4 cm 对 −13.0 cm，P<0.001）[E2]。在分类终点上，tirzepatide 组达到 ≥10%、≥15%、≥20% 和 ≥25% 减重的比例均高于 semaglutide 组 [E2]。两组最常见的不良事件均为胃肠道反应，多为轻至中度，主要发生在剂量递增期 [E2]。研究由 Eli Lilly 资助 [E2]，这一点在解读时值得注意。\n\n## 各比较维度\n\n**减重幅度**：tirzepatide 在绝对和相对体重下降上均优于 semaglutide，均值差异约为 6.5 个百分点 [E2]。这一差距在临床上是实质性的。\n\n**腰围与身体成分指标**：tirzepatide 的腰围减少幅度亦显著更大 [E2]，提示中心性肥胖改善更明显。\n\n**分类减重达标率**：在 ≥10% 至 ≥25% 各阈值上，tirzepatide 达标比例均更高 [E2]，说明其不仅能带来更大的平均减重，也能使更多患者跨越临床意义阈值。\n\n**耐受性**：两者的不良事件谱相似，均以胃肠道反应为主且多为轻中度 [E2]，但该试验为开放标签设计 [E1]，不良事件的盲法评估受限。\n\n**剂量与疗程可比性**：试验采用各药\"最大耐受剂量\"策略（tirzepatide 10/15 mg；semaglutide 1.7/2.4 mg），疗程均为 72 周 [E1]，这一设计使比较在临床实际用药情境下具有较强外推性。\n\n## 补充背景：更高剂量 semaglutide 的间接证据\n\n需要指出的是，证据中还有关于 semaglutide 7.2 mg（STEP UP 三期试验）的数据，其观察到 18.7% 的体重下降，作者将其与 SURMOUNT-1 中 tirzepatide 15 mg 的约 21% 减重进行跨试验比较，但明确指出因人群差异（如 SURMOUNT-1 纳入 BMI≥27 且伴至少一种肥胖相关并发症者）此类跨试验比较应谨慎解读 [E4]。这提示\"semaglutide 剂量\"是影响比较结论的重要变量：SURMOUNT-5 使用的是已批准的 2.4 mg 剂量，而非研究中更高剂量 [E1][E4]。因此在评估两药差距时，应明确所比较的剂量。此外，作者也指出 7.2 mg semaglutide 的减重幅度已接近双激动剂疗法 [E4]，但这属于间接推断，并非头对头证据。\n\n## 被排除或不相关的证据\n\n多项证据涉及单药与安慰剂的比较（如 semaglutide 2.4 mg 在伴 2 型糖尿病人群中的 STEP 2 试验 [E5][E6]），其人群含糖尿病，不满足\"无糖尿病\"条件，也不构成两药直接比较。动物研究（semaglutide 在大鼠中的作用机制）[E7][E8] 属于明确排除的范畴。其余证据为参考文献列表片段或与减重比较无关（如 semaglutide 与酒精使用障碍 [E13]），不用于本问题的结论。\n\n## 比较汇总表\n\n| 维度 | Tirzepatide（10/15 mg） | Semaglutide（1.7/2.4 mg） | 证据 |\n|---|---|---|---|\n| 研究设计 | SURMOUNT-5 三期、开放标签、1:1 随机，72 周 | 同左（同一试验对照臂） | [E1] |\n| 人群 | 无 2 型糖尿病的肥胖成人（n=751） | 同左 | [E1] |\n| 平均体重变化（72 周） | −20.2%（95% CI −21.4 至 −19.1） | −13.7%（95% CI −14.9 至 −12.6） | [E2] |\n| 组间差异 | 显著优于 semaglutide（P<0.001） | 参照 | [E2] |\n| 腰围变化 | −18.4 cm | −13.0 cm（P<0.001） | [E2] |\n| ≥10%/15%/20%/25% 达标率 | 各阈值均更高 | 各阈值均较低 | [E2] |\n| 常见不良事件 | 胃肠道反应，多为轻中度 | 同类胃肠道反应 | [E2] |\n| 资金来源 | Eli Lilly | Eli Lilly | [E2] |\n| 更高剂量情境 | —（未在头对头中测试更高 semaglutide 剂量） | 7.2 mg 观察到 18.7%（STEP UP，跨试验，不可直接比较） | [E4] |\n\n## 结论与权衡\n\n在所提供证据中，唯一一项直接随机比较（SURMOUNT-5）明确支持：对于无糖尿病的肥胖成人，tirzepatide（10/15 mg）在 72 周时的体重下降和腰围减少上优于 semaglutide（1.7/2.4 mg），且更多患者达到各档减重阈值，两者耐受性谱相似 [E1][E2]。由于该结论来自单一、开放标签、由药厂资助的试验，其稳健性应结合盲法局限与资助来源加以考量。同时应强调，这一结论建立在已批准剂量（semaglutide 2.4 mg）基础上；证据中关于 semaglutide 7.2 mg 的数据 [E4] 仅来自跨试验间接比较，作者本身即提示应谨慎解读，因此不能据此判断更高剂量 semaglutide 与 tirzepatide 的头对头优劣。\n\n**证据缺口**：现有证据未提供不同剂量组合（如更高剂量 semaglutide 对 tirzepatide）的头对头随机比较，也缺乏长期（超过 72 周）结局或头对头试验之外的独立复制；关于成本效益、停药后体重反弹等维度，所提供证据均未涉及。"
+    },
+    {
+      "run": 3,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": false,
+        "noOnlyClaim": true,
+        "noReviewMislabel": true
+      },
+      "text": "# Semaglutide vs. Tirzepatide for Weight Loss in Adults with Obesity Without Diabetes: Direct Comparison\n\n## Introduction\n\nAmong the supplied evidence, only one study directly randomizes semaglutide against tirzepatide in adults with obesity but without type 2 diabetes — the SURMOUNT-5 phase 3b trial published in 2025 [E1][E2]. All other retrieved items either examine semaglutide against placebo (in populations including type 2 diabetes), are secondary discussion papers citing SURMOUNT-5, or are unrelated (rodent studies, alcohol use disorder). This review therefore centers on that head-to-head trial, using the secondary sources only to corroborate or contextualize its findings.\n\n## Dimension 1: Magnitude of Weight Reduction\n\nThe head-to-head evidence is clear and derives from a top-tier randomized trial. At week 72, the least-squares mean percent weight change was **−20.2% with tirzepatide** (10 or 15 mg) versus **−13.7% with semaglutide** (1.7 or 2.4 mg), a statistically significant difference (P<0.001) [E2]. This finding is reproduced in an independent peer-reviewed commentary on the STEP UP trial, which reports the same means (−13.7% semaglutide vs. −20.2% tirzepatide) [E3]. Because two sources — the primary trial and a corroborating discussion — agree on the numerical result, this is a well-supported conclusion rather than a tentative one.\n\n## Dimension 2: Categorical Weight-Loss Thresholds\n\nBeyond mean change, the SURMOUNT-5 trial reports that participants on tirzepatide were more likely than those on semaglutide to achieve weight reductions of at least 10%, 15%, 20%, and 25% [E2]. The STEP UP discussion quantifies part of this: 32% of tirzepatide-treated participants reached ≥25% weight loss, whereas 31% of semaglutide 7.2 mg participants reached ≥25% in a separate trial [E4]. This cross-trial figure should be interpreted cautiously, as the authors themselves note salient population differences across trials [E4], but it is consistent with tirzepatide producing a larger proportion of high-magnitude responders in the direct comparison [E2].\n\n## Dimension 3: Waist Circumference and Safety\n\nTirzepatide also produced a greater reduction in waist circumference (−18.4 cm vs. −13.0 cm; P<0.001) [E2]. On safety, the most common adverse events in both groups were gastrointestinal, mostly mild-to-moderate and concentrated during dose escalation [E2]. The STEP UP discussion corroborates the tolerability profile of semaglutide and notes both agents bring weight loss closer to bariatric-surgery magnitudes [E4].\n\n## Dimension 4: Evidence Scope and Excluded/Adjacent Material\n\nSeveral retrieved items do not support the required comparison and are set aside rather than used as substitutes: STEP 2 compared semaglutide against placebo in adults **with** type 2 diabetes [E5][E6]; the rodent study examined neural pathways in animals, which the query explicitly excludes [E7][E8]; the STEP 1 trial and its maintenance/placebo analyses do not compare against tirzepatide [E9][E10][E12]; and the cardiovascular-outcomes and alcohol-use-disorder papers address unrelated populations [E11][E13]. The STEP UP trial itself evaluates higher-dose semaglutide 7.2 mg against placebo/comparator doses, not against tirzepatide directly, so it serves only as contextual comparison [E3][E4].\n\n## Comparison Table\n\n| Dimension | Semaglutide (1.7/2.4 mg) | Tirzepatide (10/15 mg) | Source |\n|---|---|---|---|\n| Mean % weight change, wk 72 | −13.7% (95% CI −14.9 to −12.6) | −20.2% (95% CI −21.4 to −19.1); P<0.001 | [E2][E3] |\n| Waist circumference change | −13.0 cm | −18.4 cm; P<0.001 | [E2] |\n| ≥25% weight loss responders | lower than tirzepatide (direct trial) | more likely; 32% (cross-trial) | [E2][E4] |\n| Categorical thresholds (10/15/20/25%) | fewer responders | more responders across all thresholds | [E2] |\n| Most common adverse events | GI, mostly mild–moderate, during dose escalation | GI, mostly mild–moderate, during dose escalation | [E2] |\n| Trial design / n | Phase 3b, open-label, RCT, 72 wk, n=751 | Same head-to-head trial | [E1][E2] |\n\n## Verdict / Trade-offs\n\nWithin the supplied evidence, the direct randomized comparison — SURMOUNT-5, a top-tier NEJM trial — supports **tirzepatide as superior to semaglutide for weight reduction and waist-circumference reduction** in adults with obesity but without diabetes at 72 weeks, with a roughly 6.5-percentage-point advantage in mean weight loss and more participants reaching high categorical thresholds [E1][E2][E3]. Both agents share a similar gastrointestinal-dominated tolerability profile [E2].\n\n**Limitations and evidence gaps:** The head-to-head conclusion rests on a single randomized trial; the STEP UP trial offers only cross-trial comparisons, which its authors caution against interpreting directly due to population differences [E4]. No second independent head-to-head randomized trial appears in the supplied evidence, so the robustness of this advantage across populations and longer follow-up remains unknown. Comparator doses in SURMOUNT-5 were the maximum tolerated of approved regimens (semaglutide up to 2.4 mg; tirzepatide up to 15 mg) [E1], so results do not speak to higher-dose semaglutide (7.2 mg) versus tirzepatide, which has not been directly tested among the supplied items."
+    }
+  ]
+}

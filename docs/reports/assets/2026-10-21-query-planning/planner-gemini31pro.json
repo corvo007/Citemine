@@ -1,0 +1,1111 @@
+{
+  "model": "gemini-3.1-pro-preview",
+  "temperature": 0.3,
+  "runs": 3,
+  "measuredAt": "2026-10-21T06:30:52.409Z",
+  "passRate": 0,
+  "medianSeconds": 1.471494,
+  "errors": 36,
+  "summary": [
+    {
+      "id": "boron-distribution",
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "BNCT is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "minYear 2020",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "population and date stay required",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "animal studies excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented mechanism",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "methods",
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "alternatives",
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "reviews excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "microplastic is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "2018–2024",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 0,
+      "seconds": 1.2476832080000002,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "{\"error\":{\"message\":\"该用户已被禁用 (request id: 20261021143034791977434pAxKV4X6)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 1,
+      "seconds": 1.2484635419999999,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "{\"error\":{\"message\":\"该用户已被禁用 (request id: 20261021143034786859051ntRnv30o)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 2,
+      "seconds": 1.246326,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "{\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 0,
+      "seconds": 1.471494,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 1,
+      "seconds": 1.269306875,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 2,
+      "seconds": 1.9272797499999998,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 0,
+      "seconds": 1.763291291,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 1,
+      "seconds": 1.0273806670000003,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 2,
+      "seconds": 1.162269417,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 0,
+      "seconds": 1.663060791,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 1,
+      "seconds": 1.1561622500000004,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 2,
+      "seconds": 1.220624417,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 0,
+      "seconds": 1.5398860000000005,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 1,
+      "seconds": 1.9851120420000006,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 2,
+      "seconds": 1.8390809170000002,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 0,
+      "seconds": 1.1649209170000003,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 1,
+      "seconds": 1.478220041999999,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 2,
+      "seconds": 1.934109792,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 0,
+      "seconds": 1.8762369159999999,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 1,
+      "seconds": 1.8539131249999992,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 2,
+      "seconds": 1.5290408339999995,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 0,
+      "seconds": 1.2028618750000004,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 1,
+      "seconds": 1.1767464170000004,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 2,
+      "seconds": 1.1999128749999999,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 0,
+      "seconds": 1.3039185839999992,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 1,
+      "seconds": 1.4159804999999996,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 2,
+      "seconds": 1.2745509170000004,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 0,
+      "seconds": 1.3153835409999992,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 1,
+      "seconds": 1.4453572499999991,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 2,
+      "seconds": 1.5749139589999994,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 0,
+      "seconds": 1.9789612909999996,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 1,
+      "seconds": 1.293069209000001,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 2,
+      "seconds": 1.6655097500000011,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 0,
+      "seconds": 1.5807060409999976,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 1,
+      "seconds": 1.9455802909999984,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 2,
+      "seconds": 1.7484246249999997,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "llm unavailable: {\"error\":{\"message\":\"该用户已被禁用 (request id: 2026102114303479028264610R4kTWj)\",\"type\":\"new_api_error\"}}"
+    }
+  ]
+}

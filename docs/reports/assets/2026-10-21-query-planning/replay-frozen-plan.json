@@ -1,0 +1,86 @@
+{
+  "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "questionAnalysis": {
+    "objective": "调查2020年以来semaglutide与tirzepatide在无糖尿病肥胖成人中减重的直接比较，优先考虑随机试验。",
+    "required": [
+      "semaglutide与tirzepatide在减重方面的直接比较"
+    ],
+    "preferred": [
+      "随机试验",
+      "2020年以来发表",
+      "研究对象为无糖尿病的肥胖成人"
+    ],
+    "excluded": [
+      "动物研究"
+    ],
+    "uncertain": []
+  },
+  "retrievalConcepts": [
+    [
+      "semaglutide"
+    ],
+    [
+      "tirzepatide"
+    ],
+    [
+      "obesity",
+      "overweight"
+    ]
+  ],
+  "coreEntities": [
+    "semaglutide",
+    "tirzepatide"
+  ],
+  "rewrites": [
+    "Direct comparison of semaglutide versus tirzepatide for weight loss in adults with obesity without diabetes since 2020, prioritizing randomized trials and excluding animal studies.",
+    "semaglutide tirzepatide weight loss obesity randomized trial",
+    "semaglutide vs tirzepatide body weight reduction non-diabetic adults"
+  ],
+  "keyphrases": [
+    "semaglutide tirzepatide weight loss comparison",
+    "semaglutide versus tirzepatide obesity randomized trial",
+    "tirzepatide semaglutide body weight reduction obesity"
+  ],
+  "keywords": [
+    "semaglutide",
+    "tirzepatide",
+    "obesity",
+    "weight loss",
+    "randomized trial",
+    "adults",
+    "non-diabetic"
+  ],
+  "queryIntent": "comparison",
+  "suggestedFilters": {
+    "minYear": 2020,
+    "includePaperTypes": [
+      "clinical-trial"
+    ],
+    "excludePaperTypes": []
+  },
+  "sourceLanguage": "zh",
+  "nativeRewrites": [
+    "2020年以来semaglutide与tirzepatide对无糖尿病肥胖成人减重的直接比较，优先随机试验，排除动物研究",
+    "司美格鲁肽 替尔泊肽 肥胖 减重 随机试验",
+    "semaglutide tirzepatide 无糖尿病 肥胖 体重下降"
+  ],
+  "nativeKeyphrases": [
+    "司美格鲁肽 替尔泊肽 减重 比较",
+    "司美格鲁肽 替尔泊肽 肥胖 随机试验",
+    "替尔泊肽 司美格鲁肽 体重减轻 肥胖"
+  ],
+  "nativeRetrievalConcepts": [
+    [
+      "司美格鲁肽"
+    ],
+    [
+      "替尔泊肽"
+    ],
+    [
+      "肥胖",
+      "超重"
+    ]
+  ],
+  "domain": "biomedical"
+}

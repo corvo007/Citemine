@@ -1,0 +1,1111 @@
+{
+  "model": "step-2-mini",
+  "temperature": 1,
+  "runs": 3,
+  "measuredAt": "2026-10-21T06:22:37.482Z",
+  "passRate": 0,
+  "medianSeconds": 0.3726470419999996,
+  "errors": 36,
+  "summary": [
+    {
+      "id": "boron-distribution",
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "BNCT is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "minYear 2020",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "population and date stay required",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "animal studies excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented mechanism",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "methods",
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "alternatives",
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "reviews excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "microplastic is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "2018–2024",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 0,
+      "seconds": 0.6508284999999998,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 1,
+      "seconds": 0.6634201250000001,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 2,
+      "seconds": 0.711022958,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 0,
+      "seconds": 0.798635583,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 1,
+      "seconds": 0.2206729580000001,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 2,
+      "seconds": 0.12278320799999984,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 0,
+      "seconds": 0.532687708,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 1,
+      "seconds": 0.22961195799999995,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 2,
+      "seconds": 0.24449733300000004,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 0,
+      "seconds": 0.3042521250000002,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 1,
+      "seconds": 0.22767512499999998,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 2,
+      "seconds": 0.5939342499999998,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 0,
+      "seconds": 0.2691320839999998,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 1,
+      "seconds": 0.38958804199999986,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 2,
+      "seconds": 0.30692166700000006,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 0,
+      "seconds": 0.605078791,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 1,
+      "seconds": 0.9303242500000001,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 2,
+      "seconds": 0.5304389999999999,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 0,
+      "seconds": 0.38951483300000017,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 1,
+      "seconds": 0.35251404200000025,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 2,
+      "seconds": 0.4659785000000002,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 0,
+      "seconds": 0.6452778339999995,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 1,
+      "seconds": 0.29866054199999964,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 2,
+      "seconds": 0.18039966700000012,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 0,
+      "seconds": 0.3884086250000005,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 1,
+      "seconds": 0.3227055830000004,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 2,
+      "seconds": 0.1321740829999999,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 0,
+      "seconds": 0.9695532919999996,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 1,
+      "seconds": 0.20944179100000018,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 2,
+      "seconds": 0.4235622080000003,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 0,
+      "seconds": 0.32234408299999995,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 1,
+      "seconds": 0.296564875,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 2,
+      "seconds": 0.7563947499999994,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 0,
+      "seconds": 0.22039945900000021,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 1,
+      "seconds": 0.34448824999999944,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 2,
+      "seconds": 0.3726470419999996,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "402 You exceeded your current quota, please check your plan and billing details"
+    }
+  ]
+}

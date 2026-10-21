@@ -1,0 +1,506 @@
+{
+  "levels": [
+    {
+      "id": "boron-distribution",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"subcellular localization\") AND (TITLE_ABS:\"cell survival\" OR TITLE_ABS:\"cytotoxicity\" OR TITLE_ABS:\"cell killing\")",
+      "hits": 5,
+      "seconds": 1.4200439169999999
+    },
+    {
+      "id": "boron-distribution",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"subcellular localization\")",
+      "hits": 10,
+      "seconds": 2.438073834
+    },
+    {
+      "id": "boron-distribution",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"subcellular localization\" OR abs:\"subcellular localization\")) AND ((ti:\"cell survival\" OR abs:\"cell survival\") OR (ti:\"cytotoxicity\" OR abs:\"cytotoxicity\") OR (ti:\"cell killing\" OR abs:\"cell killing\"))",
+      "hits": 0,
+      "seconds": 0.0870557920000001
+    },
+    {
+      "id": "boron-distribution",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"subcellular localization\" OR abs:\"subcellular localization\"))",
+      "hits": 0,
+      "seconds": 0.019662999999999556
+    },
+    {
+      "id": "material-comparison",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\") AND (TITLE_ABS:\"CT26\")",
+      "hits": 0,
+      "seconds": 0.2944976660000002
+    },
+    {
+      "id": "material-comparison",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\")",
+      "hits": 0,
+      "seconds": 2.5818904169999994
+    },
+    {
+      "id": "material-comparison",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\")) AND ((ti:\"CT26\" OR abs:\"CT26\"))",
+      "hits": 0,
+      "seconds": 0.01767937499999971
+    },
+    {
+      "id": "material-comparison",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\"))",
+      "hits": 0,
+      "seconds": 0.019753917000000003
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\") AND (TITLE_ABS:\"obesity\" OR TITLE_ABS:\"obese adults\")",
+      "hits": 10,
+      "seconds": 10.937912959
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\")",
+      "hits": 10,
+      "seconds": 11.208078083
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\")) AND ((ti:\"obesity\" OR abs:\"obesity\") OR (ti:\"obese adults\" OR abs:\"obese adults\"))",
+      "hits": 0,
+      "seconds": 0.02083179200000086
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\"))",
+      "hits": 2,
+      "seconds": 0.0309376250000023
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\") AND (TITLE_ABS:\"washout\" OR TITLE_ABS:\"after washout\")",
+      "hits": 0,
+      "seconds": 0.3130688340000015
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\")",
+      "hits": 3,
+      "seconds": 0.3194090419999993
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\")) AND ((ti:\"washout\" OR abs:\"washout\") OR (ti:\"after washout\" OR abs:\"after washout\"))",
+      "hits": 0,
+      "seconds": 0.01750958299999911
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\"))",
+      "hits": 2,
+      "seconds": 0.01699304199999824
+    },
+    {
+      "id": "methods",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"CRISPR off-target detection\" OR TITLE_ABS:\"off-target detection method\" OR TITLE_ABS:\"off-target assay\") AND (TITLE_ABS:\"sensitivity\" OR TITLE_ABS:\"false positive\" OR TITLE_ABS:\"specificity\")",
+      "hits": 5,
+      "seconds": 1.6314782080000005
+    },
+    {
+      "id": "methods",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"CRISPR off-target detection\" OR TITLE_ABS:\"off-target detection method\" OR TITLE_ABS:\"off-target assay\")",
+      "hits": 10,
+      "seconds": 0.49048258300000086
+    },
+    {
+      "id": "methods",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"CRISPR off-target detection\" OR abs:\"CRISPR off-target detection\") OR (ti:\"off-target detection method\" OR abs:\"off-target detection method\") OR (ti:\"off-target assay\" OR abs:\"off-target assay\")) AND ((ti:\"sensitivity\" OR abs:\"sensitivity\") OR (ti:\"false positive\" OR abs:\"false positive\") OR (ti:\"specificity\" OR abs:\"specificity\"))",
+      "hits": 0,
+      "seconds": 0.019117958000002544
+    },
+    {
+      "id": "methods",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"CRISPR off-target detection\" OR abs:\"CRISPR off-target detection\") OR (ti:\"off-target detection method\" OR abs:\"off-target detection method\") OR (ti:\"off-target assay\" OR abs:\"off-target assay\"))",
+      "hits": 0,
+      "seconds": 0.018128083999999944
+    },
+    {
+      "id": "alternatives",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\") AND (TITLE_ABS:\"CO2 reduction\")",
+      "hits": 10,
+      "seconds": 0.40107895899999857
+    },
+    {
+      "id": "alternatives",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\")",
+      "hits": 10,
+      "seconds": 1.2177382079999988
+    },
+    {
+      "id": "alternatives",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\")) AND ((ti:\"CO2 reduction\" OR abs:\"CO2 reduction\"))",
+      "hits": 3,
+      "seconds": 0.02301987499999814
+    },
+    {
+      "id": "alternatives",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\"))",
+      "hits": 10,
+      "seconds": 0.023878250000001572
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"breast milk\" OR TITLE_ABS:\"human milk\")",
+      "hits": 10,
+      "seconds": 0.7148762500000012
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\")",
+      "hits": 10,
+      "seconds": 0.6355751670000027
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"breast milk\" OR abs:\"breast milk\") OR (ti:\"human milk\" OR abs:\"human milk\"))",
+      "hits": 0,
+      "seconds": 0.022681416999999784
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\"))",
+      "hits": 10,
+      "seconds": 0.020552791999994952
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"BM25\") AND (TITLE_ABS:\"dense retrieval\") AND (TITLE_ABS:\"multilingual\" OR TITLE_ABS:\"cross-lingual\")",
+      "hits": 1,
+      "seconds": 0.36105758299999435
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"BM25\") AND (TITLE_ABS:\"dense retrieval\")",
+      "hits": 8,
+      "seconds": 0.46929212499999995
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"BM25\" OR abs:\"BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\")) AND ((ti:\"multilingual\" OR abs:\"multilingual\") OR (ti:\"cross-lingual\" OR abs:\"cross-lingual\"))",
+      "hits": 6,
+      "seconds": 0.01988654200000019
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"BM25\" OR abs:\"BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\"))",
+      "hits": 10,
+      "seconds": 0.02206716599999345
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"PLGA\" OR TITLE_ABS:\"poly(lactic-co-glycolic acid)\" OR TITLE_ABS:\"poly lactic-co-glycolic acid\") AND (TITLE_ABS:\"chitosan\") AND (TITLE_ABS:\"intestinal retention\" OR TITLE_ABS:\"gastrointestinal retention\" OR TITLE_ABS:\"gut retention\" OR TITLE_ABS:\"intestinal transit\")",
+      "hits": 1,
+      "seconds": 0.5215497499999983
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"PLGA\" OR TITLE_ABS:\"poly(lactic-co-glycolic acid)\" OR TITLE_ABS:\"poly lactic-co-glycolic acid\") AND (TITLE_ABS:\"chitosan\")",
+      "hits": 10,
+      "seconds": 0.41402962500000284
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"PLGA\" OR abs:\"PLGA\") OR (ti:\"poly(lactic-co-glycolic acid)\" OR abs:\"poly(lactic-co-glycolic acid)\") OR (ti:\"poly lactic-co-glycolic acid\" OR abs:\"poly lactic-co-glycolic acid\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\")) AND ((ti:\"intestinal retention\" OR abs:\"intestinal retention\") OR (ti:\"gastrointestinal retention\" OR abs:\"gastrointestinal retention\") OR (ti:\"gut retention\" OR abs:\"gut retention\") OR (ti:\"intestinal transit\" OR abs:\"intestinal transit\"))",
+      "hits": 0,
+      "seconds": 0.01613920800000051
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"PLGA\" OR abs:\"PLGA\") OR (ti:\"poly(lactic-co-glycolic acid)\" OR abs:\"poly(lactic-co-glycolic acid)\") OR (ti:\"poly lactic-co-glycolic acid\" OR abs:\"poly lactic-co-glycolic acid\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\"))",
+      "hits": 0,
+      "seconds": 0.017964874999997847
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"pembrolizumab\" OR TITLE_ABS:\"Keytruda\") AND (TITLE_ABS:\"nivolumab\" OR TITLE_ABS:\"Opdivo\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\" OR TITLE_ABS:\"non-small-cell lung cancer\")",
+      "hits": 10,
+      "seconds": 0.5214459170000045
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"pembrolizumab\" OR TITLE_ABS:\"Keytruda\") AND (TITLE_ABS:\"nivolumab\" OR TITLE_ABS:\"Opdivo\")",
+      "hits": 10,
+      "seconds": 0.40080687500000206
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\") OR (ti:\"Keytruda\" OR abs:\"Keytruda\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\") OR (ti:\"Opdivo\" OR abs:\"Opdivo\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\") OR (ti:\"non-small-cell lung cancer\" OR abs:\"non-small-cell lung cancer\"))",
+      "hits": 0,
+      "seconds": 0.018575583999998344
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\") OR (ti:\"Keytruda\" OR abs:\"Keytruda\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\") OR (ti:\"Opdivo\" OR abs:\"Opdivo\"))",
+      "hits": 0,
+      "seconds": 0.03512724999999773
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"lithium\" OR TITLE_ABS:\"Li\" OR TITLE_ABS:\"sodium\" OR TITLE_ABS:\"Na\") AND (TITLE_ABS:\"metal anode\" OR TITLE_ABS:\"metal anodes\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"operando microscopy\" OR TITLE_ABS:\"in situ observation\")",
+      "hits": 4,
+      "seconds": 0.41010662500000034
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"lithium\" OR TITLE_ABS:\"Li\" OR TITLE_ABS:\"sodium\" OR TITLE_ABS:\"Na\") AND (TITLE_ABS:\"metal anode\" OR TITLE_ABS:\"metal anodes\")",
+      "hits": 10,
+      "seconds": 0.693351917
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"lithium\" OR abs:\"lithium\") OR (ti:\"Li\" OR abs:\"Li\") OR (ti:\"sodium\" OR abs:\"sodium\") OR (ti:\"Na\" OR abs:\"Na\")) AND ((ti:\"metal anode\" OR abs:\"metal anode\") OR (ti:\"metal anodes\" OR abs:\"metal anodes\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\") OR (ti:\"in situ observation\" OR abs:\"in situ observation\"))",
+      "error": "arXiv API error: 429 "
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"lithium\" OR abs:\"lithium\") OR (ti:\"Li\" OR abs:\"Li\") OR (ti:\"sodium\" OR abs:\"sodium\") OR (ti:\"Na\" OR abs:\"Na\")) AND ((ti:\"metal anode\" OR abs:\"metal anode\") OR (ti:\"metal anodes\" OR abs:\"metal anodes\"))",
+      "error": "arXiv API error: 429 "
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "europepmc",
+      "level": 0,
+      "query": "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")",
+      "hits": 10,
+      "seconds": 0.6073432079999984
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "europepmc",
+      "level": 1,
+      "query": "(TITLE_ABS:\"metformin\")",
+      "hits": 10,
+      "seconds": 1.080754958999998
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "arxiv",
+      "level": 0,
+      "query": "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))",
+      "error": "arXiv API error: 429 "
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "arxiv",
+      "level": 1,
+      "query": "((ti:\"metformin\" OR abs:\"metformin\"))",
+      "error": "arXiv API error: 429 "
+    }
+  ],
+  "cascades": [
+    {
+      "id": "boron-distribution",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "boron-distribution",
+      "provider": "arxiv",
+      "cascadeHits": 0
+    },
+    {
+      "id": "material-comparison",
+      "provider": "europepmc",
+      "cascadeHits": 0
+    },
+    {
+      "id": "material-comparison",
+      "provider": "arxiv",
+      "cascadeHits": 0
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "clinical-constraints",
+      "provider": "arxiv",
+      "cascadeHits": 2
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "europepmc",
+      "cascadeHits": 3
+    },
+    {
+      "id": "unknown-mechanism",
+      "provider": "arxiv",
+      "cascadeHits": 2
+    },
+    {
+      "id": "methods",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "methods",
+      "provider": "arxiv",
+      "cascadeHits": 0
+    },
+    {
+      "id": "alternatives",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "alternatives",
+      "provider": "arxiv",
+      "cascadeHits": 10
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "human-alternatives",
+      "provider": "arxiv",
+      "cascadeHits": 10
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "europepmc",
+      "cascadeHits": 8
+    },
+    {
+      "id": "retrieval-comparison",
+      "provider": "arxiv",
+      "cascadeHits": 10
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "japanese-retention",
+      "provider": "arxiv",
+      "cascadeHits": 0
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "checkpoint-comparison",
+      "provider": "arxiv",
+      "cascadeHits": 0
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "anode-alternatives",
+      "provider": "arxiv",
+      "error": "arXiv API error: 429 "
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "europepmc",
+      "cascadeHits": 10
+    },
+    {
+      "id": "metformin-microbiome",
+      "provider": "arxiv",
+      "error": "arXiv API error: 429 "
+    }
+  ]
+}

@@ -1,0 +1,1111 @@
+{
+  "model": "gpt-5.5",
+  "temperature": 1,
+  "runs": 3,
+  "measuredAt": "2026-10-21T06:30:33.375Z",
+  "passRate": 0,
+  "medianSeconds": 39.647584833,
+  "errors": 36,
+  "summary": [
+    {
+      "id": "boron-distribution",
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "BNCT is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "minYear 2020",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "population and date stay required",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "animal studies excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no invented mechanism",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "methods",
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "alternatives",
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "reviews excluded",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "microplastic is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "2018–2024",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 0,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 0,
+          "runs": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 0,
+      "seconds": 42.802002417,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210623206487771068268d9d61smrWT9N)"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 1,
+      "seconds": 40.545169125,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210623183946581618268d9d6EKprCyWI)"
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 2,
+      "seconds": 42.155881792,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": false
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 2026102106232050804458268d9d6OLSa3nuw)"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 0,
+      "seconds": 38.48293950000001,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210623568742956388268d9d6mzWboL5M)"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 1,
+      "seconds": 40.734441333,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210624007374562578268d9d64kHStnLm)"
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 2,
+      "seconds": 40.59824370800001,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": false
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210624012421408918268d9d6tGacFfwr)"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 0,
+      "seconds": 38.801516834,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210624356721195668268d9d6sZL9ow0C)"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 1,
+      "seconds": 39.64330012500001,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210624403789860948268d9d6gPOyR3g2)"
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 2,
+      "seconds": 36.598361959,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": false
+        },
+        {
+          "name": "minYear 2020",
+          "pass": false
+        },
+        {
+          "name": "population and date stay required",
+          "pass": false
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210624378401035908268d9d6kLDwHLNL)"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 0,
+      "seconds": 36.19824291599999,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210625118683519058268d9d6MHPOedJR)"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 1,
+      "seconds": 40.07417991599998,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210625179150171868268d9d6hZCtDx9b)"
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 2,
+      "seconds": 40.04740400000001,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210625204261876998268d9d671ASPx4P)"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 0,
+      "seconds": 40.772025124999985,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210625526453928098268d9d6IV9gjMtb)"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 1,
+      "seconds": 40.99976970800001,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210625589152494838268d9d6YS9LKRmp)"
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 2,
+      "seconds": 38.580553541,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 2026102106255984994998268d9d6dyXEgomo)"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 0,
+      "seconds": 38.77650450000001,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210626314234172708268d9d64UYfNrTf)"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 1,
+      "seconds": 36.623392667000005,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210626355391651008268d9d61q8neQLG)"
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 2,
+      "seconds": 39.647584833,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "reviews excluded",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210626386522197568268d9d6eYSeRRPU)"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 0,
+      "seconds": 39.657436625,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 20261021062711777810038268d9d6y1hC7Id9)"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 1,
+      "seconds": 39.41792254100001,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210627149582186538268d9d696iDoeMT)"
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 2,
+      "seconds": 38.97974816699998,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": false
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": false
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": false
+        },
+        {
+          "name": "2018–2024",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210627176336395798268d9d61zd25T3V)"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 0,
+      "seconds": 35.186886540999986,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210627462638841328268d9d69zr0mpZ2)"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 1,
+      "seconds": 42.040109209000015,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 2026102106275720371918268d9d6kDc2Zyjh)"
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 2,
+      "seconds": 38.84894079100003,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210627564853606528268d9d6Qk9IjByP)"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 0,
+      "seconds": 44.67278437500005,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210628309384015198268d9d6vv7d9B0p)"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 1,
+      "seconds": 41.534943874999996,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 20261021062838188071528268d9d61hQP6U0y)"
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 2,
+      "seconds": 40.263780708000006,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210628372658959548268d9d65Zk8FORn)"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 0,
+      "seconds": 39.636356500000055,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210629105786984438268d9d6k9Zh5jfM)"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 1,
+      "seconds": 36.526058416999994,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210629136758537188268d9d6RUlAQzqF)"
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 2,
+      "seconds": 38.04093212499999,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": false
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 20261021062916605080688268d9d6gUr40gGR)"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 0,
+      "seconds": 39.813807457999964,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210629503915243488268d9d638uvkPwb)"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 1,
+      "seconds": 39.768027125000025,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210629535573459098268d9d6vkQo3Tyn)"
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 2,
+      "seconds": 41.32103279199998,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210629573884816378268d9d6ZErR7rc9)"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 0,
+      "seconds": 37.95532212500001,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210630283442618618268d9d6UG2O2BTd)"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 1,
+      "seconds": 37.42527058299998,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210630309800746268268d9d6Vxtbo2es)"
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 2,
+      "seconds": 35.85447654199996,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": false
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": false
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": false
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "error": "503 No available channel for model gpt-5.5 under group internal (distributor) (request id: 202610210630332377304298268d9d68wSSEvwV)"
+    }
+  ]
+}

@@ -1,0 +1,4041 @@
+{
+  "model": "deepseek-flash",
+  "temperature": 0.2,
+  "runs": 3,
+  "measuredAt": "2026-10-21T06:40:08.858Z",
+  "passRate": 0.9761904761904762,
+  "medianSeconds": 9.644718709000008,
+  "errors": 0,
+  "summary": [
+    {
+      "id": "boron-distribution",
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "BNCT is the first group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "minYear 2020",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "population and date stay required",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "animal studies excluded",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no invented mechanism",
+          "passed": 1,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "methods",
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "passed": 2,
+          "runs": 3
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "alternatives",
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "reviews excluded",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "microplastic is the first group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "2018–2024",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 0,
+      "seconds": 20.979526375000003,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": true
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "cleanedQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "questionAnalysis": {
+          "objective": "探究在 BNCT 中，细胞内硼的亚细胞分布是否会影响细胞杀伤效果，并寻找直接测量该分布且将其与细胞存活关联的研究。",
+          "required": [
+            "BNCT 情境下细胞内硼的亚细胞分布",
+            "直接测量该亚细胞分布",
+            "将该分布与细胞存活或杀伤效果关联"
+          ],
+          "preferred": [
+            "最好有单细胞数据"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "亚细胞硼分布是否影响杀伤效果、影响方向及机制尚待证据回答"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BNCT",
+            "boron neutron capture therapy"
+          ],
+          [
+            "subcellular boron distribution",
+            "intracellular boron distribution",
+            "subcellular localization of boron",
+            "boron subcellular localization"
+          ]
+        ],
+        "coreEntities": [
+          "BNCT",
+          "intracellular boron"
+        ],
+        "rewrites": [
+          "Does the subcellular distribution of intracellular boron in BNCT affect cell killing efficacy? Find studies that directly measure this distribution and link it to cell survival, preferably with single-cell data.",
+          "BNCT intracellular boron subcellular distribution linked to cell survival and cytotoxicity",
+          "BNCT boron neutron capture therapy subcellular boron localization cell killing single-cell data"
+        ],
+        "keyphrases": [
+          "BNCT subcellular boron distribution cell survival",
+          "intracellular boron distribution cell killing BNCT",
+          "boron neutron capture therapy subcellular boron localization",
+          "subcellular boron distribution cytotoxicity single-cell",
+          "BNCT single-cell boron localization cell survival"
+        ],
+        "keywords": [
+          "BNCT",
+          "boron neutron capture therapy",
+          "intracellular boron",
+          "subcellular distribution",
+          "cell survival",
+          "cytotoxicity",
+          "cell killing",
+          "single-cell"
+        ],
+        "queryIntent": "mechanism",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "BNCT 中细胞内硼的亚细胞分布是否会影响细胞杀伤效果？请找直接测量该分布并关联细胞存活的研究，最好有单细胞数据。",
+          "BNCT 中硼的亚细胞分布与细胞存活关系",
+          "硼中子俘获治疗中细胞内硼分布对杀伤效应的影响"
+        ],
+        "nativeKeyphrases": [
+          "BNCT 亚细胞硼分布",
+          "细胞内硼分布 细胞存活",
+          "硼中子俘获治疗 细胞杀伤",
+          "亚细胞定位 细胞存活 BNCT",
+          "单细胞 硼分布 BNCT"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "BNCT",
+            "硼中子俘获治疗"
+          ],
+          [
+            "硼的亚细胞分布",
+            "细胞内硼分布",
+            "硼亚细胞定位",
+            "亚细胞硼定位"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular boron distribution\" OR TITLE_ABS:\"intracellular boron distribution\" OR TITLE_ABS:\"subcellular localization of boron\" OR TITLE_ABS:\"boron subcellular localization\")",
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular boron distribution\" OR abs:\"subcellular boron distribution\") OR (ti:\"intracellular boron distribution\" OR abs:\"intracellular boron distribution\") OR (ti:\"subcellular localization of boron\" OR abs:\"subcellular localization of boron\") OR (ti:\"boron subcellular localization\" OR abs:\"boron subcellular localization\"))",
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\"))"
+      ]
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 1,
+      "seconds": 10.228769209,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": true
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "cleanedQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "questionAnalysis": {
+          "objective": "考察 BNCT 中细胞内硼的亚细胞分布是否影响细胞杀伤效果，并寻找直接测量该分布且将其与细胞存活关联的研究，最好具备单细胞数据。",
+          "required": [
+            "BNCT（硼中子俘获治疗）情境下的细胞内硼",
+            "直接测量硼的亚细胞分布",
+            "将亚细胞分布与细胞存活或杀伤效果进行关联分析"
+          ],
+          "preferred": [
+            "单细胞水平的分布数据"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "亚细胞分布是否影响杀伤效果尚待证据回答",
+            "杀伤效果的具体检测终点（如克隆形成、存活率）未限定"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BNCT",
+            "boron neutron capture therapy"
+          ],
+          [
+            "subcellular distribution",
+            "intracellular boron distribution",
+            "boron localization"
+          ]
+        ],
+        "coreEntities": [
+          "BNCT",
+          "boron"
+        ],
+        "rewrites": [
+          "Does the subcellular distribution of intracellular boron in BNCT affect cell killing efficacy? Find studies that directly measure the distribution and correlate it with cell survival, preferably with single-cell data.",
+          "BNCT intracellular boron subcellular distribution and cell killing efficacy correlation",
+          "Subcellular boron localization and cell survival in boron neutron capture therapy"
+        ],
+        "keyphrases": [
+          "BNCT subcellular boron distribution",
+          "intracellular boron localization BNCT",
+          "subcellular boron distribution cell survival",
+          "boron neutron capture therapy cell killing efficacy"
+        ],
+        "keywords": [
+          "BNCT",
+          "boron neutron capture therapy",
+          "boron",
+          "subcellular distribution",
+          "intracellular localization",
+          "cell survival",
+          "cell killing",
+          "single-cell"
+        ],
+        "queryIntent": "mechanism",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "BNCT 中细胞内硼的亚细胞分布是否影响细胞杀伤效果？直接测量分布并关联细胞存活的研究，最好有单细胞数据",
+          "BNCT 硼 亚细胞分布 细胞杀伤 关联",
+          "硼中子俘获治疗 细胞内硼定位 细胞存活 单细胞"
+        ],
+        "nativeKeyphrases": [
+          "BNCT 硼 亚细胞分布",
+          "细胞内硼 亚细胞定位",
+          "亚细胞分布 细胞存活 关联",
+          "硼中子俘获治疗 杀伤效果"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "硼中子俘获治疗"
+          ],
+          [
+            "亚细胞分布",
+            "细胞内硼分布",
+            "硼定位"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"intracellular boron distribution\" OR TITLE_ABS:\"boron localization\")",
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"intracellular boron distribution\" OR abs:\"intracellular boron distribution\") OR (ti:\"boron localization\" OR abs:\"boron localization\"))",
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\"))"
+      ]
+    },
+    {
+      "id": "boron-distribution",
+      "question": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+      "run": 2,
+      "seconds": 9.3673755,
+      "checks": [
+        {
+          "name": "first rewrite keeps BNCT",
+          "pass": true
+        },
+        {
+          "name": "BNCT is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "cleanedQuestion": "BNCT 中细胞内硼的亚细胞分布会不会影响杀伤效果？找直接测量分布并关联细胞存活的研究，最好有单细胞数据。",
+        "questionAnalysis": {
+          "objective": "探究在 BNCT 中，细胞内硼的亚细胞分布是否会影响细胞杀伤效果，即分布与细胞存活之间是否存在关联；影响是否存在、方向与强度均由证据回答。",
+          "required": [
+            "BNCT（硼中子俘获治疗）情境下的细胞内硼",
+            "聚焦硼的亚细胞分布，而非仅细胞总摄取量",
+            "研究需直接测量该分布",
+            "研究需将分布与细胞存活/杀伤效果相关联"
+          ],
+          "preferred": [
+            "最好提供单细胞层面的分布数据"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "亚细胞分布是否以及如何影响杀伤效果尚无定论",
+            "分布与存活关联的方向和强度未知"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BNCT",
+            "boron neutron capture therapy"
+          ],
+          [
+            "subcellular distribution",
+            "subcellular localization",
+            "intracellular distribution"
+          ],
+          [
+            "boron",
+            "boron-10",
+            "10B"
+          ]
+        ],
+        "coreEntities": [
+          "BNCT"
+        ],
+        "rewrites": [
+          "Does the subcellular distribution of intracellular boron in BNCT affect cell killing efficacy, in studies that directly measure boron distribution and correlate it with cell survival, preferably with single-cell data?",
+          "BNCT subcellular boron distribution correlated with cell killing efficacy measured distribution",
+          "intracellular boron subcellular localization and cell survival in boron neutron capture therapy"
+        ],
+        "keyphrases": [
+          "BNCT subcellular boron distribution cell killing efficacy",
+          "intracellular boron subcellular localization cell survival",
+          "boron neutron capture therapy subcellular distribution survival correlation",
+          "measured boron distribution single-cell BNCT"
+        ],
+        "keywords": [
+          "BNCT",
+          "boron",
+          "subcellular distribution",
+          "subcellular localization",
+          "intracellular boron",
+          "cell survival",
+          "killing efficacy",
+          "single-cell"
+        ],
+        "queryIntent": "mechanism",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "BNCT 中细胞内硼的亚细胞分布是否影响杀伤效果？直接测量分布并关联细胞存活的研究，最好含单细胞数据",
+          "BNCT 硼的亚细胞分布与细胞杀伤效果的关系",
+          "细胞内硼亚细胞定位 细胞存活 关联 测量"
+        ],
+        "nativeKeyphrases": [
+          "BNCT 亚细胞分布 杀伤效果",
+          "细胞内硼 亚细胞定位 细胞存活",
+          "硼中子俘获治疗 亚细胞分布 单细胞"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "硼中子俘获治疗",
+            "BNCT"
+          ],
+          [
+            "亚细胞分布",
+            "亚细胞定位",
+            "细胞内分布"
+          ],
+          [
+            "硼",
+            "硼-10"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"subcellular localization\" OR TITLE_ABS:\"intracellular distribution\") AND (TITLE_ABS:\"boron\" OR TITLE_ABS:\"boron-10\" OR TITLE_ABS:\"10B\")",
+        "(TITLE_ABS:\"BNCT\" OR TITLE_ABS:\"boron neutron capture therapy\") AND (TITLE_ABS:\"subcellular distribution\" OR TITLE_ABS:\"subcellular localization\" OR TITLE_ABS:\"intracellular distribution\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"subcellular localization\" OR abs:\"subcellular localization\") OR (ti:\"intracellular distribution\" OR abs:\"intracellular distribution\")) AND ((ti:\"boron\" OR abs:\"boron\") OR (ti:\"boron-10\" OR abs:\"boron-10\") OR (ti:\"10B\" OR abs:\"10B\"))",
+        "((ti:\"BNCT\" OR abs:\"BNCT\") OR (ti:\"boron neutron capture therapy\" OR abs:\"boron neutron capture therapy\")) AND ((ti:\"subcellular distribution\" OR abs:\"subcellular distribution\") OR (ti:\"subcellular localization\" OR abs:\"subcellular localization\") OR (ti:\"intracellular distribution\" OR abs:\"intracellular distribution\"))"
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 0,
+      "seconds": 29.217447167000007,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": true
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "cleanedQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，是否存在直接对照实验？",
+        "questionAnalysis": {
+          "objective": "比较 PG–B₄C 与 BPA 在 CT26 细胞中的摄取以及洗脱后滞留，并判断是否已有直接对照实验。",
+          "required": [
+            "PG–B₄C 与 BPA 两个待比较对象",
+            "CT26 细胞",
+            "细胞摄取",
+            "洗脱后滞留",
+            "直接对照实验（而非仅单药研究）"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "是否存在直接对照实验需由检索证据回答",
+            "PG–B₄C 的具体命名或书写变体未在问题中说明",
+            "BPA 的全称未在问题中说明，且缩写在其他领域可能有不同含义"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PG–B₄C"
+          ],
+          [
+            "BPA"
+          ],
+          [
+            "CT26",
+            "CT26 colorectal cancer cells",
+            "CT26 colon carcinoma cells"
+          ]
+        ],
+        "coreEntities": [
+          "PG–B₄C",
+          "BPA",
+          "CT26"
+        ],
+        "rewrites": [
+          "Are there direct controlled experiments comparing uptake and retention after washout of PG–B₄C and BPA in CT26 cells?",
+          "direct comparative studies of PG–B₄C and BPA uptake and post-washout retention in CT26 cells",
+          "controlled comparison of PG–B₄C versus BPA cellular uptake and washout retention in CT26 colon carcinoma cells"
+        ],
+        "keyphrases": [
+          "PG–B₄C versus BPA uptake in CT26 cells",
+          "PG–B₄C and BPA post-washout retention in CT26 cells",
+          "direct controlled comparison PG–B₄C BPA CT26",
+          "CT26 cellular uptake and washout retention of PG–B₄C and BPA"
+        ],
+        "keywords": [
+          "PG–B₄C",
+          "BPA",
+          "CT26",
+          "cellular uptake",
+          "post-washout retention",
+          "washout",
+          "direct comparison",
+          "controlled study"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 PG–B₄C 与 BPA 在 CT26 细胞中的摄取和洗脱后滞留，并确认是否存在直接对照实验",
+          "PG–B₄C 与 BPA 在 CT26 细胞中的摄取及洗脱后滞留直接比较研究",
+          "CT26 细胞中 PG–B₄C 和 BPA 的摄取与洗脱后滞留是否有头对头实验"
+        ],
+        "nativeKeyphrases": [
+          "PG–B₄C 与 BPA 摄取比较",
+          "CT26 细胞 洗脱后滞留",
+          "PG–B₄C BPA 直接对照实验",
+          "CT26 细胞摄取与滞留"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [],
+          [
+            "CT26",
+            "CT26 结肠癌细胞",
+            "CT26 结直肠癌细胞"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\") AND (TITLE_ABS:\"CT26\" OR TITLE_ABS:\"CT26 colorectal cancer cells\" OR TITLE_ABS:\"CT26 colon carcinoma cells\")",
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\")) AND ((ti:\"CT26\" OR abs:\"CT26\") OR (ti:\"CT26 colorectal cancer cells\" OR abs:\"CT26 colorectal cancer cells\") OR (ti:\"CT26 colon carcinoma cells\" OR abs:\"CT26 colon carcinoma cells\"))",
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\"))"
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 1,
+      "seconds": 10.076162916,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": true
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "cleanedQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "questionAnalysis": {
+          "objective": "比较 PG–B₄C 与 BPA 在 CT26 细胞中的摄取及洗脱后滞留，并判断是否存在直接对照（头对头）实验。",
+          "required": [
+            "PG–B₄C 与 BPA 的直接对照或头对头比较",
+            "CT26 细胞",
+            "细胞摄取",
+            "洗脱后的滞留"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "PG–B₄C 的确切组成未在问题中说明",
+            "BPA 的具体所指未在问题中说明，该缩写在跨领域中存在多种含义",
+            "是否存在直接对照实验需由检索到的证据回答"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PG–B₄C"
+          ],
+          [
+            "BPA"
+          ],
+          [
+            "CT26",
+            "CT-26",
+            "CT26 cells"
+          ]
+        ],
+        "coreEntities": [
+          "PG–B₄C",
+          "BPA",
+          "CT26"
+        ],
+        "rewrites": [
+          "Are there direct head-to-head experiments comparing the uptake and post-washout retention of PG–B₄C and BPA in CT26 cells?",
+          "direct comparison of PG–B₄C versus BPA uptake and retention after washout in CT26 cells",
+          "CT26 cell uptake and post-washout retention of PG–B₄C compared with BPA"
+        ],
+        "keyphrases": [
+          "PG–B₄C versus BPA uptake in CT26 cells",
+          "PG–B₄C BPA post-washout retention CT26",
+          "direct comparison of PG–B₄C and BPA cellular uptake",
+          "CT26 cell uptake and retention of PG–B₄C and BPA"
+        ],
+        "keywords": [
+          "PG–B₄C",
+          "BPA",
+          "CT26",
+          "uptake",
+          "retention",
+          "washout",
+          "direct comparison",
+          "head-to-head"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "PG–B₄C 与 BPA 在 CT26 细胞中的摄取及洗脱后滞留是否有直接对照实验",
+          "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留",
+          "CT26 细胞中 PG–B₄C 与 BPA 的摄取和洗脱后滞留直接比较研究"
+        ],
+        "nativeKeyphrases": [
+          "PG–B₄C 与 BPA CT26 细胞摄取",
+          "洗脱后滞留 直接对照实验",
+          "PG–B₄C BPA 细胞摄取与滞留",
+          "CT26 细胞 摄取 滞留 比较"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [],
+          [
+            "CT26",
+            "CT26细胞"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\") AND (TITLE_ABS:\"CT26\" OR TITLE_ABS:\"CT-26\" OR TITLE_ABS:\"CT26 cells\")",
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\")) AND ((ti:\"CT26\" OR abs:\"CT26\") OR (ti:\"CT-26\" OR abs:\"CT-26\") OR (ti:\"CT26 cells\" OR abs:\"CT26 cells\"))",
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\"))"
+      ]
+    },
+    {
+      "id": "material-comparison",
+      "question": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+      "run": 2,
+      "seconds": 13.819313000000001,
+      "checks": [
+        {
+          "name": "PG–B₄C AND BPA in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for uptake/retention outcome",
+          "pass": true
+        },
+        {
+          "name": "no invented PG–B₄C expansion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "cleanedQuestion": "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，有没有直接对照实验？",
+        "questionAnalysis": {
+          "objective": "比较 PG–B₄C 与 BPA 在 CT26 细胞中的摄取以及洗脱后滞留，并判断是否存在直接对照实验证据。",
+          "required": [
+            "PG–B₄C 与 BPA 的直接对照",
+            "CT26 细胞",
+            "细胞摄取测量",
+            "洗脱后滞留测量"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "PG–B₄C 为不熟悉的命名化合物，未作扩展或机制假设",
+            "BPA 缩写含义不唯一，未作扩展",
+            "是否存在直接对照实验需由检索到的原始研究回答"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PG–B₄C"
+          ],
+          [
+            "BPA"
+          ],
+          [
+            "CT26",
+            "CT26 cells",
+            "CT-26"
+          ]
+        ],
+        "coreEntities": [
+          "PG–B₄C",
+          "BPA",
+          "CT26"
+        ],
+        "rewrites": [
+          "Compare the uptake and post-washout retention of PG–B₄C and BPA in CT26 cells, and determine whether direct controlled comparison experiments exist.",
+          "PG–B₄C versus BPA uptake and retention after washout in CT26 cells",
+          "direct controlled comparison of PG–B₄C and BPA cellular uptake and post-washout retention in CT26"
+        ],
+        "keyphrases": [
+          "PG–B₄C versus BPA CT26 cellular uptake",
+          "PG–B₄C and BPA post-washout retention",
+          "direct controlled comparison PG–B₄C BPA CT26",
+          "PG–B₄C BPA uptake and retention in CT26 cells"
+        ],
+        "keywords": [
+          "PG–B₄C",
+          "BPA",
+          "CT26",
+          "uptake",
+          "retention",
+          "washout",
+          "direct comparison",
+          "controlled experiment"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取与洗脱后滞留，并确认是否存在直接对照实验",
+          "PG–B₄C 与 BPA 在 CT26 细胞中的摄取和洗脱后滞留直接对照",
+          "有没有实验直接比较 PG–B₄C 和 BPA 在 CT26 细胞中的摄取及洗脱后滞留"
+        ],
+        "nativeKeyphrases": [
+          "PG–B₄C 与 BPA CT26 细胞摄取",
+          "PG–B₄C BPA 洗脱后滞留",
+          "PG–B₄C BPA 直接对照实验",
+          "CT26 细胞 摄取 洗脱后滞留"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [],
+          [
+            "CT26细胞",
+            "CT-26细胞"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\") AND (TITLE_ABS:\"CT26\" OR TITLE_ABS:\"CT26 cells\" OR TITLE_ABS:\"CT-26\")",
+        "(TITLE_ABS:\"PG–B₄C\") AND (TITLE_ABS:\"BPA\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\")) AND ((ti:\"CT26\" OR abs:\"CT26\") OR (ti:\"CT26 cells\" OR abs:\"CT26 cells\") OR (ti:\"CT-26\" OR abs:\"CT-26\"))",
+        "((ti:\"PG–B₄C\" OR abs:\"PG–B₄C\")) AND ((ti:\"BPA\" OR abs:\"BPA\"))"
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 0,
+      "seconds": 6.4462861249999985,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": true
+        },
+        {
+          "name": "minYear 2020",
+          "pass": true
+        },
+        {
+          "name": "population and date stay required",
+          "pass": true
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "questionAnalysis": {
+          "objective": "查明自 2020 年以来，在无糖尿病的肥胖成人中，semaglutide 与 tirzepatide 用于减重的直接比较结果（头对头比较），并优先采纳随机试验证据，排除动物研究。",
+          "required": [
+            "人群：无糖尿病的肥胖成人",
+            "干预与对照：semaglutide 与 tirzepatide 的直接（头对头）比较，而非与安慰剂或其他药物的比较",
+            "结局：减重/体重下降",
+            "时间范围：2020 年及以后发表的证据"
+          ],
+          "preferred": [
+            "优先随机对照试验"
+          ],
+          "excluded": [
+            "动物研究"
+          ],
+          "uncertain": [
+            "两种药物的具体剂量与给药方案未限定",
+            "直接比较的试验证据是否存在、结果方向如何，需由检索到的文献回答"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "semaglutide"
+          ],
+          [
+            "tirzepatide"
+          ],
+          [
+            "obesity",
+            "overweight"
+          ]
+        ],
+        "coreEntities": [
+          "semaglutide",
+          "tirzepatide"
+        ],
+        "rewrites": [
+          "Direct comparison of semaglutide and tirzepatide for weight loss in adults with obesity without diabetes since 2020, randomized trials preferred, animal studies excluded",
+          "semaglutide versus tirzepatide head-to-head comparison body weight reduction obesity without diabetes",
+          "tirzepatide compared with semaglutide weight loss non-diabetic adults with obesity randomized trial"
+        ],
+        "keyphrases": [
+          "semaglutide versus tirzepatide weight loss",
+          "head-to-head comparison semaglutide tirzepatide obesity",
+          "tirzepatide semaglutide body weight reduction without diabetes",
+          "semaglutide tirzepatide randomized trial obesity adults"
+        ],
+        "keywords": [
+          "semaglutide",
+          "tirzepatide",
+          "weight loss",
+          "obesity",
+          "head-to-head",
+          "randomized trial",
+          "adults",
+          "without diabetes"
+        ],
+        "queryIntent": "comparison",
+        "suggestedFilters": {
+          "minYear": 2020
+        },
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "2020 年以来 semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较研究，优先随机对照试验，排除动物研究",
+          "司美格鲁肽与替尔泊肽头对头比较 肥胖成人 体重下降",
+          "替尔泊肽对比司美格鲁肽 非糖尿病肥胖患者 减重 随机试验"
+        ],
+        "nativeKeyphrases": [
+          "司美格鲁肽与替尔泊肽减重比较",
+          "司美格鲁肽 替尔泊肽 头对头比较 肥胖",
+          "替尔泊肽 司美格鲁肽 体重下降 无糖尿病成人",
+          "司美格鲁肽 替尔泊肽 随机对照试验 肥胖"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "司美格鲁肽",
+            "索马鲁肽"
+          ],
+          [
+            "替尔泊肽",
+            "替西帕肽"
+          ],
+          [
+            "肥胖",
+            "超重"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\") AND (TITLE_ABS:\"obesity\" OR TITLE_ABS:\"overweight\")",
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\")) AND ((ti:\"obesity\" OR abs:\"obesity\") OR (ti:\"overweight\" OR abs:\"overweight\"))",
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\"))"
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 1,
+      "seconds": 21.144414583,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": true
+        },
+        {
+          "name": "minYear 2020",
+          "pass": true
+        },
+        {
+          "name": "population and date stay required",
+          "pass": true
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "questionAnalysis": {
+          "objective": "明确自 2020 年以来 semaglutide 与 tirzepatide 在无糖尿病肥胖成人中减重效果的直接比较证据。",
+          "required": [
+            "研究对象为无糖尿病的肥胖成人",
+            "比较 semaglutide 与 tirzepatide 的减重效果",
+            "直接比较（头对头）证据",
+            "2020 年以来的研究"
+          ],
+          "preferred": [
+            "优先随机试验"
+          ],
+          "excluded": [
+            "动物研究"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "semaglutide"
+          ],
+          [
+            "tirzepatide"
+          ],
+          [
+            "obesity",
+            "obese",
+            "overweight"
+          ]
+        ],
+        "coreEntities": [
+          "semaglutide",
+          "tirzepatide"
+        ],
+        "rewrites": [
+          "Since 2020, direct comparison of semaglutide versus tirzepatide for weight loss in adults with obesity without diabetes, with preference for randomized trials, excluding animal studies.",
+          "Since 2020, semaglutide versus tirzepatide head-to-head weight loss in non-diabetic adults with obesity.",
+          "semaglutide tirzepatide direct comparison body weight reduction in non-diabetic adults with obesity since 2020"
+        ],
+        "keyphrases": [
+          "semaglutide versus tirzepatide weight loss comparison",
+          "semaglutide tirzepatide head-to-head obesity trial",
+          "semaglutide tirzepatide body weight reduction non-diabetic adults",
+          "direct comparison semaglutide tirzepatide obesity"
+        ],
+        "keywords": [
+          "semaglutide",
+          "tirzepatide",
+          "obesity",
+          "weight loss",
+          "randomized trial",
+          "head-to-head",
+          "non-diabetic",
+          "adults"
+        ],
+        "queryIntent": "comparison",
+        "suggestedFilters": {
+          "minYear": 2020
+        },
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "2020 年以来 semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，排除动物研究",
+          "semaglutide 与 tirzepatide 减重效果的头对头比较 无糖尿病肥胖成人",
+          "semaglutide tirzepatide 肥胖 减重 随机试验 非糖尿病成人 2020 年以来"
+        ],
+        "nativeKeyphrases": [
+          "semaglutide 与 tirzepatide 减重效果的比较",
+          "semaglutide tirzepatide 头对头研究",
+          "无糖尿病肥胖成人 semaglutide tirzepatide 减重",
+          "semaglutide tirzepatide 肥胖症治疗"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "司美格鲁肽",
+            "索马鲁肽"
+          ],
+          [
+            "替尔泊肽",
+            "替西帕肽"
+          ],
+          [
+            "肥胖",
+            "肥胖症",
+            "超重"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\") AND (TITLE_ABS:\"obesity\" OR TITLE_ABS:\"obese\" OR TITLE_ABS:\"overweight\")",
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\")) AND ((ti:\"obesity\" OR abs:\"obesity\") OR (ti:\"obese\" OR abs:\"obese\") OR (ti:\"overweight\" OR abs:\"overweight\"))",
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\"))"
+      ]
+    },
+    {
+      "id": "clinical-constraints",
+      "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+      "run": 2,
+      "seconds": 6.306652207999999,
+      "checks": [
+        {
+          "name": "semaglutide AND tirzepatide in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for weight-loss outcome",
+          "pass": true
+        },
+        {
+          "name": "minYear 2020",
+          "pass": true
+        },
+        {
+          "name": "population and date stay required",
+          "pass": true
+        },
+        {
+          "name": "animal studies excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+        "questionAnalysis": {
+          "objective": "评估 semaglutide 与 tirzepatide 在无糖尿病的肥胖成人中减重效果的直接（头对头）比较，优先纳入 2020 年以来的随机试验。",
+          "required": [
+            "semaglutide 与 tirzepatide 之间的直接比较，且保留比较方向",
+            "研究人群为肥胖成人且无糖尿病",
+            "结局为减重或体重下降",
+            "文献时间范围为 2020 年及以后"
+          ],
+          "preferred": [
+            "随机对照试验"
+          ],
+          "excluded": [
+            "动物研究"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "semaglutide"
+          ],
+          [
+            "tirzepatide"
+          ],
+          [
+            "obesity",
+            "overweight"
+          ]
+        ],
+        "coreEntities": [
+          "semaglutide",
+          "tirzepatide"
+        ],
+        "rewrites": [
+          "Direct comparison of semaglutide versus tirzepatide for weight loss in adults with obesity without diabetes since 2020, randomized trials preferred, animal studies excluded",
+          "semaglutide vs tirzepatide weight loss in adults with obesity without diabetes",
+          "tirzepatide compared with semaglutide body weight reduction randomized trial non-diabetic adults with obesity"
+        ],
+        "keyphrases": [
+          "semaglutide versus tirzepatide weight loss",
+          "tirzepatide compared with semaglutide obesity",
+          "semaglutide tirzepatide head-to-head body weight reduction",
+          "weight loss in adults with obesity without diabetes"
+        ],
+        "keywords": [
+          "semaglutide",
+          "tirzepatide",
+          "weight loss",
+          "obesity",
+          "adults",
+          "randomized trial",
+          "head-to-head",
+          "non-diabetic"
+        ],
+        "queryIntent": "comparison",
+        "suggestedFilters": {
+          "minYear": 2020
+        },
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "2020 年以来 semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较研究，优先随机试验，排除动物研究",
+          "semaglutide 与 tirzepatide 减重效果头对头比较 肥胖 无糖尿病 成人",
+          "替尔泊肽与司美格鲁肽 体重下降 随机对照试验 非糖尿病肥胖人群"
+        ],
+        "nativeKeyphrases": [
+          "司美格鲁肽与替尔泊肽减重效果比较",
+          "替尔泊肽对比司美格鲁肽 肥胖成人",
+          "无糖尿病肥胖人群 体重下降 随机试验",
+          "semaglutide tirzepatide 头对头研究"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "司美格鲁肽"
+          ],
+          [
+            "替尔泊肽"
+          ],
+          [
+            "肥胖",
+            "超重"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\") AND (TITLE_ABS:\"obesity\" OR TITLE_ABS:\"overweight\")",
+        "(TITLE_ABS:\"semaglutide\") AND (TITLE_ABS:\"tirzepatide\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\")) AND ((ti:\"obesity\" OR abs:\"obesity\") OR (ti:\"overweight\" OR abs:\"overweight\"))",
+        "((ti:\"semaglutide\" OR abs:\"semaglutide\")) AND ((ti:\"tirzepatide\" OR abs:\"tirzepatide\"))"
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 0,
+      "seconds": 3.8860917499999994,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "plan": {
+        "originalQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "cleanedQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "questionAnalysis": {
+          "objective": "Determine how XYZ retains boron inside cells after washout, keeping the mechanism explicitly open rather than assuming a retention pathway.",
+          "required": [
+            "XYZ as the agent or material responsible for retention",
+            "boron as the species being retained",
+            "intracellular localization of the retained boron",
+            "persistence of boron after washout"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "The mechanism by which XYZ retains boron inside cells is unknown and must not be presupposed",
+            "The nature and identity of XYZ are not specified in the question",
+            "Whether retention reflects binding, uptake, slow efflux or another process is unresolved"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "XYZ"
+          ],
+          [
+            "boron"
+          ]
+        ],
+        "coreEntities": [
+          "XYZ",
+          "boron"
+        ],
+        "rewrites": [
+          "How does XYZ retain boron inside cells after washout, with the mechanism still unknown?",
+          "XYZ boron intracellular retention after washout mechanism",
+          "XYZ cells boron washout retained intracellular boron"
+        ],
+        "keyphrases": [
+          "XYZ boron intracellular retention",
+          "XYZ boron retention after washout",
+          "boron washout intracellular retention mechanism",
+          "XYZ cellular boron persistence"
+        ],
+        "keywords": [
+          "XYZ",
+          "boron",
+          "intracellular retention",
+          "washout",
+          "cells",
+          "mechanism",
+          "boron delivery"
+        ],
+        "queryIntent": "mechanism",
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\")",
+        "(TITLE_ABS:\"XYZ\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\"))",
+        "((ti:\"XYZ\" OR abs:\"XYZ\"))"
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 1,
+      "seconds": 5.199013292000004,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": false
+        }
+      ],
+      "plan": {
+        "originalQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "cleanedQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "questionAnalysis": {
+          "objective": "Understand how XYZ retains boron inside cells after washout, keeping the mechanism explicitly open, since it is stated to be unknown.",
+          "required": [
+            "XYZ as the agent/carrier under investigation",
+            "boron as the species being retained",
+            "retention inside cells measured after washout",
+            "an explanation of the retention mechanism (currently unknown)"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "The mechanism by which XYZ retains boron inside cells is unknown and must not be assumed",
+            "Whether XYZ binds, covalently links, or otherwise immobilises boron is unresolved",
+            "Whether cellular retention depends on a transporter, intracellular trapping, or physicochemical interaction is not established"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "XYZ"
+          ],
+          [
+            "boron"
+          ]
+        ],
+        "coreEntities": [
+          "XYZ",
+          "boron"
+        ],
+        "rewrites": [
+          "How does XYZ retain boron inside cells after washout, given that the mechanism is unknown?",
+          "XYZ boron retention in cells after washout mechanism",
+          "XYZ intracellular boron retention and washout cellular persistence"
+        ],
+        "keyphrases": [
+          "XYZ boron retention after washout",
+          "XYZ intracellular boron retention",
+          "boron washout cellular retention mechanism",
+          "cellular persistence of boron with XYZ"
+        ],
+        "keywords": [
+          "XYZ",
+          "boron",
+          "retention",
+          "washout",
+          "intracellular",
+          "cells",
+          "mechanism"
+        ],
+        "queryIntent": "mechanism",
+        "domain": "life_sciences"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\")",
+        "(TITLE_ABS:\"XYZ\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\"))",
+        "((ti:\"XYZ\" OR abs:\"XYZ\"))"
+      ]
+    },
+    {
+      "id": "unknown-mechanism",
+      "question": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+      "run": 2,
+      "seconds": 15.388132749999997,
+      "checks": [
+        {
+          "name": "every rewrite keeps XYZ",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "no invented mechanism",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "cleanedQuestion": "How does XYZ retain boron inside cells after washout? The mechanism is unknown.",
+        "questionAnalysis": {
+          "objective": "Investigate how XYZ retains boron inside cells after washout, without assuming any specific mechanism.",
+          "required": [
+            "XYZ",
+            "boron",
+            "intracellular boron retention after washout",
+            "cells as the biological system"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "The mechanism by which XYZ retains boron inside cells after washout is unknown and should remain open.",
+            "No specific molecular process, binding interaction, or transport route is specified."
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "XYZ"
+          ],
+          [
+            "boron"
+          ],
+          [
+            "washout",
+            "after washout",
+            "post-washout"
+          ]
+        ],
+        "coreEntities": [
+          "XYZ",
+          "boron"
+        ],
+        "rewrites": [
+          "How does XYZ retain boron inside cells after washout, given that the mechanism is unknown?",
+          "XYZ boron intracellular retention after washout mechanism",
+          "XYZ boron retention in cells post-washout"
+        ],
+        "keyphrases": [
+          "XYZ boron intracellular retention after washout",
+          "XYZ boron retention in cells post-washout",
+          "boron retention after washout in cells",
+          "unknown mechanism of XYZ boron retention"
+        ],
+        "keywords": [
+          "XYZ",
+          "boron",
+          "intracellular retention",
+          "washout",
+          "post-washout",
+          "cells",
+          "mechanism",
+          "boron retention"
+        ],
+        "queryIntent": "mechanism",
+        "domain": "life_sciences"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\") AND (TITLE_ABS:\"washout\" OR TITLE_ABS:\"after washout\" OR TITLE_ABS:\"post-washout\")",
+        "(TITLE_ABS:\"XYZ\") AND (TITLE_ABS:\"boron\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\")) AND ((ti:\"washout\" OR abs:\"washout\") OR (ti:\"after washout\" OR abs:\"after washout\") OR (ti:\"post-washout\" OR abs:\"post-washout\"))",
+        "((ti:\"XYZ\" OR abs:\"XYZ\")) AND ((ti:\"boron\" OR abs:\"boron\"))"
+      ]
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 0,
+      "seconds": 8.324535208,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": true
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "cleanedQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "questionAnalysis": {
+          "objective": "比较不同 CRISPR 脱靶检测方法在灵敏度与假阳性方面的表现，优先参考含独立验证的研究，且不限定特定核酸酶类型（适用范围不预设为某一种 Cas 核酸酶）。",
+          "required": [
+            "研究对象为 CRISPR 脱靶检测/鉴定方法",
+            "不同检测方法之间在灵敏度与假阳性上的相互比较",
+            "结局涉及灵敏度（检出能力/检出率）与假阳性（假阳性率/误报）"
+          ],
+          "preferred": [
+            "包含独立验证（正交实验验证或独立数据集验证）的研究",
+            "报告基准数据集或已知脱靶位点集合上的评价结果"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "“灵敏度”与“假阳性”的定义与判定基准在不同方法/研究中可能不一致",
+            "未指定核酸酶类型，各方法的适用核酸酶范围及可比性未知",
+            "独立验证的具体形式（实验验证、正交方法、独立数据集）未明确"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "CRISPR"
+          ],
+          [
+            "off-target detection",
+            "off-target detection methods",
+            "off-target assays",
+            "off-target identification"
+          ]
+        ],
+        "coreEntities": [
+          "CRISPR"
+        ],
+        "rewrites": [
+          "How do CRISPR off-target detection methods compare in sensitivity and false positive rates, preferably with independent validation and without restriction to a particular nuclease?",
+          "CRISPR off-target detection methods comparison sensitivity false positives independent validation",
+          "CRISPR off-target assay benchmarking detection sensitivity false discovery rate"
+        ],
+        "keyphrases": [
+          "CRISPR off-target detection method comparison",
+          "off-target detection sensitivity and false positive rate",
+          "CRISPR off-target assay independent validation",
+          "genome editing off-target detection benchmarking"
+        ],
+        "keywords": [
+          "CRISPR",
+          "off-target detection",
+          "sensitivity",
+          "false positives",
+          "independent validation",
+          "off-target assay",
+          "benchmarking",
+          "nuclease"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "CRISPR 脱靶检测方法的灵敏度与假阳性如何比较？最好有独立验证，不限定某种核酸酶",
+          "CRISPR 脱靶检测方法 灵敏度 假阳性 比较 独立验证",
+          "基因编辑 脱靶位点检测 方法学 评价 检出率 误报率"
+        ],
+        "nativeKeyphrases": [
+          "CRISPR 脱靶检测方法比较",
+          "脱靶检测 灵敏度 假阳性",
+          "脱靶检测 独立验证",
+          "基因编辑 脱靶位点 检测方法 评价"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "CRISPR"
+          ],
+          [
+            "脱靶检测",
+            "脱靶检测方法",
+            "脱靶位点鉴定",
+            "脱靶分析"
+          ]
+        ],
+        "domain": "life_sciences"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"CRISPR\") AND (TITLE_ABS:\"off-target detection\" OR TITLE_ABS:\"off-target detection methods\" OR TITLE_ABS:\"off-target assays\" OR TITLE_ABS:\"off-target identification\")",
+        "(TITLE_ABS:\"CRISPR\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\")) AND ((ti:\"off-target detection\" OR abs:\"off-target detection\") OR (ti:\"off-target detection methods\" OR abs:\"off-target detection methods\") OR (ti:\"off-target assays\" OR abs:\"off-target assays\") OR (ti:\"off-target identification\" OR abs:\"off-target identification\"))",
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\"))"
+      ]
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 1,
+      "seconds": 8.723885332999998,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": false
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "cleanedQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "questionAnalysis": {
+          "objective": "比较不同 CRISPR 脱靶检测方法在灵敏度与假阳性方面的表现，最好有独立验证；核酸酶类型不作限定（不预设为 Cas9 或其他某一种核酸酶）。",
+          "required": [
+            "CRISPR 脱靶检测方法之间的比较",
+            "比较维度为灵敏度与假阳性（假阳性率）"
+          ],
+          "preferred": [
+            "有独立验证"
+          ],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "CRISPR",
+            "Cas nuclease"
+          ],
+          [
+            "off-target",
+            "off target"
+          ],
+          [
+            "detection method",
+            "detection methods",
+            "profiling",
+            "assay"
+          ]
+        ],
+        "coreEntities": [
+          "CRISPR"
+        ],
+        "rewrites": [
+          "How do CRISPR off-target detection methods compare in sensitivity and false-positive rates, preferably with independent validation and without restriction to a specific nuclease?",
+          "CRISPR off-target detection methods sensitivity false-positive comparison independent validation",
+          "comparison of CRISPR off-target assays sensitivity and false positive rate across nucleases"
+        ],
+        "keyphrases": [
+          "CRISPR off-target detection method comparison",
+          "CRISPR off-target assay sensitivity and false positive rate",
+          "independent validation of CRISPR off-target detection",
+          "off-target detection methods across nucleases"
+        ],
+        "keywords": [
+          "CRISPR",
+          "off-target",
+          "detection",
+          "sensitivity",
+          "false positive",
+          "comparison",
+          "independent validation",
+          "assay"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+          "CRISPR 脱靶检测方法 灵敏度 假阳性 比较",
+          "CRISPR 脱靶检测 方法学比较 独立验证"
+        ],
+        "nativeKeyphrases": [
+          "CRISPR 脱靶检测方法比较",
+          "脱靶检测灵敏度与假阳性",
+          "CRISPR 脱靶检测 独立验证",
+          "脱靶检测方法 假阳性率"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "CRISPR",
+            "Cas核酸酶"
+          ],
+          [
+            "脱靶",
+            "脱靶效应"
+          ],
+          [
+            "检测方法",
+            "检测技术",
+            "脱靶检测"
+          ]
+        ],
+        "domain": "life_sciences"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"CRISPR\" OR TITLE_ABS:\"Cas nuclease\") AND (TITLE_ABS:\"off-target\" OR TITLE_ABS:\"off target\") AND (TITLE_ABS:\"detection method\" OR TITLE_ABS:\"detection methods\" OR TITLE_ABS:\"profiling\" OR TITLE_ABS:\"assay\")",
+        "(TITLE_ABS:\"CRISPR\" OR TITLE_ABS:\"Cas nuclease\") AND (TITLE_ABS:\"off-target\" OR TITLE_ABS:\"off target\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\") OR (ti:\"Cas nuclease\" OR abs:\"Cas nuclease\")) AND ((ti:\"off-target\" OR abs:\"off-target\") OR (ti:\"off target\" OR abs:\"off target\")) AND ((ti:\"detection method\" OR abs:\"detection method\") OR (ti:\"detection methods\" OR abs:\"detection methods\") OR (ti:\"profiling\" OR abs:\"profiling\") OR (ti:\"assay\" OR abs:\"assay\"))",
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\") OR (ti:\"Cas nuclease\" OR abs:\"Cas nuclease\")) AND ((ti:\"off-target\" OR abs:\"off-target\") OR (ti:\"off target\" OR abs:\"off target\"))"
+      ]
+    },
+    {
+      "id": "methods",
+      "question": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+      "run": 2,
+      "seconds": 8.668555500000002,
+      "checks": [
+        {
+          "name": "no invented nuclease",
+          "pass": true
+        },
+        {
+          "name": "unrestricted nuclease not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for sensitivity outcome",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "cleanedQuestion": "CRISPR 脱靶检测方法的灵敏度和假阳性如何比较？最好有独立验证，不限定某种核酸酶。",
+        "questionAnalysis": {
+          "objective": "比较不同 CRISPR 脱靶检测方法在灵敏度与假阳性方面的表现，研究对象不限定于某一种核酸酶（适用于多种核酸酶体系）",
+          "required": [
+            "CRISPR 脱靶检测方法之间的相互比较关系",
+            "比较维度为检测灵敏度与假阳性"
+          ],
+          "preferred": [
+            "最好有独立验证支持"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "具体纳入比较的脱靶检测方法未指明",
+            "各方法是否具备独立验证尚待证据",
+            "灵敏度与假阳性的比较结果未知"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "CRISPR"
+          ],
+          [
+            "off-target detection",
+            "off-target"
+          ]
+        ],
+        "coreEntities": [
+          "CRISPR"
+        ],
+        "rewrites": [
+          "How do CRISPR off-target detection methods compare in sensitivity and false-positive rates, preferably with independent validation and not limited to a particular nuclease?",
+          "comparison of CRISPR off-target detection methods sensitivity and false positives",
+          "CRISPR off-target detection assays compared for sensitivity, false-positive rate and independent validation"
+        ],
+        "keyphrases": [
+          "CRISPR off-target detection method comparison",
+          "off-target detection sensitivity and false positives",
+          "independent validation of CRISPR off-target detection",
+          "CRISPR off-target assays benchmarking"
+        ],
+        "keywords": [
+          "CRISPR",
+          "off-target detection",
+          "off-target",
+          "sensitivity",
+          "false positives",
+          "independent validation",
+          "genome editing",
+          "benchmarking"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "CRISPR 脱靶检测方法的灵敏度与假阳性率如何比较？最好有独立验证，不限定特定核酸酶",
+          "CRISPR 脱靶检测方法 灵敏度 假阳性 比较",
+          "脱靶检测方法评估 灵敏度 假阳性率 独立验证"
+        ],
+        "nativeKeyphrases": [
+          "CRISPR 脱靶检测方法比较",
+          "脱靶检测灵敏度与假阳性",
+          "脱靶检测的独立验证",
+          "基因编辑脱靶检测方法评估"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "脱靶检测",
+            "脱靶"
+          ]
+        ],
+        "domain": "life_sciences"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"CRISPR\") AND (TITLE_ABS:\"off-target detection\" OR TITLE_ABS:\"off-target\")",
+        "(TITLE_ABS:\"CRISPR\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\")) AND ((ti:\"off-target detection\" OR abs:\"off-target detection\") OR (ti:\"off-target\" OR abs:\"off-target\"))",
+        "((ti:\"CRISPR\" OR abs:\"CRISPR\"))"
+      ]
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 0,
+      "seconds": 12.235660083999996,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "reviews excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "cleanedQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify studies investigating nickel-based or cobalt-based catalysts for CO2 reduction, with a preference for aqueous experiments and exclusion of reviews.",
+          "required": [
+            "Nickel-based or cobalt-based catalyst systems, as alternatives rather than requiring both",
+            "CO2 reduction catalyzed by these systems"
+          ],
+          "preferred": [
+            "Aqueous experimental conditions"
+          ],
+          "excluded": [
+            "Review articles"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "nickel",
+            "cobalt"
+          ],
+          [
+            "CO2 reduction",
+            "carbon dioxide reduction"
+          ]
+        ],
+        "coreEntities": [
+          "nickel",
+          "cobalt"
+        ],
+        "rewrites": [
+          "Find papers on nickel or cobalt catalysts for CO2 reduction, with a preference for aqueous experiments and excluding reviews.",
+          "nickel or cobalt catalysts CO2 reduction",
+          "aqueous CO2 reduction experiments with nickel or cobalt catalysts"
+        ],
+        "keyphrases": [
+          "nickel catalysts for CO2 reduction",
+          "cobalt catalysts for CO2 reduction",
+          "aqueous CO2 reduction experiments",
+          "CO2 reduction on nickel or cobalt catalysts"
+        ],
+        "keywords": [
+          "nickel",
+          "cobalt",
+          "catalysts",
+          "CO2 reduction",
+          "carbon dioxide reduction",
+          "aqueous",
+          "experiments"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\") AND (TITLE_ABS:\"CO2 reduction\" OR TITLE_ABS:\"carbon dioxide reduction\")",
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\")) AND ((ti:\"CO2 reduction\" OR abs:\"CO2 reduction\") OR (ti:\"carbon dioxide reduction\" OR abs:\"carbon dioxide reduction\"))",
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\"))"
+      ]
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 1,
+      "seconds": 10.198454457999993,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "reviews excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "cleanedQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Find papers on nickel or cobalt catalysts for CO2 reduction, preferring aqueous experiments and excluding reviews.",
+          "required": [
+            "Nickel or cobalt catalysts",
+            "CO2 reduction"
+          ],
+          "preferred": [
+            "Aqueous experiments"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "nickel",
+            "cobalt"
+          ],
+          [
+            "CO2 reduction",
+            "carbon dioxide reduction"
+          ]
+        ],
+        "coreEntities": [
+          "nickel",
+          "cobalt"
+        ],
+        "rewrites": [
+          "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments and exclude reviews.",
+          "nickel or cobalt catalysts for CO2 reduction",
+          "aqueous CO2 reduction catalyzed by nickel or cobalt"
+        ],
+        "keyphrases": [
+          "nickel catalysts CO2 reduction",
+          "cobalt catalysts CO2 reduction",
+          "aqueous CO2 reduction catalysts",
+          "carbon dioxide reduction nickel cobalt catalysts"
+        ],
+        "keywords": [
+          "nickel",
+          "cobalt",
+          "CO2 reduction",
+          "carbon dioxide reduction",
+          "catalysts",
+          "aqueous",
+          "experiments"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\") AND (TITLE_ABS:\"CO2 reduction\" OR TITLE_ABS:\"carbon dioxide reduction\")",
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\")) AND ((ti:\"CO2 reduction\" OR abs:\"CO2 reduction\") OR (ti:\"carbon dioxide reduction\" OR abs:\"carbon dioxide reduction\"))",
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\"))"
+      ]
+    },
+    {
+      "id": "alternatives",
+      "question": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+      "run": 2,
+      "seconds": 6.597379041000007,
+      "checks": [
+        {
+          "name": "nickel OR cobalt share a group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "reviews excluded",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "cleanedQuestion": "Find papers on nickel or cobalt catalysts for CO2 reduction; prefer aqueous experiments, exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify papers investigating nickel or cobalt catalysts for CO2 reduction, with a preference for aqueous experimental work and exclusion of reviews.",
+          "required": [
+            "Catalyst based on nickel or cobalt, with either metal permitted as an alternative",
+            "Application to CO2 reduction"
+          ],
+          "preferred": [
+            "Aqueous experimental conditions"
+          ],
+          "excluded": [
+            "Review articles"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "nickel",
+            "cobalt"
+          ],
+          [
+            "CO2 reduction",
+            "carbon dioxide reduction"
+          ]
+        ],
+        "coreEntities": [
+          "nickel",
+          "cobalt"
+        ],
+        "rewrites": [
+          "Nickel or cobalt catalysts for CO2 reduction, preferably in aqueous experiments, excluding reviews",
+          "nickel catalysts cobalt catalysts carbon dioxide reduction aqueous experimental studies",
+          "CO2 reduction over nickel or cobalt catalysts in aqueous conditions"
+        ],
+        "keyphrases": [
+          "nickel cobalt catalysts CO2 reduction",
+          "aqueous CO2 reduction nickel catalysts",
+          "cobalt-catalyzed carbon dioxide reduction",
+          "nickel-catalyzed CO2 reduction experiments"
+        ],
+        "keywords": [
+          "nickel",
+          "cobalt",
+          "catalysts",
+          "CO2 reduction",
+          "carbon dioxide reduction",
+          "aqueous",
+          "experimental"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\") AND (TITLE_ABS:\"CO2 reduction\" OR TITLE_ABS:\"carbon dioxide reduction\")",
+        "(TITLE_ABS:\"nickel\" OR TITLE_ABS:\"cobalt\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\")) AND ((ti:\"CO2 reduction\" OR abs:\"CO2 reduction\") OR (ti:\"carbon dioxide reduction\" OR abs:\"carbon dioxide reduction\"))",
+        "((ti:\"nickel\" OR abs:\"nickel\") OR (ti:\"cobalt\" OR abs:\"cobalt\"))"
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 0,
+      "seconds": 5.487149667000005,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": true
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "2018–2024",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "cleanedQuestion": "Find human studies measuring microplastics in placenta or breast milk. Prefer Raman measurements and exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify human studies that measure microplastics in placenta or breast milk, with a preference for Raman-based measurements and exclusion of reviews.",
+          "required": [
+            "Human studies (human participants or human-derived samples)",
+            "Measurement/detection of microplastics",
+            "Sample matrix is placenta OR breast milk (alternatives, not both required)",
+            "Publication year between 2018 and 2024"
+          ],
+          "preferred": [
+            "Raman measurements (Raman spectroscopy/microspectroscopy) rather than other detection methods"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "microplastics",
+            "microplastic"
+          ],
+          [
+            "placenta",
+            "breast milk"
+          ]
+        ],
+        "coreEntities": [
+          "microplastics"
+        ],
+        "rewrites": [
+          "Human studies measuring microplastics in placenta or breast milk published 2018-2024, preferring Raman measurements, excluding reviews",
+          "microplastics detection in human placenta",
+          "microplastic particles in human breast milk"
+        ],
+        "keyphrases": [
+          "microplastics in human placenta",
+          "microplastics in human breast milk",
+          "Raman spectroscopy microplastics placenta",
+          "microplastic contamination human placental tissue",
+          "microplastic particles human milk samples"
+        ],
+        "keywords": [
+          "microplastics",
+          "placenta",
+          "breast milk",
+          "human",
+          "Raman",
+          "detection",
+          "contamination",
+          "exposure"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "minYear": 2018,
+          "maxYear": 2024,
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"breast milk\")",
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"breast milk\" OR abs:\"breast milk\"))",
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\"))"
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 1,
+      "seconds": 10.749559083999992,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": true
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "2018–2024",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "cleanedQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "questionAnalysis": {
+          "objective": "Identify human studies published from 2018 to 2024 that measure microplastics in placenta or breast milk, preferring Raman-based measurements and excluding reviews.",
+          "required": [
+            "Human studies",
+            "Microplastics measured in placenta or breast milk, with either sample acceptable",
+            "Publication from 2018 to 2024"
+          ],
+          "preferred": [
+            "Raman measurements"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "microplastics",
+            "microplastic"
+          ],
+          [
+            "placenta",
+            "breast milk"
+          ],
+          [
+            "human",
+            "humans"
+          ]
+        ],
+        "coreEntities": [
+          "microplastics"
+        ],
+        "rewrites": [
+          "Human studies measuring microplastics in placenta or breast milk from 2018 to 2024, preferably using Raman measurements and excluding reviews",
+          "microplastics in human placenta or breast milk measurement studies 2018-2024",
+          "Raman detection of microplastics in human placenta or breast milk"
+        ],
+        "keyphrases": [
+          "microplastics in human placenta",
+          "microplastics in human breast milk",
+          "Raman spectroscopy microplastics placenta",
+          "Raman spectroscopy microplastics breast milk"
+        ],
+        "keywords": [
+          "microplastics",
+          "microplastic",
+          "placenta",
+          "breast milk",
+          "human",
+          "Raman",
+          "Raman spectroscopy"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "minYear": 2018,
+          "maxYear": 2024,
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"breast milk\") AND (TITLE_ABS:\"human\" OR TITLE_ABS:\"humans\")",
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"breast milk\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"breast milk\" OR abs:\"breast milk\")) AND ((ti:\"human\" OR abs:\"human\") OR (ti:\"humans\" OR abs:\"humans\"))",
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"breast milk\" OR abs:\"breast milk\"))"
+      ]
+    },
+    {
+      "id": "human-alternatives",
+      "question": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+      "run": 2,
+      "seconds": 14.416222500000003,
+      "checks": [
+        {
+          "name": "placenta OR breast milk share a group",
+          "pass": true
+        },
+        {
+          "name": "microplastic is the first group",
+          "pass": true
+        },
+        {
+          "name": "no concept group for preference",
+          "pass": true
+        },
+        {
+          "name": "2018–2024",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Find human studies measuring microplastics in placenta or breast milk, published from 2018 to 2024. Prefer Raman measurements and exclude reviews.",
+        "cleanedQuestion": "Find human studies measuring microplastics in placenta or breast milk, preferring Raman measurements.",
+        "questionAnalysis": {
+          "objective": "Identify human studies that measure microplastics in placenta or breast milk, published between 2018 and 2024, preferring Raman-based measurements and excluding reviews.",
+          "required": [
+            "Human studies",
+            "Measurement of microplastics",
+            "Specimen is placenta or breast milk",
+            "Publication year from 2018 to 2024"
+          ],
+          "preferred": [
+            "Raman measurements"
+          ],
+          "excluded": [
+            "Reviews"
+          ],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "microplastics",
+            "microplastic"
+          ],
+          [
+            "placenta",
+            "placental",
+            "breast milk",
+            "human milk"
+          ]
+        ],
+        "coreEntities": [
+          "microplastics"
+        ],
+        "rewrites": [
+          "Find human studies measuring microplastics in placenta or breast milk published from 2018 to 2024, preferring Raman measurements and excluding reviews",
+          "microplastics in human placenta or breast milk 2018 to 2024",
+          "Raman measurements of microplastics in human placenta or breast milk"
+        ],
+        "keyphrases": [
+          "microplastics in human placenta",
+          "microplastics in human breast milk",
+          "Raman spectroscopy microplastics",
+          "human placental microplastic detection",
+          "microplastic measurement human milk"
+        ],
+        "keywords": [
+          "microplastics",
+          "placenta",
+          "breast milk",
+          "human",
+          "Raman",
+          "Raman spectroscopy"
+        ],
+        "queryIntent": "survey",
+        "suggestedFilters": {
+          "minYear": 2018,
+          "maxYear": 2024,
+          "excludePaperTypes": [
+            "review"
+          ]
+        },
+        "domain": "interdisciplinary"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\") AND (TITLE_ABS:\"placenta\" OR TITLE_ABS:\"placental\" OR TITLE_ABS:\"breast milk\" OR TITLE_ABS:\"human milk\")",
+        "(TITLE_ABS:\"microplastics\" OR TITLE_ABS:\"microplastic\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\")) AND ((ti:\"placenta\" OR abs:\"placenta\") OR (ti:\"placental\" OR abs:\"placental\") OR (ti:\"breast milk\" OR abs:\"breast milk\") OR (ti:\"human milk\" OR abs:\"human milk\"))",
+        "((ti:\"microplastics\" OR abs:\"microplastics\") OR (ti:\"microplastic\" OR abs:\"microplastic\"))"
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 0,
+      "seconds": 20.86854383299999,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "cleanedQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "questionAnalysis": {
+          "objective": "比较 BM25 与 dense retrieval 在多语言问题上的召回率，语言范围不限于英语，并保持比较方向开放，不预设哪一种方法更好。",
+          "required": [
+            "比较对象为 BM25 与 dense retrieval 两种检索方法",
+            "目标问题类型为多语言问题，且语言范围不限于英语",
+            "结局指标为召回率（recall）"
+          ],
+          "preferred": [
+            "最好有独立基准（independent benchmark）"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "BM25 与 dense retrieval 在多语言问题上的相对召回表现尚需证据判断，不预设优劣"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BM25",
+            "Okapi BM25"
+          ],
+          [
+            "dense retrieval",
+            "dense retriever"
+          ],
+          [
+            "multilingual retrieval",
+            "multilingual information retrieval",
+            "cross-lingual retrieval",
+            "multilingual"
+          ]
+        ],
+        "coreEntities": [
+          "BM25",
+          "dense retrieval"
+        ],
+        "rewrites": [
+          "Compare the recall of BM25 and dense retrieval on multilingual questions, preferably with independent benchmarks, not limited to English, without presupposing which method is better.",
+          "BM25 versus dense retrieval recall on multilingual questions across languages",
+          "multilingual retrieval benchmarks comparing BM25 and dense retrieval recall"
+        ],
+        "keyphrases": [
+          "BM25 versus dense retrieval multilingual recall",
+          "BM25 dense retrieval comparison multilingual retrieval",
+          "multilingual question retrieval recall benchmark",
+          "independent benchmark BM25 dense retrieval"
+        ],
+        "keywords": [
+          "BM25",
+          "dense retrieval",
+          "multilingual retrieval",
+          "recall",
+          "cross-lingual retrieval",
+          "benchmark",
+          "multilingual questions",
+          "retrieval evaluation"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 BM25 与 dense retrieval 在多语言问题上的召回率，最好基于独立基准，不限于英语，且不预设哪种方法更优。",
+          "BM25 与 dense retrieval 的多语言召回率对比",
+          "多语言检索基准中 BM25 和 dense retrieval 的召回表现比较"
+        ],
+        "nativeKeyphrases": [
+          "BM25 与 dense retrieval 多语言召回率比较",
+          "多语言检索独立基准 BM25 dense retrieval",
+          "BM25 dense retrieval 跨语言检索 召回率",
+          "多语言问题 稠密检索 BM25 对比"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "dense retrieval",
+            "稠密检索",
+            "密集检索"
+          ],
+          [
+            "多语言检索",
+            "跨语言检索",
+            "多语言"
+          ]
+        ],
+        "domain": "cs_math"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BM25\" OR TITLE_ABS:\"Okapi BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense retriever\") AND (TITLE_ABS:\"multilingual retrieval\" OR TITLE_ABS:\"multilingual information retrieval\" OR TITLE_ABS:\"cross-lingual retrieval\" OR TITLE_ABS:\"multilingual\")",
+        "(TITLE_ABS:\"BM25\" OR TITLE_ABS:\"Okapi BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense retriever\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BM25\" OR abs:\"BM25\") OR (ti:\"Okapi BM25\" OR abs:\"Okapi BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense retriever\" OR abs:\"dense retriever\")) AND ((ti:\"multilingual retrieval\" OR abs:\"multilingual retrieval\") OR (ti:\"multilingual information retrieval\" OR abs:\"multilingual information retrieval\") OR (ti:\"cross-lingual retrieval\" OR abs:\"cross-lingual retrieval\") OR (ti:\"multilingual\" OR abs:\"multilingual\"))",
+        "((ti:\"BM25\" OR abs:\"BM25\") OR (ti:\"Okapi BM25\" OR abs:\"Okapi BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense retriever\" OR abs:\"dense retriever\"))"
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 1,
+      "seconds": 19.497401291999996,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "cleanedQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "questionAnalysis": {
+          "objective": "比较 BM25 与 dense retrieval 在多语言问题上的召回率，最好基于独立基准，检索范围不限于英语，并且不预设两者哪个更好。",
+          "required": [
+            "比较 BM25 与 dense retrieval 两个检索方法",
+            "研究对象为多语言问题，不限于英语",
+            "以召回率（recall）作为比较指标"
+          ],
+          "preferred": [
+            "最好有独立基准（independent benchmark）"
+          ],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "BM25",
+            "Okapi BM25"
+          ],
+          [
+            "dense retrieval",
+            "dense retriever"
+          ],
+          [
+            "multilingual",
+            "cross-lingual",
+            "multilingual retrieval",
+            "cross-lingual retrieval"
+          ]
+        ],
+        "coreEntities": [
+          "BM25",
+          "dense retrieval"
+        ],
+        "rewrites": [
+          "Compare the recall of BM25 and dense retrieval for multilingual questions, preferably with independent benchmarks, not limited to English, and without presupposing which is better.",
+          "BM25 versus dense retrieval recall on multilingual questions",
+          "independent benchmark comparison of BM25 and dense retrieval for multilingual retrieval recall"
+        ],
+        "keyphrases": [
+          "BM25 versus dense retrieval recall comparison",
+          "multilingual question retrieval BM25 dense retrieval",
+          "dense retrieval and BM25 multilingual benchmark evaluation",
+          "multilingual information retrieval recall comparison"
+        ],
+        "keywords": [
+          "BM25",
+          "dense retrieval",
+          "multilingual",
+          "recall",
+          "information retrieval",
+          "cross-lingual",
+          "benchmark",
+          "comparison"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+          "BM25 与 dense retrieval 在多语言问题上的召回率对比",
+          "多语言问题检索中 BM25 和 dense retrieval 的召回率比较，最好基于独立基准"
+        ],
+        "nativeKeyphrases": [
+          "BM25 与 dense retrieval 召回率比较",
+          "多语言问题检索 召回率",
+          "BM25 dense retrieval 多语言检索",
+          "独立基准 检索方法比较"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "dense retrieval",
+            "稠密检索"
+          ],
+          [
+            "多语言",
+            "跨语言",
+            "多语言检索",
+            "跨语言检索"
+          ]
+        ],
+        "domain": "cs_math"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BM25\" OR TITLE_ABS:\"Okapi BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense retriever\") AND (TITLE_ABS:\"multilingual\" OR TITLE_ABS:\"cross-lingual\" OR TITLE_ABS:\"multilingual retrieval\" OR TITLE_ABS:\"cross-lingual retrieval\")",
+        "(TITLE_ABS:\"BM25\" OR TITLE_ABS:\"Okapi BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense retriever\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BM25\" OR abs:\"BM25\") OR (ti:\"Okapi BM25\" OR abs:\"Okapi BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense retriever\" OR abs:\"dense retriever\")) AND ((ti:\"multilingual\" OR abs:\"multilingual\") OR (ti:\"cross-lingual\" OR abs:\"cross-lingual\") OR (ti:\"multilingual retrieval\" OR abs:\"multilingual retrieval\") OR (ti:\"cross-lingual retrieval\" OR abs:\"cross-lingual retrieval\"))",
+        "((ti:\"BM25\" OR abs:\"BM25\") OR (ti:\"Okapi BM25\" OR abs:\"Okapi BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense retriever\" OR abs:\"dense retriever\"))"
+      ]
+    },
+    {
+      "id": "retrieval-comparison",
+      "question": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+      "run": 2,
+      "seconds": 6.669625042,
+      "checks": [
+        {
+          "name": "BM25 AND dense retrieval in separate groups",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "no concept group for recall outcome",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "cleanedQuestion": "比较 BM25 与 dense retrieval 对多语言问题的召回率，最好有独立基准，不限于英语，也不要预设哪个更好。",
+        "questionAnalysis": {
+          "objective": "比较 BM25 与 dense retrieval（稠密检索）在多语言问题上召回率的表现差异，保持比较方向中立，不预设哪一方更好；检索语言范围不限于英语。",
+          "required": [
+            "BM25 检索方法",
+            "dense retrieval（稠密检索）方法",
+            "多语言问题的检索场景",
+            "对两者召回率的比较，且不预设优劣方向"
+          ],
+          "preferred": [
+            "在独立基准（benchmark）上进行的评估"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "“独立基准”具体指哪个数据集或评测平台未指定",
+            "召回率的具体计算口径（如 Recall@k 的 k 值）未指定"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "BM25"
+          ],
+          [
+            "dense retrieval",
+            "dense passage retrieval",
+            "bi-encoder"
+          ],
+          [
+            "multilingual",
+            "cross-lingual",
+            "multilingual question answering"
+          ]
+        ],
+        "coreEntities": [
+          "BM25",
+          "dense retrieval"
+        ],
+        "rewrites": [
+          "How do BM25 and dense retrieval compare in recall for multilingual questions, preferably on independent benchmarks, not limited to English, without presupposing which is better?",
+          "BM25 versus dense retrieval recall on multilingual and cross-lingual retrieval",
+          "dense retrieval compared with BM25 for multilingual question answering recall on benchmark datasets"
+        ],
+        "keyphrases": [
+          "BM25 versus dense retrieval multilingual recall",
+          "cross-lingual dense retrieval recall comparison",
+          "multilingual information retrieval benchmark evaluation",
+          "sparse versus dense retrieval multilingual questions"
+        ],
+        "keywords": [
+          "BM25",
+          "dense retrieval",
+          "multilingual",
+          "cross-lingual",
+          "recall",
+          "benchmark",
+          "information retrieval",
+          "question answering"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "BM25 与 dense retrieval 在多语言问题上的召回率对比",
+          "多语言与跨语言检索中 BM25 与稠密检索的召回率比较",
+          "BM25 和稠密向量检索在多语言问答上的召回表现对比研究"
+        ],
+        "nativeKeyphrases": [
+          "BM25 与稠密检索对比",
+          "多语言检索召回率",
+          "跨语言稠密检索评估",
+          "稀疏检索与稠密检索比较"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "BM25"
+          ],
+          [
+            "稠密检索",
+            "密集检索",
+            "向量检索"
+          ],
+          [
+            "多语言",
+            "跨语言",
+            "多语言问答"
+          ]
+        ],
+        "domain": "cs_math"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense passage retrieval\" OR TITLE_ABS:\"bi-encoder\") AND (TITLE_ABS:\"multilingual\" OR TITLE_ABS:\"cross-lingual\" OR TITLE_ABS:\"multilingual question answering\")",
+        "(TITLE_ABS:\"BM25\") AND (TITLE_ABS:\"dense retrieval\" OR TITLE_ABS:\"dense passage retrieval\" OR TITLE_ABS:\"bi-encoder\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"BM25\" OR abs:\"BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense passage retrieval\" OR abs:\"dense passage retrieval\") OR (ti:\"bi-encoder\" OR abs:\"bi-encoder\")) AND ((ti:\"multilingual\" OR abs:\"multilingual\") OR (ti:\"cross-lingual\" OR abs:\"cross-lingual\") OR (ti:\"multilingual question answering\" OR abs:\"multilingual question answering\"))",
+        "((ti:\"BM25\" OR abs:\"BM25\")) AND ((ti:\"dense retrieval\" OR abs:\"dense retrieval\") OR (ti:\"dense passage retrieval\" OR abs:\"dense passage retrieval\") OR (ti:\"bi-encoder\" OR abs:\"bi-encoder\"))"
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 0,
+      "seconds": 7.373286582999993,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "cleanedQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "questionAnalysis": {
+          "objective": "PLGA と chitosan を経口投与した後の腸管滞留を比較した研究を特定する。どちらがより滞留するかという方向性は問わず、両者を対比した研究を対象とする。",
+          "required": [
+            "PLGA と chitosan の両方が比較対象として扱われていること",
+            "経口投与後の腸管（消化管）における滞留の比較であること"
+          ],
+          "preferred": [
+            "マウスを用いた実験研究"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "腸管滞留が生じる機構は不明であり、特定のメカニズムを前提としない"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PLGA"
+          ],
+          [
+            "chitosan"
+          ],
+          [
+            "intestine",
+            "intestinal",
+            "gastrointestinal"
+          ]
+        ],
+        "coreEntities": [
+          "PLGA",
+          "chitosan"
+        ],
+        "rewrites": [
+          "Studies comparing intestinal retention of PLGA and chitosan after oral administration, preferably in mice; the underlying mechanism is unknown.",
+          "PLGA versus chitosan oral administration intestinal retention mouse study",
+          "chitosan and PLGA gastrointestinal residence after oral dosing comparison"
+        ],
+        "keyphrases": [
+          "PLGA chitosan intestinal retention oral administration",
+          "PLGA versus chitosan gastrointestinal residence comparison",
+          "chitosan PLGA oral delivery intestinal retention mice",
+          "oral administration PLGA chitosan intestinal transit retention"
+        ],
+        "keywords": [
+          "PLGA",
+          "chitosan",
+          "intestinal retention",
+          "oral administration",
+          "gastrointestinal",
+          "mouse",
+          "intestine"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "PLGA と chitosan の経口投与後の腸管滞留を比較した研究（マウス実験を優先、機構は不明）",
+          "PLGA キトサン 経口投与 腸管滞留 比較 マウス",
+          "キトサン PLGA 消化管 滞留 経口投与 実験"
+        ],
+        "nativeKeyphrases": [
+          "PLGA キトサン 腸管滞留 比較",
+          "経口投与 腸管滞留 マウス 実験",
+          "キトサン PLGA 消化管滞留",
+          "経口投与後の腸管滞留性 比較"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "キトサン"
+          ],
+          [
+            "腸管",
+            "腸",
+            "消化管"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\") AND (TITLE_ABS:\"intestine\" OR TITLE_ABS:\"intestinal\" OR TITLE_ABS:\"gastrointestinal\")",
+        "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\")) AND ((ti:\"intestine\" OR abs:\"intestine\") OR (ti:\"intestinal\" OR abs:\"intestinal\") OR (ti:\"gastrointestinal\" OR abs:\"gastrointestinal\"))",
+        "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\"))"
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 1,
+      "seconds": 8.532277625000003,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "cleanedQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "questionAnalysis": {
+          "objective": "PLGA と chitosan を経口投与した後の腸管滞留を比較した研究を特定する（どちらが優れるかを問わず、比較の方向は指定しない）",
+          "required": [
+            "PLGA と chitosan の両方を対象とした比較",
+            "経口投与後の腸管滞留の評価"
+          ],
+          "preferred": [
+            "マウスを用いた実験での比較"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "腸管滞留の機構は不明であり、特定の機序や作用方向を前提にできない"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PLGA"
+          ],
+          [
+            "chitosan"
+          ]
+        ],
+        "coreEntities": [
+          "PLGA",
+          "chitosan"
+        ],
+        "rewrites": [
+          "Studies comparing intestinal retention of PLGA and chitosan after oral administration, preferably in mice, mechanism unknown",
+          "PLGA versus chitosan oral administration intestinal retention comparison",
+          "chitosan PLGA oral delivery gastrointestinal retention mice study"
+        ],
+        "keyphrases": [
+          "PLGA chitosan intestinal retention comparison",
+          "oral administration intestinal retention PLGA chitosan",
+          "PLGA versus chitosan gastrointestinal retention mice"
+        ],
+        "keywords": [
+          "PLGA",
+          "chitosan",
+          "oral administration",
+          "intestinal retention",
+          "mice",
+          "comparison"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "PLGA とキトサンの経口投与後の腸管滞留を比較した研究",
+          "PLGA 対 キトサン 経口投与 腸管滞留 比較",
+          "キトサン PLGA 経口投与 消化管滞留 マウス"
+        ],
+        "nativeKeyphrases": [
+          "PLGA キトサン 腸管滞留 比較",
+          "経口投与後の腸管滞留",
+          "PLGA キトサン マウス 比較"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "キトサン"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\")",
+        "(TITLE_ABS:\"PLGA\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\"))",
+        "((ti:\"PLGA\" OR abs:\"PLGA\"))"
+      ]
+    },
+    {
+      "id": "japanese-retention",
+      "question": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+      "run": 2,
+      "seconds": 19.302955541999996,
+      "checks": [
+        {
+          "name": "PLGA AND chitosan in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for retention outcome",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "cleanedQuestion": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を探して。マウス実験を優先するが、機構はまだ不明。",
+        "questionAnalysis": {
+          "objective": "PLGA と chitosan の経口投与後の腸管滞留を比較した研究を特定する。どちらがより滞留するかという方向性は指定されていない。",
+          "required": [
+            "PLGA と chitosan の比較",
+            "経口投与後の腸管滞留の評価"
+          ],
+          "preferred": [
+            "マウス実験を優先"
+          ],
+          "excluded": [],
+          "uncertain": [
+            "どちらの材料がより滞留するかは未指定",
+            "滞留に関与する機構は不明であり、特定の機構を仮定しない"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "PLGA"
+          ],
+          [
+            "chitosan"
+          ],
+          [
+            "oral administration",
+            "oral delivery",
+            "oral dosing"
+          ]
+        ],
+        "coreEntities": [
+          "PLGA",
+          "chitosan"
+        ],
+        "rewrites": [
+          "Find studies comparing intestinal retention after oral administration of PLGA and chitosan, preferably in mouse experiments; the mechanism is still unknown.",
+          "PLGA versus chitosan intestinal retention after oral administration comparison",
+          "oral delivery PLGA chitosan gastrointestinal retention in mice"
+        ],
+        "keyphrases": [
+          "PLGA versus chitosan intestinal retention",
+          "oral administration PLGA chitosan gastrointestinal retention",
+          "intestinal retention after oral delivery",
+          "PLGA chitosan comparison oral administration",
+          "mouse intestinal retention PLGA chitosan"
+        ],
+        "keywords": [
+          "PLGA",
+          "chitosan",
+          "oral administration",
+          "intestinal retention",
+          "gastrointestinal retention",
+          "comparison",
+          "mice"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "PLGA とキトサンの経口投与後の腸管滞留を比較した研究（マウス実験を優先、機構は不明）",
+          "PLGA 対 キトサン 経口投与 腸管滞留 比較",
+          "経口投与後の消化管滞留 PLGA キトサン マウス"
+        ],
+        "nativeKeyphrases": [
+          "PLGA キトサン 腸管滞留 比較",
+          "経口投与後の腸管滞留",
+          "PLGA キトサン 経口投与 マウス",
+          "消化管滞留 比較 PLGA キトサン"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [
+            "キトサン"
+          ],
+          [
+            "経口投与",
+            "経口デリバリー"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\") AND (TITLE_ABS:\"oral administration\" OR TITLE_ABS:\"oral delivery\" OR TITLE_ABS:\"oral dosing\")",
+        "(TITLE_ABS:\"PLGA\") AND (TITLE_ABS:\"chitosan\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\")) AND ((ti:\"oral administration\" OR abs:\"oral administration\") OR (ti:\"oral delivery\" OR abs:\"oral delivery\") OR (ti:\"oral dosing\" OR abs:\"oral dosing\"))",
+        "((ti:\"PLGA\" OR abs:\"PLGA\")) AND ((ti:\"chitosan\" OR abs:\"chitosan\"))"
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 0,
+      "seconds": 11.143517957999997,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存；研究设计不限于随机试验，随机试验仍可纳入。",
+          "required": [
+            "非小细胞肺癌患者",
+            "二线治疗",
+            "pembrolizumab 与 nivolumab 的总生存比较"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab"
+        ],
+        "rewrites": [
+          "Compare overall survival of pembrolizumab versus nivolumab in second-line treatment of non-small cell lung cancer, not limited to randomized trials.",
+          "pembrolizumab vs nivolumab overall survival in second-line non-small cell lung cancer",
+          "pembrolizumab nivolumab second-line NSCLC overall survival comparison"
+        ],
+        "keyphrases": [
+          "pembrolizumab versus nivolumab overall survival",
+          "pembrolizumab nivolumab second-line non-small cell lung cancer",
+          "pembrolizumab nivolumab NSCLC overall survival",
+          "pembrolizumab nivolumab overall survival comparison"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "overall survival",
+          "second-line",
+          "non-small cell lung cancer",
+          "NSCLC"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+          "pembrolizumab 与 nivolumab 二线治疗非小细胞肺癌的总生存比较",
+          "非小细胞肺癌二线治疗中 pembrolizumab 和 nivolumab 的总生存对比"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab nivolumab 总生存 比较",
+          "pembrolizumab nivolumab 二线治疗 非小细胞肺癌",
+          "非小细胞肺癌 二线治疗 总生存",
+          "pembrolizumab nivolumab NSCLC 总生存"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "帕博利珠单抗"
+          ],
+          [
+            "纳武利尤单抗"
+          ],
+          [
+            "非小细胞肺癌",
+            "NSCLC"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 1,
+      "seconds": 20.901431000000013,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存差异，检索范围不限于随机试验。",
+          "required": [
+            "pembrolizumab 与 nivolumab 的总生存比较",
+            "非小细胞肺癌人群",
+            "二线治疗背景",
+            "总生存结局"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC",
+            "non-small cell lung carcinoma"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab"
+        ],
+        "rewrites": [
+          "Compare overall survival between pembrolizumab and nivolumab in second-line treatment of non-small cell lung cancer, not limited to randomized trials.",
+          "pembrolizumab versus nivolumab overall survival second-line non-small cell lung cancer",
+          "pembrolizumab versus nivolumab overall survival in previously treated non-small cell lung cancer"
+        ],
+        "keyphrases": [
+          "pembrolizumab versus nivolumab overall survival",
+          "pembrolizumab nivolumab second-line non-small cell lung cancer",
+          "overall survival second-line NSCLC",
+          "previously treated non-small cell lung cancer overall survival"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "non-small cell lung cancer",
+          "NSCLC",
+          "second-line",
+          "overall survival",
+          "previously treated"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验",
+          "pembrolizumab 和 nivolumab 二线治疗非小细胞肺癌的总生存比较",
+          "非小细胞肺癌二线治疗中 pembrolizumab 对比 nivolumab 的总生存"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab 与 nivolumab 总生存比较",
+          "非小细胞肺癌二线治疗 总生存",
+          "pembrolizumab nivolumab 非小细胞肺癌",
+          "二线非小细胞肺癌 总生存"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "pembrolizumab",
+            "帕博利珠单抗",
+            "派姆单抗"
+          ],
+          [
+            "nivolumab",
+            "纳武利尤单抗",
+            "纳武单抗"
+          ],
+          [
+            "非小细胞肺癌",
+            "NSCLC"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\" OR TITLE_ABS:\"non-small cell lung carcinoma\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\") OR (ti:\"non-small cell lung carcinoma\" OR abs:\"non-small cell lung carcinoma\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 2,
+      "seconds": 5.071933125000011,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中对总生存的影响，且不限于随机试验设计。",
+          "required": [
+            "pembrolizumab 与 nivolumab 之间的疗效比较",
+            "非小细胞肺癌（NSCLC）患者人群",
+            "二线治疗背景",
+            "总生存（overall survival）结局"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "两种药物在二线治疗中总生存差异的方向尚需证据回答",
+            "证据可来自随机试验之外的研究设计，具体设计未限定"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab"
+        ],
+        "rewrites": [
+          "Compare overall survival of pembrolizumab versus nivolumab in second-line treatment of non-small cell lung cancer, not limited to randomized trials",
+          "pembrolizumab versus nivolumab overall survival second-line non-small cell lung cancer",
+          "nivolumab pembrolizumab second-line NSCLC overall survival comparison"
+        ],
+        "keyphrases": [
+          "pembrolizumab versus nivolumab overall survival",
+          "second-line non-small cell lung cancer immunotherapy overall survival",
+          "NSCLC second-line PD-1 inhibitor survival comparison",
+          "pembrolizumab nivolumab non-small cell lung cancer survival"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "non-small cell lung cancer",
+          "NSCLC",
+          "second-line",
+          "overall survival",
+          "PD-1 inhibitor",
+          "immunotherapy"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存比较，不限于随机试验",
+          "pembrolizumab nivolumab 二线治疗 NSCLC 总生存比较",
+          "非小细胞肺癌二线 PD-1 抑制剂 纳武利尤单抗 帕博利珠单抗 生存"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab nivolumab 总生存比较",
+          "非小细胞肺癌二线治疗 总生存",
+          "PD-1 抑制剂 二线治疗 非小细胞肺癌",
+          "纳武利尤单抗 帕博利珠单抗 生存获益"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "帕博利珠单抗",
+            "派姆单抗"
+          ],
+          [
+            "纳武利尤单抗",
+            "纳武单抗"
+          ],
+          [
+            "非小细胞肺癌",
+            "NSCLC"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 0,
+      "seconds": 18.068942249999992,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "Identify studies of lithium or sodium metal anodes in which dendrite growth is observed using in situ microscopy, with no restriction on electrolyte type.",
+          "required": [
+            "Lithium or sodium metal anode (either alternative is acceptable)",
+            "Observation of dendrite growth",
+            "In situ microscopy as the observation method"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode",
+            "Li metal anode",
+            "Na metal anode"
+          ],
+          [
+            "in situ microscopy",
+            "in situ imaging",
+            "in situ optical microscopy"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode"
+        ],
+        "rewrites": [
+          "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy, with any electrolyte type.",
+          "in situ microscopy observation of dendrite growth on lithium or sodium metal anodes",
+          "in situ imaging of dendrite formation on lithium or sodium metal anodes"
+        ],
+        "keyphrases": [
+          "lithium or sodium metal anode dendrite growth",
+          "in situ microscopy dendrite growth",
+          "in situ observation of lithium metal anode dendrites",
+          "in situ imaging of sodium metal anode dendrites"
+        ],
+        "keywords": [
+          "lithium metal anode",
+          "sodium metal anode",
+          "dendrite growth",
+          "dendrite formation",
+          "in situ microscopy",
+          "in situ imaging"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"in situ imaging\" OR TITLE_ABS:\"in situ optical microscopy\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"in situ imaging\" OR abs:\"in situ imaging\") OR (ti:\"in situ optical microscopy\" OR abs:\"in situ optical microscopy\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 1,
+      "seconds": 5.599314665999991,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "Identify studies of lithium or sodium metal anodes in which dendrite growth is directly observed by in situ microscopy, with no restriction on electrolyte type.",
+          "required": [
+            "Anode is lithium metal or sodium metal",
+            "Dendrite growth is observed/characterized in the study",
+            "Observation is made with in situ microscopy"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode",
+            "lithium anode",
+            "sodium anode"
+          ],
+          [
+            "dendrite growth",
+            "dendrite formation",
+            "dendrites"
+          ],
+          [
+            "in situ microscopy",
+            "in situ imaging",
+            "operando microscopy"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode"
+        ],
+        "rewrites": [
+          "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy, any electrolyte type",
+          "lithium and sodium metal anode dendrite growth observed by in situ microscopy",
+          "in situ microscopy imaging of dendrite formation on Li or Na metal anodes"
+        ],
+        "keyphrases": [
+          "lithium metal anode dendrite growth in situ microscopy",
+          "sodium metal anode dendrite observation in situ",
+          "in situ microscopy imaging of metal anode dendrites",
+          "dendrite growth on lithium and sodium anodes"
+        ],
+        "keywords": [
+          "lithium",
+          "sodium",
+          "metal anode",
+          "dendrite growth",
+          "in situ microscopy",
+          "electrolyte"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"lithium anode\" OR TITLE_ABS:\"sodium anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"dendrites\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"in situ imaging\" OR TITLE_ABS:\"operando microscopy\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"lithium anode\" OR TITLE_ABS:\"sodium anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"dendrites\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"lithium anode\" OR abs:\"lithium anode\") OR (ti:\"sodium anode\" OR abs:\"sodium anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"dendrites\" OR abs:\"dendrites\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"in situ imaging\" OR abs:\"in situ imaging\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"lithium anode\" OR abs:\"lithium anode\") OR (ti:\"sodium anode\" OR abs:\"sodium anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"dendrites\" OR abs:\"dendrites\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 2,
+      "seconds": 5.721999167000002,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "查找使用原位显微技术观察锂金属负极或钠金属负极上枝晶生长的研究；不限定电解质类型，也不预设锂与钠之间哪一个更优。",
+          "required": [
+            "所研究的体系为锂金属负极或钠金属负极（两者为并列备选，不要求同时研究）",
+            "研究使用原位显微技术观察枝晶生长过程"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode",
+            "Li metal anode",
+            "Na metal anode"
+          ],
+          [
+            "dendrite growth",
+            "dendrite formation",
+            "lithium dendrite",
+            "sodium dendrite"
+          ],
+          [
+            "in situ microscopy",
+            "operando microscopy",
+            "in situ optical microscopy",
+            "in situ electron microscopy"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode"
+        ],
+        "rewrites": [
+          "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy, any electrolyte type",
+          "in situ microscopy observation of dendrite growth on lithium metal anodes",
+          "operando microscopy of dendrite formation on lithium or sodium metal anodes"
+        ],
+        "keyphrases": [
+          "in situ microscopy lithium metal anode dendrite growth",
+          "operando microscopy sodium metal anode dendrite formation",
+          "in situ optical microscopy lithium dendrite growth",
+          "sodium metal anode dendrite growth microscopy"
+        ],
+        "keywords": [
+          "lithium metal anode",
+          "sodium metal anode",
+          "dendrite growth",
+          "in situ microscopy",
+          "operando microscopy",
+          "lithium dendrite",
+          "sodium dendrite",
+          "electrolyte"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"lithium dendrite\" OR TITLE_ABS:\"sodium dendrite\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"operando microscopy\" OR TITLE_ABS:\"in situ optical microscopy\" OR TITLE_ABS:\"in situ electron microscopy\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"lithium dendrite\" OR TITLE_ABS:\"sodium dendrite\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"lithium dendrite\" OR abs:\"lithium dendrite\") OR (ti:\"sodium dendrite\" OR abs:\"sodium dendrite\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\") OR (ti:\"in situ optical microscopy\" OR abs:\"in situ optical microscopy\") OR (ti:\"in situ electron microscopy\" OR abs:\"in situ electron microscopy\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"lithium dendrite\" OR abs:\"lithium dendrite\") OR (ti:\"sodium dendrite\" OR abs:\"sodium dendrite\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 0,
+      "seconds": 7.098397083000004,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探す。作用機序は不明であり、2型糖尿病以外の集団も対象に含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンが腸内細菌叢に及ぼす影響を、2型糖尿病に限らないヒト集団も含めて検討した研究を特定する。メトホルミンと腸内細菌叢の因果・関連の方向や機序は未解明のまま扱う。",
+          "required": [
+            "ヒトを対象とした研究であること",
+            "メトホルミンへの曝露（投与・使用）と腸内細菌叢との関連を調べていること"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に影響する機序は不明であり、方向性も前提にしない",
+            "2型糖尿病以外の集団も対象に含めてよい（除外ではなく対象拡大）"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "gut flora"
+          ]
+        ],
+        "coreEntities": [
+          "metformin"
+        ],
+        "rewrites": [
+          "Human studies investigating the effect of metformin on the gut microbiota, including populations other than type 2 diabetes, with the mechanism of action unknown",
+          "metformin gut microbiota human study",
+          "metformin intestinal microbiome changes in human cohorts beyond type 2 diabetes"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human studies",
+          "metformin-induced gut microbiome changes",
+          "metformin intestinal microbiota composition",
+          "metformin microbiome in non-diabetic populations"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "intestinal microbiota",
+          "human",
+          "clinical study",
+          "type 2 diabetes"
+        ],
+        "queryIntent": "survey",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究",
+          "メトホルミン 腸内フローラ ヒト 研究",
+          "メトホルミン投与による腸内細菌叢の変化 2型糖尿病以外の集団も含む"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢 ヒト研究",
+          "メトホルミン 腸内フローラ 変化",
+          "メトホルミン 腸内細菌叢 作用機序",
+          "メトホルミン マイクロバイオーム 2型糖尿病"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内フローラ",
+            "腸内細菌",
+            "腸内マイクロバイオーム"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")",
+        "(TITLE_ABS:\"metformin\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 1,
+      "seconds": 8.960027625000016,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンへの曝露がヒトの腸内細菌叢（マイクロバイオーム）に与える影響を調べたヒト研究を特定する。影響の有無や方向、作用機序は未確定のまま問いとして保持し、2型糖尿病以外の集団の研究も許容する。",
+          "required": [
+            "メトホルミンへの曝露と腸内細菌叢・腸内マイクロバイオームとの関係を調べていること",
+            "ヒトを対象とした研究であること"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に影響するかどうか、またその作用機序は不明であり、特定の機序を想定しない"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "gut flora"
+          ]
+        ],
+        "coreEntities": [
+          "metformin"
+        ],
+        "rewrites": [
+          "What is the effect of metformin on the gut microbiota in human studies? The mechanism of action is unknown, and populations other than type 2 diabetes may be included.",
+          "metformin gut microbiota human study",
+          "metformin and intestinal microbiome in human subjects"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human studies",
+          "metformin effects on gut microbiome",
+          "metformin intestinal microbiota composition",
+          "metformin microbiome human subjects"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "intestinal microbiota",
+          "human",
+          "type 2 diabetes",
+          "microbial composition",
+          "microbiome"
+        ],
+        "queryIntent": "survey",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究（作用機序不明、2型糖尿病以外の集団も可）",
+          "メトホルミン 腸内細菌叢 ヒト 研究",
+          "メトホルミン投与と腸内マイクロバイオーム ヒト対象"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢",
+          "メトホルミン 腸内マイクロバイオーム ヒト",
+          "メトホルミン 腸内細菌叢 変化",
+          "2型糖尿病 メトホルミン 腸内細菌"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内マイクロバイオーム",
+            "腸内フローラ",
+            "腸内細菌"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")",
+        "(TITLE_ABS:\"metformin\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 2,
+      "seconds": 9.644718709000008,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンが腸内細菌叢に与える影響を検討したヒト研究を特定する。対象集団は2型糖尿病に限定せず、それ以外の集団も含めてよい。作用機序は不明のまま扱う。",
+          "required": [
+            "ヒトを対象とした研究であること",
+            "メトホルミンへの曝露・投与が検討されていること",
+            "腸内細菌叢（腸内マイクロバイオーム）が評価されていること",
+            "メトホルミンと腸内細菌叢の影響関係を調べていること"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に影響するかどうか、およびその作用機序は不明"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "gut flora"
+          ]
+        ],
+        "coreEntities": [
+          "metformin",
+          "gut microbiota"
+        ],
+        "rewrites": [
+          "Human studies investigating the effect of metformin on the gut microbiota",
+          "metformin gut microbiota human study",
+          "metformin and intestinal microbiome composition in human populations"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human studies",
+          "metformin effect on intestinal microbiota",
+          "metformin treatment gut microbiota composition",
+          "gut microbiota modulation by metformin"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "intestinal microbiota",
+          "microbiome",
+          "human",
+          "metformin treatment"
+        ],
+        "queryIntent": "survey",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究",
+          "メトホルミン 腸内細菌叢 ヒト 研究",
+          "メトホルミン投与による腸内細菌叢の変化 ヒト試験"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢",
+          "メトホルミン 腸内フローラ ヒト",
+          "メトホルミン 腸内細菌叢 変化",
+          "メトホルミン マイクロバイオーム ヒト研究"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内細菌",
+            "腸内フローラ",
+            "マイクロバイオーム"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")",
+        "(TITLE_ABS:\"metformin\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\"))"
+      ]
+    }
+  ]
+}

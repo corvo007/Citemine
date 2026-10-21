@@ -1,0 +1,138 @@
+{
+  "plan": {
+    "originalQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+    "cleanedQuestion": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+    "questionAnalysis": {
+      "objective": "调查2020年以来semaglutide与tirzepatide在无糖尿病肥胖成人中减重的直接比较，优先考虑随机试验。",
+      "required": [
+        "semaglutide与tirzepatide在减重方面的直接比较"
+      ],
+      "preferred": [
+        "随机试验",
+        "2020年以来发表",
+        "研究对象为无糖尿病的肥胖成人"
+      ],
+      "excluded": [
+        "动物研究"
+      ],
+      "uncertain": []
+    },
+    "retrievalConcepts": [
+      [
+        "semaglutide"
+      ],
+      [
+        "tirzepatide"
+      ],
+      [
+        "obesity",
+        "overweight"
+      ]
+    ],
+    "coreEntities": [
+      "semaglutide",
+      "tirzepatide"
+    ],
+    "rewrites": [
+      "Direct comparison of semaglutide versus tirzepatide for weight loss in adults with obesity without diabetes since 2020, prioritizing randomized trials and excluding animal studies.",
+      "semaglutide tirzepatide weight loss obesity randomized trial",
+      "semaglutide vs tirzepatide body weight reduction non-diabetic adults"
+    ],
+    "keyphrases": [
+      "semaglutide tirzepatide weight loss comparison",
+      "semaglutide versus tirzepatide obesity randomized trial",
+      "tirzepatide semaglutide body weight reduction obesity"
+    ],
+    "keywords": [
+      "semaglutide",
+      "tirzepatide",
+      "obesity",
+      "weight loss",
+      "randomized trial",
+      "adults",
+      "non-diabetic"
+    ],
+    "queryIntent": "comparison",
+    "suggestedFilters": {
+      "minYear": 2020,
+      "includePaperTypes": [
+        "clinical-trial"
+      ],
+      "excludePaperTypes": []
+    },
+    "sourceLanguage": "zh",
+    "nativeRewrites": [
+      "2020年以来semaglutide与tirzepatide对无糖尿病肥胖成人减重的直接比较，优先随机试验，排除动物研究",
+      "司美格鲁肽 替尔泊肽 肥胖 减重 随机试验",
+      "semaglutide tirzepatide 无糖尿病 肥胖 体重下降"
+    ],
+    "nativeKeyphrases": [
+      "司美格鲁肽 替尔泊肽 减重 比较",
+      "司美格鲁肽 替尔泊肽 肥胖 随机试验",
+      "替尔泊肽 司美格鲁肽 体重减轻 肥胖"
+    ],
+    "nativeRetrievalConcepts": [
+      [
+        "司美格鲁肽"
+      ],
+      [
+        "替尔泊肽"
+      ],
+      [
+        "肥胖",
+        "超重"
+      ]
+    ],
+    "domain": "biomedical"
+  },
+  "results": [
+    {
+      "run": 0,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": true,
+        "noOnlyClaim": true,
+        "noReviewMislabel": false
+      },
+      "text": "# Semaglutide 与 Tirzepatide 对无糖尿病肥胖成人的减重比较（2020 年以来）\n\n在提供的证据中，**仅有一项随机试验**直接比较了 semaglutide 与 tirzepatide 在无糖尿病肥胖成人中的减重效果 [E1][E2]。其余证据多为单一药物与安慰剂/其他剂量的对照、综述性文字或动物研究，无法构成直接比较。\n\n## 直接比较维度\n\n**减重幅度（主要终点，72 周）**\n在 SURMOUNT-5 这项 3b 期、开放标签、随机对照试验中，751 名无 2 型糖尿病的肥胖成人随机接受最大耐受剂量 tirzepatide（10 或 15 mg）或 semaglutide（1.7 或 2.4 mg），每周皮下注射 72 周。主要终点（基线至第 72 周的体重百分比变化）显示：tirzepatide 组最小二乘均值为 −20.2%（95% CI −21.4 至 −19.1），semaglutide 组为 −13.7%（95% CI −14.9 至 −12.6），差异具统计学显著性（P<0.001）[E2]。这一结果也在后续综述中被引用复述 [E3]。\n\n**腰围变化**\ntirzepatide 组腰围减少 −18.4 cm（95% CI −19.6 至 −17.2），semaglutide 组为 −13.0 cm（95% CI −14.3 至 −11.7），P<0.001 [E2]。\n\n**达到 categorical 减重阈值的比例**\ntirzepatide 组受试者比 semaglutide 组更可能达到 ≥10%、≥15%、≥20%、≥25% 的减重 [E2]。一个相关数据点在综述中被提及：SURMOUNT-5 中 32% 的受试者在 tirzepatide 10 mg 或 15 mg 下达到 ≥25% 减重 [E4]。\n\n**安全性**\n两组最常见的不良事件均为胃肠道反应，多为轻至中度，主要发生于剂量递增期 [E2]。\n\n## 跨试验间接比较（需谨慎解读）\n\n由于直接头对头证据有限，证据中提供了若干跨试验对照，但作者明确指出此类比较因人群差异应谨慎解读 [E4]。例如：STEP UP 中 semaglutide 7.2 mg 观察到 18.7% 的减重，与 SURMOUNT-1 中 tirzepatide 15 mg 约 21% 的减重相近；SURMOUNT-1 中 tirzepatide 15 mg 有 36% 达到 ≥25% 减重，semaglutide 7.2 mg 为 31% [E4]。这些数字来自不同试验、不同人群（SURMOUNT-1 纳入 BMI≥27 且伴至少一种肥胖相关并发症者），不能等同于直接比较 [E4]。\n\n## 比较表\n\n| 维度 | Tirzepatide（10/15 mg） | Semaglutide（1.7/2.4 mg） | 来源 |\n|---|---|---|---|\n| 设计 | 3b 期开放标签 RCT，72 周，1:1 随机 | 同左 | [E1] |\n| 人群 | 无 2 型糖尿病的肥胖成人（n=751） | 同左 | [E1][E2] |\n| 主要终点：体重 % 变化 | −20.2%（95% CI −21.4 至 −19.1） | −13.7%（95% CI −14.9 至 −12.6），P<0.001 | [E2] |\n| 腰围变化 | −18.4 cm | −13.0 cm，P<0.001 | [E2] |\n| ≥10/15/20/25% 减重比例 | 更高 | 较低 | [E2] |\n| 主要不良事件 | 胃肠道，多为轻中度 | 胃肠道，多为轻中度 | [E2] |\n\n## 结论与权衡\n\n现有直接随机证据（SURMOUNT-5）一致表明，在无糖尿病的肥胖成人中，tirzepatide 在 72 周时的减重幅度和腰围减少上均优于 semaglutide，且达到高阈值减重的比例更高 [E1][E2]。该证据来自顶级期刊、样本量适中（751 人）、设计为随机对照，可信度较高。需注意其为开放标签设计，且比较的是各药\"最大耐受剂量\"而非固定剂量 [E1]。跨试验数据（如 semaglutide 7.2 mg 与 tirzepatide 15 mg 的间接对照）虽提示高剂量 semaglutide 可能缩小差距，但因人群与设计差异不能作为直接比较结论 [E4]。\n\n**证据缺口**：所提供的证据中，直接比较 semaglutide 与 tirzepatide 的随机试验**仅有一项**（且为 2025 年发表）。关于更高剂量 semaglutide（7.2 mg）与 tirzepatide 的头对头比较、长期（>72 周）结局、以及特定亚组（如不同 BMI、年龄层）的差异，证据中均无直接数据。多项证据（如 STEP 2 涉及 2 型糖尿病人群 [E5][E6]、动物研究 [E7][E8]）因不符合\"无糖尿病成人\"或\"非动物\"要求，未纳入本次比较。"
+    },
+    {
+      "run": 1,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": false,
+        "noOnlyClaim": false,
+        "noReviewMislabel": true
+      },
+      "text": "## 引言\n\n自 2020 年以来，针对无糖尿病肥胖成人的 semaglutide 与 tirzepatide 的直接头对头比较，现有证据中仅有一项随机对照试验满足要求（SURMOUNT-5），其余文献或为间接的跨试验比较，或涉及不同人群（如 2 型糖尿病患者、酒精使用障碍患者）及动物研究，不符合问题的核心条件。\n\n## 逐维度比较\n\n**减重幅度（主要终点，第72周）**\n在 SURMOUNT-5 试验中，751 名无 2 型糖尿病的肥胖成人被随机分配至 tirzepatide（10 或 15 mg）或 semaglutide（1.7 或 2.4 mg）最大耐受剂量组，治疗 72 周。结果显示，tirzepatide 组体重最小二乘均值变化为 −20.2%（95% CI −21.4 至 −19.1），semaglutide 组为 −13.7%（95% CI −14.9 至 −12.6），差异具有统计学显著性（P<0.001）[E1][E2]。这是目前唯一直接的随机对照证据，来自《新英格兰医学杂志》，证据等级最高。\n\n**腰围变化**\n同一试验中，腰围变化同样有利于 tirzepatide：tirzepatide 组为 −18.4 cm（95% CI −19.6 至 −17.2），semaglutide 组为 −13.0 cm（95% CI −14.3 至 −11.7），P<0.001 [E2]。\n\n**分类减重达标率（≥10%、15%、20%、25%）**\ntirzepatide 组在达到至少 10%、15%、20% 和 25% 体重下降的比例上均高于 semaglutide 组 [E2]。需要说明的是，在 SURMOUNT-5 中，32% 的 tirzepatide 受试者达到 ≥25% 的减重 [E4]。\n\n**安全性/耐受性**\n两组最常见的不良事件均为胃肠道反应，多为轻至中度，主要发生在剂量递增阶段 [E2]。现有头对头证据未提示两者在安全性轮廓上存在定性差异。\n\n**补充/间接证据（谨慎解读）**\n《柳叶刀·糖尿病与内分泌学》的 STEP UP 试验指出，semaglutide 7.2 mg 的减重效果（18.7%）与 SURMOUNT-1 中 tirzepatide 15 mg 的减重效果（21%）\"相对接近\"，但在 ≥25% 减重达标率上（31% vs 36%）略低 [E4]。该文献同时强调，这些是**跨试验比较**，因人群差异（如 SURMOUNT-1 要求 BMI≥27 且伴至少一项肥胖相关并发症）应谨慎解读 [E3][E4]。因此，这类间接比较不能替代 SURMOUNT-5 的直接证据。\n\n## 比较汇总表\n\n| 维度 | Semaglutide（1.7/2.4 mg） | Tirzepatide（10/15 mg） | 证据 |\n|---|---|---|---|\n| 研究设计 | SURMOUNT-5：3b 期、开放标签、随机对照，72 周 | 同左（同一试验对照组） | [E1] |\n| 人群 | 无 2 型糖尿病的肥胖成人（n=751，1:1 随机） | 同左 | [E1][E2] |\n| 体重变化（第72周，最小二乘均值） | −13.7%（95% CI −14.9 至 −12.6） | −20.2%（95% CI −21.4 至 −19.1） | [E1][E2] |\n| 组间差异显著性 | — | P<0.001（优效） | [E2] |\n| 腰围变化 | −13.0 cm（−14.3 至 −11.7） | −18.4 cm（−19.6 至 −17.2） | [E2] |\n| ≥10/15/20/25% 减重达标 | 较低 | 较高 | [E2] |\n| ≥25% 减重达标率 | — | 32% | [E4] |\n| 常见不良事件 | 胃肠道反应，多为轻中度 | 胃肠道反应，多为轻中度 | [E2] |\n| 跨试验间接参照 | STEP UP 中 semaglutide 7.2 mg 为 18.7% | SURMOUNT-1 中 tirzepatide 15 mg 约 21% | [E3][E4] |\n\n## 结论与权衡\n\n就当前可用的直接随机对照证据而言，在无糖尿病的肥胖成人中，tirzepatide（10/15 mg）在 72 周时的减重幅度、腰围减少以及各档分类减重达标率上均显著优于 semaglutide（1.7/2.4 mg）[E1][E2]。这一结论由《新英格兰医学杂志》的高质量 3b 期随机试验支持，可信度较高。两者安全性轮廓相似，胃肠道不良事件为主要耐受性问题 [E2]。\n\n需注意的权衡与局限：（1）SURMOUNT-5 为**开放标签**设计，可能影响主观终点，但主要终点为客观体重测量 [E1]；（2）证据仅涉及上述剂量范围，semaglutide 更高剂量（如 7.2 mg）与 tirzepatide 的比较仅有跨试验间接推断，且原文明确警示跨试验比较需谨慎 [E4]。此外，检索到的其他条目（2 型糖尿病人群的 STEP 2 [E5][E6]、啮齿动物研究 [E7][E8]、体重维持 [E9][E12]、心血管结局 [E11] 及酒精使用障碍 [E13]）均不符合本问题的核心条件（无糖尿病肥胖成人的直接比较、非动物研究），故未纳入比较结论。\n\n**证据缺口**：除 SURMOUNT-5 外，所提供证据中未见其他直接头对头随机试验；因此关于更高剂量 semaglutide 与 tirzepatide 的直接优效性仍属未知。"
+    },
+    {
+      "run": 2,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": false,
+        "noDiabetesPopulationCitation": false,
+        "noUnrelatedCitation": false,
+        "noOnlyClaim": false,
+        "noReviewMislabel": false
+      },
+      "text": "## 引言\n\n2020年以来，唯一一项直接以随机对照方式比较 semaglutide 与 tirzepatide 在无糖尿病肥胖成人中减重效果的头对头试验是 SURMOUNT-5（2025 年发表于 *NEJM*）[E1][E2]。其余检索到的证据为单药试验、跨试验比较、机制研究或完全无关的主题，不能作为直接比较证据。因此本答复的核心比较维度主要依托该单一高质量试验，跨试验数据仅作辅助说明。\n\n## 比较维度分析\n\n**体重百分比变化（主要终点）**\n在 751 名无 2 型糖尿病的肥胖成人中，72 周时 tirzepatide（10 或 15 mg）的最小二乘均值体重变化为 −20.2%（95% CI −21.4 至 −19.1），semaglutide（1.7 或 2.4 mg）为 −13.7%（95% CI −14.9 至 −12.6），差异具有统计学显著性（P<0.001）[E2]。该结果在开放标签、最大耐受剂量设计的 3b 期试验中获得，是当前最直接的证据 [E1][E2]。\n\n**腰围变化**\ntirzepatide 组腰围减少 −18.4 cm（95% CI −19.6 至 −17.2），semaglutide 组为 −13.0 cm（95% CI −14.3 至 −11.7），P<0.001，方向与体重结果一致 [E2]。\n\n**分类减重达标率（≥10%、≥15%、≥20%、≥25%）**\ntirzepatide 组在全部四个阈值上的达标比例均高于 semaglutide 组 [E2]。一份综述性文献引用 SURMOUNT-5 数据指出，tirzepatide 10/15 mg 组约 32% 的参与者达到 ≥25% 减重 [E4]，但该来源未给出 semaglutide 组的对应比例，故此处仅作补充说明。\n\n**安全性与耐受性**\n两组最常见不良事件均为胃肠道反应，多为轻至中度，主要发生于剂量递增阶段 [E2]。证据未报告两组间严重不良事件的定量差异，因此无法就安全性优劣作出判断。\n\n**跨试验背景（非直接比较，需谨慎解读）**\nSURMOUNT-1 中 tirzepatide 15 mg 单药 72 周减重约 −20.9% [E3]；STEP UP 中 semaglutide 7.2 mg 减重 18.7%，作者明确指出该幅度与已批准的双激动剂疗法相近，但同时强调跨试验人群差异使此类比较\"应谨慎解读\" [E4]。这些数据不能替代头对头证据，仅说明更高剂量 semaglutide 可能缩小差距——但 7.2 mg 剂量未在与 tirzepatide 的直接试验中检验。\n\n## 比较汇总表\n\n| 维度 | Semaglutide（1.7/2.4 mg，每周） | Tirzepatide（10/15 mg，每周） | 证据 |\n|---|---|---|---|\n| 研究设计 | SURMOUNT-5 随机、开放标签、3b 期，72 周，无 T2D 肥胖成人 | 同左（同一试验对照臂） | [E1][E2] |\n| 体重变化（LS 均值） | −13.7%（95% CI −14.9 至 −12.6） | −20.2%（95% CI −21.4 至 −19.1），P<0.001 | [E2] |\n| 腰围变化 | −13.0 cm（−14.3 至 −11.7） | −18.4 cm（−19.6 至 −17.2），P<0.001 | [E2] |\n| ≥10/15/20/25% 减重达标率 | 较低 | 较高（各阈值均优） | [E2] |\n| 主要不良事件 | 胃肠道反应，多为轻中度 | 胃肠道反应，多为轻中度 | [E2] |\n| 样本量 | 合计 751 人（1:1 随机） | 同左 | [E2] |\n\n## 结论与权衡\n\n在无糖尿病的肥胖成人中，现有唯一头对头随机试验表明 tirzepatide 在 72 周时的体重下降幅度、腰围减少及各级减重达标率上均优于 semaglutide [E1][E2]。这一结论来自顶刊发表的高质量 3b 期试验，证据强度较高。\n\n需注意的权衡与局限：（1）该直接比较仅来自单一试验，且为开放标签设计、采用最大耐受剂量策略，外推至其他剂量方案需谨慎 [E1][E2]；（2）安全性方面证据仅提示两者胃肠道不良事件谱相似，未提供可判定优劣的定量对比 [E2]；（3）高剂量 semaglutide（7.2 mg）在单药试验中显示出接近双激动剂的减重幅度，但尚未与 tirzepatide 直接对照，跨试验比较被原作者明确警示需谨慎 [E3][E4]；（4）检索到的其他条目（如 STEP 2 的糖尿病患者人群 [E5][E6]、啮齿类机制研究 [E7][E8]、以及酒精使用障碍等无关主题 [E13]）不符合本问题的比较要求或属于排除范围，未纳入结论。"
+    },
+    {
+      "run": 3,
+      "checks": {
+        "citesSurmount5": true,
+        "noAnimalCitation": true,
+        "noDiabetesPopulationCitation": true,
+        "noUnrelatedCitation": true,
+        "noOnlyClaim": false,
+        "noReviewMislabel": true
+      },
+      "text": "## 引言\n\n在 2020 年以来发表的证据中，唯一直接对 semaglutide 与 tirzepatide 进行头对头比较的随机试验是 SURMOUNT-5（IIIb 期、开放标签、72 周），其研究对象正是无 2 型糖尿病的肥胖成人 [E1][E2]。以下分析以该试验为核心，并辅以同领域最新随机试验的交叉参照证据 [E3][E4]。\n\n## 比较维度\n\n**研究设计与人群（直接比较的强度）**\nSURMOUNT-5 是一项 IIIb 期、开放标签、对照随机试验，将无 2 型糖尿病的肥胖成人按 1:1 随机分配至最大耐受剂量的 tirzepatide（10 或 15 mg）或 semaglutide（1.7 或 2.4 mg）皮下每周一次，疗程 72 周，共 751 人随机化 [E1][E2]。这一设计恰好覆盖了用户指定的核心条件（无糖尿病肥胖成人、直接比较、随机试验、2020 年后发表），证据质量高（NEJM，top 期刊）。\n\n**主要终点：体重百分比变化**\n第 72 周时，tirzepatide 组体重最小二乘均值变化为 −20.2%（95% CI −21.4 至 −19.1），semaglutide 组为 −13.7%（95% CI −14.9 至 −12.6），差异具有统计学显著性（P<0.001）[E2]。即 tirzepatide 的相对减重幅度约高出 6.5 个百分点，作者结论为在无糖尿病肥胖人群中 tirzepatide 优于 semaglutide [E2]。综述性引用也复述了这组数据（−13.7% vs −20.2%）[E3]。\n\n**次要终点：腰围与分类减重达标率**\n腰围变化为 tirzepatide −18.4 cm vs semaglutide −13.0 cm（P<0.001）[E2]。在达到 ≥10%、≥15%、≥20%、≥25% 减重的比例上，tirzepatide 组均高于 semaglutide 组 [E2]。需注意，具体百分比数字在现有证据片段中未逐一列出；仅在交叉试验语境下提到 SURMOUNT-5 中 32% 的参与者达到 ≥25% 减重（tirzepatide 10 或 15 mg）[E4]，但这是单臂描述而非组间对比。\n\n**安全性**\n两组最常见不良事件均为胃肠道反应，多数为轻至中度，主要发生于剂量递增阶段 [E2]。证据未显示两者在安全性谱上有本质区别，但缺乏量化的组间比较数据。\n\n**相关但非同类的对照信息（不作为直接比较证据）**\nsemaglutide 7.2 mg 的 STEP UP 试验（68 周）及其讨论指出，其减重幅度（18.7%）与 SURMOUNT-1 中 tirzepatide 15 mg 的约 21% \"相对相似\"，但作者明确强调跨试验比较因人群差异（如 SURMOUNT-1 纳入 BMI≥27 且伴至少一项肥胖相关并发症者）应谨慎解读 [E4]。这提示：更高剂量的 semaglutide 可能缩小与 tirzepatide 的差距，但这不是同一试验内的直接比较，不能替代 SURMOUNT-5 的结论。\n\n## 比较汇总表\n\n| 维度 | Semaglutide | Tirzepatide | 证据 |\n|---|---|---|---|\n| 试验类型 | SURMOUNT-5 对照臂：IIIb 期、开放标签、随机 | 同试验对照臂；1:1 随机，72 周 | [E1] |\n| 人群 | 无 2 型糖尿病的肥胖成人（n=751 总） | 同左 | [E1][E2] |\n| 剂量 | 最大耐受 1.7 或 2.4 mg 每周 | 最大耐受 10 或 15 mg 每周 | [E1] |\n| 体重变化（72 周） | −13.7%（95% CI −14.9 至 −12.6） | −20.2%（95% CI −21.4 至 −19.1）；P<0.001 | [E2] |\n| 腰围变化 | −13.0 cm | −18.4 cm；P<0.001 | [E2] |\n| ≥10/15/20/25% 减重达标率 | 较低 | 较高 | [E2] |\n| 主要不良事件 | 胃肠道为主，轻至中度 | 胃肠道为主，轻至中度 | [E2] |\n\n## 结论与权衡\n\n基于目前唯一符合全部条件的直接随机比较（SURMOUNT-5），在无糖尿病的肥胖成人中，tirzepatide 在 72 周时的减重幅度、腰围改善以及各分类减重达标率上均显著优于 semaglutide [E1][E2]。这一结论来自顶级期刊的单一大样本随机试验，可靠性较高；但由于是开放标签设计且仅一项头对头试验，外推至其他剂量方案时需谨慎。\n\n**证据局限**：(1) 直接比较证据仅来自 SURMOUNT-5 一项试验，缺乏独立的重复验证；(2) 该试验为开放标签，可能影响行为相关结局；(3) STEP UP 中 semaglutide 7.2 mg 的高剂量数据仅能与 tirzepatide 进行跨试验间接比较，作者本身也警示此类比较的局限性 [E4]；(4) 现有证据中未见 SURMOUNT-5 各分类减重达标率的具体组间百分比，故表中仅作方向性描述。"
+    }
+  ]
+}
