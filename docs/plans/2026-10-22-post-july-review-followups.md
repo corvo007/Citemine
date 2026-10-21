@@ -26,18 +26,19 @@
 | `7c4fc7e` | 阅读位置只读取被请求的 view | 900 个 view 与旧查询一致；与 `readPaperChunks` 序号一致；20 行代替 454 行 |
 | `42b2d22` | 所有重排模型都拼论文标题 | typecheck/lint |
 | `b4d2be8` | 删除已无调用方的浏览器 HTML 抽取器 | typecheck/lint |
+| `ef3044b` | 数据库记录的参考文献与前端证据卡显示数据库名称，不再用内部代号；EUCTR、PMDA、Union Register 不再以内容哈希作版本，无版本时省略；jRCT 未更新的记录改用初回公表日；EUCTR 协议记录取 A.3 正式标题，PubChem 取化合物名 | 实时读取 Union Register、EMA、EUCTR（协议页与结果页）、jRCT、CTIS、Drugs@FDA、HPA、PubChem、Reactome、GEO、Open Targets、UniProt 并组装参考文献逐条核对；PMDA 需要本地 docext，ChEMBL 当时上游返回 HTTP 500，未实测；前端卡片服务端渲染核对；typecheck/lint/前端 tsc |
+| `f1a4ce8` | 删除 `ProviderRegistry` 中从未被调度的 `browser_extension` 下载器（唯一的 Lib→Services 引用）及其 scope 项；`DownloadStep` 的浏览器连接器兜底不变 | `registerAllProviders()` 与 scope 校验通过；typecheck/lint |
 
 ## 待做（未实施）
 
 1. **入库门槛方案 C**：把"抓到的不是正文"（结构判断：只剩摘要、前言、参考文献、预览片段）和"短文取舍"（按 PubMed 出版类型 Letter/Comment/Editorial/News/Erratum 等过滤，只留低长度下限）拆开。
 2. **摘要入库（方案 B）**：未过门槛的论文目前不建任何索引。若要摘要可检索，为仅摘要论文建摘要证据与向量，并标记 abstract-only；答案提示词已有对应规则。此项与方案 C 一起设计。
 3. **MCP `search_library` 仍默认重排**：来自同一个 10 月改动（`dba0523`），这次按决定只改了 DR。需要时用同样的离线回放评估后决定。
-4. **参考文献显示格式**：数据库记录以内部源代号（`ema.`、`eu_union.`）作作者、版本显示为 `sha256:…`。
-5. **依赖方向违规**：`src/Lib/ProviderRegistry.ts` 引用 `@/Services/BrowserConnector/Bridge`（Lib → Services）。
-6. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
-7. **docext 版本错位**：`node_modules` 为 0.1.1、本地 `dist/` 为 0.2.0；新 worktree 中 `scripts/build.mjs` 因要求原生 API v2 而失败。
-8. **旧向量库重建前入库被回滚**（审查 1.3，用户决定暂不处理）。
-9. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
+4. **其余 Lib → Services 引用**：`src/Lib/LlmHelpers.ts`（`ShortTagRegistry` 类型）、`src/Lib/Daemon.ts`（启动编排，引用 `QueryRepository` 与 `Settings`）、`src/Lib/Pipeline/PaperFunnel.ts`（`computeTitleFingerprint`）。`ProviderRegistry` 那一处已在 `f1a4ce8` 修复。
+5. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
+6. **docext 版本错位**（用户决定 10-22：暂缓，做好后发布到 npm）：`f949336`（10-20）把原生接口升到 v2、`packages/docext` 升到 0.2.0，但 0.2.0 从未发布（无 `docext-v*` tag，npm 上只有 0.1.1），根 `package.json` 仍锁 0.1.1。没有本地编译 addon 的新克隆或新 worktree 只能拿到 v1 二进制：`scripts/build.mjs` 失败，开发态本地 PDF 提取也会报 "requires native API v2"。修法：推 `docext-v0.2.0` tag 由 `docext-publish.yml` 发布，再把根依赖升到 0.2.0 并更新 `yarn.lock`。
+7. **旧向量库重建前入库被回滚**（审查 1.3，用户决定暂不处理）。
+8. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
 
 ## 仓库清理（2026-10-22，经用户确认）
 
