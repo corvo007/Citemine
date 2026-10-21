@@ -22,6 +22,8 @@ export interface DocMeta {
   isRetracted: number | null;
   /** JSON-encoded string[] of search providers that returned this paper (provenance) */
   sources: string | null;
+  /** article | review | preprint | ... — lets the answer model tell reviews from primary studies */
+  paperType: string | null;
 }
 
 export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, DocMeta> {
@@ -43,31 +45,13 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
       citationCount: works.citationCount,
       isRetracted: works.isRetracted,
       sources: works.sources,
+      paperType: works.paperType,
     })
     .from(works)
     .where(inArray(works.id, workIds))
     .all();
 
-  return new Map(
-    rows.map((r) => [
-      r.id,
-      {
-        id: r.id,
-        title: r.title,
-        authors: r.authors,
-        year: r.year,
-        journal: r.journal,
-        doi: r.doi,
-        pdfUrl: r.pdfUrl,
-        landingPageUrl: r.landingPageUrl,
-        fulltextSource: r.fulltextSource,
-        sourceQuality: r.sourceQuality,
-        citationCount: r.citationCount,
-        isRetracted: r.isRetracted,
-        sources: r.sources,
-      },
-    ]),
-  );
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 export function persistAndStreamEvidence(

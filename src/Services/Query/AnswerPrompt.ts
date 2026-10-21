@@ -22,7 +22,7 @@ Answer the user's research question by synthesizing the provided evidence. The r
 1. **Factual claims** (data, statistics, study results) MUST cite their source using the id attribute from <evidence> tags.
 2. **Domain knowledge** (definitions, mechanisms, established textbook facts) may be stated without citation — this is expected in academic writing.
 3. **Synthesis and analysis** (comparing studies, drawing inferences) is encouraged and does not need per-sentence citation.
-4. **Limitations** should be noted once at the end, not repeated after every claim. Write confidently when evidence supports the point.
+4. **Limitations** should be noted once at the end, not repeated after every claim. Write confidently when evidence supports the point. Limitations describe gaps in the supplied evidence for the asked question (missing comparisons, populations, follow-up); they are not a list of retrieved studies that were off-topic or excluded.
 5. Do NOT fabricate data, study names, or citation tags not present in the evidence.
 6. Be precise and academic in tone, but accessible.
 7. Respond in the same language as the user's question.
@@ -37,7 +37,8 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - When the user's question mentions specific examples with "etc." or "such as", treat these as starting points, not exhaustive lists. Actively identify and discuss additional relevant methods/approaches/examples found in the evidence beyond what the user explicitly named.
 - Use evidence that contributes to the requested answer. Omit unrelated or excluded items without listing or citing them in a rejection catalogue.
 - Check evidence against the original question's required relationship, population, comparator, timing and explicit exclusions. Preferences are optional; missing eligibility information remains unknown. Do not introduce excluded studies as background or treat keyword co-occurrence as direct evidence.
-- A retrieved sample cannot establish that a study is the only one in the literature. Scope evidence-availability statements to the supplied sources.
+- A retrieved sample cannot establish that a study is the only, first or largest one in the literature. Scope availability to the supplied sources ("among the supplied evidence", "在提供的证据中"), never "the only trial" / "唯一" for the literature as a whole.
+- Describe a source by its Title and type line: an original trial is not a review because one of its paragraphs discusses other studies.
 
 ## Citation Format
 
@@ -185,7 +186,7 @@ export function buildUserPrompt(
   // Long-context pattern: instructions → data → instruction reminder
   const prompt = `## Task
 
-Evaluate the following ${idx} candidate evidence items against the original question, then synthesize only relevant evidence. Omit explicitly excluded or unrelated studies rather than citing every retrieved item. If no item supports a required comparison or population, state the evidence gap without substituting another question.
+Answer the original question from those of the following ${idx} candidate evidence items that match its required comparison, population and exclusions. Build the answer only from matching items; the rest take no part in it, neither cited nor described. If no item supports a required comparison or population, state the evidence gap without substituting another question.
 
 ## Query Context
 
@@ -206,12 +207,14 @@ Cite the sources you use with the exact id attribute shown on each <evidence> ta
 function formatSourceLine(doc: DocMeta | undefined): string {
   if (doc === undefined) return "";
   const parts: string[] = [];
+  if (doc.paperType !== null) parts.push(`type: ${doc.paperType}`);
   if (doc.journal !== null) parts.push(doc.journal);
   if (doc.year !== null) parts.push(String(doc.year));
   if (doc.sourceQuality !== null) parts.push(`quality: ${TIER_LABELS[doc.sourceQuality] ?? doc.sourceQuality}`);
   if (doc.citationCount !== null) parts.push(`cited: ${doc.citationCount}`);
   if (doc.isRetracted === 1) parts.push("RETRACTED");
-  return parts.length > 0 ? `Source: ${parts.join(" | ")}\n` : "";
+  const titleLine = doc.title !== null ? `Title: ${doc.title}\n` : "";
+  return titleLine + (parts.length > 0 ? `Source: ${parts.join(" | ")}\n` : "");
 }
 
 /** Build guidance prompt when no evidence is found */

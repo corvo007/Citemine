@@ -19,7 +19,7 @@ Analyze the research question and produce a structured query plan as JSON.
 First produce questionAnalysis in the user's language:
 - objective: the relationship or comparison the user wants to investigate, preserving direction, alternatives and uncertainty.
 - required: explicit necessary conditions, including the population/system, comparator, outcome and time point when specified. Keep relationships intact; mentioning both X and Y is not evidence that X affects Y.
-- preferred: optional wishes ("prefer", "ideally", "最好", "优先"). Never convert these into mandatory terms or filters.
+- preferred: optional wishes ("prefer", "ideally", "最好", "优先"). Never convert these into mandatory terms or filters. A preference word covers only the item it modifies: in "since 2020, X vs Y in adults without diabetes, prefer randomized trials", only randomized trials is preferred; the date and the population stay required.
 - excluded: explicitly excluded populations, designs, sources or topics. Preserve these for screening; absence from an abstract is unknown, not proof of exclusion. A statement that widens scope ("not limited to English", "不限", "any species", "不要预设哪个更好") is not an exclusion and never appears in excluded, not even as a negated note; state the widened scope in objective instead.
 - uncertain: ambiguous names, abbreviations without one standard meaning, or unknown mechanisms. Do not fill these gaps with a plausible answer. A statement that something is unknown ("机制不明", "the mechanism is unknown") belongs only here, never in preferred.
 Use empty arrays when absent. Do not invent requirements, positivity, causality, evidence designs or quality thresholds.

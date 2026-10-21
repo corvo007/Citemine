@@ -1,12 +1,15 @@
 /**
  * Live planner evaluation with annotated binary checks.
- * Usage: node --import tsx scripts/evaluate-query-planning.ts LABEL [--holdout] [--runs N]
+ * Usage: node --import tsx scripts/evaluate-query-planning.ts LABEL [--holdout | --all] [--runs N]
+ *        [--model MODEL_ENTRY_ID] [--model-name NAME] [--temperature T]   (defaults: the configured planner)
+ *        --model-name reuses the entry's connection with another model served by the same provider.
  * Each question is sampled N times (default 3); single samples are too noisy to compare.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pMap from "p-map";
 import { getSettings } from "@/Services/Settings";
+import { resolveModel } from "@/Types/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { buildEuropePmcQueries, buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import type { QueryPlan } from "@/Types/Query";
@@ -83,6 +86,10 @@ const developmentCases = [
       separateGroups("semaglutide", "tirzepatide"),
       noGroup(/weight (loss|reduction)/i, "weight-loss outcome"),
       filter("minYear 2020", (p) => p.suggestedFilters?.minYear === 2020),
+      filter(
+        "population and date stay required",
+        (p) => !(p.questionAnalysis?.preferred ?? []).some((t) => /糖尿病|diabet|2020/i.test(t)),
+      ),
       filter("animal studies excluded", (p) =>
         (p.questionAnalysis?.excluded ?? []).some((t) => /动物|animal/i.test(t)),
       ),
@@ -184,8 +191,21 @@ if (label == null || !/^[a-z0-9-]+$/.test(label)) throw new Error("Pass an evalu
 const runsArg = process.argv.indexOf("--runs");
 const runs = runsArg >= 0 ? Number(process.argv[runsArg + 1]) : 3;
 if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive integer");
-const cases = process.argv.includes("--holdout") ? holdoutCases : developmentCases;
-const config = getSettings().llm.planner;
+const cases = process.argv.includes("--all")
+  ? [...developmentCases, ...holdoutCases]
+  : process.argv.includes("--holdout")
+    ? holdoutCases
+    : developmentCases;
+const option = (name: string) => {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const modelId = option("--model");
+const temperature = option("--temperature");
+const modelName = option("--model-name");
+const resolved = modelId == null ? getSettings().llm.planner : resolveModel(getSettings().llmProviders, modelId);
+const baseConfig = modelName == null ? resolved : { ...resolved, model: modelName };
+const config = temperature == null ? baseConfig : { ...baseConfig, temperature: Number(temperature) };
 const outputDir = join("docs/reports/assets/2026-10-21-query-planning");
 mkdirSync(outputDir, { recursive: true });
 
@@ -194,7 +214,22 @@ const results = await pMap(
   jobs,
   async ({ item, run }) => {
     const started = performance.now();
-    const plan = await planQuery(item.question, config, AbortSignal.timeout(120_000), { en: 100 });
+    let plan: QueryPlan;
+    try {
+      plan = await planQuery(item.question, config, AbortSignal.timeout(120_000), { en: 100 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.log(JSON.stringify({ label, id: item.id, run, error: message }));
+      const checks = item.checks.map((check) => ({ name: check.name, pass: false }));
+      return {
+        id: item.id,
+        question: item.question,
+        run,
+        seconds: (performance.now() - started) / 1000,
+        checks,
+        error: message,
+      };
+    }
     const checks = item.checks.map((check) => ({ name: check.name, pass: check.pass(plan) }));
     const seconds = (performance.now() - started) / 1000;
     const failed = checks.filter((c) => !c.pass).map((c) => c.name);
@@ -226,7 +261,12 @@ const summary = cases.map((item) => {
 });
 const total = results.flatMap((r) => r.checks);
 const passRate = total.filter((c) => c.pass).length / total.length;
-console.log(`\n${label}: ${(passRate * 100).toFixed(1)}% of ${total.length} check evaluations passed`);
+const sortedSeconds = results.map((r) => r.seconds).sort((a, b) => a - b);
+const medianSeconds = sortedSeconds[Math.floor(sortedSeconds.length / 2)] ?? 0;
+const errors = results.filter((r) => "error" in r).length;
+console.log(
+  `\n${label} (${config.model} @ ${config.temperature}): ${(passRate * 100).toFixed(1)}% of ${total.length} check evaluations passed; median ${medianSeconds.toFixed(1)}s; ${errors} planner errors`,
+);
 for (const row of summary)
   for (const check of row.checks)
     if (check.passed < check.runs) console.log(`  ${row.id}: ${check.name} ${check.passed}/${check.runs}`);
@@ -240,6 +280,8 @@ writeFileSync(
       runs,
       measuredAt: new Date().toISOString(),
       passRate,
+      medianSeconds,
+      errors,
       summary,
       results,
     },
