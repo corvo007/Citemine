@@ -1,6 +1,18 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
+/** Run strict → relaxed queries in order; stop at the first that returns results. */
+export async function firstNonEmptySearch<T>(queries: string[], run: (query: string) => Promise<T[]>): Promise<T[]> {
+  for (const [i, query] of queries.entries()) {
+    const results = await run(query);
+    if (results.length > 0 || i === queries.length - 1) {
+      if (i > 0) log.info({ module: "Search" }, `Structured query relaxed ${i} step(s): ${query}`);
+      return results;
+    }
+  }
+  return [];
+}
+
 /** Dual search: run structured + plain queries concurrently, merge and normalize results. */
 export async function dualSearchHelper<T>(
   structured: () => Promise<T[]>,

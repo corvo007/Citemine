@@ -1,5 +1,6 @@
 import { ftsSearch, ftsEntitySearch, annSearch } from "@/Services/Query/LocalRetrieval";
 import type { CandidateEvidence } from "@/Types/Query";
+import type { ConceptGroups } from "@/Lib/LexicalConcepts";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 
 /** Unified backend boundary for the overlapped quick-search pipeline. */
@@ -7,21 +8,21 @@ export async function selectedLexicalSearch(
   phrases: string[],
   limit: number,
   libraryId: string,
-  coreEntities?: string[],
+  concepts?: ConceptGroups,
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   signal?.throwIfAborted();
-  return ftsSearch(phrases, limit, libraryId, coreEntities);
+  return ftsSearch(phrases, limit, libraryId, concepts);
 }
 
 export async function selectedEntitySearch(
-  entities: string[],
+  concepts: ConceptGroups,
   limit: number,
   libraryId: string,
   signal?: AbortSignal,
 ): Promise<CandidateEvidence[]> {
   signal?.throwIfAborted();
-  return ftsEntitySearch(entities, limit, libraryId);
+  return ftsEntitySearch(concepts, limit, libraryId);
 }
 
 export async function selectedAnnSearch(

@@ -2,8 +2,8 @@ import type { Locator } from "patchright";
 import { getBrowserContext } from "@/Lib/Browser";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { buildGoogleScholarQuery } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper } from "@/Providers/Search/SearchHelpers";
+import { buildGoogleScholarQueries } from "@/Providers/Search/QueryBuilder";
+import { dualSearchHelper, firstNonEmptySearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./types";
 
 /** Raw result scraped from Google Scholar DOM */
@@ -155,7 +155,10 @@ export function normalizeGoogleScholarEntry(p: GoogleScholarResult): NormalizedP
 export const adapter: SearchAdapter<"google_scholar"> = {
   async search(config, plan, plain, limit, _signal) {
     return dualSearchHelper(
-      () => searchGoogleScholar(buildGoogleScholarQuery(plan), limit, config.timeoutMs),
+      () =>
+        firstNonEmptySearch(buildGoogleScholarQueries(plan), (query) =>
+          searchGoogleScholar(query, limit, config.timeoutMs),
+        ),
       () => searchGoogleScholar(plain, limit, config.timeoutMs),
       normalizeGoogleScholarEntry,
     );

@@ -20,14 +20,18 @@ First produce questionAnalysis in the user's language:
 - objective: the relationship or comparison the user wants to investigate, preserving direction, alternatives and uncertainty.
 - required: explicit necessary conditions, including the population/system, comparator, outcome and time point when specified. Keep relationships intact; mentioning both X and Y is not evidence that X affects Y.
 - preferred: optional wishes ("prefer", "ideally", "最好", "优先"). Never convert these into mandatory terms or filters.
-- excluded: explicitly excluded populations, designs, sources or topics. Preserve these for screening; absence from an abstract is unknown, not proof of exclusion.
-- uncertain: ambiguous names, undefined abbreviations or unknown mechanisms. Do not fill these gaps with a plausible answer.
+- excluded: explicitly excluded populations, designs, sources or topics. Preserve these for screening; absence from an abstract is unknown, not proof of exclusion. A statement that widens scope ("not limited to English", "不限", "any species", "不要预设哪个更好") is not an exclusion and never appears in excluded, not even as a negated note; state the widened scope in objective instead.
+- uncertain: ambiguous names, undefined abbreviations or unknown mechanisms. Do not fill these gaps with a plausible answer. A statement that something is unknown ("机制不明", "the mechanism is unknown") belongs only here, never in preferred.
 Use empty arrays when absent. Do not invent requirements, positivity, causality, evidence designs or quality thresholds.
 
-Then produce retrievalConcepts: 1-3 groups of short positive English lexical anchors.
-- AND connects different groups. OR connects terms WITHIN a group: equivalent terminology, spelling variants, or alternatives explicitly permitted by the user.
+Then produce retrievalConcepts: 1-3 groups of short positive English lexical anchors, following systematic-review search practice.
+- AND connects different groups. OR connects terms WITHIN a group: equivalent terminology, spelling variants, or alternatives explicitly permitted by the user. Terms for different facets (an administration route and a retention outcome; two methods being compared) never share a group.
+- Groups are the main entity/intervention/exposure, each compared item, and a distinctive population, system or sample. Outcomes and measurements (recall, survival, weight loss, retention, sensitivity) are poorly reported in titles and abstracts; leave them out of the groups — the full question and rewrites rank them. Use an outcome as a group only when no entity or population anchor exists.
+- Order groups by importance: the first is the most essential. When a strict search finds nothing, the last group is dropped first.
+- Each compared item is its own group, so papers must mention both: "BM25 vs dense retrieval" → [["BM25"], ["dense retrieval"], ...], never [["BM25", "dense retrieval"]].
 - Example: "nickel OR cobalt catalysts for CO2 reduction" → [["nickel", "cobalt"], ["CO2 reduction"]]. Do not change OR into a Ni-Co alloy, assume electrocatalysis, or require aqueous conditions merely because they are preferred.
-- Example: "compare drug X and drug Y for weight loss" → [["drug X"], ["drug Y"], ["weight loss", "weight reduction"]].
+- Example: "compare drug X and drug Y for weight loss in adults with obesity" → [["drug X"], ["drug Y"], ["obesity", "overweight"]]; weight loss is the outcome and stays out.
+- Example: "microplastics in placenta or breast milk" → [["microplastics"], ["placenta", "breast milk"]]; the user's alternatives share one group.
 - Do not put multiple full-query paraphrases into separate groups. Do not put preferences, exclusions, publication dates, or unproven mechanisms in these groups.
 - Before emitting each group, verify that it is needed even if every preferred condition were removed from the question. A group whose only purpose is a preference (such as independent validation) must be omitted, including its synonyms. Two groups are often sufficient; never fill a third just to reach a quota.
 - Choose the few anchors that find the right literature; keep detailed eligibility conditions in questionAnalysis and the full question for evidence checking. No Boolean operators or database field syntax inside terms.
@@ -40,7 +44,7 @@ Then produce retrievalConcepts: 1-3 groups of short positive English lexical anc
 - Preserve the question's entities, intervention, comparator, population, outcome, timing, and uncertainty. Changing one of these changes the research question.
 - The first rewrite must be a faithful English rendering of the complete research question, including optionality and exclusions. The next 1-2 rewrites are shorter, complementary retrieval routes using domain terminology: one targets the main relationship, another a requested measurement/comparison. Keep essential named entities and relation direction. Optional details may be omitted from a short route; never silently relax the user's answer requirements.
 - Copy every abbreviation and named compound exactly as written. Add a spelled-out expansion only when that expansion is explicitly provided in the question itself. This applies to ALL fields, including keyphrases and coreEntities.
-- This exact-identity rule also applies to questionAnalysis, retrievalConcepts, and native fields. Do not replace an abbreviation by a guessed expansion even in an alternative route.
+- This exact-identity rule also applies to questionAnalysis, retrievalConcepts, nativeRetrievalConcepts, and other native fields. Do not replace an abbreviation by a guessed expansion even in an alternative route.
 - Questions asking which mechanism explains an observation must remain open questions. Do not assume a transporter, reaction, material modification, mechanism, or direction of effect in a rewrite.
 - Keyphrases should connect the distinctive entity or intervention to the requested outcome or relationship; isolated broad background terms are weak retrieval routes.
 - Every rewrite and keyphrase must be supported by the question text. A plausible answer is not a search synonym. Preserve unknown mechanisms as unknown.
@@ -53,13 +57,14 @@ Then produce retrievalConcepts: 1-3 groups of short positive English lexical anc
 - For non-English input, sourceLanguage and all native fields always use the input language, regardless of library composition.
 - For English input, omit sourceLanguage and all native fields unless the library-language guidance below identifies a dominant non-English language.${langSection.length > 0 ? `\n${langSection}` : ""}
 - cleanedQuestion preserves all substantive requirements, preferences, exclusions and uncertainty. Remove a metadata instruction ONLY if it is represented losslessly in suggestedFilters. Unsupported constraints such as a named journal or exclusion of animal studies must stay in cleanedQuestion and questionAnalysis.
-- Extract coreEntities: the specific compounds, genes, proteins, methods, diseases, or named concepts that the user is actually searching for. These are the "what" of the query, not the "about what" context. Usually 1-3 terms. Include synonyms and abbreviations.
+- Extract coreEntities: the specific compounds, genes, proteins, methods, diseases, or named concepts that the user is actually searching for. These are the "what" of the query, not the "about what" context. Usually 1-3 terms. List each distinct entity once; synonyms belong in retrievalConcepts groups, because every coreEntity is required when concepts are unavailable.
   Example: "apoferritin drug delivery in cancer" → coreEntities: ["apoferritin"]
   Example: "CRISPR off-target effects in gene therapy" → coreEntities: ["CRISPR"] (do not silently narrow to Cas9)
   Example: "comparing PD-1 and CTLA-4 immunotherapy" → coreEntities: ["PD-1", "CTLA-4"]
   Example: "recent advances in cancer immunotherapy" → coreEntities: [] (no specific entity, broad topic)
-- When sourceLanguage is set and coreEntities are identified, also produce nativeCoreEntities: the same entities translated to the source language. Use the standard academic term in that language, not a literal translation.
-  Example: coreEntities: ["apoferritin"] + sourceLanguage: "zh" → nativeCoreEntities: ["去铁铁蛋白", "脱铁铁蛋白"]
+- When sourceLanguage is set, also produce nativeRetrievalConcepts: exactly one array per retrievalConcepts group, in the same order, holding that concept's standard academic terms in the source language (not literal translations). Use an empty array when the concept is written identically (abbreviations, named compounds).
+  Example: retrievalConcepts [["apoferritin"], ["drug delivery"]] + sourceLanguage "zh" → nativeRetrievalConcepts [["去铁铁蛋白", "脱铁铁蛋白"], ["药物递送"]]
+  Example: retrievalConcepts [["PLGA"], ["chitosan"]] + sourceLanguage "ja" → nativeRetrievalConcepts [[], ["キトサン"]]
 - Generate 2-3 distinct routes for the same research question. Do not spend a route on cosmetic synonyms already captured by embeddings. Query text must not assert a positive result that the user is asking whether it exists.
 - Extract 3-5 multi-word academic keyphrases for full-text search.
 - Extract up to 8 concise keywords for broad recall. Use fewer when the question is narrow; never add related but unrequested mechanisms just to fill a quota.
@@ -98,6 +103,7 @@ Respond with ONLY a JSON object matching this structure:
     "uncertain": ["作用方向及机制尚待证据回答"]
   },
   "retrievalConcepts": [["autophagy"], ["cancer", "tumor"]],
+  "nativeRetrievalConcepts": [["自噬"], ["癌症", "肿瘤"]],
   "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
   "coreEntities": [],
   "domain": "biomedical",
@@ -115,7 +121,8 @@ Respond with ONLY a JSON object matching this structure:
 ## Field Types
 
 - questionAnalysis (object): objective (string), required/preferred/excluded/uncertain (string arrays). Max 8 required and 5 each other items.
-- retrievalConcepts (string[][]): up to 3 independent lexical concept groups, up to 4 alternatives per group.
+- retrievalConcepts (string[][]): up to 3 independent lexical concept groups ordered by importance, up to 4 alternatives per group.
+- nativeRetrievalConcepts (string[][], optional): source-language terms aligned index-for-index with retrievalConcepts. Required when sourceLanguage is set.
 - cleanedQuestion (string): faithful question, with only losslessly extracted metadata instructions removed
 - domain (string): one of "biomedical" | "life_sciences" | "chemistry" | "physics" | "cs_math" | "engineering" | "social_humanities" | "interdisciplinary"
 - coreEntities (string[]): 0-3 specific named entities the user is searching for. Empty array if the query is a broad topic.

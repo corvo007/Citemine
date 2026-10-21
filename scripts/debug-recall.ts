@@ -13,6 +13,7 @@ import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates } from "@/Lib/CandidateFusion";
 import { db } from "@/DB/Client";
 import { sql } from "drizzle-orm";
+import { localConceptGroups } from "@/Lib/LexicalConcepts";
 
 const question = process.argv[2];
 const targetPattern = process.argv[3]?.toLowerCase();
@@ -78,16 +79,15 @@ async function main() {
     [...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])],
     limit,
     libraryId,
-    plan.coreEntities,
+    localConceptGroups(plan),
   );
-  trace("Expanded FTS (AND/OR)", expandedFts);
+  trace("Expanded FTS (concepts AND, words OR)", expandedFts);
 
   const expandedAnn = await annSearch([...plan.rewrites, ...(plan.nativeRewrites ?? [])], limit, libraryId);
   trace("Expanded ANN", expandedAnn);
 
-  const allEntities = [...(plan.coreEntities ?? []), ...(plan.nativeCoreEntities ?? [])];
-  const entityFts = allEntities.length > 0 ? ftsEntitySearch(allEntities, limit, libraryId) : [];
-  trace("Entity-only FTS", entityFts);
+  const entityFts = ftsEntitySearch(localConceptGroups(plan), limit, libraryId);
+  trace("Concept-only FTS", entityFts);
 
   console.log("\n=== RRF Fusion ===");
   const { ftsWeight, annWeight } = settings.retrieval;

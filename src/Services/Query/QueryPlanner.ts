@@ -31,7 +31,7 @@ const llmPlanSchema = z
     sourceLanguage: z.string().nullable().optional(),
     nativeRewrites: z.array(z.string()).nullable().optional(),
     nativeKeyphrases: z.array(z.string()).nullable().optional(),
-    nativeCoreEntities: z.array(z.string()).nullable().optional(),
+    nativeRetrievalConcepts: z.unknown().optional(),
     domain: z.string().optional(),
   })
   .passthrough();
@@ -130,24 +130,25 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
       ? dedupStrings(llm.nativeKeyphrases?.filter((s) => s.length > 0) ?? []).slice(0, MAX_KEYPHRASES)
       : undefined;
 
-  const nativeCoreEntities =
-    sourceLanguage != null
-      ? dedupStrings(llm.nativeCoreEntities?.filter((s) => s.length > 0) ?? []).slice(0, MAX_ENTITIES)
+  const retrievalConcepts = concepts.success
+    ? retrievalConceptsSchema.parse(
+        concepts.data
+          .map(dedupStrings)
+          .map((g) => g.slice(0, 4))
+          .filter((g) => g.length > 0)
+          .slice(0, 3),
+      )
+    : undefined;
+  const nativeRetrievalConcepts =
+    sourceLanguage != null && retrievalConcepts != null
+      ? alignNativeConcepts(llm.nativeRetrievalConcepts, retrievalConcepts.length)
       : undefined;
 
   return {
     originalQuestion: question,
     cleanedQuestion,
     questionAnalysis: analysis.success ? analysis.data : undefined,
-    retrievalConcepts: concepts.success
-      ? retrievalConceptsSchema.parse(
-          concepts.data
-            .map(dedupStrings)
-            .map((g) => g.slice(0, 4))
-            .filter((g) => g.length > 0)
-            .slice(0, 3),
-        )
-      : undefined,
+    retrievalConcepts,
     coreEntities: coreEntities.length > 0 ? coreEntities : undefined,
     rewrites,
     keyphrases,
@@ -157,9 +158,21 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
     sourceLanguage,
     nativeRewrites: nativeRewrites != null && nativeRewrites.length > 0 ? nativeRewrites : undefined,
     nativeKeyphrases: nativeKeyphrases != null && nativeKeyphrases.length > 0 ? nativeKeyphrases : undefined,
-    nativeCoreEntities: nativeCoreEntities != null && nativeCoreEntities.length > 0 ? nativeCoreEntities : undefined,
+    nativeRetrievalConcepts,
     domain,
   };
+}
+
+/** Native groups must align index-for-index with English groups; a misaligned list is dropped. */
+function alignNativeConcepts(raw: unknown, groupCount: number): string[][] | undefined {
+  if (raw == null) return undefined;
+  const parsed = z.array(z.array(z.string())).safeParse(raw);
+  if (!parsed.success || parsed.data.length !== groupCount) {
+    log.warn({ module: "Planner" }, "Native retrieval concepts not aligned with English groups; using English only");
+    return undefined;
+  }
+  const groups = parsed.data.map((g) => dedupStrings(g).slice(0, 4));
+  return groups.some((g) => g.length > 0) ? groups : undefined;
 }
 
 function dedupStrings(arr: string[]): string[] {

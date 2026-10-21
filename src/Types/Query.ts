@@ -151,8 +151,8 @@ export const queryPlanSchema = z.object({
   nativeRewrites: z.array(z.string()).optional(),
   /** Keyphrases in sourceLanguage for lexical search */
   nativeKeyphrases: z.array(z.string()).optional(),
-  /** Core entities in sourceLanguage for entity-only lexical search */
-  nativeCoreEntities: z.array(z.string()).optional(),
+  /** Source-language alternatives aligned by index with retrievalConcepts (local index only) */
+  nativeRetrievalConcepts: z.array(z.array(z.string())).optional(),
   /** Inferred academic domain — drives search provider selection */
   domain: queryDomainSchema.optional(),
 });

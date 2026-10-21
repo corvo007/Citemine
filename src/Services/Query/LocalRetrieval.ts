@@ -10,6 +10,7 @@ import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
 import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
+import { ftsConceptClause, localConceptGroups, relaxationLadder, type ConceptGroups } from "@/Lib/LexicalConcepts";
 import { withRetry } from "@/Lib/Retry";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
@@ -88,6 +89,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   }
 
   // Queries from plan
+  const concepts = localConceptGroups(plan);
   const ftsQueries = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
   const annQueryTexts = uniqueQueryTexts([plan.originalQuestion, ...plan.rewrites, ...(plan.nativeRewrites ?? [])]);
 
@@ -127,7 +129,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     Promise.all(
       ftsQueries.map(async (query) => {
         signal?.throwIfAborted();
-        return ftsSearchMulti([query], recallLimit, libraryIds, plan.coreEntities, ftsWorkIds);
+        return ftsSearchMulti([query], recallLimit, libraryIds, concepts, ftsWorkIds);
       }),
     ),
     Promise.all(
@@ -213,39 +215,71 @@ const ftsRowSchema = z.object({
 type FtsRow = z.infer<typeof ftsRowSchema>;
 const ftsRowArraySchema = z.array(ftsRowSchema);
 
-function ftsSearch(phrases: string[], limit: number, libraryId: string, coreEntities?: string[]): CandidateEvidence[] {
-  return ftsSearchMulti(phrases, limit, [libraryId], coreEntities);
+function ftsSearch(phrases: string[], limit: number, libraryId: string, concepts?: ConceptGroups): CandidateEvidence[] {
+  return ftsSearchMulti(phrases, limit, [libraryId], concepts);
 }
 
 /**
- * Build an FTS5 query with entity-aware AND/OR logic.
- * When coreEntities are provided, uses: (entity1 AND entity2) AND (context1 OR context2 OR ...)
- * Falls back to pure OR when no entities match or none provided.
+ * Cascade strict → relaxed MATCH expressions: stricter matches keep the top ranks and each
+ * relaxed level only fills the remaining slots, so one rare strict hit cannot starve a route.
  */
-function buildFtsQuery(words: string[], entityTokenSet?: Set<string>): string {
-  if (words.length === 0) return "";
-
-  if (entityTokenSet == null || entityTokenSet.size === 0) {
-    return words.join(" OR ");
-  }
-
-  const entityWords: string[] = [];
-  const contextWords: string[] = [];
-
-  for (const w of words) {
-    // Strip FTS5 quoting to compare against entity tokens
-    const clean = w.replace(/"/g, "").toLowerCase();
-    if (entityTokenSet.has(clean)) {
-      entityWords.push(w);
-    } else {
-      contextWords.push(w);
+function cascadeFts(
+  stmt: ReturnType<typeof sqlite.prepare>,
+  levels: string[],
+  scopeParams: (string | number)[],
+  limit: number,
+  label: string,
+): FtsRow[] {
+  const rows: FtsRow[] = [];
+  const seen = new Set<string>();
+  for (const [i, query] of levels.entries()) {
+    if (rows.length >= limit) break;
+    let levelRows: FtsRow[];
+    try {
+      levelRows = ftsRowArraySchema.parse(stmt.all([query, ...scopeParams, limit]));
+    } catch (err) {
+      log.warn({ module: "Retrieval" }, `FTS query failed for "${label}": ${(err as Error).message}`);
+      continue;
     }
+    const before = rows.length;
+    for (const row of levelRows) {
+      if (rows.length >= limit) break;
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if (i > 0 && rows.length > before)
+      log.debug({ module: "Retrieval" }, `FTS relaxed ${i} step(s) for "${label}": +${rows.length - before}`);
   }
+  return rows;
+}
 
-  if (entityWords.length === 0) return words.join(" OR ");
-  if (contextWords.length === 0) return entityWords.join(" AND ");
+function ftsRowsToCandidates(rows: FtsRow[]): CandidateEvidence[] {
+  return rows.map((row, i) => ({
+    viewId: row.id,
+    objectId: row.object_id,
+    workId: row.work_id,
+    objectType: row.object_type,
+    viewType: row.view_type,
+    content: row.content,
+    pageNum: row.page_num,
+    caption: row.caption,
+    sourceMode: row.source_mode,
+    strategy: "fts" as const,
+    rank: i + 1,
+    rrfScore: 0,
+    rerankScore: null,
+  }));
+}
 
-  return `(${entityWords.join(" AND ")}) AND (${contextWords.join(" OR ")})`;
+/**
+ * Concept groups are required (OR within, AND between); the phrase's words only rank within
+ * that set. Relaxed levels drop the least essential group first; any phrase word is the last resort.
+ */
+function ftsPhraseLevels(words: string[], concepts?: ConceptGroups): string[] {
+  const anyWord = words.join(" OR ");
+  if (concepts == null || concepts.length === 0) return [anyWord];
+  return relaxationLadder(concepts).map((groups) => `${ftsConceptClause(groups)} AND (${anyWord})`);
 }
 
 /** FTS search across libraries. workIds narrows to specific papers (pre-filter). */
@@ -253,7 +287,7 @@ function ftsSearchMulti(
   phrases: string[],
   limit: number,
   libraryIds: string[],
-  coreEntities?: string[],
+  concepts?: ConceptGroups,
   workIds?: string[],
 ): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
@@ -279,89 +313,29 @@ function ftsSearchMulti(
     LIMIT ?
   `);
 
-  // Expand multi-word entities into individual tokens for matching.
-  // "CRISPR-Cas9" → {"crispr-cas9"}, "PD-1 inhibitor" → {"pd-1", "inhibitor"}
-  const entityTokenSet =
-    coreEntities != null && coreEntities.length > 0
-      ? new Set(
-          coreEntities.flatMap((e) =>
-            e
-              .toLowerCase()
-              .split(/\s+/)
-              .filter((t) => t.length > 0),
-          ),
-        )
-      : undefined;
-
   for (const phrase of phrases) {
-    // Skip empty/whitespace-only phrases
     const trimmed = phrase.trim();
-    if (trimmed.length === 0) continue;
-
     const words = trimmed
       .split(/\s+/)
       .filter((w) => w.length > 0)
       .map((w) => `"${w.replace(/"/g, '""')}"`);
     if (words.length === 0) continue;
-
-    // Entity-aware AND/OR: core entities use AND, context words use OR
-    const ftsQuery = buildFtsQuery(words, entityTokenSet);
-
-    let rows: FtsRow[];
-    try {
-      rows = ftsRowArraySchema.parse(stmt.all(ftsQuery, ...scopeParams, limit));
-    } catch (err) {
-      log.warn({ module: "Retrieval" }, `FTS query failed for "${trimmed}": ${(err as Error).message}`);
-      continue;
-    }
-
-    // AND→OR fallback: if AND query returned 0 results, retry with pure OR
-    if (rows.length === 0 && coreEntities != null && coreEntities.length > 0) {
-      const fallbackQuery = words.join(" OR ");
-      try {
-        rows = ftsRowArraySchema.parse(stmt.all(fallbackQuery, ...scopeParams, limit));
-        if (rows.length > 0) {
-          log.debug({ module: "Retrieval" }, `FTS AND→OR fallback for "${trimmed}": ${rows.length} results`);
-        }
-      } catch {
-        // Fallback also failed — skip this phrase
-        continue;
-      }
-    }
-
-    for (const [i, row] of rows.entries()) {
-      results.push({
-        viewId: row.id,
-        objectId: row.object_id,
-        workId: row.work_id,
-        objectType: row.object_type,
-        viewType: row.view_type,
-        content: row.content,
-        pageNum: row.page_num,
-        caption: row.caption,
-        sourceMode: row.source_mode,
-        strategy: "fts",
-        rank: i + 1,
-        rrfScore: 0,
-        rerankScore: null,
-      });
-    }
+    let rows = cascadeFts(stmt, ftsPhraseLevels(words, concepts), scopeParams, limit, trimmed);
+    if (rows.length === 0 && concepts != null && concepts.length > 0)
+      rows = cascadeFts(stmt, [words.join(" OR ")], scopeParams, limit, trimmed);
+    results.push(...ftsRowsToCandidates(rows));
   }
 
   return results;
 }
 
 /**
- * Standalone coreEntities FTS search — a separate retrieval path for cross-language recall.
- * When a user searches for "apoferritin drug delivery in cancer therapy" and the library
- * contains Chinese papers with English titles, the AND query fails because context words
- * (drug, delivery, cancer) don't match Chinese text. This function searches for just the
- * entity names, producing an independent ranked list for RRF fusion.
+ * Concept-only FTS route for cross-language recall. When a question's context words do not
+ * occur in a paper's language (e.g. a Chinese body with English entity names), only the
+ * concept terms — English or aligned source-language alternatives — can match.
  */
-function ftsEntitySearch(entities: string[], limit: number, libraryId: string): CandidateEvidence[] {
-  if (entities.length === 0) return [];
-
-  const entityQuery = entities.map((e) => `"${e.replace(/"/g, '""')}"`).join(" AND ");
+function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryId: string): CandidateEvidence[] {
+  if (concepts.length === 0) return [];
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -375,28 +349,8 @@ function ftsEntitySearch(entities: string[], limit: number, libraryId: string): 
     ORDER BY rank
     LIMIT ?
   `);
-
-  try {
-    const rows = ftsRowArraySchema.parse(stmt.all(entityQuery, libraryId, limit));
-    return rows.map((row, i) => ({
-      viewId: row.id,
-      objectId: row.object_id,
-      workId: row.work_id,
-      objectType: row.object_type,
-      viewType: row.view_type,
-      content: row.content,
-      pageNum: row.page_num,
-      caption: row.caption,
-      sourceMode: row.source_mode,
-      strategy: "fts" as const,
-      rank: i + 1,
-      rrfScore: 0,
-      rerankScore: null,
-    }));
-  } catch (err) {
-    log.warn({ module: "Retrieval" }, `FTS entity-only search failed: ${(err as Error).message}`);
-    return [];
-  }
+  const levels = relaxationLadder(concepts).map(ftsConceptClause);
+  return ftsRowsToCandidates(cascadeFts(stmt, levels, [libraryId], limit, "concepts"));
 }
 
 // --- ANN (LanceDB) ---

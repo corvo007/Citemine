@@ -16,6 +16,7 @@ import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/Ev
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { selectedLexicalSearch, selectedEntitySearch, selectedAnnSearch } from "@/Services/Query/Search/Backend";
+import { localConceptGroups } from "@/Lib/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
@@ -191,10 +192,10 @@ export async function executeQuery(
         ctx.checkAbort();
         verifyRetrievalSnapshot();
         const lexicalVariants = uniqueQueryTexts([...plan.keyphrases, ...(plan.nativeKeyphrases ?? [])]);
-        const coreEntities = uniqueQueryTexts(plan.coreEntities ?? []);
-        // The early route has no entity constraint, so identical text with entities is a distinct query.
+        const concepts = localConceptGroups(plan);
+        // The early route has no concept constraint, so identical text with concepts is a distinct query.
         const expandedFtsQueries =
-          coreEntities.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [question]);
+          concepts.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [question]);
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
@@ -207,7 +208,7 @@ export async function executeQuery(
         });
         try {
           const expandedFtsRoutes = await Promise.all(
-            expandedFtsQueries.map((query) => selectedLexicalSearch([query], limit, libraryId, coreEntities, signal)),
+            expandedFtsQueries.map((query) => selectedLexicalSearch([query], limit, libraryId, concepts, signal)),
           );
           ctx.checkAbort();
           verifyRetrievalSnapshot();
@@ -265,13 +266,11 @@ export async function executeQuery(
           }
         }
 
-        // Entity-only FTS: separate retrieval path for cross-language recall.
-        // Searches both English coreEntities and nativeCoreEntities (if available)
-        // to handle papers with either English or native-language title prefixes.
-        if (plan.coreEntities != null && plan.coreEntities.length > 0) {
-          const allEntities = uniqueQueryTexts([...plan.coreEntities, ...(plan.nativeCoreEntities ?? [])]);
+        // Concept-only FTS: separate retrieval path for cross-language recall. Each concept
+        // accepts English or aligned source-language terms, so either language can match.
+        if (concepts.length > 0) {
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          const entityFts = await selectedEntitySearch(allEntities, limit, libraryId, signal);
+          const entityFts = await selectedEntitySearch(concepts, limit, libraryId, signal);
           entSpan.setAttr("resultCount", entityFts.length);
           entSpan.end();
           if (entityFts.length > 0) {
