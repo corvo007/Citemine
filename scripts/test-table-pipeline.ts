@@ -103,7 +103,7 @@ async function main() {
   console.log(`--- ${defuddleCase.name} ---`);
   console.log(`URL: ${defuddleCase.url}`);
 
-  const httpResult = await extractHtmlViaHttp(defuddleCase.url!);
+  const httpResult = await extractHtmlViaHttp(defuddleCase.url!, 1000);
   if (!httpResult) {
     console.log("FAILED: null result\n");
   } else {

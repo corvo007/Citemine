@@ -135,6 +135,8 @@ export const retrievalConfigSchema = z.object({
   maxCandidates: z.number().int().positive().default(50),
   skipImages: z.boolean().default(false),
   minRerankScore: z.number().min(0).max(1).default(0.05),
+  /** Body words (Unicode word segments) required before a document is indexed; shorter ones keep metadata only. 0 disables. */
+  minArticleWords: z.number().int().nonnegative().default(1000),
 });
 export type RetrievalConfig = z.infer<typeof retrievalConfigSchema>;
 

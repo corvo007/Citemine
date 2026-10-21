@@ -45,6 +45,7 @@ export async function tryExtractFullText(
   paper: NormalizedPaper,
   globalConfig: FullTextGlobalConfig,
   providers: FullTextProviderConfig[],
+  minArticleWords: number,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
   signal?: AbortSignal,
 ): Promise<ExtractedFullText | null> {
@@ -112,7 +113,8 @@ export async function tryExtractFullText(
         paper.pmcid ??
         (paper.doi != null && paper.doi !== "" ? (await lookupEuropePmcByDoi(paper.doi, signal))?.pmcid : null);
       span?.setAttr("pmcid", pmcid ?? "unavailable");
-      const content = pmcid != null && pmcid !== "" ? await tryPmcFallback(pmcid, providers, signal) : null;
+      const content =
+        pmcid != null && pmcid !== "" ? await tryPmcFallback(pmcid, providers, minArticleWords, signal) : null;
       span?.setStatus(content ? "ok" : "error");
       return content;
     } catch (err) {
@@ -162,7 +164,13 @@ export async function tryExtractFullText(
           attrs: { url: landingUrl.slice(0, 80) },
         });
         try {
-          const httpContent = await extractHtmlViaHttp(landingUrl, strategy.selectors.body[0], 15000, signal);
+          const httpContent = await extractHtmlViaHttp(
+            landingUrl,
+            minArticleWords,
+            strategy.selectors.body[0],
+            15000,
+            signal,
+          );
           if (httpContent != null) {
             result = {
               success: true,
@@ -179,7 +187,9 @@ export async function tryExtractFullText(
             };
           }
           httpSpan?.setAttr("success", result?.success ?? false);
-          httpSpan?.setStatus(result?.success === true && isValidContent(result.content) ? "ok" : "error");
+          httpSpan?.setStatus(
+            result?.success === true && isValidContent(result.content, minArticleWords) ? "ok" : "error",
+          );
         } catch (err) {
           httpSpan?.setStatus("error");
           throw err;
@@ -188,13 +198,13 @@ export async function tryExtractFullText(
         }
 
         // Independent PMC recovery remains available after publisher HTTP failure.
-        if (result == null || !result.success || !isValidContent(result.content)) {
+        if (result == null || !result.success || !isValidContent(result.content, minArticleWords)) {
           const pmc = await attemptPmc();
           if (pmc != null) return pmc;
         }
       }
 
-      if (result?.success === true && isValidContent(result.content)) {
+      if (result?.success === true && isValidContent(result.content, minArticleWords)) {
         log.info({ module: "FullText" }, `Success via ${strategy.type} for "${paper.title.slice(0, 50)}"`);
         return result.content;
       }
@@ -227,8 +237,8 @@ async function tryExtractFromApi(
   return getApiExtractor()({ doi, providerConfig, endpoint: strategy.endpoint, timeoutMs: providerConfig.timeoutMs });
 }
 
-function isValidContent(content: ExtractedFullText): boolean {
-  return assessBodyPresence(convertToContentRegions(content), content.abstract).bodyPresent;
+function isValidContent(content: ExtractedFullText, minArticleWords: number): boolean {
+  return assessBodyPresence(convertToContentRegions(content), minArticleWords, content.abstract).bodyPresent;
 }
 
 /** Check if a paper has potential full-text extraction support */
@@ -245,6 +255,7 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
 async function tryPmcFallback(
   pmcid: string,
   providers: FullTextProviderConfig[],
+  minArticleWords: number,
   signal?: AbortSignal,
 ): Promise<ExtractedFullText | null> {
   const scraperConfig = providers.find((p) => p.provider === "html_scraper" && p.enabled);
@@ -257,7 +268,7 @@ async function tryPmcFallback(
     if (response.ok) {
       const result = parsePmcXml(await response.text(), pmcid);
       signal?.throwIfAborted();
-      if (result.success && isValidContent(result.content)) return result.content;
+      if (result.success && isValidContent(result.content, minArticleWords)) return result.content;
     } else log.debug({ module: "FullText" }, `PMC XML HTTP ${response.status}: ${pmcid}`);
   } catch (err) {
     signal?.throwIfAborted();
@@ -269,7 +280,7 @@ async function tryPmcFallback(
     const pmcUrl = `https://pmc.ncbi.nlm.nih.gov/articles/${pmcid}/`;
     log.info({ module: "FullText" }, `Extracting PMC HTML: ${pmcid}`);
 
-    const content = await extractHtmlViaHttp(pmcUrl, pmcSelectors.body[0], timeoutMs, signal);
+    const content = await extractHtmlViaHttp(pmcUrl, minArticleWords, pmcSelectors.body[0], timeoutMs, signal);
     if (content != null) {
       const result: ExtractedFullText = {
         ...content,
@@ -279,7 +290,7 @@ async function tryPmcFallback(
         source: "html",
         sourceUrl: pmcUrl,
       };
-      if (isValidContent(result)) return result;
+      if (isValidContent(result, minArticleWords)) return result;
     }
     return null;
   } catch (err) {

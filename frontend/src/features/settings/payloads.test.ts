@@ -48,6 +48,7 @@ describe("settings payload builders", () => {
       maxCandidates: 50,
       skipImages: true,
       minRerankScore: 0.05,
+      minArticleWords: 1000,
     };
     const journalQuality: JournalQualityConfig = {
       cacheTtlDays: 30,

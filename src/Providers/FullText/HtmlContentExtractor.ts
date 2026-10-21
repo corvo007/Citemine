@@ -12,7 +12,6 @@
 import { http } from "@/Lib/HttpClient";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
-import { MIN_ARTICLE_WORDS } from "@/Lib/BodyPresence";
 import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
 
 // Remove publisher navigation and article back matter before readability extraction.
@@ -72,6 +71,7 @@ interface ExtractedHtmlContent {
  */
 export async function extractHtmlViaHttp(
   url: string,
+  minWords: number,
   contentSelector?: string,
   timeoutMs = 15000,
   signal?: AbortSignal,
@@ -97,13 +97,14 @@ export async function extractHtmlViaHttp(
   // Cloudflare challenge pages are very short HTML with JS challenge
   if (html.length < 2000 && /challenge|Checking your browser/i.test(html)) return null;
 
-  return extractHtmlContent(html, url, contentSelector);
+  return extractHtmlContent(html, url, minWords, contentSelector);
 }
 
 /** Parse already-fetched HTML; both selector and generic fallback use cleaned DOM. */
 export async function extractHtmlContent(
   html: string,
   url: string,
+  minWords: number,
   contentSelector?: string,
 ): Promise<ExtractedHtmlContent | null> {
   html = removeElements(html, NON_BODY_SELECTORS);
@@ -116,7 +117,7 @@ export async function extractHtmlContent(
   // Layer 1: with contentSelector (precise, per-publisher)
   if (contentSelector != null && contentSelector.length > 0) {
     const result = await Defuddle(html, url, { markdown: true, contentSelector });
-    if (result.wordCount >= MIN_ARTICLE_WORDS) {
+    if (result.wordCount >= minWords) {
       log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${result.wordCount} words`);
       return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
     }
@@ -128,7 +129,7 @@ export async function extractHtmlContent(
 
   // Layer 2: generic mode (no selector, heuristic detection)
   const result = await Defuddle(html, url, { markdown: true });
-  if (result.wordCount >= MIN_ARTICLE_WORDS) {
+  if (result.wordCount >= minWords) {
     log.debug({ module: "HtmlContentExtractor" }, `Layer 2 success: generic → ${result.wordCount} words`);
     return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
   }

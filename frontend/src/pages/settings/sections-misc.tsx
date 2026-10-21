@@ -45,6 +45,11 @@ export function RetrievalSection({
             step="0.01"
             onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
           />
+          <NumberField
+            label="Min Article Words"
+            value={retrieval.minArticleWords}
+            onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
+          />
           <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
           <CheckboxField label={t("settings.skipImages")} checked={retrieval.skipImages} onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })} />
         </div>

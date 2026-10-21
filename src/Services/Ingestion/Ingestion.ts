@@ -170,7 +170,7 @@ export async function ingestPaperCore(
     }
     timings["ocr"] = Date.now() - t;
 
-    const assessment = assessBodyPresence(regions, metadata?.abstract);
+    const assessment = assessBodyPresence(regions, getSettings().retrieval.minArticleWords, metadata?.abstract);
     if (!assessment.bodyPresent) {
       log.warn({ module: "Ingestion" }, `abstract-only: ${workId} (${assessment.reason})`);
       const result = retainAbstractOnly(
@@ -340,7 +340,11 @@ export async function ingestFromFullText(
       content.markdown != null && content.markdown.length > 0
         ? markdownToRegions(content.markdown, new Map())
         : convertToContentRegions(content);
-    const assessment = assessBodyPresence(regions, metadata?.abstract ?? content.abstract);
+    const assessment = assessBodyPresence(
+      regions,
+      getSettings().retrieval.minArticleWords,
+      metadata?.abstract ?? content.abstract,
+    );
     if (!assessment.bodyPresent) {
       log.warn({ module: "Ingestion" }, `abstract-only: ${workId} (${assessment.reason})`);
       const result = retainAbstractOnly(

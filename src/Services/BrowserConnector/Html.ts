@@ -4,6 +4,7 @@ import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
 import { convertToContentRegions, type ExtractedFullText } from "@/Providers/FullText/types";
+import { getSettings } from "@/Services/Settings";
 
 export const MAX_HTML_BYTES = 8 * 1024 * 1024;
 
@@ -39,9 +40,11 @@ export async function extractBrowserHtml(
       return null;
   }
   const selector = getStrategiesForUrl(publisherUrl(articleUrl).href).find((strategy) => strategy.type === "html");
+  const minWords = getSettings().retrieval.minArticleWords;
   const extracted = await extractHtmlContent(
     html,
     articleUrl,
+    minWords,
     selector?.type === "html" ? selector.selectors.body[0] : undefined,
   );
   if (!extracted) return null;
@@ -53,5 +56,5 @@ export async function extractBrowserHtml(
     source: "html",
     sourceUrl: articleUrl,
   };
-  return assessBodyPresence(convertToContentRegions(content), content.abstract).bodyPresent ? content : null;
+  return assessBodyPresence(convertToContentRegions(content), minWords, content.abstract).bodyPresent ? content : null;
 }
