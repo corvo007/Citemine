@@ -1,4 +1,5 @@
 import { withRetry } from "@/Lib/Retry";
+import { parseEach } from "@/Lib/ParseEach";
 import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
@@ -13,27 +14,23 @@ export interface OpenAlexSourceStats {
   hIndex: number;
 }
 
-const sourceResponseSchema = z
+const sourceSchema = z
   .object({
-    results: z.array(
-      z
-        .object({
-          display_name: z.string(),
-          type: z.string(),
-          works_count: z.number(),
-          cited_by_count: z.number(),
-          summary_stats: z
-            .object({
-              "2yr_mean_citedness": z.number(),
-              h_index: z.number(),
-              i10_index: z.number(),
-            })
-            .passthrough(),
-        })
-        .passthrough(),
-    ),
+    display_name: z.string(),
+    type: z.string(),
+    works_count: z.number(),
+    cited_by_count: z.number(),
+    summary_stats: z
+      .object({
+        "2yr_mean_citedness": z.number(),
+        h_index: z.number(),
+        i10_index: z.number(),
+      })
+      .passthrough(),
   })
   .passthrough();
+
+const sourceResponseSchema = z.object({ results: z.array(z.unknown()) }).passthrough();
 
 const OA_SOURCES = "https://api.openalex.org/sources";
 
@@ -63,7 +60,8 @@ export async function lookupOpenAlexSource(
       }
 
       const data = sourceResponseSchema.parse(await response.json());
-      const first = data.results[0];
+      // The name check below still guards the first valid candidate.
+      const first = parseEach(sourceSchema, data.results, "OpenAlex sources")[0];
       if (first === undefined) return null;
 
       // Validate: OpenAlex search is fuzzy — reject if display_name doesn't match input

@@ -203,8 +203,9 @@ async function isSuspiciousPdf(filePath: string): Promise<boolean> {
 
     if (pageCount <= 1) return true;
     return false;
-  } catch {
+  } catch (err) {
     // If we can't read the file, don't block — let downstream handle it
+    log.warn({ module: "DownloadStep" }, `Could not inspect ${filePath} for a stub PDF: ${(err as Error).message}`);
     return false;
   }
 }
