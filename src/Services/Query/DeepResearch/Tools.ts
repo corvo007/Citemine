@@ -826,6 +826,8 @@ async function executeSearchLibrary(
     keywords: [],
     queryIntent: "factual",
   };
+  // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
+  // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
     libraryIds: ctx.allLibraryIds ?? [ctx.libraryId],
     signal: ctx.signal,

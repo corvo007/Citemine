@@ -59,12 +59,14 @@ export interface LocalRetrievalOptions {
   topK?: number;
   /** Skip ANN, use FTS only (e.g. during reindex) */
   ftsOnly?: boolean;
-  /** Internal orchestration: return all recalled candidates for a caller's combined rerank, without output truncation. */
-  rerankResults?: boolean;
+  /** Rerank the recalled evidence before truncating to topK. */
+  rerank?: boolean;
+  /** Return every recalled candidate, untruncated, for a caller that reranks a combined pool. */
+  allCandidates?: boolean;
   tracer?: Tracer;
 }
 
-/** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → rerank. */
+/** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → optional rerank. */
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
   const { filters, onDegradation, signal, paperIds, topK } = opts;
   const currentSettings = getSettings();
@@ -171,13 +173,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
 
   signal?.throwIfAborted();
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-  if (opts.rerankResults !== false) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
+  if (opts.rerank === true) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
 
   if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
   assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-  return opts.rerankResults === false ? results : results.slice(0, outputK);
+  return opts.allCandidates === true ? results : results.slice(0, outputK);
 }
 
 function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {

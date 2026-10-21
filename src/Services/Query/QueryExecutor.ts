@@ -340,7 +340,7 @@ export async function executeQuery(
           retrievalConfig: settings.retrieval,
           signal,
           ftsOnly,
-          rerankResults: false,
+          allCandidates: true,
           paperIds: onlineResult.ingested.length > 0 ? onlineResult.ingested : undefined,
         });
         ctx.stopTimer("retrieval_expanded");
