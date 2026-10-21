@@ -1,6 +1,6 @@
 # 快搜问题理解与检索式生成：外部实践调研
 
-日期：2026-10-21。状态：仅调研，未实施。上一轮实现与遗留问题见 [报告](../reports/2026-10-21-query-planning-improvements.md)、[后续计划](../plans/2026-10-21-query-understanding-followup.md)。Asta PaperFinder 与 PaperQA2/Patience 已在 [Asta 调研](./2026-10-21-asta-search-insights-positioning.md)、[Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) 中覆盖，此处不重复。
+日期：2026-10-21。状态：建议 1–4 已实施，见 [报告](../reports/2026-10-21-concept-group-retrieval.md)。上一轮实现与遗留问题见 [报告](../reports/2026-10-21-query-planning-improvements.md)、[后续计划](../plans/2026-10-21-query-understanding-followup.md)。Asta PaperFinder 与 PaperQA2/Patience 已在 [Asta 调研](./2026-10-21-asta-search-insights-positioning.md)、[Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) 中覆盖，此处不重复。
 
 ## 1. 来源与结论
 

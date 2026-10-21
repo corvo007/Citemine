@@ -1,0 +1,943 @@
+{
+  "model": "deepseek-chat",
+  "temperature": 1,
+  "runs": 3,
+  "measuredAt": "2026-10-21T05:36:57.688Z",
+  "passRate": 0.9333333333333333,
+  "summary": [
+    {
+      "id": "checkpoint-comparison",
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 1,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "passed": 3,
+          "runs": 3
+        },
+        {
+          "name": "native concepts aligned",
+          "passed": 3,
+          "runs": 3
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 0,
+      "seconds": 2.394622583,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中对总生存的影响；不限于随机试验（可包括任何研究设计）。",
+          "required": [
+            "pembrolizumab 与 nivolumab 的比较",
+            "非小细胞肺癌人群",
+            "二线治疗背景",
+            "总生存结局"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab"
+        ],
+        "rewrites": [
+          "Compare overall survival of pembrolizumab versus nivolumab in second-line treatment of non-small cell lung cancer, not limited to randomized trials",
+          "pembrolizumab nivolumab overall survival second-line non-small cell lung cancer",
+          "nivolumab versus pembrolizumab overall survival NSCLC second-line"
+        ],
+        "keyphrases": [
+          "pembrolizumab versus nivolumab overall survival",
+          "second-line non-small cell lung cancer immunotherapy",
+          "nivolumab overall survival NSCLC",
+          "pembrolizumab overall survival NSCLC"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "overall survival",
+          "non-small cell lung cancer",
+          "NSCLC",
+          "second-line",
+          "immunotherapy"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存（不限于随机试验）",
+          "pembrolizumab nivolumab 二线 非小细胞肺癌 总生存",
+          "nivolumab 对比 pembrolizumab 非小细胞肺癌 二线 总生存"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab 与 nivolumab 总生存比较",
+          "非小细胞肺癌 二线免疫治疗",
+          "nivolumab 非小细胞肺癌 总生存",
+          "pembrolizumab 非小细胞肺癌 总生存"
+        ],
+        "nativeRetrievalConcepts": [
+          [],
+          [],
+          [
+            "非小细胞肺癌"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 1,
+      "seconds": 2.830094917,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中对总生存的影响，证据不限于随机试验（可包括观察性研究等任何研究设计）",
+          "required": [
+            "非小细胞肺癌人群",
+            "二线治疗背景",
+            "pembrolizumab 与 nivolumab 的比较",
+            "总生存结局"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab",
+          "non-small cell lung cancer"
+        ],
+        "rewrites": [
+          "Compare overall survival of pembrolizumab and nivolumab in second-line treatment of non-small cell lung cancer, not limited to randomized trials",
+          "pembrolizumab versus nivolumab overall survival second-line non-small cell lung cancer",
+          "nivolumab pembrolizumab second-line NSCLC overall survival comparison observational studies"
+        ],
+        "keyphrases": [
+          "pembrolizumab nivolumab overall survival non-small cell lung cancer",
+          "second-line immunotherapy NSCLC survival comparison",
+          "pembrolizumab versus nivolumab second-line lung cancer"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "non-small cell lung cancer",
+          "NSCLC",
+          "overall survival",
+          "second-line",
+          "comparison",
+          "immunotherapy"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验",
+          "pembrolizumab 对比 nivolumab 二线治疗非小细胞肺癌总生存",
+          "nivolumab pembrolizumab 二线 NSCLC 总生存比较 观察性研究"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab nivolumab 非小细胞肺癌 总生存",
+          "二线免疫治疗 非小细胞肺癌 生存比较",
+          "pembrolizumab 与 nivolumab 二线肺癌 疗效比较"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "checkpoint-comparison",
+      "question": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+      "run": 2,
+      "seconds": 2.5553485,
+      "checks": [
+        {
+          "name": "pembrolizumab AND nivolumab in separate groups",
+          "pass": true
+        },
+        {
+          "name": "no concept group for survival outcome",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": false
+        }
+      ],
+      "plan": {
+        "originalQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "cleanedQuestion": "比较 pembrolizumab 和 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验。",
+        "questionAnalysis": {
+          "objective": "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中对总生存的影响，研究类型不限于随机试验。",
+          "required": [
+            "pembrolizumab 与 nivolumab 之间的比较",
+            "非小细胞肺癌人群",
+            "二线治疗情境",
+            "总生存结局"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "pembrolizumab"
+          ],
+          [
+            "nivolumab"
+          ],
+          [
+            "non-small cell lung cancer",
+            "NSCLC"
+          ]
+        ],
+        "coreEntities": [
+          "pembrolizumab",
+          "nivolumab"
+        ],
+        "rewrites": [
+          "Comparing pembrolizumab and nivolumab for overall survival in second-line treatment of non-small cell lung cancer, not limited to randomized trials",
+          "pembrolizumab versus nivolumab second-line non-small cell lung cancer overall survival",
+          "nivolumab compared with pembrolizumab overall survival second-line NSCLC"
+        ],
+        "keyphrases": [
+          "pembrolizumab nivolumab overall survival non-small cell lung cancer",
+          "pembrolizumab versus nivolumab second-line NSCLC",
+          "nivolumab pembrolizumab overall survival comparison"
+        ],
+        "keywords": [
+          "pembrolizumab",
+          "nivolumab",
+          "non-small cell lung cancer",
+          "NSCLC",
+          "second-line",
+          "overall survival"
+        ],
+        "queryIntent": "comparison",
+        "sourceLanguage": "zh",
+        "nativeRewrites": [
+          "比较 pembrolizumab 与 nivolumab 在非小细胞肺癌二线治疗中的总生存，不限于随机试验",
+          "pembrolizumab 对比 nivolumab 二线治疗非小细胞肺癌 总生存",
+          "nivolumab 与 pembrolizumab 二线 NSCLC 总生存比较"
+        ],
+        "nativeKeyphrases": [
+          "pembrolizumab nivolumab 总生存 非小细胞肺癌",
+          "pembrolizumab 对比 nivolumab 二线 NSCLC",
+          "nivolumab pembrolizumab 总生存 比较"
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\") AND (TITLE_ABS:\"non-small cell lung cancer\" OR TITLE_ABS:\"NSCLC\")",
+        "(TITLE_ABS:\"pembrolizumab\") AND (TITLE_ABS:\"nivolumab\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\")) AND ((ti:\"non-small cell lung cancer\" OR abs:\"non-small cell lung cancer\") OR (ti:\"NSCLC\" OR abs:\"NSCLC\"))",
+        "((ti:\"pembrolizumab\" OR abs:\"pembrolizumab\")) AND ((ti:\"nivolumab\" OR abs:\"nivolumab\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 0,
+      "seconds": 2.240135916,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "Investigate studies of lithium or sodium metal anodes that observe dendrite growth using in situ microscopy, without restricting electrolyte type and without presuming which metal or electrolyte is preferable.",
+          "required": [
+            "Study concerns lithium metal anodes or sodium metal anodes",
+            "Dendrite growth is observed",
+            "In situ microscopy is used for the observation"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode",
+            "Li metal anode",
+            "Na metal anode"
+          ],
+          [
+            "dendrite growth",
+            "dendrite formation",
+            "dendrites"
+          ],
+          [
+            "in situ microscopy",
+            "operando microscopy",
+            "in situ optical microscopy",
+            "in situ electron microscopy"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode"
+        ],
+        "rewrites": [
+          "In situ microscopy studies of dendrite growth on lithium or sodium metal anodes, any electrolyte type",
+          "in situ microscopy dendrite growth lithium metal anode sodium metal anode",
+          "operando or in situ microscopy observation of dendrite formation on Li or Na metal anodes"
+        ],
+        "keyphrases": [
+          "in situ microscopy lithium metal anode dendrite growth",
+          "in situ microscopy sodium metal anode dendrite growth",
+          "operando microscopy dendrite formation metal anode",
+          "in situ observation dendrite growth Li Na metal anodes"
+        ],
+        "keywords": [
+          "lithium metal anode",
+          "sodium metal anode",
+          "dendrite growth",
+          "in situ microscopy",
+          "operando microscopy",
+          "dendrite formation",
+          "Li metal",
+          "Na metal"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"dendrites\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"operando microscopy\" OR TITLE_ABS:\"in situ optical microscopy\" OR TITLE_ABS:\"in situ electron microscopy\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\" OR TITLE_ABS:\"dendrites\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"dendrites\" OR abs:\"dendrites\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\") OR (ti:\"in situ optical microscopy\" OR abs:\"in situ optical microscopy\") OR (ti:\"in situ electron microscopy\" OR abs:\"in situ electron microscopy\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\") OR (ti:\"dendrites\" OR abs:\"dendrites\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 1,
+      "seconds": 2.293283666,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "Identify studies that use in situ microscopy to observe dendrite growth on lithium or sodium metal anodes, regardless of electrolyte type.",
+          "required": [
+            "in situ microscopy observation",
+            "dendrite growth on lithium metal anode or sodium metal anode"
+          ],
+          "preferred": [
+            "any electrolyte type acceptable"
+          ],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode"
+          ],
+          [
+            "in situ microscopy",
+            "operando microscopy",
+            "in situ optical microscopy",
+            "in situ electron microscopy"
+          ],
+          [
+            "dendrite growth",
+            "dendrite formation"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode",
+          "in situ microscopy"
+        ],
+        "rewrites": [
+          "in situ microscopy observation of dendrite growth on lithium or sodium metal anodes with any electrolyte",
+          "in situ microscopy dendrite growth lithium metal anode sodium metal anode",
+          "operando microscopy dendrite formation lithium sodium metal anodes"
+        ],
+        "keyphrases": [
+          "in situ microscopy dendrite growth lithium metal anode",
+          "in situ microscopy dendrite growth sodium metal anode",
+          "operando microscopy lithium dendrite growth",
+          "in situ observation sodium dendrite formation"
+        ],
+        "keywords": [
+          "in situ microscopy",
+          "dendrite growth",
+          "lithium metal anode",
+          "sodium metal anode",
+          "operando microscopy",
+          "dendrite formation",
+          "electrodeposition"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"operando microscopy\" OR TITLE_ABS:\"in situ optical microscopy\" OR TITLE_ABS:\"in situ electron microscopy\") AND (TITLE_ABS:\"dendrite growth\" OR TITLE_ABS:\"dendrite formation\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"operando microscopy\" OR TITLE_ABS:\"in situ optical microscopy\" OR TITLE_ABS:\"in situ electron microscopy\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\") OR (ti:\"in situ optical microscopy\" OR abs:\"in situ optical microscopy\") OR (ti:\"in situ electron microscopy\" OR abs:\"in situ electron microscopy\")) AND ((ti:\"dendrite growth\" OR abs:\"dendrite growth\") OR (ti:\"dendrite formation\" OR abs:\"dendrite formation\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"operando microscopy\" OR abs:\"operando microscopy\") OR (ti:\"in situ optical microscopy\" OR abs:\"in situ optical microscopy\") OR (ti:\"in situ electron microscopy\" OR abs:\"in situ electron microscopy\"))"
+      ]
+    },
+    {
+      "id": "anode-alternatives",
+      "question": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+      "run": 2,
+      "seconds": 2.3776822500000003,
+      "checks": [
+        {
+          "name": "lithium OR sodium share a group",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "cleanedQuestion": "Studies of lithium or sodium metal anodes that observe dendrite growth with in situ microscopy; any electrolyte type is fine.",
+        "questionAnalysis": {
+          "objective": "Investigate studies of lithium or sodium metal anodes in which dendrite growth is observed using in situ microscopy, with any electrolyte type permitted.",
+          "required": [
+            "Study concerns lithium metal anodes or sodium metal anodes",
+            "Dendrite growth is observed",
+            "Observation is made with in situ microscopy"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": []
+        },
+        "retrievalConcepts": [
+          [
+            "lithium metal anode",
+            "sodium metal anode",
+            "Li metal anode",
+            "Na metal anode"
+          ],
+          [
+            "dendrite",
+            "dendrite growth"
+          ],
+          [
+            "in situ microscopy",
+            "in situ observation",
+            "in situ imaging"
+          ]
+        ],
+        "coreEntities": [
+          "lithium metal anode",
+          "sodium metal anode"
+        ],
+        "rewrites": [
+          "Studies of lithium or sodium metal anodes observing dendrite growth with in situ microscopy, any electrolyte type",
+          "in situ microscopy observation of dendrite growth on lithium or sodium metal anodes",
+          "in situ imaging of dendrite growth in Li or Na metal anodes"
+        ],
+        "keyphrases": [
+          "in situ microscopy dendrite growth lithium metal anode",
+          "in situ observation dendrite growth sodium metal anode",
+          "in situ imaging lithium dendrite growth",
+          "in situ microscopy sodium dendrite growth"
+        ],
+        "keywords": [
+          "lithium metal anode",
+          "sodium metal anode",
+          "dendrite growth",
+          "in situ microscopy",
+          "in situ observation",
+          "dendrite",
+          "Li metal",
+          "Na metal"
+        ],
+        "queryIntent": "survey",
+        "domain": "chemistry"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite\" OR TITLE_ABS:\"dendrite growth\") AND (TITLE_ABS:\"in situ microscopy\" OR TITLE_ABS:\"in situ observation\" OR TITLE_ABS:\"in situ imaging\")",
+        "(TITLE_ABS:\"lithium metal anode\" OR TITLE_ABS:\"sodium metal anode\" OR TITLE_ABS:\"Li metal anode\" OR TITLE_ABS:\"Na metal anode\") AND (TITLE_ABS:\"dendrite\" OR TITLE_ABS:\"dendrite growth\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite\" OR abs:\"dendrite\") OR (ti:\"dendrite growth\" OR abs:\"dendrite growth\")) AND ((ti:\"in situ microscopy\" OR abs:\"in situ microscopy\") OR (ti:\"in situ observation\" OR abs:\"in situ observation\") OR (ti:\"in situ imaging\" OR abs:\"in situ imaging\"))",
+        "((ti:\"lithium metal anode\" OR abs:\"lithium metal anode\") OR (ti:\"sodium metal anode\" OR abs:\"sodium metal anode\") OR (ti:\"Li metal anode\" OR abs:\"Li metal anode\") OR (ti:\"Na metal anode\" OR abs:\"Na metal anode\")) AND ((ti:\"dendrite\" OR abs:\"dendrite\") OR (ti:\"dendrite growth\" OR abs:\"dendrite growth\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 0,
+      "seconds": 2.7115970829999996,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンが腸内細菌叢に与える影響を、作用機序が不明なまま、2型糖尿病以外の集団も含めてヒト研究で調べる。",
+          "required": [
+            "メトホルミン",
+            "腸内細菌叢への影響",
+            "ヒト研究"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に与える作用機序は不明"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "gut flora"
+          ]
+        ],
+        "coreEntities": [
+          "metformin"
+        ],
+        "rewrites": [
+          "Human studies investigating the effect of metformin on gut microbiota, including populations other than type 2 diabetes",
+          "metformin gut microbiota human study",
+          "metformin gut microbiome changes in humans"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human study",
+          "metformin gut microbiome alterations",
+          "metformin intestinal microbiota effects"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "human",
+          "intestinal flora",
+          "microbiome"
+        ],
+        "queryIntent": "mechanism",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究（2型糖尿病以外の集団も含む）",
+          "メトホルミン 腸内細菌叢 ヒト研究",
+          "メトホルミン 腸内マイクロバイオーム 変化 人"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢 ヒト研究",
+          "メトホルミン 腸内マイクロバイオーム 変化",
+          "メトホルミン 腸内細菌叢 影響"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内細菌",
+            "腸内マイクロバイオーム",
+            "腸内フローラ"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")",
+        "(TITLE_ABS:\"metformin\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 1,
+      "seconds": 2.996488458000001,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンが腸内細菌叢に与える影響を、ヒトを対象とした研究で調べる。作用機序は不明のままとし、2型糖尿病以外の集団も対象に含めてよい（特定の集団に限定しない）。",
+          "required": [
+            "メトホルミン曝露",
+            "腸内細菌叢への影響",
+            "ヒトを対象とした研究"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に影響する作用機序は不明"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "gut flora"
+          ],
+          [
+            "human"
+          ]
+        ],
+        "coreEntities": [
+          "metformin"
+        ],
+        "rewrites": [
+          "human studies investigating the effect of metformin on the gut microbiota, mechanism unknown, populations other than type 2 diabetes included",
+          "metformin gut microbiota human study",
+          "metformin gut microbiome effect in humans"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human",
+          "metformin effect on gut microbiome",
+          "metformin intestinal microbiota humans"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "human",
+          "intestinal microbiota"
+        ],
+        "queryIntent": "survey",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究（作用機序不明、2型糖尿病以外の集団も含む）",
+          "メトホルミン 腸内細菌叢 ヒト 研究",
+          "メトホルミン 腸内フローラ 影響 ヒト"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢 ヒト",
+          "メトホルミン 腸内細菌叢 影響",
+          "メトホルミン 腸内フローラ ヒト研究"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内細菌",
+            "腸内マイクロバイオーム"
+          ],
+          [
+            "ヒト",
+            "人"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\") AND (TITLE_ABS:\"human\")",
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"gut flora\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\")) AND ((ti:\"human\" OR abs:\"human\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"gut flora\" OR abs:\"gut flora\"))"
+      ]
+    },
+    {
+      "id": "metformin-microbiome",
+      "question": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+      "run": 2,
+      "seconds": 3.034858582999999,
+      "checks": [
+        {
+          "name": "metformin is the first group",
+          "pass": true
+        },
+        {
+          "name": "unknown mechanism not treated as preference",
+          "pass": true
+        },
+        {
+          "name": "scope widening not treated as exclusion",
+          "pass": true
+        },
+        {
+          "name": "native concepts aligned",
+          "pass": true
+        }
+      ],
+      "plan": {
+        "originalQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "cleanedQuestion": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を探して。作用機序は不明で、2型糖尿病以外の集団も含めてよい。",
+        "questionAnalysis": {
+          "objective": "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究を特定する。作用機序は不明のままとし、2型糖尿病以外の集団も排除せず対象に含める。",
+          "required": [
+            "ヒトを対象とした研究",
+            "メトホルミンへの曝露と腸内細菌叢との関係を調べている"
+          ],
+          "preferred": [],
+          "excluded": [],
+          "uncertain": [
+            "メトホルミンが腸内細菌叢に影響する作用機序は不明"
+          ]
+        },
+        "retrievalConcepts": [
+          [
+            "metformin"
+          ],
+          [
+            "gut microbiota",
+            "gut microbiome",
+            "intestinal microbiota",
+            "microbiome"
+          ]
+        ],
+        "coreEntities": [
+          "metformin"
+        ],
+        "rewrites": [
+          "human studies on the effect of metformin on the gut microbiota, mechanism unknown, populations beyond type 2 diabetes included",
+          "metformin gut microbiota human study",
+          "metformin gut microbiome effect in humans"
+        ],
+        "keyphrases": [
+          "metformin gut microbiota human studies",
+          "metformin effect on gut microbiome",
+          "metformin intestinal microbiota humans"
+        ],
+        "keywords": [
+          "metformin",
+          "gut microbiota",
+          "gut microbiome",
+          "intestinal microbiota",
+          "human",
+          "microbiome"
+        ],
+        "queryIntent": "survey",
+        "sourceLanguage": "ja",
+        "nativeRewrites": [
+          "メトホルミンが腸内細菌叢に与える影響を調べたヒト研究（作用機序不明、2型糖尿病以外の集団も含む）",
+          "メトホルミン 腸内細菌叢 ヒト研究",
+          "メトホルミン 腸内マイクロビオーム 影響 ヒト"
+        ],
+        "nativeKeyphrases": [
+          "メトホルミン 腸内細菌叢 ヒト研究",
+          "メトホルミン 腸内細菌叢 影響",
+          "メトホルミン 腸内マイクロビオーム"
+        ],
+        "nativeRetrievalConcepts": [
+          [
+            "メトホルミン"
+          ],
+          [
+            "腸内細菌叢",
+            "腸内細菌",
+            "腸内マイクロビオーム"
+          ]
+        ],
+        "domain": "biomedical"
+      },
+      "europePmcQueries": [
+        "(TITLE_ABS:\"metformin\") AND (TITLE_ABS:\"gut microbiota\" OR TITLE_ABS:\"gut microbiome\" OR TITLE_ABS:\"intestinal microbiota\" OR TITLE_ABS:\"microbiome\")",
+        "(TITLE_ABS:\"metformin\")"
+      ],
+      "arxivQueries": [
+        "((ti:\"metformin\" OR abs:\"metformin\")) AND ((ti:\"gut microbiota\" OR abs:\"gut microbiota\") OR (ti:\"gut microbiome\" OR abs:\"gut microbiome\") OR (ti:\"intestinal microbiota\" OR abs:\"intestinal microbiota\") OR (ti:\"microbiome\" OR abs:\"microbiome\"))",
+        "((ti:\"metformin\" OR abs:\"metformin\"))"
+      ]
+    }
+  ]
+}
