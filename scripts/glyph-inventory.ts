@@ -6,7 +6,7 @@
  * A scan writes <outDir>/part-K.json; --merge (or an unsharded scan) writes <outDir>/glyphs.json
  * (distinct mismatched outlines + per-font totals) and numbered contact sheets sheet-NN.png:
  * [glyph from the PDF | claimed character | best reference match] on a shared baseline.
- * Verified rows go into packages/docext/src/glyph-map.ts.
+ * Verified rows go into packages/docext/src/glyph-map.ts (outlines) or glyph-encodings.ts (glyph names).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

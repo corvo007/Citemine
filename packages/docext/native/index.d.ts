@@ -6,8 +6,16 @@
 import type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 export type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 
-import type { NativePageData, GlyphInfo, GlyphBitmap } from "../dist/types.js";
-export type { NativeTextLine, NativeBlockLine, NativeBlock, NativePageData, GlyphInfo, GlyphBitmap } from "../dist/types.js";
+import type { NativePageData, GlyphInfo, ReferenceGlyph } from "../dist/types.js";
+export type {
+  NativeTextLine,
+  NativeBlockLine,
+  NativeBlock,
+  NativePageData,
+  GlyphInfo,
+  GlyphBitmap,
+  ReferenceGlyph,
+} from "../dist/types.js";
 
 export function getApiVersion(): number;
 
@@ -81,11 +89,17 @@ export function setGlyphMap(fingerprints: string[], codePoints: number[]): void;
 /** Replace the glyph name → code point table (TeX size variants resolve through their base name). */
 export function setGlyphNames(names: string[], codePoints: number[]): void;
 
+/** Replace family encodings: in fonts whose name starts with prefixes[i], character code codes[i] shows targets[i]. */
+export function setFontEncodings(prefixes: string[], codes: number[], targets: number[]): void;
+
 /** Unique glyphs on a page with fingerprints, claimed Unicode and optional coverage bitmaps. */
 export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
 
-/** Render a character from a base-14 font, "noto-math"/"noto-symbol1"/"noto-symbol2" or a font file. */
-export function renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null;
+/** Render a character from a base-14 font, "noto-math"/"noto-symbol1"/"noto-symbol2" or a font file ("path#index"). */
+export function renderFontGlyph(source: string, codePoint: number, size: number): ReferenceGlyph | null;
+
+/** Outline fingerprint per code point of a reference font ("path#index" for collections). */
+export function fontFingerprints(source: string, codePoints: number[]): string[];
 
 export function dispose(): void;
 export function getGpuInfo(): GpuInfo;

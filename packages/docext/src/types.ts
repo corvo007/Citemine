@@ -88,6 +88,14 @@ export interface GlyphBitmap {
   data: Buffer;
 }
 
+/** A reference font's glyph: its bitmap, outline fingerprint and what its glyph name says. */
+export interface ReferenceGlyph extends GlyphBitmap {
+  fingerprint: string;
+  glyphName: string;
+  /** Unicode for the glyph name by the Adobe Glyph List, or 0. */
+  nameUnicode: number;
+}
+
 export interface GlyphInfo {
   fontName: string;
   gid: number;
@@ -157,8 +165,10 @@ export interface NativeAddon {
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
   setGlyphMap(fingerprints: string[], codePoints: number[]): void;
   setGlyphNames(names: string[], codePoints: number[]): void;
+  setFontEncodings(prefixes: string[], codes: number[], targets: number[]): void;
   inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
-  renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null;
+  renderFontGlyph(source: string, codePoint: number, size: number): ReferenceGlyph | null;
+  fontFingerprints(source: string, codePoints: number[]): string[];
   dispose(): void;
   getGpuInfo(): GpuInfo;
 }

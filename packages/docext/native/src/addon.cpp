@@ -9,8 +9,10 @@
  *   cropAndSavePng(rgbBuffer, width, height, x1, y1, x2, y2, filePath): boolean
  *   setGlyphMap(fingerprints, codePoints): void
  *   setGlyphNames(names, codePoints): void
+ *   setFontEncodings(prefixes, claimed, targets): void
  *   inspectGlyphs(pdfPath, pageNum, renderSize): GlyphInfo[]
  *   renderFontGlyph(source, codePoint, size): GlyphBitmap | null
+ *   fontFingerprints(source, codePoints): string[]
  *   getApiVersion(): number
  *   dispose(): void
  *   getGpuInfo(): { vulkanGpuCount }
@@ -979,6 +981,30 @@ Napi::Value SetGlyphNames(const Napi::CallbackInfo& info) {
     return info.Env().Undefined();
 }
 
+// setFontEncodings(prefixes, codes, targets) — one row per character code: in fonts whose name
+// starts with the prefix, that code shows the target character. Replaces all family encodings.
+Napi::Value SetFontEncodings(const Napi::CallbackInfo& info) {
+    if (info.Length() < 3 || !info[0].IsArray() || !info[1].IsArray() || !info[2].IsArray())
+        throw std::invalid_argument("Expected prefix, code and target arrays");
+    Napi::Array prefixes = info[0].As<Napi::Array>(), claimed = info[1].As<Napi::Array>(), targets = info[2].As<Napi::Array>();
+    if (prefixes.Length() != claimed.Length() || claimed.Length() != targets.Length())
+        throw std::invalid_argument("Font encoding arrays differ in length");
+    std::vector<std::pair<std::string, std::unordered_map<int, int>>> families;
+    for (uint32_t i = 0; i < prefixes.Length(); ++i) {
+        Napi::Value prefix = prefixes.Get(i), from = claimed.Get(i), to = targets.Get(i);
+        if (!prefix.IsString() || !from.IsNumber() || !to.IsNumber()) throw std::invalid_argument("Malformed font encoding row");
+        std::string name = prefix.As<Napi::String>().Utf8Value();
+        int a = from.As<Napi::Number>().Int32Value(), b = to.As<Napi::Number>().Int32Value();
+        if (name.empty() || a < 1 || a > 0x10FFFF || b < 1 || b > 0x10FFFF) throw std::invalid_argument("Malformed font encoding row");
+        auto family = std::find_if(families.begin(), families.end(), [&](const auto& f) { return f.first == name; });
+        if (family == families.end()) family = families.insert(families.end(), {name, {}});
+        family->second[a] = b;
+    }
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    glyphmap::set_families(std::move(families));
+    return info.Env().Undefined();
+}
+
 static Napi::Value glyph_bitmap(Napi::Env env, fz_font* font, int gid, int size) {
     fz_matrix trm = fz_make_matrix(static_cast<float>(size), 0, 0, -static_cast<float>(size), 0, 0);
     fz_pixmap* glyph = fz_render_glyph_pixmap(g_fz_ctx, font, gid, &trm, nullptr, 8);
@@ -1036,7 +1062,9 @@ Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
             glyph.Set("ligature", use.ligature);
             glyph.Set("count", use.count);
             glyph.Set("fingerprint", fp);
-            glyph.Set("mapped", glyphmap::target(g_fz_ctx, use.font, use.gid));
+            int mapped = glyphmap::target(g_fz_ctx, use.font, use.gid);
+            if (mapped < 0) mapped = glyphmap::family_target(g_fz_ctx, use.font, use.gid, use.code, use.ucs < 0 ? 0xFFFD : use.ucs);
+            glyph.Set("mapped", mapped);
             glyph.Set("bitmap", renderSize > 0 ? glyph_bitmap(env, use.font, use.gid, renderSize) : env.Null());
             result.Set(index++, glyph);
         }
@@ -1051,6 +1079,59 @@ Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
     fz_catch(g_fz_ctx) {
         Napi::Error::New(env, std::string("MuPDF glyph inspection error: ") + fz_caught_message(g_fz_ctx))
             .ThrowAsJavaScriptException();
+        return env.Undefined();
+    }
+    if (nativeFailure) std::rethrow_exception(nativeFailure);
+    return result;
+}
+
+// A reference font by source: a base-14 name, "noto-math"/"noto-symbol1"/"noto-symbol2", or a font
+// file path with an optional "#index" for collections. Opened once and kept until cleanup.
+static fz_font* reference_font(const std::string& source) {
+    fz_font*& font = g_reference_fonts[source];
+    if (font) return font;
+    int length = 0;
+    const unsigned char* data = nullptr;
+    if (source == "noto-math") data = fz_lookup_noto_math_font(g_fz_ctx, &length);
+    else if (source == "noto-symbol1") data = fz_lookup_noto_symbol1_font(g_fz_ctx, &length);
+    else if (source == "noto-symbol2") data = fz_lookup_noto_symbol2_font(g_fz_ctx, &length);
+    if (data) font = fz_new_font_from_memory(g_fz_ctx, source.c_str(), data, length, 0, 0);
+    else if (source.find_first_of("/\\") != std::string::npos) {
+        size_t hash = source.rfind('#');
+        int index = hash == std::string::npos ? 0 : std::atoi(source.c_str() + hash + 1);
+        std::string path = hash == std::string::npos ? source : source.substr(0, hash);
+        font = fz_new_font_from_file(g_fz_ctx, nullptr, path.c_str(), index, 0);
+    } else font = fz_new_base14_font(g_fz_ctx, source.c_str());
+    return font;
+}
+
+// fontFingerprints(source, codePoints) → outline fingerprint per code point ("" when the font
+// lacks it), for building reference glyph indexes from fonts with a trustworthy cmap.
+Napi::Value FontFingerprints(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    std::string source = string_arg(info, 0);
+    if (info.Length() < 2 || !info[1].IsArray()) throw std::invalid_argument("Expected a code point array");
+    Napi::Array codePoints = info[1].As<Napi::Array>();
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    ensure_fz_ctx();
+    Napi::Array result = Napi::Array::New(env, codePoints.Length());
+    std::exception_ptr nativeFailure;
+    fz_try(g_fz_ctx) {
+      try {
+        fz_font* font = reference_font(source);
+        for (uint32_t i = 0; i < codePoints.Length(); ++i) {
+            Napi::Value cp = codePoints.Get(i);
+            if (!cp.IsNumber()) throw std::invalid_argument("Code points must be numbers");
+            int gid = fz_encode_character(g_fz_ctx, font, cp.As<Napi::Number>().Int32Value());
+            result.Set(i, gid > 0 ? glyphmap::fingerprint(g_fz_ctx, font, gid) : std::string());
+        }
+      } catch (...) {
+        nativeFailure = std::current_exception();
+      }
+    }
+    fz_catch(g_fz_ctx) {
+        g_reference_fonts.erase(source);
+        Napi::Error::New(env, std::string("MuPDF font error: ") + fz_caught_message(g_fz_ctx)).ThrowAsJavaScriptException();
         return env.Undefined();
     }
     if (nativeFailure) std::rethrow_exception(nativeFailure);
@@ -1072,23 +1153,18 @@ Napi::Value RenderFontGlyph(const Napi::CallbackInfo& info) {
     std::exception_ptr nativeFailure;
     fz_try(g_fz_ctx) {
       try {
-        fz_font*& font = g_reference_fonts[source];
-        if (!font) {
-            int length = 0;
-            const unsigned char* data = nullptr;
-            if (source == "noto-math") data = fz_lookup_noto_math_font(g_fz_ctx, &length);
-            else if (source == "noto-symbol1") data = fz_lookup_noto_symbol1_font(g_fz_ctx, &length);
-            else if (source == "noto-symbol2") data = fz_lookup_noto_symbol2_font(g_fz_ctx, &length);
-            if (data) font = fz_new_font_from_memory(g_fz_ctx, source.c_str(), data, length, 0, 0);
-            else if (source.find_first_of("/\\") != std::string::npos)
-                font = fz_new_font_from_file(g_fz_ctx, nullptr, source.c_str(), 0, 0);
-            else font = fz_new_base14_font(g_fz_ctx, source.c_str());
-        }
+        fz_font* font = reference_font(source);
         int gid = fz_encode_character(g_fz_ctx, font, codePoint);
         if (gid > 0) {
             result = glyph_bitmap(env, font, gid, size);
-            if (result.IsObject())
-                result.As<Napi::Object>().Set("fingerprint", glyphmap::fingerprint(g_fz_ctx, font, gid));
+            if (result.IsObject()) {
+                char glyphName[64];
+                fz_get_glyph_name(g_fz_ctx, font, gid, glyphName, sizeof(glyphName));
+                Napi::Object glyph = result.As<Napi::Object>();
+                glyph.Set("fingerprint", glyphmap::fingerprint(g_fz_ctx, font, gid));
+                glyph.Set("glyphName", glyphName);
+                glyph.Set("nameUnicode", fz_unicode_from_glyph_name_strict(glyphName));
+            }
         }
       } catch (...) {
         nativeFailure = std::current_exception();
@@ -1272,8 +1348,10 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("extractImages", Napi::Function::New(env, checked_callback<ExtractImages>));
     exports.Set("setGlyphMap", Napi::Function::New(env, checked_callback<SetGlyphMap>));
     exports.Set("setGlyphNames", Napi::Function::New(env, checked_callback<SetGlyphNames>));
+    exports.Set("setFontEncodings", Napi::Function::New(env, checked_callback<SetFontEncodings>));
     exports.Set("inspectGlyphs", Napi::Function::New(env, checked_callback<InspectGlyphs>));
     exports.Set("renderFontGlyph", Napi::Function::New(env, checked_callback<RenderFontGlyph>));
+    exports.Set("fontFingerprints", Napi::Function::New(env, checked_callback<FontFingerprints>));
     exports.Set("dispose", Napi::Function::New(env, checked_callback<Dispose>));
     exports.Set("getGpuInfo", Napi::Function::New(env, checked_callback<GetGpuInfo>));
     exports.Set("getApiVersion", Napi::Function::New(env, checked_callback<GetApiVersion>));

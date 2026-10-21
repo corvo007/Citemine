@@ -11,6 +11,7 @@ namespace {
 
 std::unordered_map<std::string, int> g_table;
 std::unordered_map<std::string, int> g_names;
+std::vector<std::pair<std::string, std::unordered_map<int, int>>> g_families;
 std::map<std::pair<fz_font*, int>, std::string> g_fingerprints;
 
 struct Hasher {
@@ -140,7 +141,38 @@ void reset_cache(fz_context* ctx) {
 
 void set_table(std::unordered_map<std::string, int> table) { g_table = std::move(table); }
 void set_names(std::unordered_map<std::string, int> names) { g_names = std::move(names); }
-bool table_empty() { return g_table.empty() && g_names.empty(); }
+void set_families(std::vector<std::pair<std::string, std::unordered_map<int, int>>> families) {
+    g_families = std::move(families);
+}
+bool table_empty() { return g_table.empty() && g_names.empty() && g_families.empty(); }
+
+int family_target(fz_context* ctx, fz_font* font, int gid, int code, int claimed) {
+    if (g_families.empty()) return -1;
+    bool fallback = (claimed >= 0x20 && claimed <= 0xFF) || (claimed >= 0xF020 && claimed <= 0xF0FF) || claimed == 0xFFFD;
+    if (!fallback) return -1;
+    std::string name = fz_font_name(ctx, font);
+    // Subset fonts carry a six-letter tag: "ABCDEF+SymbolMT".
+    if (name.size() > 7 && name[6] == '+') name.erase(0, 7);
+    for (const auto& [prefix, encoding] : g_families) {
+        if (name.compare(0, prefix.size(), prefix) != 0) continue;
+        auto encoded = [&](int c) {
+            auto found = encoding.find(c);
+            return found == encoding.end() ? -1 : found->second;
+        };
+        // A symbol-font private-use claim (U+F0xx) carries the font's own code.
+        if (claimed >= 0xF020 && claimed <= 0xF0FF) return encoded(claimed - 0xF000);
+        char glyphName[64];
+        fz_get_glyph_name(ctx, font, gid, glyphName, sizeof(glyphName));
+        int named = fz_unicode_from_glyph_name_strict(glyphName);
+        bool privateUse = named >= 0xE000 && named <= 0xF8FF;
+        if (named > 0x7F && named != 0xFFFD && !privateUse) return named;
+        // Subsets are often re-encoded, so a code means the family's character only when the glyph
+        // sits at its standard position: a Latin name echoing its code ("q" at 0x71, drawn θ).
+        if (named > 0 && named <= 0x7F && named == code) return encoded(code);
+        return -1;
+    }
+    return -1;
+}
 
 int lookup(const std::string& fp) {
     if (fp.empty()) return -1;
@@ -201,12 +233,15 @@ int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page) {
     std::map<std::tuple<fz_font*, long long, long long>, std::pair<int, int>> targets;
     for (const auto& entry : uses) {
         const GlyphUse& use = entry.second;
+        // A ligature's characters are spread over continuation items; one code point cannot replace them.
+        if (use.ligature) continue;
         int mapped = target(ctx, use.font, use.gid);
-        if (mapped < 0) continue;
         for (const Placement& placement : use.placements) {
             int claimed = placement.ucs < 0 ? 0xFFFD : placement.ucs;
-            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), std::make_pair(mapped, claimed));
-            if (!inserted && found->second != std::make_pair(mapped, claimed)) found->second.first = -1;
+            int to = mapped >= 0 ? mapped : family_target(ctx, use.font, use.gid, use.code, claimed);
+            if (to < 0) continue;
+            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), std::make_pair(to, claimed));
+            if (!inserted && found->second != std::make_pair(to, claimed)) found->second.first = -1;
         }
     }
     int changed = 0;

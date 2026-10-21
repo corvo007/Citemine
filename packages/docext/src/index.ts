@@ -14,8 +14,10 @@ import type {
   InitOptions,
   GlyphInfo,
   GlyphBitmap,
+  ReferenceGlyph,
 } from "./types.js";
-import { GLYPH_MAP, GLYPH_NAMES } from "./glyph-map.js";
+import { FONT_ENCODINGS, GLYPH_NAMES } from "./glyph-encodings.js";
+import { GLYPH_MAP } from "./glyph-map.js";
 
 export type {
   NativeDetection,
@@ -30,6 +32,7 @@ export type {
   InitOptions,
   GlyphInfo,
   GlyphBitmap,
+  ReferenceGlyph,
 };
 
 let addon: NativeAddon | null = null;
@@ -71,6 +74,14 @@ export async function init(options: InitOptions): Promise<void> {
       loaded.setGlyphNames(
         GLYPH_NAMES.map(([name]) => name),
         GLYPH_NAMES.map(([, codePoint]) => codePoint),
+      );
+      const rows = FONT_ENCODINGS.flatMap(({ prefix, encoding }) =>
+        encoding.map(([code, codePoint]) => [prefix, code, codePoint] as const),
+      );
+      loaded.setFontEncodings(
+        rows.map(([prefix]) => prefix),
+        rows.map(([, claimed]) => claimed),
+        rows.map(([, , codePoint]) => codePoint),
       );
       addon = loaded;
     } catch (error) {
@@ -118,9 +129,17 @@ export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: numb
   return ensureInit().inspectGlyphs(pdfPath, pageNum, renderSize);
 }
 
-/** Render a reference character from a built-in font or a font file; null when the font lacks it. */
-export function renderFontGlyph(source: string, codePoint: number, size: number): GlyphBitmap | null {
+/**
+ * Render a reference character from a built-in font or a font file ("path#index" for collections);
+ * null when the font lacks it.
+ */
+export function renderFontGlyph(source: string, codePoint: number, size: number): ReferenceGlyph | null {
   return ensureInit().renderFontGlyph(source, codePoint, size);
+}
+
+/** Outline fingerprint per code point of a reference font; "" where the font lacks the character. */
+export function fontFingerprints(source: string, codePoints: number[]): string[] {
+  return ensureInit().fontFingerprints(source, codePoints);
 }
 
 export function extractImages(

@@ -47,6 +47,13 @@ int lookup(const std::string& fp);
 // Code point for a glyph: by outline fingerprint, else by glyph name; -1 when neither knows it.
 int target(fz_context* ctx, fz_font* font, int gid);
 
+// Families with a fixed encoding (Adobe Symbol): font name prefix → (character code → character).
+void set_families(std::vector<std::pair<std::string, std::unordered_map<int, int>>> families);
+// Character for a glyph of a fixed-encoding family, or -1. Only a claim that is a Latin fallback
+// (ASCII, Latin-1, symbol private use, U+FFFD) is replaced: by a symbol glyph name ("divide"), by the
+// code a private-use claim carries, or by the raw code when the glyph sits at its standard position.
+int family_target(fz_context* ctx, fz_font* font, int gid, int code, int claimed);
+
 // Every glyph drawn, clipped or ignored on a display list, unique per (font, gid).
 GlyphUses collect(fz_context* ctx, fz_display_list* list);
 
