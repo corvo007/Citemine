@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import { http } from "@/Lib/HttpClient";
 import { withRetry } from "@/Lib/Retry";
 import { ProviderError } from "@/Lib/ApiError";
@@ -27,7 +28,7 @@ export async function getOpenCitationsCitations(
           upstreamStatus: response.status,
         });
       }
-      return z.array(CitationSchema).parse(await response.json());
+      return parseEach(CitationSchema, z.array(z.unknown()).parse(await response.json()), "OpenCitations");
     },
     { label: "OpenCitations citations", attempts: 2, signal },
   );

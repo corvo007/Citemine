@@ -2,7 +2,7 @@ import { Impit } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
 import { normalizeS2Paper, type S2Paper } from "@/Providers/Search/SemanticScholar";
-import { mapInternalResultToS2Paper, s2InternalResponseSchema } from "@/Providers/Search/SemanticScholarInternalShared";
+import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import {
   buildWafPayload,
   parseWafChallengeScript,
@@ -65,7 +65,10 @@ export async function searchS2Internal(
   let bootstrap = await loadPageBootstrap(client, query, options);
   if (bootstrap.challengeUrl != null) {
     const token = await solveWafToken(client, bootstrap.challengeUrl, options);
-    await jar.setCookie(`aws-waf-token=${token}; Domain=.semanticscholar.org; Path=/; Secure; SameSite=None`, S2_ORIGIN);
+    await jar.setCookie(
+      `aws-waf-token=${token}; Domain=.semanticscholar.org; Path=/; Secure; SameSite=None`,
+      S2_ORIGIN,
+    );
     // A 202 interstitial contains the challenge but no application metadata.
     if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
       bootstrap = await loadPageBootstrap(client, query, options);
@@ -183,8 +186,7 @@ async function requestInternalSearch(
       `S2 internal search failed: HTTP ${response.status} (${text.length} bytes): ${JSON.stringify(text.slice(0, 300))}`,
     );
   }
-  const data = s2InternalResponseSchema.parse(parseJson(text, "S2 internal search"));
-  return data.results.slice(0, limit).map(mapInternalResultToS2Paper);
+  return parseS2InternalResults(parseJson(text, "S2 internal search")).slice(0, limit).map(mapInternalResultToS2Paper);
 }
 
 export function clampInternalPageSize(limit: number): number {

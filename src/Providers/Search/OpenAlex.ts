@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Retry";
 import { ProviderError } from "@/Lib/ApiError";
 import { http } from "@/Lib/HttpClient";
@@ -38,12 +39,14 @@ const OpenAlexWorkSchema = z
 /** OpenAlex work result (simplified fields) */
 export type OpenAlexWork = z.infer<typeof OpenAlexWorkSchema>;
 
-const OpenAlexSearchResponseSchema = z
-  .object({
-    results: z.array(OpenAlexWorkSchema),
-    meta: z.object({ count: z.number() }).passthrough(),
-  })
-  .passthrough();
+/** One malformed work must not discard the rest of a result page. */
+function parseOpenAlexWorks(json: unknown, label: string): OpenAlexWork[] {
+  const envelope = z
+    .object({ results: z.array(z.unknown()) })
+    .passthrough()
+    .parse(json);
+  return parseEach(OpenAlexWorkSchema, envelope.results, label);
+}
 
 const OA_BASE = "https://api.openalex.org/works";
 
@@ -60,8 +63,8 @@ export async function getOpenAlexReferences(
   const ids = [...new Set(seed.referenced_works)].slice(0, Math.min(limit, 100));
   if (ids.length === 0) return [];
   const params = new URLSearchParams({ filter: `openalex_id:${ids.join("|")}`, per_page: String(ids.length) });
-  const result = OpenAlexSearchResponseSchema.parse(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal));
-  const byId = new Map(result.results.map((paper) => [paper.id, paper]));
+  const works = parseOpenAlexWorks(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
+  const byId = new Map(works.map((paper) => [paper.id, paper]));
   return ids.flatMap((id) => {
     const paper = byId.get(id);
     return paper == null ? [] : [normalizeOpenAlexWork(paper)];
@@ -82,8 +85,8 @@ export async function getOpenAlexCitations(
     per_page: String(Math.min(z.number().int().positive().parse(limit), 100)),
     sort: "cited_by_count:desc",
   });
-  const result = OpenAlexSearchResponseSchema.parse(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal));
-  return result.results.map(normalizeOpenAlexWork);
+  const works = parseOpenAlexWorks(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
+  return works.map(normalizeOpenAlexWork);
 }
 
 async function fetchOpenAlexReferenceJson(url: string, signal?: AbortSignal): Promise<unknown> {
@@ -130,8 +133,7 @@ export async function searchOpenAlex(query: string, limit: number = 20, signal?:
         throw new Error(`OpenAlex API error: ${response.status} ${await response.text()}`);
       }
 
-      const data = OpenAlexSearchResponseSchema.parse(await response.json());
-      return data.results;
+      return parseOpenAlexWorks(await response.json(), "OpenAlex search");
     },
     {
       label: "OpenAlex search",

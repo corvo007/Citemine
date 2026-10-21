@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
 
 export const s2InternalResultSchema = z
@@ -53,12 +54,17 @@ export const s2InternalResultSchema = z
 
 export type S2InternalResult = z.infer<typeof s2InternalResultSchema>;
 
-export const s2InternalResponseSchema = z
+const s2InternalEnvelopeSchema = z
   .object({
     totalResults: z.number(),
-    results: z.array(s2InternalResultSchema),
+    results: z.array(z.unknown()),
   })
   .passthrough();
+
+/** Internal search results, one malformed record skipped rather than the whole page. */
+export function parseS2InternalResults(json: unknown): S2InternalResult[] {
+  return parseEach(s2InternalResultSchema, s2InternalEnvelopeSchema.parse(json).results, "S2 internal search");
+}
 
 export function mapInternalResultToS2Paper(result: S2InternalResult): S2Paper {
   const pdfUrl = findPdfUrl(result);

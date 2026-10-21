@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -60,7 +61,7 @@ export type CoreWork = z.infer<typeof CoreWorkSchema>;
 const CoreSearchResponseSchema = z
   .object({
     totalHits: z.number(),
-    results: z.array(CoreWorkSchema),
+    results: z.array(z.unknown()),
   })
   .passthrough();
 
@@ -97,7 +98,7 @@ export async function searchCore(
       }
 
       const data = CoreSearchResponseSchema.parse(await response.json());
-      return data.results;
+      return parseEach(CoreWorkSchema, data.results, "CORE search");
     },
     {
       label: "CORE search",

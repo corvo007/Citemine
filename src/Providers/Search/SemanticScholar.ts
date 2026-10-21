@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Retry";
 import { ProviderError, RateLimitError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
@@ -53,7 +54,7 @@ export type S2Paper = z.infer<typeof s2PaperSchema>;
 const S2SearchResponseSchema = z
   .object({
     total: z.number(),
-    data: z.array(s2PaperSchema),
+    data: z.array(z.unknown()),
   })
   .passthrough();
 
@@ -93,7 +94,7 @@ export async function searchSemanticScholar(
         throw new Error(`S2 relevance search error: ${response.status} ${await response.text()}`);
       }
 
-      return S2SearchResponseSchema.parse(await response.json()).data;
+      return parseEach(s2PaperSchema, S2SearchResponseSchema.parse(await response.json()).data, "S2 search");
     },
     {
       label: "S2 relevance search",
@@ -111,7 +112,7 @@ const S2BulkResponseSchema = z
   .object({
     total: z.number(),
     token: z.string().nullable().optional(),
-    data: z.array(s2PaperSchema),
+    data: z.array(z.unknown()),
   })
   .passthrough();
 
@@ -140,7 +141,10 @@ export async function searchS2Bulk(
         throw new Error(`S2 bulk search error: ${response.status} ${await response.text()}`);
       }
 
-      return S2BulkResponseSchema.parse(await response.json()).data.slice(0, limit);
+      return parseEach(s2PaperSchema, S2BulkResponseSchema.parse(await response.json()).data, "S2 bulk search").slice(
+        0,
+        limit,
+      );
     },
     {
       label: "S2 bulk search",
@@ -175,7 +179,11 @@ export async function batchLookupS2(
         throw new Error(`S2 batch lookup error: ${response.status} ${await response.text()}`);
       }
 
-      const raw = z.array(s2PaperSchema.nullable()).parse(await response.json());
+      const raw = parseEach(
+        s2PaperSchema.nullable(),
+        z.array(z.unknown()).parse(await response.json()),
+        "S2 batch lookup",
+      );
       return raw.filter((p): p is z.infer<typeof s2PaperSchema> => p !== null);
     },
     {
@@ -192,21 +200,24 @@ export async function batchLookupS2(
 
 const S2RecsResponseSchema = z
   .object({
-    recommendedPapers: z.array(s2PaperSchema),
+    recommendedPapers: z.array(z.unknown()),
   })
   .passthrough();
 
 // ─── Citation Chain (references + citations) ───
 
+const S2ReferenceItemSchema = z.object({ citedPaper: s2PaperSchema.nullable() }).passthrough();
+const S2CitationItemSchema = z.object({ citingPaper: s2PaperSchema.nullable() }).passthrough();
+
 const S2ReferencesResponseSchema = z
   .object({
-    data: z.array(z.object({ citedPaper: s2PaperSchema.nullable() }).passthrough()).nullable(),
+    data: z.array(z.unknown()).nullable(),
   })
   .passthrough();
 
 const S2CitationsResponseSchema = z
   .object({
-    data: z.array(z.object({ citingPaper: s2PaperSchema.nullable() }).passthrough()).nullable(),
+    data: z.array(z.unknown()).nullable(),
   })
   .passthrough();
 
@@ -274,7 +285,10 @@ export async function getS2References(
           { referenceDataUnavailable: true },
         );
       }
-      return data.data.map((d) => d.citedPaper).filter((p): p is S2Paper => p !== null);
+      // Unresolved references (no S2 paperId) cannot be followed; skip them, keep the rest.
+      return parseEach(S2ReferenceItemSchema, data.data, "S2 references")
+        .map((d) => d.citedPaper)
+        .filter((p): p is S2Paper => p !== null);
     },
     {
       label: "S2 references",
@@ -310,7 +324,9 @@ export async function getS2Citations(
           false,
         );
       }
-      return data.data.map((d) => d.citingPaper).filter((p): p is S2Paper => p !== null);
+      return parseEach(S2CitationItemSchema, data.data, "S2 citations")
+        .map((d) => d.citingPaper)
+        .filter((p): p is S2Paper => p !== null);
     },
     {
       label: "S2 citations",
@@ -345,7 +361,11 @@ export async function getS2Recommendations(
         throw new Error(`S2 recommendations error: ${response.status} ${await response.text()}`);
       }
 
-      return S2RecsResponseSchema.parse(await response.json()).recommendedPapers;
+      return parseEach(
+        s2PaperSchema,
+        S2RecsResponseSchema.parse(await response.json()).recommendedPapers,
+        "S2 recommendations",
+      );
     },
     {
       label: "S2 recommendations",

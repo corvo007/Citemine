@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
@@ -145,7 +146,26 @@ const EuropePmcResponseSchema = z
 export type EuropePmcResponse = z.infer<typeof EuropePmcResponseSchema>;
 
 export function parseEuropePmcResponse(value: unknown): EuropePmcResponse {
-  return EuropePmcResponseSchema.parse(value);
+  // Validate the envelope strictly and results one by one, so one malformed record keeps the rest.
+  // Results are transformed while parsing, so the typed response is assembled, not re-parsed.
+  const envelope = EuropePmcResponseSchema.extend({
+    resultList: z
+      .object({ result: z.array(z.unknown()).optional() })
+      .passthrough()
+      .optional(),
+  }).parse(value);
+  const resultList = envelope.resultList;
+  return {
+    ...envelope,
+    resultList:
+      resultList == null
+        ? undefined
+        : {
+            ...resultList,
+            result:
+              resultList.result == null ? undefined : parseEach(EuropePmcResultSchema, resultList.result, "Europe PMC"),
+          },
+  };
 }
 
 const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";

@@ -8,6 +8,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
+import { parseEach } from "@/Lib/ParseEach";
 import type { SearchAdapter } from "./types";
 
 const CrossRefWorkSchema = z
@@ -35,7 +36,7 @@ const CrossRefSearchResponseSchema = z
   .object({
     message: z
       .object({
-        items: z.array(CrossRefWorkSchema),
+        items: z.array(z.unknown()),
         "total-results": z.number(),
       })
       .passthrough(),
@@ -130,7 +131,7 @@ export async function searchCrossRef(query: string, limit: number = 20, signal?:
       }
 
       const data = CrossRefSearchResponseSchema.parse(await response.json());
-      return data.message.items;
+      return parseEach(CrossRefWorkSchema, data.message.items, "CrossRef search");
     },
     {
       label: "CrossRef search",

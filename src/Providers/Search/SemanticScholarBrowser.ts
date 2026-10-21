@@ -1,6 +1,6 @@
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { mapInternalResultToS2Paper, s2InternalResponseSchema } from "@/Providers/Search/SemanticScholarInternalShared";
+import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import { getBrowserContext } from "@/Lib/Browser";
 import type { SearchAdapter } from "./types";
 
@@ -27,9 +27,9 @@ export async function searchS2Browser(query: string, limit: number, timeoutMs: n
     });
 
     const apiResponse = await apiResponsePromise;
-    const data = s2InternalResponseSchema.parse(await apiResponse.json());
-
-    return data.results.slice(0, limit).map(mapInternalResultToS2Paper);
+    return parseS2InternalResults(await apiResponse.json())
+      .slice(0, limit)
+      .map(mapInternalResultToS2Paper);
   } finally {
     await page.close();
   }
