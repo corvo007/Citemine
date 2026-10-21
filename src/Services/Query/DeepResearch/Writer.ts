@@ -13,6 +13,7 @@ import type {
   WriterOutline,
 } from "@/Types/DeepResearch";
 import { canonicalizeMandatoryDisclosureSections, writerOutlineSchema } from "@/Types/DeepResearch";
+import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   buildWriterSectionPrompt,
@@ -2196,8 +2197,10 @@ function evidenceSourceKey(
 
 function formatDomainReference(refNum: number, evidence: Exclude<DrEvidenceItem, { kind: "paper_chunk" }>): string {
   switch (evidence.kind) {
-    case "database_record":
-      return `[${refNum}] ${evidence.snapshot.source}. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.snapshot.id}](${evidence.url}). Version ${evidence.snapshot.version ?? "not supplied"}. Accessed ${evidence.accessDate}.`;
+    case "database_record": {
+      const version = evidence.snapshot.version != null ? ` Version ${evidence.snapshot.version}.` : "";
+      return `[${refNum}] ${DATABASE_SOURCE_NAMES[evidence.snapshot.source]}. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.snapshot.id}](${evidence.url}).${version} Accessed ${evidence.accessDate}.`;
+    }
     case "clinical_trial": {
       const trialMeta = [evidence.snapshot.phase, evidence.snapshot.status].filter(
         (value): value is string => value != null,

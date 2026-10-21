@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,7 +110,7 @@ export async function readPmda(id: string, signal?: AbortSignal): Promise<Databa
       url: id,
       sourceUrl: id,
       accessedAt: new Date().toISOString(),
-      version: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+      version: null,
       taxonId: null,
       coverage:
         CONTEXT + " PDF text extraction; inspect the linked PDF for figures/tables and layout-dependent claims.",

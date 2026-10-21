@@ -134,18 +134,25 @@ export async function searchPubchem(p: DatabaseSearch, signal?: AbortSignal): Pr
 }
 export async function readPubchem(id: string, signal?: AbortSignal): Promise<DatabaseRecord> {
   if (!/^\d+$/u.test(id)) throw new BadRequestError("PubChem requires a numeric CID.");
-  const sourceUrl = PUBCHEM + "cid/" + id + "/JSON",
-    raw = await databaseJson(sourceUrl, signal);
+  const sourceUrl = PUBCHEM + "cid/" + id + "/JSON";
+  // The full record has only systematic names; Title is the name PubChem shows for the compound.
+  const [raw, titleRaw] = await Promise.all([
+    databaseJson(sourceUrl, signal),
+    databaseJson(PUBCHEM + "cid/" + id + "/property/Title/JSON", signal),
+  ]);
   const data = z
     .object({ PC_Compounds: z.array(z.object({ id: z.object({ id: z.object({ cid: z.number() }) }) })) })
     .parse(raw);
   if (String(data.PC_Compounds[0]?.id.id.cid) !== id)
     throw new ProviderError("PubChem identity mismatch.", "pubchem", false);
+  const name = z
+    .object({ PropertyTable: z.object({ Properties: z.array(z.object({ Title: z.string().optional() })) }) })
+    .parse(titleRaw).PropertyTable.Properties[0]?.Title;
   return recordFromJson(
     {
       source: "pubchem",
       id,
-      title: "PubChem compound CID " + id,
+      title: name ?? "PubChem compound CID " + id,
       url: "https://pubchem.ncbi.nlm.nih.gov/compound/" + id,
       sourceUrl,
       version: null,
