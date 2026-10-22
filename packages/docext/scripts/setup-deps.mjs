@@ -6,7 +6,7 @@
  * Run once after clone:  node scripts/setup-deps.mjs
  *
  * Downloads:
- *   - ONNX Runtime 1.22.0
+ *   - ONNX Runtime 1.31.0 (macOS arm64, Linux) / 1.22.0 (Windows, macOS x64)
  *       Windows: DirectML (NuGet) + DirectML runtime DLL
  *       macOS:   GitHub release (CoreML EP)
  *       Linux:   GitHub release (CPU)
@@ -14,7 +14,11 @@
  *   - MuPDF 1.27.0 (compiled from source)
  *
  * Pitfalls:
- *   - ORT 1.24 DML has a FusedMatMulActivation regression with PP-DocLayoutV3. Pinned to 1.22.
+ *   - ORT 1.24 DML has a FusedMatMulActivation regression with PP-DocLayoutV3, and the DirectML
+ *     package ends at 1.24: Windows stays on 1.22. ORT ships no Intel-Mac build after 1.22 either.
+ *   - ORT 1.22's CoreML converter cannot compile PP-DocLayoutV3 as an ML Program (MaxPool, matmul
+ *     shapes, an empty partition); 1.31 can, which puts the decoder on CoreML and is also faster on
+ *     the CPU. The addon selects the CoreML format by ORT_API_VERSION.
  *   - ORT NuGet DML does NOT include DirectML.dll — separate download required.
  *   - ORT_API_MANUAL_INIT + LoadLibraryA to control DLL load order on Windows.
  *   - NCNN prebuilt libs use /MD (dynamic CRT) on Windows. CMakeLists must match.
@@ -67,7 +71,7 @@ function extractTarGz(src, dest) {
 }
 
 // ── Versions ──
-const ORT_VERSION = "1.22.0";
+const ORT_VERSION = isWin || (isMac && arch !== "arm64") ? "1.22.0" : "1.31.0";
 const DML_VERSION = "1.15.4";
 const NCNN_VERSION = "20260113";
 const MUPDF_VERSION = "1.27.0";

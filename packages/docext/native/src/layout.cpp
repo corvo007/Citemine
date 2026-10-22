@@ -82,27 +82,44 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
             g_ort_env = new Ort::Env(ORT_LOGGING_LEVEL_WARNING, "citemine");
         }
 
-        Ort::SessionOptions opts;
-        opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        opts.SetIntraOpNumThreads(4);
-
-        if (useGpu) {
-            try {
-#ifdef __APPLE__
-                opts.AppendExecutionProvider("CoreML", {});
+        auto makeOptions = [](bool gpu) {
+            Ort::SessionOptions opts;
+            opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+            opts.SetIntraOpNumThreads(4);
+            if (!gpu) return opts;
+#if defined(__APPLE__) && ORT_API_VERSION >= 24
+            // ML Program is the CoreML format that takes the decoder's matmuls; the older NeuralNetwork
+            // format keeps them on the CPU (770 of 1,400 nodes on CoreML in 144 partitions, against
+            // 1,097 of 1,215 in 17) and runs in fp16, which shifts boxes. All compute units: the
+            // Neural Engine alone is slower than with the GPU (343 against 191 ms/page). ORT 1.22's
+            // converter cannot compile this model as an ML Program, so the Intel-Mac build, which
+            // has no newer ORT, keeps the NeuralNetwork default.
+            opts.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}, {"MLComputeUnits", "ALL"}});
+#elif defined(__APPLE__)
+            opts.AppendExecutionProvider("CoreML", {});
 #else
-                opts.AppendExecutionProvider("DML", {});
+            opts.AppendExecutionProvider("DML", {});
 #endif
+            return opts;
+        };
+        auto makeSession = [&](bool gpu) {
+            Ort::SessionOptions opts = makeOptions(gpu);
+#ifdef _WIN32
+            return new Ort::Session(*g_ort_env, utf8_to_wstring(modelPath).c_str(), opts);
+#else
+            return new Ort::Session(*g_ort_env, modelPath.c_str(), opts);
+#endif
+        };
+        Ort::Session* newSession = nullptr;
+        if (useGpu) {
+            // A GPU provider that cannot be appended, or a model it cannot compile, leaves the CPU.
+            try {
+                newSession = makeSession(true);
             } catch (const std::exception& error) {
                 std::fprintf(stderr, "Layout GPU provider unavailable; using CPU: %s\n", error.what());
             }
         }
-
-#ifdef _WIN32
-        auto* newSession = new Ort::Session(*g_ort_env, utf8_to_wstring(modelPath).c_str(), opts);
-#else
-        auto* newSession = new Ort::Session(*g_ort_env, modelPath.c_str(), opts);
-#endif
+        if (!newSession) newSession = makeSession(false);
         delete g_layout_session;
         g_layout_session = newSession;
         ++g_layout_generation;
