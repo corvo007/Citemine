@@ -105,6 +105,8 @@ export function fold(ch: string): string {
       .replace(LEFT_ANGLES, "⟨")
       .replace(RIGHT_ANGLES, "⟩")
       .replace(/∗/g, "*")
+      .replace(/∆/g, "Δ")
+      .replace(/[∕⁄]/g, "/")
       .replace(/[◦∘]/g, "°")
       // A dotless i or j under a separately drawn accent is the plain letter (composed later).
       .replace(/ı/g, "i")

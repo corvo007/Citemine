@@ -11,7 +11,9 @@
  *   report <workDir>  merge observations per outline → report.json and contact sheets
  *       [PDF glyph | what extraction emits | what JATS has]: candidates-NN.png (no rule yet, JATS
  *       consistently reads otherwise) and conflicts-NN.png (a rule's output JATS contradicts).
- *   emit <workDir> <index...>  print glyph-map.ts entries for candidates verified on the sheets.
+ *   emit <report.json> <index[=text]...>  print glyph-map.ts entries for candidates verified on the
+ *       sheets of that report (copy it before more articles change the numbering); "=text" replaces
+ *       JATS's reading where the glyph shows something else.
  * Doubtful glyphs: no outline rule yet the PDF claims nothing usable, any glyph a rule changes,
  * every glyph of a font that never runs on in words (symbol, Pi and math fonts), and any character
  * outside letters, digits and basic punctuation.
@@ -504,20 +506,40 @@ function report(workDir: string) {
   );
 }
 
-function emit(workDir: string, indexes: number[]) {
-  const { candidates } = classify(merge(workDir).merged);
-  for (const index of indexes) {
-    const m = candidates[index];
-    if (m == null) throw new Error(`No candidate ${index}`);
-    const truth = topTruth(m)![0];
-    const claimed = [...m.claimed][0] ?? -1;
-    const claim = claimed < 0 || claimed === 0xfffd ? "U+FFFD" : String.fromCodePoint(claimed);
+const reviewedSchema = z.object({
+  candidates: z.array(
+    z.object({
+      index: z.number(),
+      fingerprint: z.string(),
+      fonts: z.array(z.string()),
+      claimed: z.array(z.string()),
+      truth: z.string(),
+    }),
+  ),
+});
+// Compatibility and lookalike forms JATS uses, written the way glyph-map.ts entries are.
+const CANONICAL = new Map([
+  ["µ", "μ"],
+  ["∗", "*"],
+  ["ɛ", "ε"],
+]);
+
+/** glyph-map.ts entries for rows of a reviewed report; "16=◦" replaces row 16's reading. */
+function emit(reportPath: string, picks: string[]) {
+  const { candidates } = reviewedSchema.parse(JSON.parse(readFileSync(reportPath, "utf8")));
+  for (const pick of picks) {
+    const [index, override] = pick.split("=");
+    const row = candidates.find((c) => c.index === Number(index));
+    if (row == null) throw new Error(`No candidate ${index} in ${reportPath}`);
+    const truth = override ?? [...row.truth].map((ch) => CANONICAL.get(ch) ?? ch).join("");
+    const first = row.claimed[0] ?? "none";
+    const claim = first === "none" || first === "\uFFFD" ? "U+FFFD" : first;
     const value =
       [...truth].length === 1
         ? `codePoint: 0x${truth.codePointAt(0)!.toString(16).padStart(4, "0")}`
         : `text: ${JSON.stringify(truth)}`;
     console.log(
-      `  { fingerprint: "${m.fingerprint}", ${value}, source: "${[...m.fonts][0]} ${claim} (JATS)" }, // ${truth}`,
+      `  { fingerprint: "${row.fingerprint}", ${value}, source: "${row.fonts[0]} ${claim} (JATS)" }, // ${truth}`,
     );
   }
 }
@@ -526,8 +548,8 @@ function emit(workDir: string, indexes: number[]) {
 
 const [command, workDir, ...rest] = process.argv.slice(2);
 if (workDir == null) throw new Error("Usage: glyph-jats.ts sample|run|report|emit <workDir> ...");
-mkdirSync(workDir, { recursive: true });
 if (command === "sample") {
+  mkdirSync(workDir, { recursive: true });
   const count = Number(rest[0]);
   const flag = rest.indexOf("--per-prefix");
   const perPrefix = flag >= 0 ? Number(rest[flag + 1]) : 40;
@@ -540,5 +562,5 @@ if (command === "sample") {
   await init({ modelDir: resolveResource("models"), forceCpu: true });
   report(workDir);
 } else if (command === "emit") {
-  emit(workDir, rest.map(Number));
+  emit(workDir, rest);
 } else throw new Error(`Unknown command ${command}`);
