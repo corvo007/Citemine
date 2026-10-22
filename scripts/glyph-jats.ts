@@ -533,7 +533,14 @@ function emit(reportPath: string, picks: string[]) {
     if (row == null) throw new Error(`No candidate ${index} in ${reportPath}`);
     const truth = override ?? [...row.truth].map((ch) => CANONICAL.get(ch) ?? ch).join("");
     const first = row.claimed[0] ?? "none";
-    const claim = first === "none" || first === "\uFFFD" ? "U+FFFD" : first;
+    const code = first.codePointAt(0) ?? 0;
+    // A claim that would not show (none, U+FFFD, private use, controls) is written as its code.
+    const claim =
+      first === "none"
+        ? "U+FFFD"
+        : /^[\p{Co}\p{Cc}\p{Cf}\uFFFD]$/u.test(first)
+          ? `U+${code.toString(16).toUpperCase().padStart(4, "0")}`
+          : first;
     const value =
       [...truth].length === 1
         ? `codePoint: 0x${truth.codePointAt(0)!.toString(16).padStart(4, "0")}`

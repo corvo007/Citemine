@@ -23,7 +23,7 @@ const OPAQUE_ELEMENTS = new Set([
   "mml:annotation-xml",
 ]);
 const DASHES = /[‐-―−⁃﹘﹣－]/g;
-const SINGLE_QUOTES = /[‘’‚‛′`´]/g;
+const SINGLE_QUOTES = /[‘’‚‛′`´ʹ]/g;
 const DOUBLE_QUOTES = /[“”„‟″]/g;
 // Lookalikes typesetters pick between freely; telling them apart is typography, not decoding.
 const TILDES = /[∼˜〜～]/g;
@@ -93,8 +93,13 @@ export function fold(ch: string): string {
   const code = ch.codePointAt(0) ?? 0;
   return (
     (code >= 0x80 && code <= 0x9f ? windows1252.decode(Uint8Array.of(code)) : ch)
+      // Circled letters decompose to plain ones; the copyright and registered signs do not.
+      .replace(/[ⓒⒸ]/g, "©")
+      .replace(/Ⓡ/g, "®")
       .normalize("NFKD")
       .replace(/\p{M}/gu, "")
+      // Before lowercasing, which would turn Δ into δ.
+      .replace(/∆/g, "Δ")
       .toLowerCase()
       .replace(DASHES, "-")
       .replace(SINGLE_QUOTES, "'")
@@ -106,13 +111,20 @@ export function fold(ch: string): string {
       .replace(LEFT_ANGLES, "⟨")
       .replace(RIGHT_ANGLES, "⟩")
       .replace(/∗/g, "*")
-      .replace(/∆/g, "Δ")
       .replace(/[∕⁄]/g, "/")
-      .replace(/[◦∘]/g, "°")
+      .replace(/ɛ/g, "ε")
+      .replace(/●/g, "•")
+      .replace(/⩾/g, "≥")
+      .replace(/⩽/g, "≤")
+      .replace(/∣/g, "|")
+      .replace(/∶/g, ":")
+      .replace(/▪/g, "■")
+      .replace(/∅/g, "ø")
+      .replace(/[◦∘○]/g, "°")
       // A dotless i or j under a separately drawn accent is the plain letter (composed later).
       .replace(/ı/g, "i")
       .replace(/ȷ/g, "j")
-      .replace(/\s/gu, "")
+      .replace(/[\s\p{Cf}]/gu, "")
   );
 }
 
