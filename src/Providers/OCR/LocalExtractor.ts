@@ -36,6 +36,7 @@ import {
 } from "./PdfNativeText";
 import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
+import { orderByLayout } from "./ReadingOrder";
 import { mergeContinuedTables } from "./TableContinuation";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { DATA_DIR } from "@/DB/Client";
@@ -890,6 +891,12 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         });
       }
     }
+    const readingAreas = detections.flatMap((det) =>
+      EXCLUDE_LABELS.has(det.label) || det.readOrder == null
+        ? []
+        : [{ box: detBoxToPdfBbox(det.box), order: det.readOrder }],
+    );
+    allRegions.splice(pageRegionStart, Infinity, ...orderByLayout(allRegions.slice(pageRegionStart), readingAreas));
     for (const region of allRegions.slice(pageRegionStart)) {
       const sourceLinks = pageData.links
         .filter((link) => bboxOverlapRatio(link.bbox, region.bbox) > 0)
