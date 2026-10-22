@@ -87,7 +87,7 @@ export function extractImages(
 /** Validate and replace the glyph repair rules extractPage applies. */
 export function configureGlyphs(rules: GlyphRules): void;
 
-/** Unique glyphs on a page with fingerprints, claimed Unicode and optional coverage bitmaps. */
+/** Unique glyphs on a page with fingerprints, claimed Unicode, placements and optional coverage bitmaps. */
 export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
 
 /** Render a character from a base-14 font, "noto-math"/"noto-symbol1"/"noto-symbol2" or a font file ("path#index"). */

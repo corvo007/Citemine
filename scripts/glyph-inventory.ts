@@ -8,33 +8,16 @@
  * [glyph from the PDF | claimed character | best reference match] on a shared baseline.
  * Verified rows go into packages/docext/src/glyph-map.ts (outlines) or glyph-encodings.ts (glyph names).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { cropAndSavePng, getPageCount, init, inspectGlyphs, renderFontGlyph } from "@citemine/docext";
+import { getPageCount, init, inspectGlyphs, renderFontGlyph } from "@citemine/docext";
 import type { GlyphBitmap, GlyphInfo } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
+import { REFERENCE_FONTS, SIZE, writeSheets } from "./glyph-sheet";
 
-const SIZE = 40; // render size in pixels per em
 const REPLACEMENT = 0xfffd; // what MuPDF reports for a glyph it cannot map
 const GRID = 32; // shape comparison grid
-// CJK claims are judged against system fonts where present (macOS paths); without one they are skipped.
-const CJK_FONTS = [
-  "/System/Library/Fonts/Supplemental/Songti.ttc",
-  "/System/Library/Fonts/STHeiti Light.ttc",
-  "/System/Library/Fonts/Hiragino Sans GB.ttc",
-  "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
-].filter((path) => existsSync(path));
-const REFERENCE_FONTS = [
-  "Times-Roman",
-  "Times-Italic",
-  "Helvetica",
-  "Symbol",
-  "noto-math",
-  "noto-symbol1",
-  "noto-symbol2",
-  ...CJK_FONTS,
-];
 const CLEAR_MATCH = 0.85; // claimed-character similarity at or above this needs no search
 const MARGIN = 0.15; // a mismatch: another character scores at least this much higher than the claimed one
 // Characters drawn alike in most fonts; confusing one for another is typography, not a decoding error.
@@ -213,68 +196,6 @@ function listPdfs(input: string): string[] {
     .filter(Boolean);
 }
 
-// ── Contact sheets ─────────────────────────────────────────────
-
-const CELL_W = 190,
-  CELL_H = 64,
-  COLUMNS = 6,
-  ROWS = 14,
-  BASELINE = 46;
-
-function blit(canvas: Buffer, canvasW: number, bitmap: GlyphBitmap | null, originX: number, originY: number) {
-  if (bitmap == null) return;
-  for (let y = 0; y < bitmap.height; y++)
-    for (let x = 0; x < bitmap.width; x++) {
-      const cx = originX + bitmap.left + x,
-        cy = originY + bitmap.top + y;
-      const ink = bitmap.data[y * bitmap.width + x] ?? 0;
-      if (ink === 0 || cx < 0 || cy < 0 || cx >= canvasW) continue;
-      const at = (cy * canvasW + cx) * 3;
-      for (let c = 0; c < 3; c++) canvas[at + c] = Math.min(canvas[at + c]!, 255 - ink);
-    }
-}
-
-function writeSheets(mismatches: Mismatch[], outDir: string) {
-  const perSheet = COLUMNS * ROWS;
-  const width = COLUMNS * CELL_W,
-    height = ROWS * CELL_H;
-  for (let sheet = 0; sheet * perSheet < mismatches.length; sheet++) {
-    const canvas = Buffer.alloc(width * height * 3, 255);
-    mismatches.slice(sheet * perSheet, (sheet + 1) * perSheet).forEach((m, i) => {
-      const cellX = (i % COLUMNS) * CELL_W,
-        cellY = Math.floor(i / COLUMNS) * CELL_H;
-      for (let x = cellX + 2; x < cellX + CELL_W - 2; x++) {
-        const at = ((cellY + BASELINE) * width + x) * 3;
-        canvas[at] = 255;
-        canvas[at + 1] = 190;
-        canvas[at + 2] = 190;
-      }
-      let digitX = cellX + 2;
-      for (const digit of String(sheet * perSheet + i)) {
-        const glyph = renderFontGlyph("Helvetica", digit.codePointAt(0)!, 11);
-        blit(canvas, width, glyph, digitX, cellY + 11);
-        digitX += 7;
-      }
-      blit(canvas, width, m.bitmap, cellX + 30, cellY + BASELINE);
-      const claimedFont = m.claimed > 0 ? referenceShapes(m.claimed)[0] : undefined;
-      if (claimedFont != null)
-        blit(canvas, width, renderFontGlyph(claimedFont.font, m.claimed, SIZE), cellX + 85, cellY + BASELINE);
-      const ref = referenceShapes(m.best)[0];
-      if (ref != null) blit(canvas, width, renderFontGlyph(ref.font, m.best, SIZE), cellX + 140, cellY + BASELINE);
-    });
-    cropAndSavePng(
-      canvas,
-      width,
-      height,
-      0,
-      0,
-      width,
-      height,
-      join(outDir, `sheet-${String(sheet).padStart(2, "0")}.png`),
-    );
-  }
-}
-
 // ── Scan ───────────────────────────────────────────────────────
 
 interface ScanResult {
@@ -428,7 +349,13 @@ function readParts(dir: string): ScanResult {
 
 function report(result: ScanResult, outDir: string) {
   const mismatches = result.mismatches.sort((a, b) => b.documents.length - a.documents.length || b.uses - a.uses);
-  writeSheets(mismatches, outDir);
+  writeSheets(
+    mismatches.map((m) => ({
+      glyph: m.bitmap,
+      columns: [m.claimed > 0 && referenceShapes(m.claimed).length > 0 ? [m.claimed] : [], [m.best]],
+    })),
+    outDir,
+  );
   const chr = (cp: number) => (cp > 0 ? String.fromCodePoint(cp) : "");
   const perFont = new Map<string, { mismatched: number; unmapped: number; uses: number }>();
   for (const m of mismatches) {

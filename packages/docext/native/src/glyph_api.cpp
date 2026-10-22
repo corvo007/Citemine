@@ -183,6 +183,15 @@ Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
                                       : text[0];
             item.Set("mapped", mapped);
             item.Set("bitmap", renderSize > 0 ? glyph_bitmap(env, ctx, use.font, use.gid, renderSize) : env.Null());
+            Napi::Array placements = Napi::Array::New(env, use.placements.size());
+            for (size_t i = 0; i < use.placements.size(); ++i) {
+                Napi::Object at = Napi::Object::New(env);
+                at.Set("x", use.placements[i].origin.x);
+                at.Set("y", use.placements[i].origin.y);
+                at.Set("unicode", use.placements[i].ucs);
+                placements.Set(static_cast<uint32_t>(i), at);
+            }
+            item.Set("placements", placements);
             result.Set(index++, item);
         }
     }, [&] {

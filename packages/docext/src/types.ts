@@ -114,6 +114,8 @@ export interface GlyphInfo {
   /** Code point from the glyph map (by fingerprint, else by glyph name), or -1. */
   mapped: number;
   bitmap: GlyphBitmap | null;
+  /** Where the glyph is drawn: page-space origins as extractPage's characters report them, with the claim there. */
+  placements: Array<{ x: number; y: number; unicode: number }>;
 }
 
 /** Glyph repair rules applied by extractPage, consulted in this order (see glyph-encodings.ts). */
