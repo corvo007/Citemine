@@ -15,21 +15,41 @@ export type GlyphMapEntry = {
 } & ({ codePoint: number } | { text: string });
 
 export const GLYPH_MAP: readonly GlyphMapEntry[] = [
+  { fingerprint: "7ae0ceb8ba677b1a", codePoint: 0x03b2, source: "AdvBM13 b (JATS)" }, // β
   { fingerprint: "2b142979ae1cad4e", codePoint: 0x002b, source: "AdvBMa1 U+FFFD" }, // +
   { fingerprint: "ec7801e9bb7d7248", codePoint: 0x2212, source: "AdvBMa1 U+FFFD" }, // −
+  { fingerprint: "7dee5bbbac2d63a6", codePoint: 0x003d, source: "AdvBMa1 U+FFFD (JATS)" }, // =
+  { fingerprint: "22ad45c00f8a465e", codePoint: 0x2212, source: "AdvBMa1 U+FFFD (JATS)" }, // −
   { fingerprint: "0b35272dcf86448e", codePoint: 0x002a, source: "AdvCORRESAST ⇑" }, // *
+  { fingerprint: "006aa5e30940f082", codePoint: 0x2014, source: "AdvChemBats ; (JATS)" }, // —
+  { fingerprint: "0d02869001e0799e", codePoint: 0x003d, source: "AdvChemBats d (JATS)" }, // =
+  { fingerprint: "474340481c3a2561", codePoint: 0x003c, source: "AdvDM5 B (JATS)" }, // <
+  { fingerprint: "f9c25f9f827d8f97", codePoint: 0x003e, source: "AdvDM5 U+FFFD (JATS)" }, // >
   { fingerprint: "990d18cc4157c2b3", codePoint: 0x20ac, source: "AdvEURO e" }, // €
   { fingerprint: "2b01a9df8b51c508", codePoint: 0x2192, source: "AdvEls-Ent1 -" }, // →
   { fingerprint: "b67efa994f8a1d5c", codePoint: 0x00a9, source: "AdvEls-ent3 r" }, // ©
+  { fingerprint: "a9defe36893ef1bd", codePoint: 0x00ae, source: "AdvEls-ent3 s (JATS)" }, // ®
   { fingerprint: "2cddfe154169a384", codePoint: 0x003c, source: "AdvEls-ent4 o" }, // <
   { fingerprint: "8d11902b4384773d", codePoint: 0x2264, source: "AdvEls-ent4 r" }, // ≤
   { fingerprint: "23dae24c2b53fe14", codePoint: 0x00b0, source: "AdvEls-ent5 1" }, // °
   { fingerprint: "0efafbbdbf9c514e", codePoint: 0x2265, source: "AdvEls-ent5 Z" }, // ≥
   { fingerprint: "6546749f8801be12", codePoint: 0x003d, source: "AdvEls-ent6 Q" }, // =
   { fingerprint: "424028890ee74428", codePoint: 0x223c, source: "AdvEls-ent7 B" }, // ∼
+  { fingerprint: "929a4db30dc4239a", codePoint: 0x00b1, source: "AdvEls-ent8 7 (JATS)" }, // ±
+  { fingerprint: "97aaee227dcb6266", codePoint: 0x03b7, source: "AdvGRTI h (JATS)" }, // η
+  { fingerprint: "268560b4fa69b870", codePoint: 0x03b5, source: "AdvGreekM 1 (JATS)" }, // ε
   { fingerprint: "dcfed8dc5c2af4a2", codePoint: 0x03bc, source: "AdvGreekM m" }, // μ
+  { fingerprint: "7d7599328ed91b32", codePoint: 0x03c3, source: "AdvGreekM s (JATS)" }, // σ
+  { fingerprint: "47dde1b5ef74f3e8", codePoint: 0x03c6, source: "AdvGreekM w (JATS)" }, // φ
+  { fingerprint: "6e584c1c9eaafaf3", codePoint: 0x03b2, source: "AdvMPI4IT b (JATS)" }, // β
+  { fingerprint: "48dfa86a733dbf2f", codePoint: 0x03b1, source: "AdvMT_MI U+FFFD (JATS)" }, // α
+  { fingerprint: "ea0abcf9dcf2aeb4", codePoint: 0x03bb, source: "AdvMT_MI U+FFFD (JATS)" }, // λ
+  { fingerprint: "bcfb7a916fd4ed1a", codePoint: 0x03c3, source: "AdvMT_MI U+FFFD (JATS)" }, // σ
   { fingerprint: "d119d049721b9805", codePoint: 0x00d7, source: "AdvMT_SY U+FFFD" }, // ×
+  { fingerprint: "dc8ba49641a6ebc9", codePoint: 0x2264, source: "AdvMT_SY U+FFFD (JATS)" }, // ≤
+  { fingerprint: "166a84225c41bb3d", codePoint: 0x002b, source: "AdvMT_SY þ (JATS)" }, // +
   { fingerprint: "99379fa255e2907f", codePoint: 0x00a9, source: "AdvMYR4 U+FFFD" }, // ©
+  { fingerprint: "9a0840511b587126", codePoint: 0x00f6, source: "AdvMYR4 ç (JATS)" }, // ö
   { fingerprint: "a6bd6b7010ba9ee0", codePoint: 0x2192, source: "AdvMacMthSyN !" }, // →
   { fingerprint: "b0e4c6000d134a7f", codePoint: 0x221e, source: "AdvMacMthSyN 1" }, // ∞
   { fingerprint: "da008e35849d0c7e", codePoint: 0x2208, source: "AdvMacMthSyN 2" }, // ∈
@@ -38,6 +58,19 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "49f847d1e0b627fa", codePoint: 0x003d, source: "AdvMacMthSyN ¼" }, // =
   { fingerprint: "8d91496a5aa5c07a", codePoint: 0x0029, source: "AdvMacMthSyN Þ" }, // )
   { fingerprint: "558bf271216610b2", codePoint: 0x0028, source: "AdvMacMthSyN ð" }, // (
+  { fingerprint: "e5a183318e4071a0", codePoint: 0x003d, source: "AdvMathSymb ¼ (JATS)" }, // =
+  { fingerprint: "1ce6c12a86753f7e", codePoint: 0x03b4, source: "AdvOT3f84ef53 d (JATS)" }, // δ
+  { fingerprint: "2736246cf0429963", codePoint: 0x2022, source: "AdvOT53816ac6 c (JATS)" }, // •
+  { fingerprint: "c43bae30858d6170", codePoint: 0x03bc, source: "AdvOT8817665d m (JATS)" }, // μ
+  { fingerprint: "9fc29f8275978d86", codePoint: 0x03b2, source: "AdvP3E9D57 b (JATS)" }, // β
+  { fingerprint: "afbd3724030b4a79", codePoint: 0x0394, source: "AdvP3EAA99 D (JATS)" }, // Δ
+  { fingerprint: "d6ef8dac09637322", codePoint: 0x03b1, source: "AdvP3EAA99 a (JATS)" }, // α
+  { fingerprint: "b0a9cb59639a26b1", codePoint: 0x03b2, source: "AdvP3EAA99 b (JATS)" }, // β
+  { fingerprint: "a583cb5ff0beee91", codePoint: 0x03b4, source: "AdvP3EAA99 d (JATS)" }, // δ
+  { fingerprint: "101ee718d4e1b251", codePoint: 0x03bb, source: "AdvP3EAA99 l (JATS)" }, // λ
+  { fingerprint: "440b21be017d82bd", codePoint: 0x03bc, source: "AdvP3EAA99 m (JATS)" }, // μ
+  { fingerprint: "7ff7e7d35c70cb5d", codePoint: 0x03c3, source: "AdvP3EAA99 s (JATS)" }, // σ
+  { fingerprint: "2b704d1bf2cfb1ff", codePoint: 0x03c8, source: "AdvP3EAA99 y (JATS)" }, // ψ
   { fingerprint: "ac4712c6c09fd7d5", codePoint: 0x2032, source: "AdvP40271B 0" }, // ′
   { fingerprint: "d6f0455a34075136", codePoint: 0x2208, source: "AdvP40271B 2" }, // ∈
   { fingerprint: "c9992dba023a6303", codePoint: 0x005d, source: "AdvP40271B U+FFFD" }, // ]
@@ -49,7 +82,16 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "9668b659fc20da04", codePoint: 0x007c, source: "AdvP40271B j" }, // |
   { fingerprint: "7d39f93191503c7c", codePoint: 0x2020, source: "AdvP40271B y" }, // †
   { fingerprint: "f17526786b696340", codePoint: 0x00a9, source: "AdvP42A1B7 !" }, // ©
+  { fingerprint: "0bad2a71870df95f", codePoint: 0x03b1, source: "AdvP43A417 a (JATS)" }, // α
+  { fingerprint: "87e878778c1e32dc", codePoint: 0x03b2, source: "AdvP43A417 b (JATS)" }, // β
+  { fingerprint: "7f7ababf8f335583", codePoint: 0x0394, source: "AdvP43B38B D (JATS)" }, // Δ
+  { fingerprint: "791a4cc8c142ef78", codePoint: 0x03b2, source: "AdvP43B38B b (JATS)" }, // β
+  { fingerprint: "6ea7a84e0b8fd4e6", codePoint: 0x00b0, source: "AdvP44E6F4 u (JATS)" }, // °
+  { fingerprint: "6c41cc1cc9076842", codePoint: 0x2265, source: "AdvP4980C § (JATS)" }, // ≥
   { fingerprint: "0cb0f48411fbe196", codePoint: 0x03b2, source: "AdvP4A5FDB b" }, // β
+  { fingerprint: "284298f52623b4c3", codePoint: 0x25cb, source: "AdvP4A6582 # (JATS)" }, // ○
+  { fingerprint: "deb9e71225874e68", codePoint: 0x25a1, source: "AdvP4A6582 % (JATS)" }, // □
+  { fingerprint: "8fafd2a000bbf074", codePoint: 0x03bc, source: "AdvP4BCB5F m (JATS)" }, // μ
   { fingerprint: "6dbafa20ba6796e5", codePoint: 0x2211, source: "AdvP4C4E46 P" }, // ∑
   { fingerprint: "580430a5abd13085", codePoint: 0x220f, source: "AdvP4C4E46 Q" }, // ∏
   { fingerprint: "4eb6a476fd6b0011", codePoint: 0x0028, source: "AdvP4C4E46 U+FFFD" }, // (
@@ -61,6 +103,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "f6c69f94da4f07f2", codePoint: 0x002e, source: "AdvP4C4E51 :" }, // .
   { fingerprint: "fee2ae91fd93fb4b", codePoint: 0x002c, source: "AdvP4C4E51 ;" }, // ,
   { fingerprint: "9c3446687df02303", codePoint: 0x002f, source: "AdvP4C4E51 =" }, // /
+  { fingerprint: "2bc5ffd14cae3e4f", codePoint: 0x2202, source: "AdvP4C4E51 @ (JATS)" }, // ∂
   { fingerprint: "af5ce29b8ebd56f9", codePoint: 0x00a8, source: "AdvP4C4E59 €" }, // ¨
   { fingerprint: "155848554966269e", codePoint: 0x2032, source: "AdvP4C4E74 0" }, // ′
   { fingerprint: "3b908e5a0f13f4d0", codePoint: 0x221e, source: "AdvP4C4E74 1" }, // ∞
@@ -76,7 +119,10 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "6facffcb042eabfc", codePoint: 0x2264, source: "AdvP4C4E74 U+FFFD" }, // ≤
   { fingerprint: "744f382e2aae5f1f", codePoint: 0x2265, source: "AdvP4C4E74 U+FFFD" }, // ≥
   { fingerprint: "aa35ff11804afc13", codePoint: 0x226a, source: "AdvP4C4E74 U+FFFD" }, // ≪
+  { fingerprint: "d7e3c8ec441421e0", codePoint: 0x007b, source: "AdvP4C4E74 f (JATS)" }, // {
+  { fingerprint: "4ff5b184670bd86e", codePoint: 0x007d, source: "AdvP4C4E74 g (JATS)" }, // }
   { fingerprint: "c31739fdcbad548a", codePoint: 0x27e8, source: "AdvP4C4E74 h" }, // ⟨
+  { fingerprint: "960fb163dbe23f59", codePoint: 0x007c, source: "AdvP4C4E74 j (JATS)" }, // |
   { fingerprint: "4c1464f3b30f9a41", codePoint: 0x2016, source: "AdvP4C4E74 k" }, // ‖
   { fingerprint: "699a7d375634d5f5", codePoint: 0x2020, source: "AdvP4C4E74 y" }, // †
   { fingerprint: "6b5a8f817b2c6b85", codePoint: 0x003d, source: "AdvP4C4E74 ¼" }, // =
@@ -84,33 +130,60 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "859df98e2d409375", codePoint: 0x0028, source: "AdvP4C4E74 ð" }, // (
   { fingerprint: "93c2d8d28cd313b4", codePoint: 0x002b, source: "AdvP4C4E74 þ" }, // +
   { fingerprint: "2f4abf51142d6e11", codePoint: 0x2265, source: "AdvP4C9543 U+FFFD" }, // ≥
+  { fingerprint: "31794162e20b4695", codePoint: 0x03b2, source: "AdvP697C b (JATS)" }, // β
   { fingerprint: "54862213aa3d7241", codePoint: 0x03ba, source: "AdvP697C k" }, // κ
+  { fingerprint: "724db68ca87e16ab", codePoint: 0x03bc, source: "AdvP697C m (JATS)" }, // μ
+  { fingerprint: "67625b942a0c7e90", codePoint: 0x2194, source: "AdvP697C « (JATS)" }, // ↔
+  { fingerprint: "9c92d12d65b59e29", codePoint: 0x00ae, source: "AdvP7CAC H (JATS)" }, // ®
+  { fingerprint: "97be09cf52ad6a32", codePoint: 0x2033, source: "AdvP7DA6 0 (JATS)" }, // ″
+  { fingerprint: "e6a47a52e17685b7", codePoint: 0x00b7, source: "AdvP7DA6 ? (JATS)" }, // ·
   { fingerprint: "68d2424707243c84", codePoint: 0x0394, source: "AdvP7DA6 D" }, // Δ
+  { fingerprint: "77801304ec5f806b", codePoint: 0x03b1, source: "AdvP7DA6 a (JATS)" }, // α
+  { fingerprint: "9a1b4267c725e4c9", codePoint: 0x03b3, source: "AdvP7DA6 g (JATS)" }, // γ
   { fingerprint: "a97b0db4b9f81324", codePoint: 0x03b7, source: "AdvP7DA6 h" }, // η
   { fingerprint: "8e0a647dc882488c", codePoint: 0x03ba, source: "AdvP7DA6 k" }, // κ
   { fingerprint: "f9275544990578a2", codePoint: 0x03bb, source: "AdvP7DA6 l" }, // λ
+  { fingerprint: "7fe1561763ab6666", codePoint: 0x03c7, source: "AdvP7DA6 x (JATS)" }, // χ
   { fingerprint: "55e265c24a512499", codePoint: 0x223c, source: "AdvP7DB7 ," }, // ∼
+  { fingerprint: "cce1971074dd3af3", codePoint: 0x002b, source: "AdvP7DED 1 (JATS)" }, // +
   { fingerprint: "3e2bc824253137f1", codePoint: 0x00d7, source: "AdvP7DED 3" }, // ×
   { fingerprint: "1a8d3ed9ea881fb1", codePoint: 0x03b2, source: "AdvP7DED b" }, // β
   { fingerprint: "168bdde58edde31f", codePoint: 0x25cb, source: "AdvP80516 V" }, // ○
+  { fingerprint: "1a6c0931c8a52bf6", codePoint: 0x002b, source: "AdvP80675 1 (JATS)" }, // +
+  { fingerprint: "73518066565df86e", codePoint: 0x003d, source: "AdvP80675 5 (JATS)" }, // =
   { fingerprint: "8bf4e4e7e1f8518a", codePoint: 0x2606, source: "AdvPS.MH6 q" }, // ☆
   { fingerprint: "41b27c584d7a4339", codePoint: 0x0394, source: "AdvPS3F4C13 D" }, // Δ
   { fingerprint: "b77b0e853a0dc1a1", codePoint: 0x03a8, source: "AdvPS3F4C13 J" }, // Ψ
+  { fingerprint: "f146b37aab034f1c", codePoint: 0x03b1, source: "AdvPS3F4C13 a (JATS)" }, // α
   { fingerprint: "ae35bb00aa51132f", codePoint: 0x03b2, source: "AdvPS3F4C13 b" }, // β
   { fingerprint: "a84dc698af6a1372", codePoint: 0x03b4, source: "AdvPS3F4C13 d" }, // δ
   { fingerprint: "f8d1e6c98bcf437c", codePoint: 0x03b3, source: "AdvPS3F4C13 g" }, // γ
   { fingerprint: "e66148ca509f400d", codePoint: 0x03ba, source: "AdvPS3F4C13 k" }, // κ
   { fingerprint: "6e27200735a0bc43", codePoint: 0x03bb, source: "AdvPS3F4C13 l" }, // λ
   { fingerprint: "29f3f3e642834872", codePoint: 0x03bc, source: "AdvPS3F4C13 m" }, // μ
+  { fingerprint: "df18353152d89830", codePoint: 0x03c0, source: "AdvPS3F4C13 p (JATS)" }, // π
   { fingerprint: "404787d2baec3285", codePoint: 0x03c9, source: "AdvPS3F4C13 u" }, // ω
   { fingerprint: "80f804f476942daf", codePoint: 0x03b6, source: "AdvPS3F4C13 z" }, // ζ
   { fingerprint: "04d1e53bf2a94dd8", codePoint: 0x2026, source: "AdvPS3FDD77 ." }, // …
+  { fingerprint: "8a303e46763a1bb4", codePoint: 0x003d, source: "AdvPS3FDD77 Z (JATS)" }, // =
   { fingerprint: "82a503c45fb38e4e", codePoint: 0x223c, source: "AdvPS3FDD77 w" }, // ∼
+  { fingerprint: "9d8e2f64f12743d0", codePoint: 0x2248, source: "AdvPS3FDD77 z (JATS)" }, // ≈
   { fingerprint: "9aa10dd58e8b7100", codePoint: 0x2192, source: "AdvPS40C6FB /" }, // →
   { fingerprint: "491c3c0f019d6ca2", codePoint: 0x00b7, source: "AdvPS44A44B $" }, // ·
   { fingerprint: "8ebcaac130f7a261", codePoint: 0x00b1, source: "AdvPS44A44B G" }, // ±
+  { fingerprint: "91f16fa91b6d20fc", codePoint: 0x2014, source: "AdvPS44A44B d (JATS)" }, // —
+  { fingerprint: "90255c0f38478e05", codePoint: 0x03b5, source: "AdvPS4721B4 3 (JATS)" }, // ε
+  { fingerprint: "81a7d9305e4e5892", codePoint: 0x03b1, source: "AdvPS4721B4 a (JATS)" }, // α
   { fingerprint: "fa90bc72004953d4", codePoint: 0x03b2, source: "AdvPS4721B4 b" }, // β
+  { fingerprint: "b747e1dc10eaef5d", codePoint: 0x03c7, source: "AdvPS4721B4 c (JATS)" }, // χ
+  { fingerprint: "085d193416cf86da", codePoint: 0x03b4, source: "AdvPS4721B4 d (JATS)" }, // δ
   { fingerprint: "a67d52cffd407621", codePoint: 0x03b3, source: "AdvPS4721B4 g" }, // γ
+  { fingerprint: "47055463f825aa3d", codePoint: 0x03bb, source: "AdvPS4721B4 l (JATS)" }, // λ
+  { fingerprint: "0f3908a33f95f942", codePoint: 0x03bc, source: "AdvPS4721B4 m (JATS)" }, // μ
+  { fingerprint: "8f7b8585ed1161d6", codePoint: 0x03bd, source: "AdvPS4721B4 n (JATS)" }, // ν
+  { fingerprint: "9ae463ed527017e4", codePoint: 0x03b8, source: "AdvPS4721B4 q (JATS)" }, // θ
+  { fingerprint: "a8f6b517c08a64d0", codePoint: 0x03c3, source: "AdvPS4721B4 s (JATS)" }, // σ
+  { fingerprint: "bec6c293e7609a00", codePoint: 0x03c9, source: "AdvPS4721B4 u (JATS)" }, // ω
   { fingerprint: "2a094832fae49ca2", codePoint: 0x2264, source: "AdvPS4731B1 %" }, // ≤
   { fingerprint: "a0dc62c9fe3d91ad", codePoint: 0x2265, source: "AdvPS4731B1 R" }, // ≥
   { fingerprint: "c700b0d76ad0e0eb", codePoint: 0x2605, source: "AdvPS480274 +" }, // ★
@@ -130,19 +203,32 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "a4f0542db9f6cf9c", codePoint: 0x2032, source: "AdvPS7DA6 9" }, // ′
   { fingerprint: "1669718a77e3aa59", codePoint: 0x03b2, source: "AdvPS7DA6 b" }, // β
   { fingerprint: "986a3e795b6e941b", codePoint: 0x03b4, source: "AdvPS7DA6 d" }, // δ
+  { fingerprint: "354676589776d2fe", codePoint: 0x002a, source: "AdvPS7DC6 p (JATS)" }, // *
+  { fingerprint: "5953ea99c0ce17a8", codePoint: 0x2018, source: "AdvPSMP1 U+FFFD (JATS)" }, // ‘
+  { fingerprint: "0e2fd0e3ee117ba7", codePoint: 0x03b1, source: "AdvPSMP10 a (JATS)" }, // α
   { fingerprint: "26b4b53eb9ec9117", codePoint: 0x03b2, source: "AdvPSMP10 b" }, // β
   { fingerprint: "c61296bf991f500e", codePoint: 0x03b3, source: "AdvPSMP10 c" }, // γ
   { fingerprint: "1ef11286a41c336d", codePoint: 0x03b8, source: "AdvPSMP10 h" }, // θ
   { fingerprint: "6ca77584187dd8b6", codePoint: 0x03bb, source: "AdvPSMP10 k" }, // λ
   { fingerprint: "ef6bd2466cf20648", codePoint: 0x03bc, source: "AdvPSMP10 l" }, // μ
+  { fingerprint: "a16cce00c6a6621f", codePoint: 0x03c3, source: "AdvPSMP10 r (JATS)" }, // σ
+  { fingerprint: "f7a68b859772a3cf", codePoint: 0x03c4, source: "AdvPSMP10 s (JATS)" }, // τ
   { fingerprint: "8e8285988fb17025", codePoint: 0x03c7, source: "AdvPSMP10 v" }, // χ
+  { fingerprint: "ea2e79daa4b46f57", codePoint: 0x03b2, source: "AdvPSMP11 b (JATS)" }, // β
   { fingerprint: "9fcba03f480ad576", codePoint: 0x0394, source: "AdvPSMP13 D" }, // Δ
+  { fingerprint: "70cac2947aa7ccd7", codePoint: 0x03b1, source: "AdvPSMP13 a (JATS)" }, // α
   { fingerprint: "340570eac21109f7", codePoint: 0x03b2, source: "AdvPSMP13 b" }, // β
   { fingerprint: "9ec64de7e1a5330d", codePoint: 0x03b3, source: "AdvPSMP13 c" }, // γ
+  { fingerprint: "3bb0f7f8c638f25c", codePoint: 0x03b4, source: "AdvPSMP13 d (JATS)" }, // δ
+  { fingerprint: "5f276ab5cc62aa8d", codePoint: 0x03b8, source: "AdvPSMP13 h (JATS)" }, // θ
   { fingerprint: "d88568e8e7b4e0ec", codePoint: 0x03ba, source: "AdvPSMP13 j" }, // κ
   { fingerprint: "8f00488c1cba6047", codePoint: 0x03bc, source: "AdvPSMP13 l" }, // μ
   { fingerprint: "e6c1dffef215a653", codePoint: 0x03c0, source: "AdvPSMP13 p" }, // π
+  { fingerprint: "1a0e277624d8dc94", codePoint: 0x03c6, source: "AdvPSMP13 u (JATS)" }, // φ
+  { fingerprint: "9277e661a797564a", codePoint: 0x03c9, source: "AdvPSMP13 x (JATS)" }, // ω
   { fingerprint: "c87da1eced521d7c", codePoint: 0x25cf, source: "AdvPSMPi6 d" }, // ●
+  { fingerprint: "f9156953f436c76d", codePoint: 0x25a1, source: "AdvPSMPi6 h (JATS)" }, // □
+  { fingerprint: "4541443d5e0a78a1", codePoint: 0x2212, source: "AdvPSSPS-AS ) (JATS)" }, // −
   { fingerprint: "e20b035b8a9f5176", codePoint: 0x00a9, source: "AdvPSSym U+FFFD" }, // ©
   { fingerprint: "4570e271ea969e44", codePoint: 0x00ae, source: "AdvPSSym U+FFFD" }, // ®
   { fingerprint: "4a8b07f313f0564a", codePoint: 0x00ae, source: "AdvPSSym U+FFFD" }, // ®
@@ -159,15 +245,25 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "2c03ba121ac40d85", codePoint: 0x00b1, source: "AdvPi1 +" }, // ±
   { fingerprint: "f6a909534b90790c", codePoint: 0x2022, source: "AdvPi1 ." }, // •
   { fingerprint: "62ede6d3187bd13c", codePoint: 0x003e, source: "AdvPi1 4" }, // >
+  { fingerprint: "f6bdc4a6fa10573b", codePoint: 0x003c, source: "AdvPi1 5 (JATS)" }, // <
+  { fingerprint: "be0d886ab26da696", codePoint: 0x00d7, source: "AdvPi1 6 (JATS)" }, // ×
   { fingerprint: "7206aac6d79bca05", codePoint: 0x00b0, source: "AdvPi1 8" }, // °
   { fingerprint: "5a6e720155ce918b", codePoint: 0x0394, source: "AdvPi1 D" }, // Δ
+  { fingerprint: "201d0f55bedf12ae", codePoint: 0x03b1, source: "AdvPi1 a (JATS)" }, // α
   { fingerprint: "f1fb451c57c1f8ef", codePoint: 0x03b2, source: "AdvPi1 b" }, // β
   { fingerprint: "f11d1b1455bb3606", codePoint: 0x03b4, source: "AdvPi1 d" }, // δ
+  { fingerprint: "208e30c3f6536514", codePoint: 0x03b5, source: "AdvPi1 e (JATS)" }, // ε
   { fingerprint: "b0d1d78a93b2e68e", codePoint: 0x03b3, source: "AdvPi1 g" }, // γ
   { fingerprint: "db9504a056c7fe2c", codePoint: 0x03ba, source: "AdvPi1 k" }, // κ
   { fingerprint: "e010cb9b030ef61d", codePoint: 0x03bc, source: "AdvPi1 m" }, // μ
   { fingerprint: "4a565b5d6d51411c", codePoint: 0x03c0, source: "AdvPi1 p" }, // π
   { fingerprint: "fdc295cd5236ad07", codePoint: 0x2020, source: "AdvPi1 {" }, // †
+  { fingerprint: "6bc67689e00226e3", codePoint: 0x2030, source: "AdvPi2 % (JATS)" }, // ‰
+  { fingerprint: "d74a219f5bd9e9e7", codePoint: 0x2192, source: "AdvPi2 ? (JATS)" }, // →
+  { fingerprint: "66dffc8b3d936cf6", codePoint: 0x03b1, source: "AdvPi2 a (JATS)" }, // α
+  { fingerprint: "703e96dbd12495a2", codePoint: 0x03b2, source: "AdvPi2 b (JATS)" }, // β
+  { fingerprint: "5419b297fc9ec76b", codePoint: 0x03bc, source: "AdvPi2 m (JATS)" }, // μ
+  { fingerprint: "ad854d640ac35b2b", codePoint: 0x03c7, source: "AdvPi2 w (JATS)" }, // χ
   { fingerprint: "cda20abeeaf97a4e", codePoint: 0x00a9, source: "AdvPi3 #" }, // ©
   { fingerprint: "5c43804c506536d5", codePoint: 0x25a0, source: "AdvPi3 &" }, // ■
   { fingerprint: "4a0288488d3ab1d3", codePoint: 0x25cf, source: "AdvPi3 *" }, // ●
@@ -178,10 +274,14 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "80d445b8e349681d", codePoint: 0x00a9, source: "AdvT042 U+FFFD" }, // ©
   { fingerprint: "43c30f7f72329f97", codePoint: 0x00a9, source: "AdvTA42 &" }, // ©
   { fingerprint: "fa47c8d3c6e2be0c", codePoint: 0x00ae, source: "AdvTT32a07b98 R" }, // ®
+  { fingerprint: "0abefc1f7112ef01", codePoint: 0x03b1, source: "AdvTT3f84ef53 a (JATS)" }, // α
+  { fingerprint: "7c4da601041bcedf", codePoint: 0x03b2, source: "AdvTT3f84ef53 b (JATS)" }, // β
   { fingerprint: "2c58d685bd0e9f53", codePoint: 0x0394, source: "AdvTTcd7bcd39 D" }, // Δ
+  { fingerprint: "8f5832266c2b4f40", codePoint: 0x03b1, source: "AdvTTcd7bcd39 a (JATS)" }, // α
   { fingerprint: "71dbe7f01228c37f", codePoint: 0x03b2, source: "AdvTTcd7bcd39 b" }, // β
   { fingerprint: "9b20cb10e0321574", codePoint: 0x03b3, source: "AdvTTcd7bcd39 g" }, // γ
   { fingerprint: "3bb933ce78cda1b5", codePoint: 0x03bc, source: "AdvTTcd7bcd39 m" }, // μ
+  { fingerprint: "fb15f79f11302611", codePoint: 0x03c3, source: "AdvTTcd7bcd39 s (JATS)" }, // σ
   { fingerprint: "65b62e36ece30942", codePoint: 0x0031, source: "AdvTimes-b U+FFFD" }, // 1
   { fingerprint: "9752345934f1c748", codePoint: 0x0032, source: "AdvTimes-b U+FFFD" }, // 2
   { fingerprint: "a5f4eedfd8f36e6c", codePoint: 0x0034, source: "AdvTimes-b U+FFFD" }, // 4
@@ -366,6 +466,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "f1fa072c3fadaa23", codePoint: 0x0041, source: "DY6+ZJSIhS-6 ," }, // A
   { fingerprint: "6a041788eaf9383d", codePoint: 0x0048, source: "DY8+ZJSIhS-8 (" }, // H
   { fingerprint: "996f35ac595674ff", codePoint: 0x25a0, source: "ESSTIX-Two -" }, // ■
+  { fingerprint: "d85f653c1d649bb1", codePoint: 0x2265, source: "EdiF-wyNXepGJj9b9Pb-007 U+FFFD (JATS)" }, // ≥
   { fingerprint: "3fceedfe4ae16ebd", codePoint: 0x2022, source: "GfvbnbAdvP0005 &" }, // •
   { fingerprint: "7bb13681ab108911", codePoint: 0x0035, source: "Helvetica U+FFFD" }, // 5
   { fingerprint: "c30c90413611b6e9", codePoint: 0x2212, source: "Helvetica U+FFFD" }, // −
@@ -374,12 +475,17 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "14c572646a4f4ff4", codePoint: 0x2709, source: "KlrnvdAdvPSSPS-AS &" }, // ✉
   { fingerprint: "5ae5aaf42dbc08b2", codePoint: 0x00d7, source: "MT2SYT U+FFFD" }, // ×
   { fingerprint: "cedfeca3522399cb", codePoint: 0x0393, source: "MTMI U+FFFD" }, // Γ
+  { fingerprint: "8d706c9f496bcba5", codePoint: 0x25e6, source: "MTSY ◦ (JATS)" }, // ◦
   { fingerprint: "237d801c1a5aa7d9", codePoint: 0x2212, source: "Mathematica1 U+FFFD" }, // −
   { fingerprint: "1ce7fb93030e1d8e", codePoint: 0x005a, source: "Mathematica5 U+FFFD" }, // Z
   { fingerprint: "cc002199cb994c12", codePoint: 0x007a, source: "Mathematica5 U+FFFD" }, // z
   { fingerprint: "e89d4dde6e4599ef", text: "ff", source: "Merriweather-Regular U+FFFD" }, // ff
   { fingerprint: "09f29f078ce0235d", text: "ffi", source: "Merriweather-Regular U+FFFD" }, // ffi
   { fingerprint: "8cd631a0e83f5157", text: "fi", source: "Merriweather-Regular U+FFFD" }, // fi
+  { fingerprint: "f878659d2807553f", codePoint: 0x03b3, source: "MinionGreek-Italic c (JATS)" }, // γ
+  { fingerprint: "8e5098c11465adc6", codePoint: 0x003e, source: "QtmrgdAdvPSMP4 [ (JATS)" }, // >
+  { fingerprint: "1b391c62e9ef6725", codePoint: 0x003c, source: "QtmrgdAdvPSMP4 \ (JATS)" }, // <
+  { fingerprint: "f54b04197310f54b", codePoint: 0x0394, source: "RBLMI U+FFFD (JATS)" }, // Δ
   { fingerprint: "183392368ceafdcf", codePoint: 0x0394, source: "RMTMI U+FFFD" }, // Δ
   { fingerprint: "d2a22a8e19f28d65", codePoint: 0x03a6, source: "RMTMI U+FFFD" }, // Φ
   { fingerprint: "4ff12cf1fdb7dc29", codePoint: 0x03a8, source: "RMTMI U+FFFD" }, // Ψ
@@ -390,6 +496,10 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "4f435a25dd465b66", text: "fi", source: "Roboto-Regular U+FFFD" }, // fi
   { fingerprint: "c6542b83a134f1c0", text: "fl", source: "Roboto-Regular U+FFFD" }, // fl
   { fingerprint: "df64f245150940a0", text: "fl", source: "Roboto-Regular U+FFFD" }, // fl
+  { fingerprint: "16f2e901cbb29f89", codePoint: 0x03c9, source: "STIXMath-Italic19 휔 (JATS)" }, // ω
+  { fingerprint: "625db66c6ede965f", codePoint: 0x03c3, source: "STIXMath-Italic2 휎 (JATS)" }, // σ
+  { fingerprint: "3cdd6aea3803ec17", codePoint: 0x0044, source: "STIXMathCalligraphy-Regu  (JATS)" }, // D
+  { fingerprint: "6a3ba14763ca96a9", codePoint: 0x0047, source: "STIXMathCalligraphy-Regu  (JATS)" }, // G
   { fingerprint: "5e526add306dc382", codePoint: 0x221a, source: "STIXMathExtensions-Regul U+FFFD" }, // √
   { fingerprint: "5a91c6c8d1677887", codePoint: 0x0061, source: "SourceSansRoman-Bold U+FFFD" }, // a
   { fingerprint: "a5286358b7aba3d2", codePoint: 0x0064, source: "SourceSansRoman-Bold U+FFFD" }, // d
@@ -405,6 +515,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "8a5a3cf28e8b8873", codePoint: 0x006b, source: "SourceSansRoman-Regular U+FFFD" }, // k
   { fingerprint: "6e796831e45595b1", codePoint: 0x006f, source: "SourceSansRoman-Regular U+FFFD" }, // o
   { fingerprint: "98f833f6c13c1089", codePoint: 0x0072, source: "SourceSansRoman-Regular U+FFFD" }, // r
+  { fingerprint: "4e60299c60d2429a", codePoint: 0x2191, source: "StandardSymL U+FFFD (JATS)" }, // ↑
   { fingerprint: "dc4611dd6d308a94", codePoint: 0x0032, source: "Symbol U+FFFD" }, // 2
   { fingerprint: "f34257d9f547a041", codePoint: 0x003a, source: "Symbol U+FFFD" }, // :
   { fingerprint: "3f6dd31baaa1ab93", codePoint: 0x03b1, source: "Symbol U+FFFD" }, // α
@@ -420,6 +531,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "9a1380b157ded4d6", codePoint: 0x23ab, source: "Symbol ⎫" }, // ⎫
   { fingerprint: "209566b1b1ddf5cc", codePoint: 0x23ac, source: "Symbol ⎬" }, // ⎬
   { fingerprint: "5d5fb4da64a0d550", codePoint: 0x23ad, source: "Symbol ⎭" }, // ⎭
+  { fingerprint: "9b95df7eb93a4aec", codePoint: 0x007c, source: "Symbol  (JATS)" }, // |
   { fingerprint: "174390cef397c053", codePoint: 0x2022, source: "Symbol-Italic ∑" }, // •
   { fingerprint: "ebeda8a177a78803", codePoint: 0x2206, source: "SymbolMT D" }, // ∆
   { fingerprint: "a8650512802535f7", codePoint: 0x0028, source: "SymbolMT U+FFFD" }, // (

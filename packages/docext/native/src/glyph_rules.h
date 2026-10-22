@@ -26,9 +26,10 @@ struct Rules {
     // Glyph names that identify a symbol whatever the font's encoding says (Linotype "H9262", TeX
     // "parenlefttp"); TeX size variants such as "parenleftBig" resolve through their base name.
     std::unordered_map<std::string, int> names;
-    // Glyph names that mean a symbol only within some fonts (pattern over the font name after its
-    // subset tag): Advent math fonts name "=" "onequarter", which elsewhere is a real "¼".
-    std::vector<std::pair<std::regex, std::unordered_map<std::string, int>>> scopedNames;
+    // Glyph names that mean something only within some fonts (pattern over the font name after its
+    // subset tag): Advent math fonts name "=" "onequarter", which elsewhere is a real "¼"; Advent OT
+    // fonts put the "fi" ligature at private-use "uniE103".
+    std::vector<std::pair<std::regex, std::unordered_map<std::string, Text>>> scopedNames;
     // Families with a fixed encoding (Adobe Symbol): font name prefix → (character code → character).
     // The first matching prefix decides.
     std::vector<std::pair<std::string, std::unordered_map<int, int>>> encodings;

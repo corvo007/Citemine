@@ -45,6 +45,7 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["H11554", 0x00b7], // ·
   ["H11568", 0x2218], // ∘
   ["H11569", 0x002a], // *
+  ["H11601", 0x223c], // ∼ (Mathematical Pi Five; PMC JATS)
   ["H14067", 0x2016], // ‖
   ["H17004", 0x25c6], // ◆
   ["H17009", 0x25b2], // ▲
@@ -92,6 +93,14 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["H33356", 0x2265], // ≥ (drawn slanted, ⩾)
   ["H33370", 0x2229], // ∩
   ["H33528", 0x2208], // ∈
+  // AFII registry (ISO/IEC 10036) Greek in MathPack fonts, where MuPDF knows no name: each read
+  // against PMC JATS text; registry numbers not yet seen are left out rather than guessed.
+  ["afii9825", 0x03b1], // α
+  ["afii9826", 0x03b2], // β
+  ["afii9828", 0x03b3], // γ
+  ["afii9829", 0x03b4], // δ
+  ["afii9837", 0x03ba], // κ
+  ["afii9839", 0x03bc], // μ
   // TeX math extension fonts (cmex, Latin Modern Math, txfonts, MathTime, Euclid): base names
   // missing from the Adobe Glyph List, and pieces of extensible delimiters.
   ["angbracketleft", 0x27e8],
@@ -129,12 +138,16 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
 ];
 
 /**
- * Glyph names whose meaning holds only inside some fonts. Elsevier/Advent math Pi fonts ("AdvP…",
- * "AdvMacMthSy…") name their operators after Latin-1 letters; the five below meant the same symbol
- * in every such font checked (167 papers for "onequarter"). Other names in these fonts differ
- * between the math, Greek and extension fonts, so they stay in the fingerprint table.
+ * Glyph names whose meaning holds only inside some fonts; a name shows a code point or, for a
+ * ligature, its letters. Elsevier/Advent math Pi fonts ("AdvP…", "AdvMacMthSy…") name their
+ * operators after Latin-1 letters; the five below meant the same symbol in every such font checked
+ * (167 papers for "onequarter"). Other names in these fonts differ between the math, Greek and
+ * extension fonts, so they stay in the fingerprint table.
  */
-export const SCOPED_GLYPH_NAMES: ReadonlyArray<{ fonts: string; names: ReadonlyArray<readonly [string, number]> }> = [
+export const SCOPED_GLYPH_NAMES: ReadonlyArray<{
+  fonts: string;
+  names: ReadonlyArray<readonly [string, number | string]>;
+}> = [
   {
     fonts: "^Adv(P[0-9A-F]{3,}|MacMthSy)",
     names: [
@@ -143,6 +156,26 @@ export const SCOPED_GLYPH_NAMES: ReadonlyArray<{ fonts: string; names: ReadonlyA
       ["eth", 0x0028], // (
       ["Thorn", 0x0029], // )
       ["thorn", 0x002b], // +
+    ],
+  },
+  // Advent OpenType text fonts put ligatures at the same private-use positions in every typeface
+  // seen (roman, bold and italic, 14 papers in PMC JATS).
+  {
+    fonts: "^AdvOT",
+    names: [
+      ["uniE09D", "ft"],
+      ["uniE103", "fi"],
+      ["uniE104", "fl"],
+    ],
+  },
+  // A font named "Ligature" in older Springer PDFs sets ligatures on capital letters.
+  {
+    fonts: "^Ligature$",
+    names: [
+      ["V", "ff"],
+      ["W", "fi"],
+      ["X", "fl"],
+      ["Y", "ffi"],
     ],
   },
 ];
@@ -345,6 +378,8 @@ export const SYMBOL_ENCODING: ReadonlyArray<readonly [number, number]> = [
 /** Font name prefixes (after the subset tag) whose glyphs follow a fixed encoding. */
 export const FONT_ENCODINGS: ReadonlyArray<{ prefix: string; encoding: ReadonlyArray<readonly [number, number]> }> = [
   { prefix: "Symbol", encoding: SYMBOL_ENCODING },
+  // URW's Symbol clone (StandardSymL, StandardSymbolsPS), from Ghostscript-made PDFs.
+  { prefix: "StandardSym", encoding: SYMBOL_ENCODING },
 ];
 
 /**

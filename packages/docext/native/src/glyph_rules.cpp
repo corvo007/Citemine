@@ -73,7 +73,7 @@ Text target(fz_context* ctx, fz_font* font, int gid) {
         std::string family = family_name(ctx, font);
         for (const auto& [fonts, names] : g_rules.scopedNames) {
             auto scoped = names.find(name);
-            if (scoped != names.end() && std::regex_search(family, fonts)) return Text{scoped->second};
+            if (scoped != names.end() && std::regex_search(family, fonts)) return scoped->second;
         }
     }
     return {};

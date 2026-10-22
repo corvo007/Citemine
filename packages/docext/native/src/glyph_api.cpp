@@ -35,6 +35,21 @@ int code_point(Napi::Value value, const char* field, uint32_t index) {
     return static_cast<int>(number);
 }
 
+// What a glyph shows: a code point, or text of one to four characters (a ligature such as "fi").
+glyph::Text text_value(Napi::Value value, const char* field, uint32_t index) {
+    if (value.IsNumber()) return {code_point(value, field, index)};
+    std::string utf8 = value.IsString() ? value.As<Napi::String>().Utf8Value() : "";
+    glyph::Text runes;
+    for (const char* p = utf8.c_str(); *p;) {
+        int rune = 0;
+        p += fz_chartorune(&rune, p);
+        if (rune <= 0 || rune == 0xFFFD) invalid(field, index, "needs valid UTF-8 text");
+        runes.push_back(rune);
+    }
+    if (runes.empty() || runes.size() > 4) invalid(field, index, "needs a code point or one to four characters");
+    return runes;
+}
+
 std::string glyph_name(Napi::Value value, const char* field, uint32_t index) {
     std::string name = value.IsString() ? value.As<Napi::String>().Utf8Value() : "";
     if (name.empty() || name.size() >= 64) invalid(field, index, "needs a glyph name of 1 to 63 bytes");
@@ -58,6 +73,15 @@ std::unordered_map<std::string, int> name_table(Napi::Array rows, const char* fi
     return names;
 }
 
+std::unordered_map<std::string, glyph::Text> text_table(Napi::Array rows, const char* field) {
+    std::unordered_map<std::string, glyph::Text> names;
+    for (uint32_t i = 0; i < rows.Length(); ++i) {
+        auto [name, text] = row(rows.Get(i), field, i);
+        names[glyph_name(name, field, i)] = text_value(text, field, i);
+    }
+    return names;
+}
+
 glyph::Rules parse_rules(Napi::Object config) {
     glyph::Rules rules;
     Napi::Array fingerprints = array_field(config, "fingerprints");
@@ -66,16 +90,7 @@ glyph::Rules parse_rules(Napi::Object config) {
         std::string key = fp.IsString() ? fp.As<Napi::String>().Utf8Value() : "";
         if (key.size() != 16 || key.find_first_not_of("0123456789abcdef") != std::string::npos)
             invalid("fingerprints", i, "needs a fingerprint of 16 lowercase hex characters");
-        std::string utf8 = text.IsString() ? text.As<Napi::String>().Utf8Value() : "";
-        glyph::Text runes;
-        for (const char* p = utf8.c_str(); *p;) {
-            int rune = 0;
-            p += fz_chartorune(&rune, p);
-            if (rune <= 0 || rune == 0xFFFD) invalid("fingerprints", i, "needs valid UTF-8 text");
-            runes.push_back(rune);
-        }
-        if (runes.empty() || runes.size() > 4) invalid("fingerprints", i, "needs one to four characters");
-        rules.fingerprints[key] = std::move(runes);
+        rules.fingerprints[key] = text_value(text, "fingerprints", i);
     }
 
     rules.names = name_table(array_field(config, "names"), "names");
@@ -87,7 +102,7 @@ glyph::Rules parse_rules(Napi::Object config) {
         Napi::Value fonts = group.As<Napi::Object>().Get("fonts");
         if (!fonts.IsString() || fonts.As<Napi::String>().Utf8Value().empty()) invalid("scopedNames", i, "needs a fonts pattern");
         rules.scopedNames.emplace_back(pattern(fonts.As<Napi::String>().Utf8Value(), "scopedNames.fonts"),
-                                       name_table(array_field(group.As<Napi::Object>(), "names"), "scopedNames.names"));
+                                       text_table(array_field(group.As<Napi::Object>(), "names"), "scopedNames.names"));
     }
 
     Napi::Array encodings = array_field(config, "encodings");

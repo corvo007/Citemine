@@ -124,8 +124,11 @@ export interface GlyphRules {
   fingerprints: ReadonlyArray<readonly [fingerprint: string, text: string]>;
   /** Glyph names that identify a symbol in any font. */
   names: ReadonlyArray<readonly [glyphName: string, codePoint: number]>;
-  /** Glyph names that identify a symbol only in fonts matching `fonts` (name after the subset tag). */
-  scopedNames: ReadonlyArray<{ fonts: string; names: ReadonlyArray<readonly [glyphName: string, codePoint: number]> }>;
+  /** Glyph names that identify a code point or a ligature's letters only in fonts matching `fonts` (name after the subset tag). */
+  scopedNames: ReadonlyArray<{
+    fonts: string;
+    names: ReadonlyArray<readonly [glyphName: string, shown: number | string]>;
+  }>;
   /** Fixed encodings of font families whose name starts with `prefix`: character code → code point. */
   encodings: ReadonlyArray<{ prefix: string; encoding: ReadonlyArray<readonly [code: number, codePoint: number]> }>;
   /** Fonts (name pattern) whose unrecognized glyphs are reported in suspectGlyphs; "" turns it off. */

@@ -9,8 +9,8 @@ export const SEARCH_DEADLINE_MS = 10_000;
 /** PDF page rendering zoom factor (2x = 144 DPI). Used by mupdf and coordinate conversion. */
 export const PDF_RENDER_ZOOM = 2.0;
 
-/** Extraction semantics and media namespace: wrapped-cell rows, bounded spans, flagged (never discarded) unresolved tables and glyphs, glyph-map symbol and ligature repair, composed accents, suspect symbol-font flags, Windows-1252 punctuation and ring degree signs. */
-export const OCR_CACHE_VERSION = 15;
+/** Extraction semantics and media namespace: wrapped-cell rows, bounded spans, flagged (never discarded) unresolved tables and glyphs, glyph-map symbol and ligature repair, composed accents, suspect symbol-font flags, Windows-1252 punctuation and ring degree signs, JATS-verified glyph map. */
+export const OCR_CACHE_VERSION = 16;
 
 /** Max concurrent paper acquisitions (download + fulltext + OCR + embed buffer) */
 export const ACQUISITION_CONCURRENCY = 15;
