@@ -109,17 +109,53 @@ const isControl = (ch: string) => {
   const code = ch.codePointAt(0) ?? 0;
   return (code < 32 && ch !== "\t" && ch !== "\n" && ch !== "\r") || (code >= 127 && code <= 159);
 };
+const windows1252 = new TextDecoder("windows-1252");
+// U+0080–U+009F from a Windows-1252 font read as Latin-1 is that encoding's punctuation: en dash
+// at 0x96, right quote at 0x92 (checked against PMC JATS text). Code points it leaves undefined stay controls.
+const decodeControl = (ch: string) => {
+  const code = ch.codePointAt(0) ?? 0;
+  return code >= 0x80 && code <= 0x9f ? windows1252.decode(Uint8Array.of(code)) : ch;
+};
+const repairText = (text: string) =>
+  [...text]
+    .map(decodeControl)
+    .filter((ch) => !isControl(ch))
+    .join("");
 
 /**
- * Control code points are never document text: fonts map bullets and ornaments to them.
- * Drop them from both the characters and the line text so geometry and text stay aligned.
+ * Control code points are never document text. Those a Windows-1252 font put in the C1 range are
+ * its punctuation (U+0096 is "–"); the rest are bullets and ornaments fonts map to controls and are
+ * dropped, from both the characters and the line text so geometry and text stay aligned.
  */
-export function stripControlGlyphs<T extends NativeTextLine | NativeBlockLine>(line: T): T {
+export function repairControlGlyphs<T extends NativeTextLine | NativeBlockLine>(line: T): T {
   if (![...line.text].some(isControl)) return line;
-  const chars = line.chars
-    .map((c) => ({ ...c, text: [...c.text].filter((ch) => !isControl(ch)).join("") }))
-    .filter((c) => c.text.length > 0);
-  return { ...line, chars, text: [...line.text].filter((ch) => !isControl(ch)).join("") };
+  const chars = line.chars.map((c) => ({ ...c, text: repairText(c.text) })).filter((c) => c.text.length > 0);
+  return { ...line, chars, text: repairText(line.text) };
+}
+
+const RINGS = new Set(["◦", "∘"]);
+
+/**
+ * TeX and Word documents set the degree sign as a raised ring operator ("37 ◦C", "90◦"). A ring
+ * after a number, or before C or F standing alone, is a degree sign; a ring between other terms
+ * ("f ∘ g") stays an operator.
+ */
+export function restoreDegreeSigns<T extends NativeTextLine | NativeBlockLine>(line: T): T {
+  if (!line.chars.some((c) => RINGS.has(c.text))) return line;
+  if (line.chars.map((c) => c.text).join("") !== line.text) return line;
+  const texts = line.chars.map((c) => c.text);
+  const neighbour = (i: number, step: number) => {
+    for (let k = i + step; k >= 0 && k < texts.length; k += step) if (texts[k] !== " ") return k;
+    return -1;
+  };
+  const chars = line.chars.map((c, i) => {
+    if (!RINGS.has(c.text)) return c;
+    const before = texts[neighbour(i, -1)] ?? "";
+    const after = neighbour(i, 1);
+    const unit = /^[CF]$/.test(texts[after] ?? "") && !/^\p{L}$/u.test(texts[after + 1] ?? "");
+    return /^[\d)\]]$/u.test(before) || unit ? { ...c, text: "°" } : c;
+  });
+  return { ...line, chars, text: chars.map((c) => c.text).join("") };
 }
 
 /** U+FFFD marks a glyph the PDF gives no character for; it stays in the text and is counted. */

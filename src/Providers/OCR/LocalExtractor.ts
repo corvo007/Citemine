@@ -31,7 +31,8 @@ import {
   flagSuspectGlyphs,
   flagUnrecognizedGlyphs,
   preserveNumericScripts,
-  stripControlGlyphs,
+  repairControlGlyphs,
+  restoreDegreeSigns,
 } from "./PdfNativeText";
 import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
@@ -381,16 +382,18 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       pg = {
         ...pg,
         textLines: pg.textLines
-          .map(stripControlGlyphs)
+          .map(repairControlGlyphs)
           .map(composeSpacingAccents)
+          .map(restoreDegreeSigns)
           .filter(readable)
           .map(preserveNumericScripts),
         blocks: pg.blocks
           .map((block) => ({
             ...block,
             lines: block.lines
-              .map(stripControlGlyphs)
+              .map(repairControlGlyphs)
               .map(composeSpacingAccents)
+              .map(restoreDegreeSigns)
               .filter(readable)
               .map(preserveNumericScripts),
           }))
