@@ -28,6 +28,8 @@ const DOUBLE_QUOTES = /[“”„‟″]/g;
 // Lookalikes typesetters pick between freely; telling them apart is typography, not decoding.
 const TILDES = /[∼˜〜～]/g;
 const DOTS = /[⋅∙]/g;
+const LEFT_ANGLES = /[〈〈]/g;
+const RIGHT_ANGLES = /[〉〉]/g;
 
 type XmlNode = Record<string, unknown>;
 const parser = new XMLParser({
@@ -79,20 +81,36 @@ export function jatsText(xml: string): string {
   return parts.join("");
 }
 
-/** Folded form of one character for matching: may be empty (spaces, accents) or several characters. */
+const windows1252 = new TextDecoder("windows-1252");
+
+/**
+ * Folded form of one character for matching: may be empty (spaces, accents) or several characters.
+ * Repairs extraction makes after this alignment's input count as made: C1 code points decode as
+ * Windows-1252 and a ring operator reads as a degree sign (PdfNativeText).
+ */
 export function fold(ch: string): string {
-  return ch
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(DASHES, "-")
-    .replace(SINGLE_QUOTES, "'")
-    .replace(DOUBLE_QUOTES, '"')
-    .replace(TILDES, "~")
-    .replace(DOTS, "·")
-    .replace(/≦/g, "≤")
-    .replace(/≧/g, "≥")
-    .replace(/\s/gu, "");
+  const code = ch.codePointAt(0) ?? 0;
+  return (
+    (code >= 0x80 && code <= 0x9f ? windows1252.decode(Uint8Array.of(code)) : ch)
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(DASHES, "-")
+      .replace(SINGLE_QUOTES, "'")
+      .replace(DOUBLE_QUOTES, '"')
+      .replace(TILDES, "~")
+      .replace(DOTS, "·")
+      .replace(/≦/g, "≤")
+      .replace(/≧/g, "≥")
+      .replace(LEFT_ANGLES, "⟨")
+      .replace(RIGHT_ANGLES, "⟩")
+      .replace(/∗/g, "*")
+      .replace(/[◦∘]/g, "°")
+      // A dotless i or j under a separately drawn accent is the plain letter (composed later).
+      .replace(/ı/g, "i")
+      .replace(/ȷ/g, "j")
+      .replace(/\s/gu, "")
+  );
 }
 
 /** Folded text with, for each folded character, the index of the source character it came from. */

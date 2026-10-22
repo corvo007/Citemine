@@ -250,7 +250,9 @@ function analyze(article: Article, pdf: string, xml: string): PaperObs {
       read++;
       const glyph = line.glyphs[reading.index]!;
       const output = line.chars[reading.index]!;
-      let obs = byFingerprint.get(glyph.fingerprint);
+      // Uses a rule changes and uses it leaves alone (the same outline in another font) stay apart.
+      const key = `${glyph.fingerprint}|${glyph.mapped > 0}`;
+      let obs = byFingerprint.get(key);
       if (obs == null) {
         obs = {
           fingerprint: glyph.fingerprint,
@@ -267,7 +269,7 @@ function analyze(article: Article, pdf: string, xml: string): PaperObs {
           pages: new Set(),
           outputs: new Map(),
         };
-        byFingerprint.set(glyph.fingerprint, obs);
+        byFingerprint.set(key, obs);
       }
       obs.readings++;
       obs.outputs.set(output, (obs.outputs.get(output) ?? 0) + 1);
@@ -379,7 +381,8 @@ function merge(workDir: string): { merged: Merged[]; papers: PaperObs[] } {
   const byFingerprint = new Map<string, Merged>();
   for (const paper of papers)
     for (const g of paper.glyphs) {
-      let m = byFingerprint.get(g.fingerprint);
+      const key = `${g.fingerprint}|${g.mapped > 0}`;
+      let m = byFingerprint.get(key);
       if (m == null) {
         m = {
           fingerprint: g.fingerprint,
@@ -396,7 +399,7 @@ function merge(workDir: string): { merged: Merged[]; papers: PaperObs[] } {
           examples: [],
           bitmap: null,
         };
-        byFingerprint.set(g.fingerprint, m);
+        byFingerprint.set(key, m);
       }
       m.fonts.add(g.font);
       m.glyphNames.add(g.glyphName);
@@ -413,7 +416,10 @@ function merge(workDir: string): { merged: Merged[]; papers: PaperObs[] } {
   return { merged: [...byFingerprint.values()], papers };
 }
 
-const topTruth = (m: Merged) => [...m.truths].sort((a, b) => b[1] - a[1])[0];
+// Readings where JATS has nothing (a separator dropped, a label in its own element) say nothing either way.
+const topTruth = (m: Merged) => [...m.truths].filter(([truth]) => truth !== "").sort((a, b) => b[1] - a[1])[0];
+const blank = (m: Merged) => m.truths.get("") ?? 0;
+const disagreed = (m: Merged) => m.readings - m.agreed - blank(m);
 const topOutput = (m: Merged) => [...m.outputs].sort((a, b) => b[1] - a[1])[0]![0];
 const codePoints = (s: string) => [...s].map((c) => c.codePointAt(0)!);
 
@@ -422,14 +428,17 @@ function classify(merged: Merged[]) {
   const candidates = merged
     .filter((m) => {
       const top = topTruth(m);
-      if (m.mapped > 0 || top == null || top[0] === "") return false;
-      const disagreed = m.readings - m.agreed;
-      return top[1] >= 0.8 * m.readings && disagreed >= 2 && (m.disagreeingPapers.size >= 2 || disagreed >= 3);
+      if (m.mapped > 0 || top == null) return false;
+      return (
+        top[1] >= 0.8 * (m.readings - blank(m)) &&
+        disagreed(m) >= 2 &&
+        (m.disagreeingPapers.size >= 2 || disagreed(m) >= 3)
+      );
     })
     .sort((a, b) => b.disagreeingPapers.size - a.disagreeingPapers.size || b.readings - a.readings);
   const conflicts = merged
-    .filter((m) => m.mapped > 0 && m.readings >= 3 && m.readings - m.agreed >= 0.5 * m.readings)
-    .sort((a, b) => b.readings - b.agreed - (a.readings - a.agreed));
+    .filter((m) => m.mapped > 0 && m.readings - blank(m) >= 3 && disagreed(m) >= 0.5 * (m.readings - blank(m)))
+    .sort((a, b) => disagreed(b) - disagreed(a));
   return { candidates, conflicts };
 }
 
@@ -462,7 +471,7 @@ function report(workDir: string) {
   writeSheets(candidates.map(cell), workDir, "candidates");
   writeSheets(conflicts.map(cell), workDir, "conflicts");
   const failed = papers.filter((p) => p.error != null);
-  const unresolved = merged.filter((m) => m.mapped <= 0 && m.readings > m.agreed && !candidates.includes(m));
+  const unresolved = merged.filter((m) => m.mapped <= 0 && disagreed(m) > 0 && !candidates.includes(m));
   writeFileSync(
     join(workDir, "report.json"),
     JSON.stringify(
@@ -482,7 +491,7 @@ function report(workDir: string) {
         candidates: candidates.map(describe),
         conflicts: conflicts.map(describe),
         unresolved: unresolved
-          .sort((a, b) => b.readings - b.agreed - (a.readings - a.agreed))
+          .sort((a, b) => disagreed(b) - disagreed(a))
           .slice(0, 300)
           .map((m, i) => describe(m, i)),
       },
