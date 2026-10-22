@@ -193,7 +193,9 @@ jobs:
         shell: bash
         run: |
           npm install -g npm@^11.5.1
-          npm publish --access public
+          # A re-run after a partial release skips packages already on npm.
+          SPEC="$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")"
+          if npm view "$SPEC" version >/dev/null 2>&1; then echo "$SPEC is already published"; else npm publish --access public; fi
 
       - name: Dry run — show package contents
         if: ${{ github.event.inputs.dry_run == 'true' }}
@@ -224,7 +226,10 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile --ignore-scripts
+        run: |
+          yarn install --frozen-lockfile --ignore-scripts
+          # The package builds with its own TypeScript; the platform packages it lists are published above.
+          npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
 
       - name: Determine version
         id: version
@@ -255,7 +260,6 @@ jobs:
             };
             fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
           "
-          # Build TS
-          yarn tsc
+          npm run build
           npm install -g npm@^11.5.1
-          npm publish --access public
+          if npm view "@citemine/docext@$VERSION" version >/dev/null 2>&1; then echo "@citemine/docext@$VERSION is already published"; else npm publish --access public; fi
