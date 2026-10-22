@@ -27,7 +27,7 @@ import { reconstructTable, TableReconstructionError } from "./TableStructure";
 import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
 import {
   composeSpacingAccents,
-  countUnrecognizedGlyphs,
+  measureTextLayer,
   flagSuspectGlyphs,
   flagUnrecognizedGlyphs,
   preserveNumericScripts,
@@ -284,6 +284,11 @@ function prepareRotatedTable(
 
 const MIN_IMAGE_DIM = 120;
 
+// Largest share of the kept words that may hold an unmapped glyph (U+FFFD) for the local result to
+// stand. Measured on PMC articles: papers whose prose reads stay under 4% (symbols in equations and
+// tables), a figure set as lone unmapped glyphs and read as text reaches 15%, a garbled layer ~100%.
+const MAX_DAMAGED_WORD_SHARE = 0.1;
+
 // ── Table Markdown Builder ──────────────────────────────────
 function buildMarkdownFromStructure(
   rows: NativeBBox[],
@@ -407,34 +412,26 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // ── Quality preflight: is there a text layer at all? ──
   // Sample pages across the document, not the front matter: a cover sheet, blank page or
   // full-page figure must not make a text PDF look scanned. Samples stay out of the page cache.
-  // Pages are measured in readable characters: a layer of unmapped glyphs (all U+FFFD) is no text
-  // layer either, so that PDF goes to the next OCR provider instead of being stored as replacement
-  // characters. Partly damaged text stays local, its regions flagged.
+  // Pages are measured in readable characters and damaged words: a layer of unmapped glyphs (all
+  // U+FFFD) is no text layer either, so that PDF goes to the next OCR provider without being read
+  // further. Damage spread over part of the document is judged once every page is read (after the loop).
   const samples = [...new Set([0, 1, 2, 3, 4].map((i) => Math.floor((i * (realPageCount - 1)) / 4)))];
   const perPageReadable: number[] = [];
-  let sampledReadable = 0,
-    sampledUnmapped = 0;
+  let sampledWords = 0,
+    sampledDamaged = 0;
   for (const p of samples) {
-    const pg = getPage(p);
-    let readable = 0;
-    for (const block of pg.blocks) {
-      for (const line of block.lines) {
-        for (const ch of line.text) {
-          if (ch === "\uFFFD") sampledUnmapped++;
-          else if (ch.trim() !== "") readable++;
-        }
-      }
-    }
+    const { readable, words, damagedWords } = measureTextLayer(getPage(p).blocks.flatMap((block) => block.lines));
     perPageReadable.push(readable);
-    sampledReadable += readable;
+    sampledWords += words;
+    sampledDamaged += damagedWords;
     if (p > 0) pageCache.delete(p);
   }
   perPageReadable.sort((a, b) => a - b);
   const medianReadable = perPageReadable[Math.floor(perPageReadable.length / 2)] ?? 0;
   // Only a missing or unmapped text layer stops local extraction; short or figure-heavy pages are still extracted.
-  if (medianReadable < 50 || sampledUnmapped > sampledReadable) {
+  if (medianReadable < 50 || sampledDamaged * 2 > sampledWords) {
     throw new Error(
-      `PDF has no usable text layer (median ${medianReadable} readable chars/page, ${sampledUnmapped} unmapped glyphs sampled); it needs an OCR provider.`,
+      `PDF has no usable text layer (median ${medianReadable} readable chars/page, ${sampledDamaged} of ${sampledWords} sampled words unmapped); it needs an OCR provider.`,
     );
   }
 
@@ -455,6 +452,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   let pageWidth = 595;
   let remappedGlyphs = 0;
   const suspectGlyphs = new Map<number, NativePageData["suspectGlyphs"]>();
+  const documentText = { words: 0, damagedWords: 0 };
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
     const pageRegionStart = allRegions.length;
@@ -525,11 +523,13 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           (box) => bboxOverlapRatio({ x1: line.x, y1: line.y, x2: line.x + line.w, y2: line.y + line.h }, box) > 0.5,
         ),
     );
-    const damagedGlyphs = countUnrecognizedGlyphs(qualityLines);
-    if (damagedGlyphs > 0) {
+    const pageText = measureTextLayer(qualityLines);
+    documentText.words += pageText.words;
+    documentText.damagedWords += pageText.damagedWords;
+    if (pageText.damagedWords > 0) {
       log.warn(
         { module: "LocalExtractor" },
-        `PDF p${pageNum + 1} retains ${damagedGlyphs} unmapped U+FFFD glyphs; affected regions are flagged, not repaired.`,
+        `PDF p${pageNum + 1} has ${pageText.damagedWords} words with unmapped U+FFFD glyphs; affected regions are flagged, not repaired.`,
       );
     }
 
@@ -916,6 +916,15 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         });
       if (sourceLinks.length > 0) region.sourceLinks = sourceLinks;
     }
+  }
+
+  // The local result is kept only when most of the text reads: otherwise the paper goes to the next
+  // OCR provider instead of being stored with whole pages of replacement characters.
+  const damagedShare = documentText.damagedWords / Math.max(1, documentText.words);
+  if (damagedShare > MAX_DAMAGED_WORD_SHARE) {
+    throw new Error(
+      `PDF text layer has unmapped glyphs in ${(damagedShare * 100).toFixed(1)}% of its words (${documentText.damagedWords} of ${documentText.words}); it needs an OCR provider.`,
+    );
   }
 
   // Symbols whose PDF text layer is wrong (e.g. "$" drawn as "≥"), restored from the docext glyph map.

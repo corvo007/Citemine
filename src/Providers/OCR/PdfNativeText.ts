@@ -159,9 +159,28 @@ export function restoreDegreeSigns<T extends NativeTextLine | NativeBlockLine>(l
   return { ...line, chars, text: chars.map((c) => c.text).join("") };
 }
 
-/** U+FFFD marks a glyph the PDF gives no character for; it stays in the text and is counted. */
-export function countUnrecognizedGlyphs(lines: NativeTextLine[]): number {
-  return lines.reduce((sum, line) => sum + [...line.text].filter((ch) => ch === "\uFFFD").length, 0);
+/**
+ * Readable characters, words, and words holding an unmapped glyph (U+FFFD: the PDF gives no character).
+ * Damage is counted by word: a run of unmapped glyphs (dot leaders, a rule drawn in a symbol font) is
+ * one damaged word, not hundreds of damaged characters.
+ */
+export function measureTextLayer(lines: ReadonlyArray<{ text: string }>): {
+  readable: number;
+  words: number;
+  damagedWords: number;
+} {
+  let readable = 0;
+  let words = 0;
+  let damagedWords = 0;
+  for (const line of lines) {
+    for (const word of line.text.split(/\s+/)) {
+      if (word.length === 0) continue;
+      words++;
+      if (word.includes("\uFFFD")) damagedWords++;
+      for (const ch of word) if (ch !== "\uFFFD") readable++;
+    }
+  }
+  return { readable, words, damagedWords };
 }
 
 /**
