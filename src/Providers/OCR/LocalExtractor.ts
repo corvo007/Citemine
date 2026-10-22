@@ -407,24 +407,35 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // ── Quality preflight: is there a text layer at all? ──
   // Sample pages across the document, not the front matter: a cover sheet, blank page or
   // full-page figure must not make a text PDF look scanned. Samples stay out of the page cache.
+  // Pages are measured in readable characters: a layer of unmapped glyphs (all U+FFFD) is no text
+  // layer either, so that PDF goes to the next OCR provider instead of being stored as replacement
+  // characters. Partly damaged text stays local, its regions flagged.
   const samples = [...new Set([0, 1, 2, 3, 4].map((i) => Math.floor((i * (realPageCount - 1)) / 4)))];
-  const perPageChars: number[] = [];
+  const perPageReadable: number[] = [];
+  let sampledReadable = 0,
+    sampledUnmapped = 0;
   for (const p of samples) {
     const pg = getPage(p);
-    let pageChars = 0;
+    let readable = 0;
     for (const block of pg.blocks) {
       for (const line of block.lines) {
-        pageChars += line.text.length;
+        for (const ch of line.text) {
+          if (ch === "\uFFFD") sampledUnmapped++;
+          else if (ch.trim() !== "") readable++;
+        }
       }
     }
-    perPageChars.push(pageChars);
+    perPageReadable.push(readable);
+    sampledReadable += readable;
     if (p > 0) pageCache.delete(p);
   }
-  perPageChars.sort((a, b) => a - b);
-  const medianChars = perPageChars[Math.floor(perPageChars.length / 2)] ?? 0;
-  // Only a missing text layer stops local extraction; short or figure-heavy pages are still extracted.
-  if (medianChars < 50) {
-    throw new Error(`PDF has no usable text layer (median ${medianChars} chars/page); it needs an OCR provider.`);
+  perPageReadable.sort((a, b) => a - b);
+  const medianReadable = perPageReadable[Math.floor(perPageReadable.length / 2)] ?? 0;
+  // Only a missing or unmapped text layer stops local extraction; short or figure-heavy pages are still extracted.
+  if (medianReadable < 50 || sampledUnmapped > sampledReadable) {
+    throw new Error(
+      `PDF has no usable text layer (median ${medianReadable} readable chars/page, ${sampledUnmapped} unmapped glyphs sampled); it needs an OCR provider.`,
+    );
   }
 
   // ── Compute body font size from first 5 pages ──
