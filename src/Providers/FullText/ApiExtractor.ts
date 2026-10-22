@@ -39,13 +39,20 @@ function stripDoctype(xml: string): string {
   return xml.replace(/<!DOCTYPE[\s\S]*?]>/, "");
 }
 
+/**
+ * fast-xml-parser counts every standard entity (&lt; &amp;) toward a 1000-expansion cap meant for
+ * DOCTYPE entity bombs; a long article spells more "<" than that and failed to parse. DOCTYPE
+ * entities stay bounded by the library's expanded-length limit.
+ */
+const ENTITIES = { enabled: true, maxTotalExpansions: 1_000_000 };
+
 /** Parser configured to preserve attributes and text content */
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
   textNodeName: "#text",
   parseTagValue: false,
-  processEntities: true,
+  processEntities: ENTITIES,
   htmlEntities: true,
   isArray: (_name, jpath) =>
     /\.(ce:section|ce:para|ce:simple-para|ce:figure|ce:link|sec|p|fig|graphic|ref|ce:row|ce:entry|ce:table|tr|td|th|table-wrap)$/.test(
@@ -60,7 +67,7 @@ const orderParser = new XMLParser({
   attributeNamePrefix: "@_",
   textNodeName: "#text",
   parseTagValue: false,
-  processEntities: true,
+  processEntities: ENTITIES,
   htmlEntities: true,
   trimValues: false,
 });

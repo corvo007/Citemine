@@ -37,7 +37,8 @@ const parser = new XMLParser({
   ignoreAttributes: true,
   trimValues: false,
   parseTagValue: false,
-  processEntities: true,
+  // Every standard entity counts toward the library's cap on entity bombs; long JATS has thousands.
+  processEntities: { enabled: true, maxTotalExpansions: 1_000_000 },
   htmlEntities: true,
 });
 
