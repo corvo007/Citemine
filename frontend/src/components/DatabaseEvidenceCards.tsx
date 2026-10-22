@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
-import { databaseReferenceSchema } from "../../../src/Types/Database";
+import { DATABASE_SOURCE_NAMES, databaseReferenceSchema } from "../../../src/Types/Database";
 
 export function DatabaseEvidenceCards({ references }: { references: unknown }) {
   const { t } = useTranslation();
@@ -20,8 +20,8 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
         <article key={canonicalId} className="rounded-lg border border-teal-200 bg-teal-50/60 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="break-all text-xs font-semibold text-teal-800">
-                [{refNum}] {snapshot.source.toUpperCase()} · {snapshot.id}
+              <div className="break-words text-xs font-semibold text-teal-800">
+                [{refNum}] {DATABASE_SOURCE_NAMES[snapshot.source]} · {snapshot.id}
               </div>
               <h3 className="mt-1 text-sm font-medium text-slate-900">{snapshot.title}</h3>
             </div>
@@ -31,7 +31,8 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
           </div>
           <p className="mt-2 text-xs text-slate-600">{snapshot.coverage}</p>
           <p className="mt-2 text-xs text-slate-500">
-            {t("dr.accessed", { date: accessDate })} · {snapshot.version ?? t("dr.notAvailable")}
+            {t("dr.accessed", { date: accessDate })}
+            {snapshot.version != null && ` · ${snapshot.version}`}
           </p>
           <details className="mt-3 text-xs text-slate-700">
             <summary className="cursor-pointer font-medium">

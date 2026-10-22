@@ -184,7 +184,7 @@ async function runTest(
   const t1 = Date.now();
   let fullText;
   try {
-    fullText = await tryExtractFullText(tc.paper, globalConfig, providers);
+    fullText = await tryExtractFullText(tc.paper, globalConfig, providers, 1000);
   } catch (err) {
     result.error = `Extraction error: ${err instanceof Error ? err.message : String(err)}`;
     result.extractionMs = Date.now() - t1;

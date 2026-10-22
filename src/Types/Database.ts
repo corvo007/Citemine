@@ -18,6 +18,23 @@ export const databaseSourceSchema = z.enum([
   "eu_union",
 ]);
 export type DatabaseSource = z.infer<typeof databaseSourceSchema>;
+/** Reader-facing database names for reference lists and evidence cards. */
+export const DATABASE_SOURCE_NAMES: Record<DatabaseSource, string> = {
+  jrct: "Japan Registry of Clinical Trials (jRCT)",
+  pmda: "Pharmaceuticals and Medical Devices Agency (PMDA)",
+  uniprot: "UniProt",
+  hpa: "Human Protein Atlas",
+  pubchem: "PubChem",
+  chembl: "ChEMBL",
+  reactome: "Reactome",
+  geo: "Gene Expression Omnibus (GEO)",
+  opentargets: "Open Targets Platform",
+  ctis: "EU Clinical Trials Information System (CTIS)",
+  euctr: "EU Clinical Trials Register",
+  drugsfda: "Drugs@FDA",
+  ema: "European Medicines Agency",
+  eu_union: "European Commission Union Register of medicinal products",
+};
 export const databaseResourceSchema = z.enum(["target", "molecule", "activity", "assay", "document", "disease"]);
 export const databaseSearchSchema = z.object({
   source: databaseSourceSchema.describe(

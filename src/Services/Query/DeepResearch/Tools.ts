@@ -57,7 +57,7 @@ import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
 import { normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
-import { DATABASE_GUIDE } from "@/Providers/Domain/Databases";
+import { DATABASE_PRINCIPLES, DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -187,13 +187,24 @@ const TOOL_GET_DRUG_SAFETY: ToolSpec = {
   parameters: toParams(getDrugSafetyBodySchema),
 };
 
+// Principles stay in every step's context; per-source details are read once via database_guide.
 const DATABASE_TOOLS: ToolSpec[] = [
-  { name: "search_database", description: DATABASE_GUIDE, parameters: toParams(databaseSearchSchema) },
+  {
+    name: "search_database",
+    description: `${DATABASE_PRINCIPLES}\nCall database_guide for each source's coverage and query inputs, the dedicated ClinicalTrials.gov/openFDA tools, record sections and suggested query orders.`,
+    parameters: toParams(databaseSearchSchema),
+  },
   {
     name: "get_database_record",
     description:
       "Read a selected scientific database record by source and exact returned ID. Freezes complete source response for this run. Use section=all/raw or a returned section ID, then cursor=nextCursor to continue without losing content. Cite only the returned evidence tag; inspect source-specific coverage limits.",
     parameters: toParams(databaseReadSchema),
+  },
+  {
+    name: "database_guide",
+    description:
+      "Read each scientific database's coverage, accepted query syntax and IDs, the related ClinicalTrials.gov/openFDA tools, record sections and suggested cross-source query orders. Read it before querying a source you have not used in this run. Zero cost.",
+    parameters: toParams(z.object({})),
   },
 ];
 
@@ -490,6 +501,8 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const overview = executeGetCorpusOverview(ctx);
       return { result: JSON.stringify(overview), isTerminal: false };
     }
+    case "database_guide":
+      return { result: DATABASE_SOURCE_GUIDE, isTerminal: false };
     case "search_database": {
       const params = databaseSearchSchema.parse(args);
       const page = await ctx.domainEvidenceStore.databases.search(params, ctx.signal);
@@ -826,6 +839,8 @@ async function executeSearchLibrary(
     keywords: [],
     queryIntent: "factual",
   };
+  // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
+  // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
     libraryIds: ctx.allLibraryIds ?? [ctx.libraryId],
     signal: ctx.signal,

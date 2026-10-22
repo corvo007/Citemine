@@ -57,6 +57,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     maxCandidates: 50,
     minRerankScore: 0.05,
     skipImages: true,
+    minArticleWords: 1000,
   },
 
   journalQuality: {

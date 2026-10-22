@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ContentRegion } from "@/Types/Retrieval";
 
-/** Minimum usable article text for this library's English-language research papers. */
-export const MIN_ARTICLE_WORDS = 1_000;
+// ICU segments unspaced scripts (Chinese, Japanese, Thai) by dictionary, whatever the locale.
+const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
 
 export const bodyAssessmentSchema = z.object({
   bodyPresent: z.boolean(),
@@ -34,8 +34,18 @@ function visibleText(value: string): string {
     .trim();
 }
 
+function countWords(text: string): number {
+  let count = 0;
+  for (const segment of WORDS.segment(text)) if (segment.isWordLike === true) count++;
+  return count;
+}
+
 /** A document-level length gate, not a section classifier or completeness check. */
-export function assessBodyPresence(regions: readonly ContentRegion[], knownAbstract = ""): BodyAssessment {
+export function assessBodyPresence(
+  regions: readonly ContentRegion[],
+  minWords: number,
+  knownAbstract = "",
+): BodyAssessment {
   const title = regions.find((r) => r.layoutLabel === "Title")?.content.trim() ?? "";
   const abstractParts: string[] = [];
   let inReferences = false;
@@ -60,9 +70,9 @@ export function assessBodyPresence(regions: readonly ContentRegion[], knownAbstr
     if (!text || seen.has(key)) continue;
     seen.add(key);
     bodyChars += text.length;
-    bodyWords += (text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) ?? []).length;
+    bodyWords += countWords(text);
   }
-  const bodyPresent = bodyWords >= MIN_ARTICLE_WORDS;
+  const bodyPresent = bodyWords >= minWords;
   return bodyAssessmentSchema.parse({
     bodyPresent,
     reason: bodyPresent ? "minimum-word-count-met" : "below-minimum-word-count",

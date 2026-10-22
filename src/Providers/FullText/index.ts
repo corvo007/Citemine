@@ -10,7 +10,6 @@ export type {
   PublisherSelectors,
   ExtractedFullText,
   FullTextResult,
-  HtmlExtractionInput,
   ApiExtractionInput,
   FullTextProviderConfig,
 } from "./types";
@@ -19,7 +18,6 @@ export { convertToContentRegions } from "./types";
 
 export { getStrategiesForDomain, getStrategiesForUrl, getStrategiesByDoiPrefix } from "./PublisherStrategies";
 
-export { extractFromHtml } from "./HtmlExtractor";
 export { extractFromApi } from "./ApiExtractor";
 
 export { tryExtractFullText, canExtractFullText } from "./FullTextExtractor";

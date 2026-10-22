@@ -30,6 +30,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [CiteMine 与 OpenScholar 组件接入核查](./2026-10-20-openscholar-component-integration.md) | 召回、嵌入、重排、回答、自反馈、引用逐项对照 OpenScholar（固定提交）。重排最易试接（兼容 /rerank 或 /score 即可复用 provider，阈值需重校）；嵌入需匹配 pooling/距离契约并全库重建；S2 snippet/search 远程片段召回需单独的片段身份与快照适配。仅调研，未实施。 | 2026-10-20 |
 | [快搜问题理解与检索式生成：外部实践](./2026-10-21-query-understanding-best-practices.md) | Cochrane 检索式结构、LLM Boolean 查询复现/AutoBool、ReDI 拆解、LLM 扩展失败条件、Scholar QA、PaSa。发现本地 FTS 未用概念组（同义词与跨语言实体被 AND）、结局被当必需概念、零结果无放宽；仅调研，未实施。 | 2026-10-21 |
 | [Asta 搜索流程与 Insights：定位差异与选择性借鉴](./2026-10-21-asta-search-insights-positioning.md) | Safari BNCT 页面与固定源码核查：条件提取、引用扩展、逐篇相关性依据和结果分类。保留 CiteMine 跨源证据检索定位，明确预建语料差异与接入条件；仅调研归档，未立项或实施。 | 2026-10-21 |
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
@@ -139,6 +140,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [**7 月后提交审查**](./2026-10-21-post-july-commit-review.md) | 141 个提交（10-16～10-21 为主）逐模块审查 + 隔离实测。P0：本地 PDF 提取升级 25/50 整篇失败、1000 词门槛对中文系统性偏差（纯中文 8,534 字计 288 词）；P1：DR 每次 search_library 重排、10K 字符数据库指南进全部 DR 角色；P2：旧向量库重建前新入库论文被整篇回滚（重建要求本身正确：7 月默认配置向量 21/24 挂错段落）、ES 实验残留与未启用功能。向量错配修复与证据资格过滤实测为净改进。 | 2026-10-21 |
 | [检索反馈学习与 ASReview 主动学习调研](./2026-10-20-feedback-learning-asreview.md) | 用户已确认后续开发方向。固定源码分析 TF-IDF/SVM、类别权重、主动选样和神经表示；公开数据机制复现；CiteMine 课题标签、快搜/DR/MCP 排序与缓存接入、无 Python 生产方案及评价边界。附[开发追踪](../plans/2026-10-20-feedback-learning-roadmap.md)。 | 2026-10-20 |
 | [重排模型官方资料汇编](./2026-10-18-reranker-model-source-survey.md) | Qwen、Voyage 3、Cohere 4、Jina v3.5 等；长度、费用、许可证、Mac/ES 接入资料和 9 篇论文入口。仅收集资料，未测试或切换模型。 | 2026-10-18 |
 | [性能审计发现](./2026-04-01-performance-audit-findings.md) | Claude + Codex 双审计原始发现 | 2026-04-01 |

@@ -54,24 +54,16 @@ export function readEvidenceBodies(
   return rowsByView;
 }
 
-/** Build source-bound scoring input, optionally adding the paper title as context.
+/** Build source-bound scoring input with the paper title as context.
  * Evidence eligibility, returned content and citation identity remain body-based. */
-export function buildRerankerDocuments(
-  candidates: CandidateEvidence[],
-  signal?: AbortSignal,
-  includeTitle = false,
-): string[] {
-  const bodies = readEvidenceBodies(
-    includeTitle ? candidates : candidates.filter((c) => c.objectType === "text" && c.viewType === "lexical_text"),
-    signal,
-  );
+export function buildRerankerDocuments(candidates: CandidateEvidence[], signal?: AbortSignal): string[] {
+  const bodies = readEvidenceBodies(candidates, signal);
   return candidates.map((candidate) => {
     signal?.throwIfAborted();
     const source = bodies.get(candidate.viewId);
     const result = evaluateEvidenceView(candidate, source);
     const body = result.bodySource === "raw_text" ? result.body : candidate.content;
-    const title =
-      includeTitle && matchesAuthoritativeEvidenceView(candidate, source) ? source.title?.trim() : undefined;
+    const title = matchesAuthoritativeEvidenceView(candidate, source) ? source.title?.trim() : undefined;
     return title != null && title.length > 0 ? `${title} ${body}` : body;
   });
 }

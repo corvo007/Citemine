@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseHTML } from "linkedom";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
@@ -109,7 +108,15 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
     sections,
     links,
   };
-  const title = doc.querySelector("title")?.textContent.replace(/\s+/gu, " ").trim() ?? id;
+  // Protocol pages carry the trial title in row A.3; their <title> is only the site name.
+  const titleCell = [...content.querySelectorAll("td.second")].find(
+    (td) => td.textContent.trim() === "Full title of the trial",
+  )?.nextElementSibling;
+  const fullTitle = (titleCell?.querySelector("td") ?? titleCell)?.textContent.replace(/\s+/gu, " ").trim();
+  const title =
+    fullTitle != null && fullTitle.length > 0
+      ? fullTitle
+      : (doc.querySelector("title")?.textContent.replace(/\s+/gu, " ").trim() ?? id);
   return recordFromJson(
     {
       source: "euctr",
@@ -117,7 +124,7 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
       title,
       url,
       sourceUrl: url,
-      version: "sha256:" + createHash("sha256").update(JSON.stringify(raw)).digest("hex"),
+      version: null,
       taxonId: 9606,
       coverage:
         CONTEXT +

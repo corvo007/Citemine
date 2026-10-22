@@ -94,6 +94,11 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
       false,
     );
   }
+  // 最終公表日 stays empty until the record is first updated.
+  const publicationDate = (name: string): string | null => {
+    const value = fields.find((f) => f.name === name)?.value;
+    return value != null && value.length > 0 ? value : null;
+  };
   const links = Array.from(document.querySelectorAll("table a[href]")).flatMap((a) => {
     const href = a.getAttribute("href");
     if (href == null || !/^https?:/u.test(new URL(href, url).protocol)) return [];
@@ -106,7 +111,7 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
     url,
     sourceUrl: url,
     accessedAt: new Date().toISOString(),
-    version: fields.find((f) => f.name === "最終公表日")?.value ?? null,
+    version: publicationDate("最終公表日") ?? publicationDate("初回公表日"),
     taxonId: 9606,
     coverage: COVERAGE,
     raw: { registrationId: id, fields, links },

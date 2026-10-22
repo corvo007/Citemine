@@ -74,7 +74,7 @@ export async function readUnionRegister(id: string, signal?: AbortSignal): Promi
       title: name(record.Name),
       url: record.URI.replace(/^http:/u, "https:"),
       sourceUrl: URL,
-      version: snapshot.version,
+      version: null,
       taxonId: 9606,
       coverage: CONTEXT + " Full published product row; dataset cache lifetime up to 10 minutes.",
     },

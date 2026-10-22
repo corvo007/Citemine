@@ -14,8 +14,6 @@ import { htmlTableToMarkdown, tableRowsToMarkdown, type TableCell } from "@/Lib/
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
 import { splitJatsPdfText } from "./JatsPdfText";
-import { sourceTextHash, createSourceParentRecorder, orderSourceParents } from "@/Lib/SourceProvenance";
-import type { SourceSnapshot } from "@/Types/SourceProvenance";
 import { readablePrivateCharacter, readableTex } from "@/Lib/HtmlParser";
 
 type Section = ExtractedFullText["sections"][number];
@@ -576,7 +574,6 @@ function parseSpringerContent(
   sections: Section[];
   figures: Figure[];
   references: string[];
-  sourceSnapshot?: SourceSnapshot;
 } {
   const doc = parser.parse(stripDoctype(xml)) as XmlNode;
   // Springer wraps in <response><records><article>
@@ -596,16 +593,7 @@ function parseSpringerContent(
     .map((node) => clean(textOfPO(node)))
     .join("\n\n");
   const orderedBody = findNestedPO(orderedDoc, "body");
-  const sourceSnapshot: SourceSnapshot = {
-    version: 3,
-    format: "jats",
-    offsetUnit: "utf16",
-    sourceSha256: sourceTextHash(xml),
-    sourceText: xml,
-    parents: [],
-  };
-  const sections =
-    orderedBody != null ? extractJatsSectionsOrdered(orderedBody, sourceSnapshot) : extractJatsSections(body);
+  const sections = orderedBody != null ? extractJatsSectionsOrdered(orderedBody) : extractJatsSections(body);
   // PMC may supply the entire PDF text instead of JATS sec/p nodes.
   // Only accept this explicit body node; never fall back to front/back text.
   let pdfTextIndex = 0;
@@ -619,15 +607,7 @@ function parseSpringerContent(
   const figures = extractJatsFigures(orderedBody ?? [], doi);
   const references = extractJatsReferences(back);
 
-  orderSourceParents(sourceSnapshot.parents);
-  return {
-    title,
-    abstract,
-    sections,
-    figures,
-    references,
-    ...(sourceSnapshot.parents.length > 0 ? { sourceSnapshot } : {}),
-  };
+  return { title, abstract, sections, figures, references };
 }
 
 function extractJatsSections(body: unknown): Section[] {
@@ -652,169 +632,66 @@ function extractJatsSections(body: unknown): Section[] {
   return sections;
 }
 
-/** Preserve only text markup whose existing renderer has an unambiguous textual meaning. */
-function canRecordInlinePO(children: unknown[]): boolean {
-  const inlineTags = new Set([
-    "xref",
-    "ext-link",
-    "italic",
-    "bold",
-    "underline",
-    "sc",
-    "monospace",
-    "sub",
-    "sup",
-    "named-content",
-    "styled-content",
-    "break",
-    "abbrev",
-    "email",
-    "uri",
-  ]);
-  return children.every((child) => {
-    if (child == null || typeof child !== "object") return false;
-    const tag = tagOfPO(child as PONode);
-    if (tag === "#text") return true;
-    const value = tag == null ? null : (child as PONode)[tag];
-    return tag != null && inlineTags.has(tag) && Array.isArray(value) && canRecordInlinePO(value);
-  });
-}
-
-function canRecordCaptionPO(children: unknown[]): boolean {
-  return children.every((child) => {
-    if (child == null || typeof child !== "object") return false;
-    const tag = tagOfPO(child as PONode);
-    if (tag === "#text") return true;
-    const value = tag == null ? null : (child as PONode)[tag];
-    return (tag === "title" || tag === "p") && Array.isArray(value) && canRecordInlinePO(value);
-  });
-}
-
 /** Extract sections from preserveOrder tree — preserves para/table-wrap interleaving */
-function extractJatsSectionsOrdered(
-  children: unknown[],
-  snapshot?: SourceSnapshot,
-  parentPath = "(//body)[1]",
-  parentOrder: number[] = [],
-  heading = "Body",
-  sectionId: string | null = null,
-): Section[] {
+function extractJatsSectionsOrdered(children: unknown[], heading = "Body"): Section[] {
   const sections: Section[] = [];
-  const recorder = createSourceParentRecorder(snapshot, parentPath, sectionId, heading);
   const bodyParts: string[] = [];
   const flush = () => {
-    recorder.flush();
     const text = bodyParts.splice(0).join("\n\n");
     if (text.length > 0) sections.push({ heading, text });
   };
-  const visit = (nodes: unknown[], path: string, order: number[], from = 0, to = nodes.length) => {
-    const tagOrdinals = new Map<string, number>();
+  const visit = (nodes: unknown[], from = 0, to = nodes.length) => {
     for (const [nodeIndex, sc] of nodes.entries()) {
+      if (nodeIndex < from || nodeIndex >= to) continue;
       if (sc == null || typeof sc !== "object") continue;
       const tag = tagOfPO(sc as PONode);
       if (tag == null || tag === "#text") continue;
       const val = (sc as PONode)[tag] as unknown[];
-      const ordinal = (tagOrdinals.get(tag ?? "") ?? 0) + 1;
-      tagOrdinals.set(tag ?? "", ordinal);
-      if (nodeIndex < from || nodeIndex >= to) continue;
-      const record = (text: string, kind: "paragraph" | "table" | "figure_caption") =>
-        recorder.append(text, `${path}/${tag}[${ordinal}]`, attrOfPO(sc, "id") ?? null, kind, [...order, nodeIndex]);
       if (tag === "sec") {
         flush();
         if (["pdf-only-notice", "ref-list"].includes(attrOfPO(sc, "sec-type") ?? "")) continue;
         const sourceHeading = clean(textOfPO(findChildPO(val, "title"))) || heading;
-        sections.push(
-          ...extractJatsSectionsOrdered(
-            val,
-            snapshot,
-            `${path}/sec[${ordinal}]`,
-            [...order, nodeIndex],
-            sourceHeading,
-            attrOfPO(sc, "id") ?? null,
-          ),
-        );
+        sections.push(...extractJatsSectionsOrdered(val, sourceHeading));
       } else if (tag === "p") {
         const embedded = val.some(
           (node) => node != null && typeof node === "object" && ("table-wrap" in node || "fig" in node),
         );
-        if (!embedded) {
-          const text = clean(textOfPO(val));
-          bodyParts.push(text);
-          if (!canRecordInlinePO(val)) recorder.flush();
-          else record(text, "paragraph");
-        } else {
-          visitParagraph(val, `${path}/p[${ordinal}]`, [...order, nodeIndex]);
-        }
+        if (!embedded) bodyParts.push(clean(textOfPO(val)));
+        else visitParagraph(val);
       } else if (tag === "table-wrap") {
-        const text = jatsTableToMarkdownPO(val);
-        bodyParts.push(text);
-        record(text, "table");
+        bodyParts.push(jatsTableToMarkdownPO(val));
       } else if (tag === "disp-formula") {
         const text = clean(textOfPO(val));
         if (text.length > 0) bodyParts.push(text);
-        // Complex formula renderings do not yet have an exact source span representation.
-        recorder.flush();
       } else if (tag === "fig") {
         const label = clean(textOfPO(findChildPO(val, "label")));
-        const captionNode = findChildPO(val, "caption");
-        const caption = clean(textOfPO(captionNode));
-        const text = [label, caption].filter(Boolean).join(": ");
-        if (caption.length > 0) bodyParts.push(text);
-        if (caption.length > 0 && captionNode != null && canRecordCaptionPO(captionNode))
-          record(text, "figure_caption");
-        else recorder.flush();
-        const descriptionOrdinals = new Map<string, number>();
-        for (const [index, node] of val.entries()) {
+        const caption = clean(textOfPO(findChildPO(val, "caption")));
+        if (caption.length > 0) bodyParts.push([label, caption].filter(Boolean).join(": "));
+        for (const node of val) {
           if (node == null || typeof node !== "object") continue;
           const descriptionTag = tagOfPO(node as PONode);
           if (descriptionTag !== "long-desc" && descriptionTag !== "alt-text") continue;
-          const children = (node as PONode)[descriptionTag] as unknown[];
-          const description = clean(textOfPO(children));
-          const count = (descriptionOrdinals.get(descriptionTag) ?? 0) + 1;
-          descriptionOrdinals.set(descriptionTag, count);
-          if (description.length === 0) continue;
-          const text = `${label || "Figure"} (${descriptionTag}): ${description}`;
-          bodyParts.push(text);
-          if (canRecordInlinePO(children) || canRecordCaptionPO(children))
-            recorder.append(
-              text,
-              `${path}/fig[${ordinal}]/${descriptionTag}[${count}]`,
-              attrOfPO(node, "id") ?? null,
-              "paragraph",
-              [...order, nodeIndex, index],
-            );
-          else recorder.flush();
+          const description = clean(textOfPO((node as PONode)[descriptionTag] as unknown[]));
+          if (description.length > 0) bodyParts.push(`${label || "Figure"} (${descriptionTag}): ${description}`);
         }
-      } else if (tag !== "title") {
-        recorder.flush();
       }
     }
   };
-  const visitParagraph = (nodes: unknown[], path: string, order: number[]) => {
+  const visitParagraph = (nodes: unknown[]) => {
     let start = 0;
     const flushInline = (end: number) => {
-      const inline = nodes.slice(start, end),
-        text = clean(textOfPO(inline));
-      if (text.length > 0) {
-        bodyParts.push(text);
-        if (canRecordInlinePO(inline))
-          recorder.append(text, `${path}/node()[position()>=${start + 1} and position()<=${end}]`, null, "paragraph", [
-            ...order,
-            start,
-          ]);
-        else recorder.flush();
-      }
+      const text = clean(textOfPO(nodes.slice(start, end)));
+      if (text.length > 0) bodyParts.push(text);
     };
     for (const [index, node] of nodes.entries()) {
       if (node == null || typeof node !== "object" || !("table-wrap" in node || "fig" in node)) continue;
       flushInline(index);
-      // Count original siblings for stable XML ordinals, but render only this block.
-      visit(nodes, path, order, index, index + 1);
+      visit(nodes, index, index + 1);
       start = index + 1;
     }
     flushInline(nodes.length);
   };
-  visit(children, parentPath, parentOrder);
+  visit(children);
   flush();
   return sections;
 }
@@ -937,7 +814,7 @@ async function extractFromSpringer(
     if (!response.ok) return { success: false, error: `Springer API: ${response.status}` };
 
     const xml = await response.text();
-    const { title, abstract, sections, figures, references, sourceSnapshot } = parseSpringerContent(xml, doi);
+    const { title, abstract, sections, figures, references } = parseSpringerContent(xml, doi);
 
     return {
       success: true,
@@ -950,7 +827,6 @@ async function extractFromSpringer(
         source: "api",
         sourceUrl: `${endpoint}?q=doi:${doi}`,
         markdown: sectionsToMarkdown(sections, abstract),
-        ...(sourceSnapshot != null ? { sourceSnapshot } : {}),
       },
     };
   } catch (err) {

@@ -7,7 +7,6 @@
 
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { FullTextProviderConfig } from "@/Types/Settings";
-import type { SourceSnapshot } from "@/Types/SourceProvenance";
 
 // Re-export for convenience
 export type { FullTextProviderConfig } from "@/Types/Settings";
@@ -66,23 +65,12 @@ export interface ExtractedFullText {
   sourceUrl: string;
   /** Raw Markdown (from Defuddle or reconstructed). When present, ingestion uses markdownToRegions for table-aware region detection. */
   markdown?: string;
-  /** Optional immutable JATS source and parent records; child text remains unchanged. */
-  sourceSnapshot?: SourceSnapshot;
 }
 
 /** Result of full-text extraction attempt */
 export type FullTextResult = { success: true; content: ExtractedFullText } | { success: false; error: string };
 
 // ── Extraction inputs ──
-
-/** Input for extraction from HTML */
-export interface HtmlExtractionInput {
-  url: string;
-  selectors: PublisherSelectors;
-  timeoutMs: number;
-  /** CapSolver API key — if set, used to auto-solve Cloudflare Turnstile challenges */
-  capsolverApiKey?: string;
-}
 
 /** Input for extraction from API */
 export interface ApiExtractionInput {

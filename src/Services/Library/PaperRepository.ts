@@ -275,28 +275,44 @@ const readingChunkIndex = sql<number>`row_number() over (
   partition by ${retrievalViews.workId} order by ${sql.join(paperReadingOrder, sql`, `)}
 ) - 1`;
 
-/** Resolve search views against exactly the same per-paper order used by readPaperChunks. */
+/** Resolve search views against exactly the same per-paper order used by readPaperChunks.
+ * Ordinals span every view of each paper; content is read only for the requested views. */
 export function batchGetReadingLocations(
-  paperIds: string[],
+  views: { viewId: string; workId: string }[],
   signal?: AbortSignal,
 ): Map<string, Pick<FullTextReadRow, "objectId" | "workId" | "content" | "chunkIndex">> {
   signal?.throwIfAborted();
   const locations = new Map<string, Pick<FullTextReadRow, "objectId" | "workId" | "content" | "chunkIndex">>();
-  const uniqueIds = [...new Set(paperIds)];
-  for (let i = 0; i < uniqueIds.length; i += 900) {
+  const viewIdsByWork = new Map<string, Set<string>>();
+  for (const view of views)
+    viewIdsByWork.set(view.workId, (viewIdsByWork.get(view.workId) ?? new Set()).add(view.viewId));
+  const workIds = [...viewIdsByWork.keys()];
+  for (let i = 0; i < workIds.length; i += 400) {
     signal?.throwIfAborted();
+    const batch = workIds.slice(i, i + 400);
+    const ordinals = db
+      .select({ id: retrievalViews.id, chunkIndex: readingChunkIndex.as("chunk_index") })
+      .from(retrievalViews)
+      .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
+      .innerJoin(works, eq(works.id, retrievalViews.workId))
+      .where(inArray(retrievalViews.workId, batch))
+      .as("ordinals");
     const rows = db
       .select({
         id: retrievalViews.id,
         objectId: retrievalViews.objectId,
         workId: retrievalViews.workId,
         content: retrievalViews.content,
-        chunkIndex: readingChunkIndex,
+        chunkIndex: ordinals.chunkIndex,
       })
-      .from(retrievalViews)
-      .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
-      .innerJoin(works, eq(works.id, retrievalViews.workId))
-      .where(inArray(retrievalViews.workId, uniqueIds.slice(i, i + 900)))
+      .from(ordinals)
+      .innerJoin(retrievalViews, eq(retrievalViews.id, ordinals.id))
+      .where(
+        inArray(
+          ordinals.id,
+          batch.flatMap((workId) => [...(viewIdsByWork.get(workId) ?? [])]),
+        ),
+      )
       .all();
     for (const row of rows) locations.set(row.id, row);
   }

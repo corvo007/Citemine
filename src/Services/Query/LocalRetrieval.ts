@@ -25,7 +25,6 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
-import { getLocalSearchSettingsIdentity, assertLocalSearchSettingsUnchanged } from "@/Services/Query/LocalSearchPolicy";
 
 function getWorkIdsForLibrary(libraryId: string): Set<string> {
   const rows = db
@@ -59,23 +58,23 @@ export interface LocalRetrievalOptions {
   topK?: number;
   /** Skip ANN, use FTS only (e.g. during reindex) */
   ftsOnly?: boolean;
-  /** Internal orchestration: return all recalled candidates for a caller's combined rerank, without output truncation. */
-  rerankResults?: boolean;
+  /** Rerank the recalled evidence before truncating to topK. */
+  rerank?: boolean;
+  /** Return every recalled candidate, untruncated, for a caller that reranks a combined pool. */
+  allCandidates?: boolean;
   tracer?: Tracer;
 }
 
-/** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → rerank. */
+/** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → optional rerank. */
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
   const { filters, onDegradation, signal, paperIds, topK } = opts;
   const currentSettings = getSettings();
-  const searchConfigIdentity = getLocalSearchSettingsIdentity();
   const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
   const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
   signal?.throwIfAborted();
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
   const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
   const embeddingSnapshot = ftsOnly
@@ -111,7 +110,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       onDegradation?.("Query embedding failed, using FTS-only results");
     }
   }
-  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
 
   // When paperIds specified, narrow both ANN and FTS to those papers (pre-filter).
   // Without this, global limit=topK returns top-K across the entire library,
@@ -170,16 +168,12 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   }
 
   signal?.throwIfAborted();
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-  if (opts.rerankResults !== false) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
+  if (opts.rerank === true) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-
-  if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);
-  assertLocalSearchSettingsUnchanged(searchConfigIdentity);
-  return opts.rerankResults === false ? results : results.slice(0, outputK);
+  return opts.allCandidates === true ? results : results.slice(0, outputK);
 }
 
+/** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */
 function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {
   const current = getSettings();
   assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
@@ -187,16 +181,7 @@ function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>):
 
 // --- Exported building blocks for overlapped pipeline ---
 
-export {
-  ftsSearch,
-  ftsSearchMulti,
-  ftsEntitySearch,
-  annSearch,
-  annSearchWithVectors,
-  fillContent,
-  applyFilters,
-  applyFiltersWithRelaxation,
-};
+export { ftsSearch, ftsEntitySearch, annSearch, fillContent, applyFiltersWithRelaxation };
 
 // --- FTS5 ---
 
@@ -406,7 +391,6 @@ async function annSearch(
     embedSpan.end();
   }
   signal?.throwIfAborted();
-  verifyEmbeddingRead(embeddingSnapshot);
 
   const lanceSpan = t.startSpan("ann_lance", {
     kind: "retriever",
@@ -640,11 +624,6 @@ function applyFiltersWithMeta(
   });
 }
 
-function applyFilters(candidates: CandidateEvidence[], filters: QueryFilters): CandidateEvidence[] {
-  const meta = prefetchFilterMetadata(candidates);
-  return applyFiltersWithMeta(candidates, filters, meta);
-}
-
 const QUARTILE_ORDER: Record<string, number> = { Q1: 1, Q2: 2, Q3: 3, Q4: 4 };
 
 function quartileRank(q: string): number {
@@ -690,5 +669,3 @@ function applyFiltersWithRelaxation(
   onDegradation?.("No results even after filter relaxation");
   return [];
 }
-
-export { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";

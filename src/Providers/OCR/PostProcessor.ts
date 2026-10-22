@@ -125,7 +125,6 @@ function mergeAbstractRegions(regions: ContentRegion[]): ContentRegion[] {
       result.push({
         ...merged[0]!,
         content: merged.map((r) => r.content).join("\n"),
-        sourceSpan: undefined,
         sourceLinks: merged.flatMap((r) => r.sourceLinks ?? []),
         caption: "Abstract",
         bbox: {

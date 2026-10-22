@@ -449,6 +449,7 @@ queriesRoute.post(
       topK: body.topK,
       filters: body.filters,
       signal: c.req.raw.signal,
+      rerank: true,
     });
     const results = buildRetrieveResults(candidates, c.req.raw.signal);
     return c.json({ results });

@@ -4,6 +4,7 @@ import { tryExtractFullText } from "@/Providers/FullText";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextGlobalConfig, FullTextProviderConfig } from "@/Types/Settings";
+import { getSettings } from "@/Services/Settings";
 
 export interface FullTextInput {
   paper: NormalizedPaper;
@@ -29,7 +30,14 @@ class FullTextStepImpl extends BaseStep<FullTextInput, FullTextOutput | null> {
 
   protected async execute(input: FullTextInput, ctx: StepContext): Promise<FullTextOutput | null> {
     const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
-    const fullText = await tryExtractFullText(input.paper, input.globalConfig, input.providers, traceOpts, ctx.signal);
+    const fullText = await tryExtractFullText(
+      input.paper,
+      input.globalConfig,
+      input.providers,
+      getSettings().retrieval.minArticleWords,
+      traceOpts,
+      ctx.signal,
+    );
     if (fullText == null) return null;
     return { fullText };
   }
