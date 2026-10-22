@@ -95,6 +95,12 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
             // converter cannot compile this model as an ML Program, so the Intel-Mac build, which
             // has no newer ORT, keeps the NeuralNetwork default.
             opts.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}, {"MLComputeUnits", "ALL"}});
+            // The model's batch dimensions are symbolic. Fixing them here lets ORT fold the shape
+            // arithmetic at load, so every shape is static and the converter takes the decoder; the
+            // file keeps them symbolic because static shapes move index arithmetic into fp16 on the
+            // NeuralNetwork path, where 299.96 rounds to 300 and GatherND fails.
+            for (const char* dim : {"DynamicDimension.0", "DynamicDimension.1", "DynamicDimension.2"})
+                opts.AddFreeDimensionOverrideByName(dim, 1);
 #elif defined(__APPLE__)
             opts.AppendExecutionProvider("CoreML", {});
 #else
