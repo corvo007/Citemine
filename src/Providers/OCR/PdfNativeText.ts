@@ -1,4 +1,4 @@
-import type { NativeBlockLine, NativeTextLine } from "@citemine/docext";
+import type { NativeBBox, NativeBlockLine, NativeTextLine } from "@citemine/docext";
 import type { ContentRegion } from "@/Types/Retrieval";
 
 const SUPERSCRIPT = new Map([..."0123456789+-=()−"].map((c, i) => [c, [..."⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾⁻"][i] ?? c]));
@@ -45,6 +45,66 @@ export function preserveNumericScripts<T extends NativeTextLine | NativeBlockLin
   return { ...line, chars, text: chars.map((c) => c.text).join("") };
 }
 
+const COMBINING = new Map([
+  ["¨", "̈"],
+  ["´", "́"],
+  ["`", "̀"],
+  ["ˆ", "̂"],
+  ["˜", "̃"],
+  ["¸", "̧"],
+  ["˚", "̊"],
+  ["ˇ", "̌"],
+  ["˘", "̆"],
+  ["˙", "̇"],
+  ["˝", "̋"],
+]);
+// A dotless letter carries the accent in place of its dot: "ı" + "´" is "í".
+const DOTTED = new Map([
+  ["ı", "i"],
+  ["ȷ", "j"],
+]);
+
+/**
+ * TeX and some typesetters draw an accent as a glyph of its own over the letter, so the text reads
+ * "Stro¨m" or "Garc´ıa". Merge each spacing accent into the letter it sits over (Ström, García),
+ * whichever side the PDF put it on; a ring over no letter is a degree sign ("37 ˚C"). The accent's
+ * advance can make text extraction see a word gap ("Bu¨ lthoff"); a space whose neighbours touch
+ * goes with the accent.
+ */
+export function composeSpacingAccents<T extends NativeTextLine | NativeBlockLine>(line: T): T {
+  if (!line.chars.some((c) => COMBINING.has(c.text))) return line;
+  if (line.writingMode !== 0 || Math.abs(line.direction.y) > 0.1) return line;
+  if (line.chars.map((c) => c.text).join("") !== line.text) return line;
+  const chars = line.chars.map((c) => ({ ...c }));
+  const merged = new Set<number>();
+  const centre = (c: (typeof chars)[number]) => c.x + c.w / 2;
+  const at = (k: number) => chars.slice(k, k + 1)[0];
+  chars.forEach((accent, i) => {
+    const mark = COMBINING.get(accent.text);
+    if (mark == null) return;
+    const nearest = [i - 1, i + 1]
+      .filter((k) => !merged.has(k))
+      .flatMap((k) => chars.slice(k, k + 1).map((c) => ({ k, c, off: Math.abs(centre(accent) - centre(c)) })))
+      .filter(({ c, off }) => /^\p{L}$/u.test(c.text) && off <= c.w * 0.6)
+      .sort((a, b) => a.off - b.off)[0];
+    if (nearest == null) {
+      if (accent.text === "˚") accent.text = "°";
+      return;
+    }
+    const { k: j, c: base } = nearest;
+    const composed = ((DOTTED.get(base.text) ?? base.text) + mark).normalize("NFC");
+    if ([...composed].length !== 1) return;
+    base.text = composed;
+    merged.add(i);
+    const space = j < i ? i + 1 : i - 1;
+    const beyond = at(j < i ? i + 2 : i - 2);
+    const gap = beyond == null ? Infinity : j < i ? beyond.x - (base.x + base.w) : base.x - (beyond.x + beyond.w);
+    if (at(space)?.text === " " && gap < base.size * 0.15) merged.add(space);
+  });
+  const kept = chars.filter((_, i) => !merged.has(i));
+  return { ...line, chars: kept, text: kept.map((c) => c.text).join("") };
+}
+
 const isControl = (ch: string) => {
   const code = ch.codePointAt(0) ?? 0;
   return (code < 32 && ch !== "\t" && ch !== "\n" && ch !== "\r") || (code >= 127 && code <= 159);
@@ -76,6 +136,30 @@ export function flagUnrecognizedGlyphs<T extends ContentRegion>(regions: T[]): T
     const count = [...region.content].filter((ch) => ch === "\uFFFD").length;
     if (count === 0) return region;
     const note = `${count} unrecognized character${count === 1 ? "" : "s"} (U+FFFD): the PDF maps no text to these glyphs; a missing character may be a minus sign or marker`;
+    return {
+      ...region,
+      extractionIssue:
+        region.extractionIssue != null
+          ? { ...region.extractionIssue, detail: `${region.extractionIssue.detail}; ${note}` }
+          : { kind: "unrecognized_glyphs" as const, detail: note },
+    };
+  });
+}
+
+/**
+ * Mark regions holding characters from a symbol font that no glyph table knows: such a font puts
+ * symbols at letter and digit positions, so "5" in the text may be "=" on the page.
+ */
+export function flagSuspectGlyphs<T extends ContentRegion>(regions: T[], suspects: Map<number, NativeBBox[]>): T[] {
+  return regions.map((region) => {
+    const boxes = suspects.get(region.pageNum) ?? [];
+    const count = boxes.filter((b) => {
+      const x = (b.x1 + b.x2) / 2,
+        y = (b.y1 + b.y2) / 2;
+      return x >= region.bbox.x1 && x <= region.bbox.x2 && y >= region.bbox.y1 && y <= region.bbox.y2;
+    }).length;
+    if (count === 0) return region;
+    const note = `${count} character${count === 1 ? "" : "s"} from a symbol font with no reliable text mapping: a digit or letter here may stand for another symbol (≥, ×, ±, μ)`;
     return {
       ...region,
       extractionIssue:

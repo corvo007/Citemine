@@ -1,17 +1,24 @@
 #include "glyph_map.h"
+#include "glyph_shape.h"
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <regex>
+#include <set>
 #include <tuple>
 
 namespace glyphmap {
 namespace {
 
-std::unordered_map<std::string, int> g_table;
+std::unordered_map<std::string, Text> g_table;
 std::unordered_map<std::string, int> g_names;
 std::vector<std::pair<std::string, std::unordered_map<int, int>>> g_families;
+std::optional<std::regex> g_suspect_fonts;
+std::vector<std::pair<std::regex, std::unordered_map<std::string, int>>> g_scoped_names;
 std::map<std::pair<fz_font*, int>, std::string> g_fingerprints;
 
 struct Hasher {
@@ -135,24 +142,56 @@ std::string fingerprint(fz_context* ctx, fz_font* font, int gid) {
 }
 
 void reset_cache(fz_context* ctx) {
+    glyphshape::reset_document();
     for (auto& entry : g_fingerprints) fz_drop_font(ctx, entry.first.first);
     g_fingerprints.clear();
 }
 
-void set_table(std::unordered_map<std::string, int> table) { g_table = std::move(table); }
+void set_table(std::unordered_map<std::string, Text> table) { g_table = std::move(table); }
 void set_names(std::unordered_map<std::string, int> names) { g_names = std::move(names); }
 void set_families(std::vector<std::pair<std::string, std::unordered_map<int, int>>> families) {
     g_families = std::move(families);
 }
-bool table_empty() { return g_table.empty() && g_names.empty() && g_families.empty(); }
+void set_scoped_names(std::vector<std::pair<std::string, std::unordered_map<std::string, int>>> scoped) {
+    std::vector<std::pair<std::regex, std::unordered_map<std::string, int>>> compiled;
+    for (auto& [pattern, names] : scoped)
+        compiled.emplace_back(std::regex(pattern, std::regex::ECMAScript | std::regex::optimize), std::move(names));
+    g_scoped_names = std::move(compiled);
+}
+
+void set_suspect_fonts(const std::string& pattern) {
+    if (pattern.empty()) g_suspect_fonts.reset();
+    else g_suspect_fonts.emplace(pattern, std::regex::ECMAScript | std::regex::optimize);
+}
+bool table_empty() {
+    return g_table.empty() && g_names.empty() && g_scoped_names.empty() && g_families.empty() && !g_suspect_fonts;
+}
+
+namespace {
+std::string family_name(fz_context* ctx, fz_font* font) {
+    std::string name = fz_font_name(ctx, font);
+    // Subset fonts carry a six-letter tag: "ABCDEF+SymbolMT".
+    if (name.size() > 7 && name[6] == '+') name.erase(0, 7);
+    return name;
+}
+
+// Claims that betray a Pi font's substitution: digits and operators ("5" for "=", "2" for "−") and
+// Latin-1 letters and fractions ("¼" for "=", "ð" for "("). Letters are not: math italic fonts carry
+// correct variables under symbol-like names. Latin-1 symbols such a font really shows stay trusted.
+bool meaning_bearing(int c) {
+    if ((c >= '0' && c <= '9') || c == '=' || c == '<' || c == '>' || c == '+' || c == '-') return true;
+    if (c < 0xA0 || c > 0xFF) return false;
+    for (int shown : {0xA9, 0xAC, 0xAE, 0xB0, 0xB1, 0xB5, 0xB7, 0xD7, 0xF7})
+        if (c == shown) return false;
+    return true;
+}
+}  // namespace
 
 int family_target(fz_context* ctx, fz_font* font, int gid, int code, int claimed) {
     if (g_families.empty()) return -1;
     bool fallback = (claimed >= 0x20 && claimed <= 0xFF) || (claimed >= 0xF020 && claimed <= 0xF0FF) || claimed == 0xFFFD;
     if (!fallback) return -1;
-    std::string name = fz_font_name(ctx, font);
-    // Subset fonts carry a six-letter tag: "ABCDEF+SymbolMT".
-    if (name.size() > 7 && name[6] == '+') name.erase(0, 7);
+    std::string name = family_name(ctx, font);
     for (const auto& [prefix, encoding] : g_families) {
         if (name.compare(0, prefix.size(), prefix) != 0) continue;
         auto encoded = [&](int c) {
@@ -174,12 +213,6 @@ int family_target(fz_context* ctx, fz_font* font, int gid, int code, int claimed
     return -1;
 }
 
-int lookup(const std::string& fp) {
-    if (fp.empty()) return -1;
-    auto found = g_table.find(fp);
-    return found == g_table.end() ? -1 : found->second;
-}
-
 int name_target(fz_context* ctx, fz_font* font, int gid) {
     if (g_names.empty()) return -1;
     char buffer[64];
@@ -187,6 +220,18 @@ int name_target(fz_context* ctx, fz_font* font, int gid) {
     std::string name(buffer);
     auto found = g_names.find(name);
     if (found != g_names.end()) return found->second;
+    // "uni221A.s1": a "uniXXXX"/"uXXXXX" name with a variant suffix, which the glyph list ignores.
+    size_t dot = name.find('.');
+    if (dot != std::string::npos && dot > 0) {
+        std::string base = name.substr(0, dot);
+        bool uni = base.size() == 7 && base.compare(0, 3, "uni") == 0;
+        bool u = !uni && base.size() >= 5 && base.size() <= 7 && base[0] == 'u';
+        size_t digits = uni ? 3 : 1;
+        if ((uni || u) && base.find_first_not_of("0123456789ABCDEF", digits) == std::string::npos) {
+            long value = std::strtol(base.c_str() + digits, nullptr, 16);
+            if (value > 0 && value <= 0x10FFFF) return static_cast<int>(value);
+        }
+    }
     // TeX size variants (parenleftBig, summationdisplay) stand for their base glyph. Only these
     // stripped names consult the Adobe Glyph List: a bare AGL name may be a font's lie ("five" drawn as "=").
     for (const char* suffix : {"Bigg", "bigg", "Big", "big", "display", "text"}) {
@@ -201,9 +246,22 @@ int name_target(fz_context* ctx, fz_font* font, int gid) {
     return -1;
 }
 
-int target(fz_context* ctx, fz_font* font, int gid) {
-    int mapped = lookup(fingerprint(ctx, font, gid));
-    return mapped >= 0 ? mapped : name_target(ctx, font, gid);
+Text target(fz_context* ctx, fz_font* font, int gid) {
+    std::string fp = fingerprint(ctx, font, gid);
+    auto found = fp.empty() ? g_table.end() : g_table.find(fp);
+    if (found != g_table.end()) return found->second;
+    int named = name_target(ctx, font, gid);
+    if (named >= 0) return Text{named};
+    if (!g_scoped_names.empty()) {
+        char glyphName[64];
+        fz_get_glyph_name(ctx, font, gid, glyphName, sizeof(glyphName));
+        std::string family = family_name(ctx, font);
+        for (const auto& [fonts, names] : g_scoped_names) {
+            auto scoped = names.find(glyphName);
+            if (scoped != names.end() && std::regex_search(family, fonts)) return Text{scoped->second};
+        }
+    }
+    return {};
 }
 
 GlyphUses collect(fz_context* ctx, fz_display_list* list) {
@@ -227,33 +285,111 @@ GlyphUses collect(fz_context* ctx, fz_display_list* list) {
     return uses;
 }
 
-int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page) {
+namespace {
+
+struct Replacement {
+    Text to;
+    int claimed;
+    bool ambiguous;
+};
+
+// Give `ch` the first character and insert the rest after it, splitting its box along the baseline.
+void expand(fz_context* ctx, fz_stext_page* page, fz_stext_line* line, fz_stext_char* ch, const Text& to) {
+    const fz_quad box = ch->quad;
+    const fz_point origin = ch->origin;
+    const float n = static_cast<float>(to.size());
+    auto along = [&](fz_point a, fz_point b, float t) { return fz_make_point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); };
+    fz_stext_char* previous = nullptr;
+    for (size_t i = 0; i < to.size(); ++i) {
+        fz_stext_char* part = ch;
+        if (i > 0) {
+            part = static_cast<fz_stext_char*>(fz_pool_alloc(ctx, page->pool, sizeof(fz_stext_char)));
+            *part = *ch;
+            part->next = previous->next;
+            previous->next = part;
+            if (line->last_char == previous) line->last_char = part;
+        }
+        float t0 = i / n, t1 = (i + 1) / n;
+        part->c = to[i];
+        part->quad = {along(box.ul, box.ur, t0), along(box.ul, box.ur, t1), along(box.ll, box.lr, t0), along(box.ll, box.lr, t1)};
+        part->origin = fz_make_point(origin.x + (box.lr.x - box.ll.x) * t0, origin.y + (box.lr.y - box.ll.y) * t0);
+        previous = part;
+    }
+}
+
+}  // namespace
+
+int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page, std::vector<fz_rect>& suspects) {
     if (table_empty()) return 0;
-    // (font, origin) → {target, claimed}; a placement two glyphs disagree on is dropped.
-    std::map<std::tuple<fz_font*, long long, long long>, std::pair<int, int>> targets;
+    // (font, origin) → replacement; a placement two glyphs disagree on is dropped.
+    std::map<std::tuple<fz_font*, long long, long long>, Replacement> targets;
+    // (font, origin) → the character a suspect glyph claims there.
+    std::map<std::tuple<fz_font*, long long, long long>, int> suspect;
+    std::map<fz_font*, bool> suspectFont;
     for (const auto& entry : uses) {
         const GlyphUse& use = entry.second;
-        // A ligature's characters are spread over continuation items; one code point cannot replace them.
+        // A ligature's characters are spread over continuation items; replacing the first would duplicate them.
         if (use.ligature) continue;
-        int mapped = target(ctx, use.font, use.gid);
+        Text mapped = target(ctx, use.font, use.gid);
         for (const Placement& placement : use.placements) {
             int claimed = placement.ucs < 0 ? 0xFFFD : placement.ucs;
-            int to = mapped >= 0 ? mapped : family_target(ctx, use.font, use.gid, use.code, claimed);
-            if (to < 0) continue;
-            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), std::make_pair(to, claimed));
-            if (!inserted && found->second != std::make_pair(to, claimed)) found->second.first = -1;
+            Text to = mapped;
+            if (to.empty()) {
+                int family = family_target(ctx, use.font, use.gid, use.code, claimed);
+                if (family >= 0) to = {family};
+            }
+            if (to.empty()) {
+                if (!g_suspect_fonts || !meaning_bearing(claimed)) continue;
+                auto known = suspectFont.find(use.font);
+                if (known == suspectFont.end())
+                    known = suspectFont.emplace(use.font, std::regex_search(family_name(ctx, use.font), *g_suspect_fonts)).first;
+                // A glyph that looks like what it claims (a real digit in a math font) is not in doubt.
+                if (known->second && glyphshape::likeness(ctx, use.font, use.gid, claimed) < 0.6f)
+                    suspect.emplace(place_key(use.font, placement.origin), claimed);
+                continue;
+            }
+            auto [found, inserted] = targets.emplace(place_key(use.font, placement.origin), Replacement{to, claimed, false});
+            if (!inserted && (found->second.to != to || found->second.claimed != claimed)) found->second.ambiguous = true;
         }
     }
+    // Symbols are set one or two at a time inside other text; a font whose characters run on in
+    // words is a text font under a symbol-like name ("AdvPS…" also names converted text fonts).
+    std::map<fz_font*, std::pair<int, int>> runs;  // characters, runs
+    if (!suspect.empty())
+        for (fz_stext_block* block = page->first_block; block; block = block->next) {
+            if (block->type != FZ_STEXT_BLOCK_TEXT) continue;
+            for (fz_stext_line* line = block->u.t.first_line; line; line = line->next) {
+                fz_font* previous = nullptr;
+                for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                    if (ch->c == ' ') continue;
+                    auto known = suspectFont.find(ch->font);
+                    if (known != suspectFont.end() && known->second) {
+                        auto& [characters, count] = runs[ch->font];
+                        ++characters;
+                        if (ch->font != previous) ++count;
+                    }
+                    previous = ch->font;
+                }
+            }
+        }
+    auto textFont = [&](fz_font* font) {
+        auto found = runs.find(font);
+        return found != runs.end() && found->second.first >= 4 * found->second.second;
+    };
     int changed = 0;
     for (fz_stext_block* block = page->first_block; block; block = block->next) {
         if (block->type != FZ_STEXT_BLOCK_TEXT) continue;
         for (fz_stext_line* line = block->u.t.first_line; line; line = line->next) {
             for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                auto doubtful = suspect.find(place_key(ch->font, ch->origin));
+                if (doubtful != suspect.end() && doubtful->second == ch->c && !textFont(ch->font))
+                    suspects.push_back(fz_rect_from_quad(ch->quad));
                 auto found = targets.find(place_key(ch->font, ch->origin));
                 if (found == targets.end()) continue;
-                auto [target, claimed] = found->second;
-                if (target < 0 || ch->c != claimed || target == ch->c) continue;
-                ch->c = target;
+                const Replacement& r = found->second;
+                if (r.ambiguous || ch->c != r.claimed || r.to == Text{ch->c}) continue;
+                expand(ctx, page, line, ch, r.to);
+                for (size_t skip = 1; skip < r.to.size(); ++skip) ch = ch->next;
                 ++changed;
             }
         }

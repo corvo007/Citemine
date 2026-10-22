@@ -16,7 +16,7 @@ import type {
   GlyphBitmap,
   ReferenceGlyph,
 } from "./types.js";
-import { FONT_ENCODINGS, GLYPH_NAMES } from "./glyph-encodings.js";
+import { FONT_ENCODINGS, GLYPH_NAMES, SCOPED_GLYPH_NAMES, SUSPECT_FONTS } from "./glyph-encodings.js";
 import { GLYPH_MAP } from "./glyph-map.js";
 
 export type {
@@ -69,7 +69,7 @@ export async function init(options: InitOptions): Promise<void> {
       loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu);
       loaded.setGlyphMap(
         GLYPH_MAP.map((entry) => entry.fingerprint),
-        GLYPH_MAP.map((entry) => entry.codePoint),
+        GLYPH_MAP.map((entry) => ("text" in entry ? entry.text : String.fromCodePoint(entry.codePoint))),
       );
       loaded.setGlyphNames(
         GLYPH_NAMES.map(([name]) => name),
@@ -83,6 +83,15 @@ export async function init(options: InitOptions): Promise<void> {
         rows.map(([, claimed]) => claimed),
         rows.map(([, , codePoint]) => codePoint),
       );
+      const scoped = SCOPED_GLYPH_NAMES.flatMap(({ fonts, names }) =>
+        names.map(([name, codePoint]) => [fonts, name, codePoint] as const),
+      );
+      loaded.setScopedGlyphNames(
+        scoped.map(([fonts]) => fonts),
+        scoped.map(([, name]) => name),
+        scoped.map(([, , codePoint]) => codePoint),
+      );
+      loaded.setSuspectFonts(SUSPECT_FONTS);
       addon = loaded;
     } catch (error) {
       try {

@@ -26,7 +26,9 @@ import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDime
 import { reconstructTable, TableReconstructionError } from "./TableStructure";
 import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
 import {
+  composeSpacingAccents,
   countUnrecognizedGlyphs,
+  flagSuspectGlyphs,
   flagUnrecognizedGlyphs,
   preserveNumericScripts,
   stripControlGlyphs,
@@ -378,11 +380,19 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       const readable = <T extends { text: string }>(line: T) => line.text.trim().length > 0;
       pg = {
         ...pg,
-        textLines: pg.textLines.map(stripControlGlyphs).filter(readable).map(preserveNumericScripts),
+        textLines: pg.textLines
+          .map(stripControlGlyphs)
+          .map(composeSpacingAccents)
+          .filter(readable)
+          .map(preserveNumericScripts),
         blocks: pg.blocks
           .map((block) => ({
             ...block,
-            lines: block.lines.map(stripControlGlyphs).filter(readable).map(preserveNumericScripts),
+            lines: block.lines
+              .map(stripControlGlyphs)
+              .map(composeSpacingAccents)
+              .filter(readable)
+              .map(preserveNumericScripts),
           }))
           .filter((block) => block.lines.length > 0),
       };
@@ -430,6 +440,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const pageDimensions = new Map<number, PageDimensions>();
   let pageWidth = 595;
   let remappedGlyphs = 0;
+  const suspectGlyphs = new Map<number, NativePageData["suspectGlyphs"]>();
 
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
     const pageRegionStart = allRegions.length;
@@ -443,6 +454,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     if (pageNum > 0) pageCache.delete(pageNum - 1);
     if (pageNum === 0) pageWidth = pageData.pageWidth;
     remappedGlyphs += pageData.remappedGlyphs;
+    if (pageData.suspectGlyphs.length > 0) suspectGlyphs.set(pageNum + 1, pageData.suspectGlyphs);
 
     const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
     const detections = removeOverlappingDetections(rawDetections);
@@ -896,7 +908,10 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   if (remappedGlyphs > 0)
     log.info({ module: "LocalExtractor", remappedGlyphs }, `Restored ${remappedGlyphs} mis-encoded symbols`);
   const merged = mergeCrossPageTables(allRegions);
-  return flagUnrecognizedGlyphs(postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions));
+  return flagSuspectGlyphs(
+    flagUnrecognizedGlyphs(postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions)),
+    suspectGlyphs,
+  );
 }
 
 // ── Helpers ──────────────────────────────────────────────────

@@ -88,6 +88,7 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["H20885", 0x222b], // ∫
   ["H21739", 0x21a6], // ↦
   ["H23041", 0x00ae], // ®
+  ["H33355", 0x2264], // ≤ (drawn slanted, ⩽)
   ["H33356", 0x2265], // ≥ (drawn slanted, ⩾)
   ["H33370", 0x2229], // ∩
   ["H33528", 0x2208], // ∈
@@ -125,6 +126,25 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["radicalbt", 0x23b7],
   ["vextendsingle", 0x007c],
   ["vextenddouble", 0x2016],
+];
+
+/**
+ * Glyph names whose meaning holds only inside some fonts. Elsevier/Advent math Pi fonts ("AdvP…",
+ * "AdvMacMthSy…") name their operators after Latin-1 letters; the five below meant the same symbol
+ * in every such font checked (167 papers for "onequarter"). Other names in these fonts differ
+ * between the math, Greek and extension fonts, so they stay in the fingerprint table.
+ */
+export const SCOPED_GLYPH_NAMES: ReadonlyArray<{ fonts: string; names: ReadonlyArray<readonly [string, number]> }> = [
+  {
+    fonts: "^Adv(P[0-9A-F]{3,}|MacMthSy)",
+    names: [
+      ["onequarter", 0x003d], // =
+      ["onehalf", 0x005b], // [
+      ["eth", 0x0028], // (
+      ["Thorn", 0x0029], // )
+      ["thorn", 0x002b], // +
+    ],
+  },
 ];
 
 /**
@@ -326,3 +346,13 @@ export const SYMBOL_ENCODING: ReadonlyArray<readonly [number, number]> = [
 export const FONT_ENCODINGS: ReadonlyArray<{ prefix: string; encoding: ReadonlyArray<readonly [number, number]> }> = [
   { prefix: "Symbol", encoding: SYMBOL_ENCODING },
 ];
+
+/**
+ * Symbol and Pi fonts whose glyphs sit at letter and digit positions (Advent 3B2 Pi, symbol and
+ * entity fonts; Linotype Mathematical Pi and Universal Pi; MathTime; Mathematica). A glyph from one
+ * that none of the tables knows, read as a digit, an operator or a Latin-1 letter ("¼" for "="), is
+ * reported as suspect.
+ */
+export const SUSPECT_FONTS =
+  "^(Adv(P[0-9A-F]{3,}|PS[0-9A-F]{3,}|PS_S|Pi[0-9]|PSSym|PSMP|GreekM|MacMthSy|MT_S|Els-ent|CORRESAST)" +
+  "|MathematicalPi|Universal-(Greek|News)with|MT2SY|MTSY|Mathematica[0-9])";

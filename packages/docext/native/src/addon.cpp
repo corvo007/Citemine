@@ -7,9 +7,11 @@
  *   detectLayout(rgbBuffer, width, height, threshold): Promise<Detection[]>
  *   detectTableFromPage(rgbBuffer, width, height, x1, y1, x2, y2): Promise<TableStructureResult>
  *   cropAndSavePng(rgbBuffer, width, height, x1, y1, x2, y2, filePath): boolean
- *   setGlyphMap(fingerprints, codePoints): void
+ *   setGlyphMap(fingerprints, texts): void
  *   setGlyphNames(names, codePoints): void
- *   setFontEncodings(prefixes, claimed, targets): void
+ *   setFontEncodings(prefixes, codes, targets): void
+ *   setSuspectFonts(pattern): void
+ *   setScopedGlyphNames(patterns, names, codePoints): void
  *   inspectGlyphs(pdfPath, pageNum, renderSize): GlyphInfo[]
  *   renderFontGlyph(source, codePoint, size): GlyphBitmap | null
  *   fontFingerprints(source, codePoints): string[]
@@ -42,6 +44,7 @@
 #include <map>
 #include <limits>
 #include <exception>
+#include <regex>
 #include "native_validation.h"
 
 // ── PPV3 Labels ──
@@ -643,6 +646,7 @@ extern "C" {
 #include <mupdf/fitz.h>
 }
 #include "glyph_map.h"
+#include "glyph_shape.h"
 
 static fz_context* g_fz_ctx = nullptr;
 static fz_document* g_cached_doc = nullptr;
@@ -661,6 +665,7 @@ static std::map<std::string, fz_font*> g_reference_fonts;
 
 static void cleanup_mupdf_cache() {
     if (g_fz_ctx) glyphmap::reset_cache(g_fz_ctx);
+    if (g_fz_ctx) glyphshape::release(g_fz_ctx);
     for (auto& entry : g_reference_fonts) fz_drop_font(g_fz_ctx, entry.second);
     g_reference_fonts.clear();
     if (g_cached_doc && g_fz_ctx) { fz_drop_document(g_fz_ctx, g_cached_doc); g_cached_doc = nullptr; }
@@ -772,9 +777,18 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         opts.flags = FZ_STEXT_PRESERVE_WHITESPACE;
         tp = fz_new_stext_page_from_display_list(g_fz_ctx, list, &opts);
         int remappedGlyphs = 0;
+        std::vector<fz_rect> suspects;
         if (!glyphmap::table_empty())
-            remappedGlyphs = glyphmap::apply(g_fz_ctx, glyphmap::collect(g_fz_ctx, list), tp);
+            remappedGlyphs = glyphmap::apply(g_fz_ctx, glyphmap::collect(g_fz_ctx, list), tp, suspects);
         result.Set("remappedGlyphs", remappedGlyphs);
+        Napi::Array suspectGlyphs = Napi::Array::New(env, suspects.size());
+        for (size_t i = 0; i < suspects.size(); ++i) {
+            Napi::Object box = Napi::Object::New(env);
+            box.Set("x1", suspects[i].x0); box.Set("y1", suspects[i].y0);
+            box.Set("x2", suspects[i].x1); box.Set("y2", suspects[i].y1);
+            suspectGlyphs.Set(static_cast<uint32_t>(i), box);
+        }
+        result.Set("suspectGlyphs", suspectGlyphs);
 
         // Page dimensions in PDF units (unzoomed)
         result.Set("pageWidth", pageBounds.x1 - pageBounds.x0);
@@ -963,11 +977,30 @@ static std::unordered_map<std::string, int> code_point_table(const Napi::Callbac
     return table;
 }
 
-// setGlyphMap(fingerprints: string[], codePoints: number[]) — replaces the fingerprint table.
+// setGlyphMap(fingerprints: string[], texts: string[]) — replaces the fingerprint table; a text
+// longer than one character replaces a ligature glyph ("ti").
 Napi::Value SetGlyphMap(const Napi::CallbackInfo& info) {
-    auto table = code_point_table(info, [](const std::string& key) {
-        return key.size() == 16 && key.find_first_not_of("0123456789abcdef") == std::string::npos;
-    });
+    if (info.Length() < 2 || !info[0].IsArray() || !info[1].IsArray())
+        throw std::invalid_argument("Expected fingerprint and text arrays");
+    Napi::Array fingerprints = info[0].As<Napi::Array>(), texts = info[1].As<Napi::Array>();
+    if (fingerprints.Length() != texts.Length()) throw std::invalid_argument("Fingerprint and text arrays differ in length");
+    std::unordered_map<std::string, glyphmap::Text> table;
+    for (uint32_t i = 0; i < fingerprints.Length(); ++i) {
+        Napi::Value fp = fingerprints.Get(i), text = texts.Get(i);
+        if (!fp.IsString() || !text.IsString()) throw std::invalid_argument("Malformed glyph map entry");
+        std::string key = fp.As<Napi::String>().Utf8Value(), utf8 = text.As<Napi::String>().Utf8Value();
+        if (key.size() != 16 || key.find_first_not_of("0123456789abcdef") != std::string::npos)
+            throw std::invalid_argument("Glyph fingerprints are 16 lowercase hex characters");
+        glyphmap::Text runes;
+        for (const char* p = utf8.c_str(); *p;) {
+            int rune = 0;
+            p += fz_chartorune(&rune, p);
+            if (rune <= 0 || rune == 0xFFFD) throw std::invalid_argument("Glyph map texts must be valid, non-empty UTF-8");
+            runes.push_back(rune);
+        }
+        if (runes.empty() || runes.size() > 4) throw std::invalid_argument("Glyph map texts hold one to four characters");
+        table[key] = std::move(runes);
+    }
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     glyphmap::set_table(std::move(table));
     return info.Env().Undefined();
@@ -1002,6 +1035,48 @@ Napi::Value SetFontEncodings(const Napi::CallbackInfo& info) {
     }
     std::lock_guard<std::mutex> lock(g_fz_mutex);
     glyphmap::set_families(std::move(families));
+    return info.Env().Undefined();
+}
+
+// setScopedGlyphNames(patterns, names, codePoints) — one row per name: within fonts matching the
+// pattern, a glyph of that name shows the code point. Replaces all scoped names.
+Napi::Value SetScopedGlyphNames(const Napi::CallbackInfo& info) {
+    if (info.Length() < 3 || !info[0].IsArray() || !info[1].IsArray() || !info[2].IsArray())
+        throw std::invalid_argument("Expected pattern, name and code point arrays");
+    Napi::Array patterns = info[0].As<Napi::Array>(), names = info[1].As<Napi::Array>(), codePoints = info[2].As<Napi::Array>();
+    if (patterns.Length() != names.Length() || names.Length() != codePoints.Length())
+        throw std::invalid_argument("Scoped glyph name arrays differ in length");
+    std::vector<std::pair<std::string, std::unordered_map<std::string, int>>> scoped;
+    for (uint32_t i = 0; i < patterns.Length(); ++i) {
+        Napi::Value pattern = patterns.Get(i), name = names.Get(i), cp = codePoints.Get(i);
+        if (!pattern.IsString() || !name.IsString() || !cp.IsNumber()) throw std::invalid_argument("Malformed scoped glyph name");
+        std::string fonts = pattern.As<Napi::String>().Utf8Value();
+        int value = cp.As<Napi::Number>().Int32Value();
+        if (fonts.empty() || value < 1 || value > 0x10FFFF) throw std::invalid_argument("Malformed scoped glyph name");
+        auto group = std::find_if(scoped.begin(), scoped.end(), [&](const auto& g) { return g.first == fonts; });
+        if (group == scoped.end()) group = scoped.insert(scoped.end(), {fonts, {}});
+        group->second[name.As<Napi::String>().Utf8Value()] = value;
+    }
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    try {
+        glyphmap::set_scoped_names(std::move(scoped));
+    } catch (const std::regex_error& error) {
+        throw std::invalid_argument(std::string("Invalid scoped glyph name pattern: ") + error.what());
+    }
+    return info.Env().Undefined();
+}
+
+// setSuspectFonts(pattern) — ECMAScript pattern over font names (after the subset tag) whose
+// unrecognized glyphs are reported in extractPage's suspectGlyphs; "" turns reporting off.
+Napi::Value SetSuspectFonts(const Napi::CallbackInfo& info) {
+    if (info.Length() < 1 || !info[0].IsString()) throw std::invalid_argument("Expected a pattern string");
+    std::string pattern = info[0].As<Napi::String>().Utf8Value();
+    std::lock_guard<std::mutex> lock(g_fz_mutex);
+    try {
+        glyphmap::set_suspect_fonts(pattern);
+    } catch (const std::regex_error& error) {
+        throw std::invalid_argument(std::string("Invalid suspect font pattern: ") + error.what());
+    }
     return info.Env().Undefined();
 }
 
@@ -1062,8 +1137,9 @@ Napi::Value InspectGlyphs(const Napi::CallbackInfo& info) {
             glyph.Set("ligature", use.ligature);
             glyph.Set("count", use.count);
             glyph.Set("fingerprint", fp);
-            int mapped = glyphmap::target(g_fz_ctx, use.font, use.gid);
-            if (mapped < 0) mapped = glyphmap::family_target(g_fz_ctx, use.font, use.gid, use.code, use.ucs < 0 ? 0xFFFD : use.ucs);
+            glyphmap::Text text = glyphmap::target(g_fz_ctx, use.font, use.gid);
+            int mapped = text.empty() ? glyphmap::family_target(g_fz_ctx, use.font, use.gid, use.code, use.ucs < 0 ? 0xFFFD : use.ucs)
+                                      : text[0];
             glyph.Set("mapped", mapped);
             glyph.Set("bitmap", renderSize > 0 ? glyph_bitmap(env, use.font, use.gid, renderSize) : env.Null());
             result.Set(index++, glyph);
@@ -1349,6 +1425,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("setGlyphMap", Napi::Function::New(env, checked_callback<SetGlyphMap>));
     exports.Set("setGlyphNames", Napi::Function::New(env, checked_callback<SetGlyphNames>));
     exports.Set("setFontEncodings", Napi::Function::New(env, checked_callback<SetFontEncodings>));
+    exports.Set("setSuspectFonts", Napi::Function::New(env, checked_callback<SetSuspectFonts>));
+    exports.Set("setScopedGlyphNames", Napi::Function::New(env, checked_callback<SetScopedGlyphNames>));
     exports.Set("inspectGlyphs", Napi::Function::New(env, checked_callback<InspectGlyphs>));
     exports.Set("renderFontGlyph", Napi::Function::New(env, checked_callback<RenderFontGlyph>));
     exports.Set("fontFingerprints", Napi::Function::New(env, checked_callback<FontFingerprints>));

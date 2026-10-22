@@ -7,14 +7,16 @@
  * entry was checked against its rendered glyph; find candidates with the app's
  * `scripts/glyph-inventory.ts` and `scripts/glyph-reference-match.ts`.
  */
-export interface GlyphMapEntry {
+/** A glyph's replacement: one character, or `text` for a ligature with no single code point ("ti"). */
+export type GlyphMapEntry = {
   fingerprint: string;
-  codePoint: number;
   /** Font the glyph was verified in and the character its text layer claimed. */
   source: string;
-}
+} & ({ codePoint: number } | { text: string });
 
 export const GLYPH_MAP: readonly GlyphMapEntry[] = [
+  { fingerprint: "2b142979ae1cad4e", codePoint: 0x002b, source: "AdvBMa1 U+FFFD" }, // +
+  { fingerprint: "ec7801e9bb7d7248", codePoint: 0x2212, source: "AdvBMa1 U+FFFD" }, // −
   { fingerprint: "0b35272dcf86448e", codePoint: 0x002a, source: "AdvCORRESAST ⇑" }, // *
   { fingerprint: "990d18cc4157c2b3", codePoint: 0x20ac, source: "AdvEURO e" }, // €
   { fingerprint: "2b01a9df8b51c508", codePoint: 0x2192, source: "AdvEls-Ent1 -" }, // →
@@ -26,12 +28,26 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "6546749f8801be12", codePoint: 0x003d, source: "AdvEls-ent6 Q" }, // =
   { fingerprint: "424028890ee74428", codePoint: 0x223c, source: "AdvEls-ent7 B" }, // ∼
   { fingerprint: "dcfed8dc5c2af4a2", codePoint: 0x03bc, source: "AdvGreekM m" }, // μ
+  { fingerprint: "d119d049721b9805", codePoint: 0x00d7, source: "AdvMT_SY U+FFFD" }, // ×
+  { fingerprint: "99379fa255e2907f", codePoint: 0x00a9, source: "AdvMYR4 U+FFFD" }, // ©
   { fingerprint: "a6bd6b7010ba9ee0", codePoint: 0x2192, source: "AdvMacMthSyN !" }, // →
   { fingerprint: "b0e4c6000d134a7f", codePoint: 0x221e, source: "AdvMacMthSyN 1" }, // ∞
   { fingerprint: "da008e35849d0c7e", codePoint: 0x2208, source: "AdvMacMthSyN 2" }, // ∈
+  { fingerprint: "9c581c03fbf9dbdf", codePoint: 0x2212, source: "AdvMacMthSyN U+FFFD" }, // −
+  { fingerprint: "85e5687ff83c23a9", codePoint: 0x2297, source: "AdvMacMthSyN U+FFFD" }, // ⊗
   { fingerprint: "49f847d1e0b627fa", codePoint: 0x003d, source: "AdvMacMthSyN ¼" }, // =
   { fingerprint: "8d91496a5aa5c07a", codePoint: 0x0029, source: "AdvMacMthSyN Þ" }, // )
   { fingerprint: "558bf271216610b2", codePoint: 0x0028, source: "AdvMacMthSyN ð" }, // (
+  { fingerprint: "ac4712c6c09fd7d5", codePoint: 0x2032, source: "AdvP40271B 0" }, // ′
+  { fingerprint: "d6f0455a34075136", codePoint: 0x2208, source: "AdvP40271B 2" }, // ∈
+  { fingerprint: "c9992dba023a6303", codePoint: 0x005d, source: "AdvP40271B U+FFFD" }, // ]
+  { fingerprint: "fb132c147b74edc9", codePoint: 0x2261, source: "AdvP40271B U+FFFD" }, // ≡
+  { fingerprint: "988379f08ed7bb65", codePoint: 0x2297, source: "AdvP40271B U+FFFD" }, // ⊗
+  { fingerprint: "6cfe58fd01dd5977", codePoint: 0x007b, source: "AdvP40271B f" }, // {
+  { fingerprint: "62e79f4bbbbe973c", codePoint: 0x007d, source: "AdvP40271B g" }, // }
+  { fingerprint: "f32964215fe532b4", codePoint: 0x27e9, source: "AdvP40271B i" }, // ⟩
+  { fingerprint: "9668b659fc20da04", codePoint: 0x007c, source: "AdvP40271B j" }, // |
+  { fingerprint: "7d39f93191503c7c", codePoint: 0x2020, source: "AdvP40271B y" }, // †
   { fingerprint: "f17526786b696340", codePoint: 0x00a9, source: "AdvP42A1B7 !" }, // ©
   { fingerprint: "0cb0f48411fbe196", codePoint: 0x03b2, source: "AdvP4A5FDB b" }, // β
   { fingerprint: "6dbafa20ba6796e5", codePoint: 0x2211, source: "AdvP4C4E46 P" }, // ∑
@@ -45,6 +61,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "f6c69f94da4f07f2", codePoint: 0x002e, source: "AdvP4C4E51 :" }, // .
   { fingerprint: "fee2ae91fd93fb4b", codePoint: 0x002c, source: "AdvP4C4E51 ;" }, // ,
   { fingerprint: "9c3446687df02303", codePoint: 0x002f, source: "AdvP4C4E51 =" }, // /
+  { fingerprint: "af5ce29b8ebd56f9", codePoint: 0x00a8, source: "AdvP4C4E59 €" }, // ¨
   { fingerprint: "155848554966269e", codePoint: 0x2032, source: "AdvP4C4E74 0" }, // ′
   { fingerprint: "3b908e5a0f13f4d0", codePoint: 0x221e, source: "AdvP4C4E74 1" }, // ∞
   { fingerprint: "da1472ce97e4fcf9", codePoint: 0x2208, source: "AdvP4C4E74 2" }, // ∈
@@ -55,8 +72,10 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "88a16425228ec18b", codePoint: 0x2212, source: "AdvP4C4E74 U+FFFD" }, // −
   { fingerprint: "c9fdb0141e9cbc6a", codePoint: 0x223c, source: "AdvP4C4E74 U+FFFD" }, // ∼
   { fingerprint: "259f80bc964a429b", codePoint: 0x2248, source: "AdvP4C4E74 U+FFFD" }, // ≈
+  { fingerprint: "62fcbd8e6e4358c8", codePoint: 0x2261, source: "AdvP4C4E74 U+FFFD" }, // ≡
   { fingerprint: "6facffcb042eabfc", codePoint: 0x2264, source: "AdvP4C4E74 U+FFFD" }, // ≤
   { fingerprint: "744f382e2aae5f1f", codePoint: 0x2265, source: "AdvP4C4E74 U+FFFD" }, // ≥
+  { fingerprint: "aa35ff11804afc13", codePoint: 0x226a, source: "AdvP4C4E74 U+FFFD" }, // ≪
   { fingerprint: "c31739fdcbad548a", codePoint: 0x27e8, source: "AdvP4C4E74 h" }, // ⟨
   { fingerprint: "4c1464f3b30f9a41", codePoint: 0x2016, source: "AdvP4C4E74 k" }, // ‖
   { fingerprint: "699a7d375634d5f5", codePoint: 0x2020, source: "AdvP4C4E74 y" }, // †
@@ -64,6 +83,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "dc557d15207c9a44", codePoint: 0x0029, source: "AdvP4C4E74 Þ" }, // )
   { fingerprint: "859df98e2d409375", codePoint: 0x0028, source: "AdvP4C4E74 ð" }, // (
   { fingerprint: "93c2d8d28cd313b4", codePoint: 0x002b, source: "AdvP4C4E74 þ" }, // +
+  { fingerprint: "2f4abf51142d6e11", codePoint: 0x2265, source: "AdvP4C9543 U+FFFD" }, // ≥
   { fingerprint: "54862213aa3d7241", codePoint: 0x03ba, source: "AdvP697C k" }, // κ
   { fingerprint: "68d2424707243c84", codePoint: 0x0394, source: "AdvP7DA6 D" }, // Δ
   { fingerprint: "a97b0db4b9f81324", codePoint: 0x03b7, source: "AdvP7DA6 h" }, // η
@@ -125,7 +145,9 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "c87da1eced521d7c", codePoint: 0x25cf, source: "AdvPSMPi6 d" }, // ●
   { fingerprint: "e20b035b8a9f5176", codePoint: 0x00a9, source: "AdvPSSym U+FFFD" }, // ©
   { fingerprint: "4570e271ea969e44", codePoint: 0x00ae, source: "AdvPSSym U+FFFD" }, // ®
+  { fingerprint: "4a8b07f313f0564a", codePoint: 0x00ae, source: "AdvPSSym U+FFFD" }, // ®
   { fingerprint: "acb1fc513b5b78ce", codePoint: 0x00b0, source: "AdvPSSym U+FFFD" }, // °
+  { fingerprint: "05955367e7544969", codePoint: 0x2122, source: "AdvPSSym U+FFFD" }, // ™
   { fingerprint: "fdddb9de7ee97d69", codePoint: 0x2122, source: "AdvPSSym U+FFFD" }, // ™
   { fingerprint: "a9e133193713a7bc", codePoint: 0x2032, source: "AdvPSSym ¢" }, // ′
   { fingerprint: "a5e062baa47cd3fe", codePoint: 0x00a9, source: "AdvPSSym ª" }, // ©
@@ -150,7 +172,10 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "5c43804c506536d5", codePoint: 0x25a0, source: "AdvPi3 &" }, // ■
   { fingerprint: "4a0288488d3ab1d3", codePoint: 0x25cf, source: "AdvPi3 *" }, // ●
   { fingerprint: "cfdda1edf44972ec", codePoint: 0x00ae, source: "AdvPi3 1" }, // ®
+  { fingerprint: "ac3d9017f471d6bf", codePoint: 0x00a9, source: "AdvSCAS U+FFFD" }, // ©
   { fingerprint: "c4dec00393e83090", codePoint: 0x00a9, source: "AdvT001 U+FFFD" }, // ©
+  { fingerprint: "d768290b71b524a2", codePoint: 0x00ae, source: "AdvT001 U+FFFD" }, // ®
+  { fingerprint: "80d445b8e349681d", codePoint: 0x00a9, source: "AdvT042 U+FFFD" }, // ©
   { fingerprint: "43c30f7f72329f97", codePoint: 0x00a9, source: "AdvTA42 &" }, // ©
   { fingerprint: "fa47c8d3c6e2be0c", codePoint: 0x00ae, source: "AdvTT32a07b98 R" }, // ®
   { fingerprint: "2c58d685bd0e9f53", codePoint: 0x0394, source: "AdvTTcd7bcd39 D" }, // Δ
@@ -162,6 +187,10 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "a5f4eedfd8f36e6c", codePoint: 0x0034, source: "AdvTimes-b U+FFFD" }, // 4
   { fingerprint: "60b092dd4023c05c", codePoint: 0x0035, source: "AdvTimes-b U+FFFD" }, // 5
   { fingerprint: "204c7b0d91823bf3", codePoint: 0x004f, source: "AdvTimes-bi U+FFFD" }, // O
+  { fingerprint: "9155880350ca7ea9", codePoint: 0x2192, source: "AdvZAPFD U+FFFD" }, // →
+  { fingerprint: "f8dae4099400befc", text: "ff", source: "Aptos U+FFFD" }, // ff
+  { fingerprint: "59e5caf73b7ead48", codePoint: 0x0025, source: "ArialMT U+FFFD" }, // %
+  { fingerprint: "7fd0102aa18d1f80", codePoint: 0x002b, source: "ArialMT U+FFFD" }, // +
   { fingerprint: "902893a393675d6c", codePoint: 0x0047, source: "ArialMT U+FFFD" }, // G
   { fingerprint: "73fa93b995125fed", codePoint: 0x0055, source: "ArialMT U+FFFD" }, // U
   { fingerprint: "bae2d610755cd4e8", codePoint: 0x0141, source: "ArialMT ł" }, // Ł
@@ -177,6 +206,13 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "abd1c7b43dc06c33", codePoint: 0x300b, source: "B7+cajcd fnta1 6" }, // 》
   { fingerprint: "580030a0a4a2d60b", codePoint: 0x00b1, source: "B7+cajcd fnta1 ?" }, // ±
   { fingerprint: "2bbdb5d85ed38952", codePoint: 0xff0c, source: "B8+HGHX_CNKI U+FFFD" }, // ，
+  { fingerprint: "7470c33a191f5002", text: "ft", source: "Calibri U+FFFD" }, // ft
+  { fingerprint: "4eb0d0bf49d2a052", text: "ti", source: "Calibri U+FFFD" }, // ti
+  { fingerprint: "6d7810dd8622978e", text: "ti", source: "Calibri U+FFFD" }, // ti
+  { fingerprint: "ebde482ea997e12a", text: "ti", source: "Calibri-Bold U+FFFD" }, // ti
+  { fingerprint: "13c9b732ef236212", text: "ft", source: "Calibri-BoldItalic U+FFFD" }, // ft
+  { fingerprint: "768e6b9edfc9366e", text: "ti", source: "Calibri-BoldItalic U+FFFD" }, // ti
+  { fingerprint: "4f64236e5fbedfab", text: "ti", source: "Calibri-Italic U+FFFD" }, // ti
   { fingerprint: "5a321b4b32af1a82", codePoint: 0x0044, source: "Cambria U+FFFD" }, // D
   { fingerprint: "58eaea1131d1a8d4", codePoint: 0x0047, source: "Cambria U+FFFD" }, // G
   { fingerprint: "bf480bb24c868b38", codePoint: 0x0066, source: "Cambria U+FFFD" }, // f
@@ -215,6 +251,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "6cbeb1a5f336a535", codePoint: 0x221a, source: "CambriaMath =" }, // √
   { fingerprint: "8a30813f103e5b42", codePoint: 0x0041, source: "CambriaMath >" }, // A
   { fingerprint: "a0b19b6962a48db5", codePoint: 0x004c, source: "CambriaMath >" }, // L
+  { fingerprint: "025096a120bf61d4", codePoint: 0x0034, source: "CambriaMath U+FFFD" }, // 4
   { fingerprint: "3409e959f51e2484", codePoint: 0x0041, source: "CambriaMath U+FFFD" }, // A
   { fingerprint: "df81c78d2c54b7a8", codePoint: 0x0041, source: "CambriaMath U+FFFD" }, // A
   { fingerprint: "fe0ddf731ea524b0", codePoint: 0x0041, source: "CambriaMath U+FFFD" }, // A
@@ -226,6 +263,8 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "e75f95479179424a", codePoint: 0x0048, source: "CambriaMath U+FFFD" }, // H
   { fingerprint: "f96874e1bfbdbb2c", codePoint: 0x0049, source: "CambriaMath U+FFFD" }, // I
   { fingerprint: "105427e9faa37b91", codePoint: 0x004b, source: "CambriaMath U+FFFD" }, // K
+  { fingerprint: "3d2bf3bb85456069", codePoint: 0x004b, source: "CambriaMath U+FFFD" }, // K
+  { fingerprint: "7f61b5d07b1c0ba1", codePoint: 0x004b, source: "CambriaMath U+FFFD" }, // K
   { fingerprint: "7ff8a7837511a1ea", codePoint: 0x004b, source: "CambriaMath U+FFFD" }, // K
   { fingerprint: "936da374bdf4b66c", codePoint: 0x004b, source: "CambriaMath U+FFFD" }, // K
   { fingerprint: "2a80feb8fc90223a", codePoint: 0x004c, source: "CambriaMath U+FFFD" }, // L
@@ -235,12 +274,18 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "8fcdb89941bff622", codePoint: 0x004e, source: "CambriaMath U+FFFD" }, // N
   { fingerprint: "22ca7e59d8043e31", codePoint: 0x004f, source: "CambriaMath U+FFFD" }, // O
   { fingerprint: "23e4da93e7572f8e", codePoint: 0x0050, source: "CambriaMath U+FFFD" }, // P
+  { fingerprint: "3b98130d8949d348", codePoint: 0x0051, source: "CambriaMath U+FFFD" }, // Q
+  { fingerprint: "a7196f4e5f9b6ede", codePoint: 0x0051, source: "CambriaMath U+FFFD" }, // Q
+  { fingerprint: "bae386d43ea719a7", codePoint: 0x0051, source: "CambriaMath U+FFFD" }, // Q
   { fingerprint: "df07fbe12985f44d", codePoint: 0x0051, source: "CambriaMath U+FFFD" }, // Q
   { fingerprint: "60ae5061bcf547a5", codePoint: 0x0052, source: "CambriaMath U+FFFD" }, // R
   { fingerprint: "bd19d9d0cd220b04", codePoint: 0x0052, source: "CambriaMath U+FFFD" }, // R
   { fingerprint: "78cf576e3a7363ae", codePoint: 0x0053, source: "CambriaMath U+FFFD" }, // S
   { fingerprint: "725be42da01903f3", codePoint: 0x0054, source: "CambriaMath U+FFFD" }, // T
+  { fingerprint: "d0af82bce0c599f0", codePoint: 0x0054, source: "CambriaMath U+FFFD" }, // T
+  { fingerprint: "36ae6ee1041c0929", codePoint: 0x0055, source: "CambriaMath U+FFFD" }, // U
   { fingerprint: "5f4b1873977cecaf", codePoint: 0x0057, source: "CambriaMath U+FFFD" }, // W
+  { fingerprint: "6ed5fbc6d1d67240", codePoint: 0x0057, source: "CambriaMath U+FFFD" }, // W
   { fingerprint: "10c9cdf6572d9c9f", codePoint: 0x0058, source: "CambriaMath U+FFFD" }, // X
   { fingerprint: "bfdd5ddce3b69c5b", codePoint: 0x0058, source: "CambriaMath U+FFFD" }, // X
   { fingerprint: "81b8523a83c2d01d", codePoint: 0x0059, source: "CambriaMath U+FFFD" }, // Y
@@ -254,6 +299,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "0f6d41c2d789d8b9", codePoint: 0x0062, source: "CambriaMath U+FFFD" }, // b
   { fingerprint: "87e59c6ccef27f5e", codePoint: 0x0063, source: "CambriaMath U+FFFD" }, // c
   { fingerprint: "6440419f38ec074c", codePoint: 0x0064, source: "CambriaMath U+FFFD" }, // d
+  { fingerprint: "6a0f73c7204afa01", codePoint: 0x0064, source: "CambriaMath U+FFFD" }, // d
   { fingerprint: "b02b7015dbc5cbc1", codePoint: 0x0064, source: "CambriaMath U+FFFD" }, // d
   { fingerprint: "335572028d543288", codePoint: 0x0065, source: "CambriaMath U+FFFD" }, // e
   { fingerprint: "7cf056836d9439bd", codePoint: 0x0065, source: "CambriaMath U+FFFD" }, // e
@@ -262,17 +308,21 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "a07d2450bbe51d3f", codePoint: 0x0066, source: "CambriaMath U+FFFD" }, // f
   { fingerprint: "342edb579807dc9f", codePoint: 0x0067, source: "CambriaMath U+FFFD" }, // g
   { fingerprint: "af76c8b80b1d01c1", codePoint: 0x0067, source: "CambriaMath U+FFFD" }, // g
+  { fingerprint: "e6bf1a0e8c4911f4", codePoint: 0x0067, source: "CambriaMath U+FFFD" }, // g
   { fingerprint: "36ee04b9d6553835", codePoint: 0x0068, source: "CambriaMath U+FFFD" }, // h
   { fingerprint: "52375c7a1f1aeab6", codePoint: 0x0069, source: "CambriaMath U+FFFD" }, // i
   { fingerprint: "73e1eeaa754e54c2", codePoint: 0x0069, source: "CambriaMath U+FFFD" }, // i
   { fingerprint: "6cde8842576a0306", codePoint: 0x006a, source: "CambriaMath U+FFFD" }, // j
   { fingerprint: "695b3da888686ef9", codePoint: 0x006b, source: "CambriaMath U+FFFD" }, // k
   { fingerprint: "7a3221e196767495", codePoint: 0x006b, source: "CambriaMath U+FFFD" }, // k
+  { fingerprint: "e111324582ab4edf", codePoint: 0x006b, source: "CambriaMath U+FFFD" }, // k
   { fingerprint: "5d272ab7e8975662", codePoint: 0x006c, source: "CambriaMath U+FFFD" }, // l
   { fingerprint: "c66c7986c94d0caf", codePoint: 0x006c, source: "CambriaMath U+FFFD" }, // l
   { fingerprint: "5a0d728b1b0f51ed", codePoint: 0x006d, source: "CambriaMath U+FFFD" }, // m
+  { fingerprint: "e4540213ab0080bc", codePoint: 0x006d, source: "CambriaMath U+FFFD" }, // m
   { fingerprint: "d3a8c520e87cf27a", codePoint: 0x006e, source: "CambriaMath U+FFFD" }, // n
   { fingerprint: "1b66d47391818a67", codePoint: 0x006f, source: "CambriaMath U+FFFD" }, // o
+  { fingerprint: "5875f3642a9f8bd2", codePoint: 0x006f, source: "CambriaMath U+FFFD" }, // o
   { fingerprint: "55f0cbee5cb7a710", codePoint: 0x0070, source: "CambriaMath U+FFFD" }, // p
   { fingerprint: "0b171d2bdf09c03b", codePoint: 0x0071, source: "CambriaMath U+FFFD" }, // q
   { fingerprint: "4427c01a2fa25dcf", codePoint: 0x0072, source: "CambriaMath U+FFFD" }, // r
@@ -281,16 +331,19 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "b7f396e89dc0b25e", codePoint: 0x0074, source: "CambriaMath U+FFFD" }, // t
   { fingerprint: "27b67cdcadeef531", codePoint: 0x0076, source: "CambriaMath U+FFFD" }, // v
   { fingerprint: "b638046cc4e5f550", codePoint: 0x0076, source: "CambriaMath U+FFFD" }, // v
+  { fingerprint: "419653ed6d00cbfc", codePoint: 0x0078, source: "CambriaMath U+FFFD" }, // x
   { fingerprint: "800eecf508777c3c", codePoint: 0x0078, source: "CambriaMath U+FFFD" }, // x
   { fingerprint: "814074c70c021312", codePoint: 0x0079, source: "CambriaMath U+FFFD" }, // y
   { fingerprint: "34e2d83fbae522ce", codePoint: 0x007a, source: "CambriaMath U+FFFD" }, // z
   { fingerprint: "c5dc854dab26d051", codePoint: 0x03b1, source: "CambriaMath U+FFFD" }, // α
+  { fingerprint: "de64519196295635", codePoint: 0x03b1, source: "CambriaMath U+FFFD" }, // α
   { fingerprint: "e1878c48fb3876d7", codePoint: 0x03b2, source: "CambriaMath U+FFFD" }, // β
   { fingerprint: "47f9745f3972e249", codePoint: 0x03b3, source: "CambriaMath U+FFFD" }, // γ
   { fingerprint: "2bdf74e69966c80a", codePoint: 0x03b4, source: "CambriaMath U+FFFD" }, // δ
   { fingerprint: "3033b4f20ba3355c", codePoint: 0x03b5, source: "CambriaMath U+FFFD" }, // ε
   { fingerprint: "94711c1da83fbded", codePoint: 0x03b5, source: "CambriaMath U+FFFD" }, // ε
   { fingerprint: "20e5ad689416c451", codePoint: 0x03b8, source: "CambriaMath U+FFFD" }, // θ
+  { fingerprint: "6604d102b9903450", codePoint: 0x03b8, source: "CambriaMath U+FFFD" }, // θ
   { fingerprint: "3c17d84561051096", codePoint: 0x03c0, source: "CambriaMath U+FFFD" }, // π
   { fingerprint: "f399a57ab4d43174", codePoint: 0x03c1, source: "CambriaMath U+FFFD" }, // ρ
   { fingerprint: "eea528554b0983d2", codePoint: 0x03c3, source: "CambriaMath U+FFFD" }, // σ
@@ -304,6 +357,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "367da30e89b6aacf", codePoint: 0x2211, source: "CambriaMath U+FFFD" }, // ∑
   { fingerprint: "71227ea1a7e68332", codePoint: 0x2212, source: "CambriaMath U+FFFD" }, // −
   { fingerprint: "1886ede29b68cbfa", codePoint: 0x2217, source: "CambriaMath U+FFFD" }, // ∗
+  { fingerprint: "03ae8e53572a646d", codePoint: 0x221a, source: "CambriaMath U+FFFD" }, // √
   { fingerprint: "dbd98825ed6af5b9", codePoint: 0x2264, source: "CambriaMath U+FFFD" }, // ≤
   { fingerprint: "420e60a9ac4c72ce", codePoint: 0x23a9, source: "CambriaMath {" }, // ⎩
   { fingerprint: "57f6a314a1c516eb", codePoint: 0x0046, source: "CambriaMath 𝐹" }, // F
@@ -313,13 +367,30 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "6a041788eaf9383d", codePoint: 0x0048, source: "DY8+ZJSIhS-8 (" }, // H
   { fingerprint: "996f35ac595674ff", codePoint: 0x25a0, source: "ESSTIX-Two -" }, // ■
   { fingerprint: "3fceedfe4ae16ebd", codePoint: 0x2022, source: "GfvbnbAdvP0005 &" }, // •
+  { fingerprint: "7bb13681ab108911", codePoint: 0x0035, source: "Helvetica U+FFFD" }, // 5
+  { fingerprint: "c30c90413611b6e9", codePoint: 0x2212, source: "Helvetica U+FFFD" }, // −
+  { fingerprint: "b7c949f8ec250a20", codePoint: 0x0065, source: "Helvetica-Bold U+FFFD" }, // e
+  { fingerprint: "6e1dca0cec3ae106", codePoint: 0x006f, source: "Helvetica-Bold U+FFFD" }, // o
   { fingerprint: "14c572646a4f4ff4", codePoint: 0x2709, source: "KlrnvdAdvPSSPS-AS &" }, // ✉
+  { fingerprint: "5ae5aaf42dbc08b2", codePoint: 0x00d7, source: "MT2SYT U+FFFD" }, // ×
+  { fingerprint: "cedfeca3522399cb", codePoint: 0x0393, source: "MTMI U+FFFD" }, // Γ
+  { fingerprint: "237d801c1a5aa7d9", codePoint: 0x2212, source: "Mathematica1 U+FFFD" }, // −
+  { fingerprint: "1ce7fb93030e1d8e", codePoint: 0x005a, source: "Mathematica5 U+FFFD" }, // Z
+  { fingerprint: "cc002199cb994c12", codePoint: 0x007a, source: "Mathematica5 U+FFFD" }, // z
+  { fingerprint: "e89d4dde6e4599ef", text: "ff", source: "Merriweather-Regular U+FFFD" }, // ff
+  { fingerprint: "09f29f078ce0235d", text: "ffi", source: "Merriweather-Regular U+FFFD" }, // ffi
+  { fingerprint: "8cd631a0e83f5157", text: "fi", source: "Merriweather-Regular U+FFFD" }, // fi
   { fingerprint: "183392368ceafdcf", codePoint: 0x0394, source: "RMTMI U+FFFD" }, // Δ
-  { fingerprint: "04bd255f89336bf4", codePoint: 0xfb01, source: "Roboto-Regular U+FFFD" }, // ﬁ
-  { fingerprint: "4f435a25dd465b66", codePoint: 0xfb01, source: "Roboto-Regular U+FFFD" }, // ﬁ
-  { fingerprint: "c6542b83a134f1c0", codePoint: 0xfb02, source: "Roboto-Regular U+FFFD" }, // ﬂ
-  { fingerprint: "df64f245150940a0", codePoint: 0xfb02, source: "Roboto-Regular U+FFFD" }, // ﬂ
-  { fingerprint: "ed74ac55c5381e05", codePoint: 0xfb03, source: "Roboto-Regular U+FFFD" }, // ﬃ
+  { fingerprint: "d2a22a8e19f28d65", codePoint: 0x03a6, source: "RMTMI U+FFFD" }, // Φ
+  { fingerprint: "4ff12cf1fdb7dc29", codePoint: 0x03a8, source: "RMTMI U+FFFD" }, // Ψ
+  { fingerprint: "d8bad7bd8df2a4f8", codePoint: 0x03a9, source: "RMTMI U+FFFD" }, // Ω
+  { fingerprint: "0464b0680828afd5", text: "ffi", source: "Roboto-Regular U+FFFD" }, // ffi
+  { fingerprint: "ed74ac55c5381e05", text: "ffi", source: "Roboto-Regular U+FFFD" }, // ffi
+  { fingerprint: "04bd255f89336bf4", text: "fi", source: "Roboto-Regular U+FFFD" }, // fi
+  { fingerprint: "4f435a25dd465b66", text: "fi", source: "Roboto-Regular U+FFFD" }, // fi
+  { fingerprint: "c6542b83a134f1c0", text: "fl", source: "Roboto-Regular U+FFFD" }, // fl
+  { fingerprint: "df64f245150940a0", text: "fl", source: "Roboto-Regular U+FFFD" }, // fl
+  { fingerprint: "5e526add306dc382", codePoint: 0x221a, source: "STIXMathExtensions-Regul U+FFFD" }, // √
   { fingerprint: "5a91c6c8d1677887", codePoint: 0x0061, source: "SourceSansRoman-Bold U+FFFD" }, // a
   { fingerprint: "a5286358b7aba3d2", codePoint: 0x0064, source: "SourceSansRoman-Bold U+FFFD" }, // d
   { fingerprint: "68fc86f3894f3bd2", codePoint: 0x0065, source: "SourceSansRoman-Bold U+FFFD" }, // e
@@ -336,6 +407,7 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "98f833f6c13c1089", codePoint: 0x0072, source: "SourceSansRoman-Regular U+FFFD" }, // r
   { fingerprint: "dc4611dd6d308a94", codePoint: 0x0032, source: "Symbol U+FFFD" }, // 2
   { fingerprint: "f34257d9f547a041", codePoint: 0x003a, source: "Symbol U+FFFD" }, // :
+  { fingerprint: "3f6dd31baaa1ab93", codePoint: 0x03b1, source: "Symbol U+FFFD" }, // α
   { fingerprint: "66388e0ef6d3e202", codePoint: 0x2206, source: "Symbol U+FFFD" }, // ∆
   { fingerprint: "7acf7b01d3c92b21", codePoint: 0x03bc, source: "Symbol m" }, // μ
   { fingerprint: "2dc9c6a552ffad5b", codePoint: 0x23a1, source: "Symbol ⎡" }, // ⎡
@@ -384,6 +456,11 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "5e43ee109a556f5c", codePoint: 0x2211, source: "SymbolMT å" }, // ∑
   { fingerprint: "8d06acfbb57c6c48", codePoint: 0x2212, source: "SymbolMT ∀" }, // −
   { fingerprint: "00d0fb66b60b183c", codePoint: 0x00b5, source: "SymbolSSK m" }, // µ
+  { fingerprint: "1f871e8fe0b6e38b", codePoint: 0x0050, source: "TT161t00 U+FFFD" }, // P
+  { fingerprint: "26b3703acfa904ca", codePoint: 0x0070, source: "TT161t00 U+FFFD" }, // p
+  { fingerprint: "9db54dca96eea9b5", codePoint: 0x0075, source: "TT161t00 U+FFFD" }, // u
+  { fingerprint: "0161703a2d1acf7c", codePoint: 0x03b2, source: "TT161t00 U+FFFD" }, // β
+  { fingerprint: "8d69fbdc2e554cba", codePoint: 0x03bc, source: "TT161t00 U+FFFD" }, // μ
   { fingerprint: "820ce0a4b8147d65", codePoint: 0x2192, source: "TeX_CM_Maths_Symbols !" }, // →
   { fingerprint: "0af8adfd76168244", codePoint: 0x2217, source: "TeX_CM_Maths_Symbols U+FFFD" }, // ∗
   { fingerprint: "7b471901ab088ce7", codePoint: 0x03c0, source: "TimesNewRomanPS-ItalicMT U+FFFD" }, // π
@@ -399,8 +476,12 @@ export const GLYPH_MAP: readonly GlyphMapEntry[] = [
   { fingerprint: "03a24e7144a0c832", codePoint: 0x03c6, source: "TimesNewRomanPSMT U+FFFD" }, // φ
   { fingerprint: "4f32c5f663f45eff", codePoint: 0x2248, source: "TimesNewRomanPSMT U+FFFD" }, // ≈
   { fingerprint: "03e46952d4e809eb", codePoint: 0x005a, source: "TimesNewRomanPSMT z" }, // Z
+  { fingerprint: "df82fd6b22988af1", codePoint: 0x2260, source: "Universal-GreekwithMathP U+FFFD" }, // ≠
   { fingerprint: "a5a9845fbb5ca7f3", codePoint: 0x00b7, source: "VddvlhAdvP4C4E74 U+FFFD" }, // ·
   { fingerprint: "6aaefa46ce202faf", codePoint: 0x2709, source: "Wingdings-Regular *" }, // ✉
+  { fingerprint: "6b34b4bcd462090a", codePoint: 0x2756, source: "Wingdings-Regular U+FFFD" }, // ❖
   { fingerprint: "ccd5d4b06080bdc2", codePoint: 0x25a0, source: "Wingdings-Regular n" }, // ■
   { fingerprint: "0a5e4498143eaa54", codePoint: 0x03b7, source: "XdfjxjAdvPSMP10 g" }, // η
+  { fingerprint: "62c94c4d986dfcc8", codePoint: 0x2713, source: "bbding U+FFFD" }, // ✓
+  { fingerprint: "01c5d476c660e87b", codePoint: 0x2717, source: "bbding U+FFFD" }, // ✗
 ];

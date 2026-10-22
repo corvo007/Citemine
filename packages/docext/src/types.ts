@@ -77,6 +77,8 @@ export interface NativePageData {
   links: Array<{ bbox: NativeBBox; uri: string }>;
   /** Characters corrected by the glyph map on this page. */
   remappedGlyphs: number;
+  /** Boxes (PDF coordinates) of characters from symbol fonts no table knows: "5" may stand for "=". */
+  suspectGlyphs: NativeBBox[];
 }
 
 /** 8-bit coverage, row-major, `width * height` bytes; left/top place it relative to the glyph origin (y down). */
@@ -163,9 +165,11 @@ export interface NativeAddon {
     minDim: number,
     jpegQuality?: number,
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
-  setGlyphMap(fingerprints: string[], codePoints: number[]): void;
+  setGlyphMap(fingerprints: string[], texts: string[]): void;
   setGlyphNames(names: string[], codePoints: number[]): void;
   setFontEncodings(prefixes: string[], codes: number[], targets: number[]): void;
+  setSuspectFonts(pattern: string): void;
+  setScopedGlyphNames(patterns: string[], names: string[], codePoints: number[]): void;
   inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
   renderFontGlyph(source: string, codePoint: number, size: number): ReferenceGlyph | null;
   fontFingerprints(source: string, codePoints: number[]): string[];
