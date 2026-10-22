@@ -89,4 +89,21 @@ void forget_fingerprints(fz_context* ctx) {
     g_fingerprints.clear();
 }
 
+bool draws_nothing(fz_context* ctx, fz_font* font, int gid) {
+    fz_path* path = nullptr;
+    bool empty = false;
+    fz_var(path);
+    fz_var(empty);
+    fz_try(ctx) {
+        path = fz_outline_glyph(ctx, font, gid, fz_identity);
+        if (path) empty = fz_is_empty_rect(fz_bound_path(ctx, path, nullptr, fz_identity));
+    }
+    fz_always(ctx) fz_drop_path(ctx, path);
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        return false;
+    }
+    return empty;
+}
+
 }  // namespace glyph

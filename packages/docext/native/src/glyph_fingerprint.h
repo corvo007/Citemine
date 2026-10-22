@@ -12,4 +12,8 @@ namespace glyph {
 std::string fingerprint(fz_context* ctx, fz_font* font, int gid);
 void forget_fingerprints(fz_context* ctx);
 
+// True when the glyph's outline covers no area (a space set as a glyph). False when it draws
+// something or has no readable outline (Type 3, bitmap fonts), since then nothing is known.
+bool draws_nothing(fz_context* ctx, fz_font* font, int gid);
+
 }  // namespace glyph
