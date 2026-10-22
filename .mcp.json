@@ -2,11 +2,10 @@
   "mcpServers": {
     "citemine": {
       "command": "node",
-      "args": ["dist/citemine.js", "mcp"]
-    },
-    "google-scholar": {
-      "command": "C:\\Users\\oscar\\.codex\\mcp\\academic\\.venv311\\Scripts\\python.exe",
-      "args": ["C:\\Users\\oscar\\.codex\\mcp\\academic\\Google-Scholar-MCP-Server\\google_scholar_server.py"]
+      "args": [
+        "-e",
+        "const fs = require('fs'), path = require('path'), url = require('url'); let root = process.cwd(); while (!fs.existsSync(path.join(root, 'dist', 'citemine.js'))) { const up = path.dirname(root); if (up === root) { console.error('citemine MCP: no dist/citemine.js in ' + process.cwd() + ' or above it; run yarn build in the repository'); process.exit(1); } root = up; } process.chdir(root); const entry = path.join(root, 'dist', 'citemine.js'); process.argv = [process.execPath, entry, 'mcp']; import(url.pathToFileURL(entry).href);"
+      ]
     }
   }
 }
