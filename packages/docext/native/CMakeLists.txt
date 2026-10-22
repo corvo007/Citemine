@@ -68,6 +68,19 @@ if(UNIX AND NOT APPLE)
   )
 endif()
 
+# Export only the Node-API entry points. Node's executable carries its own C++ library code, built
+# without exceptions (its std::regex compiler aborts on a syntax error), and bundled C libraries.
+# With every symbol exported, Linux bound the addon's calls to Node's copies, so an invalid pattern
+# given to configureGlyphs killed the process instead of throwing. Windows exports only marked symbols.
+if(APPLE)
+  target_link_options(${PROJECT_NAME} PRIVATE
+    "LINKER:-exported_symbol,_napi_register_module_v1"
+    "LINKER:-exported_symbol,_node_api_module_get_api_version_v1")
+elseif(UNIX)
+  target_link_options(${PROJECT_NAME} PRIVATE "LINKER:--version-script=${CMAKE_SOURCE_DIR}/exports.map")
+  set_target_properties(${PROJECT_NAME} PROPERTIES LINK_DEPENDS "${CMAKE_SOURCE_DIR}/exports.map")
+endif()
+
 # Link libraries — platform-specific
 target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB})
 
