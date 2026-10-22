@@ -74,6 +74,8 @@ void expand(fz_context* ctx, fz_stext_page* page, fz_stext_line* line, fz_stext_
         if (i > 0) {
             part = static_cast<fz_stext_char*>(fz_pool_alloc(ctx, page->pool, sizeof(fz_stext_char)));
             *part = *ch;
+            // Every character holds a reference to its font, dropped with the page.
+            part->font = fz_keep_font(ctx, ch->font);
             part->next = previous->next;
             previous->next = part;
             if (line->last_char == previous) line->last_char = part;
