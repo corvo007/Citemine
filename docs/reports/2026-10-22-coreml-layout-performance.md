@@ -1,6 +1,6 @@
 # 本地提取性能：版面模型在 CoreML 上的运行方式
 
-日期：2026-10-22。机器：Apple Silicon，16 GB，macOS 27.0.1。代码：`bfc5cd3`（docext 0.4.0，ONNX Runtime 1.31.0），模型 `bb130fa`。
+日期：2026-10-22。机器：Apple Silicon，16 GB，macOS 27.0.1。代码：docext 0.4.1（ONNX Runtime 1.31.0）。
 
 ## 问题
 
@@ -42,14 +42,17 @@
 
 - "冻结形状"指下文的模型文件改动。离线把常量折叠进文件（339 MB）和只冻结维度让 ORT 在加载时折叠（130 MB）两种做法交替各测两轮：155 / 153 / 161 / 197 ms/页，没有可分辨的差别，所以发布的是 130 MB 的文件。
 - 这台机器的运行间差异约 ±30%（后台负载），表里的差别小于这个幅度的不要当作结论。1.31 和 1.24.4 在 CoreML 上看不出差别，但 1.31 的 CPU 内核明显更快（359 对 481 ms/页），这是 Linux 和 CPU 回退路径得到的收益，所以选 1.31。
-- 最终代码（选项写死在 addon 里、通过 `setup-deps.mjs` 下载的 1.31）复测：179、213、214 ms/页。
+- 新旧两个构建在同一时段交替各测两轮（负载 4.5）：旧的 NeuralNetwork 路径 376–413 ms/页，新的 ML Program 路径 140–201 ms/页，约 2 倍。表里 609 对 190 的差距有一部分来自不同时段的负载差异。
+- 进程启动：旧构建 4.5–5.1 s，新构建 12.0 s。多出的约 7 s 是 CoreML 编译 17 个 ML Program 分区（旧格式的 144 个分区编译很快）。每篇论文按每页省 0.2 s 算，约 35 页回本；daemon 和 MCP 进程只付一次，一次性的 CLI 调用每次都付（见残留）。
 
 ## 改动
 
-1. **模型文件**（`resources/models/pp_doclayoutv3.onnx`，`bb130fa`）：输入维度从符号维度改为固定的 `1×3×800×800`（提取器只会送这一种尺寸），唯一的 MaxPool（2×2、步长 1、SAME 填充）去掉 `ceil_mode` 标志。权重不变，文件大小不变（130 MB）。固定维度之后 ORT 在加载时就把形状运算折叠掉，所有张量形状变成静态，这正是 ML Program 转换器需要的。
-   - 等价性：随机输入下，输出框和原文件最大差 0.0045（坐标单位是像素，范围 0–800）；4 篇 43 页上，917 个高置信度检测框全部在 IoU ≥ 0.9 上与 CPU 基准一致，比现有的 fp16 路径更接近基准。
+1. **模型文件**（`resources/models/pp_doclayoutv3.onnx`）：唯一的 MaxPool（2×2、步长 1、SAME 填充）去掉 `ceil_mode` 标志，其余不变，输入的批维度仍是符号维度。权重不变，文件大小不变（130 MB）。
+   - 第一版把输入维度直接写死在文件里（`bb130fa`）。那样 ORT 在所有后端上都会折叠形状运算，而静态形状会把解码框索引的运算推到 NeuralNetwork 路径的 fp16 里：299.96 舍成 300，`GatherND` 越界，整页失败。旧的 docext 0.3.1 和 0.4.0 的 Intel Mac 构建都走这条路径，Windows 的 DirectML 也会拿到不同的图。所以文件改回符号维度，固定维度的事放到 addon 里只对 ML Program 路径做。
+   - 等价性：随机输入下，去掉 `ceil_mode` 的文件输出和原文件逐元素相同（SAME 填充、步长 1 时该标志不影响输出尺寸）；旧构建在这个文件上的 43 页结果与原文件一致。
    - 没有量化、剪枝或重训练。
-2. **addon**（`packages/docext/native/src/layout.cpp`，`bfc5cd3`）：CoreML 用 `ModelFormat=MLProgram`、`MLComputeUnits=ALL`；按 `ORT_API_VERSION` 选择格式，老 ORT 保持 NeuralNetwork；GPU 会话建立失败时回退到 CPU 并记录原因。
+2. **addon**（`packages/docext/native/src/layout.cpp`）：CoreML 用 `ModelFormat=MLProgram`、`MLComputeUnits=ALL`，并用 ORT 的 `AddFreeDimensionOverrideByName` 把三个输入的批维度固定为 1——ORT 随即在加载时折叠形状运算，转换器看到的是静态图（17 个分区、1,097/1,215 个节点，和离线冻结的文件一样）。按 `ORT_API_VERSION` 选择格式，老 ORT 保持 NeuralNetwork 且不改维度；GPU 会话建立失败时回退到 CPU 并记录原因。
+   - 4 篇 43 页上，917 个高置信度检测框全部在 IoU ≥ 0.9 上与 CPU 基准一致，比现有的 fp16 路径更接近基准。
 3. **ONNX Runtime 版本**（`setup-deps.mjs`）：macOS arm64 和 Linux 1.31.0；Windows 和 macOS x64 留在 1.22.0。
    - Windows：`Microsoft.ML.OnnxRuntime.DirectML` 包到 1.24.4 为止，且脚本里早有记录：1.24 的 DirectML 对这个模型有 FusedMatMulActivation 回归。
    - macOS x64：ORT 1.22 之后不再发 Intel Mac 包。
