@@ -14,6 +14,7 @@ import type {
   InitOptions,
   GlyphInfo,
   GlyphBitmap,
+  GlyphRules,
   ReferenceGlyph,
 } from "./types.js";
 import { FONT_ENCODINGS, GLYPH_NAMES, SCOPED_GLYPH_NAMES, SUSPECT_FONTS } from "./glyph-encodings.js";
@@ -32,12 +33,13 @@ export type {
   InitOptions,
   GlyphInfo,
   GlyphBitmap,
+  GlyphRules,
   ReferenceGlyph,
 };
 
 let addon: NativeAddon | null = null;
 let initPromise: Promise<void> | null = null;
-export const NATIVE_API_VERSION = 3;
+export const NATIVE_API_VERSION = 4;
 
 function ensureInit(): NativeAddon {
   if (addon == null) throw new Error("@citemine/docext not initialized. Call init() first.");
@@ -67,31 +69,16 @@ export async function init(options: InitOptions): Promise<void> {
       );
 
       loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu);
-      loaded.setGlyphMap(
-        GLYPH_MAP.map((entry) => entry.fingerprint),
-        GLYPH_MAP.map((entry) => ("text" in entry ? entry.text : String.fromCodePoint(entry.codePoint))),
-      );
-      loaded.setGlyphNames(
-        GLYPH_NAMES.map(([name]) => name),
-        GLYPH_NAMES.map(([, codePoint]) => codePoint),
-      );
-      const rows = FONT_ENCODINGS.flatMap(({ prefix, encoding }) =>
-        encoding.map(([code, codePoint]) => [prefix, code, codePoint] as const),
-      );
-      loaded.setFontEncodings(
-        rows.map(([prefix]) => prefix),
-        rows.map(([, claimed]) => claimed),
-        rows.map(([, , codePoint]) => codePoint),
-      );
-      const scoped = SCOPED_GLYPH_NAMES.flatMap(({ fonts, names }) =>
-        names.map(([name, codePoint]) => [fonts, name, codePoint] as const),
-      );
-      loaded.setScopedGlyphNames(
-        scoped.map(([fonts]) => fonts),
-        scoped.map(([, name]) => name),
-        scoped.map(([, , codePoint]) => codePoint),
-      );
-      loaded.setSuspectFonts(SUSPECT_FONTS);
+      loaded.configureGlyphs({
+        fingerprints: GLYPH_MAP.map((entry) => [
+          entry.fingerprint,
+          "text" in entry ? entry.text : String.fromCodePoint(entry.codePoint),
+        ]),
+        names: GLYPH_NAMES,
+        scopedNames: SCOPED_GLYPH_NAMES,
+        encodings: FONT_ENCODINGS,
+        suspectFonts: SUSPECT_FONTS,
+      });
       addon = loaded;
     } catch (error) {
       try {

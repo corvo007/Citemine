@@ -8,8 +8,9 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
+#include "mupdf_context.h"
 
-namespace glyphshape {
+namespace glyph {
 namespace {
 
 constexpr int kSize = 40;  // pixels per em
@@ -20,7 +21,6 @@ struct Shape {
     float top = 0, bottom = 0;                // em, y down from the baseline
 };
 
-std::vector<fz_font*> g_references;
 std::unordered_map<int, std::vector<Shape>> g_reference_shapes;
 std::map<std::tuple<fz_font*, int, int>, float> g_likeness;
 
@@ -86,10 +86,9 @@ std::optional<Shape> shape_of(fz_context* ctx, fz_font* font, int gid) {
 const std::vector<Shape>& reference_shapes(fz_context* ctx, int codePoint) {
     auto found = g_reference_shapes.find(codePoint);
     if (found != g_reference_shapes.end()) return found->second;
-    if (g_references.empty())
-        for (const char* name : {"Times-Roman", "Times-Italic", "Helvetica"}) g_references.push_back(fz_new_base14_font(ctx, name));
     std::vector<Shape> shapes;
-    for (fz_font* font : g_references) {
+    for (const char* name : {"Times-Roman", "Times-Italic", "Helvetica"}) {
+        fz_font* font = mupdf::reference_font(ctx, name);
         int gid = fz_encode_character(ctx, font, codePoint);
         if (gid <= 0) continue;
         if (auto shape = shape_of(ctx, font, gid)) shapes.push_back(*shape);
@@ -116,13 +115,11 @@ float likeness(fz_context* ctx, fz_font* font, int gid, int claimed) {
     return best;
 }
 
-void reset_document() { g_likeness.clear(); }
+void forget_likeness() { g_likeness.clear(); }
 
-void release(fz_context* ctx) {
+void release_shapes() {
     g_likeness.clear();
     g_reference_shapes.clear();
-    for (fz_font* font : g_references) fz_drop_font(ctx, font);
-    g_references.clear();
 }
 
-}  // namespace glyphshape
+}  // namespace glyph

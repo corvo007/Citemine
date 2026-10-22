@@ -6,7 +6,7 @@
 import type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 export type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
 
-import type { NativePageData, GlyphInfo, ReferenceGlyph } from "../dist/types.js";
+import type { NativePageData, GlyphInfo, GlyphRules, ReferenceGlyph } from "../dist/types.js";
 export type {
   NativeTextLine,
   NativeBlockLine,
@@ -14,6 +14,7 @@ export type {
   NativePageData,
   GlyphInfo,
   GlyphBitmap,
+  GlyphRules,
   ReferenceGlyph,
 } from "../dist/types.js";
 
@@ -83,20 +84,8 @@ export function extractImages(
   jpegQuality?: number,
 ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
 
-/** Replace the outline fingerprint → replacement text table applied by extractPage (several characters for a ligature). */
-export function setGlyphMap(fingerprints: string[], texts: string[]): void;
-
-/** Replace the glyph name → code point table (TeX size variants resolve through their base name). */
-export function setGlyphNames(names: string[], codePoints: number[]): void;
-
-/** Replace family encodings: in fonts whose name starts with prefixes[i], character code codes[i] shows targets[i]. */
-export function setFontEncodings(prefixes: string[], codes: number[], targets: number[]): void;
-
-/** Font name pattern (after the subset tag) whose unknown glyphs are reported in suspectGlyphs; "" turns it off. */
-export function setSuspectFonts(pattern: string): void;
-
-/** Replace font-scoped glyph names: in fonts matching patterns[i], a glyph named names[i] shows codePoints[i]. */
-export function setScopedGlyphNames(patterns: string[], names: string[], codePoints: number[]): void;
+/** Validate and replace the glyph repair rules extractPage applies. */
+export function configureGlyphs(rules: GlyphRules): void;
 
 /** Unique glyphs on a page with fingerprints, claimed Unicode and optional coverage bitmaps. */
 export function inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];

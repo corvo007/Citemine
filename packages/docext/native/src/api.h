@@ -1,0 +1,33 @@
+#pragma once
+// Functions exported to JavaScript (registered in addon.cpp, declared for TypeScript in
+// native/index.d.ts) and the per-module release run by dispose() and at environment teardown.
+#include <napi.h>
+
+// layout.cpp — PP-DocLayoutV3 on ONNX Runtime
+Napi::Value InitLayout(const Napi::CallbackInfo& info);
+Napi::Value DetectLayout(const Napi::CallbackInfo& info);
+void release_layout();
+
+// tatr.cpp — Table Transformer on NCNN
+Napi::Value InitTatr(const Napi::CallbackInfo& info);
+Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info);
+Napi::Value GetGpuInfo(const Napi::CallbackInfo& info);
+void release_tatr();
+
+// image_ops.cpp — RGB crops
+Napi::Value CropAndSavePng(const Napi::CallbackInfo& info);
+Napi::Value CropRotateRgb(const Napi::CallbackInfo& info);
+
+// pdf_page.cpp — MuPDF page rendering, text and images
+Napi::Value GetPageCount(const Napi::CallbackInfo& info);
+Napi::Value ExtractPage(const Napi::CallbackInfo& info);
+Napi::Value ExtractImages(const Napi::CallbackInfo& info);
+
+// glyph_api.cpp — glyph repair rules and the tooling that builds them
+Napi::Value ConfigureGlyphs(const Napi::CallbackInfo& info);
+Napi::Value InspectGlyphs(const Napi::CallbackInfo& info);
+Napi::Value RenderFontGlyph(const Napi::CallbackInfo& info);
+Napi::Value FontFingerprints(const Napi::CallbackInfo& info);
+
+// mupdf_context.cpp
+void release_mupdf();

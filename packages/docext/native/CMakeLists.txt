@@ -44,7 +44,15 @@ endif()
 # ── Source ──
 add_library(${PROJECT_NAME} SHARED
   src/addon.cpp
-  src/glyph_map.cpp
+  src/layout.cpp
+  src/tatr.cpp
+  src/image_ops.cpp
+  src/mupdf_context.cpp
+  src/pdf_page.cpp
+  src/glyph_api.cpp
+  src/glyph_fingerprint.cpp
+  src/glyph_rules.cpp
+  src/glyph_repair.cpp
   src/glyph_shape.cpp
   src/stb_impl.cpp
 )

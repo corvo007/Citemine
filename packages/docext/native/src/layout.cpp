@@ -1,0 +1,298 @@
+// PP-DocLayoutV3 page layout detection on ONNX Runtime (DirectML on Windows, CoreML on macOS).
+#ifdef _WIN32
+  #define NOMINMAX
+  #define WIN32_LEAN_AND_MEAN
+  #include <windows.h>
+#else
+  #include <dlfcn.h>
+#endif
+#include <napi.h>
+#define ORT_API_MANUAL_INIT
+#include <onnxruntime_cxx_api.h>
+#include <ncnn/mat.h>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <string>
+#include <vector>
+#include "api.h"
+#include "native_validation.h"
+
+static const char* PPV3_LABELS[] = {
+    "abstract", "algorithm", "aside_text", "chart", "content",
+    "display_formula", "doc_title", "figure_title", "footer", "footer_image",
+    "footnote", "formula_number", "header", "header_image", "image",
+    "inline_formula", "number", "paragraph_title", "reference", "reference_content",
+    "seal", "table", "text", "vertical_text", "vision_footnote",
+};
+static const int PPV3_NUM_LABELS = 25;
+
+// Raw pointers — no static destructors; released by release_layout().
+static Ort::Env* g_ort_env = nullptr;
+static Ort::Session* g_layout_session = nullptr;
+#ifdef _WIN32
+static HMODULE g_ort_dll = nullptr;
+#else
+static void* g_ort_dll = nullptr;
+#endif
+static std::mutex g_layout_mutex;
+static uint64_t g_layout_generation = 0;
+
+#ifdef _WIN32
+static std::wstring utf8_to_wstring(const std::string& s) {
+    if (s.empty()) return {};
+    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, nullptr, 0);
+    if (len <= 0) return {};
+    std::wstring ws(static_cast<size_t>(len), L'\0');
+    int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, ws.data(), len);
+    if (written > 0) ws.resize(static_cast<size_t>(written - 1));
+    return ws;
+}
+#endif
+
+Napi::Value InitLayout(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    std::string modelPath = string_arg(info, 0);
+    std::string ortDllPath = string_arg(info, 1);
+    bool useGpu = bool_arg(info, 2, true);
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+
+    try {
+        // Pre-load the correct onnxruntime.dll before any ORT API call.
+        // ORT_API_MANUAL_INIT prevents the static initializer from firing at .node load time.
+        // After LoadLibraryA, the delay-load stub finds the already-loaded module.
+        if (!g_ort_dll) {
+#ifdef _WIN32
+            std::string dllDir = ortDllPath.substr(0, ortDllPath.find_last_of("/\\"));
+            SetDllDirectoryA(dllDir.c_str());
+            g_ort_dll = LoadLibraryA(ortDllPath.c_str());
+            SetDllDirectoryA(nullptr);
+#else
+            g_ort_dll = dlopen(ortDllPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+#endif
+            if (!g_ort_dll) {
+                Napi::Error::New(env, "Failed to load ORT library: " + ortDllPath).ThrowAsJavaScriptException();
+                return env.Undefined();
+            }
+            Ort::InitApi();
+        }
+
+        if (!g_ort_env) {
+            g_ort_env = new Ort::Env(ORT_LOGGING_LEVEL_WARNING, "citemine");
+        }
+
+        Ort::SessionOptions opts;
+        opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        opts.SetIntraOpNumThreads(4);
+
+        if (useGpu) {
+            try {
+#ifdef __APPLE__
+                opts.AppendExecutionProvider("CoreML", {});
+#else
+                opts.AppendExecutionProvider("DML", {});
+#endif
+            } catch (const std::exception& error) {
+                std::fprintf(stderr, "Layout GPU provider unavailable; using CPU: %s\n", error.what());
+            }
+        }
+
+#ifdef _WIN32
+        auto* newSession = new Ort::Session(*g_ort_env, utf8_to_wstring(modelPath).c_str(), opts);
+#else
+        auto* newSession = new Ort::Session(*g_ort_env, modelPath.c_str(), opts);
+#endif
+        delete g_layout_session;
+        g_layout_session = newSession;
+        ++g_layout_generation;
+    } catch (const Ort::Exception& e) {
+        Napi::Error::New(env, std::string("ORT init failed: ") + e.what()).ThrowAsJavaScriptException();
+    }
+    return env.Undefined();
+}
+
+namespace {
+
+struct Detection {
+    std::string label;
+    int labelId;
+    float score;
+    float x1, y1, x2, y2;
+    float readOrder;
+};
+
+class LayoutDetectWorker : public Napi::AsyncWorker {
+public:
+    LayoutDetectWorker(Napi::Env env,
+                       std::vector<uint8_t> pixels, int width, int height, float threshold, uint64_t generation)
+        : Napi::AsyncWorker(env),
+          deferred_(Napi::Promise::Deferred::New(env)),
+          pixels_(std::move(pixels)), width_(width), height_(height), threshold_(threshold), generation_(generation) {}
+
+    void Execute() override try {
+        // The lock also protects ORT tensor creation/destruction from library unload.
+        std::lock_guard<std::mutex> lock(g_layout_mutex);
+        if (!g_layout_session || generation_ != g_layout_generation)
+            throw std::runtime_error("Layout model not initialized, replaced or disposed");
+        const int MODEL_SIZE = 800;
+        const int pixels = MODEL_SIZE * MODEL_SIZE;
+
+        // NCNN SIMD resize: uint8 HWC → float CHW in one step
+        ncnn::Mat resized = ncnn::Mat::from_pixels_resize(
+            pixels_.data(), ncnn::Mat::PIXEL_RGB, width_, height_, MODEL_SIZE, MODEL_SIZE);
+        if (resized.empty()) throw std::runtime_error("Layout image resize failed");
+
+        // Copy CHW float from ncnn::Mat to ORT tensor with /255 normalization
+        std::vector<float> imageData(3 * pixels);
+        for (int c = 0; c < 3; c++) {
+            const float* src = resized.channel(c);
+            float* dst = imageData.data() + c * pixels;
+            for (int i = 0; i < pixels; i++) dst[i] = src[i] / 255.0f;
+        }
+
+        // Create tensors
+        Ort::MemoryInfo memInfo = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+
+        std::array<int64_t, 4> imageDims = {1, 3, MODEL_SIZE, MODEL_SIZE};
+        Ort::Value imageTensor = Ort::Value::CreateTensor<float>(
+            memInfo, imageData.data(), imageData.size(), imageDims.data(), imageDims.size());
+
+        float imShapeData[] = {static_cast<float>(MODEL_SIZE), static_cast<float>(MODEL_SIZE)};
+        std::array<int64_t, 2> imShapeDims = {1, 2};
+        Ort::Value imShapeTensor = Ort::Value::CreateTensor<float>(
+            memInfo, imShapeData, 2, imShapeDims.data(), imShapeDims.size());
+
+        float scaleData[] = {
+            static_cast<float>(MODEL_SIZE) / height_,
+            static_cast<float>(MODEL_SIZE) / width_
+        };
+        std::array<int64_t, 2> scaleDims = {1, 2};
+        Ort::Value scaleTensor = Ort::Value::CreateTensor<float>(
+            memInfo, scaleData, 2, scaleDims.data(), scaleDims.size());
+
+        // Run inference — PPV3 outputs: fetch_name_0 [N,7], fetch_name_1 [1], fetch_name_2 [N,200,200]
+        const char* inputNames[] = {"im_shape", "image", "scale_factor"};
+        const char* outputNames[] = {"fetch_name_0", "fetch_name_1"};
+        std::vector<Ort::Value> inputTensors;
+        inputTensors.push_back(std::move(imShapeTensor));
+        inputTensors.push_back(std::move(imageTensor));
+        inputTensors.push_back(std::move(scaleTensor));
+
+        auto outputs = g_layout_session->Run(Ort::RunOptions{nullptr},
+            inputNames, inputTensors.data(), inputTensors.size(), outputNames, 2);
+
+        // fetch_name_0: [300, 7] = [class_id, score, x1, y1, x2, y2, read_order]
+        // fetch_name_1: [1] int32 = number of valid detections
+        if (outputs.size() != 2 || !outputs[0].IsTensor() || !outputs[1].IsTensor())
+            throw std::runtime_error("Layout model returned invalid output tensors");
+        auto detectionInfo = outputs[0].GetTensorTypeAndShapeInfo();
+        auto countInfo = outputs[1].GetTensorTypeAndShapeInfo();
+        auto shape = detectionInfo.GetShape();
+        if (detectionInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            countInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32 ||
+            shape.size() != 2 || shape[0] < 0 || shape[1] != 7 ||
+            countInfo.GetElementCount() != 1)
+            throw std::runtime_error("Layout model output dtype or shape does not match [N,7] and int32[1]");
+        const float* data = outputs[0].GetTensorData<float>();
+        int64_t numDets = outputs[1].GetTensorData<int32_t>()[0];
+        if (numDets < 0 || numDets > shape[0])
+            throw std::runtime_error("Layout model detection count is outside output bounds");
+        int64_t cols = shape[1];
+
+        for (int64_t i = 0; i < numDets; i++) {
+            int64_t off = i * cols;
+            for (int64_t c = 0; c < cols; ++c)
+                if (!std::isfinite(data[off + c]))
+                    throw std::runtime_error("Layout model returned non-finite detections");
+            if (data[off] < 0 || data[off] >= PPV3_NUM_LABELS || std::floor(data[off]) != data[off])
+                throw std::runtime_error("Layout model returned an invalid class index");
+            int classId = static_cast<int>(data[off]);
+            float score = data[off + 1];
+            if (score < 0 || score > 1)
+                throw std::runtime_error("Layout model returned an invalid score");
+            if (score < threshold_ || classId < 0 || classId >= PPV3_NUM_LABELS) continue;
+
+            Detection det;
+            det.label = PPV3_LABELS[classId];
+            det.labelId = classId;
+            det.score = score;
+            det.x1 = data[off + 2];
+            det.y1 = data[off + 3];
+            det.x2 = data[off + 4];
+            det.y2 = data[off + 5];
+            det.readOrder = data[off + 6];
+            if (det.x2 <= det.x1 || det.y2 <= det.y1)
+                throw std::runtime_error("Layout model returned a non-positive detection box");
+            detections_.push_back(det);
+        }
+    } catch (const std::exception& error) {
+        SetError(std::string("Layout inference failed: ") + error.what());
+    } catch (...) {
+        SetError("Layout inference failed with an unknown exception");
+    }
+
+    void OnOK() override {
+        Napi::Env env = Env();
+        Napi::Array result = Napi::Array::New(env, detections_.size());
+        for (size_t i = 0; i < detections_.size(); i++) {
+            const auto& d = detections_[i];
+            Napi::Object obj = Napi::Object::New(env);
+            obj.Set("label", d.label);
+            obj.Set("labelId", d.labelId);
+            obj.Set("score", d.score);
+            obj.Set("readOrder", d.readOrder);
+            Napi::Array box = Napi::Array::New(env, 4);
+            box.Set(0u, d.x1);
+            box.Set(1u, d.y1);
+            box.Set(2u, d.x2);
+            box.Set(3u, d.y2);
+            obj.Set("box", box);
+            result.Set(static_cast<uint32_t>(i), obj);
+        }
+        deferred_.Resolve(result);
+    }
+
+    void OnError(const Napi::Error& error) override {
+        deferred_.Reject(error.Value());
+    }
+
+    Napi::Promise GetPromise() { return deferred_.Promise(); }
+
+private:
+    Napi::Promise::Deferred deferred_;
+    std::vector<uint8_t> pixels_;
+    int width_, height_;
+    float threshold_;
+    uint64_t generation_;
+    std::vector<Detection> detections_;
+};
+
+}  // namespace
+
+// detectLayout(rgbBuffer, width, height, threshold) — accepts raw RGB directly
+Napi::Value DetectLayout(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    auto input = rgb_args(info);
+    double threshold = number_arg(info, 3);
+    if (threshold < 0 || threshold > 1) throw std::invalid_argument("Threshold must be between 0 and 1");
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+    std::vector<uint8_t> pixels(input.buffer.Data(), input.buffer.Data() + input.bytes);
+    auto* worker = new LayoutDetectWorker(env, std::move(pixels), input.width, input.height,
+                                         static_cast<float>(threshold), g_layout_generation);
+    auto promise = worker->GetPromise();
+    worker->Queue();
+    return promise;
+}
+
+void release_layout() {
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+    ++g_layout_generation;
+    delete g_layout_session; g_layout_session = nullptr;
+    delete g_ort_env; g_ort_env = nullptr;
+#ifdef _WIN32
+    if (g_ort_dll) { FreeLibrary(g_ort_dll); g_ort_dll = nullptr; }
+#else
+    if (g_ort_dll) { dlclose(g_ort_dll); g_ort_dll = nullptr; }
+#endif
+}

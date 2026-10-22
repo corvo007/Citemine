@@ -116,6 +116,20 @@ export interface GlyphInfo {
   bitmap: GlyphBitmap | null;
 }
 
+/** Glyph repair rules applied by extractPage, consulted in this order (see glyph-encodings.ts). */
+export interface GlyphRules {
+  /** Verified outline fingerprint → the text the glyph shows (several characters for a ligature). */
+  fingerprints: ReadonlyArray<readonly [fingerprint: string, text: string]>;
+  /** Glyph names that identify a symbol in any font. */
+  names: ReadonlyArray<readonly [glyphName: string, codePoint: number]>;
+  /** Glyph names that identify a symbol only in fonts matching `fonts` (name after the subset tag). */
+  scopedNames: ReadonlyArray<{ fonts: string; names: ReadonlyArray<readonly [glyphName: string, codePoint: number]> }>;
+  /** Fixed encodings of font families whose name starts with `prefix`: character code → code point. */
+  encodings: ReadonlyArray<{ prefix: string; encoding: ReadonlyArray<readonly [code: number, codePoint: number]> }>;
+  /** Fonts (name pattern) whose unrecognized glyphs are reported in suspectGlyphs; "" turns it off. */
+  suspectFonts: string;
+}
+
 export interface InitOptions {
   modelDir: string;
   forceCpu?: boolean;
@@ -165,11 +179,7 @@ export interface NativeAddon {
     minDim: number,
     jpegQuality?: number,
   ): Array<{ filePath: string; width: number; height: number; bbox: NativeBBox }>;
-  setGlyphMap(fingerprints: string[], texts: string[]): void;
-  setGlyphNames(names: string[], codePoints: number[]): void;
-  setFontEncodings(prefixes: string[], codes: number[], targets: number[]): void;
-  setSuspectFonts(pattern: string): void;
-  setScopedGlyphNames(patterns: string[], names: string[], codePoints: number[]): void;
+  configureGlyphs(rules: GlyphRules): void;
   inspectGlyphs(pdfPath: string, pageNum: number, renderSize: number): GlyphInfo[];
   renderFontGlyph(source: string, codePoint: number, size: number): ReferenceGlyph | null;
   fontFingerprints(source: string, codePoints: number[]): string[];

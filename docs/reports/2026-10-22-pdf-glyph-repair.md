@@ -17,10 +17,10 @@
 
 对第四类，PDF 里的任何元数据都无法纠正；按出现篇数加权，65% 的错误字形连字体程序内的字形名也是错的。
 
-## 实现（`@citemine/docext`，native API v3）
+## 实现（`@citemine/docext`）
 
 - **只在原生层改**：每页只解析一次，生成显示列表，渲染、文字提取和字形收集都从这一份列表回放。字形收集器按（字体，字形）记录 PDF 声称的字符、原始字符码和每次出现的位置。替换时按（字体，位置）定位，并且只改仍等于 PDF 原始声称的字符。下游代码不需要任何改动。
-- **查找顺序**（`glyph_map.cpp`）：
+- **查找顺序**（`glyph_rules.cpp`）：
   1. 轮廓指纹：把轮廓量化到 1/1000 em 后做 FNV-1a 哈希，查 `glyph-map.ts`。
   2. 字形名：查 `glyph-encodings.ts` 的 `GLYPH_NAMES`。TeX 的尺寸变体（`…big`/`Big`/`bigg`/`Bigg`/`text`/`display`）去掉后缀后按基础名解析，这是唯一会查 Adobe 字形表的情况。这样像 `five` 这种撒谎的 ASCII 名永远不会被采信。
   3. 字体族编码：字体名以 Symbol 开头，并且 PDF 声称的字符属于拉丁回退（ASCII、拉丁-1、F0xx 私用区或 U+FFFD）时才生效。依据按优先级依次是：符号字形名、私用区声称里携带的原码、字形处在标准位置时的原始字节。子集经常被重新编码，字形名只是编号时不做替换。
@@ -64,6 +64,19 @@
   - 形状比对放过真实的数字，例如数学字体里 `s(0) = 0` 中的 0。
   
   一篇 APS 论文的标记区域从 211 个降到 9 个，剩下的都是真实存在的问题。
+
+## 原生层代码结构（native API v4）
+
+`packages/docext/native/src/` 按领域拆分，`addon.cpp` 只负责导出注册和生命周期：
+
+| 文件 | 职责 |
+| --- | --- |
+| `layout.cpp` / `tatr.cpp` | PP-DocLayoutV3（ONNX Runtime）、TATR（NCNN）；各自持有 mutex、generation 和释放函数 |
+| `image_ops.{h,cpp}` | RGB 裁剪、旋转、PNG 输出、原子写图 |
+| `mupdf_context.{h,cpp}` | 唯一的 MuPDF context、文档缓存、参考字体缓存，以及 `guarded()`：把 fz_try/longjmp 错误转成 C++ 异常 |
+| `pdf_page.cpp` | `getPageCount` / `extractPage` / `extractImages` |
+| `glyph_fingerprint` / `glyph_rules` / `glyph_repair` / `glyph_shape` | 轮廓指纹；映射规则与查找；收集与替换；形状相似度 |
+| `glyph_api.cpp` | `configureGlyphs`（一次传入全部规则，整体校验后原子替换）和盘点工具导出 |
 
 ## 未解决（已登记到 CLAUDE.md）
 

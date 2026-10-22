@@ -3,7 +3,7 @@
  * Smoke test — verify the built .node addon can load and perform basic operations.
  * Runs after cmake-js build in CI. Does NOT require model files (no layout/table detection).
  *
- * Tests: API version, getPageCount, extractPage and character/link contracts.
+ * Tests: API version, glyph rule validation, getPageCount, extractPage and character/link contracts.
  */
 
 import { createRequire } from "node:module";
@@ -27,10 +27,33 @@ if (!addonPath) {
 let addon;
 try {
   addon = require(addonPath);
-  if (addon.getApiVersion?.() !== 2) throw new Error("Expected native API v2");
+  if (addon.getApiVersion?.() !== 4) throw new Error("Expected native API v4");
   console.log(`OK: addon loaded from ${addonPath}`);
 } catch (e) {
   console.error(`FAIL: cannot load addon: ${e.message}`);
+  process.exit(1);
+}
+
+// Glyph rules: malformed rules are rejected whole, valid ones accepted
+const rules = {
+  fingerprints: [["0123456789abcdef", "ti"]],
+  names: [["H9262", 0x3bc]],
+  scopedNames: [{ fonts: "^AdvP", names: [["onequarter", 0x3d]] }],
+  encodings: [{ prefix: "Symbol", encoding: [[0x71, 0x3b8]] }],
+  suspectFonts: "^MTSY",
+};
+try {
+  let rejected = false;
+  try {
+    addon.configureGlyphs({ ...rules, suspectFonts: "(" });
+  } catch {
+    rejected = true;
+  }
+  if (!rejected) throw new Error("accepted an invalid suspectFonts pattern");
+  addon.configureGlyphs(rules);
+  console.log("OK: configureGlyphs validates and accepts rules");
+} catch (e) {
+  console.error(`FAIL: configureGlyphs() → ${e.message}`);
   process.exit(1);
 }
 
@@ -68,6 +91,9 @@ try {
     process.exit(1);
   }
   if (!Array.isArray(page.links)) throw new Error("Missing page.links");
+  if (!Number.isInteger(page.remappedGlyphs) || !Array.isArray(page.suspectGlyphs)) {
+    throw new Error("Missing glyph repair fields");
+  }
   for (const line of [...page.textLines, ...page.blocks.flatMap((block) => block.lines)]) {
     if (!Array.isArray(line.chars) || line.chars.map((char) => char.text).join("") !== line.text) {
       throw new Error("Character text does not reconstruct its line");
@@ -81,7 +107,7 @@ try {
       }
     }
   }
-  console.log("OK: API v2 character geometry, directions and links contract");
+  console.log("OK: character geometry, directions, links and glyph repair contract");
 } catch (e) {
   console.error(`FAIL: extractPage() → ${e.message}`);
   process.exit(1);
