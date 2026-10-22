@@ -26,7 +26,7 @@ import { extractPage, getPageCount, init, inspectGlyphs } from "@citemine/docext
 import type { GlyphInfo } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
 import { withRetry } from "@/Lib/Retry";
-import { indexArticle, jatsText, readLine } from "./glyph-jats-align";
+import { fold, indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE, writeSheets } from "./glyph-sheet";
 
 const BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com";
@@ -424,6 +424,13 @@ const blank = (m: Merged) => m.truths.get("") ?? 0;
 const disagreed = (m: Merged) => m.readings - m.agreed - blank(m);
 const topOutput = (m: Merged) => [...m.outputs].sort((a, b) => b[1] - a[1])[0]![0];
 const codePoints = (s: string) => [...s].map((c) => c.codePointAt(0)!);
+// Agreeing readings record no truth: their output was the truth. Where that output is the top
+// reading, they support it (the same outline already reads right in another font).
+const support = (m: Merged, truth: string) =>
+  Math.min(
+    m.agreed,
+    [...m.outputs].filter(([output]) => fold(output) === fold(truth)).reduce((n, [, count]) => n + count, 0),
+  );
 
 /** Unmapped glyphs JATS consistently reads as one other character; mapped glyphs JATS contradicts. */
 function classify(merged: Merged[]) {
@@ -432,7 +439,7 @@ function classify(merged: Merged[]) {
       const top = topTruth(m);
       if (m.mapped > 0 || top == null) return false;
       return (
-        top[1] >= 0.8 * (m.readings - blank(m)) &&
+        top[1] + support(m, top[0]) >= 0.8 * (m.readings - blank(m)) &&
         disagreed(m) >= 2 &&
         (m.disagreeingPapers.size >= 2 || disagreed(m) >= 3)
       );
