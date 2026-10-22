@@ -186,16 +186,42 @@ function isHyphenAtLineEnd(text: string): boolean {
   return trimmed.length > 0 && trimmed[trimmed.length - 1] === "-";
 }
 
-function shouldDehyphenate(before: string, after: string): boolean {
+/** How the document writes words where no line break interferes: whole words, and hyphenated compounds within a line. */
+interface HyphenEvidence {
+  words: Map<string, number>;
+  compounds: Map<string, number>;
+}
+
+function collectHyphenEvidence(regions: ContentRegion[]): HyphenEvidence {
+  const evidence: HyphenEvidence = { words: new Map(), compounds: new Map() };
+  const count = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+  for (const region of regions) {
+    let brokenBefore = false;
+    for (const text of region.lines.length > 0 ? region.lines.map((l) => l.text) : [region.content]) {
+      const lower = text.toLowerCase().trim();
+      // The pieces on either side of a line-end hyphen are fragments, not uses of a word.
+      const brokenAfter = /\p{L}[-\u00ad\u2010\u2011]$/u.test(lower);
+      const words = [...lower.matchAll(/\p{L}+/gu)].map(([word]) => word);
+      words.forEach((word, i) => {
+        if (!(i === 0 && brokenBefore) && !(i === words.length - 1 && brokenAfter)) count(evidence.words, word);
+      });
+      brokenBefore = brokenAfter;
+      for (const [run] of lower.matchAll(/\p{L}+(?:[-‐‑]\p{L}+)+/gu)) {
+        const parts = run.split(/[-‐‑]/);
+        for (let i = 1; i < parts.length; i++) count(evidence.compounds, `${parts[i - 1]}-${parts[i]}`);
+      }
+    }
+  }
+  return evidence;
+}
+
+function shouldDehyphenate(before: string, after: string, evidence: HyphenEvidence): boolean {
   const lowerBefore = before.toLowerCase();
   const lowerAfter = after.toLowerCase();
   const compound = `${lowerBefore}-${lowerAfter}`;
 
   // Check exact compound match
   if (ACADEMIC_COMPOUNDS.has(compound)) return false;
-
-  // Check prefix match
-  if (HYPHEN_PREFIXES.has(lowerBefore)) return false;
 
   // Next word starts with uppercase → proper noun or new sentence, keep hyphen
   if (after.length > 0 && /[A-Z]/.test(after[0]!)) return false;
@@ -208,7 +234,14 @@ function shouldDehyphenate(before: string, after: string): boolean {
 
   // A single letter can be a scientific symbol; require lexical evidence below.
 
-  // Tier 1: Dictionary lookup (Freiburg thesis — most reliable)
+  // The document's own usage decides first: the same word set whole elsewhere ("ablation"), or the
+  // compound written with its hyphen inside a line ("non-small"). Domain words are rarely in a dictionary.
+  const joinedUses = evidence.words.get(lowerBefore + lowerAfter) ?? 0;
+  const compoundUses = evidence.compounds.get(compound) ?? 0;
+  if (joinedUses !== compoundUses) return joinedUses > compoundUses;
+
+  // Tier 1: Dictionary lookup (Freiburg thesis), ahead of prefixes: "re-view" and "pro-vides" are words
+  // split by a line break, not compounds
   const dict = getDictionary();
   if (dict.size > 0) {
     const joined = lowerBefore + lowerAfter; // "water"
@@ -222,8 +255,15 @@ function shouldDehyphenate(before: string, after: string): boolean {
     // Neither in dict → fall through to default rule
   }
 
-  // Unknown words and identifiers are ambiguous. Preserve their original hyphen.
-  return false;
+  // A prefix that forms real compounds keeps its hyphen when nothing above says otherwise
+  if (HYPHEN_PREFIXES.has(lowerBefore)) return false;
+
+  // With no evidence either way, two whole words make a compound ("statin-induced", "age-related");
+  // a word broken by the line leaves fragments ("preva-lence", "metab-olite"), joined back. Words are
+  // known from the dictionary or from their whole uses in this document.
+  const isWord = (word: string) => dict.has(word) || (evidence.words.get(word) ?? 0) > 0;
+  if (isWord(lowerBefore) && isWord(lowerAfter)) return false;
+  return /^\p{Ll}{2,}$/u.test(before) && /^\p{Ll}{2,}$/u.test(after);
 }
 
 // ── Text assembly (MinerU _merge_para_text simplified) ──────
@@ -233,7 +273,7 @@ function shouldDehyphenate(before: string, after: string): boolean {
  * CJK lines: no space between lines. Western: space between lines.
  * Handles dehyphenation at line boundaries.
  */
-export function assembleRegionText(region: ContentRegion): string {
+export function assembleRegionText(region: ContentRegion, evidence: HyphenEvidence): string {
   if (region.lines.length === 0) return region.content;
 
   const texts = region.lines.map((l) => l.text.trim()).filter((t) => t.length > 0);
@@ -255,7 +295,7 @@ export function assembleRegionText(region: ContentRegion): string {
         const lastWord = before.match(/[\p{L}\p{N}]+$/u)?.[0] ?? "";
         const firstWord = nextLine.match(/^[\p{L}\p{N}]+/u)?.[0] ?? "";
         if (lastWord.length > 0 && firstWord.length > 0) {
-          if (shouldDehyphenate(lastWord, firstWord)) current = before;
+          if (shouldDehyphenate(lastWord, firstWord, evidence)) current = before;
           // Keep a genuine or uncertain compound's hyphen, without a spurious space.
           separator = "";
         } else if (/(?:^|\s)-$/.test(current) && /^\d/.test(nextLine)) {
@@ -331,9 +371,10 @@ export function filterShortRegions(regions: ContentRegion[]): ContentRegion[] {
 
 /** Reassemble all text regions using CJK-aware line joining + dehyphenation */
 export function assembleAllRegionTexts(regions: ContentRegion[]): ContentRegion[] {
+  const evidence = collectHyphenEvidence(regions);
   return regions.map((r) => {
     if (r.type !== "text" || r.lines.length === 0) return r;
-    const assembled = assembleRegionText(r);
+    const assembled = assembleRegionText(r, evidence);
     if (assembled === r.content) return r;
     return { ...r, content: assembled };
   });
