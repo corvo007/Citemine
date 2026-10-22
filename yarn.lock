@@ -14,35 +14,35 @@
   resolved "https://registry.npmmirror.com/@babel/runtime/-/runtime-7.28.6.tgz"
   integrity sha512-05WQkdpL9COIMz4LjTxGpPNCdlpyimKppYNoJ5Di5EUObifl8t4tuLuUBBZEpoLYOmfvIWrsp9fCl0HoPRVTdA==
 
-"@citemine/docext-darwin-arm64@0.3.0":
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/@citemine/docext-darwin-arm64/-/docext-darwin-arm64-0.3.0.tgz#99a61363d3e041b0e77890a66251b93d5c2ffb19"
-  integrity sha512-5LTXbojpMwQdh7899bw/4uqvFRnkJ80pv/PIggRZsFQhRIIEdm1xQ8uyjZ6pnUGCEALN+YSebbDwzVshcMUjJA==
+"@citemine/docext-darwin-arm64@0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@citemine/docext-darwin-arm64/-/docext-darwin-arm64-0.3.1.tgz#5c716d59dbbd76a42666d5c768d47d378c3d5246"
+  integrity sha512-qARqQmgUIS4yBbl101SjOfyJzLqzkx7hImyVOpM3rpdvlEYYTUj0hwVwkWOAoAElCsxFPszn78Kvu2Z0yqcMhQ==
 
-"@citemine/docext-darwin-x64@0.3.0":
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/@citemine/docext-darwin-x64/-/docext-darwin-x64-0.3.0.tgz#980c38bde20432bb22fe06203f6a944a12cfe997"
-  integrity sha512-D/f637sELRUB+VCJA948mb2/vHR72lFqb/357hApJUowcLP8dW3BqBPSzQMJkeehtXUJzZA+i8UXsQW6fKcFJQ==
+"@citemine/docext-darwin-x64@0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@citemine/docext-darwin-x64/-/docext-darwin-x64-0.3.1.tgz#dda4afc87f1c6c29cb12c5fca7930b24d808d131"
+  integrity sha512-GfOG6mP0m57EAmLSej2TLbafi1zlBFfsowrIEVlmze+BenrcxawzXWmNG+/K194RB3j2AqD7T0wJgOmXT4BwIQ==
 
-"@citemine/docext-linux-x64@0.3.0":
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/@citemine/docext-linux-x64/-/docext-linux-x64-0.3.0.tgz#543f13abbc43b8036f83de2ebe197ffa9f87c982"
-  integrity sha512-MtR8nTpbz66MMoF7A9Qv47rbrgcntdNQPkXs070oDtc3JXHPBFDQnfVaWW2Lv6l+ohXBAbshievIxqHAOKiP7Q==
+"@citemine/docext-linux-x64@0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@citemine/docext-linux-x64/-/docext-linux-x64-0.3.1.tgz#bc95fa6e73d839ea9451bc040e88dfbb4c80643c"
+  integrity sha512-Dx8ULr99CzkYVAeSze5dIsc10ZPOcA8f2DMROy1Dw4GJwh6OzsXxw/YvHJzCdTD1KFihDAEfPDLGWMO90qu3dg==
 
-"@citemine/docext-win32-x64@0.3.0":
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/@citemine/docext-win32-x64/-/docext-win32-x64-0.3.0.tgz#3f7cecba5dede37ee908f8f536f6a85d6f6a3bfe"
-  integrity sha512-FSsO3vJb7WfJlR3OQbLKh7aDPyWKzsYCSrXnR32bN1QZWKSOw6c5rN/j3dkn8nHiDMUbrgMvMI10xUNjlGLLtA==
+"@citemine/docext-win32-x64@0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@citemine/docext-win32-x64/-/docext-win32-x64-0.3.1.tgz#e4fcd4c9fedce2f1226d7be4f8a567ff0f5f8d7d"
+  integrity sha512-vEJfjhhytU+5hpD+05gzW5R6mgTugLZtsoP4MkG3QYLC2Dohm38O7KIvu/FDkHq0y5oZEe+G5jPrDXjz/TIhjw==
 
-"@citemine/docext@0.3.0":
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/@citemine/docext/-/docext-0.3.0.tgz#2babb4d03a36f70f9ff45d4ac679af79ec371854"
-  integrity sha512-HcMgjmx0/5zjxY5H8OCwqpg2CCECfbdr1RYtpj5BLOQwc715b+TU4Ip8aHMBnuTavXclwkCM83/rNdqjpI5uFQ==
+"@citemine/docext@0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@citemine/docext/-/docext-0.3.1.tgz#e4cb922af26f5fa06485a42b32084c2e5663d3a7"
+  integrity sha512-72fPJGkBjGZ5nP9GofxDzOs552QUcCat77oKVVwMhtRxoreEf2clfE/AO4DSOKIuJedXnZ47oo1BOYHv+BHrlA==
   optionalDependencies:
-    "@citemine/docext-darwin-arm64" "0.3.0"
-    "@citemine/docext-darwin-x64" "0.3.0"
-    "@citemine/docext-linux-x64" "0.3.0"
-    "@citemine/docext-win32-x64" "0.3.0"
+    "@citemine/docext-darwin-arm64" "0.3.1"
+    "@citemine/docext-darwin-x64" "0.3.1"
+    "@citemine/docext-linux-x64" "0.3.1"
+    "@citemine/docext-win32-x64" "0.3.1"
 
 "@drizzle-team/brocli@^0.10.2":
   version "0.10.2"
