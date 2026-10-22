@@ -1,0 +1,84 @@
+# 本地提取性能：版面模型在 CoreML 上的运行方式
+
+日期：2026-10-22。机器：Apple Silicon，16 GB，macOS 27.0.1。代码：`bfc5cd3`（docext 0.4.0，ONNX Runtime 1.31.0），模型 `bb130fa`。
+
+## 问题
+
+300 篇 JATS 评测跑完后量了一次提取速度：整条管线 1.7 s/页，其中版面检测（PP-DocLayoutV3）占 1.25 s/页，MuPDF 文字加字形修复只占 38 ms/页，表格和后处理在表多的论文上约 0.4 s/页。当时机器被系统进程占了 3 个核（NotificationCenter 失控），重启它之后版面检测仍要 667 ms/页，CPU 后端 1,164 ms/页。CoreML 只比 CPU 快 1.7 倍，而同一个模型在 Windows 的 DirectML 上是 39 ms/页。
+
+## 诊断
+
+- ORT 的日志给出了原因：模型 1,400 个节点里只有 770 个落在 CoreML 上，而且被切成 **144 个分区**。CPU 和 CoreML 在每个分区边界都要交换数据并同步，边界越多越慢，对 CPU 竞争也越敏感。
+- 开 verbose 日志看 CoreML 拒绝了哪些节点（NeuralNetwork 格式）：
+  - `MatMul` 123 个，全部拒绝。旧的 NeuralNetwork 格式只接受权重是常量的矩阵乘法；解码器里 query 和 key 相乘的那种都不行，所以整个 transformer 解码器留在 CPU 上。
+  - `Reshape` 140、`Unsqueeze` 46、`Slice` 19、`Concat` 16：节点本身支持，但输入是动态形状。模型导出时输入尺寸是符号维度，形状运算（Shape → Slice → Concat → Reshape）在运行时才算出来，CoreML 不接受。
+  - `GridSample` 18、`Softmax` 13、`Resize` 6、`ArgMax` 3 等：NeuralNetwork 格式没有实现。
+- NeuralNetwork 格式还在 fp16 下计算：和 CPU 结果比，917 个高置信度检测框里只有 714 个在 IoU ≥ 0.9 上一致（IoU ≥ 0.7 上 907 个）。框会轻微漂移。
+- 把 CoreML 限制为 CPU+GPU（不用 Neural Engine）时，NeuralNetwork 格式算出 NaN，整页检测失败。
+
+## 尝试过的配置
+
+每个配置在同样 4 篇论文（43 页）上计时，并把检测框和 ORT 1.22 CPU 后端的结果逐框比对。"分区"和"节点"来自 ORT 的 GetCapability 日志。
+
+| ORT    | 模型       | 后端                          | 分区 | CoreML 节点 | 版面 ms/页 | 结果                                                                                   |
+| ------ | ---------- | ----------------------------- | ---- | ----------- | ---------- | -------------------------------------------------------------------------------------- |
+| 1.22   | 原模型     | CPU                           | —    | —           | 956        | 基准                                                                                   |
+| 1.22   | 原模型     | CoreML NeuralNetwork, ALL     | 144  | 770/1400    | 609        | 714/917 @IoU 0.9                                                                       |
+| 1.22   | 原模型     | CoreML NeuralNetwork, CPU+GPU | 144  | 770/1400    | —          | NaN                                                                                    |
+| 1.22   | 原模型     | CoreML ML Program             | 64   | 997/1400    | —          | 编译失败：`MaxPool.0: ceil_mode must be False when pad_type is same`                   |
+| 1.22   | 原模型     | NeuralNetwork, 要求静态形状   | 19   | 78/1400     | 1,247      | 几乎全在 CPU                                                                           |
+| 1.22   | 改 MaxPool | ML Program                    | 64   | 997/1400    | —          | 编译失败：`mps.matmul contracting dimensions differ 1 & 256`（转换器把一个动态维推错） |
+| 1.22   | 冻结形状   | ML Program                    | 18   | 1070/1215   | —          | 编译失败：某个分区没有输出                                                             |
+| 1.22   | 冻结形状   | NeuralNetwork                 | 61   | 958/1215    | —          | `GatherND index = 300`：索引运算进了 fp16，299.96 被舍成 300                           |
+| 1.31   | 原模型     | CPU                           | —    | —           | 359        | 与基准一致                                                                             |
+| 1.31   | 原模型     | NeuralNetwork                 | 123  | 757/1400    | 450        | fp16 漂移                                                                              |
+| 1.31   | 冻结形状   | ML Program, ALL               | 17   | 1097/1215   | **191**    | **917/917 @IoU 0.9**                                                                   |
+| 1.31   | 冻结形状   | ML Program, CPU+Neural Engine | 17   | 1097/1215   | 343        | 一致                                                                                   |
+| 1.24.4 | 原模型     | CPU                           | —    | —           | 481        | 一致                                                                                   |
+| 1.24.4 | 冻结形状   | ML Program, ALL               | 18   | 1087/1215   | 150–197    | 917/917 @IoU 0.9                                                                       |
+| 1.24.4 | 冻结形状   | NeuralNetwork                 | 144  | 783/1400    | 492        | fp16 漂移                                                                              |
+
+注：
+
+- "冻结形状"指下文的模型文件改动。离线把常量折叠进文件（339 MB）和只冻结维度让 ORT 在加载时折叠（130 MB）两种做法交替各测两轮：155 / 153 / 161 / 197 ms/页，没有可分辨的差别，所以发布的是 130 MB 的文件。
+- 这台机器的运行间差异约 ±30%（后台负载），表里的差别小于这个幅度的不要当作结论。1.31 和 1.24.4 在 CoreML 上看不出差别，但 1.31 的 CPU 内核明显更快（359 对 481 ms/页），这是 Linux 和 CPU 回退路径得到的收益，所以选 1.31。
+- 最终代码（选项写死在 addon 里、通过 `setup-deps.mjs` 下载的 1.31）复测：179、213、214 ms/页。
+
+## 改动
+
+1. **模型文件**（`resources/models/pp_doclayoutv3.onnx`，`bb130fa`）：输入维度从符号维度改为固定的 `1×3×800×800`（提取器只会送这一种尺寸），唯一的 MaxPool（2×2、步长 1、SAME 填充）去掉 `ceil_mode` 标志。权重不变，文件大小不变（130 MB）。固定维度之后 ORT 在加载时就把形状运算折叠掉，所有张量形状变成静态，这正是 ML Program 转换器需要的。
+   - 等价性：随机输入下，输出框和原文件最大差 0.0045（坐标单位是像素，范围 0–800）；4 篇 43 页上，917 个高置信度检测框全部在 IoU ≥ 0.9 上与 CPU 基准一致，比现有的 fp16 路径更接近基准。
+   - 没有量化、剪枝或重训练。
+2. **addon**（`packages/docext/native/src/layout.cpp`，`bfc5cd3`）：CoreML 用 `ModelFormat=MLProgram`、`MLComputeUnits=ALL`；按 `ORT_API_VERSION` 选择格式，老 ORT 保持 NeuralNetwork；GPU 会话建立失败时回退到 CPU 并记录原因。
+3. **ONNX Runtime 版本**（`setup-deps.mjs`）：macOS arm64 和 Linux 1.31.0；Windows 和 macOS x64 留在 1.22.0。
+   - Windows：`Microsoft.ML.OnnxRuntime.DirectML` 包到 1.24.4 为止，且脚本里早有记录：1.24 的 DirectML 对这个模型有 FusedMatMulActivation 回归。
+   - macOS x64：ORT 1.22 之后不再发 Intel Mac 包。
+   - 这两个平台的行为和之前完全一样。
+
+## 端到端
+
+同样 300 篇、两个进程并行（和下午的复测一样的条件）：
+
+| 指标                            | 改动前（docext 0.3.1，ORT 1.22） | 改动后                |
+| ------------------------------- | -------------------------------- | --------------------- |
+| 每篇耗时中位数 / p90            | 15.4 s / —                       | **6.0 s / 13.3 s**    |
+| 单进程版面检测                  | 609–667 ms/页                    | 179–213 ms/页         |
+| 单进程 CPU 后端版面检测         | 956–1,164 ms/页                  | 359 ms/页             |
+| 进程常驻内存                    | ~5.5 GB                          | **3.1–3.3 GB**        |
+| 正文召回率                      | 0.977                            | 0.977                 |
+| 断行连字符残留 / 误合并         | 587 / 122                        | 587 / 122             |
+| 正文顺序完全正确 / < 95%        | 263 / 3 篇                       | 262 / 3 篇            |
+| 标题或摘要排在正文后（第 1 页） | 13（4）篇                        | 13（4）篇             |
+| 表格识别 / F1 中位数 / F1 平均  | 538/556，0.929，0.802            | 536/556，0.930，0.805 |
+
+提取结果和改动前一致。表格少识别 2 张：一张 4 行的小表少了一列（已标记 `table_structure_unverified`），另一张的区域内容完全相同，只是评分器的单元格匹配落到了阈值另一边。框边缘有像素级差异时，TATR 的列切分可能变化，整体 F1 反而略升。
+
+## 残留
+
+- **进程首篇预热约 16 s**（加载 130 MB 模型、内存里折叠常量、编译 17 个 CoreML 分区），之后每篇 3–6 s。常驻的 daemon 只付一次；一次性的 CLI 调用每次都付。ORT 的 `ModelCacheDirectory` 可以缓存编译结果，待做。
+- Linux 没有实测，预期收益来自 CPU 内核（2.7 倍）。Windows 和 Intel Mac 不变。
+- 这台机器上计时的运行间差异约 ±30%，上面的绝对数字只在同一轮比较内可靠。
+
+## 工具
+
+都在仓库外的 `work/layout-eval/scripts/`：`phases.mts`（分阶段计时）、`timing.mts`（整管线计时）、`coreml-exp.mts` 和 `run-coreml-exp.sh`（按环境变量切换 CoreML 配置、记录检测框）、`rss.mts`（常驻内存）。模型改动用一次性的 venv 里的 `onnx` 完成，不进入运行时依赖。
