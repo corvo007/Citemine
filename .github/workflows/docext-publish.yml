@@ -14,6 +14,12 @@ on:
         type: boolean
         default: true
 
+# npm trusted publishing: each package's npm settings trust this workflow, and publishing
+# authenticates with the job's OIDC token instead of a stored NPM_TOKEN (npm CLI 11.5.1+).
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   build:
     strategy:
@@ -185,9 +191,9 @@ jobs:
         if: ${{ github.event.inputs.dry_run != 'true' }}
         working-directory: dist-pkg
         shell: bash
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@^11.5.1
+          npm publish --access public
 
       - name: Dry run — show package contents
         if: ${{ github.event.inputs.dry_run == 'true' }}
@@ -251,7 +257,5 @@ jobs:
           "
           # Build TS
           yarn tsc
-          # Publish (skip if already exists)
+          npm install -g npm@^11.5.1
           npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
