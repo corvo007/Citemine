@@ -133,10 +133,11 @@ export function repairControlGlyphs<T extends NativeTextLine | NativeBlockLine>(
   return { ...line, chars, text: repairText(line.text) };
 }
 
-const RINGS = new Set(["◦", "∘"]);
+const RINGS = new Set(["◦", "∘", "○"]);
 
 /**
- * TeX and Word documents set the degree sign as a raised ring operator ("37 ◦C", "90◦"). A ring
+ * TeX and Word documents set the degree sign as a raised ring operator or circle ("37 ◦C", "90◦",
+ * "37○C" in MnSymbol; PMC JATS reads each as °). A ring
  * after a number, or before C or F standing alone, is a degree sign; a ring between other terms
  * ("f ∘ g") stays an operator.
  */

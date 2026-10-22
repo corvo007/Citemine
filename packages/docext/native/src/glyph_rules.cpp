@@ -98,7 +98,9 @@ int family_target(fz_context* ctx, fz_font* font, int gid, int code, int claimed
         bool privateUse = named >= 0xE000 && named <= 0xF8FF;
         if (named > 0x7F && named != 0xFFFD && !privateUse) return named;
         // Subsets are often re-encoded, so a code means the family's character only when the glyph
-        // sits at its standard position: a Latin name echoing its code ("q" at 0x71, drawn θ).
+        // sits at its standard position: an ASCII name echoing its code ("q" at 0x71, drawn θ). A
+        // Latin-1 name at its own code is no such sign: "sterling" at 0xA3 draws ≤ in StandardSymL but
+        // "multiply" at 0xD7 draws × in other Symbol subsets (PMC JATS), so those go by outline.
         if (named > 0 && named <= 0x7F && named == code) return encoded(code);
         return -1;
     }

@@ -35,6 +35,7 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["H11270", 0x226a], // ≪
   ["H11349", 0x2264], // ≤
   ["H11350", 0x2265], // ≥
+  ["H11408", 0x002f], // / (Mathematical Pi One; PMC JATS)
   ["H11509", 0x2202], // ∂
   ["H11541", 0x2032], // ′
   ["H11545", 0x002b], // +
@@ -53,7 +54,7 @@ export const GLYPH_NAMES: ReadonlyArray<readonly [string, number]> = [
   ["H17033", 0x25cf], // ●
   ["H17039", 0x25a0], // ■
   ["H17040", 0x25a1], // □
-  ["H18528", 0x2022], // •
+  ["H18528", 0x00b7], // · (a middle dot, "Bak·Mcl-1"; PMC JATS)
   ["H18540", 0x25cb], // ○
   ["H18543", 0x25aa], // ▪
   ["H18546", 0x25a0], // ■
