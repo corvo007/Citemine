@@ -1,6 +1,6 @@
 {
   "name": "@citemine/docext",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Document extraction engine — PDF rendering, layout detection, table structure recognition",
   "type": "module",
   "main": "dist/index.js",
@@ -17,10 +17,10 @@
     "build": "tsc"
   },
   "optionalDependencies": {
-    "@citemine/docext-win32-x64": "0.2.0",
-    "@citemine/docext-darwin-arm64": "0.2.0",
-    "@citemine/docext-darwin-x64": "0.2.0",
-    "@citemine/docext-linux-x64": "0.2.0"
+    "@citemine/docext-win32-x64": "0.3.0",
+    "@citemine/docext-darwin-arm64": "0.3.0",
+    "@citemine/docext-darwin-x64": "0.3.0",
+    "@citemine/docext-linux-x64": "0.3.0"
   },
   "devDependencies": {
     "cmake-js": "^8.0.0",
