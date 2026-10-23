@@ -295,6 +295,10 @@ export const sseEvidenceEventSchema = z.object({
   rank: z.number().int().nonnegative(),
   paperId: z.string().nullable().optional(),
   summary: z.string(),
+  /** Section heading the passage sits under (the evidence object's caption) */
+  section: z.string().nullable().optional(),
+  /** Retrieval-ordered preview streamed before reranking; the final set replaces it */
+  preliminary: z.boolean().optional(),
   score: z.number(),
   rrfScore: z.number().nullable().optional(),
   rerankScore: z.number().nullable().optional(),

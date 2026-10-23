@@ -7,6 +7,66 @@ import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { extractionIssueSchema, type ExtractionIssue } from "@/Types/Retrieval";
 import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
+import { buildContextPrefix } from "@/Lib/ContextPrefix";
+
+/**
+ * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
+ * Readers get the passage itself; the section travels as its own field.
+ */
+export function displayBody(candidate: CandidateEvidence, title: string | null | undefined): string {
+  const headers = [
+    buildContextPrefix(title ?? undefined, candidate.caption),
+    buildContextPrefix(title ?? undefined, null),
+    buildContextPrefix(undefined, candidate.caption),
+  ];
+  for (const header of headers) {
+    if (header.length > 0 && candidate.content.startsWith(header)) return candidate.content.slice(header.length);
+  }
+  return candidate.content;
+}
+
+/**
+ * Retrieval-ordered preview so the evidence panel fills while the reranker runs. Nothing is
+ * persisted; the reranked set re-sends the same contextIds and the client drops the rest.
+ */
+export function streamPreliminaryEvidence(
+  candidates: CandidateEvidence[],
+  docMeta: Map<string, DocMeta>,
+  write: SseWriter,
+): void {
+  for (const [index, candidate] of candidates.entries()) {
+    const doc = docMeta.get(candidate.workId);
+    const body = displayBody(candidate, doc?.title);
+    write("evidence", {
+      contextId: ctxId(candidate.objectId),
+      rank: index + 1,
+      paperId: candidate.workId,
+      summary: body,
+      section: candidate.caption,
+      preliminary: true,
+      score: candidate.rrfScore,
+      rrfScore: candidate.rrfScore,
+      rerankScore: null,
+      strategy: candidate.strategy,
+      sourceText: body,
+      objectType: candidate.objectType,
+      pageNum: candidate.pageNum,
+      docTitle: doc?.title ?? null,
+      docAuthors: safeParseAuthors(doc?.authors),
+      docYear: doc?.year ?? null,
+      docJournal: doc?.journal ?? null,
+      docDoi: doc?.doi ?? null,
+      sourceQuality: doc?.sourceQuality ?? null,
+      citationCount: doc?.citationCount ?? null,
+      fullTextAvailable: true,
+      pdfUrl: doc != null && doc.fulltextSource !== "html_api" ? `/api/papers/${doc.id}/pdf` : null,
+      fulltextSource: doc?.fulltextSource ?? null,
+      externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
+      media: [],
+      extractionIssue: null,
+    });
+  }
+}
 
 export interface DocMeta {
   id: string;
@@ -82,13 +142,15 @@ export function persistAndStreamEvidence(
     const contextValues: Array<typeof contexts.$inferInsert> = topK.map((candidate, index) => {
       const doc = docMeta.get(candidate.workId);
       const score = Math.round(effectiveScore(candidate) * 10000);
+      const body = displayBody(candidate, doc?.title);
       return {
         queryId,
         id: ctxId(candidate.objectId),
         workId: candidate.workId,
-        summary: candidate.content,
+        summary: body,
+        section: candidate.caption,
         score,
-        sourceText: candidate.content,
+        sourceText: body,
         objectType: candidate.objectType,
         pageNum: sourcePages.get(candidate.objectId) ?? null,
         rank: index + 1,
@@ -201,17 +263,19 @@ export function persistAndStreamEvidence(
     const doc = docMeta.get(candidate.workId);
     const mi = mediaInfo.get(candidate.objectId) ?? [];
     const cid = ctxId(candidate.objectId);
+    const body = displayBody(candidate, doc?.title);
 
     write("evidence", {
       contextId: cid,
       rank: index + 1,
       paperId: candidate.workId,
-      summary: candidate.content,
+      summary: body,
+      section: candidate.caption,
       score: effectiveScore(candidate),
       rrfScore: candidate.rrfScore,
       rerankScore: candidate.rerankScore,
       strategy: candidate.strategy,
-      sourceText: candidate.content,
+      sourceText: body,
       objectType: candidate.objectType,
       pageNum: sourcePages.get(candidate.objectId) ?? null,
       docTitle: doc?.title ?? null,

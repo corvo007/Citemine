@@ -231,6 +231,7 @@ function createTables(): void {
       rerank_score REAL,
       strategy TEXT,
       extraction_issue TEXT,
+      section TEXT,
       PRIMARY KEY (query_id, id)
     )
   `);
@@ -243,6 +244,7 @@ function createTables(): void {
     "rerank_score REAL",
     "strategy TEXT",
     "extraction_issue TEXT",
+    "section TEXT",
   ]) {
     try {
       sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);

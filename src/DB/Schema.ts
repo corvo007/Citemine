@@ -207,6 +207,7 @@ export const contexts = sqliteTable(
     strategy: text("strategy"),
     /** JSON ExtractionIssue when the source region was kept despite an extraction problem */
     extractionIssue: text("extraction_issue"),
+    section: text("section"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

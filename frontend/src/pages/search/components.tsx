@@ -137,6 +137,7 @@ export function EvidenceCard({
   const { t } = useTranslation();
   return (
     <div
+      id={`evidence-${item.contextId}`}
       role="button"
       tabIndex={0}
       onClick={onOpen}
@@ -155,7 +156,13 @@ export function EvidenceCard({
         <ObjectTypeBadge objectType={item.objectType} />
         <ExtractionBadge issue={item.extractionIssue} />
         {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">{t("search.abs")}</span>}
-        <span className="ml-auto text-[10px] text-slate-400">{formatScore(item.rerankScore ?? item.score)}</span>
+        {item.preliminary === true ? (
+          <span className="ml-auto rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">{t("search.preliminary")}</span>
+        ) : item.section != null ? (
+          <span className="ml-auto max-w-[45%] truncate text-[10px] text-slate-400" title={item.section}>
+            {item.section}
+          </span>
+        ) : null}
       </div>
       <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? t("search.untitled")}</div>
       <div className="mt-1 truncate text-[11px] text-slate-500">
@@ -259,8 +266,16 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
+          {item.section != null && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.section}</span>
+          )}
           {item.pageNum != null && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{t("search.page")} {item.pageNum}</span>
+          )}
+          {item.rerankScore != null && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+              {t("search.rerankScore")} {formatScore(item.rerankScore)}
+            </span>
           )}
           {item.fulltextSource != null && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.fulltextSource}</span>

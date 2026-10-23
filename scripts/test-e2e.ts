@@ -130,7 +130,9 @@ async function runTest(test: (typeof TESTS)[number], libraryId: string): Promise
     await executeQuery(queryId, test.question, test.mode, test.filters, undefined, write, libraryId);
     const durationMs = Date.now() - start;
 
-    const evidenceEvents = events.filter((e) => e.event === "evidence");
+    const evidenceEvents = events.filter(
+      (e) => e.event === "evidence" && (e.data as { preliminary?: boolean }).preliminary !== true,
+    );
     const answerEvent = events.find((e) => e.event === "answer");
     const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
 

@@ -50,6 +50,7 @@ export function SearchPage() {
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const [statusLines, setStatusLines] = useState<string[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
+  const [focusCtx, setFocusCtx] = useState<string | null>(null);
   const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(
     null,
   );
@@ -119,6 +120,7 @@ export function SearchPage() {
     reset();
     setStatusLines([]);
     setHighlightCtx(null);
+    setFocusCtx(null);
   }, [reset, routeQueryId, stopStream]);
 
   useEffect(() => {
@@ -128,6 +130,7 @@ export function SearchPage() {
     reset();
     setStatusLines([]);
     setHighlightCtx(null);
+    setFocusCtx(null);
     // Restore the query's real question and search mode so the input and Stepper match the run
     // (the SSE replay carries neither).
     let cancelled = false;
@@ -167,6 +170,7 @@ export function SearchPage() {
     reset();
     setStatusLines([]);
     setHighlightCtx(null);
+    setFocusCtx(null);
 
     if (demo) {
       runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current);
@@ -208,6 +212,12 @@ export function SearchPage() {
     });
     pushStatus(t("search.cancelledByUser"));
   }, [applyEvent, clearDemoTimers, demo, pushStatus, queryId, t]);
+
+  // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
+  const focusEvidence = useCallback((item: EvidenceEvent) => {
+    setFocusCtx(item.contextId);
+    document.getElementById(`evidence-${item.contextId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
 
   const openEvidence = useCallback(
     (item: EvidenceEvent) => {
@@ -282,7 +292,7 @@ export function SearchPage() {
           {statusStep !== "idle" && (
             <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
               <Stepper mode={searchMode} statusStep={statusStep} done={done} interrupted={cancelled || error != null} />
-              {(statusDetail.length > 0 || statusLines.length > 0) && (
+              {!done && (statusDetail.length > 0 || statusLines.length > 0) && (
                 <div className="mt-3 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
                   {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
                     <div key={`${line}-${index}`} className={index === statusLines.length - 1 ? "text-xs text-slate-700" : "text-xs text-slate-400"}>
@@ -300,7 +310,7 @@ export function SearchPage() {
               <div className="text-slate-800">
                 <Markdown
                   content={answer}
-                  citations={{ evidenceById, onHighlight: setHighlightCtx, onOpen: openEvidence }}
+                  citations={{ evidenceById, onHighlight: setHighlightCtx, onOpen: focusEvidence }}
                 />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
               </div>
@@ -336,7 +346,7 @@ export function SearchPage() {
             <EvidenceCard
               key={item.contextId}
               item={item}
-              highlighted={highlightCtx === item.contextId}
+              highlighted={highlightCtx === item.contextId || focusCtx === item.contextId}
               onOpen={() => openEvidence(item)}
             />
           ))}

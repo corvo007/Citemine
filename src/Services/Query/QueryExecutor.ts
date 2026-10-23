@@ -27,7 +27,12 @@ import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
-import { loadDocMetadata, loadExtractionIssues, persistAndStreamEvidence } from "@/Services/Query/EvidenceBuilder";
+import {
+  loadDocMetadata,
+  loadExtractionIssues,
+  persistAndStreamEvidence,
+  streamPreliminaryEvidence,
+} from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
@@ -376,6 +381,12 @@ export async function executeQuery(
       // Score every recalled object before choosing each paper's evidence.
       ctx.checkAbort();
       const rerankCandidates = bestViewPerObject(localCandidates);
+
+      // Retrieval-ordered preview: the panel fills now instead of after the reranker round-trip.
+      if (listOnly !== true) {
+        const preview = fuseCandidates(rerankCandidates).slice(0, settings.reranker.topN);
+        streamPreliminaryEvidence(preview, loadDocMetadata(preview), write);
+      }
 
       ctx.progress.stage("reranking", "start", `Reranking ${rerankCandidates.length} candidates`);
       progress.step = "reranking";

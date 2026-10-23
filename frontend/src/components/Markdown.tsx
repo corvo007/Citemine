@@ -1,6 +1,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import { splitAnswerCitations } from "@/features/search/citations";
 import type { EvidenceEvent } from "@/stores/queryStore";
 
@@ -29,7 +30,8 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
         className={`mx-0.5 rounded px-1 py-0.5 align-super text-[10px] font-semibold no-underline ${
           item == null ? "bg-blue-50 text-blue-600" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
         }`}
-        title={part.label}
+        title={item?.docTitle ?? part.label}
+        aria-label={item != null ? `E${item.rank}` : part.label}
       >
         {item?.rank ?? part.label}
       </button>
@@ -75,7 +77,7 @@ export function Markdown({
         };
   return (
     <div className={`prose prose-sm prose-slate max-w-none break-words ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={components}>
         {content}
       </ReactMarkdown>
     </div>

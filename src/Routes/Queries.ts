@@ -295,6 +295,7 @@ async function replayFromDatabase(
         rank: ctx.rank,
         paperId: ctx.paperId,
         summary: ctx.summary,
+        section: ctx.section ?? null,
         score: ctx.score / 10000,
         rrfScore: ctx.rrfScore ?? null,
         rerankScore: ctx.rerankScore ?? null,

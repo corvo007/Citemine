@@ -47,8 +47,12 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
       const level = typeof data.level === "string" ? data.level : "";
       const stage = typeof data.stage === "string" ? data.stage : "";
       const detail = formatProgressDetail(data);
+      // The reranked set follows the "evidence" stage; anything still marked as a retrieval preview
+      // was not selected and goes away.
+      const evidence = level === "stage" && stage === "evidence" ? state.evidence.filter((item) => item.preliminary !== true) : state.evidence;
       return {
         ...state,
+        evidence,
         statusStep: level === "stage" && stage.length > 0 ? stage : state.statusStep,
         statusDetail: detail.length > 0 ? detail : state.statusDetail,
       };
@@ -86,7 +90,7 @@ function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): Evidence
   const index = current.findIndex((item) => item.contextId === next.contextId);
   if (index < 0) return [...current, next];
   const copy = current.slice();
-  copy[index] = { ...copy[index], ...next };
+  copy[index] = { ...copy[index], ...next, preliminary: next.preliminary === true };
   return copy;
 }
 

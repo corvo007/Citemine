@@ -66,4 +66,39 @@ describe("query reducer", () => {
     expect(state.statusStep).toBe("cancelled");
     expect(state.done).toBe(true);
   });
+  it("preview evidence is replaced by the reranked set and leftovers drop at the evidence stage", () => {
+    const base = {
+      summary: "body",
+      score: 0.1,
+      sourceText: "body",
+      docTitle: "A",
+      docAuthors: [],
+      docYear: 2026,
+      fullTextAvailable: true,
+      media: [],
+    };
+    const preview = reduceQueryEvent(
+      reduceQueryEvent(initialQueryRunState, {
+        type: "evidence",
+        data: { ...base, contextId: "ctx-1", rank: 1, preliminary: true },
+      }),
+      { type: "evidence", data: { ...base, contextId: "ctx-2", rank: 2, preliminary: true } },
+    );
+    expect(preview.evidence.map((item) => item.preliminary)).toEqual([true, true]);
+
+    const staged = reduceQueryEvent(preview, {
+      type: "progress",
+      data: { level: "stage", stage: "evidence", status: "start", message: "Building evidence" },
+    });
+    expect(staged.evidence).toHaveLength(0);
+
+    const final = reduceQueryEvent(
+      reduceQueryEvent(preview, { type: "evidence", data: { ...base, contextId: "ctx-2", rank: 1, rerankScore: 0.9 } }),
+      { type: "progress", data: { level: "stage", stage: "evidence", status: "start", message: "Building evidence" } },
+    );
+    expect(final.evidence).toHaveLength(1);
+    expect(final.evidence[0]?.contextId).toBe("ctx-2");
+    expect(final.evidence[0]?.preliminary).toBe(false);
+    expect(final.evidence[0]?.rank).toBe(1);
+  });
 });
