@@ -26,6 +26,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
+import { isRetryable } from "@/Lib/ApiError";
 import { DEFAULT_SUMMARY_PROMPT } from "./Prompts";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
@@ -102,29 +103,45 @@ export interface AgentLoopResult {
 
 const LLM_GATE_RETRIES = 2;
 const LLM_GATE_RETRY_DELAY_MS = 30_000;
+// chatWithTools makes three attempts about 10-15 s apart. A provider outage longer than that ended
+// the 2026-10-19 semaglutide DR after 66 minutes of research. The agent keeps its messages in
+// memory, so it waits the outage out instead, without holding an LLM slot.
+const LLM_OUTAGE_WAITS_MS = [60_000, 120_000];
 
-/** Call chatWithTools with gate-timeout retry. If the LLM semaphore can't be acquired
- *  within 5 minutes (gate timeout), wait 30s and retry — releasing the queue slot so
- *  other agents can proceed. Distinguishes gate timeout from user abort. */
+/** Call chatWithTools with step-level waits. If the LLM semaphore can't be acquired within
+ *  5 minutes (gate timeout), wait 30s and retry — releasing the queue slot so other agents can
+ *  proceed. If the provider still fails with a retryable error after chatWithTools' own retries,
+ *  wait for an outage to pass. Distinguishes both from user abort. */
 async function callWithGateRetry(
   fn: () => Promise<LlmToolResponse>,
   signal: AbortSignal | undefined,
   agentId: string,
 ): Promise<LlmToolResponse> {
-  let attempt = 0;
+  let gateAttempt = 0;
+  let outageAttempt = 0;
   for (;;) {
     try {
       return await fn();
     } catch (err) {
-      attempt++;
-      const isGateTimeout = err instanceof Error && err.name === "AbortError" && (signal == null || !signal.aborted);
-      if (!isGateTimeout || attempt > LLM_GATE_RETRIES) throw err;
+      if (signal?.aborted === true) throw err;
+      const isGateTimeout = err instanceof Error && err.name === "AbortError";
+      let delayMs: number | undefined;
+      if (isGateTimeout) {
+        gateAttempt++;
+        if (gateAttempt <= LLM_GATE_RETRIES) delayMs = LLM_GATE_RETRY_DELAY_MS;
+      } else if (isRetryable(err)) {
+        delayMs = LLM_OUTAGE_WAITS_MS[outageAttempt];
+        outageAttempt++;
+      }
+      if (delayMs == null) throw err;
       log.warn(
         { module: "AgentLoop" },
-        `${agentId} LLM gate timeout (attempt ${attempt}/${LLM_GATE_RETRIES}), retrying in ${LLM_GATE_RETRY_DELAY_MS / 1000}s`,
+        isGateTimeout
+          ? `${agentId} LLM gate timeout (attempt ${gateAttempt}/${LLM_GATE_RETRIES}), retrying in ${delayMs / 1000}s`
+          : `${agentId} LLM provider still failing after retries (wait ${outageAttempt}/${LLM_OUTAGE_WAITS_MS.length}), retrying in ${delayMs / 1000}s: ${err instanceof Error ? err.message : String(err)}`,
       );
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, LLM_GATE_RETRY_DELAY_MS);
+        const timer = setTimeout(resolve, delayMs);
         signal?.addEventListener(
           "abort",
           () => {
