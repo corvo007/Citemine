@@ -9,14 +9,27 @@ import { insertProjectedObjects } from "@/Services/Ingestion/IngestionWriter";
 import { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { fullTextContentHash, fullTextRegions } from "@/Services/Ingestion/Ingestion";
 import { demoteToAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
+import {
+  fetchCacheKey,
+  readFetchCache,
+  writeFetchCache,
+  type FetchCacheOptions,
+} from "@/Services/Ingestion/ReextractionCache";
 import { tryExtractFullText } from "@/Providers/FullText/FullTextExtractor";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
 import { diffExtraction, type ExtractedContent, type ExtractionDiff } from "@/Lib/ExtractionDiff";
+import type { BoundedQueue } from "@/Lib/BoundedQueue";
 import { getSettings } from "@/Services/Settings";
-import { NotFoundError } from "@/Lib/ApiError";
+import { InternalError, NotFoundError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { contentRegionSchema, normalizedPaperSchema, ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
+import {
+  contentRegionSchema,
+  normalizedPaperSchema,
+  ZERO_BBOX,
+  type ContentRegion,
+  type PendingEmbedding,
+} from "@/Types/Retrieval";
 
 /**
  * Re-extract an indexed work with the current pipeline and replace its evidence in place: the works
@@ -34,6 +47,12 @@ export interface ReextractOptions {
    * today's body gate, turn the work into an abstract-only record. Without it: would_demote.
    */
   demote?: boolean;
+  /** Structured full text: reuse fetches stored by an earlier run instead of fetching again. */
+  cache?: FetchCacheOptions;
+  /** Hand new embeddings to a shared flusher, as the ingestion pipeline does, instead of per work. */
+  embedQueue?: BoundedQueue<PendingEmbedding>;
+  /** Awaited right before a network fetch (not on cache hits); the caller uses it to space requests. */
+  pace?: () => Promise<void>;
   signal?: AbortSignal;
   onStatus?: (message: string) => void;
 }
@@ -69,6 +88,24 @@ interface FetchedSource {
 
 const rawPayloadSchema = z.object({ content: z.string() }).passthrough();
 
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url;
+}
+
+/** Everything a structured re-fetch reads; a change to any of it invalidates a cached fetch. */
+function fetchInputs(row: WorkRow, minWords: number): unknown {
+  const { onlineSearch } = getSettings();
+  const { fileLocation, doi, pmcid, pmid, arxivId, landingPageUrl, publisherDomain, pdfUrl } = row;
+  const { title, year, journal, abstract, citationCount, isRetracted } = row;
+  return {
+    work: { fileLocation, doi, pmcid, pmid, arxivId, landingPageUrl, publisherDomain, pdfUrl },
+    metadata: { title, year, journal, abstract, citationCount, isRetracted },
+    minWords,
+    fullText: onlineSearch.fullText,
+    providers: onlineSearch.fullTextProviders,
+  };
+}
+
 export async function reextractWork(workId: string, opts: ReextractOptions): Promise<ReextractResult> {
   const timings: Record<string, number> = {};
   const row = db.select().from(works).where(eq(works.id, workId)).get();
@@ -90,17 +127,32 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
     regions = cached ?? setOcrCache(row.contentHash, await parsePdf(pdfPath, opts.onStatus, opts.signal));
     timings["ocr"] = Date.now() - t;
   } else if (row.fulltextSource === "html_api") {
-    const content = await refetchFullText(row, minWords, opts.signal);
-    timings["fetch"] = Date.now() - t;
-    if (content == null) return judgeStoredText(row, stored, minWords, opts, base);
-    regions = fullTextRegions(content);
-    const url = content.sourceUrl;
-    fetched = {
-      contentHash: fullTextContentHash(content),
-      sourceUrl: url,
-      host: URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url,
-      durationMs: timings["fetch"],
-    };
+    const key = opts.cache != null ? fetchCacheKey(opts.cache.version, fetchInputs(row, minWords)) : "";
+    const cached = opts.cache != null ? readFetchCache(opts.cache, workId, key) : null;
+    if (cached != null) {
+      regions = cached.regions;
+      fetched = {
+        contentHash: cached.contentHash,
+        sourceUrl: cached.sourceUrl,
+        host: hostOf(cached.sourceUrl),
+        durationMs: cached.durationMs,
+      };
+    } else {
+      await opts.pace?.();
+      opts.signal?.throwIfAborted();
+      t = Date.now();
+      const content = await refetchFullText(row, minWords, opts.signal);
+      timings["fetch"] = Date.now() - t;
+      if (content == null) return judgeStoredText(row, stored, minWords, opts, base);
+      regions = fullTextRegions(content);
+      const sourceUrl = content.sourceUrl;
+      const contentHash = fullTextContentHash(content);
+      fetched = { contentHash, sourceUrl, host: hostOf(sourceUrl), durationMs: timings["fetch"] };
+      if (opts.cache != null) {
+        const entry = { key, fetchedAt: Date.now(), durationMs: fetched.durationMs, sourceUrl, contentHash, regions };
+        writeFetchCache(opts.cache, workId, entry);
+      }
+    }
   } else {
     return { ...base, status: "skipped", reason: `fulltext_source is ${row.fulltextSource ?? "empty"}` };
   }
@@ -139,7 +191,14 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   timings["sqlite"] = Date.now() - t;
 
   t = Date.now();
-  await batchEmbedChunk(pending, undefined, opts.signal);
+  if (opts.embedQueue != null) {
+    const queued = await opts.embedQueue.pushBatch(pending, opts.signal);
+    if (queued < pending.length) {
+      throw new InternalError(`${workId}: embedding queue closed after ${queued}/${pending.length} views; rerun`);
+    }
+  } else {
+    await batchEmbedChunk(pending, undefined, opts.signal);
+  }
   timings["embed"] = Date.now() - t;
 
   log.info(
