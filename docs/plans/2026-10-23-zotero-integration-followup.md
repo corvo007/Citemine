@@ -1,0 +1,53 @@
+# Zotero 集成复查与后续
+
+**日期**: 2026-10-23
+**状态**: 待决定（已复查，未改代码）
+**前置**: `docs/plans/2026-03-14-zotero-integration.md`（2026-03-16 实现，之后只有重构）
+
+## 为什么复查
+
+用户把 Zotero 从 Windows（7.0.21）迁到 Mac（10.0.6），顺带问 CiteMine 的 Zotero 集成是否可用、是否做完。复查结论：后端完整（status / collections / import / sync / export，CLI + `POST /api/zotero` 后台任务），但从未实际使用（库内带 `zotero_item_key` 的论文为 0），没有前端入口，没有 MCP 工具。
+
+## 实测（Zotero 10.0.6，本地 API）
+
+| 动作 | 结果 | 说明 |
+|------|------|------|
+| `status` / `collections` | 正常 | 31 个集合 |
+| `import` 「领域核心」1 篇 | 成功 | PDF 走 `/items/{key}/file` 302 → `file://` 本地读取，元数据直接来自 Zotero |
+| `import` 「处方优化」1 篇 | 失败 | 取了第一个 PDF 子附件，是 pdf2zh 生成的 `.zh-CN.mono.pdf`，文字层 30% 字形不可映射；原版在第二个附件 |
+| `import` 「吲哚掩味」1 篇 | 0 篇 | 条目类型 patent，不在 `ACADEMIC_ITEM_TYPES` |
+| `export` 2 篇（Debug Bridge 3.0.1） | 失败但有副作用 | 见下 |
+
+测试残留：CiteMine 库 `zotero-test`（lib-209d00e8f9f5，1 篇）；Zotero 集合「CiteMine export test」（9XVU8AX4）内 2 条目（M4AD2SAB / 69XDEL4H，链接到 `data/papers/*.pdf`）。这 2 条目在 CiteMine 侧没有 `zotero_item_key`。
+
+## 发现的问题
+
+1. **export 返回值双重编码**：`buildItemScript` 末尾 `return JSON.stringify({key})`，Debug Bridge 3.0.1 会再对返回值做一次 JSON 编码，`executeBBT` 解析得到字符串，`z.object({key})` 报 "expected object, received string"。Zotero 条目和链接附件已经创建，但 `zoteroItemKey` 没写回 → 每次重试都在 Zotero 里再造一份。修法：脚本直接 `return { key: item.key }`；并把"写回 key"放在解析成功后、"创建条目"之前不可分割——至少先按 DOI/标题查重。
+2. **export 集合归属失效**：脚本 `col.addItem(item.id)` 在事务外调用，Zotero 7+ 抛 `Not in transaction`（在 `if (col)` 分支内被吞或 col 为空）。修法：`item.setCollections([col.id])` 后 `saveTx()`（已在 Zotero 10 上验证可用）。
+3. **export 不接受 libraryId**：路由用 `getCurrentLibraryId()`，API 调用方无法指定库，和 import/sync 不一致。
+4. **附件选择取第一个 PDF**：应优先原版，排除 pdf2zh 派生件（文件名含 `.zh-CN.` / `.mono.` / `.dual.`）和 `.no_watermark.`；多候选时取 `imported_url`/`imported_file` 中最早添加的。
+5. **sync 游标缺实例标识**：本地 API 的版本是实例内 `clientVersion`，与云端无关；`libraries.zotero_sync_version` 只存版本不存 `Zotero-Server-ID`，换数据目录或重装后游标失效而不自知（这次迁移就是）。修法：同时存 server ID，不一致则从 0 重来。
+6. **无 PDF 条目直接跳过**：用户 10-23 意见——这个和 `docs/plans/2026-10-22-post-july-review-followups.md` 里的"摘要入库方案 B"是同一个问题，应放在一起决定：如果 CiteMine 接受仅摘要的记录，Zotero 导入就应该把无 PDF 条目以元数据 + 摘要入库，而不是丢弃。
+7. **取消信号未穿透**：路由拿到 signal 但 Service 函数不接收。
+8. **Debug Bridge token 太弱**：迁移过来的 token 只有 3 个字符；是用户自设的隐藏偏好，文档里应提示用随机长串。
+
+## 写入路径的版本矩阵
+
+| 路径 | Zotero 版本 | 状态 |
+|------|------------|------|
+| Debug Bridge（BBT 仓库 `debug-bridge` release，3.0.1，2026-05-01） | 7 – 12 | 可用；旧 1.0 的更新地址指向已删除仓库，不会自动升级 |
+| Zotero 本地写 API（`/api/local/authorize` + POST） | ≥ 10.0.0（2026-08-17） | 可用；官方接口，授权对话框一次 |
+| Web API v3（云端） | 全部 | 不做：PDF 要上传 zotero.org，需 API key |
+
+建议：export 以本地写 API 为主（启动时探测 `/api/` 版本与 `Zotero-Server-ID`），低于 10 回退 Debug Bridge。
+
+## 与 zotero-mcp 的关系
+
+用户 10-23 给 Claude Code / Codex 装了 `zotero-mcp-server`（本地模式 + 写授权）。它负责 agent 读写 Zotero 本身（元数据、笔记、标注）；CiteMine 这套的独有价值是把 Zotero 里已整理的 PDF 拉进段落级检索。两者不重叠，import 方向值得保留。
+
+## 下一步（待用户定）
+
+1. 修 #1 #2 #4（导出可用 + 附件选对），顺手 #3 #7。
+2. #6 与摘要入库方案 B 一起决定。
+3. export 改本地写 API 为主、Debug Bridge 兜底（#5 一并处理）。
+4. MCP 加 `import_from_zotero` / 前端入口，等 1–3 完成后再看。
