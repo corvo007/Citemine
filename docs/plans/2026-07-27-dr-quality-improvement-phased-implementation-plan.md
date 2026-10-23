@@ -4,6 +4,8 @@
 >
 > 状态：实施方案完成，尚未开始修改生产代码
 >
+> 2026-10-24：司美格鲁肽实测复盘建议 Phase 4 先于 Phase 1（Writer 单步输入已降到 79.5K，成稿错误集中在 Review → Revision → Abstract 接口），待用户决定。见 [DR 最新运行复盘](../research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md) §6
+>
 > 上游决策：[DR 综述质量综合调研与讨论稿](../research/2026-07-25-dr-quality-consolidated-discussion.md)
 >
 > 适用范围：Deep Research 的 Writer 证据读取、证据来源 Prompt、Evaluator 充分性表达、Reviewer 到 Revision 接口

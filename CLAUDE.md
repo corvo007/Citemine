@@ -171,6 +171,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **前端聊天 + 追问** — `docs/plans/2026-06-30-backlog-design-notes.md`。快搜/DR 追问 + 独立聊天 = 同一套（LLM function calling + 14 工具）。后端端点就绪，工作量在前端 UI
 - **DR 质量回归修复 + 稳定性** — `docs/research/2026-05-12-dr-quality-regression-investigation.md`。一轮（06-04）+ 二轮稳定性（06-23~25）完成，06-23 E2E 18/22 零 crash。未修：evaluator 阈值（不紧迫）
 - **DR 信息架构与跨题型适应性** — `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`。07-23 已实施并通过 fresh E2E（9 节 / 25 refs / Unknown·重复 DOI 为 0）。残余：篇幅超 editorial ceiling、少量 table/prose replay、成本约 $81
+- **DR 实测复盘与改进（10-24）** — `docs/research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md`；分阶段计划 `docs/plans/2026-07-27-dr-quality-improvement-phased-implementation-plan.md`（尚未实施）。10-19/20 司美格鲁肽 DR 首跑因 LLM 超时整轮失败、脚本恢复成稿；成稿有化合物表格行错配、摘要与引用矛盾、声称查过 Drugs@FDA 实际未查、Wegovy 标签为再包装旧版（openFDA 缺原研标签）。10-24 已修：参数按 schema 修复、来源活动台账与数据库源显式请求义务、单次回复只读工具并发、Agent 步骤等待 LLM 故障（仅零网络回归，未跑 E2E）。待用户决定：07-27 计划改 Phase 4 先行、DailyMed 原研标签、冻结回放资产或 E2E；P1 产品内断点续跑
 - **DR Research provenance / 方法透明度（暂缓）** — 同上 §7。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record。当前不实施、不 E2E
 - **DR 搜索覆盖率不足** — `docs/plans/2026-06-30-backlog-design-notes.md`。根因：researcher 选择性过高 + evaluator 阈值过低。修法见 DR 质量回归条目
 - **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条：06-03 修 57，10-23 再修 30，另 19 条已被后续工作覆盖；剩余是结构性项——15 个超 600 行文件、Registry 层级、daemonFetch 泛型——和按设计保留项，见文档 10-23 进展块）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`

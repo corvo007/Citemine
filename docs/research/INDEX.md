@@ -73,6 +73,7 @@
 | 文档 | 内容 | 日期 |
 |------|------|------|
 | [DR 报告生成调研](./2026-03-26-dr-report-generation-research.md) | DR 报告质量优化方向 | 2026-03-26 |
+| [**DR 最新运行复盘、发展回溯与改进方向**](./2026-10-24-dr-semaglutide-run-review-and-next-steps.md) | 10-19/20 司美格鲁肽 DR 逐条根因：摘要照抄修订前审稿意见、显式来源义务停在 07-27 的三源、参数清洗把 CID 转成数字、openFDA 缺原研注射剂标签（DailyMed 有）、化合物表格行错配。10-24 已修 4 项（参数按 schema、来源活动台账、只读工具并发、LLM 故障等待）；建议 07-27 计划改为 Phase 4 先行，待用户决定 | 2026-10-24 |
 | [DR 综述质量调研综合讨论稿](./2026-07-25-dr-quality-consolidated-discussion.md) | **当前 DR 综述质量研究的唯一讨论入口，2026-07-27 首轮设计讨论已收敛**。综合五份专项报告、历史决策、实现审计、跨领域 E2E 与外部研究，保留候选框架从提出、质疑到降级的推理链。D1–D8 结论包括三个充分性维度、三轴 issue 语义、增量 regression cases、Revision 内风险核对、紧凑检索加按需精读、固定 Outline，以及不经预分类的 Core 加 Source Adapters。动态 Outline、大型人工 benchmark、代码 scope diff 和 post-revision verifier 暂缓。本文不批准实施，不改 Prompt、代码、模型配置或运行参数。 | 2026-07-27 |
 | [DR 综述质量调研汇总、覆盖审计与补充研究](./2026-07-25-dr-quality-research-coverage-and-gap-analysis.md) | **汇总 3 月至 7 月的本地决策、E2E、四份专项调研和补充外部证据，并审计哪些主线已研究充分、哪些仍浅**。沿固定五条主线补强研究问题演化、检索与综合充分性、真实综述作者访谈、异质性与因果综合、Writer active context、Reviewer 可靠性、Revision 保真和防过拟合评价。核心增量是把充分性拆成检索、覆盖、综合三层，把综合方法归纳为操作而非章节模板，并明确下一轮价值在冻结评价资产和单因素验证，不在继续增加中心 Harness。仅调研，不改 Prompt、实现或模型配置。 | 2026-07-25 |
 | [DR 综述质量系统全景审计](./2026-07-24-dr-literature-review-quality-system-audit.md) | **从历史决策、当前实现、领域数据库后变更和最新 E2E 轨迹重审完整 DR 质量系统**。区分通用综述能力、按需来源协议和单题过拟合修补，逐项给出保留、缩小作用域、移层、诊断化和手工撤销候选。提出 core review constitution、source policy adapters、structured issue ledger、局部文风诊断、post-revision verifier 和跨题型 held-out 评估方案。仅调研，不改实现或模型配置。 | 2026-07-24 |
