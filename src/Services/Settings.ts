@@ -34,7 +34,6 @@ const PRESET_DIR = join(DATA_DIR, "presets");
 export function getSettings(): RuntimeSettings {
   const raw = readRawSettings();
   applyLegacyMigration(raw);
-  dropRetiredProviders(raw);
   const stored = storedSettingsSchema.parse(raw);
   pruneStaleRoleAssignments(stored);
   const llm = resolveAllRoles(stored.llmRoleAssignments, stored.llmProviders);
@@ -45,27 +44,6 @@ function readRawSettings(): Record<string, unknown> {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
   return JSON.parse(row.payload) as Record<string, unknown>;
-}
-
-/** Provider ids whose implementation was removed (Patchright browser search/download, 2026-10-23). */
-const RETIRED_SEARCH_PROVIDERS = new Set(["google_scholar", "arxiv_browser", "semantic_scholar_browser"]);
-const RETIRED_DOWNLOAD_PROVIDERS = new Set(["browser"]);
-
-/** Settings and presets saved before a provider was removed still list it; drop those rows so the schema accepts the rest. */
-function dropRetiredProviders(raw: Record<string, unknown>): void {
-  const onlineSearch = raw.onlineSearch;
-  if (onlineSearch == null || typeof onlineSearch !== "object" || Array.isArray(onlineSearch)) return;
-  const section = onlineSearch as Record<string, unknown>;
-  const keep = (list: unknown, retired: Set<string>): unknown =>
-    Array.isArray(list)
-      ? list.filter((entry: unknown) => {
-          if (entry == null || typeof entry !== "object") return true;
-          const provider = (entry as Record<string, unknown>).provider;
-          return typeof provider !== "string" || !retired.has(provider);
-        })
-      : list;
-  section.searchProviders = keep(section.searchProviders, RETIRED_SEARCH_PROVIDERS);
-  section.downloadProviders = keep(section.downloadProviders, RETIRED_DOWNLOAD_PROVIDERS);
 }
 
 function applyLegacyMigration(raw: Record<string, unknown>): void {
@@ -154,7 +132,6 @@ function getStoredWithVersion(): { stored: StoredSettings; version: number } {
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
   const raw = JSON.parse(row.payload) as Record<string, unknown>;
   applyLegacyMigration(raw);
-  dropRetiredProviders(raw);
   return {
     stored: storedSettingsSchema.parse(raw),
     version: row.version,
@@ -336,10 +313,7 @@ export function listPresets(): string[] {
 export function getPreset(name: string): StoredSettings {
   const path = presetPath(name);
   if (!existsSync(path)) throw new NotFoundError(`Preset not found: ${name}`);
-  const raw: unknown = JSON.parse(readFileSync(path, "utf-8"));
-  if (raw != null && typeof raw === "object" && !Array.isArray(raw))
-    dropRetiredProviders(raw as Record<string, unknown>);
-  return storedSettingsSchema.parse(raw);
+  return storedSettingsSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
 }
 
 function copyCredentials(current: StoredSettings, target: StoredSettings): StoredSettings {
