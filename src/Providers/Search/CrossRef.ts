@@ -143,9 +143,17 @@ export async function searchCrossRef(query: string, limit: number = 20, signal?:
   );
 }
 
-/** Crossref deposits keep XML escaping ("Protein &amp; Cell") and line breaks in titles, container titles and names. */
+/**
+ * Crossref deposits keep XML escaping ("Protein &amp; Cell"), inline markup ("<i>Pten</i>", "<sub>2</sub>")
+ * and line breaks in titles, container titles and names.
+ */
 function cleanDeposit(text: string): string {
-  return decodeHtmlEntities(text).replace(/\s+/g, " ").trim();
+  return decodeHtmlEntities(text)
+    .replace(/<\/?(?:sub|sup)>/gi, "") // CO<sub>2</sub> → CO2
+    .replace(/(\w)<\/?[a-z][^<>]*>(?=\w)/gi, "$1 ") // DNA<i>versus</i>RNA → DNA versus RNA
+    .replace(/<\/?[a-z][^<>]*>/gi, "") // Cyclo-<i>para</i>-azulenes → Cyclo-para-azulenes
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Normalize CrossRef result to NormalizedPaper. */
