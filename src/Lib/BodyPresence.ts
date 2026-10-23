@@ -24,7 +24,9 @@ function headingKey(value: string): string {
 }
 const ABSTRACT = /^(?:abstract|summary|摘要|要旨)$/;
 const REFERENCES = /^(?:references(?:\(\d+\))?|bibliography|参考文献)$/;
-const NOTES = /^(?:notes?|endnotes|footnotes)$/;
+/** Front and back matter a paywalled page can show without the article: never body for a paywall check. */
+const NON_BODY_MATTER =
+  /^(?:notes?|endnotes|footnotes|keypoints|highlights|glossary|graphicalabstract|significance(?:statement)?|(?:author|editor['’]?s?)summary)$/;
 
 function visibleText(value: string): string {
   return value
@@ -86,10 +88,11 @@ export function assessBodyPresence(
 }
 
 /**
- * A publisher page that shows an access prompt ("Access this article", "Log in via an institution")
- * and whose text outside the abstract, notes and non-evidence sections stays below the gate is a
- * paywall preview, not the article: the abstract, endnotes and appendix pointers can add up to the
- * length gate on their own. Pages without an access prompt are never judged here, and a full article
+ * A publisher page that shows an access prompt ("Access this article", "Access options") and whose
+ * text outside the abstract, front/back matter (key points, glossary, notes) and non-evidence sections
+ * stays below the gate is a paywall preview, not the article: a Nature review page with key points,
+ * abstract and glossary, or a Springer page with abstract, endnotes and appendix pointers, reaches the
+ * length gate on its own. Pages without an access prompt are never judged here, and a full article
  * that merely shows an access sidebar still clears the gate on its body sections.
  */
 export function isPaywallPreview(regions: readonly ContentRegion[], minWords: number): boolean {
@@ -99,7 +102,10 @@ export function isPaywallPreview(regions: readonly ContentRegion[], minWords: nu
     const heading = r.caption ?? "";
     const key = headingKey(heading);
     return (
-      !ABSTRACT.test(key) && !NOTES.test(key) && !isNonEvidenceSection(heading) && !isNonEvidenceSection(r.content)
+      !ABSTRACT.test(key) &&
+      !NON_BODY_MATTER.test(key) &&
+      !isNonEvidenceSection(heading) &&
+      !isNonEvidenceSection(r.content)
     );
   });
   return !assessBodyPresence(body, minWords).bodyPresent;

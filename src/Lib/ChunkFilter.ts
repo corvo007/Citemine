@@ -91,7 +91,7 @@ const NON_EVIDENCE_RE =
  * may arrive as a Markdown link ("[Log in via an institution](...)"), hence the optional bracket.
  */
 const ACCESS_PROMPT_RE =
-  /^\[?(?:Access\s+(?:this\s+article|options)|Log\s+in\s+via\s+an\s+institution|Institutional\s+subscriptions)\b/i;
+  /^\[?(?:Access\s+(?:this\s+article|options|through\s+your\s+institution)|Log\s+in\s+via\s+an\s+institution|Institutional\s+subscriptions|(?:Buy|Purchase)\s+(?:this\s+)?article|Subscribe\s+to\s+(?:this\s+)?journal)\b/i;
 
 export function isPublisherAccessPrompt(text: string): boolean {
   return ACCESS_PROMPT_RE.test(stripExtractionMarker(text).trim());
