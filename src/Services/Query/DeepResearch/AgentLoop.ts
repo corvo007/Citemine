@@ -27,6 +27,7 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
 import { DEFAULT_SUMMARY_PROMPT } from "./Prompts";
+import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
 export interface ToolContext {
   libraryId: string;
@@ -540,11 +541,12 @@ export async function runAgentLoop(opts: {
     }
     consecutiveTextSteps = 0; // Reset on tool usage
 
-    // Execute each tool call
-    const toolNames: string[] = [];
-    for (const call of resp.toolCalls) {
-      let result: string;
-      let isTerminal = false;
+    // Execute the tool calls. Several read-only calls in one response are independent work, as in
+    // batch_execute, and run concurrently; state-changing calls run alone in the order written.
+    // Results are appended in call order, so the history matches sequential execution.
+    const runToolCall = async (
+      call: ToolCall,
+    ): Promise<{ result: string; isTerminal: boolean; duplicate: boolean }> => {
       usedToolNames.add(call.name);
 
       // Duplicate detection — skip terminal tools (always allowed)
@@ -552,16 +554,15 @@ export async function runAgentLoop(opts: {
         const sig = `${call.name}:${call.arguments}`;
         if (seenToolCalls.has(sig)) {
           log.warn({ module: "AgentLoop" }, `${ctx.agentId} duplicate tool call: ${call.name}`);
-          result = `ERROR: You already made this exact call. Try different parameters or report your findings.`;
-          toolNames.push(call.name);
-          stats.toolCalls++;
-          messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
-          continue;
+          return {
+            result: `ERROR: You already made this exact call. Try different parameters or report your findings.`,
+            isTerminal: false,
+            duplicate: true,
+          };
         }
         seenToolCalls.add(sig);
       }
 
-      const toolStart = Date.now();
       try {
         // Per-step timeout: 15-min safety net for any tool that might hang.
         // Specific tools have their own tighter timeouts (ingestPapers: 5min,
@@ -583,14 +584,10 @@ export async function runAgentLoop(opts: {
         try {
           const outcome = await Promise.race([executeTool(call, ctx), stepTimeout]);
           if (outcome === "timeout") {
-            result = formatToolError(
-              call,
-              new Error(`Tool ${call.name} timed out after ${STEP_TIMEOUT_MS / 60_000}min`),
-            );
-          } else {
-            result = outcome.result;
-            isTerminal = outcome.isTerminal;
+            const timeoutError = new Error(`Tool ${call.name} timed out after ${STEP_TIMEOUT_MS / 60_000}min`);
+            return { result: formatToolError(call, timeoutError), isTerminal: false, duplicate: false };
           }
+          return { result: outcome.result, isTerminal: outcome.isTerminal, duplicate: false };
         } finally {
           clearStepTimer();
           ctx.signal?.removeEventListener("abort", clearStepTimer);
@@ -600,57 +597,66 @@ export async function runAgentLoop(opts: {
         if (err instanceof ServiceDownError) throw err;
         const message = err instanceof Error ? err.message : String(err);
         log.warn({ module: "AgentLoop" }, `${ctx.agentId} tool ${call.name} failed: ${message}`);
-        result = formatToolError(call, err);
+        return { result: formatToolError(call, err), isTerminal: false, duplicate: false };
       }
-      const toolMs = Date.now() - toolStart;
-      log.debug(
-        { module: "AgentLoop" },
-        `${ctx.agentId}   └ ${call.name} ${(toolMs / 1000).toFixed(1)}s (${(result.length / 1024).toFixed(1)}KB result)`,
-      );
+    };
 
-      toolNames.push(call.name);
-      stats.toolCalls++;
-      ctx.tracer?.addCompletedSpan("dr_tool_call", toolStart, toolMs, {
-        kind: "tool",
-        pid: PID.DR_AGENTS,
-        tid: agentTid,
-        attrs: { role: ctx.agentId, tool: call.name },
-      });
-      messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
-
-      // Flush buffered events after each tool call (crash safety — ensures events survive process death)
-      ctx.emitDrEvent?.flush();
-
-      // Track consecutive errors (user injection deferred until after all tool responses)
-      if (result.startsWith("ERROR:")) {
-        consecutiveErrors.push({ tool: call.name, error: result.slice(0, 100) });
-      } else {
-        consecutiveErrors.length = 0;
-      }
-
-      // Track for ABAB oscillation detection
-      recentToolNames.push(call.name);
-
-      if (isTerminal && terminalTools.includes(call.name)) {
-        ctx.emitDrEvent?.flush();
-        stats.totalDurationMs = Date.now() - loopStart;
-        stats.stepTimings.push({
-          step: step + 1,
-          tool: toolNames.join("+"),
-          durationMs: Date.now() - stepStart,
-          inputTokens,
-          outputTokens,
+    const toolNames: string[] = [];
+    for (const group of scheduleToolCalls(resp.toolCalls, terminalTools)) {
+      for (const { call, outcome, startedAt, durationMs } of await runToolCallGroup(group, runToolCall)) {
+        const { result, isTerminal, duplicate } = outcome;
+        toolNames.push(call.name);
+        stats.toolCalls++;
+        if (duplicate) {
+          messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
+          continue;
+        }
+        log.debug(
+          { module: "AgentLoop" },
+          `${ctx.agentId}   └ ${call.name} ${(durationMs / 1000).toFixed(1)}s (${(result.length / 1024).toFixed(1)}KB result)`,
+        );
+        ctx.tracer?.addCompletedSpan("dr_tool_call", startedAt, durationMs, {
+          kind: "tool",
+          pid: PID.DR_AGENTS,
+          tid: agentTid,
+          attrs: { role: ctx.agentId, tool: call.name },
         });
-        finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-        return {
-          messages,
-          terminalCall: call,
-          lastResponse: resp,
-          reason: "terminal",
-          stats,
-          todoState: ctx.todoState,
-        };
+        messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
+
+        // Flush buffered events after each tool call (crash safety — ensures events survive process death)
+        ctx.emitDrEvent?.flush();
+
+        // Track consecutive errors (user injection deferred until after all tool responses)
+        if (result.startsWith("ERROR:")) {
+          consecutiveErrors.push({ tool: call.name, error: result.slice(0, 100) });
+        } else {
+          consecutiveErrors.length = 0;
+        }
+
+        // Track for ABAB oscillation detection
+        recentToolNames.push(call.name);
+
+        if (isTerminal && terminalTools.includes(call.name)) {
+          ctx.emitDrEvent?.flush();
+          stats.totalDurationMs = Date.now() - loopStart;
+          stats.stepTimings.push({
+            step: step + 1,
+            tool: toolNames.join("+"),
+            durationMs: Date.now() - stepStart,
+            inputTokens,
+            outputTokens,
+          });
+          finalizeStats(stats, modelCaps);
+          logStats(ctx.agentId, stats, ctx.tracer, agentTid);
+          return {
+            messages,
+            terminalCall: call,
+            lastResponse: resp,
+            reason: "terminal",
+            stats,
+            todoState: ctx.todoState,
+          };
+        }
       }
     }
 

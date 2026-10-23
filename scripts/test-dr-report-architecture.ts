@@ -39,6 +39,8 @@ import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
+import type { ToolCall } from "@/Providers/LLM";
 import {
   coordinatorTodoOutputSchema,
   evaluatorTodoOutputSchema,
@@ -768,6 +770,70 @@ check(
   "store records one live trial search; the run-cache hit is not counted again",
   trialActivity?.searches === 1 && trialActivity.emptySearches === 1,
 );
+
+console.log("\n=== Native parallel tool calls ===");
+// 2026-10-19 semaglutide DR: one researcher response held nine search_online calls; the loop ran
+// them one after another for about 9 minutes although batch_execute already ran such calls together.
+const toolCall = (name: string, id: string): ToolCall => ({ id, name, arguments: "{}" });
+const scheduled = scheduleToolCalls(
+  [
+    toolCall("manage_todo", "t1"),
+    toolCall("search_online", "s1"),
+    toolCall("search_online", "s2"),
+    toolCall("ingest_papers", "i1"),
+    toolCall("search_library", "l1"),
+    toolCall("read_paper", "r1"),
+  ],
+  [],
+);
+check(
+  "read-only calls group together; state-changing calls stay ordered barriers",
+  JSON.stringify(scheduled.map((group) => group.map((call) => call.id))) ===
+    JSON.stringify([["t1"], ["s1", "s2"], ["i1"], ["l1", "r1"]]),
+);
+check(
+  "a terminal tool never joins a concurrent group",
+  scheduleToolCalls([toolCall("search_library", "a"), toolCall("search_library", "b")], ["search_library"]).length ===
+    2,
+);
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const delays: Record<string, number> = { a: 120, b: 20, c: 60 };
+const groupStart = Date.now();
+const groupResults = await runToolCallGroup(
+  ["a", "b", "c"].map((id) => toolCall("search_online", id)),
+  async (call) => {
+    await sleep(delays[call.id] ?? 0);
+    return call.id.toUpperCase();
+  },
+);
+const groupElapsed = Date.now() - groupStart;
+check(
+  "a read-only group runs concurrently and returns outcomes in call order",
+  groupElapsed < 190 && groupResults.map((entry) => entry.outcome).join("") === "ABC",
+  `${groupElapsed}ms`,
+);
+check(
+  "each call keeps its own duration",
+  (groupResults[1]?.durationMs ?? 999) < 80 && (groupResults[0]?.durationMs ?? 0) >= 100,
+);
+let slowCallFinished = false;
+let groupError = "";
+try {
+  await runToolCallGroup([toolCall("search_online", "x"), toolCall("search_online", "y")], async (call) => {
+    if (call.id === "x") {
+      const cancelled = new Error("cancelled");
+      cancelled.name = "AbortError";
+      throw cancelled;
+    }
+    await sleep(40);
+    slowCallFinished = true;
+    return call.id;
+  });
+} catch (err) {
+  groupError = err instanceof Error ? err.name : String(err);
+}
+check("a cancellation is rethrown after the whole group settles", groupError === "AbortError" && slowCallFinished);
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
