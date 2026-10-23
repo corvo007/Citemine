@@ -34,18 +34,8 @@ export function SearchPage() {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
   const demo = isDemoMode();
-  const {
-    queryId,
-    statusStep,
-    statusDetail,
-    evidence,
-    answer,
-    done,
-    cancelled,
-    error,
-    reset,
-    applyEvent,
-  } = useQueryStore();
+  const { queryId, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
+    useQueryStore();
   const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const [statusLines, setStatusLines] = useState<string[]>([]);
@@ -236,7 +226,10 @@ export function SearchPage() {
       className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-white md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
     >
       <section className="flex min-h-0 min-w-0 flex-col">
-        <div data-testid="search-answer-column" className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-7 2xl:px-8">
+        <div
+          data-testid="search-answer-column"
+          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-7 2xl:px-8"
+        >
           <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2">
               <Search size={18} className="shrink-0 text-slate-400" />
@@ -292,16 +285,30 @@ export function SearchPage() {
           {statusStep !== "idle" && (
             <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
               <Stepper mode={searchMode} statusStep={statusStep} done={done} interrupted={cancelled || error != null} />
-              {!done && (statusDetail.length > 0 || statusLines.length > 0) && (
-                <div className="mt-3 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
-                  {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
-                    <div key={`${line}-${index}`} className={index === statusLines.length - 1 ? "text-xs text-slate-700" : "text-xs text-slate-400"}>
-                      {line}
-                    </div>
-                  ))}
+              {(statusDetail.length > 0 || statusLines.length > 0) && (
+                <details className="mt-3" open={!done}>
+                  <summary className="cursor-pointer select-none text-xs text-slate-500">
+                    {t("search.runLog")} ({statusLines.length > 0 ? statusLines.length : 1})
+                  </summary>
+                  <div className="mt-2 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
+                    {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
+                      <div
+                        key={`${line}-${index}`}
+                        className={
+                          index === statusLines.length - 1 ? "text-xs text-slate-700" : "text-xs text-slate-400"
+                        }
+                      >
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+              {error != null && (
+                <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {error}
                 </div>
               )}
-              {error != null && <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
             </div>
           )}
 
@@ -320,7 +327,9 @@ export function SearchPage() {
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
               // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
               <div className="text-sm text-slate-500">
-                {cancelled ? statusDetail || t("search.cancelledByUser") : (error ?? (statusDetail || t("search.noAnswer")))}
+                {cancelled
+                  ? statusDetail || t("search.cancelledByUser")
+                  : (error ?? (statusDetail || t("search.noAnswer")))}
               </div>
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-500">
