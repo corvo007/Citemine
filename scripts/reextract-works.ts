@@ -69,17 +69,20 @@ function pct(n: number): string {
 
 function printSummary(results: ReextractResult[]): void {
   const rows = results.filter((r) => r.diff != null);
-  console.log("\n| work | status | objects | chars | symbols | U+FFFD | hyphen breaks | unchanged |");
-  console.log("|---|---|---|---|---|---|---|---|");
+  console.log(
+    "\n| work | status | objects | chars | symbols | super/subscripts | U+FFFD | hyphen breaks | unchanged |",
+  );
+  console.log("|---|---|---|---|---|---|---|---|---|");
   for (const r of results) {
     const d = r.diff;
     const cell =
       d == null
-        ? ["-", "-", "-", "-", "-"]
+        ? ["-", "-", "-", "-", "-", "-"]
         : [
             `${d.before.objects} → ${d.after.objects}`,
             `${d.before.chars} → ${d.after.chars}`,
             `${d.before.symbolChars} → ${d.after.symbolChars}`,
+            `${d.before.scriptChars} → ${d.after.scriptChars}`,
             `${d.before.undecodedChars} → ${d.after.undecodedChars}`,
             `${d.before.hyphenBreaks} → ${d.after.hyphenBreaks}`,
           ];
@@ -91,6 +94,7 @@ function printSummary(results: ReextractResult[]): void {
   if (diffs.length > 0) {
     console.log(
       `\nTotals over ${diffs.length} papers: symbols ${sum((d) => d.before.symbolChars)} → ${sum((d) => d.after.symbolChars)}, ` +
+        `super/subscripts ${sum((d) => d.before.scriptChars)} → ${sum((d) => d.after.scriptChars)}, ` +
         `U+FFFD ${sum((d) => d.before.undecodedChars)} → ${sum((d) => d.after.undecodedChars)}, ` +
         `hyphen breaks ${sum((d) => d.before.hyphenBreaks)} → ${sum((d) => d.after.hyphenBreaks)}, ` +
         `mean unchanged ${pct(sum((d) => d.unchangedShare) / diffs.length)}`,

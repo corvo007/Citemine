@@ -10,8 +10,10 @@ export const extractionSideSchema = z.object({
   textObjects: z.number(),
   tableObjects: z.number(),
   chars: z.number(),
-  /** Characters that mis-encoded publisher fonts silently replace (≥ × ± µ − ° superscripts, Greek). */
+  /** Math, unit and Greek characters that mis-encoded publisher fonts silently replace (≥ × ± µ − ° α …). */
   symbolChars: z.number(),
+  /** Superscript and subscript digits: citation markers and exponents the text layer used to flatten. */
+  scriptChars: z.number(),
   /** U+FFFD replacement characters: glyphs the text layer could not decode at all. */
   undecodedChars: z.number(),
   /** "pro- tein" residues: a line-end hyphen that was not rejoined. */
@@ -32,26 +34,32 @@ export interface ExtractedContent {
   content: string;
 }
 
-const SYMBOL_CHARS = /[≥≤±×µμ−–—°′″→←↔≈≠∼αβγδεζηθκλνπρστφχψωΓΔΘΛΣΦΨΩ∞√∑∫·•‰†‡⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺₀₁₂₃₄₅₆₇₈₉]/g;
+const SYMBOL_CHARS = /[≥≤±×µμ−–—°′″→←↔≈≠∼αβγδεζηθκλνπρστφχψωΓΔΘΛΣΦΨΩ∞√∑∫·•‰†‡]/g;
+const SCRIPT_CHARS = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺₀₁₂₃₄₅₆₇₈₉]/g;
 const UNDECODED = /�/g;
 const HYPHEN_BREAK = /\b[a-z]{2,}- [a-z]{2,}\b/g;
 
 export function summarizeExtraction(items: ExtractedContent[]): ExtractionSide {
-  let chars = 0;
-  let symbolChars = 0;
-  let undecodedChars = 0;
-  let hyphenBreaks = 0;
-  let textObjects = 0;
-  let tableObjects = 0;
+  const side: ExtractionSide = {
+    objects: items.length,
+    textObjects: 0,
+    tableObjects: 0,
+    chars: 0,
+    symbolChars: 0,
+    scriptChars: 0,
+    undecodedChars: 0,
+    hyphenBreaks: 0,
+  };
   for (const item of items) {
-    if (item.objectType === "text") textObjects++;
-    if (item.objectType === "table") tableObjects++;
-    chars += item.content.length;
-    symbolChars += item.content.match(SYMBOL_CHARS)?.length ?? 0;
-    undecodedChars += item.content.match(UNDECODED)?.length ?? 0;
-    hyphenBreaks += item.content.match(HYPHEN_BREAK)?.length ?? 0;
+    if (item.objectType === "text") side.textObjects++;
+    if (item.objectType === "table") side.tableObjects++;
+    side.chars += item.content.length;
+    side.symbolChars += item.content.match(SYMBOL_CHARS)?.length ?? 0;
+    side.scriptChars += item.content.match(SCRIPT_CHARS)?.length ?? 0;
+    side.undecodedChars += item.content.match(UNDECODED)?.length ?? 0;
+    side.hyphenBreaks += item.content.match(HYPHEN_BREAK)?.length ?? 0;
   }
-  return { objects: items.length, textObjects, tableObjects, chars, symbolChars, undecodedChars, hyphenBreaks };
+  return side;
 }
 
 function normalizeParagraph(text: string): string {
