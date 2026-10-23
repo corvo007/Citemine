@@ -173,7 +173,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **DR Research provenance / 方法透明度（暂缓）** — 同上 §7。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record。当前不实施、不 E2E
 - **DR 搜索覆盖率不足** — `docs/plans/2026-06-30-backlog-design-notes.md`。根因：researcher 选择性过高 + evaluator 阈值过低。修法见 DR 质量回归条目
 - **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条：06-03 修 57，10-23 再修 30，另 19 条已被后续工作覆盖；剩余是结构性项——15 个超 600 行文件、Registry 层级、daemonFetch 泛型——和按设计保留项，见文档 10-23 进展块）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`
-- **Zotero 集成复查** — `docs/plans/2026-10-23-zotero-integration-followup.md`。10-23 在 Zotero 10 实测：import/sync 可用、export 两处 bug（返回值双重编码、集合归属不在事务内）、附件选择会取到 pdf2zh 译文、sync 游标缺 `Zotero-Server-ID`。无 PDF 条目是否仅元数据入库与「摘要入库方案 B」一起决定。写入路径：本地写 API 需 Zotero ≥ 10，Debug Bridge 3.0.1 覆盖 7–12。未改代码，待用户定方向
+- **Zotero 集成复查** — `docs/plans/2026-10-23-zotero-integration-followup.md`。10-23 在 Zotero 10 实测后已修：export 返回值双重编码、集合归属改 `setCollections`、按 DOI/标题查重、三个动作接受 `libraryId`、附件选择排除 pdf2zh 派生件、sync 游标带 `Zotero-Server-ID`、abort 信号贯穿；新增 CLI `zotero export`。写入路径暂只用 Debug Bridge 3.0.1（Zotero 7–12），本地写 API（≥10）待定。剩余：无 PDF 条目仅元数据入库与「摘要入库方案 B」一起决定；MCP / 前端入口
 - **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。已实施 10 项（10-22）。10-23 又做了：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库方案 B；MCP `search_library` 是否保留重排；旧向量库重建前入库回滚（用户决定暂不处理）
 
 ### 持续

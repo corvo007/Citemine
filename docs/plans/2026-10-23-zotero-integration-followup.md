@@ -1,7 +1,7 @@
 # Zotero 集成复查与后续
 
 **日期**: 2026-10-23
-**状态**: 待决定（已复查，未改代码）
+**状态**: 第一轮修复已完成（2026-10-23 晚，分支 `worktree-zotero-integration-notes`）；#6 待与摘要入库方案 B 一起决定
 **前置**: `docs/plans/2026-03-14-zotero-integration.md`（2026-03-16 实现，之后只有重构）
 
 ## 为什么复查
@@ -45,9 +45,28 @@
 
 用户 10-23 给 Claude Code / Codex 装了 `zotero-mcp-server`（本地模式 + 写授权）。它负责 agent 读写 Zotero 本身（元数据、笔记、标注）；CiteMine 这套的独有价值是把 Zotero 里已整理的 PDF 拉进段落级检索。两者不重叠，import 方向值得保留。
 
-## 下一步（待用户定）
+## 2026-10-23 修复（用户决定：暂时只用 Debug Bridge 插件方案，不接本地写 API）
 
-1. 修 #1 #2 #4（导出可用 + 附件选对），顺手 #3 #7。
-2. #6 与摘要入库方案 B 一起决定。
-3. export 改本地写 API 为主、Debug Bridge 兜底（#5 一并处理）。
-4. MCP 加 `import_from_zotero` / 前端入口，等 1–3 完成后再看。
+先核对了 Zotero 7.0 / 8.0 / 9.0 / 10.0 四个 tag 的源码：导出脚本用到的 `Zotero.Search` 字段条件、`Item.setCollections` / `addToCollection` / `inCollection` / `loadDataType`、`saveTx`、`Attachments.linkFromFile({file, parentItemID})` 签名在四个版本完全一致；`Collection.addItems` 在四个版本都 `requireTransaction`。Debug Bridge 1.0 与 3.0.1 都对脚本返回值做一次 `JSON.stringify`，所以双重编码从第一天就存在，export 从未端到端跑通过。
+
+已修（对应上节编号）：
+
+- #1 脚本直接 `return { key, existed }`，`bbtExportResultSchema` 校验；key 逐条写回，不再攒到循环结束。
+- #2 新建条目用 `item.setCollections([col.id])` 后 `saveTx()`；集合不存在时脚本抛错而不是静默跳过。
+- #3 `import` / `export` / `sync` 都接受 `libraryId`，路由先 `getLibrary()` 校验（未知 ID → 404）。CLI `--library` 以前被 Zod 静默丢弃，现在生效；新增 `citemine zotero export --token|CITEMINE_BBT_TOKEN --ids a,b|--all [--collection] [--library]`。
+- #4 `selectPrimaryPdf`：排除 pdf2zh 派生件（`.zh-CN.mono.pdf`、`.dual.pdf`、`-mono.pdf`、`.no_watermark.`），存储附件优先于链接附件。
+- #5 `libraries.zotero_server_id` 新列；sync 前读 `Zotero-Server-ID`，与游标记录的不一致则从 0 重来（Zotero < 10 无该头，记 null）。
+- #7 abort signal 贯穿 Provider（impit `signal`）→ Service（逐条 `throwIfAborted`）→ `runIngestionPipeline`。
+- 导出新增查重：按 DOI（无 DOI 时按标题 `is`）在 Zotero 内查已有条目，命中则只记 key、归入集合，不再重复创建，结果计入 `matched`。
+- 导出前检查 PDF 文件存在，不存在计 failed 而不是在 Zotero 里留下无附件的条目。
+- 导入元数据多带 `abstract`（Zotero `abstractNote`）。
+
+实测（Zotero 10.0.6 + Debug Bridge 3.0.1，worktree daemon 对真实数据）：导出 3 篇 → 1 新建 + 2 匹配已有、key 全部写回、集合归属正确、无重复；「处方优化」pdf2zh 条目导入成功，入库文件 sha256 与原版附件一致；同一集合 sync → updated 1，游标 `3607` + server ID 落库；未知库 → 404。未实测：任务取消路径（只有代码走查）。
+
+未做：#6（无 PDF 条目仅元数据入库，与摘要入库方案 B 一起定）、#8（token 强度只能提示用户）、本地写 API 路径（用户决定暂不做）、MCP / 前端入口。
+
+## 下一步
+
+1. #6 与摘要入库方案 B 一起决定。
+2. 需要时再接本地写 API（Zotero ≥ 10）作为主路径，Debug Bridge 兜底。
+3. MCP 加 `import_from_zotero` / 前端入口。
