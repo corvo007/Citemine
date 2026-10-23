@@ -55,8 +55,14 @@ export function UploadPanel({
           <Upload size={15} />
           {t("papers.selectPdf")}
         </button>
-        {state.detail != null && <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>}
-        {state.error != null && <div className="mt-2 text-xs text-red-600">{state.error}</div>}
+        {state.detail != null && !state.cancelled && <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>}
+        {state.result != null && state.done && !state.failed && !state.cancelled && (
+          <div className="mt-2 text-xs text-emerald-700">
+            {t("papers.imported", { ingested: state.result.ingested, total: state.result.total })}
+          </div>
+        )}
+        {state.cancelled && <div className="mt-2 text-xs text-slate-500">{t("papers.uploadCancelled")}</div>}
+        {state.failed && <div className="mt-2 text-xs text-red-600">{state.error ?? t("papers.uploadUnknownError")}</div>}
         {state.running && (
           <button
             type="button"

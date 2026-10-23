@@ -69,6 +69,17 @@ export function PaperDetail({
           )}
           {detailError != null && <div className="mt-3 text-xs text-red-600">{detailError}</div>}
           <div className="mt-3 flex flex-wrap gap-2">
+            {paper.doi != null && paper.doi.length > 0 && (
+              <a
+                href={`https://doi.org/${paper.doi}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <ExternalLink size={13} />
+                {t("papers.openSource")}
+              </a>
+            )}
             {pdfHref != null && paper.fulltextSource === "pdf_ocr" && (
               <a
                 href={pdfHref}

@@ -205,10 +205,10 @@ export function PapersPage() {
   }, []);
 
   useEffect(() => {
-    if (!uploadState.done || uploadState.error != null) return;
+    if (!uploadState.done || uploadState.failed || uploadState.cancelled) return;
     void fetchPapers(0);
     void loadStats();
-  }, [fetchPapers, loadStats, uploadState.done, uploadState.error]);
+  }, [fetchPapers, loadStats, uploadState.cancelled, uploadState.done, uploadState.failed]);
 
   // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh.
   useEffect(() => {
@@ -227,7 +227,7 @@ export function PapersPage() {
     if (taskId == null) return;
     const controller = new AbortController();
     uploadControllerRef.current = controller;
-    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: "Resuming upload..." });
+    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: t("papers.resumingUpload") });
     void reconnectPaperUpload(taskId, { signal: controller.signal, onEvent: applyUploadEvent })
       .catch((error) => {
         // Task already finished and was cleaned up, or a transient error — drop the stale id.
@@ -243,7 +243,7 @@ export function PapersPage() {
         uploadControllerRef.current = null;
       }
     };
-  }, [demo, applyUploadEvent]);
+  }, [demo, applyUploadEvent, t]);
 
   useEffect(
     () => () => {
@@ -257,13 +257,13 @@ export function PapersPage() {
     (files: File[]) => {
       const pdfFiles = files.filter((file) => file.name.toLowerCase().endsWith(".pdf"));
       if (pdfFiles.length === 0) {
-        setUploadState({ ...initialPaperUploadState, done: true, error: "No PDF files selected" });
+        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: t("papers.noPdfSelected") });
         return;
       }
       uploadControllerRef.current?.abort();
       for (const timer of uploadTimersRef.current) clearTimeout(timer);
       uploadTimersRef.current = [];
-      setUploadState({ ...initialPaperUploadState, running: true, detail: `Uploading ${pdfFiles.length} PDF(s)` });
+      setUploadState({ ...initialPaperUploadState, running: true, detail: t("papers.uploading", { count: pdfFiles.length }) });
 
       if (demo) {
         runDemoUpload(pdfFiles, applyUploadEvent, uploadTimersRef.current);
@@ -283,14 +283,14 @@ export function PapersPage() {
           if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
         });
     },
-    [applyUploadEvent, currentLibraryId, demo],
+    [applyUploadEvent, currentLibraryId, demo, t],
   );
 
   const cancelUpload = useCallback(() => {
     uploadControllerRef.current?.abort();
     if (uploadState.taskId != null && !demo) void api.cancelPaperTask(uploadState.taskId).catch(() => {});
-    applyUploadEvent({ type: "error", data: { detail: "Upload cancelled" } });
-  }, [applyUploadEvent, demo, uploadState.taskId]);
+    setUploadState({ ...initialPaperUploadState, done: true, cancelled: true });
+  }, [demo, uploadState.taskId]);
 
   const removeSelected = useCallback(async () => {
     if (selected == null) return;

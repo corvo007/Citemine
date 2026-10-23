@@ -272,8 +272,8 @@ export function SettingsPage() {
   async function refreshPresets() {
     try {
       setPresets(await api.listPresets());
-    } catch {
-      setPresets([]);
+    } catch (err) {
+      setMessage(t("settings.presetsLoadFailed", { message: err instanceof Error ? err.message : String(err) }));
     }
   }
 

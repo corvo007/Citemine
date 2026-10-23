@@ -5,6 +5,10 @@ export interface PaperUploadState {
   taskId: string | null;
   running: boolean;
   done: boolean;
+  /** The user stopped it; distinct from a failure. */
+  cancelled: boolean;
+  /** Ended with an error event; `error` carries the server's message when it sent one. */
+  failed: boolean;
   detail: string | null;
   progress: ProgressEvent[];
   result: UploadResultEvent | null;
@@ -15,6 +19,8 @@ export const initialPaperUploadState: PaperUploadState = {
   taskId: null,
   running: false,
   done: false,
+  cancelled: false,
+  failed: false,
   detail: null,
   progress: [],
   result: null,
@@ -45,17 +51,13 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
     };
   }
   if (envelope.type === "upload_result") {
-    return {
-      ...state,
-      result: data as unknown as UploadResultEvent,
-      detail: `Imported ${readNumber(data.ingested)} / ${readNumber(data.total)} paper(s)`,
-    };
+    return { ...state, result: data as unknown as UploadResultEvent };
   }
   if (envelope.type === "done") {
     return { ...state, running: false, done: true };
   }
   if (envelope.type === "error") {
-    return { ...state, running: false, done: true, error: readError(data) };
+    return { ...state, running: false, done: true, failed: true, error: readError(data) };
   }
   return state;
 }
@@ -64,13 +66,9 @@ function asRecord(data: unknown): Record<string, unknown> {
   return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
 }
 
-function readNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-function readError(data: Record<string, unknown>): string {
+function readError(data: Record<string, unknown>): string | null {
   for (const key of ["detail", "message", "error"]) {
     if (typeof data[key] === "string") return data[key];
   }
-  return "Unknown upload error";
+  return null;
 }
