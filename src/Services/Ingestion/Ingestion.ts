@@ -332,6 +332,12 @@ export async function ingestFromFullText(
   try {
     // 2-4. Convert + project + SQLite writes (timing merged — convert/projection are pure memory, < 3ms)
     t = Date.now();
+    // API/XML routes always set `markdown`, which holds no figure entries, so `content.figures` is not
+    // projected: no image objects, no image URLs, nothing saved under data/media. Intentional for now
+    // (2026-10-23): figure images are not extracted or saved until multimodal retrieval is planned.
+    // Figure captions and table captions/footnotes are indexed as text instead: the parsers write them
+    // into `markdown` (JATS body and floats-group, Elsevier ce:floats). Works ingested before this
+    // change keep their old text. See docs/reports/2026-10-23-fulltext-path-audit.md.
     const regions =
       content.markdown != null && content.markdown.length > 0
         ? markdownToRegions(content.markdown, new Map())

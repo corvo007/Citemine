@@ -334,6 +334,7 @@ function parseElsevierContent(xml: string): {
   sections: Section[];
   figures: Figure[];
   floatTables: string[];
+  figureCaptions: string[];
 } {
   const doc = parser.parse(xml) as XmlNode;
   const root = xmlGet(doc, "full-text-retrieval-response");
@@ -357,20 +358,27 @@ function parseElsevierContent(xml: string): {
             findNested(originalText, "ce:sections"),
         );
 
-  // Tables in Elsevier are in ce:floats (separate from ce:sections)
+  // Tables and figures in Elsevier are in ce:floats (separate from ce:sections). Figure images are not
+  // extracted; each figure's label and caption are kept as text so they are indexed.
   const floatTables: string[] = [];
+  const figureCaptions: string[] = [];
   const floatsContainer = findNestedPO(orderedDoc, "ce:floats");
   if (floatsContainer != null) {
     for (const child of floatsContainer) {
       if (child == null || typeof child !== "object") continue;
       if ("ce:table" in (child as PONode)) {
         floatTables.push(elsevierTableToMarkdownPO((child as PONode)["ce:table"] as unknown[]));
+      } else if ("ce:figure" in (child as PONode)) {
+        const figure = (child as PONode)["ce:figure"] as unknown[];
+        const caption = clean(textOfPO(findChildPO(figure, "ce:caption")));
+        const label = clean(textOfPO(findChildPO(figure, "ce:label")));
+        if (caption.length > 0) figureCaptions.push([label, caption].filter(Boolean).join(": "));
       }
     }
   }
 
   const figures = extractElsevierFigures(originalText, pii);
-  return { title, abstract, sections, figures, floatTables };
+  return { title, abstract, sections, figures, floatTables, figureCaptions };
 }
 
 function extractElsevierSections(container: unknown): Section[] {
@@ -470,7 +478,7 @@ async function extractFromElsevier(
     if (!response.ok) return { success: false, error: `Elsevier API: ${response.status}` };
 
     const xml = await response.text();
-    const { title, abstract, sections, figures, floatTables } = parseElsevierContent(xml);
+    const { title, abstract, sections, figures, floatTables, figureCaptions } = parseElsevierContent(xml);
 
     let markdown = sectionsToMarkdown(sections, abstract);
     for (const ft of floatTables) {
@@ -483,6 +491,7 @@ async function extractFromElsevier(
         markdown += `\n\n${ft}`;
       }
     }
+    if (figureCaptions.length > 0) markdown += `\n\n## Figures\n\n${figureCaptions.join("\n\n")}`;
 
     return {
       success: true,
@@ -542,6 +551,10 @@ function parseSpringerContent(
     if (children == null) continue;
     sections.push(...splitJatsPdfText(textOfPO(children), textOf(meta.fpage), textOf(meta.lpage), ++pdfTextIndex));
   }
+  // Publishers may place every figure and table in <floats-group>, a sibling of <body>. Read it with the
+  // same visitor so figure captions, table cells and table footnotes are indexed; images are not extracted.
+  const orderedFloats = findNestedPO(orderedDoc, "floats-group");
+  if (orderedFloats != null) sections.push(...extractJatsSectionsOrdered(orderedFloats, "Figures and tables"));
 
   const figures = extractJatsFigures(orderedBody ?? [], doi);
   const references = extractJatsReferences(back);
