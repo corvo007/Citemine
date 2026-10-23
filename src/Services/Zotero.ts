@@ -1,7 +1,6 @@
-import { z } from "zod";
-import { db, sqlite } from "@/DB/Client";
-import { works, libraryWorks } from "@/DB/Schema";
-import { getCurrentLibraryId } from "@/Services/Library";
+import { db } from "@/DB/Client";
+import { works, libraryWorks, libraries } from "@/DB/Schema";
+import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { generateId } from "@/Lib/IdGenerator";
 import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
@@ -10,6 +9,7 @@ import {
   fetchZoteroItems,
   fetchZoteroChildren,
   fetchZoteroCollections,
+  fetchZoteroServerId,
   downloadZoteroFile,
   executeBBT,
   pingBBT,
@@ -18,10 +18,12 @@ import {
 import {
   zoteroItemDataSchema,
   zoteroAttachmentDataSchema,
+  bbtExportResultSchema,
   ACADEMIC_ITEM_TYPES,
   mapZoteroCreators,
   mapZoteroYear,
   extractJournal,
+  selectPrimaryPdf,
   buildItemScript,
   type ZoteroAttachmentData,
   type ZoteroEnvelope,
@@ -41,6 +43,25 @@ import { log } from "@/Lib/Logger";
 
 const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
 
+export interface ZoteroImportOptions {
+  /** Zotero collection to read; omitted = whole user library */
+  collectionKey?: string;
+  /** Target CiteMine library; omitted = active library */
+  libraryId?: string;
+  signal?: AbortSignal;
+}
+
+export interface ZoteroExportOptions {
+  /** Debug Bridge token (Zotero hidden pref `extensions.zotero.debug-bridge.token`) */
+  bbtToken: string;
+  /** Works to export; omitted = every work in the library without a Zotero key */
+  workIds?: string[];
+  /** Zotero collection to file the items under */
+  collectionKey?: string;
+  libraryId?: string;
+  signal?: AbortSignal;
+}
+
 // ─── Public API ───
 
 /** Check if Zotero desktop is running */
@@ -49,11 +70,9 @@ export async function getZoteroStatus(): Promise<ZoteroStatus> {
 }
 
 /** List Zotero collections */
-export async function listZoteroCollections(): Promise<ZoteroCollectionInfo[]> {
-  const running = await pingZotero();
-  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
-
-  const collections = await fetchZoteroCollections();
+export async function listZoteroCollections(signal?: AbortSignal): Promise<ZoteroCollectionInfo[]> {
+  await requireZotero();
+  const collections = await fetchZoteroCollections(signal);
   return collections.map((c) => ({
     key: c.key,
     name: c.data.name,
@@ -62,13 +81,13 @@ export async function listZoteroCollections(): Promise<ZoteroCollectionInfo[]> {
   }));
 }
 
-/** Import papers from Zotero into the current library */
-export async function importFromZotero(collectionKey?: string, libraryId?: string): Promise<ZoteroImportResult> {
-  const running = await pingZotero();
-  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
-  const libId = libraryId ?? getCurrentLibraryId();
+/** Import papers from Zotero into a CiteMine library */
+export async function importFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroImportResult> {
+  const { collectionKey, signal } = options;
+  await requireZotero();
+  const libId = resolveLibraryId(options.libraryId);
 
-  const envelopes = await fetchZoteroItems(collectionKey);
+  const envelopes = await fetchZoteroItems(collectionKey, signal);
   log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
 
   const academic = filterAcademic(envelopes);
@@ -86,7 +105,7 @@ export async function importFromZotero(collectionKey?: string, libraryId?: strin
     return { imported: 0, skipped, failed: 0, total: academic.length };
   }
 
-  const { imported, noPdf, duplicates, failed } = await importNewItems(newItems, libId);
+  const { imported, noPdf, duplicates, failed } = await importNewItems(newItems, libId, signal);
 
   return {
     imported,
@@ -96,20 +115,26 @@ export async function importFromZotero(collectionKey?: string, libraryId?: strin
   };
 }
 
-/** Export papers from CiteMine to Zotero via BBT debug-bridge */
-export async function exportToZotero(
-  bbtToken: string,
-  workIds?: string[],
-  collectionKey?: string,
-  libraryId?: string,
-): Promise<ZoteroExportResult> {
-  const reachable = await pingBBT(bbtToken);
-  if (!reachable)
-    throw new ServiceUnavailableError("BBT debug-bridge is not reachable (check Zotero + BBT + token)", "zotero-bbt");
+/**
+ * Export papers from CiteMine to Zotero via the Debug Bridge plugin.
+ *
+ * Each work becomes a Zotero item with the PDF linked (not copied) from CiteMine's
+ * data dir; a work whose DOI/title already exists in Zotero is matched instead of
+ * duplicated. The Zotero key is written back per work as soon as it is known, so an
+ * abort or crash mid-batch never leaves created items untracked.
+ */
+export async function exportToZotero(options: ZoteroExportOptions): Promise<ZoteroExportResult> {
+  const { bbtToken, workIds, collectionKey, signal } = options;
+  const libId = resolveLibraryId(options.libraryId);
 
-  const libId = libraryId ?? getCurrentLibraryId();
+  const reachable = await pingBBT(bbtToken, signal);
+  if (!reachable) {
+    throw new ServiceUnavailableError(
+      "Zotero Debug Bridge is not reachable (Zotero running? plugin installed? token matches extensions.zotero.debug-bridge.token?)",
+      "zotero-bbt",
+    );
+  }
 
-  // Query works to export
   const exportColumns = {
     id: works.id,
     title: works.title,
@@ -120,31 +145,25 @@ export async function exportToZotero(
     fileLocation: works.fileLocation,
     zoteroItemKey: works.zoteroItemKey,
   };
-  const rows =
-    workIds != null
-      ? db
-          .select(exportColumns)
-          .from(works)
-          .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
-          .where(and(eq(libraryWorks.libraryId, libId), inArray(works.id, workIds)))
-          .all()
-      : db
-          .select(exportColumns)
-          .from(works)
-          .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
-          .where(and(eq(libraryWorks.libraryId, libId), isNull(works.zoteroItemKey)))
-          .all();
+  const inLibrary = eq(libraryWorks.libraryId, libId);
+  const rows = db
+    .select(exportColumns)
+    .from(works)
+    .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
+    .where(workIds != null ? and(inLibrary, inArray(works.id, workIds)) : and(inLibrary, isNull(works.zoteroItemKey)))
+    .all();
 
   const total = rows.length;
   let exported = 0;
+  let matched = 0;
   let skipped = 0;
   let failed = 0;
 
-  const pendingUpdates: Array<{ workId: string; zoteroKey: string }> = [];
-
   for (const row of rows) {
-    // Skip if already exported (when workIds explicitly includes already-exported items)
-    if (row.zoteroItemKey != null && workIds != null) {
+    signal?.throwIfAborted();
+
+    // Already linked to a Zotero item (only reachable when workIds names it explicitly)
+    if (row.zoteroItemKey != null) {
       skipped++;
       continue;
     }
@@ -160,49 +179,66 @@ export async function exportToZotero(
     };
 
     const pdfAbsPath = resolve(work.fileLocation);
+    if (!existsSync(pdfAbsPath)) {
+      failed++;
+      log.error({ module: "Zotero" }, `Export failed "${row.title}": file not found ${pdfAbsPath}`);
+      continue;
+    }
     const script = buildItemScript(work, pdfAbsPath, collectionKey);
 
     try {
-      const raw = await executeBBT(script, bbtToken);
-      const parsed = z.object({ key: z.string() }).parse(raw);
-      pendingUpdates.push({ workId: row.id, zoteroKey: parsed.key });
-      exported++;
-      log.debug({ module: "Zotero" }, `Export: "${row.title}" → ${parsed.key}`);
+      const result = bbtExportResultSchema.parse(await executeBBT(script, bbtToken, signal));
+      db.update(works).set({ zoteroItemKey: result.key }).where(eq(works.id, row.id)).run();
+      if (result.existed) matched++;
+      else exported++;
+      log.debug({ module: "Zotero" }, `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}`);
     } catch (err) {
+      if (signal?.aborted === true) throw err;
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
       failed++;
       log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
     }
   }
 
-  // Batch DB updates in a single transaction (no network I/O inside)
-  if (pendingUpdates.length > 0) {
-    db.transaction((tx) => {
-      for (const { workId, zoteroKey } of pendingUpdates) {
-        tx.update(works).set({ zoteroItemKey: zoteroKey }).where(eq(works.id, workId)).run();
-      }
-    });
-  }
-
-  log.info({ module: "Zotero" }, `Export done: ${exported} exported, ${skipped} skipped, ${failed} failed`);
-  return { exported, skipped, failed, total };
+  log.info(
+    { module: "Zotero" },
+    `Export done: ${exported} exported, ${matched} matched, ${skipped} skipped, ${failed} failed`,
+  );
+  return { exported, matched, skipped, failed, total };
 }
 
-/** Incremental sync: detect new/modified items in Zotero, import or update */
-export async function syncFromZotero(collectionKey?: string, libraryId?: string): Promise<ZoteroSyncResult> {
-  const running = await pingZotero();
-  if (!running) throw new ServiceUnavailableError("Zotero is not running", "zotero");
+/**
+ * Incremental sync: detect new/modified items in Zotero, import or update.
+ *
+ * The cursor is the local API's instance-specific library version; it is only
+ * reused when the stored `Zotero-Server-ID` still matches the running instance
+ * (a different data directory or reinstall restarts from zero).
+ */
+export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroSyncResult> {
+  const { collectionKey, signal } = options;
+  await requireZotero();
+  const libId = resolveLibraryId(options.libraryId);
 
-  const libId = libraryId ?? getCurrentLibraryId();
-  const syncVersion = getSyncVersion(libId);
+  const serverId = await fetchZoteroServerId(signal);
+  const cursor = getSyncCursor(libId);
+  let sinceVersion = cursor.version ?? 0;
+  if (cursor.version != null && cursor.serverId !== serverId) {
+    log.warn(
+      { module: "Zotero" },
+      `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"}, now ${serverId ?? "unknown"} — full resync`,
+    );
+    sinceVersion = 0;
+  }
 
-  // Fetch items (incremental — since=0 on first sync captures the version header)
-  const sinceVersion = syncVersion ?? 0;
-  const { items: envelopes, libraryVersion: newVersion } = await fetchZoteroItemsSince(sinceVersion, collectionKey);
+  const { items: envelopes, libraryVersion: newVersion } = await fetchZoteroItemsSince(
+    sinceVersion,
+    collectionKey,
+    signal,
+  );
   log.info({ module: "Zotero" }, `Sync since=v${sinceVersion}: ${envelopes.length} items, library v${newVersion}`);
 
   if (envelopes.length === 0) {
-    setSyncVersion(libId, newVersion);
+    setSyncCursor(libId, newVersion, serverId);
     return { imported: 0, updated: 0, skipped: 0, failed: 0, total: 0 };
   }
 
@@ -220,6 +256,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   let updated = 0;
   let updateFailed = 0;
   for (const env of toUpdate) {
+    signal?.throwIfAborted();
     try {
       updateWorkMetadata(env);
       updated++;
@@ -237,7 +274,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
   let failed = 0;
 
   if (toImport.length > 0) {
-    const result = await importNewItems(toImport, libId);
+    const result = await importNewItems(toImport, libId, signal);
     imported = result.imported;
     noPdf = result.noPdf;
     duplicates = result.duplicates;
@@ -246,7 +283,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
 
   // Only advance sync cursor if no failures (retry failed items next sync)
   if (failed === 0 && updateFailed === 0) {
-    setSyncVersion(libId, newVersion);
+    setSyncCursor(libId, newVersion, serverId);
   } else {
     log.warn(
       { module: "Zotero" },
@@ -270,6 +307,7 @@ export async function syncFromZotero(collectionKey?: string, libraryId?: string)
 async function importNewItems(
   envelopes: ZoteroEnvelope[],
   libraryId: string,
+  signal?: AbortSignal,
 ): Promise<{ imported: number; noPdf: number; duplicates: number; failed: number }> {
   if (!existsSync(ZOTERO_PDF_DIR)) mkdirSync(ZOTERO_PDF_DIR, { recursive: true });
 
@@ -278,8 +316,9 @@ async function importNewItems(
   let noPdf = 0;
 
   for (const env of envelopes) {
+    signal?.throwIfAborted();
     const itemData = zoteroItemDataSchema.parse(env.data);
-    const pdf = await findPdfAttachment(env.key);
+    const pdf = await findPdfAttachment(env.key, signal);
 
     if (pdf == null) {
       log.warn({ module: "Zotero" }, `No PDF for "${itemData.title}" (${env.key}), skipping`);
@@ -291,7 +330,7 @@ async function importNewItems(
     const safeFilename = sanitizeFilename(pdf.filename ?? `${env.key}.pdf`);
     const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
 
-    await acquirePdf(pdf, destPath);
+    await acquirePdf(pdf, destPath, signal);
 
     zoteroKeyMap.set(workId, env.key);
     pipelineItems.push({
@@ -305,6 +344,7 @@ async function importNewItems(
           authors: mapZoteroCreators(itemData.creators),
           year: mapZoteroYear(itemData.date) ?? undefined,
           journal: extractJournal(itemData) ?? undefined,
+          abstract: itemData.abstractNote !== "" ? itemData.abstractNote : undefined,
         },
       },
     });
@@ -316,7 +356,7 @@ async function importNewItems(
     return { imported: 0, noPdf, duplicates: 0, failed: 0 };
   }
 
-  const results = await runIngestionPipeline(pipelineItems, { libraryId });
+  const results = await runIngestionPipeline(pipelineItems, { libraryId, signal });
 
   // Write back zoteroItemKey for successfully ingested and duplicate works
   // Use index-based access: pipelineItems[i].input.workId is the temp ID in zoteroKeyMap,
@@ -342,6 +382,17 @@ async function importNewItems(
 }
 
 // ─── Internal helpers ───
+
+async function requireZotero(): Promise<void> {
+  if (!(await pingZotero())) throw new ServiceUnavailableError("Zotero is not running", "zotero");
+}
+
+/** Default to the active library; reject unknown IDs up front (404) */
+function resolveLibraryId(libraryId?: string): string {
+  const id = libraryId ?? getCurrentLibraryId();
+  getLibrary(id);
+  return id;
+}
 
 /** Filter envelopes to academic item types */
 function filterAcademic(envelopes: ZoteroEnvelope[]): ZoteroEnvelope[] {
@@ -388,47 +439,43 @@ function updateWorkMetadata(env: ZoteroEnvelope): void {
     .run();
 }
 
-/** Read zotero_sync_version for a library (raw SQL — not in Drizzle schema) */
-const syncVersionRowSchema = z.object({ zotero_sync_version: z.number().nullable() }).optional();
-
-function getSyncVersion(libraryId: string): number | null {
-  const row = syncVersionRowSchema.parse(
-    sqlite.prepare("SELECT zotero_sync_version FROM libraries WHERE id = ?").get(libraryId),
-  );
-  return row?.zotero_sync_version ?? null;
+/** Sync cursor: local API library version + the Zotero instance it belongs to */
+function getSyncCursor(libraryId: string): { version: number | null; serverId: string | null } {
+  const row = db
+    .select({ version: libraries.zoteroSyncVersion, serverId: libraries.zoteroServerId })
+    .from(libraries)
+    .where(eq(libraries.id, libraryId))
+    .get();
+  return { version: row?.version ?? null, serverId: row?.serverId ?? null };
 }
 
-/** Write zotero_sync_version for a library (raw SQL) */
-function setSyncVersion(libraryId: string, version: number): void {
-  sqlite.prepare("UPDATE libraries SET zotero_sync_version = ? WHERE id = ?").run(version, libraryId);
+function setSyncCursor(libraryId: string, version: number, serverId: string | null): void {
+  db.update(libraries)
+    .set({ zoteroSyncVersion: version, zoteroServerId: serverId })
+    .where(eq(libraries.id, libraryId))
+    .run();
 }
 
-/** Find a PDF attachment among an item's children */
-async function findPdfAttachment(itemKey: string): Promise<ZoteroAttachmentData | null> {
-  const children = await fetchZoteroChildren(itemKey);
-
+/** Pick the PDF to ingest among an item's children (original over derived copies) */
+async function findPdfAttachment(itemKey: string, signal?: AbortSignal): Promise<ZoteroAttachmentData | null> {
+  const children = await fetchZoteroChildren(itemKey, signal);
+  const attachments: ZoteroAttachmentData[] = [];
   for (const child of children) {
     const parsed = zoteroAttachmentDataSchema.safeParse(child.data);
-    if (!parsed.success) continue;
-    const att = parsed.data;
-    if (att.contentType !== "application/pdf") continue;
-
-    if (att.linkMode === "imported_file" || att.linkMode === "imported_url") return att;
-    if (att.linkMode === "linked_file" && att.path != null) return att;
+    if (parsed.success) attachments.push(parsed.data);
   }
-
-  return null;
+  return selectPrimaryPdf(attachments);
 }
 
 /** Copy linked_file or download imported_file to destPath */
-async function acquirePdf(att: ZoteroAttachmentData, destPath: string): Promise<void> {
+async function acquirePdf(att: ZoteroAttachmentData, destPath: string, signal?: AbortSignal): Promise<void> {
   if (att.linkMode === "linked_file" && att.path != null) {
     if (!existsSync(att.path)) {
       throw new NotFoundError(`Linked PDF not found: ${att.path}`);
     }
     copyFileSync(att.path, destPath);
   } else {
-    const buf = await downloadZoteroFile(att.key);
+    const buf = await downloadZoteroFile(att.key, signal);
     writeFileSync(destPath, buf);
   }
 }

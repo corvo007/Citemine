@@ -11,6 +11,7 @@ export const libraries = sqliteTable("libraries", {
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   lastAccessedAt: text("last_accessed_at").default(sql`(datetime('now'))`),
   zoteroSyncVersion: integer("zotero_sync_version"),
+  zoteroServerId: text("zotero_server_id"), // Zotero instance the sync version belongs to (Zotero 10+)
 });
 
 // --- 检索领域 ---

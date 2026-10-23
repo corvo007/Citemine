@@ -11,21 +11,43 @@ import {
   type ZoteroCollection,
 } from "@/Types/Zotero";
 
+/**
+ * Zotero desktop local API client (Zotero 7+, read-only) plus the Debug Bridge
+ * plugin endpoint used for writes (Zotero 7–12, see Types/Zotero.ts buildItemScript).
+ *
+ * Version numbers returned by the local API are per-instance `clientVersion`s with
+ * no relation to the zotero.org sync versions; every response carries a
+ * `Zotero-Server-ID` (Zotero 10+) that identifies the instance they belong to.
+ */
+
 const ZOTERO_BASE = "http://localhost:23119";
 const ZOTERO_API = `${ZOTERO_BASE}/api/users/0`;
 const BBT_BRIDGE = `${ZOTERO_BASE}/debug-bridge/execute`;
 const TIMEOUT_MS = 30_000;
 const USER_AGENT = "citemine/1.0";
+const PAGE_SIZE = 100;
 
-async function zoteroFetch(url: string): Promise<ImpitResponse> {
+async function zoteroFetch(url: string, signal?: AbortSignal): Promise<ImpitResponse> {
   const res = await http.fetch(url, {
     headers: { "User-Agent": USER_AGENT },
     timeout: TIMEOUT_MS,
+    signal,
   });
   if (!res.ok) {
     throw new ProviderError(`Zotero API error: ${res.status} ${res.statusText} for ${url}`, "zotero");
   }
   return res;
+}
+
+async function parseEnvelopes(res: ImpitResponse): Promise<ZoteroEnvelope[]> {
+  const raw = z.array(z.unknown()).parse(await res.json());
+  return raw.map((r) => zoteroEnvelopeSchema.parse(r));
+}
+
+/** Server ID header (Zotero 10+); null on older versions */
+function readServerId(res: ImpitResponse): string | null {
+  const id = res.headers.get("Zotero-Server-ID");
+  return id != null && id !== "" ? id : null;
 }
 
 /** Check if Zotero is running (GET /connector/ping → 200) */
@@ -41,40 +63,50 @@ export async function pingZotero(): Promise<boolean> {
   }
 }
 
-/** Fetch items (optionally filtered by collection). Excludes attachments. */
-export async function fetchZoteroItems(collectionKey?: string): Promise<ZoteroEnvelope[]> {
-  const base = collectionKey != null ? `${ZOTERO_API}/collections/${collectionKey}/items` : `${ZOTERO_API}/items`;
+/** Identify the running Zotero instance (null on Zotero < 10, which sends no server ID) */
+export async function fetchZoteroServerId(signal?: AbortSignal): Promise<string | null> {
+  const res = await zoteroFetch(`${ZOTERO_API}/items?limit=1`, signal);
+  return readServerId(res);
+}
 
+/** Paginate a list endpoint; `onPage` sees each response's headers */
+async function fetchAllPages(
+  base: string,
+  query: string,
+  signal: AbortSignal | undefined,
+  onPage?: (res: ImpitResponse) => void,
+): Promise<ZoteroEnvelope[]> {
   const items: ZoteroEnvelope[] = [];
   let start = 0;
-  const limit = 100;
-
-  // Paginate — Zotero returns Total-Results header
   while (true) {
-    const url = `${base}?itemType=-attachment&start=${start}&limit=${limit}`;
-    const res = await zoteroFetch(url);
-    const raw = z.array(z.unknown()).parse(await res.json());
-    const batch = raw.map((r) => zoteroEnvelopeSchema.parse(r));
-    items.push(...batch);
+    const res = await zoteroFetch(`${base}?${query}&start=${start}&limit=${PAGE_SIZE}`, signal);
+    onPage?.(res);
+    items.push(...(await parseEnvelopes(res)));
 
     const totalStr = res.headers.get("Total-Results");
     if (totalStr == null || items.length >= parseInt(totalStr, 10)) break;
-    start += limit;
+    start += PAGE_SIZE;
   }
-
   return items;
 }
 
+function itemsBase(collectionKey?: string): string {
+  return collectionKey != null ? `${ZOTERO_API}/collections/${collectionKey}/items` : `${ZOTERO_API}/items`;
+}
+
+/** Fetch items (optionally filtered by collection). Excludes attachments. */
+export async function fetchZoteroItems(collectionKey?: string, signal?: AbortSignal): Promise<ZoteroEnvelope[]> {
+  return fetchAllPages(itemsBase(collectionKey), "itemType=-attachment", signal);
+}
+
 /** Fetch children (attachments) for an item */
-export async function fetchZoteroChildren(itemKey: string): Promise<ZoteroEnvelope[]> {
-  const res = await zoteroFetch(`${ZOTERO_API}/items/${itemKey}/children`);
-  const raw = z.array(z.unknown()).parse(await res.json());
-  return raw.map((r) => zoteroEnvelopeSchema.parse(r));
+export async function fetchZoteroChildren(itemKey: string, signal?: AbortSignal): Promise<ZoteroEnvelope[]> {
+  return parseEnvelopes(await zoteroFetch(`${ZOTERO_API}/items/${itemKey}/children`, signal));
 }
 
 /** Fetch all collections */
-export async function fetchZoteroCollections(): Promise<ZoteroCollection[]> {
-  const res = await zoteroFetch(`${ZOTERO_API}/collections`);
+export async function fetchZoteroCollections(signal?: AbortSignal): Promise<ZoteroCollection[]> {
+  const res = await zoteroFetch(`${ZOTERO_API}/collections`, signal);
   const raw = z.array(z.unknown()).parse(await res.json());
   return raw.map((r) => zoteroCollectionSchema.parse(r));
 }
@@ -82,12 +114,13 @@ export async function fetchZoteroCollections(): Promise<ZoteroCollection[]> {
 /** Download an attachment file as Buffer.
  *  Zotero's local API returns 302 → file:// URI for imported files,
  *  which fetch() cannot follow. We read from the local filesystem instead. */
-export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer> {
+export async function downloadZoteroFile(attachmentKey: string, signal?: AbortSignal): Promise<Buffer> {
   const url = `${ZOTERO_API}/items/${attachmentKey}/file`;
   const res = await http.fetch(url, {
     headers: { "User-Agent": USER_AGENT },
     timeout: TIMEOUT_MS,
     redirect: "manual",
+    signal,
   });
 
   // 302 → file:// URI: read directly from local Zotero storage
@@ -95,7 +128,7 @@ export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer>
     const location = res.headers.get("Location");
     if (location != null && location.startsWith("file://")) {
       const localPath = fileURLToPath(location);
-      return await readFile(localPath);
+      return await readFile(localPath, { signal });
     }
     throw new ProviderError(`Zotero file redirect to unexpected location: ${location}`, "zotero");
   }
@@ -108,10 +141,14 @@ export async function downloadZoteroFile(attachmentKey: string): Promise<Buffer>
   return Buffer.from(await res.arrayBuffer());
 }
 
-// ─── BBT debug-bridge ───
+// ─── Debug Bridge (plugin shipped with Better BibTeX; Zotero 7–12) ───
 
-/** Execute JS code in Zotero via BBT debug-bridge */
-export async function executeBBT(code: string, token: string): Promise<unknown> {
+/**
+ * Execute JS code in Zotero via the Debug Bridge.
+ * The bridge JSON-encodes the script's return value once (both the 1.x and 3.x
+ * plugins); the decoded value is returned as-is for the caller to validate.
+ */
+export async function executeBBT(code: string, token: string, signal?: AbortSignal): Promise<unknown> {
   const res = await http.fetch(BBT_BRIDGE, {
     method: "POST",
     headers: {
@@ -120,19 +157,20 @@ export async function executeBBT(code: string, token: string): Promise<unknown> 
     },
     body: code,
     timeout: TIMEOUT_MS,
+    signal,
   });
   if (res.status !== 201) {
     const body = await res.text().catch(() => "");
-    throw new ProviderError(`BBT debug-bridge error: ${res.status} ${res.statusText} — ${body}`, "zotero-bbt");
+    throw new ProviderError(`Debug Bridge error: ${res.status} ${res.statusText} — ${body}`, "zotero-bbt");
   }
-  const text = await res.text();
-  return JSON.parse(text) as unknown;
+  const decoded: unknown = JSON.parse(await res.text());
+  return decoded;
 }
 
-/** Check if BBT debug-bridge is reachable */
-export async function pingBBT(token: string): Promise<boolean> {
+/** Check if the Debug Bridge is reachable with this token */
+export async function pingBBT(token: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    const result = await executeBBT('return "pong"', token);
+    const result = await executeBBT('return "pong"', token, signal);
     return result === "pong";
   } catch {
     return false;
@@ -141,36 +179,31 @@ export async function pingBBT(token: string): Promise<boolean> {
 
 // ─── Incremental fetch ───
 
-/** Fetch items modified since a given library version */
+export interface ZoteroItemsSince {
+  items: ZoteroEnvelope[];
+  /** Instance-local library version to store as the next cursor */
+  libraryVersion: number;
+  /** Instance the cursor belongs to (null on Zotero < 10) */
+  serverId: string | null;
+}
+
+/** Fetch items modified since a given instance-local library version (0 = everything) */
 export async function fetchZoteroItemsSince(
   version: number,
   collectionKey?: string,
-): Promise<{ items: ZoteroEnvelope[]; libraryVersion: number }> {
-  const base = collectionKey != null ? `${ZOTERO_API}/collections/${collectionKey}/items` : `${ZOTERO_API}/items`;
-
-  const items: ZoteroEnvelope[] = [];
+  signal?: AbortSignal,
+): Promise<ZoteroItemsSince> {
   let libraryVersion = version;
-  let start = 0;
-  const limit = 100;
+  let serverId: string | null = null;
 
-  while (true) {
-    const url = `${base}?itemType=-attachment&since=${version}&start=${start}&limit=${limit}`;
-    const res = await zoteroFetch(url);
-
+  const items = await fetchAllPages(itemsBase(collectionKey), `itemType=-attachment&since=${version}`, signal, (res) => {
     const versionHeader = res.headers.get("Last-Modified-Version");
     if (versionHeader != null) {
       const parsed = parseInt(versionHeader, 10);
       if (!Number.isNaN(parsed)) libraryVersion = parsed;
     }
+    serverId ??= readServerId(res);
+  });
 
-    const raw = z.array(z.unknown()).parse(await res.json());
-    const batch = raw.map((r) => zoteroEnvelopeSchema.parse(r));
-    items.push(...batch);
-
-    const totalStr = res.headers.get("Total-Results");
-    if (totalStr == null || items.length >= parseInt(totalStr, 10)) break;
-    start += limit;
-  }
-
-  return { items, libraryVersion };
+  return { items, libraryVersion, serverId };
 }

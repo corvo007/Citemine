@@ -9,7 +9,7 @@ import {
   exportToZotero,
   syncFromZotero,
 } from "@/Services/Zotero";
-import { getCurrentLibraryId } from "@/Services/Library";
+import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
 import {
@@ -47,7 +47,6 @@ zoteroRoute.post(
   zValidator("json", zoteroActionSchema),
   async (c) => {
     const body = c.req.valid("json");
-    const libraryId = getCurrentLibraryId();
 
     // Quick actions — return JSON immediately
     switch (body.action) {
@@ -57,28 +56,35 @@ zoteroRoute.post(
         return c.json(await listZoteroCollections());
     }
 
+    // Library is resolved up front so an unknown ID is a 404 on the request, not a task failure
+    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    getLibrary(libraryId);
+
     // Long actions — run as background task with SSE progress
     const taskId = `zotero-${body.action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    startBackgroundTask(taskId, async (write, _signal) => {
+    startBackgroundTask(taskId, async (write, signal) => {
       write("status", { step: body.action, detail: `Starting Zotero ${body.action}`, taskId });
 
-      // Note: Zotero service functions don't currently accept signal (they call
-      // the local Zotero desktop API which is fast per-item). Signal is captured
-      // here for future use when these functions support abort.
       switch (body.action) {
         case "import": {
-          const r = await importFromZotero(body.collectionKey, libraryId);
+          const r = await importFromZotero({ collectionKey: body.collectionKey, libraryId, signal });
           write("zotero_result", r);
           break;
         }
         case "export": {
-          const r = await exportToZotero(body.bbtToken, body.workIds, body.collectionKey, libraryId);
+          const r = await exportToZotero({
+            bbtToken: body.bbtToken,
+            workIds: body.workIds,
+            collectionKey: body.collectionKey,
+            libraryId,
+            signal,
+          });
           write("zotero_result", r);
           break;
         }
         case "sync": {
-          const r = await syncFromZotero(body.collectionKey, libraryId);
+          const r = await syncFromZotero({ collectionKey: body.collectionKey, libraryId, signal });
           write("zotero_result", r);
           break;
         }

@@ -6,7 +6,7 @@ import "dotenv/config";
  *
  * Commands:
  *   library   list | create | switch | delete | rename | stats
- *   zotero    status | collections | import | sync
+ *   zotero    status | collections | import | export | sync
  *   papers    list | show | upload | remove | stats
  *   search    <question> [--mode local|online|hybrid] [--library <id>] [--list]
  *   dr        <question> [--library <id>] [--verbose]
@@ -1038,6 +1038,58 @@ zotero
           out(`\n  ${B}Sync Complete${X}`);
           out(
             `  Imported: ${G}${d.imported}${X}  Updated: ${C}${d.updated}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}`,
+          );
+        },
+        done: () => {},
+        error: (data) => {
+          const d = data as { message?: string };
+          out(`${R}Error:${X} ${d.message ?? JSON.stringify(d)}`);
+        },
+      },
+      globalAbort.signal,
+    );
+    activeCancel = undefined;
+    out("");
+  });
+
+zotero
+  .command("export")
+  .description("Create Zotero items (PDF linked) for CiteMine works via the Debug Bridge plugin")
+  .option("--token <token>", "Debug Bridge token (or CITEMINE_BBT_TOKEN)")
+  .option("--ids <ids>", "Comma-separated work IDs to export")
+  .option("--all", "Export every work in the library that has no Zotero item yet")
+  .option("--collection <key>", "Zotero collection to file the items under")
+  .option("-l, --library <id>", "Library ID")
+  .action(async (opts: { token?: string; ids?: string; all?: boolean; collection?: string; library?: string }) => {
+    const bbtToken = opts.token ?? process.env["CITEMINE_BBT_TOKEN"];
+    if (bbtToken == null || bbtToken === "") {
+      out(`${R}Error:${X} --token or CITEMINE_BBT_TOKEN is required (Zotero hidden pref extensions.zotero.debug-bridge.token)`);
+      process.exitCode = 1;
+      return;
+    }
+    const workIds = opts.ids?.split(",").map((s) => s.trim()).filter((s) => s !== "");
+    if ((workIds == null || workIds.length === 0) && opts.all !== true) {
+      out(`${R}Error:${X} pass --ids <id,id> or --all`);
+      process.exitCode = 1;
+      return;
+    }
+    await ensureDaemon();
+    const libraryId = await resolveLibrary(opts.library);
+
+    await daemonSSE(
+      "/api/zotero",
+      { action: "export", bbtToken, workIds: opts.all === true ? undefined : workIds, collectionKey: opts.collection, libraryId },
+      {
+        status: (data) => {
+          const d = data as { taskId?: string };
+          if (d.taskId != null) activeCancel = { taskId: d.taskId, path: "/api/zotero/tasks" };
+        },
+        progress: () => {},
+        zotero_result: (data) => {
+          const d = data as { exported: number; matched: number; skipped: number; failed: number; total: number };
+          out(`\n  ${B}Export Complete${X}`);
+          out(
+            `  Exported: ${G}${d.exported}${X}  Matched existing: ${C}${d.matched}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}  Total: ${d.total}`,
           );
         },
         done: () => {},

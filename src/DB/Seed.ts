@@ -58,16 +58,19 @@ function createTables(): void {
       is_active INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       last_accessed_at TEXT DEFAULT (datetime('now')),
-      zotero_sync_version INTEGER
+      zotero_sync_version INTEGER,
+      zotero_server_id TEXT
     )
   `);
   sqlite.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
   );
-  try {
-    sqlite.exec("ALTER TABLE libraries ADD COLUMN zotero_sync_version INTEGER");
-  } catch {
-    /* already exists */
+  for (const column of ["zotero_sync_version INTEGER", "zotero_server_id TEXT"]) {
+    try {
+      sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${column}`);
+    } catch {
+      /* already exists */
+    }
   }
 
   sqlite.exec(`

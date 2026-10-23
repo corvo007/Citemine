@@ -184,6 +184,7 @@ export interface LibrarySummary {
   createdAt: string | null;
   lastAccessedAt: string | null;
   zoteroSyncVersion: number | null;
+  zoteroServerId: string | null;
   paperCount: number;
 }
 
