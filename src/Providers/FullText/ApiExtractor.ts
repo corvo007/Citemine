@@ -147,7 +147,8 @@ const ENTITY_RE = new RegExp(
 /** Clean extracted text: collapse whitespace + decode XML/HTML entities */
 function clean(text: string): string {
   return text
-    .replace(ENTITY_RE, (m) => NAMED_ENTITIES[m] ?? m)
+    .replace(ENTITY_RE, (m) => (m === "&amp;" ? m : (NAMED_ENTITIES[m] ?? m)))
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -552,7 +553,7 @@ async function extractFromElsevier(
         abstract,
         sections,
         figures,
-        references: [],
+        references: [], // Elsevier full-text XML references are not extracted; Springer fills this field
         source: "api",
         sourceUrl: url,
         markdown,

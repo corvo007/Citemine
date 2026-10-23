@@ -4,7 +4,7 @@
  * Verified working as of 2026-04-09
  */
 
-import type { PublisherSelectors } from "../types";
+import type { PublisherSelectors } from "@/Providers/FullText/types";
 
 export const wileySelectors: PublisherSelectors = {
   title: ["h1.citation__title", "h1.article-title", "h1"],

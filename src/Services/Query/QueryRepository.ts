@@ -229,6 +229,7 @@ export function getQueryWithContexts(queryId: string) {
 
   if (row === undefined) return null;
 
+  // Full rows on purpose: every context column is forwarded to the client and the SSE replay.
   const ctxRows = db.select().from(contexts).where(eq(contexts.queryId, queryId)).orderBy(asc(contexts.rank)).all();
   const workIds = [...new Set(ctxRows.map((ctx) => ctx.workId).filter((id): id is string => id != null))];
   const workRows =

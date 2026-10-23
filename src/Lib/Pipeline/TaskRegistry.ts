@@ -11,6 +11,7 @@
 
 import type { SseWriter } from "./SSE";
 import { AbortError } from "./PipelineContext";
+import type { SseEventType } from "@/Types/Query";
 
 interface RunningTask {
   queryId: string;
@@ -23,7 +24,7 @@ interface RunningTask {
    * Ring buffer of recent events for fast replay on reconnect.
    * Events older than the buffer are replayed from DB by the route handler.
    */
-  recentEvents: Array<{ seq: number; event: string; data: unknown }>;
+  recentEvents: Array<{ seq: number; event: SseEventType; data: unknown }>;
 }
 
 const tasks = new Map<string, RunningTask>();
@@ -128,7 +129,7 @@ export function attachObserver(queryId: string, write: SseWriter, fromSeq = 0, r
     for (const evt of task.recentEvents) {
       if (evt.seq > fromSeq) {
         const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
-        write(evt.event as Parameters<SseWriter>[0], data);
+        write(evt.event, data);
       }
     }
   }

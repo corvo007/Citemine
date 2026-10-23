@@ -9,6 +9,9 @@ import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { log } from "@/Lib/Logger";
+import { z } from "zod";
+
+const visualMetaSchema = z.object({ imagePath: z.string().optional() }).passthrough();
 import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { Index } from "@lancedb/lancedb";
@@ -128,7 +131,7 @@ export async function batchEmbedChunk(
   if (visualEmbeddings.length > 0 && !skipImages && provider.supportsVisual) {
     const visualResults = await Promise.allSettled(
       visualEmbeddings.map(async (emb) => {
-        const meta = emb.metadata != null ? (JSON.parse(emb.metadata) as { imagePath?: string }) : null;
+        const meta = emb.metadata != null ? visualMetaSchema.parse(JSON.parse(emb.metadata)) : null;
         const imagePath = meta?.imagePath;
         if (imagePath == null) throw new InternalError("Visual embedding is enabled but its image path is missing.");
 

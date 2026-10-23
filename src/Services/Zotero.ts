@@ -110,22 +110,30 @@ export async function exportToZotero(
   const libId = libraryId ?? getCurrentLibraryId();
 
   // Query works to export
+  const exportColumns = {
+    id: works.id,
+    title: works.title,
+    doi: works.doi,
+    authors: works.authors,
+    year: works.year,
+    journal: works.journal,
+    fileLocation: works.fileLocation,
+    zoteroItemKey: works.zoteroItemKey,
+  };
   const rows =
     workIds != null
       ? db
-          .select()
+          .select(exportColumns)
           .from(works)
           .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
           .where(and(eq(libraryWorks.libraryId, libId), inArray(works.id, workIds)))
           .all()
-          .map((r) => r.works)
       : db
-          .select()
+          .select(exportColumns)
           .from(works)
           .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
           .where(and(eq(libraryWorks.libraryId, libId), isNull(works.zoteroItemKey)))
-          .all()
-          .map((r) => r.works);
+          .all();
 
   const total = rows.length;
   let exported = 0;

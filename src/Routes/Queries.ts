@@ -7,7 +7,13 @@ import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { NotFoundError } from "@/Lib/ApiError";
-import { queryBodySchema, queryStatusSchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
+import {
+  queryBodySchema,
+  queryStatusSchema,
+  searchModeSchema,
+  sseEventTypeSchema,
+  type QueryPlan,
+} from "@/Types/Query";
 import type { RecentQuery } from "@/Types/Api";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -23,6 +29,7 @@ import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
+import { log } from "@/Lib/Logger";
 
 export const queriesRoute = new Hono();
 
@@ -333,10 +340,18 @@ async function replayFromDatabase(
   if (queryStatus.searchMode === "deep_research") {
     const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
     for (const evt of events) {
+      const eventType = sseEventTypeSchema.safeParse(evt.eventType);
+      if (!eventType.success) {
+        log.warn(
+          { module: "Queries" },
+          `Skipping stored DR event with unknown type "${evt.eventType}" (seq ${evt.seq})`,
+        );
+        continue;
+      }
       try {
-        await write(evt.eventType as Parameters<SseWriter>[0], { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
-      } catch {
-        // Malformed event data, skip
+        await write(eventType.data, { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
+      } catch (err) {
+        log.warn({ module: "Queries" }, `Skipping malformed DR event seq ${evt.seq}: ${(err as Error).message}`);
       }
     }
   }

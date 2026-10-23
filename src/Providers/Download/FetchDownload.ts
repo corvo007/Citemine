@@ -30,8 +30,9 @@ function isPdfUrlBlacklisted(url: string): boolean {
 export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<boolean> {
   try {
     validateDownloadUrl(url);
-  } catch {
-    return true; // Allow download to try — it has its own validation
+  } catch (err) {
+    log.debug({ module: "Download" }, `PDF HEAD skipped, URL rejected: ${(err as Error).message}`);
+    return true; // the download path re-validates and reports the rejection
   }
   if (isPdfUrlBlacklisted(url)) return false;
   try {
@@ -52,8 +53,9 @@ export async function headCheckPdfUrl(url: string, timeoutMs = 5000): Promise<bo
       return false;
     }
     return true;
-  } catch {
-    return true; // Network error on HEAD — let the real download try
+  } catch (err) {
+    log.debug({ module: "Download" }, `PDF HEAD failed, letting the download try: ${(err as Error).message}`);
+    return true;
   }
 }
 

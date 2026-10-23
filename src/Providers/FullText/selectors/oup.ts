@@ -3,7 +3,7 @@
  * Verified working as of 2026-03-17
  */
 
-import type { PublisherSelectors } from "../types";
+import type { PublisherSelectors } from "@/Providers/FullText/types";
 
 export const oupSelectors: PublisherSelectors = {
   title: ["h1.wi-article-title", "h1.article-title", "h1"],

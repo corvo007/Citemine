@@ -138,7 +138,7 @@ export const queries = sqliteTable(
   {
     id: text("id").primaryKey(),
     question: text("question").notNull(),
-    searchMode: text("search_mode").notNull(), // local|online|hybrid
+    searchMode: text("search_mode").notNull(), // local|online|hybrid|deep_research
     libraryId: text("library_id")
       .notNull()
       .default("default")

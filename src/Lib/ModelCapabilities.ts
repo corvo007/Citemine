@@ -91,7 +91,9 @@ export async function getContextWindow(model: string, baseModel?: string): Promi
 
 // ── Loading ─────────────────────────────────────────────────
 
-/** Load synchronously, preferring DATA_DIR cache → bundled snapshot → FALLBACK */
+/** Load synchronously, preferring the DATA_DIR cache over the bundled snapshot; empty when neither is readable. */
+const capabilityFileSchema = z.object({ data: z.array(z.unknown()).optional() }).passthrough();
+
 function ensureLoaded(): Map<string, ModelCapabilities> {
   if (cache != null) return cache;
 
@@ -99,8 +101,8 @@ function ensureLoaded(): Map<string, ModelCapabilities> {
   for (const path of [CACHE_PATH, BUNDLE_PATH]) {
     if (!existsSync(path)) continue;
     try {
-      const raw = JSON.parse(readFileSync(path, "utf-8")) as { data?: unknown[] };
-      if (Array.isArray(raw.data)) {
+      const raw = capabilityFileSchema.parse(JSON.parse(readFileSync(path, "utf-8")));
+      if (raw.data != null) {
         cache = buildIndex(raw.data);
         log.info({ module: "ModelCapabilities" }, `Loaded ${cache.size} models from ${path}`);
         return cache;
@@ -131,8 +133,8 @@ export async function refreshModelCapabilities(): Promise<void> {
     const resp = await http.fetch(REMOTE_URL, { timeout: 15_000 });
     if (!resp.ok) return;
     const text = await resp.text();
-    const json = JSON.parse(text) as { data?: unknown[] };
-    if (!Array.isArray(json.data)) return;
+    const json = capabilityFileSchema.parse(JSON.parse(text));
+    if (json.data == null) return;
     const newIndex = buildIndex(json.data);
 
     if (newIndex.size > 50) {

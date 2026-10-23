@@ -7,7 +7,7 @@ import { DATA_DIR } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { readFile } from "node:fs/promises";
-import { extname, resolve, relative } from "node:path";
+import { extname, isAbsolute, resolve, relative } from "node:path";
 
 const mediaIdParamSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -58,7 +58,7 @@ mediaRoute.get(
     if (row.filePath !== null) {
       const absPath = resolve(row.filePath);
       const rel = relative(DATA_ROOT, absPath);
-      if (rel.startsWith("..") || rel.includes("..")) {
+      if (rel.startsWith("..") || isAbsolute(rel)) {
         return c.json({ error: "Access denied: path outside data directory" }, 403);
       }
       const buffer = await readFile(absPath);

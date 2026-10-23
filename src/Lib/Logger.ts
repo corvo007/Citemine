@@ -133,7 +133,7 @@ export function runWithLogContext<T>(bindings: Record<string, unknown>, fn: () =
 export function out(text: string): void {
   process.stdout.write(text + "\n");
   // Only write to log file after initLogger() — before that there's no file stream
-  if (initialized) outputLogger.info({ output: true }, text);
+  if (initialized) outputLogger.info({ citemineOut: true }, text);
 }
 
 /** Flush pino's async buffers. Call before process.exit() in CLI. */

@@ -1,6 +1,12 @@
 import OpenAISDK from "openai";
 import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./types";
 import type { LlmProvider } from "@/Types/Settings";
+import { z } from "zod";
+
+/** Vendor extensions (DeepSeek/OpenRouter) carry reasoning text outside the OpenAI delta type. */
+const reasoningDeltaSchema = z
+  .object({ reasoning_content: z.string().optional(), reasoning: z.string().optional() })
+  .passthrough();
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -149,8 +155,8 @@ export const adapter: LlmAdapter = {
         text += choice.delta.content;
         onText?.(choice.delta.content);
       }
-      const delta = choice?.delta as Record<string, unknown> | undefined;
-      const reasoning = (delta?.reasoning_content ?? delta?.reasoning) as string | undefined;
+      const extra = reasoningDeltaSchema.safeParse(choice?.delta);
+      const reasoning = extra.success ? (extra.data.reasoning_content ?? extra.data.reasoning) : undefined;
       if (reasoning != null && reasoning.length > 0) {
         reasoningContent += reasoning;
         onReasoning?.(reasoning);

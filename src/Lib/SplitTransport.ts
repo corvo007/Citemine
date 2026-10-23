@@ -16,7 +16,7 @@ export interface SplitTransportOptions {
 
 /**
  * Create a writable stream that:
- * - Skips messages with `"output":true` (already written to stdout by out())
+ * - Skips messages carrying the reserved `citemineOut` marker (already written to stdout by out())
  * - Pipes everything else through pino-pretty to stderr
  */
 export function createSplitStream(opts: SplitTransportOptions = {}): DestinationStream {
@@ -24,7 +24,7 @@ export function createSplitStream(opts: SplitTransportOptions = {}): Destination
     destination: 2, // stderr
     colorize: true,
     translateTime: "SYS:HH:MM:ss.l",
-    ignore: "pid,hostname,output,module,queryId,libraryId,requestId,taskId,method,path,status,durationMs,mode,err",
+    ignore: "pid,hostname,citemineOut,module,queryId,libraryId,requestId,taskId,method,path,status,durationMs,mode,err",
     messageFormat: (log: Record<string, unknown>, messageKey: string) => {
       const parts: string[] = [];
 
@@ -50,8 +50,8 @@ export function createSplitStream(opts: SplitTransportOptions = {}): Destination
   // Wrap: filter out output-flagged messages before they reach pino-pretty
   const stream: DestinationStream = {
     write(chunk: string) {
-      // pino writes JSON lines; check for "output":true before parsing
-      if (chunk.includes('"output":true')) return;
+      // pino writes JSON lines; the reserved key cannot appear inside ordinary message text
+      if (chunk.includes('"citemineOut":true')) return;
       return pretty.write(chunk);
     },
   };

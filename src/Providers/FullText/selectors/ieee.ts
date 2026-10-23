@@ -6,7 +6,7 @@
  * are freely available. We still extract what's visible.
  */
 
-import type { PublisherSelectors } from "../types";
+import type { PublisherSelectors } from "@/Providers/FullText/types";
 
 export const ieeeSelectors: PublisherSelectors = {
   title: ["h1.document-title", "h1"],

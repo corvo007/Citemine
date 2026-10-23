@@ -173,7 +173,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **DR 信息架构与跨题型适应性** — `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`。07-23 已实施并通过 fresh E2E（9 节 / 25 refs / Unknown·重复 DOI 为 0）。残余：篇幅超 editorial ceiling、少量 table/prose replay、成本约 $81
 - **DR Research provenance / 方法透明度（暂缓）** — 同上 §7。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record。当前不实施、不 E2E
 - **DR 搜索覆盖率不足** — `docs/plans/2026-06-30-backlog-design-notes.md`。根因：researcher 选择性过高 + evaluator 阈值过低。修法见 DR 质量回归条目
-- **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条，已修 57）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`。未修条目及原因见原文档
+- **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条：06-03 修 57，10-23 再修 30，另 19 条已被后续工作覆盖；剩余是结构性项——15 个超 600 行文件、Registry 层级、daemonFetch 泛型——和按设计保留项，见文档 10-23 进展块）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`
 - **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。已实施 10 项（10-22）。10-23 又做了：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库方案 B；MCP `search_library` 是否保留重排；旧向量库重建前入库回滚（用户决定暂不处理）
 
 ### 持续
@@ -288,7 +288,7 @@ queries (library_id, ...)          ← 一对一，查询属于一个 library（
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 通过 `Providers/OCR/LocalExtractor.ts` 封装（import `@citemine/docext`），其他模块不直接引用 native 包。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch，禁止动态 import。
+严禁反向。Native addon 通过 `Providers/OCR/LocalExtractor.ts` 封装（import `@citemine/docext`），其他模块不直接引用 native 包。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 ML factory 按类型穷举分发，未知类型必须 throw），禁止动态 import（例外：`Lib/Logger.ts` 懒加载 pino-roll、`HtmlContentExtractor.ts` 懒加载 defuddle，两者启动开销大且不在核心路径）。
 
 ### 编排层职责边界
 
@@ -315,7 +315,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 所有组件通过 `getSettings()` 读取运行参数
 - Git 不追踪 `presets/`（在 `.gitignore`）；用户预设文件含凭证，永远只在用户磁盘上
 
-模型能力（context window / pricing）三层加载：`${DATA_DIR}/model_capabilities.json` cache → `resources/model_capabilities.json` bundle → 代码内 12 个常用模型 FALLBACK。启动时后台从 OpenRouter 刷新 cache。
+模型能力（context window / pricing）两层加载：`${DATA_DIR}/model_capabilities.json` cache → `resources/model_capabilities.json` bundle；两者都不可读时为空并 warn（token 预算与成本估算关闭）。启动时后台从 OpenRouter 刷新 cache。
 
 **`CITEMINE_API_KEY` 环境变量**：这是 **SiliconFlow 一键配置快捷方式**，不是 HTTP 认证 token。Daemon 启动时检测到该 env var 后自动创建/更新 SiliconFlow provider，将 apiKey 填入 LLM providers + Embedding + Reranker 配置。用途是让用户只需设一个 key 就能跑通全部 ML 管线。详见 `src/Server.ts（原 Lib/Daemon.ts）` 和 `docs/plans/2026-04-09-distribution-design.md` §4。**不要将其误用于 HTTP 路由鉴权**。
 

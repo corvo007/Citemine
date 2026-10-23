@@ -20,6 +20,7 @@ import {
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { log } from "@/Lib/Logger";
 
 /** Subquery: work IDs belonging to a library */
 function worksInLibrary(libraryId: string) {
@@ -60,8 +61,8 @@ function mapRowToPaperMetadata(
   if (w.authors != null) {
     try {
       authors = normalizeMetadataAuthors(z.array(z.string()).catch([]).parse(JSON.parse(w.authors)));
-    } catch {
-      /* keep empty */
+    } catch (err) {
+      log.warn({ module: "Library" }, `Malformed authors JSON on ${w.id}: ${(err as Error).message}`);
     }
   }
   return {

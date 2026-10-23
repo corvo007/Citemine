@@ -1,4 +1,4 @@
-import { ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+import { isApiError, ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import { checkHealth, recordFailure, recordSuccess } from "@/Lib/ServiceHealth";
 
@@ -8,7 +8,7 @@ function defaultShouldRetry(err: Error): boolean {
   // which should be wrapped as ApiError TimeoutError (retryable=true) before reaching here.
   // If a raw DOMException "TimeoutError" leaks through, it falls to `return true`.
   if (err.name === "AbortError") return false;
-  if ("retryable" in err && (err as { retryable: boolean }).retryable === false) return false;
+  if (isApiError(err) && !err.retryable) return false;
   return true;
 }
 
@@ -97,8 +97,9 @@ function makeAbortError(label: string): Error {
 
 /**
  * On final retry failure, wrap raw network/timeout errors into structured ApiError types.
- * This is the single choke point: all external calls go through withRetry,
- * so wrapping here covers all 29+ fetch call sites.
+ * Every external call goes through withRetry, so raw errors that exhaust their retries are
+ * wrapped here; errors rejected early by shouldRetry (AbortError, non-retryable ApiError)
+ * are already structured and pass through unchanged.
  */
 function wrapFinalError(err: unknown, label: string): Error {
   // Already an ApiError — pass through

@@ -57,8 +57,10 @@ function getAdapter(provider: string): LlmAdapter {
       return anthropic;
     case "gemini":
       return gemini;
-    default:
+    case "openai":
       return openai;
+    default:
+      throw new ProviderError(`Unknown LLM provider type: ${provider}`, provider, false);
   }
 }
 

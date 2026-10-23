@@ -62,6 +62,7 @@ export function createObserverSseResponse(
           if (event === "done") releaseKeepAlive();
         })
         .catch(() => {
+          if (disconnected) return;
           disconnected = true;
           onDisconnect();
           releaseKeepAlive();
