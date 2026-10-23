@@ -11,7 +11,8 @@ export function splitAnswerCitations(text: string): AnswerCitationPart[] {
     const start = match.index;
     if (start == null) continue;
     if (start > cursor) parts.push({ type: "text", text: text.slice(cursor, start) });
-    const contextId = match[1]!;
+    const contextId = match[1];
+    if (contextId == null) continue;
     parts.push({ type: "citation", contextId, label: contextId });
     cursor = start + match[0].length;
   }

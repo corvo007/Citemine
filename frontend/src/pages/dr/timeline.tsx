@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
-import { useDrStore, type DrTimelineEvent } from "@/stores/drStore";
+import type { DrTimelineEvent, useDrStore } from "@/stores/drStore";
 import { readText, stringifyCompact } from "./shared";
 
 export function Checkpoint({

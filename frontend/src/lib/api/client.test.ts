@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, apiFetch } from "@/lib/api/client";
+import { api, apiFetch } from "@/lib/api/client";
 import type { SearchBody, StoredSettings } from "@/types/api";
 
 describe("apiFetch", () => {

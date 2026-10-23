@@ -8,7 +8,7 @@
     "cli": "tsx src/CLI.ts",
     "build": "node scripts/build.mjs",
     "build:check": "tsc --noEmit && node scripts/build.mjs",
-    "lint": "eslint src/",
+    "lint": "eslint src/ frontend/src/",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",

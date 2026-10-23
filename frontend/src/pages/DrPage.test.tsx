@@ -4,14 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrPage } from "@/pages/DrPage";
 import { initialDrRunState, useDrStore } from "@/stores/drStore";
 
-const reconnectQueryMock = vi.fn();
+type ReconnectHandlers = { onEvent: (event: { type: string; data: unknown }) => void };
+const reconnectQueryMock = vi.fn<(queryId: string, afterSeq: number | undefined, handlers: ReconnectHandlers) => Promise<void>>();
 
 vi.mock("@/lib/demo", () => ({
   isDemoMode: () => false,
 }));
 
 vi.mock("@/lib/sse/stream", () => ({
-  reconnectQuery: (...args: unknown[]) => reconnectQueryMock(...args),
+  reconnectQuery: (...args: Parameters<typeof reconnectQueryMock>) => reconnectQueryMock(...args),
   streamQuery: vi.fn(),
 }));
 

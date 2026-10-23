@@ -320,7 +320,7 @@ export function SearchPage() {
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
               // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
               <div className="text-sm text-slate-500">
-                {cancelled ? statusDetail || t("search.cancelledByUser") : error != null ? error : statusDetail || t("search.noAnswer")}
+                {cancelled ? statusDetail || t("search.cancelledByUser") : (error ?? (statusDetail || t("search.noAnswer")))}
               </div>
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-500">
