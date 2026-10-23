@@ -50,6 +50,12 @@ function parseOpenAlexWorks(json: unknown, label: string): OpenAlexWork[] {
 
 const OA_BASE = "https://api.openalex.org/works";
 
+/** Exact-DOI metadata; 404 surfaces as a non-retryable ProviderError. */
+export async function getOpenAlexWorkByDoi(doi: string, signal?: AbortSignal): Promise<NormalizedPaper> {
+  const payload = await fetchOpenAlexJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal);
+  return normalizeOpenAlexWork(OpenAlexWorkSchema.parse(payload));
+}
+
 /** Resolve outgoing citation IDs, then fetch their metadata in one bounded batch. */
 export async function getOpenAlexReferences(
   doi: string,
@@ -57,13 +63,11 @@ export async function getOpenAlexReferences(
   signal?: AbortSignal,
 ): Promise<NormalizedPaper[]> {
   const work = z.object({ referenced_works: z.array(z.string().regex(/^https:\/\/openalex\.org\/W\d+$/)) });
-  const seed = work.parse(
-    await fetchOpenAlexReferenceJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal),
-  );
+  const seed = work.parse(await fetchOpenAlexJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal));
   const ids = [...new Set(seed.referenced_works)].slice(0, Math.min(limit, 100));
   if (ids.length === 0) return [];
   const params = new URLSearchParams({ filter: `openalex_id:${ids.join("|")}`, per_page: String(ids.length) });
-  const works = parseOpenAlexWorks(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
+  const works = parseOpenAlexWorks(await fetchOpenAlexJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
   const byId = new Map(works.map((paper) => [paper.id, paper]));
   return ids.flatMap((id) => {
     const paper = byId.get(id);
@@ -79,35 +83,30 @@ export async function getOpenAlexCitations(
 ): Promise<NormalizedPaper[]> {
   const seed = z
     .object({ id: z.string().regex(/^https:\/\/openalex\.org\/W\d+$/) })
-    .parse(await fetchOpenAlexReferenceJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal));
+    .parse(await fetchOpenAlexJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal));
   const params = new URLSearchParams({
     filter: `cites:${seed.id}`,
     per_page: String(Math.min(z.number().int().positive().parse(limit), 100)),
     sort: "cited_by_count:desc",
   });
-  const works = parseOpenAlexWorks(await fetchOpenAlexReferenceJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
+  const works = parseOpenAlexWorks(await fetchOpenAlexJson(`${OA_BASE}?${params}`, signal), "OpenAlex works");
   return works.map(normalizeOpenAlexWork);
 }
 
-async function fetchOpenAlexReferenceJson(url: string, signal?: AbortSignal): Promise<unknown> {
+async function fetchOpenAlexJson(url: string, signal?: AbortSignal): Promise<unknown> {
   return withRetry(
     async () => {
       const response = await http.fetch(url, { timeout: 15_000, signal });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new ProviderError(
-          `OpenAlex citation graph: HTTP ${response.status}`,
-          "openalex",
-          response.status >= 500,
-          {
-            upstreamStatus: response.status,
-          },
-        );
+        throw new ProviderError(`OpenAlex lookup: HTTP ${response.status}`, "openalex", response.status >= 500, {
+          upstreamStatus: response.status,
+        });
       }
       const payload: unknown = await response.json();
       return payload;
     },
-    { label: "OpenAlex citation graph", attempts: 2, signal },
+    { label: "OpenAlex lookup", attempts: 2, signal },
   );
 }
 

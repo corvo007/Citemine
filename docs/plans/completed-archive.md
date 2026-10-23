@@ -188,3 +188,4 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **本地提取 P0 字形修复 + 阅读顺序 + 连字符**（10-22，docext 0.3.x）：四轮 PMC JATS 学习、771 核对轮廓（一致率 99.60%）、乱码文字层回退 OCR、按版面模型 readOrder 读页。`docs/reports/2026-10-22-pdf-glyph-repair.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`
 - **前端 polish 一批**（10-23）：DrPage 拆分到 `pages/dr/`、store 并发去重、provider Test 按钮（Settings Health Check 前端收尾）、回放恢复问题、Demo 标题清理
 - **CoreML ML Program 版面检测**（10-22，docext 0.4.0/0.4.1）：ORT 1.31 + 固定批维度，1,097/1,215 节点 17 分区，版面 376–413 → 140–201 ms/页，常驻 5.5 → 3.2 GB。`docs/reports/2026-10-22-coreml-layout-performance.md`
+- **本地 PDF 导入元数据补全**（10-23）：前两页 DOI 投票 + 版面标题守门 → Crossref + OpenAlex；无 DOI 走标题搜索；Crossref 实体转义与换行根因修复。`docs/plans/2026-06-30-backlog-design-notes.md` §本地 PDF 导入元数据补全

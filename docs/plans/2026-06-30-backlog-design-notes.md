@@ -18,6 +18,15 @@
 2. 如何做——PDF 内提取（首页启发式 / GROBID）vs 外部 API 反查（CrossRef / S2 用提取的标题搜）vs 两者结合
 3. 优先级——前端开发前还是后
 
+**状态（2026-10-23）：已实现，不引 GROBID。** `src/Services/Ingestion/LocalMetadata.ts` 在 OCR 之后、入库之前对 `sourceMode: "local"` 且无 DOI/标题的输入运行：
+
+- **DOI 路径**：`src/Lib/LocalPdfIdentity.ts` 在前两页文本里找 DOI，按出现次数投票（文章自身 DOI 通常印在页眉 + 页脚 + 引用行，被引 DOI 只出现一次），OCR 在分隔符后插入的空格（`10.1172/jci. insight.143283`）会粘回去并保留未粘版本作第二候选。Crossref + OpenAlex 并行按 DOI 取记录，Crossref 为主，OpenAlex 补摘要 / PMID / PMCID / OA 状态。版面模型给出 `Title` 区域时做标题守门（token Jaccard ≥ 0.3），守不住的 DOI 视为被引 DOI（期刊封面页、综述首页引用）。
+- **标题路径**：无 DOI 或 DOI 被守门拒绝时，用 `Title` 区域去 Crossref 搜前 5 条，接受 Jaccard ≥ 0.85 或记录标题（≥ 6 词）90% 包含于版面标题（版面常把 "Review Article" / 作者行粘进标题块）。命中后再按 DOI 补 OpenAlex 字段。
+- **入库衔接**：解析出的 DOI 若已有全文记录 → 走复用路径（打 library 标签 + 补缺字段，并发等待者改指向复用 id）；若有同 DOI 的 metadata-only 记录 → 沿用其 id 原地升级。期刊 IF / 分区由 `IngestionWriter` 原有的 `journalQualityCache` 按期刊名补。
+- **实测**：OCR 缓存 1,199 篇里前两页有 DOI 的 56%、有 `Title` 区域的 59%；抽样 40 篇，33 篇有信号的解析 31 篇（23 篇走 DOI），被拒的 1 篇是期刊封面页，无信号的 7 篇照旧无标题入库。真实上传 ACS Nano PDF：标题 / DOI / 年份 / 期刊 / 作者 / IF 17.3 Q1 / 摘要全部落库，入库总耗时 20.7 s（其中元数据 < 1 s）。
+- **顺手修的根因**：Crossref 记录里的 XML 转义（`Protein &amp; Cell`）和标题换行此前原样入库（库内 25 + 12 条，已用 SQL 清洗）；`normalizeCrossRefWork` 现在解码实体并压空白，实体表从 `ApiExtractor` 提到 `src/Lib/HtmlEntities.ts` 共用。
+- **未做**：上传进度条里的 `paperTitle` 仍是 "Unknown"（进度事件在 OCR 前发出，完成后列表页显示的是补全后的标题）；无 DOI 且无 `Title` 区域的 PDF（约 1/6）不做启发式猜标题。
+
 ---
 
 ## 遥测 + 用户反馈收集

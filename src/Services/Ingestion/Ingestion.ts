@@ -26,6 +26,7 @@ import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
+import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -76,8 +77,9 @@ export async function ingestPaperCore(
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
-  const { pdfPath, sourceMode, metadata } = input;
-  const workId = ingestionWorkId(input);
+  const { pdfPath, sourceMode } = input;
+  let metadata = input.metadata;
+  let workId = ingestionWorkId(input);
   const timings: Record<string, number> = {};
   const libId = libraryId ?? getCurrentLibraryId();
 
@@ -97,23 +99,7 @@ export async function ingestPaperCore(
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
-    const enrichedFields = metadata != null ? enrichMissingWorkMetadata(existing.id, metadata) : [];
-    db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
-    _t?.event("duplicate_skipped", {
-      pid: PID.INGESTION,
-      tid: _tid,
-      attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
-    });
-    log.debug({ module: "Ingestion" }, `Duplicate skipped: ${canonicalPath} (hash=${contentHash.slice(0, 12)})`);
-    return {
-      workId: existing.id,
-      isDuplicate: true,
-      abstractOnly: existing.fulltextSource === "abstract_only",
-      contentHash: existing.contentHash ?? contentHash,
-      objectCount: 0,
-      pendingEmbeddings: [],
-      timings,
-    };
+    return reuseIndexedWork(existing, { workId, libId, metadata, contentHash, timings, traceOpts }, canonicalPath);
   }
   const hashKey = contentHash;
   const active = activeHashes.get(hashKey);
@@ -168,11 +154,32 @@ export async function ingestPaperCore(
     }
     timings["ocr"] = Date.now() - t;
 
+    // 2b. Local uploads carry no bibliographic metadata: recover it from the printed DOI or title.
+    if (sourceMode === "local" && metadata?.doi == null && metadata?.title == null) {
+      t = Date.now();
+      const resolved = await resolveLocalMetadata(regions, signal);
+      timings["metadata"] = Date.now() - t;
+      if (resolved != null) {
+        metadata = { ...resolved, ...metadata };
+        const indexed = findIndexedWorkByDoi(resolved.doi);
+        if (indexed !== undefined) {
+          // In-flight duplicates waiting on this hash must resolve to the reused row, not the abandoned id.
+          const active = activeHashes.get(hashKey);
+          if (active != null) active.workId = indexed.id;
+          return reuseIndexedWork(indexed, { workId, libId, metadata, contentHash, timings, traceOpts }, canonicalPath);
+        }
+        // A metadata-only record for this DOI is upgraded in place, so adopt its id.
+        workId = ingestionWorkId({ ...input, metadata });
+        const active = activeHashes.get(hashKey);
+        if (active != null) active.workId = workId;
+      }
+    }
+
     const assessment = assessBodyPresence(regions, getSettings().retrieval.minArticleWords, metadata?.abstract);
     if (!assessment.bodyPresent) {
       log.warn({ module: "Ingestion" }, `abstract-only: ${workId} (${assessment.reason})`);
       const result = retainAbstractOnly(
-        { ...input, workId, pdfPath: canonicalPath },
+        { ...input, metadata, workId, pdfPath: canonicalPath },
         libId,
         contentHash,
         assessment,
@@ -288,23 +295,7 @@ export async function ingestFromFullText(
   const existing =
     db.select().from(works).where(eq(works.contentHash, contentHash)).get() ?? findIndexedWorkByDoi(metadata?.doi);
   if (existing !== undefined) {
-    const enrichedFields = metadata != null ? enrichMissingWorkMetadata(existing.id, metadata) : [];
-    db.insert(libraryWorks).values({ libraryId: libId, workId: existing.id }).onConflictDoNothing().run();
-    _t?.event("duplicate_skipped", {
-      pid: PID.INGESTION,
-      tid: _tid,
-      attrs: { workId, contentHash: contentHash.slice(0, 12), metadataEnriched: enrichedFields },
-    });
-    log.debug({ module: "Ingestion" }, `Duplicate skipped (fulltext): hash=${contentHash.slice(0, 12)}`);
-    return {
-      workId: existing.id,
-      isDuplicate: true,
-      abstractOnly: existing.fulltextSource === "abstract_only",
-      contentHash: existing.contentHash ?? contentHash,
-      objectCount: 0,
-      pendingEmbeddings: [],
-      timings,
-    };
+    return reuseIndexedWork(existing, { workId, libId, metadata, contentHash, timings, traceOpts }, "fulltext");
   }
 
   const hashKey = contentHash;
@@ -417,6 +408,38 @@ export async function ingestFromFullText(
 }
 
 // --- Internals ---
+
+/** Tag an already indexed work into the library and fill its missing metadata instead of re-ingesting. */
+function reuseIndexedWork(
+  existing: typeof works.$inferSelect,
+  ctx: {
+    workId: string;
+    libId: string;
+    metadata: IngestionMetadata | undefined;
+    contentHash: string;
+    timings: Record<string, number>;
+    traceOpts?: { tracer?: Tracer; tid?: number };
+  },
+  source: string,
+): IngestCoreResult {
+  const enrichedFields = ctx.metadata != null ? enrichMissingWorkMetadata(existing.id, ctx.metadata) : [];
+  db.insert(libraryWorks).values({ libraryId: ctx.libId, workId: existing.id }).onConflictDoNothing().run();
+  ctx.traceOpts?.tracer?.event("duplicate_skipped", {
+    pid: PID.INGESTION,
+    tid: ctx.traceOpts.tid ?? 0,
+    attrs: { workId: ctx.workId, contentHash: ctx.contentHash.slice(0, 12), metadataEnriched: enrichedFields },
+  });
+  log.debug({ module: "Ingestion" }, `Duplicate skipped: ${source} (hash=${ctx.contentHash.slice(0, 12)})`);
+  return {
+    workId: existing.id,
+    isDuplicate: true,
+    abstractOnly: existing.fulltextSource === "abstract_only",
+    contentHash: existing.contentHash ?? ctx.contentHash,
+    objectCount: 0,
+    pendingEmbeddings: [],
+    timings: ctx.timings,
+  };
+}
 
 /**
  * Remove partial DB records + file for a failed ingestion attempt.

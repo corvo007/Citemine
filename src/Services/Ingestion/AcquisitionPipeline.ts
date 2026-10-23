@@ -15,7 +15,8 @@ import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
-import type { NormalizedPaper, IngestionMetadata } from "@/Types/Retrieval";
+import type { NormalizedPaper } from "@/Types/Retrieval";
+import { paperToIngestionMetadata } from "@/Lib/PaperMetadata";
 import type {
   FullTextGlobalConfig,
   FullTextProviderConfig,
@@ -138,7 +139,7 @@ async function processPaper(
   const existingMatch = findExistingWork(paper.doi ?? null, fp);
   const existingWorkId = existingMatch?.id ?? null;
   if (existingWorkId != null && config.fresh !== true) {
-    const metadata = buildMetadata(paper);
+    const metadata = paperToIngestionMetadata(paper);
     // Both match modes already reuse the same global work. Enrichment only fills missing/placeholder
     // fields and never overwrites trusted values, so withholding it on an exact title+first-author
     // fingerprint would permanently preserve "Unknown" metadata on the reused work.
@@ -189,7 +190,7 @@ async function processPaper(
 
   // Bind paperId to all downstream log calls via ALS
   return runWithLogContext({ paperId }, async () => {
-    const metadata = buildMetadata(paper);
+    const metadata = paperToIngestionMetadata(paper);
     const ctx = buildStepCtx(workId, libraryId, semaphores, signal, tracer, tid);
     const trace: AcquisitionTraceEntry[] = [];
 
@@ -388,36 +389,6 @@ async function processPaper(
 }
 
 // ─── Helpers ───
-
-function buildMetadata(paper: NormalizedPaper): IngestionMetadata {
-  return {
-    title: paper.title,
-    doi: paper.doi ?? undefined,
-    authors: paper.authors,
-    year: paper.year ?? undefined,
-    journal: paper.journal ?? undefined,
-    abstract: paper.abstract ?? undefined,
-    citationCount: paper.citationCount ?? undefined,
-    isRetracted: paper.isRetracted || undefined,
-    s2Id: paper.s2Id,
-    landingPageUrl: paper.landingPageUrl ?? undefined,
-    publisherDomain: paper.publisherDomain ?? undefined,
-    volume: paper.volume ?? undefined,
-    issue: paper.issue ?? undefined,
-    pages: paper.pages ?? undefined,
-    paperType: paper.paperType ?? undefined,
-    isOpenAccess: paper.isOpenAccess ?? undefined,
-    publisher: paper.publisher ?? undefined,
-    pmid: paper.pmid ?? undefined,
-    pmcid: paper.pmcid ?? undefined,
-    arxivId: paper.arxivId ?? undefined,
-    primaryCategory: paper.primaryCategory ?? undefined,
-    impactFactor: paper.quality?.impactFactor ?? undefined,
-    sciQuartile: paper.quality?.sciQuartile ?? undefined,
-    language: paper.language ?? undefined,
-    sources: paper.sources != null && paper.sources.length > 0 ? paper.sources : undefined,
-  };
-}
 
 function normalizeProviderUrl(url: string | undefined): string {
   if (url == null || url.length === 0) return "unknown";
