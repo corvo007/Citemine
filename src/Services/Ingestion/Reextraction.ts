@@ -9,7 +9,7 @@ import { insertProjectedObjects } from "@/Services/Ingestion/IngestionWriter";
 import { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { fullTextContentHash, fullTextRegions } from "@/Services/Ingestion/Ingestion";
 import { demoteToAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
-import { tryExtractFullText } from "@/Providers/FullText/FullTextExtractor";
+import { tryExtractFullText, tryPmcFallback } from "@/Providers/FullText/FullTextExtractor";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
 import { diffExtraction, type ExtractedContent, type ExtractionDiff } from "@/Lib/ExtractionDiff";
@@ -182,6 +182,14 @@ function storedObjects(workId: string): StoredObject[] {
 /** Fetch a structured work again through the extractor first ingestion uses. */
 async function refetchFullText(row: WorkRow, minWords: number, signal?: AbortSignal) {
   const { onlineSearch } = getSettings();
+  // Re-extraction re-reads the source the text came from. First ingestion's routing tries publisher
+  // HTML before PMC, so a work first read from PMC goes back to PMC; other routes already start at
+  // their own source. Only when that source has no full text today does the normal routing apply.
+  const host = URL.canParse(row.fileLocation) ? new URL(row.fileLocation).hostname : "";
+  if (row.pmcid != null && row.pmcid !== "" && /(?:^|\.)(?:ncbi\.nlm\.nih\.gov|ebi\.ac\.uk)$/.test(host)) {
+    const pmc = await tryPmcFallback(row.pmcid, onlineSearch.fullTextProviders, minWords, signal);
+    if (pmc != null) return pmc;
+  }
   const paper = normalizedPaperSchema.parse({
     doi: row.doi,
     title: row.title ?? "",

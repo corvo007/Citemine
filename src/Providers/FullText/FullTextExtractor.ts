@@ -256,8 +256,9 @@ export function canExtractFullText(paper: NormalizedPaper): boolean {
 /**
  * Accept standard JATS and PDF-text JATS, then try lightweight PMC HTML.
  * XML access is independent of publisher/browser configuration.
+ * Also used by re-extraction to re-read a work's PMC source directly.
  */
-async function tryPmcFallback(
+export async function tryPmcFallback(
   pmcid: string,
   providers: FullTextProviderConfig[],
   minArticleWords: number,
