@@ -1,8 +1,21 @@
 import { z } from "zod";
+import { jsonrepair } from "jsonrepair";
+import { log } from "@/Lib/Logger";
 
 // ── Lenient schema for LLM-produced JSON ──────────────────────
 
 export const toolArgsSchema = z.record(z.string(), z.unknown());
+
+/**
+ * Tool-call arguments replayed into history were JSON we stored ourselves, but a model can also
+ * emit a bare string or array. Replaying that must not throw on every retry of the same turn.
+ */
+export function parseToolArgs(raw: string): Record<string, unknown> {
+  const parsed = toolArgsSchema.safeParse(JSON.parse(jsonrepair(raw)));
+  if (parsed.success) return parsed.data;
+  log.warn({ module: "LLM" }, `Tool arguments are not an object; replaying as {}: ${raw.slice(0, 120)}`);
+  return {};
+}
 
 // ── Tool Definition ───────────────────────────────────────────
 

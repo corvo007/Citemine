@@ -8,6 +8,7 @@ import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { DATA_DIR } from "@/DB/Client";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
@@ -215,5 +216,5 @@ async function downloadImage(url: string, mediaDir: string, pageNum: number, ind
 
 function deriveMediaDir(pdfPath: string): string {
   const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
-  return join(process.cwd(), "data", "media", baseName);
+  return join(DATA_DIR, "media", baseName);
 }

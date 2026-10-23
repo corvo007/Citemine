@@ -1,7 +1,6 @@
 import AnthropicSDK from "@anthropic-ai/sdk";
-import { jsonrepair } from "jsonrepair";
 import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./types";
-import { toolArgsSchema } from "./types";
+import { parseToolArgs } from "./types";
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -19,7 +18,7 @@ function toAnthropicMessages(nonSystem: ChatMessage[]): AnthropicSDK.MessagePara
             type: "tool_use",
             id: tc.id,
             name: tc.name,
-            input: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))),
+            input: parseToolArgs(tc.arguments),
           });
         }
       }

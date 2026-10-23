@@ -1,8 +1,7 @@
 import { GoogleGenAI, type Part } from "@google/genai";
 import { randomUUID } from "node:crypto";
-import { jsonrepair } from "jsonrepair";
 import type { ChatMessage, ToolCall, LlmAdapter } from "./types";
-import { toolArgsSchema } from "./types";
+import { parseToolArgs } from "./types";
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -15,7 +14,7 @@ function toGeminiContents(nonSystem: ChatMessage[]) {
       if (m.toolCalls != null && m.toolCalls.length > 0) {
         for (const tc of m.toolCalls) {
           const fcPart: Record<string, unknown> = {
-            functionCall: { name: tc.name, args: toolArgsSchema.parse(JSON.parse(jsonrepair(tc.arguments))) },
+            functionCall: { name: tc.name, args: parseToolArgs(tc.arguments) },
           };
           if (tc.thoughtSignature != null) fcPart["thoughtSignature"] = tc.thoughtSignature;
           parts.push(fcPart);

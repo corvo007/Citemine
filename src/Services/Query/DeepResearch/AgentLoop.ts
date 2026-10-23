@@ -726,7 +726,7 @@ export async function runAgentLoop(opts: {
         stats.totalDurationMs = Date.now() - loopStart;
         finalizeStats(stats, modelCaps);
         logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-        return { messages, lastResponse: resp, reason: "todo_complete", stats, todoState: ctx.todoState };
+        return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
       }
       try {
         summaryResp = await runNoToolsStep(finalSummaryPrompt, "(summary)", true);

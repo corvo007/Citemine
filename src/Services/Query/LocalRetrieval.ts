@@ -604,7 +604,10 @@ function applyFiltersWithMeta(
       if (work.language == null || !languageSet.has(work.language)) return false;
     }
 
-    // Journal quality filters (use pre-normalized journal name from prefetch)
+    // Journal quality filters (use pre-normalized journal name from prefetch).
+    // A paper whose journal is missing from the quality table passes these filters: the filters
+    // express "exclude journals known to be below the bar", not "require a known journal", the
+    // same lenient policy citationCount uses for unknown counts.
     if (needsJq && work.journal != null) {
       const jq = meta.jqMap.get(meta.workJournalNorm.get(c.workId) ?? "");
       if (jq != null) {

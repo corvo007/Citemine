@@ -10,6 +10,7 @@ import type { OcrAdapter } from "./types";
 import { mkdirSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
@@ -184,5 +185,5 @@ async function saveImages(
 
 function deriveMediaDir(pdfPath: string): string {
   const baseName = basename(pdfPath).replace(/\.pdf$/i, "");
-  return join(process.cwd(), "data", "media", baseName);
+  return join(DATA_DIR, "media", baseName);
 }

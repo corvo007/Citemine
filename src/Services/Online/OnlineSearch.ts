@@ -125,7 +125,10 @@ export async function onlineSearch(
         } else {
           ingestedCount--; // Release reservation on non-ingested outcome
           if (result.status === "failed" || result.status === "abstract-only") {
-            const paper = ranked.find((p) => item.input.metadata?.title === p.title);
+            const failedDoi = item.input.metadata?.doi;
+            const paper = ranked.find((p) =>
+              failedDoi != null && p.doi != null ? p.doi === failedDoi : item.input.metadata?.title === p.title,
+            );
             if (paper != null) collectFallback(metadataFallbacks, paper, plan);
           }
         }

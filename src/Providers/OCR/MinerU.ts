@@ -7,6 +7,7 @@ import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { DATA_DIR } from "@/DB/Client";
 import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { z } from "zod";
@@ -293,7 +294,7 @@ async function downloadAndExtractMarkdown(
 
   // Extract images
   const pdfBase = basename(pdfPath, ".pdf");
-  const mediaDir = join(process.cwd(), "data", "media", pdfBase);
+  const mediaDir = join(DATA_DIR, "media", pdfBase);
   const imageMap = new Map<string, string>();
   if (!existsSync(mediaDir)) mkdirSync(mediaDir, { recursive: true });
 

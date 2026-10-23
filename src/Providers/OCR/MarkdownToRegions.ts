@@ -3,8 +3,8 @@
  * Shared by all online OCR providers (MinerU, PaddleOCR, GlmOcr) that return Markdown.
  *
  * The Markdown is already paragraph-merged, dehyphenated, and in reading order
- * by the upstream provider. We just split into regions by section headings,
- * extract tables/images, and split oversized regions at paragraph boundaries.
+ * by the upstream provider. We just split into regions by section headings and
+ * extract tables/images; oversized regions are split later by ObjectProjection.
  */
 
 import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
@@ -13,6 +13,7 @@ import { basename } from "node:path";
 import { parseHTML } from "linkedom";
 import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
 import { cleanEvidenceText } from "@/Lib/TextCleaning";
+import { log } from "@/Lib/Logger";
 
 /** A table caption must identify a table, not merely inherit its surrounding section. */
 function tableCaption(text: string): string | null {
@@ -123,11 +124,26 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     activeTableCaption = null;
   };
 
+  // A <table> that never closes (truncated provider output) must not swallow the rest of the
+  // document as one table; past this many lines the collected text goes back to prose.
+  const MAX_HTML_TABLE_LINES = 400;
+  const abandonHtmlTable = () => {
+    log.warn(
+      { module: "MarkdownToRegions" },
+      `HTML table without </table> exceeded ${MAX_HTML_TABLE_LINES} lines; treating it as text`,
+    );
+    const text = htmlToText(currentHtmlTable.join("\n")).trim();
+    if (text.length > 0) currentParagraphs.push(text);
+    currentHtmlTable = [];
+    activeTableCaption = null;
+  };
+
   for (const line of lines) {
     // HTML table collection mode
     if (currentHtmlTable.length > 0) {
       currentHtmlTable.push(line);
       if (line.includes("</table>")) flushHtmlTable();
+      else if (currentHtmlTable.length > MAX_HTML_TABLE_LINES) abandonHtmlTable();
       continue;
     }
 
