@@ -180,24 +180,10 @@ export const openalexSearchProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(15000),
 });
 
-/** @deprecated Use semantic_scholar (API) instead. Browser search is slow and unnecessary. */
-export const s2BrowserSearchProviderSchema = z.object({
-  provider: z.literal("semantic_scholar_browser"),
-  enabled: z.boolean().default(false),
-  timeoutMs: z.number().int().positive().default(30000),
-});
-
 export const arxivSearchProviderSchema = z.object({
   provider: z.literal("arxiv"),
   enabled: z.boolean().default(true),
   timeoutMs: z.number().int().positive().default(15000),
-});
-
-/** @deprecated Use arxiv (API) instead. Browser search is slow and unnecessary. */
-export const arxivBrowserSearchProviderSchema = z.object({
-  provider: z.literal("arxiv_browser"),
-  enabled: z.boolean().default(false),
-  timeoutMs: z.number().int().positive().default(30000),
 });
 
 export const pubmedSearchProviderSchema = z.object({
@@ -212,12 +198,6 @@ export const biorxivSearchProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(15000),
 });
 
-export const googleScholarSearchProviderSchema = z.object({
-  provider: z.literal("google_scholar"),
-  enabled: z.boolean().default(true),
-  timeoutMs: z.number().int().positive().default(30000),
-});
-
 export const coreSearchProviderSchema = z.object({
   provider: z.literal("core"),
   enabled: z.boolean().default(true),
@@ -228,14 +208,11 @@ export const coreSearchProviderSchema = z.object({
 export const searchProviderSchema = z.discriminatedUnion("provider", [
   s2SearchProviderSchema,
   s2InternalSearchProviderSchema,
-  s2BrowserSearchProviderSchema,
   crossrefSearchProviderSchema,
   openalexSearchProviderSchema,
   arxivSearchProviderSchema,
-  arxivBrowserSearchProviderSchema,
   pubmedSearchProviderSchema,
   biorxivSearchProviderSchema,
-  googleScholarSearchProviderSchema,
   coreSearchProviderSchema,
 ]);
 export type SearchProviderConfig = z.infer<typeof searchProviderSchema>;
@@ -247,12 +224,6 @@ export const fetchDownloadProviderSchema = z.object({
   timeoutMs: z.number().int().positive().default(30000),
 });
 
-export const browserDownloadProviderSchema = z.object({
-  provider: z.literal("browser"),
-  enabled: z.boolean().default(true),
-  timeoutMs: z.number().int().positive().default(60000),
-});
-
 export const extensionDownloadProviderSchema = z.object({
   provider: z.literal("browser_extension"),
   enabled: z.boolean().default(true),
@@ -261,7 +232,6 @@ export const extensionDownloadProviderSchema = z.object({
 
 export const downloadProviderSchema = z.discriminatedUnion("provider", [
   fetchDownloadProviderSchema,
-  browserDownloadProviderSchema,
   extensionDownloadProviderSchema,
 ]);
 export type DownloadProviderConfig = z.infer<typeof downloadProviderSchema>;
@@ -571,14 +541,11 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   // Search
   semantic_scholar: [], // apiKey optional (works without, just rate-limited)
   semantic_scholar_internal: [],
-  semantic_scholar_browser: [],
   crossref: [],
   openalex: [],
   arxiv: [],
-  arxiv_browser: [],
   pubmed: [],
   biorxiv: [],
-  google_scholar: [],
   core: [], // apiKey optional
   // PDF sources
   scihub: ["mirror"],
@@ -591,7 +558,6 @@ export const requiredCredentials: Record<string, readonly string[]> = {
   html_scraper: [],
   // Download
   fetch: [],
-  browser: [],
 };
 
 // --- Stored settings (persisted to DB — role assignments are model IDs) ---

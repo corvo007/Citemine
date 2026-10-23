@@ -172,7 +172,6 @@ server.tool(
           "pubmed",
           "biorxiv",
           "core",
-          "google_scholar",
         ]),
       )
       .optional()

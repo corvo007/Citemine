@@ -144,7 +144,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 2. **查询理解后续验收** — 冻结多语言问题集 + 新留出题、条件逐项证据核对、RCT 标成 article 等元数据问题。`docs/plans/2026-10-21-query-understanding-followup.md`
 3. **前端 polish + 缺失页面** — 阅读页（PDF viewer + HTML fallback）、追问聊天、前端 ESLint 配置（根配置忽略 `frontend/`，现无 lint）
 4. **领域数据库 Phase 3** — 快搜接领域工具 + 独立证据卡
-5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`；patchright/playwright 从 deps 移除（渲染回退已退役，`GoogleScholar` / `ArXivBrowser` / `BrowserDownload` 仍引用）。AGPL-3.0 已加（10-20）
+5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`。AGPL-3.0 已加（10-20）；patchright/playwright 与四个浏览器 provider 已删（10-23）
 
 ### 进行中
 
@@ -198,7 +198,6 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | API 文档                          | `docs/plans/2026-03-14-api-documentation.md`                  | 前端开发前再写                                                                                                                              |
 | 期刊推荐                          | `docs/plans/2026-03-24-journal-recommendation.md`             | 数据已就绪（本地 23,442 本期刊），自用功能，优先级低                                                                                        |
 | Query Routing + Library Analysis  | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据，手动选快搜/DR 够用；Library Analysis 等前端上线后评估                                                               |
-| Google Scholar Provider           | `docs/research/2026-04-15-google-scholar-investigation.md`    | 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测），业界方案本质是代理池（~$50/月）。与现有 7 源高度重叠。代码保留但默认禁用，`.mcp.json` 已不再启用 |
 | **存量 chunk 清洗方案**           | `docs/plans/2026-05-06-chunk-cleanup-design.md`               | DB 已重建（空库），存量问题暂不存在；projection_version 惰性重投影机制仍有长期价值。前端 PDF 阅读页后继续                                   |
 | Cross-contamination（跨查询污染） | —                                                             | 同 library 旧查询论文被新查询召回（rerank=0.064 仍出现）。待评估：per-query 隔离 / library auto-cleanup / rerank 最低阈值                   |
 | CLI `dr status` UX 差             | —                                                             | 前端上线后 CLI 监控需求消失                                                                                                                 |
@@ -215,6 +214,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 | Elasticsearch 检索后端                      | `docs/plans/2026-10-20-elasticsearch-retirement.md`           | **2026-10-20 用户确认放弃**。同语料严格 Precision@10 与原后端持平（32.69%），混合检索 P50/P95 +51%/+57%，另加独立服务 + JVM + 增量同步工程量。质量提升来自向量/提取/过滤/重排修复，与 ES 无关。代码已删 |
 | Patchright 内置浏览器渲染回退               | `docs/plans/2026-10-20-browser-fallback-retirement.md`        | **2026-10-20 退役**。慢且绕过 CiteMine Connector；两条渲染分支与 Settings 开关已删，`browserFallback` / `capsolverApiKey` 保留为被忽略的旧字段。全文获取走 HTTP 抽取 / Europe PMC XML / PDF / Connector |
 | Benchmark 评测（LitQA2/LAB-Bench/PubMedQA） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | **2026-04-24 确认放弃**。类目错配：benchmark 测单问-单答事实 QA，CiteMine 价值在多段叙事 + 可溯源 + 跨源关联，无标准答案可判分（详见第一原则 #15）。改用：自用信号 + 实验室盲评 + 20-30 query 固定回归集 |
+| Google Scholar / arXiv 浏览器 / S2 浏览器搜索、Patchright 浏览器下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | **2026-10-23 代码已删**。Google Scholar 所有自动化方案不可靠（JS 渲染 + reCAPTCHA + IP 检测，业界方案本质是代理池），与现有 7 源高度重叠；另外三个是 API/Connector 已覆盖的浏览器兜底。patchright/playwright 随之移出依赖；旧设置和预设里的这些条目在读取时被静默丢弃 |
 | `serve --config` 只接受 JSON                | —                                                             | dev-only 场景，自己转 JSON 即可，不值得支持 .env 解析                                                                                                                                                    |
 
 ### 已完成
@@ -288,7 +288,7 @@ queries (library_id, ...)          ← 一对一，查询属于一个 library（
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 通过 `Providers/OCR/LocalExtractor.ts` 封装（import `@citemine/docext`），其他模块不直接引用 native 包。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch，禁止动态 import（除 `Lib/Browser.ts` 内 patchright 懒加载）。
+严禁反向。Native addon 通过 `Providers/OCR/LocalExtractor.ts` 封装（import `@citemine/docext`），其他模块不直接引用 native 包。Provider 逻辑不入侵编排层，所有 provider 通过 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch，禁止动态 import。
 
 ### 编排层职责边界
 

@@ -46,21 +46,3 @@ export function buildEuropePmcQueries(plan: QueryPlan): string[] {
 export function buildArxivQueries(plan: QueryPlan): string[] {
   return structuredQueries(plan, (term) => `(ti:"${term}" OR abs:"${term}")`);
 }
-
-/**
- * Google Scholar structured queries.
- * Preserve concept alternatives without requiring every synonym or title matches.
- *
- * Syntax ref: ("term" OR "synonym") "second concept"
- * Note: NOT keyword doesn't work in GS — use - (minus) instead.
- * Note: Date filtering is URL param only (as_ylo, as_yhi), not query syntax.
- */
-export function buildGoogleScholarQueries(plan: QueryPlan): string[] {
-  const groups = englishConceptGroups(plan);
-  if (groups.length > 0) {
-    return relaxationLadder(groups)
-      .slice(0, MAX_STRUCTURED_ATTEMPTS)
-      .map((ladder) => ladder.map((group) => `(${group.map((term) => `"${term}"`).join(" OR ")})`).join(" "));
-  }
-  return [plan.rewrites[0] ?? plan.originalQuestion];
-}

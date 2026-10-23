@@ -43,7 +43,6 @@ export function domainToSources(domain: QueryDomain | undefined): string[] | und
     "pubmed",
     "biorxiv",
     "core",
-    "google_scholar",
   ];
   return allProviders.filter((p) => (weights[p] ?? 1.0) >= DOMAIN_GATE_THRESHOLD);
 }

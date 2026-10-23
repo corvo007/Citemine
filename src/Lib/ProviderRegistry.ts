@@ -35,17 +35,13 @@ import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/ty
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
 import { adapter as s2 } from "@/Providers/Search/SemanticScholar";
 import { adapter as s2Internal } from "@/Providers/Search/SemanticScholarInternal";
-import { adapter as s2Browser } from "@/Providers/Search/SemanticScholarBrowser";
 import { adapter as crossref } from "@/Providers/Search/CrossRef";
 import { adapter as openalex } from "@/Providers/Search/OpenAlex";
 import { adapter as arxiv } from "@/Providers/Search/ArXiv";
-import { adapter as arxivBrowser } from "@/Providers/Search/ArXivBrowser";
 import { adapter as pubmed } from "@/Providers/Search/PubMed";
 import { adapter as biorxiv } from "@/Providers/Search/BioRxiv";
-import { adapter as googleScholar } from "@/Providers/Search/GoogleScholar";
 import { adapter as core } from "@/Providers/Search/Core";
 import { adapter as fetchDownload } from "@/Providers/Download/FetchDownload";
-import { adapter as browserDownload } from "@/Providers/Download/BrowserDownload";
 import { adapter as paddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { adapter as mineru } from "@/Providers/OCR/MinerU";
 import { adapter as glmOcr } from "@/Providers/OCR/GlmOcr";
@@ -214,14 +210,11 @@ export function registerAllProviders(): void {
 function registerSearchProviders(): void {
   registerSearch("semantic_scholar", s2);
   registerSearch("semantic_scholar_internal", s2Internal);
-  registerSearch("semantic_scholar_browser", s2Browser);
   registerSearch("crossref", crossref);
   registerSearch("openalex", openalex);
   registerSearch("arxiv", arxiv);
-  registerSearch("arxiv_browser", arxivBrowser);
   registerSearch("pubmed", pubmed);
   registerSearch("biorxiv", biorxiv);
-  registerSearch("google_scholar", googleScholar);
   registerSearch("core", core);
 }
 
@@ -231,7 +224,6 @@ function registerDownloadProviders(): void {
   // browser_extension is not a registry provider: DownloadStep calls the browser connector
   // itself as the last acquisition fallback, after these downloaders are exhausted.
   registerDownload("fetch", fetchDownload.download);
-  registerDownload("browser", browserDownload.download);
 }
 
 // ── OCR providers ──

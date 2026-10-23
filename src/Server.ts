@@ -26,7 +26,6 @@ import {
   isReindexRequired,
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
-import { closeBrowser } from "@/Lib/Browser";
 import { disposeDocextIfLoaded } from "@/Lib/Docext";
 import app, { setShutdownCallback } from "@/App";
 
@@ -283,7 +282,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     await new Promise<void>((resolve) => server.close(() => resolve()));
 
     // Cleanup singleton resources (browser, render workers, ONNX sessions)
-    await Promise.allSettled([closeBrowser(), disposeDocextIfLoaded()]);
+    await Promise.allSettled([disposeDocextIfLoaded()]);
 
     // Flush logger
     flushLogger();

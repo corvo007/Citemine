@@ -26,11 +26,8 @@ const outdir = join(root, "dist");
 // Kept external; resolved from dist/node_modules at runtime (copied in L2).
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
 
-// Optional browser automation — lazy `import("patchright")` in Lib/Browser.ts,
-// never reached by the core search/DR pipeline. Not shipped in the core zip;
-// the dynamic import degrades to API-only when the package is absent. Kept
-// external so esbuild does not pull patchright's Chromium/bidi deps into the bundle.
-const OPTIONAL = ["patchright", "patchright-core", "playwright", "playwright-core"];
+// Packages left out of the bundle on purpose (none at the moment).
+const OPTIONAL = [];
 
 const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
 

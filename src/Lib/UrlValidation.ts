@@ -1,6 +1,6 @@
 /**
  * Validate download URL: block non-HTTP schemes and private/reserved IPs (SSRF protection).
- * Shared by DownloadDispatch (first-hop) and BrowserDownload (second-hop).
+ * Used by DownloadDispatch before any fetch.
  */
 export function validateDownloadUrl(url: string): void {
   const parsed = new URL(url);

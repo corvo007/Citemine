@@ -16,7 +16,6 @@ export const searchSourceSchema = z.enum([
   "pubmed",
   "biorxiv",
   "core",
-  "google_scholar",
 ]);
 
 export const mcpSearchOnlineSchema = z.object({

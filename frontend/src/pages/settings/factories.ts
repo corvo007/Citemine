@@ -23,7 +23,6 @@ export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provi
   { value: "arxiv", label: "arXiv" },
   { value: "pubmed", label: "PubMed" },
   { value: "biorxiv", label: "bioRxiv" },
-  { value: "google_scholar", label: "Google Scholar" },
   { value: "core", label: "CORE" },
 ];
 
@@ -37,7 +36,6 @@ export const PDF_SOURCE_OPTIONS: Array<{ value: PdfSourceProviderConfig["provide
 export const DOWNLOAD_PROVIDER_OPTIONS: Array<{ value: DownloadProviderConfig["provider"]; label: string }> = [
   { value: "browser_extension", label: "Edge / Chrome Connector" },
   { value: "fetch", label: "Fetch" },
-  { value: "browser", label: "Browser" },
 ];
 
 export const FULLTEXT_PROVIDER_OPTIONS: Array<{ value: FullTextProviderConfig["provider"]; label: string }> = [
@@ -65,12 +63,6 @@ export function createSearchProvider(provider: SearchProviderConfig["provider"])
       return { provider, enabled: false, proxyUrl: "", timeoutMs: 45000 };
     case "core":
       return { provider, enabled: true, apiKey: "", timeoutMs: 15000 };
-    case "google_scholar":
-      return { provider, enabled: true, timeoutMs: 30000 };
-    case "semantic_scholar_browser":
-      return { provider, enabled: false, timeoutMs: 30000 };
-    case "arxiv_browser":
-      return { provider, enabled: false, timeoutMs: 30000 };
     default:
       return { provider, enabled: true, timeoutMs: 15000 } as SearchProviderConfig;
   }
@@ -93,7 +85,7 @@ export function createDownloadProvider(provider: DownloadProviderConfig["provide
   return {
     provider,
     enabled: true,
-    timeoutMs: provider === "browser_extension" ? 240000 : provider === "browser" ? 60000 : 30000,
+    timeoutMs: provider === "browser_extension" ? 240000 : 30000,
   };
 }
 

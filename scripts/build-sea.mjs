@@ -44,7 +44,7 @@ const stage = join(outRoot, "citemine");
 const work = join(root, "dist-sea"); // bundle + blob scratch
 
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
-const OPTIONAL = ["patchright", "patchright-core", "playwright", "playwright-core"];
+const OPTIONAL = [];
 const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
 
 // ── native dep closure (mirror of package.mjs) ───────────────────────────────
