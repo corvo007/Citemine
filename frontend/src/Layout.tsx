@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useDemoMode } from "@/lib/demo";
+import { useDrStore } from "@/stores/drStore";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { useQueryStore } from "@/stores/queryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { RecentQuery } from "@/types/api";
 
@@ -42,6 +44,10 @@ export function Layout() {
   const demo = useDemoMode();
   const { settings, load: loadSettings } = useSettingsStore();
   const { currentLibraryId, libraries, loading: libraryLoading, error: libraryError, load, switchTo } = useLibraryStore();
+  // A run finishing (done, cancelled or failed) flips these; the recent list re-reads so the
+  // "running" marker clears without a route change.
+  const quickSearchDone = useQueryStore((state) => state.done);
+  const deepResearchDone = useDrStore((state) => state.done);
 
   useEffect(() => {
     void load();
@@ -88,7 +94,7 @@ export function Layout() {
     return () => {
       cancelled = true;
     };
-  }, [currentLibraryId, location.pathname]);
+  }, [currentLibraryId, location.pathname, quickSearchDone, deepResearchDone]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
