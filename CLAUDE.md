@@ -142,17 +142,17 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 1. **课题反馈学习** — 用户 10-20 确认方向，从 F0 交互与标签起步，产品实现待启动。`docs/plans/2026-10-20-feedback-learning-roadmap.md`
 2. **查询理解后续验收** — 冻结多语言问题集 + 新留出题、条件逐项证据核对、RCT 标成 article 等元数据问题。`docs/plans/2026-10-21-query-understanding-followup.md`
-3. **前端 polish + 缺失页面** — 阅读页（PDF viewer + HTML fallback）、追问聊天、前端 ESLint 配置（根配置忽略 `frontend/`，现无 lint）
+3. **前端 polish + 缺失页面** — 阅读页（PDF viewer + HTML fallback）、追问聊天
 4. **领域数据库 Phase 3** — 快搜接领域工具 + 独立证据卡
 5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`。AGPL-3.0 已加（10-20）；patchright/playwright 与四个浏览器 provider 已删（10-23）
 
 ### 进行中
 
-- **前端开发** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`。MVP 完成（06-10）：五页 + i18n + SSE，浏览器实测。10-23 polish：DrPage 拆分（975 → 372 + `pages/dr/` 四文件，全部 <600 行）、settings/library store 并发去重（整页加载 settings 4→1 次）、provider 卡片 Test 按钮（复用模型发现端点）、快搜/DR 回放恢复真实问题、去掉 Demo 标题。**快搜体验（10-23 实测后修）**：检索完即推初排证据（首证据 21 s → 8 s，重排后原位替换）、证据正文去掉存储层的「标题 > 章节:」前缀并把章节作为独立字段（contexts 加 `section` 列）、卡片不再显示饱和的 1.00 分、引用 chip 点击高亮并滚动到右侧卡片（Inspect 仍开抽屉）、完成后收起状态日志、`remark-cjk-friendly` 修中文粗体。剩余：首证据仍受 planner 3 s + 检索 5 s 限制（更快只能换更快的 planner 模型，Settings → 模型角色）。待做：阅读页 / 追问聊天；前端无 ESLint 配置
+- **前端开发** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`。MVP 完成（06-10）：五页 + i18n + SSE，浏览器实测。10-23 polish：DrPage 拆分（975 → 372 + `pages/dr/` 四文件，全部 <600 行）、settings/library store 并发去重（整页加载 settings 4→1 次）、provider 卡片 Test 按钮（复用模型发现端点）、快搜/DR 回放恢复真实问题、去掉 Demo 标题。**快搜体验（10-23 实测后修）**：检索完即推初排证据（首证据 21 s → 8 s，重排后原位替换）、证据正文去掉存储层的「标题 > 章节:」前缀并把章节作为独立字段（contexts 加 `section` 列）、卡片不再显示饱和的 1.00 分、引用 chip 点击高亮并滚动到右侧卡片（Inspect 仍开抽屉）、完成后收起状态日志、`remark-cjk-friendly` 修中文粗体。剩余：首证据仍受 planner 3 s + 检索 5 s 限制（更快只能换更快的 planner 模型，Settings → 模型角色）。10-23 下午：上传面板文案 i18n、取消≠失败、预设读取失败可见、详情页原文链接；`frontend/src` 纳入根 ESLint（`yarn lint` 两棵树都查）。待做：阅读页 / 追问聊天
 - **领域数据库接入** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`；扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0 / 1a / 1b / 2 已完成并经 fresh DR E2E 验证（CT.gov + openFDA + RxNorm，typed reference 持久化 exact match，前端试验/FDA 卡）。10-19~20 新接 jRCT / PMDA / UniProt / HPA / PubChem / ChEMBL / Reactome / GEO / Open Targets + CTIS / EUCTR / Drugs@FDA / EMA / Union Register，CT.gov / FDA 分页与完整续读；10-22 数据库指南拆为原则常驻 + `database_guide` 按需。未跑 LLM DR 测试。**下一步 Phase 3**：快搜领域面 + 前端证据卡
 - **检索质量** — `docs/reports/2026-10-17-retrieval-quality-decision.md`、`docs/reports/2026-10-18-text-model-daily-deployment.md`。已修：向量错配、标题干扰重排、结构噪声进候选、过早限制每篇段落数；日常运行时 10-18 起用 Qwen3-Embedding-8B 文本模型。**"直接相关率 > 80% 且保留来源多样性"未达成**（42 问开发集前十精确率 42.86%，判据为 AI 暂定标签，不是独立测试集）。下一步判据和复查入口见报告 §当前瓶颈
 - **查询理解** — `docs/plans/2026-10-21-query-understanding-followup.md`。三轮已落地并在正式版验收（planner `deepseek-flash` 关思考、概念组检索、在线零结果放宽、答案模型可见标题与文献类型、`scripts/test-search-pipeline.ts` 22/24）。剩余：冻结问题集与留出题、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据/提取问题
-- **浏览器连接器** — 设计 `docs/plans/2026-04-24-browser-download-design.md`；验证 `docs/reports/2026-10-18-browser-connector-live-validation.md`；`docs/plans/2026-10-20-connector-html-first.md`。0.2.0 ScienceDirect 实下载两篇通过并接入入库管线（10-18）；0.4.0 HTML-first，不够格再回退 PDF（10-20）。剩余：`src/Services/BrowserConnector/Html.ts` 写死个人代理域名；Elsevier/T&F 之外出版商覆盖按需扩
+- **浏览器连接器** — 设计 `docs/plans/2026-04-24-browser-download-design.md`；验证 `docs/reports/2026-10-18-browser-connector-live-validation.md`；`docs/plans/2026-10-20-connector-html-first.md`。0.2.0 ScienceDirect 实下载两篇通过并接入入库管线（10-18）；0.4.0 HTML-first，不够格再回退 PDF（10-20）。10-23：机构代理域名改为弹窗设置项，EZproxy 域名通用还原（0.4.1）。剩余：Elsevier/T&F 之外出版商覆盖按需扩
 - **Online 快搜速度优化** — `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5。MCP 指定源 p50=10-16s / 全源 p50=88s。6 项管线优化 + 06-21 acquisition 提速 + 10-18 Sci-Hub 镜像刷新与失败重试。剩余瓶颈非代码层面
 - **本地 PDF 提取质量（库内抽检）** — `docs/reports/2026-10-22-library-visual-review.md`（30 篇目视：16✅/8⚠️/6❌，正文无丢失）、`docs/reports/2026-10-22-pdf-glyph-repair.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`。**P0 符号静默替换已修**（docext 0.3.x：核对过的轮廓指纹 + 字形名 + Symbol 族编码，四轮 PMC JATS 学习，771 轮廓一致率 99.60%；乱码文字层回退 OCR）。**300 篇 JATS 评测后已修**：阅读顺序按版面模型 `readOrder`、断行连字符按本文用法再查词典，正文召回 0.960→0.977，表格邻接 F1 0.923→0.929。表格换行规则四版无净收益已回退（教训 #70）。**剩余**（两份报告各有"下一步"节）：已入库 517 篇的重提取 + 重嵌入待决定；长尾字形按出版社扩 JATS 样本；P1 表格单元格换行拆行（无可靠信号，搁置）、文字行合并未标记、跨整行单元格每列重复；P2 表头混入标题 / 横排表局部识别；P3 引文块后段落错位、表格框输给 content 框（556 张 1 例）
 - **本地提取速度与内存（CoreML）** — `docs/reports/2026-10-22-coreml-layout-performance.md`。**10-22 已修（docext 0.4.0/0.4.1）**：版面模型改 ML Program + ORT 1.31 + 会话创建时固定批维度，1,097/1,215 节点 17 分区 fp32；版面 376–413 → 140–201 ms/页，CPU 后端 956 → 359 ms/页，常驻 5.5 → 3.2 GB，300 篇每篇中位 15.4 → 6.0 s，结果不变（教训 #71）。Windows / Intel Mac 留在 ORT 1.22。剩余：进程启动 5 → 12 s（CoreML 编译 17 分区，`ModelCacheDirectory` 可缓存，P3）；Linux 未实测；空闲释放会话、内存紧张回退 CPU 待评估
@@ -174,7 +174,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **DR Research provenance / 方法透明度（暂缓）** — 同上 §7。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record。当前不实施、不 E2E
 - **DR 搜索覆盖率不足** — `docs/plans/2026-06-30-backlog-design-notes.md`。根因：researcher 选择性过高 + evaluator 阈值过低。修法见 DR 质量回归条目
 - **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条，已修 57）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`。未修条目及原因见原文档
-- **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。已实施 10 项（10-22）。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库方案 B；MCP `search_library` 是否保留重排；其余 3 处 Lib→Services 引用（`LlmHelpers` / `Daemon` / `PaperFunnel`）；`BrowserConnector/Html.ts` 个人代理域名；旧向量库重建前入库回滚（用户决定暂不处理）
+- **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。已实施 10 项（10-22）。10-23 又做了：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库方案 B；MCP `search_library` 是否保留重排；旧向量库重建前入库回滚（用户决定暂不处理）
 
 ### 持续
 
