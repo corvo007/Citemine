@@ -358,8 +358,11 @@ settingsRoute.post(
     }
 
     if (wantsTarget(targets, "search")) {
+      // Search sources have no probe; report them as enabled, never as verified.
       for (const provider of s.onlineSearch.searchProviders.filter((p) => p.enabled !== false)) {
-        tasks.push(Promise.resolve({ service: `search:${provider.provider}`, status: "ok" }));
+        tasks.push(
+          Promise.resolve({ service: `search:${provider.provider}`, status: "skipped", error: "Enabled, not probed" }),
+        );
       }
     }
 
