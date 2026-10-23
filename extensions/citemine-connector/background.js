@@ -1,7 +1,7 @@
 importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
 let polling = false;
 async function config() {
-  return chrome.storage.local.get(["server", "token"]);
+  return chrome.storage.local.get(["server", "token", "proxyHost"]);
 }
 async function api(path, init = {}) {
   const { server = "http://127.0.0.1:3000", token } = await config();
@@ -31,7 +31,7 @@ function readArticle(includeHtml = false) {
   let ieee;
   const pageUrl = new URL(location.href);
   const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && /^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(pageUrl.hostname)) {
+  if (ieeeId && CiteMineCore.unproxyHostname(pageUrl.hostname) === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -141,7 +141,8 @@ async function inspect(tabId, signal, includeHtml = false) {
 // and the validated browser-session flow; ScienceDirect starts with that flow.
 // Publisher families covered by the previous live acquisition round. This
 // list enables routing only; each article still requires university access.
-const KYOTO_PROXY_PUBLISHERS = [
+// Publishers that usually need institutional access; retried through the configured EZproxy host.
+const PROXY_PUBLISHERS = [
   "nature.com", "wiley.com", "sciencedirect.com", "springer.com",
   "acs.org", "rsc.org", "tandfonline.com", "science.org", "pnas.org",
   "cell.com", "oup.com", "cambridge.org", "bmj.com", "jamanetwork.com",
@@ -149,10 +150,12 @@ const KYOTO_PROXY_PUBLISHERS = [
   "frontiersin.org", "mdpi.com", "plos.org", "elifesciences.org",
   "ieeexplore.ieee.org", "iop.org", "aip.org", "aps.org",
 ];
-function accessUrl(value) {
+function accessUrl(value, proxyHost) {
   const u = CiteMineCore.validateRemoteUrl(value);
-  if (KYOTO_PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
-    return "https://kyoto-u.idm.oclc.org/login?qurl=" + encodeURIComponent(u.href);
+  const host = (proxyHost || "").trim().toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return u.href;
+  if (PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
+    return "https://" + host + "/login?qurl=" + encodeURIComponent(u.href);
   }
   return u.href;
 }
@@ -229,7 +232,7 @@ async function fetchPdf(url, signal, progress, request) {
   if (
     response.ok &&
     /text\/html/i.test(response.headers.get("content-type") || "") &&
-    /^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(final.hostname) &&
+    CiteMineCore.unproxyHostname(final.hostname) === "ieeexplore.ieee.org" &&
     final.pathname === "/stamp/stamp.jsp"
   ) {
     const expectedId = initial.searchParams.get("arnumber") || initial.pathname.match(/\/(\d+)\.pdf$/)?.[1];
@@ -349,7 +352,8 @@ async function acquirePaper(task, signal, report) {
     signal.throwIfAborted();
     if (error.identityMismatch) throw error;
     const originalUrl = error.articleUrl || task.articleUrl;
-    const proxyUrl = accessUrl(originalUrl);
+    const { proxyHost } = await config();
+    const proxyUrl = accessUrl(originalUrl, proxyHost);
     // Explicit proxy input is honored as supplied; it must not loop or nest.
     if (proxyUrl === originalUrl) throw error;
     await report("proxy-fallback");

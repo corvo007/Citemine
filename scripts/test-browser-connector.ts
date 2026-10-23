@@ -121,7 +121,7 @@ test("article matching rejects same-host different papers and recognizes Kyoto p
   vm.runInNewContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), sandbox);
   const core = sandbox.CiteMineCore!;
   assert.equal(
-    core.sameArticleUrl("https://www-nature-com.kyoto-u.idm.oclc.org/articles/a", "https://www.nature.com/articles/a"),
+    core.sameArticleUrl("https://www-nature-com.example-u.idm.oclc.org/articles/a", "https://www.nature.com/articles/a"),
     true,
   );
   assert.equal(

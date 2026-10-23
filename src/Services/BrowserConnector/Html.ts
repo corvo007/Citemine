@@ -1,5 +1,6 @@
 import { parseHTML } from "linkedom";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
+import { unproxyHostname } from "@/Lib/EzProxy";
 import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
@@ -10,8 +11,7 @@ export const MAX_HTML_BYTES = 8 * 1024 * 1024;
 
 function publisherUrl(value: string): URL {
   const url = new URL(value);
-  const suffix = ".kyoto-u.idm.oclc.org";
-  if (url.hostname.endsWith(suffix)) url.hostname = url.hostname.slice(0, -suffix.length).replaceAll("-", ".");
+  url.hostname = unproxyHostname(url.hostname);
   return url;
 }
 

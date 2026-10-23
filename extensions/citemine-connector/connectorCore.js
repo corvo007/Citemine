@@ -9,15 +9,19 @@
       throw new Error("A public HTTPS article URL is required");
     return u;
   }
+  // EZproxy-by-hostname serves "www.nature.com" as "www-nature-com.<institution>.idm.oclc.org".
+  function unproxyHostname(h) {
+    const m = /^(.+)\.[^.]+\.idm\.oclc\.org$/.exec(h);
+    return m ? m[1].replaceAll("-", ".") : h;
+  }
   // Only normalize the observed T&F viewer route, never arbitrary publisher paths.
   function normalizePdfUrl(value, base) {
     const u = new URL(value, base);
-    if (/(^|\.)tandfonline\.com$/.test(u.hostname) ||
-        /(^|\.)www-tandfonline-com\.kyoto-u\.idm\.oclc\.org$/.test(u.hostname)) {
+    const host = unproxyHostname(u.hostname);
+    if (/(^|\.)tandfonline\.com$/.test(host)) {
       u.pathname = u.pathname.replace(/^\/doi\/epdf\//, "/doi/pdf/");
     }
-    if (/(^|\.)sagepub\.com$/.test(u.hostname) ||
-        /(^|\.)journals-sagepub-com\.kyoto-u\.idm\.oclc\.org$/.test(u.hostname)) {
+    if (/(^|\.)sagepub\.com$/.test(host)) {
       u.pathname = u.pathname.replace(/^\/doi\/(reader|epub|epdf)\//, "/doi/pdf/");
     }
     return u.href;
@@ -26,10 +30,8 @@
     try {
       const x = new URL(a),
         y = new URL(b);
-      const host = (h) =>
-        h.endsWith(".kyoto-u.idm.oclc.org") ? h.slice(0, -".kyoto-u.idm.oclc.org".length).replaceAll("-", ".") : h;
       return (
-        host(x.hostname) === host(y.hostname) &&
+        unproxyHostname(x.hostname) === unproxyHostname(y.hostname) &&
         x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, "") &&
         x.search === y.search
       );
@@ -50,7 +52,7 @@
     if (task.doi && article.doi) return normalizeDoi(task.doi) === normalizeDoi(article.doi);
     return sameArticleUrl(task.articleUrl, article.articleUrl);
   }
-  const api = { validateRemoteUrl, normalizePdfUrl, sameArticleUrl, matchesArticle };
+  const api = { validateRemoteUrl, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
   root.CiteMineCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

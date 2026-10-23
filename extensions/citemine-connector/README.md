@@ -17,7 +17,7 @@ Every save uses the existing body qualification, cleaning, deduplication and emb
 ```sh
 citemine browser status
 citemine browser save 'https://www.sciencedirect.com/science/article/pii/S0960894X18302804' --doi '10.1016/j.bmcl.2018.03.075'
-citemine browser save 'https://www-nature-com.kyoto-u.idm.oclc.org/articles/s41586-026-11115-0' --doi '10.1038/s41586-026-11115-0'
+citemine browser save 'https://www-nature-com.proxy.example.edu/articles/s41586-026-11115-0' --doi '10.1038/s41586-026-11115-0'
 # Add --library LIBRARY_ID to select a library; otherwise the current library is used.
 ```
 
@@ -32,12 +32,12 @@ The explicit popup / CLI / MCP library-save entry starts directly with the brows
 Within each direct or proxy route, HTML from the response or task-owned article page is offered to the backend first. Manual saves can offer the exact user-selected page's DOM. The server checks article identity and uses `extractHtmlContent` plus `assessBodyPresence`; it does not launch the retired built-in browser renderer. Accepted HTML goes to the existing full-text ingestion path without a PDF/OCR round trip. Rejected HTML leaves the PDF/session workflow available. The authenticated `/html` endpoint accepts at most 8 MB; scripts, forms and executable attributes are removed before transmission. Old backend tasks that do not advertise HTML support keep the existing PDF behavior. Import job status exposes `acquisitionFormat` as `html` or `pdf`.
 
 - ScienceDirect with institutional access attached to an already signed-in account.
-- Nature and Wiley via Kyoto's `*.kyoto-u.idm.oclc.org` proxy.
+- Nature and Wiley through an institutional EZproxy host. Enter the host (for example `proxy.example.edu`) under 连接设置 in the popup; leave it empty when your institution has none. EZproxy-by-hostname URLs (`www-nature-com.<institution>.idm.oclc.org`) are recognised automatically.
 - Publisher PDF links / citation metadata on public HTTPS websites; manifest host permissions cover all HTTP/HTTPS sites.
 
 ScienceDirect acquisition restores the validated publisher-session workflow: create a new temporary article page, wait for its rendered signed PDF link, request it with the browser session, and use a temporary verification window when required. The monitor captures the publisher's final PDF response; the extension then retrieves and uploads the PDF. The request layer includes partitioned/clearance cookies and the article Referer, scoped to extension-origin requests on the target host. These headers are never forced on browser navigations. Existing user tabs are never enumerated or reused for automatic acquisition. Only task-owned pages/windows are closed.
 
-Version 0.3.5 tries the publisher's original site first, including the existing owned-page/session recovery. The configured publisher families use Kyoto's institutional proxy only after that route fails. Their returned HTML is parsed with a bundled inert parser. A DOI is resolved before publisher routing. Publisher DOI mismatches and non-PDF responses are rejected. The manual popup reads metadata from the page selected by the user. Interactive login or CAPTCHA may require user action; access is provided by the user's existing publisher/university entitlement.
+Version 0.3.5 tries the publisher's original site first, including the existing owned-page/session recovery. The configured publisher families use the institutional proxy host from the popup settings only after that route fails. Their returned HTML is parsed with a bundled inert parser. A DOI is resolved before publisher routing. Publisher DOI mismatches and non-PDF responses are rejected. The manual popup reads metadata from the page selected by the user. Interactive login or CAPTCHA may require user action; access is provided by the user's existing publisher/university entitlement.
 
 Version 0.3.0 requests all HTTP/HTTPS host permissions, as requested by the user. This permits publisher and PDF-asset requests without a per-publisher allowlist. Article acquisition still accepts public HTTPS URLs; local/private targets remain rejected. Cookies remain inside the browser and are not exported to CiteMine. Version 0.3.6 expands automatic Kyoto proxy fallback to all 27 publisher platforms covered by the preceding live acquisition round; explicit proxy URLs remain supported. Failed direct acquisition retries scoped session headers, then a new task-owned article page and verification window. DOI mismatches and cancellation do not trigger fallback. Taylor & Francis ePDF viewer links are normalized to its PDF download route. Broader permissions require browser approval when loading the update.
 

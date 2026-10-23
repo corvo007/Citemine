@@ -154,8 +154,10 @@ async function page() {
 }
 (async () => {
   $("version").textContent = "v" + chrome.runtime.getManifest().version;
-  const saved = await chrome.storage.local.get(["server", "lastJob"]);
+  const saved = await chrome.storage.local.get(["server", "lastJob", "proxyHost"]);
   if (saved.server) $("server").value = saved.server;
+  if (saved.proxyHost) $("proxyHost").value = saved.proxyHost;
+  $("proxyHost").onchange = () => chrome.storage.local.set({ proxyHost: $("proxyHost").value.trim() });
   jobId = saved.lastJob;
   active = !!jobId;
   await Promise.all([status(), page()]);

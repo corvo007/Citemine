@@ -32,6 +32,7 @@
       <summary>连接设置 <span id="version"></span></summary>
       <div class="settings">
         <label for="server">本机服务地址</label><input id="server" value="http://127.0.0.1:3000" spellcheck="false" />
+        <label for="proxyHost">机构代理域名（EZproxy，可留空）</label><input id="proxyHost" placeholder="例如 proxy.example.edu" spellcheck="false" />
         <label for="code">配对码</label><div class="pair-row"><input id="code" placeholder="输入配对码" autocomplete="off" /><button id="pair" class="secondary">配对</button></div>
         <p class="muted">在 CiteMine 设置中生成配对码。已配对的设备重启后会自动重连。</p>
         <p id="pair-error" class="error" role="alert" hidden></p>
