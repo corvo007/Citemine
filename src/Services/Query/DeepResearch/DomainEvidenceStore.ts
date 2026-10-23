@@ -6,19 +6,15 @@ import {
   normalizeTrialSearchParams,
 } from "./DomainEvidenceIdentity";
 export { canonicalTrialId, canonicalFdaLabelId, canonicalFdaSafetyId } from "./DomainEvidenceIdentity";
-import { searchTrialPage, getTrial, formatTrialStatus } from "@/Providers/Domain/ClinicalTrials";
+import { formatTrialStatus } from "@/Providers/Domain/ClinicalTrials";
 import { formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import {
   buildFdaDrugLabelSearchSpec,
   buildFdaSafetyQuerySpec,
   drugLabelBySetIdUrl,
-  findDrugLabels,
-  getDrugLabelBySetId,
-  getDrugSafetyForIdentity,
   requireDrugSafetyIdentity,
 } from "@/Providers/Domain/OpenFda";
 import { formatDrugLabel, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
-import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
 import {
   clinicalTrialDetailSchema,
   drugIdentitySchema,
@@ -27,10 +23,8 @@ import {
   fdaDrugLabelSchema,
   getDrugLabelBodySchema,
   getDrugSafetyBodySchema,
-  type ClinicalTrialDetail,
   type ClinicalTrialSummary,
   type DrugIdentity,
-  type FdaAdverseEventSummary,
   type FdaDrugLabel,
   type FdaDrugLabelLookup,
   type FdaLabelSection,
@@ -50,32 +44,9 @@ import type {
 import type { ShortTagRegistry } from "@/Lib/ShortTags";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { DatabaseEvidenceStore } from "./DatabaseEvidenceStore";
+import { SourceActivityLog } from "./SourceActivity";
+import { domainRequests, type DomainEvidenceStoreOptions, type DomainRequests } from "./DomainRequests";
 import type { DatabaseRead } from "@/Types/Database";
-
-type SearchTrialsFn = (params: SearchTrialsBody, signal?: AbortSignal) => Promise<ClinicalTrialSummary[]>;
-type GetTrialFn = (nctId: string, signal?: AbortSignal) => Promise<ClinicalTrialDetail | null>;
-type ResolveDrugFn = (name: string, signal?: AbortSignal) => Promise<DrugIdentity | null>;
-type FindDrugLabelsFn = (
-  identity: DrugIdentity,
-  signal?: AbortSignal,
-  options?: Pick<GetDrugLabelBody, "offset" | "pageSize">,
-) => Promise<FdaDrugLabelLookup>;
-type GetDrugLabelFn = (setId: string, signal?: AbortSignal) => Promise<FdaDrugLabel | null>;
-type GetDrugSafetyFn = (
-  identity: DrugIdentity,
-  params: GetDrugSafetyBody,
-  signal?: AbortSignal,
-) => Promise<FdaAdverseEventSummary | null>;
-
-export interface DomainEvidenceStoreOptions {
-  searchTrials?: SearchTrialsFn;
-  getTrial?: GetTrialFn;
-  resolveDrug?: ResolveDrugFn;
-  findDrugLabels?: FindDrugLabelsFn;
-  getDrugLabel?: GetDrugLabelFn;
-  getDrugSafety?: GetDrugSafetyFn;
-  today?: () => string;
-}
 
 export interface DomainSearchResult {
   trials: ClinicalTrialSummary[];
@@ -115,14 +86,9 @@ export interface DomainRestoreCounts {
  * in-flight entries are always evicted so a later call can retry the real source.
  */
 export class DomainEvidenceStore {
-  readonly databases = new DatabaseEvidenceStore();
-  private readonly searchTrialsFn: (params: SearchTrialsBody, signal?: AbortSignal) => Promise<TrialSearchPage>;
-  private readonly getTrialFn: GetTrialFn;
-  private readonly resolveDrugFn: ResolveDrugFn;
-  private readonly findDrugLabelsFn: FindDrugLabelsFn;
-  private readonly getDrugLabelFn: GetDrugLabelFn;
-  private readonly getDrugSafetyFn: GetDrugSafetyFn;
-  private readonly today: () => string;
+  readonly activity = new SourceActivityLog();
+  readonly databases = new DatabaseEvidenceStore(this.activity);
+  private readonly requests: DomainRequests;
 
   private readonly trialSearchRequests = new Map<string, Promise<TrialSearchPage>>();
   private readonly trialRequests = new Map<string, Promise<DrClinicalTrialEvidence>>();
@@ -137,22 +103,7 @@ export class DomainEvidenceStore {
   private readonly labelIdentities = new Map<string, DrugIdentity>();
 
   constructor(options: DomainEvidenceStoreOptions = {}) {
-    const customSearch = options.searchTrials;
-    this.searchTrialsFn =
-      customSearch == null
-        ? searchTrialPage
-        : async (params, signal) => ({
-            trials: await customSearch(params, signal),
-            totalCount: null,
-            nextCursor: null,
-            sourceUrl: "https://clinicaltrials.gov/api/v2/studies",
-          });
-    this.getTrialFn = options.getTrial ?? getTrial;
-    this.resolveDrugFn = options.resolveDrug ?? resolveDrugIdentity;
-    this.findDrugLabelsFn = options.findDrugLabels ?? findDrugLabels;
-    this.getDrugLabelFn = options.getDrugLabel ?? getDrugLabelBySetId;
-    this.getDrugSafetyFn = options.getDrugSafety ?? getDrugSafetyForIdentity;
-    this.today = options.today ?? (() => new Date().toISOString().slice(0, 10));
+    this.requests = domainRequests(options, this.activity);
   }
 
   async searchTrials(params: SearchTrialsBody, signal?: AbortSignal): Promise<DomainSearchResult> {
@@ -164,7 +115,7 @@ export class DomainEvidenceStore {
       return { trials: page.trials, page, cacheHit: true };
     }
 
-    const request = this.searchTrialsFn(normalized, signal);
+    const request = this.requests.searchTrials(normalized, signal);
     this.trialSearchRequests.set(key, request);
     try {
       const page = await request;
@@ -226,7 +177,7 @@ export class DomainEvidenceStore {
     if (cached != null) {
       lookup = await cached;
     } else {
-      const request = this.findDrugLabelsFn(identity, signal, body);
+      const request = this.requests.findDrugLabels(identity, signal, body);
       this.labelLookupRequests.set(key, request);
       try {
         lookup = await request;
@@ -468,7 +419,7 @@ export class DomainEvidenceStore {
     const key = name.trim().toLowerCase();
     const cached = this.drugIdentityRequests.get(key);
     if (cached != null) return cached;
-    const request = this.resolveDrugFn(name.trim(), signal);
+    const request = this.requests.resolveDrug(name.trim(), signal);
     this.drugIdentityRequests.set(key, request);
     try {
       const identity = await request;
@@ -532,9 +483,9 @@ export class DomainEvidenceStore {
   }
 
   private async fetchAndFreezeTrial(nctId: string, signal?: AbortSignal): Promise<DrClinicalTrialEvidence> {
-    const snapshot = await this.getTrialFn(nctId, signal);
+    const snapshot = await this.requests.getTrial(nctId, signal);
     if (snapshot == null) throw new NotFoundError(`Clinical trial not found: ${nctId}`);
-    const accessDate = this.today();
+    const accessDate = this.requests.today();
     return {
       kind: "clinical_trial",
       canonicalId: canonicalTrialId(snapshot.nctId),
@@ -547,7 +498,7 @@ export class DomainEvidenceStore {
   }
 
   private async fetchAndFreezeLabel(setId: string, signal?: AbortSignal): Promise<DrFdaLabelEvidence | null> {
-    const snapshot = await this.getDrugLabelFn(setId, signal);
+    const snapshot = await this.requests.getDrugLabel(setId, signal);
     if (snapshot == null) return null;
     return this.freezeLabel(snapshot, this.labelIdentities.get(setId.toLowerCase()) ?? null);
   }
@@ -565,7 +516,7 @@ export class DomainEvidenceStore {
       setId: snapshot.setId,
       identity,
       snapshot,
-      accessDate: this.today(),
+      accessDate: this.requests.today(),
       url: snapshot.dailymedUrl,
       sourceUrl: snapshot.sourceUrl,
     };
@@ -576,13 +527,13 @@ export class DomainEvidenceStore {
     params: GetDrugSafetyBody,
     signal?: AbortSignal,
   ): Promise<DrFdaSafetyEvidence | null> {
-    const snapshot = await this.getDrugSafetyFn(identity, params, signal);
+    const snapshot = await this.requests.getDrugSafety(identity, params, signal);
     if (snapshot == null) return null;
     return {
       kind: "fda_safety",
       canonicalId: canonicalFdaSafetyId(snapshot.query),
       snapshot,
-      accessDate: this.today(),
+      accessDate: this.requests.today(),
       url: snapshot.sourceUrls.reactionCounts,
     };
   }

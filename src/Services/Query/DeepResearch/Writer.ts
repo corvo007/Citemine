@@ -51,6 +51,7 @@ import {
   paperSourceUnit,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
+import { formatSourceActivity, type SourceActivityEntry } from "./SourceActivity";
 
 export interface WriterResult {
   text: string;
@@ -261,13 +262,26 @@ export async function runWriter(
   } else {
     log.info({ module: "Writer" }, `Phase 3: generating abstract...`);
     emit("dr_progress", { phase: "writing_abstract" });
-    abstract = await generateAbstract(question, writtenSections, activeHandoff, evidenceRegistry, config, signal);
+    abstract = await generateAbstract(
+      question,
+      writtenSections,
+      activeHandoff,
+      evidenceRegistry,
+      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
+      config,
+      signal,
+    );
     emit("dr_progress", { phase: "writing_abstract_done", text: abstract });
     log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
   }
 
   // ── Phase 4: Code-level hard checks ──
-  const hardCheckResults = runHardChecks(question, writtenSections, evidenceRegistry);
+  const hardCheckResults = runHardChecks(
+    question,
+    writtenSections,
+    evidenceRegistry,
+    ctx.domainEvidenceStore.activity.list(),
+  );
   if (hardCheckResults.issues.length > 0) {
     log.warn(
       { module: "Writer" },
@@ -328,7 +342,12 @@ export async function runWriter(
 
     // Round 2: re-check stop flags after revision
     if (hardCheckResults.stopFlags.length > 0) {
-      const round2Checks = runHardChecks(question, revisedSections, evidenceRegistry);
+      const round2Checks = runHardChecks(
+        question,
+        revisedSections,
+        evidenceRegistry,
+        ctx.domainEvidenceStore.activity.list(),
+      );
       if (round2Checks.stopFlags.length > 0) {
         log.warn(
           { module: "Writer" },
@@ -371,7 +390,12 @@ export async function runWriter(
     }
   }
 
-  const finalChecks = runHardChecks(question, revisedSections, evidenceRegistry);
+  const finalChecks = runHardChecks(
+    question,
+    revisedSections,
+    evidenceRegistry,
+    ctx.domainEvidenceStore.activity.list(),
+  );
   const fatalFinalFlags = finalChecks.stopFlags.filter(
     (flag) =>
       flag.startsWith("hallucinated_citations:") ||
@@ -413,6 +437,7 @@ export async function runWriter(
     revisedSections,
     activeHandoff,
     evidenceRegistry,
+    formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
     config,
     signal,
     reviewFeedback.feedbackText,
@@ -687,6 +712,26 @@ function mandatoryDisclosureSections(
 ): CanonicalMandatoryDisclosureSection[] {
   if (claim.blocking !== true || claim.materiality !== "main_conclusion") return [];
   return canonicalizeMandatoryDisclosureSections(["abstract", "discussion", ...(claim.mandatorySections ?? [])]);
+}
+
+/** Code-recorded source activity, so process claims never rest on a model's memory of earlier steps. */
+function formatRunSourceActivity(question: string, ctx: ToolContext, citedText: string): string {
+  return formatSourceActivity(
+    question,
+    ctx.domainEvidenceStore.activity.list(),
+    ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>(),
+    citedText,
+  );
+}
+
+function sourceActivitySection(heading: string, activity: string, consequence: string): string[] {
+  if (activity.length === 0) return [];
+  return [
+    heading,
+    activity,
+    `Statements about which sources were searched, read, unavailable, or cited must match this record. ${consequence}`,
+    ``,
+  ];
 }
 
 function formatEvaluatorEvidencePlan(handoff: WriterHandoff): string {
@@ -1294,6 +1339,7 @@ async function generateAbstract(
   sections: WrittenSection[],
   handoff: WriterHandoff,
   evidenceRegistry: Map<string, DrEvidenceItem>,
+  sourceActivity: string,
   config: LlmProvider,
   signal?: AbortSignal,
   reviewerFeedback = "",
@@ -1318,6 +1364,7 @@ async function generateAbstract(
         bodySummary,
         formatUnresolvedSourceClaims(handoff),
         [taggedReviewerFeedback, rejectionReason].filter(Boolean).join("\n"),
+        sourceActivity,
       ),
       config,
       signal,
@@ -1483,6 +1530,7 @@ function runHardChecks(
   question: string,
   sections: WrittenSection[],
   evidenceRegistry: Map<string, DrEvidenceItem>,
+  sourceActivity: SourceActivityEntry[],
 ): HardCheckResult {
   const issues: string[] = [];
   const stopFlags: string[] = [];
@@ -1553,6 +1601,23 @@ function runHardChecks(
     stopFlags.push(`requested_domain_source_missing: ${source.kind}`);
     issues.push(
       `The user explicitly requested ${source.label}, but the report cites no ${source.kind} evidence. ${source.repair}`,
+    );
+  }
+
+  // Check 3b: a database the user named must at least be queried. Whether its records belong in
+  // the prose is semantic, but a source this run never contacted cannot be reported as checked.
+  const queriedSources = new Set(
+    sourceActivity.filter((entry) => entry.searches + entry.reads > 0).map((entry) => entry.source),
+  );
+  for (const canonicalId of extractCanonicalCitationIds(allText)) {
+    const evidence = evidenceRegistry.get(canonicalId);
+    if (evidence?.kind === "database_record") queriedSources.add(evidence.snapshot.source);
+  }
+  for (const source of requested.databases) {
+    if (queriedSources.has(source)) continue;
+    stopFlags.push(`requested_database_not_queried: ${source}`);
+    issues.push(
+      `The user explicitly requested ${DATABASE_SOURCE_NAMES[source]}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim or state what the search returned. Never describe this source as searched or checked before it has been queried.`,
     );
   }
 
@@ -1646,6 +1711,11 @@ async function runReviewer(
     formatEvidenceUnitMap(ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>()),
     `A FAERS count can verify or contradict another FAERS count only when both resolve to the same canonical FAERS queryUnit above. A different drug identity, ingredient/brand scope, search term set, or report-date range is a different estimand, not contrary evidence.`,
     ``,
+    ...sourceActivitySection(
+      "# Source Activity Recorded by Code",
+      formatRunSourceActivity(question, ctx, fullReport),
+      "A source described as searched that shows no query, or described as yielding nothing while its records are cited, is a D4 factual error.",
+    ),
     `# Section Role Map`,
     formatSectionRoleMap(sections),
     `The final role=discussion section is the report's only terminal synthesis, regardless of its translated or argumentative title.`,
@@ -1947,6 +2017,11 @@ async function runTargetedRevision(
     formatEvidenceUnitMap(evidenceRegistry),
     `For FAERS, compare counts only within the same canonical queryUnit. If reviewer feedback used a different queryUnit, the allegation is scope-mismatched and does not authorize replacing the cited snapshot.`,
     ``,
+    ...sourceActivitySection(
+      "## Source Activity Recorded by Code",
+      formatRunSourceActivity(question, ctx, sections.map((s) => s.text).join("\n\n")),
+      "A source you query during this revision is recorded for the final abstract.",
+    ),
     `## Instructions`,
     `1. Read the reviewer feedback and code-level findings carefully. Fix every CRITICAL, MAJOR, and invalid-citation issue.`,
     `- Priority order is strict: code-level blocking findings first, then CRITICAL findings, then MAJOR findings. Ignore every MINOR finding in this pass, even if it looks easy.`,

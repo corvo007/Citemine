@@ -14,6 +14,7 @@ import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
 import { TodoState } from "./TodoState";
 import { log } from "@/Lib/Logger";
 import { parseLlmArgs } from "@/Lib/LlmHelpers";
+import { formatSourceActivity } from "./SourceActivity";
 
 function sanitizeEvaluatorTodoOutput(output: unknown, dimensionId: string): unknown {
   if (typeof output !== "object" || output == null || Array.isArray(output)) return output;
@@ -67,7 +68,13 @@ export async function runEvaluator(
 
   const result = await runAgentLoop({
     systemPrompt: buildEvaluatorPrompt(),
-    userMessage: formatEvaluatorTask(question, agentStatuses, stableDimensions, priorUnresolvedClaims),
+    userMessage: formatEvaluatorTask(
+      question,
+      agentStatuses,
+      formatSourceActivity(question, ctx.domainEvidenceStore.activity.list(), ctx.evidenceRegistry ?? new Map(), ""),
+      stableDimensions,
+      priorUnresolvedClaims,
+    ),
     tools: EVALUATOR_TOOLS,
     config,
     ctx: evaluatorCtx,
@@ -260,6 +267,7 @@ function normalizeDescription(value: string): string {
 function formatEvaluatorTask(
   question: string,
   statuses: ResearchStatus[],
+  sourceActivity: string,
   evaluationDimensions?: ResearchTask[],
   priorUnresolvedClaims?: UnverifiedClaim[],
 ): string {
@@ -285,6 +293,12 @@ function formatEvaluatorTask(
   parts.push(`\n# Research Agent Reports (evidence inputs, not evaluation dimensions)\n`);
   for (const [index, s] of statuses.entries()) {
     parts.push(`## Report R${index + 1}: ${s.subQuestion}\n${s.summary}\n`);
+  }
+  if (sourceActivity.length > 0) {
+    parts.push(`# Source Activity Recorded by Code\n${sourceActivity}\n`);
+    parts.push(
+      `A source the question names explicitly but this record shows as never queried is a missing-source gap, not an absence of evidence. Query it with the matching tool or report it in missingAspects.\n`,
+    );
   }
   parts.push(`# Your Task`);
   parts.push(

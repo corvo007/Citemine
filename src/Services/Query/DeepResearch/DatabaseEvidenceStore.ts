@@ -11,12 +11,18 @@ import {
 import { searchDatabase, readDatabase } from "@/Providers/Domain/Databases";
 import { canonicalDatabaseId, formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import type { ShortTagRegistry } from "@/Lib/ShortTags";
+import { SourceActivityLog } from "./SourceActivity";
 
 /** Run-local cache. A completed report restores full records without contacting mutable upstream APIs. */
 export class DatabaseEvidenceStore {
   private readonly evidence = new Map<string, DatabaseEvidence>();
   private readonly pending = new Map<string, Promise<DatabaseEvidence>>();
   private readonly searches = new Map<string, Promise<DatabasePage>>();
+  private readonly activity: SourceActivityLog;
+
+  constructor(activity = new SourceActivityLog()) {
+    this.activity = activity;
+  }
 
   list(): DatabaseEvidence[] {
     return [...this.evidence.values()];
@@ -30,7 +36,12 @@ export class DatabaseEvidenceStore {
       key = JSON.stringify(params);
     const cached = this.searches.get(key);
     if (cached != null) return cached;
-    const request = searchDatabase(params, signal);
+    const request = this.activity.run(
+      params.source,
+      "search",
+      () => searchDatabase(params, signal),
+      (page) => page.items.length === 0,
+    );
     this.searches.set(key, request);
     try {
       return await request;
@@ -47,7 +58,13 @@ export class DatabaseEvidenceStore {
     if (cached != null) return cached;
     const running = this.pending.get(key);
     if (running != null) return running;
-    const request = readDatabase(params, signal).then((snapshot) => {
+    const read = this.activity.run(
+      params.source,
+      "read",
+      () => readDatabase(params, signal),
+      () => false,
+    );
+    const request = read.then((snapshot) => {
       const item: DatabaseEvidence = {
         kind: "database_record",
         canonicalId: canonicalDatabaseId(snapshot),

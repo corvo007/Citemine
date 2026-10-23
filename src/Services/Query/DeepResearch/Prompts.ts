@@ -646,6 +646,7 @@ export function buildAbstractUserPrompt(
   bodySummary: string,
   unresolvedSourceLimitations = "(None.)",
   reviewerFeedback = "",
+  sourceActivity = "",
 ): string {
   return [
     `Write a concise abstract (200-300 words) for a research report answering: "${question}"`,
@@ -656,6 +657,13 @@ export function buildAbstractUserPrompt(
     `Unresolved source limitations that must calibrate headline claims:`,
     unresolvedSourceLimitations,
     ``,
+    ...(sourceActivity.length > 0
+      ? [
+          `Source activity recorded by code for this run. Every statement about which registries, regulators, or databases were searched, read, unavailable, or cited must match this record. It supersedes reviewer findings, which describe an earlier draft:`,
+          sourceActivity,
+          ``,
+        ]
+      : []),
     ...(reviewerFeedback.length > 0
       ? [
           `Reviewer findings are advisory context. Apply only findings that concern the Abstract and remain consistent with the revised body; never reintroduce superseded body wording:`,

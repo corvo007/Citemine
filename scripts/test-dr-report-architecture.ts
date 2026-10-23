@@ -34,7 +34,11 @@ import {
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
 import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
-import { databaseReadSchema } from "@/Types/Database";
+import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
+import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
+import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
+import { formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
+import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import {
   coordinatorTodoOutputSchema,
   evaluatorTodoOutputSchema,
@@ -254,12 +258,7 @@ const compressedCitationRegistry = new ShortTagRegistry();
 compressedCitationRegistry.tagFor("ctx-known");
 let compressedCitationRejected = false;
 try {
-  remapShortCitationsStrict(
-    "A claim with grouped short tags [E1,E2].",
-    compressedCitationRegistry,
-    new Map(),
-    "test",
-  );
+  remapShortCitationsStrict("A claim with grouped short tags [E1,E2].", compressedCitationRegistry, new Map(), "test");
 } catch {
   compressedCitationRejected = true;
 }
@@ -652,6 +651,123 @@ try {
   unrepairableError = err instanceof Error ? err.message : String(err);
 }
 check("unrepairable scalar keeps the original schema error", unrepairableError.includes("expected number"));
+
+console.log("\n=== Requested sources and code-recorded source activity ===");
+// 2026-10-19 semaglutide DR: the question named CTIS, EUCTR, Drugs@FDA, EMA and the EU register.
+// None became an obligation; Drugs@FDA was never queried, yet the report claimed it was covered.
+const semaglutideQuestion =
+  "使用ClinicalTrials.gov，并实际查询新接入的CTIS、旧EUCTR、Drugs@FDA、EMA和欧盟上市登记，必要时使用FDA说明书、FAERS、PubChem、UniProt。";
+const semaglutideRequest = detectRequestedDomainEvidence(semaglutideQuestion);
+check(
+  "explicitly named databases become requested sources, Chinese phrasing included",
+  ["ctis", "euctr", "drugsfda", "ema", "eu_union", "pubchem", "uniprot"].every((source) =>
+    semaglutideRequest.databases.some((requested) => requested === source),
+  ) &&
+    semaglutideRequest.fdaLabel &&
+    semaglutideRequest.clinicalTrials &&
+    semaglutideRequest.faers,
+  semaglutideRequest.databases.join(", "),
+);
+check(
+  "unnamed or ambiguous database acronyms are not requests",
+  detectRequestedDomainEvidence("How does HPA axis dysregulation change GEO-related stress responses?").databases
+    .length === 0 &&
+    detectRequestedDomainEvidence("Compare the efficacy and safety of two treatments in randomized trials.").databases
+      .length === 0,
+);
+
+const activityLog = new SourceActivityLog();
+await activityLog.run(
+  "ema",
+  "search",
+  async () => ["hit"],
+  (hits) => hits.length === 0,
+);
+await activityLog.run(
+  "ctis",
+  "search",
+  async () => [],
+  (hits) => hits.length === 0,
+);
+await activityLog
+  .run(
+    "pubchem",
+    "read",
+    () => Promise.reject(new Error("expected string")),
+    () => false,
+  )
+  .catch(() => undefined);
+const abort = new Error("cancelled");
+abort.name = "AbortError";
+await activityLog
+  .run(
+    "uniprot",
+    "read",
+    () => Promise.reject(abort),
+    () => false,
+  )
+  .catch(() => undefined);
+const activityEntries = activityLog.list();
+check(
+  "activity log counts empty and failed requests, never cancellations",
+  activityEntries.find((entry) => entry.source === "ctis")?.emptySearches === 1 &&
+    activityEntries.find((entry) => entry.source === "pubchem")?.failedReads === 1 &&
+    activityEntries.find((entry) => entry.source === "uniprot")?.reads === 0,
+);
+
+const emaSnapshot = databaseRecordSchema.parse({
+  source: "ema",
+  id: "EMEA/H/C/004174",
+  title: "Ozempic",
+  url: "https://www.ema.europa.eu/en/medicines/human/EPAR/ozempic",
+  sourceUrl: "https://www.ema.europa.eu/en/medicines/human/EPAR/ozempic",
+  accessedAt: "2026-10-19T18:01:58Z",
+  version: null,
+  taxonId: null,
+  coverage: "EPAR product page",
+  sections: [{ id: "status", title: "Status", text: "Authorised" }],
+  raw: {},
+});
+const emaRecord: DrEvidenceItem = {
+  kind: "database_record",
+  canonicalId: canonicalDatabaseId(emaSnapshot),
+  snapshot: emaSnapshot,
+  accessDate: "2026-10-19",
+  url: emaSnapshot.url,
+};
+const ledger = formatSourceActivity(
+  semaglutideQuestion,
+  activityEntries,
+  new Map([[emaRecord.canonicalId, emaRecord]]),
+  `EMA lists Ozempic as authorised [${emaRecord.canonicalId}].`,
+);
+check(
+  "ledger states which requested source was never queried and which records are cited",
+  /Drugs@FDA \[drugsfda\]: explicitly requested; not queried in this run/u.test(ledger) &&
+    /European Medicines Agency \[ema\]: explicitly requested; 1 search \(0 empty, 0 failed\).*1 cited/u.test(ledger) &&
+    /CTIS\) \[ctis\]: explicitly requested; 1 search \(1 empty, 0 failed\)/u.test(ledger),
+  ledger.split("\n").slice(0, 3).join(" | "),
+);
+check(
+  "final abstract receives the ledger as authority over pre-revision review",
+  buildAbstractUserPrompt("Q", "Body.", "(None.)", "Reviewer: EMA not obtained.", ledger).includes(
+    "It supersedes reviewer findings",
+  ),
+);
+
+check(
+  "literature-only run gets no source-activity section",
+  formatSourceActivity("Explain a qualitative mechanism.", [], new Map(), "").length === 0,
+);
+
+const trialStore = new DomainEvidenceStore({ searchTrials: async () => [] });
+await trialStore.searchTrials({ intervention: "semaglutide" });
+await trialStore.searchTrials({ intervention: "semaglutide" });
+const trialActivity = trialStore.activity.list().find((entry) => entry.source === "clinicaltrials_gov");
+check(
+  "store records one live trial search; the run-cache hit is not counted again",
+  trialActivity?.searches === 1 && trialActivity.emptySearches === 1,
+);
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
