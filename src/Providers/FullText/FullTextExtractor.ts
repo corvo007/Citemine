@@ -18,7 +18,7 @@ import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { parsePmcXml } from "./ApiExtractor";
 import { convertToContentRegions } from "./types";
-import { assessBodyPresence } from "@/Lib/BodyPresence";
+import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
 import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 
 /**
@@ -237,8 +237,13 @@ async function tryExtractFromApi(
   return getApiExtractor()({ doi, providerConfig, endpoint: strategy.endpoint, timeoutMs: providerConfig.timeoutMs });
 }
 
-function isValidContent(content: ExtractedFullText, minArticleWords: number): boolean {
-  return assessBodyPresence(convertToContentRegions(content), minArticleWords, content.abstract).bodyPresent;
+/** Extracted structured text counts as the article: long enough, and not a paywall preview page. */
+export function isValidContent(content: ExtractedFullText, minArticleWords: number): boolean {
+  const regions = convertToContentRegions(content);
+  return (
+    assessBodyPresence(regions, minArticleWords, content.abstract).bodyPresent &&
+    !isPaywallPreview(regions, minArticleWords)
+  );
 }
 
 /** Check if a paper has potential full-text extraction support */

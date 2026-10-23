@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ContentRegion } from "@/Types/Retrieval";
+import { isNonEvidenceSection, isPublisherAccessPrompt } from "@/Lib/ChunkFilter";
 
 // ICU segments unspaced scripts (Chinese, Japanese, Thai) by dictionary, whatever the locale.
 const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
@@ -23,6 +24,7 @@ function headingKey(value: string): string {
 }
 const ABSTRACT = /^(?:abstract|summary|摘要|要旨)$/;
 const REFERENCES = /^(?:references(?:\(\d+\))?|bibliography|参考文献)$/;
+const NOTES = /^(?:notes?|endnotes|footnotes)$/;
 
 function visibleText(value: string): string {
   return value
@@ -81,4 +83,24 @@ export function assessBodyPresence(
     abstract: knownAbstract || abstractParts.join("\n\n"),
     title,
   });
+}
+
+/**
+ * A publisher page that shows an access prompt ("Access this article", "Log in via an institution")
+ * and whose text outside the abstract, notes and non-evidence sections stays below the gate is a
+ * paywall preview, not the article: the abstract, endnotes and appendix pointers can add up to the
+ * length gate on their own. Pages without an access prompt are never judged here, and a full article
+ * that merely shows an access sidebar still clears the gate on its body sections.
+ */
+export function isPaywallPreview(regions: readonly ContentRegion[], minWords: number): boolean {
+  if (!regions.some((r) => isPublisherAccessPrompt(r.caption ?? "") || isPublisherAccessPrompt(r.content)))
+    return false;
+  const body = regions.filter((r) => {
+    const heading = r.caption ?? "";
+    const key = headingKey(heading);
+    return (
+      !ABSTRACT.test(key) && !NOTES.test(key) && !isNonEvidenceSection(heading) && !isNonEvidenceSection(r.content)
+    );
+  });
+  return !assessBodyPresence(body, minWords).bodyPresent;
 }

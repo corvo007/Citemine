@@ -86,6 +86,17 @@ export function isLikelyHeading(text: string): boolean {
 const NON_EVIDENCE_RE =
   /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Code\s*(?:Availability|Sharing)|代码可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Ethical?\s*(?:Approval|Clearance|Statement)|Ethics\s*Committee|Informed\s*Consent|知情同意|伦理|Supplementary\s*(?:Materials?|Information)|补充(?:资料|材料|信息)|Appendix|附录|个人简历)\s*[\uff1a:]?/i;
 
+/**
+ * Publisher access prompts on paywalled pages, shown instead of or beside the article body. The box
+ * may arrive as a Markdown link ("[Log in via an institution](...)"), hence the optional bracket.
+ */
+const ACCESS_PROMPT_RE =
+  /^\[?(?:Access\s+(?:this\s+article|options)|Log\s+in\s+via\s+an\s+institution|Institutional\s+subscriptions)\b/i;
+
+export function isPublisherAccessPrompt(text: string): boolean {
+  return ACCESS_PROMPT_RE.test(stripExtractionMarker(text).trim());
+}
+
 /** PubMed/PMC author affiliation blocks: "Name: 1Department of...\nFind articles by Name" */
 const AUTHOR_AFFIL_RE =
   /^[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}:\s*\d+\s*(?:Department|Institute|Center|Centre|School|College|Faculty|Laboratory|University|Hospital)/i;
@@ -101,6 +112,7 @@ const BOILERPLATE_RE =
 export function isNonEvidenceSection(text: string): boolean {
   const trimmed = stripExtractionMarker(text);
   if (NON_EVIDENCE_RE.test(trimmed)) return true;
+  if (ACCESS_PROMPT_RE.test(trimmed)) return true;
   if (AUTHOR_AFFIL_RE.test(trimmed)) return true;
   if (BOILERPLATE_RE.test(trimmed)) return true;
   if (/^Available\s+online\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}\s+Keywords\s*:/i.test(trimmed)) return true;
@@ -299,7 +311,7 @@ export function isNonEvidenceSectionHeading(heading: string): boolean {
     .replace(/\s*\[[^\]\r\n]*\]\s*$/, "")
     .replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+\.)\s+/i, "")
     .trim();
-  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献))\s*[:：.]?$/i.test(
+  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献)|Access\s+(?:this\s+article|options))\s*[:：.]?$/i.test(
     normalized,
   );
 }

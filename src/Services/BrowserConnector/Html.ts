@@ -1,10 +1,10 @@
 import { parseHTML } from "linkedom";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
 import { unproxyHostname } from "@/Lib/EzProxy";
-import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
+import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
-import { convertToContentRegions, type ExtractedFullText } from "@/Providers/FullText/types";
+import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { getSettings } from "@/Services/Settings";
 
 export const MAX_HTML_BYTES = 8 * 1024 * 1024;
@@ -56,5 +56,5 @@ export async function extractBrowserHtml(
     source: "html",
     sourceUrl: articleUrl,
   };
-  return assessBodyPresence(convertToContentRegions(content), minWords, content.abstract).bodyPresent ? content : null;
+  return isValidContent(content, minWords) ? content : null;
 }
