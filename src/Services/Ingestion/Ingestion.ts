@@ -5,7 +5,7 @@ import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
-import type { IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
+import type { ContentRegion, IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
@@ -271,6 +271,28 @@ export async function ingestPaperCore(
   }
 }
 
+/** Content identity for structured full text, shared by first ingestion and re-extraction. */
+export function fullTextContentHash(content: ExtractedFullText): string {
+  const hashInput = content.markdown ?? content.abstract + content.sections.map((s) => s.text).join("");
+  return createHash("sha256").update(hashInput).digest("hex");
+}
+
+/**
+ * Regions for structured full text, shared by first ingestion and re-extraction.
+ * API/XML routes always set `markdown`, which holds no figure entries, so `content.figures` is not
+ * projected: no image objects, no image URLs, nothing saved under data/media. Intentional for now
+ * (2026-10-23): figure images are not extracted or saved until multimodal retrieval is planned.
+ * Figure captions and table captions/footnotes are indexed as text instead: the parsers write them
+ * into `markdown` (JATS body and floats-group, Elsevier ce:floats). Works ingested before that change
+ * keep their old text until re-extracted with scripts/reextract-works.ts.
+ * See docs/reports/2026-10-23-fulltext-path-audit.md.
+ */
+export function fullTextRegions(content: ExtractedFullText): ContentRegion[] {
+  return content.markdown != null && content.markdown.length > 0
+    ? markdownToRegions(content.markdown, new Map())
+    : convertToContentRegions(content);
+}
+
 /**
  * Core ingestion from pre-extracted full text (no PDF/OCR needed).
  * Converts ExtractedFullText → ContentRegion[] → project → SQLite.
@@ -296,8 +318,7 @@ export async function ingestFromFullText(
 
   // 1. Content hash dedup (exact text match)
   let t = Date.now();
-  const hashInput = content.markdown ?? content.abstract + content.sections.map((s) => s.text).join("");
-  const contentHash = createHash("sha256").update(hashInput).digest("hex");
+  const contentHash = fullTextContentHash(content);
 
   // See ingestPaperCore for why contentHash dedup intentionally does not exclude orphans.
   const existing =
@@ -332,16 +353,7 @@ export async function ingestFromFullText(
   try {
     // 2-4. Convert + project + SQLite writes (timing merged — convert/projection are pure memory, < 3ms)
     t = Date.now();
-    // API/XML routes always set `markdown`, which holds no figure entries, so `content.figures` is not
-    // projected: no image objects, no image URLs, nothing saved under data/media. Intentional for now
-    // (2026-10-23): figure images are not extracted or saved until multimodal retrieval is planned.
-    // Figure captions and table captions/footnotes are indexed as text instead: the parsers write them
-    // into `markdown` (JATS body and floats-group, Elsevier ce:floats). Works ingested before this
-    // change keep their old text. See docs/reports/2026-10-23-fulltext-path-audit.md.
-    const regions =
-      content.markdown != null && content.markdown.length > 0
-        ? markdownToRegions(content.markdown, new Map())
-        : convertToContentRegions(content);
+    const regions = fullTextRegions(content);
     const assessment = assessBodyPresence(
       regions,
       getSettings().retrieval.minArticleWords,

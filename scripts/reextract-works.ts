@@ -1,16 +1,22 @@
 /**
- * Re-extract indexed PDF papers with the current extraction pipeline (dev entry point).
+ * Re-extract indexed papers with the current pipeline (dev entry point).
  * Keeps the works row and library tags; rebuilds evidence objects, retrieval views and vectors.
+ * PDF works (--source pdf_ocr, the default) are re-parsed from disk; structured full-text works
+ * (--source html_api) are fetched again from the publisher API / PMC / publisher page.
  *
  * Usage:
- *   npx tsx scripts/reextract-works.ts --library <id> [--dry-run] [--limit N] [--out report.json]
+ *   npx tsx scripts/reextract-works.ts --library <id> [--source pdf_ocr|html_api] [--dry-run] [--limit N] [--out report.json]
  *   npx tsx scripts/reextract-works.ts --work <id> [--work <id> ...] [--dry-run]
+ *   npx tsx scripts/reextract-works.ts --works-file ids.txt --source html_api [--demote] [--delay-ms 1500]
  *
  * Set CITEMINE_DATA_DIR / CITEMINE_RESOURCES_DIR when running outside the checkout that owns the data.
  * --dry-run extracts (populating the OCR cache) and reports the diff without touching the database.
+ * --demote (html_api): when the re-fetch finds no full text and the stored text fails today's body
+ *   gate, turn the work into an abstract-only record; without it such works are reported would_demote.
+ * --delay-ms pauses between works; html_api defaults to 1500 ms to keep publisher requests sparse.
  */
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { works, libraryWorks } from "@/DB/Schema";
@@ -19,16 +25,21 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { reextractWork, type ReextractResult } from "@/Services/Ingestion/Reextraction";
 import type { ExtractionDiff } from "@/Lib/ExtractionDiff";
 
+type Source = "pdf_ocr" | "html_api";
+
 interface Args {
   library?: string;
   workIds: string[];
+  source: Source;
   dryRun: boolean;
+  demote: boolean;
+  delayMs?: number;
   limit?: number;
   out?: string;
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { workIds: [], dryRun: false };
+  const args: Args = { workIds: [], source: "pdf_ocr", dryRun: false, demote: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -38,12 +49,26 @@ function parseArgs(argv: string[]): Args {
     };
     if (a === "--library") args.library = next();
     else if (a === "--work") args.workIds.push(next());
-    else if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--works-file")
+      args.workIds.push(
+        ...readFileSync(next(), "utf8")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean),
+      );
+    else if (a === "--source") {
+      const v = next();
+      if (v !== "pdf_ocr" && v !== "html_api") throw new Error("--source must be pdf_ocr or html_api");
+      args.source = v;
+    } else if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--demote") args.demote = true;
+    else if (a === "--delay-ms") args.delayMs = Number(next());
     else if (a === "--limit") args.limit = Number(next());
     else if (a === "--out") args.out = next();
     else throw new Error(`Unknown argument: ${a}`);
   }
-  if (args.library == null && args.workIds.length === 0) throw new Error("Pass --library <id> or --work <id>");
+  if (args.library == null && args.workIds.length === 0)
+    throw new Error("Pass --library <id>, --work <id> or --works-file <path>");
   return args;
 }
 
@@ -54,7 +79,7 @@ function resolveWorkIds(args: Args): string[] {
       .select({ id: works.id })
       .from(libraryWorks)
       .innerJoin(works, eq(works.id, libraryWorks.workId))
-      .where(and(eq(libraryWorks.libraryId, args.library), eq(works.fulltextSource, "pdf_ocr")))
+      .where(and(eq(libraryWorks.libraryId, args.library), eq(works.fulltextSource, args.source)))
       .orderBy(works.createdAt)
       .all();
     for (const r of rows) ids.push(r.id);
@@ -100,10 +125,14 @@ function printSummary(results: ReextractResult[]): void {
         `mean unchanged ${pct(sum((d) => d.unchangedShare) / diffs.length)}`,
     );
   }
-  const skipped = results.filter((r) => r.status === "skipped").length;
+  const count = (status: ReextractResult["status"]) => results.filter((r) => r.status === status).length;
   console.log(
-    `updated ${results.filter((r) => r.status === "updated").length}, dry-run ${results.filter((r) => r.status === "dry_run").length}, skipped ${skipped}`,
+    `updated ${count("updated")}, dry-run ${count("dry_run")}, demoted ${count("demoted")}, ` +
+      `would demote ${count("would_demote")}, skipped ${count("skipped")}`,
   );
+  const sources = new Map<string, number>();
+  for (const r of results) if (r.source != null) sources.set(r.source, (sources.get(r.source) ?? 0) + 1);
+  if (sources.size > 0) console.log(`text sources: ${[...sources].map(([s, n]) => `${s} ${n}`).join(", ")}`);
 }
 
 async function main(): Promise<void> {
@@ -111,20 +140,27 @@ async function main(): Promise<void> {
   await initLogger({ mode: "cli", level: process.env["LOG_LEVEL"] ?? "warn" });
   registerAllProviders();
   const ids = resolveWorkIds(args);
+  const delayMs = args.delayMs ?? (args.source === "html_api" ? 1500 : 0);
   console.log(`${args.dryRun ? "Dry run" : "Re-extracting"}: ${ids.length} work(s)`);
 
   const results: ReextractResult[] = [];
   const started = Date.now();
   for (const [i, id] of ids.entries()) {
+    if (i > 0 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const t = Date.now();
     try {
-      const result = await reextractWork(id, { dryRun: args.dryRun, onStatus: (m) => console.log(`  ${id}: ${m}`) });
+      const result = await reextractWork(id, {
+        dryRun: args.dryRun,
+        demote: args.demote,
+        onStatus: (m) => console.log(`  ${id}: ${m}`),
+      });
       results.push(result);
       const d = result.diff;
+      const via = result.source != null ? ` via ${result.source}` : "";
       const summary =
         d == null
           ? (result.reason ?? "")
-          : `objects ${d.before.objects}→${d.after.objects}, symbols ${d.before.symbolChars}→${d.after.symbolChars}, unchanged ${pct(d.unchangedShare)}`;
+          : `objects ${d.before.objects}→${d.after.objects}, chars ${d.before.chars}→${d.after.chars}, unchanged ${pct(d.unchangedShare)}${via}`;
       console.log(`[${i + 1}/${ids.length}] ${id} ${result.status} (${Date.now() - t} ms) ${summary}`);
     } catch (err) {
       results.push({

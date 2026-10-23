@@ -1,11 +1,12 @@
 import { db } from "@/DB/Client";
-import { works, libraryWorks } from "@/DB/Schema";
+import { works, libraryWorks, evidenceObjects, retrievalViews } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import type { IngestionInput, IngestCoreResult } from "@/Types/Retrieval";
 import type { BodyAssessment } from "@/Lib/BodyPresence";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { NotFoundError } from "@/Lib/ApiError";
 
 function findStoredWork(input: IngestionInput) {
   const metadata = input.metadata;
@@ -82,4 +83,27 @@ export function retainAbstractOnly(
     pendingEmbeddings: [],
     timings,
   };
+}
+
+/**
+ * Turn an indexed work whose stored text is not an article body (for example a paywalled page that
+ * showed only the abstract) into an abstract-only record. Evidence objects and retrieval views are
+ * removed; metadata and library tags stay. The caller removes the work's vectors first.
+ */
+export function demoteToAbstractOnly(workId: string, assessment: BodyAssessment): void {
+  const stored = db.select({ abstract: works.abstract }).from(works).where(eq(works.id, workId)).get();
+  if (stored == null) throw new NotFoundError(`Work not found: ${workId}`);
+  db.transaction((tx) => {
+    tx.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
+    tx.delete(evidenceObjects).where(eq(evidenceObjects.workId, workId)).run();
+    tx.update(works)
+      .set({
+        fulltextSource: "abstract_only",
+        embeddingStatus: "not_required",
+        abstract: cleanAbstractText(stored.abstract ?? (assessment.abstract.length > 0 ? assessment.abstract : null)),
+        acquisitionTrace: JSON.stringify([{ provider: "body_presence", success: false, error: assessment.reason }]),
+      })
+      .where(eq(works.id, workId))
+      .run();
+  });
 }
