@@ -33,6 +33,15 @@
 
 1. **入库门槛方案 C**：把"抓到的不是正文"（结构判断：只剩摘要、前言、参考文献、预览片段）和"短文取舍"（按 PubMed 出版类型 Letter/Comment/Editorial/News/Erratum 等过滤，只留低长度下限）拆开。
 2. **摘要入库（方案 B）**：未过门槛的论文目前不建任何索引。若要摘要可检索，为仅摘要论文建摘要证据与向量，并标记 abstract-only；答案提示词已有对应规则。此项与方案 C 一起设计。
+
+   **库内现状（2026-10-23 核对 `data/app.db`）**：1,896 条 works 中 `fulltext_source = abstract_only` 共 16 条，全部是 2026-10-19 online 快搜入库的 GLP-1 / MASH 题目，挂在同一个 library 下（1 条另被一个 library 标记）。它们在 `evidence_objects`、`retrieval_views` 和 LanceDB 中均为 0 行。
+
+   - **保存内容**（`Services/Ingestion/MetadataOnly.ts` `retainAbstractOnly`）：仅一行 `works` + `library_works` 标签。字段为搜索源给的全部书目元数据（标题、DOI、作者、期刊、年份、PMID/PMCID、卷期页、文献类型、OA、影响因子、`sources`），摘要（搜索源 abstract 优先，否则版面识别的摘要区块，经 `cleanAbstractText`），`embedding_status = not_required`，`acquisition_trace` 记录判定原因。`file_location` 在真下载到 PDF 时指向 `data/papers/` 下保留的文件，否则为 doi.org 链接。
+   - **判定原因分布**：`below-minimum-word-count` 3 条（拿到全文但正文不足 1000 词：EHJ 2024 中介分析、Nature Aging 2025、PDS 2005 方法学论文，PDF 34 KB–593 KB 仍在磁盘上）；`fulltext:no_fulltext, download:all_providers_failed` 13 条（所有 provider 都没拿到全文，不是门槛拦的）。
+   - **字段完整度**：16 条作者/期刊/年份齐全，6 条有 PMID，9 条有摘要，**7 条连摘要也为空**（6 条全失败 + 1 条门槛拦截 Nature Aging），详情页只剩题录。
+   - **现行行为**：快搜 / DR 不命中（无 views）；`read_paper` 返回 400 并指向 `get_paper_details`；库概览单独计 abstract-only；同一 DOI 后续拿到全文时 `IngestionWriter` 原地升级（保留 ID 与 library 标签，缺字段从旧行补）。`AnswerPrompt.ts` 的 abstract-only 限定规则目前只对在线搜索的摘要兜底（`EvidenceBuilder` `metadataFallbacks`）生效，对库内这 16 条不生效。
+
+   **对设计的含义**：方案 C 只能救 3 条门槛拦截的短文；13 条全文获取失败的只有方案 B 能让摘要可检索；7 条无摘要的记录 B 也无效，是否该入库、入库后展示什么，需在 B 设计时一并回答。
 3. **MCP `search_library` 仍默认重排**：来自同一个 10 月改动（`dba0523`），这次按决定只改了 DR。需要时用同样的离线回放评估后决定。
 4. **其余 Lib → Services 引用**：`src/Lib/LlmHelpers.ts`（`ShortTagRegistry` 类型）、`src/Lib/Daemon.ts`（启动编排，引用 `QueryRepository` 与 `Settings`）、`src/Lib/Pipeline/PaperFunnel.ts`（`computeTitleFingerprint`）。`ProviderRegistry` 那一处已在 `f1a4ce8` 修复。
 5. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
