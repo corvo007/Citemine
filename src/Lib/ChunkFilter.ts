@@ -305,13 +305,15 @@ export function isReferenceContent(text: string, threshold = 0.8): boolean {
   );
 }
 
-/** Exact structural labels only; words such as "contribution" in scientific headings remain valid. */
+/** Exact structural labels only; words such as "contribution" in scientific headings remain valid.
+ * Includes publisher interface sections, which hold licence text, publisher notes or swallowed
+ * reference lists on some HTML pages, never scientific evidence. */
 export function isNonEvidenceSectionHeading(heading: string): boolean {
   const normalized = stripExtractionMarker(heading)
     .replace(/\s*\[[^\]\r\n]*\]\s*$/, "")
     .replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+\.)\s+/i, "")
     .trim();
-  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献)|Access\s+(?:this\s+article|options))\s*[:：.]?$/i.test(
+  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献)|Access\s+(?:this\s+article|options)|Rights\s+and\s+permissions|About\s+this\s+article|Additional\s+information|Similar\s+content\s+being\s+viewed\s+by\s+others)\s*[:：.]?$/i.test(
     normalized,
   );
 }
