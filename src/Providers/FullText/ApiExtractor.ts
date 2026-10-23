@@ -10,6 +10,7 @@
  */
 
 import { XMLParser } from "fast-xml-parser";
+import { decodeHtmlEntities } from "@/Lib/HtmlEntities";
 import { htmlTableToMarkdown, tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import { http } from "@/Lib/HttpClient";
 import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
@@ -85,72 +86,9 @@ function textOf(node: unknown): string {
   return "";
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&apos;": "'",
-  "&ndash;": "–",
-  "&mdash;": "—",
-  "&nbsp;": " ",
-  "&ensp;": " ",
-  "&emsp;": " ",
-  "&alpha;": "α",
-  "&beta;": "β",
-  "&gamma;": "γ",
-  "&delta;": "δ",
-  "&epsilon;": "ε",
-  "&zeta;": "ζ",
-  "&eta;": "η",
-  "&theta;": "θ",
-  "&kappa;": "κ",
-  "&lambda;": "λ",
-  "&mu;": "μ",
-  "&micro;": "µ",
-  "&pi;": "π",
-  "&sigma;": "σ",
-  "&tau;": "τ",
-  "&omega;": "ω",
-  "&deg;": "°",
-  "&plusmn;": "±",
-  "&times;": "×",
-  "&divide;": "÷",
-  "&le;": "≤",
-  "&ge;": "≥",
-  "&ne;": "≠",
-  "&asymp;": "≈",
-  "&prime;": "′",
-  "&Prime;": "″",
-  "&infin;": "∞",
-  "&rarr;": "→",
-  "&larr;": "←",
-  "&harr;": "↔",
-  "&lsquo;": "‘",
-  "&rsquo;": "’",
-  "&ldquo;": "“",
-  "&rdquo;": "”",
-  "&hellip;": "…",
-  "&trade;": "™",
-  "&reg;": "®",
-  "&copy;": "©",
-  "&sup2;": "²",
-  "&sup3;": "³",
-};
-const ENTITY_RE = new RegExp(
-  Object.keys(NAMED_ENTITIES)
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|"),
-  "g",
-);
-
 /** Clean extracted text: collapse whitespace + decode XML/HTML entities */
 function clean(text: string): string {
-  return text
-    .replace(ENTITY_RE, (m) => (m === "&amp;" ? m : (NAMED_ENTITIES[m] ?? m)))
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeHtmlEntities(text).replace(/\s+/g, " ").trim();
 }
 
 // ── preserveOrder helpers ────────────────────────────────────────
