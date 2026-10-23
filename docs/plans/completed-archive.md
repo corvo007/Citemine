@@ -170,3 +170,20 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **Acquisition 提速**：EMA 自适应源打分 + `raceFirstSuccess` + Sci-Hub 并行竞速 + SciBban 镜像 + Nature direct / EuropePMC / S2 OA 源 + 可疑 PDF 检测门控。`docs/plans/2026-06-21-scansci-pdf-architecture-comparison.md`（借鉴清单）
 - **MCP 工具质量修复**（05-12）：paperIds pre-filter + ingest 静默失败 + queries[0] dispatch + table chunk 原子化（删 `table_row`/`structure_summary` views）+ citationCount null 放行 + 空库首启惰性 prepare。`docs/research/2026-05-11-mcp-tool-feedback-investigation.md`
 - **S2 公开 API 429 限流缓解**（06-03~24）：S2 API key + relevance 端点 + ServiceHealth 熔断 + 全局 LLM Semaphore(3) + journal-quality OpenAlex Semaphore(5)
+
+## 2026-06~07 完成批（DR 稳定性 / ClinicalTrials.gov / openFDA + RxNorm / DR 跨题型 Review）
+- **DR 稳定性二轮**（06-23~25）：HANDOFF fence（教训 #69）+ ingestion/LLM gate/agent per-step 多层超时 + abort signal 端到端 + lance 写锁。06-23 E2E：106min / $8.17 / 18/22 checks / 41K words / 零 crash。`docs/research/2026-05-12-dr-quality-regression-investigation.md`
+- **ClinicalTrials.gov 完整闭环**（07-20~23）：Phase 0 引用 remap + Phase 1a client/daemon/MCP + Phase 1b DR run-scoped 快照、Researcher→Evaluator→Writer→Reviewer 角色流、typed `clinical_trial` reference、重连与 DR 前端试验卡。07-23 fresh E2E：7 次 search / 30 次 detail / 12 agents / 2 条 CT.gov 最终引用，`queries.references` 与 `dr_writing_facts` exact match。`docs/plans/2026-07-20-domain-database-integration-design.md`
+- **openFDA + RxNorm 完整闭环**（07-23~24）：实时 label/FAERS + 内部药物身份归一化、daemon/MCP/Settings、四类 DR agent 共享冻结快照、typed `fda_label`/`fda_safety` reference 与前端证据卡。fresh DR 中断后从 27 次 Researcher 工具调用恢复，Evaluator 独立复核并产出 5,954 words / 23 references（19 paper + 2 trial + 1 label + 1 FAERS）；208/208 专项/集成检查通过
+- **DR 跨题型自适应 Review**（07-23）：role 只表示叙事功能，题型/来源示例均非穷举；Foundation/Implications 可选，4–12 节 evidence-dependent；claim/target-system matched evidence；105 项专项检查 + build/lint 通过。`docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`
+
+## 2026-10 完成批（主分支整合 / 检索质量 / 领域源扩展 / 浏览器连接器 / 本地提取）
+- **主分支整合**（10-20）：`codex/core-frontend`、`codex/elasticsearch-experiment`、`codex/fix-native-ci` 合入 main，AGPL-3.0 许可。`docs/plans/2026-10-20-main-branch-integration.md`
+- **Elasticsearch 实验撤除**（10-20）：同语料 Precision@10 无收益、延迟 +51~57%，继续 SQLite FTS5 + LanceDB。`docs/plans/2026-10-20-elasticsearch-retirement.md`
+- **检索质量一轮**（10-16~18）：向量错配修复（批次 8 条 + 一一对应校验）、正文重排、结构噪声过滤、同文去重、表格证据补全、选择顺序；日常运行时切到 Qwen3-Embedding-8B 文本模型。`docs/reports/2026-10-17-retrieval-quality-decision.md`、`docs/reports/2026-10-18-text-model-daily-deployment.md`
+- **领域源扩展**（10-19~20）：jRCT / PMDA / UniProt / HPA / PubChem / ChEMBL / Reactome / GEO / Open Targets + CTIS / EUCTR / Drugs@FDA / EMA / Union Register 接入 MCP/CLI/DR 引用与恢复；CT.gov / FDA 分页与完整续读。`docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`
+- **浏览器连接器**（10-18~20）：ScienceDirect 实下载验证（0.2.0）、接入入库管线、HTML-first（0.4.0）；Patchright 内置渲染回退退役。`docs/reports/2026-10-18-browser-connector-live-validation.md`、`docs/plans/2026-10-20-connector-html-first.md`、`docs/plans/2026-10-20-browser-fallback-retirement.md`
+- **查询理解三轮**（10-21）：结构化拆解、概念组检索、planner 选 deepseek-flash 关思考、在线零结果放宽、答案模型可见标题与文献类型。`docs/plans/2026-10-21-query-understanding-followup.md`
+- **7 月后提交审查修复**（10-22）：Unicode 计词 + `retrieval.minArticleWords`、DR search_library 去重排、数据库指南原则常驻/细节按需、ES 残留与未启用来源快照清理、一次性脚本清理。`docs/plans/2026-10-22-post-july-review-followups.md`
+- **本地提取 P0 字形修复 + 阅读顺序 + 连字符**（10-22，docext 0.3.x）：四轮 PMC JATS 学习、771 核对轮廓（一致率 99.60%）、乱码文字层回退 OCR、按版面模型 readOrder 读页。`docs/reports/2026-10-22-pdf-glyph-repair.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`
+- **CoreML ML Program 版面检测**（10-22，docext 0.4.0/0.4.1）：ORT 1.31 + 固定批维度，1,097/1,215 节点 17 分区，版面 376–413 → 140–201 ms/页，常驻 5.5 → 3.2 GB。`docs/reports/2026-10-22-coreml-layout-performance.md`
