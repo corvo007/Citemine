@@ -13,6 +13,7 @@ import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
 import { TodoState } from "./TodoState";
 import { log } from "@/Lib/Logger";
+import { parseLlmArgs } from "@/Lib/LlmHelpers";
 
 function sanitizeEvaluatorTodoOutput(output: unknown, dimensionId: string): unknown {
   if (typeof output !== "object" || output == null || Array.isArray(output)) return output;
@@ -61,7 +62,7 @@ export async function runEvaluator(
     ...ctx,
     todoState,
     todoOutputValidator: (itemId, output) =>
-      evaluatorTodoOutputSchema.parse(sanitizeEvaluatorTodoOutput(output, itemId)),
+      parseLlmArgs(evaluatorTodoOutputSchema, sanitizeEvaluatorTodoOutput(output, itemId)),
   };
 
   const result = await runAgentLoop({

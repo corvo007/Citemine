@@ -38,7 +38,7 @@ import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy
 import { getSettings } from "@/Services/Settings";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { sanitizeLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
+import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
 import {
   annotatePaperEvidence,
   dedupeDuplicatePaperWorks,
@@ -380,7 +380,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
 
   switch (call.name) {
     case "search_online": {
-      const params = searchOnlineParamsSchema.parse(args);
+      const params = parseLlmArgs(searchOnlineParamsSchema, args);
       const { candidates, diagnostics } = await executeSearchOnline(params, ctx);
       const diag = diagnostics.length > 0 ? `\n\nNote: ${diagnostics.join("; ")}` : "";
       if (candidates.length === 0) {
@@ -402,13 +402,13 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: formatCandidateList(candidates) + diag, isTerminal: false };
     }
     case "ingest_papers": {
-      const params = ingestPapersParamsSchema.parse(args);
+      const params = parseLlmArgs(ingestPapersParamsSchema, args);
       const result = await executeIngestPapers(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
     }
     case "get_references": {
-      const params = getReferencesParamsSchema.parse(args);
+      const params = parseLlmArgs(getReferencesParamsSchema, args);
       const candidates = await executeGetReferences(params, ctx);
       if (candidates.length === 0) {
         return {
@@ -420,7 +420,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "find_similar": {
-      const params = findSimilarParamsSchema.parse(args);
+      const params = parseLlmArgs(findSimilarParamsSchema, args);
       const candidates = await executeFindSimilar(params, ctx);
       if (candidates.length === 0) {
         return {
@@ -431,7 +431,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "search_library": {
-      const params = searchLibraryParamsSchema.parse(args);
+      const params = parseLlmArgs(searchLibraryParamsSchema, args);
       const chunks = preparePaperEvidenceForTool(await executeSearchLibrary(params, ctx), ctx);
       // Register evidence structurally (Writer reads from registry, not message history)
       if (ctx.evidenceRegistry != null) {
@@ -461,7 +461,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry), isTerminal: false };
     }
     case "read_paper": {
-      const params = readPaperParamsSchema.parse(args);
+      const params = parseLlmArgs(readPaperParamsSchema, args);
       const chunks = preparePaperEvidenceForTool(executeReadPaper(params, ctx), ctx);
       // Register evidence structurally
       if (ctx.evidenceRegistry != null) {
@@ -493,7 +493,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: `${header}\n${body}`, isTerminal: false };
     }
     case "get_paper_details": {
-      const params = getPaperDetailsParamsSchema.parse(args);
+      const params = parseLlmArgs(getPaperDetailsParamsSchema, args);
       const details = executeGetPaperDetails(params, ctx);
       return { result: JSON.stringify(details), isTerminal: false };
     }
@@ -504,12 +504,12 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     case "database_guide":
       return { result: DATABASE_SOURCE_GUIDE, isTerminal: false };
     case "search_database": {
-      const params = databaseSearchSchema.parse(args);
+      const params = parseLlmArgs(databaseSearchSchema, args);
       const page = await ctx.domainEvidenceStore.databases.search(params, ctx.signal);
       return { result: JSON.stringify(page), isTerminal: false };
     }
     case "get_database_record": {
-      const params = databaseReadSchema.parse(args);
+      const params = parseLlmArgs(databaseReadSchema, args);
       const evidence = await ctx.domainEvidenceStore.databases.read(params, ctx.signal);
       ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
       return {
@@ -518,7 +518,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       };
     }
     case "search_clinical_trials": {
-      const params = searchTrialsBodySchema.parse(args);
+      const params = parseLlmArgs(searchTrialsBodySchema, args);
       const { trials, page, cacheHit } = await ctx.domainEvidenceStore.searchTrials(params, ctx.signal);
       const source = cacheHit
         ? "Run snapshot cache hit (no ClinicalTrials.gov request)."
@@ -526,7 +526,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: `${source}\n\n${formatTrialList(trials, page)}`, isTerminal: false };
     }
     case "get_trial_details": {
-      const params = getTrialBodySchema.parse(args);
+      const params = parseLlmArgs(getTrialBodySchema, args);
       const { evidence, cacheHit } = await ctx.domainEvidenceStore.getTrialDetail(params.nctId, ctx.signal);
       ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
       refreshRegisteredPaperEvidence(ctx);
@@ -539,7 +539,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       };
     }
     case "get_drug_label": {
-      const params = getDrugLabelBodySchema.parse(args);
+      const params = parseLlmArgs(getDrugLabelBodySchema, args);
       const { lookup, evidence, cacheHit } = await ctx.domainEvidenceStore.getDrugLabel(params, ctx.signal);
       if (evidence == null) {
         return { result: formatDrugLabelLookup(lookup, params.sections, params), isTerminal: false };
@@ -557,7 +557,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       };
     }
     case "get_drug_safety": {
-      const params = getDrugSafetyBodySchema.parse(args);
+      const params = parseLlmArgs(getDrugSafetyBodySchema, args);
       const { evidence, cacheHit } = await ctx.domainEvidenceStore.getDrugSafety(params, ctx.signal);
       if (evidence == null) {
         return {
@@ -575,29 +575,29 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       };
     }
     case "add_to_library": {
-      const params = addToLibraryParamsSchema.parse(args);
+      const params = parseLlmArgs(addToLibraryParamsSchema, args);
       executeAddToLibrary(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
-      const params = removePaperParamsSchema.parse(args);
+      const params = parseLlmArgs(removePaperParamsSchema, args);
       executeRemovePaper(params, ctx);
       ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
     }
     case "ask_user": {
-      const params = askUserParamsSchema.parse(args);
+      const params = parseLlmArgs(askUserParamsSchema, args);
       const response = await executeAskUser(params, ctx);
       return { result: JSON.stringify(response), isTerminal: false };
     }
     case "batch_execute": {
-      const params = batchExecuteParamsSchema.parse(args);
+      const params = parseLlmArgs(batchExecuteParamsSchema, args);
       const results = await executeBatchExecute(params, ctx);
       return { result: JSON.stringify(results), isTerminal: false };
     }
     case "manage_todo": {
-      const params = manageTodoParamsSchema.parse(args);
+      const params = parseLlmArgs(manageTodoParamsSchema, args);
       if (ctx.todoState == null) throw new InternalError("TodoState not initialized for this role");
       switch (params.action) {
         case "plan": {

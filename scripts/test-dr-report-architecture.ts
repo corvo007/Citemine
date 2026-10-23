@@ -33,6 +33,14 @@ import {
 } from "@/Services/Query/DeepResearch/Writer";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
+import { databaseReadSchema } from "@/Types/Database";
+import {
+  coordinatorTodoOutputSchema,
+  evaluatorTodoOutputSchema,
+  searchLibraryParamsSchema,
+  searchOnlineParamsSchema,
+} from "@/Types/DeepResearch";
 
 let passed = 0;
 let failed = 0;
@@ -615,6 +623,35 @@ check(
   revisionPrompt.includes("same canonical FAERS query unit") &&
     revisionPrompt.includes("different estimand, not contrary evidence"),
 );
+
+console.log("\n=== LLM tool argument types follow the target schema ===");
+// 2026-10-19 semaglutide DR: get_database_record({source:"pubchem", id:"56843331"}) failed with
+// "expected string, received number" because the sanitizer coerced every digit-only string.
+const toolArgs = (raw: string): unknown => sanitizeLlmArgs(JSON.parse(raw));
+const pubchemRead = parseLlmArgs(databaseReadSchema, toolArgs('{"source":"pubchem","id":"56843331"}'));
+check("digit-only database ID stays a string", pubchemRead.id === "56843331");
+const numericIdRead = parseLlmArgs(databaseReadSchema, toolArgs('{"source":"pubchem","id":56843331}'));
+check("numeric database ID sent as a JSON number becomes the schema string", numericIdRead.id === "56843331");
+const stringTopK = parseLlmArgs(searchLibraryParamsSchema, toolArgs('{"query":"semaglutide","topK":"10"}'));
+check("numeric string becomes a number only for a number field", stringTopK.topK === 10);
+const yearQuery = parseLlmArgs(searchOnlineParamsSchema, toolArgs('{"queries":["semaglutide","2024"]}'));
+check("year-like search query stays a string", yearQuery.queries[1] === "2024");
+const evaluatorOutput = parseLlmArgs(evaluatorTodoOutputSchema, { covered: "true", paperCount: "3" });
+check(
+  "evaluator todo output repairs string boolean and count",
+  evaluatorOutput.covered && evaluatorOutput.paperCount === 3,
+);
+check(
+  "coordinator todo output keeps digit-only search queries",
+  coordinatorTodoOutputSchema.safeParse(toolArgs('{"subQuestion":"Trials","searchQueries":["2024"]}')).success,
+);
+let unrepairableError = "";
+try {
+  parseLlmArgs(searchLibraryParamsSchema, { query: "semaglutide", topK: "ten" });
+} catch (err) {
+  unrepairableError = err instanceof Error ? err.message : String(err);
+}
+check("unrepairable scalar keeps the original schema error", unrepairableError.includes("expected number"));
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
