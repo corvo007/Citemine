@@ -81,10 +81,13 @@ async function fetchAllPages(
   while (true) {
     const res = await zoteroFetch(`${base}?${query}&start=${start}&limit=${PAGE_SIZE}`, signal);
     onPage?.(res);
-    items.push(...(await parseEnvelopes(res)));
+    const batch = await parseEnvelopes(res);
+    items.push(...batch);
 
+    // An empty page ends pagination even if Total-Results still claims more
+    // (counts can drift while paging); otherwise this would spin forever.
     const totalStr = res.headers.get("Total-Results");
-    if (totalStr == null || items.length >= parseInt(totalStr, 10)) break;
+    if (batch.length === 0 || totalStr == null || items.length >= parseInt(totalStr, 10)) break;
     start += PAGE_SIZE;
   }
   return items;
@@ -181,10 +184,8 @@ export async function pingBBT(token: string, signal?: AbortSignal): Promise<bool
 
 export interface ZoteroItemsSince {
   items: ZoteroEnvelope[];
-  /** Instance-local library version to store as the next cursor */
+  /** Instance-local library version to store as the next cursor (pair it with fetchZoteroServerId) */
   libraryVersion: number;
-  /** Instance the cursor belongs to (null on Zotero < 10) */
-  serverId: string | null;
 }
 
 /** Fetch items modified since a given instance-local library version (0 = everything) */
@@ -194,7 +195,6 @@ export async function fetchZoteroItemsSince(
   signal?: AbortSignal,
 ): Promise<ZoteroItemsSince> {
   let libraryVersion = version;
-  let serverId: string | null = null;
 
   const items = await fetchAllPages(itemsBase(collectionKey), `itemType=-attachment&since=${version}`, signal, (res) => {
     const versionHeader = res.headers.get("Last-Modified-Version");
@@ -202,8 +202,7 @@ export async function fetchZoteroItemsSince(
       const parsed = parseInt(versionHeader, 10);
       if (!Number.isNaN(parsed)) libraryVersion = parsed;
     }
-    serverId ??= readServerId(res);
   });
 
-  return { items, libraryVersion, serverId };
+  return { items, libraryVersion };
 }

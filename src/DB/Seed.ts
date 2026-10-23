@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
@@ -65,12 +66,18 @@ function createTables(): void {
   sqlite.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
   );
-  for (const column of ["zotero_sync_version INTEGER", "zotero_server_id TEXT"]) {
-    try {
-      sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${column}`);
-    } catch {
-      /* already exists */
-    }
+  const libraryColumns = new Set(
+    z
+      .array(z.object({ name: z.string() }))
+      .parse(sqlite.prepare("PRAGMA table_info(libraries)").all())
+      .map((c) => c.name),
+  );
+  const addedLibraryColumns: Array<[name: string, type: string]> = [
+    ["zotero_sync_version", "INTEGER"],
+    ["zotero_server_id", "TEXT"],
+  ];
+  for (const [name, type] of addedLibraryColumns) {
+    if (!libraryColumns.has(name)) sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${name} ${type}`);
   }
 
   sqlite.exec(`

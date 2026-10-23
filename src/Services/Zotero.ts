@@ -135,6 +135,14 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
     );
   }
 
+  // One preflight instead of N identical per-item failures inside the bridge
+  if (collectionKey != null) {
+    const collections = await fetchZoteroCollections(signal);
+    if (!collections.some((c) => c.key === collectionKey)) {
+      throw new NotFoundError(`Zotero collection not found: ${collectionKey}`);
+    }
+  }
+
   const exportColumns = {
     id: works.id,
     title: works.title,
@@ -143,6 +151,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
     year: works.year,
     journal: works.journal,
     fileLocation: works.fileLocation,
+    landingPageUrl: works.landingPageUrl,
     zoteroItemKey: works.zoteroItemKey,
   };
   const inLibrary = eq(libraryWorks.libraryId, libId);
@@ -156,6 +165,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
   const total = rows.length;
   let exported = 0;
   let matched = 0;
+  let metadataOnly = 0;
   let skipped = 0;
   let failed = 0;
 
@@ -168,6 +178,9 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       continue;
     }
 
+    // fileLocation is a local PDF for pdf_ocr works, a source URL for html_api works,
+    // and a never-written path for abstract-only works — only the first gets an attachment.
+    const pdfAbsPath = localPdfPath(row.fileLocation);
     const work: ExportableWork = {
       id: row.id,
       title: row.title,
@@ -175,15 +188,8 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       authors: row.authors,
       year: row.year,
       journal: row.journal,
-      fileLocation: row.fileLocation,
+      url: row.landingPageUrl ?? (/^https?:\/\//.test(row.fileLocation) ? row.fileLocation : null),
     };
-
-    const pdfAbsPath = resolve(work.fileLocation);
-    if (!existsSync(pdfAbsPath)) {
-      failed++;
-      log.error({ module: "Zotero" }, `Export failed "${row.title}": file not found ${pdfAbsPath}`);
-      continue;
-    }
     const script = buildItemScript(work, pdfAbsPath, collectionKey);
 
     try {
@@ -191,7 +197,11 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       db.update(works).set({ zoteroItemKey: result.key }).where(eq(works.id, row.id)).run();
       if (result.existed) matched++;
       else exported++;
-      log.debug({ module: "Zotero" }, `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}`);
+      if (pdfAbsPath == null) metadataOnly++;
+      log.debug(
+        { module: "Zotero" },
+        `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}${result.attached ? " +pdf" : ""}`,
+      );
     } catch (err) {
       if (signal?.aborted === true) throw err;
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
@@ -202,9 +212,16 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
 
   log.info(
     { module: "Zotero" },
-    `Export done: ${exported} exported, ${matched} matched, ${skipped} skipped, ${failed} failed`,
+    `Export done: ${exported} exported, ${matched} matched (${metadataOnly} without PDF), ${skipped} skipped, ${failed} failed`,
   );
-  return { exported, matched, skipped, failed, total };
+  return { exported, matched, metadataOnly, skipped, failed, total };
+}
+
+/** Absolute path of a work's PDF when fileLocation is a local file that exists, else null */
+function localPdfPath(fileLocation: string): string | null {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(fileLocation)) return null;
+  const abs = resolve(fileLocation);
+  return existsSync(abs) ? abs : null;
 }
 
 /**
@@ -314,6 +331,7 @@ async function importNewItems(
   const pipelineItems: PipelineItem[] = [];
   const zoteroKeyMap = new Map<string, string>();
   let noPdf = 0;
+  let acquireFailed = 0;
 
   for (const env of envelopes) {
     signal?.throwIfAborted();
@@ -330,7 +348,15 @@ async function importNewItems(
     const safeFilename = sanitizeFilename(pdf.filename ?? `${env.key}.pdf`);
     const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
 
-    await acquirePdf(pdf, destPath, signal);
+    try {
+      await acquirePdf(pdf, destPath, signal);
+    } catch (err) {
+      if (signal?.aborted === true) throw err;
+      // Intentional batch-continuation: one unreadable/moved file must not sink the batch
+      acquireFailed++;
+      log.error({ module: "Zotero" }, `Cannot read PDF for "${itemData.title}" (${env.key}): ${(err as Error).message}`);
+      continue;
+    }
 
     zoteroKeyMap.set(workId, env.key);
     pipelineItems.push({
@@ -350,10 +376,13 @@ async function importNewItems(
     });
   }
 
-  log.info({ module: "Zotero" }, `${pipelineItems.length} items with PDF, ${noPdf} without`);
+  log.info(
+    { module: "Zotero" },
+    `${pipelineItems.length} items with PDF, ${noPdf} without, ${acquireFailed} unreadable`,
+  );
 
   if (pipelineItems.length === 0) {
-    return { imported: 0, noPdf, duplicates: 0, failed: 0 };
+    return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
   }
 
   const results = await runIngestionPipeline(pipelineItems, { libraryId, signal });
@@ -375,7 +404,7 @@ async function importNewItems(
 
   const imported = results.filter((r) => r.status === "ingested").length;
   const duplicates = results.filter((r) => r.status === "duplicate").length;
-  const failed = results.filter((r) => r.status === "failed").length;
+  const failed = results.filter((r) => r.status === "failed").length + acquireFailed;
 
   log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
   return { imported, noPdf, duplicates, failed };

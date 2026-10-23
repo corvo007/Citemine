@@ -63,6 +63,20 @@
 
 实测（Zotero 10.0.6 + Debug Bridge 3.0.1，worktree daemon 对真实数据）：导出 3 篇 → 1 新建 + 2 匹配已有、key 全部写回、集合归属正确、无重复；「处方优化」pdf2zh 条目导入成功，入库文件 sha256 与原版附件一致；同一集合 sync → updated 1，游标 `3607` + server ID 落库；未知库 → 404。未实测：任务取消路径（只有代码走查）。
 
+### 审查轮（code-review，10 条 → 修 8 条）
+
+- 导入循环单个附件读取失败（链接文件被移走等）只计 failed、继续批次，不再让整批抛错并留下已复制的孤儿 PDF。
+- 导出不再假定 `fileLocation` 是本地 PDF：`html_api` 论文存的是来源 URL，`abstract_only` 没有文件。现在本地 PDF 存在才链接，否则建仅元数据条目并写 `url`（`landingPageUrl` 或来源 URL），结果新增 `metadataOnly` 计数。
+- 无 DOI 时按标题查重改为「标题精确 + 年份一致」，无年份不自动关联，避免 "Editorial" 之类泛标题串到无关条目。
+- DOI 查重改为 `contains` 后用 `Zotero.Utilities.cleanDOI` 比较，兼容 `https://doi.org/…` 形式（Zotero `is` 走 SQLite `LIKE`，大小写本就不敏感）。
+- 匹配到已有条目时检查其有无 PDF 附件，没有则补挂，覆盖「上次 `linkFromFile` 失败、条目已存在」的情况；脚本返回 `attached`。
+- 集合 key 在 Service 层预检一次（`fetchZoteroCollections`），错误 key 直接 404，不再逐条进桥失败。
+- 分页在空页时终止，防止 `Total-Results` 漂移导致死循环。
+- 去掉 `fetchZoteroItemsSince` 里未使用的 serverId 管道；`Seed.ts` 迁移改为 `PRAGMA table_info` 判断列是否存在后再 `ALTER`，不再用空 `catch`。
+- 未采纳：审查认为 DOI `is` 区分大小写——不成立。文档过期一条已在上一提交修掉。
+
+第二轮实测（Zotero 10.0.6）：html_api 论文导出 → 仅元数据 + URL 条目、归入集合、无附件，已导出论文重复提交 → skipped；删掉 Zotero 侧 PDF 后重导出 → matched 1 且附件补回；错误集合 → 预检报错、Zotero 条目数不变；已导入集合重导入 → skipped 1；二次 sync → 无变化，游标与 server ID 稳定。
+
 未做：#6（无 PDF 条目仅元数据入库，与摘要入库方案 B 一起定）、#8（token 强度只能提示用户）、本地写 API 路径（用户决定暂不做）、MCP / 前端入口。
 
 ## 下一步

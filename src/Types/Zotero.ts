@@ -136,6 +136,8 @@ export const zoteroExportResultSchema = z.object({
   exported: z.number(),
   /** Works matched to an item that already existed in Zotero (key recorded, nothing created) */
   matched: z.number(),
+  /** Of exported+matched: works without a local PDF (HTML / abstract-only), item carries metadata + URL only */
+  metadataOnly: z.number(),
   skipped: z.number(),
   failed: z.number(),
   total: z.number(),
@@ -146,6 +148,8 @@ export type ZoteroExportResult = z.infer<typeof zoteroExportResultSchema>;
 export const bbtExportResultSchema = z.object({
   key: z.string(),
   existed: z.boolean(),
+  /** A PDF attachment was linked in this run */
+  attached: z.boolean(),
 });
 
 export const zoteroSyncResultSchema = z.object({
@@ -238,7 +242,8 @@ export const exportableWorkSchema = z.object({
   authors: z.string().nullable(), // JSON array
   year: z.number().nullable(),
   journal: z.string().nullable(),
-  fileLocation: z.string(),
+  /** Landing page / source URL, set on the Zotero item's `url` field */
+  url: z.string().nullable(),
 });
 export type ExportableWork = z.infer<typeof exportableWorkSchema>;
 
@@ -255,60 +260,78 @@ export type ExportableWork = z.infer<typeof exportableWorkSchema>;
  * The script returns a plain object (`bbtExportResultSchema`); the bridge JSON-encodes
  * it once, so the script must not stringify it itself.
  *
- * Dedup: an item with the same DOI (or, lacking a DOI, the same title) already in the
- * user library is reused — it is added to the collection but no attachment is linked.
+ * Dedup: an item already in the user library with the same DOI (compared after
+ * `Zotero.Utilities.cleanDOI`, so `https://doi.org/…` forms match) is reused; without a
+ * DOI, an exact title match additionally needs the same year, and a work with neither
+ * DOI nor year is never auto-linked. A reused item is added to the collection, and
+ * gets the PDF linked if it has no PDF attachment yet (covers a run whose
+ * `linkFromFile` failed after the item was saved).
+ *
+ * `pdfAbsPath` null = metadata-only item (HTML / abstract-only works): no attachment.
  */
-export function buildItemScript(work: ExportableWork, pdfAbsPath: string, collectionKey?: string): string {
+export function buildItemScript(work: ExportableWork, pdfAbsPath: string | null, collectionKey?: string): string {
   const authors: string[] = work.authors != null ? z.array(z.string()).parse(JSON.parse(work.authors)) : [];
   const creators = authors.map(reverseMapCreator);
   const creatorsJson = JSON.stringify(creators);
   const doi = work.doi != null && work.doi !== "" ? work.doi : null;
   const title = work.title ?? "";
   const collectionJson = collectionKey != null ? JSON.stringify(collectionKey) : "null";
-
   // Forward slashes work on all platforms in Zotero
-  const safePath = pdfAbsPath.replace(/\\/g, "/");
+  const pdfJson = pdfAbsPath != null ? JSON.stringify(pdfAbsPath.replace(/\\/g, "/")) : "null";
 
   const lines = [
     `var libraryID = Zotero.Libraries.userLibraryID;`,
     `var collectionKey = ${collectionJson};`,
+    `var pdfPath = ${pdfJson};`,
+    `var doi = ${JSON.stringify(doi)};`,
+    `var title = ${JSON.stringify(title)};`,
+    `var year = ${JSON.stringify(work.year)};`,
     `var col = collectionKey ? Zotero.Collections.getByLibraryAndKey(libraryID, collectionKey) : null;`,
     `if (collectionKey && !col) throw new Error('Zotero collection not found: ' + collectionKey);`,
-    `async function findExisting(field, value) {`,
+    `async function searchItems(field, operator, value) {`,
     `  var s = new Zotero.Search();`,
     `  s.libraryID = libraryID;`,
-    `  s.addCondition(field, 'is', value);`,
+    `  s.addCondition(field, operator, value);`,
     `  s.addCondition('itemType', 'isNot', 'attachment');`,
     `  s.addCondition('itemType', 'isNot', 'note');`,
     `  s.addCondition('deleted', 'false');`,
-    `  var ids = await s.search();`,
-    `  return ids.length > 0 ? Zotero.Items.get(ids[0]) : null;`,
+    `  return Zotero.Items.get(await s.search());`,
     `}`,
-    `var existing = ${doi != null ? `await findExisting('DOI', ${JSON.stringify(doi)})` : "null"};`,
-    `if (!existing && ${JSON.stringify(title)} !== '') existing = await findExisting('title', ${JSON.stringify(title)});`,
+    `function sameDoi(a, b) { return (Zotero.Utilities.cleanDOI(a) || a).toLowerCase() === (Zotero.Utilities.cleanDOI(b) || b).toLowerCase(); }`,
+    `function yearOf(item) { var d = Zotero.Date.strToDate(item.getField('date')); return d.year ? parseInt(d.year, 10) : null; }`,
+    `var existing = null;`,
+    `if (doi) existing = (await searchItems('DOI', 'contains', doi)).find(function (it) { return sameDoi(it.getField('DOI'), doi); }) || null;`,
+    `if (!existing && title !== '' && year != null) existing = (await searchItems('title', 'is', title)).find(function (it) { return yearOf(it) === year; }) || null;`,
+    `async function linkPdfIfMissing(item) {`,
+    `  if (!pdfPath) return false;`,
+    `  await item.loadDataType('childItems');`,
+    `  var hasPdf = Zotero.Items.get(item.getAttachments()).some(function (a) { return a.attachmentContentType === 'application/pdf'; });`,
+    `  if (hasPdf) return false;`,
+    `  await Zotero.Attachments.linkFromFile({ file: pdfPath, parentItemID: item.id });`,
+    `  return true;`,
+    `}`,
     `if (existing) {`,
     `  if (col) {`,
     `    await existing.loadDataType('collections');`,
     `    if (!existing.inCollection(col.id)) { existing.addToCollection(col.id); await existing.saveTx(); }`,
     `  }`,
-    `  return { key: existing.key, existed: true };`,
+    `  return { key: existing.key, existed: true, attached: await linkPdfIfMissing(existing) };`,
     `}`,
     `var item = new Zotero.Item('journalArticle');`,
-    `item.setField('title', ${JSON.stringify(title)});`,
+    `item.setField('title', title);`,
   ];
 
-  if (doi != null) lines.push(`item.setField('DOI', ${JSON.stringify(doi)});`);
+  if (doi != null) lines.push(`item.setField('DOI', doi);`);
   if (work.year != null) lines.push(`item.setField('date', ${JSON.stringify(String(work.year))});`);
   if (work.journal != null && work.journal !== "")
     lines.push(`item.setField('publicationTitle', ${JSON.stringify(work.journal)});`);
+  if (work.url != null && work.url !== "") lines.push(`item.setField('url', ${JSON.stringify(work.url)});`);
 
   lines.push(`item.setCreators(${creatorsJson});`);
   lines.push(`if (col) item.setCollections([col.id]);`);
   lines.push(`await item.saveTx();`);
-
   // Link PDF (not copy) — the file stays in CiteMine's data dir
-  lines.push(`await Zotero.Attachments.linkFromFile({ file: ${JSON.stringify(safePath)}, parentItemID: item.id });`);
-  lines.push(`return { key: item.key, existed: false };`);
+  lines.push(`return { key: item.key, existed: false, attached: await linkPdfIfMissing(item) };`);
 
   return lines.join("\n");
 }

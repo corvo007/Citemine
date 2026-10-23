@@ -1086,11 +1086,19 @@ zotero
         },
         progress: () => {},
         zotero_result: (data) => {
-          const d = data as { exported: number; matched: number; skipped: number; failed: number; total: number };
+          const d = data as {
+            exported: number;
+            matched: number;
+            metadataOnly: number;
+            skipped: number;
+            failed: number;
+            total: number;
+          };
           out(`\n  ${B}Export Complete${X}`);
           out(
             `  Exported: ${G}${d.exported}${X}  Matched existing: ${C}${d.matched}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}  Total: ${d.total}`,
           );
+          if (d.metadataOnly > 0) out(`  ${D}${d.metadataOnly} without a local PDF (metadata + URL only)${X}`);
         },
         done: () => {},
         error: (data) => {
