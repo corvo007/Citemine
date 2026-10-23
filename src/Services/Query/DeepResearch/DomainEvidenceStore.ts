@@ -47,7 +47,7 @@ import type {
   DrFdaSafetyEvidence,
   WriterHandoff,
 } from "@/Types/DeepResearch";
-import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import type { ShortTagRegistry } from "@/Lib/ShortTags";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { DatabaseEvidenceStore } from "./DatabaseEvidenceStore";
 import type { DatabaseRead } from "@/Types/Database";

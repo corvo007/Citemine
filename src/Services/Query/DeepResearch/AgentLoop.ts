@@ -20,7 +20,7 @@ import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult } from "@/Types/Library";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import type { ShortTagRegistry } from "@/Lib/ShortTags";
 import type { DomainEvidenceStore } from "./DomainEvidenceStore";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";

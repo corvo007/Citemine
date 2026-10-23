@@ -12,7 +12,7 @@ import { initializeDatabase } from "@/DB/Seed";
 import { sqlite } from "@/DB/Client";
 import { nullReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { buildFdaSafetyQuerySpec } from "@/Providers/Domain/OpenFda";
-import { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import { ShortTagRegistry } from "@/Lib/ShortTags";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
 import { getDrEvents, insertDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {

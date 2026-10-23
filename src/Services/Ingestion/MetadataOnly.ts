@@ -3,7 +3,7 @@ import { works, libraryWorks } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import type { IngestionInput, IngestCoreResult } from "@/Types/Retrieval";
 import type { BodyAssessment } from "@/Lib/BodyPresence";
-import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 

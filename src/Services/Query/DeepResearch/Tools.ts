@@ -55,7 +55,7 @@ import {
 } from "@/Types/Domain";
 import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
-import { normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
+import { normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_PRINCIPLES, DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";
 

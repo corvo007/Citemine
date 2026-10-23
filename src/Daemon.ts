@@ -1,6 +1,6 @@
 /** Daemon role entry — reached via Entry.ts when CITEMINE_ROLE=daemon. */
 import "dotenv/config";
-import { startServer } from "@/Lib/Daemon";
+import { startServer } from "@/Server";
 
 // No top-level await: SEA's CJS bundle forbids it. The server keeps the process alive.
 void startServer().catch((err: unknown) => {

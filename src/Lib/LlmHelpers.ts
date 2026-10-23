@@ -4,7 +4,7 @@
  */
 
 import type { RetrieveResult } from "@/Types/Library";
-import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import type { ShortTagRegistry } from "@/Lib/ShortTags";
 
 export function formatChunkLabel(chunkIndex: number): string {
   return `chunk ${chunkIndex}`;

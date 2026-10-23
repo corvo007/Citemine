@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { RetrieveResult } from "@/Types/Library";
 import type { DrClinicalTrialEvidence } from "@/Types/DeepResearch";
 import type { ClinicalTrialDetail, TrialLinkedPublication } from "@/Types/Domain";
-import { isMissingMetadataString } from "@/Services/Ingestion/WorkIdentity";
+import { isMissingMetadataString } from "@/Lib/WorkIdentity";
 
 export function normalizeEvidenceDoi(value: string | null | undefined): string | null {
   if (value == null) return null;

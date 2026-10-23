@@ -31,7 +31,7 @@ import {
   validateRevisionProse,
   validateWriterSectionProse,
 } from "@/Services/Query/DeepResearch/Writer";
-import { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
 
 let passed = 0;

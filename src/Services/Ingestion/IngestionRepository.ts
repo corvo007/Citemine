@@ -7,7 +7,7 @@ import {
   isMissingMetadataString,
   normalizeMetadataAuthors,
   normalizeMetadataString,
-} from "@/Services/Ingestion/WorkIdentity";
+} from "@/Lib/WorkIdentity";
 
 type WorkRow = typeof works.$inferSelect;
 

@@ -18,7 +18,7 @@ import {
   type CachedReference,
   type CacheReferenceInput,
 } from "@/Types/Library";
-import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Services/Ingestion/WorkIdentity";
+import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 /** Subquery: work IDs belonging to a library */

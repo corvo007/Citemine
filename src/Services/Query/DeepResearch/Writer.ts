@@ -36,12 +36,12 @@ import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
 import {
-  ShortTagRegistry,
   CANONICAL_CITATION_ID_SOURCE,
   canonicalCitationRegex,
   extractCanonicalCitationIds,
   remapShortCitations,
 } from "@/Services/Query/CitationRepair";
+import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { log } from "@/Lib/Logger";
 import {
   normalizeEvidenceDoi,

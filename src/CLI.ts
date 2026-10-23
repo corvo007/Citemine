@@ -167,7 +167,7 @@ program
         );
         out(`Daemon running on port ${port}`);
       } else {
-        const { startServer } = await import("@/Lib/Daemon");
+        const { startServer } = await import("@/Server");
         await startServer({
           port: opts.port != null ? Number(opts.port) : undefined,
           idleTimeoutMs: 0,

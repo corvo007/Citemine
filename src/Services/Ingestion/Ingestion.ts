@@ -22,7 +22,7 @@ import { getSettings } from "@/Services/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { enrichMissingWorkMetadata, findIndexedWorkByDoi } from "@/Services/Ingestion/IngestionRepository";
-import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";

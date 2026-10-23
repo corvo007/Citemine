@@ -1,4 +1,4 @@
-import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 

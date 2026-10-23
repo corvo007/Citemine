@@ -10,7 +10,7 @@ import {
 } from "@/Types/Database";
 import { searchDatabase, readDatabase } from "@/Providers/Domain/Databases";
 import { canonicalDatabaseId, formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
-import type { ShortTagRegistry } from "@/Services/Query/CitationRepair";
+import type { ShortTagRegistry } from "@/Lib/ShortTags";
 
 /** Run-local cache. A completed report restores full records without contacting mutable upstream APIs. */
 export class DatabaseEvidenceStore {

@@ -15,7 +15,8 @@ import {
 } from "@/Services/Query/DeepResearch/Tools";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
 import { assembleReport } from "@/Services/Query/DeepResearch/Writer";
-import { ShortTagRegistry, dropUnmappedCitations, extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
+import { dropUnmappedCitations, extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
+import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { nullReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { ClinicalTrialDetail, SearchTrialsBody } from "@/Types/Domain";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";

@@ -10,7 +10,7 @@ import {
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
 import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
-import { computeTitleFingerprint } from "@/Services/Ingestion/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
