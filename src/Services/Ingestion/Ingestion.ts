@@ -157,7 +157,7 @@ export async function ingestPaperCore(
     // 2b. Local uploads carry no bibliographic metadata: recover it from the printed DOI or title.
     if (sourceMode === "local" && metadata?.doi == null && metadata?.title == null) {
       t = Date.now();
-      const resolved = await resolveLocalMetadata(regions, signal);
+      const resolved = await resolveLocalMetadata(regions, canonicalPath, signal);
       timings["metadata"] = Date.now() - t;
       if (resolved != null) {
         metadata = { ...resolved, ...metadata };
@@ -256,7 +256,15 @@ export async function ingestPaperCore(
       }
     }
 
-    return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
+    return {
+      workId,
+      isDuplicate: false,
+      contentHash,
+      objectCount: projected.length,
+      pendingEmbeddings,
+      timings,
+      title: metadata?.title,
+    };
   } finally {
     activeHashes.delete(contentHash);
     completion.resolve();

@@ -355,7 +355,7 @@ function findPpv3LabelForBlock(
   return bestOverlap > 0.3 ? bestLabel : null;
 }
 
-function resolveModelDir(): string {
+export function resolveModelDir(): string {
   if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
   return resolveResource("models");
 }

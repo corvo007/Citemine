@@ -250,5 +250,7 @@ export const ingestCoreResultSchema = z.object({
   objectCount: z.number(),
   pendingEmbeddings: z.array(pendingEmbeddingSchema),
   timings: z.record(z.string(), z.number()),
+  /** Title known after ingestion; local uploads learn it from the document. */
+  title: z.string().optional(),
 });
 export type IngestCoreResult = z.infer<typeof ingestCoreResultSchema>;

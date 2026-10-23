@@ -55,14 +55,18 @@ export function UploadPanel({
           <Upload size={15} />
           {t("papers.selectPdf")}
         </button>
-        {state.detail != null && !state.cancelled && <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>}
+        {state.detail != null && !state.cancelled && (
+          <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>
+        )}
         {state.result != null && state.done && !state.failed && !state.cancelled && (
           <div className="mt-2 text-xs text-emerald-700">
             {t("papers.imported", { ingested: state.result.ingested, total: state.result.total })}
           </div>
         )}
         {state.cancelled && <div className="mt-2 text-xs text-slate-500">{t("papers.uploadCancelled")}</div>}
-        {state.failed && <div className="mt-2 text-xs text-red-600">{state.error ?? t("papers.uploadUnknownError")}</div>}
+        {state.failed && (
+          <div className="mt-2 text-xs text-red-600">{state.error ?? t("papers.uploadUnknownError")}</div>
+        )}
         {state.running && (
           <button
             type="button"
@@ -77,7 +81,7 @@ export function UploadPanel({
           <div className="mt-3 max-h-24 space-y-1 overflow-auto">
             {state.progress.slice(-4).map((item, index) => (
               <div key={`${item.workId ?? "progress"}-${index}`} className="truncate text-[11px] text-slate-500">
-                {item.message}
+                {item.paperTitle != null ? `${item.paperTitle} — ${item.message}` : item.message}
               </div>
             ))}
           </div>
@@ -123,12 +127,18 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-slate-800">{paper.title}</div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-          <span className="max-w-52 truncate">{paper.authors.slice(0, 3).join(", ") || t("papers.unknownAuthors")}</span>
+          <span className="max-w-52 truncate">
+            {paper.authors.slice(0, 3).join(", ") || t("papers.unknownAuthors")}
+          </span>
           <span>{paper.year || t("papers.noDate")}</span>
           <span className="max-w-44 truncate">{paper.journal || t("papers.unknownJournal")}</span>
           {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
           {paper.impactFactor != null && <Badge>IF {paper.impactFactor.toFixed(1)}</Badge>}
-          {paper.fullTextAvailable ? <Badge tone="green">{t("papers.fullTextTrue")}</Badge> : <Badge tone="slate">{t("papers.fullTextFalse")}</Badge>}
+          {paper.fullTextAvailable ? (
+            <Badge tone="green">{t("papers.fullTextTrue")}</Badge>
+          ) : (
+            <Badge tone="slate">{t("papers.fullTextFalse")}</Badge>
+          )}
         </div>
       </div>
       <div className="hidden w-16 shrink-0 text-right font-mono text-xs text-slate-400 lg:block">

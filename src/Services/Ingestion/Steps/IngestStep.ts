@@ -19,6 +19,7 @@ export interface IngestOutput {
   /** Number of evidence objects (chunks-as-objects) created — comparable across PDF and fulltext paths. */
   objectCount: number;
   timings?: Record<string, number>;
+  title?: string;
 }
 
 /** OCR + projection + SQLite write for a single paper */
@@ -43,6 +44,7 @@ class IngestStepImpl extends BaseStep<IngestInput, IngestOutput> {
       abstractOnly: result.abstractOnly,
       objectCount: result.objectCount,
       timings: result.timings,
+      title: result.title,
     };
   }
 }

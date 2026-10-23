@@ -2,12 +2,14 @@ import { getCrossRefWorksByDoi, searchCrossRef, normalizeCrossRefWork } from "@/
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
 import { paperToIngestionMetadata } from "@/Lib/PaperMetadata";
 import {
+  extractHeadingFallback,
   extractLayoutTitle,
   extractLeadingDoiCandidates,
   leadingPagesText,
   titleContains,
   titleSimilarity,
 } from "@/Lib/LocalPdfIdentity";
+import { extractLeadingText } from "@/Providers/OCR/LeadingText";
 import { log } from "@/Lib/Logger";
 import type { ContentRegion, IngestionMetadata, NormalizedPaper } from "@/Types/Retrieval";
 
@@ -24,10 +26,11 @@ const TITLE_MATCH = 0.85;
  */
 export async function resolveLocalMetadata(
   regions: readonly ContentRegion[],
+  pdfPath: string,
   signal?: AbortSignal,
 ): Promise<IngestionMetadata | null> {
   const layoutTitle = extractLayoutTitle(regions);
-  const candidates = extractLeadingDoiCandidates(leadingPagesText(regions));
+  const candidates = extractLeadingDoiCandidates(`${await leadingRawText(pdfPath)}\n${leadingPagesText(regions)}`);
 
   for (const doi of candidates) {
     const paper = await lookupByDoi(doi, signal);
@@ -40,14 +43,25 @@ export async function resolveLocalMetadata(
     log.warn({ module: MODULE, doi, layoutTitle, recordTitle: paper.title }, "printed DOI does not match title");
   }
 
-  if (layoutTitle == null) return null;
-  const paper = await lookupByTitle(layoutTitle, signal);
+  const searchTitle = layoutTitle ?? extractHeadingFallback(regions);
+  if (searchTitle == null) return null;
+  const paper = await lookupByTitle(searchTitle, signal);
   if (paper == null) {
-    log.info({ module: MODULE, layoutTitle, candidates }, "no confident metadata match");
+    log.info({ module: MODULE, searchTitle, candidates }, "no confident metadata match");
     return null;
   }
-  log.info({ module: MODULE, layoutTitle, doi: paper.doi }, "metadata resolved from title search");
+  log.info({ module: MODULE, searchTitle, doi: paper.doi }, "metadata resolved from title search");
   return paperToIngestionMetadata(paper);
+}
+
+/** Running heads and footers carry the DOI but never reach the layout regions; a missing text layer is not fatal. */
+async function leadingRawText(pdfPath: string): Promise<string> {
+  try {
+    return await extractLeadingText(pdfPath);
+  } catch (error) {
+    log.warn({ module: MODULE, pdfPath, err: error }, "leading text unavailable, using layout regions only");
+    return "";
+  }
 }
 
 async function lookupByDoi(doi: string, signal?: AbortSignal): Promise<NormalizedPaper | null> {

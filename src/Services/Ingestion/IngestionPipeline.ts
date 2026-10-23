@@ -52,6 +52,8 @@ export interface PipelineResult {
   contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
+  /** Title as stored; local uploads only know it after ingestion. */
+  title?: string;
 }
 
 /** Pipeline config (derived from settings, can be overridden) */
@@ -352,7 +354,7 @@ async function runFullTextPath(
   fulltextSource?: PipelineItem["fulltextSource"],
   acquisitionTrace?: AcquisitionTraceEntry[],
 ): Promise<PipelineResult> {
-  const title = input.metadata?.title ?? "Unknown";
+  const title = input.metadata?.title;
   ctx.progress?.paper(input.workId, "fulltext", "start", "Extracting content from full text", title);
 
   const tid = ctx.paperTidMap?.get(input.workId) ?? 0;
@@ -431,7 +433,7 @@ async function runFullTextPath(
 }
 
 async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
-  const title = item.input.metadata?.title ?? "Unknown";
+  const title = item.input.metadata?.title;
   ctx.progress?.paper(item.input.workId, "pdf_ocr", "start", "Processing PDF with OCR", title);
 
   const tid = ctx.paperTidMap?.get(item.input.workId) ?? 0;
@@ -497,10 +499,12 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     }
     updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
     ctx.funnel?.recordIngestion(result.output.workId, result.output.objectCount);
-    ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", title);
+    const storedTitle = result.output.title ?? item.input.metadata?.title;
+    ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", storedTitle ?? title);
     return {
       workId: result.output.workId,
       status: "ingested",
+      title: storedTitle,
       contentHash: result.output.contentHash,
       timings: { ingestMs: result.durationMs },
     };

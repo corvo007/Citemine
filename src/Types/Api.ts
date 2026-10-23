@@ -164,6 +164,7 @@ export interface UploadPipelineResult {
   contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
+  title?: string;
 }
 
 export interface UploadResultEvent {

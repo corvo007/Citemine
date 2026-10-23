@@ -62,6 +62,18 @@ export function extractLayoutTitle(regions: readonly ContentRegion[]): string | 
   return title.length >= 10 ? title : null;
 }
 
+/**
+ * When the layout model labelled no Title, the article title is often its first Section-header
+ * on the first page. Only a search candidate, never a guard: "INTRODUCTION" must not veto a DOI.
+ */
+export function extractHeadingFallback(regions: readonly ContentRegion[]): string | null {
+  const firstPage = Math.min(...regions.map((r) => r.pageNum));
+  const heading = regions.find((r) => r.pageNum === firstPage && r.layoutLabel === "Section-header");
+  if (heading == null) return null;
+  const text = heading.content.replace(/\s+/gu, " ").trim();
+  return titleTokens(text).size >= 4 ? text : null;
+}
+
 function titleTokens(title: string): Set<string> {
   return new Set(
     title
