@@ -46,5 +46,5 @@ npx tsx scripts/reextract-works.ts --work <id> --work <id> --dry-run
 ## 没做 / 下一步
 
 - 其余 468 篇 `pdf_ocr` 论文（分散在 DR 临时库和迁移保留库）仍是旧提取。同一脚本按库跑即可；嵌入费用按本次比例约每百篇不到 2 元，耗时每百篇约 8 分钟。是否全做由用户决定。
-- 231 篇 `bnct3-*` 的 `fulltext_source` 为空是 09-27 旧入库代码没写字段，与提取质量无关；一条 `UPDATE … SET fulltext_source='html_api' WHERE file_location LIKE 'http%' AND fulltext_source IS NULL` 可回填，本次没动。
+- 231 篇 `bnct3-*` 的 `fulltext_source` 为空是 09-27 旧入库代码没写字段，与提取质量无关。10-23 已用 `UPDATE works SET fulltext_source='html_api' WHERE fulltext_source IS NULL AND file_location LIKE 'http%'` 回填 231 行，全库该字段不再有空值（html_api 1,355 / pdf_ocr 525 / abstract_only 16）。
 - 入口保持开发用。如果以后要做成产品功能，缺的是：按库批量的任务化（TaskRegistry + SSE）、嵌入失败的自动重试、共享到其他库的论文的提示。
