@@ -694,7 +694,7 @@
 
 #### P3-63. Lib/ProviderRegistry.ts 静态导入每个 Provider 适配器 —— Lib → Providers 反向边（registry 在错层）—— `src/Lib/ProviderRegistry.ts:23-44,166-231`。Lib 文件导入整个 Providers 层来注册。是有意的注册机制故同 ruleset 既许可又矛盾。低严重度。**修复**：把 registerAllProviders + 适配器导入移到 Providers 之上的组合层，或文档化为 Lib 例外（同 P2-4）。
 
-#### P3-64. Routes 广泛用 URL path params（:id）尽管"无 URL params"规则 —— `Media.ts:37`、`Papers.ts:85/186/229/506/537`、`Queries.ts:110/161/215/234/315`、`Reindex.ts:58/87`、`Zotero.ts:106/135`。但 CLAUDE.md:312 已允许 GET 拿完整对象，SSE stream/cancel/respond 确需路径标识符。一致有意设计。**修复**：修订 CLAUDE.md 允许 GET 读与 task-lifecycle 端点的 :id（无代码改动）。
+#### P3-64. ✅ 2026-10-23 按建议修订 CLAUDE.md 规则（GET 读 + 路径标识，POST 写/动作），代码不动。原文：Routes 广泛用 URL path params（:id）尽管"无 URL params"规则 —— `Media.ts:37`、`Papers.ts:85/186/229/506/537`、`Queries.ts:110/161/215/234/315`、`Reindex.ts:58/87`、`Zotero.ts:106/135`。但 CLAUDE.md:312 已允许 GET 拿完整对象，SSE stream/cancel/respond 确需路径标识符。一致有意设计。**修复**：修订 CLAUDE.md 允许 GET 读与 task-lifecycle 端点的 :id（无代码改动）。
 
 #### P3-65. FullText selector 文件用单级相对 import（../types）而非 @/ path alias —— `src/Providers/FullText/selectors/*.ts`（13 文件）。`import type { PublisherSelectors } from "../types"`。非禁止的 `../../` 链（grep 确认 src 零 `../../`），仅单级 type-only。最轻违反。**修复**：替换为 `@/Providers/FullText/types`。
 

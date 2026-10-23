@@ -321,7 +321,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ### API 设计原则
 
-- **不用 REST 语义**：POST + body 处理一切，不用 URL params / PUT / PATCH / DELETE
+- **两个动词**：读取用 GET，资源标识放路径（`/:id`、`/:id/stream`、`/:id/pdf`）；一切写入和动作用 POST + body（`/:id/cancel`、`/:id/respond`、`{ action: "list" }`）。不用 PUT / PATCH / DELETE，不把动作塞进 HTTP 动词（2026-10-23 修订，原规则"POST 处理一切、不用 URL params"与实际路由不符）
 - **前端全权负责编辑**：GET 拿完整对象 → 用户编辑 → POST 完整对象覆盖
 - **Zod 验证一切**：`zValidator("json", schema)` 中间件，handler 里零 `as`
 - **后台任务**：长任务通过 `Lib/TaskRegistry.ts` 运行，SSE 只是观察者，断开不取消任务。`cancelTask(taskId)` 是唯一取消方式
