@@ -46,7 +46,7 @@ export function SearchPage() {
     reset,
     applyEvent,
   } = useQueryStore();
-  const [question, setQuestion] = useState(DEFAULT_QUESTION);
+  const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const [statusLines, setStatusLines] = useState<string[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
@@ -128,13 +128,14 @@ export function SearchPage() {
     reset();
     setStatusLines([]);
     setHighlightCtx(null);
-    // Restore the query's real search mode so the Stepper shows the correct pipeline
-    // (the SSE replay does not carry searchMode).
+    // Restore the query's real question and search mode so the input and Stepper match the run
+    // (the SSE replay carries neither).
     let cancelled = false;
     void api
       .getQuery(routeQueryId)
       .then((query) => {
         if (cancelled) return;
+        setQuestion(query.question);
         if (query.searchMode === "local" || query.searchMode === "hybrid" || query.searchMode === "online") {
           setSearchMode(query.searchMode);
         }

@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Activity, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { resolveRoleModelId } from "@/stores/settingsStore";
 import { newModelId } from "./factories";
@@ -11,6 +11,11 @@ import type {
 } from "@/types/api";
 import { CheckboxField, Field, Header, NumberField, RoleSelect, SelectField, TextAreaField } from "./fields";
 
+/** Outcome of probing a provider's API host with the values currently in the form (saved or not). */
+export type ProviderTestResult =
+  | { status: "ok"; latencyMs: number; modelCount: number }
+  | { status: "error"; message: string };
+
 export function ProvidersSection({
   busy,
   providers,
@@ -19,6 +24,8 @@ export function ProvidersSection({
   setProviders,
   setSelectedIndex,
   onDiscover,
+  onTest,
+  testResult,
   onSave,
 }: {
   busy: boolean;
@@ -28,6 +35,8 @@ export function ProvidersSection({
   setProviders: (updater: (current: LlmProviderConfig[]) => LlmProviderConfig[]) => void;
   setSelectedIndex: (index: number) => void;
   onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  onTest: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  testResult: { index: number; result: ProviderTestResult } | null;
   onSave: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -114,6 +123,24 @@ export function ProvidersSection({
               />
             </div>
             <CheckboxField label={t("settings.enable")} checked={selectedProvider.enabled !== false} onChange={(enabled) => updateProvider({ enabled })} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || selectedProvider.apiHost.trim().length === 0}
+                onClick={() => void onTest(selectedProvider, selectedIndex)}
+                className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Activity size={12} className="mr-1 inline" />
+                {t("settings.test")}
+              </button>
+              {testResult != null && testResult.index === selectedIndex && (
+                <span className={`min-w-0 truncate text-xs ${testResult.result.status === "ok" ? "text-emerald-700" : "text-red-600"}`}>
+                  {testResult.result.status === "ok"
+                    ? t("settings.testOk", { count: testResult.result.modelCount, ms: testResult.result.latencyMs })
+                    : t("settings.testFailed", { message: testResult.result.message })}
+                </span>
+              )}
+            </div>
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-slate-800">{t("settings.models")}</h3>

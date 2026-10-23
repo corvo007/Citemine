@@ -18,6 +18,7 @@ vi.mock("@/lib/sse/stream", () => ({
 vi.mock("@/lib/api/client", () => ({
   api: {
     cancelQuery: vi.fn(),
+    getQuery: vi.fn().mockResolvedValue({ question: "restored question", searchMode: "deep_research", status: "done" }),
     respondToDr: vi.fn(),
   },
 }));

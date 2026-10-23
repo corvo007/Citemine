@@ -14,19 +14,24 @@ export interface LibraryState {
 }
 
 export function createLibraryState(client: LibraryApi): UseBoundStore<StoreApi<LibraryState>> {
+  // Layout and PapersPage both load on mount; overlapping calls share one request.
+  let inflight: Promise<void> | null = null;
   return create<LibraryState>((set) => ({
     libraries: [],
     currentLibraryId: null,
     loading: false,
     error: null,
-    load: async () => {
+    load: () => {
+      if (inflight != null) return inflight;
       set({ loading: true, error: null });
-      try {
-        const result = await client.listLibraries();
-        applyLibraryList(set, result);
-      } catch (error) {
-        set({ error: error instanceof Error ? error.message : String(error), loading: false });
-      }
+      inflight = client
+        .listLibraries()
+        .then((result) => applyLibraryList(set, result))
+        .catch((error: unknown) => set({ error: error instanceof Error ? error.message : String(error), loading: false }))
+        .finally(() => {
+          inflight = null;
+        });
+      return inflight;
     },
     switchTo: async (id) => {
       set({ loading: true, error: null });

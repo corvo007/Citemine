@@ -31,6 +31,7 @@ import type {
 import {
   EmbeddingSection,
   ProvidersSection,
+  type ProviderTestResult,
   RerankerSection,
   RolesSection,
 } from "./settings/sections-models";
@@ -98,6 +99,7 @@ export function SettingsPage() {
   const [keepCredentials, setKeepCredentials] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [healthResults, setHealthResults] = useState<HealthResult[]>([]);
+  const [providerTest, setProviderTest] = useState<{ index: number; result: ProviderTestResult } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -190,6 +192,25 @@ export function SettingsPage() {
         }),
       );
     });
+  };
+
+  // Probe the provider with the form's current values: the same /models call Discover uses,
+  // but reported as reachability + latency instead of being merged into the model list.
+  const testProvider = async (provider: LlmProviderConfig, index: number) => {
+    setBusy(true);
+    setProviderTest(null);
+    const start = performance.now();
+    try {
+      const result = await api.discoverModels(provider);
+      setProviderTest({
+        index,
+        result: { status: "ok", latencyMs: Math.round(performance.now() - start), modelCount: result.models.length },
+      });
+    } catch (err) {
+      setProviderTest({ index, result: { status: "error", message: err instanceof Error ? err.message : String(err) } });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveRoles = async () => {
@@ -355,6 +376,8 @@ export function SettingsPage() {
               setProviders={setProviders}
               setSelectedIndex={setSelectedProviderIndex}
               onDiscover={discoverModels}
+              onTest={testProvider}
+              testResult={providerTest}
               onSave={saveProviders}
             />
           )}

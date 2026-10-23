@@ -9,19 +9,28 @@ export interface SettingsState {
   load: () => Promise<void>;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
-  settings: null,
-  loading: false,
-  error: null,
-  load: async () => {
-    set({ loading: true, error: null });
-    try {
-      set({ settings: await api.getSettings(), loading: false });
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : String(error), loading: false });
-    }
-  },
-}));
+export const useSettingsStore = create<SettingsState>((set) => {
+  // Several shells mount at once (RequireConfigured + Layout, doubled by StrictMode in dev) and each
+  // asks for settings. Callers that overlap share one request; a call made after it settles fetches again.
+  let inflight: Promise<void> | null = null;
+  return {
+    settings: null,
+    loading: false,
+    error: null,
+    load: () => {
+      if (inflight != null) return inflight;
+      set({ loading: true, error: null });
+      inflight = api
+        .getSettings()
+        .then((settings) => set({ settings, loading: false }))
+        .catch((error: unknown) => set({ error: error instanceof Error ? error.message : String(error), loading: false }))
+        .finally(() => {
+          inflight = null;
+        });
+      return inflight;
+    },
+  };
+});
 
 export function resolveRoleModelId(assignments: LlmRoleAssignments, rolePath: string): string {
   const direct = readRole(assignments, rolePath);

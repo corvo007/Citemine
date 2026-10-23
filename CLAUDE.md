@@ -142,13 +142,13 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 1. **课题反馈学习** — 用户 10-20 确认方向，从 F0 交互与标签起步，产品实现待启动。`docs/plans/2026-10-20-feedback-learning-roadmap.md`
 2. **查询理解后续验收** — 冻结多语言问题集 + 新留出题、条件逐项证据核对、RCT 标成 article 等元数据问题。`docs/plans/2026-10-21-query-understanding-followup.md`
-3. **前端 polish + 缺失页面** — 文件拆分、阅读页（PDF viewer + HTML fallback）、追问聊天、Settings Test 按钮
+3. **前端 polish + 缺失页面** — 阅读页（PDF viewer + HTML fallback）、追问聊天、前端 ESLint 配置（根配置忽略 `frontend/`，现无 lint）
 4. **领域数据库 Phase 3** — 快搜接领域工具 + 独立证据卡
 5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`；patchright/playwright 从 deps 移除（渲染回退已退役，`GoogleScholar` / `ArXivBrowser` / `BrowserDownload` 仍引用）。AGPL-3.0 已加（10-20）
 
 ### 进行中
 
-- **前端开发** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`。MVP 完成（06-10）：五页 + i18n + SSE，浏览器实测。进行中：文件拆分 + P2/P3 polish。待做：阅读页 / 追问聊天 / Settings Test 按钮
+- **前端开发** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`。MVP 完成（06-10）：五页 + i18n + SSE，浏览器实测。10-23 polish：DrPage 拆分（975 → 372 + `pages/dr/` 四文件，全部 <600 行）、settings/library store 并发去重（整页加载 settings 4→1 次）、provider 卡片 Test 按钮（复用模型发现端点）、快搜/DR 回放恢复真实问题、去掉 Demo 标题。待做：阅读页 / 追问聊天；前端无 ESLint 配置
 - **领域数据库接入** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`；扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0 / 1a / 1b / 2 已完成并经 fresh DR E2E 验证（CT.gov + openFDA + RxNorm，typed reference 持久化 exact match，前端试验/FDA 卡）。10-19~20 新接 jRCT / PMDA / UniProt / HPA / PubChem / ChEMBL / Reactome / GEO / Open Targets + CTIS / EUCTR / Drugs@FDA / EMA / Union Register，CT.gov / FDA 分页与完整续读；10-22 数据库指南拆为原则常驻 + `database_guide` 按需。未跑 LLM DR 测试。**下一步 Phase 3**：快搜领域面 + 前端证据卡
 - **检索质量** — `docs/reports/2026-10-17-retrieval-quality-decision.md`、`docs/reports/2026-10-18-text-model-daily-deployment.md`。已修：向量错配、标题干扰重排、结构噪声进候选、过早限制每篇段落数；日常运行时 10-18 起用 Qwen3-Embedding-8B 文本模型。**"直接相关率 > 80% 且保留来源多样性"未达成**（42 问开发集前十精确率 42.86%，判据为 AI 暂定标签，不是独立测试集）。下一步判据和复查入口见报告 §当前瓶颈
 - **查询理解** — `docs/plans/2026-10-21-query-understanding-followup.md`。三轮已落地并在正式版验收（planner `deepseek-flash` 关思考、概念组检索、在线零结果放宽、答案模型可见标题与文献类型、`scripts/test-search-pipeline.ts` 22/24）。剩余：冻结问题集与留出题、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据/提取问题
@@ -161,7 +161,6 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **DR Writer 综合分析** — `docs/plans/2026-05-07-writer-context-bloat-analysis.md`。待优化：Context 膨胀（单 step 265K / total 9.3M tokens，topK 降级 / 摘要模式）+ 写作时间占比过高（60min）。chunk 长度上限、MiMo tool call 格式已修
 - **Handoff Notes 作为研究产物** — `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`。(1) 前端 Research Notes 折叠面板 (2) section 重写 context。随前端 DR 页
 - **HTML 提取内容前端展示** — `docs/plans/2026-05-06-html-content-display-notes.md`。PDF 走 viewer / HTML 走 Markdown 渲染（按 `fulltextSource` 切换）。随前端阅读页
-- **Settings Health Check** — `docs/plans/2026-05-09-settings-healthcheck-design.md`。后端端点已实现（`POST /api/settings/healthcheck`，供 CLI `settings test`）。剩余：前端 provider 卡片 "Test" 按钮
 - **打包与分发** — `docs/research/2026-04-01-single-executable-packaging.md` §Session 3-5。L1+L2+L3(SEA) + CI 完成（06-18~19），只发 SEA 单 exe 三平台；docext 改 npm trusted publishing，0.4.1 已发布（10-22）。剩余见「当前决策」开源准备
 - **Docker 兜底分发 + 远程后端** — `docs/plans/2026-04-24-deployment-forms-and-defaults.md`。决策（06-18）：原生 zip 主分发，Docker（linux-x64 后端镜像）兜底跑不了原生的平台。落地待前端成熟：Hono 托管 `frontend/dist` + Dockerfile + data 卷 + bind `0.0.0.0`
 - **代码保护 + Native 核心模块** — `docs/research/2026-04-24-code-protection-and-distribution-strategy.md`。OCR 已提取为 `@citemine/docext`。检索 + 文本处理 native 迁移待评估
