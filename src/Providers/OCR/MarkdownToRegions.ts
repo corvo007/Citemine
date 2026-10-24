@@ -15,12 +15,30 @@ import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
 import { cleanEvidenceText } from "@/Lib/TextCleaning";
 import { log } from "@/Lib/Logger";
 
+/** Table number: arabic with an optional letter prefix or suffix ("S2", "3b"), or roman ("II"). */
+const TABLE_NUMBER = String.raw`(?:(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?|[IVXLC]+\b)`;
+/** A label paragraph with nothing else in it: "Table 1", "**Table 1.**", "TABLE II", "Table 1 |". */
+const BARE_TABLE_LABEL = new RegExp(String.raw`^(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}\s*[.:：|]*$`, "i");
+/** A figure label set as a heading: "Figure 3. Boron uptake…", "Fig. 9.", "Extended Data Fig. 2". */
+const FIGURE_LABEL =
+  /^\[?(?:(?:Extended\s+Data|Supplementary|Supplemental)\s+)?(?:Fig(?:ure)?s?\.?|Scheme|Chart|Plate)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：|)]|\s|$)/i;
+
+/** Markdown emphasis around a leading label ("**Table 1** Title") or the whole text is not part of it. */
+function withoutEmphasis(text: string): string {
+  return text
+    .trim()
+    .replace(/^(\*{1,2})(\S(?:.*?\S)?)\1(?=\s|$)/, "$2")
+    .replace(/^\*{1,2}|\*{1,2}$/g, "")
+    .trim();
+}
+
 /** A table caption must identify a table, not merely inherit its surrounding section. */
 function tableCaption(text: string): string | null {
-  const plain = text.replace(/^\*{1,2}|\*{1,2}$/g, "").trim();
-  return /^(?:Table|Tab\.?|表)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)/i.test(
-    plain,
-  )
+  const plain = withoutEmphasis(text);
+  return new RegExp(
+    String.raw`^(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)`,
+    "i",
+  ).test(plain)
     ? plain
     : null;
 }
@@ -73,9 +91,15 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     const last = currentParagraphs.at(-1);
     if (last != null && (currentParagraphs.length === 1 || currentParagraphs.at(-2)?.trim() === "")) {
       const explicit = tableCaption(last);
+      // The label and the title as two paragraphs ("Table 1", then its title; OUP, Theranostics).
+      const label = currentParagraphs.length >= 3 ? withoutEmphasis(currentParagraphs.at(-3) ?? "") : "";
+      const labelIsParagraph = currentParagraphs.length === 3 || currentParagraphs.at(-4)?.trim() === "";
       if (explicit != null) {
         caption = explicit;
         currentParagraphs.pop();
+      } else if (BARE_TABLE_LABEL.test(label) && labelIsParagraph) {
+        caption = `${label} ${withoutEmphasis(last)}`;
+        currentParagraphs.splice(-3);
       }
     }
     return caption;
@@ -150,9 +174,17 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
     // Heading — start a new section
     if (/^#{1,6}\s/.test(line)) {
       flushTable();
+      const heading = line.replace(/^#{1,6}\s+/, "").trim();
+      // A figure label set as a heading is a caption, not a section: keep it as text where it
+      // stands, so the paragraphs after the figure stay in their own section.
+      if (FIGURE_LABEL.test(withoutEmphasis(heading))) {
+        if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption, "");
+        pendingTableCaption = null;
+        currentParagraphs.push(heading, "");
+        continue;
+      }
       if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption);
       flushText();
-      const heading = line.replace(/^#{1,6}\s+/, "").trim();
       pendingTableCaption = tableCaption(heading);
       if (pendingTableCaption == null) currentHeading = isPublisherNavigationLabel(heading) ? null : heading;
       continue;
