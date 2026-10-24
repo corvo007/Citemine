@@ -14,6 +14,7 @@ import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
 import { inlineLinkedTables, linkedTablePages, tableFromTablePage } from "@/Lib/LinkedTables";
+import { inlineEmbeddedTables } from "@/Lib/EmbeddedTables";
 
 /**
  * Most linked tables read for one article page. The library's largest work has 132 table objects,
@@ -145,7 +146,8 @@ export async function extractHtmlContent(
   minWords: number,
   contentSelector?: string,
 ): Promise<ExtractedHtmlContent | null> {
-  html = removeElements(html, NON_BODY_SELECTORS);
+  // Tables kept in script data must come out before scripts are removed.
+  html = removeElements(inlineEmbeddedTables(html, url), NON_BODY_SELECTORS);
   const prepared = prepareArticleHtml(html, url);
   html = prepared.html;
 
