@@ -122,6 +122,7 @@ ${evidencePolicy(domainSources)}
 Is the text synthesizing across studies or describing them one-by-one?
 Check for:
 - Topic sentences state analytical claims, not "Study X found..."
+- Paragraph shape: a paragraph that opens on one study's result, with no sentence stating what the literature shows and citing together the studies that show it, is description. When the corpus holds several studies of that point, this is MAJOR and the suggested action names them
 - When multiple genuinely independent and relevant sources exist, weave them into one analytical thread. A bounded claim may rely on one uniquely authoritative registry, primary experiment, formal result, dataset, or method paper. Do not pad it with weaker sources merely to create a citation cluster, and state the resulting evidence boundary
 - Evidence is weighted by claim-design fit and rigor. Sample size is one factor when comparable studies estimate the same target, not a universal rule that larger always outranks smaller or more direct evidence
 - Each cluster of evidence is eventually interpreted: an implication, limitation, or open question
