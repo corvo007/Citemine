@@ -289,7 +289,10 @@ function protectFigureCaptions(document: Document, protect: (node: Element, text
 
 function preserveArticleLinks(document: Document, url: string, protect: (node: Element, text: string) => void): void {
   for (const node of document.querySelectorAll("a[href]")) {
-    if (node.closest("p, figcaption, td, th, li, dt, dd, h2, h3, h4, h5, h6") == null) continue;
+    // Atypon pages (Cell, The Lancet, Science) set paragraphs as div[role=paragraph]. Readability
+    // removed their author-year citation links (a[href^="#"] classed "reference-…") with the cited
+    // names, and renumbered numeric ones as its own footnotes, so Science's "(40–42)" came out "(31 – 32)".
+    if (node.closest("p, [role='paragraph'], figcaption, td, th, li, dt, dd, h2, h3, h4, h5, h6") == null) continue;
     if (node.closest("nav, aside, [role='navigation'], [role='complementary']") != null) continue;
     const label = readableInlineText(node).replace(/\s+/g, " ").trim();
     const href = node.getAttribute("href") ?? "";
@@ -307,11 +310,16 @@ function preserveArticleLinks(document: Document, url: string, protect: (node: E
       continue;
     }
     const escaped = label.replace(/([\\[\]])/g, "\\$1");
-    // Superscript bibliography markers need a boundary; scientific exponents remain untouched.
+    // Superscript bibliography markers need a boundary; scientific exponents remain untouched. The
+    // marker is a link inside <sup>, or a link holding only a <sup> (The Lancet, Cell Press, older PMC
+    // articles), which came out as "[^(6)](…)".
     const sup = node.parentElement?.tagName === "SUP" ? node.parentElement : null;
-    const isCitation = sup != null && sup.textContent?.trim() === label && /^[\d,\s–-]+$/.test(label);
-    const text = `[${escaped}](<${destination.href}>)`;
-    protect(isCitation ? sup : node, isCitation ? ` [${text}]` : text);
+    const inner = node.querySelector(":scope > sup");
+    const marker = (inner ?? sup)?.textContent?.trim() ?? "";
+    const whole = inner != null ? node.textContent?.trim() : label;
+    const isCitation = marker === whole && /^[\d,\s–-]+$/.test(marker);
+    const text = `[${isCitation ? marker : escaped}](<${destination.href}>)`;
+    protect(isCitation && sup != null ? sup : node, isCitation ? ` [${text}]` : text);
   }
 }
 
