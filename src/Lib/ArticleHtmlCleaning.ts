@@ -231,6 +231,8 @@ function preserveTables(document: Document, tables: Map<string, string>) {
   const prefix = `CITEMINETABLE${randomUUID().replace(/-/g, "")}`;
   for (const table of document.querySelectorAll("table")) {
     if (table.querySelector("td, th") == null || table.parentElement?.closest("table") != null) continue;
+    // arXiv (LaTeXML) sets equations as tables; readability turns those into math, so leave them to it.
+    if (table.matches(".ltx_equationgroup, .ltx_eqn_table, .ltx_equation")) continue;
     const token = `${prefix}${tables.size}END`;
     tables.set(token, table.outerHTML);
     // A one-cell table holding the token: readability's removal rules keep sections that contain a
