@@ -128,6 +128,11 @@ function foldFloatLabels(document: Document): void {
     const note = [...(label.parentElement?.children ?? [])].find((child) => child.tagName === "P");
     if (note != null) foldLabel(label, note, document);
   }
+  // Atypon (Science, SPJ) closes a table's figure with a figcaption holding the title, then the notes.
+  // The title goes before the table; the notes stay after it.
+  for (const caption of document.querySelectorAll("figure.table > figcaption > .caption")) {
+    if (caption.closest("figure")?.querySelector("table") != null) caption.closest("figure")?.prepend(caption);
+  }
   for (const button of document.querySelectorAll("button.ArticleFigure__figureButton")) {
     button.replaceWith(...button.childNodes);
   }
