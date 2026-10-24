@@ -43,6 +43,10 @@
 | ScienceDirect（浏览器连接器） | 与 HTTP 路径共用 `extractHtmlContent`；低分移除删掉一整节（"Recommended phase 2 dose"） | `f3f2579` | 浏览器保存页面实测：表格 3/3 有表题且同节，表注 3/3，图注 3/3；该节恢复 |
 | RSC（浏览器连接器，Silverchair 模板） | 无出版社策略；章节标题带 `jumplink-heading` 类被删，表格全归"Visual Abstract"；表题含 "related" 被低分移除；图标签在 figcaption 外被丢；表注字母另成一行；图形摘要留下放大链接 | `2434df1`、`31c3543`、`f3f2579`、`d0908ed`、`66b8a9d` | 三篇保存页面：表格 4/4，有表题 2 → 4，同节 0 → 4，表注 2/2 紧随表格，图注 29 → 30/30，图片链接 3 → 0 |
 | 所有网页来源的图注 | Defuddle 重建图时对图注逐文本节点去重 | `cc59eed` | 见"Defuddle 的静默改写" |
+| JAMA Network（浏览器连接器；HTTP 遇 Cloudflare 403） | 节标题是 `div.hN section-type-*`，只有 `section` 被转成标题：摘要、要点、Article Information、参考文献没有标题，Article Information（日期、贡献、通讯作者）归到"Conclusion"；图片包在指向签名 CDN 地址的链接里，地址进了正文并把图题与图说隔开；AMA 体例的单表"Table."、单图"Figure."没有编号，被当成节标题 | `6e29960`、`caa8b50` | 四篇保存页面：表格 13/13，有表题且同节 12 → 13，图注 6 → 7/7，正文段落 111/111。表注 0/13：页面里没有表注（表格是 PNG 图片，HTML 只有读屏用的表格副本，表注只画在图片里），网页路径取不到 |
+| Science / AAAS、SPJ（浏览器连接器；HTTP 遇 Cloudflare 403） | Atypon 把表题放在表格后的 figcaption 里（表题之后是表注），表题成了表后的一段，表格都没有表题 | `4e22392` | 四篇保存页面：表格 4/4，有表题 0 → 4，同节 4/4，SPJ 表注紧随表格；图注 19/19，正文段落 152/152 |
+| Wolters Kluwer（journals.lww.com，HTTP 可取） | 表注放在表格后的 `<footer>` 里，被 Defuddle 当页脚删掉 | `c3fda4f` | 浏览器页面与 HTTP 页面各一：表注 0 → 1/1 紧随表格，表格有表题且同节，图注 3/3，正文段落 28/29（缺的是通讯作者邮箱一行） |
+| BMJ（HighWire；HTTP 遇 Cloudflare 403） | 表格不在文章页里：只有表题和"View inline / View popup"，表格内容点开时才从 `/highwire/markup/<id>/expansion` 取 | 未改 | 保存页面：表格 0/1（表题在），图注 4/4，正文段落 50/50。表格展开地址同样 403，只能由浏览器扩展在页面里展开或取回，见"下一步" |
 
 ## 规则层面的改动（所有 Markdown 来源共用）
 
@@ -67,6 +71,11 @@
 | MDPI（Cells） | 全文 | 表格 0/1（只在隐藏弹窗副本里） | 1/1，有表题、同节；图注 8/8 | `5f1cd84` |
 | OUP（J Radiat Res） | 全文（用户通过机器人验证后保存） | 表格 3/3 有表题且同节，表注 2/2 紧随表格，图注 6/6 | 不需要改；参考文献残片（"Int J Radiat Oncol Biol Phys"）不再进正文 | `f3f2579`（`.ref-list`） |
 | RSC（Nanoscale Adv、RSC Adv、Chem Soc Rev） | 全文三篇 | 表格 4/4，有表题 2，同节 0（章节标题全丢），表注 1/2，图注 29/30，图片链接 3 | 有表题 4，同节 4，表注 2/2 紧随表格，图注 30/30，图片链接 0 | 见逐来源表 RSC 行 |
+| JAMA（JAMA Netw Open ×2、JAMA Intern Med、JAMA Pediatr） | 全文四篇 | 表格 13/13，有表题且同节 12，图注 6/7，表注 0/13 | 有表题且同节 13，图注 7/7；表注页面里没有 | `6e29960`、`caa8b50` |
+| Science Advances ×3、Biomaterials Research（SPJ） | 全文四篇 | 表格 4/4 同节，有表题 0 | 有表题 4/4，表注紧随表格 | `4e22392` |
+| Hepatology Communications（LWW） | 全文 | 表注 0/1 | 1/1 | `c3fda4f` |
+| BMJ Open | 全文 | 表格 0/1（点开才加载） | 未改 | — |
+| CMAJ | 未保存 | 页面能打开，但保存脚本连续三次在页面跳转时失败，标签页随后回到新标签页；没有继续重试 | — | — |
 
 - 之前缓存里看到的"ACS 表题并进前一段"来自 HTTP 客户端拿到的页面，浏览器全文页没有这个问题；Wiley 表题缺失原因查清（`<header>`）。
 - 上午记下的 ACS 小问题已修：表注字母另成一行（`d0908ed`），"eq 4"交叉引用整段文字被删（`javascript:` 链接带 `split-view-modal` 类，命中 Defuddle 的 `-modal` 部分选择器；`d0908ed`），图注上下标被压平、重复标签（图的重建，`cc59eed`、`7115256`）。
@@ -93,6 +102,8 @@ RSC 抽样时发现的三处都是 Defuddle 的通用规则，在网页路径上
 
 1. **网页路径存量重处理（待用户决定）**：图注去重影响所有经网页入库、带图的论文。按库内取得来源计：PMC 网页约 157 篇（受影响最重）、Wiley 约 71、PLOS 45、OUP 33、T&F 24、Dovepress 5 等；Frontiers 126 篇、Nature 网页样本未受影响。JATS 和 XML API 路由（Elsevier 380、Springer Nature 286、Europe PMC 68）不涉及。需要按批重取页面，与之前几批一样先 dry-run。ACS、Wiley 中 HTTP 现在 403 的 12 篇需走连接器。
 2. **上下标空格**：是否保护紧贴文字的 `<sub>`/`<sup>`，让网页与 JATS 路由写法一致（检索分词不受影响，见上文）。
-3. **付费墙浏览器样本**：需要一篇用户网络无权限的文章，验证连接器路径下的付费墙预览判定。
-4. **浏览器扩展注入**：沉浸式翻译开启时，译文会被连接器一并抓走，需要一份开着翻译的样本再定怎么处理。
-5. **评测工具的已知假象**：单元格匹配对 `<break/>`、上下标、TeX 前导敏感；`unglue` 去掉 "^(x)" 前的空格，会把 "of ^(10)B" 判成缺词；JATS 必须按 XML 解析，按 HTML 解析时 `<title>` 里的标记会变成文字。数字偏低时先逐个核对再下结论。
+3. **HighWire 表格点开才加载（BMJ，可能还有 CMAJ、J Neurosci、JNM 等）**：文章页只有表题，表格要从 `/highwire/markup/<id>/expansion` 取，HTTP 一律 Cloudflare 403。要补只能在浏览器扩展里展开或在页面内取回后再发送。库里这些论文现在都走 PDF，网页路径只影响以后的连接器抓取。CMAJ 页面本轮没保存成功，模板待核实。
+4. JAMA、Science、LWW 这几处修复只影响网页路径：库里这些出版社的论文目前都是 PDF 入库（结构化路径曾返回无全文），不需要重处理。JAMA 表注在网页上本来就没有，只在 PDF / JATS 里。
+5. **付费墙浏览器样本**：需要一篇用户网络无权限的文章，验证连接器路径下的付费墙预览判定。
+6. **浏览器扩展注入**：沉浸式翻译开启时，译文会被连接器一并抓走，需要一份开着翻译的样本再定怎么处理。
+7. **评测工具的已知假象**：单元格匹配对 `<break/>`、上下标、TeX 前导敏感；`unglue` 去掉 "^(x)" 前的空格，会把 "of ^(10)B" 判成缺词；JATS 必须按 XML 解析，按 HTML 解析时 `<title>` 里的标记会变成文字。数字偏低时先逐个核对再下结论。
