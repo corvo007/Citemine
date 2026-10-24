@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLM";
 import type { ToolContext } from "./AgentLoop";
 import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
-import { checkHealth, ServiceDownError } from "@/Lib/ServiceHealth";
+import { checkHealth, getHealthStatus, ServiceDownError } from "@/Lib/ServiceHealth";
 import {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
@@ -752,9 +752,12 @@ async function executeIngestPapers(
     ctx.signal,
     ctx.tracer,
   );
-  if (result.embedFailed === true) {
-    throw new ServiceDownError("embedding", result.embedError ?? "Embedding failed during ingestion");
-  }
+  // An embedding failure ends the run only when the service is down (auth failure recorded by the
+  // health tracker). A batch that timed out after its retries is a failure of this call's papers: they
+  // were removed by the pipeline and can be ingested again. Three researchers died on one such timeout
+  // in the 10-24 BNCT E2E and took the whole round with them.
+  const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
+  if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
   const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
@@ -774,6 +777,11 @@ async function executeIngestPapers(
         const cid = candidateIdMap.get(f.doi ?? f.title);
         return `  [${cid ?? "?"}] "${f.title}" — ${f.reason}`;
       }),
+    );
+  }
+  if (result.embedFailed === true) {
+    parts.push(
+      `\nEmbedding failed for this call after retries: ${result.embedError ?? "unknown error"}. Papers acquired in this call whose vectors failed were removed and are not listed above. Re-run ingest_papers with their candidateIds after your next step, or continue without them.`,
     );
   }
   parts.push("\nUse search_library to find evidence within ingested papers.");

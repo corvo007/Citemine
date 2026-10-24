@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
+import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
@@ -40,14 +41,20 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
     onUsage?: (usage: { inputTokens: number }) => void,
   ): Promise<number[][]> {
     let totalInputTokens = 0;
+    const limiter = embeddingRequestLimiter(this.config, this.concurrency);
     const vectors = await pMap(
       texts,
       (text, idx) =>
         withRetry(
           async () => {
-            const { vector, inputTokens } = await this.embedWithContent([{ type: "text", text }], signal);
-            totalInputTokens += inputTokens;
-            return vector;
+            await limiter.acquire(signal);
+            try {
+              const { vector, inputTokens } = await this.embedWithContent([{ type: "text", text }], signal);
+              totalInputTokens += inputTokens;
+              return vector;
+            } finally {
+              limiter.release();
+            }
           },
           { label: `vllm-embedding ${idx}`, service: "embedding", signal },
         ),

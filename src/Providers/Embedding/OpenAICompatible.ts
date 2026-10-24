@@ -1,6 +1,7 @@
 import { z } from "zod";
 import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
+import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
@@ -52,14 +53,20 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
     }
 
     let totalInputTokens = 0;
+    const limiter = embeddingRequestLimiter(this.config, this.concurrency);
     const batchResults = await pMap(
       batches,
       (batch, idx) =>
         withRetry(
           async () => {
-            const { vectors, inputTokens } = await this.requestBatch(batch, signal);
-            totalInputTokens += inputTokens;
-            return vectors;
+            await limiter.acquire(signal);
+            try {
+              const { vectors, inputTokens } = await this.requestBatch(batch, signal);
+              totalInputTokens += inputTokens;
+              return vectors;
+            } finally {
+              limiter.release();
+            }
           },
           {
             label: `${this.serviceName} batch ${idx + 1}/${batches.length}`,
