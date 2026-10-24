@@ -9,6 +9,13 @@ export function prepareArticleHtml(
 ): { html: string; restoreContent: (markdown: string) => string } {
   const { document } = parseHTML(html);
   removeArticleControls(document);
+  foldFloatLabels(document);
+  // PMC lays out each display equation as a one-row table (formula, number): it is text, not a table.
+  for (const formula of document.querySelectorAll("table.disp-formula")) {
+    const block = document.createElement("div");
+    block.innerHTML = [...formula.querySelectorAll("td")].map((cell) => cell.innerHTML).join(" ");
+    formula.replaceWith(block);
+  }
   joinFormattedWordFragments(document);
   const inline = preserveArticleInline(document, url);
   // JAMA repeats the same figures in a secondary tab and the article body.
@@ -61,11 +68,66 @@ function removeArticleControls(document: Document): void {
     const label = readableInlineText(node).replace(/\s+/g, " ").trim();
     const href = node.getAttribute("href") ?? "";
     if (
-      /^(?:Open in (?:a )?new tab|View (?:large|larger image)|Download (?:figure|table|PowerPoint))$/i.test(label) ||
+      /^(?:Open in (?:a )?new tab|View (?:large|larger image)|Download (?:figure|table|PowerPoint|slide))$/i.test(
+        label,
+      ) ||
       (/^Google Scholar$/i.test(label) && /scholar\.google\./i.test(href))
     )
       node.remove();
   }
+}
+
+/**
+ * Put each figure and table label at the start of its caption ("Figure 1. <caption>"), so the caption
+ * is indexed as text in its section and "Table 1. ..." attaches to its table. A figure's caption
+ * stays in its figcaption: readability rebuilds a figure from its image and figcaption and drops any
+ * other text inside it. A table's caption goes before the table.
+ * - PMC titles each float with a heading (h2–h5 "obj_head") holding the label, or the label and
+ *   caption title. As a heading it starts a new section: the paragraphs after the figure are filed
+ *   under "Figure 1." and a caption held only in the heading is not indexed. Its image zoom link
+ *   carries only the image's alt label.
+ * - Frontiers puts each figure, with its figcaption and descriptive alt text, inside a lightbox
+ *   button, which readability removes with every other button; the table caption follows the table.
+ */
+function foldFloatLabels(document: Document): void {
+  for (const head of document.querySelectorAll("figure > .obj_head, section.tw > .obj_head")) {
+    if (!/^H[1-6]$/.test(head.tagName)) continue;
+    const caption = [...(head.parentElement?.children ?? [])].find(
+      (child) => child.tagName === "FIGCAPTION" || child.classList.contains("caption"),
+    );
+    foldLabel(head, caption, document);
+  }
+  for (const zoom of document.querySelectorAll("a.tileshop")) zoom.replaceWith(...zoom.childNodes);
+  for (const button of document.querySelectorAll("button.ArticleFigure__figureButton")) {
+    button.replaceWith(...button.childNodes);
+  }
+  for (const label of document.querySelectorAll(".ArticleFigure__title")) {
+    foldLabel(label, label.closest(".ArticleFigure")?.querySelector("figcaption"), document);
+  }
+  for (const label of document.querySelectorAll(".ArticleTable__title")) {
+    const caption = label.closest(".ArticleTable")?.querySelector(".ArticleTable__description");
+    if (caption != null) label.after(caption);
+    foldLabel(label, caption, document);
+  }
+  // An alt that only names the float or the file says nothing the caption does not.
+  for (const img of document.querySelectorAll("img[alt]")) {
+    if (UNINFORMATIVE_ALT.test(img.getAttribute("alt")?.trim() ?? "")) img.setAttribute("alt", "");
+  }
+}
+
+const UNINFORMATIVE_ALT =
+  /^(?:(?:Fig(?:ure)?|Table|Scheme|Chart)\.?\s*[A-Z]?\d+[A-Za-z]?\s*[.:|]*|graphic file with name \S+|thumbnail|image)$/i;
+
+/** Move a float's label to the start of its caption; with no caption, the label becomes the caption. */
+function foldLabel(label: Element, caption: Element | null | undefined, document: Document): void {
+  if (caption == null) {
+    const holder = document.createElement(label.closest("figure") != null ? "figcaption" : "p");
+    holder.innerHTML = label.innerHTML;
+    label.replaceWith(holder);
+    return;
+  }
+  (caption.querySelector("p") ?? caption).insertAdjacentHTML("afterbegin", `${label.innerHTML} `);
+  label.remove();
 }
 
 function joinFormattedWordFragments(document: Document): void {
