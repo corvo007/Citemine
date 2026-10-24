@@ -30,12 +30,13 @@ const LEGEND_HEADING = /^\[?(?:extended\s+data\s+|supplementary\s+)?(?:fig(?:ure
 const NON_BODY_MATTER =
   /^(?:notes?|endnotes|footnotes|keypoints|highlights|glossary|graphicalabstract|significance(?:statement)?|(?:author|editor['’]?s?)summary)$/;
 
+/** Markup removed; a tag starts with a letter, so "p < 0.001 … >" stays text rather than one long tag. */
 function visibleText(value: string): string {
   return value
     .normalize("NFKC")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<\/?[a-z][^<>]*>/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
