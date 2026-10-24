@@ -13,7 +13,14 @@ import { http } from "@/Lib/HttpClient";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
-import { inlineLinkedTables, linkedTablePages, tableFromTablePage } from "@/Lib/LinkedTables";
+import {
+  inlineLinkedTables,
+  inlinePlosTables,
+  linkedTablePages,
+  plosArticleXmlUrl,
+  tableFromTablePage,
+} from "@/Lib/LinkedTables";
+import { jatsTablesByDoi } from "@/Providers/FullText/ApiExtractor";
 import { inlineEmbeddedTables } from "@/Lib/EmbeddedTables";
 
 /**
@@ -107,7 +114,28 @@ export async function extractHtmlViaHttp(
   if (html.length < 2000 && /challenge|Checking your browser/i.test(html)) return null;
 
   html = await withLinkedTables(html, url, timeoutMs, signal);
+  html = await withPlosTables(html, url, timeoutMs, signal);
   return extractHtmlContent(html, url, minWords, contentSelector);
+}
+
+/**
+ * PLOS pages show tables as images (see Lib/LinkedTables): read the article XML the page links to,
+ * once, and put each table with its notes under its caption. Pages without table images make no
+ * request; if the XML cannot be read, the captions stay, with a warning.
+ */
+async function withPlosTables(html: string, url: string, timeoutMs: number, signal?: AbortSignal): Promise<string> {
+  const xmlUrl = plosArticleXmlUrl(html, url);
+  if (xmlUrl == null) return html;
+  try {
+    const resp = await http.fetch(xmlUrl, { timeout: timeoutMs, redirect: "follow", signal });
+    const tables = resp.ok ? jatsTablesByDoi(await resp.text()) : new Map<string, string>();
+    if (tables.size > 0) return inlinePlosTables(html, tables);
+    log.warn({ module: "FullText" }, `No tables in ${xmlUrl} (HTTP ${resp.status}); keeping table captions only`);
+  } catch (err) {
+    signal?.throwIfAborted();
+    log.warn({ module: "FullText" }, `Article XML failed ${xmlUrl}: ${err instanceof Error ? err.message : err}`);
+  }
+  return html;
 }
 
 /**

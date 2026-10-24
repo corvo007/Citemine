@@ -1,10 +1,14 @@
 import { parseHTML } from "linkedom";
 
 /**
- * Springer Nature article pages (link.springer.com, nature.com, biomedcentral.com) show each table
- * as its caption and a "Full size table" link; the table itself, with its notes, is on a separate
- * /tables/N page. These helpers find those links and put each fetched table back in its place, so
+ * Some publisher article pages show tables without their cells, which live in another resource the
+ * page links to. These helpers find those links and put each fetched table back in its place, so
  * the table and its notes are extracted with the article like any inline table.
+ *
+ * - Springer Nature (link.springer.com, nature.com, biomedcentral.com): each table is its caption
+ *   and a "Full size table" link; the table, with its notes, is on a separate /tables/N page.
+ * - PLOS (journals.plos.org): each table is an image with its caption; the cells are only in the
+ *   article XML the page links to, where each table carries the DOI of the page's table block.
  */
 
 const PLACEHOLDER = 'div.c-article-table[data-container-section="table"]';
@@ -49,6 +53,35 @@ export function inlineLinkedTables(html: string, pageUrl: string, tables: Readon
     const holder = link.parentElement != null && link.parentElement !== placeholder ? link.parentElement : link;
     holder.insertAdjacentHTML("afterend", table);
     holder.remove();
+  }
+  return document.toString();
+}
+
+const PLOS_TABLE = "div.figure[data-doi]";
+const PLOS_TABLE_DOI = /\.t\d+$/;
+
+/** The same-site article XML linked from a PLOS page that shows its tables as images, or null. */
+export function plosArticleXmlUrl(html: string, pageUrl: string): string | null {
+  const { document } = parseHTML(html);
+  const hasTables = [...document.querySelectorAll(PLOS_TABLE)].some((figure) =>
+    PLOS_TABLE_DOI.test(figure.getAttribute("data-doi") ?? ""),
+  );
+  const href = hasTables ? document.querySelector('a[href*="type=manuscript"]')?.getAttribute("href") : null;
+  if (href == null || !URL.canParse(href, pageUrl)) return null;
+  const url = new URL(href, pageUrl);
+  return url.hostname === new URL(pageUrl).hostname ? url.href : null;
+}
+
+/** Replace each PLOS table image and its download links with the table (keyed by DOI), under the caption. */
+export function inlinePlosTables(html: string, tables: ReadonlyMap<string, string>): string {
+  const { document } = parseHTML(html);
+  for (const figure of document.querySelectorAll(PLOS_TABLE)) {
+    const table = tables.get(figure.getAttribute("data-doi") ?? "");
+    if (table == null) continue;
+    for (const image of figure.querySelectorAll(".img-box, .figure-inline-download")) image.remove();
+    const caption = figure.querySelector(".figcaption");
+    if (caption != null) caption.insertAdjacentHTML("afterend", table);
+    else figure.insertAdjacentHTML("beforeend", table);
   }
   return document.toString();
 }
