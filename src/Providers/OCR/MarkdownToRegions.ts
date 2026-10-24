@@ -21,7 +21,7 @@ const TABLE_NUMBER = String.raw`(?:(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?|[IVXLC]+\b)`;
 const BARE_TABLE_LABEL = new RegExp(String.raw`^(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}\s*[.:：|]*$`, "i");
 /** A figure label set as a heading: "Figure 3. Boron uptake…", "Fig. 9.", "Extended Data Fig. 2". */
 const FIGURE_LABEL =
-  /^\[?(?:(?:Extended\s+Data|Supplementary|Supplemental)\s+)?(?:Fig(?:ure)?s?\.?|Scheme|Chart|Plate)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：|)]|\s|$)/i;
+  /^\[?(?:(?:Extended\s+Data|Supplementary|Supplemental)\s+)?(?:Fig(?:ure)?s?\.?|Scheme|Chart|Plate)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：|)\]]|\s|$)/i;
 
 /** Markdown emphasis around a leading label ("**Table 1** Title") or the whole text is not part of it. */
 function withoutEmphasis(text: string): string {

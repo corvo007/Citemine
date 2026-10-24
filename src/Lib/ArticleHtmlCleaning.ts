@@ -9,13 +9,9 @@ export function prepareArticleHtml(
 ): { html: string; restoreContent: (markdown: string) => string } {
   const { document } = parseHTML(html);
   removeArticleControls(document);
+  showLightboxTables(document);
   foldFloatLabels(document);
-  // PMC lays out each display equation as a one-row table (formula, number): it is text, not a table.
-  for (const formula of document.querySelectorAll("table.disp-formula")) {
-    const block = document.createElement("div");
-    block.innerHTML = [...formula.querySelectorAll("td")].map((cell) => cell.innerHTML).join(" ");
-    formula.replaceWith(block);
-  }
+  unwrapLayoutTables(document);
   joinFormattedWordFragments(document);
   const inline = preserveArticleInline(document, url);
   // JAMA repeats the same figures in a secondary tab and the article body.
@@ -128,6 +124,38 @@ function foldLabel(label: Element, caption: Element | null | undefined, document
   }
   (caption.querySelector("p") ?? caption).insertAdjacentHTML("afterbegin", `${label.innerHTML} `);
   label.remove();
+}
+
+/**
+ * Lightbox tables (fancybox; Spandidos): the article shows an icon and caption linking to a hidden copy
+ * of the table, which readability drops with other hidden content. Put the hidden copy, with its label
+ * and caption, where the link is.
+ */
+function showLightboxTables(document: Document): void {
+  for (const link of document.querySelectorAll("a.fancybox[href^='#']")) {
+    const target = document.getElementById(link.getAttribute("href")?.slice(1) ?? "");
+    if (target == null || target.querySelector("td, th") == null) continue;
+    const hidden = target.parentElement?.closest("[style*='display:none'], [style*='display: none']");
+    link.replaceWith(target);
+    if (hidden != null && (hidden.textContent ?? "").trim() === "") hidden.remove();
+  }
+}
+
+/**
+ * Tables that only lay text out are not data: PMC sets each display equation as a one-row table
+ * (formula, number), and a one-row table holding an image puts a thumbnail next to its caption
+ * (Dovepress shows each table that way). Their content becomes text.
+ */
+function unwrapLayoutTables(document: Document): void {
+  for (const table of document.querySelectorAll("table")) {
+    const layout =
+      table.matches(".disp-formula") ||
+      (table.querySelectorAll("tr").length === 1 && table.querySelector("img") != null);
+    if (!layout || table.parentElement?.closest("table") != null) continue;
+    const block = document.createElement("div");
+    block.innerHTML = [...table.querySelectorAll("td, th")].map((cell) => cell.innerHTML).join(" ");
+    table.replaceWith(block);
+  }
 }
 
 function joinFormattedWordFragments(document: Document): void {
