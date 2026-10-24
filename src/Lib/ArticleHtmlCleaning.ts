@@ -50,6 +50,7 @@ export function prepareArticleHtml(
     heading.textContent = element.textContent?.trim() ?? "";
     element.replaceWith(heading);
   }
+  protectFigureCaptions(document, inline.protect);
   const tables = new Map<string, string>();
   const prepared = preserveTables(document, tables);
   return {
@@ -223,12 +224,30 @@ function preserveArticleInline(document: Document, url: string) {
   }
   preserveArticleLinks(document, url, protect);
   return {
+    protect,
     restore(markdown: string): string {
       for (const [token, replacement] of [...replacements].reverse())
         markdown = markdown.replaceAll(token, replacement);
       return markdown;
     },
   };
+}
+
+/**
+ * Readability rebuilds a figure from its image and caption and keeps each distinct piece of caption
+ * text once, so a repeated subscript, italic n or panel letter was dropped (279 of 471 captions on
+ * saved pages, most of them PMC). Each such caption goes through as one piece of text. Captions under
+ * 10 characters are left alone: readability does not rebuild those figures.
+ */
+function protectFigureCaptions(document: Document, protect: (node: Element, text: string) => void): void {
+  for (const caption of document.querySelectorAll("figure figcaption")) {
+    if (caption.closest("figure")?.querySelector("img, video, picture, source") == null) continue;
+    const text = readableInlineText(caption).replace(/\s+/g, " ").trim();
+    if (text.length < 10) continue;
+    const holder = document.createElement("span");
+    caption.replaceChildren(holder);
+    protect(holder, text);
+  }
 }
 
 function preserveArticleLinks(document: Document, url: string, protect: (node: Element, text: string) => void): void {
