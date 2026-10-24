@@ -166,7 +166,7 @@ Check for:
 - Study-unit integrity: records sharing a studyUnit, such as a registry entry and the papers of the same trial, are one study, not independent corroboration${domainSources ? `\n${DOMAIN_REVIEW_CHECKS}` : ""}
 - Exact-result provenance: an effect size, interval, subgroup result or event rate attributed to one named study but cited only to a different study, a review or a cohort is CRITICAL
 - Citation concentration: judge source strength, number of distinct conclusions, and cross-section use. Repeated use of a unique pivotal trial can be justified; a weak observational study or review carrying multiple unrelated conclusions is a MAJOR concern
-- Spot-check verification: pick 2-3 citations where the claim is strong but the evidence chunk is brief. Use read_paper to read surrounding context and verify the chunk genuinely supports the attached claim. Citation-claim mismatch (chunk says opposite of what the text claims) = CRITICAL.
+- Spot-check verification: pick 2-3 citations where the claim is strong but the evidence chunk is brief. Use read_paper to read surrounding context and verify the chunk genuinely supports the attached claim. For a number taken from a table, check that its row and column labels name the same entity and condition as the claim. Citation-claim mismatch (chunk says opposite of what the text claims) = CRITICAL.
   0 = major gaps or errors; 1 = some gaps; 2 = solid
 
 ### D5. WRITING QUALITY (0-2)

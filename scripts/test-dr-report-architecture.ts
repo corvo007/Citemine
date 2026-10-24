@@ -603,6 +603,12 @@ check(
     sectionHasSingleExpectedH2("## Data and evidence availability\n\nSearched to 2026.", "Data and evidence availability"),
 );
 
+check(
+  "a within-source discrepancy is checked against row, column and condition before it is explained away",
+  writerPrompt.includes("first check which row, column, condition or entity each value belongs to") &&
+    buildReviewerPrompt(false).includes("check that its row and column labels name the same entity"),
+);
+
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(
   "coordinator scales decomposition to question scope",
