@@ -604,7 +604,18 @@ function parseSpringerContent(
     .map((node) => clean(textOfPO(node)))
     .join("\n\n");
   const orderedBody = findNestedPO(orderedDoc, "body");
-  const sections = orderedBody != null ? extractJatsSectionsOrdered(orderedBody) : extractJatsSections(body);
+  // Publishers may place every figure and table in <floats-group>, a sibling of <body>. The first
+  // paragraph that cites one takes it right after itself, so it is read in its section; the rest are
+  // read as a "Figures and tables" section. Captions, table cells and table notes are indexed; images
+  // are not extracted.
+  const floatNodes = nodesPO(findNestedPO(orderedDoc, "floats-group") ?? [], JATS_FLOATS);
+  const cited: CitedFloats = { floats: new Map(), placed: new Set() };
+  for (const node of floatNodes) {
+    const id = attrOfPO(node, "id");
+    if (id != null) cited.floats.set(id, node);
+  }
+  const sections =
+    orderedBody != null ? extractJatsSectionsOrdered(orderedBody, "Body", cited) : extractJatsSections(body);
   // PMC may supply the entire PDF text instead of JATS sec/p nodes.
   // Only accept this explicit body node; never fall back to front/back text.
   let pdfTextIndex = 0;
@@ -614,10 +625,8 @@ function parseSpringerContent(
     if (children == null) continue;
     sections.push(...splitJatsPdfText(textOfPO(children), textOf(meta.fpage), textOf(meta.lpage), ++pdfTextIndex));
   }
-  // Publishers may place every figure and table in <floats-group>, a sibling of <body>. Read it with the
-  // same visitor so figure captions, table cells and table footnotes are indexed; images are not extracted.
-  const orderedFloats = findNestedPO(orderedDoc, "floats-group");
-  if (orderedFloats != null) sections.push(...extractJatsSectionsOrdered(orderedFloats, "Figures and tables"));
+  const uncited = floatNodes.filter((node) => !cited.placed.has(attrOfPO(node, "id") ?? ""));
+  if (uncited.length > 0) sections.push(...extractJatsSectionsOrdered(uncited, "Figures and tables"));
   // Back matter holds article content too: appendices, and on some deposits (MDPI) a section with every
   // figure and table. Appendices are read whole; other back sections give only their figures and
   // tables, since their text is declarations, notes and references.
@@ -643,6 +652,7 @@ const JATS_FLOATS: ReadonlySet<string> = new Set(["fig", "table-wrap"]);
 const FLOAT_ANCHOR: ReadonlySet<string> = new Set(["ce:float-anchor"]);
 const ELSEVIER_FIGURE: ReadonlySet<string> = new Set(["ce:figure"]);
 const FIGURE_DESCRIPTIONS: ReadonlySet<string> = new Set(["alt-text", "long-desc"]);
+const XREF: ReadonlySet<string> = new Set(["xref"]);
 
 /** Nodes with one of these tags anywhere under these nodes, in document order (not looking inside them). */
 function nodesPO(nodes: unknown[], tags: ReadonlySet<string>): unknown[] {
@@ -678,7 +688,10 @@ function extractJatsSections(body: unknown): Section[] {
 }
 
 /** Extract sections from preserveOrder tree — preserves para/table-wrap interleaving */
-function extractJatsSectionsOrdered(children: unknown[], heading = "Body"): Section[] {
+/** Figures and tables kept apart from the text (floats-group) by id, and those already placed. */
+type CitedFloats = { floats: Map<string, unknown>; placed: Set<string> };
+
+function extractJatsSectionsOrdered(children: unknown[], heading = "Body", cited?: CitedFloats): Section[] {
   const sections: Section[] = [];
   const bodyParts: string[] = [];
   const flush = () => {
@@ -696,13 +709,24 @@ function extractJatsSectionsOrdered(children: unknown[], heading = "Body"): Sect
         flush();
         if (["pdf-only-notice", "ref-list"].includes(attrOfPO(sc, "sec-type") ?? "")) continue;
         const sourceHeading = clean(textOfPO(findChildPO(val, "title"))) || heading;
-        sections.push(...extractJatsSectionsOrdered(val, sourceHeading));
+        sections.push(...extractJatsSectionsOrdered(val, sourceHeading, cited));
       } else if (tag === "p") {
         const embedded = val.some(
           (node) => node != null && typeof node === "object" && ("table-wrap" in node || "fig" in node),
         );
         if (!embedded) bodyParts.push(clean(textOfPO(val)));
         else visitParagraph(val);
+        if (cited != null) {
+          for (const xref of nodesPO(val, XREF)) {
+            if (!["table", "fig"].includes(attrOfPO(xref, "ref-type") ?? "")) continue;
+            for (const id of (attrOfPO(xref, "rid") ?? "").split(/\s+/)) {
+              const float = cited.floats.get(id);
+              if (float == null || cited.placed.has(id)) continue;
+              cited.placed.add(id);
+              visit([float]);
+            }
+          }
+        }
       } else if (tag === "table-wrap") {
         bodyParts.push(jatsTableToMarkdownPO(val));
       } else if (tag === "disp-formula") {
