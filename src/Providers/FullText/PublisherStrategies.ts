@@ -18,6 +18,7 @@ import { wileySelectors } from "./selectors/wiley";
 import { taylorSelectors } from "./selectors/taylor";
 import { oupSelectors } from "./selectors/oup";
 import { ieeeSelectors } from "./selectors/ieee";
+import { acsSelectors } from "./selectors/acs";
 
 type PublisherStrategy = HtmlStrategy | ApiStrategy;
 
@@ -99,6 +100,7 @@ const PUBLISHER_STRATEGIES: Map<string, PublisherStrategy[]> = new Map([
   ["wiley.com", [{ type: "html", priority: 1, domainPattern: /wiley\.com/, selectors: wileySelectors }]],
   ["tandfonline.com", [{ type: "html", priority: 1, domainPattern: /tandfonline\.com/, selectors: taylorSelectors }]],
   ["academic.oup.com", [{ type: "html", priority: 1, domainPattern: /academic\.oup\.com/, selectors: oupSelectors }]],
+  ["pubs.acs.org", [{ type: "html", priority: 1, domainPattern: /pubs\.acs\.org/, selectors: acsSelectors }]],
   [
     "ieeexplore.ieee.org",
     [{ type: "html", priority: 1, domainPattern: /ieeexplore\.ieee\.org/, selectors: ieeeSelectors }],
