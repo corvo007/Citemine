@@ -47,6 +47,11 @@ function countWords(text: string): number {
   return count;
 }
 
+/** Words of extracted Markdown as the gate counts them: link targets, URLs and markup left out. */
+export function countArticleWords(markdown: string): number {
+  return countWords(visibleText(markdown));
+}
+
 /** A document-level length gate, not a section classifier or completeness check. */
 export function assessBodyPresence(
   regions: readonly ContentRegion[],

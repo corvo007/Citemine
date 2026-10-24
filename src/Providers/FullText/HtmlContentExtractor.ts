@@ -10,6 +10,7 @@
  */
 
 import { http } from "@/Lib/HttpClient";
+import { countArticleWords } from "@/Lib/BodyPresence";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
@@ -201,35 +202,40 @@ export async function extractHtmlContent(
   // the page are removed by NON_BODY_SELECTORS instead.
   if (contentSelector != null && contentSelector.length > 0) {
     const result = await Defuddle(html, url, { markdown: true, contentSelector, removeLowScoring: false });
-    if (result.wordCount >= minWords) {
-      log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${result.wordCount} words`);
-      return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
+    const content = toExtractedContent(result.title, prepared.restoreContent(result.content));
+    if (content.wordCount >= minWords) {
+      log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${content.wordCount} words`);
+      return content;
     }
     log.debug(
       { module: "HtmlContentExtractor" },
-      `Layer 1 insufficient: ${contentSelector} → ${result.wordCount} words, falling through`,
+      `Layer 1 insufficient: ${contentSelector} → ${content.wordCount} words, falling through`,
     );
   }
 
   // Layer 2: generic mode (no selector, heuristic detection)
   const result = await Defuddle(html, url, { markdown: true });
-  if (result.wordCount >= minWords) {
-    log.debug({ module: "HtmlContentExtractor" }, `Layer 2 success: generic → ${result.wordCount} words`);
-    return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
+  const content = toExtractedContent(result.title, prepared.restoreContent(result.content));
+  if (content.wordCount >= minWords) {
+    log.debug({ module: "HtmlContentExtractor" }, `Layer 2 success: generic → ${content.wordCount} words`);
+    return content;
   }
 
-  log.debug({ module: "HtmlContentExtractor" }, `Layer 2 insufficient: generic → ${result.wordCount} words`);
+  log.debug({ module: "HtmlContentExtractor" }, `Layer 2 insufficient: generic → ${content.wordCount} words`);
   return null;
 }
 
-function toExtractedContent(result: { title?: string; content: string; wordCount: number }): ExtractedHtmlContent {
-  // When markdown: true, Defuddle puts Markdown in the `content` field (not `contentMarkdown`)
-  const markdown = result.content;
+/**
+ * When markdown: true, Defuddle puts Markdown in the `content` field (not `contentMarkdown`).
+ * Words are counted on the restored Markdown, as the body gate counts them: readability's own count
+ * sees each preserved table, figure caption and inline element as one placeholder word.
+ */
+function toExtractedContent(title: string | undefined, markdown: string): ExtractedHtmlContent {
   return {
-    title: result.title ?? "",
+    title: title ?? "",
     markdown,
     sections: parseMarkdownSections(markdown),
-    wordCount: result.wordCount,
+    wordCount: countArticleWords(markdown),
   };
 }
 
