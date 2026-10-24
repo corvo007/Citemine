@@ -48,6 +48,7 @@ import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
 import {
   collectReviewIssues,
+  deferredIssues,
   formatRegeneratedSectionIssues,
   issuesWithoutDisposition,
   readDispositions,
@@ -738,6 +739,20 @@ check(
     recorded[0]?.requiresEdit === false &&
     issuesWithoutDisposition(queue, []).join(",") === "R1" &&
     issuesWithoutDisposition(queue, recorded).length === 0,
+);
+check(
+  "an accepted issue whose section the first pass did not return goes to a second pass; a rejected one does not",
+  deferredIssues(
+    queue,
+    [{ issueId: "R1", status: "accepted", rationale: "x", requiresEdit: true, targetSections: ["2. Mechanism"] }],
+    ["4. Efficacy"],
+  ).length === 1 &&
+    deferredIssues(
+      queue,
+      [{ issueId: "R1", status: "accepted", rationale: "x", requiresEdit: true, targetSections: [] }],
+      ["2. Mechanism"],
+    ).length === 0 &&
+    deferredIssues(queue, recorded, []).length === 0,
 );
 const availabilityIssue = collectReviewIssues([
   {

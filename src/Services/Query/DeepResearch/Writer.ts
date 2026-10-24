@@ -43,6 +43,7 @@ import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
 import {
   collectReviewIssues,
+  deferredIssues,
   DISPOSITIONS_ITEM_ID,
   formatRegeneratedSectionIssues,
   formatReviewIssues,
@@ -364,7 +365,7 @@ export async function runWriter(
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
-    revisedSections = await runTargetedRevision(
+    const firstPass = await runTargetedRevision(
       question,
       writtenSections,
       requiredIssues,
@@ -376,6 +377,26 @@ export async function runWriter(
       domainSources,
       signal,
     );
+    revisedSections = firstPass.sections;
+    // The four-section budget can leave accepted issues in sections the first pass did not return.
+    const deferred = deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles);
+    if (deferred.length > 0) {
+      log.info({ module: "Writer" }, `Phase 6: second revision pass for ${deferred.length} deferred accepted issue(s)`);
+      revisedSections = (
+        await runTargetedRevision(
+          question,
+          revisedSections,
+          deferred,
+          [],
+          activeHandoff,
+          config,
+          ctx,
+          drConfig,
+          domainSources,
+          signal,
+        )
+      ).sections;
+    }
     emit("dr_revision_done", { round: 1 });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
 
@@ -1756,6 +1777,12 @@ async function runReviewer(
 // ── Phase 6: Targeted Revision ──────────────────────────────
 
 const REVISION_SECTION_END = "REVISION_SECTION_END";
+
+interface RevisionOutcome {
+  sections: WrittenSection[];
+  dispositions: RevisionDisposition[];
+  changedTitles: string[];
+}
 const MAX_REVISION_SECTIONS = 4;
 
 export interface RevisionProseValidation {
@@ -1944,7 +1971,7 @@ async function runTargetedRevision(
   drConfig: DeepResearchConfig,
   domainSources: boolean,
   signal?: AbortSignal,
-): Promise<WrittenSection[]> {
+): Promise<RevisionOutcome> {
   const evidenceRegistry = ctx.evidenceRegistry;
   if (evidenceRegistry == null) throw new Error("Revision requires the shared evidence registry");
   const revisionShortTags = new ShortTagRegistry();
@@ -2072,7 +2099,7 @@ async function runTargetedRevision(
   }
   if (validated.noRevisions) {
     log.info({ module: "Writer" }, `Revision verified that no targeted section change is required`);
-    return sections;
+    return { sections, dispositions, changedTitles: [] };
   }
   const revisedText = validated.text;
 
@@ -2135,6 +2162,7 @@ async function runTargetedRevision(
   // Per-section matching: apply only complete returned sections. Unreturned sections are unchanged.
   const revisedByTitle = new Map(revisedParsed.map((s) => [normalizedSectionTitle(s.title), s]));
   let matched = 0;
+  const changedTitles: string[] = [];
   const merged = sections.map((orig, index) => {
     const key = normalizedSectionTitle(orig.title);
     const exact = revisedByTitle.get(key);
@@ -2144,6 +2172,7 @@ async function runTargetedRevision(
         throw new WriterCitationInvariantError(`Revised section "${exact.title}" no longer matches its outline title`);
       }
       matched++;
+      changedTitles.push(orig.title);
       return { ...orig, text: normalizeSectionHeading(exact.text, index, orig.title) };
     }
     return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
@@ -2159,7 +2188,7 @@ async function runTargetedRevision(
     { module: "Writer" },
     `Revision: ${matched} targeted section(s) revised, ${sections.length - matched} kept original (${result.stats.toolCalls} tool calls)`,
   );
-  return merged;
+  return { sections: merged, dispositions, changedTitles };
 }
 
 // ── Phase 7: Assembly ───────────────────────────────────────

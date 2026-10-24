@@ -123,3 +123,27 @@ export function formatRegeneratedSectionIssues(issues: NumberedReviewIssue[], se
     .map((issue) => `- ${issue.problem}`)
     .join("\n");
 }
+
+const comparableTitle = (title: string): string =>
+  title
+    .trim()
+    .replace(/^\d+(?:\.\d+)*[.)]?\s*/u, "")
+    .toLowerCase();
+
+/**
+ * Accepted issues that still need an edit after a revision pass: the agent accepted them, but the
+ * four-section budget left their sections unreturned.
+ */
+export function deferredIssues(
+  required: NumberedReviewIssue[],
+  dispositions: RevisionDisposition[],
+  changedTitles: string[],
+): NumberedReviewIssue[] {
+  const changed = new Set(changedTitles.map(comparableTitle));
+  return required.filter((issue) => {
+    const disposition = dispositions.find((d) => d.issueId === issue.id);
+    if (disposition?.status !== "accepted" || !disposition.requiresEdit) return false;
+    const targets = disposition.targetSections.length > 0 ? disposition.targetSections : [issue.section];
+    return !targets.some((title) => changed.has(comparableTitle(title)));
+  });
+}
