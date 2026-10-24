@@ -281,7 +281,9 @@ export function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
 
 /** Convert JATS spans before flattening cells, including direct tr and multiple tbody groups. */
 export function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
-  const table = findChildPO(wrapChildren, "table");
+  // PLOS puts the table in <alternatives>, next to its image.
+  const table =
+    findChildPO(wrapChildren, "table") ?? findChildPO(findChildPO(wrapChildren, "alternatives") ?? [], "table");
   if (!table) return clean(textOfPO(wrapChildren));
   const escape = (text: string) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
