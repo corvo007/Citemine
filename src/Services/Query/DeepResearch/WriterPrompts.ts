@@ -327,7 +327,7 @@ export function buildAbstractUserPrompt(
       : []),
     ...(reviewerFeedback.length > 0
       ? [
-          `Reviewer findings are advisory context. Apply only findings that concern the Abstract and remain consistent with the revised body; never reintroduce superseded body wording:`,
+          `Problems the reviewer found in the draft abstract. Do not repeat them. The revised body and the source activity record take precedence over the draft:`,
           reviewerFeedback,
           ``,
         ]

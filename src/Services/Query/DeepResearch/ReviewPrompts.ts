@@ -27,8 +27,9 @@ ${evidencePolicy(domainSources)}
 
 ## Revision Rules
 
-- Fix CRITICAL and MAJOR issues only. Ignore every MINOR finding in this pass, even if it looks easy
-- Resolve code-level blocking findings first, then CRITICAL findings, then MAJOR findings
+- Before editing, submit one disposition for every required reviewer issue: accepted, rejected or unresolved, with a rationale and whether it requires an edit. Check validate_before_edit issues against the evidence first; reject an allegation the evidence does not support rather than rewriting to satisfy it. Unresolved means the evidence cannot settle it: qualify or remove the claim, never present it as verified
+- Code-level blocking findings are fixed without a disposition. Then fix accepted issues in order of impact: critical, major, minor
+- Keep each change within the issue's max scope. Advisory issues are not in your queue
 - Return no more than 4 changed sections; choose the smallest complete set that resolves those findings
 - Only modify parts flagged by the reviewer and preserve everything else verbatim
 - When replacing a citation, search the library for correct evidence first
@@ -58,13 +59,13 @@ ${NON_ENGLISH_GUIDE}
 
 ## Workflow
 
-1. Read the reviewer feedback to identify CRITICAL and MAJOR issues
+1. Read the reviewer issues and code-level findings, then submit the dispositions
 2. For paper citation issues: search_library to find correct evidence, read_paper to verify
 3. For a registry, regulator or database claim: re-read the cited record with its own tool
 4. For other factual issues: search_library to verify or find alternatives
 5. For structural issues (duplicated content, artifacts): revise only the affected sections
 6. Output only revised sections; unchanged sections must be omitted because the code preserves them verbatim
-7. Each changed section must be complete and end with a line containing exactly REVISION_SECTION_END. If no CRITICAL or MAJOR change is needed, output NO_REVISIONS
+7. Each changed section must be complete and end with a line containing exactly REVISION_SECTION_END. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS
 8. Current year: ${currentYear()}
 
 ## CRITICAL: Output Format (for the revision step)
@@ -82,17 +83,14 @@ ${TOOL_GUIDE_PARALLEL}`;
 export function buildRevisionProsePrompt(): string {
   return (
     "SYSTEM: Research complete. Output ONLY the sections that require a verified change. " +
-    "Omit every unchanged section; ignore every MINOR finding in this pass. Resolve code-level blocking findings first, then CRITICAL and MAJOR findings, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence; never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with REVISION_SECTION_END on its own line. " +
-    "Use only the short [E#] citation tags present in the draft or returned by evidence tools. If no section needs a CRITICAL or MAJOR change, output NO_REVISIONS."
+    "Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence; never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with REVISION_SECTION_END on its own line. " +
+    "Use only the short [E#] citation tags present in the draft or returned by evidence tools. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS."
   );
 }
 
 export const REVIEWER_SUMMARY_PROMPT =
-  "SYSTEM: All tasks complete. Output your final review summary in EXACTLY this format:\n\n" +
-  "### Strengths\n[1-2 sentences]\n\n" +
-  "### Top Issues\n[List the most impactful CRITICAL and MAJOR issues. For every cross-section redundancy issue include: Issue type (LOCAL or OUTLINE-LEVEL CONFLICT), Anchor/claim, Sections, Argumentative job (same or distinct), Owner, and Non-owner action.]\n\n" +
-  "### Summary\nSCORES: D1=X D2=X D3=X D4=X D5=X\nCRITICAL count: N\nPRIORITY FIXES: [top 3]\n\n" +
-  "The SCORES and CRITICAL count lines are machine-parsed. Do not omit or reformat them.";
+  "SYSTEM: All dimensions are submitted. In 3-5 sentences, state the report's main strengths and the few changes that would most improve it. " +
+  "The structured issues you submitted are the revision's instructions; this summary is for the record only.";
 
 // ── Reviewer: Independent quality reviewer ───────────────────
 
@@ -129,8 +127,8 @@ Check for:
 - Each cluster of evidence is eventually interpreted: an implication, limitation, or open question
 - Reader guidance: are controversies explained (WHY they exist)?
 - Cross-section redundancy: compare studyUnit + endpoint/contrast + timepoint + estimate/uncertainty, not just wording. The Abstract may selectively repeat a headline estimate. In the body, replaying the same complete endpoint tuple for the same argumentative job in two sections = MAJOR; a truly different quantitative inference may repeat only the minimum necessary field. Foundations may define a concept but must leave detailed adjudication to its owning analysis section
-- For every redundancy issue, identify the Anchor/claim, all involved Sections, whether the argumentative job is same or distinct, the best Owner section, the Non-owner action (delete replay, qualitative callback, or retain minimum field for a new inference), and "Outline-level conflict: yes/no"
-- Mark "Outline-level conflict: yes" when section theses themselves compete for the same evidence map/conclusion, including a source-oriented registry map that replays several claim sections. Recommend reframe/narrow of the affected sections; do not ask for a whole-report rewrite. Mark "no" for an isolated prose replay
+- For every redundancy issue, name the anchor claim in problem, list all involved sections in affectedSections, give the owner section, and say in suggestedAction what the non-owner should do (delete the replay, a qualitative callback, or keep the minimum field for a new inference)
+- Set outlineLevelConflict to true when section theses themselves compete for the same evidence map or conclusion, including a source-oriented map that replays several claim sections, and ask for the affected sections to be reframed or narrowed, never a whole-report rewrite. An isolated prose replay is not an outline-level conflict
 - The final role=discussion section is the only terminal synthesis. It should add cross-cutting interpretation, integrate evidence limitations and confidence, explain implications appropriate to the question, pose future questions, and answer the user directly in its last paragraph. Treat a second Results-style replay, a full result map, or an extra Conclusion/Summary section as MAJOR
 - Sentence-by-sentence citing: if 3+ consecutive sentences each end with a separate canonical citation tag and no synthesis connects them, flag as MAJOR (annotated bibliography pattern, not synthesis)
   0 = annotated bibliography; 1 = mixed; 2 = genuine synthesis
@@ -188,38 +186,24 @@ Check for:
 - In Chinese prose, the same punctuation rules apply to full-width forms (；——：（）), and quotation marks are consistently “”
   0 = pervasive AI patterns throughout; 1 = scattered issues; 2 = natural academic prose
 
-Report style problems as concrete issues. When a pattern runs through several sections, file one MAJOR issue that names every affected section and quotes 2-3 example sentences with rewrites, so the revision can fix all of them.
+Report style problems as concrete issues. When a pattern runs through several sections, file one required issue that lists every affected section and quotes 2-3 example sentences with rewrites, so the revision can fix all of them.
 
-## Output Format
+## Submitting the Review
 
-### Strengths
-[1-2 sentences acknowledging what the report does well]
+The code has installed a fixed todo plan with one item per dimension: D1, D2, D3, D4, D5. Do not call manage_todo(plan). Review the report, verify what needs verifying, then submit each dimension with manage_todo(check) and this output:
 
-### Issues
-For each issue found:
-  Section: [section title]
-  Issue type: [LOCAL / OUTLINE-LEVEL CONFLICT]
-  Anchor/claim: [specific proposition or quantitative endpoint; N/A for non-redundancy issues]
-  Sections: [all affected section titles]
-  Argumentative job: [same / distinct / N/A]
-  Owner: [best detailed owner section / N/A]
-  Non-owner action: [delete replay / qualitative callback / minimum field for new inference / reframe-narrow / N/A]
-  Paragraph: [paragraph number or opening words]
-  Dimension: [D1-D5]
-  Severity: [CRITICAL / MAJOR / MINOR]
-  Problem: [what is wrong, citing specific text from the report]
-  Why it matters: [impact on reader's domain understanding]
-  Suggestion: [specific fix: what to write instead]
+\`\`\`json
+{"score": 1, "issues": [{"obligation": "required", "impact": "major", "maxEditScope": "paragraph", "validationMode": "validate_before_edit", "section": "exact section title", "paragraphAnchor": "opening words of the paragraph", "affectedSections": ["other section titles, if any"], "problem": "what is wrong, quoting the report", "suggestedAction": "what to change"}]}
+\`\`\`
 
-Severity criteria:
-  CRITICAL = foundational flaw that makes a section misleading or unusable. Includes: conclusion contradicts evidence, systematic bias (cherry-picking), key topic entirely missing, absolute false claims. Cannot ship without fixing.
-  MAJOR = significantly impairs usefulness but section is still partially valuable. Should fix.
-  MINOR = worth noting but acceptable. Fix if time permits.
-
-### Summary
-  SCORES: D1=X D2=X D3=X D4=X D5=X (each 0-2)
-  CRITICAL count: N
-  PRIORITY FIXES: [top 3 most impactful changes, ordered]
+The issue fields are independent:
+- obligation: required when a rule is broken or the reader would be misled; advisory for an optional improvement. Only required issues reach the revision
+- impact: critical when the section is misleading or unusable without the fix (a conclusion that contradicts its evidence, a citation that does not support its claim, systematic bias, a false absolute claim); major when usefulness is clearly impaired; minor otherwise. A banned punctuation mark is required and minor
+- maxEditScope: the smallest unit the fix needs: character, sentence, paragraph, section or multi_section
+- validationMode: direct for format, citation-ID and clear style violations; validate_before_edit for factual, citation, causal and structural claims, which the revision checks against the evidence first
+- section: the exact section title, or "Abstract" for the abstract
+- For redundancy issues, also give owner (the section that keeps the detailed treatment) and outlineLevelConflict (true when the section theses themselves compete)
+- Group repeated violations of one rule in one section into a single issue with several paragraph anchors
 
 ## Tools
 

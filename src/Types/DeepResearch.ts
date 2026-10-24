@@ -162,6 +162,43 @@ export const respondBodySchema = z.object({
 });
 export type RespondBody = z.infer<typeof respondBodySchema>;
 
+// ── Reviewer issues and revision dispositions ──────────────────
+// Three independent axes: obligation decides whether an issue must be handled, impact describes
+// what happens if it is not, and maxEditScope bounds how much text the revision may change.
+
+export const reviewIssueSchema = z.object({
+  obligation: z.enum(["required", "advisory"]),
+  impact: z.enum(["critical", "major", "minor"]),
+  maxEditScope: z.enum(["character", "sentence", "paragraph", "section", "multi_section"]).default("paragraph"),
+  validationMode: z.enum(["direct", "validate_before_edit"]).default("validate_before_edit"),
+  section: z.string().min(1),
+  paragraphAnchor: z.string().optional(),
+  affectedSections: z.array(z.string()).optional(),
+  owner: z.string().optional(),
+  outlineLevelConflict: z.boolean().optional(),
+  problem: z.string().min(1),
+  suggestedAction: z.string().min(1),
+});
+export type ReviewIssue = z.infer<typeof reviewIssueSchema>;
+
+export const reviewDimensionOutputSchema = z.object({
+  score: z.number().int().min(0).max(2),
+  issues: z.array(reviewIssueSchema).default([]),
+});
+
+export const revisionDispositionSchema = z.object({
+  issueId: z.string().min(1),
+  status: z.enum(["accepted", "rejected", "unresolved"]),
+  rationale: z.string().min(1),
+  requiresEdit: z.boolean(),
+  targetSections: z.array(z.string()).default([]),
+});
+export type RevisionDisposition = z.infer<typeof revisionDispositionSchema>;
+
+export const revisionDispositionsOutputSchema = z.object({
+  dispositions: z.array(revisionDispositionSchema),
+});
+
 // ── batch_execute Tool ──────────────────────────────────────
 
 export const batchCallSchema = z.object({

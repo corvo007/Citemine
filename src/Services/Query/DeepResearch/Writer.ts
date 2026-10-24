@@ -8,6 +8,7 @@ import type {
   DrEvidenceItem,
   DrReportReference,
   OutlineSection,
+  RevisionDisposition,
   UnverifiedClaim,
   WriterHandoff,
   WriterOutline,
@@ -40,6 +41,18 @@ import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
+import {
+  collectReviewIssues,
+  DISPOSITIONS_ITEM_ID,
+  formatAbstractIssues,
+  formatReviewIssues,
+  parseReviewDimensionOutput,
+  REVIEW_DIMENSIONS,
+  revisionIssues,
+  validateDispositions,
+  type CollectedReview,
+  type NumberedReviewIssue,
+} from "./ReviewIssues";
 import {
   CANONICAL_CITATION_ID_SOURCE,
   canonicalCitationRegex,
@@ -319,6 +332,7 @@ export async function runWriter(
   emit("dr_review_feedback", {
     scores: reviewFeedback.scores,
     criticalCount: reviewFeedback.criticalCount,
+    issues: reviewFeedback.issues,
   });
   log.info(
     { module: "Writer" },
@@ -329,18 +343,17 @@ export async function runWriter(
   let revisedSections = writtenSections;
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
-  if (reviewFeedback.feedbackText.length > 100 || hardCheckResults.issues.length > 0) {
-    // Dimension scores summarize the review. Only concrete findings make a change mandatory.
-    const revisionRequired = hardCheckResults.issues.length > 0 || reviewFeedback.criticalCount > 0;
+  // Scores summarize the review; only required issues and code-level findings reach the revision.
+  const requiredIssues = revisionIssues(reviewFeedback.issues);
+  if (requiredIssues.length > 0 || hardCheckResults.issues.length > 0) {
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
     revisedSections = await runTargetedRevision(
       question,
       writtenSections,
-      reviewFeedback.feedbackText,
+      requiredIssues,
       hardCheckResults.issues,
-      revisionRequired,
       activeHandoff,
       config,
       ctx,
@@ -434,7 +447,7 @@ export async function runWriter(
     formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
     config,
     signal,
-    reviewFeedback.feedbackText,
+    formatAbstractIssues(reviewFeedback.issues),
   );
   emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
 
@@ -1612,8 +1625,10 @@ function runHardChecks(
 // ── Phase 5: Independent Reviewer ───────────────────────────
 
 interface ReviewFeedback {
+  /** Strengths and overall remarks, for the record. Issues travel as structured data. */
   feedbackText: string;
-  scores: { D1: number; D2: number; D3: number; D4: number; D5: number };
+  scores: CollectedReview["scores"];
+  issues: NumberedReviewIssue[];
   criticalCount: number;
 }
 
@@ -1670,13 +1685,15 @@ async function runReviewer(
     `Treat all chunks/workIds sharing sourceUnit as one paper, and records sharing studyUnit as one study; they never count as independent corroboration.`,
     `Check citation adjacency sentence by sentence: a study's result carries that study's tag in the same sentence.`,
     `Read the prose as a researcher would: flag process narration, number-dense description and repeated closing formulas under D5.`,
-    `End with SCORES: D1=X D2=X D3=X D4=X D5=X and CRITICAL count: N.`,
+    `Submit each dimension D1 to D5 with manage_todo(check), giving its score and its issues in the structured format of your system prompt.`,
   ].join("\n");
 
   const reviewerTodoState = new TodoState();
+  reviewerTodoState.initializeFixedPlan([...REVIEW_DIMENSIONS]);
   const reviewerCtx: ToolContext = {
     ...ctx,
     todoState: reviewerTodoState,
+    todoOutputValidator: (_itemId, output) => parseReviewDimensionOutput(output),
     agentId: "reviewer",
     signal,
   };
@@ -1696,29 +1713,17 @@ async function runReviewer(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: reviewerCtx.agentId, stats: result.stats });
 
-  const feedbackText = result.lastResponse?.text ?? "";
-
-  // Extract only scores and critical count from text — rest passed as free text to Writer
-  const scores = { D1: 1, D2: 1, D3: 1, D4: 1, D5: 1 };
-  const scoresMatch = feedbackText.match(
-    /\*{0,2}SCORES:?\*{0,2}\s*D1\s*=\s*(\d)\s*D2\s*=\s*(\d)\s*D3\s*=\s*(\d)\s*D4\s*=\s*(\d)(?:\s*D5\s*=\s*(\d))?/,
-  );
-  if (scoresMatch != null) {
-    scores.D1 = parseInt(scoresMatch[1]!, 10);
-    scores.D2 = parseInt(scoresMatch[2]!, 10);
-    scores.D3 = parseInt(scoresMatch[3]!, 10);
-    scores.D4 = parseInt(scoresMatch[4]!, 10);
-    if (scoresMatch[5] != null) scores.D5 = parseInt(scoresMatch[5], 10);
+  const review = collectReviewIssues(reviewerTodoState.snapshot());
+  if (review.missingDimensions.length > 0) {
+    log.warn(
+      { module: "Writer" },
+      `Reviewer did not submit ${review.missingDimensions.join(", ")}; those dimensions raise no issues`,
+    );
   }
-
-  let criticalCount = 0;
-  const criticalMatch = feedbackText.match(/\*{0,2}CRITICAL count:?\*{0,2}\s*(\d+)/);
-  if (criticalMatch != null) criticalCount = parseInt(criticalMatch[1]!, 10);
-  // Also count CRITICAL occurrences in issue blocks as fallback
-  const criticalMentions = [...feedbackText.matchAll(/Severity:\s*CRITICAL/g)].length;
-  criticalCount = Math.max(criticalCount, criticalMentions);
-
-  return { feedbackText, scores, criticalCount };
+  const criticalCount = review.issues.filter(
+    (issue) => issue.obligation === "required" && issue.impact === "critical",
+  ).length;
+  return { feedbackText: result.lastResponse?.text ?? "", scores: review.scores, issues: review.issues, criticalCount };
 }
 
 // ── Phase 6: Targeted Revision ──────────────────────────────
@@ -1904,9 +1909,8 @@ function convertCanonicalCitationsToRevisionTags(
 async function runTargetedRevision(
   question: string,
   sections: WrittenSection[],
-  reviewerFeedback: string,
+  requiredIssues: NumberedReviewIssue[],
   codeIssues: string[],
-  requireChanges: boolean,
   handoff: WriterHandoff,
   config: LlmProvider,
   ctx: ToolContext,
@@ -1922,11 +1926,24 @@ async function runTargetedRevision(
     revisionShortTags,
     evidenceRegistry,
   );
-  const taggedReviewerFeedback = convertCanonicalCitationsToRevisionTags(
-    reviewerFeedback,
+  const taggedReviewerIssues = convertCanonicalCitationsToRevisionTags(
+    formatReviewIssues(requiredIssues),
     revisionShortTags,
     evidenceRegistry,
   );
+  // Code-level findings must be fixed; a reviewer issue makes an edit mandatory only once its
+  // disposition says so, so a rejected allegation never forces a rewrite.
+  let dispositions: RevisionDisposition[] = [];
+  const requireChanges = (): boolean => codeIssues.length > 0 || dispositions.some((d) => d.requiresEdit);
+  const revisionTodo = new TodoState();
+  if (requiredIssues.length > 0) {
+    revisionTodo.initializeFixedPlan([
+      {
+        id: DISPOSITIONS_ITEM_ID,
+        description: `One disposition for each required issue: ${requiredIssues.map((issue) => issue.id).join(", ")}`,
+      },
+    ]);
+  }
   const taggedCodeIssues = codeIssues.map((issue) =>
     convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
   );
@@ -1945,8 +1962,8 @@ async function runTargetedRevision(
     formatSectionRoleMap(sections),
     `The final role=discussion section is the only terminal synthesis. Preserve that role under its existing heading; do not create a separate Conclusion.`,
     ``,
-    `## Independent Reviewer Feedback`,
-    taggedReviewerFeedback,
+    `## Required Reviewer Issues`,
+    taggedReviewerIssues,
     ``,
     `## Code-Level Blocking Findings`,
     taggedCodeIssues.length > 0 ? taggedCodeIssues.map((issue) => `- ${issue}`).join("\n") : "(None.)",
@@ -1963,14 +1980,15 @@ async function runTargetedRevision(
       "A source you query during this revision is recorded for the final abstract.",
     ),
     `## Instructions`,
-    `1. Read the reviewer feedback and code-level findings carefully. Fix every CRITICAL, MAJOR, and invalid-citation issue.`,
-    `- Priority order is strict: code-level blocking findings first, then CRITICAL findings, then MAJOR findings. Ignore every MINOR finding in this pass, even if it looks easy.`,
-    `- Return at most ${MAX_REVISION_SECTIONS} changed sections. Choose the smallest set that resolves the blocking, CRITICAL, and MAJOR findings.`,
-    `2. When the reviewer flags a wrong citation or an unsupported claim, verify it: search_library / read_paper for paper claims, and the record's own tool for a registry, regulator or database claim.`,
-    `3. Output ONLY the sections that you actually changed. Omit unchanged sections; the code will preserve them verbatim.`,
-    requireChanges
-      ? `- At least one complete revised section is mandatory because blocking, CRITICAL, or MAJOR findings exist. NO_REVISIONS is forbidden.`
-      : `- If verification shows that no CRITICAL, MAJOR, or blocking change is needed, output exactly NO_REVISIONS.`,
+    `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper, or with the record's own tool for a registry, regulator or database claim. Look up any replacement evidence you will need now.`,
+    ...(requiredIssues.length > 0
+      ? [
+          `2. Then call manage_todo(check) on item "${DISPOSITIONS_ITEM_ID}" with {"dispositions": [{"issueId": "R1", "status": "accepted" | "rejected" | "unresolved", "rationale": "...", "requiresEdit": true, "targetSections": ["exact section title"]}]}, one entry for every issue above. Submitting it ends the tool phase and starts the writing step.`,
+        ]
+      : []),
+    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${MAX_REVISION_SECTIONS} changed sections.`,
+    `4. Output ONLY the sections that you actually changed. Omit unchanged sections; the code will preserve them verbatim.`,
+    `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
     `- Keep every confidence downgrade that an unresolved blocking gap requires; weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
     `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
     `- A claim without a structured target is an evidence or design gap, not a missing source. State the absent evidence directly`,
@@ -1988,7 +2006,12 @@ async function runTargetedRevision(
 
   const revisionCtx: ToolContext = {
     ...ctx,
-    todoState: new TodoState(),
+    todoState: revisionTodo,
+    todoOutputValidator: (itemId, output) => {
+      if (itemId !== DISPOSITIONS_ITEM_ID) return output;
+      dispositions = validateDispositions(output, requiredIssues);
+      return { dispositions };
+    },
     agentId: "revision",
     shortTagRegistry: revisionShortTags,
     signal,
@@ -2004,14 +2027,18 @@ async function runTargetedRevision(
     terminalTools: [],
     executeTool,
     preSummaryPrompt: buildRevisionProsePrompt(),
-    preSummaryValidator: (text) => validateRevisionProse(text, expectedTitles, requireChanges).issue,
+    preSummaryValidator: (text) => validateRevisionProse(text, expectedTitles, requireChanges()).issue,
     summaryPrompt: false,
   });
 
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
+  emit("dr_progress", { phase: "revision_dispositions", dispositions });
+  if (requiredIssues.length > 0 && dispositions.length === 0) {
+    log.warn({ module: "Writer" }, `Revision submitted no dispositions for ${requiredIssues.length} required issue(s)`);
+  }
 
-  const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges);
+  const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges());
   if (validated.issue != null || validated.text == null) {
     throw new WriterCitationInvariantError(`Revision failed its atomic output contract: ${validated.issue}`);
   }
@@ -2094,7 +2121,7 @@ async function runTargetedRevision(
     return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
   });
 
-  if (revisedByTitle.size > 0 || (requireChanges && matched === 0)) {
+  if (revisedByTitle.size > 0 || (requireChanges() && matched === 0)) {
     throw new WriterCitationInvariantError(
       `Revision applied ${matched} complete section(s), but ${revisedByTitle.size} returned section(s) did not map to the draft`,
     );

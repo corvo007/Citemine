@@ -45,6 +45,12 @@ import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
+import {
+  collectReviewIssues,
+  formatAbstractIssues,
+  revisionIssues,
+  validateDispositions,
+} from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
 import type { ToolCall } from "@/Providers/LLM";
@@ -655,16 +661,12 @@ check(
 
 const reviewerPrompt = buildReviewerPrompt(true);
 check(
-  "reviewer diagnoses anchor ownership and outline conflicts",
-  reviewerPrompt.includes("Anchor/claim") &&
-    reviewerPrompt.includes("Non-owner action") &&
-    reviewerPrompt.includes("Outline-level conflict: yes/no"),
-);
-check(
-  "reviewer summary preserves structured redundancy fields",
-  ["Anchor/claim", "Sections", "Argumentative job", "Owner", "Non-owner action", "OUTLINE-LEVEL CONFLICT"].every(
-    (field) => REVIEWER_SUMMARY_PROMPT.includes(field),
-  ),
+  "reviewer submits structured issues per dimension, with redundancy owner and outline conflict",
+  reviewerPrompt.includes("Do not call manage_todo(plan)") &&
+    reviewerPrompt.includes("outlineLevelConflict") &&
+    reviewerPrompt.includes("give the owner section") &&
+    !reviewerPrompt.includes("SCORES: D1=X") &&
+    !REVIEWER_SUMMARY_PROMPT.includes("machine-parsed"),
 );
 check(
   "reviewer treats FAERS query scope as an estimand invariant",
@@ -694,6 +696,60 @@ check(
   "revision rejects FAERS corrections based on a different query scope",
   revisionPrompt.includes("same canonical FAERS query unit") &&
     revisionPrompt.includes("different estimand, not contrary evidence"),
+);
+
+console.log("\n=== Reviewer issues and revision dispositions (07-27 Phase 4) ===");
+const reviewItems = [
+  {
+    id: "D1", description: "D1", status: "done" as const, stepsSpent: 1,
+    output: { score: 1, issues: [{ obligation: "required", impact: "major", section: "2. Mechanism", problem: "Replays §4 tuple", suggestedAction: "Delete the replay", owner: "4. Efficacy" }] },
+  },
+  {
+    id: "D4", description: "D4", status: "done" as const, stepsSpent: 1,
+    output: { score: 0, issues: [{ obligation: "required", impact: "critical", maxEditScope: "sentence", validationMode: "validate_before_edit", section: "Abstract", problem: "Abstract says EMA was not queried", suggestedAction: "Write: EMA returned no citable record" }] },
+  },
+  {
+    id: "D5", description: "D5", status: "done" as const, stepsSpent: 1,
+    output: { score: 1, issues: [{ obligation: "advisory", impact: "minor", section: "3. Oral", problem: "Transition could be smoother", suggestedAction: "Rephrase" }] },
+  },
+];
+const collected = collectReviewIssues(reviewItems);
+check(
+  "issues are numbered in dimension order, defaults fill scope and validation mode, missing dimensions are reported",
+  collected.issues.map((issue) => issue.id).join(",") === "R1,R2,R3" &&
+    collected.issues[0]?.maxEditScope === "paragraph" &&
+    collected.issues[0]?.validationMode === "validate_before_edit" &&
+    collected.scores.D4 === 0 &&
+    collected.missingDimensions.join(",") === "D2,D3",
+);
+const queue = revisionIssues(collected.issues);
+check(
+  "only required body issues reach the revision; abstract and advisory issues do not",
+  queue.length === 1 && queue[0]?.id === "R1",
+);
+let missingRejected = false;
+try {
+  validateDispositions({ dispositions: [] }, queue);
+} catch {
+  missingRejected = true;
+}
+let unknownRejected = false;
+try {
+  validateDispositions({ dispositions: [{ issueId: "R9", status: "accepted", rationale: "x", requiresEdit: true }] }, queue);
+} catch {
+  unknownRejected = true;
+}
+const rejectedOnly = validateDispositions(
+  { dispositions: [{ issueId: "R1", status: "rejected", rationale: "The tuple is not repeated", requiresEdit: false }] },
+  queue,
+);
+check(
+  "every required issue needs one disposition; unknown IDs are refused; a rejection need not edit",
+  missingRejected && unknownRejected && rejectedOnly.length === 1 && rejectedOnly[0]?.requiresEdit === false,
+);
+check(
+  "the final abstract hears the abstract problem but not the reviewer's suggested wording",
+  formatAbstractIssues(collected.issues) === "- Abstract says EMA was not queried",
 );
 
 console.log("\n=== batch_execute call shapes ===");
