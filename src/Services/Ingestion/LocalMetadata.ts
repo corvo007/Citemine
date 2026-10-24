@@ -1,4 +1,5 @@
 import { getCrossRefWorksByDoi, searchCrossRef, normalizeCrossRefWork } from "@/Providers/Search/CrossRef";
+import { openAlexApiKey } from "@/Services/Settings";
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
 import { paperToIngestionMetadata } from "@/Lib/PaperMetadata";
 import {
@@ -67,7 +68,7 @@ async function leadingRawText(pdfPath: string): Promise<string> {
 async function lookupByDoi(doi: string, signal?: AbortSignal): Promise<NormalizedPaper | null> {
   const [crossref, openalex] = await Promise.allSettled([
     getCrossRefWorksByDoi([doi], signal).then((papers) => papers[0] ?? null),
-    getOpenAlexWorkByDoi(doi, signal),
+    getOpenAlexWorkByDoi(doi, signal, openAlexApiKey()),
   ]);
   signal?.throwIfAborted();
   return mergeRecords(settled(crossref, "crossref", doi), settled(openalex, "openalex", doi));
@@ -119,7 +120,7 @@ async function lookupByTitle(title: string, signal?: AbortSignal): Promise<Norma
   }
   if (best == null) return null;
   if (best.paper.doi == null) return { ...best.paper, sources: ["crossref"] };
-  const openalex = await Promise.allSettled([getOpenAlexWorkByDoi(best.paper.doi, signal)]);
+  const openalex = await Promise.allSettled([getOpenAlexWorkByDoi(best.paper.doi, signal, openAlexApiKey())]);
   signal?.throwIfAborted();
   return mergeRecords(best.paper, settled(openalex[0], "openalex", best.paper.doi));
 }

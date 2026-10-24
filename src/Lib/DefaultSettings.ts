@@ -79,7 +79,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
       { provider: "semantic_scholar", enabled: true, timeoutMs: 15000 },
       { provider: "semantic_scholar_internal", enabled: false, proxyUrl: "", timeoutMs: 45000 },
       { provider: "crossref", enabled: true, timeoutMs: 15000 },
-      { provider: "openalex", enabled: true, timeoutMs: 15000 },
+      { provider: "openalex", enabled: true, apiKey: "", timeoutMs: 15000 },
       { provider: "arxiv", enabled: true, timeoutMs: 15000 },
       { provider: "pubmed", enabled: true, timeoutMs: 15000 },
       { provider: "biorxiv", enabled: true, timeoutMs: 15000 },

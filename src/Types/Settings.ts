@@ -177,6 +177,8 @@ export const crossrefSearchProviderSchema = z.object({
 export const openalexSearchProviderSchema = z.object({
   provider: z.literal("openalex"),
   enabled: z.boolean().default(true),
+  /** Free personal key with its own daily budget; keyless requests share one budget per IP. */
+  apiKey: z.string().default(""),
   timeoutMs: z.number().int().positive().default(15000),
 });
 

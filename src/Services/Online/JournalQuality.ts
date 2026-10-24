@@ -6,6 +6,7 @@ import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
+import { openAlexApiKey } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { and, gt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -244,7 +245,7 @@ async function resolveOpenAlexOnly(
   signal?: AbortSignal,
 ): Promise<JournalQuality> {
   try {
-    const stats = await lookupOpenAlexSource(name, signal);
+    const stats = await lookupOpenAlexSource(name, signal, openAlexApiKey());
     if (stats !== null) {
       const quality = fromOpenAlex(stats, tierThresholds);
       writeCache(name, quality, stats);

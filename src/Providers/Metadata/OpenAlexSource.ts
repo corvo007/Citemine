@@ -1,6 +1,6 @@
 import { withRetry } from "@/Lib/Retry";
 import { parseEach } from "@/Lib/ParseEach";
-import { http } from "@/Lib/HttpClient";
+import { openAlexFetch } from "@/Providers/Search/OpenAlexClient";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
 
@@ -41,6 +41,7 @@ const OA_SOURCES = "https://api.openalex.org/sources";
 export async function lookupOpenAlexSource(
   journalName: string,
   signal?: AbortSignal,
+  apiKey?: string,
 ): Promise<OpenAlexSourceStats | null> {
   return withRetry(
     async () => {
@@ -50,10 +51,7 @@ export async function lookupOpenAlexSource(
         select: "display_name,type,works_count,cited_by_count,summary_stats",
       });
 
-      const response = await http.fetch(`${OA_SOURCES}?${params.toString()}`, {
-        timeout: 10_000,
-        signal,
-      });
+      const response = await openAlexFetch(`${OA_SOURCES}?${params.toString()}`, { apiKey, timeoutMs: 10_000, signal });
 
       if (!response.ok) {
         throw new Error(`OpenAlex Sources API error: ${response.status}`);

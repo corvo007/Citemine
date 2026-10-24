@@ -40,6 +40,12 @@ export function getSettings(): RuntimeSettings {
   return { ...stored, llm };
 }
 
+/** The user's OpenAlex key, or "" for keyless requests on the shared per-IP budget. */
+export function openAlexApiKey(): string {
+  const provider = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "openalex");
+  return provider?.provider === "openalex" ? provider.apiKey : "";
+}
+
 function readRawSettings(): Record<string, unknown> {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
@@ -347,6 +353,9 @@ function copyCredentials(current: StoredSettings, target: StoredSettings): Store
     if (currentProvider == null) return provider;
     if (provider.provider === "semantic_scholar_internal" && currentProvider.provider === "semantic_scholar_internal") {
       return { ...provider, proxyUrl: currentProvider.proxyUrl };
+    }
+    if (provider.provider === "openalex") {
+      return currentProvider.provider === "openalex" ? { ...provider, apiKey: currentProvider.apiKey } : provider;
     }
     if ("apiKey" in provider && "apiKey" in currentProvider) return { ...provider, apiKey: currentProvider.apiKey };
     return provider;

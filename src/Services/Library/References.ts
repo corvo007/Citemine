@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { openAlexApiKey } from "@/Services/Settings";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import { getS2References, getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
@@ -32,7 +33,11 @@ export async function getPaperCitations(
       enabled: s2Id != null,
       fetch: async () => (await getS2Citations(s2Id ?? "", limit, apiKey, signal)).map(normalizeS2Paper),
     },
-    { source: "openalex", enabled: doi != null, fetch: async () => getOpenAlexCitations(doi ?? "", limit, signal) },
+    {
+      source: "openalex",
+      enabled: doi != null,
+      fetch: async () => getOpenAlexCitations(doi ?? "", limit, signal, openAlexApiKey()),
+    },
     {
       source: "opencitations",
       enabled: doi != null,
@@ -131,7 +136,11 @@ export async function getPaperReferences(
       enabled: s2Id != null,
       fetch: async () => (await getS2References(s2Id ?? "", limit, apiKey, signal)).map(normalizeS2Paper),
     },
-    { source: "openalex", enabled: doi != null, fetch: async () => getOpenAlexReferences(doi ?? "", limit, signal) },
+    {
+      source: "openalex",
+      enabled: doi != null,
+      fetch: async () => getOpenAlexReferences(doi ?? "", limit, signal, openAlexApiKey()),
+    },
     { source: "crossref", enabled: doi != null, fetch: async () => getCrossRefReferences(doi ?? "", limit, signal) },
   ];
   const failures: string[] = [];
