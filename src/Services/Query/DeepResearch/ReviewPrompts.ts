@@ -158,6 +158,7 @@ Check for:
 - Are canonical paper/domain citation tags present for factual claims? Are there uncited assertions?
 - Are there "cite-but-don't-discuss" patterns (name-dropping without integration)?
 - When a consensus claim is genuinely established by multiple independent sources, is that breadth represented without repetitive citation-only sentences? A unique authoritative or primary source may support a narrowly bounded claim on its own. Do not require an artificial cluster
+- Single-source consensus: a claim the text presents as established, replicated or shown by several studies, cited to one source while search_library returns other independent studies of the same result in the corpus, is MAJOR. Name the uncited studies in suggestedAction
 - Use get_corpus_overview to check whether important papers already present in the corpus were omitted. Corpus-external discovery belongs to the Evaluator and the next research round
 - Source-role mismatch: a registry used as the sole source for published outcome interpretation when the primary paper is available, a narrative review used for an accessible original experiment's exact result, or a leaderboard/vendor/database summary used as though it were the primary benchmark evidence = MAJOR
 - For a blocking source gap, every exact number is attached to the fallback source, and the affected headline conclusion is qualified once in the Abstract and once in the terminal Discussion. A nearby review or cohort citation does not support the missing study's own result

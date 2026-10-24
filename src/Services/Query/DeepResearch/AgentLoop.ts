@@ -64,7 +64,16 @@ export interface ToolContext {
   shortTagRegistry?: ShortTagRegistry;
   /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperMetadata for identical queries within one DR run. */
   searchLibraryCache: Map<string, RetrieveResult[]>;
+  /** How search_library fills a result page for this role when the call names no paperIds. The writer
+   *  wants breadth: more chunks, from as many distinct papers as possible, so a claim that several
+   *  studies support can cite all of them. Absent → the tool's own defaults. */
+  searchLibraryPolicy?: SearchLibraryPolicy;
   tracer?: Tracer;
+}
+
+export interface SearchLibraryPolicy {
+  defaultTopK: number;
+  maxChunksPerPaper: number;
 }
 
 export interface ToolExecutor {

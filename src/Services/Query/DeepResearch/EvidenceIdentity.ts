@@ -372,6 +372,21 @@ export function harmonizePaperEvidence(results: RetrieveResult[]): RetrieveResul
   });
 }
 
+/** Keep at most `max` chunks per paper, in the given order, then cut to `topK`. Spreads a result page
+ * across distinct papers so one well-matched paper cannot fill it. */
+export function limitChunksPerPaper(results: RetrieveResult[], max: number, topK: number): RetrieveResult[] {
+  const seen = new Map<string, number>();
+  const output: RetrieveResult[] = [];
+  for (const result of results) {
+    const count = seen.get(result.paperId) ?? 0;
+    if (count >= max) continue;
+    seen.set(result.paperId, count + 1);
+    output.push(result);
+    if (output.length >= topK) break;
+  }
+  return output;
+}
+
 /** Remove only exact duplicate chunks. Distinct content from duplicate work records is preserved,
  * so a metadata-rich abstract record cannot erase the full text held by another work row. */
 export function dedupeDuplicatePaperWorks(results: RetrieveResult[]): RetrieveResult[] {

@@ -43,6 +43,7 @@ import {
   annotatePaperEvidence,
   dedupeDuplicatePaperWorks,
   harmonizePaperEvidence,
+  limitChunksPerPaper,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan } from "@/Types/Query";
@@ -668,6 +669,11 @@ function formatCandidateList(candidates: SearchCandidate[]): string {
 /** Max candidates returned to agent per search_online call */
 const DR_MAX_SEARCH_RESULTS = 40;
 
+/** search_library page size when neither the call nor the role's policy sets one. */
+const DEFAULT_SEARCH_LIBRARY_TOP_K = 5;
+/** Under a per-paper policy, recall this many times the page before spreading it across papers. */
+const POLICY_RECALL_MULTIPLIER = 4;
+
 async function executeSearchOnline(
   params: z.infer<typeof searchOnlineParamsSchema>,
   ctx: ToolContext,
@@ -823,6 +829,7 @@ async function executeSearchLibrary(
     params.query.trim(),
     params.paperIds === undefined ? null : [...params.paperIds].sort(),
     params.topK ?? null,
+    params.paperIds == null ? (ctx.searchLibraryPolicy ?? null) : null,
     [...(ctx.allLibraryIds ?? [ctx.libraryId])].sort(),
     hasFilters ? mergedFilters : null,
   ]);
@@ -840,18 +847,23 @@ async function executeSearchLibrary(
     keywords: [],
     queryIntent: "factual",
   };
+  // A role policy spreads the page across papers: recall a deeper fused list, then keep a few chunks
+  // per paper. It applies only to open searches; a call that names paperIds wants those papers' chunks.
+  const policy = params.paperIds == null ? ctx.searchLibraryPolicy : undefined;
+  const topK = params.topK ?? policy?.defaultTopK ?? DEFAULT_SEARCH_LIBRARY_TOP_K;
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
     libraryIds: ctx.allLibraryIds ?? [ctx.libraryId],
     signal: ctx.signal,
     paperIds: params.paperIds,
-    topK: params.topK,
+    topK: policy == null ? topK : topK * POLICY_RECALL_MULTIPLIER,
     filters: hasFilters ? mergedFilters : undefined,
     tracer: ctx.tracer,
   });
 
-  const results = buildRetrieveResults(candidates, ctx.signal);
+  const fused = buildRetrieveResults(candidates, ctx.signal);
+  const results = policy == null ? fused : limitChunksPerPaper(fused, policy.maxChunksPerPaper, topK);
   ctx.signal?.throwIfAborted();
   if (getLocalSearchConfigIdentity() === configIdentity) ctx.searchLibraryCache.set(cacheKey, results);
   return results;

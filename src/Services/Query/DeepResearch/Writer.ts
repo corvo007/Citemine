@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { z } from "zod";
-import { runAgentLoop, type ToolContext } from "./AgentLoop";
+import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
 import type {
   CanonicalMandatoryDisclosureSection,
@@ -965,6 +965,11 @@ async function generateOutline(
 
 // ── Phase 2: Section writing with independent agent loop ────
 
+/** Writer and revision searches read wide: a page of ten chunks from ten papers, so a claim that several
+ *  studies support can cite them all. Reviews of the same library cited 66–84 papers whatever its size
+ *  while the default page was five chunks from two or three papers (docs/research/2026-10-24-dr-citation-breadth-review.md). */
+const WRITER_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { defaultTopK: 10, maxChunksPerPaper: 1 };
+
 const WRITER_EVIDENCE_TOOLS = [
   "get_database_record",
   "search_library",
@@ -1158,6 +1163,7 @@ async function writeSectionWithAgentLoop(
     todoState: sectionTodoState,
     agentId: `writer-section-${outline.sections.indexOf(currentSection) + 1}`,
     shortTagRegistry: sectionShortTags,
+    searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
     signal,
   };
 
@@ -2097,6 +2103,7 @@ async function runTargetedRevision(
     },
     agentId: "revision",
     shortTagRegistry: revisionShortTags,
+    searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
     signal,
   };
 

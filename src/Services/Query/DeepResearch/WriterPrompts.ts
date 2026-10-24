@@ -163,6 +163,7 @@ When generalizing from limited evidence, explicitly bound the scope. BAD: "X is 
 ${PUNCTUATION_RULES}
 
 15. CITATION DISCIPLINE:
+- A citation tells the reader how many independent lines of evidence stand behind a claim. When several results in your evidence genuinely support the same claim, cite all of them together, as in "[E3][E7][E12]", the way a published review cites a consensus. One source, one tag. Do not pad a cluster with a result that supports only a neighbouring point, and do not search for extra sources merely to lengthen a cluster.
 - Prefer independent studies when they genuinely provide independent evidence, but never switch to a weaker source only to avoid re-citing a stronger one.
 - A pivotal primary study may be cited in multiple sections when different endpoints or limitations are discussed. Repeated use becomes a limitation when one narrow study carries multiple unrelated conclusions. State "evidence from a single study [E#]" in that case.
 - Two records of one study, such as a trial's registry entry and its paper, are not independent evidence. Cite both for the same fact only when discussing a discrepancy between them.
@@ -183,7 +184,7 @@ ${ANTI_PATTERNS}
 
 ## Workflow
 
-1. search_library with 2-3 queries relevant to this section's argument
+1. search_library with 2-3 queries relevant to this section's argument. Each result page spreads across distinct papers, so read every result before deciding which claims have one source and which have several
 2. read_paper if you need more context around a key finding
 3. Read a registry, regulator or database record with its own tool before citing it. Search summaries are not citable
 4. Write the section in Markdown (## heading level), citing evidence using the short [E#] tags

@@ -4,6 +4,8 @@
  */
 
 import { pairStraightQuotes } from "@/Lib/CjkTypography";
+import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import type { RetrieveResult } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
   batchExecuteParamsSchema,
@@ -788,6 +790,33 @@ check(
     pairStraightQuotes('只有一个"引号。') === '只有一个"引号。' &&
     pairStraightQuotes('| "列" | 值 |') === '| "列" | 值 |' &&
     pairStraightQuotes('见[链接](http://x "t")') === '见[链接](http://x "t")',
+);
+const chunkOf = (paperId: string, objectId: string): RetrieveResult => ({
+  objectId,
+  paperId,
+  chunkIndex: 0,
+  content: objectId,
+  score: 1,
+  paperTitle: paperId,
+  authors: [],
+  journal: "",
+  year: 2020,
+  doi: null,
+  impactFactor: null,
+  quartile: null,
+  chunkType: "text",
+  pageNumber: null,
+  fullTextAvailable: true,
+  fulltextSource: null,
+});
+const spread = limitChunksPerPaper(
+  [chunkOf("A", "a1"), chunkOf("A", "a2"), chunkOf("B", "b1"), chunkOf("A", "a3"), chunkOf("C", "c1"), chunkOf("D", "d1")],
+  1,
+  3,
+);
+check(
+  "a per-paper policy keeps fused order, one chunk per paper, and stops at the page size",
+  spread.map((r) => r.objectId).join(",") === "a1,b1,c1",
 );
 const endingSections = [
   ["六", "血硼窗口决定照射时点。"],
