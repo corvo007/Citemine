@@ -11,6 +11,7 @@
 - **修复后，JATS 路由表格 241/241、图注 430/430 都在**（评测脚本报的剩余"未匹配"逐个核对过，是单元格内 `<break/>`、TeX 前导、上下标写法造成的匹配假象）。网页各来源的修复前后数字见逐来源表。
 - **浏览器实测补上了 HTTP 取不到的出版社**（用户批准用浏览器和学校代理做单篇验证）：在浏览器里打开全文页、保存渲染后的 DOM（与连接器发送的 `document.documentElement.outerHTML` 相同），离线用同一提取器跑、对照 PMC JATS。ACS 原来整篇提取失败（0 区域），Wiley 表题全丢，MDPI 表格只在隐藏弹窗里；三处已修。OUP（用户通过机器人验证后）与 ScienceDirect 无需改动。RSC 三篇抽样：章节标题全丢、表格都归到"Visual Abstract"、表题和图标签缺失，已修到满分。见文末"浏览器实测"。
 - **Defuddle 在网页路径上有三处静默改写，下午查清**（见"Defuddle 的静默改写"）：(1) 图的重建对图注逐文本节点去重，重复出现的下标、斜体 *n*、分图字母、逗号被删。101 个保存页面 471 个图注中 279 个缺词，PMC 网页最重（200/352）。对照 JATS，缺词从 448 降到 11（共 8,752 词），剩下的是评测假象。(2) 低分移除把与导航词同形的正文当导航删掉，如 RSC 表题里的 "related"、ScienceDirect 整节 "Recommended phase 2 dose"。出版社选择器内已不再执行这一步。(3) 上下标前后被插空格（"B<sub>4</sub>C" 变成 "B _(4) C"）。全文检索的分词不受影响，待定。
+- **网页提取的字数判断少算正文（10-24 晚，`1445235`）。** 提取器先在出版社选择器内取正文，不足 1,000 词再整页通用提取；判断用的是 Defuddle 自己的字数，而表格、行内链接（10-20 起）和图注（`cc59eed` 起）在 Defuddle 运行时都只是一个占位词。一篇 Lancet Comment 按入库门槛的计法 1,186 词，Defuddle 只计 970，于是落到整页通用提取，靠作者块、参考文献列表这类页面杂项凑够字数。现在两层都按入库门槛的计法数还原后的文本。门槛自己的去标签正则 `<[^>]+>` 会把 "p < 0.001 … >" 当成一个标签、吃掉中间的字，一并修了（`37daadc`；整篇 PLOS Medicine 一次计数时只剩 300/5,955 词）。137 个保存页面里只有这篇 Comment 的提取层和入库结果变了。
 - **付费墙检测**：本轮抽到的页面在用户网络下都有全文权限（ACS、Wiley 不经代理也是全文），没有拿到浏览器端付费墙样本；四个全文页都通过入库判定，没有误判为付费墙预览。
 
 ## 方法
@@ -44,9 +45,10 @@
 | RSC（浏览器连接器，Silverchair 模板） | 无出版社策略；章节标题带 `jumplink-heading` 类被删，表格全归"Visual Abstract"；表题含 "related" 被低分移除；图标签在 figcaption 外被丢；表注字母另成一行；图形摘要留下放大链接 | `2434df1`、`31c3543`、`f3f2579`、`d0908ed`、`66b8a9d` | 三篇保存页面：表格 4/4，有表题 2 → 4，同节 0 → 4，表注 2/2 紧随表格，图注 29 → 30/30，图片链接 3 → 0 |
 | 所有网页来源的图注 | Defuddle 重建图时对图注逐文本节点去重 | `cc59eed` | 见"Defuddle 的静默改写" |
 | JAMA Network（浏览器连接器；HTTP 遇 Cloudflare 403） | 节标题是 `div.hN section-type-*`，只有 `section` 被转成标题：摘要、要点、Article Information、参考文献没有标题，Article Information（日期、贡献、通讯作者）归到"Conclusion"；图片包在指向签名 CDN 地址的链接里，地址进了正文并把图题与图说隔开；AMA 体例的单表"Table."、单图"Figure."没有编号，被当成节标题 | `6e29960`、`caa8b50` | 四篇保存页面：表格 13/13，有表题且同节 12 → 13，图注 6 → 7/7，正文段落 111/111。表注 0/13：页面里没有表注（表格是 PNG 图片，HTML 只有读屏用的表格副本，表注只画在图片里），网页路径取不到 |
-| Science / AAAS、SPJ（浏览器连接器；HTTP 遇 Cloudflare 403） | Atypon 把表题放在表格后的 figcaption 里（表题之后是表注），表题成了表后的一段，表格都没有表题 | `4e22392` | 四篇保存页面：表格 4/4，有表题 0 → 4，同节 4/4，SPJ 表注紧随表格；图注 19/19，正文段落 152/152 |
+| Science / AAAS、SPJ（浏览器连接器；HTTP 遇 Cloudflare 403） | Atypon 把表题放在表格后的 figcaption 里（表题之后是表注），表题成了表后的一段，表格都没有表题。编号引用被 Defuddle 改成它自己的脚注序号："(40–42)" 存成 "(31 – 32)" | `4e22392`、`0190014` | 四篇保存页面：表格 4/4，有表题 0 → 4，同节 4/4，SPJ 表注紧随表格；图注 19/19，正文段落 152/152；引用编号与 PMC JATS 一致 |
 | Wolters Kluwer（journals.lww.com，HTTP 可取） | 表注放在表格后的 `<footer>` 里，被 Defuddle 当页脚删掉 | `c3fda4f` | 浏览器页面与 HTTP 页面各一：表注 0 → 1/1 紧随表格，表格有表题且同节，图注 3/3，正文段落 28/29（缺的是通讯作者邮箱一行） |
 | HighWire（BMJ、eNeuro；J Neurosci、BMJ Open 子站对 HTTP 是 Cloudflare 403） | 表格不在文章页里：只有表题和"View inline / View popup"，点开时才从 `/highwire/markup/<id>/expansion` 取。HTTP 能取到的站点（www.bmj.com、eneuro.org）获取链停在出版社网页，入库的全文一张表格都没有，PMC JATS 和 PDF 里的完整表格轮不到 | `fe78182`（与 Springer Nature 单独表格页共用逐张取回） | 实时经 HTTP 路由对照 PMC JATS：BMJ 3 篇 0 → 8/8，eNeuro 3 篇 0 → 10/10，都有表题、同节，表注紧随；Springer Nature 16 个保存页面不变。403 的子站网页本来就失败，按原顺序落到 PMC JATS / PDF。连接器抓的 BMJ Open 页面仍无表格（扩展侧未改；连接器对这几家实际下载的是 PDF） |
+| Cell Press、The Lancet（cell.com、thelancet.com，Elsevier 自有平台；浏览器连接器） | cell.com 用的是 ScienceDirect 选择器，thelancet.com 没有策略，都走整页通用提取：每个引用内嵌的参考文献预览夹在正文段落之间（Cell 两段正文因此在句中被切开）；作者块（邮箱、"Search for articles by this author"）和 "Summarize this article" AI 控件进正文；"Show full caption""Figure viewer" 并进每个图注，"Open table in a new tab" 跟在每张表后。Cell Press 表题没有包裹，在表格之后；Cell 的作者-年份引用链接被 Defuddle 连同人名删掉；上标引用存成 "[^(8)](…)"；Lancet 表注字母单独成段 | `561e030`、`1445235`、`0190014`、`c85cc7c` | 五个保存页面（四篇对照 PMC JATS）：参考文献预览标记 809 → 0，邮箱 10 → 0，作者检索链接 42 → 0，AI 控件 5 → 0，图表控件 57 → 0；正文段落 Cell 88 → 90/90，其余 39/39、40/40、99/99；Cell 有表题 2 → 5/5；表格 9/9 同节，表注 4/4，图注 29/29 |
 
 ## 规则层面的改动（所有 Markdown 来源共用）
 
@@ -75,6 +77,7 @@
 | Science Advances ×3、Biomaterials Research（SPJ） | 全文四篇 | 表格 4/4 同节，有表题 0 | 有表题 4/4，表注紧随表格 | `4e22392` |
 | Hepatology Communications（LWW） | 全文 | 表注 0/1 | 1/1 | `c3fda4f` |
 | BMJ Open | 全文 | 表格 0/1（点开才加载） | 连接器页面未改；HTTP 路由的 HighWire 表格已补（www.bmj.com、eneuro.org），bmjopen 子站对 HTTP 是 403 | `fe78182` |
+| eClinicalMedicine、Lancet Regional Health – Europe、Lancet Diabetes & Endocrinology（Comment）、Cell、iScience | 全文五篇 | 正文都在，但参考文献预览、作者块、AI 控件、图表控件文字夹在正文里；Cell 有表题 2/5 | 页面杂项 0，Cell 有表题 5/5 | 见逐来源表 Cell Press / The Lancet 行 |
 | CMAJ | 未保存 | 页面能打开，但保存脚本连续三次在页面跳转时失败，标签页随后回到新标签页；没有继续重试 | — | — |
 
 - 之前缓存里看到的"ACS 表题并进前一段"来自 HTTP 客户端拿到的页面，浏览器全文页没有这个问题；Wiley 表题缺失原因查清（`<header>`）。
@@ -110,10 +113,21 @@ RSC 抽样时发现的三处都是 Defuddle 的通用规则，在网页路径上
 | Taylor & Francis（Nanomedicine 2026） | 无权限，"Get Access" | 446 词 | 拒收 |
 | ScienceDirect（IJPT 两篇） | 会议摘要，本身就短（开放） | 337、356 词 | 拒收 |
 | The Lancet Diabetes & Endocrinology | Cloudflare 校验页（等待后自动通过） | 47 词 | 拒收 |
-| 同上，校验通过后 | 用户有订阅，Comment 全文 | 1,815 词 | 收录（正确） |
+| 同上，校验通过后 | 用户有订阅，Comment 全文 | 1,815 词（含作者块、参考文献列表等页面杂项）；修复后正文 1,186 词 | 收录（正确） |
 
 - 这几个预览页都因为正文字数不够被拒收，付费墙预览判定（`isPaywallPreview`，针对很长的预览页）没有被触发，也没有误判。用户网络下没找到 ScienceDirect 的付费墙页（库内几篇摘要入库的 IJPT 论文实为会议摘要）。
-- 顺带发现：thelancet.com（Elsevier 自有平台，无出版社策略）页面里每个引用都内嵌一份参考文献预览，提取后参考文献条目夹在正文段落之间，另有作者信息块和 "Summarize this article" AI 摘要控件。只影响连接器抓取的 Lancet / Cell 页面；库内 Lancet 论文走 Elsevier API，不受影响。
+- 顺带发现的 thelancet.com / cell.com 页面杂项问题已修，见下节。
+
+## Cell Press 与 The Lancet 网页（10-24 晚）
+
+- **样本**：浏览器保存的五个全文页：eClinicalMedicine、Lancet Regional Health – Europe、Lancet Diabetes & Endocrinology 的一篇 Comment（无 PMC 版）、Cell、iScience。两站是同一平台，用 Atypon 的 core 模板，与 Science 相同。
+- **正文选择器与页面杂项（`561e030`）**：新增 `cellLancet` 选择器（正文 `section#bodymatter`），两站的 Elsevier API 仍排第一。每个引用里隐藏的参考文献预览（`.reference-citations .dropBlock__holder`）按非正文删除。正文不足门槛、改读整页时，头部的作者列表与联系方式弹层、引用/单位/出版历史/关联文章面板、AI 助手和 `section#references` 也删掉。Cell Press 的表题（标签加表题段）没有包裹，放在表格后的 figcaption 里，现在移到表格前，与 The Lancet、Science 一致。"Show full caption""Figure viewer""Open table in a new tab" 按控件文字删除。
+- **引用（`0190014`）**：三站的段落都是 `div[role=paragraph]`，原来不在链接保护范围内。Defuddle 于是把 Cell 的作者-年份引用链接（`a[href^="#"]`，类名含 "reference"）连同人名删掉；Science 的编号引用被改成 Defuddle 自己的脚注序号，"(40–42)" 存成 "(31 – 32)"，SPJ 的 "[25–27]" 存成 "23 – 25"，四篇 Science/SPJ 的引用编号都与原文不符。链接里只包一个上标数字的写法（The Lancet、Cell Press、较早的 PMC 文章）存成 "[^(6)](…)"，形同脚注语法，像指数；现在与上标里的链接一样记为 " [6]"。137 个保存页面里另有 5 篇 PMC 页面只有这一处变化。
+- **表注字母（`c85cc7c`）**：The Lancet 表注的字母放在注文旁的 `div.label` 里，原来单独成段，现在并入注文，与 Silverchair 一致。同样的写法在 Cell、Science 用于作者注（"Lead contact"），不动。
+- **字数判断（`1445235`、`37daadc`）**：见"结论"。这篇 Comment 去掉页面杂项后，按 Defuddle 的字数两层都不足 1,000，会被拒收；改为数还原后的文本后，从正文选择器取得（1,186 词）。
+- **短文**：正文确实不足 1,000 词的 Lancet / Cell 短文（Comment、Correspondence），以前可能靠页面杂项凑够字数入库，现在按正文计，和其他出版社一样被门槛拒收。短文取舍归入待定的入库门槛方案 C（`docs/plans/2026-10-22-post-july-review-followups.md`）。
+- **存量**：库内没有从 cell.com / thelancet.com 网页入库的论文（着陆页在 cell.com 的 1 篇是 PDF 入库）；库内 Lancet / Cell 论文走 Elsevier API。不需要重处理。
+- **验证**：137 个保存页面整页提取，HEAD 快照与改后各在独立进程里跑，各用自己的 `@/` 路径（`tmp/ab-dump.mts`、`tmp/ab-compare.mts`；旧的 `extract-ab.mts` 手工重放 HEAD 逻辑，已落后于 `f3f2579`，也看不到出版社策略的变化）。122 页输出完全相同；变化的页面逐页核对，Science 与 PMC 页面只有引用写法和编号不同。
 
 ## 写入网页入库缺表格的 147 篇（10-24）
 
@@ -125,9 +139,9 @@ RSC 抽样时发现的三处都是 Defuddle 的通用规则，在网页路径上
 ## 下一步
 
 1. **网页路径存量重处理（待用户决定）**：图注去重影响所有经网页入库、带图的论文。按库内取得来源计：PMC 网页约 157 篇（受影响最重）、Wiley 约 71、PLOS 45、OUP 33、T&F 24、Dovepress 5 等；Frontiers 126 篇、Nature 网页样本未受影响。JATS 和 XML API 路由（Elsevier 380、Springer Nature 286、Europe PMC 68）不涉及。需要按批重取页面，与之前几批一样先 dry-run。ACS、Wiley 中 HTTP 现在 403 的 12 篇需走连接器。
-2. **上下标空格**：是否保护紧贴文字的 `<sub>`/`<sup>`，让网页与 JATS 路由写法一致（检索分词不受影响，见上文）。
+2. **上下标空格**：是否保护紧贴文字的 `<sub>`/`<sup>`，让网页与 JATS 路由写法一致（检索分词不受影响，见上文）。同一类问题：Defuddle 把内含强调的数字上标当脚注引用，PLOS 页面的 "η<sup><em>2</em></sup>" 存成 "η [^2]"（保存页面中 1 处）。
 3. **HighWire 表格（HTTP 路由已补，`fe78182`）**：浏览器扩展侧（连接器抓取前展开表格）没做，连接器对这几家实际下载的是 PDF，暂无收益。CMAJ 页面本轮没保存成功，模板待核实。
 4. JAMA、Science、LWW 这几处修复只影响网页路径：库里这些出版社的论文目前都是 PDF 入库（结构化路径曾返回无全文），不需要重处理。JAMA 表注在网页上本来就没有，只在 PDF / JATS 里。
-5. **Lancet / Cell 平台网页（thelancet.com、cell.com）**：内嵌的参考文献预览、作者信息块、AI 摘要控件会进正文；只在连接器抓取时出现，按需处理。付费墙判定已用真实页面验证（见上），长预览页样本仍缺。
+5. **Lancet / Cell 平台网页（thelancet.com、cell.com）已修**（见"Cell Press 与 The Lancet 网页"）。正文不足 1,000 词的短文现在被门槛拒收，随入库门槛方案 C 一起决定。付费墙判定已用真实页面验证（见上），长预览页样本仍缺。
 6. **浏览器扩展注入**：沉浸式翻译开启时，译文会被连接器一并抓走，需要一份开着翻译的样本再定怎么处理。
 7. **评测工具的已知假象**：单元格匹配对 `<break/>`、上下标、TeX 前导敏感；`unglue` 去掉 "^(x)" 前的空格，会把 "of ^(10)B" 判成缺词；JATS 必须按 XML 解析，按 HTML 解析时 `<title>` 里的标记会变成文字。数字偏低时先逐个核对再下结论。

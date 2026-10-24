@@ -32,6 +32,8 @@
 ## 待做（未实施）
 
 1. **入库门槛方案 C**：把"抓到的不是正文"（结构判断：只剩摘要、前言、参考文献、预览片段）和"短文取舍"（按 PubMed 出版类型 Letter/Comment/Editorial/News/Erratum 等过滤，只留低长度下限）拆开。
+
+   **10-24 补充**：网页提取的两层字数判断原来用 Defuddle 的字数，表格、链接、图注占位后少算正文；整页通用提取时页面杂项（作者块、参考文献列表）又把字数抬高，短文能靠杂项凑过 1,000 词。现在两层都按门槛计法数还原后的正文（`1445235`），Lancet / Cell 页面的杂项也已删掉（`561e030`）。结果：正文确实不足 1,000 词的网页短文（如 Lancet、Cell 的 Comment、Correspondence）不再靠杂项入库，按正文计被拒收。方案 C 决定短文取舍时把这类网页短文算进去。见 `docs/reports/2026-10-24-tables-captions-notes-audit.md` "Cell Press 与 The Lancet 网页"。
 2. **摘要入库（方案 B）**：未过门槛的论文目前不建任何索引。若要摘要可检索，为仅摘要论文建摘要证据与向量，并标记 abstract-only；答案提示词已有对应规则。此项与方案 C 一起设计。
 
    **库内现状（2026-10-23 核对 `data/app.db`）**：1,896 条 works 中 `fulltext_source = abstract_only` 共 16 条，全部是 2026-10-19 online 快搜入库的 GLP-1 / MASH 题目，挂在同一个 library 下（1 条另被一个 library 标记）。它们在 `evidence_objects`、`retrieval_views` 和 LanceDB 中均为 0 行。
