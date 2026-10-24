@@ -290,12 +290,15 @@ export function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** A JATS table-wrap's table as HTML: row/column spans kept, cell text flattened. Null without a table. */
-function jatsTableHtmlPO(wrapChildren: unknown[]): string | null {
-  // PLOS puts the table in <alternatives>, next to its image.
-  const table =
-    findChildPO(wrapChildren, "table") ?? findChildPO(findChildPO(wrapChildren, "alternatives") ?? [], "table");
-  if (!table) return null;
+/**
+ * A JATS table-wrap's tables as HTML, one per <table> (a wrap may hold several parts): row/column spans
+ * kept, cell text flattened. PLOS puts the table in <alternatives>, next to its image.
+ */
+function jatsTablesHtmlPO(wrapChildren: unknown[]): string[] {
+  const tables = [
+    ...findAllChildrenPO(wrapChildren, "table"),
+    ...findAllChildrenPO(findChildPO(wrapChildren, "alternatives") ?? [], "table"),
+  ];
   const renderRows = (nodes: unknown[]): string =>
     nodes
       .map((node) => {
@@ -314,19 +317,27 @@ function jatsTableHtmlPO(wrapChildren: unknown[]): string | null {
         return `<${tag} ${attrs}>${escapeHtml(clean(textOfPO(children)))}</${tag}>`;
       })
       .join("");
-  return `<table>${renderRows(table)}</table>`;
+  return tables.map((table) => `<table>${renderRows(table)}</table>`);
 }
 
-/** Convert JATS spans before flattening cells, including direct tr and multiple tbody groups. */
+/**
+ * Convert JATS spans before flattening cells, including direct tr and multiple tbody groups. Each
+ * further <table> of the wrap follows as its own table under "Table N (continued)".
+ */
 export function jatsTableToMarkdownPO(wrapChildren: unknown[]): string {
-  const html = jatsTableHtmlPO(wrapChildren);
-  const markdown = html == null ? "" : htmlTableToMarkdown(html);
-  if (!markdown) return clean(textOfPO(wrapChildren));
-  const label = findChildPO(wrapChildren, "label");
-  const caption = findChildPO(wrapChildren, "caption");
+  const markdown = jatsTablesHtmlPO(wrapChildren)
+    .map((html) => htmlTableToMarkdown(html))
+    .filter(Boolean);
+  if (markdown.length === 0) return clean(textOfPO(wrapChildren));
+  const label = clean(textOfPO(findChildPO(wrapChildren, "label") ?? []));
+  const caption = clean(textOfPO(findChildPO(wrapChildren, "caption") ?? []));
   const footnote = findChildPO(wrapChildren, "table-wrap-foot");
-  const prefix = [label, caption].flatMap((n) => (n ? [clean(textOfPO(n))] : [])).filter(Boolean);
-  return [prefix.join(": "), markdown, footnote ? clean(textOfPO(footnote)) : ""].filter(Boolean).join("\n");
+  const continued = label.length > 0 ? `${label} (continued)` : "";
+  const parts = markdown.flatMap((table, i) => [
+    i === 0 ? [label, caption].filter(Boolean).join(": ") : continued,
+    table,
+  ]);
+  return [...parts, footnote ? clean(textOfPO(footnote)) : ""].filter(Boolean).join("\n");
 }
 
 /** Each JATS table that carries a DOI, as an HTML table followed by its notes, keyed by that DOI. */
@@ -344,8 +355,8 @@ export function jatsTablesByDoi(xml: string): Map<string, string> {
       }
       const id = children.find((c) => c != null && typeof c === "object" && "object-id" in c);
       const doi = attrOfPO(id, "pub-id-type") === "doi" ? clean(textOfPO((id as PONode)["object-id"])) : "";
-      const html = jatsTableHtmlPO(children);
-      if (doi.length === 0 || html == null) continue;
+      const html = jatsTablesHtmlPO(children).join("");
+      if (doi.length === 0 || html.length === 0) continue;
       const foot = findChildPO(children, "table-wrap-foot");
       const notes = foot == null ? "" : clean(textOfPO(foot));
       tables.set(doi, notes.length > 0 ? `${html}<p>${escapeHtml(notes)}</p>` : html);
