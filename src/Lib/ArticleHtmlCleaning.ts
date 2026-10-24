@@ -9,6 +9,11 @@ export function prepareArticleHtml(
 ): { html: string; restoreContent: (markdown: string) => string } {
   const { document } = parseHTML(html);
   removeArticleControls(document);
+  // Silverchair pages (ACS, OUP, RSC) class section titles "jumplink-heading"; readability removes
+  // anything classed like a jump link, and every such section title went with it.
+  for (const heading of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    if (/jump/i.test(heading.getAttribute("class") ?? "")) heading.removeAttribute("class");
+  }
   showLightboxTables(document);
   foldFloatLabels(document);
   unwrapLayoutTables(document);
