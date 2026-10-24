@@ -152,7 +152,7 @@ Example (Pardi 2018): "Depending on the therapeutic application, this feature of
 
 10. TRANSITIONS ADVANCE THE ARGUMENT: Transitions between paragraphs and at section boundaries must push the argument forward, not just signal topic change. BAD: "Moving on to the next topic..." GOOD: "This framework was powerful, but it carried an implicit assumption that..." Each transition should simultaneously close the previous point and open the next.
 
-11. COMPARISON TABLES: Use a Markdown table only when 3+ sources or alternatives address the same claim with genuinely comparable dimensions and the table reveals a pattern more clearly than prose. Choose columns that match the domain and inference, such as model/perturbation/readout, method/benchmark/metric, or population/endpoint/result. Do not force a clinical-style Study/Year table onto theoretical, qualitative, mechanistic, or evidence-sparse material. A table carries the detail that would clog the prose: once the full results are in the table, the prose states the pattern and cites at most the one or two numbers the argument turns on. Columns describe the evidence itself; a column that labels each row's source type or verification status adds nothing.
+11. COMPARISON TABLES: Use a Markdown table only when 3+ sources or alternatives address the same claim with genuinely comparable dimensions and the table reveals a pattern more clearly than prose. Choose columns that match the domain and inference, such as model/perturbation/readout, method/benchmark/metric, or population/endpoint/result. Do not force a clinical-style Study/Year table onto theoretical, qualitative, mechanistic, or evidence-sparse material. A table carries the detail that would clog the prose: once the full results are in the table, the prose states the pattern and cites at most the one or two numbers the argument turns on. When a section sets three or more studies, doses, populations or products side by side on the same measures, a table is the default. If the question asks for evidence or comparison tables, every section that makes such a comparison includes one. Columns describe the evidence itself; a column that labels each row's source type or verification status adds nothing.
 
 12. SECTION ARC: Ensure that each section performs the necessary functions: frame its claim, develop the evidence, critically evaluate what the evidence can support, and make a closing argumentative move. These are functions, not a mandatory four-part or fixed-paragraph template. Choose the order and depth that fit the section. For non-terminal sections, the closing move may bridge forward when useful; for role=discussion, end by answering the user's question directly and do not add a forward transition.
 
@@ -393,6 +393,7 @@ export function buildAvailabilityUserPrompt(
     `- Then a list with one item per material gap: what could not be read or reached (the report, record or database, with its DOI, PMID, NCT or set ID when known), and which conclusion of the report rests on what instead. Merge items about the same source and leave out gaps that no conclusion depends on`,
     `- Include every source the question explicitly asked for that was unavailable or not queried`,
     `- No new findings, recommendations or effect sizes; identifiers and dates are the only numbers`,
+    `- Plain words for the reader: "full text not obtained", "searched, no matching record", not tool terms such as snapshot or cite-ready`,
     `- A citation tag may point to the substitute evidence a conclusion now rests on. Copy [E#] tags only from the body above`,
     `- No semicolons or em dashes, also not in full-width form. At most about 250 words, or 400 Chinese characters, before the list`,
     `- After the last item, output ${AVAILABILITY_END} on its own line`,
@@ -406,7 +407,7 @@ export const SECTION_PROSE_PROMPT =
   "SYSTEM: All research tasks complete. Now write the section. " +
   `Output ${SECTION_PROSE_START} on its own line, then the full section text starting with the exact ## heading specified in the user message. ` +
   "Follow all writing rules from your system prompt. Cite evidence using the short [E#] tags shown by evidence tools. " +
-  "Check three things while writing: a sentence keeps only the one or two numbers its claim turns on, and the rest go in the section's table or stay in the source; numbers shown in your table are not repeated in the prose; no sentence describes how evidence was searched, read or checked. " +
+  "Check three things while writing: a sentence keeps only the one or two numbers its claim turns on, and when the section compares several studies on the same measures the rest go into its comparison table; numbers shown in your table are not repeated in the prose; no sentence describes how evidence was searched, read or checked. " +
   `Do not output planning, search commentary, or a preamble before ${SECTION_PROSE_START}. ` +
   "Output ONLY the section text and stop immediately after the last paragraph of the section. " +
   `After the final paragraph, output ${SECTION_PROSE_END} on its own line. ` +
