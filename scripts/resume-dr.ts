@@ -16,6 +16,7 @@ import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type {
+  DrCheckpoint,
   DrEvidenceItem,
   EvaluationResult,
   ResearchStatus,
@@ -26,6 +27,7 @@ import type {
 import {
   canonicalizeHistoricalMandatoryDisclosureSections,
   canonicalizeMandatoryDisclosureSections,
+  drCheckpointSchema,
   unverifiedClaimSchema,
   writerOutlineSchema,
 } from "@/Types/DeepResearch";
@@ -36,7 +38,7 @@ import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { registerUserInteraction, updateUnresolvedClaimLedger } from "@/Services/Query/DeepResearch/Orchestrator";
-import { createDrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { createDrEventEmitter, getLastDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createTracer, nullTracer, isTracingEnabled } from "@/Lib/Pipeline/Tracer";
@@ -305,6 +307,16 @@ function oneDistinct(label: string, values: Array<string | undefined>): string |
   const distinct = [...new Set(values.filter((value): value is string => value != null))];
   if (distinct.length > 1) throw new Error(`Crash events contain multiple ${label} values: ${distinct.join(", ")}`);
   return distinct[0];
+}
+
+function loadStageCheckpoint(queryId: string, libraryId: string | undefined): DrCheckpoint | null {
+  const row = getLastDrEvent(queryId, "dr_checkpoint");
+  if (row == null) return null;
+  const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
+  if (libraryId != null && checkpoint.libraryId !== libraryId) {
+    throw new Error(`Stage checkpoint belongs to library ${checkpoint.libraryId}, expected ${libraryId}`);
+  }
+  return checkpoint;
 }
 
 function loadCrashEvents(path: string): LoadedCrashEvents {
@@ -961,9 +973,25 @@ if (options.draftReportPath != null) {
   };
 }
 
-const recovered = reconstructResearchStatuses(loadedCrashEvents.events);
-const evaluationDimensions = reconstructEvaluationDimensions(loadedCrashEvents.events);
-const recoveredEvaluator = recoverEvaluatorHandoff(loadedCrashEvents.events);
+// Runs recorded since 2026-10-24 carry typed stage checkpoints: the Evaluator's own free-text
+// assessment, frozen domain records and the source ledger. Prefer the latest one to rebuilding
+// state from the event stream, which cannot recover the assessment text.
+const stageCheckpoint = originalQueryId == null ? null : loadStageCheckpoint(originalQueryId, LIBRARY_ID);
+const recovered =
+  stageCheckpoint != null
+    ? { statuses: stageCheckpoint.statuses, warnings: [] }
+    : reconstructResearchStatuses(loadedCrashEvents.events);
+const evaluationDimensions =
+  stageCheckpoint?.evaluationDimensions ?? reconstructEvaluationDimensions(loadedCrashEvents.events);
+const checkpointEvaluation = stageCheckpoint?.stage === "evaluation_done" ? stageCheckpoint.evaluation : null;
+const recoveredEvaluator =
+  stageCheckpoint != null
+    ? {
+        assessment: checkpointEvaluation?.overallAssessment ?? null,
+        keyPaperIds: checkpointEvaluation?.keyPaperIds ?? [],
+        unresolvedSourceClaims: stageCheckpoint.unresolvedClaims,
+      }
+    : recoverEvaluatorHandoff(loadedCrashEvents.events);
 
 const CYAN = "\x1b[36m";
 const DIM = "\x1b[2m";
@@ -983,6 +1011,9 @@ console.log(`${BOLD}Library:${RESET} ${LIBRARY_ID}`);
 console.log(`${BOLD}Question:${RESET} ${QUESTION}`);
 console.log(`${BOLD}Mode:${RESET} ${MODE}`);
 console.log(`${BOLD}Reference source:${RESET} ${REFERENCE_SOURCE_QUERY_ID ?? "none"}`);
+console.log(
+  `${BOLD}Stage checkpoint:${RESET} ${stageCheckpoint == null ? "none (state rebuilt from events)" : `${stageCheckpoint.stage}, round ${stageCheckpoint.round + 1}, ${checkpointEvaluation?.overallAssessment.length ?? 0}-char evaluator assessment, ${stageCheckpoint.domainEvidence.length} domain records`}`,
+);
 console.log(`${BOLD}Recovered statuses:${RESET} ${recovered.statuses.length}`);
 console.log(`${BOLD}Evaluation dimensions:${RESET} ${evaluationDimensions.length} original sub-questions`);
 console.log(`${BOLD}Recovered unresolved source claims:${RESET} ${recoveredEvaluator.unresolvedSourceClaims.length}`);
@@ -1247,6 +1278,10 @@ try {
   const searchLibraryCache = new Map<string, RetrieveResult[]>();
   const domainEvidenceStore = new DomainEvidenceStore();
   const restoredDomainEvidence = domainEvidenceStore.restoreReportReferences(referenceSource?.references);
+  if (stageCheckpoint != null) {
+    domainEvidenceStore.restoreReportReferences(stageCheckpoint.domainEvidence);
+    domainEvidenceStore.activity.restore(stageCheckpoint.sourceActivity, stageCheckpoint.paperSearches);
+  }
   for (const evidence of domainEvidenceStore.list()) {
     evidenceRegistry.set(evidence.canonicalId, evidence);
   }
@@ -1276,7 +1311,8 @@ try {
     allLibraryIds,
   };
 
-  let evaluation: EvaluationResult | null = null;
+  // Write mode continues from the checkpoint's evaluation when there is one.
+  let evaluation: EvaluationResult | null = MODE === "write" ? checkpointEvaluation : null;
   let unresolvedSourceClaims = recoveredEvaluator.unresolvedSourceClaims;
 
   // ── Phase 1: Evaluator ─────────────────────────────────
