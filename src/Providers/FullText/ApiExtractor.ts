@@ -281,10 +281,16 @@ export function elsevierTableToMarkdownPO(tableChildren: unknown[]): string {
   const footnotes = tableChildren.flatMap((node): string[] => {
     if (node == null || typeof node !== "object") return [];
     const tag = tagOfPO(node as PONode);
-    return tag === "ce:table-footnote" || tag === "ce:legend" ? [clean(textOfPO((node as PONode)[tag]))] : [];
+    // ce:source: where the table's data come from ("Source. National Survey of …").
+    return tag === "ce:table-footnote" || tag === "ce:legend" || tag === "ce:source"
+      ? [clean(textOfPO((node as PONode)[tag]))]
+      : [];
   });
   const prefix = [label, caption].flatMap((n) => (n ? [clean(textOfPO(n))] : [])).filter(Boolean);
-  return [prefix.join(": "), ...tables, ...footnotes].filter(Boolean).join("\n\n");
+  // A table in several tgroups: each further part follows under "Table N (continued)", as in JATS.
+  const continued = label != null && clean(textOfPO(label)).length > 0 ? `${clean(textOfPO(label))} (continued)` : "";
+  const parts = tables.flatMap((table, i) => (i === 0 ? [prefix.join(": "), table] : [continued, table]));
+  return [...parts, ...footnotes].filter(Boolean).join("\n\n");
 }
 
 const escapeHtml = (text: string) =>
@@ -411,11 +417,19 @@ function parseElsevierContent(xml: string): {
   const orderedSectionsContainer = findNestedPO(orderedDoc, "ce:sections");
   const sections =
     orderedSectionsContainer != null
-      ? extractElsevierSectionsOrdered(orderedSectionsContainer, floats, placed)
+      ? extractElsevierSectionsOrdered(orderedSectionsContainer, floats, placed, "Body")
       : extractElsevierSections(
           xmlGet(originalText, "xocs:doc", "xocs:serial-item", "ja:article", "ja:body", "ce:sections") ??
             findNested(originalText, "ce:sections"),
         );
+  // Appendices are article content too (a glossary, extra tables), as JATS app-group is; their
+  // supplementary-file entries (ce:e-component) are not, as JATS supplementary-material is not.
+  const orderedAppendices = findNestedPO(orderedDoc, "ce:appendices");
+  if (orderedAppendices != null) {
+    sections.push(
+      ...extractElsevierSectionsOrdered(withoutPO(orderedAppendices, E_COMPONENT), floats, placed, "Appendix"),
+    );
+  }
   // Floats that no kept paragraph anchors go after the sections.
   const unplaced = [...floats].filter(([id, float]) => !placed.has(id) && float.text.length > 0).map(([, f]) => f);
   const floatTables = unplaced.filter((float) => float.kind === "table").map((float) => float.text);
@@ -473,20 +487,63 @@ function extractElsevierSections(container: unknown): Section[] {
   return sections;
 }
 
-/** Extract sections from preserveOrder tree — preserves para/table interleaving */
+/** A paragraph's text, then each float it anchors that no other kept paragraph has taken. */
+function elsevierParagraphParts(
+  para: unknown[],
+  floats: ReadonlyMap<string, ElsevierFloat>,
+  placed: ReadonlySet<string>,
+  anchored: string[],
+): string[] {
+  // Tables and figures displayed inside the paragraph (appendices) follow its text, as floats do.
+  const displayedNodes = nodesPO(para, DISPLAYED_FLOATS);
+  const displayed = [...elsevierFloatsPO(displayedNodes).values()].map((float) => float.text).filter(Boolean);
+  const parts = [clean(textOfPO(displayedNodes.length > 0 ? withoutPO(para, DISPLAYED_FLOATS) : para)), ...displayed];
+  for (const anchor of nodesPO(para, FLOAT_ANCHOR)) {
+    for (const id of (attrOfPO(anchor, "refid") ?? "").split(/\s+/)) {
+      const float = floats.get(id);
+      if (float == null || float.text.length === 0 || placed.has(id) || anchored.includes(id)) continue;
+      anchored.push(id);
+      parts.push(float.text);
+    }
+  }
+  return parts;
+}
+
+/**
+ * Extract sections from preserveOrder tree — preserves para/table interleaving. Paragraphs directly in
+ * ce:sections (an untitled introduction, a Lancet "Research in context" panel) go under `loose`, as
+ * JATS body paragraphs go under "Body"; only the top-level call passes it.
+ */
 function extractElsevierSectionsOrdered(
   children: unknown[],
   floats: ReadonlyMap<string, ElsevierFloat>,
   placed: Set<string>,
+  loose?: string,
 ): Section[] {
   const sections: Section[] = [];
+  const looseParts: string[] = [];
+  const looseAnchored: string[] = [];
+  const flushLoose = () => {
+    const text = looseParts.splice(0).join("\n\n");
+    if (loose != null && text.length > 50) {
+      sections.push({ heading: loose, text });
+      for (const id of looseAnchored) placed.add(id);
+    }
+    looseAnchored.splice(0);
+  };
   for (const child of children) {
     if (child == null || typeof child !== "object") continue;
     const obj = child as PONode;
+    if (loose != null && "ce:para" in obj) {
+      looseParts.push(...elsevierParagraphParts(obj["ce:para"] as unknown[], floats, placed, looseAnchored));
+      continue;
+    }
     if (!("ce:section" in obj)) continue;
+    flushLoose();
     const secChildren = obj["ce:section"] as unknown[];
 
     let heading = "";
+    let label = "";
     const bodyParts: string[] = [];
     const anchored: string[] = [];
     for (const sc of secChildren) {
@@ -494,19 +551,13 @@ function extractElsevierSectionsOrdered(
       const tag = tagOfPO(sc as PONode);
       const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
       if (tag === "ce:section-title") heading = clean(textOfPO(val));
+      else if (tag === "ce:label") label = clean(textOfPO(val));
       else if (tag === "ce:table") bodyParts.push(elsevierTableToMarkdownPO(val));
-      else if (tag === "ce:para") {
-        bodyParts.push(clean(textOfPO(val)));
-        for (const anchor of nodesPO(val, FLOAT_ANCHOR)) {
-          for (const id of (attrOfPO(anchor, "refid") ?? "").split(/\s+/)) {
-            const float = floats.get(id);
-            if (float == null || float.text.length === 0 || placed.has(id) || anchored.includes(id)) continue;
-            anchored.push(id);
-            bodyParts.push(float.text);
-          }
-        }
-      }
+      else if (tag === "ce:para") bodyParts.push(...elsevierParagraphParts(val, floats, placed, anchored));
     }
+    // An untitled section ("Appendix" with only a label) keeps its text under the label, or the
+    // level's heading when the label is only a number.
+    if (heading.length < 2) heading = label.length >= 2 ? label : (loose ?? heading);
 
     if (heading.length >= 2 && heading.length <= 200) {
       const text = bodyParts.join("\n\n");
@@ -517,6 +568,7 @@ function extractElsevierSectionsOrdered(
     }
     sections.push(...extractElsevierSectionsOrdered(secChildren, floats, placed));
   }
+  flushLoose();
   return sections;
 }
 
@@ -661,6 +713,8 @@ function parseSpringerContent(
 
 const JATS_FLOATS: ReadonlySet<string> = new Set(["fig", "table-wrap"]);
 const FLOAT_ANCHOR: ReadonlySet<string> = new Set(["ce:float-anchor"]);
+const DISPLAYED_FLOATS: ReadonlySet<string> = new Set(["ce:table", "ce:figure"]);
+const E_COMPONENT: ReadonlySet<string> = new Set(["ce:e-component"]);
 const ELSEVIER_FIGURE: ReadonlySet<string> = new Set(["ce:figure"]);
 const FIGURE_DESCRIPTIONS: ReadonlySet<string> = new Set(["alt-text", "long-desc"]);
 const XREF: ReadonlySet<string> = new Set(["xref"]);
@@ -673,6 +727,19 @@ function nodesPO(nodes: unknown[], tags: ReadonlySet<string>): unknown[] {
     if (tag != null && tags.has(tag)) return [node];
     const children = tag == null || tag === "#text" ? undefined : (node as PONode)[tag];
     return Array.isArray(children) ? nodesPO(children as unknown[], tags) : [];
+  });
+}
+
+/** The tree without the elements whose tag is in `tags`, wherever they sit. */
+function withoutPO(nodes: unknown[], tags: ReadonlySet<string>): unknown[] {
+  return nodes.flatMap((node) => {
+    if (node == null || typeof node !== "object") return [node];
+    const tag = tagOfPO(node as PONode);
+    if (tag != null && tags.has(tag)) return [];
+    const children = tag == null || tag === "#text" ? undefined : (node as PONode)[tag];
+    return Array.isArray(children) && tag != null
+      ? [{ ...(node as PONode), [tag]: withoutPO(children, tags) }]
+      : [node];
   });
 }
 
