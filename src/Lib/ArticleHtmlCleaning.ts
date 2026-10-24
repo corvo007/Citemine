@@ -86,6 +86,12 @@ function removeArticleControls(document: Document): void {
  *   button, which readability removes with every other button; the table caption follows the table.
  */
 function foldFloatLabels(document: Document): void {
+  // Wiley sets each table caption in a <header>, which readability removes as page chrome.
+  for (const header of document.querySelectorAll("header[class*='caption']")) {
+    const block = document.createElement("div");
+    block.innerHTML = header.innerHTML;
+    header.replaceWith(block);
+  }
   for (const head of document.querySelectorAll("figure > .obj_head, section.tw > .obj_head")) {
     if (!/^H[1-6]$/.test(head.tagName)) continue;
     const caption = [...(head.parentElement?.children ?? [])].find(
@@ -127,16 +133,21 @@ function foldLabel(label: Element, caption: Element | null | undefined, document
 }
 
 /**
- * Lightbox tables (fancybox; Spandidos): the article shows an icon and caption linking to a hidden copy
- * of the table, which readability drops with other hidden content. Put the hidden copy, with its label
- * and caption, where the link is.
+ * Lightbox tables: the article shows an icon and caption linking to a hidden copy of the table, which
+ * readability drops with other hidden content. Put the hidden copy, with its label and caption, where
+ * the first link is (Spandidos: fancybox link; MDPI: a popup div with href, inside the inline wrapper
+ * whose caption the copy repeats).
  */
 function showLightboxTables(document: Document): void {
-  for (const link of document.querySelectorAll("a.fancybox[href^='#']")) {
+  const shown = new Set<Element>();
+  for (const link of document.querySelectorAll("a.fancybox[href^='#'], .html-tablepopup[href^='#']")) {
     const target = document.getElementById(link.getAttribute("href")?.slice(1) ?? "");
-    if (target == null || target.querySelector("td, th") == null) continue;
+    if (target == null || shown.has(target) || target.querySelector("td, th") == null) continue;
+    shown.add(target);
     const hidden = target.parentElement?.closest("[style*='display:none'], [style*='display: none']");
-    link.replaceWith(target);
+    target.removeAttribute("style");
+    target.classList.remove("mfp-hide");
+    (link.closest(".html-table-wrap") ?? link).replaceWith(target);
     if (hidden != null && (hidden.textContent ?? "").trim() === "") hidden.remove();
   }
 }
