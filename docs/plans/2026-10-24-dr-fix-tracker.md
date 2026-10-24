@@ -34,7 +34,7 @@
 | W-16 | §8 的"四条必要条件"与 §9 的"四项投入方向"并置，审稿报过一次且修订接受，终稿仍重叠。D1 的 outlineLevelConflict 对同构列表未生效 | ⏸ | | 评分 §7.3 第 5 条 |
 | W-17 | 证据强度表：§9 用散文排置信度，专家综述常用"结论—证据层级—缺口"表。可作为 outline 阶段的可选表要求 | ⏸ | | 评分 §7.3 第 6 条 |
 | W-18 | 缓存第 8 轮：researcher 共享上下文前置、并行起跑错开 3 s、评估者报告在前台账在后、同一 agent 内重复证据块只回一行 | 🟡 | `9b14b89` | 见 `docs/research/2026-10-24-dr-cache-round-8.md`；验证口径 §6，等 `dr-test-1792828443053` 之后的下一次 E2E trace |
-| W-19 | 第二次 BNCT E2E（`dr-test-1792828443053`）在第一轮研究中崩溃：3 个 researcher 的 `ingest_papers` 撞上 SiliconFlow embedding 响应体 60 s 超时（3 次重试均败），`Tools.ts` 把 `embedFailed` 一律抛 `ServiceDownError`，pMap 聚合后整轮终止；库已入 92 篇、7.0M token 作废。修：只有健康追踪记为下线（鉴权失败）才抛 ServiceDown，超时按本次调用的论文失败处理并告诉 agent 可重试；embedding `concurrency` 改为按端点进程级共享的请求限流（原来每次 embedBatch 各开 4 路，8 路并行入库 = 32 并发请求） | ✅ | 待提交 | 重跑 E2E 验证 |
+| W-19 | 第二次 BNCT E2E（`dr-test-1792828443053`）在第一轮研究中崩溃：3 个 researcher 的 `ingest_papers` 撞上 SiliconFlow embedding 响应体 60 s 超时（3 次重试均败），`Tools.ts` 把 `embedFailed` 一律抛 `ServiceDownError`，pMap 聚合后整轮终止；库已入 92 篇、7.0M token 作废。修：只有健康追踪记为下线（鉴权失败）才抛 ServiceDown，超时按本次调用的论文失败处理并告诉 agent 可重试；embedding `concurrency` 改为按端点进程级共享的请求限流（原来每次 embedBatch 各开 4 路，8 路并行入库 = 32 并发请求） | ✅ | `03d2295` | 重跑 E2E 验证 |
 | P1-1c | 研究轮次内无检查点：一轮 7 个 agent 跑完 4 个崩溃就全部重来。应在每个 researcher 完成时写 `research_in_progress` 检查点（已完成的 statuses + 任务列表），续跑只补未完成的 agent | ⏸ | | W-19 暴露；与 P1-1 一起做 |
 
 ## 复盘 §6 改进方向
