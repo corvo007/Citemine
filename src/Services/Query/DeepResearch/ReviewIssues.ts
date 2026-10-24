@@ -147,3 +147,29 @@ export function deferredIssues(
     return !targets.some((title) => changed.has(comparableTitle(title)));
   });
 }
+
+const BANNED_MARKS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "semicolon", pattern: /[;；]/gu },
+  { label: "em dash", pattern: /—/gu },
+  { label: "straight double quote in Chinese prose", pattern: /"/gu },
+];
+
+/**
+ * Counts of punctuation the writing rules ban, per section, for the reviewer to act on. Tables are
+ * skipped. Code only counts; whether and how to fix each one is the reviewer's and revision's call.
+ */
+export function formatPunctuationCounts(sections: Array<{ title: string; text: string }>): string {
+  const lines: string[] = [];
+  for (const section of sections) {
+    const prose = section.text
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("|"))
+      .join("\n");
+    const chinese = /[\u3400-\u9fff]/u.test(prose);
+    const counts = BANNED_MARKS.filter((mark) => chinese || !mark.label.includes("Chinese"))
+      .map((mark) => ({ label: mark.label, count: prose.match(mark.pattern)?.length ?? 0 }))
+      .filter((mark) => mark.count > 0);
+    if (counts.length > 0) lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`);
+  }
+  return lines.join("\n");
+}

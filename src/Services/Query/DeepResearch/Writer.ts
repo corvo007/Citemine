@@ -45,6 +45,7 @@ import {
   collectReviewIssues,
   deferredIssues,
   DISPOSITIONS_ITEM_ID,
+  formatPunctuationCounts,
   formatRegeneratedSectionIssues,
   formatReviewIssues,
   parseReviewDimensionOutput,
@@ -1693,6 +1694,7 @@ async function runReviewer(
   signal?: AbortSignal,
 ): Promise<ReviewFeedback> {
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
+  const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
 
   const userMessage = [
     `# Research Question`,
@@ -1719,6 +1721,14 @@ async function runReviewer(
       formatRunSourceActivity(question, ctx, fullReport),
       "A source described as searched that shows no query, or described as yielding nothing while its records are cited, is a D4 factual error.",
     ),
+    ...(punctuationCounts.length > 0
+      ? [
+          `# Banned Punctuation Counted by Code`,
+          punctuationCounts,
+          `These are counts, not issues. Each counted mark breaks a D5 rule; report them as required minor issues for the sections listed.`,
+          ``,
+        ]
+      : []),
     `# Section Role Map`,
     formatSectionRoleMap(sections),
     `The final role=discussion section is the report's only terminal synthesis, regardless of its translated or argumentative title.`,
