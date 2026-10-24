@@ -77,7 +77,7 @@ function removeArticleControls(document: Document): void {
     const label = readableInlineText(node).replace(/\s+/g, " ").trim();
     const href = node.getAttribute("href") ?? "";
     if (
-      /^(?:Open in (?:a )?new tab|Open in figure viewer|View (?:large|larger image)|Download (?:figure|table|PowerPoint|slide)|PowerPoint)$/i.test(
+      /^(?:Open (?:table )?in (?:a )?new tab|(?:Open in )?figure viewer|Show full caption|View (?:large|larger image)|Download (?:figure|table|PowerPoint|slide)|PowerPoint)$/i.test(
         label,
       ) ||
       (/^Google Scholar$/i.test(label) && /scholar\.google\./i.test(href))
@@ -129,8 +129,16 @@ function foldFloatLabels(document: Document): void {
     const note = [...(label.parentElement?.children ?? [])].find((child) => child.tagName === "P");
     if (note != null) foldLabel(label, note, document);
   }
-  // Atypon (Science, SPJ) closes a table's figure with a figcaption holding the title, then the notes.
-  // The title goes before the table; the notes stay after it.
+  // Atypon (Science, SPJ, The Lancet) closes a table's figure with a figcaption holding the title, then
+  // the notes; Cell Press leaves the title's label and text unwrapped. The title goes before the
+  // table; the notes stay after it.
+  for (const label of document.querySelectorAll("figure.table > figcaption > .heading")) {
+    const title = document.createElement("div");
+    title.className = "caption";
+    const text = label.nextElementSibling;
+    label.before(title);
+    title.append(label, ...(text?.getAttribute("role") === "paragraph" ? [text] : []));
+  }
   for (const caption of document.querySelectorAll("figure.table > figcaption > .caption")) {
     if (caption.closest("figure")?.querySelector("table") != null) caption.closest("figure")?.prepend(caption);
   }

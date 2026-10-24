@@ -74,6 +74,16 @@ const NON_BODY_SELECTORS = [
   '[aria-labelledby="content-related-subjects"]',
   // Figshare's viewer, once rendered in a browser, holds the text of supplementary PDFs (ACS).
   "figshare-widget",
+  // Cell Press / The Lancet: every citation carries a hidden preview of the reference it cites.
+  ".reference-citations .dropBlock__holder",
+  // Atypon's article header (Science, Cell Press, The Lancet): the author list with contact popovers,
+  // and the citation, affiliation, history and linked-article panels. Cell Press and The Lancet add
+  // an AI-assistant widget. A piece shorter than the word gate inside its body selector is read again
+  // from the whole page, where these counted as article text.
+  "header > .core-container > .contributors",
+  ".core-self-citation",
+  ".gen-ai",
+  "section#references",
 ].join(", ");
 
 interface ExtractedHtmlContent {

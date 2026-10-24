@@ -19,6 +19,7 @@ import { taylorSelectors } from "./selectors/taylor";
 import { oupSelectors } from "./selectors/oup";
 import { ieeeSelectors } from "./selectors/ieee";
 import { silverchairSelectors } from "./selectors/silverchair";
+import { cellLancetSelectors } from "./selectors/cellLancet";
 
 type PublisherStrategy = HtmlStrategy | ApiStrategy;
 
@@ -89,12 +90,19 @@ const PUBLISHER_STRATEGIES: Map<string, PublisherStrategy[]> = new Map([
         providerType: "elsevier_api",
         endpoint: "https://api.elsevier.com/content/article",
       },
+      { type: "html", priority: 2, domainPattern: /cell\.com/, selectors: cellLancetSelectors },
+    ],
+  ],
+  [
+    "thelancet.com",
+    [
       {
-        type: "html",
-        priority: 2,
-        domainPattern: /cell\.com/,
-        selectors: sciencedirectSelectors,
+        type: "api",
+        priority: 1,
+        providerType: "elsevier_api",
+        endpoint: "https://api.elsevier.com/content/article",
       },
+      { type: "html", priority: 2, domainPattern: /thelancet\.com/, selectors: cellLancetSelectors },
     ],
   ],
   ["wiley.com", [{ type: "html", priority: 1, domainPattern: /wiley\.com/, selectors: wileySelectors }]],
