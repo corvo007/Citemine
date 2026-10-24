@@ -3,7 +3,12 @@ import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
 import type { RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
-import type { DatabaseEvidence, DatabaseHandoff, DatabaseReference } from "@/Types/Database";
+import {
+  databaseSourceSchema,
+  type DatabaseEvidence,
+  type DatabaseHandoff,
+  type DatabaseReference,
+} from "@/Types/Database";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -750,6 +755,48 @@ export const evaluationResultSchema = z.object({
   resolvedVerificationTargets: z.array(resolvedVerificationTargetSchema).optional(),
 });
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
+
+// ── Stage checkpoints (resume a failed run from its last completed stage) ──
+
+const activityCount = z.number().int().nonnegative();
+
+export const sourceActivityEntrySchema = z.object({
+  source: z.union([databaseSourceSchema, z.enum(["clinicaltrials_gov", "fda_label", "faers"])]),
+  searches: activityCount,
+  emptySearches: activityCount,
+  failedSearches: activityCount,
+  reads: activityCount,
+  emptyReads: activityCount,
+  failedReads: activityCount,
+});
+
+export const paperSearchEntrySchema = z.object({
+  provider: z.string(),
+  searches: activityCount,
+  emptySearches: activityCount,
+  failedSearches: activityCount,
+  lastError: z.string().optional(),
+});
+
+const checkpointBase = {
+  libraryId: z.string().min(1),
+  filters: queryFiltersSchema.optional(),
+  round: z.number().int().nonnegative(),
+  tasks: z.array(researchTaskSchema),
+  evaluationDimensions: z.array(researchTaskSchema),
+  statuses: z.array(researchStatusSchema),
+  unresolvedClaims: z.array(unverifiedClaimSchema),
+  /** Frozen registry, regulator and database records, restored with DomainEvidenceStore.restoreReportReferences. */
+  domainEvidence: z.array(z.unknown()),
+  sourceActivity: z.array(sourceActivityEntrySchema),
+  paperSearches: z.array(paperSearchEntrySchema),
+};
+
+export const drCheckpointSchema = z.discriminatedUnion("stage", [
+  z.object({ stage: z.literal("research_done"), ...checkpointBase }),
+  z.object({ stage: z.literal("evaluation_done"), ...checkpointBase, evaluation: evaluationResultSchema }),
+]);
+export type DrCheckpoint = z.infer<typeof drCheckpointSchema>;
 
 // ── Agent Activity Log ──────────────────────────────────────
 

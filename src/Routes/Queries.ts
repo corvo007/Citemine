@@ -4,9 +4,13 @@ import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
-import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
+import {
+  deepResearchExecute,
+  getUserInteraction,
+  resumeDeepResearch,
+} from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
-import { NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import {
   queryBodySchema,
   queryStatusSchema,
@@ -257,6 +261,32 @@ queriesRoute.post(
     const cancelled = cancelTask(queryId);
     if (!cancelled) throw new NotFoundError(`Query not found or already completed: ${queryId}`);
     return c.body(null, 204);
+  },
+);
+
+/**
+ * POST /api/queries/:id/resume — Continue a failed Deep Research run after its last completed
+ * stage. Runs in the background like the original query; reconnect to /:id/stream to observe it.
+ */
+queriesRoute.post(
+  "/:id/resume",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "从上次完成的阶段继续失败的 Deep Research",
+    responses: {
+      202: { description: "已在后台继续" },
+      400: { description: "没有可继续的阶段，或查询仍在运行" },
+      404: { description: "查询不存在" },
+    },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const status = getQueryStatus(queryId);
+    if (status == null) throw new NotFoundError(`Query not found: ${queryId}`);
+    if (status.searchMode !== "deep_research") throw new BadRequestError("Only Deep Research runs can be resumed");
+    if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
+    startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal));
+    return c.json({ queryId }, 202);
   },
 );
 

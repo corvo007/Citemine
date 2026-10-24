@@ -53,6 +53,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_revision_start",
   "dr_revision_done",
   "dr_critical_error",
+  "dr_checkpoint",
   // Reindex events
   "reindex_result",
 ]);

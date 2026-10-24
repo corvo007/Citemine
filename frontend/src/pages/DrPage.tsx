@@ -189,6 +189,27 @@ export function DrPage() {
     markCancelled();
   }, [applyEvent, clearDemoTimers, demo, markCancelled, routeQueryId]);
 
+  // A failed run continues after its last completed stage, then the page follows the resumed stream.
+  const resumeResearch = useCallback(() => {
+    const activeId = routeQueryId ?? streamRef.current?.queryId;
+    if (activeId == null || demo) return;
+    stopStream();
+    void api
+      .resumeDr(activeId)
+      .then(() => {
+        const controller = new AbortController();
+        streamRef.current = { controller, queryId: activeId, source: "reconnect" };
+        reset();
+        setTab("timeline");
+        return reconnectQuery(activeId, undefined, { signal: controller.signal, onEvent: handleStreamEvent }).finally(
+          () => {
+            if (streamRef.current?.controller === controller) streamRef.current = null;
+          },
+        );
+      })
+      .catch(applyStreamFailure);
+  }, [applyStreamFailure, demo, handleStreamEvent, reset, routeQueryId, stopStream]);
+
   const respond = useCallback(
     (option: string, freeText?: string) => {
       if (pendingInteraction == null) return;
@@ -230,6 +251,15 @@ export function DrPage() {
         {succeeded && <span className="text-xs font-medium text-emerald-700">{t("dr.done")}</span>}
         {cancelled && error == null && <span className="text-xs font-medium text-slate-600">{t("dr.cancelled")}</span>}
         {error != null && <span className="min-w-0 truncate text-xs font-medium text-red-700">{error}</span>}
+        {error != null && !isRunning && !demo && (routeQueryId ?? streamRef.current?.queryId) != null && (
+          <button
+            type="button"
+            onClick={resumeResearch}
+            className="flex items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-2 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100"
+          >
+            {t("dr.resume")}
+          </button>
+        )}
         {isRunning && (
           <button
             type="button"

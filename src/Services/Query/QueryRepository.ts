@@ -105,6 +105,11 @@ export function setQueryError(queryId: string, message: string): void {
     .run();
 }
 
+/** Clear a failed run's error before it resumes, so a finished resume is not shown as failed. */
+export function clearQueryError(queryId: string): void {
+  db.update(queries).set({ errorMessage: null, completedAt: null }).where(eq(queries.id, queryId)).run();
+}
+
 /** Insert a new query row (status = "queued"). */
 export function insertQuery(queryId: string, question: string, searchMode: string, libraryId: string): void {
   db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "queued" }).run();

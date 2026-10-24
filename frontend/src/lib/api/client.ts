@@ -118,6 +118,8 @@ export const api = {
       signal,
     }),
   cancelQuery: (queryId: string) => apiFetch<void>(`/api/queries/${queryId}/cancel`, { method: "POST" }),
+  resumeDr: (queryId: string) =>
+    apiFetch<{ queryId: string }>(`/api/queries/${encodeURIComponent(queryId)}/resume`, { method: "POST" }),
   respondToDr: (queryId: string, interactionId: string, response: unknown) =>
     apiFetch<void>(`/api/queries/${queryId}/respond`, {
       method: "POST",

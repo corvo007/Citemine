@@ -1,29 +1,14 @@
-import { DATABASE_SOURCE_NAMES, type DatabaseSource } from "@/Types/Database";
-import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import type { z } from "zod";
+import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import type { DrEvidenceItem, paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DeepResearch";
 import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
 import { detectRequestedDomainEvidence, type RequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
 import type { ProviderSearchOutcome } from "@/Services/Library/Operations";
 
-export type ActivitySource = DatabaseSource | "clinicaltrials_gov" | "fda_label" | "faers";
-
-export interface SourceActivityEntry {
-  source: ActivitySource;
-  searches: number;
-  emptySearches: number;
-  failedSearches: number;
-  reads: number;
-  emptyReads: number;
-  failedReads: number;
-}
-
+export type SourceActivityEntry = z.infer<typeof sourceActivityEntrySchema>;
+export type ActivitySource = SourceActivityEntry["source"];
 /** Literature search providers queried through search_online. */
-export interface PaperSearchEntry {
-  provider: string;
-  searches: number;
-  emptySearches: number;
-  failedSearches: number;
-  lastError?: string;
-}
+export type PaperSearchEntry = z.infer<typeof paperSearchEntrySchema>;
 
 const PAPER_PROVIDER_NAMES: Record<string, string> = {
   pubmed: "PubMed",
@@ -118,6 +103,12 @@ export class SourceActivityLog {
 
   listPaperSearches(): PaperSearchEntry[] {
     return [...this.paperSearches.values()].map((entry) => ({ ...entry }));
+  }
+
+  /** Continue a resumed run's ledger from its checkpoint, so earlier queries still count. */
+  restore(entries: SourceActivityEntry[], paperSearches: PaperSearchEntry[]): void {
+    for (const entry of entries) this.entries.set(entry.source, { ...entry });
+    for (const entry of paperSearches) this.paperSearches.set(entry.provider, { ...entry });
   }
 }
 

@@ -5,6 +5,7 @@
 
 import {
   batchExecuteParamsSchema,
+  drCheckpointSchema,
   canonicalizeHistoricalMandatoryDisclosureSections,
   canonicalizeMandatoryDisclosureSections,
   unverifiedClaimSchema,
@@ -881,6 +882,36 @@ const emaRecord: DrEvidenceItem = {
   accessDate: "2026-10-19",
   url: emaSnapshot.url,
 };
+// A resumed run restores the frozen domain records and the ledger from its stage checkpoint.
+const checkpointLog = new SourceActivityLog();
+checkpointLog.restore(activityEntries, [{ provider: "pubmed", searches: 3, emptySearches: 0, failedSearches: 1 }]);
+const checkpoint = drCheckpointSchema.parse(
+  JSON.parse(
+    JSON.stringify({
+      stage: "research_done",
+      libraryId: "lib-test",
+      round: 0,
+      tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+      evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+      statuses: [{ subQuestion: "Q1", papersIngested: 3, summary: "s", confidence: "high" }],
+      unresolvedClaims: [],
+      domainEvidence: [emaRecord],
+      sourceActivity: checkpointLog.list(),
+      paperSearches: checkpointLog.listPaperSearches(),
+    }),
+  ),
+);
+const resumedStore = new DomainEvidenceStore();
+const restoredCounts = resumedStore.restoreReportReferences(checkpoint.domainEvidence);
+resumedStore.activity.restore(checkpoint.sourceActivity, checkpoint.paperSearches);
+check(
+  "a stage checkpoint survives JSON persistence and restores records and the ledger",
+  restoredCounts.databaseRecords === 1 &&
+    resumedStore.get(emaRecord.canonicalId) != null &&
+    resumedStore.activity.list().length === activityEntries.length &&
+    resumedStore.activity.listPaperSearches()[0]?.failedSearches === 1,
+);
+
 const ledger = formatSourceActivity(
   semaglutideQuestion,
   activityEntries,

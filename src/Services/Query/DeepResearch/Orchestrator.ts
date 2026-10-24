@@ -6,11 +6,14 @@ import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import {
+  clearQueryError,
+  getDrReportSource,
   updateQueryStatus,
   updateQueryAnswer,
   setQueryError,
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
+import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { COORDINATOR_TOOLS, executeTool } from "./Tools";
 import { getLibraryWorkCount, getPaperExternalIds, getPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
@@ -22,6 +25,7 @@ import { buildCoordinatorPrompt } from "./Prompts";
 import {
   canonicalizeMandatoryDisclosureSections,
   decompositionResultSchema,
+  drCheckpointSchema,
   researchTaskSchema,
   coordinatorTodoOutputSchema,
   type DeepResearchConfig,
@@ -29,6 +33,7 @@ import {
   type ResearchTask,
   type EvaluationResult,
   type WriterHandoff,
+  type DrCheckpoint,
   type DrEvidenceItem,
   type UnverifiedClaim,
   type VerificationTarget,
@@ -41,7 +46,7 @@ import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
-import { createDrEventEmitter, type DrEventEmitter } from "./DrEventRepository";
+import { createDrEventEmitter, getLastDrEvent, insertDrEvent, type DrEventEmitter } from "./DrEventRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
@@ -394,6 +399,8 @@ export async function deepResearchExecute(
     };
     summarizer?: LlmProvider;
   },
+  /** Continue a failed run after its last completed stage instead of starting over. */
+  resumeFrom?: DrCheckpoint,
 ): Promise<void> {
   return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
     const settings = getSettings();
@@ -415,165 +422,212 @@ export async function deepResearchExecute(
     const domainEvidenceStore = new DomainEvidenceStore();
 
     const drDisplayName = `DR: ${question.slice(0, 50)}`;
-    const drLib = createLibrary(drDisplayName, question);
-    const libraryId = drLib.id;
+    const libraryId = resumeFrom?.libraryId ?? createLibrary(drDisplayName, question).id;
     try {
-      // ① Create research library
-      emitDrEvent("dr_library_created", { libraryId, displayName: drDisplayName });
-
       const allLibraryIds = listLibraries().map((l) => l.id);
-
-      // ② Coordinator: warm-up + decompose
-      let { tasks, coordinatorHandoff } = await runCoordinator(
-        question,
-        libraryId,
-        drLlm.coordinator,
-        write,
-        signal,
-        drConfig,
-        allLibraryIds,
-        candidateCache,
-        userInteraction,
-        summarizer,
-        emitDrEvent,
-        filters,
-        queryId,
-        tracer,
-        evidenceRegistry,
-        searchLibraryCache,
-        domainEvidenceStore,
-      );
-      emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
-
-      // ② Checkpoint: let user review decomposition before committing resources
-      const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
-        header: "Research Plan",
-        question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
-        options: ["Proceed as planned", "I'll modify the plan"],
-        timeoutMs: 60_000,
-        defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
-      });
-      // If user provided modifications, try to incorporate them
-      if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
-        log.info({ module: "DR" }, `User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
-        // Re-decompose with user feedback
-        const userGuidedTasks = await redecompose(
-          question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
-          [],
-          { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
-          drLlm.coordinator,
-          signal,
-        );
-        if (userGuidedTasks.length > 0) {
-          tasks.length = 0;
-          tasks.push(...userGuidedTasks);
-          emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
-        }
-      }
-
-      // The Evaluator must keep judging the Coordinator's original research dimensions. Round-2
-      // verification tasks are evidence-gathering work, not new independent dimensions.
-      const evaluationDimensions = tasks.map((task) => ({
-        ...task,
-        searchQueries: [...task.searchQueries],
-        preferredDatabases: task.preferredDatabases != null ? [...task.preferredDatabases] : undefined,
-        coversVerificationTargets:
-          task.coversVerificationTargets != null ? [...task.coversVerificationTargets] : undefined,
-      }));
-
+      let tasks: ResearchTask[];
+      let coordinatorHandoff: string;
+      let evaluationDimensions: ResearchTask[];
       let allStatuses: ResearchStatus[] = [];
       let unresolvedClaimLedger: UnverifiedClaim[] = [];
+      if (resumeFrom != null) {
+        tasks = [...resumeFrom.tasks];
+        coordinatorHandoff = "";
+        evaluationDimensions = resumeFrom.evaluationDimensions;
+        allStatuses = resumeFrom.statuses;
+        unresolvedClaimLedger = resumeFrom.unresolvedClaims;
+        domainEvidenceStore.restoreReportReferences(resumeFrom.domainEvidence);
+        domainEvidenceStore.activity.restore(resumeFrom.sourceActivity, resumeFrom.paperSearches);
+        emitDrEvent("dr_progress", { phase: "resumed", stage: resumeFrom.stage, round: resumeFrom.round + 1 });
+      } else {
+        // ① Create research library
+        emitDrEvent("dr_library_created", { libraryId, displayName: drDisplayName });
 
-      for (let round = 0; round < drConfig.maxRounds; round++) {
+        // ② Coordinator: warm-up + decompose
+        ({ tasks, coordinatorHandoff } = await runCoordinator(
+          question,
+          libraryId,
+          drLlm.coordinator,
+          write,
+          signal,
+          drConfig,
+          allLibraryIds,
+          candidateCache,
+          userInteraction,
+          summarizer,
+          emitDrEvent,
+          filters,
+          queryId,
+          tracer,
+          evidenceRegistry,
+          searchLibraryCache,
+          domainEvidenceStore,
+        ));
+        emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+
+        // ② Checkpoint: let user review decomposition before committing resources
+        const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
+          header: "Research Plan",
+          question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
+          options: ["Proceed as planned", "I'll modify the plan"],
+          timeoutMs: 60_000,
+          defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
+        });
+        // If user provided modifications, try to incorporate them
+        if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
+          log.info({ module: "DR" }, `User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
+          // Re-decompose with user feedback
+          const userGuidedTasks = await redecompose(
+            question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
+            [],
+            { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
+            drLlm.coordinator,
+            signal,
+          );
+          if (userGuidedTasks.length > 0) {
+            tasks.length = 0;
+            tasks.push(...userGuidedTasks);
+            emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+          }
+        }
+
+        // The Evaluator must keep judging the Coordinator's original research dimensions. Round-2
+        // verification tasks are evidence-gathering work, not new independent dimensions.
+        evaluationDimensions = tasks.map((task) => ({
+          ...task,
+          searchQueries: [...task.searchQueries],
+          preferredDatabases: task.preferredDatabases != null ? [...task.preferredDatabases] : undefined,
+          coversVerificationTargets:
+            task.coversVerificationTargets != null ? [...task.coversVerificationTargets] : undefined,
+        }));
+      }
+
+      // Persisted at each stage boundary so a failed run can resume after its last completed stage.
+      const emitCheckpoint = (round: number, evaluation?: EvaluationResult): void => {
+        const base = {
+          libraryId,
+          filters,
+          round,
+          tasks,
+          evaluationDimensions,
+          statuses: allStatuses,
+          unresolvedClaims: unresolvedClaimLedger,
+          domainEvidence: domainEvidenceStore.list(),
+          sourceActivity: domainEvidenceStore.activity.list(),
+          paperSearches: domainEvidenceStore.activity.listPaperSearches(),
+        };
+        // Database only: the checkpoint can exceed a megabyte and the client never needs it.
+        insertDrEvent(
+          queryId,
+          "dr_checkpoint",
+          drCheckpointSchema.parse(
+            evaluation == null
+              ? { stage: "research_done", ...base }
+              : { stage: "evaluation_done", ...base, evaluation },
+          ),
+        );
+      };
+
+      for (let round = resumeFrom?.round ?? 0; round < drConfig.maxRounds; round++) {
         if (signal?.aborted === true) {
           const err = new Error("Deep Research aborted");
           err.name = "AbortError";
           throw err;
         }
 
-        // ③ Research Agents: parallel
-        tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: tasks.length } });
-        emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
-        emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
+        const resumedRound = resumeFrom != null && round === resumeFrom.round;
+        if (!resumedRound) {
+          // ③ Research Agents: parallel
+          tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: tasks.length } });
+          emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
+          emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
-        // Constant for the round, so every researcher in it shares one system prompt.
-        const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
-        const roundStatuses = await pMap(
-          tasks,
-          async (task, i) => {
-            try {
-              return await runResearchAgent(
-                task,
-                drLlm.researcher,
-                {
-                  libraryId,
-                  queryId,
-                  agentId: `agent-r${round + 1}-${i + 1}`,
-                  write,
-                  progress,
-                  signal,
-                  candidateCache,
-                  userInteraction,
-                  summarizer,
-                  emitDrEvent,
-                  userFilters: filters,
-                  tracer,
-                  evidenceRegistry,
-                  searchLibraryCache,
-                  domainEvidenceStore,
-                },
-                drConfig,
-                researchDomainSources,
-                coordinatorHandoff,
-              );
-            } catch (err) {
-              // Only propagate if user actually cancelled ��� internal timeouts should degrade gracefully
-              if (signal?.aborted === true) throw err;
-              if (err instanceof ServiceDownError) throw err;
-              log.warn(
-                { module: "DR" },
-                `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
-              );
-              return {
-                subQuestion: task.subQuestion,
-                papersIngested: 0,
-                confidence: "low" as const,
-                summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
-              };
-            }
-          },
-          { concurrency: drConfig.maxParallelAgents, stopOnError: false },
-        );
-        allStatuses = [...allStatuses, ...roundStatuses];
+          // Constant for the round, so every researcher in it shares one system prompt.
+          const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
+          const roundStatuses = await pMap(
+            tasks,
+            async (task, i) => {
+              try {
+                return await runResearchAgent(
+                  task,
+                  drLlm.researcher,
+                  {
+                    libraryId,
+                    queryId,
+                    agentId: `agent-r${round + 1}-${i + 1}`,
+                    write,
+                    progress,
+                    signal,
+                    candidateCache,
+                    userInteraction,
+                    summarizer,
+                    emitDrEvent,
+                    userFilters: filters,
+                    tracer,
+                    evidenceRegistry,
+                    searchLibraryCache,
+                    domainEvidenceStore,
+                  },
+                  drConfig,
+                  researchDomainSources,
+                  coordinatorHandoff,
+                );
+              } catch (err) {
+                // Only propagate if user actually cancelled ��� internal timeouts should degrade gracefully
+                if (signal?.aborted === true) throw err;
+                if (err instanceof ServiceDownError) throw err;
+                log.warn(
+                  { module: "DR" },
+                  `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
+                );
+                return {
+                  subQuestion: task.subQuestion,
+                  papersIngested: 0,
+                  confidence: "low" as const,
+                  summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
+                };
+              }
+            },
+            { concurrency: drConfig.maxParallelAgents, stopOnError: false },
+          );
+          allStatuses = [...allStatuses, ...roundStatuses];
+          emitCheckpoint(round);
+        }
 
-        // ④ Evaluator
+        // ④ Evaluator (skipped when the resumed checkpoint already holds this round's evaluation)
+        const resumedEvaluation = resumedRound && resumeFrom.stage === "evaluation_done" ? resumeFrom.evaluation : null;
         emitDrEvent("dr_role_handoff", { from: "researcher", to: "evaluator", round: round + 1 });
-        const evaluation = await runEvaluator(
-          question,
-          allStatuses,
-          drLlm.evaluator,
-          {
-            libraryId,
-            queryId,
-            agentId: "evaluator",
-            write,
-            progress,
-            signal,
-            candidateCache,
-            summarizer,
-            emitDrEvent,
-            userFilters: filters,
-            tracer,
-            evidenceRegistry,
-            searchLibraryCache,
-            domainEvidenceStore,
-          },
-          drConfig,
-          evaluationDimensions,
-          unresolvedClaimLedger,
-        );
+        const evaluation =
+          resumedEvaluation ??
+          (await runEvaluator(
+            question,
+            allStatuses,
+            drLlm.evaluator,
+            {
+              libraryId,
+              queryId,
+              agentId: "evaluator",
+              write,
+              progress,
+              signal,
+              candidateCache,
+              summarizer,
+              emitDrEvent,
+              userFilters: filters,
+              tracer,
+              evidenceRegistry,
+              searchLibraryCache,
+              domainEvidenceStore,
+            },
+            drConfig,
+            evaluationDimensions,
+            unresolvedClaimLedger,
+          ));
 
-        unresolvedClaimLedger = updateUnresolvedClaimLedger(unresolvedClaimLedger, evaluation, libraryId);
+        if (resumedEvaluation == null) {
+          unresolvedClaimLedger = updateUnresolvedClaimLedger(unresolvedClaimLedger, evaluation, libraryId);
+          emitCheckpoint(round, evaluation);
+        }
         const unresolvedWork = groupVerificationWork(unresolvedClaimLedger);
         const hasBlockingSourceGap = unresolvedWork.some((work) => work.blocking);
 
@@ -657,6 +711,20 @@ export async function deepResearchExecute(
       unregisterUserInteraction(queryId);
     }
   }); // runWithLogContext
+}
+
+/**
+ * Continue a failed run after its last completed stage: re-run the Evaluator when research had
+ * finished, or go straight to the Writer when the evaluation had. The same query keeps its events.
+ */
+export async function resumeDeepResearch(queryId: string, write: SseWriter, signal?: AbortSignal): Promise<void> {
+  const source = getDrReportSource(queryId);
+  if (source == null) throw new NotFoundError(`Query ${queryId} not found`);
+  const row = getLastDrEvent(queryId, "dr_checkpoint");
+  if (row == null) throw new BadRequestError("This run has no completed stage to resume from");
+  const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
+  clearQueryError(queryId);
+  return deepResearchExecute(queryId, source.question, checkpoint.filters, write, signal, undefined, checkpoint);
 }
 
 /** Expose the UserInteractionRegistry so the Route can submit responses. */

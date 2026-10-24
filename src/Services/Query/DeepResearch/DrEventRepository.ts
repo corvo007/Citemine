@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, and, desc, max } from "drizzle-orm";
+import { eq, gt, and, desc, max, ne } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
@@ -63,8 +63,12 @@ export function getDrEvents(
   queryId: string,
   afterSeq?: number,
 ): Array<{ seq: number; eventType: string; data: string; createdAt: string | null }> {
+  // Stage checkpoints are internal resume state, large, and never shown to the client.
+  const visible = ne(drEvents.eventType, "dr_checkpoint");
   const where =
-    afterSeq != null ? and(eq(drEvents.queryId, queryId), gt(drEvents.seq, afterSeq)) : eq(drEvents.queryId, queryId);
+    afterSeq != null
+      ? and(eq(drEvents.queryId, queryId), gt(drEvents.seq, afterSeq), visible)
+      : and(eq(drEvents.queryId, queryId), visible);
 
   return db
     .select({
