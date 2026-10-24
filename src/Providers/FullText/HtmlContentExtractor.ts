@@ -141,8 +141,9 @@ async function withPlosTables(html: string, url: string, timeoutMs: number, sign
 }
 
 /**
- * Springer Nature pages keep each table on its own page (see Lib/LinkedTables). Read those pages
- * one at a time and put the tables back, so tables and table notes are extracted with the article.
+ * Springer Nature and HighWire pages keep each table in a resource of its own (see Lib/LinkedTables).
+ * Read those one at a time and put the tables back, so tables and table notes are extracted with the
+ * article.
  * Links are taken from the article body only: paywalled pages render no body tables, so they cost
  * no extra requests. A table page that cannot be read keeps its caption, with a warning.
  */

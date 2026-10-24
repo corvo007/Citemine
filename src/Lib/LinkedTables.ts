@@ -7,51 +7,93 @@ import { parseHTML } from "linkedom";
  *
  * - Springer Nature (link.springer.com, nature.com, biomedcentral.com): each table is its caption
  *   and a "Full size table" link; the table, with its notes, is on a separate /tables/N page.
+ * - HighWire (BMJ, eNeuro, J Neurosci, CMAJ, ...): each table is a "View inline" link and its
+ *   caption; the link loads the table and its notes from /highwire/markup/<id>/expansion.
  * - PLOS (journals.plos.org): each table is an image with its caption; the cells are only in the
  *   article XML the page links to, where each table carries the DOI of the page's table block.
  */
 
-const PLACEHOLDER = 'div.c-article-table[data-container-section="table"]';
-const TABLE_LINK = 'a[data-test="table-link"]';
+interface TableLinkSite {
+  placeholder: string;
+  link: string;
+  /** Attribute of the link holding the table's URL. */
+  attribute: string;
+  /** Block around the link that goes once the table is in (default: the link's own wrapper). */
+  holder?: string;
+  /** Element the table follows; without one the table takes the link block's place. */
+  after?: string;
+}
 
-/** Absolute URLs of the same-site table pages linked from inline table placeholders, in page order. */
+const LINKED_TABLE_SITES: TableLinkSite[] = [
+  {
+    placeholder: 'div.c-article-table[data-container-section="table"]',
+    link: 'a[data-test="table-link"]',
+    attribute: "href",
+  },
+  // The link block comes before the caption, so the table goes after the caption.
+  {
+    placeholder: "div.table",
+    link: "a.table-expand-inline[data-table-url]",
+    attribute: "data-table-url",
+    holder: ".table-inline",
+    after: ":scope > .table-caption",
+  },
+];
+
+/** Each table placeholder with its link and the table's absolute URL. */
+function tableLinks(document: Document, pageUrl: string) {
+  const found: Array<{ site: TableLinkSite; placeholder: Element; link: Element; url: string }> = [];
+  for (const site of LINKED_TABLE_SITES) {
+    for (const placeholder of document.querySelectorAll(site.placeholder)) {
+      const link = placeholder.querySelector(site.link);
+      // A link belongs to its nearest placeholder (BMJ nests one table block inside another).
+      if (link == null || link.closest(site.placeholder) !== placeholder) continue;
+      const value = link.getAttribute(site.attribute);
+      if (value == null || value === "" || !URL.canParse(value, pageUrl)) continue;
+      found.push({ site, placeholder, link, url: new URL(value, pageUrl).href });
+    }
+  }
+  return found;
+}
+
+/** Absolute URLs of the same-site table resources linked from inline table placeholders, in page order. */
 export function linkedTablePages(html: string, pageUrl: string): string[] {
   const { document } = parseHTML(html);
   const host = new URL(pageUrl).hostname;
   const urls: string[] = [];
-  for (const placeholder of document.querySelectorAll(PLACEHOLDER)) {
-    const href = placeholder.querySelector(TABLE_LINK)?.getAttribute("href");
-    if (href == null || href === "" || !URL.canParse(href, pageUrl)) continue;
-    const url = new URL(href, pageUrl);
-    if (url.hostname === host && !urls.includes(url.href)) urls.push(url.href);
+  for (const { url } of tableLinks(document, pageUrl)) {
+    if (new URL(url).hostname === host && !urls.includes(url)) urls.push(url);
   }
   return urls;
 }
 
-/** The table and its notes from a table page as HTML, or null when the page holds no table. */
+/** The table and its notes from a table page or fragment as HTML, or null when it holds no table. */
 export function tableFromTablePage(html: string): string | null {
   const { document } = parseHTML(html);
   const table = document.querySelector("table");
   if (table == null) return null;
-  const notes = document.querySelector(".c-article-table-footer");
+  const notes = document.querySelector(".c-article-table-footer, .table-foot");
   return table.outerHTML + (notes?.outerHTML ?? "");
 }
 
 /**
- * Replace each placeholder's "Full size table" link with its fetched table, keeping the caption.
+ * Put each fetched table in its placeholder, keeping the caption, and drop the link that loaded it.
  * Placeholders whose table was not fetched stay as they are.
  */
 export function inlineLinkedTables(html: string, pageUrl: string, tables: ReadonlyMap<string, string>): string {
   const { document } = parseHTML(html);
-  for (const placeholder of document.querySelectorAll(PLACEHOLDER)) {
-    const link = placeholder.querySelector(TABLE_LINK);
-    const href = link?.getAttribute("href");
-    if (link == null || href == null || !URL.canParse(href, pageUrl)) continue;
-    const table = tables.get(new URL(href, pageUrl).href);
+  for (const { site, placeholder, link, url } of tableLinks(document, pageUrl)) {
+    const table = tables.get(url);
     if (table == null) continue;
-    // The link sits in its own small wrapper next to the caption; the table takes that place.
-    const holder = link.parentElement != null && link.parentElement !== placeholder ? link.parentElement : link;
-    holder.insertAdjacentHTML("afterend", table);
+    // Springer Nature's link sits in its own small wrapper next to the caption.
+    const holder =
+      site.holder != null
+        ? (link.closest(site.holder) ?? link)
+        : link.parentElement != null && link.parentElement !== placeholder
+          ? link.parentElement
+          : link;
+    const anchor = site.after != null ? placeholder.querySelector(site.after) : null;
+    (anchor ?? holder).insertAdjacentHTML("afterend", table);
     holder.remove();
   }
   return document.toString();
