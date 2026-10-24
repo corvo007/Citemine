@@ -3,6 +3,7 @@ import "dotenv/config";
 process.env["ORT_LOG_LEVEL"] = "ERROR";
 // Enable pipeline tracing by default for DR E2E tests
 process.env["TRACE"] ??= "1";
+import { availabilityHeading } from "@/Services/Query/DeepResearch/ReviewIssues";
 import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
 import { initializeDatabase } from "@/DB/Seed";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
@@ -754,9 +755,11 @@ try {
   const sourceOrientedRegistrySections = outlineSections.filter((section) =>
     registryAxisPattern.test(`${section.title} ${section.direction ?? ""}`),
   );
-  const completedSectionEvents = sectionWriteEvents.filter(
-    (event) => (event.data as { status?: string }).status === "done",
-  );
+  // The Writer re-emits every section with final=true as its post-revision checkpoint; count drafts once.
+  const completedSectionEvents = sectionWriteEvents.filter((event) => {
+    const data = event.data as { status?: string; final?: boolean };
+    return data.status === "done" && data.final !== true;
+  });
 
   // Stage 5: Evidence audit
   const auditEvents = events.filter((e) => e.event === "dr_evidence_audit");
@@ -776,7 +779,12 @@ try {
   // This catches an extra Conclusion/Summary H2 even when it is nested inside a generated section.
   const reportH2Sections = extractH2Sections(answerText);
   const reportH2Titles = reportH2Sections.map((section) => section.title);
-  const expectedReportH2Titles = ["Abstract", ...outlineSections.map((section) => section.title), "References"];
+  const expectedReportH2Titles = [
+    "Abstract",
+    ...outlineSections.map((section) => section.title),
+    availabilityHeading(question),
+    "References",
+  ];
   const reportH2SequenceMatches =
     reportH2Titles.length === expectedReportH2Titles.length &&
     reportH2Titles.every(
@@ -1103,7 +1111,7 @@ try {
     },
     {
       category: "Quality",
-      name: "Final H2 sequence matches Abstract + outline + References",
+      name: "Final H2 sequence matches Abstract + outline + availability + References",
       pass: reportH2SequenceMatches,
       detail: `${reportH2Titles.length}/${expectedReportH2Titles.length}`,
       hard: true,
