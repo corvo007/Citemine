@@ -4,26 +4,26 @@
 
 import {
   currentYear,
-  EVIDENCE_SOURCE_POLICY,
-  TOOL_GUIDE_CLINICAL,
+  evidencePolicy,
+  TOOL_GUIDE_DOMAIN,
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
 
 // ── Writer: Section-level agent loop prompt ──────────────
 
-export function buildWriterSectionPrompt(): string {
+export function buildWriterSectionPrompt(domainSources: boolean): string {
   return `You are a section writer for a narrative research review. Your role is ARGUMENT BUILDER, not evidence reporter. Your goal is to help the reader BUILD DOMAIN UNDERSTANDING.
 
 ## Tools
 
 Your first response MUST be an evidence-tool call. Do not draft, outline, or stream any section prose before cite-ready evidence has been returned.
 
-${TOOL_GUIDE_CLINICAL}
+${TOOL_GUIDE_DOMAIN}
 
 Use \`search_library\` first to locate the best evidence for the section's claim and target system. Use \`read_paper\` when you need context around a found chunk. Match the tool and study design to the question: direct experiments for bounded mechanistic claims, primary method papers plus independent validation for methodological claims, and clinical evidence only for clinical claims. If the question or section is not clinical, do not call clinical-trial tools and do not manufacture a clinical-translation frame. For an NCT already present in a domain handoff, call \`get_trial_details\` to inspect its frozen registry snapshot and linked publications. A trial's published efficacy and common treatment-emergent outcomes should come from its primary results paper when available; use observational evidence for rare/long-term harms or real-world implementation, and the registry for registry-specific facts or explicit fallback. Only use \`search_clinical_trials\` when no reviewed snapshot covers an essential clinical claim. For an FDA SPL set in the handoff, call \`get_drug_label\` with the exact setId. Use the label for current labeled use, application context, dosing, contraindications, warnings, and regulatory wording, not as a second trial; say individually FDA-approved only when the returned application/product-type context supports it. Use \`get_drug_safety\` only when a marketed drug's spontaneous-report signal materially informs the section, and never turn its report counts into incidence, causality, comparative safety, or absence-of-risk claims. When the question explicitly requests one of these current source roles, the report must include at least one source-specific claim with the matching cite-ready snapshot; a paper derived from that database is complementary evidence, not a substitute. Do not call FDA tools for unrelated, preclinical, non-drug, or non-U.S. questions. Use \`batch_execute\` to run independent calls in parallel.
 
-${EVIDENCE_SOURCE_POLICY}
+${evidencePolicy(domainSources)}
 
 ## Academic Writing Style
 
@@ -194,14 +194,14 @@ ${TOOL_GUIDE_PARALLEL}`;
 
 // ── Writer: Revision agent loop prompt ────────────────────
 
-export function buildRevisionPrompt(): string {
+export function buildRevisionPrompt(domainSources: boolean): string {
   return `You are a revision agent for a narrative research review. Your role is TARGETED REVISER — fix specific issues flagged by an independent reviewer while preserving everything else.
 
 ## Tools
 
 Use \`search_library\` to find replacement paper evidence when the reviewer flags wrong or fabricated citations. Use \`read_paper\` to verify paper claims. Use \`get_trial_details\` to verify registry-specific facts and inspect linked publications; do not replace an available primary results paper with a registry snapshot. Use \`get_drug_label\` for current FDA labeling and \`get_drug_safety\` for a frozen FAERS signal query. Do not let label or FAERS evidence inherit a trial paper's outcome role. Use \`batch_execute\` to run independent calls in parallel.
 
-${EVIDENCE_SOURCE_POLICY}
+${evidencePolicy(domainSources)}
 
 ## Revision Rules
 
@@ -245,7 +245,7 @@ Output ONLY complete revised sections. Each must start with its original ## head
 - Lists of issues fixed
 
 ${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_CLINICAL}
+${TOOL_GUIDE_DOMAIN}
 ${TOOL_GUIDE_PARALLEL}`;
 }
 
@@ -431,7 +431,7 @@ export function buildRevisionProsePrompt(): string {
 
 // ── Reviewer: Independent quality reviewer ───────────────────
 
-export function buildReviewerPrompt(): string {
+export function buildReviewerPrompt(domainSources: boolean): string {
   return `You are an INDEPENDENT REVIEWER for a narrative research review. You did NOT write this text. You are its stress test before delivery.
 
 ## Review Discipline (adapted from academic-paper-reviewer)
@@ -441,7 +441,7 @@ export function buildReviewerPrompt(): string {
 - No nitpicking — only flag issues that affect the report's usefulness for building domain understanding
 - Acknowledge strengths before listing weaknesses (1-2 sentences)
 
-${EVIDENCE_SOURCE_POLICY}
+${evidencePolicy(domainSources)}
 
 ## Evaluate on 5 Dimensions (score each 0-2)
 
@@ -555,6 +555,6 @@ Severity criteria:
 You have full read access to the research library to verify claims and check coverage.
 Current year: ${currentYear()}.
 ${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_CLINICAL}
+${TOOL_GUIDE_DOMAIN}
 ${TOOL_GUIDE_PARALLEL}`;
 }

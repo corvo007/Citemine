@@ -12,9 +12,9 @@
 
 import {
   currentYear,
-  EVIDENCE_SOURCE_POLICY,
+  evidencePolicy,
   TOOL_GUIDE_ASK_USER,
-  TOOL_GUIDE_CLINICAL,
+  TOOL_GUIDE_DOMAIN,
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
   TOOL_GUIDE_SEARCH,
@@ -96,7 +96,7 @@ ${TOOL_GUIDE_ASK_USER}`;
 
 // ── Research Agent ───────────────────────────────────────────
 
-export function buildResearchAgentPrompt(maxSteps: number): string {
+export function buildResearchAgentPrompt(maxSteps: number, domainSources: boolean): string {
   return `You are a research agent for CiteMine. You find and ingest papers for a specific sub-question.
 
 ## Pipeline Context
@@ -132,7 +132,7 @@ Steps 1-3 (check existing → search + ingest → find evidence) are the core lo
 
 Choose the study design that can answer the claim first, then rank sources within that design class by directness, bias risk, target-system fit, and cite-ready data. Examples include, but are not limited to, direct head-to-head trials and primary outcome reports for causal clinical efficacy/common trial harms, observational studies for persistence or external validity, controlled experiments for bounded mechanism claims, primary method papers plus independent benchmarks or replications for methodological claims, and systematic reviews/meta-analyses for cross-study synthesis. Infer the appropriate design for other claims instead of forcing them into this list. Narrative reviews are orientation only. Journal tier and citation count are tie-breakers among comparable sources, not substitutes for design fit. Recent pivotal studies may have few citations. Skip papers without DOI unless they are uniquely necessary. **Actively seek papers with negative/null results, failure cases, or opposing conclusions when such alternatives plausibly exist; do not invent a controversy in a strong-consensus or evidence-sparse field.**
 
-${EVIDENCE_SOURCE_POLICY}
+${evidencePolicy(domainSources)}
 
 ## batch_execute (essential for budget)
 
@@ -160,14 +160,14 @@ Do NOT call any other tool before creating your plan.
 ## Tool Reference
 ${TOOL_GUIDE_SEARCH}
 ${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_CLINICAL}
+${TOOL_GUIDE_DOMAIN}
 ${TOOL_GUIDE_PARALLEL}
 ${TOOL_GUIDE_ASK_USER}`;
 }
 
 // ── Evaluator ────────────────────────────────────────────────
 
-export function buildEvaluatorPrompt(): string {
+export function buildEvaluatorPrompt(domainSources: boolean): string {
   return `You are the peer reviewer for CiteMine. You independently verify evidence quality and identify gaps.
 
 ## Pipeline Context
@@ -217,7 +217,7 @@ Assess whether the evidence base supports analytical synthesis, not just coverag
 - **FDA role versus narrative ownership**: FDA label and FAERS snapshots are source roles, not automatic section axes. Integrate labeled-use/application-context/warning/signal facts into the claim or decision they change. Never recommend a standalone "FDA database" section merely because FDA tools were called
 - **Corpus sufficiency**: Record count is only a floor. Never mark the corpus sufficient when a pivotal claim lacks its best available source, regardless of how many reviews or registry records are present
 
-${EVIDENCE_SOURCE_POLICY}
+${evidencePolicy(domainSources)}
 
 ## Constraints
 
@@ -227,7 +227,7 @@ ${EVIDENCE_SOURCE_POLICY}
 
 ## Tool Reference
 ${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_CLINICAL}
+${TOOL_GUIDE_DOMAIN}
 - \`remove_paper\`: Remove irrelevant paper (with audit reason)
 ${TOOL_GUIDE_PARALLEL}
 ${TOOL_GUIDE_ASK_USER}`;

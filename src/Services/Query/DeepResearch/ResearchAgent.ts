@@ -12,6 +12,7 @@ export async function runResearchAgent(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
+  domainSources: boolean,
   coordinatorContext?: string,
 ): Promise<ResearchStatus> {
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -27,7 +28,7 @@ export async function runResearchAgent(
       : taskMsg;
 
   const result = await runAgentLoop({
-    systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent),
+    systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent, domainSources),
     userMessage,
     tools: RESEARCH_AGENT_TOOLS,
     config,

@@ -38,7 +38,7 @@ import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
 import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import { formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
+import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
 import type { ToolCall } from "@/Providers/LLM";
@@ -290,7 +290,7 @@ check(
   "section completion prompt fences prose and requires the exact heading",
   SECTION_PROSE_PROMPT.includes("SECTION_PROSE_START") &&
     SECTION_PROSE_PROMPT.includes("exact ## heading") &&
-    buildWriterSectionPrompt().includes("SECTION_PROSE_START"),
+    buildWriterSectionPrompt(false).includes("SECTION_PROSE_START"),
 );
 const fencedSectionBody =
   "A sufficiently long evidence-backed paragraph ".repeat(8) + "supports the bounded claim [E1].";
@@ -500,7 +500,7 @@ check(
   ) && EVALUATOR_SUMMARY_PROMPT.includes("cannot fit in one focused paragraph"),
 );
 
-const writerPrompt = buildWriterSectionPrompt();
+const writerPrompt = buildWriterSectionPrompt(false);
 check(
   "writer treats source inventories as evidence pools rather than section checklists",
   writerPrompt.includes("Source inventories are evidence pools, not section checklists") &&
@@ -510,7 +510,7 @@ check(
   "writer evidence policy is target-system matched and non-exhaustive",
   writerPrompt.includes("Match mechanistic evidence to the claim's target system") &&
     writerPrompt.includes("Never downgrade a model-matched experiment merely because it is non-human") &&
-    writerPrompt.includes("examples are illustrative, not an exhaustive taxonomy") &&
+    writerPrompt.includes("not an exhaustive taxonomy") &&
     writerPrompt.includes("Do not force every question into a clinical evidence hierarchy"),
 );
 check(
@@ -532,6 +532,25 @@ check(
     !writerPrompt.includes("redundant even if the surrounding argument differs"),
 );
 
+const domainWriterPrompt = buildWriterSectionPrompt(true);
+check(
+  "registry, label and FAERS rules reach the writer only when the run uses those sources",
+  !writerPrompt.includes("FAERS gives spontaneous-report counts") &&
+    !writerPrompt.includes("Active, not recruiting") &&
+    domainWriterPrompt.includes("FAERS gives spontaneous-report counts") &&
+    domainWriterPrompt.includes("Active, not recruiting"),
+);
+check(
+  "the core evidence policy is shared by domain and non-domain runs",
+  writerPrompt.includes("The original study owns its numbers") &&
+    domainWriterPrompt.includes("The original study owns its numbers"),
+);
+check(
+  "domain-source detection: a named source or a held record switches the domain rules on",
+  !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()) &&
+    domainSourcesInPlay("Summarize FAERS reports for drug X.", new Map()),
+);
+
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(
   "coordinator scales decomposition to question scope",
@@ -540,7 +559,7 @@ check(
     coordinatorPrompt.includes("Do not invent extra sub-questions"),
 );
 
-const researchPrompt = buildResearchAgentPrompt(20);
+const researchPrompt = buildResearchAgentPrompt(20, false);
 check(
   "researcher scales evidence targets without padding sparse fields",
   researchPrompt.includes("For a narrow or emerging theme, 3-5 pivotal sources") &&
@@ -576,7 +595,7 @@ check(
     !abstractPrompt.includes("Include specific numbers"),
 );
 
-const reviewerPrompt = buildReviewerPrompt();
+const reviewerPrompt = buildReviewerPrompt(true);
 check(
   "reviewer diagnoses anchor ownership and outline conflicts",
   reviewerPrompt.includes("Anchor/claim") &&
@@ -602,7 +621,7 @@ check(
     reviewerPrompt.includes("Product-label scope"),
 );
 
-const revisionPrompt = buildRevisionPrompt();
+const revisionPrompt = buildRevisionPrompt(true);
 const revisionProsePrompt = buildRevisionProsePrompt();
 check(
   "revision narrows affected sections without whole-report rewrite",

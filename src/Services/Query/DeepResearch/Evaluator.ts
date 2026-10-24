@@ -14,7 +14,7 @@ import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
 import { TodoState } from "./TodoState";
 import { log } from "@/Lib/Logger";
 import { parseLlmArgs } from "@/Lib/LlmHelpers";
-import { formatSourceActivity } from "./SourceActivity";
+import { domainSourcesInPlay, formatSourceActivity } from "./SourceActivity";
 
 function sanitizeEvaluatorTodoOutput(output: unknown, dimensionId: string): unknown {
   if (typeof output !== "object" || output == null || Array.isArray(output)) return output;
@@ -67,7 +67,7 @@ export async function runEvaluator(
   };
 
   const result = await runAgentLoop({
-    systemPrompt: buildEvaluatorPrompt(),
+    systemPrompt: buildEvaluatorPrompt(domainSourcesInPlay(question, ctx.evidenceRegistry ?? new Map())),
     userMessage: formatEvaluatorTask(
       question,
       agentStatuses,

@@ -48,6 +48,7 @@ import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 import { DomainEvidenceStore } from "./DomainEvidenceStore";
+import { domainSourcesInPlay } from "./SourceActivity";
 
 interface VerificationWork {
   id: string;
@@ -495,6 +496,8 @@ export async function deepResearchExecute(
         emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
         emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
 
+        // Constant for the round, so every researcher in it shares one system prompt.
+        const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
         const roundStatuses = await pMap(
           tasks,
           async (task, i) => {
@@ -520,6 +523,7 @@ export async function deepResearchExecute(
                   domainEvidenceStore,
                 },
                 drConfig,
+                researchDomainSources,
                 coordinatorHandoff,
               );
             } catch (err) {

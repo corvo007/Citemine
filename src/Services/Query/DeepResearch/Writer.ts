@@ -51,7 +51,7 @@ import {
   paperSourceUnit,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
-import { formatSourceActivity, type SourceActivityEntry } from "./SourceActivity";
+import { domainSourcesInPlay, formatSourceActivity, type SourceActivityEntry } from "./SourceActivity";
 
 export interface WriterResult {
   text: string;
@@ -118,6 +118,8 @@ export async function runWriter(
 
   const evidenceRegistry = ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>();
   ctx.evidenceRegistry = evidenceRegistry;
+  // Fixed for the whole writing phase so every section, the reviewer and the revision share one rule set.
+  const domainSources = domainSourcesInPlay(question, evidenceRegistry);
   let sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   let activeHandoff = sourceReconciliation.handoff;
   const writtenSections: WrittenSection[] = [];
@@ -180,6 +182,7 @@ export async function runWriter(
           config,
           ctx,
           drConfig,
+          domainSources,
           signal,
           prevSectionHandoff,
         );
@@ -302,6 +305,7 @@ export async function runWriter(
     config,
     ctx,
     drConfig,
+    domainSources,
     signal,
   );
   emit("dr_review_feedback", {
@@ -333,6 +337,7 @@ export async function runWriter(
       config,
       ctx,
       drConfig,
+      domainSources,
       signal,
     );
     emit("dr_revision_done", { round: 1 });
@@ -936,6 +941,7 @@ async function writeSectionWithAgentLoop(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
+  domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
 ): Promise<{ text: string; handoffNote: string }> {
@@ -1093,7 +1099,7 @@ async function writeSectionWithAgentLoop(
   };
 
   const result = await runAgentLoop({
-    systemPrompt: buildWriterSectionPrompt(),
+    systemPrompt: buildWriterSectionPrompt(domainSources),
     userMessage,
     tools: WRITER_TOOLS,
     config,
@@ -1566,6 +1572,7 @@ async function runReviewer(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
+  domainSources: boolean,
   signal?: AbortSignal,
 ): Promise<ReviewFeedback> {
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text)].join("\n\n");
@@ -1622,7 +1629,7 @@ async function runReviewer(
   };
 
   const result = await runAgentLoop({
-    systemPrompt: buildReviewerPrompt(),
+    systemPrompt: buildReviewerPrompt(domainSources),
     userMessage,
     tools: REVIEWER_TOOLS,
     config,
@@ -1851,6 +1858,7 @@ async function runTargetedRevision(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
+  domainSources: boolean,
   signal?: AbortSignal,
 ): Promise<WrittenSection[]> {
   const evidenceRegistry = ctx.evidenceRegistry;
@@ -1938,7 +1946,7 @@ async function runTargetedRevision(
   };
 
   const result = await runAgentLoop({
-    systemPrompt: buildRevisionPrompt(),
+    systemPrompt: buildRevisionPrompt(domainSources),
     userMessage,
     tools: WRITER_TOOLS,
     config,

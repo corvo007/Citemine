@@ -107,6 +107,16 @@ function requestedActivitySources(requested: RequestedDomainEvidence): ActivityS
   ];
 }
 
+/**
+ * Whether a role needs the registry, regulator and database evidence rules: the question names
+ * such a source, or the run already holds one of its records.
+ */
+export function domainSourcesInPlay(question: string, evidenceRegistry: Map<string, DrEvidenceItem>): boolean {
+  if (requestedActivitySources(detectRequestedDomainEvidence(question)).length > 0) return true;
+  for (const item of evidenceRegistry.values()) if (item.kind !== "paper_chunk") return true;
+  return false;
+}
+
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
