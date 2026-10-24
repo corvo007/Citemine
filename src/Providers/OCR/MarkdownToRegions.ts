@@ -19,9 +19,12 @@ import { log } from "@/Lib/Logger";
 const TABLE_NUMBER = String.raw`(?:(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?|[IVXLC]+\b)`;
 /** A label paragraph with nothing else in it: "Table 1", "**Table 1.**", "TABLE II", "Table 1 |". */
 const BARE_TABLE_LABEL = new RegExp(String.raw`^(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}\s*[.:：|]*$`, "i");
-/** A figure label set as a heading: "Figure 3. Boron uptake…", "Fig. 9.", "Extended Data Fig. 2". */
+/**
+ * A figure label set as a heading: "Figure 3. Boron uptake…", "Fig. 9.", "Extended Data Fig. 2", and
+ * AMA style's "Figure. …" for an article's only figure.
+ */
 const FIGURE_LABEL =
-  /^\[?(?:(?:Extended\s+Data|Supplementary|Supplemental)\s+)?(?:Fig(?:ure)?s?\.?|Scheme|Chart|Plate)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：|)\]]|\s|$)/i;
+  /^(?:\[?(?:(?:Extended\s+Data|Supplementary|Supplemental)\s+)?(?:Fig(?:ure)?s?\.?|Scheme|Chart|Plate)\s*(?:[A-Z]\s*[.-]?)?\d+[A-Za-z]?(?:[.:：|)\]]|\s|$)|Figure\.\s+\S)/i;
 
 /** Markdown emphasis around a leading label ("**Table 1** Title") or the whole text is not part of it. */
 function withoutEmphasis(text: string): string {
@@ -47,11 +50,14 @@ function readableCaption(text: string): string {
   return [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
 }
 
-/** A table caption must identify a table, not merely inherit its surrounding section. */
+/**
+ * A table caption must identify a table, not merely inherit its surrounding section. AMA style (JAMA)
+ * labels an article's only table "Table." with no number.
+ */
 function tableCaption(text: string): string | null {
   const plain = withoutEmphasis(text);
   return new RegExp(
-    String.raw`^(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)`,
+    String.raw`^(?:(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)|Table\.\s+\S)`,
     "i",
   ).test(plain)
     ? plain
