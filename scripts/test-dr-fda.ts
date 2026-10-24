@@ -12,6 +12,7 @@ import { initializeDatabase } from "@/DB/Seed";
 import { sqlite } from "@/DB/Client";
 import { nullReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { buildFdaSafetyQuerySpec } from "@/Providers/Domain/OpenFda";
+import { labelerMatchesApplicant, parseDailyMedSpl } from "@/Providers/Domain/DailyMed";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
 import { getDrEvents, insertDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -740,6 +741,43 @@ try {
 }
 
 check("trial fixture was fetched once before persistence restore", trialCalls === 1, `calls=${trialCalls}`);
+
+// 2026-10-24: openFDA held only repackager copies of the Ozempic and Wegovy labels; the applicant's
+// current SPL is read from DailyMed. Labeler/applicant names differ in form ("NOVO" in Drugs@FDA).
+check(
+  "labeler matches applicant by first significant word, and a repackager does not",
+  labelerMatchesApplicant("Novo Nordisk Pharmaceutical Industries, LP", "NOVO") &&
+    labelerMatchesApplicant("Eli Lilly and Company", "ELI LILLY AND CO") &&
+    !labelerMatchesApplicant("A-S Medication Solutions", "NOVO"),
+);
+const splXml = `<?xml version="1.0"?><document xmlns="urn:hl7-org:v3">
+<id root="spl-1"/><code code="34391-3" displayName="HUMAN PRESCRIPTION DRUG LABEL"/>
+<effectiveTime value="20260618"/><setId root="set-1"/><versionNumber value="19"/>
+<author><assignedEntity><representedOrganization><name>Novo Nordisk Pharmaceutical Industries, LP</name></representedOrganization></assignedEntity></author>
+<component><structuredBody>
+<component><section><code code="48780-1"/><subject><manufacturedProduct><manufacturedProduct><name>WEGOVY</name>
+<asEntityWithGeneric><genericMedicine><name>semaglutide</name></genericMedicine></asEntityWithGeneric>
+<ingredient classCode="ACTIM"><ingredientSubstance><name>SEMAGLUTIDE</name></ingredientSubstance></ingredient>
+</manufacturedProduct><consumedIn><substanceAdministration><routeCode displayName="SUBCUTANEOUS"/></substanceAdministration></consumedIn>
+<subjectOf><approval><id extension="NDA215256"/></approval></subjectOf></manufacturedProduct></subject></section></component>
+<component><section><code code="34067-9"/><title>1 INDICATIONS AND USAGE</title><excerpt><highlight><text><paragraph>Highlights copy</paragraph></text></highlight></excerpt>
+<text><paragraph>WEGOVY is indicated to reduce the risk of major adverse cardiovascular events.</paragraph></text></section></component>
+</structuredBody></component></document>`;
+const spl = parseDailyMedSpl(splXml, "set-1", "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/set-1.xml");
+check(
+  "a DailyMed SPL normalizes to the openFDA label structure, without the highlights excerpt",
+  spl?.labelSource === "dailymed" &&
+    spl.version === "19" &&
+    spl.effectiveTime === "20260618" &&
+    spl.applicationNumbers.join(",") === "NDA215256" &&
+    spl.brandNames.join(",") === "WEGOVY" &&
+    spl.substanceNames.join(",") === "SEMAGLUTIDE" &&
+    spl.manufacturers[0] === "Novo Nordisk Pharmaceutical Industries, LP" &&
+    spl.routes.join(",") === "SUBCUTANEOUS" &&
+    (spl.sections.indications_and_usage?.[0] ?? "").includes("reduce the risk of major adverse cardiovascular events") &&
+    !(spl.sections.indications_and_usage?.[0] ?? "").includes("Highlights copy"),
+  JSON.stringify(spl?.sections),
+);
 
 console.log(`\n${failed === 0 ? "✓" : "✗"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

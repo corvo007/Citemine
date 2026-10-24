@@ -55,6 +55,17 @@ function labelRegulatoryContext(label: Pick<FdaDrugLabelCandidate, "applicationN
   return "SPL listing context; this snapshot alone does not establish individual FDA approval";
 }
 
+/** Whether the labeler holds the application; a repackager copy can lag the holder's current label. */
+function applicantNote(label: FdaDrugLabelCandidate): string | null {
+  const source = label.labelSource === "dailymed" ? " Text read from DailyMed; openFDA does not hold this SPL." : "";
+  if (label.labelerIsApplicant === false) {
+    return `Labeler is not the application holder (${label.applicant ?? "unknown"}): a repackager or relabeler copy that can lag the holder's current label.${source}`;
+  }
+  if (label.labelerIsApplicant === true)
+    return `Labeler is the application holder (${label.applicant ?? "unknown"}).${source}`;
+  return source.length > 0 ? source.trim() : null;
+}
+
 function formatCandidate(candidate: FdaDrugLabelCandidate, index: number): string {
   const name = candidate.brandNames[0] ?? candidate.genericNames[0] ?? candidate.substanceNames[0] ?? "Unnamed label";
   return [
@@ -62,6 +73,7 @@ function formatCandidate(candidate: FdaDrugLabelCandidate, index: number): strin
     `   Generic: ${oneLine(candidate.genericNames)} | Application: ${oneLine(candidate.applicationNumbers)} | Route: ${oneLine(candidate.routes)}`,
     `   Product type: ${oneLine(candidate.productTypes)} | Manufacturer: ${oneLine(candidate.manufacturers)} | Effective: ${displayDate(candidate.effectiveTime)} | Version: ${candidate.version ?? "n/a"}`,
     `   Regulatory context: ${labelRegulatoryContext(candidate)}`,
+    ...(applicantNote(candidate) != null ? [`   Labeler: ${applicantNote(candidate)}`] : []),
     `   DailyMed: ${candidate.dailymedUrl}`,
   ].join("\n");
 }
@@ -99,6 +111,7 @@ export function formatDrugLabel(
     `Product type: ${oneLine(label.productTypes)} | Regulatory context: ${labelRegulatoryContext(label)}`,
     `Effective: ${displayDate(label.effectiveTime)} | Version: ${label.version ?? "n/a"} | FDA dataset updated: ${label.datasetLastUpdated ?? "n/a"}`,
     `Product RxCUIs reported by openFDA: ${oneLine(label.productRxcuis)}`,
+    ...(applicantNote(label) != null ? [`Labeler: ${applicantNote(label)}`] : []),
     `DailyMed label: ${label.dailymedUrl}`,
   ];
   if (accessDate != null) lines.push(`Accessed: ${accessDate}`);

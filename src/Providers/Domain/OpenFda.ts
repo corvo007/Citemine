@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { dailymedLabelUrl, getDailyMedLabel } from "./DailyMed";
+import { withApplicant, withApplicantLabels } from "./LabelApplicants";
 import { http } from "@/Lib/HttpClient";
 import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/ApiError";
 import { withRetry } from "@/Lib/Retry";
@@ -173,10 +175,6 @@ function uniqueStrings(values: string[] | undefined): string[] {
   return [...new Set((values ?? []).map((value) => value.trim()).filter((value) => value.length > 0))];
 }
 
-export function dailymedLabelUrl(setId: string): string {
-  return `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${encodeURIComponent(setId)}`;
-}
-
 export function drugLabelBySetIdUrl(setId: string): string {
   const normalized = setId.trim().toLowerCase();
   const qs = new URLSearchParams({ search: `set_id:"${escapeSearchValue(normalized)}"`, limit: "1" });
@@ -276,6 +274,7 @@ function normalizeLabelCandidate(raw: RawLabel): FdaDrugLabelCandidate {
     routes: uniqueStrings(openfda?.route),
     productRxcuis: uniqueStrings(openfda?.rxcui),
     dailymedUrl: dailymedLabelUrl(setId),
+    labelSource: "openfda",
   };
 }
 
@@ -327,16 +326,23 @@ export async function findDrugLabels(
   const datasetLastUpdated = raw.meta.last_updated ?? null;
   const totalMatches = raw.meta.results?.total ?? raw.results?.length ?? 0;
   const labels = raw.results ?? [];
-  const candidates = dedupeCandidates(labels.map(normalizeLabelCandidate));
+  const openFdaCandidates = dedupeCandidates(labels.map(normalizeLabelCandidate));
+  const candidates = await withApplicantLabels(openFdaCandidates, signal);
+  const addedFromDailyMed = candidates.length - openFdaCandidates.length;
 
   if (totalMatches === 1 && labels.length === 1 && candidates.length === 1) {
     const [label] = labels;
-    if (label == null)
+    const [annotated] = candidates;
+    if (label == null || annotated == null)
       throw new ProviderError("openFDA label search returned inconsistent result metadata", "openfda", false);
     return fdaDrugLabelLookupSchema.parse({
       status: "label",
       identity: resolvedIdentity,
-      label: normalizeLabel(label, datasetLastUpdated),
+      label: {
+        ...normalizeLabel(label, datasetLastUpdated),
+        applicant: annotated.applicant,
+        labelerIsApplicant: annotated.labelerIsApplicant,
+      },
     });
   }
   if (candidates.length === 0)
@@ -345,7 +351,7 @@ export async function findDrugLabels(
     status: "candidates",
     identity: resolvedIdentity,
     candidates,
-    totalMatches,
+    totalMatches: totalMatches + addedFromDailyMed,
     offset: options.offset ?? 0,
     nextOffset: (options.offset ?? 0) + labels.length < totalMatches ? (options.offset ?? 0) + labels.length : null,
     datasetLastUpdated,
@@ -353,13 +359,16 @@ export async function findDrugLabels(
   });
 }
 
-/** Fetch one explicitly selected SPL set. */
+/** Fetch one explicitly selected SPL set, from DailyMed when openFDA does not hold it. */
 export async function getDrugLabelBySetId(setId: string, signal?: AbortSignal): Promise<FdaDrugLabel | null> {
   const normalized = setId.trim().toLowerCase();
   if (normalized.length === 0) throw new BadRequestError("SPL setId is required");
   const sourceUrl = drugLabelBySetIdUrl(normalized);
   const fetched = await fetchOpenFda(sourceUrl, `label set ${normalized}`, signal);
-  if (!fetched.found) return null;
+  if (!fetched.found) {
+    const dailyMed = await getDailyMedLabel(normalized, signal);
+    return dailyMed == null ? null : withApplicant(dailyMed, signal);
+  }
   const raw = rawLabelResponseSchema.parse(fetched.data);
   const labels = raw.results ?? [];
   if (labels.length !== 1) {
@@ -371,7 +380,13 @@ export async function getDrugLabelBySetId(setId: string, signal?: AbortSignal): 
   }
   const [label] = labels;
   if (label == null) throw new ProviderError(`openFDA omitted SPL set ${normalized}`, "openfda", false);
-  return normalizeLabel(label, raw.meta.last_updated ?? null);
+  const openFdaLabel = normalizeLabel(label, raw.meta.last_updated ?? null);
+  // A recent SPL can lack openFDA's harmonized fields (application, labeler, brand); DailyMed's copy has them.
+  if (openFdaLabel.applicationNumbers.length === 0 && openFdaLabel.manufacturers.length === 0) {
+    const dailyMed = await getDailyMedLabel(normalized, signal);
+    if (dailyMed != null) return withApplicant(dailyMed, signal);
+  }
+  return withApplicant(openFdaLabel, signal);
 }
 
 /** High-level route/MCP helper. DR uses the same low-level functions through its run-scoped store. */

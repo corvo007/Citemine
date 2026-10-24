@@ -39,7 +39,7 @@ const PAPER_PROVIDER_NAMES: Record<string, string> = {
 const SOURCE_NAMES: Record<ActivitySource, string> = {
   ...DATABASE_SOURCE_NAMES,
   clinicaltrials_gov: "ClinicalTrials.gov",
-  fda_label: "openFDA drug labels (SPL)",
+  fda_label: "FDA drug labels (openFDA and DailyMed SPL)",
   faers: "FAERS (openFDA)",
 };
 

@@ -85,3 +85,20 @@ export async function readDrugsFda(id: string, signal?: AbortSignal): Promise<Da
     record,
   );
 }
+
+/** Application holders named by Drugs@FDA, in one request. Applications openFDA does not hold are absent. */
+export async function getApplicationSponsors(
+  applicationNumbers: string[],
+  signal?: AbortSignal,
+): Promise<Map<string, string>> {
+  if (applicationNumbers.length === 0) return new Map();
+  // A space separates OR terms in openFDA search; URLSearchParams would encode a literal "+".
+  const terms = applicationNumbers.map((number) => JSON.stringify(number)).join(" ");
+  const { response } = await query(
+    `application_number:(${terms})`,
+    0,
+    Math.min(applicationNumbers.length, 100),
+    signal,
+  );
+  return new Map((response?.results ?? []).map((record) => [record.application_number, record.sponsor_name]));
+}
