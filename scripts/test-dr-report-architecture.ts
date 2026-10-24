@@ -906,6 +906,24 @@ check(
   formatSourceActivity("Explain a qualitative mechanism.", [], new Map(), "").length === 0,
 );
 
+const paperLog = new SourceActivityLog();
+paperLog.recordPaperSearch("pubmed", { results: 12 });
+paperLog.recordPaperSearch("pubmed", { results: 0 });
+paperLog.recordPaperSearch("semantic_scholar", { error: "HTTP 403 Forbidden" });
+const paperLedger = formatSourceActivity(
+  "Explain a qualitative mechanism.",
+  [],
+  new Map(),
+  "",
+  paperLog.listPaperSearches(),
+);
+check(
+  "literature providers are recorded per live search, with failures and their last error",
+  paperLedger.includes("PubMed [literature search]: 2 searches (1 empty, 0 failed)") &&
+    paperLedger.includes("Semantic Scholar [literature search]: 1 search (0 empty, 1 failed); last error: HTTP 403 Forbidden") &&
+    paperLog.list().length === 0,
+);
+
 const trialStore = new DomainEvidenceStore({ searchTrials: async () => [] });
 await trialStore.searchTrials({ intervention: "semaglutide" });
 await trialStore.searchTrials({ intervention: "semaglutide" });

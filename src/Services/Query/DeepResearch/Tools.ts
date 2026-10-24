@@ -709,6 +709,7 @@ async function executeSearchOnline(
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
     onDegradation: (msg) => degradations.push(msg),
+    onProviderResult: (provider, outcome) => ctx.domainEvidenceStore.activity.recordPaperSearch(provider, outcome),
   });
   const candidates = ctx.candidateCache.addCandidates(papers);
   ctx.candidateCache.setCachedQuery(queryHash, candidates);

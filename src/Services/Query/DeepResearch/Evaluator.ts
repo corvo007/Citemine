@@ -71,7 +71,13 @@ export async function runEvaluator(
     userMessage: formatEvaluatorTask(
       question,
       agentStatuses,
-      formatSourceActivity(question, ctx.domainEvidenceStore.activity.list(), ctx.evidenceRegistry ?? new Map(), ""),
+      formatSourceActivity(
+        question,
+        ctx.domainEvidenceStore.activity.list(),
+        ctx.evidenceRegistry ?? new Map(),
+        "",
+        ctx.domainEvidenceStore.activity.listPaperSearches(),
+      ),
       stableDimensions,
       priorUnresolvedClaims,
     ),

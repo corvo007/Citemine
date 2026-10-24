@@ -2,6 +2,7 @@ import { DATABASE_SOURCE_NAMES, type DatabaseSource } from "@/Types/Database";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
 import { detectRequestedDomainEvidence, type RequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
+import type { ProviderSearchOutcome } from "@/Services/Library/Operations";
 
 export type ActivitySource = DatabaseSource | "clinicaltrials_gov" | "fda_label" | "faers";
 
@@ -14,6 +15,26 @@ export interface SourceActivityEntry {
   emptyReads: number;
   failedReads: number;
 }
+
+/** Literature search providers queried through search_online. */
+export interface PaperSearchEntry {
+  provider: string;
+  searches: number;
+  emptySearches: number;
+  failedSearches: number;
+  lastError?: string;
+}
+
+const PAPER_PROVIDER_NAMES: Record<string, string> = {
+  pubmed: "PubMed",
+  openalex: "OpenAlex",
+  crossref: "Crossref",
+  semantic_scholar: "Semantic Scholar",
+  semantic_scholar_internal: "Semantic Scholar (internal API)",
+  arxiv: "arXiv",
+  biorxiv: "bioRxiv",
+  core: "CORE",
+};
 
 const SOURCE_NAMES: Record<ActivitySource, string> = {
   ...DATABASE_SOURCE_NAMES,
@@ -31,6 +52,7 @@ const SOURCE_NAMES: Record<ActivitySource, string> = {
  */
 export class SourceActivityLog {
   private readonly entries = new Map<ActivitySource, SourceActivityEntry>();
+  private readonly paperSearches = new Map<string, PaperSearchEntry>();
 
   async run<R>(
     source: ActivitySource,
@@ -80,6 +102,23 @@ export class SourceActivityLog {
   list(): SourceActivityEntry[] {
     return [...this.entries.values()].map((entry) => ({ ...entry }));
   }
+
+  /** One provider's outcome for one live search_online call; query-cache hits are not recorded. */
+  recordPaperSearch(provider: string, outcome: ProviderSearchOutcome): void {
+    const entry = this.paperSearches.get(provider) ?? { provider, searches: 0, emptySearches: 0, failedSearches: 0 };
+    this.paperSearches.set(provider, entry);
+    entry.searches++;
+    if ("error" in outcome) {
+      entry.failedSearches++;
+      entry.lastError = outcome.error.slice(0, 160);
+    } else if (outcome.results === 0) {
+      entry.emptySearches++;
+    }
+  }
+
+  listPaperSearches(): PaperSearchEntry[] {
+    return [...this.paperSearches.values()].map((entry) => ({ ...entry }));
+  }
 }
 
 function evidenceSource(item: DrEvidenceItem): ActivitySource | null {
@@ -118,7 +157,8 @@ export function domainSourcesInPlay(question: string, evidenceRegistry: Map<stri
 }
 
 function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+  if (count === 1) return `${count} ${noun}`;
+  return `${count} ${/(?:s|sh|ch|x)$/u.test(noun) ? `${noun}es` : `${noun}s`}`;
 }
 
 /**
@@ -130,6 +170,7 @@ export function formatSourceActivity(
   activity: SourceActivityEntry[],
   evidenceRegistry: Map<string, DrEvidenceItem>,
   citedText: string,
+  paperSearches: PaperSearchEntry[] = [],
 ): string {
   const requestedSources = requestedActivitySources(detectRequestedDomainEvidence(question));
   const cited = new Map<ActivitySource, Set<string>>();
@@ -141,24 +182,27 @@ export function formatSourceActivity(
   }
   const bySource = new Map(activity.map((entry) => [entry.source, entry]));
   const sources = [...new Set<ActivitySource>([...requestedSources, ...bySource.keys(), ...cited.keys()])];
-  // A literature-only run gets no source section at all, not a line saying no database was used.
-  if (sources.length === 0) return "";
+  const paperLines = paperSearches.map((entry) => {
+    const failure = entry.lastError != null ? `; last error: ${entry.lastError}` : "";
+    return `- ${PAPER_PROVIDER_NAMES[entry.provider] ?? entry.provider} [literature search]: ${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)${failure}`;
+  });
+  // A literature-only run lists its paper searches only, not a line saying no database was used.
+  if (sources.length === 0) return paperLines.join("\n");
 
-  return sources
-    .map((source) => {
-      const entry = bySource.get(source);
-      const requested = requestedSources.includes(source) ? "explicitly requested; " : "";
-      const citedCount = cited.get(source)?.size ?? 0;
-      if (entry == null || entry.searches + entry.reads === 0) {
-        const state =
-          citedCount > 0
-            ? `no live query in this process; ${plural(citedCount, "cited record")} restored from a frozen run snapshot`
-            : "not queried in this run; 0 cited";
-        return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${state}`;
-      }
-      const searches = `${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)`;
-      const reads = `${plural(entry.reads, "record read")} (${entry.emptyReads} not found, ${entry.failedReads} failed)`;
-      return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${searches}; ${reads}; ${citedCount} cited`;
-    })
-    .join("\n");
+  const sourceLines = sources.map((source) => {
+    const entry = bySource.get(source);
+    const requested = requestedSources.includes(source) ? "explicitly requested; " : "";
+    const citedCount = cited.get(source)?.size ?? 0;
+    if (entry == null || entry.searches + entry.reads === 0) {
+      const state =
+        citedCount > 0
+          ? `no live query in this process; ${plural(citedCount, "cited record")} restored from a frozen run snapshot`
+          : "not queried in this run; 0 cited";
+      return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${state}`;
+    }
+    const searches = `${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)`;
+    const reads = `${plural(entry.reads, "record read")} (${entry.emptyReads} not found, ${entry.failedReads} failed)`;
+    return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${searches}; ${reads}; ${citedCount} cited`;
+  });
+  return [...paperLines, ...sourceLines].join("\n");
 }

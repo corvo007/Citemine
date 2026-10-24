@@ -70,7 +70,11 @@ export interface SearchOptions {
   funnel?: PaperFunnel;
   /** Receive filter relaxation / degradation messages */
   onDegradation?: (msg: string) => void;
+  /** Receive each provider's outcome: how many results it returned, or why it failed */
+  onProviderResult?: (provider: string, outcome: ProviderSearchOutcome) => void;
 }
+
+export type ProviderSearchOutcome = { results: number } | { error: string };
 
 /**
  * Search academic databases — returns NormalizedPaper[] ranked by relevance + quality.
@@ -79,7 +83,7 @@ export interface SearchOptions {
  * Optional features: S2 recommendations, metadata filters, progress reporting.
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
-  const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation } = opts;
+  const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation, onProviderResult } = opts;
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -126,11 +130,13 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       // Seed funnel BEFORE dedup — captures pre-merge state for later analysis.
       // dedup mutates kept papers in place to merge sources arrays.
       funnel?.upsertBatch(papers);
+      onProviderResult?.(providerName, { results: papers.length });
       const novel = dedup(papers, seenDoi, seenTitle);
       progress?.provider(providerName, "done", `+${novel.length} papers`);
       for (const p of novel) pushPromises.push(paperQueue.push(p, signal));
     },
-    undefined,
+    (providerName, error) =>
+      onProviderResult?.(providerName, { error: error instanceof Error ? error.message : String(error) }),
     signal,
   );
 

@@ -740,6 +740,7 @@ function formatRunSourceActivity(question: string, ctx: ToolContext, citedText: 
     ctx.domainEvidenceStore.activity.list(),
     ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>(),
     citedText,
+    ctx.domainEvidenceStore.activity.listPaperSearches(),
   );
 }
 
