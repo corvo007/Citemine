@@ -42,6 +42,7 @@ import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
+import { buildSectionPaperInventory } from "./SectionInventory";
 import {
   collectReviewIssues,
   deferredIssues,
@@ -1092,6 +1093,7 @@ async function writeSectionWithAgentLoop(
   const sectionLengthBudget = /[\u3400-\u9fff]/u.test(question)
     ? `${Math.round(minWords * 1.6)}-${Math.round(maxWords * 1.6)} Chinese characters`
     : `${minWords}-${maxWords} words`;
+  const paperInventory = await buildSectionPaperInventory(currentSection, ctx.allLibraryIds ?? [ctx.libraryId], signal);
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1148,6 +1150,14 @@ async function writeSectionWithAgentLoop(
         ]
       : []),
     ``,
+    ...(paperInventory.length > 0
+      ? [
+          `# Library Papers Matching This Section`,
+          `Metadata only, in retrieval order. These lines are not evidence and carry no citation tag. To cite a paper, read its text first with search_library (optionally with paperIds) or read_paper. The list shows what the library holds for this section's argument, including studies your own queries may not surface.`,
+          paperInventory,
+          ``,
+        ]
+      : []),
     ...(prevSectionHandoff != null && prevSectionHandoff.length > 50
       ? [`# Previous Section Writer's Notes`, prevSectionHandoff, ``]
       : []),
