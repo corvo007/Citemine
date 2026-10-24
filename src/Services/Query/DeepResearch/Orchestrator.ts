@@ -548,55 +548,75 @@ export async function deepResearchExecute(
 
           // Constant for the round, so every researcher in it shares one system prompt.
           const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
-          const roundStatuses = await pMap(
-            tasks,
-            async (task, i) => {
-              // Researchers launched in the same millisecond all miss the shared prefix: the cache is
-              // written by the first request to finish prefill. A short stagger lets the first one warm it.
-              await sleep(Math.min(i, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS);
-              try {
-                return await runResearchAgent(
-                  task,
-                  drLlm.researcher,
-                  {
-                    libraryId,
-                    queryId,
-                    agentId: `agent-r${round + 1}-${i + 1}`,
-                    write,
-                    progress,
-                    signal,
-                    candidateCache,
-                    userInteraction,
-                    summarizer,
-                    emitDrEvent,
-                    userFilters: filters,
-                    tracer,
-                    evidenceRegistry,
-                    searchLibraryCache,
-                    domainEvidenceStore,
-                  },
-                  drConfig,
-                  researchDomainSources,
-                  coordinatorHandoff,
-                );
-              } catch (err) {
-                // Only propagate if user actually cancelled ��� internal timeouts should degrade gracefully
-                if (signal?.aborted === true) throw err;
-                if (err instanceof ServiceDownError) throw err;
-                log.warn(
-                  { module: "DR" },
-                  `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
-                );
-                return {
-                  subQuestion: task.subQuestion,
-                  papersIngested: 0,
-                  confidence: "low" as const,
-                  summary: `Agent failed: ${err instanceof Error ? err.message : "unknown error"}`,
-                };
-              }
-            },
-            { concurrency: drConfig.maxParallelAgents, stopOnError: false },
-          );
+          // One agent's failure must not stop its siblings (stopOnError: false), but a service that is
+          // down will fail every sibling too, so that one error aborts the round at once instead of
+          // waiting for the survivors: in the 10-24 E2E four agents ran on for 15 minutes after three
+          // had died, and the AggregateError at the end carried no message.
+          const roundAbort = new AbortController();
+          const roundSignal = signal != null ? AbortSignal.any([signal, roundAbort.signal]) : roundAbort.signal;
+          const failedStatus = (task: ResearchTask, reason: string): ResearchStatus => ({
+            subQuestion: task.subQuestion,
+            papersIngested: 0,
+            confidence: "low",
+            summary: `Agent failed: ${reason}`,
+          });
+          let roundStatuses: ResearchStatus[];
+          try {
+            roundStatuses = await pMap(
+              tasks,
+              async (task, i) => {
+                // Researchers launched in the same millisecond all miss the shared prefix: the cache is
+                // written by the first request to finish prefill. A short stagger lets the first one warm it.
+                await sleep(Math.min(i, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS);
+                if (roundAbort.signal.aborted) return failedStatus(task, "round aborted before start");
+                try {
+                  return await runResearchAgent(
+                    task,
+                    drLlm.researcher,
+                    {
+                      libraryId,
+                      queryId,
+                      agentId: `agent-r${round + 1}-${i + 1}`,
+                      write,
+                      progress,
+                      signal: roundSignal,
+                      candidateCache,
+                      userInteraction,
+                      summarizer,
+                      emitDrEvent,
+                      userFilters: filters,
+                      tracer,
+                      evidenceRegistry,
+                      searchLibraryCache,
+                      domainEvidenceStore,
+                    },
+                    drConfig,
+                    researchDomainSources,
+                    coordinatorHandoff,
+                  );
+                } catch (err) {
+                  // The user's cancellation and a service that is down propagate. Anything else, including
+                  // a sibling's abort of this round, degrades to a failed status for this agent.
+                  if (signal?.aborted === true) throw err;
+                  if (err instanceof ServiceDownError) {
+                    roundAbort.abort(err);
+                    throw err;
+                  }
+                  log.warn(
+                    { module: "DR" },
+                    `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
+                  );
+                  return failedStatus(task, err instanceof Error ? err.message : "unknown error");
+                }
+              },
+              { concurrency: drConfig.maxParallelAgents, stopOnError: false },
+            );
+          } catch (err) {
+            // p-map reports the round's errors as one AggregateError. Surface the cause.
+            const errors = err instanceof AggregateError ? err.errors : [err];
+            const down = errors.find((e): e is ServiceDownError => e instanceof ServiceDownError);
+            throw down ?? (errors.length === 1 ? errors[0] : err);
+          }
           allStatuses = [...allStatuses, ...roundStatuses];
           emitCheckpoint(round);
         }
