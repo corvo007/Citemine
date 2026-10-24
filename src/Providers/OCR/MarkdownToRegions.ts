@@ -32,6 +32,13 @@ function withoutEmphasis(text: string): string {
     .trim();
 }
 
+/** Inline markup left in a caption line (sub/superscripts, emphasis) as readable text, like body text. */
+function readableCaption(text: string): string {
+  if (!/<[a-z][^>]*>/i.test(text)) return text;
+  const { document } = parseHTML(text);
+  return [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
+}
+
 /** A table caption must identify a table, not merely inherit its surrounding section. */
 function tableCaption(text: string): string | null {
   const plain = withoutEmphasis(text);
@@ -102,7 +109,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         currentParagraphs.splice(-3);
       }
     }
-    return caption;
+    return caption == null ? null : readableCaption(caption);
   };
   let activeTableCaption: string | null = null;
 
