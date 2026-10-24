@@ -61,7 +61,7 @@ const NON_BODY_SELECTORS = [
     "Extended data figures and tables",
   ].map((title) => `section[data-title="${title}"]`),
   ".c-article-references",
-  "section.ref-list",
+  ".ref-list",
   "section.associated-data",
   "section.supplementary-materials",
   "#Bib1",
@@ -72,6 +72,8 @@ const NON_BODY_SELECTORS = [
   ".c-article-footer",
   "#article-comments-section",
   '[aria-labelledby="content-related-subjects"]',
+  // Figshare's viewer, once rendered in a browser, holds the text of supplementary PDFs (ACS).
+  "figshare-widget",
 ].join(", ");
 
 interface ExtractedHtmlContent {
@@ -182,9 +184,12 @@ export async function extractHtmlContent(
   // Lazy-import Defuddle (ESM, heavy deps — only load when needed)
   const { Defuddle } = await import("defuddle/node");
 
-  // Layer 1: with contentSelector (precise, per-publisher)
+  // Layer 1: with contentSelector (precise, per-publisher). Inside a known article body the
+  // low-score pass only finds article text that shares words with navigation ("related",
+  // "recommended", "terms"): table titles and whole short sections went missing. Non-body parts of
+  // the page are removed by NON_BODY_SELECTORS instead.
   if (contentSelector != null && contentSelector.length > 0) {
-    const result = await Defuddle(html, url, { markdown: true, contentSelector });
+    const result = await Defuddle(html, url, { markdown: true, contentSelector, removeLowScoring: false });
     if (result.wordCount >= minWords) {
       log.debug({ module: "HtmlContentExtractor" }, `Layer 1 success: ${contentSelector} → ${result.wordCount} words`);
       return toExtractedContent({ ...result, content: prepared.restoreContent(result.content) });
