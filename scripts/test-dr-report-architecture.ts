@@ -10,18 +10,20 @@ import {
   writerOutlineSchema,
 } from "@/Types/DeepResearch";
 import {
-  buildAbstractUserPrompt,
   buildCoordinatorPrompt,
-  buildOutlineUserPrompt,
   buildResearchAgentPrompt,
+  EVALUATOR_SUMMARY_PROMPT,
+} from "@/Services/Query/DeepResearch/Prompts";
+import {
+  buildAbstractUserPrompt,
+  buildOutlineUserPrompt,
   buildReviewerPrompt,
   buildRevisionPrompt,
   buildRevisionProsePrompt,
   buildWriterSectionPrompt,
-  EVALUATOR_SUMMARY_PROMPT,
   REVIEWER_SUMMARY_PROMPT,
   SECTION_PROSE_PROMPT,
-} from "@/Services/Query/DeepResearch/Prompts";
+} from "@/Services/Query/DeepResearch/WriterPrompts";
 import {
   findBracketedSectionCrossReferences,
   remapShortCitationsStrict,

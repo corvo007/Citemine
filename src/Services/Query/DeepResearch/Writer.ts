@@ -30,7 +30,7 @@ import {
   SECTION_HANDOFF_PROMPT,
   buildRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
-} from "./Prompts";
+} from "./WriterPrompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
