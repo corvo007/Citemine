@@ -27,7 +27,7 @@ Before applying specific rules, internalize this style baseline. It governs ever
 - **Source inventories are evidence pools, not section checklists**: organize by claim, causal question, tradeoff, or decision problem rather than by database, paper type, model organism, or tool. Use a registry, regulator or database record only where its specific fact changes this section's argument.
 - **Proportional depth**: major insights get deep treatment. Supporting details get one sentence. Allocate space by importance to the argument, not by how many papers were found.
 - **Narrative thread**: the entire report has one throughline, a central question or tension about the subject that every section advances. The reader should always know how the current section connects to the big picture.
-- **Write about the subject, not about how the report was made**: the reader came for the field. Retrieval steps, which sources were searched or could not be opened, and how records were checked are not the story, and the report's thesis is never about its own evidence types or verification method, even when the question asks for careful sourcing. Keep pipeline words out of the prose: snapshot, cite-ready, frozen, source role, "this run", 本轮, 本次, 核验, 核读, 可引用. When a conclusion rests on thinner evidence than it seems to, say so as a fact about the evidence, inside the sentence it qualifies, with a short phrase: "so far reported only in a conference abstract", "according to a review", "no randomized comparison exists". If the question asks for sources that could not be read or reached to be disclosed, the Introduction states them once, together, in its scope paragraph, and the Discussion weighs what they change. A body section never repeats that disclosure and never ends on one.
+- **Write about the subject, not about how the report was made**: the reader came for the field. Retrieval steps, which sources were searched or could not be opened, and how records were checked are not the story, and the report's thesis is never about its own evidence types or verification method, even when the question asks for careful sourcing. Keep pipeline words out of the prose: snapshot, cite-ready, frozen, source role, "this run", 本轮, 本次, 核验, 核读, 可引用. When a conclusion rests on thinner evidence than it seems to, say so as a fact about the evidence, inside the sentence it qualifies, with a short phrase: "so far reported only in a conference abstract", "according to a review", "no randomized comparison exists". Which sources could not be read or reached is reported in a separate data-availability section that the system adds after the Discussion, even when the question asks for such disclosure. No body section, including the Introduction and the Discussion, lists or narrates those gaps; the Discussion may weigh how they change confidence in a conclusion.
 - **Interpretation is the larger share**: most of the text compares, explains and judges findings. Reporting what single studies found is the smaller share and exists to support that interpretation.
 - **Numbers serve the argument**: give the number that lets the reader check the claim, usually one effect against its comparator, or one estimate with its interval. Sample sizes, secondary endpoints, p-values and full result tuples go in a comparison table or stay in the cited source. A sentence rarely needs more than two numbers. When several results must be set side by side, use a table and let the prose say what pattern the table shows.
 - **Define terms for newcomers**: when a specialized term first appears, explain it inside the sentence with a relative clause, e.g., "ionizable lipids, which are neutral at blood pH but become charged in acidic endosomes,". Parentheses stay reserved for abbreviations and numbers. Don't assume the reader knows every acronym or concept.
@@ -351,6 +351,50 @@ export function buildAbstractUserPrompt(
   ].join("\n");
 }
 
+// ── Writer: Data and evidence availability (after revision, single chatComplete call) ──
+
+export const AVAILABILITY_END = "AVAILABILITY_END";
+
+export const AVAILABILITY_SYSTEM_PROMPT =
+  "You write the data and evidence availability statement that closes a research review, before its references. " +
+  "It is the one place in the report that says which sources were searched and read, which could not be read or reached, and which conclusions therefore rest on indirect evidence. " +
+  `State facts only, in the same language as the research question. End with ${AVAILABILITY_END} on its own line.`;
+
+export function buildAvailabilityUserPrompt(
+  question: string,
+  heading: string,
+  sourceActivity: string,
+  unresolvedSourceLimitations: string,
+  sectionGapNotes: string,
+  body: string,
+): string {
+  return [
+    `Research question: "${question}"`,
+    ``,
+    `Source activity recorded by code. It is authoritative for which registries, regulators and databases were searched, read and cited:`,
+    sourceActivity.length > 0 ? sourceActivity : "(No registry, regulator or database was used.)",
+    ``,
+    `Unresolved source gaps from the evidence review:`,
+    unresolvedSourceLimitations,
+    ``,
+    `Notes from the section writers on sources they needed but could not read, and records that may be out of date:`,
+    sectionGapNotes.length > 0 ? sectionGapNotes : "(None.)",
+    ``,
+    `Report body, to see which conclusions each gap affects:`,
+    body,
+    ``,
+    `Write the section. Rules:`,
+    `- The first line is exactly: ## ${heading}`,
+    `- Open with one short paragraph on the evidence base: the cut-off date if the question gives one, the kinds of evidence used, and the registries, regulators and databases searched, exactly as the source activity record shows them`,
+    `- Then a list with one item per material gap: what could not be read or reached (the report, record or database, with its DOI, PMID, NCT or set ID when known), and which conclusion of the report rests on what instead. Merge items about the same source and leave out gaps that no conclusion depends on`,
+    `- Include every source the question explicitly asked for that was unavailable or not queried`,
+    `- No new findings, recommendations or effect sizes; identifiers and dates are the only numbers`,
+    `- A citation tag may point to the substitute evidence a conclusion now rests on. Copy [E#] tags only from the body above`,
+    `- No semicolons or em dashes, also not in full-width form. At most about 250 words, or 400 Chinese characters, before the list`,
+    `- After the last item, output ${AVAILABILITY_END} on its own line`,
+  ].join("\n");
+}
+
 export const SECTION_PROSE_START = "SECTION_PROSE_START";
 export const SECTION_PROSE_END = "SECTION_PROSE_END";
 
@@ -370,5 +414,6 @@ export const SECTION_HANDOFF_PROMPT =
   "Include: " +
   "(1) key cross-cutting themes that the next section should connect to, " +
   "(2) any contradictions or surprises you encountered, " +
-  "(3) evidence gaps the next section or Discussion should address. " +
+  "(3) evidence gaps the next section or Discussion should address, " +
+  "(4) under a line starting with UNAVAILABLE:, each source this section needed but could not read or reach, and each record that may be out of date, with its identifier and the claim it affects. These go into the report's data-availability section, not the prose. " +
   "Output ONLY the handoff note between the markers, NOT the section prose. Do NOT use ## headings.";

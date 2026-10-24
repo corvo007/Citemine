@@ -182,7 +182,7 @@ Check for:
 - -ing tails: "highlighting the importance of..." should be rewritten
 - Copula avoidance: "serves as" / "represents" / "marks" instead of "is"
 - Possessive forms on method/system names: METHOD's → the performance of METHOD
-- Process narration: prose about what was searched, retrieved, checked or could not be opened, pipeline vocabulary (snapshot, cite-ready, frozen, source role, "this run", 本轮, 核验, 可引用), or a thesis built on the report's own evidence types. A human review talks about the field
+- Process narration: prose about what was searched, retrieved, checked or could not be opened, pipeline vocabulary (snapshot, cite-ready, frozen, source role, "this run", 本轮, 核验, 可引用), or a thesis built on the report's own evidence types. A human review talks about the field. The system adds a separate data-availability section after review, so any listing of unavailable sources in the body is this issue
 - Description outweighing interpretation: paragraphs that mostly list results, and sentences carrying three or more numbers where a table or a single anchor would do
 - Templates: the same closing formula in several sections (for example paired lists of what can and cannot be concluded), self-comparison with other reviews, and one metaphor reused across sections
 - In Chinese prose, the same punctuation rules apply to full-width forms (；——：（）), and quotation marks are consistently “”

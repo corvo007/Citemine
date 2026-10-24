@@ -18,7 +18,9 @@ import {
 import {
   buildAbstractUserPrompt,
   buildOutlineUserPrompt,
+  buildAvailabilityUserPrompt,
   buildWriterSectionPrompt,
+  SECTION_HANDOFF_PROMPT,
   SECTION_PROSE_PROMPT,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
 import {
@@ -584,6 +586,21 @@ check(
     .split("\n")
     .filter((line) => line.includes("—") && !line.includes("BAD") && !line.includes("Em-dashes") && !line.includes("——"))
     .length === 0,
+);
+
+const availabilityPrompt = buildAvailabilityUserPrompt("Q", "数据与证据可用性", "- EMA [ema]: 1 search", "(None.)", "", "## 1. Intro\n\nBody [E1].");
+check(
+  "disclosures live in one availability section built from the code ledger and writer notes",
+  writerPrompt.includes("separate data-availability section") &&
+    SECTION_HANDOFF_PROMPT.includes("UNAVAILABLE:") &&
+    availabilityPrompt.includes("The first line is exactly: ## 数据与证据可用性") &&
+    availabilityPrompt.includes("exactly as the source activity record shows them") &&
+    buildReviewerPrompt(false).includes("separate data-availability section"),
+);
+check(
+  "an unnumbered availability heading passes the assembly heading check",
+  sectionHasSingleExpectedH2("## 数据与证据可用性\n\n检索截至 2026-10-20。", "数据与证据可用性") &&
+    sectionHasSingleExpectedH2("## Data and evidence availability\n\nSearched to 2026.", "Data and evidence availability"),
 );
 
 const coordinatorPrompt = buildCoordinatorPrompt();

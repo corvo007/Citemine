@@ -21,6 +21,9 @@ import {
   buildOutlineUserPrompt,
   ABSTRACT_SYSTEM_PROMPT,
   ABSTRACT_END,
+  AVAILABILITY_END,
+  AVAILABILITY_SYSTEM_PROMPT,
+  buildAvailabilityUserPrompt,
   buildAbstractUserPrompt,
   SECTION_PROSE_PROMPT,
   SECTION_PROSE_START,
@@ -125,6 +128,8 @@ export async function runWriter(
   let sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   let activeHandoff = sourceReconciliation.handoff;
   const writtenSections: WrittenSection[] = [];
+  // Section writers record the sources they could not read here; the availability section lists them.
+  const sectionHandoffNotes: string[] = [];
   let outline: WriterOutline;
   if (resumeState == null) {
     // ── Phase 1: Light outline generation ──
@@ -196,6 +201,7 @@ export async function runWriter(
       const saveCompletedSection = (result: { text: string; handoffNote: string }) => {
         writtenSections.push({ title: section.title, text: result.text, role: section.role });
         prevSectionHandoff = result.handoffNote;
+        if (result.handoffNote.length > 0) sectionHandoffNotes.push(`### ${section.title}\n${result.handoffNote}`);
         const citedEvidence = [...new Set(extractCanonicalCitationIds(result.text))]
           .map((canonicalId) => evidenceRegistry.get(canonicalId))
           .filter((item): item is DrEvidenceItem => item != null);
@@ -406,6 +412,19 @@ export async function runWriter(
   // The draft abstract exists only so the independent reviewer can inspect it. This single final
   // generation consumes the revised body plus the review as free-text guidance. The Abstract model
   // selects only relevant findings; code does not reverse-parse another model's prose for ownership.
+  // The one place that reports which sources could not be read or reached; the body never discloses.
+  const availability = await generateAvailabilitySection(
+    question,
+    revisedSections,
+    activeHandoff,
+    sectionHandoffNotes,
+    evidenceRegistry,
+    formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
+    config,
+    signal,
+  );
+  emit("dr_progress", { phase: "writing_availability_done", text: availability.text });
+
   log.info({ module: "Writer" }, "Phase 6b: generating final abstract from revised body...");
   abstract = await generateAbstract(
     question,
@@ -420,8 +439,8 @@ export async function runWriter(
   emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
 
   // ── Phase 7: Assembly + Audit ──
-  const preAssemblyText = revisedSections.map((s) => s.text).join("\n") + "\n" + abstract;
-  const assembly = assembleReport(abstract, revisedSections, evidenceRegistry);
+  const preAssemblyText = [...revisedSections, availability].map((s) => s.text).join("\n") + "\n" + abstract;
+  const assembly = assembleReport(abstract, [...revisedSections, availability], evidenceRegistry);
   const fullReport = assembly.text;
   // Reviewer/revision tools can add evidence after the refusal gate; rebuild from the shared
   // registry so final facts and coverage use the actual final evidence set.
@@ -1030,7 +1049,7 @@ async function writeSectionWithAgentLoop(
     domainEvidence.length > 0
       ? `Re-read a record listed above with its own tool (get_trial_details, get_drug_label with the exact setId, get_drug_safety with the same scope and dates, get_database_record) instead of searching again.`
       : `No registry, regulator or database record was reviewed for this run. Do not manufacture a clinical, regulatory or market-translation frame unless the question and the retrieved evidence require one.`,
-    `If an unresolved limitation affects a conclusion in this section, qualify that conclusion where it is stated with a short phrase about the evidence. The full disclosure belongs in the Introduction's scope paragraph and in the Discussion, not at the end of a body section. Never present weaker substitute evidence as if the missing source had been seen.`,
+    `If an unresolved limitation affects a conclusion in this section, qualify that conclusion where it is stated with a short phrase about the evidence. Do not disclose unavailable sources in the prose: record them in your handoff note, and the system lists them in a separate data-availability section. Never present weaker substitute evidence as if the missing source had been seen.`,
     `Write this section using the short [E#] citation tags shown at the start of each cite-ready paper or domain-evidence result.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
@@ -1056,7 +1075,7 @@ async function writeSectionWithAgentLoop(
       : []),
     ...(inferredRole === "discussion"
       ? [
-          `This is the single terminal Discussion/synthesis section. Fold the unresolved limitations assigned to discussion into one concise paragraph, as facts about the evidence, and keep each affected headline claim at its calibrated confidence.`,
+          `This is the single terminal Discussion/synthesis section. Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
           `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
           `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section; retain only the minimum numeric field required for a genuinely new inference.`,
         ]
@@ -1367,6 +1386,59 @@ async function generateAbstract(
   throw new WriterCitationInvariantError(rejectionReason || "Abstract did not satisfy the atomic completion contract");
 }
 
+/**
+ * The report's data and evidence availability section, written after revision from the code-recorded
+ * source activity, the unresolved source gaps and the section writers' notes. If the model never
+ * returns a valid section, the structured records are listed directly so the disclosure is not lost.
+ */
+async function generateAvailabilitySection(
+  question: string,
+  sections: WrittenSection[],
+  handoff: WriterHandoff,
+  sectionNotes: string[],
+  evidenceRegistry: Map<string, DrEvidenceItem>,
+  sourceActivity: string,
+  config: LlmProvider,
+  signal?: AbortSignal,
+): Promise<WrittenSection> {
+  const heading = /[\u3400-\u9fff]/u.test(question) ? "数据与证据可用性" : "Data and evidence availability";
+  const tags = new ShortTagRegistry();
+  const body = convertCanonicalCitationsToRevisionTags(
+    sections.map((s) => s.text).join("\n\n"),
+    tags,
+    evidenceRegistry,
+  );
+  const notes = convertCanonicalCitationsToRevisionTags(sectionNotes.join("\n\n"), tags, evidenceRegistry);
+  const unresolved = formatUnresolvedSourceClaims(handoff);
+  let rejectionReason = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const prompt = buildAvailabilityUserPrompt(question, heading, sourceActivity, unresolved, notes, body);
+    const generated = await chatComplete(
+      AVAILABILITY_SYSTEM_PROMPT,
+      rejectionReason.length > 0 ? `${prompt}\n\n${rejectionReason}` : prompt,
+      config,
+      signal,
+    );
+    const marker = new RegExp(`^${AVAILABILITY_END}\\s*$`, "m").exec(generated);
+    const text = marker == null ? null : generated.slice(0, marker.index).trim();
+    if (text == null || !sectionHasSingleExpectedH2(text, heading)) {
+      rejectionReason = `The previous output was rejected: it must start with the line "## ${heading}", contain no other H2 heading, and end with ${AVAILABILITY_END} on its own line.`;
+      continue;
+    }
+    try {
+      return { title: heading, text: remapShortCitationsStrict(text, tags, evidenceRegistry, "Availability section") };
+    } catch (err) {
+      rejectionReason = `The previous output used an unavailable citation tag: ${err instanceof Error ? err.message : String(err)}. Copy [E#] tags only from the body.`;
+    }
+  }
+  log.warn(
+    { module: "Writer" },
+    `Availability section failed 3 attempts (${rejectionReason}); listing the records directly`,
+  );
+  const records = [sourceActivity, unresolved === "(None.)" ? "" : unresolved].filter((part) => part.length > 0);
+  return { title: heading, text: `## ${heading}\n\n${records.join("\n") || "(None.)"}` };
+}
+
 // ── Phase 4: Code-level hard checks ──────────────────────────
 
 interface HardCheckResult {
@@ -1502,7 +1574,7 @@ function runHardChecks(
     if (queriedSources.has(source)) continue;
     stopFlags.push(`requested_database_not_queried: ${source}`);
     issues.push(
-      `The user explicitly requested ${DATABASE_SOURCE_NAMES[source]}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim or state what the search returned. Never describe this source as searched or checked before it has been queried.`,
+      `The user explicitly requested ${DATABASE_SOURCE_NAMES[source]}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim. The data-availability section reports what the search returned. Never describe this source as searched or checked before it has been queried.`,
     );
   }
 
