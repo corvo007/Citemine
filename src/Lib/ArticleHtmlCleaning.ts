@@ -92,6 +92,9 @@ function removeArticleControls(document: Document): void {
  *   carries only the image's alt label.
  * - Frontiers puts each figure, with its figcaption and descriptive alt text, inside a lightbox
  *   button, which readability removes with every other button; the table caption follows the table.
+ * - Silverchair (ACS, OUP, RSC) wraps each image in a zoom link and labels the figure above it; ACS
+ *   repeats the label in the figcaption, RSC does not. A table note keeps its letter in a span
+ *   beside the note's paragraph.
  */
 function foldFloatLabels(document: Document): void {
   // Wiley sets each table caption in a <header>, which readability removes as page chrome.
@@ -107,7 +110,16 @@ function foldFloatLabels(document: Document): void {
     );
     foldLabel(head, caption, document);
   }
-  for (const zoom of document.querySelectorAll("a.tileshop")) zoom.replaceWith(...zoom.childNodes);
+  for (const zoom of document.querySelectorAll("a.tileshop, a.fig-link")) zoom.replaceWith(...zoom.childNodes);
+  for (const label of document.querySelectorAll("figure > .fig-label")) {
+    const caption = label.parentElement?.querySelector("figcaption");
+    if (caption?.querySelector(".fig-label") != null) label.remove();
+    else foldLabel(label, caption, document);
+  }
+  for (const label of document.querySelectorAll(".fn > .fn-label")) {
+    const note = [...(label.parentElement?.children ?? [])].find((child) => child.tagName === "P");
+    if (note != null) foldLabel(label, note, document);
+  }
   for (const button of document.querySelectorAll("button.ArticleFigure__figureButton")) {
     button.replaceWith(...button.childNodes);
   }
@@ -261,7 +273,12 @@ function preserveArticleLinks(document: Document, url: string, protect: (node: E
     const href = node.getAttribute("href") ?? "";
     if (label.length === 0 || !URL.canParse(href, url)) continue;
     const destination = new URL(href, url);
-    if (!["http:", "https:", "mailto:"].includes(destination.protocol)) continue;
+    if (!["http:", "https:", "mailto:"].includes(destination.protocol)) {
+      // Script links in text (Silverchair equation and note references, "eq 4") keep only their label;
+      // their classes ("split-view-modal") match readability's removal rules, which took the label too.
+      if (destination.protocol === "javascript:") node.replaceWith(...node.childNodes);
+      continue;
+    }
     // Tables remain raw HTML through readability. Markdown destinations would be parsed as HTML tags later.
     if (node.closest("table") != null) {
       node.setAttribute("href", destination.href);
