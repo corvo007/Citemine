@@ -400,24 +400,29 @@ export async function runWriter(
       signal,
     );
     revisedSections = firstPass.sections;
-    // The four-section budget can leave accepted issues in sections the first pass did not return.
-    const deferred = deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles);
-    if (deferred.length > 0) {
-      log.info({ module: "Writer" }, `Phase 6: second revision pass for ${deferred.length} deferred accepted issue(s)`);
-      revisedSections = (
-        await runTargetedRevision(
-          question,
-          revisedSections,
-          deferred,
-          [],
-          activeHandoff,
-          config,
-          ctx,
-          drConfig,
-          domainSources,
-          signal,
-        )
-      ).sections;
+    // The four-section budget can leave accepted issues in sections a pass did not return. Later passes
+    // take only those, until none remain or the pass budget is spent. In the BNCT replays one extra
+    // pass left four sections untouched, including the one carrying a critical contradiction.
+    let deferred = deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles);
+    for (let pass = 2; deferred.length > 0 && pass <= REVISION_MAX_PASSES; pass++) {
+      log.info(
+        { module: "Writer" },
+        `Phase 6: revision pass ${pass} for ${deferred.length} deferred accepted issue(s)`,
+      );
+      const outcome = await runTargetedRevision(
+        question,
+        revisedSections,
+        deferred,
+        [],
+        activeHandoff,
+        config,
+        ctx,
+        drConfig,
+        domainSources,
+        signal,
+      );
+      revisedSections = outcome.sections;
+      deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);
     }
     emit("dr_revision_done", { round: 1 });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
@@ -983,6 +988,9 @@ async function generateOutline(
  *  studies support can cite them all. Reviews of the same library cited 66–84 papers whatever its size
  *  while a page was five to eight chunks from two or three papers (docs/research/2026-10-24-dr-citation-breadth-review.md). */
 const WRITER_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { minTopK: 10, maxChunksPerPaper: 1 };
+
+/** Revision passes in total. Each returns at most four sections, so three passes cover a twelve-section report. */
+const REVISION_MAX_PASSES = 3;
 
 const WRITER_EVIDENCE_TOOLS = [
   "get_database_record",

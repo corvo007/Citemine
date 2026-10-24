@@ -6,7 +6,7 @@
 import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
-import { formatUncitedEvidence } from "@/Services/Query/DeepResearch/ReviewIssues";
+import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
@@ -747,6 +747,32 @@ const queue = revisionIssues(collected.issues);
 check(
   "only required body issues reach the revision; abstract and advisory issues do not",
   queue.length === 1 && queue[0]?.id === "R1",
+);
+const abstractWithBody = collectReviewIssues([
+  {
+    id: "D3", description: "D3", status: "done" as const, stepsSpent: 1,
+    output: {
+      score: 0,
+      issues: [
+        { obligation: "required", impact: "critical", maxEditScope: "multi_section", section: "Abstract", affectedSections: ["1. Intro", "9. Discussion", "数据与证据可用性"], problem: "Abstract and §1 contradict §2", suggestedAction: "Reconcile" },
+      ],
+    },
+  },
+]).issues;
+check(
+  "an abstract issue that names body sections reaches the revision and is deferred until those sections change",
+  revisionIssues(abstractWithBody).length === 1 &&
+    issueBodySections(abstractWithBody[0]!).join(",") === "1. Intro,9. Discussion" &&
+    deferredIssues(
+      abstractWithBody,
+      [{ issueId: "R1", status: "accepted", rationale: "yes", requiresEdit: true, targetSections: [] }],
+      ["9. Discussion"],
+    ).length === 0 &&
+    deferredIssues(
+      abstractWithBody,
+      [{ issueId: "R1", status: "accepted", rationale: "yes", requiresEdit: true, targetSections: [] }],
+      ["3. Other"],
+    ).length === 1,
 );
 const recorded = readDispositions({
   dispositions: [{ issueId: "R1", status: "rejected", rationale: "The tuple is not repeated", requiresEdit: false }],

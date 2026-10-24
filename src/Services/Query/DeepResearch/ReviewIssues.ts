@@ -69,9 +69,18 @@ function regeneratedSectionOf(issue: ReviewIssue): RegeneratedSection | null {
   return null;
 }
 
-/** Required body issues for the revision agent. The abstract and availability section are regenerated instead. */
+/** Body sections an issue asks to change: its own section, or the body sections it names when it is
+ * filed against a regenerated section such as the Abstract. */
+export function issueBodySections(issue: ReviewIssue): string[] {
+  if (regeneratedSectionOf(issue) == null) return [issue.section];
+  return (issue.affectedSections ?? []).filter((title) => regeneratedSectionOf({ ...issue, section: title }) == null);
+}
+
+/** Required issues the revision agent must handle: those in body sections, and those filed against the
+ * abstract or availability section that name body sections. The regenerated sections hear every issue
+ * filed against them separately. */
 export function revisionIssues(issues: NumberedReviewIssue[]): NumberedReviewIssue[] {
-  return issues.filter((issue) => issue.obligation === "required" && regeneratedSectionOf(issue) == null);
+  return issues.filter((issue) => issue.obligation === "required" && issueBodySections(issue).length > 0);
 }
 
 const IMPACT_ORDER = { critical: 0, major: 1, minor: 2 } as const;
@@ -143,7 +152,7 @@ export function deferredIssues(
   return required.filter((issue) => {
     const disposition = dispositions.find((d) => d.issueId === issue.id);
     if (disposition?.status !== "accepted" || !disposition.requiresEdit) return false;
-    const targets = disposition.targetSections.length > 0 ? disposition.targetSections : [issue.section];
+    const targets = disposition.targetSections.length > 0 ? disposition.targetSections : issueBodySections(issue);
     return !targets.some((title) => changed.has(comparableTitle(title)));
   });
 }
