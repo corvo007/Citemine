@@ -390,38 +390,54 @@ function parseElsevierContent(xml: string): {
   const rawPii = coredata["pii"];
   const pii = typeof rawPii === "string" ? rawPii.replace(/[-()]/g, "") : "";
 
-  // Sections: use order-aware parser for correct para/table interleaving
+  // Tables and figures in Elsevier are in ce:floats, apart from ce:sections; a ce:float-anchor in a
+  // paragraph marks where each belongs, and the section text takes it right after that paragraph.
+  // Figure images are not extracted; each figure's label and caption are kept as text so they are indexed.
   const orderedDoc = orderParser.parse(xml) as unknown[];
+  const floats = elsevierFloatsPO(findNestedPO(orderedDoc, "ce:floats") ?? []);
+  const placed = new Set<string>();
+  // Sections: use order-aware parser for correct para/table interleaving
   const orderedSectionsContainer = findNestedPO(orderedDoc, "ce:sections");
   const sections =
     orderedSectionsContainer != null
-      ? extractElsevierSectionsOrdered(orderedSectionsContainer)
+      ? extractElsevierSectionsOrdered(orderedSectionsContainer, floats, placed)
       : extractElsevierSections(
           xmlGet(originalText, "xocs:doc", "xocs:serial-item", "ja:article", "ja:body", "ce:sections") ??
             findNested(originalText, "ce:sections"),
         );
+  // Floats that no kept paragraph anchors go after the sections.
+  const unplaced = [...floats].filter(([id, float]) => !placed.has(id) && float.text.length > 0).map(([, f]) => f);
+  const floatTables = unplaced.filter((float) => float.kind === "table").map((float) => float.text);
+  const figureCaptions = unplaced.filter((float) => float.kind === "figure").map((float) => float.text);
 
-  // Tables and figures in Elsevier are in ce:floats (separate from ce:sections). Figure images are not
-  // extracted; each figure's label and caption are kept as text so they are indexed.
-  const floatTables: string[] = [];
-  const figureCaptions: string[] = [];
-  const floatsContainer = findNestedPO(orderedDoc, "ce:floats");
-  if (floatsContainer != null) {
-    for (const child of floatsContainer) {
-      if (child == null || typeof child !== "object") continue;
-      if ("ce:table" in (child as PONode)) {
-        floatTables.push(elsevierTableToMarkdownPO((child as PONode)["ce:table"] as unknown[]));
-      } else if ("ce:figure" in (child as PONode)) {
-        const figure = (child as PONode)["ce:figure"] as unknown[];
-        const caption = clean(textOfPO(findChildPO(figure, "ce:caption")));
-        const label = clean(textOfPO(findChildPO(figure, "ce:label")));
-        if (caption.length > 0) figureCaptions.push([label, caption].filter(Boolean).join(": "));
-      }
+  const figures = elsevierFiguresPO(orderedDoc, pii);
+  return { title, abstract, sections, figures, floatTables, figureCaptions };
+}
+
+type ElsevierFloat = { kind: "table" | "figure"; text: string };
+
+/** ce:floats tables (Markdown) and figures ("label: caption", with alt text that says more), by id. */
+function elsevierFloatsPO(container: unknown[]): Map<string, ElsevierFloat> {
+  const floats = new Map<string, ElsevierFloat>();
+  for (const [index, child] of container.entries()) {
+    if (child == null || typeof child !== "object") continue;
+    const id = attrOfPO(child, "id") ?? `float-${index}`;
+    if ("ce:table" in (child as PONode)) {
+      floats.set(id, { kind: "table", text: elsevierTableToMarkdownPO((child as PONode)["ce:table"] as unknown[]) });
+    } else if ("ce:figure" in (child as PONode)) {
+      const figure = (child as PONode)["ce:figure"] as unknown[];
+      const label = clean(textOfPO(findChildPO(figure, "ce:label")));
+      const caption = clean(textOfPO(findChildPO(figure, "ce:caption")));
+      const alt = clean(textOfPO(findChildPO(figure, "ce:alt-text")));
+      const described = alt.length > 0 && alt !== label && !caption.includes(alt);
+      const text = [
+        [label, caption].filter(Boolean).join(": "),
+        described ? `${label || "Figure"} (alt-text): ${alt}` : "",
+      ];
+      floats.set(id, { kind: "figure", text: caption.length > 0 ? text.filter(Boolean).join("\n\n") : "" });
     }
   }
-
-  const figures = extractElsevierFigures(originalText, pii);
-  return { title, abstract, sections, figures, floatTables, figureCaptions };
+  return floats;
 }
 
 function extractElsevierSections(container: unknown): Section[] {
@@ -447,7 +463,11 @@ function extractElsevierSections(container: unknown): Section[] {
 }
 
 /** Extract sections from preserveOrder tree — preserves para/table interleaving */
-function extractElsevierSectionsOrdered(children: unknown[]): Section[] {
+function extractElsevierSectionsOrdered(
+  children: unknown[],
+  floats: ReadonlyMap<string, ElsevierFloat>,
+  placed: Set<string>,
+): Section[] {
   const sections: Section[] = [];
   for (const child of children) {
     if (child == null || typeof child !== "object") continue;
@@ -457,50 +477,48 @@ function extractElsevierSectionsOrdered(children: unknown[]): Section[] {
 
     let heading = "";
     const bodyParts: string[] = [];
+    const anchored: string[] = [];
     for (const sc of secChildren) {
       if (sc == null || typeof sc !== "object") continue;
       const tag = tagOfPO(sc as PONode);
       const val = (sc as PONode)[tag!] as unknown[]; // eslint-disable-line @typescript-eslint/no-non-null-assertion
       if (tag === "ce:section-title") heading = clean(textOfPO(val));
-      else if (tag === "ce:para") bodyParts.push(clean(textOfPO(val)));
       else if (tag === "ce:table") bodyParts.push(elsevierTableToMarkdownPO(val));
+      else if (tag === "ce:para") {
+        bodyParts.push(clean(textOfPO(val)));
+        for (const anchor of nodesPO(val, FLOAT_ANCHOR)) {
+          for (const id of (attrOfPO(anchor, "refid") ?? "").split(/\s+/)) {
+            const float = floats.get(id);
+            if (float == null || float.text.length === 0 || placed.has(id) || anchored.includes(id)) continue;
+            anchored.push(id);
+            bodyParts.push(float.text);
+          }
+        }
+      }
     }
 
     if (heading.length >= 2 && heading.length <= 200) {
       const text = bodyParts.join("\n\n");
-      if (text.length > 50) sections.push({ heading, text });
+      if (text.length > 50) {
+        sections.push({ heading, text });
+        for (const id of anchored) placed.add(id);
+      }
     }
-    sections.push(...extractElsevierSectionsOrdered(secChildren));
+    sections.push(...extractElsevierSectionsOrdered(secChildren, floats, placed));
   }
   return sections;
 }
 
-function extractElsevierFigures(container: unknown, pii: string): Figure[] {
-  if (container == null) return [];
-  const figures: Figure[] = [];
-  const allFigs = findAllNested(container, "ce:figure");
-
-  for (const [i, fig] of allFigs.entries()) {
-    if (fig == null || typeof fig !== "object") continue;
-    const obj = fig as Record<string, unknown>;
-    const id = (obj["@_id"] as string) ?? `fig${i + 1}`;
-
-    // Caption from ce:caption → ce:simple-para[]
-    const captionNode = obj["ce:caption"];
-    const captionParts = captionNode != null ? asArray((captionNode as Record<string, unknown>)["ce:simple-para"]) : [];
-    const caption = captionParts.map((p) => clean(textOf(p))).join(" — ") || `Figure ${i + 1}`;
-
-    // Image URL from ce:link locator attribute
-    const links = asArray(obj["ce:link"]);
-    const locator =
-      links.length > 0
-        ? (((links[0] as Record<string, unknown>)["@_locator"] as string) ?? `gr${i + 1}`)
-        : `gr${i + 1}`;
+/** Every ce:figure in document order, its caption read in source order. */
+function elsevierFiguresPO(tree: unknown[], pii: string): Figure[] {
+  return nodesPO(tree, ELSEVIER_FIGURE).map((node, i) => {
+    const figure = (node as PONode)["ce:figure"] as unknown[];
+    const caption = clean(textOfPO(findChildPO(figure, "ce:caption"))) || `Figure ${i + 1}`;
+    const link = figure.find((part) => part != null && typeof part === "object" && "ce:link" in part);
+    const locator = attrOfPO(link, "locator") ?? `gr${i + 1}`;
     const imgUrl = pii ? `https://ars.els-cdn.com/content/image/${pii}-${locator}_lrg.jpg` : "";
-
-    figures.push({ id, caption, imgUrl, downloaded: false });
-  }
-  return figures;
+    return { id: attrOfPO(node, "id") ?? `fig${i + 1}`, caption, imgUrl, downloaded: false };
+  });
 }
 
 async function extractFromElsevier(
@@ -519,39 +537,41 @@ async function extractFromElsevier(
 
     const response = await http.fetch(url, { headers, timeout: timeoutMs });
     if (!response.ok) return { success: false, error: `Elsevier API: ${response.status}` };
-
-    const xml = await response.text();
-    const { title, abstract, sections, figures, floatTables, figureCaptions } = parseElsevierContent(xml);
-
-    let markdown = sectionsToMarkdown(sections, abstract);
-    for (const ft of floatTables) {
-      const firstLine = ft.split("\n")[0] ?? "";
-      const hasHeading = firstLine.length > 0 && !firstLine.startsWith("|");
-      if (hasHeading) {
-        const rest = ft.slice(firstLine.length + 1);
-        markdown += `\n\n## ${firstLine}\n\n${rest}`;
-      } else {
-        markdown += `\n\n${ft}`;
-      }
-    }
-    if (figureCaptions.length > 0) markdown += `\n\n## Figures\n\n${figureCaptions.join("\n\n")}`;
-
-    return {
-      success: true,
-      content: {
-        title,
-        abstract,
-        sections,
-        figures,
-        references: [], // Elsevier full-text XML references are not extracted; Springer fills this field
-        source: "api",
-        sourceUrl: url,
-        markdown,
-      },
-    };
+    return { success: true, content: parseElsevierXml(await response.text(), url) };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** Parse an Elsevier full-text retrieval response without HTTP, settings or database access. */
+export function parseElsevierXml(xml: string, sourceUrl: string): ExtractedFullText {
+  const { title, abstract, sections, figures, floatTables, figureCaptions } = parseElsevierContent(xml);
+
+  let markdown = sectionsToMarkdown(sections, abstract);
+  // Without a heading of their own, tables left over here would be filed under the last section.
+  if (floatTables.length > 0) markdown += "\n\n## Tables";
+  for (const ft of floatTables) {
+    const firstLine = ft.split("\n")[0] ?? "";
+    const hasHeading = firstLine.length > 0 && !firstLine.startsWith("|");
+    if (hasHeading) {
+      const rest = ft.slice(firstLine.length + 1);
+      markdown += `\n\n## ${firstLine}\n\n${rest}`;
+    } else {
+      markdown += `\n\n${ft}`;
+    }
+  }
+  if (figureCaptions.length > 0) markdown += `\n\n## Figures\n\n${figureCaptions.join("\n\n")}`;
+
+  return {
+    title,
+    abstract,
+    sections,
+    figures,
+    references: [], // Elsevier full-text XML references are not extracted; Springer fills this field
+    source: "api",
+    sourceUrl,
+    markdown,
+  };
 }
 
 // ── Springer Nature (JATS standard) ──────────────────────────────
@@ -606,7 +626,10 @@ function parseSpringerContent(
     for (const app of findAllChildrenPO(findChildPO(orderedBack, "app-group") ?? [], "app")) {
       sections.push(...extractJatsSectionsOrdered(app, clean(textOfPO(findChildPO(app, "title"))) || "Appendix"));
     }
-    const backFloats = floatNodesPO(orderedBack.filter((node) => tagOfPO(node as PONode) !== "app-group"));
+    const backFloats = nodesPO(
+      orderedBack.filter((node) => tagOfPO(node as PONode) !== "app-group"),
+      JATS_FLOATS,
+    );
     if (backFloats.length > 0) sections.push(...extractJatsSectionsOrdered(backFloats, "Figures and tables"));
   }
 
@@ -616,14 +639,19 @@ function parseSpringerContent(
   return { title, abstract, sections, figures, references };
 }
 
-/** Figure and table nodes anywhere under these nodes, in document order. */
-function floatNodesPO(nodes: unknown[]): unknown[] {
+const JATS_FLOATS: ReadonlySet<string> = new Set(["fig", "table-wrap"]);
+const FLOAT_ANCHOR: ReadonlySet<string> = new Set(["ce:float-anchor"]);
+const ELSEVIER_FIGURE: ReadonlySet<string> = new Set(["ce:figure"]);
+const FIGURE_DESCRIPTIONS: ReadonlySet<string> = new Set(["alt-text", "long-desc"]);
+
+/** Nodes with one of these tags anywhere under these nodes, in document order (not looking inside them). */
+function nodesPO(nodes: unknown[], tags: ReadonlySet<string>): unknown[] {
   return nodes.flatMap((node) => {
     if (node == null || typeof node !== "object") return [];
     const tag = tagOfPO(node as PONode);
-    if (tag === "fig" || tag === "table-wrap") return [node];
+    if (tag != null && tags.has(tag)) return [node];
     const children = tag == null || tag === "#text" ? undefined : (node as PONode)[tag];
-    return Array.isArray(children) ? floatNodesPO(children as unknown[]) : [];
+    return Array.isArray(children) ? nodesPO(children as unknown[], tags) : [];
   });
 }
 
@@ -684,12 +712,16 @@ function extractJatsSectionsOrdered(children: unknown[], heading = "Body"): Sect
         const label = clean(textOfPO(findChildPO(val, "label")));
         const caption = clean(textOfPO(findChildPO(val, "caption")));
         if (caption.length > 0) bodyParts.push([label, caption].filter(Boolean).join(": "));
-        for (const node of val) {
-          if (node == null || typeof node !== "object") continue;
-          const descriptionTag = tagOfPO(node as PONode);
-          if (descriptionTag !== "long-desc" && descriptionTag !== "alt-text") continue;
+        // Descriptions may sit on the figure or on its graphic (also inside <alternatives>); one that
+        // only repeats the label or the caption adds nothing.
+        const seen = new Set<string>();
+        for (const node of nodesPO(val, FIGURE_DESCRIPTIONS)) {
+          const descriptionTag = tagOfPO(node as PONode) ?? "alt-text";
           const description = clean(textOfPO((node as PONode)[descriptionTag] as unknown[]));
-          if (description.length > 0) bodyParts.push(`${label || "Figure"} (${descriptionTag}): ${description}`);
+          if (description.length === 0 || description === label || caption.includes(description)) continue;
+          if (seen.has(description)) continue; // the same text on the figure and its graphic
+          seen.add(description);
+          bodyParts.push(`${label || "Figure"} (${descriptionTag}): ${description}`);
         }
       }
     }
