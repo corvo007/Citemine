@@ -598,11 +598,33 @@ function parseSpringerContent(
   // same visitor so figure captions, table cells and table footnotes are indexed; images are not extracted.
   const orderedFloats = findNestedPO(orderedDoc, "floats-group");
   if (orderedFloats != null) sections.push(...extractJatsSectionsOrdered(orderedFloats, "Figures and tables"));
+  // Back matter holds article content too: appendices, and on some deposits (MDPI) a section with every
+  // figure and table. Appendices are read whole; other back sections give only their figures and
+  // tables, since their text is declarations, notes and references.
+  const orderedBack = findNestedPO(orderedDoc, "back");
+  if (orderedBack != null) {
+    for (const app of findAllChildrenPO(findChildPO(orderedBack, "app-group") ?? [], "app")) {
+      sections.push(...extractJatsSectionsOrdered(app, clean(textOfPO(findChildPO(app, "title"))) || "Appendix"));
+    }
+    const backFloats = floatNodesPO(orderedBack.filter((node) => tagOfPO(node as PONode) !== "app-group"));
+    if (backFloats.length > 0) sections.push(...extractJatsSectionsOrdered(backFloats, "Figures and tables"));
+  }
 
   const figures = extractJatsFigures(orderedBody ?? [], doi);
   const references = extractJatsReferences(back);
 
   return { title, abstract, sections, figures, references };
+}
+
+/** Figure and table nodes anywhere under these nodes, in document order. */
+function floatNodesPO(nodes: unknown[]): unknown[] {
+  return nodes.flatMap((node) => {
+    if (node == null || typeof node !== "object") return [];
+    const tag = tagOfPO(node as PONode);
+    if (tag === "fig" || tag === "table-wrap") return [node];
+    const children = tag == null || tag === "#text" ? undefined : (node as PONode)[tag];
+    return Array.isArray(children) ? floatNodesPO(children as unknown[]) : [];
+  });
 }
 
 function extractJatsSections(body: unknown): Section[] {
