@@ -154,22 +154,30 @@ const BANNED_MARKS: Array<{ label: string; pattern: RegExp }> = [
   { label: "straight double quote in Chinese prose", pattern: /"/gu },
 ];
 
+const EXAMPLES_PER_SECTION = 3;
+
 /**
- * Counts of punctuation the writing rules ban, per section, for the reviewer to act on. Tables are
- * skipped. Code only counts; whether and how to fix each one is the reviewer's and revision's call.
+ * Punctuation the writing rules ban, found by code per section with up to three of the offending
+ * sentences, for the reviewer to file and the revision to fix. Tables are skipped.
  */
 export function formatPunctuationCounts(sections: Array<{ title: string; text: string }>): string {
   const lines: string[] = [];
   for (const section of sections) {
     const prose = section.text
       .split("\n")
-      .filter((line) => !line.trimStart().startsWith("|"))
+      .filter((line) => !line.trimStart().startsWith("|") && !line.trimStart().startsWith("#"))
       .join("\n");
-    const chinese = /[\u3400-\u9fff]/u.test(prose);
-    const counts = BANNED_MARKS.filter((mark) => chinese || !mark.label.includes("Chinese"))
+    const marks = BANNED_MARKS.filter((mark) => /[\u3400-\u9fff]/u.test(prose) || !mark.label.includes("Chinese"));
+    const counts = marks
       .map((mark) => ({ label: mark.label, count: prose.match(mark.pattern)?.length ?? 0 }))
       .filter((mark) => mark.count > 0);
-    if (counts.length > 0) lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`);
+    if (counts.length === 0) continue;
+    const examples = prose
+      .split(/(?<=[。！？.!?])\s*/u)
+      .filter((sentence) => marks.some((mark) => new RegExp(mark.pattern.source, "u").test(sentence)))
+      .slice(0, EXAMPLES_PER_SECTION)
+      .map((sentence) => `  > ${sentence.trim().slice(0, 160)}`);
+    lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`, ...examples);
   }
   return lines.join("\n");
 }

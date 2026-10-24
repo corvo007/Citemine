@@ -1723,9 +1723,9 @@ async function runReviewer(
     ),
     ...(punctuationCounts.length > 0
       ? [
-          `# Banned Punctuation Counted by Code`,
+          `# Banned Punctuation Found by Code`,
           punctuationCounts,
-          `These are counts, not issues. Each counted mark breaks a D5 rule; report them as required minor issues for the sections listed.`,
+          `Every mark counted here violates the D5 punctuation rule; the count is exact, so do not re-check it. File one required minor issue per listed section (validationMode direct, maxEditScope sentence) that quotes these sentences and asks for every such mark in the section to be removed.`,
           ``,
         ]
       : []),

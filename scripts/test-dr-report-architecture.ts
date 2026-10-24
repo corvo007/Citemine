@@ -756,13 +756,19 @@ check(
     deferredIssues(queue, recorded, []).length === 0,
 );
 check(
-  "banned punctuation is counted per section for the reviewer, skipping tables and Chinese-only rules in English",
+  "banned punctuation is found per section with the offending sentences, skipping tables and Chinese-only rules in English",
   formatPunctuationCounts([
     { title: "1. 引言", text: "## 1. 引言\n\n甲；乙。他说\"好\"。\n| 列；表 | 值 |" },
     { title: "2. Method", text: "## 2. Method\n\nA — B; and \"C\"." },
     { title: "3. 干净", text: "## 3. 干净\n\n没有问题。" },
   ]) ===
-    "- 1. 引言: 1 semicolon, 2 straight double quote in Chinese prose\n- 2. Method: 1 semicolon, 1 em dash",
+    [
+      "- 1. 引言: 1 semicolon, 2 straight double quote in Chinese prose",
+      "  > 甲；乙。",
+      '  > 他说"好"。',
+      "- 2. Method: 1 semicolon, 1 em dash",
+      '  > A — B; and "C".',
+    ].join("\n"),
 );
 const availabilityIssue = collectReviewIssues([
   {
