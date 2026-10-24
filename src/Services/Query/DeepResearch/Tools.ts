@@ -56,7 +56,8 @@ import {
 } from "@/Types/Domain";
 import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
-import { normalizeMetadataString } from "@/Lib/WorkIdentity";
+import { computeTitleFingerprint, normalizeMetadataString } from "@/Lib/WorkIdentity";
+import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_PRINCIPLES, DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";
 
@@ -410,7 +411,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "get_references": {
       const params = parseLlmArgs(getReferencesParamsSchema, args);
-      const candidates = await executeGetReferences(params, ctx);
+      const { candidates, notes } = await executeGetReferences(params, ctx);
       if (candidates.length === 0) {
         return {
           result:
@@ -418,7 +419,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           isTerminal: false,
         };
       }
-      return { result: formatCandidateList(candidates), isTerminal: false };
+      return { result: formatCandidateList(candidates, notes), isTerminal: false };
     }
     case "find_similar": {
       const params = parseLlmArgs(findSimilarParamsSchema, args);
@@ -644,12 +645,13 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
 // ── Candidate Formatting ────────────────────────────────────
 
 /** Format SearchCandidate[] for agent consumption — includes quality signals for decision-making. */
-function formatCandidateList(candidates: SearchCandidate[]): string {
+function formatCandidateList(candidates: SearchCandidate[], notes?: Map<string, string[]>): string {
   const lines = candidates.map((c) => {
     const flags: string[] = [];
     if (c.isRetracted) flags.push("⚠RETRACTED");
     if (c.paperType != null && c.paperType !== "article") flags.push(c.paperType);
     if (c.isOpenAccess) flags.push("OA");
+    flags.push(...(notes?.get(c.candidateId) ?? []));
     const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
     const line = `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}${flagStr}`;
     if (c.abstract != null && c.abstract.length > 0) {
@@ -778,17 +780,39 @@ async function executeIngestPapers(
   return parts.join("\n");
 }
 
+/**
+ * Reference lists come back ranked by how many of this run's ingested papers cite each entry, and
+ * entries the library already holds are marked with their paperId so the agent reads them instead
+ * of ingesting them again. The ranking is the co-citation signal the reference-expansion step uses
+ * (docs/research/2026-10-24-dr-citation-breadth-review.md §6 C).
+ */
 async function executeGetReferences(
   params: z.infer<typeof getReferencesParamsSchema>,
   ctx: ToolContext,
-): Promise<SearchCandidate[]> {
-  if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
+): Promise<{ candidates: SearchCandidate[]; notes: Map<string, string[]> }> {
+  const cache = ctx.candidateCache;
+  if (cache == null) throw new InternalError("CandidateCache not initialized");
 
-  const papers =
+  const fetched =
     params.direction === "references"
       ? await getPaperReferences(params.paperId, params.limit, ctx.signal)
       : await getPaperCitations(params.paperId, params.limit, ctx.signal);
-  return ctx.candidateCache.addCandidates(papers);
+  if (params.direction === "references") cache.recordReferences(params.paperId, fetched);
+  const papers = [...fetched].sort((a, b) => cache.referenceSourceCount(b) - cache.referenceSourceCount(a));
+
+  const candidates = cache.addCandidates(papers);
+  const notes = new Map<string, string[]>();
+  papers.forEach((paper, index) => {
+    const candidate = candidates[index];
+    if (candidate == null) throw new Error("Candidate list and paper list diverged");
+    const flags: string[] = [];
+    const sources = cache.referenceSourceCount(paper);
+    if (sources > 1) flags.push(`cited by ${sources} ingested papers this run`);
+    const existing = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors), true);
+    if (existing != null) flags.push(`IN LIBRARY as ${existing.id}`);
+    if (flags.length > 0) notes.set(candidate.candidateId, flags);
+  });
+  return { candidates, notes };
 }
 
 async function executeFindSimilar(

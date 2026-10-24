@@ -114,7 +114,7 @@ ${QUESTION_SEARCH_GUIDE}
 1. \`search_library\` ONCE → check existing papers
 2. \`search_online\` (2-3 queries) → \`ingest_papers\` (top 3-7, proportional to scope and evidence quality)
 3. \`search_library\` again → find evidence in ingested papers. **Use \`batch_execute\` to search 2-3 aspects in parallel (saves 2 steps)**
-4. If a key paper found: \`get_references\` (1-2 calls) → \`ingest_papers\` for best candidates
+4. **REFERENCE EXPANSION**: For 2-3 of the most relevant ingested papers, \`get_references\` (direction "references"). Results are ranked by how many of this run's ingested papers cite them, and entries already in the library are marked IN LIBRARY. A paper cited by several ingested papers is a shared foundation of the field and normally belongs in the library; read the marked ones with search_library instead of ingesting again. Stop expanding when a call returns nothing you would ingest
 5. **BALANCE CHECK**: If all results so far support one position, search specifically for contradicting evidence, limitations, and failure cases
 6. **FOUNDATIONAL WORK**: Include at least one search for seminal/landmark papers — add "review" or "landmark" to queries, or use \`get_references\` to trace citation chains backward. Don't limit to last 5 years
 7. **DIVERSITY CHECK**: If the first two search rounds return papers that heavily cite each other (same research network), add a query using adjacent-field keywords or different terminology to bring in independent perspectives
@@ -126,7 +126,7 @@ Do NOT retry failed calls with identical parameters.
 
 ## Budget Priority (if steps are limited)
 
-Steps 1-3 (check existing → search + ingest → find evidence) are the core loop — always complete these. For a material completed clinical trial, the NCT-to-primary-publication crosswalk is also core work. A directly decision-relevant FDA label or FAERS signal check is core when that source role can change the answer, and any source role explicitly named by the user is mandatory core work. Skip \`get_references\` first, then peripheral domain checks, before skipping a pivotal or explicitly requested source-role verification. A focused search with correctly matched evidence is better than a broad search with weaker substitutes.
+Steps 1-4 (check existing → search + ingest → find evidence → reference expansion) are the core loop — always complete these. For a material completed clinical trial, the NCT-to-primary-publication crosswalk is also core work. A directly decision-relevant FDA label or FAERS signal check is core when that source role can change the answer, and any source role explicitly named by the user is mandatory core work. Skip peripheral domain checks before skipping a pivotal or explicitly requested source-role verification. A focused search with correctly matched evidence is better than a broad search with weaker substitutes.
 
 ## Candidate Selection for ingest_papers
 

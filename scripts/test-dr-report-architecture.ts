@@ -5,6 +5,8 @@
 
 import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
@@ -817,6 +819,27 @@ const spread = limitChunksPerPaper(
 check(
   "a per-paper policy keeps fused order, one chunk per paper, and stops at the page size",
   spread.map((r) => r.objectId).join(",") === "a1,b1,c1",
+);
+const referenced = (title: string, doi: string | null): NormalizedPaper => ({
+  title,
+  doi,
+  authors: ["A Author", "B Author"],
+  year: 2015,
+  journal: null,
+  abstract: null,
+  citationCount: null,
+  sources: [],
+  isRetracted: false,
+});
+const coCitation = new CandidateCache();
+coCitation.recordReferences("paper-1", [referenced("Shared foundation", "10.1/A"), referenced("Only here", null)]);
+coCitation.recordReferences("paper-2", [referenced("Shared foundation", "10.1/a"), referenced("Another", "10.1/B")]);
+coCitation.recordReferences("paper-2", [referenced("Shared foundation", "10.1/A")]);
+check(
+  "reference co-citation counts distinct ingested papers per referenced DOI, case-insensitively",
+  coCitation.referenceSourceCount(referenced("Shared foundation", "10.1/A")) === 2 &&
+    coCitation.referenceSourceCount(referenced("Only here", null)) === 1 &&
+    coCitation.referenceSourceCount(referenced("Never seen", "10.1/Z")) === 0,
 );
 const endingSections = [
   ["六", "血硼窗口决定照射时点。"],
