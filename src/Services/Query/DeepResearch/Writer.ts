@@ -1028,7 +1028,7 @@ async function writeSectionWithAgentLoop(
     domainEvidence.length > 0
       ? `Re-read a record listed above with its own tool (get_trial_details, get_drug_label with the exact setId, get_drug_safety with the same scope and dates, get_database_record) instead of searching again.`
       : `No registry, regulator or database record was reviewed for this run. Do not manufacture a clinical, regulatory or market-translation frame unless the question and the retrieved evidence require one.`,
-    `If an unresolved limitation affects a conclusion in this section, qualify that conclusion where it is stated, as a fact about the evidence. Never present weaker substitute evidence as if the missing source had been seen.`,
+    `If an unresolved limitation affects a conclusion in this section, qualify that conclusion where it is stated with a short phrase about the evidence. The full disclosure belongs in the Introduction's scope paragraph and in the Discussion, not at the end of a body section. Never present weaker substitute evidence as if the missing source had been seen.`,
     `Write this section using the short [E#] citation tags shown at the start of each cite-ready paper or domain-evidence result.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
