@@ -17,8 +17,6 @@ import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   buildWriterSectionPrompt,
-  buildRevisionPrompt,
-  buildReviewerPrompt,
   OUTLINE_SYSTEM_PROMPT,
   buildOutlineUserPrompt,
   ABSTRACT_SYSTEM_PROMPT,
@@ -28,9 +26,13 @@ import {
   SECTION_PROSE_START,
   SECTION_PROSE_END,
   SECTION_HANDOFF_PROMPT,
+} from "./WriterPrompts";
+import {
+  buildRevisionPrompt,
+  buildReviewerPrompt,
   buildRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
-} from "./WriterPrompts";
+} from "./ReviewPrompts";
 import { chatComplete } from "@/Providers/LLM";
 import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";

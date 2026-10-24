@@ -18,13 +18,15 @@ import {
 import {
   buildAbstractUserPrompt,
   buildOutlineUserPrompt,
+  buildWriterSectionPrompt,
+  SECTION_PROSE_PROMPT,
+} from "@/Services/Query/DeepResearch/WriterPrompts";
+import {
   buildReviewerPrompt,
   buildRevisionPrompt,
   buildRevisionProsePrompt,
-  buildWriterSectionPrompt,
   REVIEWER_SUMMARY_PROMPT,
-  SECTION_PROSE_PROMPT,
-} from "@/Services/Query/DeepResearch/WriterPrompts";
+} from "@/Services/Query/DeepResearch/ReviewPrompts";
 import {
   findBracketedSectionCrossReferences,
   remapShortCitationsStrict,
