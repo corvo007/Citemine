@@ -37,6 +37,7 @@
 | P0-2 | DailyMed 原研标签；标出标签持有人与申请人不一致（再包装版） | ✅ | `678aefe` | 实测：semaglutide 补 Novo Ozempic v20 / Wegovy v19、标出 4 份再包装；tirzepatide 不补；metformin 标出 18 份再包装、补 3 份、6.5 s |
 | P0-3 | 同一来源内数值不一致时先查行、列、条件绑定（核心证据规则 + Reviewer 抽查各一句） | ✅ | `549d288` | 回放 A、C：§2 使用 Table 3 的 semaglutide 行（比值 940） |
 | P1-1 | 产品内阶段级断点续跑：`dr_checkpoint`（仅入库）+ `POST /api/queries/:id/resume` + 失败页"从上次完成的阶段继续" | 🟡 | `58b5a86` | 零网络：检查点 JSON 往返、领域记录与台账恢复。未用真实失败的运行验证 |
+| P1-1b | 开发用 `scripts/resume-dr.ts` 优先读取 `dr_checkpoint`：恢复 Evaluator 自由文本评估、关键论文、已核实结论与冲突、未解决缺口、冻结领域记录与来源台账；旧运行仍从事件重建。用户 10-24 指出"应该恢复到 free-text summary" | ✅ | `f9386c0` | BNCT 写作回放：读到 11,680 字评估、7 条领域记录 |
 | P1-2 | 论文检索 provider（PubMed、OpenAlex、Crossref、S2、CORE 等）进来源活动台账 | ✅ | `0a3b6eb` | BNCT E2E：可用性一章写出各库检索次数与多次空结果 |
 | P2-a | 篇幅：用户字数目标折算为章节预算；中文按字数给预算 | ✅ | `d365316` | 回放 A–C 正文 9,096–10,065 字，均在 6,000–10,000 目标内 |
 | P2-b | 入库长尾（单次 `ingest_papers` 441 s）：先 `--trace` 定位 | ⏸ | | BNCT E2E 中研究员最长 518 s（含入库），未再出现 441 s 单次入库；继续观察 |
