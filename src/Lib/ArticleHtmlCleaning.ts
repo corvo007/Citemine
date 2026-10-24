@@ -103,8 +103,9 @@ function removeArticleControls(document: Document): void {
  *   text between the figure's title and its description.
  */
 function foldFloatLabels(document: Document): void {
-  // Wiley sets each table caption in a <header>, which readability removes as page chrome.
-  for (const header of document.querySelectorAll("header[class*='caption']")) {
+  // Wiley sets each table caption in a <header>, and LWW each table's notes in a <footer> right after
+  // the table; readability removes both as page chrome.
+  for (const header of document.querySelectorAll("header[class*='caption'], table + footer")) {
     const block = document.createElement("div");
     block.innerHTML = header.innerHTML;
     header.replaceWith(block);
