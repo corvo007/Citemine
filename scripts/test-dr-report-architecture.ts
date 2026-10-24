@@ -9,6 +9,7 @@ import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
+import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
   batchExecuteParamsSchema,
@@ -877,6 +878,17 @@ check(
   "uncited-evidence summary lists only sections with shown-but-uncited papers",
   uncited === "- One: 2 papers shown, 1 cited. Shown but not cited:\n  - p2: B",
   uncited,
+);
+const shownSet = new Set<string>();
+const firstPage = formatEvidenceBlocks([chunkOf("A", "a1"), chunkOf("B", "b1")], undefined, shownSet);
+const secondPage = formatEvidenceBlocks([chunkOf("A", "a1"), chunkOf("C", "c1")], undefined, shownSet);
+check(
+  "a chunk already shown to the agent is referenced in one line instead of resent in full",
+  firstPage.includes("\na1\n") &&
+    !secondPage.includes("\na1\n") &&
+    secondPage.includes("shown above, full text unchanged") &&
+    secondPage.includes("\nc1\n") &&
+    shownSet.size === 3,
 );
 const endingSections = [
   ["六", "血硼窗口决定照射时点。"],

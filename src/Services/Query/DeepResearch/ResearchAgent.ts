@@ -21,10 +21,13 @@ export async function runResearchAgent(
   const todoState = new TodoState();
   ctx.todoState = todoState;
 
+  // Shared context first, the agent's own task last: every researcher in a round sends the same
+  // landscape analysis (45K tokens in round 2), and the prefix cache only matches a common prefix.
+  // With the task first, each agent paid for the whole block (docs/research/2026-10-24-dr-cache-round-8.md).
   const taskMsg = formatTask(task);
   const userMessage =
     coordinatorContext != null && coordinatorContext.length > 100
-      ? `${taskMsg}\n\n## Coordinator's Landscape Analysis\n${coordinatorContext}`
+      ? `## Coordinator's Landscape Analysis\n${coordinatorContext}\n\n${taskMsg}`
       : taskMsg;
 
   const result = await runAgentLoop({

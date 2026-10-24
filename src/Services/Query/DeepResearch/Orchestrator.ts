@@ -2,6 +2,10 @@ import { runWithLogContext, log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
+import { sleep } from "@/Lib/Pipeline/PipelineConstants";
+
+/** Gap between parallel researcher starts. Step 1 of a researcher took 3–15 s in the BNCT traces. */
+const RESEARCHER_START_STAGGER_MS = 3000;
 import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
@@ -547,6 +551,9 @@ export async function deepResearchExecute(
           const roundStatuses = await pMap(
             tasks,
             async (task, i) => {
+              // Researchers launched in the same millisecond all miss the shared prefix: the cache is
+              // written by the first request to finish prefill. A short stagger lets the first one warm it.
+              await sleep(Math.min(i, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS);
               try {
                 return await runResearchAgent(
                   task,

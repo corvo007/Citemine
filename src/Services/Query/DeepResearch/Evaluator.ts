@@ -285,6 +285,12 @@ function formatEvaluatorTask(
   for (const [index, dimension] of stableDimensions.entries()) {
     parts.push(`D${index + 1}: ${dimension.subQuestion}`);
   }
+  // Reports first: round 2 appends new reports after round 1's, so the prefix cache reuses them. The
+  // ledger, which is new each round, follows the reports.
+  parts.push(`\n# Research Agent Reports (evidence inputs, not evaluation dimensions)\n`);
+  for (const [index, s] of statuses.entries()) {
+    parts.push(`## Report R${index + 1}: ${s.subQuestion}\n${s.summary}\n`);
+  }
   if (priorUnresolvedClaims != null && priorUnresolvedClaims.length > 0) {
     parts.push(`\n# Prior Unresolved Source Ledger`);
     for (const claim of priorUnresolvedClaims) {
@@ -295,10 +301,6 @@ function formatEvaluatorTask(
     parts.push(
       `For each prior ledger target, either repeat it in unverifiedClaims or emit it in resolvedVerificationTargets with at least one cite-ready corpus paperId. Silence does not resolve a prior source gap.`,
     );
-  }
-  parts.push(`\n# Research Agent Reports (evidence inputs, not evaluation dimensions)\n`);
-  for (const [index, s] of statuses.entries()) {
-    parts.push(`## Report R${index + 1}: ${s.subQuestion}\n${s.summary}\n`);
   }
   if (sourceActivity.length > 0) {
     parts.push(`# Source Activity Recorded by Code\n${sourceActivity}\n`);

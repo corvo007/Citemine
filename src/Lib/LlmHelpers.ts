@@ -23,12 +23,25 @@ export function formatChunkLabel(chunkIndex: number): string {
  * We use "[E1]...[EN]" with rich metadata so the LLM can cite meaningfully,
  * while preserving ctx-ID for downstream reference mapping.
  */
-export function formatEvidenceBlocks(results: RetrieveResult[], shortTags?: ShortTagRegistry): string {
+export function formatEvidenceBlocks(
+  results: RetrieveResult[],
+  shortTags?: ShortTagRegistry,
+  shown?: Set<string>,
+): string {
   if (results.length === 0) return "No evidence found for this query.";
 
   const blocks = results.map((r, i) => {
     // With a section registry: cite by short, section-stable [E#] (copy-reliable). Otherwise: [E{index}].
     const label = shortTags != null ? `[${shortTags.tagFor(r.objectId)}]` : `[E${i + 1}]`;
+    // A chunk this agent has already read in full is referenced, not resent: its text is in the
+    // context above, and resending it is a cache miss of the chunk's full length every time.
+    if (shown != null) {
+      if (shown.has(r.objectId)) {
+        const ref = shortTags != null ? "" : ` | objectId: ${r.objectId}`;
+        return `${label} ${r.paperTitle} (${r.year}), ${formatChunkLabel(r.chunkIndex)}${ref} | shown above, full text unchanged`;
+      }
+      shown.add(r.objectId);
+    }
     const journalName = r.journal.trim().length > 0 ? r.journal : "journal n/a";
     const journal = r.quartile != null ? `${journalName} (${r.quartile})` : journalName;
     const ifStr = r.impactFactor != null ? `, IF=${r.impactFactor.toFixed(1)}` : "";

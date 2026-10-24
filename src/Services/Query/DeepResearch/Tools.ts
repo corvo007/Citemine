@@ -460,7 +460,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         );
         return { result: parts.join("\n"), isTerminal: false };
       }
-      return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry), isTerminal: false };
+      return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry, ctx.shownEvidence), isTerminal: false };
     }
     case "read_paper": {
       const params = parseLlmArgs(readPaperParamsSchema, args);

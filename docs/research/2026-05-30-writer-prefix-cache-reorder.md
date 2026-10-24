@@ -3,7 +3,7 @@
 > 日期：2026-05-29 ~ 2026-05-30
 > Session：`b72c5481`（turn 20-26）
 > Commit：`44b1f61` (perf: Writer prompt reorder for cross-section prefix cache + topK 10→5)
-> 状态：已实施，待 trace 验证
+> 状态：已实施，10-24 BNCT E2E trace 验证通过（writer-section-2…10 第 1 步未命中 1.1–2.5K，见 `2026-10-24-dr-cache-round-8.md` §4）
 > 前置：[性能审计报告](./2026-05-29-performance-audit.md) PERF-LLM-1
 > 系列：[cache 优化链](#7-在-cache-优化链中的位置)第 7 轮（03-25 → 05-30，跨 66 天）
 
