@@ -40,14 +40,19 @@ export function prepareArticleHtml(
       const heading = document.createElement("h5");
       heading.textContent = title;
       label.replaceWith(heading);
+      // JAMA sets a figure's description after its image; keep it with the label.
+      const description = wrapper.querySelector(".figure-caption");
+      if (description != null) heading.after(description);
     }
   }
-  // Some publishers style divs as headings; restore semantics before Markdown conversion.
-  for (const element of document.querySelectorAll("div.section-type-section")) {
+  // Some publishers style divs as headings; restore semantics before Markdown conversion. JAMA does
+  // this for every section, including the abstract, key points, article information and references
+  // ("section-type-acknowledgements"), whose heading also holds a "Back to top" link.
+  for (const element of document.querySelectorAll("div[class*='section-type-']")) {
     const level = [...element.classList].find((name) => /^h[2-6]$/.test(name));
     if (level == null) continue;
     const heading = document.createElement(level);
-    heading.textContent = element.textContent?.trim() ?? "";
+    heading.textContent = (element.querySelector(".heading-text") ?? element).textContent?.trim() ?? "";
     element.replaceWith(heading);
   }
   protectFigureCaptions(document, inline.protect);
@@ -94,7 +99,8 @@ function removeArticleControls(document: Document): void {
  *   button, which readability removes with every other button; the table caption follows the table.
  * - Silverchair (ACS, OUP, RSC) wraps each image in a zoom link and labels the figure above it; ACS
  *   repeats the label in the figcaption, RSC does not. A table note keeps its letter in a span
- *   beside the note's paragraph.
+ *   beside the note's paragraph. JAMA's zoom link points to a signed image URL, which reached the
+ *   text between the figure's title and its description.
  */
 function foldFloatLabels(document: Document): void {
   // Wiley sets each table caption in a <header>, which readability removes as page chrome.
@@ -110,7 +116,9 @@ function foldFloatLabels(document: Document): void {
     );
     foldLabel(head, caption, document);
   }
-  for (const zoom of document.querySelectorAll("a.tileshop, a.fig-link")) zoom.replaceWith(...zoom.childNodes);
+  for (const zoom of document.querySelectorAll("a.tileshop, a.fig-link, .figure-table-image > a")) {
+    zoom.replaceWith(...zoom.childNodes);
+  }
   for (const label of document.querySelectorAll("figure > .fig-label")) {
     const caption = label.parentElement?.querySelector("figcaption");
     if (caption?.querySelector(".fig-label") != null) label.remove();
