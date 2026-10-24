@@ -142,19 +142,30 @@ function showLightboxTables(document: Document): void {
 }
 
 /**
- * Tables that only lay text out are not data: PMC sets each display equation as a one-row table
- * (formula, number), and a one-row table holding an image puts a thumbnail next to its caption
- * (Dovepress shows each table that way). Their content becomes text.
+ * Tables that only lay text out are not data. PMC sets each display equation as a one-row table
+ * (formula, number): its content becomes text. A one-row table holding an image puts a thumbnail next
+ * to its caption (Dovepress shows each table that way): it becomes a figure with that caption, which
+ * readability keeps and reads as image plus caption text.
  */
 function unwrapLayoutTables(document: Document): void {
   for (const table of document.querySelectorAll("table")) {
-    const layout =
-      table.matches(".disp-formula") ||
-      (table.querySelectorAll("tr").length === 1 && table.querySelector("img") != null);
-    if (!layout || table.parentElement?.closest("table") != null) continue;
-    const block = document.createElement("div");
-    block.innerHTML = [...table.querySelectorAll("td, th")].map((cell) => cell.innerHTML).join(" ");
-    table.replaceWith(block);
+    if (table.parentElement?.closest("table") != null) continue;
+    const cells = [...table.querySelectorAll("td, th")];
+    if (table.matches(".disp-formula")) {
+      const block = document.createElement("div");
+      block.innerHTML = cells.map((cell) => cell.innerHTML).join(" ");
+      table.replaceWith(block);
+    } else if (table.querySelectorAll("tr").length === 1 && table.querySelector("img") != null) {
+      const images = cells.filter(
+        (cell) => cell.querySelector("img") != null && (cell.textContent ?? "").trim() === "",
+      );
+      const text = cells.filter((cell) => !images.includes(cell)).map((cell) => cell.innerHTML);
+      const figure = document.createElement("figure");
+      figure.innerHTML =
+        images.map((cell) => cell.innerHTML).join("") +
+        (text.length > 0 ? `<figcaption>${text.join(" ")}</figcaption>` : "");
+      table.replaceWith(figure);
+    }
   }
 }
 
