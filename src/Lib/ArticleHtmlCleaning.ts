@@ -143,8 +143,11 @@ function preserveTables(document: Document, tables: Map<string, string>) {
     if (table.querySelector("td, th") == null || table.parentElement?.closest("table") != null) continue;
     const token = `${prefix}${tables.size}END`;
     tables.set(token, table.outerHTML);
-    const placeholder = document.createElement("p");
-    placeholder.textContent = token;
+    // A one-cell table holding the token: readability's removal rules keep sections that contain a
+    // table (a short appendix with one table is not a "thin trailing section"), and its standardize
+    // step unwraps one-cell tables, so the Markdown still carries the token as a paragraph.
+    const placeholder = document.createElement("table");
+    placeholder.innerHTML = `<tbody><tr><td><p>${token}</p></td></tr></tbody>`;
     // Accessible tables can sit under sr-only/aria-hidden wrappers next to image representations.
     const parent = table.parentElement;
     if (
