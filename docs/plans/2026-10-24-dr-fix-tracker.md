@@ -35,8 +35,8 @@
 | W-17 | 证据强度表：§9 用散文排置信度，专家综述常用"结论—证据层级—缺口"表。可作为 outline 阶段的可选表要求 | ⏸ | | 评分 §7.3 第 6 条 |
 | W-18 | 缓存第 8 轮：researcher 共享上下文前置、并行起跑错开 3 s、评估者报告在前台账在后、同一 agent 内重复证据块只回一行 | 🟡 | `9b14b89` | 见 `docs/research/2026-10-24-dr-cache-round-8.md`；验证口径 §6，等 `dr-test-1792828443053` 之后的下一次 E2E trace |
 | W-19 | 第二次 BNCT E2E（`dr-test-1792828443053`）在第一轮研究中崩溃：3 个 researcher 的 `ingest_papers` 撞上 SiliconFlow embedding 响应体 60 s 超时（3 次重试均败），`Tools.ts` 把 `embedFailed` 一律抛 `ServiceDownError`，pMap 聚合后整轮终止；库已入 92 篇、7.0M token 作废。修：只有健康追踪记为下线（鉴权失败）才抛 ServiceDown，超时按本次调用的论文失败处理并告诉 agent 可重试；embedding `concurrency` 改为按端点进程级共享的请求限流（原来每次 embedBatch 各开 4 路，8 路并行入库 = 32 并发请求） | ✅ | `03d2295` | 重跑 E2E 验证。**追问「为什么 fail fast 没有 fail fast」**：`stopOnError:false` 让 pMap 等所有 agent 跑完才聚合抛错，catch 里 `throw ServiceDownError` 只是给最终的 AggregateError 添一项，兄弟 agent 没有收到任何中止信号，又跑了 15 分钟；AggregateError 本身没有 message。修：轮级 AbortController，ServiceDownError 立即 abort 全轮并穿透 ctx.signal，pMap 外层把 AggregateError 拆开抛出其中的 ServiceDownError |
-| P1-1c | 研究轮次内无检查点：一轮 7 个 agent 跑完 4 个崩溃就全部重来。应在每个 researcher 完成时写 `research_in_progress` 检查点（已完成的 statuses + 任务列表），续跑只补未完成的 agent | ⏸ | | W-19 暴露；与 P1-1 一起做 |
-| P1-1d | 产品内续跑不恢复写作草稿：`resumeDeepResearch` 只传研究/评估检查点，`runWriter(resumeState)` 参数只有开发脚本 `--draft-events` 在用。审稿/修订/摘要阶段任何非重试错误都抛到顶层，10 节正文全部重写。`dr_writing_section` status:done 与 `dr_writing_outline` 事件已在库里，可据此重建 `WriterResumeState` | ⏸ | | 10-24 错误路径审计发现；与 P1-1 一起做 |
+| P1-1c | 研究轮次内无检查点：一轮 7 个 agent 跑完 4 个崩溃就全部重来。应在每个 researcher 完成时写 `research_in_progress` 检查点（已完成的 statuses + 任务列表），续跑只补未完成的 agent | ✅ | `b0afb81` | 每个 researcher 完成（含失败状态）即写 `research_in_progress` 检查点（上一轮 statuses + 本轮 roundStatuses 按任务索引），续跑只跑缺的任务并按任务顺序合并 |
+| P1-1d | 产品内续跑不恢复写作草稿：`resumeDeepResearch` 只传研究/评估检查点，`runWriter(resumeState)` 参数只有开发脚本 `--draft-events` 在用。审稿/修订/摘要阶段任何非重试错误都抛到顶层，10 节正文全部重写。`dr_writing_section` status:done 与 `dr_writing_outline` 事件已在库里，可据此重建 `WriterResumeState` | ✅ | `b0afb81` | 每节写完即写 `writing` 检查点（评估 + 大纲 + 已完成节 + 这些节引用的论文块）；产品续跑把块和冻结记录种回证据注册表，草稿作为 `resumeState` 传给 runWriter，摘要仍重生成。开发脚本忽略 in-progress 检查点，writing 阶段也取评估。未在真实失败运行上测过（同 P1-1） |
 
 ## 复盘 §6 改进方向
 
