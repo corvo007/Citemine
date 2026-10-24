@@ -9,7 +9,7 @@ export const currentYear = (): number => new Date().getFullYear();
 export const TOOL_GUIDE_LIBRARY_READING = `
 ### Library Reading
 - \`search_library\`: Semantic search → ranked evidence chunks with objectId for citations
-- \`read_paper\`: Read chunks by number range. Evidence shows \`chunk N\`; use \`start=N-2, end=N+2\` to read context around it
+- \`read_paper\`: Read chunks by number range. Evidence shows \`chunk N\`. Use \`start=N-2, end=N+2\` to read context around it
 - \`get_paper_details\`: Paper metadata (abstract, journal, IF, citations). Zero cost
 - \`get_corpus_overview\`: Library statistics. Zero cost`;
 
@@ -23,9 +23,9 @@ export const TOOL_GUIDE_SEARCH = `
 /** How to call the registry, regulator and database tools. What their records can support is in the domain evidence policy. */
 export const TOOL_GUIDE_DOMAIN = `
 ### Registry, Regulator and Database Tools
-- \`search_database\` / \`get_database_record\`: the sources listed in the tool schema. Read \`database_guide\` for source-specific syntax and regional coverage. Normalize gene, protein and compound identifiers and the organism before crossing sources. Keep the same section and ID when continuing nextCursor. section=raw returns every captured field; respect the returned coverage statement
+- \`search_database\` / \`get_database_record\`: the sources listed in the tool schema. Read \`database_guide\` for source-specific syntax and regional coverage. Normalize gene, protein and compound identifiers and the organism before crossing sources. Keep the same section and ID when continuing nextCursor. section=raw returns every captured field. Respect the returned coverage statement
 - \`search_clinical_trials\` / \`get_trial_details\`: ClinicalTrials.gov search, then one trial's record with protocol, posted results, adverse events and linked publications
-- \`get_drug_label\`: FDA SPL candidates for a marketed drug, or one SPL by setId. A candidate list cannot be cited; pick by brand, application, product type and route, then call again with setId
+- \`get_drug_label\`: FDA SPL candidates for a marketed drug, or one SPL by setId. A candidate list cannot be cited. Pick by brand, application, product type and route, then call again with setId
 - \`get_drug_safety\`: a FAERS spontaneous-report summary for one drug and date range
 - Search hits are for discovery. Read the exact record to get a citable [E#] tag. Every role in the run gets the same record back. RxNorm lookup happens inside the FDA tools and is never a reference
 - Call these tools only when a claim needs the source`;
@@ -33,13 +33,13 @@ export const TOOL_GUIDE_DOMAIN = `
 const CORE_EVIDENCE_POLICY = `
 ### Evidence Source Roles
 - Match the source to the claim: pick the study design that can answer it, then the most direct, least biased, cite-ready source of that design. Examples, not an exhaustive taxonomy: controlled experiments for bounded mechanisms, randomized trials for causal efficacy and common harms, observational studies for persistence, external validity and rare or late harms, method papers plus independent benchmarks for methodological claims, systematic reviews for cross-study synthesis. Do not force every question into a clinical evidence hierarchy
-- The original study owns its numbers. Take an exact result from the experiment, trial or method paper that produced it when that paper is available. A review, database summary or later cohort can frame or challenge the result, but does not inherit it and is not a second independent study. Narrative reviews orient the reader; they do not replace an accessible original study
+- The original study owns its numbers. Take an exact result from the experiment, trial or method paper that produced it when that paper is available. A review, database summary or later cohort can frame or challenge the result, but does not inherit it and is not a second independent study. Narrative reviews orient the reader. They do not replace an accessible original study
 - Keep the population, model system, comparator, endpoint and estimand the source names. Do not widen a bounded result
 - When one source gives different values for what looks like the same quantity, first check which row, column, condition or entity each value belongs to. Call the difference an assay or condition effect only when the source itself says so
 - Match mechanistic evidence to the claim's target system. For a molecular or cellular claim, a controlled perturbation in the relevant cell, tissue, organism or material is direct evidence for that bounded claim. For a claim about human biology or clinical effect, animal and cell findings establish plausibility, not proof. Never downgrade a model-matched experiment merely because it is non-human, and never generalize it beyond the tested system without naming the missing bridge
-- Theory needs derivation with stated assumptions; qualitative claims need validated measurement and sampling
+- Theory needs derivation with stated assumptions. Qualitative claims need validated measurement and sampling
 - Count each study once. Chunks that share a sourceUnit are one paper. Records that share a studyUnit, such as a registry entry and the papers of the same trial, are one study: cite both only for different facts or a discrepancy, never as confirmation of each other
-- Similar numbers from separate studies do not show parity or superiority; compare populations, endpoints, follow-up and uncertainty, and call the comparison indirect. Two findings occurring together do not show that one causes the other; present such a link as a hypothesis and say what evidence is missing
+- Similar numbers from separate studies do not show parity or superiority. Compare populations, endpoints, follow-up and uncertainty, and call the comparison indirect. Two findings occurring together do not show that one causes the other. Present such a link as a hypothesis and say what evidence is missing
 - When positive and null findings coexist, call the evidence mixed and keep each population and design boundary. A null result means no effect was detected in the population studied, not that none exists
 - Put each citation tag right after the sentence or clause it supports. If one sentence joins facts from different sources, give each clause its own tag
 - Source fit outranks citation diversity. Never swap a well-matched source for a weaker one only to avoid citing it again`;
@@ -49,7 +49,7 @@ const DOMAIN_EVIDENCE_POLICY = `
 - A trial registry (ClinicalTrials.gov, CTIS, EUCTR, jRCT) is the authority for status, dates, design, prespecified endpoints, eligibility, posted results and differences from the publication. Repeat status as written: "Active, not recruiting" means enrollment has closed. The trial's published results and their interpretation come from its primary results paper
 - For each material completed trial, follow the linked publications to the primary results paper and ingest it. If the paper exists but is not cite-ready, its exact results are a source gap. Only when an exact search shows no publication may posted results be cited, to the registry, as unpublished results
 - A trial listed in several registries or national entries is one trial. Keep the cross-registration IDs and count it once
-- An FDA label (SPL) is the authority for the current U.S. labeled use, dosing, route, contraindications, warnings and wording of that product and version. Check the application number and product type before calling a use FDA-approved; OTC monograph and unclassified SPL records are not approval evidence. A label summarizes its trials and does not corroborate them, and one product's label says nothing about other products or a drug class
+- An FDA label (SPL) is the authority for the current U.S. labeled use, dosing, route, contraindications, warnings and wording of that product and version. Check the application number and product type before calling a use FDA-approved. OTC monograph and unclassified SPL records are not approval evidence. A label summarizes its trials and does not corroborate them, and one product's label says nothing about other products or a drug class
 - Approval history and current status come from the regulator's records: drugsfda for the U.S., ema and eu_union for EU centralised products, PMDA review documents for Japan. Keep trial authorisation, orphan designation, opinion, original approval, supplements and current marketing status apart. A present-tense status claim needs a current regulator record, not an older paper. Chinese registries and regulators are unavailable, and ClinicalTrials.gov entries from China do not stand in for them
 - FAERS gives spontaneous-report counts. They are not incidence, risk, causality or comparative safety: there is no exposure denominator, and duplicate reports, publicity, indication and co-medication shape the counts. Two counts are comparable only for the same drug identity, term set and date range. Summaries are never filtered by indication, because openFDA cannot tie an indication to the same drug entry
 - Expression, pathway annotation, assay activity and target-disease association records each support one narrow kind of claim. Expression alone does not show delivery, activity or efficacy. A database record and the papers it summarizes are not independent findings
@@ -62,7 +62,7 @@ export function evidencePolicy(domainSources: boolean): string {
 
 export const TOOL_GUIDE_PARALLEL = `
 ### Parallel Execution
-\`batch_execute\` runs multiple independent data/evidence tool calls as ONE step. Use it to batch search_library queries, get_paper_details calls, etc. NEVER put \`manage_todo\` or another \`batch_execute\` inside it; call \`manage_todo\` separately. NEVER batch dependent calls (e.g. search_online → ingest_papers).`;
+\`batch_execute\` runs multiple independent data/evidence tool calls as ONE step. Use it to batch search_library queries, get_paper_details calls, etc. NEVER put \`manage_todo\` or another \`batch_execute\` inside it, call \`manage_todo\` separately. NEVER batch dependent calls (e.g. search_online → ingest_papers).`;
 
 export const TOOL_GUIDE_ASK_USER = `
 ### User Clarification

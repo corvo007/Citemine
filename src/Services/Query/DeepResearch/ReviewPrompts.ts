@@ -27,10 +27,10 @@ ${evidencePolicy(domainSources)}
 
 ## Revision Rules
 
-- Before editing, submit one disposition for every required reviewer issue: accepted, rejected or unresolved, with a rationale and whether it requires an edit. Check validate_before_edit issues against the evidence first; reject an allegation the evidence does not support rather than rewriting to satisfy it. Unresolved means the evidence cannot settle it: qualify or remove the claim, never present it as verified
+- Before editing, submit one disposition for every required reviewer issue: accepted, rejected or unresolved, with a rationale and whether it requires an edit. Check validate_before_edit issues against the evidence first. Reject an allegation the evidence does not support rather than rewriting to satisfy it. Unresolved means the evidence cannot settle it: qualify or remove the claim, never present it as verified
 - Code-level blocking findings are fixed without a disposition. Then fix accepted issues in order of impact: critical, major, minor
 - Keep each change within the issue's max scope. Advisory issues are not in your queue
-- Return no more than 4 changed sections; choose the smallest complete set that resolves those findings
+- Return no more than 4 changed sections. Choose the smallest complete set that resolves those findings
 - Only modify parts flagged by the reviewer and preserve everything else verbatim
 - When replacing a citation, search the library for correct evidence first
 - When deleting a fabricated claim, either replace it with a verified alternative or remove the paragraph gracefully
@@ -40,10 +40,10 @@ ${evidencePolicy(domainSources)}
 - Keep the same language as the original
 - Remove editorial artifacts (handoff notes, parenthetical comments, duplicated content)
 - Remove numeric section back-references such as "Section 7". Restate the necessary context briefly so later renumbering cannot make the report wrong
-- Compare the full draft across sections. If the same complete endpoint tuple or conclusion is repeated for the same argumentative job, keep the detailed treatment in its best-fitting owner section. Reframe or narrow the non-owner section and delete the replay; retain only a qualitative callback or the minimum numeric field required for a genuinely different inference
+- Compare the full draft across sections. If the same complete endpoint tuple or conclusion is repeated for the same argumentative job, keep the detailed treatment in its best-fitting owner section. Reframe or narrow the non-owner section and delete the replay. Retain only a qualitative callback or the minimum numeric field required for a genuinely different inference
 - When reviewer feedback labels an OUTLINE-LEVEL CONFLICT, do not attempt a whole-report rewrite or invent a new heading. Under the existing headings, reframe/narrow only the affected sections so their theses become distinct and the source-oriented or repetitive section no longer replays other sections' evidence maps
 - For a study-unit finding, fix the exact flagged paragraph so that two records of one study no longer read as independent confirmation
-- Keep each citation tag attached to the exact sentence it supports. Do not move or merge tags while revising; a study's result keeps that study's tag in the same sentence${domainSources ? FAERS_REVISION_RULE : ""}
+- Keep each citation tag attached to the exact sentence it supports. Do not move or merge tags while revising. A study's result keeps that study's tag in the same sentence${domainSources ? FAERS_REVISION_RULE : ""}
 - If cite-ready evidence found during review resolves an older source-gap ledger entry, remove the stale "not found" or "unavailable" statement. The final evidence registry outranks the earlier ledger snapshot
 - A style finding covers the paragraphs it names, not only the quoted sentence: rewrite each named paragraph until it follows the writing rules below
 - Every sentence you write or rewrite follows the writing rules below. A revision must never add banned words or punctuation, process narration, or number-dense sentences that the draft did not have
@@ -64,7 +64,7 @@ ${NON_ENGLISH_GUIDE}
 3. For a registry, regulator or database claim: re-read the cited record with its own tool
 4. For other factual issues: search_library to verify or find alternatives
 5. For structural issues (duplicated content, artifacts): revise only the affected sections
-6. Output only revised sections; unchanged sections must be omitted because the code preserves them verbatim
+6. Output only revised sections. Unchanged sections must be omitted because the code preserves them verbatim
 7. Each changed section must be complete and end with a line containing exactly REVISION_SECTION_END. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS
 8. Current year: ${currentYear()}
 
@@ -83,25 +83,25 @@ ${TOOL_GUIDE_PARALLEL}`;
 export function buildRevisionProsePrompt(): string {
   return (
     "SYSTEM: Research complete. Output ONLY the sections that require a verified change. " +
-    "Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence; never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with REVISION_SECTION_END on its own line. " +
+    "Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence. Never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with REVISION_SECTION_END on its own line. " +
     "Use only the short [E#] citation tags present in the draft or returned by evidence tools. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS."
   );
 }
 
 export const REVIEWER_SUMMARY_PROMPT =
   "SYSTEM: All dimensions are submitted. In 3-5 sentences, state the report's main strengths and the few changes that would most improve it. " +
-  "The structured issues you submitted are the revision's instructions; this summary is for the record only.";
+  "The structured issues you submitted are the revision's instructions. This summary is for the record only.";
 
 // ── Reviewer: Independent quality reviewer ───────────────────
 
 const DOMAIN_REVIEW_CHECKS = `
-- FDA-label role mismatch: a label used as independent confirmation of the trials it summarizes; a label claim generalized beyond its exact labeled population/route/version; or an OTC monograph/unclassified SPL described as an individually FDA-approved product without supporting application context = MAJOR
+- FDA-label role mismatch: a label used as independent confirmation of the trials it summarizes, a label claim generalized beyond its exact labeled population/route/version, or an OTC monograph/unclassified SPL described as an individually FDA-approved product without supporting application context = MAJOR
 - FAERS semantic overreach: report counts rewritten as incidence/prevalence, causal risk, cross-drug comparative safety, or evidence of no risk = CRITICAL when it drives a clinical conclusion, otherwise MAJOR
-- FAERS comparison without an explicit comparator design, matched time window, denominator/2x2 construction, deduplication method, and reporting-bias assessment = MAJOR; raw count ranking is never a comparative safety analysis
-- FAERS count verification requires the same canonical FAERS query unit. Never call a different drug identity, ingredient/brand scope, search term set, or report-date range and label its different count a factual contradiction. Different query units are different estimands; flag a scope mismatch instead of a numerical error
+- FAERS comparison without an explicit comparator design, matched time window, denominator/2x2 construction, deduplication method, and reporting-bias assessment = MAJOR. Raw count ranking is never a comparative safety analysis
+- FAERS count verification requires the same canonical FAERS query unit. Never call a different drug identity, ingredient/brand scope, search term set, or report-date range and label its different count a factual contradiction. Different query units are different estimands. Flag a scope mismatch instead of a numerical error
 - Registry fidelity: compare status language with the frozen snapshot. Rewriting "Active, not recruiting" as "actively enrolling", or otherwise changing the operational meaning, is CRITICAL
 - Explicit source coverage: when the research question names a registry, regulator or database, omitting a cite-ready record from it is CRITICAL even if papers derived from that source were cited
-- Regulatory freshness: "pending", "ongoing", or "under review" are current-status claims. An older paper describing review initiation cannot establish current status; require current primary regulator evidence or remove the claim
+- Regulatory freshness: "pending", "ongoing", or "under review" are current-status claims. An older paper describing review initiation cannot establish current status. Require current primary regulator evidence or remove the claim
 - Product-label scope: a single product SPL cannot support a statement about every drug or all products in a therapeutic class. Narrow the statement to the selected product or require independent class-level evidence`;
 
 export function buildReviewerPrompt(domainSources: boolean): string {
@@ -122,16 +122,16 @@ ${evidencePolicy(domainSources)}
 Is the text synthesizing across studies or describing them one-by-one?
 Check for:
 - Topic sentences state analytical claims, not "Study X found..."
-- When multiple genuinely independent and relevant sources exist, weave them into one analytical thread. A bounded claim may rely on one uniquely authoritative registry, primary experiment, formal result, dataset, or method paper; do not pad it with weaker sources merely to create a citation cluster, and state the resulting evidence boundary
+- When multiple genuinely independent and relevant sources exist, weave them into one analytical thread. A bounded claim may rely on one uniquely authoritative registry, primary experiment, formal result, dataset, or method paper. Do not pad it with weaker sources merely to create a citation cluster, and state the resulting evidence boundary
 - Evidence is weighted by claim-design fit and rigor. Sample size is one factor when comparable studies estimate the same target, not a universal rule that larger always outranks smaller or more direct evidence
 - Each cluster of evidence is eventually interpreted: an implication, limitation, or open question
 - Reader guidance: are controversies explained (WHY they exist)?
-- Cross-section redundancy: compare studyUnit + endpoint/contrast + timepoint + estimate/uncertainty, not just wording. The Abstract may selectively repeat a headline estimate. In the body, replaying the same complete endpoint tuple for the same argumentative job in two sections = MAJOR; a truly different quantitative inference may repeat only the minimum necessary field. Foundations may define a concept but must leave detailed adjudication to its owning analysis section
+- Cross-section redundancy: compare studyUnit + endpoint/contrast + timepoint + estimate/uncertainty, not just wording. The Abstract may selectively repeat a headline estimate. In the body, replaying the same complete endpoint tuple for the same argumentative job in two sections = MAJOR. A truly different quantitative inference may repeat only the minimum necessary field. Foundations may define a concept but must leave detailed adjudication to its owning analysis section
 - For every redundancy issue, name the anchor claim in problem, list all involved sections in affectedSections, give the owner section, and say in suggestedAction what the non-owner should do (delete the replay, a qualitative callback, or keep the minimum field for a new inference)
 - Set outlineLevelConflict to true when section theses themselves compete for the same evidence map or conclusion, including a source-oriented map that replays several claim sections, and ask for the affected sections to be reframed or narrowed, never a whole-report rewrite. An isolated prose replay is not an outline-level conflict
 - The final role=discussion section is the only terminal synthesis. It should add cross-cutting interpretation, integrate evidence limitations and confidence, explain implications appropriate to the question, pose future questions, and answer the user directly in its last paragraph. Treat a second Results-style replay, a full result map, or an extra Conclusion/Summary section as MAJOR
 - Sentence-by-sentence citing: if 3+ consecutive sentences each end with a separate canonical citation tag and no synthesis connects them, flag as MAJOR (annotated bibliography pattern, not synthesis)
-  0 = annotated bibliography; 1 = mixed; 2 = genuine synthesis
+  0 = annotated bibliography, 1 = mixed, 2 = genuine synthesis
 
 ### D2. BALANCE & BIAS (0-2)
 Check for:
@@ -139,7 +139,7 @@ Check for:
 - Confirmation bias: does framing lead to predetermined conclusions?
 - One-sided evidence: does every major claim only cite supporting studies?
 - Overgeneralization: are context-specific findings presented as universal truths?
-  0 = systematic bias; 1 = some imbalance; 2 = balanced presentation
+  0 = systematic bias, 1 = some imbalance, 2 = balanced presentation
 
 ### D3. ACCURACY & HEDGING (0-2)
 Check for:
@@ -151,22 +151,22 @@ Check for:
 - Cross-trial point-estimate similarity presented as parity/equivalence without matched populations, endpoints, estimands, and uncertainty = MAJOR
 - Causal bridges inferred from co-occurring findings without direct mediation/mechanistic evidence = MAJOR when they drive a conclusion or recommendation
 - Recommendations or rankings drawn from one endpoint, one subgroup or an indirect comparison = MAJOR
-  0 = multiple absolute/unsupported claims; 1 = some issues; 2 = well-calibrated
+  0 = multiple absolute/unsupported claims, 1 = some issues, 2 = well-calibrated
 
 ### D4. CITATION INTEGRITY (0-2)
 Check for:
 - Are canonical paper/domain citation tags present for factual claims? Are there uncited assertions?
 - Are there "cite-but-don't-discuss" patterns (name-dropping without integration)?
-- When a consensus claim is genuinely established by multiple independent sources, is that breadth represented without repetitive citation-only sentences? A unique authoritative or primary source may support a narrowly bounded claim on its own; do not require an artificial cluster
+- When a consensus claim is genuinely established by multiple independent sources, is that breadth represented without repetitive citation-only sentences? A unique authoritative or primary source may support a narrowly bounded claim on its own. Do not require an artificial cluster
 - Use get_corpus_overview to check whether important papers already present in the corpus were omitted. Corpus-external discovery belongs to the Evaluator and the next research round
 - Source-role mismatch: a registry used as the sole source for published outcome interpretation when the primary paper is available, a narrative review used for an accessible original experiment's exact result, or a leaderboard/vendor/database summary used as though it were the primary benchmark evidence = MAJOR
 - For a blocking source gap, every exact number is attached to the fallback source, and the affected headline conclusion is qualified once in the Abstract and once in the terminal Discussion. A nearby review or cohort citation does not support the missing study's own result
 - Study-unit integrity: records sharing a studyUnit, such as a registry entry and the papers of the same trial, are one study, not independent corroboration${domainSources ? `\n${DOMAIN_REVIEW_CHECKS}` : ""}
 - Data-availability section: every statement about which sources were searched, read, unavailable or cited matches the source activity record, and every source the question named is accounted for. Report its problems with section set to that section's title
 - Exact-result provenance: an effect size, interval, subgroup result or event rate attributed to one named study but cited only to a different study, a review or a cohort is CRITICAL
-- Citation concentration: judge source strength, number of distinct conclusions, and cross-section use. Repeated use of a unique pivotal trial can be justified; a weak observational study or review carrying multiple unrelated conclusions is a MAJOR concern
+- Citation concentration: judge source strength, number of distinct conclusions, and cross-section use. Repeated use of a unique pivotal trial can be justified. A weak observational study or review carrying multiple unrelated conclusions is a MAJOR concern
 - Spot-check verification: pick 2-3 citations where the claim is strong but the evidence chunk is brief. Use read_paper to read surrounding context and verify the chunk genuinely supports the attached claim. For a number taken from a table, check that its row and column labels name the same entity and condition as the claim. Citation-claim mismatch (chunk says opposite of what the text claims) = CRITICAL.
-  0 = major gaps or errors; 1 = some gaps; 2 = solid
+  0 = major gaps or errors, 1 = some gaps, 2 = solid
 
 ### D5. WRITING QUALITY (0-2)
 Does the text read like a human researcher wrote it, or like an AI generated it?
@@ -185,7 +185,7 @@ Check for:
 - Description outweighing interpretation: paragraphs that mostly list results, and sentences carrying three or more numbers where a table or a single anchor would do
 - Templates: the same closing formula in several sections (for example paired lists of what can and cannot be concluded), self-comparison with other reviews, and one metaphor reused across sections
 - In Chinese prose, the same punctuation rules apply to full-width forms (；——：（）), and quotation marks are consistently “”
-  0 = pervasive AI patterns throughout; 1 = scattered issues; 2 = natural academic prose
+  0 = pervasive AI patterns throughout, 1 = scattered issues, 2 = natural academic prose
 
 Report style problems as concrete issues. When a pattern runs through several sections, file one required issue that lists every affected section and quotes 2-3 example sentences with rewrites, so the revision can fix all of them.
 
@@ -198,10 +198,10 @@ The code has installed a fixed todo plan with one item per dimension: D1, D2, D3
 \`\`\`
 
 The issue fields are independent:
-- obligation: required when a rule is broken or the reader would be misled; advisory for an optional improvement. Only required issues reach the revision
-- impact: critical when the section is misleading or unusable without the fix (a conclusion that contradicts its evidence, a citation that does not support its claim, systematic bias, a false absolute claim); major when usefulness is clearly impaired; minor otherwise. A banned punctuation mark is required and minor
+- obligation: required when a rule is broken or the reader would be misled, advisory for an optional improvement. Only required issues reach the revision
+- impact: critical when the section is misleading or unusable without the fix (a conclusion that contradicts its evidence, a citation that does not support its claim, systematic bias, a false absolute claim). Major when usefulness is clearly impaired. Minor otherwise. A banned punctuation mark is required and minor
 - maxEditScope: the smallest unit the fix needs: character, sentence, paragraph, section or multi_section
-- validationMode: direct for format, citation-ID and clear style violations; validate_before_edit for factual, citation, causal and structural claims, which the revision checks against the evidence first
+- validationMode: direct for format, citation-ID and clear style violations, validate_before_edit for factual, citation, causal and structural claims, which the revision checks against the evidence first
 - section: the exact section title, or "Abstract" for the abstract
 - For redundancy issues, also give owner (the section that keeps the detailed treatment) and outlineLevelConflict (true when the section theses themselves compete)
 - Group repeated violations of one rule in one section into a single issue with several paragraph anchors

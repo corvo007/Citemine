@@ -3,6 +3,7 @@
  * Run: yarn -s tsx scripts/test-dr-report-architecture.ts
  */
 
+import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
   batchExecuteParamsSchema,
@@ -52,6 +53,7 @@ import {
   deferredIssues,
   formatPunctuationCounts,
   formatRegeneratedSectionIssues,
+  formatRepeatedEndings,
   issuesWithoutDisposition,
   readDispositions,
   revisionIssues,
@@ -469,7 +471,7 @@ check(
   outlinePrompt.includes("Usually 4-9 sections total") &&
     outlinePrompt.includes("Use 4-5 for a narrow or evidence-sparse review") &&
     outlinePrompt.includes("6-9 for a broad, evidence-rich review") &&
-    outlinePrompt.includes("never split one claim merely to increase the count"),
+    outlinePrompt.includes("Never split one claim merely to increase the count"),
 );
 check(
   "foundation and implications are optional rather than template slots",
@@ -544,7 +546,7 @@ check(
 check(
   "terminal discussion overrides the generic closing transition",
   writerPrompt.includes("For non-terminal sections, the closing move may bridge forward when useful") &&
-    writerPrompt.includes("for role=discussion, end by answering the user's question directly") &&
+    writerPrompt.includes("For role=discussion, end by answering the user's question directly") &&
     writerPrompt.includes("do not add a forward transition"),
 );
 check(
@@ -620,6 +622,15 @@ check(
     buildReviewerPrompt(false).includes("check that its row and column labels name the same entity"),
 );
 
+check(
+  "writer, revision and reviewer prompts model no semicolons or em dashes outside their rule definitions and BAD examples",
+  [writerPrompt, buildRevisionPrompt(true), buildReviewerPrompt(true), SECTION_PROSE_PROMPT].every((prompt) =>
+    prompt
+      .split("\n")
+      .filter((line) => !/BAD|Em-dashes|Semicolons|semicolons \(;\)|em-dashes \(—\)|——|；/u.test(line))
+      .every((line) => !line.includes("; ") && !line.includes("—")),
+  ),
+);
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(
   "coordinator scales decomposition to question scope",
@@ -660,7 +671,7 @@ const abstractPrompt = buildAbstractUserPrompt("Explain a qualitative mechanism.
 check(
   "abstract requests numbers only when the evidence supports them",
   abstractPrompt.includes("only when the literature provides a meaningful, comparable measurement") &&
-    abstractPrompt.includes("never manufacture a number") &&
+    abstractPrompt.includes("Never manufacture a number") &&
     !abstractPrompt.includes("Include specific numbers"),
 );
 
@@ -677,7 +688,7 @@ check(
   "reviewer treats FAERS query scope as an estimand invariant",
   reviewerPrompt.includes("same canonical FAERS query unit") &&
     reviewerPrompt.includes("different estimands") &&
-    reviewerPrompt.includes("flag a scope mismatch instead of a numerical error"),
+    reviewerPrompt.includes("Flag a scope mismatch instead of a numerical error"),
 );
 check(
   "reviewer enforces explicit source coverage and regulatory freshness",
@@ -770,6 +781,26 @@ check(
       "- 2. Method: 1 semicolon, 1 em dash",
       '  > A — B; and "C".',
     ].join("\n"),
+);
+check(
+  "straight quotes in Chinese prose become paired quotes; odd counts, tables and links stay as they are",
+  pairStraightQuotes('他说"好"，又说"再见"。') === "他说“好”，又说“再见”。" &&
+    pairStraightQuotes('只有一个"引号。') === '只有一个"引号。' &&
+    pairStraightQuotes('| "列" | 值 |') === '| "列" | 值 |' &&
+    pairStraightQuotes('见[链接](http://x "t")') === '见[链接](http://x "t")',
+);
+const endingSections = [
+  ["六", "血硼窗口决定照射时点。"],
+  ["七", "影像只能给出排序。"],
+  ["八", "失败多半出在试验设计。"],
+].map(([n, lead], index) => ({
+  title: `${index + 6}. 节${n}`,
+  text: `## ${index + 6}. 节${n}\n\n第一段。\n\n${lead}可操作的推论是把口径统一 [1]。`,
+}));
+check(
+  "an opening shared by the endings of three sections is reported to the reviewer, two are not",
+  formatRepeatedEndings(endingSections) === '- "可操作的…" closes 3 sections: 6. 节六; 7. 节七; 8. 节八' &&
+    formatRepeatedEndings(endingSections.slice(0, 2)) === "",
 );
 const availabilityIssue = collectReviewIssues([
   {

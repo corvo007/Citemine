@@ -181,3 +181,44 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
   }
   return lines.join("\n");
 }
+
+/** Sections sharing an ending opening before the reviewer is told about it. */
+const REPEATED_ENDING_MIN_SECTIONS = 3;
+
+function sentenceOpening(sentence: string): string | null {
+  const cleaned = sentence.replace(/^[\s\p{P}]+/u, "");
+  const chinese = cleaned.match(/^[\u3400-\u9fff]{4}/u)?.[0];
+  if (chinese != null) return chinese;
+  const words = cleaned
+    .toLowerCase()
+    .match(/[a-z]+/gu)
+    ?.slice(0, 3);
+  return words != null && words.length === 3 ? words.join(" ") : null;
+}
+
+/**
+ * Openings that the last sentences of three or more sections share, such as "可操作的", found by
+ * code from the final two sentences of each section. Whether it is a formula is the reviewer's call.
+ */
+export function formatRepeatedEndings(sections: Array<{ title: string; text: string }>): string {
+  const byOpening = new Map<string, Set<string>>();
+  for (const section of sections) {
+    const paragraphs = section.text
+      .split(/\n\s*\n/u)
+      .map((paragraph) => paragraph.trim())
+      .filter((paragraph) => paragraph.length > 0 && !paragraph.startsWith("#") && !paragraph.startsWith("|"));
+    const sentences = (paragraphs.at(-1) ?? "")
+      .split(/(?<=[。！？.!?])\s*/u)
+      .map((sentence) => sentence.trim())
+      .filter((sentence) => sentence.length > 0)
+      .slice(-2);
+    for (const sentence of sentences) {
+      const opening = sentenceOpening(sentence);
+      if (opening != null) byOpening.set(opening, (byOpening.get(opening) ?? new Set()).add(section.title));
+    }
+  }
+  return [...byOpening]
+    .filter(([, titles]) => titles.size >= REPEATED_ENDING_MIN_SECTIONS)
+    .map(([opening, titles]) => `- "${opening}…" closes ${titles.size} sections: ${[...titles].join("; ")}`)
+    .join("\n");
+}

@@ -38,6 +38,7 @@ import {
   REVIEWER_SUMMARY_PROMPT,
 } from "./ReviewPrompts";
 import { chatComplete } from "@/Providers/LLM";
+import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { jsonrepair } from "jsonrepair";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
@@ -47,6 +48,7 @@ import {
   DISPOSITIONS_ITEM_ID,
   formatPunctuationCounts,
   formatRegeneratedSectionIssues,
+  formatRepeatedEndings,
   formatReviewIssues,
   parseReviewDimensionOutput,
   REVIEW_DIMENSIONS,
@@ -142,6 +144,8 @@ export async function runWriter(
   ctx.evidenceRegistry = evidenceRegistry;
   // Fixed for the whole writing phase so every section, the reviewer and the revision share one rule set.
   const domainSources = domainSourcesInPlay(question, evidenceRegistry);
+  // Chinese prose takes paired “” quotes. Straight quotes are converted in code, never reworded.
+  const typeset = (text: string): string => (/[\u3400-\u9fff]/u.test(question) ? pairStraightQuotes(text) : text);
   let sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   let activeHandoff = sourceReconciliation.handoff;
   const writtenSections: WrittenSection[] = [];
@@ -266,6 +270,7 @@ export async function runWriter(
 
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
+  for (const section of writtenSections) section.text = typeset(section.text);
 
   // Paper-count statistics are diagnostic only. Claim-specific sufficiency belongs to the
   // Evaluator/Reviewer because an authoritative domain record can be the correct sole source.
@@ -299,6 +304,7 @@ export async function runWriter(
       config,
       signal,
     );
+    abstract = typeset(abstract);
     emit("dr_progress", { phase: "writing_abstract_done", text: abstract });
     log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
   }
@@ -318,7 +324,7 @@ export async function runWriter(
   }
 
   // Draft availability section, so the reviewer checks it with the body; regenerated after revision.
-  const draftAvailability = await generateAvailabilitySection(
+  const generatedDraftAvailability = await generateAvailabilitySection(
     question,
     writtenSections,
     activeHandoff,
@@ -328,6 +334,7 @@ export async function runWriter(
     config,
     signal,
   );
+  const draftAvailability = { ...generatedDraftAvailability, text: typeset(generatedDraftAvailability.text) };
 
   // ── Phase 5: Independent Reviewer ──
   emit("dr_progress", { phase: "reviewing" });
@@ -423,6 +430,7 @@ export async function runWriter(
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
 
+  revisedSections = revisedSections.map((section) => ({ ...section, text: typeset(section.text) }));
   const finalChecks = runHardChecks(
     question,
     revisedSections,
@@ -463,7 +471,7 @@ export async function runWriter(
   // generation consumes the revised body plus the review as free-text guidance. The Abstract model
   // selects only relevant findings; code does not reverse-parse another model's prose for ownership.
   // The one place that reports which sources could not be read or reached; the body never discloses.
-  const availability = await generateAvailabilitySection(
+  const generatedAvailability = await generateAvailabilitySection(
     question,
     revisedSections,
     activeHandoff,
@@ -474,6 +482,7 @@ export async function runWriter(
     signal,
     formatRegeneratedSectionIssues(reviewFeedback.issues, "availability"),
   );
+  const availability = { ...generatedAvailability, text: typeset(generatedAvailability.text) };
   emit("dr_progress", { phase: "writing_availability_done", text: availability.text });
 
   log.info({ module: "Writer" }, "Phase 6b: generating final abstract from revised body...");
@@ -487,6 +496,7 @@ export async function runWriter(
     signal,
     formatRegeneratedSectionIssues(reviewFeedback.issues, "abstract"),
   );
+  abstract = typeset(abstract);
   emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
 
   // ── Phase 7: Assembly + Audit ──
@@ -864,7 +874,7 @@ export function remapShortCitationsStrict(
   ];
   if (unresolved.length > 0) {
     throw new WriterCitationInvariantError(
-      `${context} used non-atomic or unknown citation syntax; every citation must be its own [E#] tag: ${unresolved.join(", ")}`,
+      `${context} used non-atomic or unknown citation syntax. Every citation must be its own [E#] tag: ${unresolved.join(", ")}`,
     );
   }
   const unregisteredCanonicalIds = [...new Set(extractCanonicalCitationIds(remapped))].filter(
@@ -1119,7 +1129,7 @@ async function writeSectionWithAgentLoop(
     `Do not shorten, paraphrase, renumber, or omit that heading.`,
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
-    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument; do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
+    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1129,7 +1139,7 @@ async function writeSectionWithAgentLoop(
       ? [
           `This is the single terminal Discussion/synthesis section. Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
           `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
-          `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section; retain only the minimum numeric field required for a genuinely new inference.`,
+          `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section. Retain only the minimum numeric field required for a genuinely new inference.`,
         ]
       : []),
     ``,
@@ -1694,6 +1704,7 @@ async function runReviewer(
   signal?: AbortSignal,
 ): Promise<ReviewFeedback> {
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
+  const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
 
   const userMessage = [
@@ -1708,7 +1719,7 @@ async function runReviewer(
       ? resolvedSourceClaims
           .map(
             (claim) =>
-              `- ${sourceTargetLabel(claim) || claim.claim}: evidence is present; any statement that this source is unavailable is stale`,
+              `- ${sourceTargetLabel(claim) || claim.claim}: evidence is present. Any statement that this source is unavailable is stale`,
           )
           .join("\n")
       : "(None.)",
@@ -1725,7 +1736,15 @@ async function runReviewer(
       ? [
           `# Banned Punctuation Found by Code`,
           punctuationCounts,
-          `Every mark counted here violates the D5 punctuation rule; the count is exact, so do not re-check it. File one required minor issue per listed section (validationMode direct, maxEditScope sentence) that quotes these sentences and asks for every such mark in the section to be removed.`,
+          `Every mark counted here violates the D5 punctuation rule. The count is exact, so do not re-check it. File one required minor issue per listed section (validationMode direct, maxEditScope sentence) that quotes these sentences and asks for every such mark in the section to be removed.`,
+          ``,
+        ]
+      : []),
+    ...(repeatedEndings.length > 0
+      ? [
+          `# Repeated Section Endings Found by Code`,
+          repeatedEndings,
+          `Several sections ending on the same opening is usually a closing formula, a D5 template issue. Read those endings. If they repeat one move, file one required minor issue that lists the sections and asks each to end in its own way.`,
           ``,
         ]
       : []),
@@ -1740,7 +1759,7 @@ async function runReviewer(
     `Review this report using the 5-dimension rubric (D1-D5) in your system prompt.`,
     `Use get_corpus_overview to check library coverage. Cite specific sections and paragraphs for every issue.`,
     `Treat a conclusion that silently rests on weaker substitute evidence for an unresolved blocking gap as a CRITICAL evidence error. Do not claim a blocking gap is resolved unless cite-ready evidence for that exact source is present. Do not ask for limitations to be repeated where they do not qualify a conclusion.`,
-    `Treat all chunks/workIds sharing sourceUnit as one paper, and records sharing studyUnit as one study; they never count as independent corroboration.`,
+    `Treat all chunks/workIds sharing sourceUnit as one paper, and records sharing studyUnit as one study. They never count as independent corroboration.`,
     `Check citation adjacency sentence by sentence: a study's result carries that study's tag in the same sentence.`,
     `Read the prose as a researcher would: flag process narration, number-dense description and repeated closing formulas under D5.`,
     `Submit each dimension D1 to D5 with manage_todo(check), giving its score and its issues in the structured format of your system prompt.`,
@@ -2024,7 +2043,7 @@ async function runTargetedRevision(
     ``,
     `## Section Role Map`,
     formatSectionRoleMap(sections),
-    `The final role=discussion section is the only terminal synthesis. Preserve that role under its existing heading; do not create a separate Conclusion.`,
+    `The final role=discussion section is the only terminal synthesis. Preserve that role under its existing heading. Do not create a separate Conclusion.`,
     ``,
     `## Required Reviewer Issues`,
     taggedReviewerIssues,
@@ -2051,19 +2070,19 @@ async function runTargetedRevision(
         ]
       : []),
     `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${MAX_REVISION_SECTIONS} changed sections.`,
-    `4. Output ONLY the sections that you actually changed. Omit unchanged sections; the code will preserve them verbatim.`,
+    `4. Output ONLY the sections that you actually changed. Omit unchanged sections. The code will preserve them verbatim.`,
     `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
-    `- Keep every confidence downgrade that an unresolved blocking gap requires; weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
+    `- Keep every confidence downgrade that an unresolved blocking gap requires. Weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
     `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
     `- A claim without a structured target is an evidence or design gap, not a missing source. State the absent evidence directly`,
-    `- Remove any source-unavailable statement identified as stale by the code-level findings; cite-ready evidence in the shared registry supersedes an older ledger entry`,
+    `- Remove any source-unavailable statement identified as stale by the code-level findings. Cite-ready evidence in the shared registry supersedes an older ledger entry`,
     `- A study's exact result is never cited to a different study, a review or a cohort as though it were that study's report`,
     `- Keep each citation tag attached to the exact sentence it supports, and do not move or merge tags while revising`,
     `- Every sentence you write follows the writing rules in your system prompt. A revision must not add banned punctuation or words, process narration, or number-dense sentences`,
-    `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete endpoint tuple in its best-fitting detailed owner. Reframe or narrow the non-owner under its existing heading; the terminal Discussion may use a qualitative callback or minimum field for a new inference but must not replay the evidence map`,
+    `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete endpoint tuple in its best-fitting detailed owner. Reframe or narrow the non-owner under its existing heading. The terminal Discussion may use a qualitative callback or minimum field for a new inference but must not replay the evidence map`,
     `- For an OUTLINE-LEVEL CONFLICT, revise only the named affected sections so their argumentative jobs become distinct. Do not invent a new heading, extra Conclusion, or whole-report structure`,
     `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
-    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools; never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
+    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools. Never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
     `- Every returned section must start with the exact original ## heading and end with ${REVISION_SECTION_END} on its own line`,
     `- Keep the same language as the original`,
   ].join("\n");
