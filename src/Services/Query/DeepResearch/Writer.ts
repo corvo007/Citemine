@@ -2209,7 +2209,13 @@ async function runTargetedRevision(
 
   const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges());
   if (validated.issue != null || validated.text == null) {
-    throw new WriterCitationInvariantError(`Revision failed its atomic output contract: ${validated.issue}`);
+    // The prose step already had one correction attempt. A malformed revision is discarded, not fatal:
+    // the sections stand as reviewed, and the deferred-issue pass that follows runs a fresh revision
+    // agent. The 10-24 E2E lost a finished 10-section report to one missing end marker here.
+    const reason = validated.issue ?? "no revision text";
+    log.error({ module: "Writer" }, `Revision output discarded, sections kept as written: ${reason}`);
+    emit("dr_progress", { phase: "revision_discarded", reason });
+    return { sections, dispositions, changedTitles: [] };
   }
   if (validated.noRevisions) {
     log.info({ module: "Writer" }, `Revision verified that no targeted section change is required`);
