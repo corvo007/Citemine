@@ -62,15 +62,17 @@ export function prepareArticleHtml(
 }
 
 function removeArticleControls(document: Document): void {
+  // a.easyScholarDOI: an icon link the easyScholar browser extension adds after every DOI. The
+  // connector captures the page as the user's browser shows it, extension additions included.
   for (const node of document.querySelectorAll(
-    ".figure-table-links, .figure-table-links-bottom, .figpopup, .table-actions, .fig-actions",
+    ".figure-table-links, .figure-table-links-bottom, .figpopup, .table-actions, .fig-actions, a.easyScholarDOI",
   ))
     node.remove();
   for (const node of document.querySelectorAll("a, button")) {
     const label = readableInlineText(node).replace(/\s+/g, " ").trim();
     const href = node.getAttribute("href") ?? "";
     if (
-      /^(?:Open in (?:a )?new tab|View (?:large|larger image)|Download (?:figure|table|PowerPoint|slide))$/i.test(
+      /^(?:Open in (?:a )?new tab|Open in figure viewer|View (?:large|larger image)|Download (?:figure|table|PowerPoint|slide)|PowerPoint)$/i.test(
         label,
       ) ||
       (/^Google Scholar$/i.test(label) && /scholar\.google\./i.test(href))
@@ -117,14 +119,15 @@ function foldFloatLabels(document: Document): void {
     if (caption != null) label.after(caption);
     foldLabel(label, caption, document);
   }
-  // An alt that only names the float or the file says nothing the caption does not.
+  // An alt that only names the float or the file, or sends the reader to the caption (ACS, RSC,
+  // Wiley), says nothing the caption does not.
   for (const img of document.querySelectorAll("img[alt]")) {
     if (UNINFORMATIVE_ALT.test(img.getAttribute("alt")?.trim() ?? "")) img.setAttribute("alt", "");
   }
 }
 
 const UNINFORMATIVE_ALT =
-  /^(?:(?:Fig(?:ure)?|Table|Scheme|Chart)\.?\s*[A-Z]?\d+[A-Za-z]?\s*[.:|]*|graphic file with name \S+|thumbnail|image)$/i;
+  /^(?:(?:Fig(?:ure)?|Table|Scheme|Chart)\.?\s*[A-Z]?\d+[A-Za-z]?\s*[.:|]*(?:\s*Refer to the image caption for details\.?)?|Details are in the caption following the image|The caption contains a description of this image\.?|graphic file with name \S+|thumbnail|image)$/i;
 
 /** Move a float's label to the start of its caption; with no caption, the label becomes the caption. */
 function foldLabel(label: Element, caption: Element | null | undefined, document: Document): void {
