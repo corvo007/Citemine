@@ -9,7 +9,7 @@ export const currentYear = (): number => new Date().getFullYear();
 export const TOOL_GUIDE_LIBRARY_READING = `
 ### Library Reading
 - \`search_library\`: Semantic search → ranked evidence chunks with objectId for citations
-- \`read_paper\`: Read chunks by number range. Evidence shows \`chunk N\` — use \`start=N-2, end=N+2\` to read context around it
+- \`read_paper\`: Read chunks by number range. Evidence shows \`chunk N\`; use \`start=N-2, end=N+2\` to read context around it
 - \`get_paper_details\`: Paper metadata (abstract, journal, IF, citations). Zero cost
 - \`get_corpus_overview\`: Library statistics. Zero cost`;
 

@@ -479,8 +479,13 @@ check(
     !outlinePrompt.includes("Deep Analysis sections should each have ≥5 papers"),
 );
 check(
-  "outline treats CT.gov as a cross-section source role",
-  outlinePrompt.includes("ClinicalTrials.gov is normally a cross-section source role"),
+  "outline treats registries and databases as cross-section sources",
+  outlinePrompt.includes("A registry, regulator or database is normally a source used across sections"),
+);
+check(
+  "outline keeps the subject, not the verification method, as the thesis",
+  outlinePrompt.includes("**The subject is the thesis**") &&
+    outlinePrompt.includes("If the question states a target length"),
 );
 check(
   "outline limits standalone trial landscape to explicit semantic exceptions",
@@ -549,6 +554,32 @@ check(
   "domain-source detection: a named source or a held record switches the domain rules on",
   !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()) &&
     domainSourcesInPlay("Summarize FAERS reports for drug X.", new Map()),
+);
+
+check(
+  "writer style targets human reviews: no process narration, numbers serve the argument, varied endings",
+  writerPrompt.includes("Write about the subject, not about how the report was made") &&
+    writerPrompt.includes("Numbers serve the argument") &&
+    writerPrompt.includes("Vary the endings") &&
+    writerPrompt.includes("Full-width punctuation follows the same rules"),
+);
+check(
+  "terms are defined inside the sentence, consistent with the parenthesis rule",
+  !writerPrompt.includes("add a brief parenthetical explanation") &&
+    writerPrompt.includes("explain it inside the sentence with a relative clause"),
+);
+check(
+  "the revision agent writes under the same style rules as the writer",
+  buildRevisionPrompt(false).includes("## Academic Writing Style") &&
+    buildRevisionPrompt(false).includes("**Em-dashes (—)**") &&
+    buildRevisionPrompt(false).includes("Chinese AI-telltale words"),
+);
+check(
+  "writer prompt prose uses no em dashes outside its BAD examples",
+  writerPrompt
+    .split("\n")
+    .filter((line) => line.includes("—") && !line.includes("BAD") && !line.includes("Em-dashes") && !line.includes("——"))
+    .length === 0,
 );
 
 const coordinatorPrompt = buildCoordinatorPrompt();

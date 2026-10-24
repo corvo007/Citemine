@@ -953,11 +953,6 @@ async function writeSectionWithAgentLoop(
       : "(This is the first section)";
 
   const domainEvidence = handoff.domainEvidence ?? [];
-  const hasClinicalEvidence = domainEvidence.some(
-    (item) => item.kind === "clinical_trial" || (item.kind === "database_record" && item.source === "jrct"),
-  );
-  const hasFdaLabelEvidence = domainEvidence.some((item) => item.kind === "fda_label");
-  const hasFdaSafetyEvidence = domainEvidence.some((item) => item.kind === "fda_safety");
   const domainEvidenceText =
     domainEvidence.length > 0
       ? domainEvidence
@@ -997,14 +992,18 @@ async function writeSectionWithAgentLoop(
   const sectionIndex = outline.sections.indexOf(currentSection);
   const inferredRole =
     currentSection.role ?? (sectionIndex === outline.sections.length - 1 ? "discussion" : "analysis");
-  const sectionLengthBudget =
+  const [minWords, maxWords] =
     inferredRole === "introduction"
-      ? "400-550 words"
+      ? [400, 550]
       : inferredRole === "foundation"
-        ? "350-500 words"
+        ? [350, 500]
         : inferredRole === "discussion"
-          ? "600-800 words"
-          : "500-700 words";
+          ? [600, 800]
+          : [500, 700];
+  // A Chinese report needs the budget in characters; "words" leaves the unit to the model.
+  const sectionLengthBudget = /[\u3400-\u9fff]/u.test(question)
+    ? `${Math.round(minWords * 1.6)}-${Math.round(maxWords * 1.6)} Chinese characters`
+    : `${minWords}-${maxWords} words`;
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1025,30 +1024,11 @@ async function writeSectionWithAgentLoop(
     unresolvedSourceClaims,
     ``,
     `# Reminder`,
-    `Choose the design that can answer the claim, then use the most direct, least biased cite-ready source in that design class and target system. Examples include controlled experiments for bounded mechanism claims, primary method papers plus independent validation for methodological claims, and systematic reviews for cross-study synthesis, but these examples are not exhaustive. Infer the appropriate evidence design from the actual question and sources. Do not generalize cell, animal, simulation, benchmark, or other single-context evidence beyond the tested system without naming the missing bridge.`,
-    ...(hasClinicalEvidence
-      ? [
-          `For an NCT ID listed above, call get_trial_details to retrieve the same frozen snapshot and inspect linked publications; do not repeat the live search. Use the primary results paper for that trial's efficacy and common treatment-emergent outcomes, observational evidence for rare/long-term harms or real-world implementation, and the registry for status, protocol, posted-only results, or discrepancies.`,
-        ]
-      : [
-          `No material clinical-trial snapshot was reviewed for this run. Do not manufacture a clinical, regulatory, patient-selection, or market-translation frame unless the research question and retrieved evidence actually require one.`,
-        ]),
-    ...(hasFdaLabelEvidence
-      ? [
-          `For an FDA SPL set listed above, call get_drug_label with its exact setId to retrieve the same frozen label. Use it for current labeled uses, dosage, contraindications, warnings, and regulatory wording. Describe a use as individually FDA-approved only when the returned application context supports that wording; OTC monograph or unclassified SPL records are not product-specific approval evidence. Do not treat label summaries of trials as independent trial confirmation.`,
-        ]
-      : []),
-    ...(hasFdaSafetyEvidence
-      ? [
-          `For a FAERS snapshot listed above, call get_drug_safety with the same drug scope and date range to retrieve the frozen aggregate. Describe it only as a spontaneous-report signal; never infer incidence, causality, comparative drug safety, or absence of risk from report counts. The tool intentionally has no indication filter because openFDA cannot safely bind an indication to the same drug entry.`,
-        ]
-      : []),
-    ...(!hasFdaLabelEvidence && !hasFdaSafetyEvidence
-      ? [
-          `No FDA snapshot was reviewed for this run. Use FDA tools only when the section actually depends on current U.S. labeling, regulatory wording, or postmarketing safety signals for a marketed drug; do not impose an FDA frame on non-drug, preclinical, non-U.S., or otherwise unrelated questions.`,
-        ]
-      : []),
-    `If an unresolved source limitation is relevant to this section, disclose it and downgrade the conclusion. Blocking gaps cannot be substituted; non-blocking registry-only fallbacks still require explicit labeling. Do not present registry-only or review-only evidence as though an unavailable primary paper had been verified.`,
+    `Choose the design that can answer each claim and the most direct cite-ready source of that design. Do not generalize single-context evidence beyond the tested system without naming the missing bridge.`,
+    domainEvidence.length > 0
+      ? `Re-read a record listed above with its own tool (get_trial_details, get_drug_label with the exact setId, get_drug_safety with the same scope and dates, get_database_record) instead of searching again.`
+      : `No registry, regulator or database record was reviewed for this run. Do not manufacture a clinical, regulatory or market-translation frame unless the question and the retrieved evidence require one.`,
+    `If an unresolved limitation affects a conclusion in this section, qualify that conclusion where it is stated, as a fact about the evidence. Never present weaker substitute evidence as if the missing source had been seen.`,
     `Write this section using the short [E#] citation tags shown at the start of each cite-ready paper or domain-evidence result.`,
     `Write in the SAME language as the research question. Keep technical terms in English.`,
     ``,
@@ -1066,7 +1046,7 @@ async function writeSectionWithAgentLoop(
     `Do not shorten, paraphrase, renumber, or omit that heading.`,
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
-    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument; do not repeat another section's trial map, mechanism primer, or terminal synthesis.`,
+    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument; do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1074,7 +1054,7 @@ async function writeSectionWithAgentLoop(
       : []),
     ...(inferredRole === "discussion"
       ? [
-          `This is the single terminal Discussion/synthesis section. Carry forward every unresolved source limitation assigned to discussion; do not repeat an affected headline claim without its confidence downgrade.`,
+          `This is the single terminal Discussion/synthesis section. Fold the unresolved limitations assigned to discussion into one concise paragraph, as facts about the evidence, and keep each affected headline claim at its calibrated confidence.`,
           `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
           `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section; retain only the minimum numeric field required for a genuinely new inference.`,
         ]
@@ -1596,7 +1576,6 @@ async function runReviewer(
     ``,
     `# Evidence Unit Map`,
     formatEvidenceUnitMap(ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>()),
-    `A FAERS count can verify or contradict another FAERS count only when both resolve to the same canonical FAERS queryUnit above. A different drug identity, ingredient/brand scope, search term set, or report-date range is a different estimand, not contrary evidence.`,
     ``,
     ...sourceActivitySection(
       "# Source Activity Recorded by Code",
@@ -1613,10 +1592,10 @@ async function runReviewer(
     `# Reminder`,
     `Review this report using the 5-dimension rubric (D1-D5) in your system prompt.`,
     `Use get_corpus_overview to check library coverage. Cite specific sections and paragraphs for every issue.`,
-    `Treat silent substitution of registry-only, narrative-review, or indirect evidence for an unresolved blocking primary-source gap as a CRITICAL evidence error. Do not claim a blocking gap is resolved unless cite-ready evidence for that exact source is present.`,
-    `Also flag a non-blocking registry-only limitation when the report materially relies on that fallback but fails to label it or calibrate confidence. Do not demand that section-only limitations be repeated in an unrelated terminal Discussion.`,
-    `Treat all chunks/workIds sharing sourceUnit as one paper. Treat a paper and registry sharing studyUnit as one underlying trial; they may serve different source roles but can never count as independent corroboration.`,
-    `Check citation adjacency sentence by sentence. A primary-outcome number must be followed by the primary-paper tag in that same sentence; a registry tag elsewhere in the paragraph does not support it.`,
+    `Treat a conclusion that silently rests on weaker substitute evidence for an unresolved blocking gap as a CRITICAL evidence error. Do not claim a blocking gap is resolved unless cite-ready evidence for that exact source is present. Do not ask for limitations to be repeated where they do not qualify a conclusion.`,
+    `Treat all chunks/workIds sharing sourceUnit as one paper, and records sharing studyUnit as one study; they never count as independent corroboration.`,
+    `Check citation adjacency sentence by sentence: a study's result carries that study's tag in the same sentence.`,
+    `Read the prose as a researcher would: flag process narration, number-dense description and repeated closing formulas under D5.`,
     `End with SCORES: D1=X D2=X D3=X D4=X D5=X and CRITICAL count: N.`,
   ].join("\n");
 
@@ -1903,7 +1882,6 @@ async function runTargetedRevision(
     ``,
     `## Frozen Evidence Unit Map`,
     formatEvidenceUnitMap(evidenceRegistry),
-    `For FAERS, compare counts only within the same canonical queryUnit. If reviewer feedback used a different queryUnit, the allegation is scope-mismatched and does not authorize replacing the cited snapshot.`,
     ``,
     ...sourceActivitySection(
       "## Source Activity Recorded by Code",
@@ -1914,21 +1892,18 @@ async function runTargetedRevision(
     `1. Read the reviewer feedback and code-level findings carefully. Fix every CRITICAL, MAJOR, and invalid-citation issue.`,
     `- Priority order is strict: code-level blocking findings first, then CRITICAL findings, then MAJOR findings. Ignore every MINOR finding in this pass, even if it looks easy.`,
     `- Return at most ${MAX_REVISION_SECTIONS} changed sections. Choose the smallest set that resolves the blocking, CRITICAL, and MAJOR findings.`,
-    `2. Use search_library / read_paper for paper claims, get_trial_details for registry claims, get_drug_label for FDA-label claims, and get_drug_safety for FAERS signal claims when the reviewer flags wrong citations or fabricated claims.`,
+    `2. When the reviewer flags a wrong citation or an unsupported claim, verify it: search_library / read_paper for paper claims, and the record's own tool for a registry, regulator or database claim.`,
     `3. Output ONLY the sections that you actually changed. Omit unchanged sections; the code will preserve them verbatim.`,
     requireChanges
       ? `- At least one complete revised section is mandatory because blocking, CRITICAL, or MAJOR findings exist. NO_REVISIONS is forbidden.`
       : `- If verification shows that no CRITICAL, MAJOR, or blocking change is needed, output exactly NO_REVISIONS.`,
-    `- Preserve every unresolved source disclosure and confidence downgrade; blocking gaps cannot be substituted, and non-blocking registry-only fallbacks must remain explicitly labeled`,
-    `- Integrate limitations into the affected analytical prose and consolidate related items into one concise paragraph per required high-salience section. Never output Source limitation/Evidence limitations headings, bold labels, bullet inventories, or one template paragraph per claim`,
-    `- A claim without a structured target is an evidence/design/mechanistic gap, not a missing source. State the absent evidence directly and never say that this claim itself was "not directly verified"`,
+    `- Keep every confidence downgrade that an unresolved blocking gap requires; weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
+    `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
+    `- A claim without a structured target is an evidence or design gap, not a missing source. State the absent evidence directly`,
     `- Remove any source-unavailable statement identified as stale by the code-level findings; cite-ready evidence in the shared registry supersedes an older ledger entry`,
-    `- For exact trial estimands, confidence intervals, subgroup results, or adverse-event percentages, never cite an observational cohort or review as though it were the trial report. If the primary report is unavailable, cite the frozen registry only for posted results and say the primary report was not directly verified`,
-    `- FDA SPL labeling may support current labeled use, dosing, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when the application context supports it; OTC monograph or unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it`,
-    `- FAERS report counts support only a spontaneous-report signal statement. Never rewrite them as incidence, prevalence, absolute/relative risk, causality, comparative safety, or evidence that an unreported risk is absent`,
-    `- A FAERS verification/correction must resolve to the same canonical queryUnit as the cited claim. A different drug identity, ingredient/brand scope, search term set, or report-date range is not a correction. Keep the original snapshot unless the prose explicitly changes the estimand and cites the newly returned snapshot`,
-    `- Keep each citation tag attached to the exact sentence it supports. Primary-outcome numbers require the primary-paper tag in the same sentence. Registry tags may support only registry status, protocol, dates, eligibility, or explicitly labeled posted-only fallback results`,
-    `- Do not move, merge, or reuse a citation tag across sentences with different source roles during revision`,
+    `- A study's exact result is never cited to a different study, a review or a cohort as though it were that study's report`,
+    `- Keep each citation tag attached to the exact sentence it supports, and do not move or merge tags while revising`,
+    `- Every sentence you write follows the writing rules in your system prompt. A revision must not add banned punctuation or words, process narration, or number-dense sentences`,
     `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete endpoint tuple in its best-fitting detailed owner. Reframe or narrow the non-owner under its existing heading; the terminal Discussion may use a qualitative callback or minimum field for a new inference but must not replay the evidence map`,
     `- For an OUTLINE-LEVEL CONFLICT, revise only the named affected sections so their argumentative jobs become distinct. Do not invent a new heading, extra Conclusion, or whole-report structure`,
     `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
