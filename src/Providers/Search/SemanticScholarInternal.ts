@@ -1,6 +1,9 @@
-import { Impit } from "impit";
+import { Impit, type ImpitResponse } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
+import { ProviderError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
+import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Search/SemanticScholarBrowserProfile";
 import { normalizeS2Paper, type S2Paper } from "@/Providers/Search/SemanticScholar";
 import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import {
@@ -15,11 +18,6 @@ const S2_ORIGIN = "https://www.semanticscholar.org";
 const S2_INTERNAL_SEARCH = `${S2_ORIGIN}/api/1/search`;
 const S2_DOMAIN = "www.semanticscholar.org";
 const S2_INTERNAL_MAX_PAGE_SIZE = 10;
-
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-  "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
-const CLIENT_HINTS = '"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"';
 
 const wafInputsSchema = z
   .object({
@@ -43,6 +41,10 @@ interface PageBootstrap {
   uiVersion: string | undefined;
 }
 
+interface SessionOptions extends InternalSearchOptions {
+  profile: S2BrowserProfile;
+}
+
 /**
  * Browserless Semantic Scholar web search.
  *
@@ -54,9 +56,26 @@ export async function searchS2Internal(
   limit: number,
   options: InternalSearchOptions,
 ): Promise<S2Paper[]> {
+  const profile = await getS2BrowserProfile(options);
+  try {
+    return await searchWithProfile(query, limit, { ...options, profile });
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    if (!(error instanceof ProviderError) || error.details?.["wafAction"] !== "captcha") throw error;
+    const refreshed = await getS2BrowserProfile(options, true);
+    // A fresh token already failed. Retry only when the browser version has changed.
+    if (refreshed.major === profile.major) throw error;
+    log.info({ module: "S2Internal" }, `Retrying search with refreshed Chrome/${refreshed.major} profile`);
+    return searchWithProfile(query, limit, { ...options, profile: refreshed });
+  }
+}
+
+async function searchWithProfile(query: string, limit: number, options: SessionOptions): Promise<S2Paper[]> {
+  options.signal?.throwIfAborted();
+  log.debug({ module: "S2Internal" }, `Starting fresh WAF session with Chrome/${options.profile.major}`);
   const jar = new CookieJar();
   const client = new Impit({
-    browser: "chrome136",
+    browser: "chrome142",
     cookieJar: jar,
     timeout: options.timeoutMs,
     proxyUrl: options.proxyUrl,
@@ -78,18 +97,18 @@ export async function searchS2Internal(
   return requestInternalSearch(client, bootstrap, query, limit, options);
 }
 
-async function loadPageBootstrap(client: Impit, query: string, options: InternalSearchOptions): Promise<PageBootstrap> {
+async function loadPageBootstrap(client: Impit, query: string, options: SessionOptions): Promise<PageBootstrap> {
   const pageUrl = new URL("/search", S2_ORIGIN);
   pageUrl.searchParams.set("q", query);
   pageUrl.searchParams.set("sort", "relevance");
 
   const response = await client.fetch(pageUrl, {
-    headers: pageHeaders(),
+    headers: pageHeaders(options.profile),
     timeout: options.timeoutMs,
     signal: options.signal,
   });
   const html = await response.text();
-  ensureStatus("S2 internal bootstrap page", response.status, html.length, [200, 202]);
+  ensureStatus("S2 internal bootstrap page", response, html.length, [200, 202]);
 
   const challengeUrl = extractChallengeUrl(html);
   const uiVersion = extractMetaContent(html, "s2-ui-version");
@@ -104,27 +123,27 @@ async function loadPageBootstrap(client: Impit, query: string, options: Internal
   return { pageUrl: pageUrl.toString(), challengeUrl, uiVersion };
 }
 
-async function solveWafToken(client: Impit, challengeUrl: string, options: InternalSearchOptions): Promise<string> {
+async function solveWafToken(client: Impit, challengeUrl: string, options: SessionOptions): Promise<string> {
   const challengeResponse = await client.fetch(challengeUrl, {
-    headers: wafHeaders(),
+    headers: wafHeaders(options.profile),
     timeout: options.timeoutMs,
     signal: options.signal,
   });
   const challengeScript = await challengeResponse.text();
-  ensureStatus("S2 AWS WAF challenge.js", challengeResponse.status, challengeScript.length);
+  ensureStatus("S2 AWS WAF challenge.js", challengeResponse, challengeScript.length);
 
   const endpointBase = challengeUrl.slice(0, -"/challenge.js".length);
   const inputsResponse = await client.fetch(`${endpointBase}/inputs?client=browser`, {
-    headers: wafHeaders(),
+    headers: wafHeaders(options.profile),
     timeout: options.timeoutMs,
     signal: options.signal,
   });
   const inputsText = await inputsResponse.text();
-  ensureStatus("S2 AWS WAF inputs", inputsResponse.status, inputsText.length);
+  ensureStatus("S2 AWS WAF inputs", inputsResponse, inputsText.length);
   const inputs = wafInputsSchema.parse(parseJson(inputsText, "S2 AWS WAF inputs")) as WafInputs;
 
   const parsedScript = parseWafChallengeScript(challengeScript);
-  const payload = buildWafPayload(inputs, S2_DOMAIN, USER_AGENT, parsedScript);
+  const payload = buildWafPayload(inputs, S2_DOMAIN, options.profile.userAgent, parsedScript);
   const multipartPayload = takeMultipartPayload(payload);
   const form = new FormData();
   form.append(parsedScript.solutionField, multipartPayload.solution);
@@ -132,13 +151,13 @@ async function solveWafToken(client: Impit, challengeUrl: string, options: Inter
 
   const verifyResponse = await client.fetch(`${endpointBase}/mp_verify`, {
     method: "POST",
-    headers: wafHeaders(),
+    headers: wafHeaders(options.profile),
     body: form,
     timeout: options.timeoutMs,
     signal: options.signal,
   });
   const verifyText = await verifyResponse.text();
-  ensureStatus("S2 AWS WAF mp_verify", verifyResponse.status, verifyText.length);
+  ensureStatus("S2 AWS WAF mp_verify", verifyResponse, verifyText.length);
   return wafVerifySchema.parse(parseJson(verifyText, "S2 AWS WAF mp_verify")).token;
 }
 
@@ -147,7 +166,7 @@ async function requestInternalSearch(
   bootstrap: PageBootstrap,
   query: string,
   limit: number,
-  options: InternalSearchOptions,
+  options: SessionOptions,
 ): Promise<S2Paper[]> {
   if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
     throw new Error("S2 internal bootstrap metadata missing after WAF verification: uiVersion=false");
@@ -175,17 +194,13 @@ async function requestInternalSearch(
 
   const response = await client.fetch(S2_INTERNAL_SEARCH, {
     method: "POST",
-    headers: searchHeaders(bootstrap.uiVersion, bootstrap.pageUrl),
+    headers: searchHeaders(options.profile, bootstrap.uiVersion, bootstrap.pageUrl),
     body: JSON.stringify(payload),
     timeout: options.timeoutMs,
     signal: options.signal,
   });
   const text = await response.text();
-  if (response.status !== 200) {
-    throw new Error(
-      `S2 internal search failed: HTTP ${response.status} (${text.length} bytes): ${JSON.stringify(text.slice(0, 300))}`,
-    );
-  }
+  ensureStatus("S2 internal search", response, text.length);
   return parseS2InternalResults(parseJson(text, "S2 internal search")).slice(0, limit).map(mapInternalResultToS2Paper);
 }
 
@@ -193,12 +208,12 @@ export function clampInternalPageSize(limit: number): number {
   return Math.max(1, Math.min(limit, S2_INTERNAL_MAX_PAGE_SIZE));
 }
 
-function commonBrowserHeaders(): Record<string, string> {
+function commonBrowserHeaders(profile: S2BrowserProfile): Record<string, string> {
   return {
     Connection: "keep-alive",
     "sec-ch-ua-platform": '"Windows"',
-    "User-Agent": USER_AGENT,
-    "sec-ch-ua": CLIENT_HINTS,
+    "User-Agent": profile.userAgent,
+    "sec-ch-ua": profile.clientHints,
     "sec-ch-ua-mobile": "?0",
     Accept: "*/*",
     "Accept-Encoding": "gzip, deflate, br, zstd",
@@ -206,9 +221,9 @@ function commonBrowserHeaders(): Record<string, string> {
   };
 }
 
-function pageHeaders(): Record<string, string> {
+function pageHeaders(profile: S2BrowserProfile): Record<string, string> {
   return {
-    ...commonBrowserHeaders(),
+    ...commonBrowserHeaders(profile),
     Accept:
       "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8," +
       "application/signed-exchange;v=b3;q=0.7",
@@ -219,18 +234,18 @@ function pageHeaders(): Record<string, string> {
   };
 }
 
-function wafHeaders(): Record<string, string> {
+function wafHeaders(profile: S2BrowserProfile): Record<string, string> {
   return {
-    ...commonBrowserHeaders(),
+    ...commonBrowserHeaders(profile),
     "Sec-Fetch-Site": "cross-site",
     "Sec-Fetch-Mode": "cors",
     "Sec-Fetch-Dest": "empty",
   };
 }
 
-function searchHeaders(uiVersion: string, referer: string): Record<string, string> {
+function searchHeaders(profile: S2BrowserProfile, uiVersion: string, referer: string): Record<string, string> {
   return {
-    ...commonBrowserHeaders(),
+    ...commonBrowserHeaders(profile),
     "Cache-Control": "no-cache,no-store,must-revalidate,max-age=-1",
     "X-S2-UI-Version": uiVersion,
     "X-S2-Client": "webapp-browser",
@@ -284,9 +299,21 @@ function parseJson(text: string, stage: string): unknown {
   }
 }
 
-function ensureStatus(stage: string, status: number, bodyLength: number, allowed: readonly number[] = [200]): void {
-  if (!allowed.includes(status)) {
-    throw new Error(`${stage} failed: HTTP ${status} (${bodyLength} bytes)`);
+function ensureStatus(
+  stage: string,
+  response: ImpitResponse,
+  bodyLength: number,
+  allowed: readonly number[] = [200],
+): void {
+  if (!allowed.includes(response.status)) {
+    const wafAction = response.headers.get("x-amzn-waf-action");
+    const reason = wafAction === "captcha" ? "; AWS WAF CAPTCHA required" : "";
+    throw new ProviderError(
+      `${stage} failed: HTTP ${response.status}${reason} (${bodyLength} bytes)`,
+      "semantic_scholar_internal",
+      wafAction !== "captcha",
+      { stage, upstreamStatus: response.status, wafAction },
+    );
   }
 }
 
