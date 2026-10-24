@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { BadRequestError } from "@/Lib/ApiError";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { DrEvidenceItem, paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DeepResearch";
 import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
@@ -65,7 +66,9 @@ export class SourceActivityLog {
       }
       return result;
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
+      // A cancelled request, or one the provider rejects before contacting the source (a PMDA
+      // keyword search where a product URL is required), is not activity at that source.
+      if ((error instanceof Error && error.name === "AbortError") || error instanceof BadRequestError) {
         if (kind === "search") entry.searches--;
         else entry.reads--;
       } else if (kind === "search") entry.failedSearches++;

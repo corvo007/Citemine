@@ -3,6 +3,7 @@
  * Run: yarn -s tsx scripts/test-dr-report-architecture.ts
  */
 
+import { BadRequestError } from "@/Lib/ApiError";
 import {
   batchExecuteParamsSchema,
   drCheckpointSchema,
@@ -968,6 +969,19 @@ check(
   formatSourceActivity("Explain a qualitative mechanism.", [], new Map(), "").length === 0,
 );
 
+const rejectedLog = new SourceActivityLog();
+try {
+  await rejectedLog.run("pmda", "search", async () => {
+    throw new BadRequestError("PMDA requires an official product page URL");
+  }, () => false);
+} catch {
+  // expected
+}
+check(
+  "a request the provider rejects before contacting the source is not recorded as a failed search",
+  rejectedLog.list().find((entry) => entry.source === "pmda")?.searches === 0 &&
+    rejectedLog.list().find((entry) => entry.source === "pmda")?.failedSearches === 0,
+);
 const paperLog = new SourceActivityLog();
 paperLog.recordPaperSearch("pubmed", { results: 12 });
 paperLog.recordPaperSearch("pubmed", { results: 0 });
