@@ -4,6 +4,7 @@
  */
 
 import {
+  batchExecuteParamsSchema,
   canonicalizeHistoricalMandatoryDisclosureSections,
   canonicalizeMandatoryDisclosureSections,
   unverifiedClaimSchema,
@@ -39,6 +40,7 @@ import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
+import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
 import type { ToolCall } from "@/Providers/LLM";
@@ -667,6 +669,24 @@ check(
   "revision rejects FAERS corrections based on a different query scope",
   revisionPrompt.includes("same canonical FAERS query unit") &&
     revisionPrompt.includes("different estimand, not contrary evidence"),
+);
+
+console.log("\n=== batch_execute call shapes ===");
+// 2026-10-24 writer replay: revision sent {tool, source, id} without an arguments object, twice.
+const flattenedBatch = parseLlmArgs(
+  batchExecuteParamsSchema,
+  nestFlattenedBatchArguments({
+    calls: [
+      { tool: "get_database_record", source: "ctis", id: "2025-524626-18-00" },
+      { tool: "search_library", arguments: { query: "semaglutide" } },
+    ],
+  }),
+);
+check(
+  "a flattened batch call is nested under arguments; a well-formed call is unchanged",
+  flattenedBatch.calls[0]?.arguments["source"] === "ctis" &&
+    flattenedBatch.calls[0]?.arguments["tool"] === undefined &&
+    flattenedBatch.calls[1]?.arguments["query"] === "semaglutide",
 );
 
 console.log("\n=== LLM tool argument types follow the target schema ===");

@@ -592,7 +592,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: JSON.stringify(response), isTerminal: false };
     }
     case "batch_execute": {
-      const params = parseLlmArgs(batchExecuteParamsSchema, args);
+      const params = parseLlmArgs(batchExecuteParamsSchema, nestFlattenedBatchArguments(args));
       const results = await executeBatchExecute(params, ctx);
       return { result: JSON.stringify(results), isTerminal: false };
     }
@@ -934,6 +934,21 @@ function summarizeArgs(args: Record<string, unknown>): string {
     parts.push(`${k}=${s.length > 60 ? s.slice(0, 57) + "..." : s}`);
   }
   return parts.join(" ").slice(0, 120);
+}
+
+/**
+ * Models sometimes write a batched call as {tool, source, id} instead of {tool, arguments: {source, id}}.
+ * Only a call with no `arguments` key is rewritten; the schema still validates the result.
+ */
+export function nestFlattenedBatchArguments(args: unknown): unknown {
+  if (args == null || typeof args !== "object" || !("calls" in args) || !Array.isArray(args.calls)) return args;
+  const calls: unknown[] = args.calls.map((call: unknown) => {
+    if (call == null || typeof call !== "object" || Array.isArray(call) || "arguments" in call) return call;
+    const entries = Object.entries(call);
+    const tool = entries.find(([key]) => key === "tool")?.[1];
+    return { tool, arguments: Object.fromEntries(entries.filter(([key]) => key !== "tool")) };
+  });
+  return { ...args, calls };
 }
 
 function normalizeBatchToolName(toolName: string, allowedTools?: ReadonlySet<string>): string {
