@@ -125,8 +125,11 @@ function foldFloatLabels(document: Document): void {
     if (caption?.querySelector(".fig-label") != null) label.remove();
     else foldLabel(label, caption, document);
   }
-  for (const label of document.querySelectorAll(".fn > .fn-label")) {
-    const note = [...(label.parentElement?.children ?? [])].find((child) => child.tagName === "P");
+  // The Lancet sets a table note's letter in a div beside the note, as Silverchair does in a span.
+  for (const label of document.querySelectorAll(".fn > .fn-label, figure.table [role='doc-footnote'] > .label")) {
+    const note =
+      [...(label.parentElement?.children ?? [])].find((child) => child.tagName === "P") ??
+      label.parentElement?.querySelector("[role='paragraph']");
     if (note != null) foldLabel(label, note, document);
   }
   // Atypon (Science, SPJ, The Lancet) closes a table's figure with a figcaption holding the title, then
