@@ -38,6 +38,7 @@ import {
   type EvaluationResult,
   type WriterHandoff,
   type DrCheckpoint,
+  type DrCheckpointPayload,
   type DrEvidenceItem,
   type UnverifiedClaim,
   type VerificationTarget,
@@ -442,6 +443,13 @@ export async function deepResearchExecute(
         unresolvedClaimLedger = resumeFrom.unresolvedClaims;
         domainEvidenceStore.restoreReportReferences(resumeFrom.domainEvidence);
         domainEvidenceStore.activity.restore(resumeFrom.sourceActivity, resumeFrom.paperSearches);
+        // Restored sections cite records and chunks that no tool call of this process has registered.
+        for (const item of domainEvidenceStore.list()) evidenceRegistry.set(item.canonicalId, item);
+        if (resumeFrom.stage === "writing") {
+          for (const result of resumeFrom.paperEvidence) {
+            evidenceRegistry.set(result.objectId, { kind: "paper_chunk", canonicalId: result.objectId, result });
+          }
+        }
         emitDrEvent("dr_progress", { phase: "resumed", stage: resumeFrom.stage, round: resumeFrom.round + 1 });
       } else {
         // ① Create research library
@@ -506,8 +514,9 @@ export async function deepResearchExecute(
         }));
       }
 
-      // Persisted at each stage boundary so a failed run can resume after its last completed stage.
-      const emitCheckpoint = (round: number, evaluation?: EvaluationResult): void => {
+      // Persisted at each stage boundary, after each finished researcher and after each completed
+      // section, so a failed run resumes after the last work that was saved.
+      const emitCheckpoint = (round: number, payload: DrCheckpointPayload): void => {
         const base = {
           libraryId,
           filters,
@@ -521,15 +530,7 @@ export async function deepResearchExecute(
           paperSearches: domainEvidenceStore.activity.listPaperSearches(),
         };
         // Database only: the checkpoint can exceed a megabyte and the client never needs it.
-        insertDrEvent(
-          queryId,
-          "dr_checkpoint",
-          drCheckpointSchema.parse(
-            evaluation == null
-              ? { stage: "research_done", ...base }
-              : { stage: "evaluation_done", ...base, evaluation },
-          ),
-        );
+        insertDrEvent(queryId, "dr_checkpoint", drCheckpointSchema.parse({ ...base, ...payload }));
       };
 
       for (let round = resumeFrom?.round ?? 0; round < drConfig.maxRounds; round++) {
@@ -540,11 +541,25 @@ export async function deepResearchExecute(
         }
 
         const resumedRound = resumeFrom != null && round === resumeFrom.round;
-        if (!resumedRound) {
+        // Researchers of this round that an in-progress checkpoint already holds. Only the rest run.
+        const completedByIndex = new Map<number, ResearchStatus>();
+        if (resumedRound && resumeFrom.stage === "research_in_progress") {
+          for (const { taskIndex, status } of resumeFrom.roundStatuses) completedByIndex.set(taskIndex, status);
+        }
+        if (!resumedRound || resumeFrom.stage === "research_in_progress") {
           // ③ Research Agents: parallel
-          tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: tasks.length } });
+          const pending = tasks.map((_, index) => index).filter((index) => !completedByIndex.has(index));
+          tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: pending.length } });
           emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
-          emitDrEvent("dr_progress", { round: round + 1, agents: tasks.length, phase: "researching" });
+          emitDrEvent("dr_progress", { round: round + 1, agents: pending.length, phase: "researching" });
+          const recordRoundStatus = (index: number, status: ResearchStatus): ResearchStatus => {
+            completedByIndex.set(index, status);
+            emitCheckpoint(round, {
+              stage: "research_in_progress",
+              roundStatuses: [...completedByIndex].map(([taskIndex, s]) => ({ taskIndex, status: s })),
+            });
+            return status;
+          };
 
           // Constant for the round, so every researcher in it shares one system prompt.
           const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
@@ -560,17 +575,18 @@ export async function deepResearchExecute(
             confidence: "low",
             summary: `Agent failed: ${reason}`,
           });
-          let roundStatuses: ResearchStatus[];
           try {
-            roundStatuses = await pMap(
-              tasks,
-              async (task, i) => {
+            await pMap(
+              pending,
+              async (i, position) => {
+                const task = tasks[i];
+                if (task == null) throw new Error(`Research task ${i} is missing`);
                 // Researchers launched in the same millisecond all miss the shared prefix: the cache is
                 // written by the first request to finish prefill. A short stagger lets the first one warm it.
-                await sleep(Math.min(i, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS);
+                await sleep(Math.min(position, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS);
                 if (roundAbort.signal.aborted) return failedStatus(task, "round aborted before start");
                 try {
-                  return await runResearchAgent(
+                  const status = await runResearchAgent(
                     task,
                     drLlm.researcher,
                     {
@@ -594,6 +610,7 @@ export async function deepResearchExecute(
                     researchDomainSources,
                     coordinatorHandoff,
                   );
+                  return recordRoundStatus(i, status);
                 } catch (err) {
                   // The user's cancellation and a service that is down propagate. Anything else, including
                   // a sibling's abort of this round, degrades to a failed status for this agent.
@@ -606,7 +623,7 @@ export async function deepResearchExecute(
                     { module: "DR" },
                     `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
                   );
-                  return failedStatus(task, err instanceof Error ? err.message : "unknown error");
+                  return recordRoundStatus(i, failedStatus(task, err instanceof Error ? err.message : "unknown error"));
                 }
               },
               { concurrency: drConfig.maxParallelAgents, stopOnError: false },
@@ -617,12 +634,20 @@ export async function deepResearchExecute(
             const down = errors.find((e): e is ServiceDownError => e instanceof ServiceDownError);
             throw down ?? (errors.length === 1 ? errors[0] : err);
           }
+          const roundStatuses = tasks.map((task, index) => {
+            const status = completedByIndex.get(index);
+            if (status == null) throw new Error(`Research task ${index} "${task.subQuestion}" produced no status`);
+            return status;
+          });
           allStatuses = [...allStatuses, ...roundStatuses];
-          emitCheckpoint(round);
+          emitCheckpoint(round, { stage: "research_done" });
         }
 
         // ④ Evaluator (skipped when the resumed checkpoint already holds this round's evaluation)
-        const resumedEvaluation = resumedRound && resumeFrom.stage === "evaluation_done" ? resumeFrom.evaluation : null;
+        const resumedEvaluation =
+          resumedRound && (resumeFrom.stage === "evaluation_done" || resumeFrom.stage === "writing")
+            ? resumeFrom.evaluation
+            : null;
         emitDrEvent("dr_role_handoff", { from: "researcher", to: "evaluator", round: round + 1 });
         const evaluation =
           resumedEvaluation ??
@@ -653,7 +678,7 @@ export async function deepResearchExecute(
 
         if (resumedEvaluation == null) {
           unresolvedClaimLedger = updateUnresolvedClaimLedger(unresolvedClaimLedger, evaluation, libraryId);
-          emitCheckpoint(round, evaluation);
+          emitCheckpoint(round, { stage: "evaluation_done", evaluation });
         }
         const unresolvedWork = groupVerificationWork(unresolvedClaimLedger);
         const hasBlockingSourceGap = unresolvedWork.some((work) => work.blocking);
@@ -691,6 +716,10 @@ export async function deepResearchExecute(
             },
             drConfig,
             signal,
+            resumedRound && resumeFrom.stage === "writing" && resumeFrom.sections.length > 0
+              ? { outline: resumeFrom.outline, sections: resumeFrom.sections }
+              : undefined,
+            (draft) => emitCheckpoint(round, { stage: "writing", evaluation, ...draft }),
           );
 
           updateQueryAnswer(queryId, writerResult.text, writerResult.references);
@@ -730,7 +759,8 @@ export async function deepResearchExecute(
         log.error({ module: "DR" }, msg);
         return;
       }
-      setQueryError(queryId, (err as Error).message);
+      // An AggregateError has an empty message. The row must still say what happened.
+      setQueryError(queryId, (err as Error).message || (err as Error).name || "Deep Research failed");
       throw err;
     } finally {
       writeTraceFiles(queryId, tracer);

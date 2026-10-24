@@ -1065,6 +1065,38 @@ const checkpoint = drCheckpointSchema.parse(
     }),
   ),
 );
+const baseCheckpoint = {
+  libraryId: "lib-test",
+  round: 0,
+  tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }, { subQuestion: "Q2", searchQueries: ["q2"] }],
+  evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+  statuses: [],
+  unresolvedClaims: [],
+  domainEvidence: [],
+  sourceActivity: [],
+  paperSearches: [],
+};
+const inProgress = drCheckpointSchema.parse({
+  ...baseCheckpoint,
+  stage: "research_in_progress",
+  roundStatuses: [{ taskIndex: 1, status: { subQuestion: "Q2", papersIngested: 2, summary: "s", confidence: "medium" } }],
+});
+const writing = drCheckpointSchema.parse({
+  ...baseCheckpoint,
+  stage: "writing",
+  evaluation: { sufficient: true, coverage: {}, gaps: [], conflicts: [], overallAssessment: "ok" },
+  outline: validOutline.success ? validOutline.data : { sections: [] },
+  sections: [{ title: "1. Intro", text: "## 1. Intro\n\nBody [ctx-aaaaaaaaaaaa].", role: "introduction" }],
+  paperEvidence: [chunkOf("A", "ctx-aaaaaaaaaaaa")],
+});
+check(
+  "mid-round and writing checkpoints carry the partial round and the drafted sections with their cited chunks",
+  inProgress.stage === "research_in_progress" &&
+    inProgress.roundStatuses[0]?.taskIndex === 1 &&
+    writing.stage === "writing" &&
+    writing.sections.length === 1 &&
+    writing.paperEvidence[0]?.objectId === "ctx-aaaaaaaaaaaa",
+);
 const resumedStore = new DomainEvidenceStore();
 const restoredCounts = resumedStore.restoreReportReferences(checkpoint.domainEvidence);
 resumedStore.activity.restore(checkpoint.sourceActivity, checkpoint.paperSearches);

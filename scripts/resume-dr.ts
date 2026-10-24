@@ -313,6 +313,8 @@ function loadStageCheckpoint(queryId: string, libraryId: string | undefined): Dr
   const row = getLastDrEvent(queryId, "dr_checkpoint");
   if (row == null) return null;
   const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
+  // A mid-round checkpoint holds a partial round; this script rebuilds such state from events instead.
+  if (checkpoint.stage === "research_in_progress") return null;
   if (libraryId != null && checkpoint.libraryId !== libraryId) {
     throw new Error(`Stage checkpoint belongs to library ${checkpoint.libraryId}, expected ${libraryId}`);
   }
@@ -983,7 +985,8 @@ const recovered =
     : reconstructResearchStatuses(loadedCrashEvents.events);
 const evaluationDimensions =
   stageCheckpoint?.evaluationDimensions ?? reconstructEvaluationDimensions(loadedCrashEvents.events);
-const checkpointEvaluation = stageCheckpoint?.stage === "evaluation_done" ? stageCheckpoint.evaluation : null;
+const checkpointEvaluation =
+  stageCheckpoint?.stage === "evaluation_done" || stageCheckpoint?.stage === "writing" ? stageCheckpoint.evaluation : null;
 const recoveredEvaluator =
   stageCheckpoint != null
     ? {

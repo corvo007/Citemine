@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
-import type { RetrieveResult } from "@/Types/Library";
+import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
 import {
   databaseSourceSchema,
@@ -792,11 +792,43 @@ const checkpointBase = {
   paperSearches: z.array(paperSearchEntrySchema),
 };
 
+/** A completed body section as the writing checkpoint stores it. */
+export const writerDraftSectionSchema = z.object({
+  title: z.string(),
+  text: z.string(),
+  role: outlineSectionSchema.shape.role.optional(),
+});
+
+/**
+ * Stage checkpoints, newest wins. `research_in_progress` is written after each researcher of a round
+ * finishes (`statuses` holds the earlier rounds, `roundStatuses` this round so far), `writing` after
+ * each completed body section (`paperEvidence` is every paper chunk those sections cite, so the
+ * restored sections keep their references). A resumed run redoes only what no checkpoint covers.
+ */
 export const drCheckpointSchema = z.discriminatedUnion("stage", [
+  z.object({
+    stage: z.literal("research_in_progress"),
+    ...checkpointBase,
+    roundStatuses: z.array(z.object({ taskIndex: z.number().int().nonnegative(), status: researchStatusSchema })),
+  }),
   z.object({ stage: z.literal("research_done"), ...checkpointBase }),
   z.object({ stage: z.literal("evaluation_done"), ...checkpointBase, evaluation: evaluationResultSchema }),
+  z.object({
+    stage: z.literal("writing"),
+    ...checkpointBase,
+    evaluation: evaluationResultSchema,
+    outline: writerOutlineSchema,
+    sections: z.array(writerDraftSectionSchema),
+    paperEvidence: z.array(retrieveResultSchema),
+  }),
 ]);
 export type DrCheckpoint = z.infer<typeof drCheckpointSchema>;
+/** The stage-specific part of a checkpoint, without the fields the orchestrator fills in itself. */
+export type DrCheckpointPayload = DrCheckpoint extends infer C
+  ? C extends { stage: string }
+    ? Omit<C, keyof typeof checkpointBase>
+    : never
+  : never;
 
 // ── Agent Activity Log ──────────────────────────────────────
 

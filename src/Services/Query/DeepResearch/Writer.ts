@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { z } from "zod";
+import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
 import type {
@@ -101,6 +102,18 @@ export interface WriterResumeState {
 
 type WrittenSection = WriterDraftSection;
 
+/** Every paper chunk the given sections cite, for a checkpoint that must let them keep their references. */
+function citedPaperEvidence(sections: WrittenSection[], registry: Map<string, DrEvidenceItem>): RetrieveResult[] {
+  const results = new Map<string, RetrieveResult>();
+  for (const section of sections) {
+    for (const canonicalId of extractCanonicalCitationIds(section.text)) {
+      const item = registry.get(canonicalId);
+      if (item?.kind === "paper_chunk") results.set(canonicalId, item.result);
+    }
+  }
+  return [...results.values()];
+}
+
 function formatSectionRoleMap(sections: WrittenSection[]): string {
   return sections
     .map((section, index) => {
@@ -141,6 +154,12 @@ export async function runWriter(
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
   resumeState?: WriterResumeState,
+  /** Called after each completed body section with everything a resume needs to continue from it. */
+  onDraftCheckpoint?: (draft: {
+    outline: WriterOutline;
+    sections: WriterDraftSection[];
+    paperEvidence: RetrieveResult[];
+  }) => void,
 ): Promise<WriterResult> {
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_progress", { phase: "writing" });
@@ -247,6 +266,11 @@ export async function runWriter(
           role: section.role,
           text: result.text,
           evidence: citedEvidence,
+        });
+        onDraftCheckpoint?.({
+          outline,
+          sections: writtenSections.map(({ title, text, role }) => ({ title, text, role })),
+          paperEvidence: citedPaperEvidence(writtenSections, evidenceRegistry),
         });
       };
 
