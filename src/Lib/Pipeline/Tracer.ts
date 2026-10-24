@@ -77,7 +77,13 @@ export interface TraceAnalysis {
     byPhase: Array<{ phase: string; avgMs: number; totalMs: number }>;
   };
   searchSummary?: {
-    providers: Array<{ name: string; durationMs: number; resultCount: number }>;
+    providers: Array<{
+      name: string;
+      durationMs: number;
+      resultCount: number;
+      status: TraceSpan["status"];
+      error?: string;
+    }>;
   };
   concurrency?: {
     maxParallelAcquisitions: number;
@@ -424,6 +430,8 @@ function buildAnalysis(
         name: s.name.replace("search:", ""),
         durationMs: s.durationMs,
         resultCount: (s.attrs["resultCount"] as number) ?? 0,
+        status: s.status,
+        ...(typeof s.attrs["error"] === "string" ? { error: s.attrs["error"] } : {}),
       })),
     };
   }

@@ -53,6 +53,7 @@
 | P2-b | 入库长尾（单次 `ingest_papers` 441 s）：先 `--trace` 定位 | ⏸ | | BNCT E2E 中研究员最长 518 s（含入库），未再出现 441 s 单次入库；继续观察 |
 | P2-c | OpenAlex 429 / reranker 超时 | 🟡 | `f62db43` | BNCT E2E：OpenAlex 966 次失败，根因是无 key 共享每 IP 日预算耗尽（retryAfter 约 22 小时）。已加 API key 设置与长等待暂停；用户账号已存在 key，需在 openalex.org/settings/api-key 复制后填入设置。另见 arXiv 429（534）、CORE 500（345）、S2 internal 405（174）、一次 reranker 返回分数缺 1 |
 | P2-d | 台账：被 provider 在请求前拒绝的调用（PMDA 关键词检索需产品 URL）不计为失败 | ✅ | `c0a28cb` | BNCT 可用性一章曾写"PMDA 检索失败" |
+| P2-e | S2 internal 405：浏览器版本自动更新、错误不伪装为空结果；OpenAlex 暂停不进入长重试 | 🟡 | worktree `codex/s2-internal-405`；OpenAlex `dfb9daf` | 15/15 真实 internal 请求 200；独立 MCP 搜索、全文入库和阅读通过；最终搜索 9.33 s / 10 篇。已修单 provider 10 s 提前截止，网络超时记录保留；尚未合并主分支或重跑完整 DR。见 [复验报告](../research/2026-10-24-s2-internal-405-and-profile-refresh.md) |
 
 ## 复盘 §3 问题的对应关系
 

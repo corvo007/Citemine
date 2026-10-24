@@ -29,7 +29,12 @@ export async function openAlexFetch(
   options: { apiKey?: string; timeoutMs: number; signal?: AbortSignal },
 ): ReturnType<typeof http.fetch> {
   if (Date.now() < pausedUntil) {
-    throw new RateLimitError(`OpenAlex paused until ${new Date(pausedUntil).toISOString()}`, "openalex");
+    throw new RateLimitError(
+      `OpenAlex paused until ${new Date(pausedUntil).toISOString()}`,
+      "openalex",
+      { retryAfterMs: pausedUntil - Date.now() },
+      false,
+    );
   }
   const apiKey = options.apiKey?.trim() ?? "";
   const response = await http.fetch(url, {
@@ -48,7 +53,10 @@ export async function openAlexFetch(
       `OpenAlex budget exhausted${apiKey.length > 0 ? "" : " (no API key configured)"}; paused until ${new Date(pausedUntil).toISOString()}`,
     );
   }
-  throw new RateLimitError(`OpenAlex API error: 429 ${body.slice(0, 200)}`, "openalex", {
-    ...(waitMs != null ? { retryAfterMs: waitMs } : {}),
-  });
+  throw new RateLimitError(
+    `OpenAlex API error: 429 ${body.slice(0, 200)}`,
+    "openalex",
+    { ...(waitMs != null ? { retryAfterMs: waitMs } : {}) },
+    waitMs == null || waitMs <= PAUSE_THRESHOLD_MS,
+  );
 }

@@ -78,9 +78,14 @@ export class ValidationError extends ApiError {
 
 /** 429 Too Many Requests */
 export class RateLimitError extends ApiError {
-  constructor(message: string = "Rate limit exceeded", provider?: string, details?: Record<string, unknown>) {
+  constructor(
+    message: string = "Rate limit exceeded",
+    provider?: string,
+    details?: Record<string, unknown>,
+    retryable: boolean = true,
+  ) {
     // Type assertion needed because ContentfulStatusCode doesn't include 429
-    super(429 as ContentfulStatusCode, message, "RATE_LIMITED", true, provider, details); // Retryable after cooldown
+    super(429 as ContentfulStatusCode, message, "RATE_LIMITED", retryable, provider, details);
     this.name = "RateLimitError";
   }
 }

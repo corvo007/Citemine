@@ -3,7 +3,7 @@ import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
-import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
@@ -40,8 +40,14 @@ export function streamSearchProviders(
   providers: SearchProviderConfig[],
   plan: QueryPlan,
   fetchLimit: number,
-  onBatch: (papers: NormalizedPaper[], providerName: string, wallStartMs: number, durationMs: number) => void,
-  onError?: (providerName: string, error: unknown) => void,
+  onBatch: (
+    papers: NormalizedPaper[],
+    providerName: string,
+    wallStartMs: number,
+    durationMs: number,
+    error?: Error,
+  ) => void,
+  onError?: (providerName: string, error: unknown, wallStartMs: number, durationMs: number) => void,
   signal?: AbortSignal,
 ): SearchStream {
   const active = providers.filter((p) => p.enabled);
@@ -53,13 +59,13 @@ export function streamSearchProviders(
   const providerPromises = active.map(async (config) => {
     const reqStart = Date.now();
     try {
-      const papers = await searchProvider(config, plan, fetchLimit, signal);
+      const { papers, error } = await searchProvider(config, plan, fetchLimit, signal);
       annotateProvenance(papers, config.provider);
-      onBatch(papers, config.provider, reqStart, Date.now() - reqStart);
+      onBatch(papers, config.provider, reqStart, Date.now() - reqStart, error);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
-      onError?.(config.provider, err);
+      onError?.(config.provider, err, reqStart, Date.now() - reqStart);
       log.warn({ module: "Search" }, `${config.provider} failed: ${err}`);
     } finally {
       resolved++;
@@ -67,7 +73,7 @@ export function streamSearchProviders(
   });
 
   return {
-    done: Promise.allSettled(providerPromises).then(() => {}),
+    done: Promise.allSettled(providerPromises).then(() => signal?.throwIfAborted()),
     get resolved() {
       return resolved;
     },
@@ -131,34 +137,45 @@ async function searchProvider(
   plan: QueryPlan,
   limit: number,
   parentSignal?: AbortSignal,
-): Promise<NormalizedPaper[]> {
+): Promise<{ papers: NormalizedPaper[]; error?: Error }> {
   const queries = plan.rewrites.length > 0 ? plan.rewrites : [plan.originalQuestion];
   const timeout = config.timeoutMs;
   const provider = getSearchProvider(config.provider);
   const perQueryLimit = Math.ceil(limit / queries.length);
 
   const results: NormalizedPaper[] = [];
+  let successfulQueries = 0;
+  let queryError: Error | undefined;
   for (const plain of queries) {
-    if (parentSignal?.aborted === true) break;
+    parentSignal?.throwIfAborted();
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), timeout);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
     try {
       const papers = await Promise.race([
         provider(config, plan, plain, perQueryLimit, signal),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`${config.provider} timed out after ${timeout}ms`)), timeout),
-        ),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new TimeoutError(`${config.provider} timed out after ${timeout}ms`, config.provider));
+            ac.abort();
+          }, timeout);
+        }),
       ]);
+      parentSignal?.throwIfAborted();
+      successfulQueries++;
       results.push(...papers);
     } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") break;
+      parentSignal?.throwIfAborted();
+      if (err instanceof Error && err.name === "AbortError") throw err;
+      queryError = err instanceof Error ? err : new Error(String(err));
       log.warn({ module: "Search" }, `${config.provider} query "${plain.slice(0, 60)}" failed: ${err}`);
+      if (isApiError(err) && !err.retryable) break;
     } finally {
       clearTimeout(timer);
     }
   }
-  return results;
+  if (successfulQueries === 0 && queryError != null) throw queryError;
+  return { papers: results, error: queryError };
 }
 
 // --- Provenance helpers ---

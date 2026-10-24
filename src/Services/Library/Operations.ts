@@ -28,7 +28,7 @@ import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
-import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR, sleep } from "@/Lib/Pipeline/PipelineConstants";
+import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 
 // ── Global Candidate Cache ─────────────────────────────────
@@ -94,6 +94,13 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     sources != null && sources.length > 0
       ? config.searchProviders.filter((p) => sources.includes(p.provider))
       : config.searchProviders;
+  const activeProviders = filteredProviders.filter((p) => p.enabled);
+  // A sole provider (notably S2's multi-step WAF session) needs its configured
+  // request budget. There are no faster providers whose results can replace it.
+  const searchDeadlineMs =
+    activeProviders.length === 1
+      ? Math.max(SEARCH_DEADLINE_MS, activeProviders[0]?.timeoutMs ?? SEARCH_DEADLINE_MS)
+      : SEARCH_DEADLINE_MS;
   tracer?.event("provenance:plan", {
     pid: PID.SEARCH,
     attrs: {
@@ -116,9 +123,9 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     filteredProviders,
     plan,
     fetchLimit,
-    (papers, providerName, wallStartMs, durationMs) => {
+    (papers, providerName, wallStartMs, durationMs, error) => {
       const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
-      tracer?.addCompletedSpan(`search:${providerName}`, wallStartMs, durationMs, {
+      const span = tracer?.addCompletedSpan(`search:${providerName}`, wallStartMs, durationMs, {
         kind: "retriever",
         pid: PID.SEARCH,
         tid,
@@ -127,27 +134,58 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
           ...summarizeProviderBatch(papers, fetchLimit),
         },
       });
+      if (error != null) {
+        span?.setStatus("degraded");
+        span?.setAttr("error", error.message);
+        onDegradation?.(`${providerName}: partial search failure: ${error.message}`);
+      }
       // Seed funnel BEFORE dedup — captures pre-merge state for later analysis.
       // dedup mutates kept papers in place to merge sources arrays.
       funnel?.upsertBatch(papers);
-      onProviderResult?.(providerName, { results: papers.length });
+      onProviderResult?.(providerName, error != null ? { error: error.message } : { results: papers.length });
       const novel = dedup(papers, seenDoi, seenTitle);
       progress?.provider(providerName, "done", `+${novel.length} papers`);
       for (const p of novel) pushPromises.push(paperQueue.push(p, signal));
     },
-    (providerName, error) =>
-      onProviderResult?.(providerName, { error: error instanceof Error ? error.message : String(error) }),
+    (providerName, error, wallStartMs, durationMs) => {
+      const message = error instanceof Error ? error.message : String(error);
+      const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
+      tracer
+        ?.addCompletedSpan(`search:${providerName}`, wallStartMs, durationMs, {
+          kind: "retriever",
+          pid: PID.SEARCH,
+          tid,
+          attrs: { resultCount: 0, requested: fetchLimit, error: message },
+        })
+        .setStatus("error");
+      progress?.provider(providerName, "failed", message);
+      onDegradation?.(`${providerName}: search failed: ${message}`);
+      onProviderResult?.(providerName, { error: message });
+    },
     signal,
   );
 
-  await Promise.race([searchStream.done, sleep(SEARCH_DEADLINE_MS)]);
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      searchStream.done,
+      new Promise<void>((resolve) => {
+        deadlineTimer = setTimeout(resolve, searchDeadlineMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadlineTimer);
+  }
   if (searchStream.resolved < searchStream.total) {
+    onDegradation?.(
+      `Search deadline exceeded after ${searchDeadlineMs}ms; ${searchStream.resolved}/${searchStream.total} providers completed`,
+    );
     tracer?.event("search_deadline", {
       pid: PID.SEARCH,
       attrs: {
         resolvedProviders: searchStream.resolved,
         totalProviders: searchStream.total,
-        deadlineMs: SEARCH_DEADLINE_MS,
+        deadlineMs: searchDeadlineMs,
       },
     });
   }
@@ -229,7 +267,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     attrs: { paperCount: papersToEnrich.length, totalDeduped: dedupedPapers.length, enrichCap },
   });
   try {
-    await enrichPapers(papersToEnrich, config.searchProviders);
+    await enrichPapers(papersToEnrich, config.searchProviders, signal);
   } catch (err) {
     enrichSpan?.setStatus("error");
     throw err;

@@ -721,6 +721,7 @@ async function executeSearchOnline(
     queryIntent: "survey",
   };
   const degradations: string[] = [];
+  let providerFailed = false;
   const papers = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
@@ -729,10 +730,15 @@ async function executeSearchOnline(
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
     onDegradation: (msg) => degradations.push(msg),
-    onProviderResult: (provider, outcome) => ctx.domainEvidenceStore.activity.recordPaperSearch(provider, outcome),
+    onProviderResult: (provider, outcome) => {
+      if ("error" in outcome) providerFailed = true;
+      ctx.domainEvidenceStore.activity.recordPaperSearch(provider, outcome);
+    },
   });
   const candidates = ctx.candidateCache.addCandidates(papers);
-  ctx.candidateCache.setCachedQuery(queryHash, candidates);
+  // Failed or incomplete searches must remain retryable after the provider recovers.
+  // Do not cache away diagnostics (including deadline or filter relaxation notices).
+  if (!providerFailed && degradations.length === 0) ctx.candidateCache.setCachedQuery(queryHash, candidates);
   return { candidates, diagnostics: degradations };
 }
 

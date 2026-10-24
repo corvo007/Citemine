@@ -14,7 +14,7 @@ import { Buffer } from "node:buffer";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { getSearchProvider, registerAllProviders } from "@/Lib/ProviderRegistry";
 import { clampInternalPageSize } from "@/Providers/Search/SemanticScholarInternal";
-import { mapInternalResultToS2Paper, s2InternalResponseSchema } from "@/Providers/Search/SemanticScholarInternalShared";
+import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import { buildNetworkBandwidthSolution, parseWafChallengeScript } from "@/Providers/Search/SemanticScholarWaf";
 import type { QueryPlan } from "@/Types/Query";
 import { searchProviderSchema } from "@/Types/Settings";
@@ -46,7 +46,7 @@ function runPureChecks(): void {
   assert.equal(clampInternalPageSize(3), 3);
   assert.equal(clampInternalPageSize(40), 10);
 
-  const internal = s2InternalResponseSchema.parse({
+  const internal = parseS2InternalResults({
     totalResults: 1,
     results: [
       {
@@ -64,7 +64,7 @@ function runPureChecks(): void {
       },
     ],
   });
-  const paper = mapInternalResultToS2Paper(internal.results[0]!);
+  const paper = mapInternalResultToS2Paper(internal[0]!);
   assert.equal(paper.paperId, "test-paper");
   assert.equal(paper.authors[0]?.name, "Ada Lovelace");
   assert.equal(paper.externalIds?.DOI, "10.1000/test");
