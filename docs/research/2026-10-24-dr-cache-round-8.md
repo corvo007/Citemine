@@ -67,3 +67,4 @@ r2-1 到 r2-5 的第 1 步时间戳相差 4 ms，缓存要等第一个请求 pre
 - 第一轮 researcher 第 1 步未命中应全部约 3K
 - 第二轮 evaluator 第 1 步未命中应从 46K 降到约 10K 以内
 - `search_library` 步的平均未命中应低于 9.7K
+- 新增 trace 事件 `dr_evidence_reuse`（每次 search_library 返回里被折叠的块数 `repeated` 与省下的字符数 `charsSaved`，按 `agentId` 汇总）给出 3.4 的直接收益

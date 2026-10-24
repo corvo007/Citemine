@@ -460,6 +460,18 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
         );
         return { result: parts.join("\n"), isTerminal: false };
       }
+      // Trace how much the repeat collapse saves, so the next E2E can measure it per agent.
+      const repeated = chunks.filter((chunk) => ctx.shownEvidence?.has(chunk.objectId) === true);
+      if (repeated.length > 0) {
+        ctx.tracer?.event("dr_evidence_reuse", {
+          attrs: {
+            agentId: ctx.agentId,
+            returned: chunks.length,
+            repeated: repeated.length,
+            charsSaved: repeated.reduce((sum, chunk) => sum + chunk.content.length, 0),
+          },
+        });
+      }
       return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry, ctx.shownEvidence), isTerminal: false };
     }
     case "read_paper": {
