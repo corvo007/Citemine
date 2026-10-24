@@ -44,12 +44,14 @@ import { TodoState } from "./TodoState";
 import {
   collectReviewIssues,
   DISPOSITIONS_ITEM_ID,
-  formatAbstractIssues,
+  formatRegeneratedSectionIssues,
   formatReviewIssues,
   parseReviewDimensionOutput,
   REVIEW_DIMENSIONS,
   revisionIssues,
-  validateDispositions,
+  availabilityHeading,
+  issuesWithoutDisposition,
+  readDispositions,
   type CollectedReview,
   type NumberedReviewIssue,
 } from "./ReviewIssues";
@@ -313,6 +315,18 @@ export async function runWriter(
     );
   }
 
+  // Draft availability section, so the reviewer checks it with the body; regenerated after revision.
+  const draftAvailability = await generateAvailabilitySection(
+    question,
+    writtenSections,
+    activeHandoff,
+    sectionHandoffNotes,
+    evidenceRegistry,
+    formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
+    config,
+    signal,
+  );
+
   // ── Phase 5: Independent Reviewer ──
   emit("dr_progress", { phase: "reviewing" });
   emit("dr_review_start", { phase: "review" });
@@ -321,6 +335,7 @@ export async function runWriter(
     question,
     writtenSections,
     abstract,
+    draftAvailability,
     activeHandoff,
     sourceReconciliation.resolvedClaims,
     config,
@@ -435,6 +450,7 @@ export async function runWriter(
     formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
     config,
     signal,
+    formatRegeneratedSectionIssues(reviewFeedback.issues, "availability"),
   );
   emit("dr_progress", { phase: "writing_availability_done", text: availability.text });
 
@@ -447,7 +463,7 @@ export async function runWriter(
     formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
     config,
     signal,
-    formatAbstractIssues(reviewFeedback.issues),
+    formatRegeneratedSectionIssues(reviewFeedback.issues, "abstract"),
   );
   emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
 
@@ -1413,8 +1429,9 @@ async function generateAvailabilitySection(
   sourceActivity: string,
   config: LlmProvider,
   signal?: AbortSignal,
+  reviewerProblems = "",
 ): Promise<WrittenSection> {
-  const heading = /[\u3400-\u9fff]/u.test(question) ? "数据与证据可用性" : "Data and evidence availability";
+  const heading = availabilityHeading(question);
   const tags = new ShortTagRegistry();
   const body = convertCanonicalCitationsToRevisionTags(
     sections.map((s) => s.text).join("\n\n"),
@@ -1425,7 +1442,15 @@ async function generateAvailabilitySection(
   const unresolved = formatUnresolvedSourceClaims(handoff);
   let rejectionReason = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const prompt = buildAvailabilityUserPrompt(question, heading, sourceActivity, unresolved, notes, body);
+    const prompt = buildAvailabilityUserPrompt(
+      question,
+      heading,
+      sourceActivity,
+      unresolved,
+      notes,
+      body,
+      reviewerProblems,
+    );
     const generated = await chatComplete(
       AVAILABILITY_SYSTEM_PROMPT,
       rejectionReason.length > 0 ? `${prompt}\n\n${rejectionReason}` : prompt,
@@ -1636,6 +1661,7 @@ async function runReviewer(
   question: string,
   sections: WrittenSection[],
   abstract: string,
+  availability: WrittenSection,
   handoff: WriterHandoff,
   resolvedSourceClaims: SourceClaim[],
   config: LlmProvider,
@@ -1644,7 +1670,7 @@ async function runReviewer(
   domainSources: boolean,
   signal?: AbortSignal,
 ): Promise<ReviewFeedback> {
-  const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text)].join("\n\n");
+  const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
 
   const userMessage = [
     `# Research Question`,
@@ -2009,7 +2035,7 @@ async function runTargetedRevision(
     todoState: revisionTodo,
     todoOutputValidator: (itemId, output) => {
       if (itemId !== DISPOSITIONS_ITEM_ID) return output;
-      dispositions = validateDispositions(output, requiredIssues);
+      dispositions = readDispositions(output);
       return { dispositions };
     },
     agentId: "revision",
@@ -2034,8 +2060,9 @@ async function runTargetedRevision(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
   emit("dr_progress", { phase: "revision_dispositions", dispositions });
-  if (requiredIssues.length > 0 && dispositions.length === 0) {
-    log.warn({ module: "Writer" }, `Revision submitted no dispositions for ${requiredIssues.length} required issue(s)`);
+  const undisposed = issuesWithoutDisposition(requiredIssues, dispositions);
+  if (undisposed.length > 0) {
+    log.warn({ module: "Writer" }, `Revision recorded no disposition for ${undisposed.join(", ")}`);
   }
 
   const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges());

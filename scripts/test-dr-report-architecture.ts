@@ -47,9 +47,10 @@ import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
 import {
   collectReviewIssues,
-  formatAbstractIssues,
+  formatRegeneratedSectionIssues,
+  issuesWithoutDisposition,
+  readDispositions,
   revisionIssues,
-  validateDispositions,
 } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
@@ -727,29 +728,27 @@ check(
   "only required body issues reach the revision; abstract and advisory issues do not",
   queue.length === 1 && queue[0]?.id === "R1",
 );
-let missingRejected = false;
-try {
-  validateDispositions({ dispositions: [] }, queue);
-} catch {
-  missingRejected = true;
-}
-let unknownRejected = false;
-try {
-  validateDispositions({ dispositions: [{ issueId: "R9", status: "accepted", rationale: "x", requiresEdit: true }] }, queue);
-} catch {
-  unknownRejected = true;
-}
-const rejectedOnly = validateDispositions(
-  { dispositions: [{ issueId: "R1", status: "rejected", rationale: "The tuple is not repeated", requiresEdit: false }] },
-  queue,
-);
+const recorded = readDispositions({
+  dispositions: [{ issueId: "R1", status: "rejected", rationale: "The tuple is not repeated", requiresEdit: false }],
+});
 check(
-  "every required issue needs one disposition; unknown IDs are refused; a rejection need not edit",
-  missingRejected && unknownRejected && rejectedOnly.length === 1 && rejectedOnly[0]?.requiresEdit === false,
+  "dispositions are the revision's own record: read, not enforced; a rejection need not edit",
+  recorded.length === 1 &&
+    recorded[0]?.requiresEdit === false &&
+    issuesWithoutDisposition(queue, []).join(",") === "R1" &&
+    issuesWithoutDisposition(queue, recorded).length === 0,
 );
+const availabilityIssue = collectReviewIssues([
+  {
+    id: "D4", description: "D4", status: "done" as const, stepsSpent: 1,
+    output: { score: 1, issues: [{ obligation: "required", impact: "major", section: "数据与证据可用性", problem: "Says CTIS was searched; the ledger shows no query", suggestedAction: "Write: CTIS not queried" }] },
+  },
+]).issues;
 check(
-  "the final abstract hears the abstract problem but not the reviewer's suggested wording",
-  formatAbstractIssues(collected.issues) === "- Abstract says EMA was not queried",
+  "abstract and availability problems go to their regeneration without the reviewer's wording",
+  formatRegeneratedSectionIssues(collected.issues, "abstract") === "- Abstract says EMA was not queried" &&
+    formatRegeneratedSectionIssues(availabilityIssue, "availability") === "- Says CTIS was searched; the ledger shows no query" &&
+    revisionIssues(availabilityIssue).length === 0,
 );
 
 console.log("\n=== batch_execute call shapes ===");

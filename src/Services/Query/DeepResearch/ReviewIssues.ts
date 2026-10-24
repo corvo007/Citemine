@@ -1,4 +1,3 @@
-import { BadRequestError } from "@/Lib/ApiError";
 import {
   reviewDimensionOutputSchema,
   revisionDispositionsOutputSchema,
@@ -54,16 +53,25 @@ export function collectReviewIssues(items: TodoItem[]): CollectedReview {
   return { scores, issues, missingDimensions };
 }
 
-const isAbstractSection = (section: string): boolean => /^\s*(?:abstract|摘要)\s*$/iu.test(section);
+const AVAILABILITY_HEADINGS = ["数据与证据可用性", "Data and evidence availability"] as const;
 
-/** Issues on the draft abstract are handled when the abstract is regenerated, not by the revision agent. */
-export function isAbstractIssue(issue: ReviewIssue): boolean {
-  return isAbstractSection(issue.section);
+/** Heading of the report's data and evidence availability section, in the question's language. */
+export function availabilityHeading(question: string): string {
+  return /[\u3400-\u9fff]/u.test(question) ? AVAILABILITY_HEADINGS[0] : AVAILABILITY_HEADINGS[1];
 }
 
-/** Required body issues: the revision agent must give each a disposition before editing. */
+type RegeneratedSection = "abstract" | "availability";
+
+function regeneratedSectionOf(issue: ReviewIssue): RegeneratedSection | null {
+  const section = issue.section.trim();
+  if (/^(?:abstract|摘要)$/iu.test(section)) return "abstract";
+  if (AVAILABILITY_HEADINGS.some((heading) => section.toLowerCase() === heading.toLowerCase())) return "availability";
+  return null;
+}
+
+/** Required body issues for the revision agent. The abstract and availability section are regenerated instead. */
 export function revisionIssues(issues: NumberedReviewIssue[]): NumberedReviewIssue[] {
-  return issues.filter((issue) => issue.obligation === "required" && !isAbstractIssue(issue));
+  return issues.filter((issue) => issue.obligation === "required" && regeneratedSectionOf(issue) == null);
 }
 
 const IMPACT_ORDER = { critical: 0, major: 1, minor: 2 } as const;
@@ -90,31 +98,28 @@ export function formatReviewIssues(issues: NumberedReviewIssue[]): string {
 }
 
 /**
- * Validate the revision agent's dispositions: every required issue gets exactly one, and no
- * disposition names an issue the reviewer did not raise. Whether a disposition is right is the
- * agent's judgment, not code's.
+ * The revision agent's own record of how it handled each issue. Whether a disposition is right, or
+ * complete, is for the agent and the reviewer to judge; code only reads it.
  */
-export function validateDispositions(
-  output: Record<string, unknown>,
+export function readDispositions(output: Record<string, unknown>): RevisionDisposition[] {
+  return parseLlmArgs(revisionDispositionsOutputSchema, output).dispositions;
+}
+
+export function issuesWithoutDisposition(
   required: NumberedReviewIssue[],
-): RevisionDisposition[] {
-  const { dispositions } = parseLlmArgs(revisionDispositionsOutputSchema, output);
-  const requiredIds = new Set(required.map((issue) => issue.id));
-  const unknown = dispositions.filter((d) => !requiredIds.has(d.issueId)).map((d) => d.issueId);
-  if (unknown.length > 0) throw new BadRequestError(`Dispositions name unknown issue IDs: ${unknown.join(", ")}`);
+  dispositions: RevisionDisposition[],
+): string[] {
   const covered = new Set(dispositions.map((d) => d.issueId));
-  const missing = [...requiredIds].filter((id) => !covered.has(id));
-  if (missing.length > 0)
-    throw new BadRequestError(`Every required issue needs a disposition; missing ${missing.join(", ")}`);
-  if (covered.size !== dispositions.length) throw new BadRequestError("Give each issue exactly one disposition");
-  return dispositions;
+  return required.filter((issue) => !covered.has(issue.id)).map((issue) => issue.id);
 }
 
 /**
- * What the final abstract hears from review: only the problems found in the draft abstract, without
- * the reviewer's suggested wording, which earlier abstracts copied even after the body had changed.
+ * What a regenerated section hears from review: only the problems found in its draft, without the
+ * reviewer's suggested wording, which earlier abstracts copied even after the body had changed.
  */
-export function formatAbstractIssues(issues: NumberedReviewIssue[]): string {
-  const abstractIssues = issues.filter((issue) => issue.obligation === "required" && isAbstractIssue(issue));
-  return abstractIssues.map((issue) => `- ${issue.problem}`).join("\n");
+export function formatRegeneratedSectionIssues(issues: NumberedReviewIssue[], section: RegeneratedSection): string {
+  return issues
+    .filter((issue) => issue.obligation === "required" && regeneratedSectionOf(issue) === section)
+    .map((issue) => `- ${issue.problem}`)
+    .join("\n");
 }

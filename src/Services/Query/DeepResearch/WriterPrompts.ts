@@ -367,6 +367,7 @@ export function buildAvailabilityUserPrompt(
   unresolvedSourceLimitations: string,
   sectionGapNotes: string,
   body: string,
+  reviewerProblems = "",
 ): string {
   return [
     `Research question: "${question}"`,
@@ -383,6 +384,9 @@ export function buildAvailabilityUserPrompt(
     `Report body, to see which conclusions each gap affects:`,
     body,
     ``,
+    ...(reviewerProblems.length > 0
+      ? [`Problems the reviewer found in the draft of this section. Do not repeat them:`, reviewerProblems, ``]
+      : []),
     `Write the section. Rules:`,
     `- The first line is exactly: ## ${heading}`,
     `- Open with one short paragraph on the evidence base: the cut-off date if the question gives one, the kinds of evidence used, and the registries, regulators and databases searched, exactly as the source activity record shows them`,
