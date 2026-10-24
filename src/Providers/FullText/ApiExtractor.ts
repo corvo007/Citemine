@@ -122,7 +122,15 @@ function inlineTextPO(tag: string, children: unknown, node: unknown): string {
       const alternative = findChildPO(children, name);
       if (alternative != null) return inlineTextPO(name, alternative, node);
     }
-    return "[unresolved formula]";
+    // One image in several formats (a graphical abstract) has no text form, like a lone graphic.
+    const imageOnly = children.every(
+      (child: unknown) =>
+        child == null ||
+        typeof child !== "object" ||
+        ("#text" in child && String(child["#text"]).trim() === "") ||
+        ["graphic", "inline-graphic", "media"].includes(tagOfPO(child as PONode) ?? ""),
+    );
+    return imageOnly ? "" : "[unresolved formula]";
   }
   const text = textOfPO(children);
   if (local === "tex-math") return readableTex(text);
