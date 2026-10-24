@@ -4,7 +4,7 @@
 >
 > 状态：实施方案完成，尚未开始修改生产代码
 >
-> 2026-10-24：司美格鲁肽实测复盘建议 Phase 4 先于 Phase 1（Writer 单步输入已降到 79.5K，成稿错误集中在 Review → Revision → Abstract 接口），待用户决定。见 [DR 最新运行复盘](../research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md) §6
+> 2026-10-24 进展：Phase 4 已实施（`d02ee98`、`c4bf372`、`d0411d9`），按用户要求 disposition 只读不强制，四节预算推迟的已接受 issue 走第二轮修订；Phase 2 以简化形式实施（`b8c6ac1`：核心证据规则常驻 + 登记库、监管库、数据库层在问题点名或本轮已有记录时注入，未做逐来源 adapter）。Phase 1、3 未做。见 [修复追踪](2026-10-24-dr-fix-tracker.md)
 >
 > 上游决策：[DR 综述质量综合调研与讨论稿](../research/2026-07-25-dr-quality-consolidated-discussion.md)
 >
