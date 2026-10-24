@@ -52,12 +52,13 @@ function readableCaption(text: string): string {
 
 /**
  * A table caption must identify a table, not merely inherit its surrounding section. AMA style (JAMA)
- * labels an article's only table "Table." with no number.
+ * labels an article's only table "Table." with no number; some journals label tables "Chart N"
+ * (Obesity Pillars). Headings run the figure-label test first, so a "Chart N" heading stays a figure's.
  */
 function tableCaption(text: string): string | null {
   const plain = withoutEmphasis(text);
   return new RegExp(
-    String.raw`^(?:(?:Table|Tab\.?|表)\s*${TABLE_NUMBER}(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)|Table\.\s+\S)`,
+    String.raw`^(?:(?:Table|Tab\.?|表|Chart)\s*${TABLE_NUMBER}(?:[.:：]\s*|\s+|$)(?!shows?\b|presents?\b|lists?\b)|Table\.\s+\S)`,
     "i",
   ).test(plain)
     ? plain
