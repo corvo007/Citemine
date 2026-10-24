@@ -32,6 +32,14 @@ function withoutEmphasis(text: string): string {
     .trim();
 }
 
+/**
+ * A section name is plain text: drop the escapes Markdown puts before punctuation ("1\. Introduction"),
+ * which also kept numbered headings from matching section rules ("8\. References").
+ */
+function plainHeading(text: string): string {
+  return text.replace(/\\([\\`*_{}[\]()#+\-.!>~=|])/g, "$1");
+}
+
 /** Inline markup left in a caption line (sub/superscripts, emphasis) as readable text, like body text. */
 function readableCaption(text: string): string {
   if (!/<[a-z][^>]*>/i.test(text)) return text;
@@ -193,7 +201,10 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption);
       flushText();
       pendingTableCaption = tableCaption(heading);
-      if (pendingTableCaption == null) currentHeading = isPublisherNavigationLabel(heading) ? null : heading;
+      if (pendingTableCaption == null) {
+        const name = plainHeading(heading);
+        currentHeading = isPublisherNavigationLabel(name) ? null : name;
+      }
       continue;
     }
 
