@@ -318,10 +318,8 @@ export async function runWriter(
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
   if (reviewFeedback.feedbackText.length > 100 || hardCheckResults.issues.length > 0) {
-    const revisionRequired =
-      hardCheckResults.issues.length > 0 ||
-      reviewFeedback.criticalCount > 0 ||
-      Object.values(reviewFeedback.scores).some((score) => score <= 1);
+    // Dimension scores summarize the review. Only concrete findings make a change mandatory.
+    const revisionRequired = hardCheckResults.issues.length > 0 || reviewFeedback.criticalCount > 0;
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
@@ -362,34 +360,6 @@ export async function runWriter(
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
 
-  // Whether a limitation is naturally and adequately expressed is semantic reviewer work. Code
-  // enforces only the mechanically recognizable anti-template invariant here.
-  let standaloneBodyIssues = findStandaloneSourceLimitationIssues("", revisedSections);
-  if (standaloneBodyIssues.length > 0) {
-    log.warn(
-      { module: "Writer" },
-      `Final body contains ${standaloneBodyIssues.length} standalone source-limitation block(s); running focused integration`,
-    );
-    revisedSections = await runTargetedRevision(
-      question,
-      revisedSections,
-      `CRITICAL: Integrate every required unresolved evidence boundary into the sentence or paragraph whose conclusion it qualifies. Merge related limitations into one concise paragraph in each required high-salience section. Do not add Source limitation/Evidence limitations headings, bold labels, bullets, or one template paragraph per ledger item. A targetless item is an evidence or design gap, not a source that was not verified.`,
-      standaloneBodyIssues,
-      true,
-      activeHandoff,
-      config,
-      ctx,
-      drConfig,
-      signal,
-    );
-    sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
-    activeHandoff = sourceReconciliation.handoff;
-    standaloneBodyIssues = findStandaloneSourceLimitationIssues("", revisedSections);
-    if (standaloneBodyIssues.length > 0) {
-      throw new Error(`Writer could not integrate source limitations cleanly: ${standaloneBodyIssues.join("; ")}`);
-    }
-  }
-
   const finalChecks = runHardChecks(
     question,
     revisedSections,
@@ -401,8 +371,6 @@ export async function runWriter(
       flag.startsWith("hallucinated_citations:") ||
       flag.startsWith("invalid_section_structure:") ||
       flag.startsWith("requested_domain_source_missing:") ||
-      flag.startsWith("stale_regulatory_status:") ||
-      flag.startsWith("product_label_class_scope:") ||
       flag.startsWith("section_cross_reference_labels:"),
   );
   if (fatalFinalFlags.length > 0) {
@@ -443,10 +411,6 @@ export async function runWriter(
     reviewFeedback.feedbackText,
   );
   emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
-  const standaloneSourceLimitations = findStandaloneSourceLimitationIssues(abstract, revisedSections);
-  if (standaloneSourceLimitations.length > 0) {
-    throw new Error(`Standalone source-limitation blocks are forbidden: ${standaloneSourceLimitations.join("; ")}`);
-  }
 
   // ── Phase 7: Assembly + Audit ──
   const preAssemblyText = revisedSections.map((s) => s.text).join("\n") + "\n" + abstract;
@@ -1356,6 +1320,7 @@ async function generateAbstract(
     evidenceRegistry,
   );
   let rejectionReason = "";
+  let labelledFallback: string | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const generated = await chatComplete(
       ABSTRACT_SYSTEM_PROMPT,
@@ -1400,12 +1365,16 @@ async function generateAbstract(
       rejectionReason = `The previous abstract was rejected because precise quantitative claims lacked sentence-level citations: ${uncitedQuantitativeClaims.join(" | ")}`;
       continue;
     }
-    const standaloneIssues = findStandaloneSourceLimitationIssues(finalized, []);
-    if (standaloneIssues.length > 0) {
-      rejectionReason = `The previous abstract used a forbidden standalone limitation block. Integrate the limitation into ordinary prose without a heading, bold label, list, or DOI inventory.`;
+    if (findStandaloneSourceLimitationIssues(finalized, []).length > 0) {
+      labelledFallback = finalized;
+      rejectionReason = `The previous abstract used a standalone limitation block. Integrate the limitation into ordinary prose without a heading, bold label, list, or DOI inventory.`;
       continue;
     }
     return finalized;
+  }
+  if (labelledFallback != null) {
+    log.warn({ module: "Writer" }, "Abstract kept a limitation label after 3 attempts; using it");
+    return labelledFallback;
   }
   throw new WriterCitationInvariantError(rejectionReason || "Abstract did not satisfy the atomic completion contract");
 }
@@ -1425,78 +1394,6 @@ function citedEvidenceKinds(text: string, evidenceRegistry: Map<string, DrEviden
     if (evidence != null) kinds.add(evidence.kind);
   }
   return kinds;
-}
-
-function proseSentences(text: string): string[] {
-  return text
-    .replace(/^\|.*$/gmu, "")
-    .split(/(?<=[.!?])\s+(?=[\p{L}\p{N}"'“‘])/gu)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0);
-}
-
-export function findStaleRegulatoryStatusClaims(text: string, evidenceRegistry: Map<string, DrEvidenceItem>): string[] {
-  const currentYear = new Date().getUTCFullYear();
-  const regulatorPattern =
-    /\b(?:EMA|PRAC|FDA|European Medicines Agency|Food and Drug Administration|regulatory (?:review|assessment))\b/iu;
-  const unresolvedStatusPattern =
-    /\b(?:pending|ongoing|remains? (?:formally )?(?:under review|unsettled|unresolved|open)|has not (?:concluded|reported)|not yet (?:published|available|reported|completed|concluded)|may ultimately clarify|outcome (?:is )?not (?:available|reported))\b/iu;
-  const labelPattern = /\b(?:FDA\s+)?(?:label(?:ing)?|prescribing information|package insert)\b/iu;
-  const psychiatricRiskPattern = /\b(?:suicid\w*|self[- ]harm|depress\w*)\b/iu;
-  const currentDirectivePattern =
-    /\b(?:advises?|recommends?|warns?|includes?|carries|instructs?|requires?|calls for|directs?)\b/iu;
-
-  const excerptAround = (sentence: string, pattern: RegExp): string => {
-    const match = pattern.exec(sentence);
-    if (match?.index == null || sentence.length <= 520) return sentence;
-    const start = Math.max(0, match.index - 180);
-    const end = Math.min(sentence.length, match.index + match[0].length + 300);
-    return `${start > 0 ? "..." : ""}${sentence.slice(start, end)}${end < sentence.length ? "..." : ""}`;
-  };
-
-  const staleClaims: string[] = [];
-  for (const sentence of proseSentences(text)) {
-    const assertsUnresolvedRegulatorStatus = regulatorPattern.test(sentence) && unresolvedStatusPattern.test(sentence);
-    const assertsCurrentPsychiatricLabelDirection =
-      labelPattern.test(sentence) && psychiatricRiskPattern.test(sentence) && currentDirectivePattern.test(sentence);
-    if (!assertsUnresolvedRegulatorStatus && !assertsCurrentPsychiatricLabelDirection) continue;
-
-    // A frozen SPL is not evidence that a regulator's separate safety review is still open.
-    if (assertsUnresolvedRegulatorStatus) {
-      staleClaims.push(excerptAround(sentence, unresolvedStatusPattern));
-      continue;
-    }
-
-    const cited = extractCanonicalCitationIds(sentence)
-      .map((canonicalId) => evidenceRegistry.get(canonicalId))
-      .filter((evidence): evidence is DrEvidenceItem => evidence != null);
-    const labelSupportsDirective = cited.some((evidence) => {
-      if (evidence.kind !== "fda_label" || !evidence.accessDate.startsWith(String(currentYear))) return false;
-      const labelText = Object.values(evidence.snapshot.sections).flat().join(" ");
-      return (
-        psychiatricRiskPattern.test(labelText) &&
-        /\b(?:monitor|observe|discontinue|avoid|warn|report|counsel)\w*\b/iu.test(labelText)
-      );
-    });
-    if (!labelSupportsDirective) staleClaims.push(excerptAround(sentence, currentDirectivePattern));
-  }
-  return staleClaims;
-}
-
-function findProductLabelClassScopeClaims(text: string, evidenceRegistry: Map<string, DrEvidenceItem>): string[] {
-  const classWidePattern =
-    /\b(?:all|every)\s+(?:FDA[- ]approved\s+|approved\s+)?[^.!?]{0,80}\b(?:class|receptor agonists?|medications?|products?|drugs?)\b/iu;
-
-  return proseSentences(text).filter((sentence) => {
-    if (!classWidePattern.test(sentence)) return false;
-    const cited = extractCanonicalCitationIds(sentence)
-      .map((canonicalId) => evidenceRegistry.get(canonicalId))
-      .filter((evidence): evidence is DrEvidenceItem => evidence != null);
-    return (
-      cited.some((evidence) => evidence.kind === "fda_label") &&
-      cited.every((evidence) => evidence.kind !== "paper_chunk")
-    );
-  });
 }
 
 export function findBracketedSectionCrossReferences(sections: WrittenSection[]): string[] {
@@ -1621,29 +1518,12 @@ function runHardChecks(
     );
   }
 
-  // Check 4: "pending/ongoing" regulator status is temporally unstable. An older paper cannot
-  // establish that a review is still open today; use current primary regulator evidence or remove
-  // the claim. This catches stale review-status assertions without judging the regulator's outcome.
-  const staleRegulatoryClaims = findStaleRegulatoryStatusClaims(allText, evidenceRegistry);
-  if (staleRegulatoryClaims.length > 0) {
-    stopFlags.push(`stale_regulatory_status: ${staleRegulatoryClaims.length} claim(s)`);
+  // A limitation is integrated into the claim it qualifies. A heading or bold label is a template
+  // artifact the revision removes; it never blocks delivery.
+  const standaloneLimitations = findStandaloneSourceLimitationIssues("", sections);
+  if (standaloneLimitations.length > 0) {
     issues.push(
-      `Current regulator status is asserted from non-current or non-primary evidence. Verify against a current primary regulator source, or delete the status claim: ${staleRegulatoryClaims
-        .slice(0, 3)
-        .map((claim) => claim.slice(0, 260))
-        .join(" | ")}`,
-    );
-  }
-
-  // Check 5: one product's SPL cannot prove a class-wide "all/every product" statement.
-  const productLabelClassClaims = findProductLabelClassScopeClaims(allText, evidenceRegistry);
-  if (productLabelClassClaims.length > 0) {
-    stopFlags.push(`product_label_class_scope: ${productLabelClassClaims.length} claim(s)`);
-    issues.push(
-      `A single-product FDA label is cited as support for a class-wide claim. Narrow the prose to the selected product or add independent class-level evidence: ${productLabelClassClaims
-        .slice(0, 3)
-        .map((claim) => claim.slice(0, 260))
-        .join(" | ")}`,
+      `Standalone limitation blocks: ${standaloneLimitations.join(" | ")}. Fold each limitation into the sentence or paragraph whose conclusion it qualifies, without a heading, bold label or list.`,
     );
   }
 

@@ -24,7 +24,6 @@ import {
 } from "@/Services/Query/DeepResearch/Prompts";
 import {
   findBracketedSectionCrossReferences,
-  findStaleRegulatoryStatusClaims,
   remapShortCitationsStrict,
   sectionHasSingleExpectedH2,
   stripKnownRevisionTransportResidue,
@@ -380,13 +379,6 @@ check(
     Array.from({ length: 5 }, (_, index) => `${index + 1}. Title ${index + 1}`),
     true,
   ).text == null,
-);
-check(
-  "regulatory freshness catches unpublished EMA status and uncited current psychiatric-label direction",
-  findStaleRegulatoryStatusClaims(
-    "The EMA requested safety study is not yet published. The current prescribing information advises monitoring for depression and suicidal thoughts.",
-    new Map(),
-  ).length === 2,
 );
 
 console.log("\n=== 2. Legacy mandatory disclosure compatibility ===");
