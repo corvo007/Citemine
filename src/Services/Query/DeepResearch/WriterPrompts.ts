@@ -409,7 +409,7 @@ export const SECTION_PROSE_PROMPT =
   `Output ${SECTION_PROSE_START} on its own line, then the full section text starting with the exact ## heading specified in the user message. ` +
   "Follow all writing rules from your system prompt. Cite evidence using the short [E#] tags shown by evidence tools. " +
   "Read how the previously written sections end, and end this one differently. " +
-  "Check three things while writing: a sentence keeps only the one or two numbers its claim turns on, and when the section compares several studies on the same measures the rest go into its comparison table. Numbers shown in your table are not repeated in the prose. No sentence describes how evidence was searched, read or checked. " +
+  "Check four things while writing: a sentence keeps only the one or two numbers its claim turns on, and when the section compares several studies on the same measures the rest go into its comparison table. Numbers shown in your table are not repeated in the prose. No sentence describes how evidence was searched, read or checked. Every claim that more than one of your retrieved results supports cites all of those tags together, not only the first. " +
   `Do not output planning, search commentary, or a preamble before ${SECTION_PROSE_START}. ` +
   "Output ONLY the section text and stop immediately after the last paragraph of the section. " +
   `After the final paragraph, output ${SECTION_PROSE_END} on its own line. ` +

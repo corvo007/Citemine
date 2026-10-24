@@ -65,14 +65,15 @@ export interface ToolContext {
   /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperMetadata for identical queries within one DR run. */
   searchLibraryCache: Map<string, RetrieveResult[]>;
   /** How search_library fills a result page for this role when the call names no paperIds. The writer
-   *  wants breadth: more chunks, from as many distinct papers as possible, so a claim that several
-   *  studies support can cite all of them. Absent → the tool's own defaults. */
+   *  wants breadth: a page no smaller than minTopK, from as many distinct papers as possible, so a
+   *  claim that several studies support can cite all of them. Absent → the tool's own defaults. */
   searchLibraryPolicy?: SearchLibraryPolicy;
   tracer?: Tracer;
 }
 
 export interface SearchLibraryPolicy {
-  defaultTopK: number;
+  /** Page floor. The agent may ask for more, never less: writers asked for 6-8 whatever the default was. */
+  minTopK: number;
   maxChunksPerPaper: number;
 }
 

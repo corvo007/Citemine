@@ -182,6 +182,39 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
   return lines.join("\n");
 }
 
+export interface SectionEvidenceCoverage {
+  shown: Array<{ paperId: string; title: string }>;
+  citedPaperIds: string[];
+}
+
+const UNCITED_TITLES_PER_SECTION = 8;
+
+/**
+ * Per section, the papers whose chunks the writer saw in search results but never cited, for the
+ * reviewer's single-source check. Code counts; whether a listed paper belongs in a claim is the
+ * reviewer's call.
+ */
+export function formatUncitedEvidence(
+  sections: Array<{ title: string; evidenceCoverage?: SectionEvidenceCoverage }>,
+): string {
+  const lines: string[] = [];
+  for (const section of sections) {
+    const coverage = section.evidenceCoverage;
+    if (coverage == null) continue;
+    const cited = new Set(coverage.citedPaperIds);
+    const uncited = coverage.shown.filter((paper) => !cited.has(paper.paperId));
+    if (uncited.length === 0) continue;
+    lines.push(
+      `- ${section.title}: ${coverage.shown.length} papers shown, ${coverage.shown.length - uncited.length} cited. Shown but not cited:`,
+      ...uncited.slice(0, UNCITED_TITLES_PER_SECTION).map((paper) => `  - ${paper.paperId}: ${paper.title}`),
+    );
+    if (uncited.length > UNCITED_TITLES_PER_SECTION) {
+      lines.push(`  - and ${uncited.length - UNCITED_TITLES_PER_SECTION} more`);
+    }
+  }
+  return lines.join("\n");
+}
+
 /** Sections sharing an ending opening before the reviewer is told about it. */
 const REPEATED_ENDING_MIN_SECTIONS = 3;
 

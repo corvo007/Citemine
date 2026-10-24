@@ -874,7 +874,8 @@ async function executeSearchLibrary(
   // A role policy spreads the page across papers: recall a deeper fused list, then keep a few chunks
   // per paper. It applies only to open searches; a call that names paperIds wants those papers' chunks.
   const policy = params.paperIds == null ? ctx.searchLibraryPolicy : undefined;
-  const topK = params.topK ?? policy?.defaultTopK ?? DEFAULT_SEARCH_LIBRARY_TOP_K;
+  const topK =
+    policy == null ? (params.topK ?? DEFAULT_SEARCH_LIBRARY_TOP_K) : Math.max(params.topK ?? 0, policy.minTopK);
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {

@@ -6,6 +6,7 @@
 import { pairStraightQuotes } from "@/Lib/CjkTypography";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
+import { formatUncitedEvidence } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
@@ -840,6 +841,16 @@ check(
   coCitation.referenceSourceCount(referenced("Shared foundation", "10.1/A")) === 2 &&
     coCitation.referenceSourceCount(referenced("Only here", null)) === 1 &&
     coCitation.referenceSourceCount(referenced("Never seen", "10.1/Z")) === 0,
+);
+const uncited = formatUncitedEvidence([
+  { title: "One", evidenceCoverage: { shown: [{ paperId: "p1", title: "A" }, { paperId: "p2", title: "B" }], citedPaperIds: ["p1"] } },
+  { title: "Two", evidenceCoverage: { shown: [{ paperId: "p3", title: "C" }], citedPaperIds: ["p3"] } },
+  { title: "Restored" },
+]);
+check(
+  "uncited-evidence summary lists only sections with shown-but-uncited papers",
+  uncited === "- One: 2 papers shown, 1 cited. Shown but not cited:\n  - p2: B",
+  uncited,
 );
 const endingSections = [
   ["六", "血硼窗口决定照射时点。"],

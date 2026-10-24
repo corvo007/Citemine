@@ -51,6 +51,8 @@ import {
   formatRegeneratedSectionIssues,
   formatRepeatedEndings,
   formatReviewIssues,
+  formatUncitedEvidence,
+  type SectionEvidenceCoverage,
   parseReviewDimensionOutput,
   REVIEW_DIMENSIONS,
   revisionIssues,
@@ -87,6 +89,8 @@ export interface WriterDraftSection {
   title: string;
   text: string;
   role?: OutlineSection["role"];
+  /** Papers the section writer was shown versus cited. Absent on sections restored from a checkpoint. */
+  evidenceCoverage?: SectionEvidenceCoverage;
 }
 
 export interface WriterResumeState {
@@ -220,8 +224,17 @@ export async function runWriter(
         return result;
       };
 
-      const saveCompletedSection = (result: { text: string; handoffNote: string }) => {
-        writtenSections.push({ title: section.title, text: result.text, role: section.role });
+      const saveCompletedSection = (result: {
+        text: string;
+        handoffNote: string;
+        evidenceCoverage: SectionEvidenceCoverage;
+      }) => {
+        writtenSections.push({
+          title: section.title,
+          text: result.text,
+          role: section.role,
+          evidenceCoverage: result.evidenceCoverage,
+        });
         prevSectionHandoff = result.handoffNote;
         if (result.handoffNote.length > 0) sectionHandoffNotes.push(`### ${section.title}\n${result.handoffNote}`);
         const citedEvidence = [...new Set(extractCanonicalCitationIds(result.text))]
@@ -966,10 +979,10 @@ async function generateOutline(
 
 // ── Phase 2: Section writing with independent agent loop ────
 
-/** Writer and revision searches read wide: a page of ten chunks from ten papers, so a claim that several
+/** Writer and revision searches read wide: at least ten chunks from ten papers, so a claim that several
  *  studies support can cite them all. Reviews of the same library cited 66–84 papers whatever its size
- *  while the default page was five chunks from two or three papers (docs/research/2026-10-24-dr-citation-breadth-review.md). */
-const WRITER_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { defaultTopK: 10, maxChunksPerPaper: 1 };
+ *  while a page was five to eight chunks from two or three papers (docs/research/2026-10-24-dr-citation-breadth-review.md). */
+const WRITER_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { minTopK: 10, maxChunksPerPaper: 1 };
 
 const WRITER_EVIDENCE_TOOLS = [
   "get_database_record",
@@ -1033,7 +1046,7 @@ async function writeSectionWithAgentLoop(
   domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
-): Promise<{ text: string; handoffNote: string }> {
+): Promise<{ text: string; handoffNote: string; evidenceCoverage: SectionEvidenceCoverage }> {
   const outlineSummary = outline.sections.map((s, i) => `${i + 1}. ${s.title} — ${s.direction}`).join("\n");
 
   const previousSectionText =
@@ -1137,6 +1150,7 @@ async function writeSectionWithAgentLoop(
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
+    `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1281,7 +1295,20 @@ async function writeSectionWithAgentLoop(
   );
   sectionText = normalizeSectionHeading(sectionText, outline.sections.indexOf(currentSection), currentSection.title);
 
-  return { text: sectionText, handoffNote };
+  const paperOf = (canonicalId: string): { paperId: string; title: string } | null => {
+    const item = ctx.evidenceRegistry?.get(canonicalId);
+    return item?.kind === "paper_chunk" ? { paperId: item.result.paperId, title: item.result.paperTitle } : null;
+  };
+  const shown = new Map<string, { paperId: string; title: string }>();
+  for (const canonicalId of sectionShortTags.toCanonicalMap().values()) {
+    const paper = paperOf(canonicalId);
+    if (paper != null) shown.set(paper.paperId, paper);
+  }
+  const citedPaperIds = [
+    ...new Set(extractCanonicalCitationIds(sectionText).flatMap((id) => paperOf(id)?.paperId ?? [])),
+  ];
+
+  return { text: sectionText, handoffNote, evidenceCoverage: { shown: [...shown.values()], citedPaperIds } };
 }
 
 // ── Handoff fence utilities ───────────────────────────────────
@@ -1722,6 +1749,7 @@ async function runReviewer(
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
   const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
+  const uncitedEvidence = formatUncitedEvidence(sections);
 
   const userMessage = [
     `# Research Question`,
@@ -1761,6 +1789,14 @@ async function runReviewer(
           `# Repeated Section Endings Found by Code`,
           repeatedEndings,
           `Several sections ending on the same opening is usually a closing formula, a D5 template issue. Read those endings. If they repeat one move, file one required minor issue that lists the sections and asks each to end in its own way.`,
+          ``,
+        ]
+      : []),
+    ...(uncitedEvidence.length > 0
+      ? [
+          `# Papers Shown to Each Section Writer but Not Cited, by Code`,
+          uncitedEvidence,
+          `These papers were in the writer's search results and were left out. Many are rightly left out. For the D4 single-source check, read the section's claims against this list: a claim presented as established or replicated, cited to one source while a listed paper reports the same result, is a required issue that names the paper to add.`,
           ``,
         ]
       : []),
