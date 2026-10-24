@@ -13,6 +13,14 @@ import { http } from "@/Lib/HttpClient";
 import { removeElements } from "@/Lib/HtmlParser";
 import { log } from "@/Lib/Logger";
 import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
+import { inlineLinkedTables, linkedTablePages, tableFromTablePage } from "@/Lib/LinkedTables";
+
+/**
+ * Most linked tables read for one article page. The library's largest work has 132 table objects,
+ * continuation splits of long tables included, and its 10th largest 28; the cap only stops a
+ * pathological page from issuing hundreds of requests.
+ */
+const MAX_LINKED_TABLES = 100;
 
 // Remove publisher navigation and article back matter before readability extraction.
 // Paywalled Nature pages expose long reference lists even when the body is absent.
@@ -97,7 +105,37 @@ export async function extractHtmlViaHttp(
   // Cloudflare challenge pages are very short HTML with JS challenge
   if (html.length < 2000 && /challenge|Checking your browser/i.test(html)) return null;
 
+  html = await withLinkedTables(html, url, timeoutMs, signal);
   return extractHtmlContent(html, url, minWords, contentSelector);
+}
+
+/**
+ * Springer Nature pages keep each table on its own page (see Lib/LinkedTables). Read those pages
+ * one at a time and put the tables back, so tables and table notes are extracted with the article.
+ * Links are taken from the article body only: paywalled pages render no body tables, so they cost
+ * no extra requests. A table page that cannot be read keeps its caption, with a warning.
+ */
+async function withLinkedTables(html: string, url: string, timeoutMs: number, signal?: AbortSignal): Promise<string> {
+  const body = removeElements(html, NON_BODY_SELECTORS);
+  const pages = linkedTablePages(body, url);
+  if (pages.length === 0) return html;
+  if (pages.length > MAX_LINKED_TABLES) {
+    log.warn({ module: "FullText" }, `${pages.length} linked tables on ${url}; reading the first ${MAX_LINKED_TABLES}`);
+  }
+  const tables = new Map<string, string>();
+  for (const page of pages.slice(0, MAX_LINKED_TABLES)) {
+    signal?.throwIfAborted();
+    try {
+      const resp = await http.fetch(page, { timeout: timeoutMs, redirect: "follow", signal });
+      const table = resp.ok ? tableFromTablePage(await resp.text()) : null;
+      if (table != null) tables.set(page, table);
+      else log.warn({ module: "FullText" }, `No table at ${page} (HTTP ${resp.status}); keeping its caption only`);
+    } catch (err) {
+      signal?.throwIfAborted();
+      log.warn({ module: "FullText" }, `Table page failed ${page}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+  return tables.size > 0 ? inlineLinkedTables(body, url, tables) : html;
 }
 
 /** Parse already-fetched HTML; both selector and generic fallback use cleaned DOM. */
