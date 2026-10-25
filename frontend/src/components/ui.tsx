@@ -157,7 +157,8 @@ export function Segmented<T extends string>({
             className={cn(
               "inline-flex items-center justify-center gap-1.5 rounded font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
               size === "xs" ? "h-6 px-2 text-[11px]" : "h-7 px-2.5 text-xs",
-              active ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink",
+              // The chosen segment reads as chosen at a glance: accent text and a ring, not just a lighter pill.
+              active ? "bg-surface text-accent-ink shadow-card ring-1 ring-line-strong" : "text-muted hover:text-ink",
             )}
           >
             {option.icon != null && <option.icon size={size === "xs" ? 11 : 13} />}

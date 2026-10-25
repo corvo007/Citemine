@@ -357,8 +357,18 @@ export async function getS2Recommendations(
         timeout: 15_000,
         signal,
       });
+      if (response.status === 429) {
+        // Surfaces as 429 to the UI (not a generic 500): the fix is an S2 API key or a later retry.
+        throw new RateLimitError(
+          "Semantic Scholar rate limit reached; add an API key or retry later",
+          "semantic_scholar",
+        );
+      }
       if (!response.ok) {
-        throw new Error(`S2 recommendations error: ${response.status} ${await response.text()}`);
+        throw new ProviderError(
+          `S2 recommendations error: ${response.status} ${await response.text()}`,
+          "semantic_scholar",
+        );
       }
 
       return parseEach(

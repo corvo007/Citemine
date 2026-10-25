@@ -115,6 +115,10 @@ export function RetrievalSection({
             <Field
               label="EasyScholar Secret"
               type="password"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore="true"
               value={easyScholar.secretKey}
               onChange={(secretKey) =>
                 setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, secretKey } })

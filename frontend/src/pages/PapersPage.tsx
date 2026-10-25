@@ -411,7 +411,14 @@ export function PapersPage() {
             loading ? (
               <ListLoading />
             ) : (
-              <EmptyPapers onUpload={openUploadDialog} />
+              <EmptyPapers
+                onUpload={openUploadDialog}
+                filtered={q.trim().length > 0 || fullText !== "all"}
+                onClearFilters={() => {
+                  setQ("");
+                  setFullText("all");
+                }}
+              />
             )
           ) : (
             <Virtuoso

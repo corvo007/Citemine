@@ -315,7 +315,8 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
           <ExtractionBadge issue={item.extractionIssue} />
           {item.section != null && <Badge tone="neutral">{item.section}</Badge>}
           {item.pageNum != null && <Badge tone="neutral">{t("search.pageLabel", { page: item.pageNum })}</Badge>}
-          {item.rerankScore != null && (
+          {/* A saturated 1.00 says nothing; the cards dropped it, the inspector follows. */}
+          {item.rerankScore != null && item.rerankScore < 0.995 && (
             <Badge tone="neutral" mono>
               {t("search.rerankScore")} {formatScore(item.rerankScore)}
             </Badge>

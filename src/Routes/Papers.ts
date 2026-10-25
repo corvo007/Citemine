@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { stripContextPrefix } from "@/Lib/ContextPrefix";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { zValidator } from "@/Lib/Validator";
@@ -368,7 +369,8 @@ papersRoute.post(
         objectId: r.objectId,
         paperId: r.workId ?? "",
         chunkIndex: r.chunkIndex,
-        content: r.content,
+        // Stored views carry the "Title > Section: " retrieval header; readers see the passage itself.
+        content: stripContextPrefix(r.content, meta?.title ?? r.workTitle),
         objectType: r.objectType,
         paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
         authors: meta?.authors ?? [],

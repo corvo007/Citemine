@@ -12,7 +12,10 @@ export function surnameOf(author: string): string {
   // CJK names are written surname-first with no separator; keep the whole name.
   if (/[㐀-鿿]/u.test(trimmed)) return trimmed;
   const tokens = trimmed.split(/\s+/u);
-  return tokens[tokens.length - 1] ?? trimmed;
+  const last = tokens[tokens.length - 1] ?? trimmed;
+  // PubMed writes "Barth RF": surname first, initials last. Initials are not a surname.
+  if (tokens.length > 1 && /^(?:[A-Z]\.?){1,3}$/u.test(last)) return tokens.slice(0, -1).join(" ");
+  return last;
 }
 
 /** "Molica 2025" — compact label for inline citation chips. Falls back when no author is known. */

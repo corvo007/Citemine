@@ -409,7 +409,8 @@ export function SearchPage() {
             </div>
           )}
 
-          <article className="min-h-0 flex-1 py-6">
+          {/* The answer scrolls on its own so the evidence panel beside it stays put. */}
+          <article className="min-h-0 flex-1 overflow-y-auto py-6">
             {answer.length > 0 ? (
               <div className="max-w-[72ch]">
                 <header className="mb-5 border-b border-line pb-4">

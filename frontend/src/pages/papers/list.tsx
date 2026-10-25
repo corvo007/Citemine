@@ -174,8 +174,30 @@ export function ListFooter({ loading, hasMore }: { loading: boolean; hasMore: bo
   );
 }
 
-export function EmptyPapers({ onUpload }: { onUpload?: () => void }) {
+/** An empty list under a filter is "nothing matched", not "the library is empty": offer to clear, not to upload. */
+export function EmptyPapers({
+  onUpload,
+  filtered = false,
+  onClearFilters,
+}: {
+  onUpload?: () => void;
+  filtered?: boolean;
+  onClearFilters?: () => void;
+}) {
   const { t } = useTranslation();
+  if (filtered) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <EmptyState icon={FileText} title={t("papers.emptyFiltered")} description={t("papers.emptyFilteredDesc")}>
+          {onClearFilters != null && (
+            <Button variant="soft" onClick={onClearFilters}>
+              {t("papers.clearFilters")}
+            </Button>
+          )}
+        </EmptyState>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full items-center justify-center">
       <EmptyState icon={FileText} title={t("papers.empty")} description={t("papers.emptyDesc")}>
