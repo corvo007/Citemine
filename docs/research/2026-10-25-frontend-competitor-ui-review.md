@@ -56,6 +56,20 @@
 - 论文库 165 篇列表与详情面板；设置页分组导航。
 - 未能验证：扩展的窗口 resize 对这个 Chrome 窗口不生效（`innerWidth` 始终 1394），窄屏布局用 iframe 嵌入方式核对。
 
+## 5.1 第二轮逐项点击（10-25 下午）
+
+每个页面的每个控件都点了一遍并截图（快搜：模式切换、示例问题、多行输入、运行中取消、证据筛选、卡片动作、引用 chip、抽屉、复制、转 DR；DR 回放：详情展开、目录跳转；论文库：筛选、排序、详情四个 tab、翻页；设置：10 个分区、测试、健康检查；侧栏折叠、英文界面、深色模式）。发现并修掉的：
+
+- 流式与取消后的答案里是裸 `[E7]` 标签：后端只在流结束后把短标签换成 `ctx-` id。`[E<n>]` 的 n 就是证据 rank（`EvidenceBuilder` 用 `index + 1`），前端改为按 rank 解析，流式期间和取消后的部分回答都能渲染 chip。
+- ⌘K 从历史查询回到新草稿时旧问题还留在框里：改为聚焦并全选，直接输入即替换。
+- 模型写的 H1 和页面的问题标题重复：答案渲染前去掉开头的 H1；问题标题保留换行。
+- 证据卡头部徽章被挤成 "Q.."：徽章 `shrink-0`，论文标签和章节让位。
+- DR 回放页切到时间线会弹出假的「1 条新更新」：只在活动运行且事件数真正增加时计数。
+- 论文详情「参考文献 / 相似」失败只显示 "Internal server error"：改为错误 + 说明（数据来自 Semantic Scholar 等外部源）+ 重试按钮，加载态有转圈。
+- 取消运行时已生成的部分回答没有标识：顶部加「已取消，下面是中断前生成的部分回答」。
+
+确认正常的：取消请求到达后端（`POST /cancel` 204，状态 `cancelled`）、转 DR 带入多行问题、目录跳转、库筛选、健康检查结果列表、英文界面无溢出、深色模式各页。未改的：模型自己写的 "References" 段落是一串 chip（模板未要求它写，留给 prompt 侧）；详情面板打开后列表列被压窄（1394 px 下可接受）。
+
 ## 6. 顺带发现的非前端问题
 
 - **快搜回答模型空返回（已查明根因，2026-10-25）**：用该查询的 90 条真实证据块 + 真实 system prompt 直接重放 DeepSeek API（`deepseek-flash`，`max_tokens: 16384`，`temperature: 1`，thinking 走提供方默认=开启）：推理从 1.9 s 开始持续输出，第一个正文 token 在 86.9 s 才出现，90.5 s 以 `finish_reason: "length"` 结束，`completion_tokens` 恰好 16,384，其中 `reasoning_tokens` 15,555——**思考占满了 max_tokens 预算**；production 两次运行正文为 0 字就是同一现象的更坏一侧（temperature 1 下推理更长）。对照：同一请求 `thinking: {type: "disabled"}` 12.7 s 完成，1,916 个 token，`finish_reason: "stop"`，正文 5,579 字符。两处代码缺口让它静默：`Providers/LLM/OpenAI.ts` 的 `stream()` 只透传 `delta.content`、不看 `finish_reason`；`QueryExecutor` 回答阶段接受空字符串并标记 `done`，没有 warn 日志。**已修（10-25）**：(a) 思考按角色默认——`resolveAllRoles` 给快搜三角色填 `thinkingDefault: "disabled"`、DR 四角色填 `"enabled"`，设置页模型行新增「思考」开关，三态：开启 / 关闭（对 OpenAI 兼容端点直接发送 `thinking: {type}`，DeepSeek、SiliconFlow 实测接受，不按主机白名单）/ 不配置（不发参数、随模型默认）；没选过的条目按角色默认，界面显示为「开启/关闭（默认）」；(b) 空流报错——三个适配器的 `stream` / `streamHistory` 回传 `finish_reason`，回答阶段正文为空时抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens）并记 warn，`length` 截断也记 warn。对照数据：同一请求 65536 预算下 47 s 完整；`reasoning_effort: low` 63 s；思考关闭 13 s。
@@ -66,6 +80,6 @@
 ## 7. 未做 / 下一步
 
 - 阅读页（PDF viewer + HTML）与追问聊天仍未开始（CLAUDE.md 已列）。
-- 引用 chip hover 浮卡预览（Consensus / Perplexity 都有）；"来源有误"反馈入口随课题反馈学习一起做。
+- 引用 chip hover 浮卡预览（Consensus / Perplexity 都有）；目录当前节高亮（scroll spy）；"来源有误"反馈入口随课题反馈学习一起做。
 - `Layout.tsx` / `search/components.tsx` / `Markdown.tsx` 导出了非组件常量，Vite Fast Refresh 会整页刷新（开发体验问题，不影响产品）。
 - 真实窗口宽度 < 1024 的布局只经 iframe 核对，未在真实窗口尺寸下跑过。
