@@ -29,6 +29,81 @@ export interface CitationContext {
   onOpen?: (item: EvidenceEvent) => void;
 }
 
+/** A numbered reference of a DR report, as the chip for `[n]` shows it. */
+export interface ReportReference {
+  refNum: number;
+  /** "Kawabata 2010", an NCT id, a drug name: the source's name. */
+  label: string;
+  title: string;
+}
+
+function chipClass(known: boolean): string {
+  return cn(
+    "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors",
+    known ? "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50" : "border-line bg-surface-2 text-faint",
+  );
+}
+
+const NUMBERED_CITATION = /\[(\d+)\]/gu;
+const REFERENCE_ENTRY = /^\[(\d+)\]\s/u;
+
+/** Scroll a reference entry into view inside whatever container scrolls the report. */
+function revealReference(refNum: number): void {
+  document.getElementById(`ref-${refNum}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/** Split a text run on numbered [n] citations and render each listed one as a chip named after its source. */
+function renderNumberedCitations(text: string, references: Map<number, ReportReference>): ReactNode {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(NUMBERED_CITATION)) {
+    const refNum = Number(match[1]);
+    const item = references.get(refNum);
+    if (item == null) continue;
+    if (match.index > cursor) parts.push(text.slice(cursor, match.index));
+    parts.push(
+      <button
+        key={`${refNum}-${match.index}`}
+        type="button"
+        onClick={() => revealReference(refNum)}
+        className={chipClass(true)}
+        title={`[${refNum}] ${item.title}`}
+        aria-label={`${item.label} [${refNum}]`}
+      >
+        {item.label}
+      </button>,
+    );
+    cursor = match.index + match[0].length;
+  }
+  if (parts.length === 0) return text;
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+
+/**
+ * Reference-list entries in a paragraph ("[12] Author…"), or null for any other paragraph. Reports
+ * assembled before 2026-10-25 joined entries with single newlines, so one paragraph may hold them
+ * all; Markdown keeps those newlines inside text runs, and the entries are split back apart there.
+ */
+function referenceEntries(children: ReactNode): Array<{ refNum: number; nodes: ReactNode[] }> | null {
+  const nodes = Children.toArray(children);
+  const first = nodes[0];
+  if (typeof first !== "string" || !REFERENCE_ENTRY.test(first)) return null;
+  const entries: Array<{ refNum: number; nodes: ReactNode[] }> = [];
+  for (const node of nodes) {
+    if (typeof node !== "string") {
+      entries[entries.length - 1]?.nodes.push(node);
+      continue;
+    }
+    node.split(/\n(?=\[\d+\]\s)/u).forEach((piece, index) => {
+      const match = REFERENCE_ENTRY.exec(piece);
+      if (match != null && (index > 0 || entries.length === 0)) entries.push({ refNum: Number(match[1]), nodes: [piece] });
+      else entries[entries.length - 1]?.nodes.push(piece);
+    });
+  }
+  return entries;
+}
+
 /** Split a text run on [ctx-…]/[meta-…] markers and render each marker as a citation chip. */
 function renderCitations(text: string, ctx: CitationContext): ReactNode {
   const parts = splitAnswerCitations(text);
@@ -47,12 +122,7 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
         onClick={() => {
           if (item != null) ctx.onOpen?.(item);
         }}
-        className={cn(
-          "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors",
-          item == null
-            ? "border-line bg-surface-2 text-faint"
-            : "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50",
-        )}
+        className={chipClass(item != null)}
         title={item != null ? `#${item.rank} · ${item.docTitle ?? ""}` : part.label}
         aria-label={item != null ? `${label} (#${item.rank})` : part.label}
       >
@@ -79,11 +149,11 @@ export function headingId(children: ReactNode): string {
 }
 
 /** Recursively walk rendered inline children, replacing citation markers in string runs with chips. */
-function injectCitations(children: ReactNode, ctx: CitationContext): ReactNode {
+function injectCitations(children: ReactNode, render: (text: string) => ReactNode): ReactNode {
   return Children.map(children, (child) => {
-    if (typeof child === "string") return renderCitations(child, ctx);
+    if (typeof child === "string") return render(child);
     if (isValidElement<{ children?: ReactNode }>(child) && child.props.children != null) {
-      return cloneElement(child, {}, injectCitations(child.props.children, ctx));
+      return cloneElement(child, {}, injectCitations(child.props.children, render));
     }
     return child;
   });
@@ -91,22 +161,31 @@ function injectCitations(children: ReactNode, ctx: CitationContext): ReactNode {
 
 /**
  * Render LLM markdown (headings, lists, tables, bold, code) via react-markdown + GFM, styled by
- * the Tailwind typography `prose` plugin. When a CitationContext is given, inline [ctx-…] markers
- * in text-bearing blocks become clickable evidence chips.
+ * the Tailwind typography `prose` plugin. With a CitationContext, inline [ctx-…] markers in
+ * text-bearing blocks become clickable evidence chips; with a report's numbered references, `[n]`
+ * becomes a chip named after its source that jumps to the entry, and the entries carry ids.
  */
 export function Markdown({
   content,
   citations,
+  references,
   className = "",
   size = "sm",
 }: {
   content: string;
   citations?: CitationContext;
+  references?: Map<number, ReportReference>;
   className?: string;
   /** `base` for long reports (16px), `sm` for answers and inspectors. */
   size?: "sm" | "base";
 }) {
-  const inline = (children: ReactNode) => (citations == null ? children : injectCitations(children, citations));
+  const render =
+    citations != null
+      ? (text: string) => renderCitations(text, citations)
+      : references != null
+        ? (text: string) => renderNumberedCitations(text, references)
+        : null;
+  const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
   // Headings carry stable ids so a table of contents (DR report) can scroll to them.
   const components: Components = {
     h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
@@ -117,13 +196,21 @@ export function Markdown({
       const source = mermaidSource(children);
       return source == null ? <pre>{children}</pre> : <MermaidFigure code={source} />;
     },
-    ...(citations == null
+    ...(render == null
       ? {}
       : {
-          p: ({ children }) => <p>{injectCitations(children, citations)}</p>,
-          li: ({ children }) => <li>{injectCitations(children, citations)}</li>,
-          td: ({ children }) => <td>{injectCitations(children, citations)}</td>,
-          th: ({ children }) => <th>{injectCitations(children, citations)}</th>,
+          p: ({ children }) => {
+            const entries = references == null ? null : referenceEntries(children);
+            if (entries == null) return <p>{inline(children)}</p>;
+            return entries.map((entry) => (
+              <p key={entry.refNum} id={`ref-${entry.refNum}`} className="reference-entry">
+                {entry.nodes}
+              </p>
+            ));
+          },
+          li: ({ children }) => <li>{inline(children)}</li>,
+          td: ({ children }) => <td>{inline(children)}</td>,
+          th: ({ children }) => <th>{inline(children)}</th>,
         }),
   };
   return (

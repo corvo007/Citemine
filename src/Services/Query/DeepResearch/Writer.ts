@@ -2625,7 +2625,8 @@ export function assembleReport(
       }
       return formatDomainReference(ref.num, e);
     })
-    .join("\n");
+    // One entry per paragraph: Markdown folds single newlines into one run-on paragraph.
+    .join("\n\n");
 
   const parts = [
     `## Abstract\n\n${remappedAbstract}`,

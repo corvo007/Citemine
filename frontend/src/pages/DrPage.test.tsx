@@ -145,9 +145,68 @@ describe("DR route replay", () => {
 
     expect(await screen.findByText("Randomized trial of ExampleDrug")).toBeInTheDocument();
     expect(screen.queryByText("Superseded snapshot")).not.toBeInTheDocument();
-    expect(screen.getByText("NCT01234567")).toBeInTheDocument();
+    // The card names the trial, and so does the chip that replaced "[4]" in the prose.
+    expect(screen.getAllByText("NCT01234567")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "NCT01234567 [4]" })).toBeInTheDocument();
     expect(screen.getByText("Change in symptom score")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT01234567");
+  });
+
+  it("names numbered paper citations after their source and lists each reference as its own entry", async () => {
+    reconnectQueryMock.mockImplementation(async (_queryId, _afterSeq, handlers) => {
+      handlers.onEvent({
+        type: "dr_writing_facts",
+        data: {
+          seq: 1,
+          evidenceChunks: [],
+          references: [
+            { kind: "paper", refNum: 1, paperTitle: "Convection enhanced delivery", authors: ["Shinji Kawabata"], year: 2010 },
+            { kind: "paper", refNum: 2, paperTitle: "Boron carriers", authors: ["R. Barth", "W. Yang"], year: 2015 },
+            { kind: "paper", refNum: 3, paperTitle: "Third", authors: ["A. Wittig"], year: 2008 },
+          ],
+        },
+      });
+      handlers.onEvent({
+        type: "answer",
+        data: {
+          text: [
+            "## Abstract",
+            "",
+            "Claim one [1][2], unknown [9].",
+            "",
+            "## References",
+            "",
+            '[1] Shinji Kawabata et al. "Convection enhanced delivery." 2010.',
+            "",
+            // Entries 2 and 3 share a paragraph, as reports assembled before 2026-10-25 did.
+            '[2] R. Barth et al. "Boron carriers." 2015.',
+            '[3] A. Wittig et al. "Third." 2008.',
+          ].join("\n"),
+        },
+      });
+      handlers.onEvent({ type: "done", data: {} });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dr/q-refs"]}>
+        <Routes>
+          <Route path="/dr/:id" element={<DrPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(useDrStore.getState().report).toContain("Claim one"));
+    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
+
+    expect(await screen.findByRole("button", { name: "Kawabata 2010 [1]" })).toHaveTextContent("Kawabata 2010");
+    expect(screen.getByRole("button", { name: "Barth 2015 [2]" })).toBeInTheDocument();
+    expect(screen.getByText(/unknown \[9\]\./)).toBeInTheDocument();
+    const entry = document.getElementById("ref-1");
+    expect(entry).not.toBeNull();
+    expect(entry).toHaveClass("reference-entry");
+    expect(entry?.querySelector("button")).toBeNull();
+    expect(document.getElementById("ref-2")).not.toBeNull();
+    expect(document.getElementById("ref-3")?.textContent).toBe('[3] A. Wittig et al. "Third." 2008.');
   });
 
   it("renders the latest frozen FDA label and FAERS references with their provenance boundaries", async () => {
@@ -252,7 +311,8 @@ describe("DR route replay", () => {
     await waitFor(() => expect(useDrStore.getState().report).toContain("FDA evidence"));
     fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
 
-    expect(await screen.findByText("Ozempic")).toBeInTheDocument();
+    // The label card and the chip that replaced "[5]" both name the drug.
+    expect(await screen.findAllByText("Ozempic")).toHaveLength(2);
     expect(screen.queryByText("Superseded label")).not.toBeInTheDocument();
     expect(screen.getByText(/SPL set set-current/)).toBeInTheDocument();
     expect(screen.getByText(/NDA209637/)).toBeInTheDocument();

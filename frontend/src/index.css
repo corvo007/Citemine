@@ -166,6 +166,16 @@ body {
   vertical-align: top;
 }
 
+/* Numbered reference entries: hanging indent under the "[n]" label, as a journal sets them. */
+.prose-doc .reference-entry {
+  margin: 0.4em 0;
+  padding-left: 2.6em;
+  text-indent: -2.6em;
+  font-size: 0.9em;
+  line-height: 1.6;
+  scroll-margin-top: 1rem;
+}
+
 .prose-doc :where(a) {
   text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;

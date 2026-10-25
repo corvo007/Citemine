@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, FlaskConical, Play, RotateCcw, Square } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
+import { readReportReferences } from "@/pages/dr/report-references";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -420,6 +421,7 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
   const fdaLabels = readFdaLabelReferences(facts?.references);
   const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
+  const reportReferences = useMemo(() => readReportReferences(facts?.references), [facts]);
   const scrollRef = useRef<HTMLDivElement>(null);
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
@@ -432,7 +434,7 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
           )}
           {report.length > 0 ? (
             <>
-              <Markdown content={report} size="base" />
+              <Markdown content={report} size="base" references={reportReferences} />
               {clinicalTrials.length > 0 && <ClinicalTrialCards trials={clinicalTrials} />}
               {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
               {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
