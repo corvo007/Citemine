@@ -1,8 +1,13 @@
 export type AnswerCitationPart =
   | { type: "text"; text: string }
-  | { type: "citation"; contextId: string; label: string };
+  | { type: "citation"; contextId: string; label: string; rank?: number };
 
-const CITATION_RE = /\[((?:ctx|meta)-[A-Za-z0-9_-]+)\]/g;
+/**
+ * Canonical ids ([ctx-…]/[meta-…]) appear once the backend has remapped the answer. While the answer
+ * streams (or after a cancel) the model's short per-answer tags ([E7]) are still in the text; their
+ * number is the evidence rank, so they resolve through the rank instead.
+ */
+const CITATION_RE = /\[((?:ctx|meta)-[A-Za-z0-9_-]+|E\d+)\]/g;
 
 export function splitAnswerCitations(text: string): AnswerCitationPart[] {
   const parts: AnswerCitationPart[] = [];
@@ -11,9 +16,10 @@ export function splitAnswerCitations(text: string): AnswerCitationPart[] {
     const start = match.index;
     if (start == null) continue;
     if (start > cursor) parts.push({ type: "text", text: text.slice(cursor, start) });
-    const contextId = match[1];
-    if (contextId == null) continue;
-    parts.push({ type: "citation", contextId, label: contextId });
+    const tag = match[1];
+    if (tag == null) continue;
+    if (tag.startsWith("E")) parts.push({ type: "citation", contextId: "", label: tag, rank: Number(tag.slice(1)) });
+    else parts.push({ type: "citation", contextId: tag, label: tag });
     cursor = start + match[0].length;
   }
   if (cursor < text.length) parts.push({ type: "text", text: text.slice(cursor) });

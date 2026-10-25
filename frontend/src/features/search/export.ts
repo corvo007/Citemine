@@ -21,17 +21,18 @@ export function buildAnswerExport(
   referencesHeading: string,
 ): string {
   const byId = new Map(evidence.map((item) => [item.contextId, item]));
+  const byRank = new Map(evidence.map((item) => [item.rank, item]));
   const order: ExportableEvidence[] = [];
   const numberOf = new Map<string, number>();
   const body = splitAnswerCitations(answer)
     .map((part) => {
       if (part.type === "text") return part.text;
-      const item = byId.get(part.contextId);
+      const item = part.rank != null ? byRank.get(part.rank) : byId.get(part.contextId);
       if (item == null) return "";
-      let number = numberOf.get(part.contextId);
+      let number = numberOf.get(item.contextId);
       if (number == null) {
         number = order.length + 1;
-        numberOf.set(part.contextId, number);
+        numberOf.set(item.contextId, number);
         order.push(item);
       }
       return `[${number}]`;

@@ -68,6 +68,7 @@ export const resources = {
         end: "没有更多了",
         noPapers: "暂无论文",
         loading: "加载中…",
+        retry: "重试",
       },
       search: {
         placeholder: "输入研究问题...",
@@ -81,6 +82,7 @@ export const resources = {
         idleTitle: "输入研究问题开始检索",
         idleSubtitle: "段落级证据 · 可溯源引用 · 跨源检索",
         cancelledByUser: "用户已取消",
+        cancelledPartial: "检索已取消，下面是中断前生成的部分回答。",
         runLog: "运行日志",
         untitled: "无标题",
         unknownAuthor: "作者未知",
@@ -229,6 +231,7 @@ export const resources = {
         nextGroup: "下一组",
         noChunks: "暂无可读 chunk",
         cites: "次引用",
+        relationUnavailable: "引文数据来自 Semantic Scholar 等外部源，暂时不可用时稍后重试。",
         statTotal: "总数",
         statFullText: "全文",
         statAbstract: "仅摘要",
@@ -419,6 +422,7 @@ export const resources = {
         end: "End",
         noPapers: "No papers.",
         loading: "Loading...",
+        retry: "Retry",
       },
       search: {
         placeholder: "Enter a research question...",
@@ -433,6 +437,7 @@ export const resources = {
         idleTitle: "Enter a research question to start searching",
         idleSubtitle: "Paragraph-level evidence · Traceable citations · Cross-source retrieval",
         cancelledByUser: "Cancelled by user",
+        cancelledPartial: "The search was cancelled; this is the partial answer generated before the stop.",
         runLog: "Run log",
         untitled: "Untitled",
         unknownAuthor: "Unknown",
@@ -581,6 +586,8 @@ export const resources = {
         nextGroup: "Next group",
         noChunks: "No readable chunks",
         cites: "cites",
+        relationUnavailable:
+          "Citation data comes from external sources such as Semantic Scholar; retry later when they are unavailable.",
         statTotal: "Total",
         statFullText: "Full text",
         statAbstract: "Abstract only",

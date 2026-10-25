@@ -153,14 +153,18 @@ export function DrPage() {
 
   useEffect(() => stopStream, [stopStream]);
 
+  // Follow the live stream unless the user scrolled up; then count only events that actually arrived.
+  const seenTimelineLength = useRef(0);
   useEffect(() => {
+    const arrived = timeline.length - seenTimelineLength.current;
+    seenTimelineLength.current = timeline.length;
     if (tab !== "timeline") return;
     if (userScrolled) {
-      setNewCount((current) => current + 1);
+      if (arrived > 0 && !done) setNewCount((current) => current + arrived);
       return;
     }
     timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight });
-  }, [tab, timeline.length, userScrolled]);
+  }, [done, tab, timeline.length, userScrolled]);
 
   // Once the report exists and the run is over, the report is what the user came for.
   useEffect(() => {

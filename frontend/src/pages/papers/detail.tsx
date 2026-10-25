@@ -1,8 +1,8 @@
-import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/types/api";
-import { Badge, IconButton } from "@/components/ui";
+import { Badge, Button, IconButton } from "@/components/ui";
 import { CHUNK_WINDOW } from "./shared";
 
 export function PaperDetail({
@@ -15,6 +15,7 @@ export function PaperDetail({
   relations,
   relationsLoading,
   relationError,
+  onRetryRelations,
   detailError,
   onClose,
   onChunkStart,
@@ -31,6 +32,7 @@ export function PaperDetail({
   relations: Record<"references" | "citations" | "similar", RelatedPaper[] | null>;
   relationsLoading: boolean;
   relationError: string | null;
+  onRetryRelations: () => void;
   detailError: string | null;
   onClose: () => void;
   onChunkStart: (start: number) => void;
@@ -159,7 +161,12 @@ export function PaperDetail({
             )}
           </div>
         ) : (
-          <RelationList items={relations[relationTab]} loading={relationsLoading} error={relationError} />
+          <RelationList
+            items={relations[relationTab]}
+            loading={relationsLoading}
+            error={relationError}
+            onRetry={onRetryRelations}
+          />
         )}
       </div>
     </aside>
@@ -170,14 +177,33 @@ function RelationList({
   items,
   loading,
   error,
+  onRetry,
 }: {
   items: RelatedPaper[] | null;
   loading: boolean;
   error: string | null;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
-  if (loading) return <div className="p-5 text-sm text-faint">{t("common.loading")}</div>;
-  if (error != null) return <div className="p-5 text-sm text-danger">{error}</div>;
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 p-5 text-sm text-muted">
+        <Loader2 size={14} className="animate-spin" />
+        {t("common.loading")}
+      </div>
+    );
+  }
+  if (error != null) {
+    return (
+      <div className="p-5">
+        <p className="text-sm text-danger">{error}</p>
+        <p className="mt-1 text-xs text-muted">{t("papers.relationUnavailable")}</p>
+        <Button icon={RefreshCw} onClick={onRetry} className="mt-3">
+          {t("common.retry")}
+        </Button>
+      </div>
+    );
+  }
   if (items == null || items.length === 0) return <div className="p-5 text-sm text-faint">{t("common.noPapers")}</div>;
   return (
     <div className="divide-y divide-line">

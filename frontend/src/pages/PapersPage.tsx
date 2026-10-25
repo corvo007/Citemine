@@ -70,6 +70,7 @@ export function PapersPage() {
   });
   const [relationsLoading, setRelationsLoading] = useState(false);
   const [relationError, setRelationError] = useState<string | null>(null);
+  const [relationAttempt, setRelationAttempt] = useState(0);
   const [uploadState, setUploadState] = useState<PaperUploadState>(initialPaperUploadState);
   const uploadControllerRef = useRef<AbortController | null>(null);
   const uploadTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -193,7 +194,7 @@ export function PapersPage() {
       .then((result) => setRelations((current) => ({ ...current, [relationTab]: result.papers })))
       .catch((error) => setRelationError(readError(error)))
       .finally(() => setRelationsLoading(false));
-  }, [demo, relationTab, relations, selected]);
+  }, [demo, relationAttempt, relationTab, relations, selected]);
 
   const applyUploadEvent = useCallback((event: { type: string; data: unknown }) => {
     setUploadState((current) => reducePaperUploadEvent(current, event));
@@ -446,6 +447,10 @@ export function PapersPage() {
           relations={relations}
           relationsLoading={relationsLoading}
           relationError={relationError}
+          onRetryRelations={() => {
+            setRelationError(null);
+            setRelationAttempt((attempt) => attempt + 1);
+          }}
           detailError={detailError}
           onClose={() => setSelected(null)}
           onChunkStart={setChunkStart}

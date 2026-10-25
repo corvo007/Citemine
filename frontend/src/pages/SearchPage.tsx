@@ -12,6 +12,7 @@ import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
 import { Badge, Button, Kbd, Segmented, cn } from "@/components/ui";
 import { buildAnswerExport } from "@/features/search/export";
+import { stripLeadingTitle } from "@/lib/outline";
 import {
   EvidenceCard,
   EvidenceEmpty,
@@ -58,6 +59,8 @@ export function SearchPage() {
   const pendingCancelRef = useRef(false);
 
   const evidenceById = useMemo(() => new Map(evidence.map((item) => [item.contextId, item])), [evidence]);
+  const evidenceByRank = useMemo(() => new Map(evidence.map((item) => [item.rank, item])), [evidence]);
+  const answerBody = useMemo(() => stripLeadingTitle(answer), [answer]);
   const sortedEvidence = useMemo(() => [...evidence].sort((a, b) => a.rank - b.rank), [evidence]);
   const visibleEvidence = useMemo(
     () => sortedEvidence.filter((item) => matchesFilter(item, filter)),
@@ -181,7 +184,11 @@ export function SearchPage() {
 
   // ⌘K from anywhere in the shell lands in the composer.
   useEffect(() => {
-    const focus = () => textareaRef.current?.focus();
+    // Select the previous question so typing replaces it, the way an address bar behaves.
+    const focus = () => {
+      textareaRef.current?.focus();
+      textareaRef.current?.select();
+    };
     window.addEventListener(FOCUS_SEARCH_EVENT, focus);
     return () => window.removeEventListener(FOCUS_SEARCH_EVENT, focus);
   }, []);
@@ -401,16 +408,23 @@ export function SearchPage() {
             {answer.length > 0 ? (
               <div className="max-w-[72ch]">
                 <header className="mb-5 border-b border-line pb-4">
-                  <h1 className="font-serif text-xl font-semibold leading-snug tracking-tight text-ink">{question}</h1>
+                  <h1 className="whitespace-pre-line font-serif text-xl font-semibold leading-snug tracking-tight text-ink">
+                    {question}
+                  </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                     <Badge tone="neutral">{t(`search.mode${capitalize(searchMode)}`)}</Badge>
                     <span>{t("search.evidenceSummary", { chunks: sortedEvidence.length, papers: paperCount })}</span>
                     {done && !isRunning && elapsedMs != null && <span>· {formatElapsed(elapsedMs)}</span>}
                   </div>
                 </header>
+                {cancelled && (
+                  <div className="mb-4 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
+                    {t("search.cancelledPartial")}
+                  </div>
+                )}
                 <Markdown
-                  content={answer}
-                  citations={{ evidenceById, onHighlight: setHighlightCtx, onOpen: focusEvidence }}
+                  content={answerBody}
+                  citations={{ evidenceById, evidenceByRank, onHighlight: setHighlightCtx, onOpen: focusEvidence }}
                 />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
                 {done && !isRunning && (

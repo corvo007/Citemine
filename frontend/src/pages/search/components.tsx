@@ -163,17 +163,19 @@ export function EvidenceCard({
         <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-ink px-1 font-mono text-[10px] font-semibold text-paper">
           {item.rank}
         </span>
-        <span className="truncate text-xs font-semibold text-ink">{chip}</span>
-        <QualityBadge value={item.sourceQuality} />
-        <ObjectTypeBadge objectType={item.objectType} />
-        <ExtractionBadge issue={item.extractionIssue} />
-        {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
+        <span className="min-w-0 truncate text-xs font-semibold text-ink">{chip}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <QualityBadge value={item.sourceQuality} />
+          <ObjectTypeBadge objectType={item.objectType} />
+          <ExtractionBadge issue={item.extractionIssue} />
+          {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
+        </span>
         {item.preliminary === true ? (
           <Badge tone="warn" className="ml-auto">
             {t("search.preliminary")}
           </Badge>
         ) : item.section != null ? (
-          <span className="ml-auto max-w-[40%] truncate text-[10px] text-faint" title={item.section}>
+          <span className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint" title={item.section}>
             {item.section}
           </span>
         ) : null}

@@ -39,3 +39,9 @@ export function readOutline(markdown: string): OutlineEntry[] {
   }
   return entries;
 }
+
+/** The answer body without a leading H1: the page renders the question as the title, so a model-written one repeats it. */
+export function stripLeadingTitle(markdown: string): string {
+  const match = /^\s*#\s[^\n]*\n?/.exec(markdown);
+  return match == null ? markdown : markdown.slice(match[0].length);
+}

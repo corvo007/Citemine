@@ -18,4 +18,12 @@ describe("search citation parsing", () => {
       { type: "text", text: "." },
     ]);
   });
+
+  it("keeps the model's short [E<n>] tags as rank-addressed citations for streaming and cancelled answers", () => {
+    expect(splitAnswerCitations("Early [E7] text")).toEqual([
+      { type: "text", text: "Early " },
+      { type: "citation", contextId: "", label: "E7", rank: 7 },
+      { type: "text", text: " text" },
+    ]);
+  });
 });

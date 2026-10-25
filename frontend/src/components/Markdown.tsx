@@ -10,6 +10,8 @@ import { cn } from "./ui";
 
 export interface CitationContext {
   evidenceById?: Map<string, EvidenceEvent>;
+  /** Resolves the model's short [E<n>] tags (n = evidence rank) before the backend remaps them. */
+  evidenceByRank?: Map<number, EvidenceEvent>;
   onHighlight?: (contextId: string | null) => void;
   onOpen?: (item: EvidenceEvent) => void;
 }
@@ -20,14 +22,14 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
   if (parts.length === 1 && parts[0]?.type === "text") return text;
   return parts.map((part, index) => {
     if (part.type === "text") return part.text;
-    const item = ctx.evidenceById?.get(part.contextId);
+    const item = part.rank != null ? ctx.evidenceByRank?.get(part.rank) : ctx.evidenceById?.get(part.contextId);
     // "Molica 2025" reads like a manuscript citation; the rank is kept in the tooltip and aria label.
     const label = item != null ? paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`) : "?";
     return (
       <button
-        key={`${part.contextId}-${index}`}
+        key={`${part.label}-${index}`}
         type="button"
-        onMouseEnter={() => ctx.onHighlight?.(part.contextId)}
+        onMouseEnter={() => ctx.onHighlight?.(item?.contextId ?? null)}
         onMouseLeave={() => ctx.onHighlight?.(null)}
         onClick={() => {
           if (item != null) ctx.onOpen?.(item);
