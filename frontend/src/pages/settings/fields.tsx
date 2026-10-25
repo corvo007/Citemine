@@ -282,28 +282,40 @@ export function SelectField({
   );
 }
 
+/** A checkbox with a short label; what it does goes in `hint`, on its own line, rather than being cut off. */
 export function CheckboxField({
   label,
+  hint,
   checked,
   onChange,
   compact = false,
+  className,
 }: {
   label: string;
+  hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   compact?: boolean;
+  className?: string;
 }) {
   return (
     <label
-      className={cn("flex min-w-0 cursor-pointer items-center gap-2 text-sm text-ink-2", compact ? "px-1" : "py-1.5")}
+      className={cn(
+        "flex min-w-0 cursor-pointer items-start gap-2 text-sm text-ink-2",
+        compact ? "px-1" : "py-1.5",
+        className,
+      )}
     >
       <input
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-4 w-4 accent-[var(--accent)]"
+        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
       />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0">
+        <span className="block">{label}</span>
+        {hint != null && <span className="mt-0.5 block text-xs leading-5 text-muted">{hint}</span>}
+      </span>
     </label>
   );
 }

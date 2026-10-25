@@ -243,9 +243,11 @@ export function ProvidersSection({
               </div>
               <div className="space-y-2">
                 {selectedProvider.models.map((model, index) => (
+                  // Two rows of three aligned columns: names on top, generation settings below. One row of
+                  // seven left each name a few characters wide in the provider pane.
                   <div
                     key={`${model.id}-${index}`}
-                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_90px_80px_120px_32px]"
+                    className="grid grid-cols-2 gap-x-2 gap-y-3 rounded-md border border-line p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_28px]"
                   >
                     <Field
                       label={t("settings.name")}
@@ -265,6 +267,23 @@ export function ProvidersSection({
                       title={t("settings.baseModelHint")}
                       onChange={(value) => updateModel(index, { baseModel: value.trim().length > 0 ? value : undefined })}
                     />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProviders((current) =>
+                          current.map((provider, providerIndex) =>
+                            providerIndex === selectedIndex
+                              ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) }
+                              : provider,
+                          ),
+                        )
+                      }
+                      aria-label={t("settings.removeModel")}
+                      title={t("settings.removeModel")}
+                      className="self-end justify-self-start rounded p-1.5 text-faint hover:bg-danger-soft hover:text-danger"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                     <NumberField
                       label="Tokens"
                       value={model.maxTokens}
@@ -287,23 +306,6 @@ export function ProvidersSection({
                         })
                       }
                     />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProviders((current) =>
-                          current.map((provider, providerIndex) =>
-                            providerIndex === selectedIndex
-                              ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) }
-                              : provider,
-                          ),
-                        )
-                      }
-                      aria-label={t("settings.removeModel")}
-                      title={t("settings.removeModel")}
-                      className="self-end justify-self-start rounded p-1 text-faint hover:bg-danger-soft hover:text-danger xl:mt-5"
-                    >
-                      <Trash2 size={15} />
-                    </button>
                   </div>
                 ))}
               </div>

@@ -105,6 +105,8 @@ export function SearchSection({
           <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
           <CheckboxField
             label={t("settings.s2Recommendations")}
+            hint={t("settings.s2RecommendationsHint")}
+            className="sm:pt-6"
             checked={onlineSearch.s2Recommendations}
             onChange={(s2Recommendations) => setOnlineSearch({ ...onlineSearch, s2Recommendations })}
           />
@@ -454,6 +456,8 @@ export function IngestionSection({
           />
           <CheckboxField
             label={t("settings.skipImages")}
+            hint={t("settings.skipImagesHint")}
+            className="sm:pt-6"
             checked={retrieval.skipImages}
             onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })}
           />
