@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { listLibraries } from "@/Services/Library/Management";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
@@ -75,11 +76,14 @@ queriesRoute.post(
 
     const queryId = `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    // Snapshot libraryId and persist query row BEFORE starting the task.
-    // This closes the race window with switchLibrary: once the row exists with
-    // status "queued", switchLibrary's transaction will see it and block the switch.
-    const libraryId = getCurrentLibraryId();
-    insertQuery(queryId, body.question, body.searchMode, libraryId);
+    // Snapshot the scope and persist the query row BEFORE starting the task.
+    // libraryId null = every library (the row then stores where online papers are ingested);
+    // omitted = the daemon's current library, for CLI and MCP callers.
+    const scopeAll = body.libraryId === null;
+    const libraryId =
+      body.libraryId ?? (scopeAll ? (body.ingestLibraryId ?? getCurrentLibraryId()) : getCurrentLibraryId());
+    const scopeLibraryIds = scopeAll ? listLibraries().map((library) => library.id) : undefined;
+    insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library");
 
     // Start the task in the background — it runs independently of this SSE connection
     startBackgroundTask(queryId, async (write, signal) => {
@@ -97,6 +101,7 @@ queriesRoute.post(
           signal,
           body.listOnly,
           body.fresh,
+          scopeLibraryIds,
         );
       }
     });
@@ -156,6 +161,7 @@ queriesRoute.get(
     const payload: RecentQuery[] = queries.map((q) => ({
       ...q,
       searchMode: searchModeSchema.parse(q.searchMode),
+      libraryScope: q.libraryScope === "all" ? "all" : "library",
       status: queryStatusSchema.parse(q.status),
       isRunning: isTaskRunning(q.id),
     }));

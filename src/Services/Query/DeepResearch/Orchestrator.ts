@@ -427,7 +427,7 @@ export async function deepResearchExecute(
     const domainEvidenceStore = new DomainEvidenceStore();
 
     const drDisplayName = `DR: ${question.slice(0, 50)}`;
-    const libraryId = resumeFrom?.libraryId ?? createLibrary(drDisplayName, question).id;
+    const libraryId = resumeFrom?.libraryId ?? createLibrary(drDisplayName, question, "deep_research").id;
     try {
       const allLibraryIds = listLibraries().map((l) => l.id);
       let tasks: ResearchTask[];

@@ -53,6 +53,10 @@ export const removePaperBodySchema = z.object({
 
 // --- Paper metadata (returned by library/paper queries) ---
 
+/** Who made a library: the user, or a Deep Research run collecting its papers. */
+export const libraryOriginSchema = z.enum(["user", "deep_research"]);
+export type LibraryOrigin = z.infer<typeof libraryOriginSchema>;
+
 export const paperMetadataSchema = z.object({
   paperId: z.string(),
   title: z.string(),
@@ -73,6 +77,8 @@ export const paperMetadataSchema = z.object({
   volume: z.string().nullable(),
   issue: z.string().nullable(),
   pages: z.string().nullable(),
+  /** Libraries the paper is tagged with; filled by list endpoints that span libraries. */
+  libraryIds: z.array(z.string()).optional(),
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 

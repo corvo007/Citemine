@@ -84,6 +84,10 @@ export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 export const queryBodySchema = z.object({
   question: z.string().trim().min(1),
   searchMode: searchModeSchema.default("local"),
+  /** Library to search. null searches every library; omitted keeps the daemon's current library (CLI/MCP). */
+  libraryId: z.string().min(1).nullable().optional(),
+  /** Where online/hybrid searches ingest new papers when libraryId is null. */
+  ingestLibraryId: z.string().min(1).optional(),
   filters: queryFiltersSchema.optional(),
   customPrompt: z.string().trim().min(1).optional(),
   /** List mode: return evidence only, skip LLM answer generation.

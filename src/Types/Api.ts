@@ -90,6 +90,8 @@ export interface RecentQuery {
   question: string;
   searchMode: SearchMode;
   libraryId: string;
+  /** "all" when the query searched every library; libraryId is then where online papers were ingested. */
+  libraryScope: "library" | "all";
   status: QueryStatus;
   createdAt: string | null;
   completedAt: string | null;
@@ -181,6 +183,7 @@ export interface LibrarySummary {
   displayName: string;
   description: string | null;
   isActive: number;
+  origin: "user" | "deep_research";
   createdAt: string | null;
   lastAccessedAt: string | null;
   zoteroSyncVersion: number | null;

@@ -63,7 +63,8 @@ papersRoute.get(
     responses: { 200: { description: "works 表全量记录" } },
   }),
   (c) => {
-    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    // No libraryId lists every library; the daemon's current library is a CLI/MCP notion, not a view.
+    const libraryId = c.req.query("libraryId") ?? null;
     const rawLimit = c.req.query("limit");
     const rawOffset = c.req.query("offset");
     const limit = Math.min(Math.max(Number(rawLimit ?? "50") || 50, 1), 200);
@@ -96,7 +97,7 @@ papersRoute.get(
     responses: { 200: { description: "overview + sources" } },
   }),
   (c) => {
-    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const libraryId = c.req.query("libraryId") ?? null;
     const overview = getCorpusOverview(libraryId);
     const sources = getPaperSourceBreakdown(libraryId);
     const payload: PaperStatsResponse = { overview, sources };
@@ -201,7 +202,7 @@ papersRoute.get(
   }),
   async (c) => {
     const paperId = c.req.param("id");
-    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const libraryId = c.req.query("libraryId") ?? null;
     const resource = getPaperFileResource(paperId, libraryId);
     if (resource == null) throw new NotFoundError(`Paper not found: ${paperId}`);
 
@@ -240,7 +241,7 @@ papersRoute.get(
   }),
   (c) => {
     const paperId = c.req.param("id");
-    const libraryId = c.req.query("libraryId") ?? getCurrentLibraryId();
+    const libraryId = c.req.query("libraryId") ?? null;
     const paper = getPaperMetadata(paperId, libraryId);
     if (paper == null) throw new NotFoundError(`Paper not found: ${paperId}`);
     return c.json(paper);
@@ -354,13 +355,13 @@ papersRoute.post(
   zValidator("json", mcpReadPaperSchema),
   async (c) => {
     const body = c.req.valid("json");
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const libraryId = body.libraryId ?? null;
     if (getPaperMetadata(body.paperId, libraryId)?.fulltextSource === "abstract_only") {
       throw new BadRequestError(
         "This paper is abstract-only: no article body is indexed. Use get_paper_details to read the retained abstract and metadata.",
       );
     }
-    const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk, libraryId);
+    const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk, libraryId ?? undefined);
     const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
     const metaMap = batchGetPaperMetadata(workIds);
     const chunks: PaperReadResponse["chunks"] = rows.map((r) => {

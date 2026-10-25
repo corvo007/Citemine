@@ -111,8 +111,14 @@ export function clearQueryError(queryId: string): void {
 }
 
 /** Insert a new query row (status = "queued"). */
-export function insertQuery(queryId: string, question: string, searchMode: string, libraryId: string): void {
-  db.insert(queries).values({ id: queryId, question, searchMode, libraryId, status: "queued" }).run();
+export function insertQuery(
+  queryId: string,
+  question: string,
+  searchMode: string,
+  libraryId: string,
+  libraryScope: "library" | "all" = "library",
+): void {
+  db.insert(queries).values({ id: queryId, question, searchMode, libraryId, libraryScope, status: "queued" }).run();
 }
 
 /** Get minimal query info for reconnection decisions. Returns null if not found. */
@@ -216,6 +222,7 @@ export function listQueries(libraryId?: string) {
       question: queries.question,
       searchMode: queries.searchMode,
       libraryId: queries.libraryId,
+      libraryScope: queries.libraryScope,
       status: queries.status,
       createdAt: queries.createdAt,
       completedAt: queries.completedAt,

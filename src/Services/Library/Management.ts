@@ -1,4 +1,5 @@
 import { db } from "@/DB/Client";
+import type { LibraryOrigin } from "@/Types/Library";
 import { libraries, queries, libraryWorks } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
@@ -58,11 +59,11 @@ export function getLibrary(id: string) {
 }
 
 /** Create a new library. ID is always auto-generated. */
-export function createLibrary(displayName: string, description?: string) {
+export function createLibrary(displayName: string, description?: string, origin: LibraryOrigin = "user") {
   const id = `lib-${randomBytes(6).toString("hex")}`;
 
   db.insert(libraries)
-    .values({ id, displayName, description: description ?? null })
+    .values({ id, displayName, description: description ?? null, origin })
     .run();
   return getLibrary(id);
 }

@@ -9,7 +9,7 @@ import {
   finalizeQueryAbort,
   setQueryError,
 } from "@/Services/Query/QueryRepository";
-import { getLibraryWorkCount, getLanguageDistribution } from "@/Services/Library/PaperRepository";
+import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import {
   localRetrieval,
@@ -57,7 +57,10 @@ export async function executeQuery(
   signal?: AbortSignal,
   listOnly?: boolean,
   fresh?: boolean,
+  /** Libraries searched locally; defaults to [libraryId]. Online papers are always ingested into libraryId. */
+  scopeLibraryIds?: string[],
 ): Promise<void> {
+  const scopeIds = scopeLibraryIds ?? [libraryId];
   return runWithLogContext({ queryId, libraryId }, async () => {
     const startedAt = Date.now();
     const timings: Record<string, number> = {};
@@ -122,7 +125,7 @@ export async function executeQuery(
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
-          earlyAnnPromise = annSearch([question], limit, libraryId, signal, ctx.tracer).catch((err) => {
+          earlyAnnPromise = annSearch([question], limit, scopeIds, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
             if (err instanceof ConflictError) {
               earlyAnnFailure = err;
@@ -137,7 +140,7 @@ export async function executeQuery(
         {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
           try {
-            earlyFts = ftsSearch([question], limit, libraryId);
+            earlyFts = ftsSearch([question], limit, scopeIds);
             efSpan.setAttr("resultCount", earlyFts.length);
           } catch (err) {
             efSpan.setStatus("error");
@@ -150,7 +153,7 @@ export async function executeQuery(
         }
       }
 
-      const libraryLanguages = getLanguageDistribution(libraryId);
+      const libraryLanguages = getLanguageDistribution(scopeIds);
       const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages, (u) => {
         planSpan.setAttr("model", settings.llm.planner.model);
         planSpan.setAttr("input_tokens", u.inputTokens);
@@ -205,7 +208,7 @@ export async function executeQuery(
           attrs: { queryCount: expandedFtsQueries.length },
         });
         try {
-          const expandedFtsRoutes = expandedFtsQueries.map((query) => ftsSearch([query], limit, libraryId, concepts));
+          const expandedFtsRoutes = expandedFtsQueries.map((query) => ftsSearch([query], limit, scopeIds, concepts));
           ctx.checkAbort();
           exFtsSpan.setAttr(
             "resultCount",
@@ -231,7 +234,7 @@ export async function executeQuery(
           try {
             const expandedAnnRoutes = await Promise.all(
               expandedAnnQueries.map((query) =>
-                annSearch([query], limit, libraryId, signal, ctx?.tracer).catch((err) => {
+                annSearch([query], limit, scopeIds, signal, ctx?.tracer).catch((err) => {
                   if (
                     err instanceof ConflictError ||
                     signal?.aborted === true ||
@@ -264,7 +267,7 @@ export async function executeQuery(
         // accepts English or aligned source-language terms, so either language can match.
         if (concepts.length > 0) {
           const entSpan = ctx.tracer.startSpan("entity_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 1 });
-          const entityFts = ftsEntitySearch(concepts, limit, libraryId);
+          const entityFts = ftsEntitySearch(concepts, limit, scopeIds);
           entSpan.setAttr("resultCount", entityFts.length);
           entSpan.end();
           if (entityFts.length > 0) {
@@ -542,7 +545,7 @@ export async function executeQuery(
         const searchContext: SearchContext = {
           searchMode,
           filters: mergedFilters,
-          localPaperCount: getLibraryWorkCount(libraryId),
+          localPaperCount: getWorkCountForLibraries(scopeIds),
         };
         const { prompt: userPrompt, idMap } = buildUserPrompt(
           topK,

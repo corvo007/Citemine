@@ -9,7 +9,7 @@ import {
   paperReferences,
   libraryWorks,
 } from "@/DB/Schema";
-import { eq, and, inArray, asc, count, sql, or, isNull } from "drizzle-orm";
+import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct } from "drizzle-orm";
 import {
   cachedReferenceSchema,
   type PaperMetadata,
@@ -25,6 +25,30 @@ import { log } from "@/Lib/Logger";
 /** Subquery: work IDs belonging to a library */
 function worksInLibrary(libraryId: string) {
   return db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId));
+}
+
+/** Membership filter for one library, or none at all when the caller spans every library. */
+function libraryFilter(libraryId: string | null) {
+  return libraryId == null ? undefined : inArray(works.id, worksInLibrary(libraryId));
+}
+
+/** Library ids per work, for a page of papers shown across libraries. */
+function libraryIdsByWork(workIds: string[]): Map<string, string[]> {
+  const result = new Map<string, string[]>();
+  const BATCH = 900;
+  for (let i = 0; i < workIds.length; i += BATCH) {
+    const rows = db
+      .select({ workId: libraryWorks.workId, libraryId: libraryWorks.libraryId })
+      .from(libraryWorks)
+      .where(inArray(libraryWorks.workId, workIds.slice(i, i + BATCH)))
+      .all();
+    for (const row of rows) {
+      const list = result.get(row.workId) ?? [];
+      list.push(row.libraryId);
+      result.set(row.workId, list);
+    }
+  }
+  return result;
 }
 
 // ── Shared column selection + row→PaperMetadata mapper ──────
@@ -92,11 +116,11 @@ function mapRowToPaperMetadata(
 
 // ── Single paper metadata ───────────────────────────────────
 
-export function getPaperMetadata(paperId: string, libraryId: string): PaperMetadata | null {
+export function getPaperMetadata(paperId: string, libraryId: string | null): PaperMetadata | null {
   const work = db
     .select(paperColumns)
     .from(works)
-    .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
+    .where(and(eq(works.id, paperId), libraryFilter(libraryId)))
     .get();
   if (work == null) return null;
 
@@ -131,7 +155,7 @@ export function getPaperExternalIds(
 
 export function getPaperFileResource(
   paperId: string,
-  libraryId: string,
+  libraryId: string | null,
 ): { paperId: string; fileLocation: string; fulltextSource: string | null; pdfUrl: string | null } | null {
   const work = db
     .select({
@@ -141,7 +165,7 @@ export function getPaperFileResource(
       pdfUrl: works.pdfUrl,
     })
     .from(works)
-    .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
+    .where(and(eq(works.id, paperId), libraryFilter(libraryId)))
     .get();
   return work ?? null;
 }
@@ -187,8 +211,8 @@ export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMeta
 
 // ── Corpus overview ─────────────────────────────────────────
 
-export function getCorpusOverview(libraryId: string): CorpusOverview {
-  const libFilter = inArray(works.id, worksInLibrary(libraryId));
+export function getCorpusOverview(libraryId: string | null): CorpusOverview {
+  const libFilter = libraryFilter(libraryId);
 
   // SQL aggregation — 5 focused queries instead of SELECT * + JS loops
   const totalPapers = db.select({ n: count() }).from(works).where(libFilter).get()?.n ?? 0;
@@ -245,12 +269,19 @@ export function getCorpusOverview(libraryId: string): CorpusOverview {
 
 // ── Language distribution ──────────────────────────────────
 
-/** Get the language distribution of papers in a library. Returns e.g. { en: 50, zh: 30 } */
-export function getLanguageDistribution(libraryId: string): Record<string, number> {
+/** Get the language distribution of papers in one or more libraries. Returns e.g. { en: 50, zh: 30 } */
+export function getLanguageDistribution(libraryIds: string | string[]): Record<string, number> {
+  const ids = Array.isArray(libraryIds) ? libraryIds : [libraryIds];
+  if (ids.length === 0) return {};
   const rows = db
     .select({ language: works.language, n: count() })
     .from(works)
-    .where(inArray(works.id, worksInLibrary(libraryId)))
+    .where(
+      inArray(
+        works.id,
+        db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(inArray(libraryWorks.libraryId, ids)),
+      ),
+    )
     .groupBy(works.language)
     .all();
 
@@ -388,12 +419,8 @@ export function getWorkS2Id(paperId: string): string | null {
 
 // ── List all paper metadata in library ──────────────────────
 
-export function listLibraryPapers(libraryId: string): PaperMetadata[] {
-  const rows = db
-    .select(paperColumns)
-    .from(works)
-    .where(inArray(works.id, worksInLibrary(libraryId)))
-    .all();
+export function listLibraryPapers(libraryId: string | null): PaperMetadata[] {
+  const rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
 
   const journalNames = [
     ...new Set(rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0)),
@@ -432,7 +459,7 @@ export interface ListLibraryPapersPageOptions {
 }
 
 export function listLibraryPapersPage(
-  libraryId: string,
+  libraryId: string | null,
   opts: ListLibraryPapersPageOptions,
 ): { papers: PaperMetadata[]; total: number; limit: number; offset: number } {
   const needle = opts.q?.trim().toLowerCase();
@@ -458,8 +485,10 @@ export function listLibraryPapersPage(
     return direction * ((av ?? -Infinity) - (bv ?? -Infinity));
   });
 
+  const page = papers.slice(opts.offset, opts.offset + opts.limit);
+  const tags = libraryIdsByWork(page.map((paper) => paper.paperId));
   return {
-    papers: papers.slice(opts.offset, opts.offset + opts.limit),
+    papers: page.map((paper) => ({ ...paper, libraryIds: tags.get(paper.paperId) ?? [] })),
     total: papers.length,
     limit: opts.limit,
     offset: opts.offset,
@@ -470,6 +499,18 @@ export function listLibraryPapersPage(
 
 export function getLibraryWorkCount(libraryId: string): number {
   return db.select({ n: count() }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId)).get()?.n ?? 0;
+}
+
+/** Distinct works across several libraries (a paper tagged twice counts once). */
+export function getWorkCountForLibraries(libraryIds: string[]): number {
+  if (libraryIds.length === 0) return 0;
+  return (
+    db
+      .select({ n: countDistinct(libraryWorks.workId) })
+      .from(libraryWorks)
+      .where(inArray(libraryWorks.libraryId, libraryIds))
+      .get()?.n ?? 0
+  );
 }
 
 // ── Paper references cache ───────────────────────────────────
@@ -530,11 +571,11 @@ export function cacheReferences(workId: string, refs: CacheReferenceInput[], sou
 
 // ── Source breakdown (for stats) ─────────────────────────────
 
-export function getPaperSourceBreakdown(libraryId: string): Array<{ mode: string | null; count: number }> {
+export function getPaperSourceBreakdown(libraryId: string | null): Array<{ mode: string | null; count: number }> {
   return db
     .select({ mode: works.sourceMode, count: count() })
     .from(works)
-    .where(inArray(works.id, worksInLibrary(libraryId)))
+    .where(libraryFilter(libraryId))
     .groupBy(works.sourceMode)
     .all();
 }

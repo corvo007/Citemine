@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/Schema";
 import { getCurrentLibraryId } from "@/Services/Library";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
@@ -25,15 +25,6 @@ import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
-
-function getWorkIdsForLibrary(libraryId: string): Set<string> {
-  const rows = db
-    .select({ workId: libraryWorks.workId })
-    .from(libraryWorks)
-    .where(eq(libraryWorks.libraryId, libraryId))
-    .all();
-  return new Set(rows.map((r) => r.workId));
-}
 
 function getWorkIdsForLibraries(libraryIds: string[]): Set<string> {
   if (libraryIds.length === 0) return new Set();
@@ -200,8 +191,13 @@ const ftsRowSchema = z.object({
 type FtsRow = z.infer<typeof ftsRowSchema>;
 const ftsRowArraySchema = z.array(ftsRowSchema);
 
-function ftsSearch(phrases: string[], limit: number, libraryId: string, concepts?: ConceptGroups): CandidateEvidence[] {
-  return ftsSearchMulti(phrases, limit, [libraryId], concepts);
+function ftsSearch(
+  phrases: string[],
+  limit: number,
+  libraryIds: string[],
+  concepts?: ConceptGroups,
+): CandidateEvidence[] {
+  return ftsSearchMulti(phrases, limit, libraryIds, concepts);
 }
 
 /**
@@ -319,8 +315,9 @@ function ftsSearchMulti(
  * occur in a paper's language (e.g. a Chinese body with English entity names), only the
  * concept terms — English or aligned source-language alternatives — can match.
  */
-function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryId: string): CandidateEvidence[] {
-  if (concepts.length === 0) return [];
+function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryIds: string[]): CandidateEvidence[] {
+  if (concepts.length === 0 || libraryIds.length === 0) return [];
+  const placeholders = libraryIds.map(() => "?").join(", ");
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -330,12 +327,12 @@ function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryId: stri
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id = ?)
+      AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${placeholders}))
     ORDER BY rank
     LIMIT ?
   `);
   const levels = relaxationLadder(concepts).map(ftsConceptClause);
-  return ftsRowsToCandidates(cascadeFts(stmt, levels, [libraryId], limit, "concepts"));
+  return ftsRowsToCandidates(cascadeFts(stmt, levels, libraryIds, limit, "concepts"));
 }
 
 // --- ANN (LanceDB) ---
@@ -357,7 +354,7 @@ const annResultArraySchema = z.array(annResultRowSchema.passthrough());
 async function annSearch(
   queryTexts: string[],
   limit: number,
-  libraryId: string,
+  libraryIds: string[],
   signal?: AbortSignal,
   tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
@@ -399,7 +396,7 @@ async function annSearch(
     attrs: { queryCount: trimmed.length },
   });
   try {
-    const workIds = getWorkIdsForLibrary(libraryId);
+    const workIds = getWorkIdsForLibraries(libraryIds);
     const results = await annSearchWithVectors(vectors, limit, workIds);
     signal?.throwIfAborted();
     verifyEmbeddingRead(embeddingSnapshot);
