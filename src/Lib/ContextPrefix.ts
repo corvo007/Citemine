@@ -14,7 +14,16 @@ const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\
  * section elsewhere. Without the section at hand, the header is matched by its title and shape.
  */
 export function stripContextPrefix(content: string, title: string | null | undefined): string {
-  if (title == null || title.length === 0 || !content.startsWith(title)) return content;
-  const header = new RegExp(`^${escapeRegExp(title)}(?: > [^\\n]{1,300}?)?: `, "u").exec(content);
-  return header == null ? content : content.slice(header[0].length);
+  return splitContextPrefix(content, title).body;
+}
+
+/** The stored header's section (null when it names none) and the passage after the header. */
+export function splitContextPrefix(
+  content: string,
+  title: string | null | undefined,
+): { section: string | null; body: string } {
+  if (title == null || title.length === 0 || !content.startsWith(title)) return { section: null, body: content };
+  const header = new RegExp(`^${escapeRegExp(title)}(?: > ([^\\n]{1,300}?))?: `, "u").exec(content);
+  if (header == null) return { section: null, body: content };
+  return { section: header[1] ?? null, body: content.slice(header[0].length) };
 }

@@ -1,5 +1,6 @@
 import type { RetrieveResult } from "@/Types/Library";
 import type { SseEvidenceEvent } from "@/Types/Query";
+import { splitContextPrefix } from "@/Lib/ContextPrefix";
 import { ctxId } from "@/Services/Query/Evidence";
 import { canonicalCitationRegex } from "@/Services/Query/CitationRepair";
 
@@ -98,15 +99,17 @@ export function canonicalToShortTags(text: string, tagByContextId: ReadonlyMap<s
 /** A passage a follow-up retrieved, in the shape of a quick-search evidence item numbered `rank` in the thread. */
 export function evidenceFromRetrieved(result: RetrieveResult, rank: number): SseEvidenceEvent {
   const quartile = result.quartile?.match(/^Q([1-4])$/u)?.[1];
+  // Readers see the passage itself, as quick-search evidence shows it; the section is its own field.
+  const { section, body } = splitContextPrefix(result.content, result.paperTitle);
   return {
     contextId: ctxId(result.objectId),
     rank,
     paperId: result.paperId,
-    summary: result.content,
-    section: null,
+    summary: body,
+    section,
     score: result.score,
     strategy: "followup",
-    sourceText: result.content,
+    sourceText: body,
     objectType: result.chunkType,
     pageNum: result.pageNumber,
     docTitle: result.paperTitle,
