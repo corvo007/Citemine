@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
 import type { SseEnvelope } from "@/lib/sse/events";
-import { reconnectFollowUp, streamFollowUp } from "@/lib/sse/stream";
+import { reconnectFollowUp, regenerateFollowUp, streamFollowUp } from "@/lib/sse/stream";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { isAbortLike, readError } from "@/lib/errors";
-import { pendingTurn, reduceFollowUpTurn, turnFromFollowUp, type FollowUpTurn } from "./turn";
+import { pendingTurn, reduceFollowUpTurn, restartTurn, turnFromFollowUp, type FollowUpTurn } from "./turn";
 
 /**
- * A run's follow-up thread: loads the stored turns, reattaches to one still running, asks new ones
- * and cancels them. `queryId` null (a blank page, or a run without an id yet) means no thread.
+ * A run's follow-up thread: loads the stored turns, reattaches to one still running, asks new ones,
+ * answers one again in place, and cancels them. `queryId` null (a blank page, or a run without an id yet) means no thread.
  */
 export function useFollowUps(queryId: string | null) {
   const [turns, setTurns] = useState<FollowUpTurn[]>([]);
@@ -76,6 +76,29 @@ export function useFollowUps(queryId: string | null) {
     [queryId, update, watch],
   );
 
+  // Turns after the regenerated one were asked on its old answer; the backend drops them too.
+  const regenerate = useCallback(
+    (turn: FollowUpTurn) => {
+      const id = turn.id;
+      if (queryId == null || id == null) return;
+      setTurns((current) => {
+        const index = current.findIndex((item) => item.key === turn.key);
+        return current.slice(0, index + 1).map((item) => (item.key === turn.key ? restartTurn(item) : item));
+      });
+      watch(turn.key, (signal) =>
+        regenerateFollowUp(queryId, id, { signal, onEvent: (event) => update(turn.key, event) }),
+      );
+    },
+    [queryId, update, watch],
+  );
+
+  /** The run itself is being regenerated; the backend drops every turn. */
+  const clear = useCallback(() => {
+    for (const controller of controllers.current) controller.abort();
+    controllers.current.clear();
+    setTurns([]);
+  }, []);
+
   const cancel = useCallback(
     (turn: FollowUpTurn) => {
       update(turn.key, { type: "status", data: { step: "cancelled" } });
@@ -89,5 +112,5 @@ export function useFollowUps(queryId: string | null) {
   // Passages the thread found, numbered after everything already on the page.
   const evidence = useMemo<EvidenceEvent[]>(() => turns.flatMap((turn) => turn.evidence), [turns]);
 
-  return { turns, evidence, running, loadError, ask, cancel };
+  return { turns, evidence, running, loadError, ask, regenerate, clear, cancel };
 }

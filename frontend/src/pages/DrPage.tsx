@@ -416,6 +416,8 @@ export function DrPage() {
                 scrollRef={reportRef}
                 followUps={followUps.turns}
                 followUpEvidence={followUps.evidence}
+                onRegenerateFollowUp={followUps.regenerate}
+                followUpBusy={followUps.running}
               />
               {canFollowUp && (
                 <div className="border-t border-line px-4 py-3 sm:px-6">

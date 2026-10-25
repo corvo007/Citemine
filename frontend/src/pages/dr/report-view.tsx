@@ -1,9 +1,10 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Check, Copy } from "lucide-react";
 import { Markdown, type CitationContext } from "@/components/Markdown";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
-import { cn } from "@/components/ui";
+import { Button, cn } from "@/components/ui";
 import type { DrawerState } from "@/Layout";
 import { buildAnswerExport } from "@/features/search/export";
 import { readOutline } from "@/lib/outline";
@@ -30,6 +31,8 @@ export function ReportView({
   scrollRef,
   followUps,
   followUpEvidence,
+  onRegenerateFollowUp,
+  followUpBusy,
 }: {
   report: string;
   timeline: DrTimelineEvent[];
@@ -38,8 +41,18 @@ export function ReportView({
   followUps: FollowUpTurn[];
   /** Passages the follow-ups found, numbered after the report's references. */
   followUpEvidence: EvidenceEvent[];
+  onRegenerateFollowUp: (turn: FollowUpTurn) => void;
+  /** A follow-up is running; only one runs at a time. */
+  followUpBusy: boolean;
 }) {
   const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const copyReport = () => {
+    void navigator.clipboard.writeText(report).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
+  };
   const facts = [...timeline].reverse().find((event) => event.type === "dr_writing_facts")?.data;
   const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
   const clinicalTrials = readClinicalTrialReferences(facts?.references);
@@ -96,12 +109,19 @@ export function ReportView({
               {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
               {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
               <DatabaseEvidenceCards references={facts?.references} />
+              <div className="mt-4 flex items-center gap-1">
+                <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyReport}>
+                  {copied ? t("search.copied") : t("dr.copyReport")}
+                </Button>
+              </div>
               <FollowUpThread
                 turns={followUps}
                 renderAnswer={(turn) => (
                   <Markdown content={turn.answer} citations={followUpCitations} references={reportReferences} />
                 )}
                 copyText={(turn) => buildAnswerExport(turn.answer, followUpEvidence, t("search.references"))}
+                onRegenerate={onRegenerateFollowUp}
+                busy={followUpBusy}
               />
             </>
           ) : (

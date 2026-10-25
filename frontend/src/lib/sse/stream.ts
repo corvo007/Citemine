@@ -45,15 +45,30 @@ export function reconnectQuery(queryId: string, afterSeq: number | undefined, ha
   });
 }
 
+/** Run a finished quick search again in place (same id); its answer and follow-ups are replaced. */
+export function regenerateQuery(queryId: string, handlers: SseHandlers): Promise<void> {
+  return postStream(`/api/queries/${encodeURIComponent(queryId)}/regenerate`, undefined, handlers);
+}
+
 /** Ask a follow-up on a finished run; the response is the turn's first observer. */
 export function streamFollowUp(queryId: string, body: FollowUpBody, handlers: SseHandlers): Promise<void> {
-  return fetchEventSource(apiUrl(`/api/queries/${encodeURIComponent(queryId)}/followups`), {
+  return postStream(`/api/queries/${encodeURIComponent(queryId)}/followups`, body, handlers);
+}
+
+/** Answer a turn's question again, replacing its answer and dropping the turns after it. */
+export function regenerateFollowUp(queryId: string, followUpId: string, handlers: SseHandlers): Promise<void> {
+  const path = `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/regenerate`;
+  return postStream(path, undefined, handlers);
+}
+
+function postStream(path: string, body: FollowUpBody | undefined, handlers: SseHandlers): Promise<void> {
+  return fetchEventSource(apiUrl(path), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: body != null ? { "Content-Type": "application/json" } : undefined,
+    body: body != null ? JSON.stringify(body) : undefined,
     signal: handlers.signal,
     openWhenHidden: KEEP_OPEN,
-    // A refused follow-up (the run still running, another follow-up in progress) answers with a JSON error.
+    // A refused request (the run still running, a follow-up in progress) answers with a JSON error.
     onopen: async (response) => {
       if (!response.ok) throw new ApiError(response.status, await readPayload(response));
     },

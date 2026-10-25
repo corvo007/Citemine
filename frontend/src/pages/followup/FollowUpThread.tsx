@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, Copy, CornerDownRight, Loader2 } from "lucide-react";
+import { Check, Copy, CornerDownRight, FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { FollowUpActivity, FollowUpTurn } from "./turn";
 
-/**
- * The follow-up turns under an answer or report. The page renders each answer (it knows which
- * citations resolve) and what a copy of it contains.
- */
-export function FollowUpThread({
-  turns,
-  renderAnswer,
-  copyText,
-}: {
-  turns: FollowUpTurn[];
+interface TurnActions {
   renderAnswer: (turn: FollowUpTurn) => ReactNode;
   copyText: (turn: FollowUpTurn) => string;
-}) {
+  onRegenerate: (turn: FollowUpTurn) => void;
+  /** Present where a turn can open as a Deep Research question (quick search). */
+  onDeepResearch?: (turn: FollowUpTurn) => void;
+  /** A turn is running; only one runs at a time, so no other can be regenerated. */
+  busy: boolean;
+}
+
+/**
+ * The follow-up turns under an answer or report. The page renders each answer (it knows which
+ * citations resolve) and what a copy of it contains; every finished turn can be copied and
+ * answered again.
+ */
+export function FollowUpThread({ turns, ...actions }: TurnActions & { turns: FollowUpTurn[] }) {
   const lastRef = useRef<HTMLElement>(null);
   const count = useRef(turns.length);
   // A newly asked turn scrolls into view; reloading a thread does not move the page.
@@ -35,8 +38,8 @@ export function FollowUpThread({
           key={turn.key}
           ref={index === turns.length - 1 ? lastRef : undefined}
           turn={turn}
-          renderAnswer={renderAnswer}
-          copyText={copyText}
+          dropsTurns={turns.length - index - 1}
+          {...actions}
         />
       ))}
     </>
@@ -47,13 +50,12 @@ function TurnView({
   turn,
   renderAnswer,
   copyText,
+  onRegenerate,
+  onDeepResearch,
+  busy,
+  dropsTurns,
   ref,
-}: {
-  turn: FollowUpTurn;
-  renderAnswer: (turn: FollowUpTurn) => ReactNode;
-  copyText: (turn: FollowUpTurn) => string;
-  ref?: React.Ref<HTMLElement>;
-}) {
+}: TurnActions & { turn: FollowUpTurn; dropsTurns: number; ref?: React.Ref<HTMLElement> }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -92,14 +94,66 @@ function TurnView({
           {turn.answer.length > 0 ? t("followUp.cancelledPartial") : t("followUp.cancelled")}
         </div>
       )}
-      {turn.status === "done" && (
-        <div className="mt-3 flex items-center gap-1">
-          <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copy}>
-            {copied ? t("search.copied") : t("followUp.copy")}
-          </Button>
+      {!running && (
+        <div className="mt-3 flex flex-wrap items-center gap-1">
+          {turn.answer.length > 0 && (
+            <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copy}>
+              {copied ? t("search.copied") : t("followUp.copy")}
+            </Button>
+          )}
+          <RegenerateButton
+            dropsTurns={dropsTurns}
+            onRegenerate={() => onRegenerate(turn)}
+            disabled={busy || turn.id == null}
+          />
+          {onDeepResearch != null && turn.status === "done" && (
+            <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => onDeepResearch(turn)}>
+              {t("search.toDeepResearch")}
+            </Button>
+          )}
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Regenerate an answer. When follow-ups asked on it would be dropped, the first click says how many
+ * and a second within a few seconds runs it.
+ */
+export function RegenerateButton({
+  dropsTurns,
+  onRegenerate,
+  disabled,
+}: {
+  dropsTurns: number;
+  onRegenerate: () => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+  return (
+    <Button
+      size="xs"
+      variant={armed ? "danger" : "ghost"}
+      icon={RefreshCw}
+      disabled={disabled}
+      onClick={() => {
+        if (dropsTurns > 0 && !armed) {
+          setArmed(true);
+          return;
+        }
+        setArmed(false);
+        onRegenerate();
+      }}
+    >
+      {armed ? t("followUp.regenerateConfirm", { count: dropsTurns }) : t("followUp.regenerate")}
+    </Button>
   );
 }
 

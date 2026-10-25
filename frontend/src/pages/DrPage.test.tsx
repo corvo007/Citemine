@@ -207,7 +207,7 @@ describe("DR route replay", () => {
     );
 
     await waitFor(() => expect(useDrStore.getState().report).toContain("Clinical evidence"));
-    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(报告|Report)$/ }));
 
     expect(await screen.findByText("Randomized trial of ExampleDrug")).toBeInTheDocument();
     expect(screen.queryByText("Superseded snapshot")).not.toBeInTheDocument();
@@ -270,7 +270,7 @@ describe("DR route replay", () => {
     );
 
     await waitFor(() => expect(useDrStore.getState().report).toContain("Claim one"));
-    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(报告|Report)$/ }));
 
     const chip = await screen.findByRole("button", { name: "1 Kawabata 2010" });
     // The bare number shows; the brackets are visually hidden and only reach selections and copies.
@@ -398,7 +398,7 @@ describe("DR route replay", () => {
     );
 
     await waitFor(() => expect(useDrStore.getState().report).toContain("FDA evidence"));
-    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(报告|Report)$/ }));
 
     expect(await screen.findByText("Ozempic")).toBeInTheDocument();
     expect(screen.queryByText("Superseded label")).not.toBeInTheDocument();

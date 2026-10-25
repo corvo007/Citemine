@@ -42,6 +42,11 @@ export function pendingTurn(key: string, question: string, quote: string | null)
   return { key, id: null, question, quote, answer: "", evidence: [], status: "running", error: null, activity: null };
 }
 
+/** The same question asked again: its answer, passages and outcome cleared. */
+export function restartTurn(turn: FollowUpTurn): FollowUpTurn {
+  return { ...turn, answer: "", evidence: [], status: "running", error: null, activity: null };
+}
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 

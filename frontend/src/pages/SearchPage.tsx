@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Copy, FlaskConical, Loader2, Plus, RefreshCw, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
-import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
+import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
 import { formatProgressDetail, useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
@@ -15,10 +15,11 @@ import { RunHeader } from "@/components/RunHeader";
 import { Badge, Button, StatTile } from "@/components/ui";
 import { buildAnswerExport } from "@/features/search/export";
 import { stripLeadingTitle } from "@/lib/outline";
-import { EvidenceInspector, IdleState, Stepper, type QuickSearchMode } from "./search/components";
+import { EvidenceInspector, IdleState, type QuickSearchMode } from "./search/components";
+import { RunStatusPanel } from "./search/run-status";
 import { SearchComposer } from "./search/composer";
 import { EvidencePanel, type EvidenceFilter } from "./search/evidence-panel";
-import { FollowUpThread } from "./followup/FollowUpThread";
+import { FollowUpThread, RegenerateButton } from "./followup/FollowUpThread";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
@@ -292,6 +293,41 @@ export function SearchPage() {
     stopStream,
   ]);
 
+  // Regenerate runs this search again in place (same id and URL); the follow-ups asked on the old
+  // answer go with it. The demo has no backend run to regenerate, so it searches again.
+  const regenerateAnswer = useCallback(() => {
+    if (demo || routeQueryId == null) {
+      runSearch();
+      return;
+    }
+    if (isRunning) return;
+    const id = routeQueryId;
+    stopStream();
+    reset();
+    resetView();
+    followUps.clear();
+    startedAtRef.current = Date.now();
+    setElapsedMs(0);
+    const controller = new AbortController();
+    streamRef.current = { controller, queryId: id, source: "run" };
+    void regenerateQuery(id, { signal: controller.signal, onEvent: handleStreamEvent })
+      .catch(applyStreamFailure)
+      .finally(() => {
+        if (streamRef.current?.controller === controller) streamRef.current = null;
+      });
+  }, [
+    applyStreamFailure,
+    demo,
+    followUps.clear,
+    handleStreamEvent,
+    isRunning,
+    reset,
+    resetView,
+    routeQueryId,
+    runSearch,
+    stopStream,
+  ]);
+
   const cancelSearch = useCallback(() => {
     const activeQueryId = queryId ?? streamRef.current?.queryId;
     clearDemoTimers();
@@ -427,43 +463,16 @@ export function SearchPage() {
           )}
 
           {hasRun && (
-            <div className="rounded-lg border border-line bg-paper px-3 py-2.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Stepper
-                  mode={searchMode}
-                  statusStep={statusStep}
-                  done={done}
-                  interrupted={cancelled || error != null}
-                />
-                {elapsedMs != null && startedAtRef.current != null && (
-                  <span className="ml-auto font-mono text-[11px] tabular-nums text-muted">
-                    {formatElapsed(elapsedMs)}
-                  </span>
-                )}
-              </div>
-              {(statusDetail.length > 0 || statusLines.length > 0) && (
-                <details className="mt-2" open={!done}>
-                  <summary className="cursor-pointer select-none text-[11px] text-muted hover:text-ink">
-                    {t("search.runLog")} · {statusLines.length > 0 ? statusLines.length : 1}
-                  </summary>
-                  <div className="mt-1.5 max-h-32 overflow-y-auto rounded-md border border-line bg-surface px-3 py-2 font-mono text-[11px] leading-5">
-                    {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index, lines) => (
-                      <div
-                        key={`${line}-${index}`}
-                        className={index === lines.length - 1 ? "text-ink-2" : "text-faint"}
-                      >
-                        {line}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-              {error != null && (
-                <div className="mt-2 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
-                  {error}
-                </div>
-              )}
-            </div>
+            <RunStatusPanel
+              mode={searchMode}
+              statusStep={statusStep}
+              done={done}
+              interrupted={cancelled || error != null}
+              elapsed={elapsedMs != null && startedAtRef.current != null ? formatElapsed(elapsedMs) : null}
+              statusDetail={statusDetail}
+              statusLines={statusLines}
+              error={error}
+            />
           )}
 
           {/* The answer scrolls on its own so the evidence panel beside it stays put. */}
@@ -492,9 +501,11 @@ export function SearchPage() {
                     <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyAnswer}>
                       {copied ? t("search.copied") : t("search.copyAnswer")}
                     </Button>
-                    <Button size="xs" variant="ghost" icon={RefreshCw} onClick={runSearch}>
-                      {t("search.rerun")}
-                    </Button>
+                    <RegenerateButton
+                      dropsTurns={followUps.turns.length}
+                      onRegenerate={regenerateAnswer}
+                      disabled={followUps.running}
+                    />
                     <Button
                       size="xs"
                       variant="ghost"
@@ -509,6 +520,13 @@ export function SearchPage() {
                   turns={followUps.turns}
                   renderAnswer={(turn) => <Markdown content={turn.answer} citations={citationContext} />}
                   copyText={(turn) => buildAnswerExport(turn.answer, sortedEvidence, t("search.references"))}
+                  onRegenerate={followUps.regenerate}
+                  busy={followUps.running}
+                  onDeepResearch={(turn) =>
+                    navigate("/dr", {
+                      state: { question: `${turn.question}\n\n${t("followUp.drContext", { question })}` },
+                    })
+                  }
                 />
                 {followUps.loadError != null && (
                   <p className="mt-4 text-xs text-danger">{t("followUp.loadFailed", { message: followUps.loadError })}</p>
@@ -522,8 +540,8 @@ export function SearchPage() {
               <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
                 <p>{cancelled ? statusDetail || t("search.cancelledByUser") : (error ?? t("search.noAnswer"))}</p>
                 {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
-                <Button icon={RefreshCw} onClick={runSearch} className="mt-3">
-                  {t("search.rerun")}
+                <Button icon={RefreshCw} onClick={regenerateAnswer} className="mt-3">
+                  {t("followUp.regenerate")}
                 </Button>
               </div>
             ) : (
