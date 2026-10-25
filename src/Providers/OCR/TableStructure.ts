@@ -404,6 +404,14 @@ function parseCandidate(
       right = cols.length - 1;
     const owner = owners[ri]![left]!;
     if (owner.rowSpan > 1 || owner.column !== left) continue;
+    // A heading extends only over columns no other span holds: two overlapping spans orphan one cell.
+    const free = (ci: number) => {
+      const other = owners[ri]![ci]!;
+      return other === owner || (other.column === ci && other.row === ri && other.colSpan * other.rowSpan === 1);
+    };
+    let end = left;
+    while (end < right && free(end + 1)) end++;
+    right = end;
     if (owner.colSpan >= right - left + 1) continue;
     if (strategy === "model") {
       issues.push(`Unresolved horizontal heading span: ${line.text}`);
@@ -541,6 +549,11 @@ function parseCandidate(
           issues.push(`Separate horizontal runs collapsed in row ${cell.row}, column ${cell.column}`);
         }
       }
+  }
+  // Text in a cell that no grid position emits would vanish from the table without a trace.
+  for (const cell of new Set(owners.flat())) {
+    if (cell.lines.length > 0 && owners[cell.row]?.[cell.column] !== cell)
+      issues.push(`Text dropped by overlapping spans at row ${cell.row}, column ${cell.column}`);
   }
   const cells: TableCell[][] = owners.map((row, ri) =>
     row.flatMap((cell, ci) => {
