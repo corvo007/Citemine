@@ -16,11 +16,11 @@ export const llmModelEntrySchema = z.object({
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
   /**
-   * Hybrid-thinking switch, sent to OpenAI-compatible endpoints as `thinking: { type }` (reasoning tokens
-   * count against maxTokens on DeepSeek-style models). Absent means the role default: quick-search roles
-   * off, Deep Research roles on.
+   * Hybrid-thinking switch for OpenAI-compatible endpoints: "enabled" / "disabled" send `thinking: { type }`,
+   * "provider" sends nothing (the model's own default). Not yet chosen (absent) follows the role default —
+   * quick-search roles off, Deep Research roles on — because reasoning tokens count against maxTokens.
    */
-  thinking: z.enum(["enabled", "disabled"]).optional(),
+  thinking: z.enum(["enabled", "disabled", "provider"]).optional(),
 });
 export type LlmModelEntry = z.infer<typeof llmModelEntrySchema>;
 
@@ -48,9 +48,9 @@ export const llmProviderSchema = z.object({
   baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
-  /** The model entry's explicit choice; wins over `thinkingDefault`. */
-  thinking: z.enum(["enabled", "disabled"]).optional(),
-  /** Role default filled in by `resolveAllRoles`: quick-search roles "disabled", Deep Research roles "enabled". */
+  /** The model entry's choice ("provider" = send nothing); wins over `thinkingDefault`. */
+  thinking: z.enum(["enabled", "disabled", "provider"]).optional(),
+  /** Role default used while the entry has no choice: quick-search roles "disabled", Deep Research roles "enabled". */
   thinkingDefault: z.enum(["enabled", "disabled"]).optional(),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;

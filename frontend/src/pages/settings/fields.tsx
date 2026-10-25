@@ -256,7 +256,7 @@ export function SelectField({
 }: {
   label: string;
   value: string;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; disabled?: boolean }>;
   onChange: (value: string) => void;
   className?: string;
 }) {
@@ -265,7 +265,7 @@ export function SelectField({
       <FieldLabel>{label}</FieldLabel>
       <select value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS}>
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled === true}>
             {option.label}
           </option>
         ))}

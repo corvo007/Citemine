@@ -46,14 +46,16 @@ function parseUsage(raw: Record<string, unknown>, promptTokens: number, completi
 }
 
 /**
- * Hybrid-thinking switch, sent to every OpenAI-compatible endpoint as `thinking: { type }` (DeepSeek
- * and SiliconFlow honour it; verified 2026-10-25). The model entry's explicit choice wins; otherwise the
- * role default from `resolveAllRoles` (quick search off, Deep Research on). Reasoning tokens count
- * against max_tokens on these models, so with thinking on a long evidence prompt can spend the whole
- * budget before any answer text (deepseek-flash, 2026-10-25: 15.5K reasoning tokens, empty answer).
+ * Hybrid-thinking switch, sent to OpenAI-compatible endpoints as `thinking: { type }` (DeepSeek and
+ * SiliconFlow honour it; verified 2026-10-25). The entry's choice wins ("provider" sends nothing);
+ * an entry with no choice follows the role default from `resolveAllRoles` (quick search off, Deep
+ * Research on). Reasoning tokens count against max_tokens on these models, so with thinking on a long
+ * evidence prompt can spend the whole budget before any answer text (deepseek-flash, 2026-10-25).
  */
-export function thinkingParam(config: LlmProvider): { thinking: { type: "enabled" | "disabled" } } {
-  return { thinking: { type: config.thinking ?? config.thinkingDefault ?? "disabled" } };
+export function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
+  const mode = config.thinking ?? config.thinkingDefault;
+  if (mode == null || mode === "provider") return {};
+  return { thinking: { type: mode } };
 }
 
 // ── Adapter ───────────────────────────────────────────────────
