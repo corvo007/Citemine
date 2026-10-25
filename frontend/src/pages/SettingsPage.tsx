@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
@@ -146,6 +146,37 @@ export function SettingsPage() {
     [providers],
   );
   const selectedProvider = providers[selectedProviderIndex] ?? providers[0] ?? null;
+
+  // Removing a provider also clears the role assignments that pointed at its models, so the
+  // roles section does not keep offering entries that no longer exist.
+  const deleteProvider = useCallback(
+    (index: number) => {
+      const removed = providers[index];
+      if (removed == null) return;
+      const gone = new Set(removed.models.map((model) => model.id));
+      const keep = (modelId: string) => (gone.has(modelId) ? "" : modelId);
+      setProviders((current) => current.filter((_, i) => i !== index));
+      setSelectedProviderIndex((current) => Math.max(0, Math.min(current, providers.length - 2)));
+      setRoles((current) =>
+        current == null
+          ? current
+          : {
+              ...current,
+              defaultModelId: keep(current.defaultModelId),
+              planner: keep(current.planner),
+              answer: keep(current.answer),
+              summarizer: keep(current.summarizer),
+              deepResearch: {
+                coordinator: keep(current.deepResearch.coordinator),
+                researcher: keep(current.deepResearch.researcher),
+                evaluator: keep(current.deepResearch.evaluator),
+                writer: keep(current.deepResearch.writer),
+              },
+            },
+      );
+    },
+    [providers],
+  );
 
   if (loading && settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingSettings")}</div>;
   if (error != null) return <div className="p-6 text-sm text-danger">{error}</div>;
@@ -416,6 +447,7 @@ export function SettingsPage() {
               onTest={testProvider}
               testResult={providerTest}
               onSave={saveProviders}
+              onDelete={deleteProvider}
               roles={roles}
             />
           )}

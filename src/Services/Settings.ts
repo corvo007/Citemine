@@ -14,6 +14,7 @@ import {
   type RetrievalBody,
   type OcrConfig,
   requiredCredentials,
+  pruneRoleAssignments,
 } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
@@ -233,7 +234,10 @@ function ensureIds(providers: LlmProviderConfig[]): LlmProviderConfig[] {
 export function saveLlmProviders(body: LlmProviderConfig[]): LlmProviderConfig[] {
   const { stored: current, version } = getStoredWithVersion();
   const withIds = ensureIds(body);
-  replaceSettings(storedSettingsSchema.parse({ ...current, llmProviders: withIds }), version);
+  // Deleting a provider (or a model) must not leave a role pointing at nothing.
+  const knownModelIds = new Set(withIds.flatMap((provider) => provider.models.map((model) => model.id)));
+  const llmRoleAssignments = pruneRoleAssignments(current.llmRoleAssignments, knownModelIds);
+  replaceSettings(storedSettingsSchema.parse({ ...current, llmProviders: withIds, llmRoleAssignments }), version);
   invalidateProviders();
   return withIds;
 }

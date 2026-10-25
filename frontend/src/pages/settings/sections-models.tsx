@@ -1,4 +1,5 @@
-import { Activity, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveRoleModelId } from "@/stores/settingsStore";
 import { newModelId } from "./factories";
@@ -27,6 +28,7 @@ export function ProvidersSection({
   onTest,
   testResult,
   onSave,
+  onDelete,
   roles,
 }: {
   busy: boolean;
@@ -41,8 +43,12 @@ export function ProvidersSection({
   onTest: (provider: LlmProviderConfig, index: number) => Promise<void>;
   testResult: { index: number; result: ProviderTestResult } | null;
   onSave: () => Promise<void>;
+  /** Removes the provider from the draft; the change is written by the section's Save. */
+  onDelete: (index: number) => void;
 }) {
   const { t } = useTranslation();
+  // Deleting asks once, inline in the list row, instead of a browser confirm dialog.
+  const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
     setProviders((current) =>
       current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
@@ -68,18 +74,60 @@ export function ProvidersSection({
         <div className="w-full shrink-0 xl:w-60">
           <div className="overflow-hidden rounded-md border border-line">
             {providers.map((provider, index) => (
-              <button
+              <div
                 key={`${provider.id}-${index}`}
-                type="button"
-                onClick={() => setSelectedIndex(index)}
-                className={`flex w-full items-center gap-2 border-b border-line px-3 py-2 text-left text-sm last:border-0 ${
+                className={`group flex w-full items-center gap-1 border-b border-line pl-3 pr-1.5 text-sm last:border-0 ${
                   selectedIndex === index ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2"
                 }`}
               >
-                <span className={`h-2 w-2 rounded-full ${provider.enabled !== false ? "bg-ok" : "bg-line-strong"}`} />
-                <span className="min-w-0 flex-1 truncate">{provider.name || t("settings.unnamed")}</span>
-                <span className="text-xs text-faint">{provider.models.length}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIndex(index)}
+                  className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left"
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${provider.enabled !== false ? "bg-ok" : "bg-line-strong"}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{provider.name || t("settings.unnamed")}</span>
+                  <span className="text-xs text-faint">{provider.models.length}</span>
+                </button>
+                {confirmIndex === index ? (
+                  <span className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      title={t("settings.deleteProvider")}
+                      aria-label={t("settings.deleteProvider")}
+                      onClick={() => {
+                        setConfirmIndex(null);
+                        onDelete(index);
+                      }}
+                      className="rounded p-1 text-danger hover:bg-danger-soft"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      title={t("common.cancel")}
+                      aria-label={t("common.cancel")}
+                      onClick={() => setConfirmIndex(null)}
+                      className="rounded p-1 text-muted hover:bg-surface-2"
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    title={t("settings.deleteProvider")}
+                    aria-label={t("settings.deleteProvider")}
+                    onClick={() => setConfirmIndex(index)}
+                    className="shrink-0 rounded p-1 text-faint opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
             ))}
             {providers.length === 0 && <div className="px-3 py-2 text-sm text-faint">{t("settings.noProviders")}</div>}
           </div>

@@ -493,6 +493,29 @@ export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmP
   return llmRolesSchema.parse(result);
 }
 
+/**
+ * Role assignments with every model id that no provider offers any more reset to unset, so the
+ * preflight reports the missing configuration instead of a request failing on a vanished model.
+ */
+export function pruneRoleAssignments(
+  assignments: LlmRoleAssignments,
+  knownModelIds: ReadonlySet<string>,
+): LlmRoleAssignments {
+  const keep = (modelId: string) => (modelId.length > 0 && !knownModelIds.has(modelId) ? "" : modelId);
+  return llmRoleAssignmentsSchema.parse({
+    defaultModelId: keep(assignments.defaultModelId),
+    planner: keep(assignments.planner),
+    answer: keep(assignments.answer),
+    summarizer: keep(assignments.summarizer),
+    deepResearch: {
+      coordinator: keep(assignments.deepResearch.coordinator),
+      researcher: keep(assignments.deepResearch.researcher),
+      evaluator: keep(assignments.deepResearch.evaluator),
+      writer: keep(assignments.deepResearch.writer),
+    },
+  });
+}
+
 // --- Per-page POST body schemas (Settings routes) ---
 
 /** POST /api/settings/providers — LLM provider list (full replacement) */
