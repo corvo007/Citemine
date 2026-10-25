@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, Database, FlaskConical, Globe2, Layers3, Loader2, RefreshCw, Search, Square } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Database,
+  FlaskConical,
+  FolderInput,
+  Globe2,
+  Layers3,
+  Library,
+  Loader2,
+  RefreshCw,
+  Search,
+  Square,
+} from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
@@ -386,26 +399,25 @@ export function SearchPage() {
                   allowAll
                   disabled={isRunning}
                   ariaLabel={t("search.scope")}
+                  icon={Library}
                 />
               )}
               {!demo && needsIngestTarget && libraries.length > 0 && (
-                <label className="flex min-w-0 items-center gap-1 text-[11px] text-faint">
-                  <span className="shrink-0">{t("search.ingestTo")}</span>
-                  <LibraryPicker
-                    libraries={libraries}
-                    value={ingestLibraryId}
-                    onChange={(id) => {
-                      if (id != null) {
-                        setIngestLibraryId(id);
-                        writePreferredLibraryId(id);
-                      }
-                    }}
-                    disabled={isRunning}
-                    ariaLabel={t("search.ingestTo")}
-                  />
-                </label>
+                <LibraryPicker
+                  libraries={libraries}
+                  value={ingestLibraryId}
+                  onChange={(id) => {
+                    if (id != null) {
+                      setIngestLibraryId(id);
+                      writePreferredLibraryId(id);
+                    }
+                  }}
+                  disabled={isRunning}
+                  ariaLabel={t("search.ingestTo")}
+                  icon={FolderInput}
+                />
               )}
-              <span className="hidden min-w-0 truncate text-[11px] text-faint lg:inline">{modeHint}</span>
+              <span className="hidden min-w-0 truncate text-[11px] text-faint xl:inline">{modeHint}</span>
               <div className="ml-auto flex items-center gap-2">
                 <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
                   <Kbd>⏎</Kbd> {t("common.search")}

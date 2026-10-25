@@ -114,7 +114,9 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-:focus-visible {
+/* Keyboard focus ring for buttons and links. Text fields carry their own focus border, so the
+   ring would draw a second frame inside the composer cards. */
+:focus-visible:not(input, textarea, select, [contenteditable="true"]) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

@@ -16,7 +16,6 @@ import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import type { SearchMode } from "@/types/api";
-import { formatScore } from "./demo";
 
 /** Evidence kept despite an extraction problem; the tooltip carries the full note. */
 function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] }) {
@@ -301,6 +300,8 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
   const images = item.media.filter((media) => media.url != null && media.mediaType !== "table");
   const tables = item.media.filter((media) => media.tableMarkdown != null && media.tableMarkdown.length > 0);
   const body = item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary;
+  // A table chunk's text is the table itself, which the media block below renders with its caption.
+  const bodyIsTable = item.objectType === "table" && tables.length > 0;
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -315,12 +316,6 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
           <ExtractionBadge issue={item.extractionIssue} />
           {item.section != null && <Badge tone="neutral">{item.section}</Badge>}
           {item.pageNum != null && <Badge tone="neutral">{t("search.pageLabel", { page: item.pageNum })}</Badge>}
-          {/* A saturated 1.00 says nothing; the cards dropped it, the inspector follows. */}
-          {item.rerankScore != null && item.rerankScore < 0.995 && (
-            <Badge tone="neutral" mono>
-              {t("search.rerankScore")} {formatScore(item.rerankScore)}
-            </Badge>
-          )}
           {item.fulltextSource != null && (
             <Badge tone="outline" mono>
               {item.fulltextSource}
@@ -340,9 +335,11 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
         </div>
       </div>
 
-      <div className="rounded-lg border border-line bg-surface p-4">
-        <Markdown content={normalizeInlineTable(body)} />
-      </div>
+      {!bodyIsTable && (
+        <div className="rounded-lg border border-line bg-surface p-4">
+          <Markdown content={normalizeInlineTable(body)} />
+        </div>
+      )}
 
       {tables.map((media, index) => (
         <div key={`table-${index}`} className="rounded-lg border border-struct/30 bg-struct-soft/40 p-3">

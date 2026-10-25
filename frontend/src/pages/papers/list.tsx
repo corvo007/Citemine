@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Loader2, Upload, X } from "lucide-react";
+import { FileText, FolderInput, Loader2, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
 import type { LibrarySummary, PaperMetadata, PaperStatsResponse } from "@/types/api";
 import { Badge, Button, EmptyState, StatTile, cn } from "@/components/ui";
@@ -49,17 +49,17 @@ export function UploadPanel({
         onChange={onSelect}
       />
       {libraries.length > 0 && (
-        <label className="mb-2 flex items-center gap-2 text-[11px] text-muted">
-          <span className="shrink-0">{t("papers.uploadTo")}</span>
+        <div className="mb-2">
           <LibraryPicker
             libraries={libraries}
             value={targetLibraryId}
             onChange={onTargetChange}
             disabled={state.running}
             ariaLabel={t("papers.uploadTo")}
-            className="min-w-0 flex-1 max-w-none"
+            icon={FolderInput}
+            className="w-full max-w-none"
           />
-        </label>
+        </div>
       )}
       <div
         onDragOver={(event) => {

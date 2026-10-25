@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
-import { Database, Filter, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
+import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
 import { buildPaperListParams } from "@/features/papers/params";
 import { initialPaperUploadState, reducePaperUploadEvent, type PaperUploadState } from "@/features/papers/upload";
 import { api } from "@/lib/api/client";
@@ -368,6 +368,7 @@ export function PapersPage() {
               onChange={setLibraryFilter}
               allowAll
               ariaLabel={t("papers.filterLibrary")}
+              icon={Library}
               className="w-full max-w-none"
             />
           )}
