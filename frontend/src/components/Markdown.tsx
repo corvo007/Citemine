@@ -157,6 +157,13 @@ export function headingId(children: ReactNode): string {
   return headingSlug(headingText(children));
 }
 
+const SHORT_CELL_CHARS = 16;
+
+/** Short table cells do not wrap: a number with its error bar reads as one token. */
+function cellClass(children: ReactNode): string | undefined {
+  return headingText(children).trim().length <= SHORT_CELL_CHARS ? "whitespace-nowrap" : undefined;
+}
+
 /** Recursively walk rendered inline children, replacing citation markers in string runs with chips. */
 function injectCitations(children: ReactNode, render: (text: string) => ReactNode): ReactNode {
   return Children.map(children, (child) => {
@@ -232,9 +239,16 @@ export function Markdown({
               ));
             },
             li: ({ children }) => <li>{inline(children)}</li>,
-            td: ({ children }) => <td>{inline(children)}</td>,
-            th: ({ children }) => <th>{inline(children)}</th>,
           }),
+      // A wide table scrolls inside its own box instead of being clipped by the drawer or the page.
+      table: ({ children }) => (
+        <div className="overflow-x-auto">
+          <table>{children}</table>
+        </div>
+      ),
+      // Short cells ("5.9 ± 0.5", "2002–2007") stay on one line; prose cells wrap as usual.
+      td: ({ children }) => <td className={cellClass(children)}>{inline(children)}</td>,
+      th: ({ children }) => <th className={cellClass(children)}>{inline(children)}</th>,
     };
   }, [citations, references]);
   return (
