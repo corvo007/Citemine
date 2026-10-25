@@ -17,6 +17,17 @@ export function tableRowsToMarkdown(rows: readonly (readonly TableCell[])[], hea
   const grid: string[][] = [];
   for (const [rowIndex, cells] of rows.entries()) {
     const line = (grid[rowIndex] ??= []);
+    // A body row whose only text is one cell across several columns is a heading inside the table
+    // ("Ratios of boron between tissues"): written once in its first column, not copied into each.
+    const texts = cells.filter((cell) => cell.text.trim().length > 0);
+    const only = texts.length === 1 ? texts[0] : undefined;
+    const rowHeading =
+      only != null &&
+      rowIndex >= headerCount &&
+      positiveSpan(only.rowSpan, rows.length - rowIndex) === 1 &&
+      !line.some((value) => value.length > 0)
+        ? only
+        : undefined;
     let column = 0;
     for (const cell of cells) {
       const width = positiveSpan(cell.colSpan, 256);
@@ -36,7 +47,7 @@ export function tableRowsToMarkdown(rows: readonly (readonly TableCell[])[], hea
         const target = (grid[y] ??= []);
         for (let x = column; x < column + width; x++) {
           if (target[x] !== undefined) return "";
-          target[x] = value;
+          target[x] = cell === rowHeading && x > column ? "" : value;
         }
       }
       column += width;

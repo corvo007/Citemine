@@ -74,6 +74,34 @@ function splitAtColumnEdge(line: NativeTextLine, edge: number, zoom: number): Na
   return null;
 }
 
+const BARE_NUMBER = /^[-−+]?\d+(?:[.,]\d+)?%?$/u;
+
+/**
+ * Bare numbers set close together come out of the PDF as one run ("21.1 27.3 22.9"). When every word
+ * is a bare number and each sits in its own column, the run is that many cells, not a heading that
+ * spans them. Words, labels and value ± error pairs never split here.
+ */
+function splitNumbersAcrossColumns(
+  line: NativeTextLine,
+  columnAt: (x: number) => number,
+  zoom: number,
+): NativeTextLine[] | null {
+  if (line.chars.length === 0 || line.chars.map((c) => c.text).join("") !== line.text) return null;
+  const words: NativeTextLine["chars"][] = [[]];
+  for (const char of line.chars) {
+    if (hasInk(char)) words.at(-1)!.push(char);
+    else if (words.at(-1)!.length > 0) words.push([]);
+  }
+  const filled = words.filter((word) => word.length > 0);
+  if (filled.length < 2 || !filled.every((word) => BARE_NUMBER.test(word.map((c) => c.text).join("")))) return null;
+  const columns = filled.map((word) =>
+    columnAt(((Math.min(...word.map((c) => c.x)) + Math.max(...word.map((c) => c.x + c.w))) / 2) * zoom),
+  );
+  if (columns.some((column, i) => column < 0 || (i > 0 && column <= columns[i - 1]!))) return null;
+  const runs = filled.map((word) => runFromChars(line, word));
+  return runs.every((run) => run != null) ? (runs as NativeTextLine[]) : null;
+}
+
 /** Reconstruct the grid and assign complete native text runs to single cell owners. */
 function parseCandidate(
   sourceRows: BBox[],
@@ -92,7 +120,7 @@ function parseCandidate(
     x2: layoutBox.x2 / zoom,
     y2: layoutBox.y2 / zoom,
   };
-  const lines = textIndex
+  let lines = textIndex
     .linesInPdfBox(pdfBox)
     .filter(
       (line) =>
@@ -196,6 +224,7 @@ function parseCandidate(
   if ([rowEdges, colEdges].some((edges) => edges.some((edge, i) => i > 0 && edge <= edges[i - 1]!))) {
     issues.push("Grid boundaries are not strictly ordered");
   }
+  lines = lines.flatMap((line) => splitNumbersAcrossColumns(line, columnAt, zoom) ?? [line]);
   const owners: Cell[][] = rows.map((_, row) => cols.map((_, column) => createCell(row, column)));
   const claimed = new Set<Cell>();
   const sharedSpans = inferSharedValueSpans(rows, cols, headers, lines, zoom);
