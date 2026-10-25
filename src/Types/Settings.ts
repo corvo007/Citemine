@@ -15,7 +15,10 @@ export const llmModelEntrySchema = z.object({
   baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
-  /** Hybrid-thinking models on OpenAI-compatible APIs (e.g. DeepSeek V4): sent as `thinking: { type }`. Omit for the provider default. */
+  /**
+   * Hybrid-thinking switch, sent as `thinking: { type }`. Absent means OFF on DeepSeek / SiliconFlow hosts
+   * (their reasoning tokens count against maxTokens); other OpenAI-compatible hosts get no switch unless set.
+   */
   thinking: z.enum(["enabled", "disabled"]).optional(),
 });
 export type LlmModelEntry = z.infer<typeof llmModelEntrySchema>;

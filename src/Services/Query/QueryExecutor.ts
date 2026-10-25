@@ -1,5 +1,5 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { ConflictError } from "@/Lib/ApiError";
+import { ConflictError, ProviderError } from "@/Lib/ApiError";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -34,6 +34,7 @@ import {
   streamPreliminaryEvidence,
 } from "@/Services/Query/EvidenceBuilder";
 import { streamChat } from "@/Providers/LLM";
+import type { TokenUsage } from "@/Providers/LLM/types";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
 import { dropUnmappedCitations, remapShortCitations } from "@/Services/Query/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
@@ -563,13 +564,25 @@ export async function executeQuery(
             : AbortSignal.timeout(ANSWER_TIMEOUT_MS);
         const answerStartMs = Date.now();
         let ttftMs: number | undefined;
+        let finishReason = "";
+        let answerUsage: TokenUsage | undefined;
         ansSpan.setAttr("model", settings.llm.answer.model);
-        for await (const delta of streamChat(systemPrompt, userPrompt, settings.llm.answer, answerSignal, (u) => {
-          ansSpan.setAttr("input_tokens", u.inputTokens);
-          ansSpan.setAttr("output_tokens", u.outputTokens);
-          if (u.cachedInputTokens != null) ansSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
-          if (u.cacheCreationTokens != null) ansSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
-        })) {
+        for await (const delta of streamChat(
+          systemPrompt,
+          userPrompt,
+          settings.llm.answer,
+          answerSignal,
+          (u) => {
+            answerUsage = u;
+            ansSpan.setAttr("input_tokens", u.inputTokens);
+            ansSpan.setAttr("output_tokens", u.outputTokens);
+            if (u.cachedInputTokens != null) ansSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
+            if (u.cacheCreationTokens != null) ansSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
+          },
+          (reason) => {
+            finishReason = reason;
+          },
+        )) {
           if (ttftMs == null && delta.length > 0) ttftMs = Date.now() - answerStartMs;
           fullAnswer += delta;
           write("answer_delta", { text: delta });
@@ -579,11 +592,37 @@ export async function executeQuery(
           }
         }
         if (ttftMs != null) ansSpan.setAttr("ttft_ms", ttftMs);
+        ansSpan.setAttr("finish_reason", finishReason);
         ansSpan.end();
         progress.timings = ctx.getTimings();
 
         // If stream ended because of abort (not natural completion), don't persist truncated answer
         ctx.checkAbort();
+
+        // An empty stream is a failure, not an answer. With hybrid thinking on, reasoning tokens can
+        // use up max_tokens before any answer text and the provider ends with finish_reason "length"
+        // and no content — report that instead of marking an empty answer done.
+        const answerDetail =
+          `finish_reason=${finishReason.length > 0 ? finishReason : "unknown"}, model=${settings.llm.answer.model}, ` +
+          `max_tokens=${settings.llm.answer.maxTokens}` +
+          (answerUsage != null ? `, output_tokens=${answerUsage.outputTokens}` : "");
+        if (fullAnswer.trim().length === 0) {
+          log.warn({ module: "QueryExecutor" }, `Answer model returned no text (${answerDetail})`);
+          throw new ProviderError(
+            finishReason === "length"
+              ? `Answer model returned no text: its max_tokens budget (${settings.llm.answer.maxTokens}) was used up before any answer — turn thinking off for this model or raise its max tokens (${answerDetail})`
+              : `Answer model returned no text (${answerDetail})`,
+            settings.llm.answer.provider,
+            false,
+            { finishReason },
+          );
+        }
+        if (finishReason === "length") {
+          log.warn(
+            { module: "QueryExecutor" },
+            `Answer truncated by max_tokens; ${fullAnswer.length} chars kept (${answerDetail})`,
+          );
+        }
 
         // Translate the LLM's short [E#] tags back to canonical ctx-/meta- ids, then drop any citation
         // that still doesn't map (mistyped tag) so the UI never renders a broken citation chip.

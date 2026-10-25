@@ -82,6 +82,8 @@ export type OnTextChunk = (text: string) => void;
 export type OnReasoningChunk = (text: string) => void;
 /** Called once at stream end with token usage data. */
 export type OnUsage = (usage: TokenUsage) => void;
+/** Called once at stream end with the provider's finish reason ("stop", "length", …; "" when the provider sent none). */
+export type OnFinish = (finishReason: string) => void;
 
 // ── Provider adapter interface ────────────────────────────────
 
@@ -96,6 +98,7 @@ export interface LlmAdapter {
     config: LlmProvider,
     signal?: AbortSignal,
     onUsage?: OnUsage,
+    onFinish?: OnFinish,
   ): AsyncGenerator<string, void, undefined>;
   /** Full message history streaming (Writer agent final report) */
   streamHistory(
@@ -103,6 +106,7 @@ export interface LlmAdapter {
     config: LlmProvider,
     signal?: AbortSignal,
     onUsage?: OnUsage,
+    onFinish?: OnFinish,
   ): AsyncGenerator<string, void, undefined>;
   /** Single tool-calling attempt (retry handled by caller) */
   chatWithTools(

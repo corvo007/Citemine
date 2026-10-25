@@ -28,6 +28,7 @@ import type {
   OnReasoningChunk,
   OnUsage,
   LlmAdapter,
+  OnFinish,
 } from "./types";
 
 // Re-export everything consumers need
@@ -93,11 +94,12 @@ export async function* streamChat(
   config: LlmProvider,
   signal?: AbortSignal,
   onUsage?: OnUsage,
+  onFinish?: OnFinish,
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
-    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage);
+    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage, onFinish);
   } catch (err) {
     throw wrapLlmError(err, config.provider);
   }
@@ -110,11 +112,12 @@ export async function* streamChatWithHistory(
   config: LlmProvider,
   signal?: AbortSignal,
   onUsage?: OnUsage,
+  onFinish?: OnFinish,
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   try {
-    yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage);
+    yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage, onFinish);
   } catch (err) {
     throw wrapLlmError(err, config.provider);
   }

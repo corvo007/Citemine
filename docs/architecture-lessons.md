@@ -326,3 +326,15 @@ Writer section agent 的 prose step 明明只被要求"写正文，不要 handof
 **72. 共享前缀的并行 agent 不能同一毫秒起跑，共享块必须排在私有内容之前**
 2026-10-24 从 BNCT E2E 的 trace 逐步归因发现：单步缓存未命中前 7 名全是 agent 的第 1 步。第二轮 5 个 researcher 的第 1 步时间戳相差 4 ms，各自 56.7K 输入只命中 1.8K；第一轮里 1.1 s 内起跑的 r1-1 到 r1-3 连 8.8K 系统提示都没命中，晚几十秒起跑的 r1-4 到 r1-8 全部命中。前缀缓存是第一个请求 prefill 完成后才写入的，同时到达的请求谁也等不到谁。第二个原因叠加在上面：researcher 的 user message 是"私有任务（200 token）+ 共享的上一轮分析（45K）"，任务在前，公共前缀到任务就断了，共享块对每个 agent 都是 miss。同一模式在评估者也出现：第二轮把新台账插在旧报告之前，第一轮报告的 40K 本可命中却整段作废。聚合命中率 92% 把这些全部盖住，只有按 agent × step 归因才看得见。
 **规则**：(1) 并行 agent 共享系统提示或共享上下文时，错开起跑（第一个 prefill 完成的时间量级，本项目 3 s），让第一个把缓存写好；(2) 消息里共享的大块放在私有内容之前，按"稳定 → 单调增长 → 本次独有"排列（#54 的同一原则，推广到跨 agent）；(3) 多轮累积的消息只在尾部追加，新内容不插在旧内容前面；(4) 命中率到结构上限之后看未命中的绝对量和单价，归因到 agent × step，不看聚合比率。详见 `docs/research/2026-10-24-dr-cache-round-8.md`。
+
+## #73 流式 LLM 调用必须检查 finish_reason；空正文不是成功（2026-10-25）
+
+**现象**：快搜回答阶段约 100 s 后以空答案结束，`status = done`，日志无 warn / error；同库 3 天前的一条快搜也是空的。
+
+**根因**：answer 角色用 DeepSeek 直连 `deepseek-flash`，模型条目没有设置 `thinking`，提供方默认开启思考；该模型的推理 token 计入 `max_tokens`（16384）。用同一条查询的 90 条真实证据块重放 API：推理从 1.9 s 持续到 86.9 s（15,555 个推理 token），正文刚开始就撞上预算，`finish_reason: "length"`；线上 temperature 1 的两次运行推理更长，正文为零。`Providers/LLM/OpenAI.ts` 的 `stream()` 只透传 `delta.content`、不看 `finish_reason`，`QueryExecutor` 把空字符串当成功写库。
+
+**对照**：同一请求 `thinking: disabled` 12.7 s 完成（1,916 token）；`max_tokens: 65536` 46.8 s 完成；`reasoning_effort: low` 62.5 s（推理长度波动大，不是可靠杠杆）。
+
+**修法**：(1) 思考默认关闭——对 DeepSeek / SiliconFlow 主机缺省发送 `thinking: {type: "disabled"}`（两家实测接受），其他主机不发未知参数；设置页模型行加开关。(2) 三个适配器的 `stream` / `streamHistory` 回传 finish reason；回答阶段空正文抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens），`length` 截断记 warn。
+
+**规则**：任何"流结束即成功"的消费端都要检查终止原因和输出长度；混合思考模型的推理预算只在显式需要时打开；排查这类问题先用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`，比读日志快。

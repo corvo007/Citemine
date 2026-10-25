@@ -45,15 +45,33 @@ function parseUsage(raw: Record<string, unknown>, promptTokens: number, completi
   };
 }
 
-/** DeepSeek-style hybrid thinking switch; absent when the model entry leaves it to the provider default. */
-function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
-  return config.thinking != null ? { thinking: { type: config.thinking } } : {};
+/**
+ * Hosts whose chat API honours the `thinking: { type }` switch (verified 2026-10-25 against DeepSeek
+ * and SiliconFlow). Strict OpenAI-style endpoints reject unknown fields, so everyone else only gets
+ * the parameter when the model entry sets it explicitly.
+ */
+const THINKING_SWITCH_HOSTS = ["deepseek.com", "siliconflow.cn", "siliconflow.com"];
+
+function hostSupportsThinkingSwitch(baseUrl: string): boolean {
+  if (!URL.canParse(baseUrl)) return false;
+  const host = new URL(baseUrl).hostname;
+  return THINKING_SWITCH_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+/**
+ * Hybrid thinking is OFF unless the model entry enables it. Reasoning tokens count against
+ * max_tokens on these models, so with thinking on a long evidence prompt can spend the whole
+ * budget before any answer text (deepseek-flash, 2026-10-25: 15.5K reasoning tokens, empty answer).
+ */
+export function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
+  if (config.thinking == null && !hostSupportsThinkingSwitch(config.baseUrl)) return {};
+  return { thinking: { type: config.thinking ?? "disabled" } };
 }
 
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
-  async *stream(system, user, config, signal, onUsage) {
+  async *stream(system, user, config, signal, onUsage, onFinish) {
     const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
@@ -70,14 +88,17 @@ export const adapter: LlmAdapter = {
       },
       { signal },
     );
+    let finishReason = "";
     for await (const chunk of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
         e.name = "AbortError";
         throw e;
       }
-      const delta = chunk.choices[0]?.delta?.content;
+      const choice = chunk.choices[0];
+      const delta = choice?.delta?.content;
       if (delta != null) yield delta;
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (onUsage != null && chunk.usage != null) {
         onUsage(
           parseUsage(
@@ -88,9 +109,10 @@ export const adapter: LlmAdapter = {
         );
       }
     }
+    onFinish?.(finishReason);
   },
 
-  async *streamHistory(messages, config, signal, onUsage) {
+  async *streamHistory(messages, config, signal, onUsage, onFinish) {
     const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
@@ -104,14 +126,17 @@ export const adapter: LlmAdapter = {
       },
       { signal },
     );
+    let finishReason = "";
     for await (const chunk of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
         e.name = "AbortError";
         throw e;
       }
-      const delta = chunk.choices[0]?.delta?.content;
+      const choice = chunk.choices[0];
+      const delta = choice?.delta?.content;
       if (delta != null) yield delta;
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
       if (onUsage != null && chunk.usage != null) {
         onUsage(
           parseUsage(
@@ -122,6 +147,7 @@ export const adapter: LlmAdapter = {
         );
       }
     }
+    onFinish?.(finishReason);
   },
 
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {

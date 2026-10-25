@@ -194,7 +194,7 @@ export function ProvidersSection({
                 {selectedProvider.models.map((model, index) => (
                   <div
                     key={`${model.id}-${index}`}
-                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_32px]"
+                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_120px_32px]"
                   >
                     <Field
                       label={t("settings.name")}
@@ -216,6 +216,17 @@ export function ProvidersSection({
                       value={model.temperature}
                       step="0.1"
                       onChange={(value) => updateModel(index, { temperature: value })}
+                    />
+                    <SelectField
+                      label={t("settings.thinking")}
+                      value={model.thinking ?? "disabled"}
+                      options={[
+                        { value: "disabled", label: t("settings.thinkingOff") },
+                        { value: "enabled", label: t("settings.thinkingOn") },
+                      ]}
+                      onChange={(value) =>
+                        updateModel(index, { thinking: value === "enabled" ? "enabled" : "disabled" })
+                      }
                     />
                     <button
                       type="button"

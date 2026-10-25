@@ -63,7 +63,7 @@ function emitStreamUsage(event: AnthropicSDK.MessageStreamEvent, onUsage: OnUsag
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
-  async *stream(system, user, config, signal, onUsage) {
+  async *stream(system, user, config, signal, onUsage, onFinish) {
     const client = new AnthropicSDK({ apiKey: config.apiKey, baseURL: config.baseUrl });
     const stream = client.messages.stream(
       {
@@ -75,6 +75,7 @@ export const adapter: LlmAdapter = {
       },
       { signal },
     );
+    let stopReason = "";
     for await (const event of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -82,11 +83,13 @@ export const adapter: LlmAdapter = {
         throw e;
       }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      if (event.type === "message_delta" && event.delta.stop_reason != null) stopReason = event.delta.stop_reason;
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
+    onFinish?.(stopReason);
   },
 
-  async *streamHistory(messages, config, signal, onUsage) {
+  async *streamHistory(messages, config, signal, onUsage, onFinish) {
     const { system, nonSystem } = splitSystem(messages);
     const client = new AnthropicSDK({ apiKey: config.apiKey, baseURL: config.baseUrl });
     const stream = client.messages.stream(
@@ -99,6 +102,7 @@ export const adapter: LlmAdapter = {
       },
       { signal },
     );
+    let stopReason = "";
     for await (const event of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -106,8 +110,10 @@ export const adapter: LlmAdapter = {
         throw e;
       }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      if (event.type === "message_delta" && event.delta.stop_reason != null) stopReason = event.delta.stop_reason;
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
+    onFinish?.(stopReason);
   },
 
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {

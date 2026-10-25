@@ -49,7 +49,7 @@ function normalizeToolName(name: string, allowedToolNames: ReadonlySet<string>):
 // ── Adapter ───────────────────────────────────────────────────
 
 export const adapter: LlmAdapter = {
-  async *stream(system, user, config, signal, onUsage) {
+  async *stream(system, user, config, signal, onUsage, onFinish) {
     const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
     const response = await ai.models.generateContentStream({
       model: config.model,
@@ -62,6 +62,7 @@ export const adapter: LlmAdapter = {
       },
     });
     let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
+    let finishReason = "";
     for await (const chunk of response) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -70,13 +71,16 @@ export const adapter: LlmAdapter = {
       }
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
       if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
+      const reason = chunk.candidates?.[0]?.finishReason;
+      if (reason != null) finishReason = String(reason);
     }
     if (onUsage != null && lastUsage != null) {
       onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
+    onFinish?.(finishReason);
   },
 
-  async *streamHistory(messages, config, signal, onUsage) {
+  async *streamHistory(messages, config, signal, onUsage, onFinish) {
     const { system, nonSystem } = splitSystem(messages);
     const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { baseUrl: config.baseUrl } });
     const response = await ai.models.generateContentStream({
@@ -90,6 +94,7 @@ export const adapter: LlmAdapter = {
       },
     });
     let lastUsage: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined;
+    let finishReason = "";
     for await (const chunk of response) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -98,10 +103,13 @@ export const adapter: LlmAdapter = {
       }
       if (chunk.text != null && chunk.text.length > 0) yield chunk.text;
       if (chunk.usageMetadata != null) lastUsage = chunk.usageMetadata;
+      const reason = chunk.candidates?.[0]?.finishReason;
+      if (reason != null) finishReason = String(reason);
     }
     if (onUsage != null && lastUsage != null) {
       onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
+    onFinish?.(finishReason);
   },
 
   async chatWithTools(messages, tools, config, signal, onText) {
