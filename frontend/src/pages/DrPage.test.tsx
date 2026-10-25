@@ -51,6 +51,7 @@ describe("DR route replay", () => {
       <MemoryRouter initialEntries={["/dr/q-history"]}>
         <Routes>
           <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+            <Route path="/dr" element={<DrPage />} />
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>
@@ -67,6 +68,10 @@ describe("DR route replay", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(folded);
     expect(screen.getByRole("textbox")).toHaveValue("restored question");
+    // "New research" leaves the run: the same component instance now shows an empty draft.
+    fireEvent.click(screen.getByRole("button", { name: /收起|Collapse/ }));
+    fireEvent.click(screen.getByRole("button", { name: /新研究|New research/ }));
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
   });
 
   it("opens the base DR route as a fresh draft instead of showing a previous timeline", async () => {

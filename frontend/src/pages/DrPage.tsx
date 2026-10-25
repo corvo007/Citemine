@@ -95,6 +95,7 @@ export function DrPage() {
     setExpanded(new Set());
     setNewCount(0);
     setUserScrolled(false);
+    setComposerOpen(false);
   }, []);
 
   const handleStreamEvent = useCallback(
@@ -119,12 +120,15 @@ export function DrPage() {
     [applyEvent],
   );
 
+  // The base route is a fresh draft: /dr/:id → /dr keeps this component instance, so the question
+  // of the run just viewed is cleared here rather than by a remount.
   useEffect(() => {
     if (routeQueryId != null) return;
     stopStream();
     reset();
     resetView();
-  }, [reset, resetView, routeQueryId, stopStream]);
+    setQuestion(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
+  }, [demo, handedQuestion, reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
