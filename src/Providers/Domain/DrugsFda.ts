@@ -34,6 +34,12 @@ async function query(search: string, offset: number, size: number, signal?: Abor
     throw error;
   }
 }
+
+/** One application lists a product per strength; the title names each brand once. */
+function brandNames(products: Array<{ brand_name: string }> | undefined): string {
+  return [...new Set((products ?? []).map((x) => x.brand_name))].join(" / ");
+}
+
 export async function searchDrugsFda(p: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
   const offset = pageOffset(p);
   if (offset > 25000) throw new BadRequestError("openFDA skip limit reached; narrow the query.");
@@ -52,7 +58,7 @@ export async function searchDrugsFda(p: DatabaseSearch, signal?: AbortSignal): P
     total,
     items: rows.map((r) => ({
       id: r.application_number,
-      title: r.application_number + " — " + (r.products ?? []).map((x) => x.brand_name).join(" / "),
+      title: r.application_number + " — " + brandNames(r.products),
       url: publicUrl(r.application_number),
       description:
         r.sponsor_name + "; " + (r.products ?? []).map((x) => x.marketing_status ?? "status not supplied").join(" / "),
@@ -73,7 +79,7 @@ export async function readDrugsFda(id: string, signal?: AbortSignal): Promise<Da
     {
       source: "drugsfda",
       id,
-      title: id + " — " + (record.products ?? []).map((x) => x.brand_name).join(" / "),
+      title: id + " — " + brandNames(record.products),
       url: publicUrl(id),
       sourceUrl: url,
       version: response.meta.last_updated ?? null,

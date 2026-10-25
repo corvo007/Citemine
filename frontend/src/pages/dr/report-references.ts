@@ -13,13 +13,15 @@ export interface ReportReferenceDetail extends ReportReference {
   pmid: string | null;
   paperId: string | null;
   pageNumber: number | null;
-  /** The cited passage for a paper; a record's title line otherwise. */
+  /** The cited passage for a paper; empty for records. */
   content: string;
   /** Live record for trials, labels and database entries. */
   url: string | null;
   accessDate: string | null;
   /** The frozen record for trials, labels and database entries; {} for papers. */
   snapshot: Record<string, unknown>;
+  /** The reference as the event carried it, for the readers the report cards already use. */
+  raw: unknown;
 }
 
 function firstString(value: unknown): string | null {
@@ -61,13 +63,18 @@ export function readReportReferences(value: unknown): Map<number, ReportReferenc
       url: text(ref.url),
       accessDate: text(ref.accessDate),
       snapshot,
+      raw: item,
     };
     // A paper without author metadata is named by its journal rather than a bare number.
     if (ref.kind === "paper") detail.label = paperChipLabel(authors, year, detail.journal ?? fallback);
     else if (ref.kind === "clinical_trial") detail.label = text(ref.nctId) ?? fallback;
-    else if (ref.kind === "fda_label") detail.label = firstString(ref.brandNames) ?? firstString(ref.genericNames) ?? fallback;
-    else if (ref.kind === "fda_safety") detail.label = text(ref.drugName) ?? fallback;
-    else if (ref.kind === "database_record") detail.label = text(snapshot.source) ?? fallback;
+    else if (ref.kind === "fda_label") {
+      detail.label = firstString(ref.brandNames) ?? firstString(ref.genericNames) ?? fallback;
+      detail.title = detail.title.length > 0 ? detail.title : "FDA label";
+    } else if (ref.kind === "fda_safety") {
+      detail.label = text(ref.drugName) ?? fallback;
+      detail.title = detail.title.length > 0 ? detail.title : "openFDA FAERS";
+    } else if (ref.kind === "database_record") detail.label = text(snapshot.source) ?? fallback;
     references.set(ref.refNum, detail);
   }
   return references;

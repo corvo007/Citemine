@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, FlaskConical, Play, RotateCcw, Square } from "lucide-react";
+import { ArrowDown, ChevronUp, FlaskConical, Play, Plus, RotateCcw, Square } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
 import { readReportReferences } from "@/pages/dr/report-references";
 import { ReferenceInspector } from "@/pages/dr/reference-inspector";
@@ -53,6 +53,8 @@ export function DrPage() {
   const handedQuestion = readHandedQuestion(location.state);
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
   const [tab, setTab] = useState<"timeline" | "report">("timeline");
+  // Once a run is loaded the question is context, not the task: it folds to one line until reopened.
+  const [composerOpen, setComposerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [newCount, setNewCount] = useState(0);
   const [userScrolled, setUserScrolled] = useState(false);
@@ -74,6 +76,7 @@ export function DrPage() {
   const isRunning = timeline.length > 0 && !done;
   const succeeded = done && error == null && !cancelled;
   const hasRun = timeline.length > 0 || done;
+  const showComposer = !hasRun || isRunning || composerOpen;
   const agentList = useMemo(() => Object.values(agents), [agents]);
 
   const clearDemoTimers = useCallback(() => {
@@ -260,72 +263,123 @@ export function DrPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface">
-      <div className="border-b border-line px-4 py-4 sm:px-6">
+      <div className={cn("border-b border-line px-4 sm:px-6", showComposer ? "py-4" : "py-2")}>
         <div className="mx-auto max-w-4xl">
-          <div className="rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
-            <div className="flex items-start gap-2 px-4 pt-3">
-              <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    startResearch();
-                  }
-                }}
-                placeholder={t("dr.question")}
-                aria-label={t("dr.question")}
-                className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
-              <span className="min-w-0 truncate text-[11px] text-faint">{t("dr.composerHint")}</span>
-              <div className="ml-auto flex items-center gap-2">
-                <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
-                  <Kbd>⏎</Kbd> {t("common.start")}
-                </span>
-                {isRunning ? (
-                  <Button variant="secondary" icon={Square} onClick={cancelResearch}>
-                    {t("common.cancel")}
-                  </Button>
-                ) : (
-                  <Button variant="primary" icon={Play} onClick={startResearch} disabled={question.trim().length === 0}>
-                    {t("common.start")}
-                  </Button>
-                )}
+          {showComposer ? (
+            <>
+              <div className="rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+                <div className="flex items-start gap-2 px-4 pt-3">
+                  <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    value={question}
+                    onChange={(event) => setQuestion(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        startResearch();
+                      }
+                    }}
+                    placeholder={t("dr.question")}
+                    aria-label={t("dr.question")}
+                    className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
+                  <span className="min-w-0 truncate text-[11px] text-faint">{t("dr.composerHint")}</span>
+                  <div className="ml-auto flex items-center gap-2">
+                    <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
+                      <Kbd>⏎</Kbd> {t("common.start")}
+                    </span>
+                    {isRunning ? (
+                      <Button variant="secondary" icon={Square} onClick={cancelResearch}>
+                        {t("common.cancel")}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        icon={Play}
+                        onClick={startResearch}
+                        disabled={question.trim().length === 0}
+                      >
+                        {t("common.start")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          {hasRun && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <StatTile label={t("dr.statDuration")} value={formatMs(durationMs)} className="min-w-24 py-1.5" />
-              <StatTile label={t("dr.statCost")} value={formatCost(cost)} className="min-w-24 py-1.5" />
-              <StatTile label={t("dr.statAgents")} value={agentList.length} className="min-w-20 py-1.5" />
-              <StatTile label={t("dr.statTokensIn")} value={tokensIn.toLocaleString()} className="min-w-28 py-1.5" />
-              <div className="ml-auto flex items-center gap-2">
-                {isRunning && (
-                  <Badge tone="accent">
-                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" />
-                    {t("dr.running")}
-                  </Badge>
-                )}
-                {succeeded && <Badge tone="ok">{t("dr.done")}</Badge>}
-                {cancelled && error == null && <Badge tone="neutral">{t("dr.cancelled")}</Badge>}
-                {error != null && (
-                  <Badge tone="danger" title={error} className="max-w-xs">
-                    {error}
-                  </Badge>
-                )}
-                {canResume && (
-                  <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
-                    {t("dr.resume")}
+              {hasRun && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <StatTile label={t("dr.statDuration")} value={formatMs(durationMs)} className="min-w-24 py-1.5" />
+                  <StatTile label={t("dr.statCost")} value={formatCost(cost)} className="min-w-24 py-1.5" />
+                  <StatTile label={t("dr.statAgents")} value={agentList.length} className="min-w-20 py-1.5" />
+                  <StatTile
+                    label={t("dr.statTokensIn")}
+                    value={tokensIn.toLocaleString()}
+                    className="min-w-28 py-1.5"
+                  />
+                  <div className="ml-auto flex items-center gap-2">
+                    {isRunning && (
+                      <Badge tone="accent">
+                        <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" />
+                        {t("dr.running")}
+                      </Badge>
+                    )}
+                    {succeeded && <Badge tone="ok">{t("dr.done")}</Badge>}
+                    {cancelled && error == null && <Badge tone="neutral">{t("dr.cancelled")}</Badge>}
+                    {error != null && (
+                      <Badge tone="danger" title={error} className="max-w-xs">
+                        {error}
+                      </Badge>
+                    )}
+                    {canResume && (
+                      <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
+                        {t("dr.resume")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {hasRun && !isRunning && (
+                <div className="mt-2 flex justify-end">
+                  <Button variant="soft" icon={ChevronUp} onClick={() => setComposerOpen(false)}>
+                    {t("dr.collapseComposer")}
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex min-w-0 items-center gap-3">
+              <FlaskConical size={16} className="shrink-0 text-faint" />
+              <button
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                title={question}
+                className="min-w-0 flex-1 truncate text-left text-sm text-ink hover:text-accent-ink"
+              >
+                {question}
+              </button>
+              <span className="hidden shrink-0 font-mono text-[11px] text-faint md:inline">
+                {formatMs(durationMs)} · {formatCost(cost)} · {agentList.length} {t("dr.agents")} ·{" "}
+                {tokensIn.toLocaleString()} {t("dr.tokensIn")}
+              </span>
+              {succeeded && <Badge tone="ok">{t("dr.done")}</Badge>}
+              {cancelled && error == null && <Badge tone="neutral">{t("dr.cancelled")}</Badge>}
+              {error != null && (
+                <Badge tone="danger" title={error} className="max-w-xs">
+                  {error}
+                </Badge>
+              )}
+              {canResume && (
+                <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
+                  {t("dr.resume")}
+                </Button>
+              )}
+              <Button variant="soft" icon={Plus} onClick={() => navigate("/dr")}>
+                {t("dr.newResearch")}
+              </Button>
             </div>
           )}
         </div>
@@ -454,7 +508,9 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
           {report.length > 0 ? (
             <>
               <Markdown content={report} size="base" references={reportReferences} />
-              {clinicalTrials.length > 0 && <ClinicalTrialCards trials={clinicalTrials} />}
+              {clinicalTrials.length > 0 && (
+                <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
+              )}
               {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
               {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
               <DatabaseEvidenceCards references={facts?.references} />

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui";
 import { asRecord } from "./shared";
 
 /** What a frozen ClinicalTrials.gov snapshot says about a trial, read defensively from the event data. */
@@ -30,16 +31,18 @@ export interface TrialResult {
   timeFrame: string | null;
   groups: Array<{ id: string; title: string }>;
   series: Array<{ slice: string | null; values: Array<{ groupId: string; value: string | null }> }>;
-  analyses: Array<{
-    groupIds: string[];
-    paramType: string | null;
-    paramValue: string | null;
-    ciLower: string | null;
-    ciUpper: string | null;
-    ciPercent: string | null;
-    pValue: string | null;
-    method: string | null;
-  }>;
+  analyses: TrialAnalysis[];
+}
+
+export interface TrialAnalysis {
+  groupIds: string[];
+  paramType: string | null;
+  paramValue: string | null;
+  ciLower: string | null;
+  ciUpper: string | null;
+  ciPercent: string | null;
+  pValue: string | null;
+  method: string | null;
 }
 
 export interface TrialAeGroup {
@@ -53,6 +56,7 @@ export interface TrialAeGroup {
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.length > 0) : [];
 const text = (value: unknown): string | null => (typeof value === "string" && value.length > 0 ? value : null);
+const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 function outcomes(value: unknown): Array<{ measure: string; timeFrame: string | null }> {
   if (!Array.isArray(value)) return [];
@@ -63,8 +67,6 @@ function outcomes(value: unknown): Array<{ measure: string; timeFrame: string | 
   });
 }
 
-const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
-
 function results(value: unknown): TrialResult[] {
   if (!Array.isArray(value)) return [];
   const posted = value.flatMap((item): TrialResult[] => {
@@ -74,13 +76,17 @@ function results(value: unknown): TrialResult[] {
     const groups = Array.isArray(r.groups)
       ? r.groups.flatMap((g) => {
           const group = asRecord(g);
-          return typeof group.id === "string" && typeof group.title === "string" ? [{ id: group.id, title: group.title }] : [];
+          return typeof group.id === "string" && typeof group.title === "string"
+            ? [{ id: group.id, title: group.title }]
+            : [];
         })
       : [];
     const series = Array.isArray(r.series)
       ? r.series.map((s) => {
           const slice = asRecord(s);
-          const name = [text(slice.classTitle), text(slice.categoryTitle)].filter((v): v is string => v != null).join(" · ");
+          const name = [text(slice.classTitle), text(slice.categoryTitle)]
+            .filter((v): v is string => v != null)
+            .join(" · ");
           const values = Array.isArray(slice.values)
             ? slice.values.flatMap((v) => {
                 const cell = asRecord(v);
@@ -91,7 +97,7 @@ function results(value: unknown): TrialResult[] {
         })
       : [];
     const analyses = Array.isArray(r.analyses)
-      ? r.analyses.map((a) => {
+      ? r.analyses.map((a): TrialAnalysis => {
           const an = asRecord(a);
           return {
             groupIds: strings(an.groupIds),
@@ -157,7 +163,8 @@ export function readTrialFacts(snapshot: unknown): TrialFacts {
     startDate: text(s.startDate),
     completionDate: text(s.completionDate),
     lastUpdate: text(s.lastUpdate),
-    primaryOutcomes: primary.length > 0 ? primary : firstPrimary == null ? [] : [{ measure: firstPrimary, timeFrame: null }],
+    primaryOutcomes:
+      primary.length > 0 ? primary : firstPrimary == null ? [] : [{ measure: firstPrimary, timeFrame: null }],
     secondaryOutcomes: outcomes(s.secondaryOutcomes),
     results: results(s.outcomeResults),
     adverseEvents: adverseEvents(s.adverseEvents),
@@ -173,6 +180,32 @@ export function readTrialFacts(snapshot: unknown): TrialFacts {
   };
 }
 
+/** Design words come upper-cased from the registry ("RANDOMIZED"); read them as words. */
+function designWord(value: string): string {
+  return /^[A-Z_]+$/u.test(value) ? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/gu, " ") : value;
+}
+
+/** "p < 0.0001" / "p = 0.03": the registry stores the operator inside the value or not at all. */
+function formatP(pValue: string): string {
+  const trimmed = pValue.trim();
+  const operator = /^[<>≤≥=]/u.exec(trimmed)?.[0];
+  return operator == null ? `p = ${trimmed}` : `p ${operator} ${trimmed.slice(1).trim()}`;
+}
+
+/** "Treatment difference −9.38 (95% CI −11.97 to −6.80), p < 0.0001, ANCOVA" */
+export function formatAnalysis(analysis: TrialAnalysis): string {
+  const estimate =
+    analysis.paramValue == null ? null : [analysis.paramType, analysis.paramValue].filter(Boolean).join(" ");
+  const ci =
+    analysis.ciLower != null && analysis.ciUpper != null
+      ? `${analysis.ciPercent ?? "95"}% CI ${analysis.ciLower} to ${analysis.ciUpper}`
+      : null;
+  const head = estimate == null ? ci : ci == null ? estimate : `${estimate} (${ci})`;
+  return [head, analysis.pValue == null ? null : formatP(analysis.pValue), analysis.method]
+    .filter((part): part is string => part != null && part.length > 0)
+    .join(", ");
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
@@ -182,65 +215,103 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function analysisLine(result: TrialResult, analysis: TrialResult["analyses"][number]): string {
-  const names = analysis.groupIds
-    .map((id) => result.groups.find((g) => g.id === id)?.title ?? id)
-    .join(" vs ");
-  const estimate =
-    analysis.paramValue == null ? null : `${analysis.paramType ?? ""} ${analysis.paramValue}`.trim();
-  const ci =
-    analysis.ciLower != null && analysis.ciUpper != null
-      ? `${analysis.ciPercent ?? "95"}% CI ${analysis.ciLower} to ${analysis.ciUpper}`
-      : null;
-  const p = analysis.pValue == null ? null : `p ${analysis.pValue.startsWith("<") || analysis.pValue.startsWith("=") ? "" : "= "}${analysis.pValue}`;
-  return [names, [estimate, ci, p].filter((v) => v != null).join(", "), analysis.method].filter((v) => v != null && v.length > 0).join(" · ");
-}
+const cellClass = "py-1 pr-3 text-right font-mono tabular-nums text-ink";
+const headClass = "py-1 pr-3 text-left font-medium text-muted";
 
-/** A posted outcome as a small per-arm table with its statistics underneath. */
+/**
+ * A posted outcome as a small per-arm table with its statistics underneath. Up to four arms sit in
+ * columns; more arms become rows so the table never grows wider than the report.
+ */
 function PostedResult({ result }: { result: TrialResult }) {
   const { t } = useTranslation();
   const hasSlices = result.series.some((s) => s.slice != null);
+  const transposed = result.groups.length > 4;
+  const valueOf = (groupId: string, slice: TrialResult["series"][number]) =>
+    slice.values.find((v) => v.groupId === groupId)?.value ?? "—";
+  const groupName = (id: string) => result.groups.find((g) => g.id === id)?.title ?? id;
   return (
     <div className="space-y-1.5">
-      <div>
+      <div className="leading-snug">
         <span className="font-medium text-ink">{result.title}</span>
         <span className="text-muted">
-          {result.type === "PRIMARY" ? ` · ${t("dr.primaryOutcomeTag")}` : ""}
           {result.unit != null ? ` · ${result.unit}` : ""}
-          {result.paramType != null ? ` (${result.paramType.toLowerCase()})` : ""}
+          {result.paramType != null ? ` (${designWord(result.paramType).toLowerCase()})` : ""}
           {result.timeFrame != null ? ` · ${result.timeFrame}` : ""}
         </span>
       </div>
       {result.groups.length > 0 && result.series.length > 0 && (
-        <table className="w-full border-collapse text-[11px]">
-          <thead>
-            <tr className="text-left text-muted">
-              {hasSlices && <th className="pr-3 font-medium"></th>}
-              {result.groups.map((g) => (
-                <th key={g.id} className="pr-3 font-medium">
-                  {g.title}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {result.series.map((slice, index) => (
-              <tr key={`${slice.slice ?? "all"}-${index}`} className="border-t border-line">
-                {hasSlices && <td className="py-0.5 pr-3 text-muted">{slice.slice ?? ""}</td>}
-                {result.groups.map((g) => (
-                  <td key={g.id} className="py-0.5 pr-3 font-mono text-ink">
-                    {slice.values.find((v) => v.groupId === g.id)?.value ?? "—"}
-                  </td>
-                ))}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[11px]">
+            <thead>
+              <tr className="border-b border-line-strong">
+                {transposed ? (
+                  <>
+                    <th className={headClass}>{t("dr.arm")}</th>
+                    {result.series.map((slice, index) => (
+                      <th key={index} className={`${headClass} text-right`}>
+                        {slice.slice ?? t("dr.value")}
+                      </th>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    {hasSlices && <th className={headClass}></th>}
+                    {result.groups.map((g) => (
+                      <th key={g.id} className={`${headClass} text-right`}>
+                        {g.title}
+                      </th>
+                    ))}
+                  </>
+                )}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {transposed
+                ? result.groups.map((g) => (
+                    <tr key={g.id} className="border-b border-line">
+                      <td className="py-1 pr-3 text-ink-2">{g.title}</td>
+                      {result.series.map((slice, index) => (
+                        <td key={index} className={cellClass}>
+                          {valueOf(g.id, slice)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                : result.series.map((slice, index) => (
+                    <tr key={`${slice.slice ?? "all"}-${index}`} className="border-b border-line">
+                      {hasSlices && <td className="py-1 pr-3 text-ink-2">{slice.slice ?? ""}</td>}
+                      {result.groups.map((g) => (
+                        <td key={g.id} className={cellClass}>
+                          {valueOf(g.id, slice)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {result.analyses.map((analysis, index) => (
         <div key={index} className="text-ink-2">
-          {analysisLine(result, analysis)}
+          {analysis.groupIds.length > 0 && (
+            <span className="mr-1.5 rounded bg-surface-2 px-1 py-0.5 text-[10px] font-medium text-ink">
+              {analysis.groupIds.map(groupName).join(" vs ")}
+            </span>
+          )}
+          {formatAnalysis(analysis)}
         </div>
+      ))}
+    </div>
+  );
+}
+
+function ResultGroup({ title, results: items }: { title: string; results: TrialResult[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="space-y-3">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-faint">{title}</div>
+      {items.map((result, index) => (
+        <PostedResult key={`${result.title}-${index}`} result={result} />
       ))}
     </div>
   );
@@ -248,22 +319,27 @@ function PostedResult({ result }: { result: TrialResult }) {
 
 /**
  * Trial facts as a label/value list, then what the trial found: posted results when the registry
- * has them (the card shows the primary ones, the panel all of them plus adverse events), else the
- * brief summary. The panel also shows eligibility and linked publications.
+ * has them, else the brief summary. The report card shows the primary results and offers the rest
+ * through `onOpenAll`; the side panel shows every result by type, adverse events, eligibility and
+ * linked publications.
  */
-export function TrialFacts({ facts, full }: { facts: TrialFacts; full: boolean }) {
+export function TrialFacts({ facts, full, onOpenAll }: { facts: TrialFacts; full: boolean; onOpenAll?: () => void }) {
   const { t } = useTranslation();
   const dates = [facts.startDate, facts.completionDate].filter((v): v is string => v != null).join(" → ");
-  const shownResults = full ? facts.results : facts.results.filter((r) => r.type === "PRIMARY").slice(0, 2);
+  const primaryResults = facts.results.filter((r) => r.type === "PRIMARY");
+  const shownResults = full ? facts.results : primaryResults.slice(0, 2);
+  const hiddenResults = facts.results.length - shownResults.length;
   return (
     <div className="space-y-3 text-xs">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {facts.conditions.length > 0 && <Row label={t("dr.conditions")}>{facts.conditions.join(", ")}</Row>}
         {facts.interventions.length > 0 && <Row label={t("dr.interventions")}>{facts.interventions.join(", ")}</Row>}
         {(facts.studyType != null || facts.design.length > 0) && (
-          <Row label={t("dr.studyDesign")}>{[facts.studyType, ...facts.design].filter(Boolean).join(" · ")}</Row>
+          <Row label={t("dr.studyDesign")}>
+            {[facts.studyType, ...facts.design.map(designWord)].filter(Boolean).join(" · ")}
+          </Row>
         )}
-        {facts.enrollment != null && <Row label={t("dr.enrollment")}>{facts.enrollment}</Row>}
+        {facts.enrollment != null && <Row label={t("dr.enrollment")}>{facts.enrollment.toLocaleString()}</Row>}
         {facts.leadSponsor != null && <Row label={t("dr.sponsor")}>{facts.leadSponsor}</Row>}
         {dates.length > 0 && (
           <Row label={t("dr.studyDates")}>
@@ -273,55 +349,69 @@ export function TrialFacts({ facts, full }: { facts: TrialFacts; full: boolean }
         )}
         {facts.primaryOutcomes.length > 0 && (
           <Row label={t("dr.primaryOutcomes")}>
-            {facts.primaryOutcomes.map((o) => (o.timeFrame != null ? `${o.measure} (${o.timeFrame})` : o.measure)).join("; ")}
+            {facts.primaryOutcomes
+              .map((o) => (o.timeFrame != null ? `${o.measure} (${o.timeFrame})` : o.measure))
+              .join("; ")}
           </Row>
         )}
         {full && facts.secondaryOutcomes.length > 0 && (
           <Row label={t("dr.secondaryOutcomes")}>
-            {facts.secondaryOutcomes.map((o) => (o.timeFrame != null ? `${o.measure} (${o.timeFrame})` : o.measure)).join("; ")}
+            {facts.secondaryOutcomes
+              .map((o) => (o.timeFrame != null ? `${o.measure} (${o.timeFrame})` : o.measure))
+              .join("; ")}
           </Row>
         )}
       </dl>
+
       {shownResults.length > 0 && (
-        <div className="space-y-3 rounded-md border border-line bg-paper p-3">
-          <div className="font-medium text-ink">
-            {t("dr.postedResults")}
-            {!full && facts.results.length > shownResults.length
-              ? ` (${t("dr.postedResultsCount", { count: facts.results.length })})`
-              : ""}
-          </div>
-          {shownResults.map((result, index) => (
-            <PostedResult key={`${result.title}-${index}`} result={result} />
-          ))}
+        <div className="space-y-4 rounded-md border border-line bg-paper p-3">
+          {full ? (
+            <>
+              <ResultGroup title={t("dr.primaryOutcomes")} results={primaryResults} />
+              <ResultGroup
+                title={t("dr.secondaryOutcomes")}
+                results={facts.results.filter((r) => r.type === "SECONDARY")}
+              />
+              <ResultGroup
+                title={t("dr.otherOutcomes")}
+                results={facts.results.filter((r) => r.type !== "PRIMARY" && r.type !== "SECONDARY")}
+              />
+            </>
+          ) : (
+            <ResultGroup title={t("dr.postedResults")} results={shownResults} />
+          )}
+          {!full && onOpenAll != null && (hiddenResults > 0 || facts.adverseEvents.length > 0) && (
+            <Button variant="soft" onClick={onOpenAll}>
+              {t("dr.showAllResults", { count: facts.results.length })}
+            </Button>
+          )}
         </div>
       )}
+
       {full && facts.adverseEvents.length > 0 && (
         <div>
-          <div className="font-medium text-ink">{t("dr.adverseEvents")}</div>
+          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">{t("dr.adverseEvents")}</div>
           <table className="mt-1 w-full border-collapse text-[11px]">
             <thead>
-              <tr className="text-left text-muted">
-                <th className="pr-3 font-medium">{t("dr.arm")}</th>
-                <th className="pr-3 font-medium">{t("dr.seriousAe")}</th>
-                <th className="pr-3 font-medium">{t("dr.otherAe")}</th>
+              <tr className="border-b border-line-strong">
+                <th className={headClass}>{t("dr.arm")}</th>
+                <th className={`${headClass} text-right`}>{t("dr.seriousAe")}</th>
+                <th className={`${headClass} text-right`}>{t("dr.otherAe")}</th>
               </tr>
             </thead>
             <tbody>
               {facts.adverseEvents.map((group) => (
-                <tr key={group.title} className="border-t border-line">
-                  <td className="py-0.5 pr-3 text-ink-2">{group.title}</td>
-                  <td className="py-0.5 pr-3 font-mono text-ink">
-                    {group.seriousAffected ?? "—"}/{group.seriousAtRisk ?? "—"}
-                  </td>
-                  <td className="py-0.5 pr-3 font-mono text-ink">
-                    {group.otherAffected ?? "—"}/{group.otherAtRisk ?? "—"}
-                  </td>
+                <tr key={group.title} className="border-b border-line">
+                  <td className="py-1 pr-3 text-ink-2">{group.title}</td>
+                  <td className={cellClass}>{aeCell(group.seriousAffected, group.seriousAtRisk)}</td>
+                  <td className={cellClass}>{aeCell(group.otherAffected, group.otherAtRisk)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
       {facts.briefSummary != null && (full || shownResults.length === 0) && (
         <p className={full ? "whitespace-pre-line text-ink-2" : "line-clamp-4 text-ink-2"}>{facts.briefSummary}</p>
       )}
@@ -358,4 +448,11 @@ export function TrialFacts({ facts, full }: { facts: TrialFacts; full: boolean }
       )}
     </div>
   );
+}
+
+/** "10/126 (7.9%)" */
+function aeCell(affected: number | null, atRisk: number | null): string {
+  if (affected == null || atRisk == null) return "—";
+  const pct = atRisk > 0 ? ` (${((affected / atRisk) * 100).toFixed(1)}%)` : "";
+  return `${affected}/${atRisk}${pct}`;
 }

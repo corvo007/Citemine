@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import { DATABASE_SOURCE_NAMES, databaseReferenceSchema } from "../../../src/Types/Database";
+import { DatabaseRecordView } from "./DatabaseRecordView";
 
 export function DatabaseEvidenceCards({ references }: { references: unknown }) {
   const { t } = useTranslation();
@@ -30,23 +31,13 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
             </a>
           </div>
           <p className="mt-2 text-xs text-ink-2">{snapshot.coverage}</p>
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-1 text-xs text-muted">
             {t("dr.accessed", { date: accessDate })}
             {snapshot.version != null && ` · ${snapshot.version}`}
           </p>
-          <details className="mt-3 text-xs text-ink-2">
-            <summary className="cursor-pointer font-medium">
-              {t("dr.frozenRecord", { defaultValue: "Read saved record" })}
-            </summary>
-            <div className="mt-2 max-h-96 overflow-auto rounded border border-line bg-surface p-3">
-              {snapshot.sections.map((section) => (
-                <div key={section.id} className="mb-3">
-                  <h4 className="font-semibold">{section.title}</h4>
-                  <pre className="mt-1 whitespace-pre-wrap break-words font-sans">{section.text}</pre>
-                </div>
-              ))}
-            </div>
-          </details>
+          <div className="mt-3">
+            <DatabaseRecordView sections={snapshot.sections} compact />
+          </div>
         </article>
       ))}
     </section>

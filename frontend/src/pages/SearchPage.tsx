@@ -280,6 +280,11 @@ export function SearchPage() {
     [setDrawer, t],
   );
 
+  const citationContext = useMemo(
+    () => ({ evidenceById, evidenceByRank, onHighlight: setHighlightCtx, onOpen: focusEvidence }),
+    [evidenceById, evidenceByRank, focusEvidence],
+  );
+
   const copyAnswer = useCallback(() => {
     const text = buildAnswerExport(answer, sortedEvidence, t("search.references"));
     void navigator.clipboard.writeText(text).then(() => {
@@ -422,10 +427,7 @@ export function SearchPage() {
                     {t("search.cancelledPartial")}
                   </div>
                 )}
-                <Markdown
-                  content={answerBody}
-                  citations={{ evidenceById, evidenceByRank, onHighlight: setHighlightCtx, onOpen: focusEvidence }}
-                />
+                <Markdown content={answerBody} citations={citationContext} />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
                 {done && !isRunning && (
                   <footer className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4">

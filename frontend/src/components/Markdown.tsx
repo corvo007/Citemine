@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
@@ -47,7 +47,9 @@ export interface ReportReferences {
 function chipClass(known: boolean): string {
   return cn(
     "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors",
-    known ? "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50" : "border-line bg-surface-2 text-faint",
+    known
+      ? "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50"
+      : "border-line bg-surface-2 text-faint",
   );
 }
 
@@ -103,7 +105,8 @@ function referenceEntries(children: ReactNode): Array<{ refNum: number; nodes: R
     }
     node.split(/\n(?=\[\d+\]\s)/u).forEach((piece, index) => {
       const match = REFERENCE_ENTRY.exec(piece);
-      if (match != null && (index > 0 || entries.length === 0)) entries.push({ refNum: Number(match[1]), nodes: [piece] });
+      if (match != null && (index > 0 || entries.length === 0))
+        entries.push({ refNum: Number(match[1]), nodes: [piece] });
       else entries[entries.length - 1]?.nodes.push(piece);
     });
   }
@@ -185,51 +188,55 @@ export function Markdown({
   /** `base` for long reports (16px), `sm` for answers and inspectors. */
   size?: "sm" | "base";
 }) {
-  const render =
-    citations != null
-      ? (text: string) => renderCitations(text, citations)
-      : references != null
-        ? (text: string) => renderNumberedCitations(text, references)
-        : null;
-  const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
-  // Headings carry stable ids so a table of contents (DR report) can scroll to them.
-  const components: Components = {
-    h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
-    h2: ({ children }) => <h2 id={headingId(children)}>{inline(children)}</h2>,
-    h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
-    // A ```mermaid fence becomes a rendered figure; every other code block stays a <pre>.
-    pre: ({ children }) => {
-      const source = mermaidSource(children);
-      return source == null ? <pre>{children}</pre> : <MermaidFigure code={source} />;
-    },
-    ...(render == null
-      ? {}
-      : {
-          p: ({ children }) => {
-            const entries = references == null ? null : referenceEntries(children);
-            if (entries == null) return <p>{inline(children)}</p>;
-            // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
-            return entries.map((entry) => (
-              <p
-                key={entry.refNum}
-                id={`ref-${entry.refNum}`}
-                className="reference-entry"
-                role="button"
-                tabIndex={0}
-                onClick={() => references.onOpen(entry.refNum)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") references.onOpen(entry.refNum);
-                }}
-              >
-                {entry.nodes}
-              </p>
-            ));
-          },
-          li: ({ children }) => <li>{inline(children)}</li>,
-          td: ({ children }) => <td>{inline(children)}</td>,
-          th: ({ children }) => <th>{inline(children)}</th>,
-        }),
-  };
+  // Memoised: react-markdown treats a new component function as a new element type and remounts
+  // its subtree, which redrew every Mermaid figure (and jolted the page) whenever a drawer opened.
+  const components = useMemo<Components>(() => {
+    const render =
+      citations != null
+        ? (text: string) => renderCitations(text, citations)
+        : references != null
+          ? (text: string) => renderNumberedCitations(text, references)
+          : null;
+    const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
+    return {
+      // Headings carry stable ids so a table of contents (DR report) can scroll to them.
+      h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
+      h2: ({ children }) => <h2 id={headingId(children)}>{inline(children)}</h2>,
+      h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
+      // A ```mermaid fence becomes a rendered figure; every other code block stays a <pre>.
+      pre: ({ children }) => {
+        const source = mermaidSource(children);
+        return source == null ? <pre>{children}</pre> : <MermaidFigure code={source} />;
+      },
+      ...(render == null
+        ? {}
+        : {
+            p: ({ children }) => {
+              const entries = references == null ? null : referenceEntries(children);
+              if (entries == null) return <p>{inline(children)}</p>;
+              // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
+              return entries.map((entry) => (
+                <p
+                  key={entry.refNum}
+                  id={`ref-${entry.refNum}`}
+                  className="reference-entry"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => references.onOpen(entry.refNum)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") references.onOpen(entry.refNum);
+                  }}
+                >
+                  {entry.nodes}
+                </p>
+              ));
+            },
+            li: ({ children }) => <li>{inline(children)}</li>,
+            td: ({ children }) => <td>{inline(children)}</td>,
+            th: ({ children }) => <th>{inline(children)}</th>,
+          }),
+    };
+  }, [citations, references]);
   return (
     <div
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}

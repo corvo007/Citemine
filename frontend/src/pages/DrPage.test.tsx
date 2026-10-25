@@ -62,6 +62,11 @@ describe("DR route replay", () => {
     });
     expect(reconnectQueryMock).toHaveBeenCalledTimes(1);
     expect(reconnectQueryMock.mock.calls[0]?.[1]).toBeUndefined();
+    // A loaded run folds the composer to its question; clicking it reopens the editor.
+    const folded = await screen.findByRole("button", { name: "restored question" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(folded);
+    expect(screen.getByRole("textbox")).toHaveValue("restored question");
   });
 
   it("opens the base DR route as a fresh draft instead of showing a previous timeline", async () => {
@@ -202,7 +207,8 @@ describe("DR route replay", () => {
     expect(screen.getByText("Example Sponsor")).toBeInTheDocument();
     // With a posted result the card shows the per-arm values and statistics instead of the brief summary.
     expect(screen.getByText("-4.2")).toBeInTheDocument();
-    expect(screen.getByText("ExampleDrug vs Placebo · Treatment difference -3.1, 95% CI -4.0 to -2.2, p <0.001 · ANCOVA")).toBeInTheDocument();
+    expect(screen.getByText("ExampleDrug vs Placebo")).toBeInTheDocument();
+    expect(screen.getByText(/Treatment difference -3\.1 \(95% CI -4\.0 to -2\.2\), p < 0\.001, ANCOVA/)).toBeInTheDocument();
     expect(screen.queryByText("A single-arm study of ExampleDrug.")).not.toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT01234567");
   });

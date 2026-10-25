@@ -1,21 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
+import { DatabaseRecordView, readRecordSections } from "@/components/DatabaseRecordView";
 import { Badge } from "@/components/ui";
 import { authorYearLine } from "@/lib/paperLabel";
 import type { ReportReferenceDetail } from "./report-references";
+import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./reference-cards";
 import { TrialFacts, readTrialFacts } from "./trial-details";
-import { asRecord } from "./shared";
-
-/** A database record's frozen sections, as the Markdown they were cited from. */
-function databaseSections(snapshot: Record<string, unknown>): string {
-  if (!Array.isArray(snapshot.sections)) return "";
-  return snapshot.sections
-    .map((item) => asRecord(item))
-    .filter((section) => typeof section.text === "string")
-    .map((section) => (typeof section.title === "string" ? `**${section.title}**\n\n${section.text}` : section.text))
-    .join("\n\n");
-}
 
 function SourceLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -30,10 +21,13 @@ function SourceLink({ href, children }: { href: string; children: React.ReactNod
   );
 }
 
-/** Drawer body for a report reference: who wrote it, where it is, and the passage the report cites. */
+/** Drawer body for a report reference: who wrote it, where it is, and what the report cites from it. */
 export function ReferenceInspector({ reference }: { reference: ReportReferenceDetail }) {
   const { t } = useTranslation();
   const isPaper = reference.kind === "paper";
+  const fdaLabels = reference.kind === "fda_label" ? readFdaLabelReferences([reference.raw]) : [];
+  const fdaSafety = reference.kind === "fda_safety" ? readFdaSafetyReferences([reference.raw]) : [];
+  const recordSections = reference.kind === "database_record" ? readRecordSections(reference.snapshot.sections) : [];
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -69,7 +63,9 @@ export function ReferenceInspector({ reference }: { reference: ReportReferenceDe
 
       {reference.content.length > 0 && (
         <div>
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">{t("dr.citedPassage")}</div>
+          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">
+            {t("dr.citedPassage")}
+          </div>
           <div className="rounded-lg border border-line bg-surface p-4">
             <Markdown content={reference.content} />
           </div>
@@ -80,11 +76,13 @@ export function ReferenceInspector({ reference }: { reference: ReportReferenceDe
           <TrialFacts facts={readTrialFacts(reference.snapshot)} full />
         </div>
       )}
-      {reference.kind === "database_record" && databaseSections(reference.snapshot).length > 0 && (
+      {recordSections.length > 0 && (
         <div className="rounded-lg border border-line bg-surface p-4">
-          <Markdown content={databaseSections(reference.snapshot)} />
+          <DatabaseRecordView sections={recordSections} />
         </div>
       )}
+      {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} withHeading={false} />}
+      {fdaSafety.length > 0 && <FdaSafetyCards snapshots={fdaSafety} withHeading={false} />}
     </div>
   );
 }

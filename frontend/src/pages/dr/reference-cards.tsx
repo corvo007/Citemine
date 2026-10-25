@@ -15,7 +15,13 @@ export interface ClinicalTrialReferenceView {
   facts: TrialFactsData;
 }
 
-export function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceView[] }) {
+export function ClinicalTrialCards({
+  trials,
+  onOpen,
+}: {
+  trials: ClinicalTrialReferenceView[];
+  onOpen?: (refNum: number) => void;
+}) {
   const { t } = useTranslation();
   return (
     <section className="mt-8 border-t border-line pt-5">
@@ -51,7 +57,11 @@ export function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceV
               <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
             </div>
             <div className="mt-3">
-              <TrialFacts facts={trial.facts} full={false} />
+              <TrialFacts
+                facts={trial.facts}
+                full={false}
+                onOpenAll={onOpen == null ? undefined : () => onOpen(trial.refNum)}
+              />
             </div>
           </article>
         ))}
@@ -95,11 +105,17 @@ export interface FdaLabelReferenceView {
   hasBoxedWarning: boolean;
 }
 
-export function FdaLabelCards({ labels }: { labels: FdaLabelReferenceView[] }) {
+export function FdaLabelCards({
+  labels,
+  withHeading = true,
+}: {
+  labels: FdaLabelReferenceView[];
+  withHeading?: boolean;
+}) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-line pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaLabelEvidence")}</h2>
+    <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
+      {withHeading && <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaLabelEvidence")}</h2>}
       <div className="space-y-3">
         {labels.map((label) => {
           const displayName = label.brandNames.join(" / ") || label.genericNames.join(" / ") || label.setId;
@@ -212,11 +228,17 @@ export interface FdaSafetyReferenceView {
   url: string;
 }
 
-export function FdaSafetyCards({ snapshots }: { snapshots: FdaSafetyReferenceView[] }) {
+export function FdaSafetyCards({
+  snapshots,
+  withHeading = true,
+}: {
+  snapshots: FdaSafetyReferenceView[];
+  withHeading?: boolean;
+}) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-line pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaSafetyEvidence")}</h2>
+    <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
+      {withHeading && <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaSafetyEvidence")}</h2>}
       <div className="space-y-3">
         {snapshots.map((snapshot) => (
           <article
