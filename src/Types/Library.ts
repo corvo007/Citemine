@@ -51,6 +51,21 @@ export const removePaperBodySchema = z.object({
   libraryId: z.string().optional(),
 });
 
+/** Papers cited by an answer or report, written as a reference manager's import file. */
+export const citationExportBodySchema = z.object({
+  paperIds: z.array(z.string().min(1)).min(1).max(2000),
+  format: z.enum(["ris", "bibtex"]),
+});
+export type CitationExportBody = z.infer<typeof citationExportBodySchema>;
+
+export const citationExportResponseSchema = z.object({
+  content: z.string(),
+  /** Papers written; ids not in the works table are listed in `missing`. */
+  count: z.number().int().nonnegative(),
+  missing: z.array(z.string()),
+});
+export type CitationExportResponse = z.infer<typeof citationExportResponseSchema>;
+
 // --- Paper metadata (returned by library/paper queries) ---
 
 /** Who made a library: the user, or a Deep Research run collecting its papers. */

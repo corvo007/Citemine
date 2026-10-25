@@ -1,5 +1,7 @@
 export type {
   ApiErrorPayload,
+  CitationExportBody,
+  CitationExportResponse,
   DeepResearchConfig,
   DiscoveredModel,
   DownloadProviderConfig,

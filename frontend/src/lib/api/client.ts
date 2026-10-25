@@ -1,6 +1,8 @@
 import { apiUrl } from "@/lib/api/base";
 import type {
   ApiErrorPayload,
+  CitationExportBody,
+  CitationExportResponse,
   DeepResearchConfig,
   EmbeddingConfig,
   FollowUp,
@@ -127,6 +129,8 @@ export const api = {
       signal,
     }),
   cancelQuery: (queryId: string) => apiFetch<void>(`/api/queries/${queryId}/cancel`, { method: "POST" }),
+  exportCitations: (body: CitationExportBody) =>
+    apiFetch<CitationExportResponse>("/api/papers/citations", { method: "POST", body: JSON.stringify(body) }),
   listFollowUps: (queryId: string) =>
     apiFetch<FollowUp[]>(`/api/queries/${encodeURIComponent(queryId)}/followups`),
   cancelFollowUp: (queryId: string, followUpId: string) =>

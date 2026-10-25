@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Segmented } from "@/components/ui";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -18,6 +18,7 @@ export function EvidencePanel({
   running,
   highlighted,
   onOpen,
+  actions,
 }: {
   /** Every passage on the page, sorted by rank. */
   evidence: EvidenceEvent[];
@@ -28,6 +29,8 @@ export function EvidencePanel({
   running: boolean;
   highlighted: (contextId: string) => boolean;
   onOpen: (item: EvidenceEvent) => void;
+  /** The export of the references the answer cites, beside the filter. */
+  actions?: ReactNode;
 }) {
   const { t } = useTranslation();
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
@@ -53,6 +56,7 @@ export function EvidencePanel({
             ]}
           />
         )}
+        {actions}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {running && evidence.length === 0 && <EvidenceSkeleton />}

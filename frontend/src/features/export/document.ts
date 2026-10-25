@@ -135,7 +135,19 @@ export function buildCitedDocument(input: { parts: ExportPart[]; evidence: reado
   return { title: null, meta: null, question: null, sections, referencesPreamble: null, references };
 }
 
-const REFERENCES_HEADING = /^#{1,3}\s*(参考文献|References)\s*$/imu;
+const REFERENCES_TITLE = "参考文献|References";
+const REFERENCES_HEADING = new RegExp(`^#{1,3}\\s*(${REFERENCES_TITLE})\\s*$`, "imu");
+
+/** The heading a report's reference list sits under. */
+export function isReferencesHeading(text: string): boolean {
+  return new RegExp(`^(${REFERENCES_TITLE})$`, "iu").test(text.trim());
+}
+
+/** The papers among cited sources, once each; the rest (trials, labels, records) are counted as skipped. */
+export function citedPapers(sources: readonly { paperId?: string | null }[]): { paperIds: string[]; skipped: number } {
+  const paperIds = [...new Set(sources.flatMap((source) => (source.paperId != null ? [source.paperId] : [])))];
+  return { paperIds, skipped: sources.filter((source) => source.paperId == null).length };
+}
 
 /**
  * Deep Research: the report keeps its [n] and its own reference list. A follow-up cites those [n]

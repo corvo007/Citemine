@@ -198,12 +198,15 @@ export function Markdown({
   content,
   citations,
   references,
+  headingAction,
   className = "",
   size = "sm",
 }: {
   content: string;
   citations?: CitationContext;
   references?: ReportReferences;
+  /** Controls placed in a section heading (a report's reference export), by the heading's text. Pass a stable function. */
+  headingAction?: (text: string) => ReactNode;
   className?: string;
   /** `base` for long reports (16px), `sm` for answers and inspectors. */
   size?: "sm" | "base";
@@ -227,7 +230,12 @@ export function Markdown({
     return {
       // Headings carry stable ids so a table of contents (DR report) can scroll to them.
       h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
-      h2: ({ children }) => <h2 id={headingId(children)}>{inline(children)}</h2>,
+      h2: ({ children }) => (
+        <h2 id={headingId(children)}>
+          {inline(children)}
+          {headingAction?.(headingText(children))}
+        </h2>
+      ),
       h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
       // A ```mermaid fence becomes a rendered figure; every other code block stays a <pre>.
       pre: ({ children }) => {
@@ -269,7 +277,7 @@ export function Markdown({
       td: ({ children }) => <td className={cellClass(children)}>{inline(children)}</td>,
       th: ({ children }) => <th className={cellClass(children)}>{inline(children)}</th>,
     };
-  }, [citations, references]);
+  }, [citations, references, headingAction]);
   return (
     <div
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}

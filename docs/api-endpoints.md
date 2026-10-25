@@ -49,4 +49,6 @@ GET  /api/zotero/tasks/:id/stream    → 重连
 POST /api/zotero/tasks/:id/cancel    → 取消
 ```
 
+`POST /api/papers/citations` `{ paperIds, format: "ris" | "bibtex" }` 即时返回 `{ content, count, missing }`：按给定顺序写出论文题录（`src/Lib/CitationFormats.ts`，作者写成「姓, 名」），前端存成 .ris / .bib；`missing` 是 works 表里没有的 id。
+
 `POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`import` / `sync` / `export` 为后台任务，三者都接受可选 `libraryId`（缺省为活动库，未知 ID 直接 404）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），请求须带 `bbtToken`，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, skipped, failed, total}`，sync 另有 `updated`，export `{exported, matched, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。

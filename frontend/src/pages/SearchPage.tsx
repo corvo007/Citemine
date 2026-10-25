@@ -12,12 +12,14 @@ import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
 import { Badge, Button } from "@/components/ui";
-import { buildCitedDocument } from "@/features/export/document";
+import { buildCitedDocument, citedPapers } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { stripLeadingTitle } from "@/lib/outline";
 import { EvidenceInspector, IdleState, type QuickSearchMode } from "./search/components";
 import { RunStatusPanel } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
+import { buildSearchExport } from "./search/export";
+import { CitationExportMenu } from "@/features/export/CitationExportMenu";
 import { SearchComposer } from "./search/composer";
 import { EvidencePanel, type EvidenceFilter } from "./search/evidence-panel";
 import { FollowUpThread, RegenerateButton } from "./followup/FollowUpThread";
@@ -379,8 +381,7 @@ export function SearchPage() {
 
   // One answer with its own numbered references; the same shape a follow-up turn copies.
   const answerDocument = useCallback(
-    (text: string) =>
-      buildCitedDocument({ parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
+    (text: string) => buildCitedDocument({ parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
     [sortedEvidence],
   );
   const copyAnswer = useCallback(() => {
@@ -392,6 +393,16 @@ export function SearchPage() {
 
   const modeLabel = t(`search.mode${capitalize(searchMode)}`);
   const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
+  const buildExport = () =>
+    buildSearchExport({
+      question,
+      modeLabel,
+      scopeLabel,
+      answer: answerBody,
+      followUps: followUps.turns,
+      evidence: sortedEvidence,
+      followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
+    });
 
   return (
     <div
@@ -414,9 +425,7 @@ export function SearchPage() {
               running={isRunning}
               onCancel={cancelSearch}
               onNewSearch={() => navigate("/search")}
-              answer={answerBody}
-              followUps={followUps.turns}
-              evidence={sortedEvidence}
+              buildExport={buildExport}
               exportDisabled={!done || answerBody.trim().length === 0 || followUps.running}
             />
           </div>
@@ -511,7 +520,9 @@ export function SearchPage() {
                   }
                 />
                 {followUps.loadError != null && (
-                  <p className="mt-4 text-xs text-danger">{t("followUp.loadFailed", { message: followUps.loadError })}</p>
+                  <p className="mt-4 text-xs text-danger">
+                    {t("followUp.loadFailed", { message: followUps.loadError })}
+                  </p>
                 )}
               </div>
             ) : !hasRun ? (
@@ -566,6 +577,11 @@ export function SearchPage() {
         running={isRunning}
         highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
         onOpen={openEvidence}
+        actions={
+          done && answerBody.length > 0 ? (
+            <CitationExportMenu question={question} collect={() => citedPapers(buildExport().doc.references)} />
+          ) : null
+        }
       />
     </div>
   );

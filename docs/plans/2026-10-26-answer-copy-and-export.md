@@ -1,7 +1,7 @@
 # 答案复制、Word 导出与参考文献导出 设计文档
 
 > 日期：2026-10-26
-> 状态：实施中——阶段 1（复制双写）、阶段 2（导出 Word）已完成（10-26），阶段 3 进行中；进展见 §8
+> 状态：三个阶段均已完成（10-26）；进展与实测见 §8
 > 研究类型：Directional（附带验证「浏览器打印视图」）
 > 调研简报：`../research/2026-10-26-answer-copy-and-export.md`（完整发现、证据台账、来源）
 > 前置依赖：结果页追问（`2026-10-25-follow-up-questions.md`）
@@ -353,4 +353,19 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 - 结果：BNCT DR 报告 22 页（两张图、6 张表、追问 3 轮）；快搜一条加 3 轮追问 8 页、51 条参考文献。
 - 已知：Chrome 对同一标签页的连续自动下载会拦截并在地址栏询问（我用脚本点击时遇到，真实点击在新标签页正常下载）。
 - 以后：为每个快搜与 DR 生成一个标题（用户 10-26，见 CLAUDE.md 前端开发待做），有了以后导出标题直接用它。
+
+### 阶段 3 导出 RIS / BibTeX（2026-10-26 完成）
+
+- 后端：`src/Lib/CitationFormats.ts`（纯函数）、`POST /api/papers/citations`（`src/Routes/Citations.ts`，复用 `batchGetPaperMetadata`，返回 `{content, count, missing}`）。前端：`features/export/CitationExportMenu.tsx`，快搜在证据面板标题栏，DR 在报告参考文献标题旁（`Markdown` 新增 `headingAction`）；导出的论文 = 引用过的论文按 paperId 去重，试验 / 标签 / 数据库记录跳过并提示条数。
+- **验证方式**：不往用户的 Zotero 库里写条目，而是经 Debug Bridge 让 Zotero 10.0.6 自己的导入器解析我们的文件（`translate({ libraryID: false })`，只解析不保存），逐字段与 works 表对照。库内分层抽 40 篇（PubMed 式作者、团体作者、姓氏前缀、会议论文、预印本、无 DOI、页码区间、带转义 HTML 的标题），再加两次真实导出（快搜 39 篇 RIS、BNCT DR 102 篇 BibTeX，跳过 2 条试验）。
+- 实测后修的问题：
+  - 作者统一写成「姓, 名」：没有逗号时参考文献管理器把最后一个词当姓，PubMed 式「Barth RF」会被拆反；团体作者（「SURMOUNT-OSA Investigators」）整体当姓，姓氏前缀（van、de）归入姓。
+  - 会议论文的会议名 RIS 用 `C3`（Zotero 读 `T2` 时丢掉）。
+  - RIS 没有一个 Zotero 会读成 PMID 的字段（`AN` 进「档案位置」，`N1` 变成子笔记，`C2` 被丢），只靠 DOI / 链接；BibTeX 的 `pmid` 进 Zotero 的 Extra。
+  - 标题里的转义 HTML（库内 12/2119 篇，如 `&lt;i&gt;in vivo&lt;/i&gt;`、`&lt;sup&gt;2&lt;/sup&gt;`）：RIS 解码后去标签，BibTeX 转成 `\textit` / `\textsubscript` / `\textsuperscript`（标签不成对时退回纯文本）。
+  - BibTeX 里裸的 `<` `>` 在 TeX 默认字体中印成 ¡ ¿，改为 `\textless{}` / `\textgreater{}`。
+  - 一篇的页码字段带换行，会打断 RIS 的单行字段；所有 RIS 字段收成一行。
+  - PubMed 标题末尾的句号去掉（参考文献管理器自己导入时也会去）。
+- 结果：40 篇抽样 RIS 全部字段一致；BibTeX 剩余差异都是 Better BibTeX 的导入行为：标题与会议名转句首大写（Zotero 推荐的存法，`{{…}}` 也挡不住）、期刊缩写展开、`\textsubscript` 还原成下标字符。菜单里 RIS 标给 Zotero / EndNote / Mendeley，BibTeX 标给 LaTeX。
+- 发现（未改，已记入 CLAUDE.md）：标题里的转义 HTML 是入库端的问题，应用内和 Word 导出里也原样显示，应在入库时解码并回填存量。
 

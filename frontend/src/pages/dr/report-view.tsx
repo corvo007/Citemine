@@ -1,4 +1,4 @@
-import { useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check, Copy } from "lucide-react";
@@ -6,7 +6,8 @@ import { Markdown, type CitationContext } from "@/components/Markdown";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Button, cn } from "@/components/ui";
 import type { DrawerState } from "@/Layout";
-import { buildReportDocument } from "@/features/export/document";
+import { buildReportDocument, citedPapers, followUpParts, isReferencesHeading } from "@/features/export/document";
+import { CitationExportMenu } from "@/features/export/CitationExportMenu";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { readOutline } from "@/lib/outline";
 import type { DrTimelineEvent } from "@/stores/drStore";
@@ -27,6 +28,7 @@ import {
 
 /** The finished report with its outline, followed by the follow-up turns asked on it. */
 export function ReportView({
+  question,
   report,
   timeline,
   scrollRef,
@@ -35,6 +37,8 @@ export function ReportView({
   onRegenerateFollowUp,
   followUpBusy,
 }: {
+  /** Names the exported reference file. */
+  question: string;
   report: string;
   timeline: DrTimelineEvent[];
   /** The scroll container, where text can be selected and quoted in a follow-up. */
@@ -79,6 +83,33 @@ export function ReportView({
     }),
     [referencesByNumber, setDrawer],
   );
+  // The reference export sits in the report's own heading. It reads the follow-ups when clicked, so
+  // the heading control stays the same while they stream: a new one would remount the whole report.
+  const exportSources = useRef({ followUps, followUpEvidence, referencesByNumber });
+  useEffect(() => {
+    exportSources.current = { followUps, followUpEvidence, referencesByNumber };
+  }, [followUps, followUpEvidence, referencesByNumber]);
+  const referencesAction = useCallback(
+    (heading: string) => {
+      if (!isReferencesHeading(heading)) return null;
+      // The report's papers and the follow-ups' ones; trials, labels and records have no bibliographic record.
+      const collect = () => {
+        const sources = exportSources.current;
+        const answers = buildReportDocument({
+          report: null,
+          parts: followUpParts(sources.followUps, () => ""),
+          reportReferences: sources.referencesByNumber,
+          evidence: sources.followUpEvidence,
+        });
+        const report = [...sources.referencesByNumber.values()].map((ref) => ({
+          paperId: ref.kind === "paper" ? ref.paperId : null,
+        }));
+        return citedPapers([...report, ...answers.references]);
+      };
+      return <CitationExportMenu question={question} collect={collect} className="ml-3 align-middle" />;
+    },
+    [question],
+  );
   // A follow-up's own passages open beside the report the way quick-search evidence does.
   const followUpCitations = useMemo<CitationContext>(
     () => ({
@@ -104,7 +135,7 @@ export function ReportView({
           )}
           {report.length > 0 ? (
             <>
-              <Markdown content={report} size="base" references={reportReferences} />
+              <Markdown content={report} size="base" references={reportReferences} headingAction={referencesAction} />
               {clinicalTrials.length > 0 && (
                 <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
               )}

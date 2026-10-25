@@ -7,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 import { settingsRoute } from "@/Routes/Settings";
 import { papersRoute } from "@/Routes/Papers";
+import { citationsRoute } from "@/Routes/Citations";
 import { queriesRoute } from "@/Routes/Queries";
 import { followUpsRoute } from "@/Routes/FollowUps";
 import { mediaRoute } from "@/Routes/Media";
@@ -137,6 +138,7 @@ app.onError((err, c) => {
 
 app.route("/api/browser-connector", browserConnectorRoute);
 app.route("/api/settings", settingsRoute);
+app.route("/api/papers/citations", citationsRoute);
 app.route("/api/papers", papersRoute);
 app.route("/api/queries", queriesRoute);
 app.route("/api/queries", followUpsRoute);
