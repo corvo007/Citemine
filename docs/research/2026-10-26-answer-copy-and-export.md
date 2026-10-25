@@ -1,7 +1,7 @@
 # 答案复制与导出（PDF / Word）调研简报
 
 > 日期：2026-10-26
-> 状态：调研完成，待讨论（research-driven-design：RESEARCH → DISCUSS）
+> 状态：调研完成；讨论已收口，结论与设计见 `../plans/2026-10-26-answer-copy-and-export.md`（只做 Word，不做 PDF；参考文献单独导出 RIS / BibTeX；复制双写；不加复制图片按钮）
 > 研究类型：Directional，附带验证「浏览器打印视图」这一方案
 > 方法：3 个维度并行调研（竞品 / 剪贴板 / 文件生成），每个推荐都做一次对抗搜索，来源质量按 High / Medium / Low 标注
 

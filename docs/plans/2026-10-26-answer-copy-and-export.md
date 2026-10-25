@@ -1,0 +1,330 @@
+# 答案复制、Word 导出与参考文献导出 设计文档
+
+> 日期：2026-10-26
+> 状态：设计完成，待实施
+> 研究类型：Directional（附带验证「浏览器打印视图」）
+> 调研简报：`../research/2026-10-26-answer-copy-and-export.md`（完整发现、证据台账、来源）
+> 前置依赖：结果页追问（`2026-10-25-follow-up-questions.md`）
+
+## 1. 问题定义
+
+快搜答案、追问回答和 DR 报告复制或导出到 CiteMine 之外时，格式要保持完好，图和参考文献要带上；参考文献还要能导入 Zotero。
+
+现状：
+
+- 复制只放了一份 Markdown，粘进 Word 会出现 `**` 和 `|`。
+- 没有任何文件导出。
+- 参考文献无法进 Zotero。
+
+成功标准：
+
+- 复制到 Word、WPS、飞书、Notion、Obsidian 时格式可用。
+- 一键得到 Word 文件，内容包括问题、答案、追问、图和编号参考文献，3.7 万字级别的 DR 报告也能导出。
+- 一键得到 RIS 或 BibTeX，能被 Zotero 导入。
+
+**硬约束**：
+
+- 技术栈：Node.js + React（Vite）
+- 零 Python 依赖
+- SEA 单文件分发
+- 离线可用
+- 不引入无头 Chromium
+- 答案以中文为主
+- DR 报告含 Mermaid 图和表格
+- Electron 打包仍搁置
+
+**被挑战的假设**：
+
+- **「复制 = Markdown」**：只放 Markdown 会在 Word 里露出符号。改为在剪贴板里同时放 Markdown 和 HTML 两份。
+- **「图片只能靠 PDF」**：Word 同样能带图，而且用户在导出上的诉求本来就是 Word。
+- **「浏览器打印视图就够了」（agent 提出）**：这是零成本做矢量 PDF 的办法，但要经过打印对话框；竞品主流是一键下载。最终连 PDF 本身也不做了，见 §3.3。
+
+## 2. 调研发现
+
+### 2.1 竞品的复制与导出
+
+**推荐**：导出一键完成，提供 Word，内容为正文加编号参考文献；复制时引用必须完整带上。[Medium]
+
+**对抗检查**：
+
+- ChatGPT DR 的 PDF 导出有零星失败报告。
+- Perplexity 的 PDF 超过约 90 页会丢内容。
+- 来源都是低质量的，但说明超长内容要专门测。
+
+**关键发现**：
+
+- ChatGPT Deep Research 可导出 Markdown / Word / PDF，一键在服务端生成。[High/Medium]
+- Perplexity 每条答案都有 Export，支持 PDF / Markdown / DOCX。[High]
+- Elicit 报告可导出 PDF / Word，来源可导出 RIS / BIB。[Medium]
+- Claude 新版 Docs 可导出 Word / PDF / Markdown / Google Docs；旧版 artifact 走浏览器打印，被吐槽宽表格被压缩。[Medium]
+- Gemini 只能 Export to Docs。[Medium]
+- 竞品最常被骂的是复制时引用丢失（`【9†source】`、只剩编号）和 Markdown 符号进了 Word。[Low/Medium]
+- Consensus、Undermind、SciSpace 的论文列表可导出 RIS / BibTeX，供文献管理器使用。[High/Low]
+
+**设计含义**：Word 加参考文献是标配；导出参考文献为 RIS / BibTeX 对应「Zotero 兼容」这一用户痛点。
+
+### 2.2 剪贴板
+
+**推荐**：一次复制写一个 `ClipboardItem`，内含两份：
+
+- `text/plain`：Markdown 原文。
+- `text/html`：由同一份 Markdown 渲染的语义 HTML，不直接拿页面 DOM。
+
+[Medium]
+
+**对抗检查**：
+
+- 整段 HTML 里 `data:` 图片在 Word 能否显示，证据互相冲突。[Low]
+- 邮件收件人基本看不到 `data:` 图片。[Medium]
+- 剪贴板同时有图有文时，不少应用会贴成一张图。[Medium]
+- 从局域网 IP 以 http 访问时 `navigator.clipboard` 不存在，需要回退方案。[High]
+
+**关键发现**：
+
+- `ClipboardItem` 是 Baseline 2024，规范要求必须支持 `text/plain`、`text/html`、`image/png`。[High]
+- 2026-10-26 实测：claude.ai 正是双写 Markdown 与精简 HTML；ChatGPT 双写渲染后的 DOM 与 Markdown。[Medium]
+- Word 默认保留源格式，因此会取 HTML。[Medium]
+- Typora 自身也是双写，Shift 粘贴取源码。[Medium]
+- 飞书、Notion 粘贴 Markdown 时自动转换。[Medium]
+- 参考文献不能写成 `[1]: …`：CommonMark 会把它当作链接定义，导致整行消失。
+
+### 2.3 导出文件的生成
+
+**推荐（被采纳的部分）**：用浏览器端的 `docx`（9.14）配合 `docx/html` 一键生成 .docx。
+
+- 不嵌入字体，用 `eastAsia` 指定中文字体名，新增 0 字节。
+- 包体 gzip 约 420 KB，可懒加载。
+- 读 print 样式，支持表格、表头重复、脚注、SVG。
+
+[High]
+
+**对抗检查**：
+
+- `docx/html` 刚发布两周。
+- 不读 flex/grid 布局。
+- 图片宽度默认上限 601 px。
+- 旧版 Word 和 Pages 需要 PNG 兜底。
+- Word 遇到缺失字体会用相近字体替换，云字体需要 M365 订阅并联网。
+
+[Medium]
+
+**被放弃的方向（理由见 §3）**：
+
+| 方向 | 放弃理由 |
+|---|---|
+| 浏览器打印视图 PDF | 零体积，文字矢量（实测），但要过对话框 |
+| pdfmake / jsPDF 一键 PDF | 要带 8 MB 以上 CJK 字体，还要维护第二套排版 |
+| html2pdf | 输出位图 |
+| typst.ts / Typst CLI / Pandoc | 体积 28–61 MB，或需在 SEA 中释放二进制 |
+
+**Mermaid**：前端 `MermaidFigure.tsx` 开了 `htmlLabels: true`，生成的 SVG 带 `foreignObject`，转 PNG 时有 canvas 污染风险。
+
+- 剪贴板一维的调研认为只有 WebKit 有此问题。
+- 文件生成一维在 Edge 154 实测：blob URL 也会污染，data URL 不会。
+- 两边证据不一致，但导出时用根级 `htmlLabels: false` 重新渲染即可同时避开。
+
+## 3. 设计讨论过程
+
+### 3.1 起点：用户要「复制 Markdown + 导出 PDF」
+
+2026-10-25，用户在审视答案操作按钮时提出：
+
+> 「复制要复制markdown 然后另外做一个导出pdf功能（因为复制无法复制图片，导出pdf就我们直接给他渲染好，就答案+参考文献块那样子） 如果有不清楚的可以再讨论」
+
+agent 当时给出的方案是浏览器打印视图，并列了 4 个开放问题：
+
+1. 是否包含追问；
+2. 是否附被引原文；
+3. DR 是否附试验卡片和图；
+4. 能否接受打印对话框。
+
+用户没有直接拍板，而是要求先调研再讨论：
+
+> 「讨论之前先用 ddd 这个skill调研一下」
+
+这里指的是 research-driven-design。它随后从 Windows 盘复制到 Mac，并与 Codex 版合并。
+
+### 3.2 调研推翻了两个假设，保留了一个取舍
+
+盲探阶段就发现，主流竞品的导出都是一键的，而且 Word 几乎是标配。历史回溯里的痛点调研也显示，用户在导出上的诉求是 **Word + Zotero 兼容**，而不只是 PDF。
+
+三个维度并行调研后，主要冲突落在交互上。竞品是一键 PDF，但在我们的约束下：
+
+- 零成本、矢量文字、中文正确的 PDF 只有打印对话框一条路；
+- 一键 PDF 要么带上 8 MB 以上的字体并建第二套排版，要么等 Electron。
+
+同时，Word 是唯一既能一键、又不用带字体的格式，还能和 PDF 共用同一份导出 HTML。agent 据此建议「一键 Word + 打印视图 PDF」。
+
+复制方面，调研把用户的「复制 = Markdown」细化为双写：Markdown 原文仍然保留在 `text/plain` 里，`text/html` 用来满足 Word、WPS 和邮件。整段复制时图片不可靠，agent 建议给每张 Mermaid 图单独加「复制图片（PNG）」按钮。
+
+### 3.3 「Word 比 PDF 更简单？」：转折点
+
+用户问：
+
+> 「所以导出word比pdf更简单是吗」
+
+agent 把「简单」拆成两面：
+
+- **对用户**：Word 一键下载，PDF 打印要多两三步。
+- **对开发**：打印视图 PDF 只要一套打印样式，最省事；Word 要引入库、把图转成 PNG、在 Word 和 WPS 里实测。
+
+两者都不简单的是「一键 PDF」。
+
+**用户洞察**：
+
+> 「那就word 想要pdf的自己编辑好之后用word去导出」
+
+这一句让 PDF 整个从需求里消失了。Word 本身就能导出 PDF，用户在 Word 里改完再导，得到的 PDF 还更符合他们自己的需要。于是打印视图、打印样式、`window.print()` 的种种限制（Safari 表头重复存疑、浏览器页眉页脚、页码只有 Chromium 支持）全都不需要处理。代价只有一个：要 PDF 的用户多一步。
+
+### 3.4 参考文献导出：单独做，放在参考文献列表处
+
+> 「然后一键导出参考文献为 RIS / BibTeX，对应「Zotero 兼容」这个诉求 这个 单独做 可以在参考文献列表那里做」
+
+agent 补充了范围和位置，用户确认：
+
+- **范围**：只导论文，即答案和追问里实际引用过的那些，按 DOI 去重，与 Word 参考文献表是同一批。试验、标签、数据库记录跳过，并提示跳过了几条。
+- **位置**：快搜放在右侧证据面板标题栏；DR 放在报告「参考文献」节的标题处。
+
+前端证据只有标题、作者、年份、期刊、DOI，所以由后端用 works 表的完整题录（卷、期、页码、PMID）来生成。
+
+### 3.5 不加「复制图片」按钮
+
+agent 的提议被否决：
+
+> 「没必要单独加这个按钮 没有复制上自己手动复制一下好了」
+
+整段复制不保证带上图，用户自己会处理。导出的 Word 里一定有图。
+
+### 3.6 导出范围：要追问，不要原文和检索过程
+
+- 追问是否一起导出：
+
+  > 「要」
+
+- 被引原文段落、DR 检索过程（provenance）：
+
+  > 「两个都不要 后面觉得确有必要再加」
+
+DR 的 provenance 是 2026-07-23 搁置的问题，这次对导出给出了「暂不包含」的结论。
+
+### 3.7 收口：三处细节由 agent 提议、用户确认
+
+用户对下面三处回答「好」：
+
+- **复制格式**：双写 Markdown 与 HTML。
+- **导出按钮**：每个运行页一个「导出 Word」，放在顶部问题栏的「新搜索 / 新研究」旁边。因为导出的是整段对话，每条答案下的「复制」保持不变。
+- **导出内容**：
+  - 快搜：问题 → 答案 → 各轮追问 → 一份合并的参考文献表，全文统一按 `[1][2]` 编号，DOI 做成链接。
+  - DR：报告正文（Mermaid 转成图片）→ 追问；沿用报告自带的参考文献表，追问新增的段落接在表后。试验 / FDA 卡片不放，因为它们已经在参考文献里了。
+
+## 4. 设计方案
+
+### 4.1 一份内容，三种输出
+
+```
+运行数据（答案 / 报告 + 追问 + 证据或 DR 参考文献）
+        │  buildExportDocument()
+        ▼
+ExportDocument { title, sections[], references[] }   ← 引用已统一编号为 [n]
+        ├── toMarkdown()  → 剪贴板 text/plain      （单条答案的复制也走这里）
+        ├── toHtml()      → 剪贴板 text/html；也是 Word 的输入
+        └── toDocx()      → .docx（docx/html，Mermaid 先转 PNG）
+后端：POST /api/papers/citations { paperIds, format: "ris" | "bibtex" } → 文本文件
+```
+
+- **代码位置**：`frontend/src/features/export/`。现有的 `features/search/export.ts` 迁入这里，`buildAnswerExport` 并入 `buildExportDocument` / `toMarkdown`，不留两套实现。
+- **编号规则**：
+  - 快搜：所有 section（答案和各轮追问）共用一套编号，按首次出现排序；`[ctx-…]` 和 `[E#]` 都映射成 `[n]`。
+  - DR：报告的 `[n]` 保持不变；追问里的段落引用沿用页面上的线程编号（接在参考文献最大号之后），并追加到参考文献表末尾。
+- **参考文献条目**：`作者（前三位 + et al.）. (年份). 标题. 期刊. https://doi.org/…`。
+  - Markdown 中写成有序列表，标题用 `## 参考文献`，不使用 `[1]:` 语法。
+  - HTML 和 Word 中写成 `<ol>`，DOI 做成链接。
+
+### 4.2 复制（所有「复制」按钮）
+
+- 用 `navigator.clipboard.write([new ClipboardItem({ "text/plain", "text/html" })])` 写入，并在点击处理函数里同步调用（照顾 Safari 的用户手势要求）。
+- 当 `navigator.clipboard` 不存在时（非安全上下文，如局域网 IP），回退到 `copy` 事件的 `clipboardData.setData` 双写。
+- 不写 `image/png`。Mermaid 在 HTML 里保留成代码块。
+- HTML 由 unified 生成：`remark-parse` + `remark-gfm` + `remark-rehype` + `rehype-stringify`。`unified`、`remark-parse`、`remark-rehype` 目前只是 react-markdown 的传递依赖，使用时要在 `package.json` 里显式声明；`rehype-stringify` 需要新增。
+  - 表格加 `border="1"` 和内联 collapse 样式。
+  - 引用写成纯文本 `[n]`。
+
+### 4.3 导出 Word
+
+- **按钮**：顶部问题栏，运行进行中时禁用，追问进行中时也禁用。
+- **文件名**：`问题前 40 字-日期.docx`。
+- **加载方式**：`docx` 懒加载（`import("docx")`），不进首屏包。
+- **Mermaid 处理**：
+  - 导出时用根级 `htmlLabels: false`、浅色主题重新渲染一份 SVG；
+  - 通过 data URL 转成 2x PNG（同时避开 blob URL 和 `foreignObject` 的 canvas 污染）；
+  - 在 HTML 里以 `<img>` 放进 `figure`。
+- **文档样式**：
+  - 正文 `ascii/hAnsi` = Calibri，`eastAsia` = 微软雅黑（Word 缺字体时自动替换）；
+  - 标题用 Heading 1–3；
+  - 表头每页重复；
+  - 图片宽度不超过版心。
+- **页首**：标题（问题），一行元信息（CiteMine · 日期 · 模式与范围 / 或 Deep Research），然后是正文。
+
+### 4.4 导出 RIS / BibTeX
+
+- **后端**：新增 `POST /api/papers/citations`，body 为 `{ paperIds: string[], format: "ris" | "bibtex" }`，返回带文件名的文本。
+  - 格式化是纯函数，放在 `src/Lib/CitationFormats.ts`。
+  - 数据来自 works 表：title、authors、year、journal、volume、issue、pages、doi、pmid、arxivId。
+  - 文献类型按 `paperType` 映射：RIS 为 `JOUR`、`BOOK`、`CHAP` 等，BibTeX 为 `@article`、`@misc` 等。
+  - BibTeX key 取 `第一作者姓 + 年份 + 标题首词`，重名时加后缀。
+- **前端**：一个小下拉按钮「导出参考文献 ▾ RIS / BibTeX」。
+  - 快搜：放在证据面板标题栏。导出的论文 = 答案和各轮追问里引用过的 `paperId`，去重。
+  - DR：放在报告「参考文献」节的标题处（由 Markdown 的 h2 渲染识别该节）。导出的论文 = 报告参考文献中 kind 为 paper 的条目，加上追问引用的论文。
+  - 试验、标签、数据库记录跳过，用 toast 提示跳过的数量。
+
+## 5. 实施路线图
+
+| 阶段 | 范围 | 规模估计 | 验证 |
+|---|---|---|---|
+| 1 复制双写 | `features/export` 的模型和 Markdown/HTML 渲染；所有复制按钮改用双写；`## 参考文献` 标题与 DOI 链接；迁移 `buildAnswerExport` | 约 200 行，新增 `rehype-stringify`，显式声明 unified 三件套 | 手动粘贴到 Word（Mac）、WPS、飞书、Notion、Obsidian、微信，各一次 |
+| 2 导出 Word | 顶部「导出 Word」；`toDocx`；Mermaid 转 PNG；快搜和 DR 的导出内容（含追问） | 约 300–400 行，新增 `docx`（懒加载） | 在 Word（Mac）和 WPS 打开：一条快搜加 2 轮追问；BNCT DR 报告（3.7 万字、2 张图、91 篇文献） |
+| 3 参考文献导出 | `Lib/CitationFormats.ts`、`/api/papers/citations`、两处下拉按钮 | 约 250 行 | 导入 Mac 上的 Zotero 10：条数一致，作者、期刊、卷期页、DOI 正确；BibTeX 用 Zotero / BBT 解析 |
+
+每个阶段单独提交并在浏览器中实测。阶段 2 先用一个小样验证 `docx/html` 对我们的 HTML 是否可用（见 §6）。
+
+## 6. 开放问题
+
+1. `docx/html` 刚发布两周，对我们的 HTML（长表格、中文、`<img>` data URL）是否稳定，只能在阶段 2 的小样中验证。不行就改为自己写 mdast → `docx` 的转换，内容模型不受影响。
+2. 剪贴板里的 HTML 粘进 WPS 和微信后的实际效果，只能靠阶段 1 的手动粘贴矩阵确认。效果差时只影响粘贴质量，不影响方案。
+
+## 7. 信息来源
+
+完整的来源列表、来源质量标注和证据台账见 `../research/2026-10-26-answer-copy-and-export.md` §4–§8。此处只列决定性来源。
+
+**竞品/产品**
+
+- https://help.openai.com/en/articles/10500283-deep-research-faq
+- https://alternativeto.net/news/2025/5/chatgpt-introduces-pdf-export-for-research-reports-with-full-formatting
+- https://www.perplexity.ai/help-center/en/articles/10354769-what-is-a-thread
+- https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them
+- https://support.elicit.com/en/articles/1153857
+- https://support.google.com/gemini/answer/15719111
+
+**技术文档**
+
+- https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API
+- https://w3c.github.io/clipboard-apis/
+- https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts
+- https://support.typora.io/Copy-and-Paste/
+- https://github.com/dolanmiu/docx/blob/master/docs/usage/html.md
+- https://github.com/dolanmiu/docx/blob/master/docs/usage/images.md
+- https://mermaid.js.org/config/schema-docs/config.html
+- https://github.com/notofonts/noto-cjk
+- https://developer.chrome.com/blog/print-margins
+
+**代码库**
+
+- `frontend/src/features/search/export.ts`
+- `frontend/src/components/MermaidFigure.tsx`（`htmlLabels: true`）
+- `src/DB/Schema.ts`（works：volume / issue / pages / pmid）
+- 实测：BNCT DR 报告 3.7 万字、2 张 Mermaid 图、91 条参考文献
+
+**用户领域知识**
+
+- 2026-04-14 痛点调研中的「Word + Zotero 兼容性」
+- 本次讨论中用户的决定（§3 引用原话）
