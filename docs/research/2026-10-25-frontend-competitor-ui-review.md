@@ -82,6 +82,14 @@
 - 空白页清空上一次的问题（快搜照 DR 的做法）；⌘K 从运行页回到空白页时，输入框可能在快捷键事件之后才挂载，聚焦会等它挂上。§5.1 里「聚焦并全选」那条由此被取代。
 - 顺带修掉当时分支上 `tsc` 的 10 个报错：`Markdown.tsx` 的 `references` 通过中间变量判空、TS 收窄不了；设置页 `Field` 不接受 `autoComplete` / `data-1p-ignore` 等原生属性，运行时也把它们丢了，8 个密钥框实际没有挡住密码管理器自动填充，现在原样转发（浏览器核对 8/8 带上属性）。
 
+## 5.3 设置页：覆盖与分类核对（10-25 晚）
+
+把 `storedSettingsSchema`（含 `deepResearchConfigSchema`）每个字段对照设置页逐项核对，并查每个字段在后端被谁读取。
+
+- **缺控件的两项**：`onlineSearch.s2Recommendations`（`Library/Operations.ts` 用它决定是否从高被引结果扩展候选）和模型条目的 `baseModel`（DR 循环用它查上下文窗口与价格）。前者还不在 `/settings/search` 的请求体 schema 里，Zod 会剥掉，所以 CLI `settings set onlineSearch s2Recommendations true` 显示成功却不生效。两项都已加上（模型行多一列「能力匹配名」，留空按 Model 查）。deprecated 的 `html_scraper.capsolverApiKey` / `browserFallback` 不展示（已忽略的旧字段）。
+- **放错位置的四项**（原来都在「本地召回」）：联系邮箱（Crossref / OpenAlex 礼貌池）与期刊分区（在线检索给候选查 IF 分档）→ 在线检索；入库正文词数门槛（在线全文、连接器、PDF 入库、重提取共用）与跳过图片（OCR 不出图、不做图片向量）→ OCR 改名「入库与提取」。Deep Research 的轮数 / 步数 / 并行上限是研究任务预算，单独成「研究」组。
+- 保存接口按分节走（API 原则"先画 UI 再定端点"）：`/settings/search` 多收联系邮箱、期刊分区、S2 推荐；`/settings/retrieval` 只收召回权重并合并；`/settings/ocr` 改为 `/settings/ingestion`（OCR + 门槛 + 跳过图片）。存储结构不变（门槛和跳过图片仍存在 `retrieval` 下），CLI 分节随接口改（`ocr` → `ingestion`，`contactEmail` 走 search）。浏览器里三节各保存一次，存储值前后一致。
+
 ## 6. 顺带发现的非前端问题
 
 - **快搜回答模型空返回（已查明根因，2026-10-25）**：用该查询的 90 条真实证据块 + 真实 system prompt 直接重放 DeepSeek API（`deepseek-flash`，`max_tokens: 16384`，`temperature: 1`，thinking 走提供方默认=开启）：推理从 1.9 s 开始持续输出，第一个正文 token 在 86.9 s 才出现，90.5 s 以 `finish_reason: "length"` 结束，`completion_tokens` 恰好 16,384，其中 `reasoning_tokens` 15,555——**思考占满了 max_tokens 预算**；production 两次运行正文为 0 字就是同一现象的更坏一侧（temperature 1 下推理更长）。对照：同一请求 `thinking: {type: "disabled"}` 12.7 s 完成，1,916 个 token，`finish_reason: "stop"`，正文 5,579 字符。两处代码缺口让它静默：`Providers/LLM/OpenAI.ts` 的 `stream()` 只透传 `delta.content`、不看 `finish_reason`；`QueryExecutor` 回答阶段接受空字符串并标记 `done`，没有 warn 日志。**已修（10-25）**：(a) 思考按角色默认——`resolveAllRoles` 给快搜三角色填 `thinkingDefault: "disabled"`、DR 四角色填 `"enabled"`，设置页模型行新增「思考」开关，三态：开启 / 关闭（对 OpenAI 兼容端点直接发送 `thinking: {type}`，DeepSeek、SiliconFlow 实测接受，不按主机白名单）/ 不配置（不发参数、随模型默认）；没选过的条目按角色默认，界面显示为「开启/关闭（默认）」；(b) 空流报错——三个适配器的 `stream` / `streamHistory` 回传 `finish_reason`，回答阶段正文为空时抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens）并记 warn，`length` 截断也记 warn。对照数据：同一请求 65536 预算下 47 s 完整；`reasoning_effort: low` 63 s；思考关闭 13 s。
