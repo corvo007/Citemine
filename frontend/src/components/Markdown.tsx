@@ -222,7 +222,7 @@ export function Markdown({
         : {
             p: ({ children }) => {
               const entries = references == null ? null : referenceEntries(children);
-              if (entries == null) return <p>{inline(children)}</p>;
+              if (references == null || entries == null) return <p>{inline(children)}</p>;
               // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
               return entries.map((entry) => (
                 <p

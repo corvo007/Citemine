@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { Button, IconButton, cn } from "@/components/ui";
@@ -172,13 +172,15 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <span className="text-xs font-medium text-muted">{children}</span>;
 }
 
+/** Other input attributes pass through (secret fields opt out of password-manager autofill with them). */
 export function Field({
   label,
   value,
   onChange,
   type = "text",
   className = "",
-}: {
+  ...inputProps
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "className"> & {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -188,7 +190,13 @@ export function Field({
   return (
     <label className={cn("block min-w-0", className)}>
       <FieldLabel>{label}</FieldLabel>
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS} />
+      <input
+        {...inputProps}
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={INPUT_CLASS}
+      />
     </label>
   );
 }
