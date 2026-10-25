@@ -1,7 +1,7 @@
 # 答案复制、Word 导出与参考文献导出 设计文档
 
 > 日期：2026-10-26
-> 状态：设计完成，待实施
+> 状态：实施中——阶段 1（复制双写）已完成（10-26），阶段 2、3 进行中；进展见 §8
 > 研究类型：Directional（附带验证「浏览器打印视图」）
 > 调研简报：`../research/2026-10-26-answer-copy-and-export.md`（完整发现、证据台账、来源）
 > 前置依赖：结果页追问（`2026-10-25-follow-up-questions.md`）
@@ -223,22 +223,23 @@ DR 的 provenance 是 2026-07-23 搁置的问题，这次对导出给出了「�
 
 ```
 运行数据（答案 / 报告 + 追问 + 证据或 DR 参考文献）
-        │  buildExportDocument()
+        │  buildCitedDocument()（快搜） / buildReportDocument()（DR）
         ▼
-ExportDocument { title, sections[], references[] }   ← 引用已统一编号为 [n]
-        ├── toMarkdown()  → 剪贴板 text/plain      （单条答案的复制也走这里）
-        ├── toHtml()      → 剪贴板 text/html；也是 Word 的输入
+ExportDocument { title, meta, sections[], referencesPreamble, references[] }   ← 引用已统一编号为 [n]
+        ├── toMarkdown()      → 剪贴板 text/plain      （单条答案的复制也走这里）
+        ├── markdownToHtml()  → 剪贴板 text/html；也是 Word 的输入
         └── toDocx()      → .docx（docx/html，Mermaid 先转 PNG）
 后端：POST /api/papers/citations { paperIds, format: "ris" | "bibtex" } → 文本文件
 ```
 
-- **代码位置**：`frontend/src/features/export/`。现有的 `features/search/export.ts` 迁入这里，`buildAnswerExport` 并入 `buildExportDocument` / `toMarkdown`，不留两套实现。
+- **代码位置**：`frontend/src/features/export/`。原 `features/search/export.ts` 已删除，`buildAnswerExport` 由 `buildCitedDocument` / `toMarkdown` 取代，不留两套实现。
 - **编号规则**：
   - 快搜：所有 section（答案和各轮追问）共用一套编号，按首次出现排序；`[ctx-…]` 和 `[E#]` 都映射成 `[n]`。
   - DR：报告的 `[n]` 保持不变；追问里的段落引用沿用页面上的线程编号（接在参考文献最大号之后），并追加到参考文献表末尾。
 - **参考文献条目**：`作者（前三位 + et al.）. (年份). 标题. 期刊. https://doi.org/…`。
-  - Markdown 中写成有序列表，标题用 `## 参考文献`，不使用 `[1]:` 语法。
-  - HTML 和 Word 中写成 `<ol>`，DOI 做成链接。
+  - 标题用 `## 参考文献`；每条写成以 `[n]` 开头的独立段落，不用有序列表（有序列表从第一项重新编号，而 DR 追问段落的号是 92、106 这样接在报告之后的），也不用 `[1]:` 语法（会被当成链接定义吞掉）。
+  - DR 报告自带的参考文献表原样保留，但每行拆成独立段落（报告里是单换行分隔，Markdown 会并成一段），`DOI: 10.…` 改成 doi.org 链接，与生成的条目一致。
+  - HTML 和 Word 中 DOI 是链接。
 
 ### 4.2 复制（所有「复制」按钮）
 
@@ -276,6 +277,7 @@ ExportDocument { title, sections[], references[] }   ← 引用已统一编号�
   - 快搜：放在证据面板标题栏。导出的论文 = 答案和各轮追问里引用过的 `paperId`，去重。
   - DR：放在报告「参考文献」节的标题处（由 Markdown 的 h2 渲染识别该节）。导出的论文 = 报告参考文献中 kind 为 paper 的条目，加上追问引用的论文。
   - 试验、标签、数据库记录跳过，用 toast 提示跳过的数量。
+- **以后（用户 10-26）**：导出 RIS / BibTeX 或许可以和已有的 Zotero 集成联动（直接写入 Zotero 而不是下载文件再导入），后面再做；追踪在 `2026-10-23-zotero-integration-followup.md`。
 
 ## 5. 实施路线图
 
@@ -328,3 +330,12 @@ ExportDocument { title, sections[], references[] }   ← 引用已统一编号�
 
 - 2026-04-14 痛点调研中的「Word + Zotero 兼容性」
 - 本次讨论中用户的决定（§3 引用原话）
+
+## 8. 实施进展
+
+### 阶段 1 复制双写（2026-10-26 完成）
+
+- `frontend/src/features/export/`：`document.ts`（内容模型与两种编号）、`render.ts`（Markdown 与 HTML）、`clipboard.ts`（双写与非安全上下文回退）；单元测试 `document.test.ts`。
+- 快搜答案、快搜追问、DR 报告、DR 追问四处「复制」都改为双写。DR 追问单独复制时沿用页面编号（报告 `[n]` 加段落号），并列出它引用的报告条目和段落；以前它从 [1] 重新编号，会和报告的号撞车。
+- 浏览器实测（拦截 `navigator.clipboard.write`，不动真实剪贴板）：快搜答案写入 text/plain 与 text/html，`## 参考文献` 加 `[n]` 段落，HTML 表格带边框、DOI 是链接；BNCT DR 报告 91 条参考文献在 HTML 中是 91 个段落（修复前全挤在一段）。顺带修了条目里的双句号（`et al..`）。
+- 未做：真实粘贴矩阵（Word / WPS / 飞书 / Notion / Obsidian / 微信）需要用户各粘一次确认。

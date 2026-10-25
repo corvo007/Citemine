@@ -6,7 +6,8 @@ import { Markdown, type CitationContext } from "@/components/Markdown";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Button, cn } from "@/components/ui";
 import type { DrawerState } from "@/Layout";
-import { buildAnswerExport } from "@/features/search/export";
+import { buildReportDocument } from "@/features/export/document";
+import { copyExportDocument } from "@/features/export/clipboard";
 import { readOutline } from "@/lib/outline";
 import type { DrTimelineEvent } from "@/stores/drStore";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -48,7 +49,8 @@ export function ReportView({
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copyReport = () => {
-    void navigator.clipboard.writeText(report).then(() => {
+    const doc = buildReportDocument({ report, parts: [], reportReferences: referencesByNumber, evidence: [] });
+    void copyExportDocument(doc, { references: t("search.references") }).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     });
@@ -119,7 +121,14 @@ export function ReportView({
                 renderAnswer={(turn) => (
                   <Markdown content={turn.answer} citations={followUpCitations} references={reportReferences} />
                 )}
-                copyText={(turn) => buildAnswerExport(turn.answer, followUpEvidence, t("search.references"))}
+                copyDocument={(turn) =>
+                  buildReportDocument({
+                    report: null,
+                    parts: [{ heading: null, quote: null, text: turn.answer }],
+                    reportReferences: referencesByNumber,
+                    evidence: followUpEvidence,
+                  })
+                }
                 onRegenerate={onRegenerateFollowUp}
                 busy={followUpBusy}
               />

@@ -1,0 +1,93 @@
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
+import remarkRehype from "remark-rehype";
+import rehypeStringify from "rehype-stringify";
+import type { Element, Root, RootContent } from "hast";
+import { formatReference, type ExportDocument } from "./document";
+
+export interface ExportLabels {
+  references: string;
+}
+
+const oneLine = (text: string): string => text.replace(/\s+/gu, " ").trim();
+
+/** Push every ATX heading outside code fences down `levels` (capped at h6), so a section nests under its own heading. */
+function demoteHeadings(markdown: string, levels: number): string {
+  let fenced = false;
+  return markdown
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(```|~~~)/u.test(line)) fenced = !fenced;
+      if (fenced) return line;
+      const heading = /^(#{1,6})(\s)/u.exec(line);
+      if (heading?.[1] == null) return line;
+      return `${"#".repeat(Math.min(6, heading[1].length + levels))}${line.slice(heading[1].length)}`;
+    })
+    .join("\n");
+}
+
+/**
+ * A report's own list puts one entry per line, which Markdown joins into a single paragraph; each
+ * entry becomes its own, and a bare "DOI: 10.…" a doi.org link like the generated entries.
+ */
+function reportReferenceParagraphs(list: string): string[] {
+  return list
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => line.replace(/\bDOI:\s*(10\.\S+)/giu, "https://doi.org/$1"));
+}
+
+/**
+ * Markdown for the clipboard's text/plain and the source of the HTML. References are "[n] entry"
+ * paragraphs rather than an ordered list: a list renumbers from its first item, and a report's
+ * follow-up passages carry numbers such as 92 and 106.
+ */
+export function toMarkdown(doc: ExportDocument, labels: ExportLabels): string {
+  const blocks: string[] = [];
+  if (doc.title != null) blocks.push(`# ${oneLine(doc.title)}`);
+  if (doc.meta != null) blocks.push(`*${oneLine(doc.meta)}*`);
+  for (const section of doc.sections) {
+    if (section.heading != null) blocks.push(`## ${oneLine(section.heading)}`);
+    if (section.quote != null) blocks.push(section.quote.split("\n").map((line) => `> ${line}`).join("\n"));
+    const body = section.heading != null ? demoteHeadings(section.markdown, 1) : section.markdown;
+    if (body.trim().length > 0) blocks.push(body.trim());
+  }
+  if (doc.referencesPreamble != null || doc.references.length > 0) {
+    blocks.push(`## ${labels.references}`);
+    if (doc.referencesPreamble != null) blocks.push(...reportReferenceParagraphs(doc.referencesPreamble));
+    for (const reference of doc.references) blocks.push(`[${reference.number}] ${formatReference(reference)}`);
+  }
+  return blocks.join("\n\n");
+}
+
+const CELL_STYLE = "border:1px solid #999;padding:4px 8px;vertical-align:top";
+
+/** Word and WPS draw a pasted table without borders unless the HTML asks for them. */
+function borderTables(node: Root | RootContent): void {
+  if (node.type !== "root" && node.type !== "element") return;
+  if (node.type === "element") styleTableElement(node);
+  for (const child of node.children) borderTables(child);
+}
+
+function styleTableElement(element: Element): void {
+  if (element.tagName === "table") {
+    element.properties.border = "1";
+    element.properties.style = "border-collapse:collapse";
+  } else if (element.tagName === "th" || element.tagName === "td") {
+    element.properties.style = CELL_STYLE;
+  }
+}
+
+const processor = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkRehype)
+  .use(() => borderTables)
+  .use(rehypeStringify);
+
+/** Semantic HTML (no classes, no page chrome) rendered from the same Markdown, for clipboard text/html and Word. */
+export function markdownToHtml(markdown: string): string {
+  return String(processor.processSync(markdown));
+}

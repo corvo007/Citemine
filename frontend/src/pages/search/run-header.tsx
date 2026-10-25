@@ -1,0 +1,66 @@
+import { useTranslation } from "react-i18next";
+import { Plus, Search, Square } from "lucide-react";
+import { RunHeader } from "@/components/RunHeader";
+import { Button, StatTile } from "@/components/ui";
+
+/** The loaded quick search's question bar: mode and scope folded, run details opened, and the run's actions. */
+export function SearchRunHeader({
+  question,
+  modeLabel,
+  scopeLabel,
+  ingestLabel,
+  elapsed,
+  running,
+  onCancel,
+  onNewSearch,
+}: {
+  question: string;
+  modeLabel: string;
+  scopeLabel: string;
+  /** Where online papers go; null when the search does not ingest. */
+  ingestLabel: string | null;
+  elapsed: string | null;
+  running: boolean;
+  onCancel: () => void;
+  onNewSearch: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <RunHeader
+      icon={Search}
+      question={question}
+      placeholder={t("search.question")}
+      summary={`${modeLabel} · ${scopeLabel}`}
+      details={
+        <>
+          <StatTile label={t("search.mode")} value={modeLabel} className="py-1.5" />
+          <StatTile
+            label={t("search.scope")}
+            value={<span className="block max-w-56 truncate">{scopeLabel}</span>}
+            hint={scopeLabel}
+            className="py-1.5"
+          />
+          {ingestLabel != null && (
+            <StatTile
+              label={t("search.ingestTo")}
+              value={<span className="block max-w-56 truncate">{ingestLabel}</span>}
+              className="py-1.5"
+            />
+          )}
+          {elapsed != null && <StatTile label={t("search.elapsed")} value={elapsed} className="py-1.5" />}
+        </>
+      }
+      actions={
+        running ? (
+          <Button variant="secondary" icon={Square} onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
+        ) : (
+          <Button variant="soft" icon={Plus} onClick={onNewSearch}>
+            {t("search.newSearch")}
+          </Button>
+        )
+      }
+    />
+  );
+}

@@ -3,11 +3,14 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Check, Copy, CornerDownRight, FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
+import type { ExportDocument } from "@/features/export/document";
+import { copyExportDocument } from "@/features/export/clipboard";
 import type { FollowUpActivity, FollowUpTurn } from "./turn";
 
 interface TurnActions {
   renderAnswer: (turn: FollowUpTurn) => ReactNode;
-  copyText: (turn: FollowUpTurn) => string;
+  /** What a copy of the turn contains: its answer with the references it cites. */
+  copyDocument: (turn: FollowUpTurn) => ExportDocument;
   onRegenerate: (turn: FollowUpTurn) => void;
   /** Present where a turn can open as a Deep Research question (quick search). */
   onDeepResearch?: (turn: FollowUpTurn) => void;
@@ -49,7 +52,7 @@ export function FollowUpThread({ turns, ...actions }: TurnActions & { turns: Fol
 function TurnView({
   turn,
   renderAnswer,
-  copyText,
+  copyDocument,
   onRegenerate,
   onDeepResearch,
   busy,
@@ -59,7 +62,7 @@ function TurnView({
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    void navigator.clipboard.writeText(copyText(turn)).then(() => {
+    void copyExportDocument(copyDocument(turn), { references: t("search.references") }).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     });

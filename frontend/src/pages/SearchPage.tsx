@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, FlaskConical, Loader2, Plus, RefreshCw, Search, Square } from "lucide-react";
+import { Check, Copy, FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
@@ -11,12 +11,13 @@ import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
 import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
-import { RunHeader } from "@/components/RunHeader";
-import { Badge, Button, StatTile } from "@/components/ui";
-import { buildAnswerExport } from "@/features/search/export";
+import { Badge, Button } from "@/components/ui";
+import { buildCitedDocument } from "@/features/export/document";
+import { copyExportDocument } from "@/features/export/clipboard";
 import { stripLeadingTitle } from "@/lib/outline";
 import { EvidenceInspector, IdleState, type QuickSearchMode } from "./search/components";
 import { RunStatusPanel } from "./search/run-status";
+import { SearchRunHeader } from "./search/run-header";
 import { SearchComposer } from "./search/composer";
 import { EvidencePanel, type EvidenceFilter } from "./search/evidence-panel";
 import { FollowUpThread, RegenerateButton } from "./followup/FollowUpThread";
@@ -376,13 +377,18 @@ export function SearchPage() {
     [evidenceById, evidenceByRank, focusEvidence],
   );
 
+  // One answer with its own numbered references; the same shape a follow-up turn copies.
+  const answerDocument = useCallback(
+    (text: string) =>
+      buildCitedDocument({ title: null, meta: null, parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
+    [sortedEvidence],
+  );
   const copyAnswer = useCallback(() => {
-    const text = buildAnswerExport(answer, sortedEvidence, t("search.references"));
-    void navigator.clipboard.writeText(text).then(() => {
+    void copyExportDocument(answerDocument(answerBody), { references: t("search.references") }).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     });
-  }, [answer, sortedEvidence, t]);
+  }, [answerBody, answerDocument, t]);
 
   const modeLabel = t(`search.mode${capitalize(searchMode)}`);
   const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
@@ -395,47 +401,19 @@ export function SearchPage() {
       <section className="flex min-h-0 min-w-0 flex-col">
         {hasRun && (
           <div className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
-            <RunHeader
-              icon={Search}
+            <SearchRunHeader
               question={question}
-              placeholder={t("search.question")}
-              summary={`${modeLabel} · ${scopeLabel}`}
-              details={
-                <>
-                  <StatTile label={t("search.mode")} value={modeLabel} className="py-1.5" />
-                  <StatTile
-                    label={t("search.scope")}
-                    value={<span className="block max-w-56 truncate">{scopeLabel}</span>}
-                    hint={scopeLabel}
-                    className="py-1.5"
-                  />
-                  {needsIngestTarget && ingestLibraryId != null && (
-                    <StatTile
-                      label={t("search.ingestTo")}
-                      value={
-                        <span className="block max-w-56 truncate">
-                          {libraryLabel(libraries, ingestLibraryId, ingestLibraryId)}
-                        </span>
-                      }
-                      className="py-1.5"
-                    />
-                  )}
-                  {elapsedMs != null && (
-                    <StatTile label={t("search.elapsed")} value={formatElapsed(elapsedMs)} className="py-1.5" />
-                  )}
-                </>
+              modeLabel={modeLabel}
+              scopeLabel={scopeLabel}
+              ingestLabel={
+                needsIngestTarget && ingestLibraryId != null
+                  ? libraryLabel(libraries, ingestLibraryId, ingestLibraryId)
+                  : null
               }
-              actions={
-                isRunning ? (
-                  <Button variant="secondary" icon={Square} onClick={cancelSearch}>
-                    {t("common.cancel")}
-                  </Button>
-                ) : (
-                  <Button variant="soft" icon={Plus} onClick={() => navigate("/search")}>
-                    {t("search.newSearch")}
-                  </Button>
-                )
-              }
+              elapsed={elapsedMs != null ? formatElapsed(elapsedMs) : null}
+              running={isRunning}
+              onCancel={cancelSearch}
+              onNewSearch={() => navigate("/search")}
             />
           </div>
         )}
@@ -519,7 +497,7 @@ export function SearchPage() {
                 <FollowUpThread
                   turns={followUps.turns}
                   renderAnswer={(turn) => <Markdown content={turn.answer} citations={citationContext} />}
-                  copyText={(turn) => buildAnswerExport(turn.answer, sortedEvidence, t("search.references"))}
+                  copyDocument={(turn) => answerDocument(turn.answer)}
                   onRegenerate={followUps.regenerate}
                   busy={followUps.running}
                   onDeepResearch={(turn) =>
