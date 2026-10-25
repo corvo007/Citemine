@@ -29,12 +29,19 @@ export interface CitationContext {
   onOpen?: (item: EvidenceEvent) => void;
 }
 
-/** A numbered reference of a DR report, as the chip for `[n]` shows it. */
+/** A numbered reference of a DR report, as the chip for `[n]` names it in its tooltip. */
 export interface ReportReference {
   refNum: number;
   /** "Kawabata 2010", an NCT id, a drug name: the source's name. */
   label: string;
   title: string;
+}
+
+/** What the numbered chips and the reference entries know about the report's sources. */
+export interface ReportReferences {
+  byNumber: Map<number, ReportReference>;
+  /** Opens the source (cited passage, metadata, links) beside the report. */
+  onOpen: (refNum: number) => void;
 }
 
 function chipClass(known: boolean): string {
@@ -47,30 +54,29 @@ function chipClass(known: boolean): string {
 const NUMBERED_CITATION = /\[(\d+)\]/gu;
 const REFERENCE_ENTRY = /^\[(\d+)\]\s/u;
 
-/** Scroll a reference entry into view inside whatever container scrolls the report. */
-function revealReference(refNum: number): void {
-  document.getElementById(`ref-${refNum}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-}
-
-/** Split a text run on numbered [n] citations and render each listed one as a chip named after its source. */
-function renderNumberedCitations(text: string, references: Map<number, ReportReference>): ReactNode {
+/**
+ * Split a text run on numbered [n] citations and render each listed one as a chip showing the bare
+ * number (the reference list is numbered); the source's name is in the tooltip and a click opens
+ * the source beside the report.
+ */
+function renderNumberedCitations(text: string, references: ReportReferences): ReactNode {
   const parts: ReactNode[] = [];
   let cursor = 0;
   for (const match of text.matchAll(NUMBERED_CITATION)) {
     const refNum = Number(match[1]);
-    const item = references.get(refNum);
+    const item = references.byNumber.get(refNum);
     if (item == null) continue;
     if (match.index > cursor) parts.push(text.slice(cursor, match.index));
     parts.push(
       <button
         key={`${refNum}-${match.index}`}
         type="button"
-        onClick={() => revealReference(refNum)}
+        onClick={() => references.onOpen(refNum)}
         className={chipClass(true)}
-        title={`[${refNum}] ${item.title}`}
-        aria-label={`${item.label} [${refNum}]`}
+        title={item.title.length > 0 ? `${item.label} · ${item.title}` : item.label}
+        aria-label={`${refNum} ${item.label}`}
       >
-        {item.label}
+        {refNum}
       </button>,
     );
     cursor = match.index + match[0].length;
@@ -174,7 +180,7 @@ export function Markdown({
 }: {
   content: string;
   citations?: CitationContext;
-  references?: Map<number, ReportReference>;
+  references?: ReportReferences;
   className?: string;
   /** `base` for long reports (16px), `sm` for answers and inspectors. */
   size?: "sm" | "base";
@@ -202,8 +208,19 @@ export function Markdown({
           p: ({ children }) => {
             const entries = references == null ? null : referenceEntries(children);
             if (entries == null) return <p>{inline(children)}</p>;
+            // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
             return entries.map((entry) => (
-              <p key={entry.refNum} id={`ref-${entry.refNum}`} className="reference-entry">
+              <p
+                key={entry.refNum}
+                id={`ref-${entry.refNum}`}
+                className="reference-entry"
+                role="button"
+                tabIndex={0}
+                onClick={() => references.onOpen(entry.refNum)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") references.onOpen(entry.refNum);
+                }}
+              >
                 {entry.nodes}
               </p>
             ));

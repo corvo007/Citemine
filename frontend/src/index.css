@@ -168,12 +168,20 @@ body {
 
 /* Numbered reference entries: hanging indent under the "[n]" label, as a journal sets them. */
 .prose-doc .reference-entry {
-  margin: 0.4em 0;
-  padding-left: 2.6em;
+  margin: 0.4em -0.4em;
+  padding: 0.15em 0.4em 0.15em 3em;
   text-indent: -2.6em;
   font-size: 0.9em;
   line-height: 1.6;
+  border-radius: 6px;
+  cursor: pointer;
   scroll-margin-top: 1rem;
+}
+
+.prose-doc .reference-entry:hover,
+.prose-doc .reference-entry:focus-visible {
+  background: var(--surface-2);
+  outline: none;
 }
 
 .prose-doc :where(a) {

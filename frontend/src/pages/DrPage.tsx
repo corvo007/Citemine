@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, FlaskConical, Play, RotateCcw, Square } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
 import { readReportReferences } from "@/pages/dr/report-references";
+import { ReferenceInspector } from "@/pages/dr/reference-inspector";
+import type { DrawerState } from "@/Layout";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -421,7 +423,24 @@ function ReportView({ report, timeline }: { report: string; timeline: DrTimeline
   const fdaLabels = readFdaLabelReferences(facts?.references);
   const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
-  const reportReferences = useMemo(() => readReportReferences(facts?.references), [facts]);
+  const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
+  const referencesByNumber = useMemo(() => readReportReferences(facts?.references), [facts]);
+  // A `[n]` chip and the list entry it points at open the same source beside the report.
+  const reportReferences = useMemo(
+    () => ({
+      byNumber: referencesByNumber,
+      onOpen: (refNum: number) => {
+        const reference = referencesByNumber.get(refNum);
+        if (reference == null) return;
+        setDrawer({
+          open: true,
+          title: `[${refNum}] ${reference.title.length > 0 ? reference.title : reference.label}`,
+          content: <ReferenceInspector reference={reference} />,
+        });
+      },
+    }),
+    [referencesByNumber, setDrawer],
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">

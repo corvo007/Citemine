@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { asRecord } from "./shared";
+import { TrialFacts, readTrialFacts, type TrialFacts as TrialFactsData } from "./trial-details";
 
 export interface ClinicalTrialReferenceView {
   refNum: number;
@@ -11,7 +12,7 @@ export interface ClinicalTrialReferenceView {
   hasResults: boolean;
   accessDate: string;
   url: string;
-  primaryOutcomes: string[];
+  facts: TrialFactsData;
 }
 
 export function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceView[] }) {
@@ -49,11 +50,9 @@ export function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceV
               </span>
               <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
             </div>
-            {trial.primaryOutcomes.length > 0 && (
-              <div className="mt-3 text-xs text-ink-2">
-                <span className="font-medium">{t("dr.primaryOutcomes")}:</span> {trial.primaryOutcomes.join("; ")}
-              </div>
-            )}
+            <div className="mt-3">
+              <TrialFacts facts={trial.facts} full={false} />
+            </div>
           </article>
         ))}
       </div>
@@ -67,13 +66,6 @@ export function readClinicalTrialReferences(value: unknown): ClinicalTrialRefere
   for (const item of value) {
     const ref = asRecord(item);
     if (ref.kind !== "clinical_trial" || typeof ref.nctId !== "string" || typeof ref.url !== "string") continue;
-    const snapshot = asRecord(ref.snapshot);
-    const primaryOutcomes = Array.isArray(snapshot.primaryOutcomes)
-      ? snapshot.primaryOutcomes
-          .map((outcome) => asRecord(outcome).measure)
-          .filter((measure): measure is string => typeof measure === "string" && measure.length > 0)
-          .slice(0, 3)
-      : [];
     trials.push({
       refNum: typeof ref.refNum === "number" ? ref.refNum : 0,
       nctId: ref.nctId,
@@ -83,7 +75,7 @@ export function readClinicalTrialReferences(value: unknown): ClinicalTrialRefere
       hasResults: ref.hasResults === true,
       accessDate: typeof ref.accessDate === "string" ? ref.accessDate : "",
       url: ref.url,
-      primaryOutcomes,
+      facts: readTrialFacts(ref.snapshot),
     });
   }
   return trials.sort((a, b) => a.refNum - b.refNum);
