@@ -78,7 +78,7 @@ function renderNumberedCitations(text: string, references: ReportReferences): Re
         title={item.title.length > 0 ? `${item.label} · ${item.title}` : item.label}
         aria-label={`${refNum} ${item.label}`}
       >
-        {refNum}
+        <CitationNumber value={refNum} />
       </button>,
     );
     cursor = match.index + match[0].length;
@@ -137,10 +137,21 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
         title={item != null ? [name, item.docTitle ?? ""].filter((part) => part.length > 0).join(" · ") : part.label}
         aria-label={item != null ? `${label} ${name}`.trim() : part.label}
       >
-        {label}
+        <CitationNumber value={label} />
       </button>
     );
   });
+}
+
+/** A chip's number, bracketed for selections and copies ("[41][61]", not "4161") and bare on screen. */
+function CitationNumber({ value }: { value: string | number }) {
+  return (
+    <>
+      <span className="sr-only">[</span>
+      {value}
+      <span className="sr-only">]</span>
+    </>
+  );
 }
 
 /** Plain text of a heading's children, for ids and tables of contents. */
@@ -200,12 +211,18 @@ export function Markdown({
   // Memoised: react-markdown treats a new component function as a new element type and remounts
   // its subtree, which redrew every Mermaid figure (and jolted the page) whenever a drawer opened.
   const components = useMemo<Components>(() => {
+    // A follow-up on a report cites both: passages as [ctx-…]/[E#] and the report's references as [n].
     const render =
-      citations != null
-        ? (text: string) => renderCitations(text, citations)
-        : references != null
-          ? (text: string) => renderNumberedCitations(text, references)
-          : null;
+      citations == null && references == null
+        ? null
+        : (text: string) => {
+            const withEvidence = citations != null ? renderCitations(text, citations) : text;
+            if (references == null) return withEvidence;
+            if (typeof withEvidence === "string") return renderNumberedCitations(withEvidence, references);
+            return Children.map(withEvidence, (part) =>
+              typeof part === "string" ? renderNumberedCitations(part, references) : part,
+            );
+          };
     const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
     return {
       // Headings carry stable ids so a table of contents (DR report) can scroll to them.

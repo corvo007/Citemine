@@ -14,18 +14,18 @@ import type { SseEventType } from "@/types/api";
  * a recorded decision rather than an accidental drop. The companion test asserts every event routed
  * to a store is actually reduced (not a default no-op).
  */
-export type SseConsumer = "quick-search" | "deep-research" | "papers";
+export type SseConsumer = "quick-search" | "deep-research" | "papers" | "follow-up";
 
 export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> = {
   // Shared pipeline lifecycle
-  status: ["quick-search", "deep-research", "papers"],
+  status: ["quick-search", "deep-research", "papers", "follow-up"],
   progress: ["quick-search", "papers"],
-  error: ["quick-search", "deep-research", "papers"],
-  done: ["quick-search", "deep-research", "papers"],
+  error: ["quick-search", "deep-research", "papers", "follow-up"],
+  done: ["quick-search", "deep-research", "papers", "follow-up"],
   // Quick search
-  evidence: ["quick-search"],
-  answer: ["quick-search", "deep-research"],
-  answer_delta: ["quick-search", "deep-research"],
+  evidence: ["quick-search", "follow-up"],
+  answer: ["quick-search", "deep-research", "follow-up"],
+  answer_delta: ["quick-search", "deep-research", "follow-up"],
   // Papers ingestion
   upload_result: ["papers"],
   // Deep Research

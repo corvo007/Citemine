@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eventsFor, SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
 import { initialQueryRunState, reduceQueryEvent } from "@/stores/queryStore";
 import { initialDrRunState, reduceDrEvent } from "@/stores/drStore";
+import { pendingTurn, reduceFollowUpTurn } from "@/pages/followup/turn";
 import type { SseEnvelope } from "@/lib/sse/events";
 
 /**
@@ -59,6 +60,13 @@ describe("SSE event coverage", () => {
         next.timeline.some((row) => row.type === type),
         `drStore timeline must include "${type}"`,
       ).toBe(true);
+    }
+  });
+
+  it("every follow-up event is reduced into the turn", () => {
+    const turn = pendingTurn("local-1", "question", null);
+    for (const type of eventsFor("follow-up")) {
+      expect(reduceFollowUpTurn(turn, makeEvent(type)), `follow-up turn must handle "${type}"`).not.toBe(turn);
     }
   });
 

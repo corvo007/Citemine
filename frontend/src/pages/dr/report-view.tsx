@@ -1,0 +1,140 @@
+import { useMemo, type RefObject } from "react";
+import { useOutletContext } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Markdown, type CitationContext } from "@/components/Markdown";
+import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
+import { cn } from "@/components/ui";
+import type { DrawerState } from "@/Layout";
+import { buildAnswerExport } from "@/features/search/export";
+import { readOutline } from "@/lib/outline";
+import type { DrTimelineEvent } from "@/stores/drStore";
+import type { EvidenceEvent } from "@/stores/queryStore";
+import { FollowUpThread } from "@/pages/followup/FollowUpThread";
+import type { FollowUpTurn } from "@/pages/followup/turn";
+import { EvidenceInspector } from "@/pages/search/components";
+import { readReportReferences } from "./report-references";
+import { ReferenceInspector } from "./reference-inspector";
+import {
+  ClinicalTrialCards,
+  FdaLabelCards,
+  FdaSafetyCards,
+  readClinicalTrialReferences,
+  readFdaLabelReferences,
+  readFdaSafetyReferences,
+} from "./reference-cards";
+
+/** The finished report with its outline, followed by the follow-up turns asked on it. */
+export function ReportView({
+  report,
+  timeline,
+  scrollRef,
+  followUps,
+  followUpEvidence,
+}: {
+  report: string;
+  timeline: DrTimelineEvent[];
+  /** The scroll container, where text can be selected and quoted in a follow-up. */
+  scrollRef: RefObject<HTMLDivElement | null>;
+  followUps: FollowUpTurn[];
+  /** Passages the follow-ups found, numbered after the report's references. */
+  followUpEvidence: EvidenceEvent[];
+}) {
+  const { t } = useTranslation();
+  const facts = [...timeline].reverse().find((event) => event.type === "dr_writing_facts")?.data;
+  const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
+  const clinicalTrials = readClinicalTrialReferences(facts?.references);
+  const fdaLabels = readFdaLabelReferences(facts?.references);
+  const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
+  const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
+  const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
+  const referencesByNumber = useMemo(() => readReportReferences(facts?.references), [facts]);
+  // A `[n]` chip and the list entry it points at open the same source beside the report.
+  const reportReferences = useMemo(
+    () => ({
+      byNumber: referencesByNumber,
+      onOpen: (refNum: number) => {
+        const reference = referencesByNumber.get(refNum);
+        if (reference == null) return;
+        setDrawer({
+          open: true,
+          title: `[${refNum}] ${reference.title.length > 0 ? reference.title : reference.label}`,
+          content: <ReferenceInspector reference={reference} />,
+        });
+      },
+    }),
+    [referencesByNumber, setDrawer],
+  );
+  // A follow-up's own passages open beside the report the way quick-search evidence does.
+  const followUpCitations = useMemo<CitationContext>(
+    () => ({
+      evidenceById: new Map(followUpEvidence.map((item) => [item.contextId, item])),
+      evidenceByRank: new Map(followUpEvidence.map((item) => [item.rank, item])),
+      onOpen: (item) =>
+        setDrawer({
+          open: true,
+          title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.pageLabel", { page: item.pageNum })}` : ""}`,
+          content: <EvidenceInspector item={item} />,
+        }),
+    }),
+    [followUpEvidence, setDrawer, t],
+  );
+  return (
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-6xl gap-10 px-4 py-6 sm:px-6">
+        <div className="min-w-0 max-w-[76ch] flex-1">
+          {evidenceChunks > 0 && (
+            <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
+              {t("dr.evidenceAudited", { count: evidenceChunks })}
+            </div>
+          )}
+          {report.length > 0 ? (
+            <>
+              <Markdown content={report} size="base" references={reportReferences} />
+              {clinicalTrials.length > 0 && (
+                <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
+              )}
+              {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
+              {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
+              <DatabaseEvidenceCards references={facts?.references} />
+              <FollowUpThread
+                turns={followUps}
+                renderAnswer={(turn) => (
+                  <Markdown content={turn.answer} citations={followUpCitations} references={reportReferences} />
+                )}
+                copyText={(turn) => buildAnswerExport(turn.answer, followUpEvidence, t("search.references"))}
+              />
+            </>
+          ) : (
+            <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
+              {t("dr.reportPlaceholder")}
+            </div>
+          )}
+        </div>
+        {outline.length > 1 && (
+          <nav className="sticky top-6 hidden w-56 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
+            <ol className="space-y-0.5 border-l border-line">
+              {outline.map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
+                    }
+                    className={cn(
+                      "-ml-px block w-full truncate border-l-2 border-transparent py-1 text-left text-xs text-muted hover:border-line-strong hover:text-ink",
+                      entry.level === 1 ? "pl-3 font-medium text-ink-2" : "pl-5",
+                    )}
+                    title={entry.text}
+                  >
+                    {entry.text}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}

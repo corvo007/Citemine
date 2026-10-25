@@ -1,0 +1,85 @@
+import type { SseEnvelope } from "@/lib/sse/events";
+import type { EvidenceEvent } from "@/stores/queryStore";
+import type { FollowUp, FollowUpStatus } from "@/types/api";
+import { asRecord } from "@/lib/records";
+
+/** The tool step a running turn is on, shown in place of the answer until text arrives. */
+export interface FollowUpActivity {
+  tool: string;
+  query: string | null;
+  papers: number | null;
+}
+
+/** One turn as the page shows it: a stored follow-up, or one streaming now. */
+export interface FollowUpTurn {
+  /** Stable React key: the follow-up id, or a local key until the stream names the turn. */
+  key: string;
+  id: string | null;
+  question: string;
+  quote: string | null;
+  answer: string;
+  evidence: EvidenceEvent[];
+  status: FollowUpStatus;
+  error: string | null;
+  activity: FollowUpActivity | null;
+}
+
+export function turnFromFollowUp(followUp: FollowUp): FollowUpTurn {
+  return {
+    key: followUp.id,
+    id: followUp.id,
+    question: followUp.question,
+    quote: followUp.quote,
+    answer: followUp.answer,
+    evidence: followUp.evidence,
+    status: followUp.status,
+    error: followUp.error,
+    activity: null,
+  };
+}
+
+export function pendingTurn(key: string, question: string, quote: string | null): FollowUpTurn {
+  return { key, id: null, question, quote, answer: "", evidence: [], status: "running", error: null, activity: null };
+}
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
+
+export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): FollowUpTurn {
+  const data = asRecord(event.data);
+  switch (event.type) {
+    case "status":
+      if (data.step === "init") return { ...turn, id: text(data.followUpId) || turn.id };
+      // A tool step: whatever text streamed before it was the model thinking aloud, not the answer.
+      if (data.step === "tool") {
+        const query = text(data.query);
+        return {
+          ...turn,
+          answer: "",
+          activity: { tool: text(data.tool), query: query.length > 0 ? query : null, papers: numberOrNull(data.papers) },
+        };
+      }
+      if (data.step === "cancelled") return { ...turn, status: "cancelled", error: text(data.detail) || null, activity: null };
+      return { ...turn };
+    case "evidence": {
+      const item = data as unknown as EvidenceEvent;
+      const rest = turn.evidence.filter((existing) => existing.contextId !== item.contextId);
+      return { ...turn, evidence: [...rest, item].sort((a, b) => a.rank - b.rank) };
+    }
+    case "answer_delta":
+      return { ...turn, answer: turn.answer + text(data.text), activity: null };
+    // The final answer keeps only the passages it cites, as the stored turn does.
+    case "answer": {
+      const answer = text(data.text) || turn.answer;
+      const evidence = turn.evidence.filter((item) => answer.includes(`[${item.contextId}]`));
+      return { ...turn, answer, evidence, status: "done", activity: null };
+    }
+    case "error":
+      return { ...turn, status: "error", error: text(data.message) || "Error", activity: null };
+    // A turn that finished sent its answer first; one still running here was stopped.
+    case "done":
+      return { ...turn, status: turn.status === "running" ? "cancelled" : turn.status, activity: null };
+    default:
+      return turn;
+  }
+}

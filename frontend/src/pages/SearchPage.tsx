@@ -12,25 +12,20 @@ import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
 import { RunHeader } from "@/components/RunHeader";
-import { Badge, Button, Segmented, StatTile } from "@/components/ui";
+import { Badge, Button, StatTile } from "@/components/ui";
 import { buildAnswerExport } from "@/features/search/export";
 import { stripLeadingTitle } from "@/lib/outline";
-import {
-  EvidenceCard,
-  EvidenceEmpty,
-  EvidenceInspector,
-  EvidenceSkeleton,
-  IdleState,
-  Stepper,
-  type QuickSearchMode,
-} from "./search/components";
+import { EvidenceInspector, IdleState, Stepper, type QuickSearchMode } from "./search/components";
 import { SearchComposer } from "./search/composer";
+import { EvidencePanel, type EvidenceFilter } from "./search/evidence-panel";
+import { FollowUpThread } from "./followup/FollowUpThread";
+import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
+import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
 import { asRecord } from "@/lib/records";
 import { runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
-type EvidenceFilter = "all" | "fulltext" | "structured";
 
 const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 
@@ -73,22 +68,28 @@ export function SearchPage() {
   // deferred until the first status event delivers the queryId so the backend task is stopped.
   const pendingCancelRef = useRef(false);
 
-  const evidenceById = useMemo(() => new Map(evidence.map((item) => [item.contextId, item])), [evidence]);
-  const evidenceByRank = useMemo(() => new Map(evidence.map((item) => [item.rank, item])), [evidence]);
+  const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
+  const [quote, setQuote] = useState<string | null>(null);
+  const followUpInputRef = useRef<HTMLTextAreaElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  // Follow-ups cite the run's evidence and the passages they found, numbered after it.
+  const pageEvidence = useMemo(() => [...evidence, ...followUps.evidence], [evidence, followUps.evidence]);
+  const evidenceById = useMemo(() => new Map(pageEvidence.map((item) => [item.contextId, item])), [pageEvidence]);
+  const evidenceByRank = useMemo(() => new Map(pageEvidence.map((item) => [item.rank, item])), [pageEvidence]);
   const answerBody = useMemo(() => stripLeadingTitle(answer), [answer]);
-  const sortedEvidence = useMemo(() => [...evidence].sort((a, b) => a.rank - b.rank), [evidence]);
-  const visibleEvidence = useMemo(
-    () => sortedEvidence.filter((item) => matchesFilter(item, filter)),
-    [filter, sortedEvidence],
-  );
+  const sortedEvidence = useMemo(() => [...pageEvidence].sort((a, b) => a.rank - b.rank), [pageEvidence]);
+  const lastRunRank = useMemo(() => Math.max(0, ...evidence.map((item) => item.rank)), [evidence]);
   const paperCount = useMemo(
-    () => new Set(sortedEvidence.map((item) => item.paperId ?? item.docTitle ?? item.contextId)).size,
-    [sortedEvidence],
+    () => new Set(evidence.map((item) => item.paperId ?? item.docTitle ?? item.contextId)).size,
+    [evidence],
   );
   const isRunning = statusStep !== "idle" && !done;
   // A run's page shows the run's read-only header; only the blank page has a composer. `done` covers a
   // run that failed before its first status, and the route id a replay whose events have not arrived.
   const hasRun = routeQueryId != null || statusStep !== "idle" || done;
+  // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
+  const canFollowUp = !demo && routeQueryId != null && done && !isRunning && answer.length > 0;
+  const quoteSelection = useSelectionQuote(articleRef, canFollowUp);
 
   const clearDemoTimers = useCallback(() => {
     for (const timer of demoTimers.current) clearTimeout(timer);
@@ -112,6 +113,7 @@ export function SearchPage() {
     setFocusCtx(null);
     setFilter("all");
     setCopied(false);
+    setQuote(null);
   }, []);
 
   const handleStreamEvent = useCallback(
@@ -465,7 +467,7 @@ export function SearchPage() {
           )}
 
           {/* The answer scrolls on its own so the evidence panel beside it stays put. */}
-          <article className="min-h-0 flex-1 overflow-y-auto py-6">
+          <article ref={articleRef} className="min-h-0 flex-1 overflow-y-auto py-6">
             {answer.length > 0 ? (
               <div className="max-w-[72ch]">
                 <header className="mb-5 border-b border-line pb-4">
@@ -474,7 +476,7 @@ export function SearchPage() {
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                     <Badge tone="neutral">{modeLabel}</Badge>
-                    <span>{t("search.evidenceSummary", { chunks: sortedEvidence.length, papers: paperCount })}</span>
+                    <span>{t("search.evidenceSummary", { chunks: evidence.length, papers: paperCount })}</span>
                     {done && !isRunning && elapsedMs != null && <span>· {formatElapsed(elapsedMs)}</span>}
                   </div>
                 </header>
@@ -486,17 +488,30 @@ export function SearchPage() {
                 <Markdown content={answerBody} citations={citationContext} />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
                 {done && !isRunning && (
-                  <footer className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                    <Button icon={copied ? Check : Copy} onClick={copyAnswer}>
+                  <div className="mt-3 flex flex-wrap items-center gap-1">
+                    <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyAnswer}>
                       {copied ? t("search.copied") : t("search.copyAnswer")}
                     </Button>
-                    <Button icon={RefreshCw} onClick={runSearch}>
+                    <Button size="xs" variant="ghost" icon={RefreshCw} onClick={runSearch}>
                       {t("search.rerun")}
                     </Button>
-                    <Button icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      icon={FlaskConical}
+                      onClick={() => navigate("/dr", { state: { question } })}
+                    >
                       {t("search.toDeepResearch")}
                     </Button>
-                  </footer>
+                  </div>
+                )}
+                <FollowUpThread
+                  turns={followUps.turns}
+                  renderAnswer={(turn) => <Markdown content={turn.answer} citations={citationContext} />}
+                  copyText={(turn) => buildAnswerExport(turn.answer, sortedEvidence, t("search.references"))}
+                />
+                {followUps.loadError != null && (
+                  <p className="mt-4 text-xs text-danger">{t("followUp.loadFailed", { message: followUps.loadError })}</p>
                 )}
               </div>
             ) : !hasRun ? (
@@ -518,55 +533,42 @@ export function SearchPage() {
               </div>
             )}
           </article>
+          {canFollowUp && (
+            <FollowUpComposer
+              className="max-w-[72ch] shrink-0"
+              textareaRef={followUpInputRef}
+              quote={quote}
+              onClearQuote={() => setQuote(null)}
+              onAsk={followUps.ask}
+              running={followUps.running}
+              onCancel={() => {
+                const turn = followUps.turns.findLast((item) => item.status === "running");
+                if (turn != null) followUps.cancel(turn);
+              }}
+            />
+          )}
         </div>
       </section>
+      <QuoteSelectionButton
+        selection={quoteSelection.selection}
+        onQuote={(text) => {
+          setQuote(text);
+          quoteSelection.clear();
+          followUpInputRef.current?.focus();
+        }}
+      />
 
-      <aside
-        data-testid="search-evidence-panel"
-        className="flex min-h-0 min-w-0 flex-col border-t border-line bg-paper md:border-l md:border-t-0"
-      >
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
-          <span className="font-mono text-[11px] text-faint">{sortedEvidence.length}</span>
-          {sortedEvidence.length > 0 && (
-            <Segmented
-              size="xs"
-              className="ml-auto"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: t("search.filterAll") },
-                { value: "fulltext", label: t("search.filterFullText") },
-                { value: "structured", label: t("search.filterStructured") },
-              ]}
-            />
-          )}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {isRunning && sortedEvidence.length === 0 && <EvidenceSkeleton />}
-          {visibleEvidence.map((item) => (
-            <EvidenceCard
-              key={item.contextId}
-              item={item}
-              highlighted={highlightCtx === item.contextId || focusCtx === item.contextId}
-              onOpen={() => openEvidence(item)}
-            />
-          ))}
-          {sortedEvidence.length > 0 && visibleEvidence.length === 0 && (
-            <div className="px-2 py-6 text-center text-xs text-faint">{t("search.filterEmpty")}</div>
-          )}
-          {!isRunning && sortedEvidence.length === 0 && <EvidenceEmpty />}
-        </div>
-      </aside>
+      <EvidencePanel
+        evidence={sortedEvidence}
+        followUpFromRank={lastRunRank}
+        filter={filter}
+        onFilterChange={setFilter}
+        running={isRunning}
+        highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
+        onOpen={openEvidence}
+      />
     </div>
   );
-}
-
-function matchesFilter(item: EvidenceEvent, filter: EvidenceFilter): boolean {
-  if (filter === "fulltext") return item.fullTextAvailable;
-  if (filter === "structured")
-    return item.objectType != null && item.objectType !== "chunk" && item.objectType !== "text";
-  return true;
 }
 
 function formatElapsed(ms: number): string {

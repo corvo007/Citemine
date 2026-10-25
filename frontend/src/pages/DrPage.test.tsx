@@ -22,6 +22,7 @@ vi.mock("@/lib/api/client", () => ({
   api: {
     cancelQuery: vi.fn(),
     getQuery: vi.fn().mockResolvedValue({ question: "restored question", searchMode: "deep_research", status: "done" }),
+    listFollowUps: vi.fn().mockResolvedValue([]),
     respondToDr: vi.fn(),
   },
 }));
@@ -64,15 +65,19 @@ describe("DR route replay", () => {
     expect(reconnectQueryMock).toHaveBeenCalledTimes(1);
     expect(reconnectQueryMock.mock.calls[0]?.[1]).toBeUndefined();
     // A loaded run folds to its question; opening it shows the whole question read-only, never an editor.
+    // The only box on a finished report is the follow-up one.
+    const questionBox = () => screen.queryByRole("textbox", { name: /Deep Research/ });
     const folded = await screen.findByRole("button", { name: /restored question/ });
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(questionBox()).not.toBeInTheDocument();
     fireEvent.click(folded);
     expect(screen.getByText("restored question")).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(questionBox()).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /追问|Follow-up/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /收起|Collapse/ })).toHaveAttribute("aria-expanded", "true");
     // "New research" leaves the run: the same component instance now shows an empty draft.
     fireEvent.click(screen.getByRole("button", { name: /新研究|New research/ }));
-    await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
+    await waitFor(() => expect(questionBox()).toHaveValue(""));
+    expect(screen.queryByRole("textbox", { name: /追问|Follow-up/ })).not.toBeInTheDocument();
   });
 
   it("opens the base DR route as a fresh draft instead of showing a previous timeline", async () => {
@@ -268,7 +273,9 @@ describe("DR route replay", () => {
     fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
 
     const chip = await screen.findByRole("button", { name: "1 Kawabata 2010" });
-    expect(chip).toHaveTextContent(/^1$/);
+    // The bare number shows; the brackets are visually hidden and only reach selections and copies.
+    expect(chip).toHaveTextContent(/^\[1\]$/);
+    expect(chip.querySelectorAll(".sr-only")).toHaveLength(2);
     expect(chip).toHaveAttribute("title", "Kawabata 2010 · Convection enhanced delivery");
     expect(screen.getByRole("button", { name: "2 Barth 2015" })).toBeInTheDocument();
     expect(screen.getByText(/unknown \[9\]\./)).toBeInTheDocument();

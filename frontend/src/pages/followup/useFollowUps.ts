@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/api/client";
+import type { SseEnvelope } from "@/lib/sse/events";
+import { reconnectFollowUp, streamFollowUp } from "@/lib/sse/stream";
+import type { EvidenceEvent } from "@/stores/queryStore";
+import { isAbortLike, readError } from "@/lib/errors";
+import { pendingTurn, reduceFollowUpTurn, turnFromFollowUp, type FollowUpTurn } from "./turn";
+
+/**
+ * A run's follow-up thread: loads the stored turns, reattaches to one still running, asks new ones
+ * and cancels them. `queryId` null (a blank page, or a run without an id yet) means no thread.
+ */
+export function useFollowUps(queryId: string | null) {
+  const [turns, setTurns] = useState<FollowUpTurn[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const controllers = useRef(new Set<AbortController>());
+
+  const update = useCallback((key: string, event: SseEnvelope) => {
+    setTurns((current) => current.map((turn) => (turn.key === key ? reduceFollowUpTurn(turn, event) : turn)));
+  }, []);
+
+  const watch = useCallback(
+    (key: string, start: (signal: AbortSignal) => Promise<void>) => {
+      const controller = new AbortController();
+      controllers.current.add(controller);
+      void start(controller.signal)
+        .catch((err) => {
+          if (!isAbortLike(err)) update(key, { type: "error", data: { message: readError(err) } });
+        })
+        .finally(() => controllers.current.delete(controller));
+    },
+    [update],
+  );
+
+  useEffect(() => {
+    const active = controllers.current;
+    setTurns([]);
+    setLoadError(null);
+    if (queryId == null) return;
+    let stale = false;
+    void api
+      .listFollowUps(queryId)
+      .then((list) => {
+        if (stale) return;
+        setTurns(list.map(turnFromFollowUp));
+        // A turn still running (asked before a reload) streams again from its buffered events.
+        for (const followUp of list.filter((item) => item.isRunning)) {
+          watch(followUp.id, (signal) =>
+            reconnectFollowUp(queryId, followUp.id, { signal, onEvent: (event) => update(followUp.id, event) }),
+          );
+        }
+      })
+      .catch((err) => {
+        if (!stale) setLoadError(readError(err));
+      });
+    return () => {
+      stale = true;
+      for (const controller of active) controller.abort();
+      active.clear();
+    };
+  }, [queryId, update, watch]);
+
+  const ask = useCallback(
+    (question: string, quote: string | null) => {
+      if (queryId == null) return;
+      const key = `local-${Date.now()}`;
+      setTurns((current) => [...current, pendingTurn(key, question, quote)]);
+      watch(key, (signal) =>
+        streamFollowUp(
+          queryId,
+          { question, quote: quote ?? undefined },
+          { signal, onEvent: (event) => update(key, event) },
+        ),
+      );
+    },
+    [queryId, update, watch],
+  );
+
+  const cancel = useCallback(
+    (turn: FollowUpTurn) => {
+      update(turn.key, { type: "status", data: { step: "cancelled" } });
+      if (queryId == null || turn.id == null) return;
+      void api.cancelFollowUp(queryId, turn.id).catch((err) => setLoadError(readError(err)));
+    },
+    [queryId, update],
+  );
+
+  const running = turns.some((turn) => turn.status === "running");
+  // Passages the thread found, numbered after everything already on the page.
+  const evidence = useMemo<EvidenceEvent[]>(() => turns.flatMap((turn) => turn.evidence), [turns]);
+
+  return { turns, evidence, running, loadError, ask, cancel };
+}

@@ -3,6 +3,7 @@ import type {
   ApiErrorPayload,
   DeepResearchConfig,
   EmbeddingConfig,
+  FollowUp,
   LibraryListResponse,
   LibrarySummary,
   LlmProviderConfig,
@@ -126,6 +127,13 @@ export const api = {
       signal,
     }),
   cancelQuery: (queryId: string) => apiFetch<void>(`/api/queries/${queryId}/cancel`, { method: "POST" }),
+  listFollowUps: (queryId: string) =>
+    apiFetch<FollowUp[]>(`/api/queries/${encodeURIComponent(queryId)}/followups`),
+  cancelFollowUp: (queryId: string, followUpId: string) =>
+    apiFetch<void>(
+      `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/cancel`,
+      { method: "POST" },
+    ),
   resumeDr: (queryId: string) =>
     apiFetch<{ queryId: string }>(`/api/queries/${encodeURIComponent(queryId)}/resume`, { method: "POST" }),
   respondToDr: (queryId: string, interactionId: string, response: unknown) =>
@@ -174,7 +182,7 @@ export const api = {
     }),
 };
 
-async function readPayload(response: Response): Promise<unknown> {
+export async function readPayload(response: Response): Promise<unknown> {
   const contentType = response.headers.get("Content-Type") ?? "";
   if (contentType.includes("application/json")) return response.json();
   return response.text();

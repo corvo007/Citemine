@@ -1,29 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, FlaskConical, Play, Plus, RotateCcw, Square } from "lucide-react";
-import { Markdown } from "@/components/Markdown";
 import { RunHeader } from "@/components/RunHeader";
-import { readReportReferences } from "@/pages/dr/report-references";
-import { ReferenceInspector } from "@/pages/dr/reference-inspector";
-import type { DrawerState } from "@/Layout";
-import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
-import { readOutline } from "@/lib/outline";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
-import { useDrStore, type DrTimelineEvent } from "@/stores/drStore";
+import { useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
-import {
-  ClinicalTrialCards,
-  FdaLabelCards,
-  FdaSafetyCards,
-  readClinicalTrialReferences,
-  readFdaLabelReferences,
-  readFdaSafetyReferences,
-} from "./dr/reference-cards";
+import { ReportView } from "./dr/report-view";
+import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
+import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
 import { asRecord } from "@/lib/records";
 import { formatCost, formatMs, readNumber } from "./dr/shared";
@@ -80,6 +69,13 @@ export function DrPage() {
   // covers a replay whose events have not arrived yet.
   const hasRun = routeQueryId != null || timeline.length > 0 || done;
   const agentList = useMemo(() => Object.values(agents), [agents]);
+  const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
+  const [quote, setQuote] = useState<string | null>(null);
+  const followUpInputRef = useRef<HTMLTextAreaElement>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
+  // A finished report takes follow-ups; text selected in it can be quoted in one.
+  const canFollowUp = !demo && routeQueryId != null && done && !isRunning && report.length > 0 && tab === "report";
+  const quoteSelection = useSelectionQuote(reportRef, canFollowUp);
 
   const clearDemoTimers = useCallback(() => {
     for (const timer of demoTimers.current) clearTimeout(timer);
@@ -97,6 +93,7 @@ export function DrPage() {
     setExpanded(new Set());
     setNewCount(0);
     setUserScrolled(false);
+    setQuote(null);
   }, []);
 
   const handleStreamEvent = useCallback(
@@ -412,8 +409,42 @@ export function DrPage() {
               )}
             </div>
           ) : (
-            <ReportView report={report} timeline={timeline} />
+            <div className="flex min-h-0 flex-1 flex-col">
+              <ReportView
+                report={report}
+                timeline={timeline}
+                scrollRef={reportRef}
+                followUps={followUps.turns}
+                followUpEvidence={followUps.evidence}
+              />
+              {canFollowUp && (
+                <div className="border-t border-line px-4 py-3 sm:px-6">
+                  <div className="mx-auto max-w-6xl">
+                    <FollowUpComposer
+                      className="max-w-[76ch]"
+                      textareaRef={followUpInputRef}
+                      quote={quote}
+                      onClearQuote={() => setQuote(null)}
+                      onAsk={followUps.ask}
+                      running={followUps.running}
+                      onCancel={() => {
+                        const turn = followUps.turns.findLast((item) => item.status === "running");
+                        if (turn != null) followUps.cancel(turn);
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           )}
+          <QuoteSelectionButton
+            selection={quoteSelection.selection}
+            onQuote={(text) => {
+              setQuote(text);
+              quoteSelection.clear();
+              followUpInputRef.current?.focus();
+            }}
+          />
         </>
       ) : (
         <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -442,86 +473,5 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     >
       {children}
     </button>
-  );
-}
-
-function ReportView({ report, timeline }: { report: string; timeline: DrTimelineEvent[] }) {
-  const { t } = useTranslation();
-  const facts = [...timeline].reverse().find((event) => event.type === "dr_writing_facts")?.data;
-  const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
-  const clinicalTrials = readClinicalTrialReferences(facts?.references);
-  const fdaLabels = readFdaLabelReferences(facts?.references);
-  const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
-  const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
-  const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
-  const referencesByNumber = useMemo(() => readReportReferences(facts?.references), [facts]);
-  // A `[n]` chip and the list entry it points at open the same source beside the report.
-  const reportReferences = useMemo(
-    () => ({
-      byNumber: referencesByNumber,
-      onOpen: (refNum: number) => {
-        const reference = referencesByNumber.get(refNum);
-        if (reference == null) return;
-        setDrawer({
-          open: true,
-          title: `[${refNum}] ${reference.title.length > 0 ? reference.title : reference.label}`,
-          content: <ReferenceInspector reference={reference} />,
-        });
-      },
-    }),
-    [referencesByNumber, setDrawer],
-  );
-  const scrollRef = useRef<HTMLDivElement>(null);
-  return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl gap-10 px-4 py-6 sm:px-6">
-        <div className="min-w-0 max-w-[76ch] flex-1">
-          {evidenceChunks > 0 && (
-            <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
-              {t("dr.evidenceAudited", { count: evidenceChunks })}
-            </div>
-          )}
-          {report.length > 0 ? (
-            <>
-              <Markdown content={report} size="base" references={reportReferences} />
-              {clinicalTrials.length > 0 && (
-                <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
-              )}
-              {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
-              {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
-              <DatabaseEvidenceCards references={facts?.references} />
-            </>
-          ) : (
-            <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
-              {t("dr.reportPlaceholder")}
-            </div>
-          )}
-        </div>
-        {outline.length > 1 && (
-          <nav className="sticky top-6 hidden w-56 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
-            <ol className="space-y-0.5 border-l border-line">
-              {outline.map((entry) => (
-                <li key={entry.id}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
-                    }
-                    className={cn(
-                      "-ml-px block w-full truncate border-l-2 border-transparent py-1 text-left text-xs text-muted hover:border-line-strong hover:text-ink",
-                      entry.level === 1 ? "pl-3 font-medium text-ink-2" : "pl-5",
-                    )}
-                    title={entry.text}
-                  >
-                    {entry.text}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
-      </div>
-    </div>
   );
 }

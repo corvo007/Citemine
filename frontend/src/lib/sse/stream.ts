@@ -1,8 +1,9 @@
 import { fetchEventSource, type EventSourceMessage } from "@microsoft/fetch-event-source";
 import { apiUrl } from "@/lib/api/base";
+import { ApiError, readPayload } from "@/lib/api/client";
 import { normalizeSseMessage, type SseEnvelope } from "@/lib/sse/events";
 import { SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
-import type { QueryRequest } from "@/types/api";
+import type { FollowUpBody, QueryRequest } from "@/types/api";
 
 export interface SseHandlers {
   onEvent: (event: SseEnvelope) => void;
@@ -33,6 +34,40 @@ export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<
 export function reconnectQuery(queryId: string, afterSeq: number | undefined, handlers: SseHandlers): Promise<void> {
   const suffix = afterSeq != null && afterSeq > 0 ? `?after=${afterSeq}` : "";
   return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), {
+    method: "GET",
+    signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
+    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
+    onerror: (error) => {
+      handlers.onError?.(error);
+      throw error;
+    },
+  });
+}
+
+/** Ask a follow-up on a finished run; the response is the turn's first observer. */
+export function streamFollowUp(queryId: string, body: FollowUpBody, handlers: SseHandlers): Promise<void> {
+  return fetchEventSource(apiUrl(`/api/queries/${encodeURIComponent(queryId)}/followups`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: handlers.signal,
+    openWhenHidden: KEEP_OPEN,
+    // A refused follow-up (the run still running, another follow-up in progress) answers with a JSON error.
+    onopen: async (response) => {
+      if (!response.ok) throw new ApiError(response.status, await readPayload(response));
+    },
+    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
+    onerror: (error) => {
+      handlers.onError?.(error);
+      throw error;
+    },
+  });
+}
+
+export function reconnectFollowUp(queryId: string, followUpId: string, handlers: SseHandlers): Promise<void> {
+  const path = `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/stream`;
+  return fetchEventSource(apiUrl(path), {
     method: "GET",
     signal: handlers.signal,
     openWhenHidden: KEEP_OPEN,
