@@ -380,7 +380,7 @@ export function SearchPage() {
   // One answer with its own numbered references; the same shape a follow-up turn copies.
   const answerDocument = useCallback(
     (text: string) =>
-      buildCitedDocument({ title: null, meta: null, parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
+      buildCitedDocument({ parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
     [sortedEvidence],
   );
   const copyAnswer = useCallback(() => {
@@ -414,6 +414,10 @@ export function SearchPage() {
               running={isRunning}
               onCancel={cancelSearch}
               onNewSearch={() => navigate("/search")}
+              answer={answerBody}
+              followUps={followUps.turns}
+              evidence={sortedEvidence}
+              exportDisabled={!done || answerBody.trim().length === 0 || followUps.running}
             />
           </div>
         )}

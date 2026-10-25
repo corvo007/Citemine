@@ -11,6 +11,8 @@ import { useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
 import { ReportView } from "./dr/report-view";
+import { buildReportExport } from "./dr/export";
+import { WordExportButton } from "@/features/export/WordExportButton";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
@@ -341,6 +343,21 @@ export function DrPage() {
                     <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
                       {t("dr.resume")}
                     </Button>
+                  )}
+                  {!isRunning && report.length > 0 && (
+                    <WordExportButton
+                      disabled={followUps.running}
+                      build={() =>
+                        buildReportExport({
+                          question,
+                          report,
+                          timeline,
+                          followUps: followUps.turns,
+                          followUpEvidence: followUps.evidence,
+                          followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
+                        })
+                      }
+                    />
                   )}
                   {isRunning ? (
                     <Button variant="secondary" icon={Square} onClick={cancelResearch}>

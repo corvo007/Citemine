@@ -43,6 +43,8 @@ export interface ExportSection {
 export interface ExportDocument {
   title: string | null;
   meta: string | null;
+  /** The whole question, quoted under the title when the title only gives its first sentence. */
+  question: string | null;
   sections: ExportSection[];
   /** A report's own reference list, kept as written; generated entries follow it. */
   referencesPreamble: string | null;
@@ -53,6 +55,19 @@ export interface ExportPart {
   heading: string | null;
   quote: string | null;
   text: string;
+}
+
+/**
+ * The follow-ups an export carries, each under its question: the finished ones, as a cancelled or
+ * failed turn's partial answer is not something to hand on.
+ */
+export function followUpParts(
+  turns: readonly { question: string; quote: string | null; answer: string; status: string }[],
+  heading: (question: string) => string,
+): ExportPart[] {
+  return turns
+    .filter((turn) => turn.status === "done" && turn.answer.trim().length > 0)
+    .map((turn) => ({ heading: heading(turn.question), quote: turn.quote, text: turn.answer }));
 }
 
 function sourceFromEvidence(item: ExportableEvidence): ExportSource {
@@ -67,49 +82,67 @@ function sourceFromEvidence(item: ExportableEvidence): ExportSource {
   };
 }
 
+const MAX_TITLE = 80;
+
 /**
- * Quick search: one numbering across the answer and its follow-ups, in order of first citation, so
- * the text reads like a manuscript. Citations whose evidence is unknown are dropped.
+ * Put a run's question at the head of its document. A question that reads as a title is the title;
+ * a long one (a Deep Research brief) gives its first sentence as the title and is quoted in full.
  */
-export function buildCitedDocument(input: {
-  title: string | null;
-  meta: string | null;
-  parts: ExportPart[];
-  evidence: readonly ExportableEvidence[];
-}): ExportDocument {
+export function headedBy(doc: ExportDocument, question: string, meta: string): ExportDocument {
+  const asked = question.trim();
+  if (asked.length <= MAX_TITLE && !asked.includes("\n")) return { ...doc, title: asked, meta, question: null };
+  const sentence = /^[^\n]*?[。？！?!]/u.exec(asked)?.[0] ?? asked.split("\n")[0] ?? asked;
+  const chars = [...sentence.replace(/[。.]$/u, "")];
+  const title = chars.length > MAX_TITLE ? `${chars.slice(0, MAX_TITLE - 1).join("")}…` : chars.join("");
+  return { ...doc, title, meta, question: asked };
+}
+
+/**
+ * Quick search: one numbering across the answer and its follow-ups, by paper in order of first
+ * citation, so the text reads like a manuscript: two passages of one paper are one reference, and
+ * "[2][2]" collapses to "[2]". Citations whose evidence is unknown are dropped.
+ */
+export function buildCitedDocument(input: { parts: ExportPart[]; evidence: readonly ExportableEvidence[] }): ExportDocument {
   const byId = new Map(input.evidence.map((item) => [item.contextId, item]));
   const byRank = new Map(input.evidence.map((item) => [item.rank, item]));
   const numberOf = new Map<string, number>();
   const references: ExportReference[] = [];
-  const sections = input.parts.map((part) => ({
-    heading: part.heading,
-    quote: part.quote,
-    markdown: splitAnswerCitations(part.text)
+  const sections = input.parts.map((part) => {
+    let previous: number | null = null;
+    const markdown = splitAnswerCitations(part.text)
       .map((piece) => {
-        if (piece.type === "text") return piece.text;
+        if (piece.type === "text") {
+          if (piece.text.trim().length > 0) previous = null;
+          return piece.text;
+        }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        let number = numberOf.get(item.contextId);
+        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        let number = numberOf.get(key);
         if (number == null) {
           number = references.length + 1;
-          numberOf.set(item.contextId, number);
+          numberOf.set(key, number);
           references.push({ ...sourceFromEvidence(item), number });
         }
+        if (number === previous) return "";
+        previous = number;
         return `[${number}]`;
       })
       .join("")
-      .trim(),
-  }));
-  return { title: input.title, meta: input.meta, sections, referencesPreamble: null, references };
+      .trim();
+    return { heading: part.heading, quote: part.quote, markdown };
+  });
+  return { title: null, meta: null, question: null, sections, referencesPreamble: null, references };
 }
 
 const REFERENCES_HEADING = /^#{1,3}\s*(参考文献|References)\s*$/imu;
 
 /**
  * Deep Research: the report keeps its [n] and its own reference list. A follow-up cites those [n]
- * and passages under the number the page shows them with (after the report's last reference), so
- * nothing is renumbered. With the report included, its list moves after the follow-ups and the
- * follow-ups' passages are added to it; a follow-up copied alone lists the report entries it cites.
+ * and passages under the number the page shows them with (after the report's last reference). A
+ * passage from a paper that already has a number takes that number instead, so a paper is listed
+ * once. With the report included, its list moves after the follow-ups and the follow-ups' passages
+ * are added to it; a follow-up copied alone lists the report entries it cites.
  */
 export function buildReportDocument(input: {
   report: string | null;
@@ -120,32 +153,45 @@ export function buildReportDocument(input: {
   const byId = new Map(input.evidence.map((item) => [item.contextId, item]));
   const byRank = new Map(input.evidence.map((item) => [item.rank, item]));
   const cited = new Map<number, ExportReference>();
-  const followUps = input.parts.map((part) => ({
-    heading: part.heading,
-    quote: part.quote,
-    markdown: splitAnswerCitations(part.text)
+  const citeReportEntry = (number: number) => {
+    const source = input.reportReferences.get(number);
+    if (input.report == null && source != null) cited.set(number, { ...source, number });
+  };
+  const numberOfPaper = new Map<string, number>();
+  for (const [number, source] of [...input.reportReferences].sort(([a], [b]) => a - b)) {
+    const key = source.paperId ?? source.doi;
+    if (key != null && !numberOfPaper.has(key)) numberOfPaper.set(key, number);
+  }
+  const followUps = input.parts.map((part) => {
+    let previous: number | null = null;
+    const markdown = splitAnswerCitations(part.text)
       .map((piece) => {
         if (piece.type === "text") {
-          if (input.report == null) {
-            for (const match of piece.text.matchAll(/\[(\d+)\]/gu)) {
-              const number = Number(match[1]);
-              const source = input.reportReferences.get(number);
-              if (source != null) cited.set(number, { ...source, number });
-            }
-          }
+          for (const match of piece.text.matchAll(/\[(\d+)\]/gu)) citeReportEntry(Number(match[1]));
+          if (piece.text.trim().length > 0) previous = null;
           return piece.text;
         }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        cited.set(item.rank, { ...sourceFromEvidence(item), number: item.rank });
-        return `[${item.rank}]`;
+        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        let number = numberOfPaper.get(key);
+        if (number == null) {
+          number = item.rank;
+          numberOfPaper.set(key, number);
+        }
+        if (input.reportReferences.has(number)) citeReportEntry(number);
+        else cited.set(number, { ...sourceFromEvidence(item), number });
+        if (number === previous) return "";
+        previous = number;
+        return `[${number}]`;
       })
       .join("")
-      .trim(),
-  }));
+      .trim();
+    return { heading: part.heading, quote: part.quote, markdown };
+  });
   const references = [...cited.values()].sort((a, b) => a.number - b.number);
   if (input.report == null) {
-    return { title: null, meta: null, sections: followUps, referencesPreamble: null, references };
+    return { title: null, meta: null, question: null, sections: followUps, referencesPreamble: null, references };
   }
   const heading = REFERENCES_HEADING.exec(input.report);
   const body = heading == null ? input.report : input.report.slice(0, heading.index);
@@ -153,6 +199,7 @@ export function buildReportDocument(input: {
   return {
     title: null,
     meta: null,
+    question: null,
     sections: [{ heading: null, quote: null, markdown: body.trim() }, ...followUps],
     referencesPreamble: list != null && list.length > 0 ? list : null,
     references,
@@ -160,16 +207,16 @@ export function buildReportDocument(input: {
 }
 
 /** "Molica, S, Rossi, A. (2025). Title. Journal. https://doi.org/…" — authors capped at three. */
-export function formatReference(source: ExportSource): string {
+export function formatReference(source: ExportSource, escape: (text: string) => string = (text) => text): string {
   const names = source.authors ?? [];
   const authors = names.slice(0, 3).join(", ");
   const etAl = names.length > 3 ? " et al." : "";
   const link = source.doi != null ? `https://doi.org/${source.doi}` : (source.url ?? null);
   const parts = [
-    authors.length > 0 ? `${authors}${etAl}` : paperChipLabel(names, source.year, "Unknown"),
+    escape(authors.length > 0 ? `${authors}${etAl}` : paperChipLabel(names, source.year, "Unknown")),
     source.year != null ? `(${source.year})` : null,
-    source.title,
-    source.journal,
+    source.title != null ? escape(source.title) : null,
+    source.journal != null ? escape(source.journal) : null,
     link,
   ];
   // A part that already ends a sentence ("et al.", a title ending in ".") takes no second period.

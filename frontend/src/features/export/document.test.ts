@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCitedDocument, buildReportDocument, formatReference } from "./document";
+import { buildCitedDocument, buildReportDocument, formatReference, headedBy } from "./document";
 import { markdownToHtml, toMarkdown } from "./render";
 
 const labels = { references: "References" };
@@ -12,8 +12,6 @@ const part = (text: string, heading: string | null = null) => ({ heading, quote:
 describe("quick-search copies and exports", () => {
   it("numbers citations by first appearance across the answer and its follow-ups", () => {
     const doc = buildCitedDocument({
-      title: null,
-      meta: null,
       parts: [part("Claim one [ctx-b]."), part("Claim two [ctx-a][ctx-b].", "Why?")],
       evidence,
     });
@@ -24,7 +22,7 @@ describe("quick-search copies and exports", () => {
   });
 
   it("drops markers whose evidence is unknown and omits the list when nothing was cited", () => {
-    const doc = buildCitedDocument({ title: null, meta: null, parts: [part("Plain text [ctx-missing] here.")], evidence });
+    const doc = buildCitedDocument({ parts: [part("Plain text [ctx-missing] here.")], evidence });
     expect(toMarkdown(doc, labels)).toBe("Plain text  here.");
   });
 
@@ -38,8 +36,25 @@ describe("quick-search copies and exports", () => {
   });
 
   it("nests a follow-up's own headings under its question", () => {
-    const doc = buildCitedDocument({ title: "Q", meta: null, parts: [part("## Findings\nText", "More?")], evidence });
-    expect(toMarkdown(doc, labels)).toBe("# Q\n\n## More?\n\n### Findings\nText");
+    const doc = headedBy(buildCitedDocument({ parts: [part("## Findings\nText", "More?")], evidence }), "Q", "Meta");
+    expect(toMarkdown(doc, labels)).toBe("# Q\n\n*Meta*\n\n## More?\n\n### Findings\nText");
+  });
+
+  it("lists a paper once however many of its passages are cited", () => {
+    const passages = [
+      { ...evidence[0], paperId: "p-a" },
+      { ...evidence[0], contextId: "ctx-a2", rank: 3, paperId: "p-a" },
+    ];
+    const doc = buildCitedDocument({ parts: [part("One [ctx-a][ctx-a2], again [ctx-a2].")], evidence: passages });
+    expect(doc.sections[0]?.markdown).toBe("One [1], again [1].");
+    expect(doc.references).toHaveLength(1);
+  });
+
+  it("titles a long brief by its first sentence and quotes it whole", () => {
+    const brief = `请撰写一篇综述：硼递送体系的发展。${"梳理设计逻辑与演进原因，".repeat(8)}包含比较表。`;
+    const doc = headedBy(buildCitedDocument({ parts: [], evidence }), brief, "Meta");
+    expect(doc.title).toBe("请撰写一篇综述：硼递送体系的发展");
+    expect(doc.question).toBe(brief);
   });
 });
 
@@ -69,6 +84,23 @@ describe("Deep Research copies and exports", () => {
     );
   });
 
+  it("lists a paper once: a passage of a report reference takes its number, repeats collapse", () => {
+    const passages = [
+      { ...evidence[1], rank: 92, paperId: "p-b" },
+      { ...evidence[1], contextId: "ctx-b2", rank: 93, paperId: "p-b" },
+      { ...evidence[0], rank: 94, paperId: "p-report" },
+    ];
+    const references = new Map([[3, { title: "Report ref", authors: [], year: null, journal: null, doi: null, paperId: "p-report" }]]);
+    const doc = buildReportDocument({
+      report: "Body [3].\n\n## 参考文献\n\n[3] Report ref.",
+      parts: [part("New [ctx-b][ctx-b2], again [ctx-a].")],
+      reportReferences: references,
+      evidence: passages,
+    });
+    expect(doc.sections[1]?.markdown).toBe("New [92], again [3].");
+    expect(doc.references.map((reference) => reference.number)).toEqual([92]);
+  });
+
   it("gives each line of the report's list its own paragraph and links its DOIs", () => {
     const report = "Body [1][2].\n\n## 参考文献\n\n[1] A. \"T1.\" *J*, 2010. DOI: 10.1/x\n[2] B. \"T2.\" *K*, 2011.";
     const doc = buildReportDocument({ report, parts: [], reportReferences: new Map(), evidence: [] });
@@ -81,6 +113,14 @@ describe("Deep Research copies and exports", () => {
 const paragraphCount = (html: string): number => html.match(/<p>/gu)?.length ?? 0;
 
 describe("HTML for the clipboard and Word", () => {
+  it("keeps a journal name with asterisks literal", () => {
+    const doc = buildCitedDocument({
+      parts: [part("Claim [ctx-a].")],
+      evidence: [{ ...evidence[0], docJournal: "Int J Radiat Oncol*Biol*Phys" }],
+    });
+    expect(markdownToHtml(toMarkdown(doc, labels))).toContain("Int J Radiat Oncol*Biol*Phys");
+  });
+
   it("gives tables borders Word and WPS keep", () => {
     const html = markdownToHtml("| a | b |\n|---|---|\n| 1 | 2 |");
     expect(html).toContain('<table border="1" style="border-collapse:collapse">');

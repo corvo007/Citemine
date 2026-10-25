@@ -11,6 +11,14 @@ export interface ExportLabels {
 }
 
 const oneLine = (text: string): string => text.replace(/\s+/gu, " ").trim();
+/** Metadata read as Markdown otherwise: "Radiation Oncology*Biology*Physics" would turn italic. */
+const escapeMarkdown = (text: string): string => text.replace(/[\\`*_[\]<>]/gu, "\\$&");
+
+const quoteBlock = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
 
 /** Push every ATX heading outside code fences down `levels` (capped at h6), so a section nests under its own heading. */
 function demoteHeadings(markdown: string, levels: number): string {
@@ -48,16 +56,19 @@ export function toMarkdown(doc: ExportDocument, labels: ExportLabels): string {
   const blocks: string[] = [];
   if (doc.title != null) blocks.push(`# ${oneLine(doc.title)}`);
   if (doc.meta != null) blocks.push(`*${oneLine(doc.meta)}*`);
+  if (doc.question != null) blocks.push(quoteBlock(doc.question));
   for (const section of doc.sections) {
     if (section.heading != null) blocks.push(`## ${oneLine(section.heading)}`);
-    if (section.quote != null) blocks.push(section.quote.split("\n").map((line) => `> ${line}`).join("\n"));
+    if (section.quote != null) blocks.push(quoteBlock(section.quote));
     const body = section.heading != null ? demoteHeadings(section.markdown, 1) : section.markdown;
     if (body.trim().length > 0) blocks.push(body.trim());
   }
   if (doc.referencesPreamble != null || doc.references.length > 0) {
     blocks.push(`## ${labels.references}`);
     if (doc.referencesPreamble != null) blocks.push(...reportReferenceParagraphs(doc.referencesPreamble));
-    for (const reference of doc.references) blocks.push(`[${reference.number}] ${formatReference(reference)}`);
+    for (const reference of doc.references) {
+      blocks.push(`[${reference.number}] ${formatReference(reference, escapeMarkdown)}`);
+    }
   }
   return blocks.join("\n\n");
 }
@@ -87,7 +98,16 @@ const processor = unified()
   .use(() => borderTables)
   .use(rehypeStringify);
 
+/** The HTML tree of the Markdown, for a caller that changes it before it is written (Word swaps figures in). */
+export function markdownToTree(markdown: string): Root {
+  return processor.runSync(processor.parse(markdown));
+}
+
+export function treeToHtml(tree: Root): string {
+  return processor.stringify(tree);
+}
+
 /** Semantic HTML (no classes, no page chrome) rendered from the same Markdown, for clipboard text/html and Word. */
 export function markdownToHtml(markdown: string): string {
-  return String(processor.processSync(markdown));
+  return treeToHtml(markdownToTree(markdown));
 }

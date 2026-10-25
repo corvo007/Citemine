@@ -141,6 +141,11 @@ export const resources = {
         evidence: "证据",
         answering: "回答",
       },
+      export: {
+        word: "导出 Word",
+        failed: "导出失败：{{message}}",
+        followUpHeading: "追问：{{question}}",
+      },
       followUp: {
         label: "追问",
         placeholder: "继续追问……（选中上面的文字可以引用）",
@@ -570,6 +575,11 @@ export const resources = {
         reranking: "Rerank",
         evidence: "Evidence",
         answering: "Answer",
+      },
+      export: {
+        word: "Export Word",
+        failed: "Export failed: {{message}}",
+        followUpHeading: "Follow-up: {{question}}",
       },
       followUp: {
         label: "Follow-up",

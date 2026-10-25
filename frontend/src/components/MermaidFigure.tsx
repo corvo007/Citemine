@@ -1,14 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import type { Mermaid } from "mermaid";
+import { loadMermaid } from "@/lib/mermaid";
 import { useTheme } from "@/lib/theme";
-
-let mermaidModule: Promise<Mermaid> | null = null;
-
-/** Mermaid is loaded on first use: only Deep Research reports carry figures. */
-function loadMermaid(): Promise<Mermaid> {
-  mermaidModule ??= import("mermaid").then((module) => module.default);
-  return mermaidModule;
-}
 
 /** Read the page's design tokens so the diagram follows the light or dark theme. */
 function themeVariables(): Record<string, string> {

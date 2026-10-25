@@ -14,7 +14,7 @@ import type { EvidenceEvent } from "@/stores/queryStore";
 import { FollowUpThread } from "@/pages/followup/FollowUpThread";
 import type { FollowUpTurn } from "@/pages/followup/turn";
 import { EvidenceInspector } from "@/pages/search/components";
-import { readReportReferences } from "./report-references";
+import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
 import {
   ClinicalTrialCards,
@@ -55,7 +55,7 @@ export function ReportView({
       window.setTimeout(() => setCopied(false), 1600);
     });
   };
-  const facts = [...timeline].reverse().find((event) => event.type === "dr_writing_facts")?.data;
+  const facts = readWritingFacts(timeline);
   const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
   const clinicalTrials = readClinicalTrialReferences(facts?.references);
   const fdaLabels = readFdaLabelReferences(facts?.references);

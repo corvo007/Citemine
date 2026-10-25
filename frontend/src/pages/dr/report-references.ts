@@ -1,6 +1,7 @@
 import type { ReportReference } from "@/components/Markdown";
 import { paperChipLabel } from "@/lib/paperLabel";
 import { asRecord } from "@/lib/records";
+import type { DrTimelineEvent } from "@/stores/drStore";
 
 /** One frozen reference of the report, with what the side panel shows for it. */
 export interface ReportReferenceDetail extends ReportReference {
@@ -30,6 +31,11 @@ function firstString(value: unknown): string | null {
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** The frozen facts the writer worked from: the run's last `dr_writing_facts` event. */
+export function readWritingFacts(timeline: readonly DrTimelineEvent[]): Record<string, unknown> | undefined {
+  return timeline.findLast((event) => event.type === "dr_writing_facts")?.data;
 }
 
 /**
