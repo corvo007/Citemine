@@ -136,6 +136,41 @@ describe("DR route replay", () => {
                 enrollment: 35,
                 leadSponsor: "Example Sponsor",
                 briefSummary: "A single-arm study of ExampleDrug.",
+                outcomeResults: [
+                  {
+                    type: "PRIMARY",
+                    title: "Change in symptom score",
+                    unitOfMeasure: "points",
+                    paramType: "MEAN",
+                    timeFrame: "12 weeks",
+                    groups: [
+                      { id: "OG000", title: "ExampleDrug" },
+                      { id: "OG001", title: "Placebo" },
+                    ],
+                    series: [
+                      {
+                        classTitle: null,
+                        categoryTitle: null,
+                        values: [
+                          { groupId: "OG000", value: "-4.2" },
+                          { groupId: "OG001", value: "-1.1" },
+                        ],
+                      },
+                    ],
+                    analyses: [
+                      {
+                        groupIds: ["OG000", "OG001"],
+                        pValue: "<0.001",
+                        statisticalMethod: "ANCOVA",
+                        paramType: "Treatment difference",
+                        paramValue: "-3.1",
+                        ciLower: "-4.0",
+                        ciUpper: "-2.2",
+                        ciPercent: "95",
+                      },
+                    ],
+                  },
+                ],
               },
             },
           ],
@@ -165,7 +200,10 @@ describe("DR route replay", () => {
     expect(screen.getByText("Change in symptom score (12 weeks)")).toBeInTheDocument();
     expect(screen.getByText("Head and Neck Cancer")).toBeInTheDocument();
     expect(screen.getByText("Example Sponsor")).toBeInTheDocument();
-    expect(screen.getByText("A single-arm study of ExampleDrug.")).toBeInTheDocument();
+    // With a posted result the card shows the per-arm values and statistics instead of the brief summary.
+    expect(screen.getByText("-4.2")).toBeInTheDocument();
+    expect(screen.getByText("ExampleDrug vs Placebo · Treatment difference -3.1, 95% CI -4.0 to -2.2, p <0.001 · ANCOVA")).toBeInTheDocument();
+    expect(screen.queryByText("A single-arm study of ExampleDrug.")).not.toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT01234567");
   });
 

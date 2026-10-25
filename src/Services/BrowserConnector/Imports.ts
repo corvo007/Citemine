@@ -8,6 +8,7 @@ import { runIngestionPipeline, type PipelineResult } from "@/Services/Ingestion/
 import { addPaperToLibrary, getCurrentLibraryId, getLibrary } from "@/Services/Library";
 import { computeFileHash, ensureContentAddressed } from "@/Services/Ingestion/ContentStore";
 import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
+import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
 
 export const browserRequestSchema = targetSchema.extend({
@@ -85,6 +86,9 @@ export function startBrowserImport(request: BrowserRequest) {
       job.title = receipt.title ?? request.title;
       job.elapsedMs = Date.now() - started;
       job.state = "ingesting";
+      // The page names the DOI and title; authors, journal and the rest come from the registrars,
+      // as they do for every other ingestion path.
+      const resolved = job.doi == null ? null : await resolveMetadataByDoi(job.doi, controller.signal);
       job.result = await runIngestionPipeline(
         [
           {
@@ -92,7 +96,12 @@ export function startBrowserImport(request: BrowserRequest) {
               workId: `browser-${id}`,
               pdfPath: job.file ?? "",
               sourceMode: "online",
-              metadata: { doi: job.doi, title: job.title, landingPageUrl: receipt.articleUrl },
+              metadata: {
+                ...resolved,
+                doi: job.doi,
+                title: job.title ?? resolved?.title,
+                landingPageUrl: receipt.articleUrl,
+              },
             },
             fullText: receipt.fullText,
             fulltextSource: receipt.fullText ? "html_api" : "pdf_ocr",

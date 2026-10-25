@@ -55,6 +55,15 @@ export async function resolveLocalMetadata(
   return paperToIngestionMetadata(paper);
 }
 
+/**
+ * Bibliographic metadata for a DOI the caller already trusts (a browser-connector download names
+ * its DOI from the article page): Crossref + OpenAlex, or null when neither has the record.
+ */
+export async function resolveMetadataByDoi(doi: string, signal?: AbortSignal): Promise<IngestionMetadata | null> {
+  const paper = await lookupByDoi(doi, signal);
+  return paper == null ? null : paperToIngestionMetadata(paper);
+}
+
 /** Running heads and footers carry the DOI but never reach the layout regions; a missing text layer is not fatal. */
 async function leadingRawText(pdfPath: string): Promise<string> {
   try {
