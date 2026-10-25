@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
+import { Button } from "@/components/ui";
 import { buildRetrievalBody, buildSearchBody } from "@/features/settings/payloads";
 import { api } from "@/lib/api/client";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -37,12 +38,7 @@ import {
 } from "./settings/sections-models";
 import { OcrSection, SearchSection } from "./settings/sections-sources";
 import { newModelId } from "./settings/factories";
-import {
-  DeepResearchSection,
-  HealthSection,
-  PresetsSection,
-  RetrievalSection,
-} from "./settings/sections-misc";
+import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./settings/sections-misc";
 
 type Section =
   | "providers"
@@ -56,17 +52,23 @@ type Section =
   | "presets"
   | "health";
 
-const NAV_ITEMS: Array<{ key: Section; labelKey: string; icon: typeof Database }> = [
-  { key: "providers", labelKey: "settings.navProviders", icon: Database },
-  { key: "roles", labelKey: "settings.navRoles", icon: Cpu },
-  { key: "embedding", labelKey: "settings.navEmbedding", icon: BarChart3 },
-  { key: "reranker", labelKey: "settings.navReranker", icon: SlidersHorizontal },
-  { key: "search", labelKey: "settings.navSearch", icon: Search },
-  { key: "retrieval", labelKey: "settings.navRetrieval", icon: FileSearch },
-  { key: "ocr", labelKey: "settings.navOcr", icon: ShieldCheck },
-  { key: "deepResearch", labelKey: "settings.navDeepResearch", icon: FlaskConical },
-  { key: "presets", labelKey: "settings.navPresets", icon: BrainCircuit },
-  { key: "health", labelKey: "settings.navHealth", icon: Activity },
+const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = {
+  providers: { labelKey: "settings.navProviders", icon: Database },
+  roles: { labelKey: "settings.navRoles", icon: Cpu },
+  embedding: { labelKey: "settings.navEmbedding", icon: BarChart3 },
+  reranker: { labelKey: "settings.navReranker", icon: SlidersHorizontal },
+  search: { labelKey: "settings.navSearch", icon: Search },
+  retrieval: { labelKey: "settings.navRetrieval", icon: FileSearch },
+  ocr: { labelKey: "settings.navOcr", icon: ShieldCheck },
+  deepResearch: { labelKey: "settings.navDeepResearch", icon: FlaskConical },
+  presets: { labelKey: "settings.navPresets", icon: BrainCircuit },
+  health: { labelKey: "settings.navHealth", icon: Activity },
+};
+
+const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
+  { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
+  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ocr", "deepResearch"] },
+  { labelKey: "settings.groupSystem", items: ["presets", "health"] },
 ];
 
 /** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */
@@ -126,6 +128,13 @@ export function SettingsPage() {
     void refreshPresets();
   }, [settings]);
 
+  // Save/apply outcomes show as a transient toast instead of a banner that sits above the form.
+  useEffect(() => {
+    if (message == null) return;
+    const timer = window.setTimeout(() => setMessage(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
   const modelOptions = useMemo(
     () =>
       providers.flatMap((provider) =>
@@ -138,8 +147,8 @@ export function SettingsPage() {
   );
   const selectedProvider = providers[selectedProviderIndex] ?? providers[0] ?? null;
 
-  if (loading && settings == null) return <div className="p-6 text-sm text-slate-500">{t("common.loadingSettings")}</div>;
-  if (error != null) return <div className="p-6 text-sm text-red-600">{error}</div>;
+  if (loading && settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingSettings")}</div>;
+  if (error != null) return <div className="p-6 text-sm text-danger">{error}</div>;
   if (
     settings == null ||
     roles == null ||
@@ -153,9 +162,9 @@ export function SettingsPage() {
   ) {
     return (
       <div className="p-6">
-        <button type="button" onClick={() => void load()} className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white">
+        <Button variant="primary" onClick={() => void load()}>
           {t("common.reload")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -187,7 +196,13 @@ export function SettingsPage() {
           const existing = new Set(entry.models.map((model) => model.model));
           const additions = result.models
             .filter((discovered) => !existing.has(discovered.id))
-            .map((discovered) => ({ id: newModelId(), name: discovered.name, model: discovered.id, maxTokens: 4096, temperature: 0.3 }));
+            .map((discovered) => ({
+              id: newModelId(),
+              name: discovered.name,
+              model: discovered.id,
+              maxTokens: 4096,
+              temperature: 0.3,
+            }));
           return { ...entry, models: [...entry.models, ...additions] };
         }),
       );
@@ -207,7 +222,10 @@ export function SettingsPage() {
         result: { status: "ok", latencyMs: Math.round(performance.now() - start), modelCount: result.models.length },
       });
     } catch (err) {
-      setProviderTest({ index, result: { status: "error", message: err instanceof Error ? err.message : String(err) } });
+      setProviderTest({
+        index,
+        result: { status: "error", message: err instanceof Error ? err.message : String(err) },
+      });
     } finally {
       setBusy(false);
     }
@@ -343,29 +361,48 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white lg:flex-row">
-      <nav className="shrink-0 border-b border-slate-200 bg-slate-50 p-2 lg:w-56 lg:border-b-0 lg:border-r lg:p-3">
+    <div className="relative flex h-full min-h-0 flex-col bg-surface lg:flex-row">
+      <nav className="shrink-0 border-b border-line bg-paper px-2 py-2 lg:w-60 lg:border-b-0 lg:border-r lg:px-3 lg:py-4">
         <div className="flex gap-1 overflow-x-auto lg:block lg:overflow-visible">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setActive(item.key)}
-              className={`mb-0 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm lg:mb-1 lg:w-full ${
-                active === item.key ? "bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              <item.icon size={15} />
-              <span className="whitespace-nowrap">{t(item.labelKey)}</span>
-            </button>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.labelKey} className="flex shrink-0 gap-1 lg:mb-4 lg:block">
+              <div className="hidden px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted lg:block">
+                {t(group.labelKey)}
+              </div>
+              {group.items.map((key) => {
+                const item = NAV_ITEMS[key];
+                const isActive = active === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActive(key)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors lg:w-full ${
+                      isActive
+                        ? "bg-accent-soft font-medium text-accent-ink"
+                        : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+                    }`}
+                  >
+                    <item.icon size={15} />
+                    <span className="whitespace-nowrap">{t(item.labelKey)}</span>
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </div>
       </nav>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-6">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
         <div className="max-w-5xl">
           {message != null && (
-            <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</div>
+            <div
+              role="status"
+              className="fixed bottom-5 right-5 z-30 max-w-md rounded-lg border border-line bg-ink px-4 py-2.5 text-sm text-paper shadow-float animate-rise"
+            >
+              {message}
+            </div>
           )}
           {active === "providers" && (
             <ProvidersSection
@@ -382,7 +419,13 @@ export function SettingsPage() {
             />
           )}
           {active === "roles" && (
-            <RolesSection busy={busy} modelOptions={modelOptions} roles={roles} setRoles={setRoles} onSave={saveRoles} />
+            <RolesSection
+              busy={busy}
+              modelOptions={modelOptions}
+              roles={roles}
+              setRoles={setRoles}
+              onSave={saveRoles}
+            />
           )}
           {active === "embedding" && (
             <EmbeddingSection busy={busy} embedding={embedding} setEmbedding={setEmbedding} onSave={saveEmbedding} />
@@ -391,7 +434,12 @@ export function SettingsPage() {
             <RerankerSection busy={busy} reranker={reranker} setReranker={setReranker} onSave={saveReranker} />
           )}
           {active === "search" && (
-            <SearchSection busy={busy} onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} onSave={saveSearch} />
+            <SearchSection
+              busy={busy}
+              onlineSearch={onlineSearch}
+              setOnlineSearch={setOnlineSearch}
+              onSave={saveSearch}
+            />
           )}
           {active === "retrieval" && (
             <RetrievalSection
@@ -407,7 +455,12 @@ export function SettingsPage() {
           )}
           {active === "ocr" && <OcrSection busy={busy} ocr={ocr} setOcr={setOcr} onSave={saveOcr} />}
           {active === "deepResearch" && (
-            <DeepResearchSection busy={busy} config={deepResearch} setConfig={setDeepResearch} onSave={saveDeepResearch} />
+            <DeepResearchSection
+              busy={busy}
+              config={deepResearch}
+              setConfig={setDeepResearch}
+              onSave={saveDeepResearch}
+            />
           )}
           {active === "presets" && (
             <PresetsSection

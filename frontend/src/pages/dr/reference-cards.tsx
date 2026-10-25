@@ -17,40 +17,40 @@ export interface ClinicalTrialReferenceView {
 export function ClinicalTrialCards({ trials }: { trials: ClinicalTrialReferenceView[] }) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-slate-200 pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-slate-800">{t("dr.clinicalEvidence")}</h2>
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.clinicalEvidence")}</h2>
       <div className="space-y-3">
         {trials.map((trial) => (
-          <article key={trial.nctId} className="rounded-lg border border-violet-200 bg-violet-50/60 p-4">
+          <article key={trial.nctId} className="rounded-lg border border-line bg-surface p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs font-semibold text-violet-700">
+                <div className="flex items-center gap-2 text-xs font-semibold text-accent-ink">
                   <span>[{trial.refNum}]</span>
                   <span>{trial.nctId}</span>
                 </div>
-                <h3 className="mt-1 text-sm font-medium leading-snug text-slate-900">{trial.title}</h3>
+                <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{trial.title}</h3>
               </div>
               <a
                 href={trial.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-200 bg-white px-2 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-accent-ink hover:bg-accent-soft"
               >
                 {t("dr.openTrial")} <ExternalLink size={11} />
               </a>
             </div>
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-              <span className="rounded bg-white px-2 py-0.5">{trial.phase ?? t("dr.phaseUnknown")}</span>
-              <span className="rounded bg-white px-2 py-0.5">{trial.status ?? t("dr.statusUnknown")}</span>
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
+              <span className="rounded bg-surface px-2 py-0.5">{trial.phase ?? t("dr.phaseUnknown")}</span>
+              <span className="rounded bg-surface px-2 py-0.5">{trial.status ?? t("dr.statusUnknown")}</span>
               <span
-                className={`rounded px-2 py-0.5 ${trial.hasResults ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                className={`rounded px-2 py-0.5 ${trial.hasResults ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}
               >
                 {trial.hasResults ? t("dr.trialResultsPosted") : t("dr.trialNoResults")}
               </span>
-              <span className="rounded bg-white px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
+              <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
             </div>
             {trial.primaryOutcomes.length > 0 && (
-              <div className="mt-3 text-xs text-slate-700">
+              <div className="mt-3 text-xs text-ink-2">
                 <span className="font-medium">{t("dr.primaryOutcomes")}:</span> {trial.primaryOutcomes.join("; ")}
               </div>
             )}
@@ -106,22 +106,22 @@ export interface FdaLabelReferenceView {
 export function FdaLabelCards({ labels }: { labels: FdaLabelReferenceView[] }) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-slate-200 pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-slate-800">{t("dr.fdaLabelEvidence")}</h2>
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaLabelEvidence")}</h2>
       <div className="space-y-3">
         {labels.map((label) => {
           const displayName = label.brandNames.join(" / ") || label.genericNames.join(" / ") || label.setId;
           return (
-            <article key={label.setId} className="rounded-lg border border-sky-200 bg-sky-50/60 p-4">
+            <article key={label.setId} className="rounded-lg border border-line bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-sky-700">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-struct">
                     <span>[{label.refNum}]</span>
                     <span>{t("dr.fdaStructuredLabel")}</span>
                   </div>
-                  <h3 className="mt-1 text-sm font-medium leading-snug text-slate-900">{displayName}</h3>
+                  <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{displayName}</h3>
                   {label.genericNames.length > 0 && (
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-ink-2">
                       <span className="font-medium">{t("dr.genericName")}:</span> {label.genericNames.join(" / ")}
                     </p>
                   )}
@@ -130,38 +130,38 @@ export function FdaLabelCards({ labels }: { labels: FdaLabelReferenceView[] }) {
                   href={label.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-struct hover:bg-struct-soft"
                 >
                   {t("dr.openDailyMed")} <ExternalLink size={11} />
                 </a>
               </div>
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-                <span className="rounded bg-white px-2 py-0.5">SPL set {label.setId}</span>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
+                <span className="rounded bg-surface px-2 py-0.5">SPL set {label.setId}</span>
                 {label.applicationNumbers.length > 0 && (
-                  <span className="rounded bg-white px-2 py-0.5">
+                  <span className="rounded bg-surface px-2 py-0.5">
                     {t("dr.applicationNumber")}: {label.applicationNumbers.join(", ")}
                   </span>
                 )}
                 {label.productTypes.length > 0 && (
-                  <span className="rounded bg-white px-2 py-0.5">
+                  <span className="rounded bg-surface px-2 py-0.5">
                     {t("dr.productType")}: {label.productTypes.join(", ")}
                   </span>
                 )}
                 {label.effectiveTime != null && (
-                  <span className="rounded bg-white px-2 py-0.5">
+                  <span className="rounded bg-surface px-2 py-0.5">
                     {t("dr.effectiveDate")}: {formatFdaDate(label.effectiveTime)}
                   </span>
                 )}
                 {label.version != null && (
-                  <span className="rounded bg-white px-2 py-0.5">
+                  <span className="rounded bg-surface px-2 py-0.5">
                     {t("dr.labelVersion")}: {label.version}
                   </span>
                 )}
-                <span className="rounded bg-white px-2 py-0.5">{t("dr.accessed", { date: label.accessDate })}</span>
+                <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: label.accessDate })}</span>
               </div>
               <div
                 className={`mt-3 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${
-                  label.hasBoxedWarning ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"
+                  label.hasBoxedWarning ? "bg-danger-soft text-danger" : "bg-surface-2 text-ink-2"
                 }`}
               >
                 <AlertCircle size={13} />
@@ -223,26 +223,26 @@ export interface FdaSafetyReferenceView {
 export function FdaSafetyCards({ snapshots }: { snapshots: FdaSafetyReferenceView[] }) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-slate-200 pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-slate-800">{t("dr.fdaSafetyEvidence")}</h2>
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaSafetyEvidence")}</h2>
       <div className="space-y-3">
         {snapshots.map((snapshot) => (
           <article
             key={`${snapshot.refNum}:${snapshot.url}`}
-            className="rounded-lg border border-amber-300 bg-amber-50/70 p-4"
+            className="rounded-lg border border-warn/30 bg-surface p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-warn">
                   <span>[{snapshot.refNum}]</span>
                   <span>openFDA FAERS</span>
                 </div>
-                <h3 className="mt-1 text-sm font-medium leading-snug text-slate-900">{snapshot.drugName}</h3>
-                <p className="mt-1 text-xs text-slate-600">
+                <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{snapshot.drugName}</h3>
+                <p className="mt-1 text-xs text-ink-2">
                   {t("dr.queryScope")}: {snapshot.queryScope} · {snapshot.searchField}=[
                   {snapshot.searchTerms.join(" OR ")}]
                 </p>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-ink-2">
                   {t("dr.reportingDateRange")}: {formatFaersDateRange(snapshot.startDate, snapshot.endDate, t)}
                 </p>
               </div>
@@ -250,7 +250,7 @@ export function FdaSafetyCards({ snapshots }: { snapshots: FdaSafetyReferenceVie
                 href={snapshot.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-warn/40 bg-surface px-2 py-1 text-xs font-medium text-warn hover:bg-warn-soft"
               >
                 {t("dr.openReproducibleQuery")} <ExternalLink size={11} />
               </a>
@@ -261,24 +261,24 @@ export function FdaSafetyCards({ snapshots }: { snapshots: FdaSafetyReferenceVie
               <FaersCount label={t("dr.deathReports")} value={snapshot.deathReportCount} />
             </div>
             {snapshot.topReactions.length > 0 && (
-              <div className="mt-3 text-xs text-slate-700">
+              <div className="mt-3 text-xs text-ink-2">
                 <div className="font-medium">{t("dr.topReportedReactions")}</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {snapshot.topReactions.map((reaction) => (
-                    <span key={reaction.term} className="rounded bg-white px-2 py-1">
+                    <span key={reaction.term} className="rounded bg-surface px-2 py-1">
                       {reaction.term}: {reaction.reportCount.toLocaleString()}
                     </span>
                   ))}
                 </div>
               </div>
             )}
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-              <span className="rounded bg-white px-2 py-0.5">
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
+              <span className="rounded bg-surface px-2 py-0.5">
                 {t("dr.datasetUpdated")}: {snapshot.datasetLastUpdated ?? t("dr.notAvailable")}
               </span>
-              <span className="rounded bg-white px-2 py-0.5">{t("dr.accessed", { date: snapshot.accessDate })}</span>
+              <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: snapshot.accessDate })}</span>
             </div>
-            <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-100 px-3 py-2 text-xs font-medium leading-relaxed text-amber-950">
+            <div className="mt-3 flex items-start gap-2 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs font-medium leading-relaxed text-warn">
               <AlertCircle size={15} className="mt-0.5 shrink-0" />
               <span>{t("dr.faersInterpretationWarning")}</span>
             </div>
@@ -291,9 +291,9 @@ export function FdaSafetyCards({ snapshots }: { snapshots: FdaSafetyReferenceVie
 
 function FaersCount({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md border border-amber-200 bg-white px-3 py-2">
-      <div className="text-[11px] text-slate-500">{label}</div>
-      <div className="mt-0.5 font-mono text-base font-semibold text-slate-900">{value.toLocaleString()}</div>
+    <div className="rounded-md border border-line bg-surface px-3 py-2">
+      <div className="text-[11px] text-muted">{label}</div>
+      <div className="mt-0.5 font-mono text-base font-semibold text-ink">{value.toLocaleString()}</div>
     </div>
   );
 }

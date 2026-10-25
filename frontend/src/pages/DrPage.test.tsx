@@ -5,7 +5,8 @@ import { DrPage } from "@/pages/DrPage";
 import { initialDrRunState, useDrStore } from "@/stores/drStore";
 
 type ReconnectHandlers = { onEvent: (event: { type: string; data: unknown }) => void };
-const reconnectQueryMock = vi.fn<(queryId: string, afterSeq: number | undefined, handlers: ReconnectHandlers) => Promise<void>>();
+const reconnectQueryMock =
+  vi.fn<(queryId: string, afterSeq: number | undefined, handlers: ReconnectHandlers) => Promise<void>>();
 
 vi.mock("@/lib/demo", () => ({
   isDemoMode: () => false,
@@ -140,7 +141,7 @@ describe("DR route replay", () => {
     );
 
     await waitFor(() => expect(useDrStore.getState().report).toContain("Clinical evidence"));
-    fireEvent.click(screen.getByRole("button", { name: /Report/ }));
+    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
 
     expect(await screen.findByText("Randomized trial of ExampleDrug")).toBeInTheDocument();
     expect(screen.queryByText("Superseded snapshot")).not.toBeInTheDocument();
@@ -249,7 +250,7 @@ describe("DR route replay", () => {
     );
 
     await waitFor(() => expect(useDrStore.getState().report).toContain("FDA evidence"));
-    fireEvent.click(screen.getByRole("button", { name: /Report/ }));
+    fireEvent.click(screen.getByRole("button", { name: /报告|Report/ }));
 
     expect(await screen.findByText("Ozempic")).toBeInTheDocument();
     expect(screen.queryByText("Superseded label")).not.toBeInTheDocument();

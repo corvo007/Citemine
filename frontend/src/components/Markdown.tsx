@@ -3,7 +3,10 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import { splitAnswerCitations } from "@/features/search/citations";
+import { paperChipLabel } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
+import { headingSlug } from "@/lib/outline";
+import { cn } from "./ui";
 
 export interface CitationContext {
   evidenceById?: Map<string, EvidenceEvent>;
@@ -18,6 +21,8 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
   return parts.map((part, index) => {
     if (part.type === "text") return part.text;
     const item = ctx.evidenceById?.get(part.contextId);
+    // "Molica 2025" reads like a manuscript citation; the rank is kept in the tooltip and aria label.
+    const label = item != null ? paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`) : "?";
     return (
       <button
         key={`${part.contextId}-${index}`}
@@ -27,16 +32,35 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
         onClick={() => {
           if (item != null) ctx.onOpen?.(item);
         }}
-        className={`mx-0.5 rounded px-1 py-0.5 align-super text-[10px] font-semibold no-underline ${
-          item == null ? "bg-blue-50 text-blue-600" : "bg-blue-100 text-blue-700 hover:bg-blue-200"
-        }`}
-        title={item?.docTitle ?? part.label}
-        aria-label={item != null ? `E${item.rank}` : part.label}
+        className={cn(
+          "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors",
+          item == null
+            ? "border-line bg-surface-2 text-faint"
+            : "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50",
+        )}
+        title={item != null ? `#${item.rank} · ${item.docTitle ?? ""}` : part.label}
+        aria-label={item != null ? `${label} (#${item.rank})` : part.label}
       >
-        {item?.rank ?? part.label}
+        {label}
       </button>
     );
   });
+}
+
+/** Plain text of a heading's children, for ids and tables of contents. */
+export function headingText(children: ReactNode): string {
+  return Children.toArray(children)
+    .map((child) => {
+      if (typeof child === "string" || typeof child === "number") return String(child);
+      if (isValidElement<{ children?: ReactNode }>(child)) return headingText(child.props.children);
+      return "";
+    })
+    .join("");
+}
+
+/** Slug used as the DOM id of a rendered heading; must match `headingSlug` in lib/outline.ts. */
+export function headingId(children: ReactNode): string {
+  return headingSlug(headingText(children));
 }
 
 /** Recursively walk rendered inline children, replacing citation markers in string runs with chips. */
@@ -59,24 +83,33 @@ export function Markdown({
   content,
   citations,
   className = "",
+  size = "sm",
 }: {
   content: string;
   citations?: CitationContext;
   className?: string;
+  /** `base` for long reports (16px), `sm` for answers and inspectors. */
+  size?: "sm" | "base";
 }) {
-  const components: Components | undefined =
-    citations == null
-      ? undefined
+  const inline = (children: ReactNode) => (citations == null ? children : injectCitations(children, citations));
+  // Headings carry stable ids so a table of contents (DR report) can scroll to them.
+  const components: Components = {
+    h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
+    h2: ({ children }) => <h2 id={headingId(children)}>{inline(children)}</h2>,
+    h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
+    ...(citations == null
+      ? {}
       : {
           p: ({ children }) => <p>{injectCitations(children, citations)}</p>,
           li: ({ children }) => <li>{injectCitations(children, citations)}</li>,
           td: ({ children }) => <td>{injectCitations(children, citations)}</td>,
           th: ({ children }) => <th>{injectCitations(children, citations)}</th>,
-          h2: ({ children }) => <h2>{injectCitations(children, citations)}</h2>,
-          h3: ({ children }) => <h3>{injectCitations(children, citations)}</h3>,
-        };
+        }),
+  };
   return (
-    <div className={`prose prose-sm prose-slate max-w-none break-words ${className}`}>
+    <div
+      className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}
+    >
       <ReactMarkdown remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={components}>
         {content}
       </ReactMarkdown>

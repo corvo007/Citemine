@@ -1,21 +1,34 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Save, Trash2 } from "lucide-react";
+import { Button, IconButton, cn } from "@/components/ui";
 
-export function Header({ title, onSave, busy, saveLabel }: { title: string; onSave: () => Promise<void>; busy: boolean; saveLabel?: string }) {
+const INPUT_CLASS =
+  "mt-1 block h-9 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:bg-surface-2 disabled:text-muted";
+
+export function Header({
+  title,
+  description,
+  onSave,
+  busy,
+  saveLabel,
+}: {
+  title: string;
+  description?: string;
+  onSave: () => Promise<void>;
+  busy: boolean;
+  saveLabel?: string;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-lg font-semibold text-slate-950">{title}</h1>
-      <button
-        type="button"
-        onClick={() => void onSave()}
-        disabled={busy}
-        className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <Save size={14} />
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
+        {description != null && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
+      </div>
+      <Button variant="primary" icon={Save} loading={busy} onClick={() => void onSave()}>
         {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -23,7 +36,7 @@ export function Header({ title, onSave, busy, saveLabel }: { title: string; onSa
 export function SectionBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="mb-3 text-sm font-semibold text-slate-800">{title}</h2>
+      <h2 className="mb-3 text-sm font-semibold text-ink">{title}</h2>
       {children}
     </div>
   );
@@ -54,13 +67,17 @@ export function ProviderGroup<T extends string>({
     <SectionBlock title={title}>
       <div className="space-y-2">
         {children}
-        {existing.length === 0 && <div className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-400">{t("settings.noConfig")}</div>}
+        {existing.length === 0 && (
+          <div className="rounded-md border border-dashed border-line-strong px-3 py-2 text-sm text-muted">
+            {t("settings.noConfig")}
+          </div>
+        )}
         <div className="flex max-w-md gap-2">
           <select
             value={value}
             disabled={available.length === 0}
             onChange={(event) => setValue(event.target.value as T)}
-            className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+            className={cn(INPUT_CLASS, "mt-0 flex-1")}
           >
             {available.length === 0 ? (
               <option value="">{t("settings.allAdded")}</option>
@@ -72,15 +89,9 @@ export function ProviderGroup<T extends string>({
               ))
             )}
           </select>
-          <button
-            type="button"
-            disabled={available.length === 0}
-            onClick={() => onAdd(value)}
-            className="flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus size={14} />
+          <Button size="md" icon={Plus} disabled={available.length === 0} onClick={() => onAdd(value)}>
             {t("settings.add")}
-          </button>
+          </Button>
         </div>
       </div>
     </SectionBlock>
@@ -102,17 +113,20 @@ export function ProviderRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-md border border-slate-200 p-3">
+    <div className={cn("rounded-lg border border-line bg-surface p-3", !enabled && "opacity-80")}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className={`h-2 w-2 rounded-full ${enabled ? "bg-emerald-500" : "bg-slate-300"}`} />
-          <h3 className="text-sm font-medium text-slate-800">{title}</h3>
+          <span className={cn("h-2 w-2 rounded-full", enabled ? "bg-ok" : "bg-line-strong")} />
+          <h3 className="text-sm font-medium text-ink">{title}</h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <CheckboxField label={t("settings.enable")} checked={enabled} onChange={onEnabled} compact />
-          <button type="button" onClick={onRemove} aria-label={t("settings.remove")} title={t("settings.remove")} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
-            <Trash2 size={15} />
-          </button>
+          <IconButton
+            label={t("settings.remove")}
+            icon={Trash2}
+            onClick={onRemove}
+            className="hover:bg-danger-soft hover:text-danger"
+          />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
@@ -135,12 +149,12 @@ export function RoleSelect({
 }) {
   const { t } = useTranslation();
   return (
-    <label className="flex items-center gap-3 border-b border-slate-100 px-3 py-2.5 text-sm last:border-0">
-      <span className="w-36 shrink-0 text-slate-600">{label}</span>
+    <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm last:border-0">
+      <span className="w-36 shrink-0 text-ink-2">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none focus:border-blue-400"
+        className={cn(INPUT_CLASS, "mt-0 h-8 flex-1")}
       >
         <option value="">{t("settings.unassigned")}</option>
         {options.map((option) => (
@@ -149,9 +163,13 @@ export function RoleSelect({
           </option>
         ))}
       </select>
-      {inheritValue === true && <span className="text-xs text-slate-400">{t("settings.inherit")}</span>}
+      {inheritValue === true && <span className="text-xs text-faint">{t("settings.inherit")}</span>}
     </label>
   );
+}
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs font-medium text-muted">{children}</span>;
 }
 
 export function Field({
@@ -168,14 +186,9 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-      <input
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 block w-full min-w-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-      />
+    <label className={cn("block min-w-0", className)}>
+      <FieldLabel>{label}</FieldLabel>
+      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS} />
     </label>
   );
 }
@@ -194,8 +207,8 @@ export function NumberField({
   className?: string;
 }) {
   return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
+    <label className={cn("block min-w-0", className)}>
+      <FieldLabel>{label}</FieldLabel>
       <input
         type="number"
         step={step}
@@ -204,7 +217,7 @@ export function NumberField({
           const parsed = Number(event.target.value);
           onChange(Number.isFinite(parsed) ? parsed : value);
         }}
-        className="mt-1 block w-full min-w-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+        className={cn(INPUT_CLASS, "font-mono")}
       />
     </label>
   );
@@ -222,13 +235,13 @@ export function TextAreaField({
   className?: string;
 }) {
   return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
+    <label className={cn("block min-w-0", className)}>
+      <FieldLabel>{label}</FieldLabel>
       <textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
         rows={3}
-        className="mt-1 block w-full min-w-0 resize-y rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+        className={cn(INPUT_CLASS, "h-auto resize-y py-1.5")}
       />
     </label>
   );
@@ -248,13 +261,9 @@ export function SelectField({
   className?: string;
 }) {
   return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-      >
+    <label className={cn("block min-w-0", className)}>
+      <FieldLabel>{label}</FieldLabel>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -277,8 +286,15 @@ export function CheckboxField({
   compact?: boolean;
 }) {
   return (
-    <label className={`flex min-w-0 items-center gap-2 text-sm text-slate-700 ${compact ? "" : "py-1.5"}`}>
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    <label
+      className={cn("flex min-w-0 cursor-pointer items-center gap-2 text-sm text-ink-2", compact ? "px-1" : "py-1.5")}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-4 w-4 accent-[var(--accent)]"
+      />
       <span className="truncate">{label}</span>
     </label>
   );
@@ -286,7 +302,7 @@ export function CheckboxField({
 
 export function ActionButton({
   label,
-  icon: Icon,
+  icon,
   busy,
   onClick,
   tone = "default",
@@ -298,16 +314,13 @@ export function ActionButton({
   tone?: "default" | "danger";
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => void onClick()}
+    <Button
+      variant={tone === "danger" ? "danger" : "secondary"}
+      icon={icon}
       disabled={busy}
-      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-        tone === "danger" ? "border border-red-200 text-red-600 hover:bg-red-50" : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-      }`}
+      onClick={() => void onClick()}
     >
-      <Icon size={14} />
       {label}
-    </button>
+    </Button>
   );
 }

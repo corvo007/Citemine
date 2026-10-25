@@ -12,33 +12,33 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
     .sort((a, b) => a.refNum - b.refNum);
   if (records.length === 0) return null;
   return (
-    <section className="mt-8 space-y-3 border-t border-slate-200 pt-5">
-      <h2 className="text-sm font-semibold text-slate-800">
+    <section className="mt-8 space-y-3 border-t border-line pt-5">
+      <h2 className="text-sm font-semibold text-ink">
         {t("dr.databaseEvidence", { defaultValue: "Database evidence snapshots" })}
       </h2>
       {records.map(({ canonicalId, refNum, snapshot, accessDate }) => (
-        <article key={canonicalId} className="rounded-lg border border-teal-200 bg-teal-50/60 p-4">
+        <article key={canonicalId} className="rounded-lg border border-line bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="break-words text-xs font-semibold text-teal-800">
+              <div className="break-words text-xs font-semibold text-struct">
                 [{refNum}] {DATABASE_SOURCE_NAMES[snapshot.source]} · {snapshot.id}
               </div>
-              <h3 className="mt-1 text-sm font-medium text-slate-900">{snapshot.title}</h3>
+              <h3 className="mt-1 text-sm font-medium text-ink">{snapshot.title}</h3>
             </div>
-            <a href={snapshot.url} target="_blank" rel="noreferrer" className="shrink-0 text-teal-700">
+            <a href={snapshot.url} target="_blank" rel="noreferrer" className="shrink-0 text-struct">
               <ExternalLink size={16} aria-label={t("dr.openDatabaseSource", { defaultValue: "Open source" })} />
             </a>
           </div>
-          <p className="mt-2 text-xs text-slate-600">{snapshot.coverage}</p>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-ink-2">{snapshot.coverage}</p>
+          <p className="mt-2 text-xs text-muted">
             {t("dr.accessed", { date: accessDate })}
             {snapshot.version != null && ` · ${snapshot.version}`}
           </p>
-          <details className="mt-3 text-xs text-slate-700">
+          <details className="mt-3 text-xs text-ink-2">
             <summary className="cursor-pointer font-medium">
               {t("dr.frozenRecord", { defaultValue: "Read saved record" })}
             </summary>
-            <div className="mt-2 max-h-96 overflow-auto rounded border border-teal-100 bg-white p-3">
+            <div className="mt-2 max-h-96 overflow-auto rounded border border-line bg-surface p-3">
               {snapshot.sections.map((section) => (
                 <div key={section.id} className="mb-3">
                   <h4 className="font-semibold">{section.title}</h4>

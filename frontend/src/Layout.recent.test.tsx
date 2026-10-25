@@ -87,6 +87,7 @@ function librariesResponse(): LibraryListResponse {
         createdAt: null,
         lastAccessedAt: null,
         zoteroSyncVersion: null,
+        zoteroServerId: null,
         paperCount: 2,
       },
       {
@@ -97,6 +98,7 @@ function librariesResponse(): LibraryListResponse {
         createdAt: null,
         lastAccessedAt: null,
         zoteroSyncVersion: null,
+        zoteroServerId: null,
         paperCount: 4,
       },
     ],

@@ -1,0 +1,242 @@
+import { Loader2, type LucideIcon } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+/** Join class fragments, dropping falsy ones. */
+export function cn(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" ");
+}
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "soft" | "danger";
+type ButtonSize = "xs" | "sm" | "md";
+
+const BUTTON_VARIANT: Record<ButtonVariant, string> = {
+  primary: "bg-accent text-paper hover:bg-accent-hover shadow-card",
+  secondary: "border border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-surface-2 hover:text-ink",
+  ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
+  soft: "bg-accent-soft text-accent-ink hover:brightness-95",
+  danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
+};
+
+const BUTTON_SIZE: Record<ButtonSize, string> = {
+  xs: "h-7 gap-1 px-2 text-xs",
+  sm: "h-8 gap-1.5 px-3 text-sm",
+  md: "h-9 gap-2 px-3.5 text-sm",
+};
+
+export function Button({
+  variant = "secondary",
+  size = "sm",
+  icon: Icon,
+  loading = false,
+  className,
+  children,
+  type = "button",
+  disabled,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: LucideIcon;
+  loading?: boolean;
+}) {
+  const iconSize = size === "xs" ? 12 : 14;
+  return (
+    <button
+      type={type}
+      disabled={disabled === true || loading}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        BUTTON_VARIANT[variant],
+        BUTTON_SIZE[size],
+        className,
+      )}
+      {...rest}
+    >
+      {loading ? <Loader2 size={iconSize} className="animate-spin" /> : Icon != null ? <Icon size={iconSize} /> : null}
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({
+  label,
+  icon: Icon,
+  size = "sm",
+  className,
+  type = "button",
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: LucideIcon; size?: "xs" | "sm" }) {
+  return (
+    <button
+      type={type}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50",
+        size === "xs" ? "h-6 w-6" : "h-8 w-8",
+        className,
+      )}
+      {...rest}
+    >
+      <Icon size={size === "xs" ? 13 : 15} />
+    </button>
+  );
+}
+
+export type BadgeTone = "neutral" | "outline" | "accent" | "ok" | "warn" | "danger" | "struct";
+
+const BADGE_TONE: Record<BadgeTone, string> = {
+  neutral: "bg-surface-2 text-ink-2",
+  outline: "border border-line text-muted",
+  accent: "bg-accent-soft text-accent-ink",
+  ok: "bg-ok-soft text-ok",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+  struct: "bg-struct-soft text-struct",
+};
+
+export function Badge({
+  tone = "neutral",
+  icon: Icon,
+  children,
+  className,
+  title,
+  mono = false,
+}: {
+  tone?: BadgeTone;
+  icon?: LucideIcon;
+  children: ReactNode;
+  className?: string;
+  title?: string;
+  mono?: boolean;
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        "inline-flex h-5 max-w-full items-center gap-1 truncate rounded px-1.5 text-[11px] font-medium leading-none",
+        mono && "font-mono tracking-tight",
+        BADGE_TONE[tone],
+        className,
+      )}
+    >
+      {Icon != null && <Icon size={10} className="shrink-0" />}
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  disabled = false,
+  className,
+  size = "sm",
+}: {
+  value: T;
+  options: Array<{ value: T; label: string; icon?: LucideIcon; title?: string }>;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  className?: string;
+  size?: "xs" | "sm";
+}) {
+  return (
+    <div role="radiogroup" className={cn("inline-flex rounded-md border border-line bg-surface-2 p-0.5", className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={option.title}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+              size === "xs" ? "h-6 px-2 text-[11px]" : "h-7 px-2.5 text-xs",
+              active ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink",
+            )}
+          >
+            {option.icon != null && <option.icon size={size === "xs" ? 11 : 13} />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  children,
+  className,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col items-center px-6 text-center", className)}>
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+        <Icon size={22} strokeWidth={1.6} />
+      </div>
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
+      {description != null && <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">{description}</p>}
+      {children != null && <div className="mt-5">{children}</div>}
+    </div>
+  );
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-surface px-1 font-sans text-[10px] font-medium text-muted">
+      {children}
+    </kbd>
+  );
+}
+
+export function StatTile({
+  label,
+  value,
+  hint,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("rounded-md border border-line bg-surface px-3 py-2", className)}>
+      <div className="text-[10px] font-medium uppercase tracking-wide text-faint">{label}</div>
+      <div className="mt-0.5 font-mono text-sm text-ink" title={hint}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+/** Section heading inside a panel: small caps label + optional trailing content. */
+export function PanelHeading({
+  children,
+  trailing,
+  className,
+}: {
+  children: ReactNode;
+  trailing?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center justify-between gap-2", className)}>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{children}</span>
+      {trailing}
+    </div>
+  );
+}

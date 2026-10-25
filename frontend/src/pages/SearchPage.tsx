@@ -1,30 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Database, FileText, Globe2, Layers3, Loader2, Search, Square } from "lucide-react";
+import { Check, Copy, Database, FlaskConical, Globe2, Layers3, Loader2, RefreshCw, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
 import { formatProgressDetail, useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
+import { useLibraryStore } from "@/stores/libraryStore";
 import type { QueryRequest } from "@/types/api";
+import { FOCUS_SEARCH_EVENT } from "@/Layout";
+import { Markdown } from "@/components/Markdown";
+import { Badge, Button, Kbd, Segmented, cn } from "@/components/ui";
+import { buildAnswerExport } from "@/features/search/export";
 import {
   EvidenceCard,
+  EvidenceEmpty,
   EvidenceInspector,
   EvidenceSkeleton,
   IdleState,
   Stepper,
   type QuickSearchMode,
 } from "./search/components";
-import { Markdown } from "@/components/Markdown";
 import { asRecord, isAbortLike, readError, runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
-
-const MODE_OPTIONS: Array<{ key: QuickSearchMode; label: string; icon: typeof Search }> = [
-  { key: "local", label: "Local", icon: Database },
-  { key: "hybrid", label: "Hybrid", icon: Layers3 },
-  { key: "online", label: "Online", icon: Globe2 },
-];
+type EvidenceFilter = "all" | "fulltext" | "structured";
 
 const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 
@@ -36,11 +36,19 @@ export function SearchPage() {
   const demo = isDemoMode();
   const { queryId, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
+  const currentLibrary = useLibraryStore(
+    (state) => state.libraries.find((library) => library.id === state.currentLibraryId) ?? null,
+  );
   const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const [statusLines, setStatusLines] = useState<string[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
+  const [filter, setFilter] = useState<EvidenceFilter>("all");
+  const [copied, setCopied] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState<number | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(
     null,
   );
@@ -51,6 +59,14 @@ export function SearchPage() {
 
   const evidenceById = useMemo(() => new Map(evidence.map((item) => [item.contextId, item])), [evidence]);
   const sortedEvidence = useMemo(() => [...evidence].sort((a, b) => a.rank - b.rank), [evidence]);
+  const visibleEvidence = useMemo(
+    () => sortedEvidence.filter((item) => matchesFilter(item, filter)),
+    [filter, sortedEvidence],
+  );
+  const paperCount = useMemo(
+    () => new Set(sortedEvidence.map((item) => item.paperId ?? item.docTitle ?? item.contextId)).size,
+    [sortedEvidence],
+  );
   const isRunning = statusStep !== "idle" && !done;
 
   const clearDemoTimers = useCallback(() => {
@@ -67,6 +83,14 @@ export function SearchPage() {
   const pushStatus = useCallback((detail: string) => {
     if (detail.trim().length === 0) return;
     setStatusLines((current) => [...current.slice(-9), detail]);
+  }, []);
+
+  const resetView = useCallback(() => {
+    setStatusLines([]);
+    setHighlightCtx(null);
+    setFocusCtx(null);
+    setFilter("all");
+    setCopied(false);
   }, []);
 
   const handleStreamEvent = useCallback(
@@ -108,19 +132,20 @@ export function SearchPage() {
     if (routeQueryId != null) return;
     stopStream();
     reset();
-    setStatusLines([]);
-    setHighlightCtx(null);
-    setFocusCtx(null);
-  }, [reset, routeQueryId, stopStream]);
+    resetView();
+    startedAtRef.current = null;
+    setElapsedMs(null);
+  }, [reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
-    setStatusLines([]);
-    setHighlightCtx(null);
-    setFocusCtx(null);
+    resetView();
+    // A replayed run was not timed in this tab; the persisted duration (seconds) stands in for it.
+    startedAtRef.current = null;
+    setElapsedMs(null);
     // Restore the query's real question and search mode so the input and Stepper match the run
     // (the SSE replay carries neither).
     let cancelled = false;
@@ -132,6 +157,7 @@ export function SearchPage() {
         if (query.searchMode === "local" || query.searchMode === "hybrid" || query.searchMode === "online") {
           setSearchMode(query.searchMode);
         }
+        if (typeof query.duration === "number" && Number.isFinite(query.duration)) setElapsedMs(query.duration * 1000);
       })
       .catch(() => undefined);
     void reconnectQuery(routeQueryId, undefined, {
@@ -149,18 +175,42 @@ export function SearchPage() {
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, reset, routeQueryId]);
+  }, [applyStreamFailure, demo, handleStreamEvent, reset, resetView, routeQueryId]);
 
   useEffect(() => stopStream, [stopStream]);
+
+  // ⌘K from anywhere in the shell lands in the composer.
+  useEffect(() => {
+    const focus = () => textareaRef.current?.focus();
+    window.addEventListener(FOCUS_SEARCH_EVENT, focus);
+    return () => window.removeEventListener(FOCUS_SEARCH_EVENT, focus);
+  }, []);
+
+  // The composer grows with the question (up to ~6 lines) instead of scrolling inside one line.
+  useLayoutEffect(() => {
+    const element = textareaRef.current;
+    if (element == null) return;
+    element.style.height = "0px";
+    element.style.height = `${Math.min(element.scrollHeight, 168)}px`;
+  }, [question]);
+
+  // Elapsed time for runs started in this tab; a replayed run has no reliable start, so none is shown.
+  useEffect(() => {
+    if (startedAtRef.current == null || !isRunning) return;
+    const tick = () => setElapsedMs(Date.now() - (startedAtRef.current ?? Date.now()));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
 
   const runSearch = useCallback(() => {
     const trimmed = question.trim();
     if (trimmed.length === 0 || isRunning) return;
     stopStream();
     reset();
-    setStatusLines([]);
-    setHighlightCtx(null);
-    setFocusCtx(null);
+    resetView();
+    startedAtRef.current = Date.now();
+    setElapsedMs(0);
 
     if (demo) {
       runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current);
@@ -178,7 +228,7 @@ export function SearchPage() {
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
-  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, question, reset, searchMode, stopStream]);
+  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, question, reset, resetView, searchMode, stopStream]);
 
   const cancelSearch = useCallback(() => {
     const activeQueryId = queryId ?? streamRef.current?.queryId;
@@ -205,98 +255,133 @@ export function SearchPage() {
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
   const focusEvidence = useCallback((item: EvidenceEvent) => {
+    setFilter("all");
     setFocusCtx(item.contextId);
-    document.getElementById(`evidence-${item.contextId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    window.setTimeout(() => {
+      document.getElementById(`evidence-${item.contextId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 0);
   }, []);
 
   const openEvidence = useCallback(
     (item: EvidenceEvent) => {
       setDrawer({
         open: true,
-        title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.page")} ${item.pageNum}` : ""}`,
+        title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.pageLabel", { page: item.pageNum })}` : ""}`,
         content: <EvidenceInspector item={item} />,
       });
     },
     [setDrawer, t],
   );
 
+  const copyAnswer = useCallback(() => {
+    const text = buildAnswerExport(answer, sortedEvidence, t("search.references"));
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
+  }, [answer, sortedEvidence, t]);
+
+  const modeOptions = useMemo(
+    () => [
+      { value: "local" as const, label: t("search.modeLocal"), icon: Database, title: t("search.modeLocalDesc") },
+      { value: "hybrid" as const, label: t("search.modeHybrid"), icon: Layers3, title: t("search.modeHybridDesc") },
+      { value: "online" as const, label: t("search.modeOnline"), icon: Globe2, title: t("search.modeOnlineDesc") },
+    ],
+    [t],
+  );
+  const modeHint =
+    searchMode === "local"
+      ? t("search.modeLocalDesc")
+      : searchMode === "hybrid"
+        ? t("search.modeHybridDesc")
+        : t("search.modeOnlineDesc");
+  const hasRun = statusStep !== "idle";
+
   return (
     <div
       data-testid="search-workspace"
-      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-white md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
     >
       <section className="flex min-h-0 min-w-0 flex-col">
         <div
           data-testid="search-answer-column"
-          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-7 2xl:px-8"
+          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
         >
-          <div className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
-            <div className="flex items-center gap-2">
-              <Search size={18} className="shrink-0 text-slate-400" />
-              <input
+          <div
+            className={cn(
+              "rounded-xl border bg-surface shadow-card transition-[border-color,box-shadow] focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
+              isRunning ? "border-line" : "border-line-strong/70",
+            )}
+          >
+            <div className="flex items-start gap-2 px-4 pt-3">
+              <Search size={18} className="mt-0.5 shrink-0 text-faint" />
+              <textarea
+                ref={textareaRef}
+                rows={1}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") runSearch();
+                  // Enter submits; Shift+Enter adds a line; never submit while an IME is composing.
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    runSearch();
+                  }
                 }}
                 placeholder={t("search.placeholder")}
-                className="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400"
+                aria-label={t("search.question")}
+                className="min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
               />
-              {isRunning ? (
-                <button
-                  type="button"
-                  onClick={cancelSearch}
-                  className="flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  <Square size={13} />
-                  {t("common.cancel")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={runSearch}
-                  className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                >
-                  <Search size={13} />
-                  {t("common.search")}
-                </button>
-              )}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {MODE_OPTIONS.map((mode) => (
-                <button
-                  key={mode.key}
-                  type="button"
-                  onClick={() => setSearchMode(mode.key)}
-                  disabled={isRunning}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
-                    searchMode === mode.key
-                      ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  } disabled:cursor-not-allowed disabled:opacity-60`}
-                >
-                  <mode.icon size={13} />
-                  {mode.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
+              <Segmented value={searchMode} options={modeOptions} onChange={setSearchMode} disabled={isRunning} />
+              <span className="hidden min-w-0 truncate text-[11px] text-faint sm:inline">{modeHint}</span>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
+                  <Kbd>⏎</Kbd> {t("common.search")}
+                </span>
+                {isRunning ? (
+                  <Button variant="secondary" icon={Square} onClick={cancelSearch}>
+                    {t("common.cancel")}
+                  </Button>
+                ) : (
+                  <Button variant="primary" icon={Search} onClick={runSearch} disabled={question.trim().length === 0}>
+                    {t("common.search")}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
+          {currentLibrary != null && !hasRun && (
+            <p className="mt-2 px-1 text-[11px] text-faint">
+              {t("search.libraryContext", { name: currentLibrary.displayName, count: currentLibrary.paperCount })}
+            </p>
+          )}
 
-          {statusStep !== "idle" && (
-            <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
-              <Stepper mode={searchMode} statusStep={statusStep} done={done} interrupted={cancelled || error != null} />
+          {hasRun && (
+            <div className="mt-4 rounded-lg border border-line bg-paper px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Stepper
+                  mode={searchMode}
+                  statusStep={statusStep}
+                  done={done}
+                  interrupted={cancelled || error != null}
+                />
+                {elapsedMs != null && startedAtRef.current != null && (
+                  <span className="ml-auto font-mono text-[11px] tabular-nums text-muted">
+                    {formatElapsed(elapsedMs)}
+                  </span>
+                )}
+              </div>
               {(statusDetail.length > 0 || statusLines.length > 0) && (
-                <details className="mt-3" open={!done}>
-                  <summary className="cursor-pointer select-none text-xs text-slate-500">
-                    {t("search.runLog")} ({statusLines.length > 0 ? statusLines.length : 1})
+                <details className="mt-2" open={!done}>
+                  <summary className="cursor-pointer select-none text-[11px] text-muted hover:text-ink">
+                    {t("search.runLog")} · {statusLines.length > 0 ? statusLines.length : 1}
                   </summary>
-                  <div className="mt-2 max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2">
-                    {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index) => (
+                  <div className="mt-1.5 max-h-32 overflow-y-auto rounded-md border border-line bg-surface px-3 py-2 font-mono text-[11px] leading-5">
+                    {(statusLines.length > 0 ? statusLines : [statusDetail]).map((line, index, lines) => (
                       <div
                         key={`${line}-${index}`}
-                        className={
-                          index === statusLines.length - 1 ? "text-xs text-slate-700" : "text-xs text-slate-400"
-                        }
+                        className={index === lines.length - 1 ? "text-ink-2" : "text-faint"}
                       >
                         {line}
                       </div>
@@ -305,7 +390,7 @@ export function SearchPage() {
                 </details>
               )}
               {error != null && (
-                <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="mt-2 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
                   {error}
                 </div>
               )}
@@ -314,25 +399,48 @@ export function SearchPage() {
 
           <article className="min-h-0 flex-1 py-6">
             {answer.length > 0 ? (
-              <div className="text-slate-800">
+              <div className="max-w-[72ch]">
+                <header className="mb-5 border-b border-line pb-4">
+                  <h1 className="font-serif text-xl font-semibold leading-snug tracking-tight text-ink">{question}</h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                    <Badge tone="neutral">{t(`search.mode${capitalize(searchMode)}`)}</Badge>
+                    <span>{t("search.evidenceSummary", { chunks: sortedEvidence.length, papers: paperCount })}</span>
+                    {done && !isRunning && elapsedMs != null && <span>· {formatElapsed(elapsedMs)}</span>}
+                  </div>
+                </header>
                 <Markdown
                   content={answer}
                   citations={{ evidenceById, onHighlight: setHighlightCtx, onOpen: focusEvidence }}
                 />
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
+                {done && !isRunning && (
+                  <footer className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                    <Button icon={copied ? Check : Copy} onClick={copyAnswer}>
+                      {copied ? t("search.copied") : t("search.copyAnswer")}
+                    </Button>
+                    <Button icon={RefreshCw} onClick={runSearch}>
+                      {t("search.rerun")}
+                    </Button>
+                    <Button icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
+                      {t("search.toDeepResearch")}
+                    </Button>
+                  </footer>
+                )}
               </div>
             ) : statusStep === "idle" ? (
               <IdleState setQuestion={setQuestion} />
             ) : done ? (
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
               // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
-              <div className="text-sm text-slate-500">
-                {cancelled
-                  ? statusDetail || t("search.cancelledByUser")
-                  : (error ?? (statusDetail || t("search.noAnswer")))}
+              <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
+                <p>{cancelled ? statusDetail || t("search.cancelledByUser") : (error ?? t("search.noAnswer"))}</p>
+                {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
+                <Button icon={RefreshCw} onClick={runSearch} className="mt-3">
+                  {t("search.rerun")}
+                </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-sm text-slate-500">
+              <div className="flex items-center gap-2 text-sm text-muted">
                 <Loader2 size={16} className="animate-spin" />
                 {statusDetail || t("search.waitingForStream")}
               </div>
@@ -343,15 +451,28 @@ export function SearchPage() {
 
       <aside
         data-testid="search-evidence-panel"
-        className="flex min-h-0 min-w-0 flex-col border-t border-slate-200 bg-slate-50 lg:border-l lg:border-t-0"
+        className="flex min-h-0 min-w-0 flex-col border-t border-line bg-paper md:border-l md:border-t-0"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("search.evidence")}</div>
-          <div className="text-xs text-slate-400">{sortedEvidence.length}</div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
+          <span className="font-mono text-[11px] text-faint">{sortedEvidence.length}</span>
+          {sortedEvidence.length > 0 && (
+            <Segmented
+              size="xs"
+              className="ml-auto"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: t("search.filterAll") },
+                { value: "fulltext", label: t("search.filterFullText") },
+                { value: "structured", label: t("search.filterStructured") },
+              ]}
+            />
+          )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {isRunning && sortedEvidence.length === 0 && <EvidenceSkeleton />}
-          {sortedEvidence.map((item) => (
+          {visibleEvidence.map((item) => (
             <EvidenceCard
               key={item.contextId}
               item={item}
@@ -359,16 +480,29 @@ export function SearchPage() {
               onOpen={() => openEvidence(item)}
             />
           ))}
-          {!isRunning && sortedEvidence.length === 0 && (
-            <div className="flex h-full items-center justify-center text-center text-sm text-slate-400">
-              <div>
-                <FileText size={30} className="mx-auto mb-2 text-slate-300" />
-                {t("search.evidencePlaceholder")}
-              </div>
-            </div>
+          {sortedEvidence.length > 0 && visibleEvidence.length === 0 && (
+            <div className="px-2 py-6 text-center text-xs text-faint">{t("search.filterEmpty")}</div>
           )}
+          {!isRunning && sortedEvidence.length === 0 && <EvidenceEmpty />}
         </div>
       </aside>
     </div>
   );
+}
+
+function matchesFilter(item: EvidenceEvent, filter: EvidenceFilter): boolean {
+  if (filter === "fulltext") return item.fullTextAvailable;
+  if (filter === "structured")
+    return item.objectType != null && item.objectType !== "chunk" && item.objectType !== "text";
+  return true;
+}
+
+function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }

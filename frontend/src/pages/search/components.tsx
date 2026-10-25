@@ -6,16 +6,18 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  Search,
   Table as TableIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import { Markdown } from "@/components/Markdown";
+import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
+import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import type { SearchMode } from "@/types/api";
 import { formatScore } from "./demo";
 
-/** A short type chip for non-text evidence (extracted tables / figures). */
 /** Evidence kept despite an extraction problem; the tooltip carries the full note. */
 function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] }) {
   const { t } = useTranslation();
@@ -27,25 +29,26 @@ function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] })
         ? t("search.extractionUnverified")
         : t("search.extractionGlyphs");
   return (
-    <span title={issue.detail} className="flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
-      <AlertTriangle size={10} /> {label}
-    </span>
+    <Badge tone="warn" icon={AlertTriangle} title={issue.detail}>
+      {label}
+    </Badge>
   );
 }
 
 function ObjectTypeBadge({ objectType }: { objectType: string | undefined }) {
+  const { t } = useTranslation();
   if (objectType === "table") {
     return (
-      <span className="flex items-center gap-0.5 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-700">
-        <TableIcon size={10} /> Table
-      </span>
+      <Badge tone="struct" icon={TableIcon}>
+        {t("search.table")}
+      </Badge>
     );
   }
   if (objectType === "chart" || objectType === "diagram" || objectType === "image") {
     return (
-      <span className="flex items-center gap-0.5 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700">
-        <ImageIcon size={10} /> Figure
-      </span>
+      <Badge tone="struct" icon={ImageIcon}>
+        {t("search.figure")}
+      </Badge>
     );
   }
   return null;
@@ -95,7 +98,7 @@ export function Stepper({
   const { t } = useTranslation();
   const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5">
       {STEPS[mode].map((step, index) => {
         const active = !done && index === currentIndex;
         // On a clean finish `done` marks every step complete. On an interrupted run we only know the
@@ -104,24 +107,28 @@ export function Stepper({
           ? currentIndex >= 0 && index < currentIndex
           : done || (currentIndex >= 0 && index < currentIndex);
         return (
-          <div
-            key={step.key}
-            className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
-              complete
-                ? "bg-emerald-50 text-emerald-700"
-                : active
-                  ? "bg-blue-600 text-white"
-                  : "bg-white text-slate-400 ring-1 ring-slate-200"
-            }`}
-          >
-            {complete ? <Check size={12} /> : active ? <Loader2 size={12} className="animate-spin" /> : null}
-            {t(step.labelKey)}
-          </div>
+          <li key={step.key} className="flex items-center gap-1">
+            {index > 0 && <span className={cn("h-px w-3", complete || active ? "bg-line-strong" : "bg-line")} />}
+            <span
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
+                complete
+                  ? "bg-ok-soft text-ok"
+                  : active
+                    ? "bg-accent text-paper"
+                    : "border border-line bg-surface text-faint",
+              )}
+            >
+              {complete ? <Check size={11} /> : active ? <Loader2 size={11} className="animate-spin" /> : null}
+              {t(step.labelKey)}
+            </span>
+          </li>
         );
       })}
-      {statusStep === "degradation" && <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">{t("step.degradation")}</span>}
-      {statusStep === "cancelled" && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">{t("step.cancelled")}</span>}
-    </div>
+      {statusStep === "degradation" && <Badge tone="warn">{t("step.degradation")}</Badge>}
+      {statusStep === "cancelled" && <Badge tone="neutral">{t("step.cancelled")}</Badge>}
+    </ol>
   );
 }
 
@@ -135,8 +142,9 @@ export function EvidenceCard({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
   return (
-    <div
+    <article
       id={`evidence-${item.contextId}`}
       role="button"
       tabIndex={0}
@@ -144,33 +152,51 @@ export function EvidenceCard({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className={`mb-2 rounded-md border bg-white p-3 text-left transition ${
-        highlighted ? "border-blue-400 shadow-sm ring-2 ring-blue-100" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
-      }`}
+      className={cn(
+        "group mb-2 rounded-lg border bg-surface p-3 text-left transition-[border-color,box-shadow] animate-rise",
+        highlighted
+          ? "border-accent shadow-card ring-2 ring-accent-soft"
+          : "border-line hover:border-line-strong hover:shadow-card",
+      )}
     >
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded bg-blue-600 px-1 text-[10px] font-bold text-white">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-ink px-1 font-mono text-[10px] font-semibold text-paper">
           {item.rank}
         </span>
+        <span className="truncate text-xs font-semibold text-ink">{chip}</span>
         <QualityBadge value={item.sourceQuality} />
         <ObjectTypeBadge objectType={item.objectType} />
         <ExtractionBadge issue={item.extractionIssue} />
-        {!item.fullTextAvailable && <span className="rounded border border-slate-300 px-1 py-0.5 text-[10px] font-medium text-slate-500">{t("search.abs")}</span>}
+        {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
         {item.preliminary === true ? (
-          <span className="ml-auto rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">{t("search.preliminary")}</span>
+          <Badge tone="warn" className="ml-auto">
+            {t("search.preliminary")}
+          </Badge>
         ) : item.section != null ? (
-          <span className="ml-auto max-w-[45%] truncate text-[10px] text-slate-400" title={item.section}>
+          <span className="ml-auto max-w-[40%] truncate text-[10px] text-faint" title={item.section}>
             {item.section}
           </span>
         ) : null}
       </div>
-      <div className="line-clamp-2 text-xs font-medium leading-tight text-slate-800">{item.docTitle ?? t("search.untitled")}</div>
-      <div className="mt-1 truncate text-[11px] text-slate-500">
-        {(item.docAuthors?.[0] ?? t("search.unknownAuthor"))} {item.docYear != null ? `(${item.docYear})` : ""} · {item.docJournal ?? t("search.journalUnknown")}
+      <div className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink">
+        {item.docTitle ?? t("search.untitled")}
       </div>
-      <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-slate-600">{item.summary}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }} className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-800">
+      <div className="mt-0.5 truncate text-[11px] text-muted">
+        {authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} ·{" "}
+        {item.docJournal ?? t("search.journalUnknown")}
+      </div>
+      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
+        {previewText(item.summary, item.objectType)}
+      </p>
+      <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+          className="flex items-center gap-1 font-medium text-accent-ink hover:underline"
+        >
           <FileText size={11} /> {t("search.inspect")}
         </button>
         {item.externalUrl != null && (
@@ -180,7 +206,7 @@ export function EvidenceCard({
               event.stopPropagation();
               window.open(item.externalUrl ?? undefined, "_blank", "noopener,noreferrer");
             }}
-            className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-700"
+            className="flex items-center gap-1 hover:text-ink"
           >
             <ExternalLink size={11} /> {t("common.open")}
           </button>
@@ -189,42 +215,47 @@ export function EvidenceCard({
           type="button"
           onClick={(event) => {
             event.stopPropagation();
-            void navigator.clipboard.writeText(`[${item.contextId}] ${item.docTitle ?? ""}`);
+            void navigator.clipboard.writeText(`[${chip}] ${item.docTitle ?? ""}`);
           }}
-          className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600"
+          className="flex items-center gap-1 hover:text-ink"
         >
           <Copy size={11} /> {t("common.copy")}
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 
 export function QualityBadge({ value }: { value: number | null | undefined }) {
-  if (value == null) return <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">Q?</span>;
-  const style =
-    value <= 1
-      ? "bg-emerald-100 text-emerald-700"
-      : value === 2
-        ? "bg-blue-100 text-blue-700"
-        : value === 3
-          ? "bg-amber-100 text-amber-700"
-          : "bg-slate-100 text-slate-600";
-  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${style}`}>Q{value}</span>;
+  const { t } = useTranslation();
+  if (value == null) {
+    return (
+      <Badge tone="outline" title={t("search.qualityUnknown")}>
+        Q?
+      </Badge>
+    );
+  }
+  const tone = value <= 1 ? "ok" : value === 2 ? "accent" : value === 3 ? "warn" : "neutral";
+  return (
+    <Badge tone={tone} title={t("search.qualityTier", { tier: value })}>
+      Q{value}
+    </Badge>
+  );
 }
 
 export function EvidenceSkeleton() {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-hidden="true">
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="rounded-md border border-slate-200 bg-white p-3">
+        <div key={index} className="rounded-lg border border-line bg-surface p-3">
           <div className="mb-3 flex items-center gap-2">
-            <div className="h-5 w-5 animate-pulse rounded bg-slate-200" />
-            <div className="h-3 flex-1 animate-pulse rounded bg-slate-200" />
+            <div className="h-5 w-5 animate-pulse rounded bg-surface-3" />
+            <div className="h-3 w-24 animate-pulse rounded bg-surface-3" />
           </div>
           <div className="space-y-1.5">
-            <div className="h-2.5 animate-pulse rounded bg-slate-100" />
-            <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-100" />
+            <div className="h-2.5 animate-pulse rounded bg-surface-2" />
+            <div className="h-2.5 w-4/5 animate-pulse rounded bg-surface-2" />
+            <div className="h-2.5 w-3/5 animate-pulse rounded bg-surface-2" />
           </div>
         </div>
       ))}
@@ -249,6 +280,19 @@ function normalizeInlineTable(text: string): string {
   return caption.length > 0 ? `${caption}\n\n${table}` : table;
 }
 
+function MetaLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex h-5 items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent-ink hover:brightness-95"
+    >
+      {children}
+    </a>
+  );
+}
+
 /** Rich evidence drawer body: metadata + markdown-rendered source (tables render as tables) + media. */
 export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
   const { t } = useTranslation();
@@ -257,78 +301,64 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
   const body = item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary;
   return (
     <div className="space-y-4">
-      <div className="space-y-0.5">
-        <div className="text-xs text-slate-600">
+      <div className="space-y-1">
+        <div className="text-sm text-ink-2">
           {item.docAuthors?.join(", ") ?? t("search.unknownAuthors")}
           {item.docYear != null ? ` (${item.docYear})` : ""}
         </div>
-        <div className="text-xs text-slate-500">{item.docJournal ?? t("search.journalUnknown")}</div>
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        <div className="text-xs text-muted">{item.docJournal ?? t("search.journalUnknown")}</div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+          <QualityBadge value={item.sourceQuality} />
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
-          {item.section != null && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.section}</span>
-          )}
-          {item.pageNum != null && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{t("search.page")} {item.pageNum}</span>
-          )}
+          {item.section != null && <Badge tone="neutral">{item.section}</Badge>}
+          {item.pageNum != null && <Badge tone="neutral">{t("search.pageLabel", { page: item.pageNum })}</Badge>}
           {item.rerankScore != null && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+            <Badge tone="neutral" mono>
               {t("search.rerankScore")} {formatScore(item.rerankScore)}
-            </span>
+            </Badge>
           )}
           {item.fulltextSource != null && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{item.fulltextSource}</span>
+            <Badge tone="outline" mono>
+              {item.fulltextSource}
+            </Badge>
           )}
-          {item.docDoi != null && (
-            <a
-              href={`https://doi.org/${item.docDoi}`}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-100"
-            >
-              DOI
-            </a>
-          )}
+          {item.docDoi != null && <MetaLink href={`https://doi.org/${item.docDoi}`}>DOI</MetaLink>}
           {item.pdfUrl != null && (
-            <a
-              href={`${apiUrl(item.pdfUrl)}${item.pageNum != null ? `#page=${item.pageNum}` : ""}`}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-100"
-            >
-              PDF{item.pageNum != null ? ` · ${t("search.page")} ${item.pageNum}` : ""}
-            </a>
+            <MetaLink href={`${apiUrl(item.pdfUrl)}${item.pageNum != null ? `#page=${item.pageNum}` : ""}`}>
+              PDF{item.pageNum != null ? ` · ${t("search.pageLabel", { page: item.pageNum })}` : ""}
+            </MetaLink>
           )}
           {item.externalUrl != null && (
-            <a
-              href={item.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-200"
-            >
+            <MetaLink href={item.externalUrl}>
               <ExternalLink size={10} /> {t("common.open")}
-            </a>
+            </MetaLink>
           )}
         </div>
       </div>
 
-      <div className="rounded-md border border-slate-200 bg-white p-3">
+      <div className="rounded-lg border border-line bg-surface p-4">
         <Markdown content={normalizeInlineTable(body)} />
       </div>
 
       {tables.map((media, index) => (
-        <div key={`table-${index}`} className="rounded-md border border-teal-200 bg-teal-50/40 p-3">
-          {media.description != null && <div className="mb-1 text-[11px] font-medium text-teal-700">{media.description}</div>}
+        <div key={`table-${index}`} className="rounded-lg border border-struct/30 bg-struct-soft/40 p-3">
+          {media.description != null && (
+            <div className="mb-1 text-[11px] font-medium text-struct">{media.description}</div>
+          )}
           <Markdown content={normalizeInlineTable(media.tableMarkdown ?? "")} />
         </div>
       ))}
 
       {images.map((media, index) => (
-        <figure key={`img-${index}`} className="rounded-md border border-slate-200 bg-slate-50 p-2">
-          <img src={apiUrl(media.url ?? "")} alt={media.description ?? t("search.figure")} className="mx-auto max-h-[60vh] max-w-full rounded" />
+        <figure key={`img-${index}`} className="rounded-lg border border-line bg-surface-2 p-2">
+          <img
+            src={apiUrl(media.url ?? "")}
+            alt={media.description ?? t("search.figure")}
+            className="mx-auto max-h-[60vh] max-w-full rounded"
+          />
           {media.description != null && (
-            <figcaption className="mt-1 text-center text-[11px] text-slate-500">{media.description}</figcaption>
+            <figcaption className="mt-1 text-center text-[11px] text-muted">{media.description}</figcaption>
           )}
         </figure>
       ))}
@@ -336,24 +366,51 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
   );
 }
 
+const SAMPLE_QUESTIONS = [
+  "BTK inhibitors in CLL treatment outcomes",
+  "PROTAC degraders clinical trials",
+  "mRNA vaccine stability and cold chain",
+  "GLP-1 receptor agonists cardiovascular outcomes",
+];
+
 export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
   const { t } = useTranslation();
   return (
-    <div className="mt-16 text-center">
-      <h1 className="text-lg font-medium text-slate-700">{t("search.idleTitle")}</h1>
-      <p className="mt-1 text-sm text-slate-500">{t("search.idleSubtitle")}</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {["BTK inhibitors in CLL", "PROTAC degraders clinical trials", "mRNA vaccine stability"].map((sample) => (
+    <div className="mt-12 flex flex-col items-center text-center sm:mt-20">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
+        <Search size={22} strokeWidth={1.8} />
+      </div>
+      <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">{t("search.idleTitle")}</h1>
+      <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{t("search.idleSubtitle")}</p>
+      <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
+        {SAMPLE_QUESTIONS.map((sample) => (
           <button
             key={sample}
             type="button"
             onClick={() => setQuestion(sample)}
-            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink"
           >
             {sample}
           </button>
         ))}
       </div>
+      <p className="mt-8 flex items-center gap-1.5 text-[11px] text-faint">
+        <Kbd>⌘</Kbd>
+        <Kbd>K</Kbd>
+        {t("search.shortcutHint")}
+      </p>
     </div>
+  );
+}
+
+export function EvidenceEmpty() {
+  const { t } = useTranslation();
+  return (
+    <EmptyState
+      icon={FileText}
+      title={t("search.evidencePlaceholder")}
+      description={t("search.evidencePlaceholderDesc")}
+      className="mt-16"
+    />
   );
 }

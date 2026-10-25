@@ -15,6 +15,7 @@ describe("library store state", () => {
           createdAt: null,
           lastAccessedAt: null,
           zoteroSyncVersion: null,
+          zoteroServerId: null,
           paperCount: 2,
         },
         {
@@ -25,6 +26,7 @@ describe("library store state", () => {
           createdAt: null,
           lastAccessedAt: null,
           zoteroSyncVersion: null,
+          zoteroServerId: null,
           paperCount: 4,
         },
       ],
@@ -40,6 +42,7 @@ describe("library store state", () => {
           createdAt: null,
           lastAccessedAt: null,
           zoteroSyncVersion: null,
+          zoteroServerId: null,
           paperCount: 2,
         },
         {
@@ -50,6 +53,7 @@ describe("library store state", () => {
           createdAt: null,
           lastAccessedAt: null,
           zoteroSyncVersion: null,
+          zoteroServerId: null,
           paperCount: 4,
         },
       ],

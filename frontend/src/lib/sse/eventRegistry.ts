@@ -55,6 +55,8 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   // these events already exist and must be wired in.
   zotero_result: [],
   reindex_result: [],
+  // Persisted stage checkpoint used by DR resume; the backend filters it out of the replay stream.
+  dr_checkpoint: [],
 };
 
 /** True when the backend event has at least one frontend consumer. */

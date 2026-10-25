@@ -1,0 +1,70 @@
+# 前端竞品界面复查与改版（2026-10-25）
+
+> 目的：对照同类产品的界面，改掉前端"通用 Tailwind 原型"的观感，把设计、配色、交互统一到一套可维护的体系上。
+> 方法：Chrome 扩展实地截图 7 个产品（Consensus 结果页、Perplexity 答案页、Elicit / Undermind / scite / OpenEvidence 首页、Semantic Scholar 检索页）+ 两篇引用 UX 拆解（aiuxplayground：ChatGPT vs Perplexity 来源设计）。登录墙后的 Elicit / Undermind 应用页未看到，只看公开页面。
+> 范围：`frontend/src` 全部页面；不改后端。配套改动已在浏览器实测（见 §5）。
+
+## 1. 竞品观察
+
+| 产品 | 布局 | 配色与字体 | 引用形态 | 可借鉴 / 不借鉴 |
+| --- | --- | --- | --- | --- |
+| Consensus（结果页） | 左导航 + 中间对话流 + 右侧 References 面板（卡片/列表/表格三种视图、复选框批量保存） | 白底、蓝色主色、灰色 chip；小标签用等宽字体（`KEY TAKEAWAY`、`14.1M`） | 行内 `Molica 2025` 作者年份 chip（带引号图标）；"Pro · 5 steps" 可展开的检索步骤（子查询 + 结果数）；Consensus Meter（Yes/Possibly/Mixed/No）；Key Evidence 表（证据强度条 + 结论） | 借鉴：作者年份 chip、步骤可展开、右侧证据面板的卡片信息层级（标题 → 一句话结论 → 标签 → 年份·引用数·作者 → 期刊）。不借鉴：Meter（我们不做立场二分） |
+| Perplexity（答案页） | 左导航 + 答案列 + 右上"来源"折叠卡（favicon + 域名 + 标题 + 摘录） | 米白底（#FCFCF9 一类）、青绿主色、Grotesk 字体；顶部 答案/链接/图片 三个 tab | 句末域名 chip（`cancer +1`），hover 弹窗；"已完成 1 秒"状态行；底部追问输入框 | 借鉴：纸色底、句末 chip、状态行；不借鉴：域名 chip（学术场景作者年份更有信息量） |
+| Elicit（首页） | 单列落地页，居中大标题 + 搜索框 | 暖白底 + 深青主色 + 衬线大标题，编辑感强 | — | 借鉴：衬线标题 + 暖白底的"文献阅读"气质 |
+| Undermind（首页） | 单列，粗无衬线标题 + 衬线正文 | 白底、蓝色 CTA | — | 借鉴：标题/正文字体对比 |
+| scite（首页） | 居中搜索框 + "Reads across 325M+ full-text" 说明 pill | 白底、蓝色 | — | 借鉴：搜索框下方一行说明当前检索范围 |
+| OpenEvidence（首页） | 居中问题框 + 三个建议 chip（Treatment / Side Effects / Guidelines） | 白底、橙色 CTA、衬线 logo | 答案内行内引用，参考文献列表在答案下方 | 借鉴：示例问题 chip 用领域语言 |
+| Semantic Scholar（检索页） | 经典列表：标题、作者 pill、TLDR、Save/Cite | 白底、蓝色链接 | — | 对照组：纯列表，没有证据层 |
+
+两篇 UX 拆解的结论：研究型产品应同时提供"行内 chip（扫读）→ 弹窗/面板（核对）→ 完整来源列表（审计）"三层；chip 放在句末比脚注列表更不打断阅读；来源质量关键的产品要有"来源错了"这类针对来源的反馈入口。
+
+## 2. 改版前的问题
+
+- 配色是裸 Tailwind `slate/blue/violet` 字面量，散落在 40 多个文件里；没有主题层，无法做深色模式；DR 页用紫色（用户此前明确表示不喜欢紫色、偏好浅色基调）。
+- 没有品牌：侧栏无 logo / 名称；论文库页顶部显示裸 `lib-xxxx` id；统计条标签是英文大写缩写。
+- 快搜：引用 chip 只显示序号；答案没有标题和元信息；完成后没有复制 / 重跑 / 转 DR 的动作；证据面板无筛选；输入框单行、Enter 在中文输入法合成期间会误提交；没有快捷键。
+- DR：空状态顶部挂着一排全 0 的指标；报告没有目录；问题框单行截断。
+- 中文界面里大量英文残留（Cancel / Search / Open / Timeline / Report / Chunks …）。
+- `tsc -b` 已被两处后端类型变更打断（`dr_checkpoint`、`zoteroServerId`）。
+
+## 3. 设计决策
+
+1. **语义化设计令牌**（`frontend/src/index.css`）：`paper / surface / surface-2 / surface-3 / line / line-strong / ink / ink-2 / muted / faint / accent(-hover/-soft/-ink) / ok / warn / danger / struct` 各带 soft 色；用 Tailwind v4 `@theme inline` 注册为 `bg-surface`、`text-ink` 一类工具类。浅色为暖白纸色（#F7F6F3 / #FFFFFF），主色为钴蓝 #2459D9；深色用 `.dark` 类覆盖同一组变量。全项目 grep 后不再有裸 `slate/blue/violet/teal/sky/amber/emerald/red` 类名（demo 数据与测试除外）。
+2. **浅色 / 深色 / 跟随系统**（`frontend/src/lib/theme.ts`）：偏好存 `localStorage` `citemine.theme`，首帧前应用，侧栏底部循环切换。
+3. **字体**：界面无衬线（Inter / 系统 / 苹方），长文标题衬线（Iowan Old Style / Source Serif / Charter / 宋体回退），数据标签等宽。只用系统字体，离线可用。
+4. **引用 chip 显示作者年份**（`lib/paperLabel.ts`）："Molica 2025"，作者未知时回退 `#rank`；hover 高亮右侧证据卡，点击滚动定位，"查看原文"开抽屉。姓的提取：`Lastname, First` 取逗号前、CJK 整名、否则取末词。
+5. **快搜页**：输入框自动增高（最多约 6 行），Enter 提交、Shift+Enter 换行、IME 合成期间不提交，⌘K 全局聚焦；模式切换为分段控件并带一句说明 + 当前库规模；运行时步骤条 + 本页计时 + 运行日志；答案带衬线标题、模式/证据数/篇数/用时元信息；完成后"复制答案（带参考文献）/ 重新检索 / 转 Deep Research"；证据面板可按 全部 / 全文 / 表格·图 筛选；表格块预览把 `|` 折成 `·`；空回答时明确说明并提供重试。
+6. **DR 页**：指标只在有运行时显示为统计块；问题框同快搜；报告完成后自动切到报告 tab；报告右侧目录（标题 id 由 `lib/outline.ts` 与 Markdown 组件共用同一 slug）；时间线改为带颜色圆点的事件流，紫色全部换掉。
+7. **论文库**：库名代替 id，统计标签本地化，行内"作者 et al. (年)"，空状态带上传按钮，窄屏下左栏折叠为顶部搜索 + 上传按钮。
+8. **设置**：导航分组（模型 / 检索与入库 / 系统），保存结果改为右下角 4 秒自动消失的提示，表单控件统一高度与焦点样式，浏览器连接器卡片本地化。
+9. **侧栏**：品牌行、库切换下拉（超过 6 个库时出现筛选框，DR 每跑一次建一个库导致列表有 50 个），最近查询运行中标记，主内容区在大屏上作为带边框的"面板"。
+10. **中文文案**补齐：`common / shell / search / dr / papers` 里的英文残留全部翻译。
+
+## 4. 实现清单
+
+- 新文件：`components/ui.tsx`（Button / IconButton / Badge / Segmented / EmptyState / Kbd / StatTile / PanelHeading）、`components/Brand.tsx`、`lib/theme.ts`、`lib/paperLabel.ts`、`lib/outline.ts`、`features/search/export.ts`。
+- 重写：`index.css`、`Layout.tsx`、`SearchPage.tsx`、`search/components.tsx`、`DrPage.tsx`、`dr/timeline.tsx`、`papers/list.tsx`、`papers/shared.tsx`、`settings/fields.tsx`、`settings/BrowserConnectorCard.tsx`；`PapersPage.tsx` / `SettingsPage.tsx` / `OnboardingPage.tsx` 只换 JSX 与样式，数据流不动。
+- 修复：`eventRegistry.ts` 补 `dr_checkpoint: []`（后端回放已过滤的持久化事件）；两处测试夹具补 `zoteroServerId`；`DrPage.test.tsx` 的 tab 正则改为 `/报告|Report/`。
+- 所有页面文件 < 600 行；`tsc -b`、`vitest`（44 个）、根 `eslint frontend/src` 全部通过。
+
+## 5. 浏览器实测（Chrome 扩展，1440×900）
+
+- 五个页面浅色 / 深色截图核对；侧栏折叠、库筛选（输入"硼中子"过滤出 3 个库并切换）。
+- BNCT Research Map（356 篇）本库快搜两次：步骤条、计时、运行日志、96 → 92 条证据的初排替换、作者年份标签（Tsujino 2023 / Yadav 2026）均正常；回答阶段两次都在约 100 s 后空返回（见 §6）。
+- 25 天前的历史快搜（35 条证据）：衬线标题、元信息（本库 · 35 段证据 · 25 篇论文 · 28s，用时来自后端持久化 `duration`）、章节标题、`Xu 2025` chip hover 高亮 / 点击定位到第 25 张卡、抽屉内元数据 chip（Q1 · 第 19 页 · 重排分 · html_api · DOI）。
+- DR 历史（165 篇库，516 条事件）：统计块 22:59 / $0.29 / 12 agents / 6.18M tokens，完成徽标，报告自动展开并带 12 项目录，时间线事件流颜色正确；问题框自动增高到 3 行。
+- 论文库 165 篇列表与详情面板；设置页分组导航。
+- 未能验证：扩展的窗口 resize 对这个 Chrome 窗口不生效（`innerWidth` 始终 1394），窄屏布局用 iframe 嵌入方式核对。
+
+## 6. 顺带发现的非前端问题
+
+- **快搜回答模型空返回**：`llmRoleAssignments.answer = deepseek_flash`（DeepSeek 直连 `deepseek-flash`），两次本库检索都在 "Generating answer" 约 100 s 后以空答案结束，日志没有 warn/error；3 天前同库的一条快搜也是空答案。证据阶段正常。需要查 `QueryExecutor` 的回答调用是否把 `reasoning_content` 当成了内容、或 DeepSeek 直连的 flash 模型在该账号下返回空；前端已把这种结束状态改为"本次检索没有生成回答 + 重试"。
+- 旧入库论文作者缺失（`作者未知`）、作者字段只有首字母（`ZP 2022`、`W 2026`）——是元数据质量问题，chip 会退回序号。
+- DR 每次运行新建一个 `DR: …` 库，库列表已有 50 个，大多同名；前端加了筛选框兜底，根因在产品层（是否复用课题库）。
+
+## 7. 未做 / 下一步
+
+- 阅读页（PDF viewer + HTML）与追问聊天仍未开始（CLAUDE.md 已列）。
+- 引用 chip hover 浮卡预览（Consensus / Perplexity 都有）；"来源有误"反馈入口随课题反馈学习一起做。
+- `Layout.tsx` / `search/components.tsx` / `Markdown.tsx` 导出了非组件常量，Vite Fast Refresh 会整页刷新（开发体验问题，不影响产品）。
+- 真实窗口宽度 < 1024 的布局只经 iframe 核对，未在真实窗口尺寸下跑过。

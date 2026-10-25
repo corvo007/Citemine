@@ -77,8 +77,8 @@ function RequireConfigured({ children }: { children: ReactNode }) {
   }, [configured, demo]);
 
   if (demo && !configured) return <>{children}</>;
-  if (settings == null) return <div className="p-6 text-sm text-slate-500">{t("common.loadingConfig")}</div>;
-  if (error != null) return <div className="p-6 text-sm text-red-600">{error}</div>;
+  if (settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingConfig")}</div>;
+  if (error != null) return <div className="p-6 text-sm text-danger">{error}</div>;
   if (!configured) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
-import { Database, Filter, Loader2, RefreshCw, Search, SortAsc, SortDesc } from "lucide-react";
+import { Database, Filter, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
 import { buildPaperListParams } from "@/features/papers/params";
 import { initialPaperUploadState, reducePaperUploadEvent, type PaperUploadState } from "@/features/papers/upload";
 import { api } from "@/lib/api/client";
@@ -19,15 +19,9 @@ import type {
   RelatedPaper,
 } from "@/types/api";
 import { PaperDetail } from "./papers/detail";
-import {
-  EmptyPapers,
-  ListFooter,
-  ListLoading,
-  PaperRow,
-  StatsStrip,
-  UploadPanel,
-} from "./papers/list";
-import { IconButton, Segmented, CHUNK_WINDOW } from "./papers/shared";
+import { EmptyPapers, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./papers/list";
+import { Segmented, CHUNK_WINDOW } from "./papers/shared";
+import { IconButton } from "@/components/ui";
 import {
   buildDemoChunks,
   buildDemoStats,
@@ -52,7 +46,8 @@ const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
 export function PapersPage() {
   const { t } = useTranslation();
   const demo = isDemoMode();
-  const { currentLibraryId, load: loadLibraries } = useLibraryStore();
+  const { currentLibraryId, libraries, load: loadLibraries } = useLibraryStore();
+  const currentLibrary = libraries.find((library) => library.id === currentLibraryId) ?? null;
   const [papers, setPapers] = useState<PaperMetadata[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<PaperStatsResponse | null>(null);
@@ -263,7 +258,11 @@ export function PapersPage() {
       uploadControllerRef.current?.abort();
       for (const timer of uploadTimersRef.current) clearTimeout(timer);
       uploadTimersRef.current = [];
-      setUploadState({ ...initialPaperUploadState, running: true, detail: t("papers.uploading", { count: pdfFiles.length }) });
+      setUploadState({
+        ...initialPaperUploadState,
+        running: true,
+        detail: t("papers.uploading", { count: pdfFiles.length }),
+      });
 
       if (demo) {
         runDemoUpload(pdfFiles, applyUploadEvent, uploadTimersRef.current);
@@ -311,34 +310,39 @@ export function PapersPage() {
 
   const hasMore = papers.length < total;
 
+  const libraryName = currentLibrary?.displayName ?? currentLibraryId ?? t("papers.library");
+  const openUploadDialog = () => fileInputRef.current?.click();
+
   return (
-    <div className="relative flex h-full min-w-0 overflow-hidden bg-white text-slate-900">
-      <aside className="flex w-72 shrink-0 flex-col border-r border-slate-200 bg-slate-50">
-        <div className="border-b border-slate-200 p-4">
+    <div className="relative flex h-full min-w-0 overflow-hidden bg-surface text-ink">
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-line bg-paper md:flex">
+        <div className="border-b border-line p-4">
           <div className="flex items-center gap-2">
-            <Database size={18} className="text-slate-500" />
-            <h1 className="text-sm font-semibold text-slate-800">{t("papers.library")}</h1>
-            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={() => void fetchPapers(0)} className="ml-auto" />
+            <Database size={16} className="shrink-0 text-muted" />
+            <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={libraryName}>
+              {libraryName}
+            </h1>
+            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={() => void fetchPapers(0)} />
           </div>
           <StatsStrip stats={stats} />
         </div>
 
         <UploadPanel state={uploadState} fileInputRef={fileInputRef} onFiles={startUpload} onCancel={cancelUpload} />
 
-        <div className="space-y-3 border-t border-slate-200 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Filter size={13} />
+        <div className="space-y-3 border-t border-line p-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <Filter size={12} />
             {t("papers.filter")}
           </div>
           <label className="block">
             <span className="sr-only">{t("papers.searchPapers")}</span>
-            <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5">
-              <Search size={14} className="text-slate-400" />
+            <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
+              <Search size={14} className="text-faint" />
               <input
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
                 placeholder={t("papers.searchPlaceholder")}
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
               />
             </div>
           </label>
@@ -355,7 +359,8 @@ export function PapersPage() {
             <select
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value as PaperSortBy)}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm outline-none"
+              aria-label={t("papers.sortBy")}
+              className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -367,24 +372,46 @@ export function PapersPage() {
               label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
               icon={sortDir === "desc" ? SortDesc : SortAsc}
               onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
+              className="border border-line bg-surface"
             />
           </div>
         </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-3">
-          <div className="text-sm font-medium text-slate-800">
-            {papers.length.toLocaleString()} / {total.toLocaleString()} {t("papers.countSuffix")}
+        <div className="flex items-center gap-3 border-b border-line px-4 py-2.5 sm:px-5">
+          <div className="min-w-0 truncate text-sm font-medium text-ink">
+            {t("papers.countLine", { shown: papers.length.toLocaleString(), total: total.toLocaleString() })}
           </div>
-          {loading && <Loader2 size={14} className="animate-spin text-slate-400" />}
-          {listError != null && <div className="min-w-0 truncate text-xs text-red-600">{listError}</div>}
-          <div className="ml-auto text-xs text-slate-400">{currentLibraryId ?? "current"}</div>
+          {loading && <Loader2 size={14} className="animate-spin text-faint" />}
+          {listError != null && <div className="min-w-0 truncate text-xs text-danger">{listError}</div>}
+          <div className="ml-auto flex items-center gap-2 md:hidden">
+            <input
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              placeholder={t("papers.searchPlaceholder")}
+              aria-label={t("papers.searchPapers")}
+              className="h-8 w-36 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
+            />
+            <IconButton
+              label={t("papers.selectPdf")}
+              icon={Upload}
+              onClick={openUploadDialog}
+              className="border border-line bg-surface"
+            />
+          </div>
+          <div className="ml-auto hidden truncate text-xs text-faint md:block" title={currentLibraryId ?? undefined}>
+            {libraryName}
+          </div>
         </div>
 
         <div className="min-h-0 flex-1">
           {papers.length === 0 ? (
-            loading ? <ListLoading /> : <EmptyPapers />
+            loading ? (
+              <ListLoading />
+            ) : (
+              <EmptyPapers onUpload={openUploadDialog} />
+            )
           ) : (
             <Virtuoso
               className="h-full"

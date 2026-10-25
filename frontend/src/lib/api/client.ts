@@ -109,7 +109,9 @@ export const api = {
       libraryId == null ? "/api/queries" : `/api/queries?libraryId=${encodeURIComponent(libraryId)}`,
     ),
   getQuery: (queryId: string) =>
-    apiFetch<{ question: string; searchMode: SearchMode; status: string }>(`/api/queries/${encodeURIComponent(queryId)}`),
+    apiFetch<{ question: string; searchMode: SearchMode; status: string; duration?: number | null }>(
+      `/api/queries/${encodeURIComponent(queryId)}`,
+    ),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {
       method: "POST",

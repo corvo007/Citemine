@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { FileText, Loader2, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
 import type { PaperMetadata, PaperStatsResponse } from "@/types/api";
-import { Badge } from "./shared";
+import { Badge, Button, EmptyState, StatTile, cn } from "@/components/ui";
+import { authorYearLine } from "@/lib/paperLabel";
 
 export function UploadPanel({
   state,
@@ -45,42 +46,48 @@ export function UploadPanel({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`rounded-md border border-dashed p-3 ${dragging ? "border-blue-400 bg-blue-50" : "border-slate-300 bg-white"}`}
+        className={cn(
+          "rounded-lg border border-dashed p-3 transition-colors",
+          dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-surface",
+        )}
       >
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
+          disabled={state.running}
+          className="flex w-full flex-col items-center gap-1 rounded-md py-2 text-center hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Upload size={15} />
-          {t("papers.selectPdf")}
+          {state.running ? (
+            <Loader2 size={18} className="animate-spin text-accent" />
+          ) : (
+            <Upload size={18} className="text-muted" />
+          )}
+          <span className="text-sm font-medium text-ink">
+            {state.running ? t("papers.uploadingTitle") : t("papers.selectPdf")}
+          </span>
+          <span className="text-[11px] text-faint">{t("papers.dropHint")}</span>
         </button>
         {state.detail != null && !state.cancelled && (
-          <div className="mt-2 truncate text-xs text-slate-500">{state.detail}</div>
+          <div className="mt-2 truncate text-xs text-muted">{state.detail}</div>
         )}
         {state.result != null && state.done && !state.failed && !state.cancelled && (
-          <div className="mt-2 text-xs text-emerald-700">
+          <div className="mt-2 text-xs text-ok">
             {t("papers.imported", { ingested: state.result.ingested, total: state.result.total })}
           </div>
         )}
-        {state.cancelled && <div className="mt-2 text-xs text-slate-500">{t("papers.uploadCancelled")}</div>}
+        {state.cancelled && <div className="mt-2 text-xs text-muted">{t("papers.uploadCancelled")}</div>}
         {state.failed && (
-          <div className="mt-2 text-xs text-red-600">{state.error ?? t("papers.uploadUnknownError")}</div>
+          <div className="mt-2 text-xs text-danger">{state.error ?? t("papers.uploadUnknownError")}</div>
         )}
         {state.running && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="mt-2 flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
-          >
-            <X size={12} />
+          <Button variant="ghost" size="xs" icon={X} onClick={onCancel} className="mt-1 text-danger">
             {t("papers.cancel")}
-          </button>
+          </Button>
         )}
         {state.progress.length > 0 && (
-          <div className="mt-3 max-h-24 space-y-1 overflow-auto">
+          <div className="mt-2 max-h-24 space-y-1 overflow-auto border-t border-line pt-2">
             {state.progress.slice(-4).map((item, index) => (
-              <div key={`${item.workId ?? "progress"}-${index}`} className="truncate text-[11px] text-slate-500">
+              <div key={`${item.workId ?? "progress"}-${index}`} className="truncate text-[11px] text-muted">
                 {item.paperTitle != null ? `${item.paperTitle} — ${item.message}` : item.message}
               </div>
             ))}
@@ -92,21 +99,25 @@ export function UploadPanel({
 }
 
 export function StatsStrip({ stats }: { stats: PaperStatsResponse | null }) {
+  const { t } = useTranslation();
   const overview = stats?.overview;
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
-      <MiniMetric label="Total" value={overview?.totalPapers ?? 0} />
-      <MiniMetric label="Full" value={overview?.fullText ?? 0} />
-      <MiniMetric label="Abs" value={overview?.abstractOnly ?? 0} />
-    </div>
-  );
-}
-
-function MiniMetric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border border-slate-200 bg-white px-2 py-1.5">
-      <div className="text-[10px] uppercase text-slate-400">{label}</div>
-      <div className="font-mono text-sm text-slate-700">{value.toLocaleString()}</div>
+      <StatTile
+        label={t("papers.statTotal")}
+        value={(overview?.totalPapers ?? 0).toLocaleString()}
+        className="px-2.5 py-1.5"
+      />
+      <StatTile
+        label={t("papers.statFullText")}
+        value={(overview?.fullText ?? 0).toLocaleString()}
+        className="px-2.5 py-1.5"
+      />
+      <StatTile
+        label={t("papers.statAbstract")}
+        value={(overview?.abstractOnly ?? 0).toLocaleString()}
+        className="px-2.5 py-1.5"
+      />
     </div>
   );
 }
@@ -117,32 +128,38 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full min-w-0 gap-3 border-b border-slate-100 px-5 py-3 text-left hover:bg-slate-50 ${
-        selected ? "bg-blue-50" : "bg-white"
-      }`}
+      aria-current={selected ? "true" : undefined}
+      className={cn(
+        "relative flex w-full min-w-0 items-start gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-surface-2 sm:px-5",
+        selected ? "bg-accent-soft/50" : "bg-surface",
+      )}
     >
-      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500">
-        <FileText size={17} />
-      </div>
+      {selected && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-accent" aria-hidden="true" />}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-slate-800">{paper.title}</div>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-          <span className="max-w-52 truncate">
-            {paper.authors.slice(0, 3).join(", ") || t("papers.unknownAuthors")}
+        <div className="truncate text-sm font-medium leading-snug text-ink">{paper.title}</div>
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          <span className="max-w-56 truncate">
+            {authorYearLine(paper.authors, paper.year, t("papers.unknownAuthors"))}
           </span>
-          <span>{paper.year || t("papers.noDate")}</span>
-          <span className="max-w-44 truncate">{paper.journal || t("papers.unknownJournal")}</span>
-          {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
-          {paper.impactFactor != null && <Badge>IF {paper.impactFactor.toFixed(1)}</Badge>}
+          <span className="max-w-52 truncate">{paper.journal || t("papers.unknownJournal")}</span>
+          {paper.quartile != null && <Badge tone={paper.quartile === "Q1" ? "ok" : "neutral"}>{paper.quartile}</Badge>}
+          {paper.impactFactor != null && (
+            <Badge tone="neutral" mono>
+              IF {paper.impactFactor.toFixed(1)}
+            </Badge>
+          )}
           {paper.fullTextAvailable ? (
-            <Badge tone="green">{t("papers.fullTextTrue")}</Badge>
+            <Badge tone="ok">{t("papers.fullTextTrue")}</Badge>
           ) : (
-            <Badge tone="slate">{t("papers.fullTextFalse")}</Badge>
+            <Badge tone="outline">{t("papers.fullTextFalse")}</Badge>
           )}
         </div>
       </div>
-      <div className="hidden w-16 shrink-0 text-right font-mono text-xs text-slate-400 lg:block">
-        {paper.citationCount ?? "-"}
+      <div
+        className="hidden w-14 shrink-0 text-right font-mono text-xs text-faint lg:block"
+        title={t("papers.citationsCount")}
+      >
+        {paper.citationCount ?? "–"}
       </div>
     </button>
   );
@@ -151,20 +168,23 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
 export function ListFooter({ loading, hasMore }: { loading: boolean; hasMore: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-12 items-center justify-center text-xs text-slate-400">
+    <div className="flex h-12 items-center justify-center text-xs text-faint">
       {loading ? <Loader2 size={14} className="animate-spin" /> : hasMore ? t("common.loadingMore") : t("common.end")}
     </div>
   );
 }
 
-export function EmptyPapers() {
+export function EmptyPapers({ onUpload }: { onUpload?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full items-center justify-center px-6 text-center">
-      <div>
-        <FileText size={36} className="mx-auto mb-3 text-slate-300" />
-        <div className="text-sm font-medium text-slate-700">{t("papers.empty")}</div>
-      </div>
+    <div className="flex h-full items-center justify-center">
+      <EmptyState icon={FileText} title={t("papers.empty")} description={t("papers.emptyDesc")}>
+        {onUpload != null && (
+          <Button variant="primary" icon={Upload} onClick={onUpload}>
+            {t("papers.selectPdf")}
+          </Button>
+        )}
+      </EmptyState>
     </div>
   );
 }
@@ -172,7 +192,7 @@ export function EmptyPapers() {
 export function ListLoading() {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full items-center justify-center text-sm text-slate-400">
+    <div className="flex h-full items-center justify-center text-sm text-muted">
       <Loader2 size={18} className="mr-2 animate-spin" />
       {t("papers.loading")}
     </div>

@@ -41,7 +41,9 @@ export function ProvidersSection({
 }) {
   const { t } = useTranslation();
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
-    setProviders((current) => current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)));
+    setProviders((current) =>
+      current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
+    );
   };
   const updateModel = (modelIndex: number, patch: Partial<LlmModelEntry>) => {
     setProviders((current) =>
@@ -61,22 +63,22 @@ export function ProvidersSection({
       <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="w-full shrink-0 xl:w-60">
-          <div className="overflow-hidden rounded-md border border-slate-200">
+          <div className="overflow-hidden rounded-md border border-line">
             {providers.map((provider, index) => (
               <button
                 key={`${provider.id}-${index}`}
                 type="button"
                 onClick={() => setSelectedIndex(index)}
-                className={`flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-0 ${
-                  selectedIndex === index ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"
+                className={`flex w-full items-center gap-2 border-b border-line px-3 py-2 text-left text-sm last:border-0 ${
+                  selectedIndex === index ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2"
                 }`}
               >
-                <span className={`h-2 w-2 rounded-full ${provider.enabled !== false ? "bg-emerald-500" : "bg-slate-300"}`} />
+                <span className={`h-2 w-2 rounded-full ${provider.enabled !== false ? "bg-ok" : "bg-line-strong"}`} />
                 <span className="min-w-0 flex-1 truncate">{provider.name || t("settings.unnamed")}</span>
-                <span className="text-xs text-slate-400">{provider.models.length}</span>
+                <span className="text-xs text-faint">{provider.models.length}</span>
               </button>
             ))}
-            {providers.length === 0 && <div className="px-3 py-2 text-sm text-slate-400">{t("settings.noProviders")}</div>}
+            {providers.length === 0 && <div className="px-3 py-2 text-sm text-faint">{t("settings.noProviders")}</div>}
           </div>
           <button
             type="button"
@@ -87,7 +89,7 @@ export function ProvidersSection({
               ]);
               setSelectedIndex(providers.length);
             }}
-            className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 py-1.5 text-xs text-slate-500 hover:border-slate-400 hover:text-slate-700"
+            className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-line-strong py-1.5 text-xs text-muted hover:border-line-strong hover:text-ink"
           >
             <Plus size={13} />
             {t("settings.addProvider")}
@@ -97,7 +99,11 @@ export function ProvidersSection({
         {selectedProvider != null && (
           <div className="min-w-0 flex-1 space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("settings.name")} value={selectedProvider.name} onChange={(value) => updateProvider({ name: value })} />
+              <Field
+                label={t("settings.name")}
+                value={selectedProvider.name}
+                onChange={(value) => updateProvider({ name: value })}
+              />
               <SelectField
                 label={t("settings.type")}
                 value={selectedProvider.type}
@@ -122,19 +128,25 @@ export function ProvidersSection({
                 className="sm:col-span-2"
               />
             </div>
-            <CheckboxField label={t("settings.enable")} checked={selectedProvider.enabled !== false} onChange={(enabled) => updateProvider({ enabled })} />
+            <CheckboxField
+              label={t("settings.enable")}
+              checked={selectedProvider.enabled !== false}
+              onChange={(enabled) => updateProvider({ enabled })}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={busy || selectedProvider.apiHost.trim().length === 0}
                 onClick={() => void onTest(selectedProvider, selectedIndex)}
-                className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Activity size={12} className="mr-1 inline" />
                 {t("settings.test")}
               </button>
               {testResult != null && testResult.index === selectedIndex && (
-                <span className={`min-w-0 truncate text-xs ${testResult.result.status === "ok" ? "text-emerald-700" : "text-red-600"}`}>
+                <span
+                  className={`min-w-0 truncate text-xs ${testResult.result.status === "ok" ? "text-ok" : "text-danger"}`}
+                >
                   {testResult.result.status === "ok"
                     ? t("settings.testOk", { count: testResult.result.modelCount, ms: testResult.result.latencyMs })
                     : t("settings.testFailed", { message: testResult.result.message })}
@@ -143,13 +155,13 @@ export function ProvidersSection({
             </div>
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium text-slate-800">{t("settings.models")}</h3>
+                <h3 className="text-sm font-medium text-ink">{t("settings.models")}</h3>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={busy || selectedProvider.apiHost.trim().length === 0}
                     onClick={() => void onDiscover(selectedProvider, selectedIndex)}
-                    className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw size={12} className="mr-1 inline" />
                     {t("settings.discover")}
@@ -162,13 +174,16 @@ export function ProvidersSection({
                           index === selectedIndex
                             ? {
                                 ...provider,
-                                models: [...provider.models, { id: newModelId(), name: "New Model", model: "", maxTokens: 4096, temperature: 0.3 }],
+                                models: [
+                                  ...provider.models,
+                                  { id: newModelId(), name: "New Model", model: "", maxTokens: 4096, temperature: 0.3 },
+                                ],
                               }
                             : provider,
                         ),
                       )
                     }
-                    className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                    className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2"
                   >
                     <Plus size={12} className="mr-1 inline" />
                     {t("settings.add")}
@@ -179,24 +194,43 @@ export function ProvidersSection({
                 {selectedProvider.models.map((model, index) => (
                   <div
                     key={`${model.id}-${index}`}
-                    className="grid grid-cols-2 gap-2 rounded-md border border-slate-200 p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_32px]"
+                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_32px]"
                   >
-                    <Field label={t("settings.name")} value={model.name} onChange={(value) => updateModel(index, { name: value })} />
-                    <Field label="Model" value={model.model} onChange={(value) => updateModel(index, { model: value })} />
-                    <NumberField label="Tokens" value={model.maxTokens} onChange={(value) => updateModel(index, { maxTokens: value })} />
-                    <NumberField label="Temp" value={model.temperature} step="0.1" onChange={(value) => updateModel(index, { temperature: value })} />
+                    <Field
+                      label={t("settings.name")}
+                      value={model.name}
+                      onChange={(value) => updateModel(index, { name: value })}
+                    />
+                    <Field
+                      label="Model"
+                      value={model.model}
+                      onChange={(value) => updateModel(index, { model: value })}
+                    />
+                    <NumberField
+                      label="Tokens"
+                      value={model.maxTokens}
+                      onChange={(value) => updateModel(index, { maxTokens: value })}
+                    />
+                    <NumberField
+                      label="Temp"
+                      value={model.temperature}
+                      step="0.1"
+                      onChange={(value) => updateModel(index, { temperature: value })}
+                    />
                     <button
                       type="button"
                       onClick={() =>
                         setProviders((current) =>
                           current.map((provider, providerIndex) =>
-                            providerIndex === selectedIndex ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) } : provider,
+                            providerIndex === selectedIndex
+                              ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) }
+                              : provider,
                           ),
                         )
                       }
                       aria-label={t("settings.removeModel")}
                       title={t("settings.removeModel")}
-                      className="self-end justify-self-start rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 xl:mt-5"
+                      className="self-end justify-self-start rounded p-1 text-faint hover:bg-danger-soft hover:text-danger xl:mt-5"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -238,8 +272,13 @@ export function RolesSection({
     <section>
       <Header title={t("settings.navRoles")} onSave={onSave} busy={busy} />
       <div className="max-w-2xl space-y-3">
-        <RoleSelect label={t("settings.defaultModel")} value={roles.defaultModelId} options={modelOptions} onChange={(value) => setRole("defaultModelId", value)} />
-        <div className="rounded-md border border-slate-200">
+        <RoleSelect
+          label={t("settings.defaultModel")}
+          value={roles.defaultModelId}
+          options={modelOptions}
+          onChange={(value) => setRole("defaultModelId", value)}
+        />
+        <div className="rounded-md border border-line">
           {["planner", "answer", "summarizer"].map((role) => (
             <RoleSelect
               key={role}
@@ -251,7 +290,7 @@ export function RolesSection({
             />
           ))}
         </div>
-        <div className="rounded-md border border-slate-200">
+        <div className="rounded-md border border-line">
           {(["coordinator", "researcher", "evaluator", "writer"] as const).map((role) => (
             <RoleSelect
               key={role}
@@ -289,14 +328,49 @@ export function EmbeddingSection({
           options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
           onChange={(value) => setEmbedding({ ...embedding, provider: value as EmbeddingConfig["provider"] })}
         />
-        <Field label="Model" value={embedding.model} onChange={(value) => setEmbedding({ ...embedding, model: value })} />
-        <Field label="Base URL" value={embedding.baseUrl} onChange={(value) => setEmbedding({ ...embedding, baseUrl: value })} className="sm:col-span-2" />
-        <Field label="API Key" type="password" value={embedding.apiKey} onChange={(value) => setEmbedding({ ...embedding, apiKey: value })} className="sm:col-span-2" />
-        <NumberField label="Dimensions" value={embedding.dimensions} onChange={(value) => setEmbedding({ ...embedding, dimensions: value })} />
-        <NumberField label="Max Input Chars" value={embedding.maxInputChars} onChange={(value) => setEmbedding({ ...embedding, maxInputChars: value })} />
-        <NumberField label="Timeout ms" value={embedding.timeoutMs} onChange={(value) => setEmbedding({ ...embedding, timeoutMs: value })} />
-        <NumberField label="Batch Size" value={embedding.batchSize ?? 64} onChange={(value) => setEmbedding({ ...embedding, batchSize: value })} />
-        <NumberField label="Concurrency" value={embedding.concurrency ?? 1} onChange={(value) => setEmbedding({ ...embedding, concurrency: value })} />
+        <Field
+          label="Model"
+          value={embedding.model}
+          onChange={(value) => setEmbedding({ ...embedding, model: value })}
+        />
+        <Field
+          label="Base URL"
+          value={embedding.baseUrl}
+          onChange={(value) => setEmbedding({ ...embedding, baseUrl: value })}
+          className="sm:col-span-2"
+        />
+        <Field
+          label="API Key"
+          type="password"
+          value={embedding.apiKey}
+          onChange={(value) => setEmbedding({ ...embedding, apiKey: value })}
+          className="sm:col-span-2"
+        />
+        <NumberField
+          label="Dimensions"
+          value={embedding.dimensions}
+          onChange={(value) => setEmbedding({ ...embedding, dimensions: value })}
+        />
+        <NumberField
+          label="Max Input Chars"
+          value={embedding.maxInputChars}
+          onChange={(value) => setEmbedding({ ...embedding, maxInputChars: value })}
+        />
+        <NumberField
+          label="Timeout ms"
+          value={embedding.timeoutMs}
+          onChange={(value) => setEmbedding({ ...embedding, timeoutMs: value })}
+        />
+        <NumberField
+          label="Batch Size"
+          value={embedding.batchSize ?? 64}
+          onChange={(value) => setEmbedding({ ...embedding, batchSize: value })}
+        />
+        <NumberField
+          label="Concurrency"
+          value={embedding.concurrency ?? 1}
+          onChange={(value) => setEmbedding({ ...embedding, concurrency: value })}
+        />
       </div>
     </section>
   );
@@ -324,12 +398,40 @@ export function RerankerSection({
           onChange={(value) => setReranker({ ...reranker, provider: value as RerankerConfig["provider"] })}
         />
         <Field label="Model" value={reranker.model} onChange={(value) => setReranker({ ...reranker, model: value })} />
-        <Field label="Base URL" value={reranker.baseUrl} onChange={(value) => setReranker({ ...reranker, baseUrl: value })} className="sm:col-span-2" />
-        <Field label="API Key" type="password" value={reranker.apiKey} onChange={(value) => setReranker({ ...reranker, apiKey: value })} className="sm:col-span-2" />
-        <NumberField label="Top N" value={reranker.topN} onChange={(value) => setReranker({ ...reranker, topN: value })} />
-        <NumberField label="Max Input Chars" value={reranker.maxInputChars} onChange={(value) => setReranker({ ...reranker, maxInputChars: value })} />
-        <NumberField label="Timeout ms" value={reranker.timeoutMs} onChange={(value) => setReranker({ ...reranker, timeoutMs: value })} />
-        <TextAreaField label="Instruction" value={reranker.instruction ?? ""} onChange={(value) => setReranker({ ...reranker, instruction: value })} className="sm:col-span-2" />
+        <Field
+          label="Base URL"
+          value={reranker.baseUrl}
+          onChange={(value) => setReranker({ ...reranker, baseUrl: value })}
+          className="sm:col-span-2"
+        />
+        <Field
+          label="API Key"
+          type="password"
+          value={reranker.apiKey}
+          onChange={(value) => setReranker({ ...reranker, apiKey: value })}
+          className="sm:col-span-2"
+        />
+        <NumberField
+          label="Top N"
+          value={reranker.topN}
+          onChange={(value) => setReranker({ ...reranker, topN: value })}
+        />
+        <NumberField
+          label="Max Input Chars"
+          value={reranker.maxInputChars}
+          onChange={(value) => setReranker({ ...reranker, maxInputChars: value })}
+        />
+        <NumberField
+          label="Timeout ms"
+          value={reranker.timeoutMs}
+          onChange={(value) => setReranker({ ...reranker, timeoutMs: value })}
+        />
+        <TextAreaField
+          label="Instruction"
+          value={reranker.instruction ?? ""}
+          onChange={(value) => setReranker({ ...reranker, instruction: value })}
+          className="sm:col-span-2"
+        />
       </div>
     </section>
   );
