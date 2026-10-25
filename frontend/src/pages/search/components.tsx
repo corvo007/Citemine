@@ -314,7 +314,6 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
           <QualityBadge value={item.sourceQuality} />
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
-          {item.section != null && <Badge tone="neutral">{item.section}</Badge>}
           {item.pageNum != null && <Badge tone="neutral">{t("search.pageLabel", { page: item.pageNum })}</Badge>}
           {item.fulltextSource != null && (
             <Badge tone="outline" mono>
@@ -337,6 +336,10 @@ export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
 
       {!bodyIsTable && (
         <div className="rounded-lg border border-line bg-surface p-4">
+          {/* The section the passage comes from reads as its heading, the way it does in the paper. */}
+          {item.section != null && item.section.length > 0 && (
+            <h4 className="mb-2 text-sm font-semibold leading-snug text-ink">{item.section}</h4>
+          )}
           <Markdown content={normalizeInlineTable(body)} />
         </div>
       )}
