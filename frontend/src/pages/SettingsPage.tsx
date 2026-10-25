@@ -416,6 +416,7 @@ export function SettingsPage() {
               onTest={testProvider}
               testResult={providerTest}
               onSave={saveProviders}
+              roles={roles}
             />
           )}
           {active === "roles" && (

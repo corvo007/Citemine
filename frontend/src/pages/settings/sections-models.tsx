@@ -27,11 +27,14 @@ export function ProvidersSection({
   onTest,
   testResult,
   onSave,
+  roles,
 }: {
   busy: boolean;
   providers: LlmProviderConfig[];
   selectedIndex: number;
   selectedProvider: LlmProviderConfig | null;
+  /** Role assignments decide which thinking default an unchosen model entry shows. */
+  roles: LlmRoleAssignments | null;
   setProviders: (updater: (current: LlmProviderConfig[]) => LlmProviderConfig[]) => void;
   setSelectedIndex: (index: number) => void;
   onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
@@ -219,13 +222,8 @@ export function ProvidersSection({
                     />
                     <SelectField
                       label={t("settings.thinking")}
-                      value={model.thinking ?? ""}
-                      options={[
-                        { value: "", label: t("settings.thinkingDefault"), disabled: true },
-                        { value: "enabled", label: t("settings.thinkingOn") },
-                        { value: "disabled", label: t("settings.thinkingOff") },
-                        { value: "provider", label: t("settings.thinkingProvider") },
-                      ]}
+                      value={model.thinking ?? thinkingDefaultFor(model.id, roles)}
+                      options={thinkingOptions(model, roles, t)}
                       onChange={(value) =>
                         updateModel(index, {
                           thinking:
@@ -259,6 +257,32 @@ export function ProvidersSection({
       </div>
     </section>
   );
+}
+
+/**
+ * Thinking default for an entry that has no choice yet, mirroring `resolveAllRoles` on the backend:
+ * entries used only by Deep Research roles run with thinking on, everything else off.
+ */
+function thinkingDefaultFor(modelId: string, roles: LlmRoleAssignments | null): "enabled" | "disabled" {
+  if (roles == null || modelId.length === 0) return "disabled";
+  const resolve = (roleModelId: string) => (roleModelId.length > 0 ? roleModelId : roles.defaultModelId);
+  const quickSearch = [roles.planner, roles.answer, roles.summarizer].map(resolve);
+  const deepResearch = Object.values(roles.deepResearch).map(resolve);
+  return deepResearch.includes(modelId) && !quickSearch.includes(modelId) ? "enabled" : "disabled";
+}
+
+function thinkingOptions(
+  model: LlmModelEntry,
+  roles: LlmRoleAssignments | null,
+  t: (key: string) => string,
+): Array<{ value: string; label: string }> {
+  const fallback = model.thinking == null ? thinkingDefaultFor(model.id, roles) : null;
+  const suffix = (value: "enabled" | "disabled") => (fallback === value ? t("settings.thinkingDefaultSuffix") : "");
+  return [
+    { value: "enabled", label: `${t("settings.thinkingOn")}${suffix("enabled")}` },
+    { value: "disabled", label: `${t("settings.thinkingOff")}${suffix("disabled")}` },
+    { value: "provider", label: t("settings.thinkingProvider") },
+  ];
 }
 
 export function RolesSection({
