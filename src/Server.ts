@@ -282,8 +282,11 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     clearInterval(cleanupTimer);
     clearInterval(idleTimer);
 
-    // Stop accepting new connections
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    // Stop accepting new connections. close() waits for open ones, and an SSE observer (a page
+    // watching a run or follow-up) never ends on its own, so they are closed too.
+    const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+    if ("closeAllConnections" in server) server.closeAllConnections();
+    await closed;
 
     // Cleanup singleton resources (browser, render workers, ONNX sessions)
     await Promise.allSettled([disposeDocextIfLoaded()]);
