@@ -32,6 +32,7 @@
 |------|------|------|
 | [CiteMine 与 OpenScholar 组件接入核查](./2026-10-20-openscholar-component-integration.md) | 召回、嵌入、重排、回答、自反馈、引用逐项对照 OpenScholar（固定提交）。重排最易试接（兼容 /rerank 或 /score 即可复用 provider，阈值需重校）；嵌入需匹配 pooling/距离契约并全库重建；S2 snippet/search 远程片段召回需单独的片段身份与快照适配。仅调研，未实施。 | 2026-10-20 |
 | [快搜问题理解与检索式生成：外部实践](./2026-10-21-query-understanding-best-practices.md) | Cochrane 检索式结构、LLM Boolean 查询复现/AutoBool、ReDI 拆解、LLM 扩展失败条件、Scholar QA、PaSa。发现本地 FTS 未用概念组（同义词与跨语言实体被 AND）、结局被当必需概念、零结果无放宽；仅调研，未实施。 | 2026-10-21 |
+| [DR 报告出图：Mermaid / 结构化图说明 / SVG](./2026-10-25-dr-figures-mermaid-evaluation.md) | 人类综述的图分概念结构图与生物化学示意，前者是 DR 的地图价值所在。LLM 写 Mermaid 的两个 benchmark（能渲染≠正确，执行反馈修复消除大部分差距）；Node 端 `mermaid.parse` 实测；竞品无一做可溯源概念图。三路线矩阵，建议 Phase 1 Mermaid 三图型 + 验证纠错 + 图注引用，Phase 2 视结果转自绘。 | 2026-10-25 |
 | [DR Cache 第 8 轮：trace 逐步归因](./2026-10-24-dr-cache-round-8.md) | E2E 命中率 92–94% 已是结构上限，问题是未命中单价 10 倍。trace 归因出四个结构性来源：共享上下文放在私有任务后、并行 agent 同毫秒起跑、评估者新台账插在旧报告前、同一 agent 内证据块反复全文重发。四项已修，待下次 E2E trace 验证；顺带验证第 7 轮写作者重排。 | 2026-10-24 |
 | [DR 引用广度：历史回溯、当前瓶颈与增强方案](./2026-10-24-dr-citation-breadth-review.md) | 14 次运行数据：库 ≥138 篇时引用停在 66–84，瓶颈已从研究阶段挪到写作侧（每位点 1.16 篇引文对 Hou 2.25，topK 5 无每篇上限，写作者看不到库清单）。外部：引文扩展召回 <20% → >80%、人类引用列表一半不相关、Undermind 发现率停止规则。三个杠杆 A 并引 / B 每节清单 / C 共引扩展，待决定。 | 2026-10-24 |
 | [Asta 搜索流程与 Insights：定位差异与选择性借鉴](./2026-10-21-asta-search-insights-positioning.md) | Safari BNCT 页面与固定源码核查：条件提取、引用扩展、逐篇相关性依据和结果分类。保留 CiteMine 跨源证据检索定位，明确预建语料差异与接入条件；仅调研归档，未立项或实施。 | 2026-10-21 |
