@@ -70,10 +70,10 @@ export function readReportReferences(value: unknown): Map<number, ReportReferenc
     else if (ref.kind === "clinical_trial") detail.label = text(ref.nctId) ?? fallback;
     else if (ref.kind === "fda_label") {
       detail.label = firstString(ref.brandNames) ?? firstString(ref.genericNames) ?? fallback;
-      detail.title = detail.title.length > 0 ? detail.title : "FDA label";
+      detail.title = `${detail.label} · FDA label`;
     } else if (ref.kind === "fda_safety") {
       detail.label = text(ref.drugName) ?? fallback;
-      detail.title = detail.title.length > 0 ? detail.title : "openFDA FAERS";
+      detail.title = `${detail.label} · openFDA FAERS`;
     } else if (ref.kind === "database_record") detail.label = text(snapshot.source) ?? fallback;
     references.set(ref.refNum, detail);
   }

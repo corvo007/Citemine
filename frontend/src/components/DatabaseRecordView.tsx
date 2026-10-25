@@ -13,8 +13,6 @@ const LIMITS = {
   compact: { rows: 5, items: 12, columns: 6 },
   full: { rows: 25, items: 40, columns: 8 },
 };
-/** Beyond this a value that cannot be laid out as text, list or table is offered as raw JSON. */
-const RAW_THRESHOLD = 20000;
 const CELL_TEXT_CHARS = 120;
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -275,27 +273,23 @@ function Value({ value: raw, depth, mode, place }: { value: Json; depth: number;
   );
 }
 
-/** Values too large to lay out (PubChem atom tables) are offered as raw JSON instead of a wall of numbers. */
-function isOversized(value: Json, text: string): boolean {
-  if (text.length <= RAW_THRESHOLD) return false;
-  if (isSectionList(value)) return false;
-  if (Array.isArray(value) && value.length > 0 && value.map(unwrap).every(isRecord)) return false;
-  return !isPrimitive(value);
-}
+/** A field this long (PubChem's compound record, EUCTR protocol sections) starts folded; it stays formatted inside. */
+const FOLD_THRESHOLD = { compact: 2500, full: 12000 };
 
 function Section({ section, mode }: { section: RecordSection; mode: Mode }) {
   const { t } = useTranslation();
   const value = parseValue(section.text);
+  const folded = !isPrimitive(value) && !isSectionList(value) && section.text.length > FOLD_THRESHOLD[mode];
   return (
     <div className="contents">
       <dt className="text-muted">{humanizeKey(section.title)}</dt>
       <dd className="min-w-0 text-ink-2">
-        {isOversized(value, section.text) ? (
+        {folded ? (
           <details>
-            <summary className="cursor-pointer text-ink">{t("dr.rawData", { count: section.text.length })}</summary>
-            <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words text-[11px]">
-              {JSON.stringify(value, null, 2)}
-            </pre>
+            <summary className="cursor-pointer text-ink">{t("dr.foldedField", { count: section.text.length })}</summary>
+            <div className="mt-1.5">
+              <Value value={value} depth={0} mode={mode} place="block" />
+            </div>
           </details>
         ) : (
           <Value value={value} depth={0} mode={mode} place="block" />

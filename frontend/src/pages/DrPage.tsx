@@ -357,9 +357,12 @@ export function DrPage() {
                 type="button"
                 onClick={() => setComposerOpen(true)}
                 title={question}
-                className="min-w-0 flex-1 truncate text-left text-sm text-ink hover:text-accent-ink"
+                className={cn(
+                  "min-w-0 flex-1 truncate text-left text-sm hover:text-accent-ink",
+                  question.trim().length > 0 ? "text-ink" : "text-faint",
+                )}
               >
-                {question}
+                {question.trim().length > 0 ? question : t("dr.question")}
               </button>
               <span className="hidden shrink-0 font-mono text-[11px] text-faint md:inline">
                 {formatMs(durationMs)} · {formatCost(cost)} · {agentList.length} {t("dr.agents")} ·{" "}
