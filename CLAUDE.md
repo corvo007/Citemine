@@ -145,6 +145,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 3. **前端 polish + 缺失页面** — 阅读页（PDF viewer + HTML fallback）、追问聊天
 4. **领域数据库 Phase 3** — 快搜接领域工具 + 独立证据卡
 5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`。AGPL-3.0 已加（10-20）；patchright/playwright 与四个浏览器 provider 已删（10-23）
+6. **Zotero 前端入口（用户 10-25 定为下一次做）** — 后端 import / export / sync / status / collections 已就绪，前端没有入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、Zotero 连接状态。范围见 `docs/plans/2026-10-23-zotero-integration-followup.md`「下一步」第 4 条
 
 ### 进行中
 
@@ -175,7 +176,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 - **DR Research provenance / 方法透明度（暂缓）** — 同上 §7。候选两层方案需先比较 Run Manifest、persisted events + projection、versioned run record。当前不实施、不 E2E
 - **DR 引用广度** — `docs/research/2026-10-24-dr-citation-breadth-review.md`。10-24 诊断修正：库大小已不是瓶颈（库 ≥138 篇时引用停在 66–84，BNCT 189 篇只引 38%），瓶颈在写作侧（每位点 1.16 篇引文对 Hou 2.25、`search_library` 页面小且无每篇上限、写作者看不到库清单）。已做（10-24）：写作检索页面下限 10 块、每篇 1 块（A）、每节库内论文清单（B）、`get_references` 共引排序与引文扩展列为核心步骤（C）、写作结构改为"先概括再锚定"（用户决定，更接近人类综述）、摘要名下点名正文节的问题进修订且修订循环至多 3 轮。五次 BNCT 写作回放：引用 76 → 94 篇、每句引用 0.61 → 0.81、并引位点 15% → 24%；代价是正文 8,971 → 10,457 字、表格 1 → 6。C 等完整 E2E。 **图表（10-25）**：报告可带 Mermaid 图（flowchart / graph / timeline / quadrantChart / mindmap），大纲阶段规划（每节可选、≤3 张），节写作者画出，代码管二值规则（白名单、≤12 节点、标签 ≤24 字、图注带引用、`mermaid.parse`，`Lib/Mermaid` 用 jsdom 只在导入期间），审稿人 D1 判断图是否多余、修订可按其意见删图，装配时图注重编号，前端 strict 模式渲染并随主题。BNCT 回放 3 规划 / 3 画出 / 审稿删 1，`docs/research/2026-10-25-dr-figures-mermaid-evaluation.md` §5.1。数值图待 Phase 2。旧条目"搜索覆盖率不足（researcher 选择性 + evaluator 阈值）"已过期
 - **代码全面审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（127 条：06-03 修 57，10-23 再修 30，另 19 条已被后续工作覆盖；剩余是结构性项——15 个超 600 行文件、Registry 层级、daemonFetch 泛型——和按设计保留项，见文档 10-23 进展块）；7 月后提交审查 `docs/research/2026-10-21-post-july-commit-review.md`
-- **Zotero 集成复查** — `docs/plans/2026-10-23-zotero-integration-followup.md`。10-23 在 Zotero 10 实测后已修：export 返回值双重编码、集合归属改 `setCollections`、按 DOI/标题查重、三个动作接受 `libraryId`、附件选择排除 pdf2zh 派生件、sync 游标带 `Zotero-Server-ID`、abort 信号贯穿；新增 CLI `zotero export`。写入路径暂只用 Debug Bridge 3.0.1（Zotero 7–12），本地写 API（≥10）待定。剩余：无 PDF 条目仅元数据入库与「摘要入库方案 B」一起决定；MCP / 前端入口
+- **Zotero 集成复查** — `docs/plans/2026-10-23-zotero-integration-followup.md`。10-23 在 Zotero 10 实测后已修：export 返回值双重编码、集合归属改 `setCollections`、按 DOI/标题查重、三个动作接受 `libraryId`、附件选择排除 pdf2zh 派生件、sync 游标带 `Zotero-Server-ID`、abort 信号贯穿；新增 CLI `zotero export`。写入路径暂只用 Debug Bridge 3.0.1（Zotero 7–12），本地写 API（≥10）待定。剩余：无 PDF 条目仅元数据入库与「摘要入库方案 B」一起决定；MCP `import_from_zotero`；前端入口下一次做（用户 10-25，见「当前决策」第 6 条）
 - **库作为标签的界面** — `docs/plans/2026-10-25-library-tags-ui.md`。第一步（10-25）已实施：去掉全局库切换器，论文库页全库列表 + 库标签 + 按库筛选，上传 / 快搜范围 / 在线入库目标在用时选库（用户库优先、DR 运行分组在后），最近查询跨库带库标签；后端 `libraries.origin`、跨库列表与统计、查询范围。**第二步待拍板**：DR 运行改为打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空；文档里列了前提漂移核对清单
 - **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。已实施 10 项（10-22）。10-23 又做了：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」。待做：入库门槛方案 C（正文检测与短文取舍拆分）+ 摘要入库方案 B；MCP `search_library` 是否保留重排；旧向量库重建前入库回滚（用户决定暂不处理）
 

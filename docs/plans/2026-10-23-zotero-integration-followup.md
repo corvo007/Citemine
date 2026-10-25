@@ -83,4 +83,10 @@
 
 1. #6 与摘要入库方案 B 一起决定。
 2. 需要时再接本地写 API（Zotero ≥ 10）作为主路径，Debug Bridge 兜底。
-3. MCP 加 `import_from_zotero` / 前端入口。
+3. MCP 加 `import_from_zotero`。
+4. **前端入口（用户 2026-10-25 定为下一次做）**。后端已就绪：`POST /api/zotero` 的 `status | collections` 即时返回，`import | export | sync` 走后台任务 + SSE（`GET /api/zotero/tasks/:id/stream` 重连、`POST /api/zotero/tasks/:id/cancel` 取消）。前端要做：
+   - 论文库页「从 Zotero 导入」：选 Zotero 库与集合 → 选入库目标库 → 后台进度（断开可重连、可取消）→ 结果汇总（新增 / 已存在 / 无 PDF 跳过）。
+   - 导出到 Zotero：论文库选中的论文、快搜证据面板、DR 参考文献 → 选集合写入，已存在的按 DOI / 标题查重不重复建条目。
+   - 同步：显示上次同步时间与游标，手动触发。
+   - 设置页 Zotero 一节（或健康检查一项）：Zotero 是否在运行、Debug Bridge 插件是否可用，不可用时给安装说明。
+   - 无 PDF 条目的处理随第 1 条（摘要入库方案 B）决定。
