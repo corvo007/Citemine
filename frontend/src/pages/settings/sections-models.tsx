@@ -219,13 +219,16 @@ export function ProvidersSection({
                     />
                     <SelectField
                       label={t("settings.thinking")}
-                      value={model.thinking ?? "disabled"}
+                      value={model.thinking ?? "default"}
                       options={[
-                        { value: "disabled", label: t("settings.thinkingOff") },
+                        { value: "default", label: t("settings.thinkingDefault") },
                         { value: "enabled", label: t("settings.thinkingOn") },
+                        { value: "disabled", label: t("settings.thinkingOff") },
                       ]}
                       onChange={(value) =>
-                        updateModel(index, { thinking: value === "enabled" ? "enabled" : "disabled" })
+                        updateModel(index, {
+                          thinking: value === "enabled" || value === "disabled" ? value : undefined,
+                        })
                       }
                     />
                     <button

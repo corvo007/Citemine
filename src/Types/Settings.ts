@@ -16,8 +16,9 @@ export const llmModelEntrySchema = z.object({
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
   /**
-   * Hybrid-thinking switch, sent as `thinking: { type }`. Absent means OFF on DeepSeek / SiliconFlow hosts
-   * (their reasoning tokens count against maxTokens); other OpenAI-compatible hosts get no switch unless set.
+   * Hybrid-thinking switch, sent to OpenAI-compatible endpoints as `thinking: { type }` (reasoning tokens
+   * count against maxTokens on DeepSeek-style models). Absent means the role default: quick-search roles
+   * off, Deep Research roles on.
    */
   thinking: z.enum(["enabled", "disabled"]).optional(),
 });
@@ -47,7 +48,10 @@ export const llmProviderSchema = z.object({
   baseModel: z.string().min(1).optional(),
   maxTokens: z.number().int().positive().default(4096),
   temperature: z.number().min(0).max(2).default(0.3),
+  /** The model entry's explicit choice; wins over `thinkingDefault`. */
   thinking: z.enum(["enabled", "disabled"]).optional(),
+  /** Role default filled in by `resolveAllRoles`: quick-search roles "disabled", Deep Research roles "enabled". */
+  thinkingDefault: z.enum(["enabled", "disabled"]).optional(),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
@@ -459,22 +463,30 @@ const PLACEHOLDER_LLM: LlmProvider = {
   temperature: 0.3,
 };
 
+/**
+ * Thinking default per role when the model entry leaves it unset. Quick search sits on an interactive
+ * path where reasoning can eat the whole max_tokens budget (2026-10-25, empty answers); Deep Research
+ * agents reason over long tool loops and keep it on.
+ */
+const QUICK_SEARCH_THINKING = "disabled" as const;
+const DEEP_RESEARCH_THINKING = "enabled" as const;
+
 export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
-  const tryResolve = (modelId: string): LlmProvider => {
+  const tryResolve = (modelId: string, thinkingDefault: "enabled" | "disabled"): LlmProvider => {
     const effectiveModelId = modelId.length > 0 ? modelId : assignments.defaultModelId;
-    if (effectiveModelId.length === 0) return PLACEHOLDER_LLM;
-    return resolveModel(providers, effectiveModelId);
+    if (effectiveModelId.length === 0) return { ...PLACEHOLDER_LLM, thinkingDefault };
+    return { ...resolveModel(providers, effectiveModelId), thinkingDefault };
   };
   const dr = assignments.deepResearch;
   const result: LlmRoles = {
-    planner: tryResolve(assignments.planner),
-    answer: tryResolve(assignments.answer),
-    summarizer: tryResolve(assignments.summarizer),
+    planner: tryResolve(assignments.planner, QUICK_SEARCH_THINKING),
+    answer: tryResolve(assignments.answer, QUICK_SEARCH_THINKING),
+    summarizer: tryResolve(assignments.summarizer, QUICK_SEARCH_THINKING),
     deepResearch: {
-      coordinator: tryResolve(dr.coordinator),
-      researcher: tryResolve(dr.researcher),
-      evaluator: tryResolve(dr.evaluator),
-      writer: tryResolve(dr.writer),
+      coordinator: tryResolve(dr.coordinator, DEEP_RESEARCH_THINKING),
+      researcher: tryResolve(dr.researcher, DEEP_RESEARCH_THINKING),
+      evaluator: tryResolve(dr.evaluator, DEEP_RESEARCH_THINKING),
+      writer: tryResolve(dr.writer, DEEP_RESEARCH_THINKING),
     },
   };
 

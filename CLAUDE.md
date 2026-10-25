@@ -319,7 +319,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 模型能力（context window / pricing）两层加载：`${DATA_DIR}/model_capabilities.json` cache → `resources/model_capabilities.json` bundle；两者都不可读时为空并 warn（token 预算与成本估算关闭）。启动时后台从 OpenRouter 刷新 cache。
 
-**思考模式默认关闭（2026-10-25）**：模型条目的 `thinking` 字段缺省时，`Providers/LLM/OpenAI.ts` 对 DeepSeek / SiliconFlow 主机发送 `thinking: {type: "disabled"}`，其他 OpenAI 兼容主机不发（严格端点会 400）；需要思考的角色在设置页模型行里显式开启。原因：这些模型的推理 token 计入 `max_tokens`，大证据提示词会把 16K 预算全部用在推理上、正文为空（教训 #73）。回答阶段遇到空流会抛 `ProviderError`（附 finish_reason），不再把空答案标成 done。
+**思考模式按角色默认（2026-10-25）**：模型条目的 `thinking` 字段缺省时，`resolveAllRoles` 填入角色默认——快搜三角色（planner / answer / summarizer）关、DR 四角色开；`Providers/LLM/OpenAI.ts` 对所有 OpenAI 兼容端点直接发送 `thinking: {type}`（用户 10-25 决定，不按主机白名单）；条目三态「开启 / 关闭 / 不配置」，显式设置优先于角色默认。原因：这些模型的推理 token 计入 `max_tokens`，大证据提示词会把 16K 预算全部用在推理上、正文为空（教训 #73）。回答阶段遇到空流会抛 `ProviderError`（附 finish_reason），不再把空答案标成 done。
 
 **`CITEMINE_API_KEY` 环境变量**：这是 **SiliconFlow 一键配置快捷方式**，不是 HTTP 认证 token。Daemon 启动时检测到该 env var 后自动创建/更新 SiliconFlow provider，将 apiKey 填入 LLM providers + Embedding + Reranker 配置。用途是让用户只需设一个 key 就能跑通全部 ML 管线。详见 `src/Server.ts（原 Lib/Daemon.ts）` 和 `docs/plans/2026-04-09-distribution-design.md` §4。**不要将其误用于 HTTP 路由鉴权**。
 
@@ -521,7 +521,7 @@ SSE 必须用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 
 
 > 2026-10-25 快搜空回答排查。`docs/research/2026-10-25-frontend-competitor-ui-review.md` §6。
 
-- **#73 流式调用必须看 `finish_reason`，空正文不是成功**：OpenAI 兼容流只透传 `delta.content` 时，推理占满 `max_tokens` 的流会以 `finish_reason: "length"` 正常结束、正文为零，上层若只检查"流结束了"就把空答案标成 done，日志里什么也没有。规则：适配器回传 finish reason；消费端对空输出抛错并带上 finish_reason / 预算 / usage；混合思考模型默认关思考，推理预算只在显式需要时打开。排查方法：用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`。
+- **#73 流式调用必须看 `finish_reason`，空正文不是成功**：OpenAI 兼容流只透传 `delta.content` 时，推理占满 `max_tokens` 的流会以 `finish_reason: "length"` 正常结束、正文为零，上层若只检查"流结束了"就把空答案标成 done，日志里什么也没有。规则：适配器回传 finish reason；消费端对空输出抛错并带上 finish_reason / 预算 / usage；混合思考模型的思考按角色默认（交互式快搜关、DR 开），条目可显式覆盖。排查方法：用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`。
 
 ### 并行 agent 与前缀缓存 (#72)
 

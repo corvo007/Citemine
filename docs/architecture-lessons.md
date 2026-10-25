@@ -335,6 +335,6 @@ Writer section agent 的 prose step 明明只被要求"写正文，不要 handof
 
 **对照**：同一请求 `thinking: disabled` 12.7 s 完成（1,916 token）；`max_tokens: 65536` 46.8 s 完成；`reasoning_effort: low` 62.5 s（推理长度波动大，不是可靠杠杆）。
 
-**修法**：(1) 思考默认关闭——对 DeepSeek / SiliconFlow 主机缺省发送 `thinking: {type: "disabled"}`（两家实测接受），其他主机不发未知参数；设置页模型行加开关。(2) 三个适配器的 `stream` / `streamHistory` 回传 finish reason；回答阶段空正文抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens），`length` 截断记 warn。
+**修法**：(1) 思考按角色默认——`resolveAllRoles` 给快搜角色填关、DR 角色填开（用户 10-25 决定：交互式快搜要快，DR 的长工具循环保留推理），对 OpenAI 兼容端点直接发送 `thinking: {type}`（DeepSeek、SiliconFlow 实测接受；用户决定不按主机白名单）；设置页模型行加三态开关（不配置 / 开启 / 关闭）。(2) 三个适配器的 `stream` / `streamHistory` 回传 finish reason；回答阶段空正文抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens），`length` 截断记 warn。
 
-**规则**：任何"流结束即成功"的消费端都要检查终止原因和输出长度；混合思考模型的推理预算只在显式需要时打开；排查这类问题先用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`，比读日志快。
+**规则**：任何"流结束即成功"的消费端都要检查终止原因和输出长度；混合思考模型的推理按角色默认，条目可覆盖；排查这类问题先用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`，比读日志快。

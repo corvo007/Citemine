@@ -46,26 +46,14 @@ function parseUsage(raw: Record<string, unknown>, promptTokens: number, completi
 }
 
 /**
- * Hosts whose chat API honours the `thinking: { type }` switch (verified 2026-10-25 against DeepSeek
- * and SiliconFlow). Strict OpenAI-style endpoints reject unknown fields, so everyone else only gets
- * the parameter when the model entry sets it explicitly.
- */
-const THINKING_SWITCH_HOSTS = ["deepseek.com", "siliconflow.cn", "siliconflow.com"];
-
-function hostSupportsThinkingSwitch(baseUrl: string): boolean {
-  if (!URL.canParse(baseUrl)) return false;
-  const host = new URL(baseUrl).hostname;
-  return THINKING_SWITCH_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`));
-}
-
-/**
- * Hybrid thinking is OFF unless the model entry enables it. Reasoning tokens count against
- * max_tokens on these models, so with thinking on a long evidence prompt can spend the whole
+ * Hybrid-thinking switch, sent to every OpenAI-compatible endpoint as `thinking: { type }` (DeepSeek
+ * and SiliconFlow honour it; verified 2026-10-25). The model entry's explicit choice wins; otherwise the
+ * role default from `resolveAllRoles` (quick search off, Deep Research on). Reasoning tokens count
+ * against max_tokens on these models, so with thinking on a long evidence prompt can spend the whole
  * budget before any answer text (deepseek-flash, 2026-10-25: 15.5K reasoning tokens, empty answer).
  */
-export function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
-  if (config.thinking == null && !hostSupportsThinkingSwitch(config.baseUrl)) return {};
-  return { thinking: { type: config.thinking ?? "disabled" } };
+export function thinkingParam(config: LlmProvider): { thinking: { type: "enabled" | "disabled" } } {
+  return { thinking: { type: config.thinking ?? config.thinkingDefault ?? "disabled" } };
 }
 
 // ── Adapter ───────────────────────────────────────────────────
