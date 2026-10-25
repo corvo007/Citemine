@@ -74,6 +74,8 @@ export function MermaidFigure({ code }: { code: string }) {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
+          // Point labels are centred under their point with no box; a wider chart keeps them off the axes.
+          quadrantChart: { chartWidth: 700, chartHeight: 500 },
           theme: "base",
           themeVariables: themeVariables(),
           flowchart: { htmlLabels: true, curve: "basis" },

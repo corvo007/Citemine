@@ -958,6 +958,26 @@ const plannedOutline = writerOutlineSchema.safeParse({
 const overPlanned = writerOutlineSchema.safeParse({
   sections: validSections.map((section) => ({ ...section, figure: { type: "mindmap", shows: "x" } })),
 });
+const quadrantSection = [
+  "## 2. 代际",
+  "",
+  "```mermaid",
+  "quadrantChart",
+  "  x-axis 复杂度低 --> 复杂度高",
+  "  y-axis 成熟度低 --> 成熟度高",
+  "  BPA: [0.30, 0.88]",
+  "  硼酸: [0.10, 0.30]",
+  "```",
+  "",
+  "图 1. 载体分布 [E3]。",
+].join("\n");
+check(
+  "quadrant points keep off the frame and carry short labels",
+  figureRuleIssue(extractFigures(quadrantSection)) == null &&
+    figureRuleIssue(extractFigures(quadrantSection.replace("[0.10, 0.30]", "[0.05, 0.30]")))?.includes("closer than") === true &&
+    figureRuleIssue(extractFigures(quadrantSection.replace("[0.30, 0.88]", "[0.30, 0.95]")))?.includes("closer than") === true &&
+    figureRuleIssue(extractFigures(quadrantSection.replace("硼酸:", "硼酸与简单硼酸盐以及其他:")))?.includes("longer than 10") === true,
+);
 check(
   "the outline plans at most three figures, each with a type and what it shows",
   plannedOutline.success &&

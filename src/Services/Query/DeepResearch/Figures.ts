@@ -94,6 +94,30 @@ function nodeCount(code: string, keyword: string): number {
   return labelsOf(code, keyword).length;
 }
 
+const QUADRANT_POINT = /^\s*([^:\n]+):\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]/gmu;
+const QUADRANT_MARGIN = 0.1;
+const QUADRANT_LABEL_CHARS = 10;
+
+/**
+ * A quadrant point's label is centred under the point with no box, so a point near the frame pushes
+ * its label over the axis labels (seen in the BNCT replay at x = 0.10 and 0.95). Points keep a margin
+ * from the frame and their labels stay short; the caption explains.
+ */
+function quadrantPointIssue(code: string): string | null {
+  for (const match of code.matchAll(QUADRANT_POINT)) {
+    const label = match[1]?.trim() ?? "";
+    const x = Number(match[2]);
+    const y = Number(match[3]);
+    if (label.length > QUADRANT_LABEL_CHARS) {
+      return `the quadrant point "${label}" has a label longer than ${QUADRANT_LABEL_CHARS} characters; a point label sits under the point without a box, so name the point in a word or two and explain in the caption`;
+    }
+    if (x < QUADRANT_MARGIN || x > 1 - QUADRANT_MARGIN || y < QUADRANT_MARGIN || y > 1 - QUADRANT_MARGIN) {
+      return `the quadrant point "${label}" at [${match[2]}, ${match[3]}] sits closer than ${QUADRANT_MARGIN} to the frame, where its label overlaps the axis; keep both coordinates between ${QUADRANT_MARGIN} and ${1 - QUADRANT_MARGIN}`;
+    }
+  }
+  return null;
+}
+
 /** The first rule a figure breaks, worded for the writer's correction turn, or null. */
 export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURES_PER_SECTION): string | null {
   if (figures.length > maxFigures) {
@@ -119,6 +143,10 @@ export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURE
     const longLabel = labelsOf(figure.code, figure.keyword).find((label) => label.length > MAX_LABEL_CHARS);
     if (longLabel != null) {
       return `the label "${longLabel}" is longer than ${MAX_LABEL_CHARS} characters; a label names a thing, the caption explains it`;
+    }
+    if (figure.keyword === "quadrantChart") {
+      const pointIssue = quadrantPointIssue(figure.code);
+      if (pointIssue != null) return pointIssue;
     }
   }
   return null;
