@@ -527,7 +527,10 @@ export const embeddingBodySchema = embeddingConfigSchema;
 /** POST /api/settings/reranker */
 export const rerankerBodySchema = rerankerConfigSchema;
 
-/** POST /api/settings/search */
+/**
+ * POST /api/settings/search — the Online search section: sources, acquisition, and what online lookups
+ * send or attach (contact email for the CrossRef/OpenAlex polite pools, journal quality for candidates).
+ */
 export const searchBodySchema = z.object({
   searchProviders: z.array(searchProviderSchema),
   pdfSourceProviders: z.array(pdfSourceProviderSchema),
@@ -543,20 +546,35 @@ export const searchBodySchema = z.object({
   stallThresholdMs: z.number().int().positive().optional(),
   topCandidates: z.number().int().positive().optional(),
   acquisitionMode: z.enum(["fallback", "race"]).optional(),
+  s2Recommendations: z.boolean().optional(),
+  /** Omit to keep the current value. */
+  contactEmail: z.string().email("Invalid email format").or(z.literal("")).optional(),
+  journalQuality: journalQualityConfigSchema.optional(),
 });
 export type SearchBody = z.infer<typeof searchBodySchema>;
 
-/** POST /api/settings/retrieval */
+/** POST /api/settings/retrieval — the Local recall section: fusion weights and candidate limits. */
 export const retrievalBodySchema = z.object({
-  retrieval: retrievalConfigSchema,
-  journalQuality: journalQualityConfigSchema,
-  /** Contact email for CrossRef/OpenAlex polite pools (optional — omit to keep current) */
-  contactEmail: z.string().email("Invalid email format").or(z.literal("")).optional(),
+  retrieval: retrievalConfigSchema.pick({
+    ftsWeight: true,
+    annWeight: true,
+    rrfK: true,
+    maxCandidates: true,
+    minRerankScore: true,
+  }),
 });
 export type RetrievalBody = z.infer<typeof retrievalBodySchema>;
 
-/** POST /api/settings/ocr */
-export const ocrBodySchema = ocrConfigSchema;
+/**
+ * POST /api/settings/ingestion — the Ingestion & extraction section: OCR, plus the indexing threshold and
+ * image skipping that are stored under `retrieval` but apply to every ingestion path.
+ */
+export const ingestionBodySchema = z.object({
+  ocr: ocrConfigSchema,
+  minArticleWords: retrievalConfigSchema.shape.minArticleWords,
+  skipImages: retrievalConfigSchema.shape.skipImages,
+});
+export type IngestionBody = z.infer<typeof ingestionBodySchema>;
 
 /** POST /api/settings/llm — role assignments (model entry IDs) */
 export const llmBodySchema = llmRoleAssignmentsSchema;

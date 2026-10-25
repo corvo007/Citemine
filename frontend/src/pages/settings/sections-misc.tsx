@@ -7,128 +7,103 @@ export function RetrievalSection({
   busy,
   retrieval,
   setRetrieval,
-  journalQuality,
-  setJournalQuality,
-  contactEmail,
-  setContactEmail,
   onSave,
 }: {
   busy: boolean;
   retrieval: RetrievalConfig;
   setRetrieval: (config: RetrievalConfig) => void;
-  journalQuality: JournalQualityConfig;
-  setJournalQuality: (config: JournalQualityConfig) => void;
-  contactEmail: string;
-  setContactEmail: (email: string) => void;
   onSave: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const easyScholar = journalQuality.easyScholar ?? { enabled: false, secretKey: "" };
-
   return (
     <section>
-      <Header title={t("settings.navRetrieval")} onSave={onSave} busy={busy} />
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <NumberField
-            label="FTS Weight"
-            value={retrieval.ftsWeight}
-            step="0.1"
-            onChange={(ftsWeight) => setRetrieval({ ...retrieval, ftsWeight })}
-          />
-          <NumberField
-            label="ANN Weight"
-            value={retrieval.annWeight}
-            step="0.1"
-            onChange={(annWeight) => setRetrieval({ ...retrieval, annWeight })}
-          />
-          <NumberField label="RRF K" value={retrieval.rrfK} onChange={(rrfK) => setRetrieval({ ...retrieval, rrfK })} />
-          <NumberField
-            label="Max Candidates"
-            value={retrieval.maxCandidates}
-            onChange={(maxCandidates) => setRetrieval({ ...retrieval, maxCandidates })}
-          />
-          <NumberField
-            label="Min Rerank Score"
-            value={retrieval.minRerankScore}
-            step="0.01"
-            onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
-          />
-          <NumberField
-            label="Min Article Words"
-            value={retrieval.minArticleWords}
-            onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
-          />
-          <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
-          <CheckboxField
-            label={t("settings.skipImages")}
-            checked={retrieval.skipImages}
-            onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })}
-          />
-        </div>
-
-        <SectionBlock title={t("settings.journalQuality")}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <NumberField
-              label="Cache TTL Days"
-              value={journalQuality.cacheTtlDays}
-              onChange={(cacheTtlDays) => setJournalQuality({ ...journalQuality, cacheTtlDays })}
-            />
-            <NumberField
-              label="Tier 1 IF"
-              value={journalQuality.tierThresholds.tier1MinIf}
-              step="0.1"
-              onChange={(tier1MinIf) =>
-                setJournalQuality({
-                  ...journalQuality,
-                  tierThresholds: { ...journalQuality.tierThresholds, tier1MinIf },
-                })
-              }
-            />
-            <NumberField
-              label="Tier 2 IF"
-              value={journalQuality.tierThresholds.tier2MinIf}
-              step="0.1"
-              onChange={(tier2MinIf) =>
-                setJournalQuality({
-                  ...journalQuality,
-                  tierThresholds: { ...journalQuality.tierThresholds, tier2MinIf },
-                })
-              }
-            />
-            <NumberField
-              label="Tier 3 IF"
-              value={journalQuality.tierThresholds.tier3MinIf}
-              step="0.1"
-              onChange={(tier3MinIf) =>
-                setJournalQuality({
-                  ...journalQuality,
-                  tierThresholds: { ...journalQuality.tierThresholds, tier3MinIf },
-                })
-              }
-            />
-            <CheckboxField
-              label="EasyScholar"
-              checked={easyScholar.enabled}
-              onChange={(enabled) => setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, enabled } })}
-            />
-            <Field
-              label="EasyScholar Secret"
-              type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
-              value={easyScholar.secretKey}
-              onChange={(secretKey) =>
-                setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, secretKey } })
-              }
-              className="sm:col-span-2"
-            />
-          </div>
-        </SectionBlock>
+      <Header title={t("settings.navRetrieval")} description={t("settings.retrievalDesc")} onSave={onSave} busy={busy} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <NumberField
+          label="FTS Weight"
+          value={retrieval.ftsWeight}
+          step="0.1"
+          onChange={(ftsWeight) => setRetrieval({ ...retrieval, ftsWeight })}
+        />
+        <NumberField
+          label="ANN Weight"
+          value={retrieval.annWeight}
+          step="0.1"
+          onChange={(annWeight) => setRetrieval({ ...retrieval, annWeight })}
+        />
+        <NumberField label="RRF K" value={retrieval.rrfK} onChange={(rrfK) => setRetrieval({ ...retrieval, rrfK })} />
+        <NumberField
+          label="Max Candidates"
+          value={retrieval.maxCandidates}
+          onChange={(maxCandidates) => setRetrieval({ ...retrieval, maxCandidates })}
+        />
+        <NumberField
+          label="Min Rerank Score"
+          value={retrieval.minRerankScore}
+          step="0.01"
+          onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
+        />
       </div>
     </section>
+  );
+}
+
+/** Journal impact-factor tiers and EasyScholar lookups, attached to online search candidates. */
+export function JournalQualityBlock({
+  journalQuality,
+  setJournalQuality,
+}: {
+  journalQuality: JournalQualityConfig;
+  setJournalQuality: (config: JournalQualityConfig) => void;
+}) {
+  const { t } = useTranslation();
+  const easyScholar = journalQuality.easyScholar ?? { enabled: false, secretKey: "" };
+  const setTier = (patch: Partial<JournalQualityConfig["tierThresholds"]>) =>
+    setJournalQuality({ ...journalQuality, tierThresholds: { ...journalQuality.tierThresholds, ...patch } });
+  return (
+    <SectionBlock title={t("settings.journalQuality")}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <NumberField
+          label="Cache TTL Days"
+          value={journalQuality.cacheTtlDays}
+          onChange={(cacheTtlDays) => setJournalQuality({ ...journalQuality, cacheTtlDays })}
+        />
+        <NumberField
+          label="Tier 1 IF"
+          value={journalQuality.tierThresholds.tier1MinIf}
+          step="0.1"
+          onChange={(tier1MinIf) => setTier({ tier1MinIf })}
+        />
+        <NumberField
+          label="Tier 2 IF"
+          value={journalQuality.tierThresholds.tier2MinIf}
+          step="0.1"
+          onChange={(tier2MinIf) => setTier({ tier2MinIf })}
+        />
+        <NumberField
+          label="Tier 3 IF"
+          value={journalQuality.tierThresholds.tier3MinIf}
+          step="0.1"
+          onChange={(tier3MinIf) => setTier({ tier3MinIf })}
+        />
+        <CheckboxField
+          label="EasyScholar"
+          checked={easyScholar.enabled}
+          onChange={(enabled) => setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, enabled } })}
+        />
+        <Field
+          label="EasyScholar Secret"
+          type="password"
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore="true"
+          value={easyScholar.secretKey}
+          onChange={(secretKey) => setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, secretKey } })}
+          className="sm:col-span-2"
+        />
+      </div>
+    </SectionBlock>
   );
 }
 

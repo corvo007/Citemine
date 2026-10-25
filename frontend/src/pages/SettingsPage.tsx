@@ -8,12 +8,12 @@ import {
   Database,
   FileSearch,
   FlaskConical,
+  ScanText,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui";
-import { buildRetrievalBody, buildSearchBody } from "@/features/settings/payloads";
+import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/features/settings/payloads";
 import { api } from "@/lib/api/client";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
@@ -36,7 +36,7 @@ import {
   RerankerSection,
   RolesSection,
 } from "./settings/sections-models";
-import { OcrSection, SearchSection } from "./settings/sections-sources";
+import { IngestionSection, SearchSection } from "./settings/sections-sources";
 import { newModelId } from "./settings/factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./settings/sections-misc";
 
@@ -47,7 +47,7 @@ type Section =
   | "reranker"
   | "search"
   | "retrieval"
-  | "ocr"
+  | "ingestion"
   | "deepResearch"
   | "presets"
   | "health";
@@ -59,7 +59,7 @@ const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = 
   reranker: { labelKey: "settings.navReranker", icon: SlidersHorizontal },
   search: { labelKey: "settings.navSearch", icon: Search },
   retrieval: { labelKey: "settings.navRetrieval", icon: FileSearch },
-  ocr: { labelKey: "settings.navOcr", icon: ShieldCheck },
+  ingestion: { labelKey: "settings.navIngestion", icon: ScanText },
   deepResearch: { labelKey: "settings.navDeepResearch", icon: FlaskConical },
   presets: { labelKey: "settings.navPresets", icon: BrainCircuit },
   health: { labelKey: "settings.navHealth", icon: Activity },
@@ -67,7 +67,8 @@ const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = 
 
 const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
   { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
-  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ocr", "deepResearch"] },
+  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion"] },
+  { labelKey: "settings.groupResearch", items: ["deepResearch"] },
   { labelKey: "settings.groupSystem", items: ["presets", "health"] },
 ];
 
@@ -285,21 +286,21 @@ export function SettingsPage() {
 
   const saveSearch = async () => {
     await runAction(t("settings.savedSearch"), async () => {
-      await api.saveSearch(buildSearchBody(onlineSearch));
+      await api.saveSearch(buildSearchBody(onlineSearch, contactEmail, journalQuality));
       await load();
     });
   };
 
   const saveRetrieval = async () => {
     await runAction(t("settings.savedRetrieval"), async () => {
-      await api.saveRetrieval(buildRetrievalBody(retrieval, journalQuality, contactEmail));
+      await api.saveRetrieval(buildRetrievalBody(retrieval));
       await load();
     });
   };
 
-  const saveOcr = async () => {
-    await runAction(t("settings.savedOcr"), async () => {
-      await api.saveOcr(ocr);
+  const saveIngestion = async () => {
+    await runAction(t("settings.savedIngestion"), async () => {
+      await api.saveIngestion(buildIngestionBody(ocr, retrieval));
       await load();
     });
   };
@@ -471,6 +472,10 @@ export function SettingsPage() {
               busy={busy}
               onlineSearch={onlineSearch}
               setOnlineSearch={setOnlineSearch}
+              contactEmail={contactEmail}
+              setContactEmail={setContactEmail}
+              journalQuality={journalQuality}
+              setJournalQuality={setJournalQuality}
               onSave={saveSearch}
             />
           )}
@@ -479,14 +484,19 @@ export function SettingsPage() {
               busy={busy}
               retrieval={retrieval}
               setRetrieval={setRetrieval}
-              journalQuality={journalQuality}
-              setJournalQuality={setJournalQuality}
-              contactEmail={contactEmail}
-              setContactEmail={setContactEmail}
               onSave={saveRetrieval}
             />
           )}
-          {active === "ocr" && <OcrSection busy={busy} ocr={ocr} setOcr={setOcr} onSave={saveOcr} />}
+          {active === "ingestion" && (
+            <IngestionSection
+              busy={busy}
+              ocr={ocr}
+              setOcr={setOcr}
+              retrieval={retrieval}
+              setRetrieval={setRetrieval}
+              onSave={saveIngestion}
+            />
+          )}
           {active === "deepResearch" && (
             <DeepResearchSection
               busy={busy}

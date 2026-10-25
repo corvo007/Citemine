@@ -39,6 +39,7 @@ export type {
   QueryStatus,
   RerankerConfig,
   RecentQuery,
+  IngestionBody,
   RetrievalBody,
   RetrievalConfig,
   RuntimeSettings,

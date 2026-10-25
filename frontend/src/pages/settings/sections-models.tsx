@@ -245,7 +245,7 @@ export function ProvidersSection({
                 {selectedProvider.models.map((model, index) => (
                   <div
                     key={`${model.id}-${index}`}
-                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_90px_80px_120px_32px]"
+                    className="grid grid-cols-2 gap-2 rounded-md border border-line p-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_90px_80px_120px_32px]"
                   >
                     <Field
                       label={t("settings.name")}
@@ -256,6 +256,14 @@ export function ProvidersSection({
                       label="Model"
                       value={model.model}
                       onChange={(value) => updateModel(index, { model: value })}
+                    />
+                    {/* Context window and pricing are looked up by this name; a relay's alias needs the real one. */}
+                    <Field
+                      label={t("settings.baseModel")}
+                      value={model.baseModel ?? ""}
+                      placeholder={model.model}
+                      title={t("settings.baseModelHint")}
+                      onChange={(value) => updateModel(index, { baseModel: value.trim().length > 0 ? value : undefined })}
                     />
                     <NumberField
                       label="Tokens"

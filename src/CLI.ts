@@ -1063,11 +1063,16 @@ zotero
   .action(async (opts: { token?: string; ids?: string; all?: boolean; collection?: string; library?: string }) => {
     const bbtToken = opts.token ?? process.env["CITEMINE_BBT_TOKEN"];
     if (bbtToken == null || bbtToken === "") {
-      out(`${R}Error:${X} --token or CITEMINE_BBT_TOKEN is required (Zotero hidden pref extensions.zotero.debug-bridge.token)`);
+      out(
+        `${R}Error:${X} --token or CITEMINE_BBT_TOKEN is required (Zotero hidden pref extensions.zotero.debug-bridge.token)`,
+      );
       process.exitCode = 1;
       return;
     }
-    const workIds = opts.ids?.split(",").map((s) => s.trim()).filter((s) => s !== "");
+    const workIds = opts.ids
+      ?.split(",")
+      .map((s) => s.trim())
+      .filter((s) => s !== "");
     if ((workIds == null || workIds.length === 0) && opts.all !== true) {
       out(`${R}Error:${X} pass --ids <id,id> or --all`);
       process.exitCode = 1;
@@ -1078,7 +1083,13 @@ zotero
 
     await daemonSSE(
       "/api/zotero",
-      { action: "export", bbtToken, workIds: opts.all === true ? undefined : workIds, collectionKey: opts.collection, libraryId },
+      {
+        action: "export",
+        bbtToken,
+        workIds: opts.all === true ? undefined : workIds,
+        collectionKey: opts.collection,
+        libraryId,
+      },
       {
         status: (data) => {
           const d = data as { taskId?: string };
@@ -1224,7 +1235,7 @@ const WRITABLE_SECTIONS = [
   "reranker",
   "search",
   "retrieval",
-  "ocr",
+  "ingestion",
   "llm",
   "deepResearch",
   "onlineSearch",
@@ -1235,8 +1246,8 @@ type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
  * Maps a CLI section name to the API endpoint that accepts its body.
- * `onlineSearch` and `contactEmail` are sub-views that share endpoints
- * with `search` and `retrieval` respectively (see Routes/Settings.ts).
+ * `onlineSearch` and `contactEmail` are sub-views that share the `search`
+ * endpoint (see Routes/Settings.ts).
  */
 const SECTION_TO_API: Record<SettingsSection, string> = {
   providers: "providers",
@@ -1244,11 +1255,11 @@ const SECTION_TO_API: Record<SettingsSection, string> = {
   reranker: "reranker",
   search: "search",
   retrieval: "retrieval",
-  ocr: "ocr",
+  ingestion: "ingestion",
   llm: "llm",
   deepResearch: "deepResearch",
   onlineSearch: "search",
-  contactEmail: "retrieval",
+  contactEmail: "search",
 };
 
 function getSettingsSection(s: Record<string, unknown>, section: SettingsSection): unknown {
@@ -1266,11 +1277,17 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
         downloadProviders: (s.onlineSearch as Record<string, unknown>)?.downloadProviders,
         fullTextProviders: (s.onlineSearch as Record<string, unknown>)?.fullTextProviders,
         fullText: (s.onlineSearch as Record<string, unknown>)?.fullText,
+        journalQuality: s.journalQuality,
       };
-    case "retrieval":
-      return { retrieval: s.retrieval, journalQuality: s.journalQuality };
-    case "ocr":
-      return s.ocr;
+    case "retrieval": {
+      const ret = s.retrieval as Record<string, unknown>;
+      const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } = ret;
+      return { retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } };
+    }
+    case "ingestion": {
+      const ret = s.retrieval as Record<string, unknown>;
+      return { ocr: s.ocr, minArticleWords: ret.minArticleWords, skipImages: ret.skipImages };
+    }
     case "llm":
       return s.llmRoleAssignments;
     case "deepResearch":
@@ -1497,7 +1514,7 @@ settings
       const email = key;
       if (email == null) die(`Usage: citemine settings set contactEmail <email>`);
       const s = await daemonFetch<Record<string, unknown>>("/api/settings");
-      newBody = { retrieval: s.retrieval, journalQuality: s.journalQuality, contactEmail: email };
+      newBody = { ...(getSettingsSection(s, "search") as Record<string, unknown>), contactEmail: email };
       displayValue = email;
     } else if (sec === "onlineSearch") {
       // Sub-view of /api/settings/search: must POST full search body shape.

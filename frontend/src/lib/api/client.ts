@@ -8,7 +8,7 @@ import type {
   LlmProviderConfig,
   LlmRoleAssignments,
   ModelDiscoveryResponse,
-  OcrConfig,
+  IngestionBody,
   PaperListResponse,
   PaperMetadata,
   PaperReadRequest,
@@ -68,8 +68,8 @@ export const api = {
     apiFetch<SearchBody>("/api/settings/search", { method: "POST", body: JSON.stringify(body) }),
   saveRetrieval: (body: RetrievalBody) =>
     apiFetch<RetrievalBody>("/api/settings/retrieval", { method: "POST", body: JSON.stringify(body) }),
-  saveOcr: (config: OcrConfig) =>
-    apiFetch<OcrConfig>("/api/settings/ocr", { method: "POST", body: JSON.stringify(config) }),
+  saveIngestion: (body: IngestionBody) =>
+    apiFetch<IngestionBody>("/api/settings/ingestion", { method: "POST", body: JSON.stringify(body) }),
   saveDeepResearch: (config: DeepResearchConfig) =>
     apiFetch<DeepResearchConfig>("/api/settings/deepResearch", { method: "POST", body: JSON.stringify(config) }),
   discoverModels: (provider: LlmProviderConfig) =>

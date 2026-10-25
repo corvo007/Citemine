@@ -11,9 +11,9 @@ GET  /api/settings              完整配置（只读，前端一次加载）
 POST /api/settings/providers    LLM 服务列表（Provider[] 完整覆盖，后端自动生成 ID）
 POST /api/settings/embedding    嵌入模型配置
 POST /api/settings/reranker     重排模型配置
-POST /api/settings/search       搜索引擎 + PDF 源 + 下载 + 全文获取
-POST /api/settings/retrieval    检索参数 + 期刊质量
-POST /api/settings/ocr          OCR 配置
+POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 联系邮箱 + 期刊分区 + S2 推荐扩展
+POST /api/settings/retrieval    本地召回：融合权重 + 候选上限 + 最低重排分
+POST /api/settings/ingestion    入库与提取：OCR + 入库正文门槛 + 跳过图片
 POST /api/settings/llm          LLM 角色分配（planner/answer/summarizer/dr.*）
 POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
 POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快照，存到 ${DATA_DIR}/presets/）

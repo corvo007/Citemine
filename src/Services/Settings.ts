@@ -12,7 +12,7 @@ import {
   type RerankerConfig,
   type SearchBody,
   type RetrievalBody,
-  type OcrConfig,
+  type IngestionBody,
   requiredCredentials,
   pruneRoleAssignments,
 } from "@/Types/Settings";
@@ -265,35 +265,41 @@ export function saveReranker(body: RerankerConfig): RerankerConfig {
 
 export function saveSearch(body: SearchBody): SearchBody {
   const { stored: current, version } = getStoredWithVersion();
-  const patch = Object.fromEntries(Object.entries(body).filter(([_, v]) => v != null));
+  // Contact email and journal quality are top-level settings shown in this section; the rest is onlineSearch.
+  const { contactEmail, journalQuality, ...online } = body;
+  const patch = Object.fromEntries(Object.entries(online).filter(([_, v]) => v != null));
   replaceSettings(
     storedSettingsSchema.parse({
       ...current,
       onlineSearch: { ...current.onlineSearch, ...patch },
+      ...(contactEmail != null && { contactEmail }),
+      ...(journalQuality != null && { journalQuality }),
     }),
     version,
   );
+  if (contactEmail != null) setContactEmail(contactEmail);
   return body;
 }
 
 export function saveRetrieval(body: RetrievalBody): RetrievalBody {
   const { stored: current, version } = getStoredWithVersion();
   replaceSettings(
-    storedSettingsSchema.parse({
-      ...current,
-      retrieval: body.retrieval,
-      journalQuality: body.journalQuality,
-      ...(body.contactEmail != null && { contactEmail: body.contactEmail }),
-    }),
+    storedSettingsSchema.parse({ ...current, retrieval: { ...current.retrieval, ...body.retrieval } }),
     version,
   );
-  if (body.contactEmail != null) setContactEmail(body.contactEmail);
   return body;
 }
 
-export function saveOcr(body: OcrConfig): OcrConfig {
+export function saveIngestion(body: IngestionBody): IngestionBody {
   const { stored: current, version } = getStoredWithVersion();
-  replaceSettings(storedSettingsSchema.parse({ ...current, ocr: body }), version);
+  replaceSettings(
+    storedSettingsSchema.parse({
+      ...current,
+      ocr: body.ocr,
+      retrieval: { ...current.retrieval, minArticleWords: body.minArticleWords, skipImages: body.skipImages },
+    }),
+    version,
+  );
   return body;
 }
 

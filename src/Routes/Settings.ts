@@ -10,7 +10,7 @@ import {
   saveReranker,
   saveSearch,
   saveRetrieval,
-  saveOcr,
+  saveIngestion,
   saveDeepResearch,
   listPresets,
   getPreset,
@@ -28,7 +28,7 @@ import {
   rerankerBodySchema,
   searchBodySchema,
   retrievalBodySchema,
-  ocrBodySchema,
+  ingestionBodySchema,
   deepResearchBodySchema,
   presetActionSchema,
   settingsHealthcheckBodySchema,
@@ -140,7 +140,7 @@ settingsRoute.post(
   "/search",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存搜索引擎配置（搜索+PDF源+下载+全文）",
+    summary: "保存在线检索配置（搜索 + PDF 源 + 下载 + 全文 + 联系邮箱 + 期刊分区）",
     responses: { 200: { description: "保存成功" } },
   }),
   zValidator("json", searchBodySchema),
@@ -151,7 +151,7 @@ settingsRoute.post(
   "/retrieval",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存检索参数 + 期刊质量配置",
+    summary: "保存本地召回参数（融合权重与候选上限）",
     responses: { 200: { description: "保存成功" } },
   }),
   zValidator("json", retrievalBodySchema),
@@ -159,14 +159,14 @@ settingsRoute.post(
 );
 
 settingsRoute.post(
-  "/ocr",
+  "/ingestion",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存 OCR 配置",
+    summary: "保存入库与提取配置（OCR + 入库正文门槛 + 跳过图片）",
     responses: { 200: { description: "保存成功" } },
   }),
-  zValidator("json", ocrBodySchema),
-  (c) => c.json(saveOcr(c.req.valid("json"))),
+  zValidator("json", ingestionBodySchema),
+  (c) => c.json(saveIngestion(c.req.valid("json"))),
 );
 
 settingsRoute.post(

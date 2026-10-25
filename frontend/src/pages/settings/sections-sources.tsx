@@ -3,13 +3,16 @@ import { useTranslation } from "react-i18next";
 import type {
   DownloadProviderConfig,
   FullTextProviderConfig,
+  JournalQualityConfig,
   OcrConfig,
   OcrProviderConfig,
   OnlineSearchConfig,
   PdfSourceProviderConfig,
+  RetrievalConfig,
   SearchProviderConfig,
 } from "@/types/api";
 import { CheckboxField, Field, Header, NumberField, ProviderGroup, ProviderRow, SelectField } from "./fields";
+import { JournalQualityBlock } from "./sections-misc";
 import {
   DOWNLOAD_PROVIDER_OPTIONS,
   FULLTEXT_PROVIDER_OPTIONS,
@@ -28,11 +31,19 @@ export function SearchSection({
   busy,
   onlineSearch,
   setOnlineSearch,
+  contactEmail,
+  setContactEmail,
+  journalQuality,
+  setJournalQuality,
   onSave,
 }: {
   busy: boolean;
   onlineSearch: OnlineSearchConfig;
   setOnlineSearch: (config: OnlineSearchConfig) => void;
+  contactEmail: string;
+  setContactEmail: (email: string) => void;
+  journalQuality: JournalQualityConfig;
+  setJournalQuality: (config: JournalQualityConfig) => void;
   onSave: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -91,6 +102,12 @@ export function SearchSection({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
+          <CheckboxField
+            label={t("settings.s2Recommendations")}
+            checked={onlineSearch.s2Recommendations}
+            onChange={(s2Recommendations) => setOnlineSearch({ ...onlineSearch, s2Recommendations })}
+          />
           <CheckboxField
             label={t("settings.enableFullTextApi")}
             checked={onlineSearch.fullText.enabled}
@@ -112,6 +129,7 @@ export function SearchSection({
         <BrowserConnectorCard />
         <DownloadProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
         <FullTextProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
+        <JournalQualityBlock journalQuality={journalQuality} setJournalQuality={setJournalQuality} />
       </div>
     </section>
   );
@@ -395,15 +413,20 @@ function FullTextProviderList({
   );
 }
 
-export function OcrSection({
+/** How a paper's body gets into the index: the indexing threshold, image skipping, and the OCR providers. */
+export function IngestionSection({
   busy,
   ocr,
   setOcr,
+  retrieval,
+  setRetrieval,
   onSave,
 }: {
   busy: boolean;
   ocr: OcrConfig;
   setOcr: (config: OcrConfig) => void;
+  retrieval: RetrievalConfig;
+  setRetrieval: (config: RetrievalConfig) => void;
   onSave: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -421,10 +444,22 @@ export function OcrSection({
 
   return (
     <section>
-      <Header title={t("settings.navOcr")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navIngestion")} description={t("settings.ingestionDesc")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <NumberField
+            label="Min Article Words"
+            value={retrieval.minArticleWords}
+            onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
+          />
+          <CheckboxField
+            label={t("settings.skipImages")}
+            checked={retrieval.skipImages}
+            onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })}
+          />
+        </div>
         <SelectField
-          label="Mode"
+          label="OCR Mode"
           value={ocr.ocrMode}
           options={[
             { value: "fallback", label: "Fallback" },

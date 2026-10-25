@@ -1,6 +1,19 @@
-import type { JournalQualityConfig, OnlineSearchConfig, RetrievalBody, RetrievalConfig, SearchBody } from "@/types/api";
+import type {
+  IngestionBody,
+  JournalQualityConfig,
+  OcrConfig,
+  OnlineSearchConfig,
+  RetrievalBody,
+  RetrievalConfig,
+  SearchBody,
+} from "@/types/api";
 
-export function buildSearchBody(onlineSearch: OnlineSearchConfig): SearchBody {
+/** The Online search section: sources and acquisition, plus the contact email and journal quality online lookups use. */
+export function buildSearchBody(
+  onlineSearch: OnlineSearchConfig,
+  contactEmail: string,
+  journalQuality: JournalQualityConfig,
+): SearchBody {
   return {
     searchProviders: onlineSearch.searchProviders,
     pdfSourceProviders: onlineSearch.pdfSourceProviders,
@@ -15,17 +28,19 @@ export function buildSearchBody(onlineSearch: OnlineSearchConfig): SearchBody {
     stallThresholdMs: onlineSearch.stallThresholdMs,
     topCandidates: onlineSearch.topCandidates,
     acquisitionMode: onlineSearch.acquisitionMode,
+    s2Recommendations: onlineSearch.s2Recommendations,
+    contactEmail,
+    journalQuality,
   };
 }
 
-export function buildRetrievalBody(
-  retrieval: RetrievalConfig,
-  journalQuality: JournalQualityConfig,
-  contactEmail: string,
-): RetrievalBody {
-  return {
-    retrieval,
-    journalQuality,
-    contactEmail,
-  };
+/** The Local recall section: fusion weights and candidate limits only. */
+export function buildRetrievalBody(retrieval: RetrievalConfig): RetrievalBody {
+  const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } = retrieval;
+  return { retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } };
+}
+
+/** The Ingestion & extraction section: OCR plus the indexing threshold and image skipping stored under retrieval. */
+export function buildIngestionBody(ocr: OcrConfig, retrieval: RetrievalConfig): IngestionBody {
+  return { ocr, minArticleWords: retrieval.minArticleWords, skipImages: retrieval.skipImages };
 }
