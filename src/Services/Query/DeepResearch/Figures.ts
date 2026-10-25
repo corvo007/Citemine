@@ -6,8 +6,9 @@ import { validateMermaidSyntax } from "@/Lib/Mermaid";
  * figure" to the writer and the reviewer (docs/research/2026-10-25-dr-figures-mermaid-evaluation.md §5).
  */
 
-/** Diagram types a review may use: structure, order and two-variable relations. No numeric charts yet. */
-export const FIGURE_TYPES = ["flowchart", "timeline", "quadrantChart"] as const;
+/** Diagram types a review may use: flow, order, two-variable relations and taxonomies. `graph` is the
+ *  flowchart keyword's alias. No numeric charts yet: their data points would each need a citation. */
+export const FIGURE_TYPES = ["flowchart", "graph", "timeline", "quadrantChart", "mindmap"] as const;
 export const MAX_FIGURES_PER_SECTION = 1;
 export const MAX_FIGURES_PER_REPORT = 3;
 const MAX_NODES = 12;
@@ -43,10 +44,27 @@ export function countFigures(texts: string[]): number {
   return texts.reduce((sum, text) => sum + extractFigures(text).length, 0);
 }
 
+/** Mindmap lines carry one node each; the shape markers around a label are not part of it. */
+function mindmapLabels(code: string): string[] {
+  return code
+    .split("\n")
+    .slice(1)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("%%"))
+    .map((line) =>
+      line
+        .replace(/^[A-Za-z_][\w-]*(?=[\[({])/u, "")
+        .replace(/^[\[({)]+|[\])}(]+$/gu, "")
+        .replace(/^"|"$/gu, "")
+        .trim(),
+    );
+}
+
 function labelsOf(code: string, keyword: string): string[] {
-  if (keyword === "flowchart") {
+  if (keyword === "flowchart" || keyword === "graph") {
     return [...code.matchAll(/[\[({]+"?([^\]"})]+)"?[\])}]+/gu)].map((m) => m[1]?.trim() ?? "");
   }
+  if (keyword === "mindmap") return mindmapLabels(code);
   if (keyword === "timeline") {
     return code
       .split("\n")
@@ -59,13 +77,14 @@ function labelsOf(code: string, keyword: string): string[] {
 }
 
 function nodeCount(code: string, keyword: string): number {
-  if (keyword === "flowchart") {
+  if (keyword === "flowchart" || keyword === "graph") {
     const ids = new Set(
       [...code.matchAll(/(?:^|[\s>|-])([A-Za-z_][\w-]*)\s*(?=[\[({]|\s*-->|\s*---|\s*==>|$)/gmu)].map(
         (m) => m[1] ?? "",
       ),
     );
     ids.delete("flowchart");
+    ids.delete("graph");
     return ids.size;
   }
   if (keyword === "timeline") return code.split("\n").filter((line) => line.includes(":")).length;

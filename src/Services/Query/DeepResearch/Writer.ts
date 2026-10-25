@@ -1194,7 +1194,7 @@ async function writeSectionWithAgentLoop(
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
     figureBudgetLeft > 0
-      ? `Figures: ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} used so far in this report. If this section's argument rests on a structure a diagram carries better than prose (a time order, a taxonomy, two independent variables, a multi-step flow), draw it as one Mermaid flowchart, timeline or quadrantChart with a caption paragraph that cites its sources. Otherwise draw nothing.`
+      ? `Figures: ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} used so far in this report. If this section's argument rests on a structure a diagram carries better than prose (a time order, a taxonomy, two independent variables, a multi-step flow), draw it as one Mermaid flowchart, timeline, quadrantChart or mindmap with a caption paragraph that cites its sources. Otherwise draw nothing.`
       : `Figures: the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(inferredRole === "application"
       ? [

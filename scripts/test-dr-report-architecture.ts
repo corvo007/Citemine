@@ -923,6 +923,25 @@ check(
     figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1")))?.includes("shaped like one") === true &&
     figureRuleIssue(extractFigures(`${figureSection}\n\n${figureSection.replace("## 2. 代际", "")}`))?.includes("at most 1") === true,
 );
+const mindmapSection = [
+  "```mermaid",
+  "mindmap",
+  "  root((硼载体))",
+  "    扩散型",
+  "      硼酸",
+  "    主动转运",
+  "      BPA",
+  "    工程化平台[靶向与纳米]",
+  "```",
+  "",
+  "图 2. 硼载体的三条路线 [E4]。",
+].join("\n");
+check(
+  "mindmap taxonomies and the graph alias are accepted, with labels read without their shape markers",
+  figureRuleIssue(extractFigures(mindmapSection)) == null &&
+    figureRuleIssue(extractFigures(figureSection.replace("timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批", "graph LR\n  A[硼酸] --> B[BPA]"))) == null &&
+    figureRuleIssue(extractFigures(mindmapSection.replace("工程化平台[靶向与纳米]", "工程化平台[这是一个远远超过二十四个字符长度上限的标签文本用于测试]")))?.includes("longer than") === true,
+);
 check(
   "writer, prose step and reviewer prompts carry the figure rules",
   WRITING_STYLE.includes("Figures carry structure") &&
