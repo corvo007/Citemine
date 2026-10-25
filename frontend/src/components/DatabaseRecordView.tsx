@@ -8,14 +8,19 @@ export interface RecordSection {
 }
 
 const MAX_DEPTH = 3;
-const TABLE_MAX_COLUMNS = 8;
-/** Rows (of a table or list) and items (of a primitive list) shown before "N more". */
-const LIMITS = { compact: { rows: 5, items: 12 }, full: { rows: 25, items: 40 } };
+/** Rows and items shown before "N more", and how many columns a table may have before it becomes a list. */
+const LIMITS = {
+  compact: { rows: 5, items: 12, columns: 6 },
+  full: { rows: 25, items: 40, columns: 8 },
+};
 /** Beyond this a value that cannot be laid out as text, list or table is offered as raw JSON. */
 const RAW_THRESHOLD = 20000;
+const CELL_TEXT_CHARS = 120;
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Mode = keyof typeof LIMITS;
+/** A value inside a table cell has little room: nested rows fold, URLs shorten, objects go inline. */
+type Place = "block" | "cell";
 
 function parseValue(text: string): Json {
   try {
@@ -48,6 +53,7 @@ const isPrimitive = (value: Json): value is string | number | boolean | null =>
   value == null || typeof value !== "object";
 const isRecord = (value: Json): value is { [key: string]: Json } =>
   value != null && typeof value === "object" && !Array.isArray(value);
+const isUrl = (value: string): boolean => /^https?:\/\/\S+$/u.test(value);
 
 /** Objects that are themselves sections ({title, text}) read as sub-sections, not as key/value pairs. */
 function isSectionList(value: Json): value is Array<{ title: string; text: string }> {
@@ -70,20 +76,39 @@ function unwrap(value: Json): Json {
   return value;
 }
 
-function Text({ value }: { value: string }) {
-  if (/^https?:\/\/\S+$/u.test(value)) {
-    return (
-      <a href={value} target="_blank" rel="noreferrer" className="break-all text-accent-ink underline">
-        {value}
-      </a>
-    );
+function Link({ href, short }: { href: string; short: boolean }) {
+  const { t } = useTranslation();
+  let label = href;
+  if (short) {
+    try {
+      label = new URL(href).hostname.replace(/^www\./u, "");
+    } catch {
+      label = t("dr.link");
+    }
   }
-  return <span className="whitespace-pre-line break-words">{collapseBlankLines(value)}</span>;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title={href} className="break-all text-accent-ink underline">
+      {label}
+    </a>
+  );
 }
 
-function Primitive({ value }: { value: string | number | boolean | null }) {
+function Text({ value, place }: { value: string; place: Place }) {
+  if (isUrl(value)) return <Link href={value} short={place === "cell"} />;
+  const text = collapseBlankLines(value);
+  if (place === "cell" && text.length > CELL_TEXT_CHARS) {
+    return (
+      <span title={text} className="break-words">
+        {text.slice(0, CELL_TEXT_CHARS)}…
+      </span>
+    );
+  }
+  return <span className="whitespace-pre-line break-words">{text}</span>;
+}
+
+function Primitive({ value, place }: { value: string | number | boolean | null; place: Place }) {
   if (value == null) return <span className="text-faint">—</span>;
-  if (typeof value === "string") return <Text value={value} />;
+  if (typeof value === "string") return <Text value={value} place={place} />;
   return <span className="font-mono tabular-nums">{String(value)}</span>;
 }
 
@@ -92,26 +117,89 @@ function More({ count }: { count: number }) {
   return count > 0 ? <span className="text-faint"> {t("dr.moreItems", { count })}</span> : null;
 }
 
-function Value({ value: raw, depth, mode }: { value: Json; depth: number; mode: Mode }) {
+/** "Name: SEMAGLUTIDE · Strength: 1MG/0.5ML": an object where a table cell has no room for a list. */
+function InlinePairs({ record, mode }: { record: { [key: string]: Json }; mode: Mode }) {
+  const entries = Object.entries(record).filter(([, item]) => item != null);
+  return (
+    <span className="break-words">
+      {entries.slice(0, 4).map(([key, item], index) => (
+        <span key={key}>
+          {index > 0 ? " · " : ""}
+          <span className="text-muted">{humanizeKey(key)}: </span>
+          {isPrimitive(unwrap(item)) ? (
+            <Primitive value={unwrap(item) as string | number | boolean | null} place="cell" />
+          ) : (
+            <Value value={item} depth={MAX_DEPTH} mode={mode} place="cell" />
+          )}
+        </span>
+      ))}
+      <More count={entries.length - 4} />
+    </span>
+  );
+}
+
+function RecordTable({
+  rows,
+  columns,
+  depth,
+  mode,
+}: {
+  rows: Array<{ [key: string]: Json }>;
+  columns: string[];
+  depth: number;
+  mode: Mode;
+}) {
+  const limits = LIMITS[mode];
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-[11px]">
+        <thead>
+          <tr className="border-b border-line-strong text-left text-muted">
+            {columns.map((column) => (
+              <th key={column} className="py-1 pr-3 font-medium">
+                {humanizeKey(column)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, limits.rows).map((row, index) => (
+            <tr key={index} className="border-b border-line align-top">
+              {columns.map((column) => (
+                <td key={column} className="py-1 pr-3">
+                  <Value value={row[column] ?? null} depth={depth + 1} mode={mode} place="cell" />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <More count={rows.length - limits.rows} />
+    </div>
+  );
+}
+
+function Value({ value: raw, depth, mode, place }: { value: Json; depth: number; mode: Mode; place: Place }) {
+  const { t } = useTranslation();
   const value = unwrap(raw);
   const limits = LIMITS[mode];
-  if (isPrimitive(value)) return <Primitive value={value} />;
+  if (isPrimitive(value)) return <Primitive value={value} place={place} />;
   if (isSectionList(value)) {
     return (
       <div className="space-y-2">
         {value.map((section, index) =>
-          mode === "compact" ? (
+          mode === "compact" || place === "cell" ? (
             <details key={index}>
               <summary className="cursor-pointer font-medium text-ink">{section.title}</summary>
               <div className="mt-1 text-ink-2">
-                <Text value={section.text} />
+                <Text value={section.text} place="block" />
               </div>
             </details>
           ) : (
             <div key={index}>
               <div className="font-medium text-ink">{section.title}</div>
               <div className="text-ink-2">
-                <Text value={section.text} />
+                <Text value={section.text} place="block" />
               </div>
             </div>
           ),
@@ -119,60 +207,51 @@ function Value({ value: raw, depth, mode }: { value: Json; depth: number; mode: 
       </div>
     );
   }
-  if (depth >= MAX_DEPTH) {
-    return <code className="break-all text-[11px] text-ink-2">{JSON.stringify(value).slice(0, 200)}</code>;
-  }
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-faint">—</span>;
     if (value.every(isPrimitive)) {
+      const shown = place === "cell" ? Math.min(limits.items, 6) : limits.items;
       return (
         <span className="break-words">
-          {value.slice(0, limits.items).map((item, index) => (
+          {value.slice(0, shown).map((item, index) => (
             <span key={index}>
               {index > 0 ? ", " : ""}
-              <Primitive value={item} />
+              <Primitive value={item} place={place} />
             </span>
           ))}
-          <More count={value.length - limits.items} />
+          <More count={value.length - shown} />
         </span>
       );
     }
     const rows = value.map(unwrap).filter(isRecord);
     const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-    if (rows.length === value.length && columns.length <= TABLE_MAX_COLUMNS) {
+    const tabular = rows.length === value.length && columns.length <= limits.columns;
+    // Rows inside a cell fold to their count: a table in a table cell has no room to read.
+    if (place === "cell" || depth >= MAX_DEPTH) {
       return (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-[11px]">
-            <thead>
-              <tr className="border-b border-line-strong text-left text-muted">
-                {columns.map((column) => (
-                  <th key={column} className="py-1 pr-3 font-medium">
-                    {humanizeKey(column)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, limits.rows).map((row, index) => (
-                <tr key={index} className="border-b border-line align-top">
-                  {columns.map((column) => (
-                    <td key={column} className="py-1 pr-3">
-                      <Value value={row[column] ?? null} depth={depth + 1} mode={mode} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <More count={rows.length - limits.rows} />
-        </div>
+        <details>
+          <summary className="cursor-pointer text-ink">{t("dr.itemCount", { count: value.length })}</summary>
+          <ol className="mt-1 list-decimal space-y-1 pl-4">
+            {value.slice(0, limits.rows).map((item, index) => (
+              <li key={index}>
+                {isRecord(unwrap(item)) ? (
+                  <InlinePairs record={unwrap(item) as { [key: string]: Json }} mode={mode} />
+                ) : (
+                  <Value value={item} depth={depth + 1} mode={mode} place="cell" />
+                )}
+              </li>
+            ))}
+            <More count={value.length - limits.rows} />
+          </ol>
+        </details>
       );
     }
+    if (tabular) return <RecordTable rows={rows} columns={columns} depth={depth} mode={mode} />;
     return (
       <ol className="list-decimal space-y-1 pl-4">
         {value.slice(0, limits.rows).map((item, index) => (
           <li key={index}>
-            <Value value={item} depth={depth + 1} mode={mode} />
+            <Value value={item} depth={depth + 1} mode={mode} place={place} />
           </li>
         ))}
         <More count={value.length - limits.rows} />
@@ -181,13 +260,14 @@ function Value({ value: raw, depth, mode }: { value: Json; depth: number; mode: 
   }
   const entries = Object.entries(value);
   if (entries.length === 0) return <span className="text-faint">—</span>;
+  if (place === "cell" || depth >= MAX_DEPTH) return <InlinePairs record={value} mode={mode} />;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
       {entries.map(([key, item]) => (
         <div key={key} className="contents">
           <dt className="text-muted">{humanizeKey(key)}</dt>
           <dd className="min-w-0">
-            <Value value={item} depth={depth + 1} mode={mode} />
+            <Value value={item} depth={depth + 1} mode={mode} place={place} />
           </dd>
         </div>
       ))}
@@ -218,7 +298,7 @@ function Section({ section, mode }: { section: RecordSection; mode: Mode }) {
             </pre>
           </details>
         ) : (
-          <Value value={value} depth={0} mode={mode} />
+          <Value value={value} depth={0} mode={mode} place="block" />
         )}
       </dd>
     </div>
