@@ -142,28 +142,73 @@ export function plannedFigureNumber(sections: OutlineSection[], section: Outline
   return sections.slice(0, sections.indexOf(section) + 1).filter((candidate) => candidate.figure != null).length;
 }
 
+/** Section titles compared without their assembly number, so "4. 微分布" and "微分布" are one section. */
+export function comparableFigureTitle(title: string): string {
+  return title
+    .trim()
+    .replace(/^#+\s*/u, "")
+    .replace(/^\d+(?:\.\d+)*[.)]?\s+/u, "")
+    .normalize("NFKC")
+    .trim();
+}
+
 /**
- * Revised sections that lost a figure their original carried. A revision edits prose; it must not
- * silently remove a planned figure. Titles are matched by their text after the H2 marker.
+ * Revised sections that lost a figure their original carried, except where the reviewer asked for
+ * that: a revision edits prose and must not silently remove a figure, but removing one the reviewer
+ * judged redundant is the fix. `removalRequested` holds the comparable titles of such sections.
  */
 export function figuresDroppedByRevision(
   originals: Array<{ title: string; text: string }>,
   revisedText: string,
+  removalRequested: Set<string> = new Set(),
 ): string[] {
   const headings = extractMarkdownH2s(revisedText);
   const dropped: string[] = [];
   headings.forEach((heading, index) => {
-    const title = revisedText
-      .slice(heading.start, heading.end)
-      .replace(/^##\s*/u, "")
-      .trim();
+    const title = comparableFigureTitle(revisedText.slice(heading.start, heading.end));
     const body = revisedText.slice(heading.end, headings[index + 1]?.start ?? revisedText.length);
-    const original = originals.find((section) => section.title.trim() === title);
-    if (original != null && extractFigures(original.text).length > 0 && extractFigures(body).length === 0) {
-      dropped.push(title);
-    }
+    const original = originals.find((section) => comparableFigureTitle(section.title) === title);
+    if (original == null || removalRequested.has(title)) return;
+    if (extractFigures(original.text).length > 0 && extractFigures(body).length === 0) dropped.push(title);
   });
   return dropped;
+}
+
+/** Sections whose required review issues speak about a figure; a revision may drop their figure. */
+export function sectionsWithFigureIssues(
+  issues: Array<{ section: string; affectedSections?: string[]; problem: string; suggestedAction: string }>,
+): Set<string> {
+  const titles = new Set<string>();
+  for (const issue of issues) {
+    if (!/图|figure|diagram|mermaid/iu.test(`${issue.problem} ${issue.suggestedAction}`)) continue;
+    for (const title of [issue.section, ...(issue.affectedSections ?? [])]) titles.add(comparableFigureTitle(title));
+  }
+  return titles;
+}
+
+const CAPTION_NUMBER = /^(\s*[*_]*)(图|Figure|Fig\.)\s*\d*/u;
+
+/**
+ * Number figure captions 1, 2, 3 in order of appearance. Sections are written and revised one at a
+ * time, so a removed or added figure would otherwise leave gaps; the prose refers to figures by what
+ * they show, never by number, for the same reason.
+ */
+export function renumberFigureCaptions(text: string): string {
+  let ordinal = 0;
+  let cursor = 0;
+  let out = "";
+  for (const match of text.matchAll(FENCE)) {
+    const fenceEnd = match.index + match[0].length;
+    const blank = /^\s*\n/u.exec(text.slice(fenceEnd))?.[0] ?? "";
+    const lineStart = fenceEnd + blank.length;
+    const newline = text.indexOf("\n", lineStart);
+    const line = text.slice(lineStart, newline < 0 ? text.length : newline);
+    if (!CAPTION.test(line.trim())) continue;
+    ordinal += 1;
+    out += text.slice(cursor, lineStart) + line.replace(CAPTION_NUMBER, `$1$2 ${ordinal}`);
+    cursor = lineStart + line.length;
+  }
+  return out + text.slice(cursor);
 }
 
 /** Figure sources and captions per section, for the reviewer's figure checks. */

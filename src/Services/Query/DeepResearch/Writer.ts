@@ -52,6 +52,8 @@ import {
   MAX_FIGURES_PER_REPORT,
   MAX_FIGURES_PER_SECTION,
   plannedFigureNumber,
+  renumberFigureCaptions,
+  sectionsWithFigureIssues,
   validateFigures,
 } from "./Figures";
 import {
@@ -2236,9 +2238,9 @@ async function runTargetedRevision(
     preSummaryValidator: async (text) => {
       const revision = validateRevisionProse(text, expectedTitles, requireChanges());
       if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
-      const dropped = figuresDroppedByRevision(sections, revision.text);
+      const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
       if (dropped.length > 0) {
-        return `the revised section "${dropped[0]}" lost the figure the original carried; keep the figure and its caption, edit the prose around it`;
+        return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that; keep the figure and its caption, edit the prose around it`;
       }
       return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
     },
@@ -2705,7 +2707,7 @@ export function assembleReport(
     }
   });
 
-  return { text: parts.join("\n\n"), references: assembledRefs };
+  return { text: renumberFigureCaptions(parts.join("\n\n")), references: assembledRefs };
 }
 
 // ── Evidence Audit ──────────────────────────────────────────

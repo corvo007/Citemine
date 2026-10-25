@@ -16,6 +16,8 @@ import {
   countFigures,
   plannedFigureNumber,
   figuresDroppedByRevision,
+  sectionsWithFigureIssues,
+  renumberFigureCaptions,
 } from "@/Services/Query/DeepResearch/Figures";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/ApiError";
@@ -966,8 +968,24 @@ check(
 );
 check(
   "a revision that drops a section's figure is caught",
-  figuresDroppedByRevision([{ title: "2. 代际", text: figureSection }], "## 2. 代际\n\n只剩散文。").join() === "2. 代际" &&
-    figuresDroppedByRevision([{ title: "2. 代际", text: figureSection }], figureSection).length === 0,
+  figuresDroppedByRevision([{ title: "代际", text: figureSection }], "## 2. 代际\n\n只剩散文。").join() === "代际" &&
+    figuresDroppedByRevision([{ title: "2. 代际", text: figureSection }], figureSection).length === 0 &&
+    figuresDroppedByRevision(
+      [{ title: "代际", text: figureSection }],
+      "## 2. 代际\n\n只剩散文。",
+      sectionsWithFigureIssues([
+        { section: "2. 代际", problem: "图 1 与正文重复", suggestedAction: "删去该图" },
+        { section: "3. 其他", problem: "数字不一致", suggestedAction: "核对" },
+      ]),
+    ).length === 0 &&
+    sectionsWithFigureIssues([{ section: "3. 其他", problem: "数字不一致", suggestedAction: "核对" }]).size === 0,
+);
+check(
+  "assembly numbers figure captions in order of appearance, leaving non-caption lines alone",
+  renumberFigureCaptions(
+    `${figureSection.replace("图 1.", "图 3.")}\n\n${figureSection.replace("图 1.", "Figure 7:")}\n\n图 9 并非图注。`,
+  ) === `${figureSection}\n\n${figureSection.replace("图 1.", "Figure 2:")}\n\n图 9 并非图注。` &&
+    renumberFigureCaptions("无图的正文。") === "无图的正文。",
 );
 check(
   "writer, prose step and reviewer prompts carry the figure rules",
