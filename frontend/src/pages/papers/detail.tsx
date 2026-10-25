@@ -20,8 +20,8 @@ export function PaperDetail({
   onClose,
   onChunkStart,
   onTab,
-  onRemove,
-  libraryId,
+  libraryNames,
+  onRemoveFromLibrary,
 }: {
   paper: PaperMetadata;
   demo: boolean;
@@ -37,15 +37,13 @@ export function PaperDetail({
   onClose: () => void;
   onChunkStart: (start: number) => void;
   onTab: (tab: "chunks" | "references" | "citations" | "similar") => void;
-  onRemove: () => void;
-  libraryId: string | null;
+  libraryNames: Map<string, string>;
+  /** Removing the paper from one library leaves its other tags in place. */
+  onRemoveFromLibrary: (libraryId: string) => void;
 }) {
   const { t } = useTranslation();
-  const pdfHref = demo
-    ? null
-    : apiUrl(
-        `/api/papers/${encodeURIComponent(paper.paperId)}/pdf${libraryId == null ? "" : `?libraryId=${encodeURIComponent(libraryId)}`}`,
-      );
+  const pdfHref = demo ? null : apiUrl(`/api/papers/${encodeURIComponent(paper.paperId)}/pdf`);
+  const libraryIds = paper.libraryIds ?? [];
 
   return (
     <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
@@ -98,15 +96,38 @@ export function PaperDetail({
                 PDF
               </a>
             )}
-            <button
-              type="button"
-              onClick={onRemove}
-              className="inline-flex items-center gap-1.5 rounded-md border border-danger/30 px-2.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft"
-            >
-              <Trash2 size={13} />
-              {t("papers.remove")}
-            </button>
           </div>
+          {libraryIds.length > 0 && (
+            <div className="mt-3">
+              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">
+                {t("papers.inLibraries")}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {libraryIds.map((id) => {
+                  const name = libraryNames.get(id) ?? id;
+                  return (
+                    <span
+                      key={id}
+                      className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface-2 py-0.5 pl-2 pr-1 text-xs text-ink-2"
+                    >
+                      <span className="truncate" title={name}>
+                        {name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveFromLibrary(id)}
+                        title={t("papers.removeFromLibrary", { name })}
+                        aria-label={t("papers.removeFromLibrary", { name })}
+                        className="rounded p-0.5 text-faint hover:bg-danger-soft hover:text-danger"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex border-b border-line">

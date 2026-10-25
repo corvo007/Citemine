@@ -3,11 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   BookOpen,
-  Check,
-  ChevronsUpDown,
   FlaskConical,
   Languages,
-  Library,
   Menu,
   Monitor,
   Moon,
@@ -23,6 +20,7 @@ import { useDemoMode } from "@/lib/demo";
 import { setLanguage } from "@/lib/i18n";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import { useDrStore } from "@/stores/drStore";
+import { libraryNameMap } from "@/lib/libraries";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useQueryStore } from "@/stores/queryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -43,8 +41,6 @@ export const FOCUS_SEARCH_EVENT = "citemine:focus-search";
 
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [libraryFilter, setLibraryFilter] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
@@ -55,14 +51,9 @@ export function Layout() {
   const navigate = useNavigate();
   const demo = useDemoMode();
   const { settings, load: loadSettings } = useSettingsStore();
-  const {
-    currentLibraryId,
-    libraries,
-    loading: libraryLoading,
-    error: libraryError,
-    load,
-    switchTo,
-  } = useLibraryStore();
+  const { libraries, error: libraryError, load } = useLibraryStore();
+  // Libraries are tags shown on rows and recent queries; nothing in the shell is scoped to one.
+  const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
   // A run finishing (done, cancelled or failed) flips these; the recent list re-reads so the
   // "running" marker clears without a route change.
   const quickSearchDone = useQueryStore((state) => state.done);
@@ -86,26 +77,13 @@ export function Layout() {
   // Close the off-canvas mobile sidebar whenever the route changes.
   useEffect(() => {
     setMobileNavOpen(false);
-    setLibraryOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!libraryOpen) setLibraryFilter("");
-  }, [libraryOpen]);
-
-  useEffect(() => {
     let cancelled = false;
-    if (currentLibraryId == null) {
-      setRecentQueries([]);
-      setRecentError(null);
-      return () => {
-        cancelled = true;
-      };
-    }
-    const libraryId = currentLibraryId;
     async function loadRecent() {
       try {
-        const queries = await api.listQueries(libraryId);
+        const queries = await api.listQueries();
         if (!cancelled) {
           setRecentQueries(queries);
           setRecentError(null);
@@ -118,7 +96,7 @@ export function Layout() {
     return () => {
       cancelled = true;
     };
-  }, [currentLibraryId, location.pathname, quickSearchDone, deepResearchDone]);
+  }, [location.pathname, quickSearchDone, deepResearchDone]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
@@ -139,16 +117,6 @@ export function Layout() {
     return () => window.removeEventListener("keydown", handler);
   }, [closeDrawer, drawer.open, location.pathname, navigate]);
 
-  const currentLibrary = useMemo(
-    () => libraries.find((libraryItem) => libraryItem.id === currentLibraryId) ?? libraries[0],
-    [currentLibraryId, libraries],
-  );
-  const visibleLibraries = useMemo(() => {
-    const needle = libraryFilter.trim().toLowerCase();
-    return needle.length === 0
-      ? libraries
-      : libraries.filter((item) => item.displayName.toLowerCase().includes(needle));
-  }, [libraries, libraryFilter]);
   const banner = readBanner({
     online,
     demo,
@@ -198,77 +166,6 @@ export function Layout() {
           </div>
         </div>
 
-        {!collapsed && (
-          <div className="relative px-3 pb-2">
-            <button
-              type="button"
-              onClick={() => setLibraryOpen((open) => !open)}
-              aria-expanded={libraryOpen}
-              className="flex w-full items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-2 text-left text-sm shadow-card hover:border-line-strong"
-            >
-              <Library size={15} className="shrink-0 text-muted" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-ink">
-                  {currentLibrary?.displayName ?? t("shell.currentLibrary")}
-                </span>
-                {currentLibrary != null && (
-                  <span className="block text-[11px] text-muted">
-                    {t("shell.papersCount", { count: currentLibrary.paperCount })}
-                  </span>
-                )}
-              </span>
-              <ChevronsUpDown size={14} className="shrink-0 text-faint" />
-            </button>
-            {libraryOpen && (
-              <div className="absolute left-3 right-3 top-full z-30 mt-1 flex max-h-96 flex-col rounded-md border border-line bg-surface p-1 shadow-float">
-                <div className="flex items-center justify-between px-2 py-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                    {t("shell.libraries")}
-                  </span>
-                  <span className="font-mono text-[11px] text-faint">{libraries.length}</span>
-                </div>
-                {libraries.length > 6 && (
-                  <input
-                    autoFocus
-                    value={libraryFilter}
-                    onChange={(event) => setLibraryFilter(event.target.value)}
-                    placeholder={t("shell.filterLibraries")}
-                    aria-label={t("shell.filterLibraries")}
-                    className="mx-1 mb-1 h-8 rounded-md border border-line bg-paper px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
-                  />
-                )}
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {visibleLibraries.map((libraryItem) => {
-                    const active = libraryItem.id === currentLibraryId;
-                    return (
-                      <button
-                        type="button"
-                        key={libraryItem.id}
-                        onClick={() => {
-                          setLibraryOpen(false);
-                          if (!active) void switchTo(libraryItem.id);
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm",
-                          active ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2",
-                        )}
-                      >
-                        <span className="min-w-0 flex-1 truncate">{libraryItem.displayName}</span>
-                        <span className="font-mono text-[11px] text-muted">{libraryItem.paperCount}</span>
-                        {active && <Check size={13} className="shrink-0" />}
-                      </button>
-                    );
-                  })}
-                  {visibleLibraries.length === 0 && (
-                    <div className="px-2 py-2 text-xs text-faint">{t("shell.noLibraryMatch")}</div>
-                  )}
-                  {libraryLoading && <div className="px-2 py-1.5 text-xs text-muted">{t("shell.loadingShort")}</div>}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         <nav className="flex flex-col gap-0.5 px-2 py-1">
           <ShellLink collapsed={collapsed} to="/search" icon={Search} label={t("nav.search")} />
           <ShellLink collapsed={collapsed} to="/dr" icon={FlaskConical} label={t("nav.deepResearch")} />
@@ -303,6 +200,18 @@ export function Layout() {
                       )}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{query.question}</span>
+                    <span
+                      className="hidden max-w-[4.5rem] shrink-0 truncate rounded bg-surface-2 px-1 text-[10px] leading-4 text-faint group-hover:text-muted sm:inline"
+                      title={
+                        query.libraryScope === "all"
+                          ? t("shell.scopeAll")
+                          : (libraryNames.get(query.libraryId) ?? query.libraryId)
+                      }
+                    >
+                      {query.libraryScope === "all"
+                        ? t("shell.scopeAll")
+                        : (libraryNames.get(query.libraryId) ?? query.libraryId)}
+                    </span>
                     <span
                       className={cn(
                         "shrink-0 text-[11px]",
@@ -344,9 +253,7 @@ export function Layout() {
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 lg:hidden">
           <IconButton label={t("shell.openNav")} icon={Menu} onClick={() => setMobileNavOpen(true)} />
           <LogoMark size={20} />
-          <span className="min-w-0 truncate text-sm font-medium text-ink">
-            {currentLibrary?.displayName ?? "CiteMine"}
-          </span>
+          <span className="min-w-0 truncate text-sm font-medium text-ink">CiteMine</span>
         </div>
         {banner != null && (
           <div className={cn("flex items-center gap-2 border-b px-4 py-1.5 text-sm", banner.className)}>

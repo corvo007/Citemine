@@ -7,6 +7,8 @@ import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
 import { formatProgressDetail, useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { LibraryPicker } from "@/components/LibraryPicker";
+import { defaultTargetLibrary, writePreferredLibraryId } from "@/lib/libraries";
 import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
@@ -37,11 +39,21 @@ export function SearchPage() {
   const demo = isDemoMode();
   const { queryId, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
-  const currentLibrary = useLibraryStore(
-    (state) => state.libraries.find((library) => library.id === state.currentLibraryId) ?? null,
-  );
+  const libraries = useLibraryStore((state) => state.libraries);
+  const loadLibraries = useLibraryStore((state) => state.load);
+  // Scope is chosen per search: every library by default, or one. Online papers need a home.
+  const [scopeLibraryId, setScopeLibraryId] = useState<string | null>(null);
+  const [ingestLibraryId, setIngestLibraryId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!demo && libraries.length === 0) void loadLibraries();
+  }, [demo, libraries.length, loadLibraries]);
+  useEffect(() => {
+    if (ingestLibraryId == null && libraries.length > 0) setIngestLibraryId(defaultTargetLibrary(libraries));
+  }, [ingestLibraryId, libraries]);
   const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
+  const needsIngestTarget = searchMode !== "local" && scopeLibraryId == null;
+  const ingestTarget = scopeLibraryId ?? ingestLibraryId;
   const [statusLines, setStatusLines] = useState<string[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
@@ -226,7 +238,14 @@ export function SearchPage() {
 
     const controller = new AbortController();
     streamRef.current = { controller, queryId: null, source: "run" };
-    const body: QueryRequest = { question: trimmed, searchMode, listOnly: false, fresh: false };
+    const body: QueryRequest = {
+      question: trimmed,
+      searchMode,
+      listOnly: false,
+      fresh: false,
+      libraryId: scopeLibraryId,
+      ingestLibraryId: needsIngestTarget && ingestLibraryId != null ? ingestLibraryId : undefined,
+    };
     void streamQuery(body, {
       signal: controller.signal,
       onEvent: handleStreamEvent,
@@ -235,7 +254,20 @@ export function SearchPage() {
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
-  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, question, reset, resetView, searchMode, stopStream]);
+  }, [
+    applyStreamFailure,
+    demo,
+    handleStreamEvent,
+    ingestLibraryId,
+    isRunning,
+    needsIngestTarget,
+    question,
+    reset,
+    resetView,
+    scopeLibraryId,
+    searchMode,
+    stopStream,
+  ]);
 
   const cancelSearch = useCallback(() => {
     const activeQueryId = queryId ?? streamRef.current?.queryId;
@@ -346,7 +378,34 @@ export function SearchPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
               <Segmented value={searchMode} options={modeOptions} onChange={setSearchMode} disabled={isRunning} />
-              <span className="hidden min-w-0 truncate text-[11px] text-faint sm:inline">{modeHint}</span>
+              {!demo && (
+                <LibraryPicker
+                  libraries={libraries}
+                  value={scopeLibraryId}
+                  onChange={setScopeLibraryId}
+                  allowAll
+                  disabled={isRunning}
+                  ariaLabel={t("search.scope")}
+                />
+              )}
+              {!demo && needsIngestTarget && libraries.length > 0 && (
+                <label className="flex min-w-0 items-center gap-1 text-[11px] text-faint">
+                  <span className="shrink-0">{t("search.ingestTo")}</span>
+                  <LibraryPicker
+                    libraries={libraries}
+                    value={ingestLibraryId}
+                    onChange={(id) => {
+                      if (id != null) {
+                        setIngestLibraryId(id);
+                        writePreferredLibraryId(id);
+                      }
+                    }}
+                    disabled={isRunning}
+                    ariaLabel={t("search.ingestTo")}
+                  />
+                </label>
+              )}
+              <span className="hidden min-w-0 truncate text-[11px] text-faint lg:inline">{modeHint}</span>
               <div className="ml-auto flex items-center gap-2">
                 <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
                   <Kbd>⏎</Kbd> {t("common.search")}
@@ -356,18 +415,18 @@ export function SearchPage() {
                     {t("common.cancel")}
                   </Button>
                 ) : (
-                  <Button variant="primary" icon={Search} onClick={runSearch} disabled={question.trim().length === 0}>
+                  <Button
+                    variant="primary"
+                    icon={Search}
+                    onClick={runSearch}
+                    disabled={question.trim().length === 0 || (needsIngestTarget && ingestTarget == null && !demo)}
+                  >
                     {t("common.search")}
                   </Button>
                 )}
               </div>
             </div>
           </div>
-          {currentLibrary != null && !hasRun && (
-            <p className="mt-2 px-1 text-[11px] text-faint">
-              {t("search.libraryContext", { name: currentLibrary.displayName, count: currentLibrary.paperCount })}
-            </p>
-          )}
 
           {hasRun && (
             <div className="mt-4 rounded-lg border border-line bg-paper px-3 py-2.5">

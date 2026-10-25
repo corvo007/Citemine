@@ -57,7 +57,7 @@ describe("Layout recent queries", () => {
     useSettingsStore.setState({ settings: null, loading: false, error: null });
   });
 
-  it("waits for the active library before loading recent queries", async () => {
+  it("loads recent queries across libraries without waiting for an active one", async () => {
     render(
       <MemoryRouter initialEntries={["/search"]}>
         <Routes>
@@ -69,9 +69,9 @@ describe("Layout recent queries", () => {
     );
 
     await waitFor(() => {
-      expect(apiMock.listQueries).toHaveBeenCalledWith("lib-a");
+      expect(apiMock.listQueries).toHaveBeenCalled();
     });
-    expect(apiMock.listQueries).not.toHaveBeenCalledWith(undefined);
+    expect(apiMock.listQueries).toHaveBeenCalledWith();
   });
 });
 
@@ -84,6 +84,7 @@ function librariesResponse(): LibraryListResponse {
         displayName: "Default",
         description: null,
         isActive: 0,
+        origin: "user",
         createdAt: null,
         lastAccessedAt: null,
         zoteroSyncVersion: null,
@@ -95,6 +96,7 @@ function librariesResponse(): LibraryListResponse {
         displayName: "Cancer",
         description: null,
         isActive: 1,
+        origin: "user",
         createdAt: null,
         lastAccessedAt: null,
         zoteroSyncVersion: null,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
 import { Database, Filter, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
@@ -20,6 +20,8 @@ import type {
 } from "@/types/api";
 import { PaperDetail } from "./papers/detail";
 import { EmptyPapers, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./papers/list";
+import { LibraryPicker } from "@/components/LibraryPicker";
+import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@/lib/libraries";
 import { Segmented, CHUNK_WINDOW } from "./papers/shared";
 import { IconButton } from "@/components/ui";
 import {
@@ -46,8 +48,14 @@ const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
 export function PapersPage() {
   const { t } = useTranslation();
   const demo = isDemoMode();
-  const { currentLibraryId, libraries, load: loadLibraries } = useLibraryStore();
-  const currentLibrary = libraries.find((library) => library.id === currentLibraryId) ?? null;
+  const { libraries, load: loadLibraries } = useLibraryStore();
+  const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
+  // The list spans every library unless filtered; uploads go to a chosen target library.
+  const [libraryFilter, setLibraryFilter] = useState<string | null>(null);
+  const [targetLibraryId, setTargetLibraryId] = useState<string | null>(null);
+  useEffect(() => {
+    if (targetLibraryId == null && libraries.length > 0) setTargetLibraryId(defaultTargetLibrary(libraries));
+  }, [libraries, targetLibraryId]);
   const [papers, setPapers] = useState<PaperMetadata[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<PaperStatsResponse | null>(null);
@@ -77,8 +85,8 @@ export function PapersPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (currentLibraryId == null && !demo) void loadLibraries();
-  }, [currentLibraryId, demo, loadLibraries]);
+    if (libraries.length === 0 && !demo) void loadLibraries();
+  }, [demo, libraries.length, loadLibraries]);
 
   const loadStats = useCallback(async () => {
     if (demo) {
@@ -86,17 +94,17 @@ export function PapersPage() {
       return;
     }
     try {
-      setStats(await api.getPaperStats(currentLibraryId ?? undefined));
+      setStats(await api.getPaperStats(libraryFilter ?? undefined));
     } catch (error) {
       setListError(readError(error));
     }
-  }, [currentLibraryId, demo]);
+  }, [demo, libraryFilter]);
 
   const fetchPapers = useCallback(
     async (offset: number) => {
       setLoading(true);
       setListError(null);
-      const filters = { libraryId: currentLibraryId, q, fullText, sortBy, sortDir, limit: PAGE_SIZE, offset };
+      const filters = { libraryId: libraryFilter, q, fullText, sortBy, sortDir, limit: PAGE_SIZE, offset };
       try {
         if (demo) {
           const result = filterDemoPapers(DEMO_PAPERS, filters);
@@ -113,7 +121,7 @@ export function PapersPage() {
         setLoading(false);
       }
     },
-    [currentLibraryId, demo, fullText, q, sortBy, sortDir],
+    [demo, fullText, libraryFilter, q, sortBy, sortDir],
   );
 
   useEffect(() => {
@@ -128,7 +136,7 @@ export function PapersPage() {
     setSelected(null);
     setChunks([]);
     setChunkStart(0);
-  }, [currentLibraryId]);
+  }, [libraryFilter]);
 
   const openPaper = useCallback(
     async (paper: PaperMetadata) => {
@@ -140,12 +148,13 @@ export function PapersPage() {
       setRelations({ references: null, citations: null, similar: null });
       if (demo) return;
       try {
-        setSelected(await api.getPaper(paper.paperId, currentLibraryId ?? undefined));
+        // The detail endpoint has no library tags; keep the ones the list row carried.
+        setSelected({ ...(await api.getPaper(paper.paperId)), libraryIds: paper.libraryIds });
       } catch (error) {
         setDetailError(readError(error));
       }
     },
-    [currentLibraryId, demo],
+    [demo],
   );
 
   const loadChunks = useCallback(
@@ -161,7 +170,6 @@ export function PapersPage() {
           paperId: paper.paperId,
           startChunk: start,
           endChunk: start + CHUNK_WINDOW - 1,
-          libraryId: currentLibraryId ?? undefined,
         });
         setChunks(result.chunks);
       } catch (error) {
@@ -170,7 +178,7 @@ export function PapersPage() {
         setChunksLoading(false);
       }
     },
-    [currentLibraryId, demo],
+    [demo],
   );
 
   useEffect(() => {
@@ -272,7 +280,7 @@ export function PapersPage() {
 
       const controller = new AbortController();
       uploadControllerRef.current = controller;
-      void streamPaperUpload(pdfFiles, currentLibraryId, {
+      void streamPaperUpload(pdfFiles, targetLibraryId, {
         signal: controller.signal,
         onEvent: applyUploadEvent,
       })
@@ -283,7 +291,7 @@ export function PapersPage() {
           if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
         });
     },
-    [applyUploadEvent, currentLibraryId, demo, t],
+    [applyUploadEvent, demo, t, targetLibraryId],
   );
 
   const cancelUpload = useCallback(() => {
@@ -292,26 +300,33 @@ export function PapersPage() {
     setUploadState({ ...initialPaperUploadState, done: true, cancelled: true });
   }, [demo, uploadState.taskId]);
 
-  const removeSelected = useCallback(async () => {
-    if (selected == null) return;
-    if (demo) {
-      setPapers((current) => current.filter((paper) => paper.paperId !== selected.paperId));
-      setSelected(null);
-      return;
-    }
-    try {
-      await api.removePaper(selected.paperId, currentLibraryId ?? undefined);
-      setSelected(null);
-      await fetchPapers(0);
-      await loadStats();
-    } catch (error) {
-      setDetailError(readError(error));
-    }
-  }, [currentLibraryId, demo, fetchPapers, loadStats, selected]);
+  // A paper is a tag set; removing it from one library leaves it in the others.
+  const removeFromLibrary = useCallback(
+    async (libraryId: string) => {
+      if (selected == null) return;
+      const remaining = (selected.libraryIds ?? []).filter((id) => id !== libraryId);
+      if (demo) {
+        setPapers((current) => current.filter((paper) => paper.paperId !== selected.paperId));
+        setSelected(null);
+        return;
+      }
+      try {
+        await api.removePaper(selected.paperId, libraryId);
+        if (remaining.length === 0 || libraryFilter === libraryId) setSelected(null);
+        else setSelected({ ...selected, libraryIds: remaining });
+        await fetchPapers(0);
+        await loadStats();
+      } catch (error) {
+        setDetailError(readError(error));
+      }
+    },
+    [demo, fetchPapers, libraryFilter, loadStats, selected],
+  );
 
   const hasMore = papers.length < total;
 
-  const libraryName = currentLibrary?.displayName ?? currentLibraryId ?? t("papers.library");
+  const libraryName =
+    libraryFilter == null ? t("shell.allLibraries") : (libraryNames.get(libraryFilter) ?? libraryFilter);
   const openUploadDialog = () => fileInputRef.current?.click();
 
   return (
@@ -328,13 +343,34 @@ export function PapersPage() {
           <StatsStrip stats={stats} />
         </div>
 
-        <UploadPanel state={uploadState} fileInputRef={fileInputRef} onFiles={startUpload} onCancel={cancelUpload} />
+        <UploadPanel
+          state={uploadState}
+          fileInputRef={fileInputRef}
+          onFiles={startUpload}
+          onCancel={cancelUpload}
+          libraries={demo ? [] : libraries}
+          targetLibraryId={targetLibraryId}
+          onTargetChange={(id) => {
+            setTargetLibraryId(id);
+            if (id != null) writePreferredLibraryId(id);
+          }}
+        />
 
         <div className="space-y-3 border-t border-line p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
             <Filter size={12} />
             {t("papers.filter")}
           </div>
+          {!demo && (
+            <LibraryPicker
+              libraries={libraries}
+              value={libraryFilter}
+              onChange={setLibraryFilter}
+              allowAll
+              ariaLabel={t("papers.filterLibrary")}
+              className="w-full max-w-none"
+            />
+          )}
           <label className="block">
             <span className="sr-only">{t("papers.searchPapers")}</span>
             <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
@@ -401,7 +437,7 @@ export function PapersPage() {
               className="border border-line bg-surface"
             />
           </div>
-          <div className="ml-auto hidden truncate text-xs text-faint md:block" title={currentLibraryId ?? undefined}>
+          <div className="ml-auto hidden truncate text-xs text-faint md:block" title={libraryFilter ?? undefined}>
             {libraryName}
           </div>
         </div>
@@ -433,6 +469,7 @@ export function PapersPage() {
                   paper={paper}
                   selected={selected?.paperId === paper.paperId}
                   onOpen={() => void openPaper(paper)}
+                  libraryNames={libraryNames}
                 />
               )}
               components={{
@@ -462,8 +499,8 @@ export function PapersPage() {
           onClose={() => setSelected(null)}
           onChunkStart={setChunkStart}
           onTab={setRelationTab}
-          onRemove={() => void removeSelected()}
-          libraryId={currentLibraryId}
+          libraryNames={libraryNames}
+          onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
         />
       )}
     </div>

@@ -2,8 +2,9 @@ import { useState, type ChangeEvent, type DragEvent, type RefObject } from "reac
 import { useTranslation } from "react-i18next";
 import { FileText, Loader2, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
-import type { PaperMetadata, PaperStatsResponse } from "@/types/api";
+import type { LibrarySummary, PaperMetadata, PaperStatsResponse } from "@/types/api";
 import { Badge, Button, EmptyState, StatTile, cn } from "@/components/ui";
+import { LibraryPicker } from "@/components/LibraryPicker";
 import { authorYearLine } from "@/lib/paperLabel";
 
 export function UploadPanel({
@@ -11,13 +12,21 @@ export function UploadPanel({
   fileInputRef,
   onFiles,
   onCancel,
+  libraries,
+  targetLibraryId,
+  onTargetChange,
 }: {
   state: PaperUploadState;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onFiles: (files: File[]) => void;
   onCancel: () => void;
+  libraries: readonly LibrarySummary[];
+  /** Where uploaded PDFs are tagged; null when no library exists yet. */
+  targetLibraryId: string | null;
+  onTargetChange: (id: string | null) => void;
 }) {
   const { t } = useTranslation();
+  const canUpload = libraries.length === 0 || targetLibraryId != null;
   const [dragging, setDragging] = useState(false);
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -39,6 +48,19 @@ export function UploadPanel({
         className="hidden"
         onChange={onSelect}
       />
+      {libraries.length > 0 && (
+        <label className="mb-2 flex items-center gap-2 text-[11px] text-muted">
+          <span className="shrink-0">{t("papers.uploadTo")}</span>
+          <LibraryPicker
+            libraries={libraries}
+            value={targetLibraryId}
+            onChange={onTargetChange}
+            disabled={state.running}
+            ariaLabel={t("papers.uploadTo")}
+            className="min-w-0 flex-1 max-w-none"
+          />
+        </label>
+      )}
       <div
         onDragOver={(event) => {
           event.preventDefault();
@@ -54,7 +76,7 @@ export function UploadPanel({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={state.running}
+          disabled={state.running || !canUpload}
           className="flex w-full flex-col items-center gap-1 rounded-md py-2 text-center hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {state.running ? (
@@ -122,7 +144,51 @@ export function StatsStrip({ stats }: { stats: PaperStatsResponse | null }) {
   );
 }
 
-export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; selected: boolean; onOpen: () => void }) {
+/** The first two library tags of a row, then "+n": enough to place a paper without crowding the line. */
+export function LibraryTags({
+  ids,
+  names,
+  max = 2,
+}: {
+  ids: string[] | undefined;
+  names: Map<string, string>;
+  max?: number;
+}) {
+  if (ids == null || ids.length === 0) return null;
+  const shown = ids.slice(0, max);
+  return (
+    <>
+      {shown.map((id) => (
+        <Badge key={id} tone="outline" className="max-w-36" title={names.get(id) ?? id}>
+          {names.get(id) ?? id}
+        </Badge>
+      ))}
+      {ids.length > shown.length && (
+        <Badge
+          tone="outline"
+          title={ids
+            .slice(max)
+            .map((id) => names.get(id) ?? id)
+            .join(", ")}
+        >
+          +{ids.length - shown.length}
+        </Badge>
+      )}
+    </>
+  );
+}
+
+export function PaperRow({
+  paper,
+  selected,
+  onOpen,
+  libraryNames,
+}: {
+  paper: PaperMetadata;
+  selected: boolean;
+  onOpen: () => void;
+  libraryNames: Map<string, string>;
+}) {
   const { t } = useTranslation();
   return (
     <button
@@ -153,6 +219,7 @@ export function PaperRow({ paper, selected, onOpen }: { paper: PaperMetadata; se
           ) : (
             <Badge tone="outline">{t("papers.fullTextFalse")}</Badge>
           )}
+          <LibraryTags ids={paper.libraryIds} names={libraryNames} />
         </div>
       </div>
       <div

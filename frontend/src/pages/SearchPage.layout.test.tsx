@@ -16,6 +16,8 @@ vi.mock("@/lib/sse/stream", () => ({
 vi.mock("@/lib/api/client", () => ({
   api: {
     cancelQuery: vi.fn(),
+    listLibraries: vi.fn().mockResolvedValue({ libraries: [], currentLibrary: "default" }),
+    switchLibrary: vi.fn(),
   },
 }));
 

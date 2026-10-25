@@ -8,6 +8,10 @@ export const libraries = sqliteTable("libraries", {
   displayName: text("display_name").notNull(),
   description: text("description"),
   isActive: integer("is_active").notNull().default(0),
+  /** 'user' for libraries the user made; 'deep_research' for the paper set a DR run collected. */
+  origin: text("origin", { enum: ["user", "deep_research"] })
+    .notNull()
+    .default("user"),
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   lastAccessedAt: text("last_accessed_at").default(sql`(datetime('now'))`),
   zoteroSyncVersion: integer("zotero_sync_version"),
@@ -145,6 +149,10 @@ export const queries = sqliteTable(
       .default("default")
       .references(() => libraries.id, { onDelete: "cascade" }),
     status: text("status").notNull().default("queued"),
+    /** 'library' searched library_id; 'all' searched every library (library_id is then the ingest target). */
+    libraryScope: text("library_scope", { enum: ["library", "all"] })
+      .notNull()
+      .default("library"),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),
     references: text("references"), // JSON

@@ -75,9 +75,14 @@ function createTables(): void {
   const addedLibraryColumns: Array<[name: string, type: string]> = [
     ["zotero_sync_version", "INTEGER"],
     ["zotero_server_id", "TEXT"],
+    ["origin", "TEXT NOT NULL DEFAULT 'user'"],
   ];
   for (const [name, type] of addedLibraryColumns) {
     if (!libraryColumns.has(name)) sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${name} ${type}`);
+  }
+  // Libraries created before the origin column existed: Deep Research named every one "DR: <question>".
+  if (!libraryColumns.has("origin")) {
+    sqlite.exec("UPDATE libraries SET origin = 'deep_research' WHERE display_name LIKE 'DR: %'");
   }
 
   sqlite.exec(`
@@ -261,6 +266,11 @@ function createTables(): void {
     } catch {
       /* already exists */
     }
+  }
+  try {
+    sqlite.exec("ALTER TABLE queries ADD COLUMN library_scope TEXT NOT NULL DEFAULT 'library'");
+  } catch {
+    /* already exists */
   }
 
   sqlite.exec(`
