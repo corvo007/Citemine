@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { groupLibraries, libraryShortName } from "@/lib/libraries";
+import { groupLibraries, libraryLabel, libraryShortName } from "@/lib/libraries";
 import type { LibrarySummary } from "@/types/api";
 import { cn } from "./ui";
 
@@ -36,8 +36,7 @@ export function LibraryPicker({
 }) {
   const { t } = useTranslation();
   const groups = useMemo(() => groupLibraries(libraries), [libraries]);
-  const selected = value == null ? null : libraries.find((library) => library.id === value);
-  const selectedName = value == null ? t("shell.allLibraries") : selected != null ? libraryShortName(selected) : value;
+  const selectedName = libraryLabel(libraries, value, t("shell.allLibraries"));
   const option = (library: LibrarySummary) => {
     const name = libraryShortName(library);
     return (

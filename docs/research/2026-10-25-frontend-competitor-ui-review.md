@@ -70,6 +70,18 @@
 
 确认正常的：取消请求到达后端（`POST /cancel` 204，状态 `cancelled`）、转 DR 带入多行问题、目录跳转、库筛选、健康检查结果列表、英文界面无溢出、深色模式各页。未改的：模型自己写的 "References" 段落是一串 chip（模板未要求它写，留给 prompt 侧）；详情面板打开后列表列被压窄（1394 px 下可接受）。
 
+## 5.2 运行后的问题栏（10-25 晚，用户决定）
+
+用户反馈三点：快搜跑完后整个输入框（问题 + 模式 + 库选择 + 搜索按钮）一直占着顶部，不像 DR 那样折叠；DR 折叠后的问题行看不出能点开；点开后又出现可编辑的输入框和「开始」。**决定：一次运行的页面只显示这次运行的问题，不再提供编辑；新问题统一从空白页开始（快搜「新搜索」→ `/search`，DR「新研究」→ `/dr`）。**
+
+- 共用组件 `components/RunHeader.tsx`：折叠时一行显示问题和带边框的「⌄ 展开」标签，整行悬停有底色；展开后显示只读的问题全文（最多约 8 行，超出在框内滚动）、该页的运行详情和操作，右上角「⌃ 收起」。问题文字至少占这一行的 35%，摘要过长（快搜的库名可能是整条 DR 问题）时截断摘要，不挤掉问题。
+- 快搜：摘要显示「模式 · 检索范围」，展开后是模式 / 检索范围 / 入库目标 / 用时四格；运行中只有「取消」，结束后是「新搜索」。输入框只在空白页出现，搬到 `pages/search/composer.tsx`（SearchPage 597 → 576 行）。答案上方的衬线问题标题保留（§3 第 5 条）。
+- DR：去掉「展开后显示输入框」那一支和 `composerOpen` 状态；运行中的「取消」也移进问题栏。
+- 「是否显示运行」两页统一为「路由里有 id，或 store 里已有运行」：回放加载时不再先闪一下空输入框或示例问题；快搜在第一条 status 之前就失败（`done` 而 `statusStep` 仍是 idle）的错误以前被藏起来，现在会显示。
+- 回放恢复检索范围：`GET /api/queries/:id` 本来就返回 `libraryId` / `libraryScope`，前端类型漏了这两个字段；现在问题栏和「重新检索」都用这次运行的范围。空白页把范围重置为「全部论文」，入库目标沿用偏好。
+- 空白页清空上一次的问题（快搜照 DR 的做法）；⌘K 从运行页回到空白页时，输入框可能在快捷键事件之后才挂载，聚焦会等它挂上。§5.1 里「聚焦并全选」那条由此被取代。
+- 顺带修掉当时分支上 `tsc` 的 10 个报错：`Markdown.tsx` 的 `references` 通过中间变量判空、TS 收窄不了；设置页 `Field` 不接受 `autoComplete` / `data-1p-ignore` 等原生属性，运行时也把它们丢了，8 个密钥框实际没有挡住密码管理器自动填充，现在原样转发（浏览器核对 8/8 带上属性）。
+
 ## 6. 顺带发现的非前端问题
 
 - **快搜回答模型空返回（已查明根因，2026-10-25）**：用该查询的 90 条真实证据块 + 真实 system prompt 直接重放 DeepSeek API（`deepseek-flash`，`max_tokens: 16384`，`temperature: 1`，thinking 走提供方默认=开启）：推理从 1.9 s 开始持续输出，第一个正文 token 在 86.9 s 才出现，90.5 s 以 `finish_reason: "length"` 结束，`completion_tokens` 恰好 16,384，其中 `reasoning_tokens` 15,555——**思考占满了 max_tokens 预算**；production 两次运行正文为 0 字就是同一现象的更坏一侧（temperature 1 下推理更长）。对照：同一请求 `thinking: {type: "disabled"}` 12.7 s 完成，1,916 个 token，`finish_reason: "stop"`，正文 5,579 字符。两处代码缺口让它静默：`Providers/LLM/OpenAI.ts` 的 `stream()` 只透传 `delta.content`、不看 `finish_reason`；`QueryExecutor` 回答阶段接受空字符串并标记 `done`，没有 warn 日志。**已修（10-25）**：(a) 思考按角色默认——`resolveAllRoles` 给快搜三角色填 `thinkingDefault: "disabled"`、DR 四角色填 `"enabled"`，设置页模型行新增「思考」开关，三态：开启 / 关闭（对 OpenAI 兼容端点直接发送 `thinking: {type}`，DeepSeek、SiliconFlow 实测接受，不按主机白名单）/ 不配置（不发参数、随模型默认）；没选过的条目按角色默认，界面显示为「开启/关闭（默认）」；(b) 空流报错——三个适配器的 `stream` / `streamHistory` 回传 `finish_reason`，回答阶段正文为空时抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens）并记 warn，`length` 截断也记 warn。对照数据：同一请求 65536 预算下 47 s 完整；`reasoning_effort: low` 63 s；思考关闭 13 s。

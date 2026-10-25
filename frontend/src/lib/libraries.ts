@@ -36,6 +36,13 @@ export function libraryNameMap(libraries: readonly LibrarySummary[]): Map<string
   return new Map(libraries.map((library) => [library.id, libraryShortName(library)]));
 }
 
+/** A chosen library's short name: `allLabel` for every library (null), the bare id while unloaded. */
+export function libraryLabel(libraries: readonly LibrarySummary[], id: string | null, allLabel: string): string {
+  if (id == null) return allLabel;
+  const library = libraries.find((item) => item.id === id);
+  return library != null ? libraryShortName(library) : id;
+}
+
 /** The library last chosen as an upload or ingest target, remembered per browser. */
 export function readPreferredLibraryId(): string | null {
   try {

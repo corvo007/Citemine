@@ -1,31 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Check,
-  Copy,
-  Database,
-  FlaskConical,
-  FolderInput,
-  Globe2,
-  Layers3,
-  Library,
-  Loader2,
-  RefreshCw,
-  Search,
-  Square,
-} from "lucide-react";
+import { Check, Copy, FlaskConical, Loader2, Plus, RefreshCw, Search, Square } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
 import { formatProgressDetail, useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
-import { LibraryPicker } from "@/components/LibraryPicker";
-import { defaultTargetLibrary, writePreferredLibraryId } from "@/lib/libraries";
+import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
 import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
-import { Badge, Button, Kbd, Segmented, cn } from "@/components/ui";
+import { RunHeader } from "@/components/RunHeader";
+import { Badge, Button, Segmented, StatTile } from "@/components/ui";
 import { buildAnswerExport } from "@/features/search/export";
 import { stripLeadingTitle } from "@/lib/outline";
 import {
@@ -37,6 +24,7 @@ import {
   Stepper,
   type QuickSearchMode,
 } from "./search/components";
+import { SearchComposer } from "./search/composer";
 import { asRecord, isAbortLike, readError, runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
@@ -96,6 +84,9 @@ export function SearchPage() {
     [sortedEvidence],
   );
   const isRunning = statusStep !== "idle" && !done;
+  // A run's page shows the run's read-only header; only the blank page has a composer. `done` covers a
+  // run that failed before its first status, and the route id a replay whose events have not arrived.
+  const hasRun = routeQueryId != null || statusStep !== "idle" || done;
 
   const clearDemoTimers = useCallback(() => {
     for (const timer of demoTimers.current) clearTimeout(timer);
@@ -156,14 +147,19 @@ export function SearchPage() {
     [applyEvent],
   );
 
+  // The base route is a fresh draft: /search/:id → /search keeps this component instance, so the
+  // question of the run just viewed is cleared here rather than by a remount.
   useEffect(() => {
     if (routeQueryId != null) return;
     stopStream();
     reset();
     resetView();
+    setQuestion(demo ? DEFAULT_QUESTION : "");
+    // A replay restored its own scope; a new draft searches every library again.
+    setScopeLibraryId(null);
     startedAtRef.current = null;
     setElapsedMs(null);
-  }, [reset, resetView, routeQueryId, stopStream]);
+  }, [demo, reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
@@ -174,8 +170,8 @@ export function SearchPage() {
     // A replayed run was not timed in this tab; the persisted duration (seconds) stands in for it.
     startedAtRef.current = null;
     setElapsedMs(null);
-    // Restore the query's real question and search mode so the input and Stepper match the run
-    // (the SSE replay carries neither).
+    // Restore the query's real question, mode and scope so the header, Stepper and a rerun match the
+    // run (the SSE replay carries none of them).
     let cancelled = false;
     void api
       .getQuery(routeQueryId)
@@ -184,6 +180,12 @@ export function SearchPage() {
         setQuestion(query.question);
         if (query.searchMode === "local" || query.searchMode === "hybrid" || query.searchMode === "online") {
           setSearchMode(query.searchMode);
+        }
+        // Scope 'all' stores the ingest target in libraryId (a local search has none).
+        if (query.libraryScope === "library") setScopeLibraryId(query.libraryId);
+        else {
+          setScopeLibraryId(null);
+          if (query.searchMode !== "local") setIngestLibraryId(query.libraryId);
         }
         if (typeof query.duration === "number" && Number.isFinite(query.duration)) setElapsedMs(query.duration * 1000);
       })
@@ -207,24 +209,28 @@ export function SearchPage() {
 
   useEffect(() => stopStream, [stopStream]);
 
-  // ⌘K from anywhere in the shell lands in the composer.
+  // ⌘K from anywhere in the shell lands in the composer. From a run's page the shell first returns to
+  // the blank route, so the composer can mount after the event; the focus then waits for it.
+  const focusPendingRef = useRef(false);
   useEffect(() => {
-    // Select the previous question so typing replaces it, the way an address bar behaves.
     const focus = () => {
-      textareaRef.current?.focus();
-      textareaRef.current?.select();
+      const element = textareaRef.current;
+      if (element == null) {
+        focusPendingRef.current = true;
+        return;
+      }
+      // Select the draft so typing replaces it, the way an address bar behaves.
+      element.focus();
+      element.select();
     };
     window.addEventListener(FOCUS_SEARCH_EVENT, focus);
     return () => window.removeEventListener(FOCUS_SEARCH_EVENT, focus);
   }, []);
-
-  // The composer grows with the question (up to ~6 lines) instead of scrolling inside one line.
-  useLayoutEffect(() => {
-    const element = textareaRef.current;
-    if (element == null) return;
-    element.style.height = "0px";
-    element.style.height = `${Math.min(element.scrollHeight, 168)}px`;
-  }, [question]);
+  useEffect(() => {
+    if (hasRun || !focusPendingRef.current) return;
+    focusPendingRef.current = false;
+    textareaRef.current?.focus();
+  }, [hasRun]);
 
   // Elapsed time for runs started in this tab; a replayed run has no reliable start, so none is shown.
   useEffect(() => {
@@ -338,21 +344,8 @@ export function SearchPage() {
     });
   }, [answer, sortedEvidence, t]);
 
-  const modeOptions = useMemo(
-    () => [
-      { value: "local" as const, label: t("search.modeLocal"), icon: Database, title: t("search.modeLocalDesc") },
-      { value: "hybrid" as const, label: t("search.modeHybrid"), icon: Layers3, title: t("search.modeHybridDesc") },
-      { value: "online" as const, label: t("search.modeOnline"), icon: Globe2, title: t("search.modeOnlineDesc") },
-    ],
-    [t],
-  );
-  const modeHint =
-    searchMode === "local"
-      ? t("search.modeLocalDesc")
-      : searchMode === "hybrid"
-        ? t("search.modeHybridDesc")
-        : t("search.modeOnlineDesc");
-  const hasRun = statusStep !== "idle";
+  const modeLabel = t(`search.mode${capitalize(searchMode)}`);
+  const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
 
   return (
     <div
@@ -360,88 +353,77 @@ export function SearchPage() {
       className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
     >
       <section className="flex min-h-0 min-w-0 flex-col">
-        <div
-          data-testid="search-answer-column"
-          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
-        >
-          <div
-            className={cn(
-              "rounded-xl border bg-surface shadow-card transition-[border-color,box-shadow] focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
-              isRunning ? "border-line" : "border-line-strong/70",
-            )}
-          >
-            <div className="flex items-start gap-2 px-4 pt-3">
-              <Search size={18} className="mt-0.5 shrink-0 text-faint" />
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                onKeyDown={(event) => {
-                  // Enter submits; Shift+Enter adds a line; never submit while an IME is composing.
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    runSearch();
-                  }
-                }}
-                placeholder={t("search.placeholder")}
-                aria-label={t("search.question")}
-                className="min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
-              <Segmented value={searchMode} options={modeOptions} onChange={setSearchMode} disabled={isRunning} />
-              {!demo && (
-                <LibraryPicker
-                  libraries={libraries}
-                  value={scopeLibraryId}
-                  onChange={setScopeLibraryId}
-                  allowAll
-                  disabled={isRunning}
-                  ariaLabel={t("search.scope")}
-                  icon={Library}
-                />
-              )}
-              {!demo && needsIngestTarget && libraries.length > 0 && (
-                <LibraryPicker
-                  libraries={libraries}
-                  value={ingestLibraryId}
-                  onChange={(id) => {
-                    if (id != null) {
-                      setIngestLibraryId(id);
-                      writePreferredLibraryId(id);
-                    }
-                  }}
-                  disabled={isRunning}
-                  ariaLabel={t("search.ingestTo")}
-                  icon={FolderInput}
-                />
-              )}
-              <span className="hidden min-w-0 truncate text-[11px] text-faint xl:inline">{modeHint}</span>
-              <div className="ml-auto flex items-center gap-2">
-                <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
-                  <Kbd>⏎</Kbd> {t("common.search")}
-                </span>
-                {isRunning ? (
+        {hasRun && (
+          <div className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
+            <RunHeader
+              icon={Search}
+              question={question}
+              placeholder={t("search.question")}
+              summary={`${modeLabel} · ${scopeLabel}`}
+              details={
+                <>
+                  <StatTile label={t("search.mode")} value={modeLabel} className="py-1.5" />
+                  <StatTile
+                    label={t("search.scope")}
+                    value={<span className="block max-w-56 truncate">{scopeLabel}</span>}
+                    hint={scopeLabel}
+                    className="py-1.5"
+                  />
+                  {needsIngestTarget && ingestLibraryId != null && (
+                    <StatTile
+                      label={t("search.ingestTo")}
+                      value={
+                        <span className="block max-w-56 truncate">
+                          {libraryLabel(libraries, ingestLibraryId, ingestLibraryId)}
+                        </span>
+                      }
+                      className="py-1.5"
+                    />
+                  )}
+                  {elapsedMs != null && (
+                    <StatTile label={t("search.elapsed")} value={formatElapsed(elapsedMs)} className="py-1.5" />
+                  )}
+                </>
+              }
+              actions={
+                isRunning ? (
                   <Button variant="secondary" icon={Square} onClick={cancelSearch}>
                     {t("common.cancel")}
                   </Button>
                 ) : (
-                  <Button
-                    variant="primary"
-                    icon={Search}
-                    onClick={runSearch}
-                    disabled={question.trim().length === 0 || (needsIngestTarget && ingestTarget == null && !demo)}
-                  >
-                    {t("common.search")}
+                  <Button variant="soft" icon={Plus} onClick={() => navigate("/search")}>
+                    {t("search.newSearch")}
                   </Button>
-                )}
-              </div>
-            </div>
+                )
+              }
+            />
           </div>
+        )}
+        <div
+          data-testid="search-answer-column"
+          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
+        >
+          {!hasRun && (
+            <SearchComposer
+              textareaRef={textareaRef}
+              question={question}
+              onQuestionChange={setQuestion}
+              onSubmit={runSearch}
+              canSubmit={question.trim().length > 0 && (!needsIngestTarget || ingestTarget != null || demo)}
+              searchMode={searchMode}
+              onSearchModeChange={setSearchMode}
+              libraries={libraries}
+              scopeLibraryId={scopeLibraryId}
+              onScopeChange={setScopeLibraryId}
+              ingestLibraryId={ingestLibraryId}
+              onIngestChange={setIngestLibraryId}
+              needsIngestTarget={needsIngestTarget}
+              demo={demo}
+            />
+          )}
 
           {hasRun && (
-            <div className="mt-4 rounded-lg border border-line bg-paper px-3 py-2.5">
+            <div className="rounded-lg border border-line bg-paper px-3 py-2.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Stepper
                   mode={searchMode}
@@ -489,7 +471,7 @@ export function SearchPage() {
                     {question}
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                    <Badge tone="neutral">{t(`search.mode${capitalize(searchMode)}`)}</Badge>
+                    <Badge tone="neutral">{modeLabel}</Badge>
                     <span>{t("search.evidenceSummary", { chunks: sortedEvidence.length, papers: paperCount })}</span>
                     {done && !isRunning && elapsedMs != null && <span>· {formatElapsed(elapsedMs)}</span>}
                   </div>
@@ -515,7 +497,7 @@ export function SearchPage() {
                   </footer>
                 )}
               </div>
-            ) : statusStep === "idle" ? (
+            ) : !hasRun ? (
               <IdleState setQuestion={setQuestion} />
             ) : done ? (
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a

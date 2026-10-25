@@ -63,13 +63,14 @@ describe("DR route replay", () => {
     });
     expect(reconnectQueryMock).toHaveBeenCalledTimes(1);
     expect(reconnectQueryMock.mock.calls[0]?.[1]).toBeUndefined();
-    // A loaded run folds the composer to its question; clicking it reopens the editor.
-    const folded = await screen.findByRole("button", { name: "restored question" });
+    // A loaded run folds to its question; opening it shows the whole question read-only, never an editor.
+    const folded = await screen.findByRole("button", { name: /restored question/ });
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(folded);
-    expect(screen.getByRole("textbox")).toHaveValue("restored question");
+    expect(screen.getByText("restored question")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /收起|Collapse/ })).toHaveAttribute("aria-expanded", "true");
     // "New research" leaves the run: the same component instance now shows an empty draft.
-    fireEvent.click(screen.getByRole("button", { name: /收起|Collapse/ }));
     fireEvent.click(screen.getByRole("button", { name: /新研究|New research/ }));
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
   });
