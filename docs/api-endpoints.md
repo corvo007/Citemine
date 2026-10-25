@@ -35,6 +35,10 @@ API 端点模式：
 POST /api/queries              → 创建查询 + 返回 SSE 观察流
 GET  /api/queries/:id/stream   → 重连到运行中的查询
 POST /api/queries/:id/cancel   → 显式取消
+GET  /api/queries/:id/followups                       → 这次运行的追问列表（按顺序）
+POST /api/queries/:id/followups                       → 追问 { question, quote? }：后台任务 + SSE 观察流（status / evidence / answer_delta / answer）
+GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问
+POST /api/queries/:id/followups/:followUpId/cancel    → 取消追问
 POST /api/papers/upload        → 上传 PDF + 返回 SSE 进度流
 GET  /api/papers/tasks/:id/stream → 重连
 POST /api/papers/tasks/:id/cancel → 取消

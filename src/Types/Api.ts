@@ -1,4 +1,5 @@
 import type { CorpusOverview, LibraryAction, PaperMetadata } from "@/Types/Library";
+export type { FollowUp, FollowUpBody, FollowUpStatus } from "@/Types/FollowUp";
 import type {
   QueryBody,
   QueryStatus,

@@ -21,6 +21,17 @@ export class ShortTagRegistry {
     return tag;
   }
 
+  /** Pin an id to a known number, so evidence a reader already saw keeps its number; new tags continue after the highest. */
+  reserve(canonicalId: string, tagNumber: number): void {
+    this.toTag.set(canonicalId, `E${tagNumber}`);
+    this.counter = Math.max(this.counter, tagNumber);
+  }
+
+  /** Start new tags after `tagNumber`, when lower numbers already mean something else on the page. */
+  skipPast(tagNumber: number): void {
+    this.counter = Math.max(this.counter, tagNumber);
+  }
+
   /** Inverse map (tag → canonical id) to feed `remapShortCitations`. */
   toCanonicalMap(): Map<string, string> {
     const inverse = new Map<string, string>();

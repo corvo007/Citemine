@@ -16,6 +16,7 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from "@/Types/Settings";
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
+import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import {
   getSettings,
@@ -92,6 +93,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   const orphaned = cleanupOrphanQueriesOnStartup();
   if (orphaned > 0) log.info({ module: "Startup" }, `Cancelled ${orphaned} orphan query(s) from previous session`);
+  const orphanFollowUps = cleanupOrphanFollowUpsOnStartup();
+  if (orphanFollowUps > 0)
+    log.info({ module: "Startup" }, `Cancelled ${orphanFollowUps} orphan follow-up(s) from previous session`);
 
   // ── Inject contact email into HttpClient for polite-pool UA ──
   setContactEmail(getSettings().contactEmail);

@@ -321,3 +321,23 @@ export const drEvents = sqliteTable(
   },
   (table) => [uniqueIndex("idx_dr_events_query_seq").on(table.queryId, table.seq)],
 );
+
+/** Follow-up questions asked on a finished run, in order. */
+export const followUps = sqliteTable(
+  "followups",
+  {
+    id: text("id").primaryKey(),
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    question: text("question").notNull(),
+    quote: text("quote"),
+    answer: text("answer").notNull().default(""),
+    evidence: text("evidence").notNull().default("[]"), // JSON SseEvidenceEvent[] — cited passages this turn found
+    status: text("status").notNull().default("running"), // running | done | error | cancelled
+    error: text("error"),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [uniqueIndex("idx_followups_query_seq").on(table.queryId, table.seq)],
+);

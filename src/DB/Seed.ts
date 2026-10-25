@@ -319,6 +319,22 @@ function createTables(): void {
   sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_dr_events_query_seq ON dr_events(query_id, seq)");
 
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS followups (
+      id TEXT PRIMARY KEY,
+      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL,
+      question TEXT NOT NULL,
+      quote TEXT,
+      answer TEXT NOT NULL DEFAULT '',
+      evidence TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'running',
+      error TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_followups_query_seq ON followups(query_id, seq)");
+
+  sqlite.exec(`
     CREATE TABLE IF NOT EXISTS paper_references (
       id TEXT PRIMARY KEY,
       work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
