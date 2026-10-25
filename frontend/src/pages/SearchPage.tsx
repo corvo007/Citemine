@@ -25,7 +25,9 @@ import {
   type QuickSearchMode,
 } from "./search/components";
 import { SearchComposer } from "./search/composer";
-import { asRecord, isAbortLike, readError, runDemoSearch } from "./search/demo";
+import { isAbortLike, readError } from "@/lib/errors";
+import { asRecord } from "@/lib/records";
+import { runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
 type EvidenceFilter = "all" | "fulltext" | "structured";

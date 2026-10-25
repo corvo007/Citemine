@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui";
-import { asRecord } from "./shared";
+import { asRecord } from "@/lib/records";
 
 /** What a frozen ClinicalTrials.gov snapshot says about a trial, read defensively from the event data. */
 export interface TrialFacts {

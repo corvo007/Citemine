@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { SseEnvelope } from "@/lib/sse/events";
+import { asRecord } from "@/lib/records";
 
 /** Event types consumed into report/agent state, never shown as timeline rows. */
 const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer"]);
@@ -184,9 +185,6 @@ export const useDrStore = create<DrStore>((set) => ({
   markCancelled: () => set({ cancelled: true, done: true }),
 }));
 
-function asRecord(data: unknown): Record<string, unknown> {
-  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
-}
 
 function getRecord(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;

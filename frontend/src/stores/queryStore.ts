@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { SseEnvelope } from "@/lib/sse/events";
+import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
 export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
@@ -94,9 +95,6 @@ function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): Evidence
   return copy;
 }
 
-function asRecord(data: unknown): Record<string, unknown> {
-  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
-}
 
 /**
  * Human-readable line for a progress event. Provider/tool/paper events carry the same generic

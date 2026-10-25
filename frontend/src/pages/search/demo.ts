@@ -61,18 +61,6 @@ export function toDemoEvidence(item: (typeof MOCK_EVIDENCE)[number]): EvidenceEv
   };
 }
 
-export function asRecord(data: unknown): Record<string, unknown> {
-  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
-}
-
-export function isAbortLike(err: unknown): boolean {
-  return (err instanceof DOMException || err instanceof Error) && err.name === "AbortError";
-}
-
-export function readError(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
-}
 
 export function formatScore(score: number | null | undefined): string {
   return score == null ? "n/a" : score.toFixed(2);

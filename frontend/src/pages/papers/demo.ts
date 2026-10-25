@@ -126,14 +126,6 @@ export function runDemoUpload(
   timers.push(setTimeout(() => emit({ type: "done", data: {} }), 1300));
 }
 
-export function readError(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-export function isAbortLike(error: unknown): boolean {
-  return (error instanceof DOMException || error instanceof Error) && error.name === "AbortError";
-}
 
 export const DEMO_PAPERS: PaperMetadata[] = [
   {

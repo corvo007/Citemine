@@ -1,4 +1,5 @@
 import type { SseEnvelope } from "@/lib/sse/events";
+import { asRecord } from "@/lib/records";
 import type { ProgressEvent, SseStatusEvent, UploadResultEvent } from "@/types/api";
 
 export interface PaperUploadState {
@@ -62,9 +63,6 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
   return state;
 }
 
-function asRecord(data: unknown): Record<string, unknown> {
-  return data != null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
-}
 
 function readError(data: Record<string, unknown>): string | null {
   for (const key of ["detail", "message", "error"]) {

@@ -1,6 +1,6 @@
 import type { ReportReference } from "@/components/Markdown";
 import { paperChipLabel } from "@/lib/paperLabel";
-import { asRecord } from "./shared";
+import { asRecord } from "@/lib/records";
 
 /** One frozen reference of the report, with what the side panel shows for it. */
 export interface ReportReferenceDetail extends ReportReference {

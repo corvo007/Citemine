@@ -24,14 +24,13 @@ import { LibraryPicker } from "@/components/LibraryPicker";
 import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@/lib/libraries";
 import { Segmented, CHUNK_WINDOW } from "./papers/shared";
 import { IconButton } from "@/components/ui";
+import { isAbortLike, readError } from "@/lib/errors";
 import {
   buildDemoChunks,
   buildDemoStats,
   DEMO_PAPERS,
   DEMO_RELATED,
   filterDemoPapers,
-  isAbortLike,
-  readError,
   runDemoUpload,
 } from "./papers/demo";
 

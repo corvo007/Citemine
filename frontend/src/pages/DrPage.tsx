@@ -24,7 +24,9 @@ import {
   readFdaLabelReferences,
   readFdaSafetyReferences,
 } from "./dr/reference-cards";
-import { asRecord, formatCost, formatMs, isAbortLike, readError, readNumber } from "./dr/shared";
+import { isAbortLike, readError } from "@/lib/errors";
+import { asRecord } from "@/lib/records";
+import { formatCost, formatMs, readNumber } from "./dr/shared";
 import { Checkpoint, TimelineEvent } from "./dr/timeline";
 
 const DEFAULT_DR_QUESTION = "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene therapy?";
