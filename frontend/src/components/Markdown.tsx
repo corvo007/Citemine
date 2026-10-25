@@ -7,6 +7,19 @@ import { paperChipLabel } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { headingSlug } from "@/lib/outline";
 import { cn } from "./ui";
+import { MermaidFigure } from "./MermaidFigure";
+
+/** The source of a ```mermaid fence, when a <pre> wraps exactly that; otherwise null. */
+function mermaidSource(children: ReactNode): string | null {
+  const only = Children.toArray(children);
+  const child = only.length === 1 ? only[0] : null;
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(child)) return null;
+  if (!/\blanguage-mermaid\b/u.test(child.props.className ?? "")) return null;
+  const text = Children.toArray(child.props.children)
+    .map((part) => (typeof part === "string" || typeof part === "number" ? String(part) : ""))
+    .join("");
+  return text.length > 0 ? text : null;
+}
 
 export interface CitationContext {
   evidenceById?: Map<string, EvidenceEvent>;
@@ -99,6 +112,11 @@ export function Markdown({
     h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
     h2: ({ children }) => <h2 id={headingId(children)}>{inline(children)}</h2>,
     h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
+    // A ```mermaid fence becomes a rendered figure; every other code block stays a <pre>.
+    pre: ({ children }) => {
+      const source = mermaidSource(children);
+      return source == null ? <pre>{children}</pre> : <MermaidFigure code={source} />;
+    },
     ...(citations == null
       ? {}
       : {

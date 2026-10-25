@@ -45,6 +45,14 @@ import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
 import { TodoState } from "./TodoState";
 import { buildSectionPaperInventory } from "./SectionInventory";
 import {
+  countFigures,
+  extractFigures,
+  formatFigureSources,
+  MAX_FIGURES_PER_REPORT,
+  MAX_FIGURES_PER_SECTION,
+  validateFigures,
+} from "./Figures";
+import {
   collectReviewIssues,
   deferredIssues,
   DISPOSITIONS_ITEM_ID,
@@ -1139,6 +1147,8 @@ async function writeSectionWithAgentLoop(
     ? `${Math.round(minWords * 1.6)}-${Math.round(maxWords * 1.6)} Chinese characters`
     : `${minWords}-${maxWords} words`;
   const paperInventory = await buildSectionPaperInventory(currentSection, ctx.allLibraryIds ?? [ctx.libraryId], signal);
+  const figuresUsed = countFigures(previousSections.map((s) => s.text));
+  const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1183,6 +1193,9 @@ async function writeSectionWithAgentLoop(
     `Argument direction: ${currentSection.direction}`,
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
+    figureBudgetLeft > 0
+      ? `Figures: ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} used so far in this report. If this section's argument rests on a structure a diagram carries better than prose (a time order, a taxonomy, two independent variables, a multi-step flow), draw it as one Mermaid flowchart, timeline or quadrantChart with a caption paragraph that cites its sources. Otherwise draw nothing.`
+      : `Figures: the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1235,7 +1248,14 @@ async function writeSectionWithAgentLoop(
     preSummaryPrompt: SECTION_PROSE_PROMPT,
     summaryPrompt: SECTION_HANDOFF_PROMPT,
     requiredAnyTools: [...WRITER_EVIDENCE_TOOLS],
-    preSummaryValidator: (text) => validateWriterSectionProse(text, currentSection.title).issue,
+    preSummaryValidator: async (text) => {
+      const prose = validateWriterSectionProse(text, currentSection.title);
+      if (prose.issue != null || prose.text == null) return prose.issue;
+      if (figuresUsed + extractFigures(prose.text).length > MAX_FIGURES_PER_REPORT) {
+        return `the report's budget of ${MAX_FIGURES_PER_REPORT} figures is spent; this section must not add one`;
+      }
+      return validateFigures(prose.text);
+    },
   });
 
   // Extract section prose: find the last assistant message containing the section heading.
@@ -1782,6 +1802,7 @@ async function runReviewer(
   const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
   const uncitedEvidence = formatUncitedEvidence(sections);
+  const figureSources = formatFigureSources(sections);
 
   const userMessage = [
     `# Research Question`,
@@ -1829,6 +1850,14 @@ async function runReviewer(
           `# Papers Shown to Each Section Writer but Not Cited, by Code`,
           uncitedEvidence,
           `These papers were in the writer's search results and were left out. Many are rightly left out. For the D4 single-source check, read the section's claims against this list: a claim presented as established or replicated, cited to one source while a listed paper reports the same result, is a required issue that names the paper to add.`,
+          ``,
+        ]
+      : []),
+    ...(figureSources.length > 0
+      ? [
+          `# Figures in the Report, by Code`,
+          figureSources,
+          `Syntax, type, size and caption citations were already checked by code. For D1, judge each figure's reason to exist: it earns its place only when it carries a structure the prose would otherwise need a paragraph for (a time order, a taxonomy, two independent variables, a flow). A figure that redraws the paragraph beside it or duplicates a table is a required minor issue naming the figure. Nodes that contradict the section's text or its evidence are MAJOR.`,
           ``,
         ]
       : []),
@@ -2195,7 +2224,11 @@ async function runTargetedRevision(
     terminalTools: [],
     executeTool,
     preSummaryPrompt: buildRevisionProsePrompt(),
-    preSummaryValidator: (text) => validateRevisionProse(text, expectedTitles, requireChanges()).issue,
+    preSummaryValidator: async (text) => {
+      const revision = validateRevisionProse(text, expectedTitles, requireChanges());
+      if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
+      return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
+    },
     summaryPrompt: false,
   });
 

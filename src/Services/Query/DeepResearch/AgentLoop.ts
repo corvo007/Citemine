@@ -195,7 +195,7 @@ export async function runAgentLoop(opts: {
   preSummaryPrompt?: string;
   /** Optional code-level validation for the pre-summary response. Return a correction message when
    *  invalid; the loop gives the model one bounded rewrite with the same evidence context. */
-  preSummaryValidator?: (text: string) => string | null;
+  preSummaryValidator?: (text: string) => string | null | Promise<string | null>;
   /** Custom prompt for the final summary step. Set to `false` to skip summary entirely. */
   summaryPrompt?: string | false;
   /** Do not accept a text-only completion until at least one of these tools has been called.
@@ -318,7 +318,7 @@ export async function runAgentLoop(opts: {
         const validationIssue =
           response.text.length < 100
             ? `response is only ${response.text.length} characters`
-            : (opts.preSummaryValidator?.(response.text) ?? null);
+            : ((await opts.preSummaryValidator?.(response.text)) ?? null);
         if (validationIssue == null) return response;
         log.warn(
           { module: "AgentLoop" },

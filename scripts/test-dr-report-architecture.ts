@@ -10,6 +10,8 @@ import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepR
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
+import { extractFigures, figureRuleIssue, countFigures } from "@/Services/Query/DeepResearch/Figures";
+import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
   batchExecuteParamsSchema,
@@ -889,6 +891,43 @@ check(
     secondPage.includes("shown above, full text unchanged") &&
     secondPage.includes("\nc1\n") &&
     shownSet.size === 3,
+);
+const figureSection = [
+  "## 2. 代际",
+  "",
+  "分类法成立。",
+  "",
+  "```mermaid",
+  "timeline",
+  "  title 硼载体代际",
+  "  1950s : 硼酸",
+  "  2020 : borofalan 获批",
+  "```",
+  "",
+  "图 1. 三代硼载体进入人体的时间 [E3][E7]。",
+].join("\n");
+const figures = extractFigures(figureSection);
+check(
+  "a mermaid fence followed by a captioned paragraph is one figure with its keyword and caption",
+  figures.length === 1 &&
+    figures[0]?.keyword === "timeline" &&
+    figures[0]?.caption?.startsWith("图 1.") === true &&
+    figureRuleIssue(figures) == null &&
+    countFigures([figureSection, "plain", figureSection]) === 2,
+);
+check(
+  "figure rules: whitelist, caption with citation, no tag-like ids in code, one per section",
+  figureRuleIssue(extractFigures(figureSection.replace("timeline", "sequenceDiagram")))?.includes("not allowed") === true &&
+    figureRuleIssue(extractFigures(figureSection.replace("图 1. 三代硼载体进入人体的时间 [E3][E7]。", "正文。")))?.includes("no caption") === true &&
+    figureRuleIssue(extractFigures(figureSection.replace(" [E3][E7]", "")))?.includes("no [E#] citation") === true &&
+    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1")))?.includes("shaped like one") === true &&
+    figureRuleIssue(extractFigures(`${figureSection}\n\n${figureSection.replace("## 2. 代际", "")}`))?.includes("at most 1") === true,
+);
+check(
+  "writer, prose step and reviewer prompts carry the figure rules",
+  WRITING_STYLE.includes("Figures carry structure") &&
+    SECTION_PROSE_PROMPT.includes("caption and cites the figure's sources") &&
+    buildReviewerPrompt(false).includes("Figures: a Mermaid figure earns its place"),
 );
 const endingSections = [
   ["六", "血硼窗口决定照射时点。"],

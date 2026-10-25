@@ -1,0 +1,107 @@
+import { useEffect, useId, useState } from "react";
+import type { Mermaid } from "mermaid";
+import { useTheme } from "@/lib/theme";
+
+let mermaidModule: Promise<Mermaid> | null = null;
+
+/** Mermaid is loaded on first use: only Deep Research reports carry figures. */
+function loadMermaid(): Promise<Mermaid> {
+  mermaidModule ??= import("mermaid").then((module) => module.default);
+  return mermaidModule;
+}
+
+/** Read the page's design tokens so the diagram follows the light or dark theme. */
+function themeVariables(): Record<string, string> {
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: "13px",
+    background: token("--surface"),
+    primaryColor: token("--accent-soft"),
+    primaryTextColor: token("--ink"),
+    primaryBorderColor: token("--accent"),
+    secondaryColor: token("--surface-2"),
+    secondaryTextColor: token("--ink"),
+    secondaryBorderColor: token("--line-strong"),
+    tertiaryColor: token("--surface-3"),
+    tertiaryTextColor: token("--ink-2"),
+    tertiaryBorderColor: token("--line"),
+    lineColor: token("--ink-2"),
+    textColor: token("--ink"),
+    mainBkg: token("--accent-soft"),
+    nodeBorder: token("--accent"),
+    clusterBkg: token("--surface-2"),
+    clusterBorder: token("--line"),
+    titleColor: token("--ink"),
+    edgeLabelBackground: token("--surface"),
+    // quadrantChart
+    quadrant1Fill: token("--surface-2"),
+    quadrant2Fill: token("--surface"),
+    quadrant3Fill: token("--surface-2"),
+    quadrant4Fill: token("--surface"),
+    quadrantPointFill: token("--accent"),
+    quadrantPointTextFill: token("--ink"),
+    quadrantXAxisTextFill: token("--ink-2"),
+    quadrantYAxisTextFill: token("--ink-2"),
+    quadrantTitleFill: token("--ink"),
+    // timeline
+    cScale0: token("--accent-soft"),
+    cScale1: token("--surface-2"),
+    cScale2: token("--struct-soft"),
+    cScaleLabel0: token("--ink"),
+    cScaleLabel1: token("--ink"),
+    cScaleLabel2: token("--ink"),
+  };
+}
+
+/**
+ * A Mermaid figure from a report. The source is model output, so Mermaid runs in strict mode (tags
+ * escaped, clicks disabled) and the rendered SVG is used as Mermaid returns it. A diagram that fails
+ * to render falls back to its source so the reader still sees what was intended.
+ */
+export function MermaidFigure({ code }: { code: string }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const { resolved } = useTheme();
+  const [svg, setSvg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    loadMermaid()
+      .then(async (mermaid) => {
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: "base",
+          themeVariables: themeVariables(),
+          flowchart: { htmlLabels: true, curve: "basis" },
+        });
+        const result = await mermaid.render(`fig-${id}-${resolved}`, code.trim());
+        if (!cancelled) setSvg(result.svg);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [code, id, resolved]);
+
+  if (error != null) {
+    return (
+      <div className="not-prose my-4 rounded border border-warn/40 bg-warn-soft/40 p-3 text-xs text-ink-2">
+        <div className="mb-1 font-medium">图未能渲染 / Figure failed to render</div>
+        <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px]">{code}</pre>
+      </div>
+    );
+  }
+  if (svg == null) return <div className="not-prose my-4 h-32 animate-pulse rounded bg-surface-2" aria-busy="true" />;
+  return (
+    <figure className="not-prose my-4 overflow-x-auto rounded border border-line bg-surface p-3">
+      {/* Mermaid returns SVG it has already sanitized in strict mode; a generic sanitizer would strip the label foreignObjects. */}
+      <div className="mermaid-figure flex justify-center [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+    </figure>
+  );
+}
