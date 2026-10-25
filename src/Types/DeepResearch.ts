@@ -464,6 +464,16 @@ export const evaluatorTodoOutputSchema = z.object({
 
 // ── Writer Outline Schema ──────────────────────────────────
 
+/** Diagram types the outline may assign to a section: flow, time order, two variables, taxonomy. */
+export const FIGURE_PLAN_TYPES = ["flowchart", "timeline", "quadrantChart", "mindmap"] as const;
+export const MAX_FIGURES_PER_REPORT = 3;
+
+export const outlineFigureSchema = z.object({
+  type: z.enum(FIGURE_PLAN_TYPES),
+  /** What the figure depicts, in one sentence; the section writer draws exactly this. */
+  shows: z.string().min(1),
+});
+
 export const outlineSectionSchema = z.object({
   title: z.string(),
   direction: z.string(),
@@ -473,6 +483,8 @@ export const outlineSectionSchema = z.object({
    * The one terminal synthesis uses discussion.
    */
   role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
+  /** Planned at outline time, where the report's structure is decided; the section writer draws it. */
+  figure: outlineFigureSchema.optional(),
 });
 
 export const writerOutlineSchema = z
@@ -481,6 +493,14 @@ export const writerOutlineSchema = z
     sections: z.array(outlineSectionSchema).min(4).max(12),
   })
   .superRefine((outline, ctx) => {
+    const planned = outline.sections.filter((section) => section.figure != null).length;
+    if (planned > MAX_FIGURES_PER_REPORT) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections"],
+        message: `At most ${MAX_FIGURES_PER_REPORT} sections may carry a figure; ${planned} were planned`,
+      });
+    }
     const last = outline.sections.length - 1;
     if (outline.sections[0]?.role !== "introduction") {
       ctx.addIssue({ code: "custom", path: ["sections", 0, "role"], message: "First section must be introduction" });

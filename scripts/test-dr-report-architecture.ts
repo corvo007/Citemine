@@ -10,7 +10,13 @@ import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepR
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
-import { extractFigures, figureRuleIssue, countFigures } from "@/Services/Query/DeepResearch/Figures";
+import {
+  extractFigures,
+  figureRuleIssue,
+  countFigures,
+  plannedFigureNumber,
+  figuresDroppedByRevision,
+} from "@/Services/Query/DeepResearch/Figures";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
@@ -941,6 +947,27 @@ check(
   figureRuleIssue(extractFigures(mindmapSection)) == null &&
     figureRuleIssue(extractFigures(figureSection.replace("timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批", "graph LR\n  A[硼酸] --> B[BPA]"))) == null &&
     figureRuleIssue(extractFigures(mindmapSection.replace("工程化平台[靶向与纳米]", "工程化平台[这是一个远远超过二十四个字符长度上限的标签文本用于测试]")))?.includes("longer than") === true,
+);
+const plannedOutline = writerOutlineSchema.safeParse({
+  sections: validSections.map((section, index) =>
+    index === 1 ? { ...section, figure: { type: "timeline", shows: "三代硼载体进入人体的时间" } } : section,
+  ),
+});
+const overPlanned = writerOutlineSchema.safeParse({
+  sections: validSections.map((section) => ({ ...section, figure: { type: "mindmap", shows: "x" } })),
+});
+check(
+  "the outline plans at most three figures, each with a type and what it shows",
+  plannedOutline.success &&
+    plannedOutline.data.sections[1]?.figure?.type === "timeline" &&
+    plannedFigureNumber(plannedOutline.data.sections, plannedOutline.data.sections[1]!) === 1 &&
+    plannedFigureNumber(plannedOutline.data.sections, plannedOutline.data.sections[0]!) == null &&
+    !overPlanned.success,
+);
+check(
+  "a revision that drops a section's figure is caught",
+  figuresDroppedByRevision([{ title: "2. 代际", text: figureSection }], "## 2. 代际\n\n只剩散文。").join() === "2. 代际" &&
+    figuresDroppedByRevision([{ title: "2. 代际", text: figureSection }], figureSection).length === 0,
 );
 check(
   "writer, prose step and reviewer prompts carry the figure rules",

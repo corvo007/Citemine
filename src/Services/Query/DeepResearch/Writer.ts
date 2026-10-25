@@ -47,9 +47,11 @@ import { buildSectionPaperInventory } from "./SectionInventory";
 import {
   countFigures,
   extractFigures,
+  figuresDroppedByRevision,
   formatFigureSources,
   MAX_FIGURES_PER_REPORT,
   MAX_FIGURES_PER_SECTION,
+  plannedFigureNumber,
   validateFigures,
 } from "./Figures";
 import {
@@ -1149,6 +1151,7 @@ async function writeSectionWithAgentLoop(
   const paperInventory = await buildSectionPaperInventory(currentSection, ctx.allLibraryIds ?? [ctx.libraryId], signal);
   const figuresUsed = countFigures(previousSections.map((s) => s.text));
   const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
+  const plannedFigure = currentSection.figure;
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1193,9 +1196,11 @@ async function writeSectionWithAgentLoop(
     `Argument direction: ${currentSection.direction}`,
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
-    figureBudgetLeft > 0
-      ? `Figures: ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} used so far in this report. If this section's argument rests on a structure a diagram carries better than prose (a time order, a taxonomy, two independent variables, a multi-step flow), draw it as one Mermaid flowchart, timeline, quadrantChart or mindmap with a caption paragraph that cites its sources. Otherwise draw nothing.`
-      : `Figures: the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
+    plannedFigure != null
+      ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 N. / Figure N.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
+      : figureBudgetLeft > 0
+        ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed; ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far.`
+        : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1251,7 +1256,11 @@ async function writeSectionWithAgentLoop(
     preSummaryValidator: async (text) => {
       const prose = validateWriterSectionProse(text, currentSection.title);
       if (prose.issue != null || prose.text == null) return prose.issue;
-      if (figuresUsed + extractFigures(prose.text).length > MAX_FIGURES_PER_REPORT) {
+      const drawn = extractFigures(prose.text);
+      if (plannedFigure != null && drawn.length === 0) {
+        return `the outline assigns this section a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
+      }
+      if (plannedFigure == null && figuresUsed + drawn.length > MAX_FIGURES_PER_REPORT) {
         return `the report's budget of ${MAX_FIGURES_PER_REPORT} figures is spent; this section must not add one`;
       }
       return validateFigures(prose.text);
@@ -2227,6 +2236,10 @@ async function runTargetedRevision(
     preSummaryValidator: async (text) => {
       const revision = validateRevisionProse(text, expectedTitles, requireChanges());
       if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
+      const dropped = figuresDroppedByRevision(sections, revision.text);
+      if (dropped.length > 0) {
+        return `the revised section "${dropped[0]}" lost the figure the original carried; keep the figure and its caption, edit the prose around it`;
+      }
       return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
     },
     summaryPrompt: false,

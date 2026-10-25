@@ -1,4 +1,8 @@
 import { validateMermaidSyntax } from "@/Lib/Mermaid";
+import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT, type OutlineSection } from "@/Types/DeepResearch";
+import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
+
+export { MAX_FIGURES_PER_REPORT };
 
 /**
  * Figures in a DR report are Mermaid code blocks followed by a caption paragraph. Code checks the
@@ -6,11 +10,10 @@ import { validateMermaidSyntax } from "@/Lib/Mermaid";
  * figure" to the writer and the reviewer (docs/research/2026-10-25-dr-figures-mermaid-evaluation.md §5).
  */
 
-/** Diagram types a review may use: flow, order, two-variable relations and taxonomies. `graph` is the
- *  flowchart keyword's alias. No numeric charts yet: their data points would each need a citation. */
-export const FIGURE_TYPES = ["flowchart", "graph", "timeline", "quadrantChart", "mindmap"] as const;
+/** Diagram keywords a section may use: the planned types plus `graph`, the flowchart keyword's alias.
+ *  No numeric charts yet: their data points would each need a citation. */
+export const FIGURE_TYPES = [...FIGURE_PLAN_TYPES, "graph"] as const;
 export const MAX_FIGURES_PER_SECTION = 1;
-export const MAX_FIGURES_PER_REPORT = 3;
 const MAX_NODES = 12;
 const MAX_LABEL_CHARS = 24;
 
@@ -131,6 +134,36 @@ export async function validateFigures(text: string, maxFigures = MAX_FIGURES_PER
     if (!syntax.ok) return `the Mermaid diagram does not parse (${syntax.error})`;
   }
   return null;
+}
+
+/** The planned figure's ordinal in the report (Figure 1, 2, 3), from the sections that carry one. */
+export function plannedFigureNumber(sections: OutlineSection[], section: OutlineSection): number | null {
+  if (section.figure == null) return null;
+  return sections.slice(0, sections.indexOf(section) + 1).filter((candidate) => candidate.figure != null).length;
+}
+
+/**
+ * Revised sections that lost a figure their original carried. A revision edits prose; it must not
+ * silently remove a planned figure. Titles are matched by their text after the H2 marker.
+ */
+export function figuresDroppedByRevision(
+  originals: Array<{ title: string; text: string }>,
+  revisedText: string,
+): string[] {
+  const headings = extractMarkdownH2s(revisedText);
+  const dropped: string[] = [];
+  headings.forEach((heading, index) => {
+    const title = revisedText
+      .slice(heading.start, heading.end)
+      .replace(/^##\s*/u, "")
+      .trim();
+    const body = revisedText.slice(heading.end, headings[index + 1]?.start ?? revisedText.length);
+    const original = originals.find((section) => section.title.trim() === title);
+    if (original != null && extractFigures(original.text).length > 0 && extractFigures(body).length === 0) {
+      dropped.push(title);
+    }
+  });
+  return dropped;
 }
 
 /** Figure sources and captions per section, for the reviewer's figure checks. */
