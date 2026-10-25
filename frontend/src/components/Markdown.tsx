@@ -120,8 +120,10 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
   return parts.map((part, index) => {
     if (part.type === "text") return part.text;
     const item = part.rank != null ? ctx.evidenceByRank?.get(part.rank) : ctx.evidenceById?.get(part.contextId);
-    // "Molica 2025" reads like a manuscript citation; the rank is kept in the tooltip and aria label.
-    const label = item != null ? paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`) : "?";
+    // The chip shows the evidence number, as the DR report cites by number; the source's name is
+    // in the tooltip and the accessible name.
+    const name = item != null ? paperChipLabel(item.docAuthors, item.docYear, "") : "";
+    const label = item != null ? String(item.rank) : "?";
     return (
       <button
         key={`${part.label}-${index}`}
@@ -132,8 +134,8 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
           if (item != null) ctx.onOpen?.(item);
         }}
         className={chipClass(item != null)}
-        title={item != null ? `#${item.rank} · ${item.docTitle ?? ""}` : part.label}
-        aria-label={item != null ? `${label} (#${item.rank})` : part.label}
+        title={item != null ? [name, item.docTitle ?? ""].filter((part) => part.length > 0).join(" · ") : part.label}
+        aria-label={item != null ? `${label} ${name}`.trim() : part.label}
       >
         {label}
       </button>
