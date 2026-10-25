@@ -193,6 +193,7 @@
 | [文档后处理算法深度调研](./2026-04-01-document-post-processing-algorithms.md) | **跨库算法提取**：MinerU/Marker/Docling/GROBID/MuPDF/Poppler 的段落合并、阅读顺序、去连字符、跨页续接算法。含 XY-Cut++ 论文解析、Docstrum 启发式、Freiburg 去连字符三层算法。Rust 生态评估（napi-rs + pdf_oxide + xycut-plus-plus + oar-ocr）。结论：TypeScript 后处理优先（段落合并 5 信号 + 去连字符 3 层 + 跨页续接），Rust addon 作为 Phase 4 统一方案。 | 2026-04-01 |
 | [RAG Chunk Quality & Provenance 调研](./2026-04-01-rag-chunk-quality-survey.md) | paper-qa/LlamaIndex/LangChain/Docling/Unstructured/Chonkie/RAGFlow 的短文本过滤、跨 view 去重、分块策略、页码追踪。结论：无库有完美段落合并，CiteMine 多 view 架构已是业界做法，需加最小 chunk 长度（text:50/table:20） | 2026-04-01 |
 | [BabelDOC 架构分析](./2026-04-01-babeldoc-architecture-analysis.md) | **BabelDOC 源码级分析**：ParagraphFinder（R-tree 字符分组→行→段落）、DetectScannedFile（SSIM 比较）、IL 数据模型。**Node.js 生态无等价实现**（pdf2json/unpdf/LibPDF 均无段落检测）。CiteMine MuPDF+ParaSplit 在 Node.js 中独一无二。结论：born-digital 用 MuPDF 直接提取，scanned 扔在线 OCR。 | 2026-04-01 |
+| [答案复制与导出（PDF / Word）](./2026-10-26-answer-copy-and-export.md) | 竞品主流一键导出 Word/PDF 含参考文献；复制应双写 text/plain(Markdown)+text/html（claude.ai 同做法），图另给"复制 PNG"；约束内 PDF 只有打印视图零体积矢量中文（需对话框，Electron printToPDF 后一键），一键 PDF 要带 8MB+ CJK 字体；Word 用 `docx` + `docx/html` 一键、与 PDF 共用一份导出 HTML。待讨论 | 2026-10-26 |
 
 ## 用户调研
 
