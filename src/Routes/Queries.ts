@@ -4,14 +4,21 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
-import { insertQuery, listQueries, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
+import {
+  clearQueryResults,
+  insertQuery,
+  listQueries,
+  getQueryWithContexts,
+  getQueryStatus,
+} from "@/Services/Query/QueryRepository";
+import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import {
   deepResearchExecute,
   getUserInteraction,
   resumeDeepResearch,
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
 import {
   queryBodySchema,
   queryStatusSchema,
@@ -293,6 +300,68 @@ queriesRoute.post(
     if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
     startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal));
     return c.json({ queryId }, 202);
+  },
+);
+
+/**
+ * POST /api/queries/:id/regenerate — Run a quick search again in place: same question, mode and scope,
+ * same id. Its evidence, answer and follow-ups are replaced (the follow-ups were asked on the old answer).
+ * The response is an SSE observer, as for POST /.
+ */
+queriesRoute.post(
+  "/:id/regenerate",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "原地重新生成快搜（同一问题、模式与范围），清除原证据、回答与追问",
+    responses: {
+      200: { description: "SSE event stream", content: { "text/event-stream": {} } },
+      400: { description: "Deep Research 不支持，或查询仍在运行" },
+      404: { description: "查询不存在" },
+      409: { description: "这次运行有追问在进行" },
+    },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const query = getQueryWithContexts(queryId);
+    if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
+    const searchMode = searchModeSchema.parse(query.searchMode);
+    if (searchMode === "deep_research") throw new BadRequestError("A Deep Research run is not regenerated in place");
+    if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
+    if (listFollowUps(queryId).some((turn) => isTaskRunning(turn.id))) {
+      throw new ConflictError("A follow-up on this run is still running");
+    }
+
+    deleteFollowUpsAfter(queryId, 0);
+    clearQueryResults(queryId);
+    const scopeLibraryIds = query.libraryScope === "all" ? listLibraries().map((library) => library.id) : undefined;
+    startBackgroundTask(queryId, (write, signal) =>
+      executeQuery(
+        queryId,
+        query.question,
+        searchMode,
+        undefined,
+        undefined,
+        write,
+        query.libraryId,
+        signal,
+        false,
+        false,
+        scopeLibraryIds,
+      ),
+    );
+
+    let observerWrite: SseWriter | undefined;
+    return createObserverSseResponse(
+      c,
+      (write) => {
+        observerWrite = write;
+        write("status", { step: "init", detail: "Query started", queryId });
+        attachObserver(queryId, write);
+      },
+      () => {
+        if (observerWrite != null) detachObserver(queryId, observerWrite);
+      },
+    );
   },
 );
 

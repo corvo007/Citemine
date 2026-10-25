@@ -110,6 +110,29 @@ export function clearQueryError(queryId: string): void {
   db.update(queries).set({ errorMessage: null, completedAt: null }).where(eq(queries.id, queryId)).run();
 }
 
+/** Empty a quick search's results so it can run again in place: filters, evidence, media and answer. */
+export function clearQueryResults(queryId: string): void {
+  db.transaction((tx) => {
+    tx.delete(queryFilters).where(eq(queryFilters.queryId, queryId)).run();
+    tx.delete(media).where(eq(media.queryId, queryId)).run();
+    tx.delete(contexts).where(eq(contexts.queryId, queryId)).run();
+    tx.update(queries)
+      .set({
+        status: "queued",
+        answer: null,
+        rawAnswer: null,
+        cost: null,
+        duration: null,
+        timings: null,
+        candidateTrace: null,
+        completedAt: null,
+        errorMessage: null,
+      })
+      .where(eq(queries.id, queryId))
+      .run();
+  });
+}
+
 /** Insert a new query row (status = "queued"). */
 export function insertQuery(
   queryId: string,

@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
@@ -14,7 +14,9 @@ import { getQueryStatus, getQueryWithContexts } from "@/Services/Query/QueryRepo
 import {
   getFollowUp,
   insertFollowUp,
+  deleteFollowUpsAfter,
   listFollowUps,
+  restartFollowUp,
   type FollowUpRow,
 } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { executeFollowUp } from "@/Services/Query/FollowUp/FollowUpExecutor";
@@ -29,6 +31,34 @@ function requireFollowUp(queryId: string, followUpId: string): FollowUpRow {
   const turn = getFollowUp(followUpId);
   if (turn == null || turn.queryId !== queryId) throw new NotFoundError(`Follow-up not found: ${followUpId}`);
   return turn;
+}
+
+/** A turn can start once the run is over and has an answer, and while no other turn on it is running. */
+function assertCanAnswer(queryId: string): void {
+  const query = getQueryWithContexts(queryId);
+  if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
+  if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
+  if ((query.answer ?? "").trim().length === 0) throw new BadRequestError("This run has no answer to follow up");
+  if (listFollowUps(queryId).some((turn) => isTaskRunning(turn.id))) {
+    throw new ConflictError("A follow-up on this run is still running");
+  }
+}
+
+/** Answer a turn in the background; the response is its first SSE observer. */
+function answerTurn(c: Context, turn: FollowUpRow): Response {
+  startBackgroundTask(turn.id, (write, signal) => executeFollowUp(turn.id, write, signal));
+  let observerWrite: SseWriter | undefined;
+  return createObserverSseResponse(
+    c,
+    (write) => {
+      observerWrite = write;
+      write("status", { step: "init", followUpId: turn.id, seq: turn.seq });
+      attachObserver(turn.id, write);
+    },
+    () => {
+      if (observerWrite != null) detachObserver(turn.id, observerWrite);
+    },
+  );
 }
 
 /** GET /api/queries/:id/followups — The run's follow-up thread, oldest first. */
@@ -64,32 +94,38 @@ followUpsRoute.post(
     },
   }),
   zValidator("json", followUpBodySchema),
-  async (c) => {
+  (c) => {
     const queryId = c.req.param("id");
     const body = c.req.valid("json");
-    const query = getQueryWithContexts(queryId);
-    if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
-    if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
-    if ((query.answer ?? "").trim().length === 0) throw new BadRequestError("This run has no answer to follow up");
-    if (listFollowUps(queryId).some((turn) => isTaskRunning(turn.id))) {
-      throw new ConflictError("A follow-up on this run is still running");
-    }
+    assertCanAnswer(queryId);
+    return answerTurn(c, insertFollowUp(queryId, body.question, body.quote ?? null));
+  },
+);
 
-    const turn = insertFollowUp(queryId, body.question, body.quote ?? null);
-    startBackgroundTask(turn.id, (write, signal) => executeFollowUp(turn.id, write, signal));
-
-    let observerWrite: SseWriter | undefined;
-    return createObserverSseResponse(
-      c,
-      (write) => {
-        observerWrite = write;
-        write("status", { step: "init", followUpId: turn.id, seq: turn.seq });
-        attachObserver(turn.id, write);
-      },
-      () => {
-        if (observerWrite != null) detachObserver(turn.id, observerWrite);
-      },
-    );
+/**
+ * POST /api/queries/:id/followups/:followUpId/regenerate — Answer a turn's question (and quote) again,
+ * in place. The turns after it were asked on the old answer and are dropped.
+ */
+followUpsRoute.post(
+  "/:id/followups/:followUpId/regenerate",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "重新生成一轮追问的回答",
+    description: "同一问题和引用重跑，原地替换这一轮的回答与证据，并删除它之后的追问；返回 SSE 观察流。",
+    responses: {
+      200: { description: "SSE event stream", content: { "text/event-stream": {} } },
+      400: { description: "运行仍在进行" },
+      404: { description: "追问不存在" },
+      409: { description: "这次运行已有一个追问在进行" },
+    },
+  }),
+  (c) => {
+    const queryId = c.req.param("id");
+    const turn = requireFollowUp(queryId, c.req.param("followUpId"));
+    assertCanAnswer(queryId);
+    deleteFollowUpsAfter(queryId, turn.seq);
+    restartFollowUp(turn.id);
+    return answerTurn(c, turn);
   },
 );
 

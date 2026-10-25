@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, gt, max } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
 import { sseEvidenceEventSchema, type SseEvidenceEvent } from "@/Types/Query";
@@ -58,6 +58,21 @@ export function listFollowUps(queryId: string): FollowUpRow[] {
 export function getFollowUp(id: string): FollowUpRow | null {
   const row = db.select().from(followUps).where(eq(followUps.id, id)).get();
   return row == null ? null : parseRow(row);
+}
+
+/** Drop the turns after `seq` (0: every turn): they were asked on an answer that is being regenerated. */
+export function deleteFollowUpsAfter(queryId: string, seq: number): void {
+  db.delete(followUps)
+    .where(and(eq(followUps.queryId, queryId), gt(followUps.seq, seq)))
+    .run();
+}
+
+/** Clear a turn's answer and evidence and mark it running, to answer the same question again. */
+export function restartFollowUp(id: string): void {
+  db.update(followUps)
+    .set({ status: "running", answer: "", evidence: "[]", error: null })
+    .where(eq(followUps.id, id))
+    .run();
 }
 
 /** Record how a turn ended: its answer and cited evidence, or why it stopped. */

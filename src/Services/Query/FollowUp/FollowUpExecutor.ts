@@ -65,6 +65,7 @@ async function answerFollowUp(
   const query = getQueryWithContexts(turn.queryId);
   if (query == null) throw new Error(`Query ${turn.queryId} not found`);
   const kind = query.searchMode === "deep_research" ? "deep_research" : "quick";
+  // Turns after this one are dropped before it is regenerated, so the thread here is the turns before it.
   const earlier = listFollowUps(turn.queryId).filter((other) => other.seq < turn.seq && other.status === "done");
 
   // The thread's numbering: quick-search evidence keeps its rank, earlier follow-up passages keep their
