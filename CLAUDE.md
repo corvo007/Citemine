@@ -40,7 +40,7 @@
 
 **16. 积累领域知识，不积累工具知识** — 问"换掉这个工具，踩过的坑还有价值吗"，优先选让人学到可迁移领域知识的方案。
 
-**17. 能用用户已有条件就优先用，默认值按"谁付代价"定** — 用户的订阅、浏览器会话、API key、本地算力优先于系统侧兜底；本地开源版有封号 / 封 IP 风险时 opt-in + 安全路径兜底，云端版用户条件优先。（`docs/plans/2026-04-24-browser-download-design.md` §3.8）
+**17. 能用用户已有条件就优先用，默认值按"谁付代价"定** — 用户的订阅、浏览器会话、API key、本地算力优先于系统侧兜底；本地版有封号 / 封 IP 风险时 opt-in + 安全路径兜底，云端版用户条件优先。（`docs/plans/2026-04-24-browser-download-design.md` §3.8）
 
 **18. 能力矩阵判断法** — 引入新依赖 / provider / 模式前画"已有方案 × 场景"矩阵，候选独占至少一格才有理由存在，否则是造轮子。（`docs/research/2026-04-25-anti-detect-browser-evaluation.md` §6）
 
@@ -50,7 +50,7 @@
 
 ## 项目概况
 
-**CiteMine** — 药学/生医研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。纯开源，自用驱动，专注 Deep Research + 快速搜索。TypeScript（Hono + Drizzle + SQLite + LanceDB），运行时 Node.js（tsx），包管理器 **yarn**。
+**CiteMine** — 药学/生医研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。自用驱动，是否开源未定（见「待你决定」），专注 Deep Research + 快速搜索。TypeScript（Hono + Drizzle + SQLite + LanceDB），运行时 Node.js（tsx），包管理器 **yarn**。
 
 ### 产品定位
 
@@ -58,7 +58,7 @@
 
 **快搜 vs DR：** 快搜帮用户找到信息（证据列表 + 简短回答）；DR 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"，而是"替你读文献"：用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成研究想法）。对标高年级博士生两周做的 journal club，不是 Nature Reviews 专家综述。
 
-**运营模式：** 客户端开源；出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
+**运营模式：** 是否开源未定，开源与闭源两条路线都让出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
 
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`）/ 跨源关联 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
@@ -66,7 +66,7 @@
 
 **不做：** AI 单篇阅读 / 论文 Feed / 学者画像 / 引用可视化 / 不参考 Python 旧实现
 
-**DR 写作质量基线：** 与优秀人类综述对比，参考 `docs/research/refs/` 内 4 篇高被引综述。**用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 开源社区。
+**DR 写作质量基线：** 与优秀人类综述对比，参考 `docs/research/refs/` 内 4 篇高被引综述。**用户画像：** 自己（药学本硕，主力测试者）→ 实验室同学 → 更广的研究者群体（开源社区或付费用户，视开源决定）。
 
 ### 核心文档
 
@@ -83,6 +83,7 @@
 
 ### 待你决定
 
+- 是否开源：开源路线（客户端 AGPL 公开，公开前拆出获取层、用新历史；`package.json` 去 `private` / 改名 / 加 `bin`）或闭源路线（不公开仓库；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。两条路线的出版商获取都只在服务端，获取层迁移可以先做，异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
 - 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空（`docs/plans/2026-10-25-library-tags-ui.md`）
 - DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
@@ -99,7 +100,6 @@
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3：快搜接领域工具 + 独立证据卡
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
 - **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-26 设计完成待实施：守护进程托管前端，Electron 薄壳拉起自带 SEA、窗口加载托管页面（03-14 进程内方案作废）；页面心跳，关窗 10 分钟内重开秒开；Windows / Linux 自动更新，macOS 只提示。待做按文档 §5：0 前置（全局 Host / Origin 中间件——`/api/settings` 返回 key 明文、只有连接器路由有检查；`/health` 带 `service` / `version`；数据目录见本节第一条）→ 1 托管 → 2 桌面壳 → 3 自动更新
-- **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；公开前先按 `docs/plans/2026-10-26-thin-client-server-acquisition.md` 把获取层迁到服务端，公开仓库用新历史（现私有仓库历史里有全部获取层）；分发形态见「桌面版与后端托管前端」
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 
