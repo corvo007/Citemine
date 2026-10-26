@@ -8,7 +8,7 @@
  *     node.exe                 ← the Node runtime (copied from this process)
  *     citemine.js              ← single esbuild bundle (CLI/daemon/MCP dispatched by role)
  *     resources/               ← doi-prefixes, model_capabilities, english-words [, models]
- *     node_modules/            ← the 4 native addons + their runtime transitive deps
+ *     node_modules/            ← the 4 native addons + jsdom + their runtime transitive deps
  *     citemine.cmd             ← launcher: node.exe citemine.js %*
  *
  * Native addons stay external in the bundle (dlopen needs real files); their JS
@@ -60,6 +60,8 @@ const outRoot = outArg >= 0 ? argv[outArg + 1] : join(root, "release");
 const stage = join(outRoot, "citemine");
 
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+// External in the bundle because it reads its own files at load time (see build.mjs).
+const READS_OWN_FILES = ["jsdom"];
 
 // ── dep walking (offline, from installed node_modules) ───────────────────────
 
@@ -140,8 +142,8 @@ const nodeBin = isWin ? "node.exe" : "node";
 copyFileSync(process.execPath, join(stage, nodeBin));
 if (!isWin) chmodSync(join(stage, nodeBin), 0o755);
 
-// 4. pruned node_modules (native addons + runtime transitive deps)
-const deps = collectDeps(NATIVE);
+// 4. pruned node_modules (native addons + jsdom + runtime transitive deps)
+const deps = collectDeps([...NATIVE, ...READS_OWN_FILES]);
 console.log(`→ copying ${deps.size} runtime packages into node_modules`);
 for (const name of deps) {
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });

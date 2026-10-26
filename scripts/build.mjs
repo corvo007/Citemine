@@ -3,8 +3,9 @@
  *
  * Produces a single dist/citemine.js (ESM, Node 22) — one entry that dispatches
  * to CLI / daemon / MCP by role (see src/Entry.ts) — with the four native addons
- * kept external (dlopen needs real files on disk — they cannot be bundled), plus
- * a copy of resources/ beside it so resolveResource() finds them.
+ * kept external (dlopen needs real files on disk — they cannot be bundled), as is
+ * jsdom (it reads its own files beside its sources), plus a copy of resources/
+ * beside it so resolveResource() finds them.
  *
  * Run:  node scripts/build.mjs        (or `yarn build`)
  * Test: node dist/citemine.js --help
@@ -26,10 +27,15 @@ const outdir = join(root, "dist");
 // Kept external; resolved from dist/node_modules at runtime (copied in L2).
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
 
+// Pure JS that reads its own files at load time by path, which a bundle cannot keep:
+// jsdom loads browser/default-stylesheet.css via __dirname (Lib/Mermaid's DOM shim).
+// Kept external and shipped like the natives (package.mjs / build-sea.mjs).
+const READS_OWN_FILES = ["jsdom"];
+
 // Packages left out of the bundle on purpose (none at the moment).
 const OPTIONAL = [];
 
-const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
+const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...READS_OWN_FILES, ...OPTIONAL];
 
 rmSync(outdir, { recursive: true, force: true });
 mkdirSync(outdir, { recursive: true });

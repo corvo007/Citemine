@@ -4,8 +4,8 @@
  * SEA's main script must be CommonJS (no top-level await). This produces a CJS
  * bundle, embeds it into a copy of the Node binary via the blob + postject flow,
  * and stages the exe beside resources/ + a pruned node_modules (the 4 native
- * addons resolve from there at runtime via createRequire(__filename), which in a
- * SEA equals process.execPath → node_modules next to the exe).
+ * addons and jsdom resolve from there at runtime via createRequire(__filename), which
+ * in a SEA equals process.execPath → node_modules next to the exe).
  *
  * The .node files still sit on disk beside the exe (dlopen) — SEA only merges
  * node.exe + citemine.js + launcher into one citemine(.exe).
@@ -44,8 +44,10 @@ const stage = join(outRoot, "citemine");
 const work = join(root, "dist-sea"); // bundle + blob scratch
 
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+// External because it reads its own files at load time (see build.mjs); shipped with the natives.
+const READS_OWN_FILES = ["jsdom"];
 const OPTIONAL = [];
-const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...OPTIONAL];
+const external = [...NATIVE, ...NATIVE.map((n) => `${n}-*`), ...READS_OWN_FILES, ...OPTIONAL];
 
 // ── native dep closure (mirror of package.mjs) ───────────────────────────────
 const pkgDir = (name) => join(nm, ...name.split("/"));
@@ -55,7 +57,7 @@ function collectDeps() {
     return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null;
   };
   const collected = new Set();
-  const queue = [...NATIVE];
+  const queue = [...NATIVE, ...READS_OWN_FILES];
   while (queue.length > 0) {
     const name = queue.shift();
     if (collected.has(name)) continue;
