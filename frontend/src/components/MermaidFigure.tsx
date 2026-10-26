@@ -56,6 +56,9 @@ function themeVariables(): Record<string, string> {
     quadrantXAxisTextFill: token("--ink-2"),
     quadrantYAxisTextFill: token("--ink-2"),
     quadrantTitleFill: token("--ink"),
+    // mindmap root: left unset, it is primaryColor darkened by a quarter, near black in the dark theme
+    git0: token("--accent"),
+    gitBranchLabel0: token("--surface"),
     ...sections,
   };
 }
