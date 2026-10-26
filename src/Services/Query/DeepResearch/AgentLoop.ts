@@ -253,6 +253,23 @@ export async function runAgentLoop(opts: {
 
   const defaultSummaryPrompt = DEFAULT_SUMMARY_PROMPT;
 
+  /** One streamed LLM call. This agent's buffered text and reasoning are persisted when the call
+   * ends, before any tool runs, so a replay places them ahead of the tool calls they led to. */
+  async function streamLlmCall(toolSpecs: ToolSpec[]): Promise<LlmToolResponse> {
+    const emit = ctx.emitDrEvent ?? ctx.write;
+    const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text });
+    const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
+    try {
+      return await callWithGateRetry(
+        () => chatWithTools(messages, toolSpecs, config, ctx.signal, onChunk, onReasoning),
+        ctx.signal,
+        ctx.agentId,
+      );
+    } finally {
+      ctx.emitDrEvent?.flush(ctx.agentId);
+    }
+  }
+
   /** Shared helper: one no-tools LLM call with usage tracking, compaction, and message push. */
   async function runNoToolsStep(prompt: string, label: string, compact: boolean): Promise<LlmToolResponse> {
     const stepStart = Date.now();
@@ -268,14 +285,7 @@ export async function runAgentLoop(opts: {
       if (compacted) compactionFailures = 0;
       else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     }
-    const emitStep = ctx.emitDrEvent ?? ctx.write;
-    const onChunk: OnTextChunk = (text) => emitStep("dr_agent_text", { agentId: ctx.agentId, text });
-    const onReason: OnReasoningChunk = (text) => emitStep("dr_agent_thinking", { agentId: ctx.agentId, text });
-    const resp = await callWithGateRetry(
-      () => chatWithTools(messages, [], config, ctx.signal, onChunk, onReason),
-      ctx.signal,
-      ctx.agentId,
-    );
+    const resp = await streamLlmCall([]);
     messages.push({ role: "assistant", content: resp.text });
     const tokIn = resp.usage?.inputTokens ?? 0;
     const tokOut = resp.usage?.outputTokens ?? 0;
@@ -464,16 +474,8 @@ export async function runAgentLoop(opts: {
     });
     if (compacted) compactionFailures = 0;
     else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
-    const emit = ctx.emitDrEvent ?? ctx.write;
-    const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text });
-    const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
-
     const llmStart = Date.now();
-    const resp = await callWithGateRetry(
-      () => chatWithTools(messages, tools, config, ctx.signal, onChunk, onReasoning),
-      ctx.signal,
-      ctx.agentId,
-    );
+    const resp = await streamLlmCall(tools);
     const llmMs = Date.now() - llmStart;
 
     // Track usage
@@ -551,7 +553,6 @@ export async function runAgentLoop(opts: {
       // atomic output contract.
       const validatedTextResponse = await runOptionalPreSummaryStep("text-only ", resp);
 
-      ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       stats.stepTimings.push({
         step: step + 1,
@@ -654,9 +655,6 @@ export async function runAgentLoop(opts: {
         });
         messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: result });
 
-        // Flush buffered events after each tool call (crash safety — ensures events survive process death)
-        ctx.emitDrEvent?.flush();
-
         // Track consecutive errors (user injection deferred until after all tool responses)
         if (result.startsWith("ERROR:")) {
           consecutiveErrors.push({ tool: call.name, error: result.slice(0, 100) });
@@ -668,7 +666,6 @@ export async function runAgentLoop(opts: {
         recentToolNames.push(call.name);
 
         if (isTerminal && terminalTools.includes(call.name)) {
-          ctx.emitDrEvent?.flush();
           stats.totalDurationMs = Date.now() - loopStart;
           stats.stepTimings.push({
             step: step + 1,
@@ -759,7 +756,6 @@ export async function runAgentLoop(opts: {
       let summaryResp = preSummaryResp ?? resp;
       const finalSummaryPrompt = opts.summaryPrompt ?? defaultSummaryPrompt;
       if (finalSummaryPrompt === false) {
-        ctx.emitDrEvent?.flush();
         stats.totalDurationMs = Date.now() - loopStart;
         finalizeStats(stats, modelCaps);
         logStats(ctx.agentId, stats, ctx.tracer, agentTid);
@@ -776,15 +772,11 @@ export async function runAgentLoop(opts: {
         );
       }
 
-      ctx.emitDrEvent?.flush();
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats, ctx.tracer, agentTid);
       return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
     }
-
-    // Flush buffered thinking/delta events to DB at step end
-    ctx.emitDrEvent?.flush();
 
     stats.stepTimings.push({
       step: step + 1,

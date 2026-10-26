@@ -103,7 +103,7 @@ export function getLastDrEvent(
 }
 
 /**
- * High-frequency events are buffered per step and flushed as one aggregate DB row.
+ * High-frequency events are buffered per agent and flushed as one aggregate DB row per LLM call.
  * Live SSE chunks remain real-time; persisted replay receives the aggregate row.
  */
 const BUFFERED_TYPES = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta"]);
@@ -111,12 +111,20 @@ const BUFFERED_TYPES = new Set(["dr_agent_text", "dr_agent_thinking", "answer_de
 export interface DrEventEmitter {
   /** Emit an event: SSE push plus DB insert, immediate or buffered. */
   (eventType: SseEventType, data: unknown): void;
-  /** Flush buffered thinking/delta events to DB. Call at end of each agent step. */
-  flush(): void;
+  /** Persist one agent's buffered text and thinking, or every buffer when no agent is given. */
+  flush(agentId?: string): void;
+}
+
+interface BufferedText {
+  eventType: SseEventType;
+  agentId: string | undefined;
+  text: string;
 }
 
 export function createDrEventEmitter(queryId: string, write: SseWriter): DrEventEmitter {
-  const buffers = new Map<string, string>();
+  // One emitter serves every agent of a run, and researchers stream in parallel: buffers are kept
+  // per agent so each persisted row is one agent's text and says whose it is.
+  const buffers = new Map<string, BufferedText>();
 
   const emitPersisted = (eventType: SseEventType, data: unknown): void => {
     const seq = insertDrEvent(queryId, eventType, data);
@@ -126,8 +134,13 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown) => {
     if (BUFFERED_TYPES.has(eventType)) {
       write(eventType, data);
-      const text = typeof data === "object" && data != null && "text" in data ? (data as { text: string }).text : "";
-      buffers.set(eventType, (buffers.get(eventType) ?? "") + text);
+      const record = getRecord(data);
+      const text = typeof record?.["text"] === "string" ? record["text"] : "";
+      const agentId = typeof record?.["agentId"] === "string" ? record["agentId"] : undefined;
+      const key = `${eventType}:${agentId ?? ""}`;
+      const buffer = buffers.get(key) ?? { eventType, agentId, text: "" };
+      buffer.text += text;
+      buffers.set(key, buffer);
       return;
     }
 
@@ -142,11 +155,15 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
     }
   };
 
-  emitter.flush = () => {
-    for (const [eventType, text] of buffers) {
-      if (text.length > 0) insertDrEvent(queryId, eventType, { text });
+  emitter.flush = (agentId?: string) => {
+    for (const [key, buffer] of buffers) {
+      if (agentId != null && buffer.agentId !== agentId) continue;
+      if (buffer.text.length > 0) {
+        const owner = buffer.agentId != null ? { agentId: buffer.agentId } : {};
+        insertDrEvent(queryId, buffer.eventType, { ...owner, text: buffer.text });
+      }
+      buffers.delete(key);
     }
-    buffers.clear();
   };
 
   return emitter;
