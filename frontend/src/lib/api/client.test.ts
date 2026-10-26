@@ -30,6 +30,25 @@ describe("apiFetch", () => {
     });
   });
 
+  it("tells a backend it cannot reach from a backend that answered with an error", async () => {
+    // The dev proxy answers an empty 500 while the backend restarts; fetch rejects when nothing answers.
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 500 }));
+    await expect(apiFetch("/api/queries")).rejects.toMatchObject({ status: 500, unreachable: true });
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(apiFetch("/api/queries")).rejects.toMatchObject({ status: 0, unreachable: true });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Query not found" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(apiFetch("/api/queries/q-1")).rejects.toMatchObject({
+      unreachable: false,
+      message: "Query not found",
+    });
+  });
+
   it("posts search settings to the backend search endpoint", async () => {
     const body: SearchBody = {
       maxResults: 12,

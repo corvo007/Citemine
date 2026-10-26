@@ -87,6 +87,35 @@ describe("DR route replay", () => {
     expect(screen.queryByRole("textbox", { name: /追问|Follow-up/ })).not.toBeInTheDocument();
   });
 
+  it("offers to reconnect, not to resume, when only the stream failed", async () => {
+    reconnectQueryMock.mockRejectedValueOnce(new Error("连不上 CiteMine 后端，它可能正在重启。"));
+    reconnectQueryMock.mockImplementationOnce(async (_queryId, _afterSeq, handlers) => {
+      handlers.onEvent({ type: "answer_delta", data: { text: "restored report", replay: true } });
+      handlers.onEvent({ type: "done", data: {} });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dr/q-history"]}>
+        <Routes>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+            <Route path="/dr/:id" element={<DrPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("连不上 CiteMine 后端，它可能正在重启。");
+    // The run did not fail: no "failed" status and no resume.
+    expect(screen.queryByRole("button", { name: /从上次完成的阶段继续|Continue from/ })).not.toBeInTheDocument();
+    expect(useDrStore.getState().error).toBeNull();
+
+    fireEvent.click(within(notice).getByRole("button", { name: /重新连接|Reconnect/ }));
+    await waitFor(() => expect(useDrStore.getState().report).toBe("restored report"));
+    expect(reconnectQueryMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("opens the base DR route as a fresh draft instead of showing a previous timeline", async () => {
     useDrStore.setState({
       timeline: [{ seq: 1, type: "dr_agent_text", data: { seq: 1, text: "stale DR event should disappear" } }],

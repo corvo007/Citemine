@@ -1,4 +1,4 @@
-import { fetchEventSource, type EventSourceMessage } from "@microsoft/fetch-event-source";
+import { fetchEventSource, type EventSourceMessage, type FetchEventSourceInit } from "@microsoft/fetch-event-source";
 import { apiUrl } from "@/lib/api/base";
 import { ApiError, readPayload } from "@/lib/api/client";
 import { normalizeSseMessage, type SseEnvelope } from "@/lib/sse/events";
@@ -21,28 +21,13 @@ export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: handlers.signal,
-    openWhenHidden: KEEP_OPEN,
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
-    onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
-    },
+    ...observe(handlers),
   });
 }
 
 export function reconnectQuery(queryId: string, afterSeq: number | undefined, handlers: SseHandlers): Promise<void> {
   const suffix = afterSeq != null && afterSeq > 0 ? `?after=${afterSeq}` : "";
-  return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), {
-    method: "GET",
-    signal: handlers.signal,
-    openWhenHidden: KEEP_OPEN,
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
-    onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
-    },
-  });
+  return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), { method: "GET", ...observe(handlers) });
 }
 
 /** Run a finished quick search again in place (same id); its answer and follow-ups are replaced. */
@@ -66,32 +51,13 @@ function postStream(path: string, body: FollowUpBody | undefined, handlers: SseH
     method: "POST",
     headers: body != null ? { "Content-Type": "application/json" } : undefined,
     body: body != null ? JSON.stringify(body) : undefined,
-    signal: handlers.signal,
-    openWhenHidden: KEEP_OPEN,
-    // A refused request (the run still running, a follow-up in progress) answers with a JSON error.
-    onopen: async (response) => {
-      if (!response.ok) throw new ApiError(response.status, await readPayload(response));
-    },
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
-    onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
-    },
+    ...observe(handlers),
   });
 }
 
 export function reconnectFollowUp(queryId: string, followUpId: string, handlers: SseHandlers): Promise<void> {
   const path = `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/stream`;
-  return fetchEventSource(apiUrl(path), {
-    method: "GET",
-    signal: handlers.signal,
-    openWhenHidden: KEEP_OPEN,
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
-    onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
-    },
-  });
+  return fetchEventSource(apiUrl(path), { method: "GET", ...observe(handlers) });
 }
 
 export function streamPaperUpload(
@@ -103,30 +69,37 @@ export function streamPaperUpload(
   for (const file of files) body.append("file", file);
   if (libraryId != null && libraryId.length > 0) body.append("libraryId", libraryId);
 
-  return fetchEventSource(apiUrl("/api/papers/upload"), {
-    method: "POST",
-    body,
-    signal: handlers.signal,
-    openWhenHidden: KEEP_OPEN,
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
-    onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
-    },
-  });
+  return fetchEventSource(apiUrl("/api/papers/upload"), { method: "POST", body, ...observe(handlers) });
 }
 
 export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl(`/api/papers/tasks/${encodeURIComponent(taskId)}/stream`), {
     method: "GET",
+    ...observe(handlers),
+  });
+}
+
+/**
+ * How every stream is observed. A refused request (a run still running, an unknown id) answers with
+ * the backend's JSON error, and an answer from the dev proxy for a backend that is down is not an
+ * event stream; both become an ApiError, as does a request that got no response at all.
+ */
+function observe(handlers: SseHandlers): Omit<FetchEventSourceInit, "method" | "headers" | "body"> {
+  return {
     signal: handlers.signal,
     openWhenHidden: KEEP_OPEN,
+    onopen: async (response) => {
+      const isStream = (response.headers.get("Content-Type") ?? "").startsWith("text/event-stream");
+      if (!response.ok || !isStream) throw new ApiError(response.status, await readPayload(response));
+    },
     onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
     onerror: (error) => {
-      handlers.onError?.(error);
-      throw error;
+      // fetch and the body reader fail with a TypeError when the connection fails or drops.
+      const failure = error instanceof TypeError ? new ApiError(0, null) : error;
+      handlers.onError?.(failure);
+      throw failure;
     },
-  });
+  };
 }
 
 function fromFetchEventSource(message: EventSourceMessage): SseEnvelope {

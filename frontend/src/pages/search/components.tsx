@@ -8,6 +8,11 @@ import type { SearchMode } from "@/types/api";
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
+/** The i18n key of a mode's name: "search.modeLocal", "search.modeHybrid", "search.modeOnline". */
+export function modeLabelKey(mode: QuickSearchMode): string {
+  return `search.mode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
+}
+
 /** `key` matches the backend status step; `labelKey` resolves a short mode-specific label. */
 export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: string }>> = {
   local: [

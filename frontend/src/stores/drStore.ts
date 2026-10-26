@@ -83,7 +83,10 @@ export interface DrRunState {
   pendingInteractionSeq: number;
   done: boolean;
   cancelled: boolean;
+  /** The run failed on the backend. */
   error: string | null;
+  /** This page lost the run's stream, or never got it; the run itself may be fine. */
+  connectionError: string | null;
 }
 
 export const initialDrRunState: DrRunState = {
@@ -103,6 +106,7 @@ export const initialDrRunState: DrRunState = {
   done: false,
   cancelled: false,
   error: null,
+  connectionError: null,
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
@@ -208,6 +212,8 @@ interface DrStore extends DrRunState {
   applyEvent: (event: SseEnvelope) => void;
   clearPendingInteraction: () => void;
   markCancelled: () => void;
+  /** The stream failed: this page stops following the run, which is not marked failed. */
+  failConnection: (message: string) => void;
 }
 
 export const useDrStore = create<DrStore>((set) => ({
@@ -216,6 +222,7 @@ export const useDrStore = create<DrStore>((set) => ({
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
   clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
   markCancelled: () => set({ cancelled: true, done: true }),
+  failConnection: (message) => set({ connectionError: message, done: true }),
 }));
 
 

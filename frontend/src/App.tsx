@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Layout } from "./Layout";
 import { DrPage } from "./pages/DrPage";
@@ -7,6 +8,8 @@ import { OnboardingPage } from "./pages/OnboardingPage";
 import { PapersPage } from "./pages/PapersPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { ErrorNotice } from "@/components/ErrorNotice";
+import { Button } from "@/components/ui";
 import { clearDemoMode, useDemoMode } from "@/lib/demo";
 import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
 
@@ -68,17 +71,26 @@ function RequireConfigured({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const configured = isSettingsConfigured(settings);
 
+  // Loads once; after a failure it waits for "Retry" rather than asking again in a loop.
   useEffect(() => {
-    if (settings == null && !loading) void load();
-  }, [load, loading, settings]);
+    if (settings == null && !loading && error == null) void load();
+  }, [error, load, loading, settings]);
 
   useEffect(() => {
     if (configured && demo) clearDemoMode();
   }, [configured, demo]);
 
   if (demo && !configured) return <>{children}</>;
+  if (settings == null && error != null) {
+    return (
+      <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} message={error}>
+        <Button variant="soft" icon={RefreshCw} onClick={() => void load()}>
+          {t("common.retry")}
+        </Button>
+      </ErrorNotice>
+    );
+  }
   if (settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingConfig")}</div>;
-  if (error != null) return <div className="p-6 text-sm text-danger">{error}</div>;
   if (!configured) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }

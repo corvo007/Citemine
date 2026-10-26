@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, Play, Plus, RotateCcw, Square } from "lucide-react";
+import { FlaskConical, Play, Plus, RefreshCw, RotateCcw, Square } from "lucide-react";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { RunHeader } from "@/components/RunHeader";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -39,16 +40,22 @@ export function DrPage() {
     done,
     cancelled,
     error,
+    connectionError,
     reset,
     applyEvent,
     clearPendingInteraction,
     markCancelled,
+    failConnection,
   } = useDrStore();
   // The quick-search page hands a question over through router state ("open in Deep Research").
   const handedQuestion = readHandedQuestion(location.state);
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
   const [tab, setTab] = useState<"timeline" | "report">("timeline");
   const [userScrolled, setUserScrolled] = useState(false);
+  // Bumped by "Reconnect" to load the run again after its stream failed.
+  const [reconnects, setReconnects] = useState(0);
+  // A checkpoint answer or a cancel that the backend refused; the run itself goes on.
+  const [actionError, setActionError] = useState<string | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(
@@ -65,7 +72,7 @@ export function DrPage() {
   }, [question]);
 
   const isRunning = timeline.length > 0 && !done;
-  const succeeded = done && error == null && !cancelled;
+  const succeeded = done && error == null && connectionError == null && !cancelled;
   // A run's page shows the run's read-only header; only the blank page has a composer. The route id
   // covers a replay whose events have not arrived yet.
   const hasRun = routeQueryId != null || timeline.length > 0 || done;
@@ -93,6 +100,7 @@ export function DrPage() {
     setTab("timeline");
     setUserScrolled(false);
     setQuote(null);
+    setActionError(null);
   }, []);
 
   const handleStreamEvent = useCallback(
@@ -109,12 +117,13 @@ export function DrPage() {
     [applyEvent, navigate, routeQueryId],
   );
 
+  // The stream failed, not the run: the page stops following it and offers to load it again.
   const applyStreamFailure = useCallback(
     (err: unknown) => {
       if (isAbortLike(err)) return;
-      applyEvent({ type: "error", data: { message: readError(err) } });
+      failConnection(readError(err));
     },
-    [applyEvent],
+    [failConnection],
   );
 
   // The base route is a fresh draft: /dr/:id → /dr keeps this component instance, so the question
@@ -133,7 +142,9 @@ export function DrPage() {
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
     resetView();
-    // The SSE replay does not carry the question; show the run's real question instead of the input's last value.
+    // The SSE replay does not carry the question; show the run's real question, never the last run's
+    // (the header shows its placeholder until it loads).
+    setQuestion("");
     let cancelled = false;
     void api
       .getQuery(routeQueryId)
@@ -156,7 +167,7 @@ export function DrPage() {
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, reset, resetView, routeQueryId]);
+  }, [applyStreamFailure, demo, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -199,10 +210,10 @@ export function DrPage() {
     streamRef.current?.controller.abort();
     streamRef.current = null;
     if (activeId != null && !demo) {
-      void api.cancelQuery(activeId).catch((err) => applyEvent({ type: "error", data: { message: readError(err) } }));
+      void api.cancelQuery(activeId).catch((err) => setActionError(readError(err)));
     }
     markCancelled();
-  }, [applyEvent, clearDemoTimers, demo, markCancelled, routeQueryId]);
+  }, [clearDemoTimers, demo, markCancelled, routeQueryId]);
 
   // A failed run continues after its last completed stage, then the page follows the resumed stream.
   const resumeResearch = useCallback(() => {
@@ -236,10 +247,13 @@ export function DrPage() {
       if (activeId == null) return;
       void api
         .respondToDr(activeId, pendingInteraction.interactionId, { selectedOptions: [option], freeText })
-        .then(clearPendingInteraction)
-        .catch((err) => applyEvent({ type: "error", data: { message: readError(err) } }));
+        .then(() => {
+          setActionError(null);
+          clearPendingInteraction();
+        })
+        .catch((err) => setActionError(readError(err)));
     },
-    [applyEvent, clearPendingInteraction, demo, pendingInteraction, routeQueryId],
+    [clearPendingInteraction, demo, pendingInteraction, routeQueryId],
   );
 
   const onTimelineScroll = () => {
@@ -322,16 +336,8 @@ export function DrPage() {
                   )}
                   {succeeded && <Badge tone="ok">{t("dr.done")}</Badge>}
                   {cancelled && error == null && <Badge tone="neutral">{t("dr.cancelled")}</Badge>}
-                  {error != null && (
-                    <Badge tone="danger" title={error} className="max-w-xs">
-                      {error}
-                    </Badge>
-                  )}
-                  {canResume && (
-                    <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
-                      {t("dr.resume")}
-                    </Button>
-                  )}
+                  {/* What went wrong is told in full under the tabs, beside what can be done about it. */}
+                  {error != null && <Badge tone="danger">{t("dr.failed")}</Badge>}
                   {isRunning ? (
                     <Button variant="secondary" icon={Square} onClick={cancelResearch}>
                       {t("common.cancel")}
@@ -362,6 +368,37 @@ export function DrPage() {
               </TabButton>
             </div>
           </div>
+
+          {(error != null || connectionError != null || actionError != null) && (
+            <div className="px-4 pt-4 sm:px-6">
+              <div className="mx-auto max-w-4xl space-y-2">
+                {error != null && (
+                  <ErrorNotice title={t("dr.failedTitle")} message={error}>
+                    {canResume && (
+                      <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
+                        {t("dr.resume")}
+                      </Button>
+                    )}
+                  </ErrorNotice>
+                )}
+                {connectionError != null && (
+                  <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                    {/* A run that never started has nothing to load again; it is started again instead. */}
+                    {routeQueryId != null ? (
+                      <Button variant="soft" icon={RefreshCw} onClick={() => setReconnects((count) => count + 1)}>
+                        {t("errors.reconnect")}
+                      </Button>
+                    ) : (
+                      <Button variant="soft" icon={RefreshCw} onClick={startResearch}>
+                        {t("common.retry")}
+                      </Button>
+                    )}
+                  </ErrorNotice>
+                )}
+                {actionError != null && <ErrorNotice title={t("errors.actionFailed")} message={actionError} />}
+              </div>
+            </div>
+          )}
 
           {tab === "timeline" ? (
             <div ref={timelineRef} onScroll={onTimelineScroll} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">

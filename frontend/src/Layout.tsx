@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { readError } from "@/lib/errors";
 import { useDemoMode } from "@/lib/demo";
 import { setLanguage } from "@/lib/i18n";
 import { useTheme, type ThemePreference } from "@/lib/theme";
@@ -45,6 +46,8 @@ export function Layout() {
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
+  // Bumped by the error banner's "Retry".
+  const [retries, setRetries] = useState(0);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
   const location = useLocation();
@@ -89,16 +92,18 @@ export function Layout() {
         if (!cancelled) {
           setRecentQueries(queries);
           setRecentError(null);
+          // The backend answers again, so a library list that failed while it was away loads now.
+          if (useLibraryStore.getState().error != null) void load();
         }
       } catch (error) {
-        if (!cancelled) setRecentError(error instanceof Error ? error.message : String(error));
+        if (!cancelled) setRecentError(readError(error));
       }
     }
     void loadRecent();
     return () => {
       cancelled = true;
     };
-  }, [location.pathname, quickSearchDone, deepResearchDone, quickSearchTitle, deepResearchTitle]);
+  }, [location.pathname, quickSearchDone, deepResearchDone, quickSearchTitle, deepResearchTitle, retries, load]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
@@ -261,6 +266,15 @@ export function Layout() {
           <div className={cn("flex items-center gap-2 border-b px-4 py-1.5 text-sm", banner.className)}>
             <span className="font-medium">{banner.title}</span>
             <span className="min-w-0 truncate">{banner.detail}</span>
+            {(libraryError != null || recentError != null) && (
+              <button
+                type="button"
+                onClick={() => setRetries((count) => count + 1)}
+                className="ml-auto shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
+              >
+                {t("common.retry")}
+              </button>
+            )}
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">

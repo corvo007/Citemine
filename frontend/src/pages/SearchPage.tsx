@@ -12,11 +12,12 @@ import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
 import { Badge, Button } from "@/components/ui";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { stripLeadingTitle } from "@/lib/outline";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
-import { IdleState, type QuickSearchMode } from "./search/components";
+import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
 import { RunStatusPanel, formatElapsed } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
 import { buildSearchExport } from "./search/export";
@@ -42,6 +43,7 @@ export function SearchPage() {
   const demo = isDemoMode();
   const { queryId, title, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
+  const { connectionError, failConnection } = useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
   const loadLibraries = useLibraryStore((state) => state.load);
   // Scope is chosen per search: every library by default, or one. Online papers need a home.
@@ -62,6 +64,8 @@ export function SearchPage() {
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
   const [filter, setFilter] = useState<EvidenceFilter>("all");
   const [copied, setCopied] = useState(false);
+  // Bumped by "Reconnect" to load the run again after its stream failed.
+  const [reconnects, setReconnects] = useState(0);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -151,9 +155,9 @@ export function SearchPage() {
   const applyStreamFailure = useCallback(
     (err: unknown) => {
       if (isAbortLike(err)) return;
-      applyEvent({ type: "error", data: { message: readError(err) } });
+      failConnection(readError(err));
     },
-    [applyEvent],
+    [failConnection],
   );
 
   // The base route is a fresh draft: /search/:id → /search keeps this component instance, so the
@@ -180,7 +184,8 @@ export function SearchPage() {
     startedAtRef.current = null;
     setElapsedMs(null);
     // Restore the query's real question, mode and scope so the header, Stepper and a rerun match the
-    // run (the SSE replay carries none of them).
+    // run (the SSE replay carries none of them); never the last run's question while it loads.
+    setQuestion("");
     let cancelled = false;
     void api
       .getQuery(routeQueryId)
@@ -214,7 +219,7 @@ export function SearchPage() {
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, reset, resetView, routeQueryId]);
+  }, [applyStreamFailure, demo, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -343,9 +348,7 @@ export function SearchPage() {
       streamRef.current?.controller.abort();
       streamRef.current = null;
       if (activeQueryId != null && !demo) {
-        void api.cancelQuery(activeQueryId).catch((err) => {
-          applyEvent({ type: "error", data: { message: readError(err) } });
-        });
+        void api.cancelQuery(activeQueryId).catch((err) => failConnection(readError(err)));
       }
     }
     applyEvent({
@@ -392,7 +395,7 @@ export function SearchPage() {
     });
   }, [answerBody, answerDocument, t]);
 
-  const modeLabel = t(`search.mode${capitalize(searchMode)}`);
+  const modeLabel = t(modeLabelKey(searchMode));
   const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
   const runName = title ?? titleFromQuestion(question);
   const buildExport = () =>
@@ -461,11 +464,11 @@ export function SearchPage() {
               mode={searchMode}
               statusStep={statusStep}
               done={done}
-              interrupted={cancelled || error != null}
+              interrupted={cancelled || error != null || connectionError != null}
               elapsed={elapsedMs != null && startedAtRef.current != null ? formatElapsed(elapsedMs) : null}
               statusDetail={statusDetail}
               statusLines={statusLines}
-              error={error}
+              error={error ?? (answer.length > 0 ? connectionError : null)}
             />
           )}
 
@@ -530,6 +533,12 @@ export function SearchPage() {
               </div>
             ) : !hasRun ? (
               <IdleState setQuestion={setQuestion} />
+            ) : connectionError != null ? (
+              <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>
+                <Button icon={RefreshCw} onClick={routeQueryId != null ? () => setReconnects((n) => n + 1) : runSearch}>
+                  {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
+                </Button>
+              </ErrorNotice>
             ) : done ? (
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
               // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
@@ -588,8 +597,4 @@ export function SearchPage() {
       />
     </div>
   );
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }

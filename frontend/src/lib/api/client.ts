@@ -1,4 +1,6 @@
 import { apiUrl } from "@/lib/api/base";
+import { isAbortLike } from "@/lib/errors";
+import { i18n } from "@/lib/i18n";
 import type {
   ApiErrorPayload,
   CitationExportBody,
@@ -31,14 +33,23 @@ import type {
 } from "@/types/api";
 
 export class ApiError extends Error {
+  /** 0 when no response came back at all. */
   readonly status: number;
   readonly payload: unknown;
+  /**
+   * The backend never answered: the request failed on the network, or the dev proxy answered for a
+   * backend that is down or restarting (the backend's own errors always carry a message).
+   */
+  readonly unreachable: boolean;
 
   constructor(status: number, payload: unknown) {
-    super(readErrorMessage(status, payload));
+    const message = readServerMessage(payload);
+    const unreachable = status === 0 || (status >= 500 && message == null);
+    super(unreachable ? i18n.t("errors.unreachable") : (message ?? `Request failed (${status})`));
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
+    this.unreachable = unreachable;
   }
 }
 
@@ -48,7 +59,14 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(apiUrl(path), { ...init, headers });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), { ...init, headers });
+  } catch (err) {
+    // fetch rejects only when no response came back (the backend is unreachable) or it was aborted.
+    if (isAbortLike(err)) throw err;
+    throw new ApiError(0, null);
+  }
   if (!response.ok) {
     const payload = await readPayload(response);
     throw new ApiError(response.status, payload);
@@ -192,11 +210,11 @@ export async function readPayload(response: Response): Promise<unknown> {
   return response.text();
 }
 
-function readErrorMessage(status: number, payload: unknown): string {
-  if (typeof payload === "string" && payload.length > 0) return payload;
+function readServerMessage(payload: unknown): string | null {
+  if (typeof payload === "string") return payload.trim().length > 0 ? payload : null;
   if (payload != null && typeof payload === "object") {
     const p = payload as ApiErrorPayload;
-    return p.detail ?? p.message ?? p.error ?? `Request failed (${status})`;
+    return p.detail ?? p.message ?? p.error ?? null;
   }
-  return `Request failed (${status})`;
+  return null;
 }

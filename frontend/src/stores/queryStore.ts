@@ -15,7 +15,10 @@ export interface QueryRunState {
   answer: string;
   done: boolean;
   cancelled: boolean;
+  /** The run failed on the backend. */
   error: string | null;
+  /** This page lost the run's stream, or never got it; the run itself may be fine. */
+  connectionError: string | null;
 }
 
 export const initialQueryRunState: QueryRunState = {
@@ -28,6 +31,7 @@ export const initialQueryRunState: QueryRunState = {
   done: false,
   cancelled: false,
   error: null,
+  connectionError: null,
 };
 
 export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): QueryRunState {
@@ -84,12 +88,15 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
 interface QueryStore extends QueryRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
+  /** The stream failed: this page stops following the run, which is not marked failed. */
+  failConnection: (message: string) => void;
 }
 
 export const useQueryStore = create<QueryStore>((set) => ({
   ...initialQueryRunState,
   reset: () => set(initialQueryRunState),
   applyEvent: (event) => set((state) => reduceQueryEvent(state, event)),
+  failConnection: (message) => set({ connectionError: message, done: true }),
 }));
 
 function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): EvidenceEvent[] {
