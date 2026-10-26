@@ -1,0 +1,227 @@
+# CiteMine 代码 Wiki
+
+> 2026-10-26，基于 `f0cf571`（`main`，970 个提交，始于 2026-03-13）。行数是 git 跟踪文件的物理行（含空行与注释），统计方法见末节。设计原则与计划状态见 `CLAUDE.md`，HTTP 端点见 `docs/api-endpoints.md`。
+
+## 1. 规模
+
+代码共 **510 个文件、93,786 行**（非空 86,850 行），不含 vendored 的 `stb_image*.h`（9,712 行）。另有 `docs/` 下 380 篇 Markdown、约 10 万行，与代码量相当。
+
+| 区域 | 文件 | 行数 | 占比 | 内容 |
+| --- | ---: | ---: | ---: | --- |
+| `src/` | 306 | 57,530 | 61% | 后端：守护进程、CLI、MCP |
+| `frontend/` | 114 | 16,813 | 18% | React 前端（其中 22 个测试文件 2,001 行） |
+| `scripts/` | 40 | 12,650 | 13% | 构建、打包、E2E 与评测脚本 |
+| `packages/docext/` | 28 | 4,578 | 5% | 本地 PDF 提取 native addon（C++ 2,416 + TS 1,633 + 脚本） |
+| `extensions/` | 11 | 1,278 | 1% | CiteMine Connector 浏览器扩展 |
+| `.github/` | 3 | 543 | <1% | CI：docext 构建 / 发布、SEA 打包 |
+| 其他 | 8 | 394 | <1% | `docs/` 里的评测脚本、eslint / drizzle 配置、Claude Code hook |
+
+按语言：TypeScript 75,922 · TSX 10,739 · C++ 2,416（含头文件）· JS/MJS 3,016 · Python 701（只在评测脚本里）· 其他 992（YAML、CSS、HTML、shell）。
+
+## 2. 仓库地图
+
+```
+src/                后端（Node 22 + tsx，Hono + Drizzle + SQLite + LanceDB）
+frontend/           前端（React 19 + Vite + Tailwind 4 + zustand）
+packages/docext/    @citemine/docext：MuPDF + PP-DocLayoutV3 + TATR 的 C++ addon，独立发 npm
+extensions/         citemine-connector：浏览器扩展，用用户的浏览器会话取出版商全文
+scripts/            build.mjs / build-sea.mjs / package.mjs 打包；test-*.ts 端到端；glyph-* 字形修复评测
+resources/          版面与表格模型（Git LFS）、DOI 前缀表、模型能力快照、英文词表
+docs/               plans/ 计划 · research/ 调研 · reports/ 实测报告 · architecture-lessons.md 教训
+data/               运行时数据（不入库）：SQLite、LanceDB、PDF、media、logs
+dist/ dist-sea/     构建产物（不入库）
+```
+
+## 3. 进程模型
+
+一个产物 `dist/citemine.js`（或 SEA 单文件）按角色分发，入口 `src/Entry.ts`：
+
+| 角色 | 触发 | 模块 | 说明 |
+| --- | --- | --- | --- |
+| 守护进程 | `CITEMINE_ROLE=daemon` | `Daemon.ts` → `Server.ts` | 唯一持有 DB 的进程。启动顺序：日志 → `initializeDatabase()` → `registerAllProviders()` → HTTP 监听 `127.0.0.1` |
+| MCP | `citemine mcp` | `MCP.ts` | stdio MCP 服务，23 个工具；`ensureDaemon()` 后经 HTTP 调守护进程 |
+| CLI | 其他参数 | `CLI.ts` | commander 命令行，同样只是守护进程的 HTTP 客户端（`Lib/DaemonClient.ts`） |
+| 开发 | `yarn dev` | `DevServer.ts` | watch 模式，不空闲退出 |
+
+所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。
+
+## 4. 后端模块（`src/`，57,530 行）
+
+依赖方向 `@citemine/docext ← Lib ← Providers ← Services ← Routes`，严禁反向（`CLAUDE.md`「依赖方向」）。
+
+| 模块 | 文件 | 行数 | 职责 |
+| --- | ---: | ---: | --- |
+| `Services/` | 81 | 23,044 | 业务编排 |
+| `Providers/` | 105 | 15,880 | 外部系统适配器 |
+| `Lib/` | 82 | 8,010 | 纯函数与基础设施 |
+| `Types/` | 15 | 3,751 | Zod schema（唯一类型来源） |
+| `Routes/` | 11 | 2,458 | Hono 路由，`/api/*` |
+| `CLI.ts` + `CLI/` | 2 | 1,807 | 命令行 |
+| `DB/` | 3 | 1,066 | Drizzle schema、建表与迁移、连接 |
+| `MCP.ts` | 1 | 921 | MCP 工具 |
+| 入口（Server / App / Entry 等） | 6 | 593 | 进程生命周期、中间件、错误映射 |
+
+### 4.1 Services（23,044 行）
+
+| 子模块 | 文件 | 行数 | 内容 |
+| --- | ---: | ---: | --- |
+| `Query/DeepResearch/` | 25 | 10,298 | DR 全流程，见 §5.3 |
+| `Query/`（快搜） | 17 | 3,332 | `QueryExecutor` 编排；`QueryPlanner` + `PlannerPrompt`；`LocalRetrieval`（FTS + ANN）；`RRF` / `CandidateFusion` 融合；`Reranker`；`EvidenceBuilder` / `EvidenceQuality`；`AnswerPrompt`；`QueryRepository`；`QueryTitle` |
+| `Query/FollowUp/` | 3 | 453 | 结果页追问 |
+| `Ingestion/` | 19 | 4,431 | 获取 → 提取 → 入库 → 向量，见 §5.2；另有 `Reextraction` / `ReindexPipeline` 存量重处理 |
+| `Library/` | 5 | 1,703 | `Operations`（搜索候选、排序、入库、加入库）、`PaperRepository`、`References`、`Management` |
+| `Online/` | 5 | 1,346 | `OnlineSearch` 在线快搜编排、`SearchDispatch` 多源搜索、`PdfSourceDispatch`、`JournalQuality`（JCR / 分区） |
+| `BrowserConnector/` | 3 | 409 | 与浏览器扩展的配对、任务队列、HTML 导入 |
+| 顶层文件 | 4 | 1,072 | `Zotero`（导入 / 导出 / 同步）、`Settings`、`Preflight`、`ProviderInstances` |
+
+### 4.2 Providers（15,880 行）
+
+所有 provider 经 `Lib/ProviderRegistry.ts` 注册与获取，不做 switch dispatch。
+
+| 子模块 | 文件 | 行数 | 内容 |
+| --- | ---: | ---: | --- |
+| `OCR/` | 19 | 4,781 | `LocalExtractor` 调 docext；`TableStructure` / `TableBandRepair` / `TableContinuation` 表格；`ParaSplit` / `TextAssembler` / `ReadingOrder` 段落与阅读顺序（移植自 MinerU）；`MinerU` / `PaddleOCR` / `GlmOcr` 远程 OCR |
+| `Domain/` | 22 | 3,727 | 领域数据库：ClinicalTrials.gov、openFDA、DailyMed、Drugs@FDA、RxNorm、EMA、CTIS、EU CT、jRCT、PMDA、Union Register、Open Targets、Reactome、GEO、化学 / 蛋白库 |
+| `Search/` | 17 | 2,608 | 文献搜索：PubMed、Semantic Scholar（API + 内部接口 + WAF）、OpenAlex、Crossref、arXiv、bioRxiv、CORE、OpenCitations |
+| `FullText/` | 22 | 2,233 | `ApiExtractor`（PMC / Europe PMC / 出版商 API）、`HtmlContentExtractor`（Defuddle）、`selectors/` 15 个出版商正文选择器 |
+| `LLM/` | 6 | 936 | OpenAI 兼容 / Anthropic / Gemini 三个适配器 + 门面 |
+| `PdfSource/` | 5 | 470 | Unpaywall、OA 直链、Sci-Hub、Wiley TDM |
+| `Embedding/` · `Reranker/` | 9 | 608 | OpenAI 兼容与 vLLM 接口 |
+| `Zotero/` · `Metadata/` · `Download/` | 5 | 517 | Zotero 客户端、easyScholar / OpenAlex 期刊元数据、HTTP 下载 |
+
+### 4.3 Lib（8,010 行）
+
+- `Lib/Pipeline/`（1,553 行）：`PipelineContext`（SSE / 计时 / abort）、`TaskRegistry`（后台任务，SSE 只是观察者）、`Tracer`（`--trace` 时间线）、`PaperFunnel`（单篇论文溯源漏斗）、`ProgressReporter`、`SSE`
+- 72 个顶层文件（6,412 行），按主题：
+  - HTTP 与重试：`HttpClient`（impit 单例）、`Retry`、`Semaphore`、`BoundedQueue`、`RaceFirstSuccess`、`UrlValidation`
+  - 文本与 HTML：`TextCleaning`、`ArticleHtmlCleaning`、`HtmlParser`、`HtmlTable`、`LinkedTables`、`EmbeddedTables`、`ChunkFilter`、`BodyPresence`、`CjkTypography`
+  - 标识：`DoiIdentity` / `DoiQuality` / `DoiPrefix` / `DoiResolver`、`WorkIdentity`、`LocalPdfIdentity`
+  - 检索辅助：`ObjectProjection`（大段落 / 表格切分）、`EvidenceViewPolicy`、`EvidenceDedup`、`LexicalConcepts`、`RerankerScores`、`EmbeddingIdentity`
+  - 基础设施：`Logger`、`ApiError`、`Result`、`Validator`、`DefaultSettings`、`ModelCapabilities`、`ProviderRegistry`、`Paths`
+  - 其他：`CitationFormats`（RIS / BibTeX）、`ShortTags`（DR 引用短标签）、`RunTitle`、`Mermaid/`
+
+### 4.4 数据层
+
+- **SQLite**（`DB/Schema.ts`，14 张表）：`libraries`、`works`、`library_works`（论文与库多对多）、`evidence_objects`、`retrieval_views`、`queries`、`query_filters`、`contexts`、`media`、`journal_quality_cache`、`settings`、`paper_references`、`dr_events`、`follow_ups`。建表与迁移在 `DB/Seed.ts`
+- **LanceDB**：向量表（一篇论文一份向量，无 libraryId），写入在 `Services/Ingestion/EmbeddingWriter.ts`
+- 编排层不直接 `db.*`，经各 `*Repository.ts`
+
+### 4.5 HTTP API
+
+`App.ts` 挂载 11 组路由：`/api/queries`（快搜、DR、追问、事件流）、`/api/papers`（列表、上传、入库、PDF、引用导出）、`/api/libraries`、`/api/settings`、`/api/zotero`、`/api/reindex`、`/api/domain`、`/api/media`、`/api/browser-connector`。长任务都走 `TaskRegistry`，`GET …/:id/stream` 观察、`POST …/:id/cancel` 取消。完整列表见 `docs/api-endpoints.md`。
+
+## 5. 主要流程
+
+### 5.1 快搜（`Services/Query/QueryExecutor.ts`）
+
+```
+POST /api/queries
+→ planning    QueryPlanner：核心实体 + 跨语言改写（同时提前发起 ANN / FTS）
+→ retrieval   LocalRetrieval：FTS(AND/OR + entity-only) + ANN → RRF
+              （online / hybrid 时再走 OnlineSearch：多源搜索 → 获取全文 → 入库 → 补检索）
+→ reranking   Reranker 全候选打分，每篇最多两段
+→ evidence    EvidenceBuilder 组装证据（先推给前端）
+→ answering   AnswerPrompt 流式回答（SSE answer_delta）
+```
+
+### 5.2 获取与入库（`Services/Ingestion/`）
+
+```
+AcquisitionPipeline.acquirePapers   库内去重 → 全文 API / HTML → 跨库复用 → PDF 下载 → 元数据兜底；记录 acquisitionTrace
+→ IngestionPipeline                 runFullTextPath（html_api）或 runPdfOcrPath（pdf_ocr，走 Providers/OCR）
+→ IngestionWriter                   单个 SQLite 事务写 work + objects + views + 库标签
+→ EmbeddingWriter / runEmbedFlusher 批量 embedding 写 LanceDB
+```
+
+按论文流式推进，不设批处理边界。在线快搜、`ingest_papers`、上传都复用这一条管线。
+
+### 5.3 Deep Research（`Services/Query/DeepResearch/`，10,298 行）
+
+```
+Orchestrator.deepResearchExecute
+→ coordinator   全景侦察 + 拆题（可选：askUserCheckpoint 请用户确认拆题）
+→ 多轮：        并行 ResearchAgent（错峰起跑）→ Evaluator 判断是否充分
+                 不充分 → redecompose 按缺口补任务，进下一轮；充分或到 maxRounds → Writer
+→ Writer.runWriter
+     大纲 → 逐节 agent loop 写作 → 摘要 → 硬性检查 → 可用性披露章
+     → Reviewer → 定向修订（可多轮）→ assembleReport 组装报告与参考文献
+```
+
+- 通用 agent 循环：`AgentLoop.ts`；工具定义：`Tools.ts`；上下文压缩：`ContextCompression.ts`；任务状态：`TodoState.ts`
+- 证据：`EvidenceIdentity` / `DomainEvidenceStore` / `DatabaseEvidenceStore` 给论文段落与数据库记录统一编号
+- Prompt：`Prompts.ts`（coordinator / researcher / evaluator）、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts`（共用块）
+- 事件持久化：`DrEventRepository.ts`（`dr_events` 表），失败可从检查点 `resumeDeepResearch` 续跑
+
+### 5.4 本地 PDF 提取
+
+`Providers/OCR/LocalExtractor.ts` → `@citemine/docext`（MuPDF 文字与渲染 → PP-DocLayoutV3 版面 → TATR 表格）→ `PostProcessor` → `ParaSplit` → `TextAssembler` → `ContentRegion[]`。详图见 `CLAUDE.md`「本地 OCR 管线」。
+
+## 6. 前端（`frontend/src`，生产代码 14,773 行 + 测试 2,001 行）
+
+| 目录 | 文件 | 行数 | 内容 |
+| --- | ---: | ---: | --- |
+| `pages/`（顶层页） | 5 | 2,489 | `SearchPage`、`DrPage`、`PapersPage`、`SettingsPage`、`OnboardingPage` |
+| `pages/dr/` | 12 | 2,345 | DR 时间线（按阶段与 agent 分组）、报告视图、参考文献卡、试验详情 |
+| `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
+| `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
+| `components/` | 12 | 1,566 | `Markdown`、`SourceInspector`（出处抽屉）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
+| `lib/` | 17 | 1,850 | `api/` 客户端、`sse/` 事件流与事件注册表、`i18n/`（文案表 916 行）、主题 |
+| `features/` | 13 | 954 | 复制与 Word / 参考文献导出、上传、引用、设置 payload |
+| `stores/` | 4 | 575 | zustand：`queryStore`、`drStore`、`libraryStore`、`settingsStore` |
+| 根文件、`mock/`、`types/` | 6 | 1,036 | `App.tsx` 路由、`Layout.tsx`、`index.css`（设计令牌） |
+
+路由：`/search[/:id]`、`/dr[/:id]`、`/papers`、`/settings`、`/onboarding`。前端用 vitest 测试（`yarn test`）；后端按项目规则不写单元测试。
+
+## 7. 其他组件
+
+- **`packages/docext/`**：`native/src/` 是 C++（`addon.cpp` 入口、`pdf_page` / `layout` / `tatr` / `glyph_*` 字形修复），`src/` 是 TS 加载器与类型，`scripts/setup-deps.mjs` 拉取 MuPDF / ORT / NCNN。CI 在 `.github/workflows/docext-*.yml` 预编译四个平台
+- **`extensions/citemine-connector/`**：Manifest V3 扩展，在用户浏览器里打开出版商页面取全文（`background.js`、`publisherSession.js`、`articleParser.mjs` / `htmlParser.js`）。后端对端在 `Routes/BrowserConnector.ts` + `Services/BrowserConnector/`
+- **`scripts/`**：`build.mjs`（esbuild → `dist/citemine.js`）、`build-sea.mjs` / `package.mjs`（SEA 单文件与分发包）；`test-*.ts` 是真实环境 E2E（DR、全文、检索管线、领域库）；`resume-dr.ts`、`reextract-works.ts`、`name-queries.ts` 是运维脚本
+
+## 8. 大文件
+
+单文件上限 600 行（`CLAUDE.md`「文件与结构」）。目前超出的：
+
+| 行数 | 文件 |
+| ---: | --- |
+| 2,790 | `src/Services/Query/DeepResearch/Writer.ts` |
+| 1,688 | `src/CLI.ts` |
+| 1,091 | `src/Services/Query/DeepResearch/Orchestrator.ts` |
+| 1,077 | `src/Services/Query/DeepResearch/Tools.ts` |
+| 1,035 | `src/Providers/FullText/ApiExtractor.ts` |
+| 1,022 | `src/Providers/OCR/LocalExtractor.ts` |
+| 926 | `src/Services/Query/DeepResearch/AgentLoop.ts` |
+| 921 | `src/MCP.ts` |
+| 916 | `frontend/src/lib/i18n/resources.ts`（文案表） |
+| 911 | `src/Types/DeepResearch.ts` |
+| 761 | `src/Services/Library/Operations.ts` |
+| 721 | `src/Services/Query/QueryExecutor.ts` |
+| 675 | `src/Types/Settings.ts` |
+| 671 | `src/Services/Query/LocalRetrieval.ts` |
+| 666 | `src/DB/Seed.ts` |
+
+后端 14 个、前端 1 个；`scripts/` 另有 4 个（DR 的 E2E 与续跑脚本）。拆分是结构性审计项，见 `docs/research/2026-05-29-comprehensive-code-audit.md`。
+
+## 9. 去哪找
+
+| 要做的事 | 位置 |
+| --- | --- |
+| 加一个文献搜索源 | `src/Providers/Search/` + `Lib/ProviderRegistry.ts` 的 `registerAllProviders` |
+| 加一个领域数据库 | `src/Providers/Domain/` + `Types/Domain.ts`；DR 与 MCP 的工具在 `DeepResearch/Tools.ts`、`MCP.ts` |
+| 改某个出版商的正文抽取 | `src/Providers/FullText/selectors/`、`PublisherStrategies.ts`、`ApiExtractor.ts` |
+| 改快搜 prompt | `Services/Query/PlannerPrompt.ts`、`AnswerPrompt.ts`；追问 `FollowUp/FollowUpPrompt.ts` |
+| 改 DR prompt | `DeepResearch/Prompts.ts`、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts` |
+| 加设置项 | `Types/Settings.ts`（schema）→ `Lib/DefaultSettings.ts`（空模板）→ `Routes/Settings.ts` → `frontend/src/pages/settings/` |
+| 加表 / 改表 | `DB/Schema.ts` 与 `DB/Seed.ts` 同步改 |
+| 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
+| 前端新 SSE 事件 | `frontend/src/lib/sse/eventRegistry.ts` + 对应 store |
+| 前端文案 / 颜色 | `frontend/src/lib/i18n/resources.ts` / `frontend/src/index.css` |
+| 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
+
+## 10. 统计方法
+
+对 `git ls-files` 中扩展名为 ts / tsx / mjs / js / cpp / h / css / html / py / sh / ps1 / yml 的文件逐个计物理行（末尾换行不计一行），排除 `packages/docext/native/src/stb_image.h` 与 `stb_image_write.h`；不含 Markdown、JSON、lock 文件、模型和未跟踪的 `data/` `dist/` `node_modules/`。快速复查：
+
+```bash
+git ls-files | grep -E '\.(ts|tsx|mjs|js|cpp|h|css|html|py|sh|ps1|yml)$' | grep -v stb_image | xargs wc -l | tail -1
+```
