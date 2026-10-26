@@ -96,7 +96,8 @@
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：独立聊天页、DR 追问接数据库工具（等证据卡）、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3：快搜接领域工具 + 独立证据卡
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；分发形态见 `docs/plans/shelved.md`「Docker 兜底分发」
+- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-26 设计完成待实施：守护进程托管前端，Electron 薄壳拉起自带 SEA、窗口加载托管页面（03-14 进程内方案作废）；页面心跳，关窗 10 分钟内重开秒开；Windows / Linux 自动更新，macOS 只提示。待做按文档 §5：0 前置（全局 Host / Origin 中间件——`/api/settings` 返回 key 明文、只有连接器路由有检查；数据目录收敛到 `Lib/Paths.ts`——04-09 定的系统应用数据目录从未实现，6 处 `?? "data"` 相对工作目录；`/health` 带 `service` / `version`）→ 1 托管 → 2 桌面壳 → 3 自动更新
+- **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；分发形态见「桌面版与后端托管前端」
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 
@@ -111,7 +112,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 21 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 20 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -214,7 +215,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ### Electron 运行时约束
 
-SSE 用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 1.19.10`；`better-sqlite3` 需 `@electron/rebuild`；`.node` 文件 `asarUnpack`；绑定 `127.0.0.1`，`requestSingleInstanceLock()`，`contextIsolation: true`。
+守护进程侧：SSE 用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 1.19.10`；绑定 `127.0.0.1`。桌面壳（10-26，`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`）：Electron 只做窗口，不加载任何原生模块、不跑后端；执行自带 SEA 的 `citemine serve --daemon` 复用 `ensureDaemon`，SEA 文件夹放 `extraResources`（不进 asar，无需 `@electron/rebuild`）；数据目录交给 SEA，不用 `app.getPath("userData")`；`requestSingleInstanceLock()`，`contextIsolation: true` + `sandbox: true`，非本源链接交给系统浏览器；退出壳不杀守护进程。
 
 ## 编码原则
 
