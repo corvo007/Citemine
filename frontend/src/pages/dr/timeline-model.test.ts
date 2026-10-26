@@ -39,7 +39,7 @@ describe("DR timeline grouping", () => {
       ["dr_progress", { phase: "stats", stats: {} }],
     ]);
     const blocks = buildTimeline(timeline, [
-      { seq: null, anchor: 5, agentId: "agent-r1-1", kind: "text", text: "Now ingest." },
+      { seq: null, anchor: 5, agentId: "agent-r1-1", kind: "text", text: "Now ingest.", summary: false },
     ]);
 
     expect(outline(blocks)).toEqual([

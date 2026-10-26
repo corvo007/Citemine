@@ -129,7 +129,16 @@ function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
     );
   }
   if (compact) return <p className="line-clamp-1 text-xs text-ink-2">{text}</p>;
-  return <ClampedText text={text} className="text-[13px] leading-relaxed text-ink-2" />;
+  return (
+    <div>
+      {note.summary && (
+        <Badge tone="outline" className="mb-1">
+          {t("drTimeline.handoffNote")}
+        </Badge>
+      )}
+      <ClampedText text={text} className="text-[13px] leading-relaxed text-ink-2" />
+    </div>
+  );
 }
 
 function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }>; compact: boolean }) {

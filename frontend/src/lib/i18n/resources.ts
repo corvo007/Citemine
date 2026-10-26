@@ -1,3 +1,4 @@
+import { drNotesStrings } from "@/lib/i18n/drNotes";
 import { drTimelineStrings } from "@/lib/i18n/drTimeline";
 
 export const resources = {
@@ -191,6 +192,7 @@ export const resources = {
       dr: {
         timeline: "时间线",
         report: "报告",
+        researchNotes: "研究笔记",
         question: "输入 Deep Research 问题…",
         emptyTitle: "Deep Research",
         emptyDesc: "多 Agent 文献综述，带 checkpoint 和可追踪事件流",
@@ -275,6 +277,7 @@ export const resources = {
           "FAERS 是自发报告（spontaneous-report）信号来源。这些是报告记录数，不是暴露人数或发生率（incidence），也不能证明因果关系（causality）、比较安全性或风险不存在。",
       },
       drTimeline: drTimelineStrings.zh,
+      drNotes: drNotesStrings.zh,
       papers: {
         library: "论文库",
         refresh: "刷新",
@@ -646,6 +649,7 @@ export const resources = {
       dr: {
         timeline: "Timeline",
         report: "Report",
+        researchNotes: "Research notes",
         question: "Deep Research question...",
         emptyTitle: "Deep Research",
         emptyDesc: "Multi-agent literature review with checkpoints and a traceable event stream",
@@ -730,6 +734,7 @@ export const resources = {
           "FAERS is a spontaneous-report signal source. These are report-record counts, not exposed patients or incidence, and they do not establish causality, comparative safety, or absence of risk.",
       },
       drTimeline: drTimelineStrings.en,
+      drNotes: drNotesStrings.en,
       papers: {
         library: "Library",
         refresh: "Refresh",

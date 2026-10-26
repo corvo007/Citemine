@@ -25,6 +25,8 @@ import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspecto
 import { buildReportExport } from "./export";
 import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
+import { buildSectionNotes, comparableTitle } from "./section-notes-model";
+import { SectionNotesButton, SectionNotesView } from "./section-notes";
 import {
   ClinicalTrialCards,
   FdaLabelCards,
@@ -104,9 +106,16 @@ export function ReportView({
   useEffect(() => {
     exportSources.current = { followUps, followUpEvidence, referencesByNumber };
   }, [followUps, followUpEvidence, referencesByNumber]);
-  const referencesAction = useCallback(
+  // The run's timeline is complete once there is a report, so these notes stay the same while follow-ups stream.
+  const sectionNotes = useMemo(() => buildSectionNotes(timeline), [timeline]);
+  const headingAction = useCallback(
     (heading: string) => {
-      if (!isReferencesHeading(heading)) return null;
+      if (!isReferencesHeading(heading)) {
+        const notes = sectionNotes.get(comparableTitle(heading));
+        if (notes == null) return null;
+        const open = () => setDrawer({ open: true, title: notes.title, content: <SectionNotesView notes={notes} /> });
+        return <SectionNotesButton onOpen={open} />;
+      }
       // The report's papers and the follow-ups' ones; trials, labels and records have no bibliographic record.
       const collect = () => {
         const sources = exportSources.current;
@@ -123,7 +132,7 @@ export function ReportView({
       };
       return <CitationExportMenu name={reportTitle} collect={collect} className="ml-3 align-middle" />;
     },
-    [reportTitle],
+    [reportTitle, sectionNotes, setDrawer],
   );
   // A follow-up's own passages open beside the report the way quick-search evidence does.
   const followUpCitations = useMemo<CitationContext>(
@@ -179,7 +188,7 @@ export function ReportView({
           )}
           {report.length > 0 ? (
             <>
-              <Markdown content={report} size="base" references={reportReferences} headingAction={referencesAction} />
+              <Markdown content={report} size="base" references={reportReferences} headingAction={headingAction} />
               {clinicalTrials.length > 0 && (
                 <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
               )}
