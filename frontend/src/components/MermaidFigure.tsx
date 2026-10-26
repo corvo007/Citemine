@@ -2,10 +2,29 @@ import { useEffect, useId, useState } from "react";
 import { loadMermaid } from "@/lib/mermaid";
 import { useTheme } from "@/lib/theme";
 
+/**
+ * Timeline and mindmap sections take Mermaid's colour slots cScale0–11 in turn, with cScaleInv as their
+ * lines. Mermaid fills an unset slot by rotating primaryColor's hue (violet, magenta) and an unset line
+ * by inverting the fill (brown, red), so all twelve repeat these token pairs.
+ */
+const SECTION_TOKENS = [
+  { fill: "--accent-soft", line: "--accent" },
+  { fill: "--surface-2", line: "--line-strong" },
+  { fill: "--struct-soft", line: "--struct" },
+] as const;
+const SECTION_SLOTS = 12;
+
 /** Read the page's design tokens so the diagram follows the light or dark theme. */
 function themeVariables(): Record<string, string> {
   const style = getComputedStyle(document.documentElement);
   const token = (name: string) => style.getPropertyValue(name).trim();
+  const sections: Record<string, string> = {};
+  for (let i = 0; i < SECTION_SLOTS; i++) {
+    const section = SECTION_TOKENS[i % SECTION_TOKENS.length];
+    sections[`cScale${i}`] = token(section.fill);
+    sections[`cScaleInv${i}`] = token(section.line);
+    sections[`cScaleLabel${i}`] = token("--ink");
+  }
   return {
     fontFamily: style.fontFamily,
     fontSize: "13px",
@@ -37,13 +56,7 @@ function themeVariables(): Record<string, string> {
     quadrantXAxisTextFill: token("--ink-2"),
     quadrantYAxisTextFill: token("--ink-2"),
     quadrantTitleFill: token("--ink"),
-    // timeline
-    cScale0: token("--accent-soft"),
-    cScale1: token("--surface-2"),
-    cScale2: token("--struct-soft"),
-    cScaleLabel0: token("--ink"),
-    cScaleLabel1: token("--ink"),
-    cScaleLabel2: token("--ink"),
+    ...sections,
   };
 }
 
