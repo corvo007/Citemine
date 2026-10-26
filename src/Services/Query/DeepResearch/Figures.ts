@@ -1,6 +1,7 @@
 import { validateMermaidSyntax } from "@/Lib/Mermaid";
 import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT, type OutlineSection } from "@/Types/DeepResearch";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
+import { stripSectionNumber } from "@/Lib/SectionTitle";
 
 export { MAX_FIGURES_PER_REPORT };
 
@@ -172,10 +173,7 @@ export function plannedFigureNumber(sections: OutlineSection[], section: Outline
 
 /** Section titles compared without their assembly number, so "4. 微分布" and "微分布" are one section. */
 export function comparableFigureTitle(title: string): string {
-  return title
-    .trim()
-    .replace(/^#+\s*/u, "")
-    .replace(/^\d+(?:\.\d+)*[.)]?\s+/u, "")
+  return stripSectionNumber(title.trim().replace(/^#+\s*/u, ""))
     .normalize("NFKC")
     .trim();
 }

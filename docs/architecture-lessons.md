@@ -338,3 +338,13 @@ Writer section agent 的 prose step 明明只被要求"写正文，不要 handof
 **修法**：(1) 思考按角色默认——`resolveAllRoles` 给快搜角色填关、DR 角色填开（用户 10-25 决定：交互式快搜要快，DR 的长工具循环保留推理），设置页模型行加三态开关：开启 / 关闭对 OpenAI 兼容端点直接发送 `thinking: {type}`（DeepSeek、SiliconFlow 实测接受，不按主机白名单），不配置则不发参数；没选过的条目按角色默认。(2) 三个适配器的 `stream` / `streamHistory` 回传 finish reason；回答阶段空正文抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens），`length` 截断记 warn。
 
 **规则**：任何"流结束即成功"的消费端都要检查终止原因和输出长度；混合思考模型的推理按角色默认，条目可覆盖；排查这类问题先用同一提示词直接重放 API，对照 `completion_tokens` 与 `reasoning_tokens`，比读日志快。
+
+## #74 多步完成契约在每条退出路径上都要走完；空产出与"没什么可说"要能区分（2026-10-27）
+
+**现象**：节 writer 的 handoff 从 7 月每次运行 7–9 节有，降到 10 月每次 0–3 节；10-26 BNCT 完整运行 0/9。没有任何 warn。和续跑无关：7 月的高比例大多来自续跑，10 月的完整运行一样低。
+
+**根因**：`AgentLoop` 有四条退出路径。节 writer 的契约是两步——正文（`preSummaryPrompt`）再交接（`summaryPrompt`），todo 完成和 maxSteps 两条路径都走完两步。07-27 给"只输出文本"的退出补上了正文校验，只补了前一半，没有接交接。7 月的 writer 先用 `manage_todo` 勾掉"撰写本节"再写，走 todo 完成路径；10 月的 writer 让这一项停在 in_progress、直接输出正文，走文本退出，交接那一步从未执行。`handoffNote = ""` 在下游与"这一节没有要交接的"无法区分：下一节 writer 静默拿不到衔接笔记，数据可得性一节的 UNAVAILABLE 清单一直为空。
+
+**修法**：summary 步骤抽成 `runFinalSummaryStep`，三条非终止退出共用；设了 `preSummaryPrompt` 的调用方在文本退出时也跑它。只影响节 writer（修订是 `summaryPrompt: false`）；evaluator / reviewer 的结构化结果来自 todo 输出，不受影响。
+
+**规则**：(1) 给一条退出路径补契约的一部分时，对照主路径逐步核对每一步，补就补全；(2) 可选产出的缺失若与"无内容"同形（空字符串、空数组），在运行数据里按次统计它的出现率，而不是读代码判断"应该在跑"——这次是数据库里 38 次运行的 handoff 计数先暴露的。

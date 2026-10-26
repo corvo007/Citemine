@@ -12,6 +12,7 @@ import { runElapsedMs, useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
 import { ReportView } from "./dr/report-view";
+import { ResearchNotesView } from "./dr/research-notes";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
@@ -51,7 +52,7 @@ export function DrPage() {
   // The quick-search page hands a question over through router state ("open in Deep Research").
   const handedQuestion = readHandedQuestion(location.state);
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
-  const [tab, setTab] = useState<"timeline" | "report">("timeline");
+  const [tab, setTab] = useState<"timeline" | "notes" | "report">("timeline");
   const [userScrolled, setUserScrolled] = useState(false);
   // Bumped by "Reconnect" to load the run again after its stream failed.
   const [reconnects, setReconnects] = useState(0);
@@ -370,6 +371,9 @@ export function DrPage() {
                 {t("dr.timeline")}
                 <span className="ml-1.5 font-mono text-[10px] text-faint">{timeline.length}</span>
               </TabButton>
+              <TabButton active={tab === "notes"} onClick={() => setTab("notes")}>
+                {t("dr.researchNotes")}
+              </TabButton>
               <TabButton active={tab === "report"} onClick={() => setTab("report")}>
                 {t("dr.report")}
                 {report.length > 0 && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok" />}
@@ -413,6 +417,12 @@ export function DrPage() {
               <div className="mx-auto max-w-4xl py-5">
                 {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
                 <RunTimeline timeline={timeline} notes={notes} unattributedNotes={unattributedNotes} finished={done} />
+              </div>
+            </div>
+          ) : tab === "notes" ? (
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+              <div className="mx-auto max-w-4xl py-5">
+                <ResearchNotesView timeline={timeline} notes={notes} finished={done} />
               </div>
             </div>
           ) : (

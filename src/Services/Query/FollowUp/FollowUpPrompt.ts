@@ -3,7 +3,7 @@ import type { SseEvidenceEvent } from "@/Types/Query";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { ctxId } from "@/Services/Query/Evidence";
-import { canonicalCitationRegex } from "@/Services/Query/CitationRepair";
+import { canonicalCitationRegex } from "@/Lib/CitationRepair";
 
 /** A passage already on the reader's page, shown to the model under its thread number. */
 export interface ThreadPassage {

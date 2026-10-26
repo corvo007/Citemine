@@ -20,6 +20,8 @@ export interface DrAgentNote {
   agentId: string;
   kind: "text" | "thinking";
   text: string;
+  /** Written in the agent's summary step: its handoff to the next agent, shown in the research notes. */
+  summary: boolean;
 }
 
 export interface AgentStatus {
@@ -312,20 +314,22 @@ function reduceNote(
     return { notes: state.notes, unattributedNotes: state.unattributedNotes + (seq != null ? 1 : 0) };
   }
   const agentId = data.agentId;
+  const summary = data.summary === true;
   const unattributedNotes = state.unattributedNotes;
   if (seq != null) {
     if (state.notes.some((note) => note.seq === seq)) return { notes: state.notes, unattributedNotes };
-    return { notes: [...state.notes, { seq, anchor: seq, agentId, kind, text }], unattributedNotes };
+    return { notes: [...state.notes, { seq, anchor: seq, agentId, kind, text, summary }], unattributedNotes };
   }
   const anchor = state.agentLastSeq[agentId] ?? state.lastSeq;
   const index = state.notes.findLastIndex((note) => note.agentId === agentId);
   const open = index >= 0 ? state.notes[index] : undefined;
-  if (open != null && open.seq == null && open.kind === kind && open.anchor === anchor) {
+  // A summary streams right after the agent's prose with no event between them: the flag splits the two.
+  if (open != null && open.seq == null && open.kind === kind && open.anchor === anchor && open.summary === summary) {
     const notes = state.notes.slice();
     notes[index] = { ...open, text: open.text + text };
     return { notes, unattributedNotes };
   }
-  return { notes: [...state.notes, { seq: null, anchor, agentId, kind, text }], unattributedNotes };
+  return { notes: [...state.notes, { seq: null, anchor, agentId, kind, text, summary }], unattributedNotes };
 }
 
 function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {

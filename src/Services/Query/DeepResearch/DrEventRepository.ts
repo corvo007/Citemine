@@ -132,6 +132,8 @@ interface BufferedText {
   eventType: SseEventType;
   agentId: string | undefined;
   text: string;
+  /** The text is an agent's summary step, its handoff to the next agent. */
+  summary: boolean;
 }
 
 export function createDrEventEmitter(queryId: string, write: SseWriter): DrEventEmitter {
@@ -151,7 +153,8 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
       const text = typeof record?.["text"] === "string" ? record["text"] : "";
       const agentId = typeof record?.["agentId"] === "string" ? record["agentId"] : undefined;
       const key = `${eventType}:${agentId ?? ""}`;
-      const buffer = buffers.get(key) ?? { eventType, agentId, text: "" };
+      // A buffer holds one LLM call's chunks, so the first chunk's marker holds for all of them.
+      const buffer = buffers.get(key) ?? { eventType, agentId, text: "", summary: record?.["summary"] === true };
       buffer.text += text;
       buffers.set(key, buffer);
       return;
@@ -173,7 +176,8 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
       if (agentId != null && buffer.agentId !== agentId) continue;
       if (buffer.text.length > 0) {
         const owner = buffer.agentId != null ? { agentId: buffer.agentId } : {};
-        insertDrEvent(queryId, buffer.eventType, { ...owner, text: buffer.text });
+        const marker = buffer.summary ? { summary: true } : {};
+        insertDrEvent(queryId, buffer.eventType, { ...owner, text: buffer.text, ...marker });
       }
       buffers.delete(key);
     }

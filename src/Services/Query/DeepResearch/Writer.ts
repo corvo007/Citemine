@@ -80,7 +80,8 @@ import {
   canonicalCitationRegex,
   extractCanonicalCitationIds,
   remapShortCitations,
-} from "@/Services/Query/CitationRepair";
+} from "@/Lib/CitationRepair";
+import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/SectionTitle";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
@@ -260,6 +261,7 @@ export async function runWriter(
       const saveCompletedSection = (result: {
         text: string;
         handoffNote: string;
+        readerHandoff: string;
         evidenceCoverage: SectionEvidenceCoverage;
       }) => {
         writtenSections.push({
@@ -280,6 +282,7 @@ export async function runWriter(
           role: section.role,
           text: result.text,
           evidence: citedEvidence,
+          handoff: result.readerHandoff,
         });
         onDraftCheckpoint?.({
           outline,
@@ -438,6 +441,8 @@ export async function runWriter(
       signal,
     );
     revisedSections = firstPass.sections;
+    // Each issue's latest disposition: a later pass decides again on the issues it was given.
+    const dispositions = new Map(firstPass.dispositions.map((disposition) => [disposition.issueId, disposition]));
     // The four-section budget can leave accepted issues in sections a pass did not return. Later passes
     // take only those, until none remain or the pass budget is spent. In the BNCT replays one extra
     // pass left four sections untouched, including the one carrying a critical contradiction.
@@ -460,9 +465,16 @@ export async function runWriter(
         signal,
       );
       revisedSections = outcome.sections;
+      for (const disposition of outcome.dispositions) dispositions.set(disposition.issueId, disposition);
       deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);
     }
-    emit("dr_revision_done", { round: 1 });
+    // How each required issue ended: the report shows a reviewer's finding only beside its outcome.
+    // Deferred issues were accepted but left unedited when the pass budget ran out.
+    emit("dr_revision_done", {
+      round: 1,
+      dispositions: [...dispositions.values()],
+      deferredIssueIds: deferred.map((issue) => issue.id),
+    });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
 
     // Round 2: re-check stop flags after revision
@@ -639,19 +651,6 @@ function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
       return `- [${priority}; ${gapKind}] ${claim.claim}${target}${reason}${affected}${mandatory}`;
     })
     .join("\n");
-}
-
-function stripSectionNumber(title: string): string {
-  return title.trim().replace(/^\d+(?:\.\d+)*[.)]?\s+/u, "");
-}
-
-function normalizedSectionTitle(title: string): string {
-  return stripSectionNumber(title)
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/['"`‘’“”]/gu, "")
-    .replace(/[‐‑‒–—―−]/gu, "-")
-    .replace(/\s+/gu, " ");
 }
 
 function canonicalAtxH2Title(text: string, start: number, end: number): string | null {
@@ -1098,7 +1097,13 @@ async function writeSectionWithAgentLoop(
   domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
-): Promise<{ text: string; handoffNote: string; evidenceCoverage: SectionEvidenceCoverage }> {
+): Promise<{
+  text: string;
+  handoffNote: string;
+  /** The handoff as the report's reader sees it: no UNAVAILABLE list, passages cited by canonical id. */
+  readerHandoff: string;
+  evidenceCoverage: SectionEvidenceCoverage;
+}> {
   const outlineSummary = outline.sections.map((s, i) => `${i + 1}. ${s.title} — ${s.direction}`).join("\n");
 
   const previousSectionText =
@@ -1337,9 +1342,6 @@ async function writeSectionWithAgentLoop(
   // Check for HANDOFF_START/END fence first, then fall back to heading-based detection.
   sectionText = stripHandoffFromText(sectionText);
 
-  // Section prose already streamed via dr_agent_text during the prose step.
-  // No separate emission needed — handoff is internal, not pushed to client.
-
   // Ensure section has a heading
   if (!sectionText.startsWith("##")) {
     sectionText = `## ${currentSection.title}\n\n${sectionText}`;
@@ -1379,7 +1381,15 @@ async function writeSectionWithAgentLoop(
     ...new Set(extractCanonicalCitationIds(sectionText).flatMap((id) => paperOf(id)?.paperId ?? [])),
   ];
 
-  return { text: sectionText, handoffNote, evidenceCoverage: { shown: [...shown.values()], citedPaperIds } };
+  // The next writer gets the handoff as written: it has its own tags, and must never type canonical ids.
+  // The reader's copy cites passages by canonical id, since this section's [E#] mean nothing outside it.
+  const readerHandoff = remapShortCitations(handoffWithoutUnavailable(handoffNote), sectionShortTags.toCanonicalMap());
+  return {
+    text: sectionText,
+    handoffNote,
+    readerHandoff,
+    evidenceCoverage: { shown: [...shown.values()], citedPaperIds },
+  };
 }
 
 // ── Handoff fence utilities ───────────────────────────────────
@@ -1395,6 +1405,12 @@ function extractHandoffFromText(text: string): string {
   }
   // No END marker — take everything after START (model may omit END)
   return text.slice(contentStart).trim();
+}
+
+/** The handoff as the report's reader sees it: its UNAVAILABLE list belongs to the data-availability section. */
+function handoffWithoutUnavailable(note: string): string {
+  const match = /^[^\p{L}\n]*UNAVAILABLE\b/mu.exec(note);
+  return (match == null ? note : note.slice(0, match.index)).trim();
 }
 
 /** Strip HANDOFF_START...HANDOFF_END fence (and content between) from prose text.
@@ -2257,6 +2273,9 @@ async function runTargetedRevision(
 
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
+  // A rationale cites passages by this revision's own [E#]; past this agent they are canonical ids.
+  const revisionTags = revisionShortTags.toCanonicalMap();
+  dispositions = dispositions.map((d) => ({ ...d, rationale: remapShortCitations(d.rationale, revisionTags) }));
   emit("dr_progress", { phase: "revision_dispositions", dispositions });
   const undisposed = issuesWithoutDisposition(requiredIssues, dispositions);
   if (undisposed.length > 0) {

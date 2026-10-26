@@ -85,9 +85,27 @@ describe("DR reducer", () => {
     });
     const legacy = reduceDrEvent(again, { type: "dr_agent_thinking", data: { seq: 5, text: "spliced", replay: true } });
 
-    expect(legacy.notes).toEqual([{ seq: 4, anchor: 4, agentId: "coordinator", kind: "text", text: "plan" }]);
+    expect(legacy.notes).toEqual([
+      { seq: 4, anchor: 4, agentId: "coordinator", kind: "text", text: "plan", summary: false },
+    ]);
     expect(legacy.unattributedNotes).toBe(1);
     expect(legacy.timeline).toHaveLength(0);
+  });
+
+  it("keeps an agent's summary step apart from the prose streamed just before it", () => {
+    const events = [
+      { type: "dr_agent_text", data: { agentId: "writer-section-1", text: "## Intro" } },
+      { type: "dr_agent_text", data: { agentId: "writer-section-1", text: "HANDOFF_START", summary: true } },
+      { type: "dr_agent_text", data: { agentId: "writer-section-1", text: " gaps", summary: true } },
+      { type: "dr_agent_text", data: { seq: 9, agentId: "evaluator", text: "ready", summary: true, replay: true } },
+    ];
+    const state = events.reduce(reduceDrEvent, initialDrRunState);
+
+    expect(state.notes.map((note) => [note.agentId, note.text, note.summary])).toEqual([
+      ["writer-section-1", "## Intro", false],
+      ["writer-section-1", "HANDOFF_START gaps", true],
+      ["evaluator", "ready", true],
+    ]);
   });
 
   it("aggregates stats from dr_agent_done as a fallback", () => {
