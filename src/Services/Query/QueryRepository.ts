@@ -4,7 +4,7 @@ import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
-import { eq, desc, asc, inArray } from "drizzle-orm";
+import { eq, desc, asc, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
@@ -92,6 +92,22 @@ export function finalizeQuery(
       completedAt: new Date().toISOString(),
       errorMessage: opts.errorMessage,
     })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** Mark a Deep Research run done (its report is already saved) with its estimated LLM cost in USD. */
+export function completeDrQuery(queryId: string, cost: number | null): void {
+  db.update(queries)
+    .set({ status: "done", cost, completedAt: new Date().toISOString() })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** Add one stretch of a run's work to its duration (seconds): a failed run and its resume add up. */
+export function addQueryDuration(queryId: string, seconds: number): void {
+  db.update(queries)
+    .set({ duration: sql`coalesce(${queries.duration}, 0) + ${seconds}` })
     .where(eq(queries.id, queryId))
     .run();
 }

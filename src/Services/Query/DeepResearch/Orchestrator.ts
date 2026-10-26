@@ -10,7 +10,9 @@ import { createLibrary, listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import {
+  addQueryDuration,
   clearQueryError,
+  completeDrQuery,
   getDrReportSource,
   updateQueryStatus,
   updateQueryAnswer,
@@ -51,7 +53,13 @@ import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
-import { createDrEventEmitter, getLastDrEvent, insertDrEvent, type DrEventEmitter } from "./DrEventRepository";
+import {
+  createDrEventEmitter,
+  getLastDrEvent,
+  insertDrEvent,
+  sumAgentCost,
+  type DrEventEmitter,
+} from "./DrEventRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
@@ -408,6 +416,7 @@ export async function deepResearchExecute(
   resumeFrom?: DrCheckpoint,
 ): Promise<void> {
   return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
+    const startedAt = Date.now();
     const settings = getSettings();
     const drLlm = overrides?.deepResearchLlm ?? settings.llm.deepResearch;
     const summarizer = overrides?.summarizer ?? settings.llm.summarizer;
@@ -723,7 +732,7 @@ export async function deepResearchExecute(
           );
 
           updateQueryAnswer(queryId, writerResult.text, writerResult.references);
-          updateQueryStatus(queryId, "done");
+          completeDrQuery(queryId, sumAgentCost(queryId));
           return;
         }
 
@@ -763,6 +772,8 @@ export async function deepResearchExecute(
       setQueryError(queryId, (err as Error).message || (err as Error).name || "Deep Research failed");
       throw err;
     } finally {
+      // Done, failed or cancelled, this stretch counts; a resume adds its own.
+      addQueryDuration(queryId, (Date.now() - startedAt) / 1000);
       writeTraceFiles(queryId, tracer);
       userInteraction.clear();
       unregisterUserInteraction(queryId);

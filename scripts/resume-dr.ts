@@ -38,13 +38,15 @@ import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { registerUserInteraction, updateUnresolvedClaimLedger } from "@/Services/Query/DeepResearch/Orchestrator";
-import { createDrEventEmitter, getLastDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { createDrEventEmitter, getLastDrEvent, sumAgentCost } from "@/Services/Query/DeepResearch/DrEventRepository";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createTracer, nullTracer, isTracingEnabled } from "@/Lib/Pipeline/Tracer";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  addQueryDuration,
+  completeDrQuery,
   getDrReportSource,
   setQueryError,
   updateQueryStatus,
@@ -1406,7 +1408,8 @@ try {
   // ── Save ───────────────────────────────────────────────
   const fullAnswer = writerResult.text;
   updateQueryAnswer(queryId, fullAnswer, writerResult.references);
-  updateQueryStatus(queryId, "done");
+  addQueryDuration(queryId, (Date.now() - start) / 1000);
+  completeDrQuery(queryId, sumAgentCost(queryId));
 
   const totalElapsed = elapsed();
   console.log(`\n${BOLD}══════════════════════════════════════════════════════════════${RESET}`);

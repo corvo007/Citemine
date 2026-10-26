@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, and, desc, max, ne } from "drizzle-orm";
+import { eq, gt, and, desc, max, ne, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
@@ -100,6 +100,19 @@ export function getLastDrEvent(
     .orderBy(desc(drEvents.seq))
     .limit(1)
     .get();
+}
+
+/**
+ * The run's estimated LLM cost: every agent's own estimate, summed from the log, so a run resumed
+ * after a restart still counts the agents before it. Null when no agent reported one.
+ */
+export function sumAgentCost(queryId: string): number | null {
+  const row = db
+    .select({ total: sql<number | null>`sum(json_extract(${drEvents.data}, '$.stats.estimatedCost'))` })
+    .from(drEvents)
+    .where(and(eq(drEvents.queryId, queryId), eq(drEvents.eventType, "dr_agent_done")))
+    .get();
+  return row?.total ?? null;
 }
 
 /**
