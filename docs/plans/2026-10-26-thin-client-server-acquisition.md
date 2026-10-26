@@ -23,7 +23,8 @@ CiteMine 准备开源并商业化。需要回答三件事：哪些代码值得�
 - ~~AGPL 能挡住闭源抄袭~~ **被用户否定**：条款成立（AGPL §13 要求以网络服务提供修改版时公开源码），但国内执行不了
 - ~~值得保护的是 DR 编排~~ **被用户修正**：PDF 提取与检索高度特化、难以移植；真正可直接搬走的是全文获取与清洗
 - ~~私有包 + 服务端下发规则能保护客户端代码~~ **被用户否定**：只要发给用户就能被 AI 读懂，必须完全不分发
-- 服务端按用户逐个处理其订阅内容、处理完即丢，在法律上可接受：**未核实**（§6 问题 2）
+- "AI 能读懂任何发到用户手里的代码，加什么壳都没用"：**10-26 调研后部分成立**——对 CiteMine 的 JS / SEA 客户端完全成立（不需要 AI 就能取出脚本）；对重度组合混淆的原生代码，2025 年的纯 LLM 仍会失败。结论（服务端划线）不变，理由更精确，见 §3.6
+- 服务端按用户逐个处理其订阅内容、处理完即丢，在法律上可接受：**部分核实**——运营方保存用户附件有先例（Zotero Storage），机构订阅协议对"第三方处理"的具体条款仍未查（§6 问题 2）
 
 **观测证据**：见 §2.2
 
@@ -46,9 +47,15 @@ CiteMine 准备开源并商业化。需要回答三件事：哪些代码值得�
 | 连接器派生自 Zotero Connectors，AGPL-3.0 | `extensions/citemine-connector/COPYING`、README | 10-26 | 版权声明与许可 | 无 | 连接器只能开源，出版商知识不能放在里面 | High | — |
 | AGPL §13：以网络服务提供修改版须向用户提供源码 | `LICENSE` 第 540 行起 | 10-26 | 条款原文 | 用户：国内执行不了 | 法律上成立，实际保护弱 | High（条款）/ 用户判断（执行） | — |
 | 现行连接器协议是轮询：`GET/POST /next`、`POST /heartbeat` | `src/Routes/BrowserConnector.ts` | 10-26 | 路由定义 | 无 | 改为 WebSocket 的改动面 | High | — |
-| Mendeley、ReadCube、Paperpile 在云端保存用户自行获取的 PDF，可作为"替用户处理其订阅内容"的行业先例 | 模型知识，**未打开来源** | — | 未核实 | 未搜索 | 若成立，逐用户处理有先例；跨用户共享仍不可 | Low | 实施前核实（§6 问题 2） |
-| 在国内面向公众提供生成式 AI 服务需备案 | 模型知识，**未打开来源** | — | 未核实 | 未搜索 | 只影响服务端 LLM（DR 若上服务端） | Low | 决定 DR 放哪一端前 |
-| 短时间大批量下载会导致机构 IP 被出版商封禁 | 模型知识，**未打开来源** | — | 未核实 | 未搜索 | 决定客户端限速的必要性 | Low | 定限速参数前 |
+| Node SEA 把脚本作为普通数据块注入可执行文件，文档未提供任何加密或保护；可执行文件里的 JS 应视为可读 | [Node.js SEA 官方文档](https://nodejs.org/api/single-executable-applications.html)（官方文档） | 10-26 | 脚本存于 `NODE_SEA_BLOB` 段，启动时直接执行；ZIP 选项只压缩不加密 | 无 | **CiteMine 现在就用 SEA 分发**：不需要 AI，客户端 JS 就能被取出 | High | Node 加入 SEA 加密时 |
+| obfuscator.io（javascript-obfuscator）的混淆可被现成工具还原 | [webcrack README](https://github.com/j4k0xb/webcrack)（开源工具） | 10-26 | 声明可"deobfuscate obfuscator.io, unminify, transpile, unpack webpack" | 未见反证 | 最常用的 JS 混淆器有现成的确定性还原工具 | Medium（README 自述，无基准） | — |
+| LLM 在 JS 反混淆上优于基线方法，主要短板是语法与执行正确性 | [JsDeObsBench, arXiv 2506.20170](https://arxiv.org/abs/2506.20170)（预印本，仅读摘要） | 10-26 | 摘要："superior performance in code simplification"，但 "challenges in maintaining syntax accuracy and execution reliability" | 正确性有短板，但读懂逻辑不需要可执行 | 抄代码者要的是"读懂规则"，不是可运行的还原 | Medium | 正文数据核对时 |
+| LLM 可低成本还原压缩后 JS 的变量名 | [humanify README](https://github.com/jehna/humanify)（开源工具） | 10-26 | 每次调用给一个标识符起名，约 500 个标识符 $0.10–1.00 | 只改名不改结构 | 读懂混淆后代码的成本已很低 | Medium | — |
+| 组合混淆在汇编层面让受测的 7 个商用 LLM 全部失败；控制流平坦化为中等抵抗 | [Deconstructing Obfuscation, arXiv 2505.19887](https://arxiv.org/abs/2505.19887)（预印本） | 10-26 | 摘要："Universal failure against combined techniques"；CFF "moderate resistance" | **反证**：并非"什么壳都没用" | 只测纯 LLM、2025 年模型、汇编；未测 agent + 调试器；对 JS 客户端不适用 | Medium | 新一代模型或 agent 化评测出现时 |
+| LLM 已能可靠自动解决密码学、Web、二进制利用类的中低难度 CTF 题，较窄的子类仍有抵抗 | [arXiv 2607.25425](https://arxiv.org/abs/2607.25425)（预印本，仅读摘要） | 10-26 | 摘要原话如左 | 子类仍有抵抗 | 能力在快速上升，趋势对"本地保护"不利 | Medium | 每半年 |
+| 云端文献管理器替用户在自家服务器保存其附件 PDF，是行业常态 | [Zotero 同步文档](https://www.zotero.org/support/sync)（官方）；Mendeley 免费 2 GB（大学指南表格，未核对官方） | 10-26 | Zotero Storage 存用户附件，免费 300 MB，可网页访问 | 先例是"存用户自己上传的文件"，与"服务端替用户抓取并清洗"不完全相同 | 运营方接触用户订阅内容有先例；本设计"即处理即丢、不共享"比存储更保守 | Medium | 定服务条款前 |
+| 生成式 AI 办法适用于"向境内公众提供"的服务；安全评估与算法备案只要求"具有舆论属性或者社会动员能力"的服务 | [网信办《生成式人工智能服务管理暂行办法》](https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm) 第二条、第十七条（官方原文） | 10-26 | 条文原文 | 实务中"大模型备案/登记"的执行口径未查 | 服务端 DR 对国内公众开放即属适用范围；是否需备案取决于是否被认定具有舆论属性 | High（条文）/ 未知（执行口径） | 服务端 DR 上线前 |
+| 一个用户的大批量或系统性下载会让出版商切断整个学校对该资源的访问 | [HKUST 图书馆电子资源使用规则](https://library.hkust.edu.hk/about-us/policies-and-rules/responsible-use-online-resources)（官方）；Clemson、Okayama、Michigan Tech 公告（检索摘要，未打开） | 10-26 | HKUST："cut off access to that resource for our entire campus" | 利物浦页面只说限制"你的访问" | **客户端限速是硬要求**：用户机器替服务端取件，若不限速会连累整个学校 | High | 定限速参数时 |
 
 ## 3. 讨论过程
 
@@ -85,6 +92,18 @@ agent 先对照了已有决定：04-10 定的是"代码全开源、服务分层"
 | 获取层做私有包 + 服务端下发规则（agent 提议） | 用户 | 仍然分发到客户端，迟早被读懂 |
 | 以 DR 编排为保护重点（agent 最初的理解） | 用户 | 提取与检索特化难移植；好搬的是获取层 |
 | 服务器自己抓取所有内容 | 用户 | 会被封；且不能替用户用其订阅 |
+
+### 3.6 调研补充（同日）：AI 逆向到底有多强
+
+用户要求在落地前核实"AI 逆向很强"这一前提（"建议你现在就检索调研一下，比如是不是 ai 逆向很牛逼"）。证据见 §2.2 新增各行，结论分两层：
+
+**对 CiteMine 的客户端，前提完全成立，而且比预想的更弱。** 客户端是 Node SEA 打包的 JS，SEA 只把脚本作为普通数据块塞进可执行文件，不加密——取出代码根本不需要 AI。即使再套一层 obfuscator.io，也有现成工具（webcrack）确定性还原；LLM 在 JS 反混淆基准上优于传统方法（JsDeObsBench），给压缩后的变量起回有意义的名字只要几毛钱（humanify）。抄代码的人要的是"读懂出版商规则"，不需要还原出可运行的代码，所以 LLM 在执行正确性上的短板帮不上忙。
+
+**"加什么壳都没用"作为一般结论言过其实。** 2025 年对 7 个商用 LLM 的汇编反混淆评测里，组合混淆让全部模型失败，控制流平坦化也有中等抵抗。也就是说，原生代码加重度组合混淆，今天仍能挡住纯 LLM。但这条路对 CiteMine 走不通，原因有三：获取层是频繁改动的 JS，04-24 已因改动频率否决了把它编成原生模块；该评测只测纯 LLM，没测"agent + 调试器"的组合，而 CTF 研究显示 agent 化后能力上限明显抬高、整体在快速上升；更根本的是，客户端访问了哪些地址、拿回了什么，运行时抓包就能看到，保护代码也藏不住行为。
+
+因此划线原则不变——必须在用户机器上跑的才放客户端，其余知识留在服务器——但理由更准确："发出去的代码迟早能被读懂，混淆只能拖延时间，而 CiteMine 的 JS 客户端连拖延都做不到。"
+
+调研同时把客户端限速从"建议"升级为硬要求：HKUST 图书馆规则写明，一个用户的系统性下载会让出版商切断全校对该资源的访问。用户机器替服务端取件，限速是在保护用户和他的学校。
 
 ## 4. 设计
 
@@ -126,7 +145,7 @@ flowchart LR
 ### 4.4 客户端守则（在开源代码里，可审查）
 
 - 只访问出版商域名白名单内的地址；拒绝内网、本机、链路本地地址（复用 `Lib/UrlValidation.ts`）
-- 按主机与全局限速，保护用户的机构访问不被封
+- 按主机与全局限速（硬要求：一个用户的系统性下载会让出版商切断全校访问，见 §2.2 HKUST 一行）
 - 取件记录对用户可见，可按主机关闭
 - 守则写在开源客户端里，用户能自己验证"它只会访问这些地址"——开源在这里变成信任凭据
 
@@ -167,9 +186,15 @@ flowchart LR
 ## 6. 未决问题
 
 1. **DR 放在哪一端。** 用户最初设想 DR 的 LLM 调用走远程服务器（付费点明确）；agent 的顾虑是这样一来用户订阅取得的段落会经过运营方，且服务端提供生成式 AI 可能要备案。另一种是 DR 留在本地、自带 key 或用托管模型 API。
-2. **服务端替用户清洗其订阅内容的法律边界。** "逐用户、即处理即丢、不共享"是设计假设，行业先例与机构订阅协议条款都未核实，实施 C 阶段前需查证。
+2. **服务端替用户清洗其订阅内容的法律边界。** 已核实：运营方保存用户附件有先例（Zotero Storage）；一个用户系统性下载会让整个学校被切断（HKUST），所以限速是硬要求。未核实：主要出版商机构订阅协议是否允许授权用户把内容交给第三方服务处理。实施 C 阶段前需逐家查条款。
 
 ## 7. 来源
+
+**研究论文（预印本）**：[JsDeObsBench, arXiv 2506.20170](https://arxiv.org/abs/2506.20170)、[Deconstructing Obfuscation, arXiv 2505.19887](https://arxiv.org/abs/2505.19887)、[LLM 对 CTF 的冲击, arXiv 2607.25425](https://arxiv.org/abs/2607.25425)
+
+**技术文档与工具**：[Node.js SEA](https://nodejs.org/api/single-executable-applications.html)、[webcrack](https://github.com/j4k0xb/webcrack)、[humanify](https://github.com/jehna/humanify)、[Zotero 同步](https://www.zotero.org/support/sync)
+
+**法规与机构政策**：[《生成式人工智能服务管理暂行办法》（网信办）](https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm)、[HKUST 图书馆电子资源使用规则](https://library.hkust.edu.hk/about-us/policies-and-rules/responsible-use-online-resources)、[利物浦大学图书馆 FAQ](https://libanswers.liverpool.ac.uk/faq/49664)
 
 **项目文档**：`docs/research/2026-04-10-commercial-model-revision.md`、`docs/research/2026-04-24-code-protection-and-distribution-strategy.md`、`docs/plans/2026-03-29-cloud-first-strategy-pivot.md`、`CLAUDE.md`（运营模式、技术栈、第一原则 #15 #17 #20）
 
