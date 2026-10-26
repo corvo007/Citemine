@@ -95,11 +95,6 @@
 
 ### 待你决定
 
-- 其余 468 篇 pdf_ocr 是否用 `scripts/reextract-works.ts` 重提取（10-25 跨列修复也要重提取才生效）
-- 结构化全文存量重处理：PMC 网页约 157 篇；其余批次 Springer 257、PMC 107、Elsevier 约 351（Elsevier 存量也缺 10-24 补上的正文）
-- 存量 166 条运行补标题（`scripts/name-queries.ts`）
-- 缺作者、期刊的存量回填（bnct3 / bnct4 批量导入与 10-23 前本地上传）
-- 10-26 前结束的 96 条 DR 运行补 `duration` / `completed_at` / `cost`（可按 `dr_events` 时间与各 agent 费用算）
 - 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空（`docs/plans/2026-10-25-library-tags-ui.md`）
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
 
@@ -112,8 +107,6 @@
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
 - **课题反馈学习** — `docs/plans/2026-10-20-feedback-learning-roadmap.md`、`docs/research/2026-10-20-feedback-learning-asreview.md`。F0 交互与标签 → F1 学习原型 → F2 课题队列；约束：零 Python 依赖 + SEA 分发
-- **库作为标签** — `docs/plans/2026-10-25-library-tags-ui.md`。第一步已做，第二步见「待你决定」
-- **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。方案 B / C 与重排见「待你决定」；旧向量库重建前入库回滚用户决定暂不处理
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 
@@ -149,6 +142,7 @@
 | DR 写作上下文膨胀 | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 05 月写作占 60 min，10-26 BNCT 完整运行约 16 min；重测后再定是否要 topK 降级 / 摘要模式 |
 | 商业模式 | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 开源 + BYOK + 学术服务订阅；条件（前端完成 + 前 10 用户反馈）未满足 |
 | 遥测与日志埋点 | `docs/plans/2026-06-30-backlog-design-notes.md` | 先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一，暂无紧迫需求 |
+| 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 用户决定暂不处理 |
 
 ### 放弃
 
@@ -161,6 +155,7 @@
 | Benchmark 评测（LitQA2 等） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 类目错配（单问单答 vs 多段叙事 + 溯源）；改用自用信号 + 盲评 + 固定回归集 |
 | Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
 | `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
+| 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
 
 ## 架构约束
 
