@@ -7,7 +7,7 @@
   <p>一个问题，读完全文、查完试验、核完 FDA 说明书——<br>给你一份<strong>每句话都能点回原文</strong>的报告。</p>
 
   <p>
-    📚 <b>97</b> 条可溯源引用 / 一次调研 ·
+    📚 <b>73</b> 条可溯源引用 / 一次调研 ·
     🧪 <b>18</b> 个试验与监管数据库 ·
     ⚡ <b>2.7 秒</b>解析一篇 PDF ·
     🤖 <b>23</b> 个 MCP 工具
@@ -68,7 +68,8 @@
 | :-----------------: | ------------------------------------------------------------------------------------- |
 |  🔍 **读全文**  | 不止摘要——下载并解析全文，段落 / 表格 / 图片级检索，引用精确到原文段落           |
 | 🧪 **跨源证据** | 论文 + ClinicalTrials.gov / FDA 说明书 / FAERS / EMA 等 18 个领域数据库，同一份报告交叉核对 |
-| 🧠 **Deep Research** | 多 Agent 协作调研：检索 → 独立评估 → 写作 → 审稿，产出可核查的叙事综述 |
+| 🧠 **Deep Research** | 多 Agent 协作调研：检索 → 独立评估 → 写作 → 审稿，产出带图表、可核查的叙事综述 |
+| 💬 **追问与导出** | 在答案和报告上接着追问；一键复制、导出 Word，参考文献导出 RIS / BibTeX |
 |  📄 **本地 PDF 解析**  | 自研 native 提取管线，GPU 加速，11 页论文 2.7 秒，表格结构完整还原        |
 |   🔐 **数据在本地**   | SQLite + LanceDB 存在你的电脑上；LLM / Embedding / Reranker 自带 Key，自己选模型 |
 | 🤖 **接入 Agent**  | 23 个 MCP 工具，Claude Code / Cursor 等 Agent 直接调用你的文献库                    |
@@ -79,34 +80,37 @@
 
 <div align="center">
   <img src="./docs/assets/quick-search.png" alt="CiteMine 快搜" width="800">
-  <p><em>快搜：本地文献库检索，答案中的每个编号都对应右侧一段原文证据</em></p>
+  <p><em>快搜：答案中的每个编号都对应右侧一段原文证据，点开就是原文段落；可以接着追问，或导出 Word</em></p>
   <br>
-  <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research" width="800">
-  <p><em>Deep Research：13 个 Agent 协作，审计 545 段证据后成稿</em></p>
+  <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
+  <p><em>Deep Research 报告：20 个 Agent 协作，审核 1066 条证据后成稿，带目录，可复制或导出 Word</em></p>
+  <br>
+  <img src="./docs/assets/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
+  <p><em>Deep Research 时间线：按阶段和 Agent 分组，每个研究员的子问题、工具调用、入库篇数和花费一目了然</em></p>
 </div>
 
 ---
 
 ## 效果展示
 
-**一次 Deep Research，无人工修改**：「请用中文撰写一份详细、可核查的司美格鲁肽调研报告，结合原始论文正文与官方数据库……」
+**一次 Deep Research，无人工修改**（2026-10-26）：「请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓度比……包含比较表。」
 
-- 10 个章节：分子设计 → 给药途径 → 疗效与 estimand → 肥胖 → 心肾硬终点 → MASH → 超说明书适应证 → 安全性 → 讨论
-- **97 条引用**：84 篇论文 + 13 条数据库记录（ClinicalTrials.gov、EU CTR、FDA 说明书、FAERS、EMA、欧盟上市登记）
-- 主动区分证据类型，而不是罗列结论：
+- 9 个章节 + 数据与证据可用性：从载量竞赛到三个变量 → 第一代载体 → BPA 的药代天花板 → 定量与成像 → 第三代载体增益审计 → 机制路径之争 → 失败分型 → 研究方向 → 重写代际叙事
+- **73 条引用**：72 篇论文 + 1 条 ClinicalTrials.gov 记录；审核 1066 条证据，本次论文集 243 篇中引用 72 篇
+- 2 张图（剂量学假设链、失败分型）+ 1 张比较表（第三代载体增益审计）；20 个 Agent，API 费用 $0.60
+- 先检验领域通行的叙事，再按证据强度下判断，并写明判断的边界：
 
-> ……在持续用药且剂量到位的高风险人群中，减重和心肾获益方向稳定——STEP 1 68 周 −14.9% 对 −2.4% [5]，SELECT MACE HR 0.80 [6]，FLOW 肾脏复合终点 HR 0.76 [7]；但效应量随人群、剂量与 estimand 移动，STEP 2 糖尿病队列仅 −9.6% [8]。……安全性须分级：胆囊事件合并 RR 2.08 [13]，胰腺炎随机数据无信号 [14]，FAERS 计数不能换算发生率 [15]。
+> ……BSH 单位分子载量最高，人体胶质瘤的肿瘤与血硼比却仅 0.6±0.2 [1]。BPA 的该比值不随剂量上升，稳定在约 3.7:1，其主导地位来自遍布全细胞并进入核内的分布 [3][6][7]。第三代平台的载量增益多由重复注射或延后取样换得，单次给药即同时抬高浓度与比值者目前仅 PVA-BPA 一例，且止步于与 BPA 相当 [8]。……需说明的是，BSH 经巯基混合二硫键滞留并致毒的机制仍属假说 [4]，跨载体比较普遍剂量与时点不一，BNCT 尚无 III 期随机对照试验 [11]，故上述判断的置信度受限于单一模型与自设方案。
 
-引用不只是 DOI，数据库记录同样可复现：
+论文引用带期刊分区和 DOI，试验登记记录带编号、阶段、状态和访问日期：
 
 ```
-[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
-     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
-[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
-     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
-     Dataset last updated 2026-07-30. Accessed 2026-10-19.
-[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
-     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[1]  Katalin Hideghéty et al. "Tissue uptake of BSH in patients with glioblastoma in the
+     EORTC 11961 phase I BNCT trial." Journal of Neuro-Oncology (Q2), 2003.
+     DOI: 10.1007/bf02699941
+[53] ClinicalTrials.gov. "Boron Neutron Capture Therapy (BNCT) Combined With Cetuximab in the
+     Treatment of Locally Recurred Head and Neck Cancer." NCT00927147. Phase 1/2; Terminated.
+     No posted results. Accessed 2026-10-26.
 ```
 
 ---
@@ -121,8 +125,6 @@
 | 适合         | 查一个数字、一个机制、一个结论 | 开题调研、journal club、进入新领域        |
 
 > Deep Research 不是"替你写综述"，而是"替你读文献"——用一小时读完一个月的量，你拿着这张地图去做只有你能做的事：精读关键论文、跨领域推论、形成自己的研究想法。
-
----
 
 ---
 
@@ -146,8 +148,8 @@
 export CITEMINE_API_KEY=sk-...
 ./citemine serve --daemon
 
-./citemine search "为什么 BNCT 中硼的细胞内定位会影响治疗效果？"
-./citemine dr "司美格鲁肽在 MASH 中的证据现状"
+./citemine search "BNCT 中 BPA 的临床给药剂量和输注方案一般是怎样的？"
+./citemine dr "硼中子俘获治疗（BNCT）硼递送体系的发展路径与展望"
 ```
 
 > **提示**
@@ -174,7 +176,7 @@ Agent 可以直接搜索在线文献、入库、检索段落、查询临床试�
 
 | 类别           | 数据源                                                                         |
 | :------------- | :----------------------------------------------------------------------------- |
-| 文献检索       | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv              |
+| 文献检索       | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE       |
 | 临床试验       | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT                                   |
 | 监管           | openFDA 说明书 + FAERS · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm        |
 | 分子 / 组学    | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
@@ -220,7 +222,7 @@ yarn build       # 打包
 node scripts/build-sea.mjs   # 构建单文件可执行程序
 ```
 
-编码约定与架构原则见 [`CLAUDE.md`](CLAUDE.md)。
+编码约定与架构原则见 [`CLAUDE.md`](CLAUDE.md)，代码结构与各模块说明见 [`docs/code-wiki.md`](docs/code-wiki.md)。
 
 ---
 

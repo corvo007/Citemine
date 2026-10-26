@@ -7,7 +7,7 @@
   <p>Ask one question. CiteMine reads the full texts, checks the trial registries and the FDA labels —<br>and hands back a report where <strong>every sentence links to its source</strong>.</p>
 
   <p>
-    📚 <b>97</b> traceable citations per report ·
+    📚 <b>73</b> traceable citations per report ·
     🧪 <b>18</b> trial &amp; regulatory databases ·
     ⚡ <b>2.7 s</b> to parse a PDF ·
     🤖 <b>23</b> MCP tools
@@ -68,7 +68,8 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 | :-----: | --- |
 | 🔍 **Full text** | Not just abstracts — paragraph-, table- and figure-level retrieval with citations down to the passage |
 | 🧪 **Cross-source** | Papers + 18 domain databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in one report |
-| 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review |
+| 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review with figures and tables |
+| 💬 **Follow-ups & export** | Ask follow-up questions on any answer or report; copy, export to Word, export references as RIS / BibTeX |
 | 📄 **Local PDF extraction** | Native pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
 | 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys |
 | 🤖 **Agent-ready** | 23 MCP tools for Claude Code, Cursor and other agents |
@@ -79,32 +80,35 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 
 <div align="center">
   <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
-  <p><em>Quick Search — every citation number in the answer maps to an evidence passage on the right</em></p>
+  <p><em>Quick Search — every citation number maps to an evidence passage on the right and opens the source paragraph; ask a follow-up or export to Word</em></p>
   <br>
-  <img src="./assets/deep-research.png" alt="CiteMine Deep Research" width="800">
-  <p><em>Deep Research — 13 agents, 545 evidence chunks audited before the report was finalized</em></p>
+  <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
+  <p><em>Deep Research report — 20 agents, 1,066 evidence items audited before the report was finalized; table of contents, copy and Word export</em></p>
+  <br>
+  <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
+  <p><em>Deep Research timeline — grouped by stage and agent: each researcher's sub-question, tool calls, papers ingested and cost</em></p>
 </div>
 
 ---
 
 ## Example Output
 
-**One Deep Research run, unedited** — *"Write a detailed, verifiable report on semaglutide in Chinese, combining full-text papers with official databases…"*
+**One Deep Research run, unedited** (2026-10-26) — *"Write a review in Chinese of how boron delivery agents for boron neutron capture therapy (BNCT) developed and where they are heading: the design logic of each generation, tumor selectivity, tumor-to-normal-tissue and tumor-to-blood boron ratios, biodistribution and imaging guidance… include a comparison table."*
 
-- 10 sections: molecular design → routes of administration → efficacy & estimands → obesity → cardio-renal outcomes → MASH → off-label indications → safety → discussion
-- **97 references**: 84 papers + 13 database records (ClinicalTrials.gov, EU CTR, FDA labels, FAERS, EMA, EU Union Register)
-- Evidence is graded by type rather than listed — e.g. *"FAERS counts cannot be converted into incidence"*, *"STEP 1 −14.9% vs −2.4% at 68 weeks, but effect size shifts with population, dose and estimand"*
+- 9 sections + a data-availability section: from the loading race to three variables → first-generation agents → BPA's pharmacokinetic ceiling → quantification & imaging → an audit of third-generation gains → the mechanism debate → a taxonomy of failures → research directions → rewriting the generational narrative
+- **73 references**: 72 papers + 1 ClinicalTrials.gov record; 1,066 evidence items audited, 72 of the run's 243 papers cited
+- 2 figures (the dosimetry assumption chain, the failure taxonomy) + 1 comparison table (third-generation gains); 20 agents, $0.60 in API cost
+- It tests the field's received narrative, weighs evidence by strength, and states where its own conclusions stop — e.g. *"BSH carries the most boron per molecule, yet its tumor-to-blood ratio in human glioma is only 0.6 ± 0.2"*, *"the only third-generation platform that raises both concentration and ratio after a single dose is PVA-BPA, and it stops at parity with BPA"*, *"BNCT has no phase III randomized trial yet"* (translated)
 
-Database records are cited as reproducibly as papers:
+Papers are cited with journal quartile and DOI, trial records with ID, phase, status and access date:
 
 ```
-[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
-     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
-[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
-     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
-     Dataset last updated 2026-07-30. Accessed 2026-10-19.
-[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
-     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[1]  Katalin Hideghéty et al. "Tissue uptake of BSH in patients with glioblastoma in the
+     EORTC 11961 phase I BNCT trial." Journal of Neuro-Oncology (Q2), 2003.
+     DOI: 10.1007/bf02699941
+[53] ClinicalTrials.gov. "Boron Neutron Capture Therapy (BNCT) Combined With Cetuximab in the
+     Treatment of Locally Recurred Head and Neck Cancer." NCT00927147. Phase 1/2; Terminated.
+     No posted results. Accessed 2026-10-26.
 ```
 
 ---
@@ -119,8 +123,6 @@ Database records are cited as reproducibly as papers:
 | Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
 
 > Deep Research doesn't write your review for you — it reads the literature for you. One hour, a month's worth of reading; you take the map and do what only you can: close-read the key papers, connect fields, form your own hypotheses.
-
----
 
 ---
 
@@ -144,8 +146,8 @@ Database records are cited as reproducibly as papers:
 export CITEMINE_API_KEY=sk-...
 ./citemine serve --daemon
 
-./citemine search "Why does intracellular boron localization affect BNCT efficacy?"
-./citemine dr "State of the evidence for semaglutide in MASH"
+./citemine search "What BPA doses and infusion schedules are used clinically in BNCT?"
+./citemine dr "Boron delivery agents for BNCT: how they developed and where they are heading"
 ```
 
 > **Notes**
@@ -170,7 +172,7 @@ export CITEMINE_API_KEY=sk-...
 
 | Area | Sources |
 | :-- | :-- |
-| Literature | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv |
+| Literature | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
 | Clinical trials | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT |
 | Regulatory | openFDA labels + FAERS · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
 | Molecular / omics | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
@@ -212,7 +214,7 @@ Question → Planner (core entities + cross-lingual rewrites)
          → Evidence (SSE) → cited answer
 ```
 
-Deep Research: **Coordinator → Researchers → Evaluator → Writer → Reviewer**, sharing a run-scoped frozen snapshot of trial / FDA records so every role cites the same data. Reports are 4–12 evidence-dependent sections with typed references (`paper`, `clinical_trial`, `fda_label`, `fda_safety`) and can resume after interruption.
+Deep Research: **Coordinator → Researchers → Evaluator → Writer → Reviewer**, sharing a run-scoped frozen snapshot of trial / FDA records so every role cites the same data. Reports are 4–12 evidence-dependent sections with Mermaid figures, comparison tables and typed references (`paper`, `clinical_trial`, `fda_label`, `fda_safety`), and can resume after interruption.
 
 PDFs are processed by [`@citemine/docext`](../packages/docext): MuPDF rendering and text → PP-DocLayoutV3 layout detection (ONNX Runtime) → TATR table structure (ncnn). GPU via DirectML / CoreML / Vulkan / Metal, CPU fallback.
 
@@ -254,7 +256,7 @@ yarn build                   # esbuild bundle
 node scripts/build-sea.mjs   # single-executable build
 ```
 
-Conventions and architecture principles: [`CLAUDE.md`](../CLAUDE.md) · [`docs/architecture-lessons.md`](architecture-lessons.md) · API: [`docs/api-endpoints.md`](api-endpoints.md)
+Conventions and architecture principles: [`CLAUDE.md`](../CLAUDE.md) · [`docs/architecture-lessons.md`](architecture-lessons.md) · API: [`docs/api-endpoints.md`](api-endpoints.md) · Code map (Chinese): [`docs/code-wiki.md`](code-wiki.md)
 
 ---
 
