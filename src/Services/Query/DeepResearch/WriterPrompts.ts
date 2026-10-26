@@ -426,4 +426,6 @@ export const SECTION_HANDOFF_PROMPT =
   "(2) any contradictions or surprises you encountered, " +
   "(3) evidence gaps the next section or Discussion should address, " +
   "(4) under a line starting with UNAVAILABLE:, each source this section needed but could not read or reach, and each record that may be out of date, with its identifier and the claim it affects. These go into the report's data-availability section, not the prose. " +
+  // The reader's copy of the note turns each [E#] into a link to its passage; a tag works only bracketed alone.
+  "Every passage you mention carries its tag the way the section prose cites it: one [E#] per bracket, as in [E3][E7], with a DOI or other identifier written outside the brackets. " +
   "Output ONLY the handoff note between the markers, NOT the section prose. Do NOT use ## headings.";
