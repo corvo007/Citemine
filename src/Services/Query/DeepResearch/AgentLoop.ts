@@ -353,6 +353,27 @@ export async function runAgentLoop(opts: {
     return response;
   }
 
+  /** Final summary step: one more LLM turn without tools for the free-text handoff to the next
+   *  agent. When it is skipped (`summaryPrompt: false`) or fails, `fallback` stays the last response. */
+  async function runFinalSummaryStep(
+    context: string,
+    fallback: LlmToolResponse | undefined,
+  ): Promise<LlmToolResponse | undefined> {
+    const prompt = opts.summaryPrompt ?? defaultSummaryPrompt;
+    if (prompt === false) return fallback;
+    try {
+      return await runNoToolsStep(prompt, "(summary)", true);
+    } catch (err) {
+      if (isAborted()) throw err;
+      if (err instanceof ServiceDownError) throw err;
+      log.warn(
+        { module: "AgentLoop" },
+        `${ctx.agentId} ${context}summary step failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return fallback;
+    }
+  }
+
   // Duplicate detection: track tool call signatures to prevent loops
   const seenToolCalls = new Set<string>();
 
@@ -551,9 +572,6 @@ export async function runAgentLoop(opts: {
       // instead of completing a todo list or exhausting maxSteps. Apply the same validation and
       // one bounded correction turn on this exit path so malformed prose cannot bypass the caller's
       // atomic output contract.
-      const validatedTextResponse = await runOptionalPreSummaryStep("text-only ", resp);
-
-      stats.totalDurationMs = Date.now() - loopStart;
       stats.stepTimings.push({
         step: step + 1,
         tool: "(text)",
@@ -561,11 +579,20 @@ export async function runAgentLoop(opts: {
         inputTokens,
         outputTokens,
       });
+      const validatedTextResponse = (await runOptionalPreSummaryStep("text-only ", resp)) ?? resp;
+      // A prose step is followed by the summary step, however the prose arrived: a section writer
+      // that writes before checking off its writing item still owes the next section its handoff.
+      const lastResponse =
+        opts.preSummaryPrompt != null
+          ? await runFinalSummaryStep("text-only ", validatedTextResponse)
+          : validatedTextResponse;
+
+      stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats, ctx.tracer, agentTid);
       return {
         messages,
-        lastResponse: validatedTextResponse ?? resp,
+        lastResponse,
         reason: "no_tools",
         stats,
         todoState: ctx.todoState,
@@ -751,26 +778,7 @@ export async function runAgentLoop(opts: {
       // completion: an earlier draft may predate the last evidence call or omit the caller's
       // completion marker, so treating it as final would re-introduce stale/pre-evidence prose.
       const preSummaryResp = await runOptionalPreSummaryStep("");
-
-      // Final summary step: one more LLM turn without tools for free-text handoff to next agent
-      let summaryResp = preSummaryResp ?? resp;
-      const finalSummaryPrompt = opts.summaryPrompt ?? defaultSummaryPrompt;
-      if (finalSummaryPrompt === false) {
-        stats.totalDurationMs = Date.now() - loopStart;
-        finalizeStats(stats, modelCaps);
-        logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-        return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
-      }
-      try {
-        summaryResp = await runNoToolsStep(finalSummaryPrompt, "(summary)", true);
-      } catch (err) {
-        if (isAborted()) throw err;
-        if (err instanceof ServiceDownError) throw err;
-        log.warn(
-          { module: "AgentLoop" },
-          `${ctx.agentId} summary step failed: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
+      const summaryResp = await runFinalSummaryStep("", preSummaryResp ?? resp);
 
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
@@ -791,22 +799,8 @@ export async function runAgentLoop(opts: {
 
   // Preserve the same completion contract as todo-complete exit. Section and revision callers need
   // their atomic prose output before any final handoff, even when the tool loop exhausts maxSteps.
-  let maxStepsLastResp = await runOptionalPreSummaryStep("maxSteps ");
-
   // Run summary step even on maxSteps exit — agent still has useful findings to hand off
-  const maxStepsSummaryPrompt = opts.summaryPrompt ?? defaultSummaryPrompt;
-  if (maxStepsSummaryPrompt !== false) {
-    try {
-      maxStepsLastResp = await runNoToolsStep(maxStepsSummaryPrompt, "(summary)", true);
-    } catch (err) {
-      if (isAborted()) throw err;
-      if (err instanceof ServiceDownError) throw err;
-      log.warn(
-        { module: "AgentLoop" },
-        `${ctx.agentId} maxSteps summary failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }
+  const maxStepsLastResp = await runFinalSummaryStep("maxSteps ", await runOptionalPreSummaryStep("maxSteps "));
 
   stats.totalDurationMs = Date.now() - loopStart;
   finalizeStats(stats, modelCaps);
