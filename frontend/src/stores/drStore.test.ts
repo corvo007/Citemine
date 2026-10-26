@@ -53,6 +53,43 @@ describe("DR reducer", () => {
     expect(withThinking.lastSeq).toBe(1);
   });
 
+  it("keeps each parallel agent's live chunks in its own note, after its latest event", () => {
+    const events = [
+      { type: "dr_agent_tool", data: { seq: 1, agentId: "agent-r1-1", tool: "search_library" } },
+      { type: "dr_agent_thinking", data: { agentId: "agent-r1-1", text: "A " } },
+      { type: "dr_agent_thinking", data: { agentId: "agent-r1-2", text: "B " } },
+      { type: "dr_agent_thinking", data: { agentId: "agent-r1-1", text: "thinks" } },
+      { type: "dr_agent_text", data: { agentId: "agent-r1-1", text: "A says" } },
+      { type: "dr_agent_tool", data: { seq: 2, agentId: "agent-r1-1", tool: "read_paper" } },
+      { type: "dr_agent_thinking", data: { agentId: "agent-r1-1", text: "again" } },
+    ];
+    const state = events.reduce(reduceDrEvent, initialDrRunState);
+
+    expect(state.notes.map((note) => [note.agentId, note.kind, note.text, note.anchor])).toEqual([
+      ["agent-r1-1", "thinking", "A thinks", 1],
+      ["agent-r1-2", "thinking", "B ", 1],
+      ["agent-r1-1", "text", "A says", 1],
+      ["agent-r1-1", "thinking", "again", 2],
+    ]);
+    expect(state.timeline).toHaveLength(2);
+  });
+
+  it("places persisted notes by seq and counts rows that name no agent", () => {
+    const replayed = reduceDrEvent(initialDrRunState, {
+      type: "dr_agent_text",
+      data: { seq: 4, agentId: "coordinator", text: "plan", replay: true },
+    });
+    const again = reduceDrEvent(replayed, {
+      type: "dr_agent_text",
+      data: { seq: 4, agentId: "coordinator", text: "plan", replay: true },
+    });
+    const legacy = reduceDrEvent(again, { type: "dr_agent_thinking", data: { seq: 5, text: "spliced", replay: true } });
+
+    expect(legacy.notes).toEqual([{ seq: 4, anchor: 4, agentId: "coordinator", kind: "text", text: "plan" }]);
+    expect(legacy.unattributedNotes).toBe(1);
+    expect(legacy.timeline).toHaveLength(0);
+  });
+
   it("aggregates stats from dr_agent_done as a fallback", () => {
     const a = reduceDrEvent(initialDrRunState, {
       type: "dr_agent_done",

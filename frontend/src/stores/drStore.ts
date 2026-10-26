@@ -11,6 +11,17 @@ export interface DrTimelineEvent {
   data: Record<string, unknown>;
 }
 
+/** What one agent wrote or reasoned during one LLM call. */
+export interface DrAgentNote {
+  /** seq of the persisted row; null while it is being streamed live. */
+  seq: number | null;
+  /** Where it sits among the run's events: its own seq, or for a live note the seq it follows. */
+  anchor: number;
+  agentId: string;
+  kind: "text" | "thinking";
+  text: string;
+}
+
 export interface AgentStatus {
   agentId: string;
   status: string;
@@ -51,6 +62,12 @@ const EMPTY_AGGREGATE: DrAggregateStats = {
 
 export interface DrRunState {
   timeline: DrTimelineEvent[];
+  /** Each agent's own text and reasoning, kept apart from the structured timeline. */
+  notes: DrAgentNote[];
+  /** Persisted text/reasoning rows that name no agent: runs recorded before rows carried one. */
+  unattributedNotes: number;
+  /** seq of each agent's latest structured event, where its next live note is placed. */
+  agentLastSeq: Record<string, number>;
   agents: Record<string, AgentStatus>;
   report: string;
   lastSeq: number;
@@ -69,6 +86,9 @@ export interface DrRunState {
 
 export const initialDrRunState: DrRunState = {
   timeline: [],
+  notes: [],
+  unattributedNotes: 0,
+  agentLastSeq: {},
   agents: {},
   report: "",
   lastSeq: 0,
@@ -91,13 +111,17 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   // fallback would otherwise clobber the last persisted event); on reconnect they replay as
   // aggregate rows WITH a seq. The timeline shows only structured, seq-bearing events; report
   // text is consumed below into `report`.
-  const nextTimeline =
-    hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type)
-      ? upsertTimeline(state.timeline, { seq, type: envelope.type, data })
-      : state.timeline;
+  const structured = hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type);
+  const nextTimeline = structured
+    ? upsertTimeline(state.timeline, { seq, type: envelope.type, data })
+    : state.timeline;
   const base: DrRunState = {
     ...state,
     timeline: nextTimeline,
+    agentLastSeq:
+      structured && typeof data.agentId === "string"
+        ? { ...state.agentLastSeq, [data.agentId]: seq }
+        : state.agentLastSeq,
     lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
   };
 
@@ -108,6 +132,9 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     base.pendingInteractionId = null;
   }
 
+  if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
+    return { ...base, ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null) };
+  }
   if (envelope.type === "dr_agent_status" && typeof data.agentId === "string" && typeof data.status === "string") {
     return {
       ...base,
@@ -224,6 +251,38 @@ function readError(data: Record<string, unknown>): string {
     if (typeof data[key] === "string") return data[key];
   }
   return "Unknown error";
+}
+
+/**
+ * A live chunk extends the agent's open note (same kind, nothing of the agent's in between); a
+ * persisted row is its own note, placed by its seq. A persisted row that names no agent comes from
+ * a run recorded when parallel agents' chunks shared one buffer: it belongs to no single agent.
+ */
+function reduceNote(
+  state: DrRunState,
+  kind: DrAgentNote["kind"],
+  data: Record<string, unknown>,
+  seq: number | null,
+): Pick<DrRunState, "notes" | "unattributedNotes"> {
+  const text = typeof data.text === "string" ? data.text : "";
+  if (typeof data.agentId !== "string") {
+    return { notes: state.notes, unattributedNotes: state.unattributedNotes + (seq != null ? 1 : 0) };
+  }
+  const agentId = data.agentId;
+  const unattributedNotes = state.unattributedNotes;
+  if (seq != null) {
+    if (state.notes.some((note) => note.seq === seq)) return { notes: state.notes, unattributedNotes };
+    return { notes: [...state.notes, { seq, anchor: seq, agentId, kind, text }], unattributedNotes };
+  }
+  const anchor = state.agentLastSeq[agentId] ?? state.lastSeq;
+  const index = state.notes.findLastIndex((note) => note.agentId === agentId);
+  const open = index >= 0 ? state.notes[index] : undefined;
+  if (open != null && open.seq == null && open.kind === kind && open.anchor === anchor) {
+    const notes = state.notes.slice();
+    notes[index] = { ...open, text: open.text + text };
+    return { notes, unattributedNotes };
+  }
+  return { notes: [...state.notes, { seq: null, anchor, agentId, kind, text }], unattributedNotes };
 }
 
 function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {
