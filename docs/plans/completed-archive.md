@@ -213,6 +213,8 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **结果页追问**（10-25，`docs/plans/2026-10-25-follow-up-questions.md`）：复用 DR `runAgentLoop` + 库工具（不引 Vercel AI SDK），后台任务 + SSE，`followups` 表持久化；一页内编号唯一（快搜证据 rank 固定、DR 跳过参考文献号）；答案下方小按钮、追问框、选中文字引用追问；每个答案可复制 / 重新生成（快搜原地重跑同一 id；重新生成删除其后的追问，二次确认），快搜每个答案可转 DR（用户 10-25 决定）
 - **复制与导出三阶段**（10-26，`docs/plans/2026-10-26-answer-copy-and-export.md`，调研 `docs/research/2026-10-26-answer-copy-and-export.md`）：复制双写 Markdown + HTML；一键导出 Word（docx + docx/html，含追问，Mermaid 转 PNG），不做 PDF；参考文献单独导出 RIS / BibTeX（后端用 works 完整题录）。阶段 1：`frontend/src/features/export/`，四处复制按钮写 text/plain + text/html，DR 追问沿用页面编号，报告参考文献每条一段。阶段 2：顶部问题栏「导出 Word」，宋体 + Times New Roman（用户 10-26），在 Word 中逐页实看后修了标题、字体、表格行距、同一论文多次列出；Notion 粘贴实测（标题、粗体、表格、DOI 链接都保留）。阶段 3：`POST /api/papers/citations` + 快搜证据面板 / DR 参考文献标题旁的「导出参考文献 ▾」，经 Debug Bridge 用 Zotero 10 自己的导入器只解析不保存地核对（40 篇抽样 + 两次真实导出）
 - **库作为标签的界面第一步**（10-25，`docs/plans/2026-10-25-library-tags-ui.md`）：去掉全局库切换器，论文库页全库列表 + 库标签 + 按库筛选，上传 / 快搜范围 / 在线入库目标在用时选库（用户库优先、DR 运行分组在后），最近查询跨库带库标签；后端 `libraries.origin`、跨库列表与统计、查询范围
+- **报告图配色**（10-26）：思维导图与时间线图第 4 个以后的分支原来是 Mermaid 按色相旋转出的紫色、品红，下划线是反色出的棕、红，中心圆在深色主题被压成近黑；12 个色位与下划线循环用三组设计令牌，中心圆用强调色（`components/MermaidFigure.tsx`）
+- **DR 页头用时**（10-26）：原来显示各 agent 循环时长之和，并行研究员重叠计算（BNCT 运行显示 71:18，实际 40:08）；改为按事件时间算：后端给每条持久化事件带 `at`（回放取 `dr_events.created_at`），续跑前的等待不计，运行中每秒走字，存量运行无需迁移
 
 ### 全文提取
 - **已入库论文重提取**（10-23，`docs/reports/2026-10-23-bnct-reextraction.md`）：开发用脚本 `scripts/reextract-works.ts`（逻辑在 `Services/Ingestion/Reextraction.ts`，保留 works 行只换证据块和向量），BNCT 库 57 篇 pdf_ocr 已重做（56 更新 / 1 勘误跳过，U+FFFD 516→17、断行连字符 496→53，XML/HTML 路径 299 篇不重拉）
@@ -234,7 +236,9 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **DR 实测复盘已做项**（10-24，`docs/plans/2026-10-24-dr-fix-tracker.md`）：删 7 月单题正则门禁、来源规则拆为核心 + 按需领域层、写作 Prompt 按人类综述翻新（Revision 同规则）、"数据与证据可用性"一节、07-27 Phase 4（结构化 issue + disposition，代码不强制）、DailyMed 原研标签与再包装标记、同来源数值先查行列、论文检索进台账、产品内阶段续跑。验证用冻结写作回放（`outputs/semaglutide-20261020/dr-test/writer-replay-input.json`）
 - **DR 引用广度 A/B/C**（10-24，`docs/research/2026-10-24-dr-citation-breadth-review.md`）：诊断修正——库大小已不是瓶颈（库 ≥138 篇时引用停在 66–84，BNCT 189 篇只引 38%），瓶颈在写作侧（每位点 1.16 篇引文对 Hou 2.25、`search_library` 页面小且无每篇上限、写作者看不到库清单）。已做：写作检索页面下限 10 块、每篇 1 块（A）、每节库内论文清单（B）、`get_references` 共引排序与引文扩展列为核心步骤（C）、写作结构改为"先概括再锚定"（用户决定）、摘要名下点名正文节的问题进修订且修订循环至多 3 轮。五次 BNCT 写作回放：引用 76 → 94 篇、每句引用 0.61 → 0.81、并引位点 15% → 24%；代价是正文 8,971 → 10,457 字、表格 1 → 6
 - **DR 报告图表**（10-25，`docs/research/2026-10-25-dr-figures-mermaid-evaluation.md` §5.1）：报告可带 Mermaid 图（flowchart / graph / timeline / quadrantChart / mindmap），大纲阶段规划（每节可选、≤3 张），节写作者画出，代码管二值规则（白名单、≤12 节点、标签 ≤24 字、图注带引用、`mermaid.parse`，`Lib/Mermaid` 用 jsdom 只在导入期间），审稿人 D1 判断图是否多余、修订可按其意见删图，装配时图注重编号，前端 strict 模式渲染并随主题。BNCT 回放 3 规划 / 3 画出 / 审稿删 1
+- **DR 完成列**（10-26）：完成时写 `completed_at` 与 `cost`（各 agent 估算费用之和，从事件日志取，重启后续跑不漏算），每段运行结束累加 `duration`；写作回放脚本同样写入。10-26 前结束的 96 条是否回填待用户决定
 
 ### 其他
 - **Zotero 集成复查修复**（10-23，`docs/plans/2026-10-23-zotero-integration-followup.md`）：Zotero 10 实测后修了 export 返回值双重编码、集合归属改 `setCollections`、按 DOI/标题查重、三个动作接受 `libraryId`、附件选择排除 pdf2zh 派生件、sync 游标带 `Zotero-Server-ID`、abort 信号贯穿；新增 CLI `zotero export`
+- **代码 Wiki 与 README**（10-26）：`docs/code-wiki.md`（各模块行数、进程模型、主要流程、改什么去哪找）；README 换成当前界面截图，示例为 10-26 BNCT 与 10-24 司美格鲁肽两次 DR
 - **7 月后提交审查后续**（10-23，`docs/plans/2026-10-22-post-july-review-followups.md`）：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」
