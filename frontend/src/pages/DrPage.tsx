@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, FlaskConical, Play, Plus, RotateCcw, Square } from "lucide-react";
+import { FlaskConical, Play, Plus, RotateCcw, Square } from "lucide-react";
 import { RunHeader } from "@/components/RunHeader";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
@@ -49,7 +49,6 @@ export function DrPage() {
   const handedQuestion = readHandedQuestion(location.state);
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
   const [tab, setTab] = useState<"timeline" | "report">("timeline");
-  const [newCount, setNewCount] = useState(0);
   const [userScrolled, setUserScrolled] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -93,7 +92,6 @@ export function DrPage() {
 
   const resetView = useCallback(() => {
     setTab("timeline");
-    setNewCount(0);
     setUserScrolled(false);
     setQuote(null);
   }, []);
@@ -163,18 +161,11 @@ export function DrPage() {
 
   useEffect(() => stopStream, [stopStream]);
 
-  // Follow the live stream unless the user scrolled up; then count only events that actually arrived.
-  const seenTimelineLength = useRef(0);
+  // Follow the live stream unless the user scrolled up to read.
   useEffect(() => {
-    const arrived = timeline.length - seenTimelineLength.current;
-    seenTimelineLength.current = timeline.length;
-    if (tab !== "timeline") return;
-    if (userScrolled) {
-      if (arrived > 0 && !done) setNewCount((current) => current + arrived);
-      return;
-    }
+    if (tab !== "timeline" || userScrolled) return;
     timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight });
-  }, [done, tab, timeline.length, userScrolled]);
+  }, [tab, timeline.length, userScrolled]);
 
   // Once the report exists and the run is over, the report is what the user came for.
   useEffect(() => {
@@ -255,9 +246,7 @@ export function DrPage() {
   const onTimelineScroll = () => {
     const el = timelineRef.current;
     if (el == null) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    setUserScrolled(!atBottom);
-    if (atBottom) setNewCount(0);
+    setUserScrolled(el.scrollHeight - el.scrollTop - el.clientHeight >= 80);
   };
 
   const canResume = error != null && !isRunning && !demo && (routeQueryId ?? streamRef.current?.queryId) != null;
@@ -391,25 +380,11 @@ export function DrPage() {
           </div>
 
           {tab === "timeline" ? (
-            <div ref={timelineRef} onScroll={onTimelineScroll} className="relative min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6">
+            <div ref={timelineRef} onScroll={onTimelineScroll} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+              <div className="mx-auto max-w-4xl py-5">
                 {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
                 <RunTimeline timeline={timeline} notes={notes} unattributedNotes={unattributedNotes} finished={done} />
               </div>
-              {userScrolled && newCount > 0 && (
-                <Button
-                  variant="primary"
-                  icon={ArrowDown}
-                  onClick={() => {
-                    timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight });
-                    setUserScrolled(false);
-                    setNewCount(0);
-                  }}
-                  className="absolute bottom-4 right-6 rounded-full shadow-float"
-                >
-                  {t("dr.newUpdates", { count: newCount })}
-                </Button>
-              )}
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -425,7 +400,7 @@ export function DrPage() {
               />
               {canFollowUp && (
                 <div className="border-t border-line px-4 py-3 sm:px-6">
-                  <div className="mx-auto max-w-6xl">
+                  <div className="mx-auto max-w-4xl">
                     <FollowUpComposer
                       className="max-w-[76ch]"
                       textareaRef={followUpInputRef}

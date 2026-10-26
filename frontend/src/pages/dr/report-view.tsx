@@ -125,8 +125,9 @@ export function ReportView({
     [followUpEvidence, setDrawer, t],
   );
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl gap-10 px-4 py-6 sm:px-6">
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+      {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
+      <div className="mx-auto flex max-w-4xl gap-8 py-6">
         <div className="min-w-0 max-w-[76ch] flex-1">
           {evidenceChunks > 0 && (
             <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
@@ -171,7 +172,7 @@ export function ReportView({
           )}
         </div>
         {outline.length > 1 && (
-          <nav className="sticky top-6 hidden w-56 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
+          <nav className="sticky top-6 hidden w-48 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
             <ol className="space-y-0.5 border-l border-line">
               {outline.map((entry) => (
