@@ -15,8 +15,8 @@ import type { EvidenceEvent } from "@/stores/queryStore";
 export interface SourceView {
   /** Identifies the source, so per-source state (an expanded author list) resets when the panel switches. */
   id: string;
-  /** The number the page cites it by: the evidence rank or the reference number. */
-  number: number;
+  /** The number the page cites it by: the evidence rank or the reference number; null for a passage a DR run read but its report does not cite. */
+  number: number | null;
   /** Papers carry a byline; trials, labels and database records are named by `label`. */
   byline: {
     authors: readonly string[];
@@ -135,9 +135,11 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
           <div className="text-sm text-ink-2">{source.label}</div>
         )}
         <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-          <Badge tone="neutral" mono>
-            [{source.number}]
-          </Badge>
+          {source.number != null && (
+            <Badge tone="neutral" mono>
+              [{source.number}]
+            </Badge>
+          )}
           {source.byline != null && <QuartileBadge quartile={source.byline.quartile} />}
           <ObjectTypeBadge objectType={source.objectType} />
           <ExtractionBadge issue={source.extractionIssue} />

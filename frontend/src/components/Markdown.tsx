@@ -8,6 +8,7 @@ import { captionParagraphs } from "@/lib/captions";
 import { paperChipLabel } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { headingSlug } from "@/lib/outline";
+import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./ui";
 import { MermaidFigure } from "./MermaidFigure";
 
@@ -46,13 +47,60 @@ export interface ReportReferences {
   onOpen: (refNum: number) => void;
 }
 
+/**
+ * Sources a DR run's notes name by id (a passage, a record, a paper). The report's number shows when
+ * the report cites the source; otherwise the source's name, on a dashed chip.
+ */
+export interface NoteSources {
+  resolve: (id: string) => { refNum: number | null; label: string; title: string } | undefined;
+  onOpen: (id: string) => void;
+}
+
+const CHIP =
+  "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors";
+
 function chipClass(known: boolean): string {
   return cn(
-    "mx-0.5 inline-flex max-w-[14rem] -translate-y-px items-center truncate rounded border px-1 py-0 align-baseline font-sans text-[11px] font-medium leading-4 no-underline transition-colors",
+    CHIP,
     known
       ? "border-accent/20 bg-accent-soft text-accent-ink hover:border-accent/50"
       : "border-line bg-surface-2 text-faint",
   );
+}
+
+const UNCITED_CHIP_CLASS = cn(
+  CHIP,
+  "border-dashed border-line-strong text-muted hover:border-accent/50 hover:text-ink",
+);
+
+/** A bracketed id ("[ctx-…]", "[online-…]") or a bare canonical one; only ids the run knows become chips. */
+const NOTE_SOURCE_TOKEN = new RegExp(`\\[([^\\[\\]\\s]+)\\]|(${CANONICAL_CITATION_ID_SOURCE})`, "gu");
+
+function renderNoteSources(text: string, sources: NoteSources): ReactNode {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(NOTE_SOURCE_TOKEN)) {
+    const id = match[1] ?? match[2] ?? "";
+    const source = sources.resolve(id);
+    if (source == null) continue;
+    if (match.index > cursor) parts.push(text.slice(cursor, match.index));
+    parts.push(
+      <button
+        key={`${id}-${match.index}`}
+        type="button"
+        onClick={() => sources.onOpen(id)}
+        className={source.refNum != null ? chipClass(true) : UNCITED_CHIP_CLASS}
+        title={source.title}
+        aria-label={source.refNum != null ? `${source.refNum} ${source.label}` : source.label}
+      >
+        {source.refNum != null ? <CitationNumber value={source.refNum} /> : source.label}
+      </button>,
+    );
+    cursor = match.index + match[0].length;
+  }
+  if (parts.length === 0) return text;
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
 }
 
 const NUMBERED_CITATION = /\[(\d+)\]/gu;
@@ -205,6 +253,7 @@ export function Markdown({
   content,
   citations,
   references,
+  sources,
   headingAction,
   className = "",
   size = "sm",
@@ -212,6 +261,8 @@ export function Markdown({
   content: string;
   citations?: CitationContext;
   references?: ReportReferences;
+  /** A DR run's notes: the ids they name. Pass a stable object. */
+  sources?: NoteSources;
   /** Controls placed in a section heading (a report's reference export), by the heading's text. Pass a stable function. */
   headingAction?: (text: string) => ReactNode;
   className?: string;
@@ -222,17 +273,22 @@ export function Markdown({
   // its subtree, which redrew every Mermaid figure (and jolted the page) whenever a drawer opened.
   const components = useMemo<Components>(() => {
     // A follow-up on a report cites both: passages as [ctx-…]/[E#] and the report's references as [n].
+    // Each pass works on the text the passes before it left.
+    const passes: Array<(text: string) => ReactNode> = [];
+    if (citations != null) passes.push((text) => renderCitations(text, citations));
+    if (references != null) passes.push((text) => renderNumberedCitations(text, references));
+    if (sources != null) passes.push((text) => renderNoteSources(text, sources));
     const render =
-      citations == null && references == null
+      passes.length === 0
         ? null
-        : (text: string) => {
-            const withEvidence = citations != null ? renderCitations(text, citations) : text;
-            if (references == null) return withEvidence;
-            if (typeof withEvidence === "string") return renderNumberedCitations(withEvidence, references);
-            return Children.map(withEvidence, (part) =>
-              typeof part === "string" ? renderNumberedCitations(part, references) : part,
+        : (text: string) =>
+            passes.reduce<ReactNode>(
+              (node, pass) =>
+                typeof node === "string"
+                  ? pass(node)
+                  : Children.map(node, (part) => (typeof part === "string" ? pass(part) : part)),
+              text,
             );
-          };
     const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
     return {
       // Headings carry stable ids so a table of contents (DR report) can scroll to them.
@@ -284,7 +340,7 @@ export function Markdown({
       td: ({ children }) => <td className={cellClass(children)}>{inline(children)}</td>,
       th: ({ children }) => <th className={cellClass(children)}>{inline(children)}</th>,
     };
-  }, [citations, references, headingAction]);
+  }, [citations, references, sources, headingAction]);
   return (
     <div
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}

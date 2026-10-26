@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { NotebookPen } from "lucide-react";
-import { Markdown } from "@/components/Markdown";
+import { Markdown, type NoteSources } from "@/components/Markdown";
 import { Badge, type BadgeTone } from "@/components/ui";
 import type { IssueOutcome, SectionNotes } from "./section-notes-model";
 
@@ -36,7 +36,8 @@ export function SectionNotesButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function SectionNotesView({ notes }: { notes: SectionNotes }) {
+/** `sources` turns the passages the notes name into chips that open them. */
+export function SectionNotesView({ notes, sources }: { notes: SectionNotes; sources: NoteSources }) {
   const { t } = useTranslation();
   const hasReview = notes.review.length > 0 || notes.unrecordedRequired > 0;
   return (
@@ -51,7 +52,7 @@ export function SectionNotesView({ notes }: { notes: SectionNotes }) {
         <section>
           <Heading>{t("drNotes.handoff")}</Heading>
           <p className="mb-2 text-xs text-faint">{t("drNotes.handoffHint")}</p>
-          <Markdown content={notes.handoff} />
+          <Markdown content={notes.handoff} sources={sources} />
         </section>
       )}
       {hasReview && (
@@ -73,11 +74,11 @@ export function SectionNotesView({ notes }: { notes: SectionNotes }) {
                       {t("drNotes.paragraph", { anchor: issue.paragraphAnchor })}
                     </p>
                   )}
-                  <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-2">{issue.problem}</p>
+                  <Markdown content={issue.problem} sources={sources} />
                   {rationale.length > 0 && (
-                    <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-line pl-2 text-xs leading-relaxed text-muted">
-                      {rationale}
-                    </p>
+                    <div className="mt-2 border-l-2 border-line pl-2">
+                      <Markdown content={rationale} sources={sources} className="prose-note" />
+                    </div>
                   )}
                 </li>
               );

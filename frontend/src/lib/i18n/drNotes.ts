@@ -29,6 +29,8 @@ export const drNotesStrings = {
     impactMajor: "重要",
     impactMinor: "次要",
     unrecorded: "另有 {{count}} 条必改意见：这次运行没有记录修订的处理结果，未列出。",
+    back: "返回写作笔记",
+    notInReport: "报告没有引用这篇论文：这是研究过程中读到、最终没有采用的段落。",
   },
   en: {
     intro:
@@ -60,5 +62,7 @@ export const drNotesStrings = {
     impactMinor: "Minor",
     unrecorded:
       "{{count}} more required findings are not listed: this run did not record how the revision handled them.",
+    back: "Back to the writing notes",
+    notInReport: "The report does not cite this paper: the run read this passage but did not use it.",
   },
 } as const;

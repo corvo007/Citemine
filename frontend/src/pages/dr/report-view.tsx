@@ -25,7 +25,9 @@ import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspecto
 import { buildReportExport } from "./export";
 import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
-import { buildSectionNotes, comparableTitle } from "./section-notes-model";
+import { NoteSourcePanel } from "./note-source-panel";
+import { noteChips, readNoteSources } from "./note-sources";
+import { buildSectionNotes, comparableTitle, type SectionNotes } from "./section-notes-model";
 import { SectionNotesButton, SectionNotesView } from "./section-notes";
 import {
   ClinicalTrialCards,
@@ -108,13 +110,27 @@ export function ReportView({
   }, [followUps, followUpEvidence, referencesByNumber]);
   // The run's timeline is complete once there is a report, so these notes stay the same while follow-ups stream.
   const sectionNotes = useMemo(() => buildSectionNotes(timeline), [timeline]);
+  const noteSources = useMemo(() => readNoteSources(facts, referencesByNumber), [facts, referencesByNumber]);
+  // A passage the notes name opens in the same drawer, with a way back to the section's notes.
+  const openSectionNotes = useMemo(() => {
+    const open = (notes: SectionNotes): void => {
+      const sources = noteChips(noteSources, (source) =>
+        setDrawer({
+          open: true,
+          title: source.label,
+          content: <NoteSourcePanel source={source} onBack={() => open(notes)} />,
+        }),
+      );
+      setDrawer({ open: true, title: notes.title, content: <SectionNotesView notes={notes} sources={sources} /> });
+    };
+    return open;
+  }, [noteSources, setDrawer]);
   const headingAction = useCallback(
     (heading: string) => {
       if (!isReferencesHeading(heading)) {
         const notes = sectionNotes.get(comparableTitle(heading));
         if (notes == null) return null;
-        const open = () => setDrawer({ open: true, title: notes.title, content: <SectionNotesView notes={notes} /> });
-        return <SectionNotesButton onOpen={open} />;
+        return <SectionNotesButton onOpen={() => openSectionNotes(notes)} />;
       }
       // The report's papers and the follow-ups' ones; trials, labels and records have no bibliographic record.
       const collect = () => {
@@ -132,7 +148,7 @@ export function ReportView({
       };
       return <CitationExportMenu name={reportTitle} collect={collect} className="ml-3 align-middle" />;
     },
-    [reportTitle, sectionNotes, setDrawer],
+    [reportTitle, sectionNotes, openSectionNotes],
   );
   // A follow-up's own passages open beside the report the way quick-search evidence does.
   const followUpCitations = useMemo<CitationContext>(

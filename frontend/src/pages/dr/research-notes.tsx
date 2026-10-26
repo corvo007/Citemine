@@ -1,8 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Markdown } from "@/components/Markdown";
+import { Markdown, type NoteSources } from "@/components/Markdown";
 import { Badge, cn } from "@/components/ui";
+import type { DrawerState } from "@/Layout";
 import type { DrAgentNote, DrTimelineEvent } from "@/stores/drStore";
+import { NoteSourcePanel } from "./note-source-panel";
+import { bracketKnownIds, noteChips, readNoteSources, type NoteSource } from "./note-sources";
+import { readReportReferences, readWritingFacts } from "./report-references";
 import { buildResearchNotes, type ResearchNote } from "./research-notes-model";
 import { buildTimeline } from "./timeline-model";
 
@@ -24,7 +29,16 @@ export function ResearchNotesView({
   finished: boolean;
 }) {
   const { t } = useTranslation();
+  const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
   const researchNotes = useMemo(() => buildResearchNotes(buildTimeline(timeline, notes)), [timeline, notes]);
+  // The ids the notes name resolve once the writer has frozen the run's facts.
+  const sources = useMemo(() => {
+    const facts = readWritingFacts(timeline);
+    const known = readNoteSources(facts, readReportReferences(facts));
+    const open = (source: NoteSource) =>
+      setDrawer({ open: true, title: source.label, content: <NoteSourcePanel source={source} /> });
+    return { known, chips: noteChips(known, open) };
+  }, [timeline, setDrawer]);
   if (researchNotes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
@@ -36,13 +50,14 @@ export function ResearchNotesView({
     <div className="space-y-3">
       <p className="text-xs leading-relaxed text-muted">{t("drNotes.intro")}</p>
       {researchNotes.map((note) => (
-        <NoteCard key={note.key} note={note} />
+        <NoteCard key={note.key} note={note} text={bracketKnownIds(note.text, sources.known)} sources={sources.chips} />
       ))}
     </div>
   );
 }
 
-function NoteCard({ note }: { note: ResearchNote }) {
+/** `text` is the note as rendered: its known ids bracketed, so `sources` makes them chips. */
+function NoteCard({ note, text, sources }: { note: ResearchNote; text: string; sources: NoteSources }) {
   const { t } = useTranslation();
   const title =
     note.role === "researcher"
@@ -66,13 +81,13 @@ function NoteCard({ note }: { note: ResearchNote }) {
           {t("drNotes.length", { count: note.text.length })}
         </span>
       </header>
-      <CollapsedMarkdown text={note.text} />
+      <CollapsedMarkdown text={text} sources={sources} />
     </article>
   );
 }
 
 /** A long note shows its opening until opened; whether it overflows depends on its laid-out height. */
-function CollapsedMarkdown({ text }: { text: string }) {
+function CollapsedMarkdown({ text, sources }: { text: string; sources: NoteSources }) {
   const { t } = useTranslation();
   const [full, setFull] = useState(false);
   const [clipped, setClipped] = useState(false);
@@ -95,7 +110,7 @@ function CollapsedMarkdown({ text }: { text: string }) {
           !full && clipped && "[mask-image:linear-gradient(to_bottom,black_70%,transparent)]",
         )}
       >
-        <Markdown content={text} className="prose-note" />
+        <Markdown content={text} sources={sources} className="prose-note" />
       </div>
       {(clipped || full) && (
         <button
