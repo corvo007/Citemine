@@ -58,7 +58,7 @@
 
 **快搜 vs DR：** 快搜帮用户找到信息（证据列表 + 简短回答）；DR 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"，而是"替你读文献"：用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成研究想法）。对标高年级博士生两周做的 journal club，不是 Nature Reviews 专家综述。
 
-**运营模式：** 核心代码 100% 开源；高级全文 Provider + 期刊数据闭源（法律隔离 + 维护成本）；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
+**运营模式：** 客户端开源；出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
 
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`）/ 跨源关联 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
@@ -84,6 +84,7 @@
 ### 待你决定
 
 - 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空（`docs/plans/2026-10-25-library-tags-ui.md`）
+- DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
 
 ### 进行中
@@ -96,7 +97,7 @@
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：独立聊天页、DR 追问接数据库工具（等证据卡）、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3：快搜接领域工具 + 独立证据卡
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；分发形态见 `docs/plans/shelved.md`「Docker 兜底分发」
+- **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；公开前先按 `docs/plans/2026-10-26-thin-client-server-acquisition.md` 把获取层迁到服务端，公开仓库用新历史（现私有仓库历史里有全部获取层）；分发形态见 `docs/plans/shelved.md`「Docker 兜底分发」
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 
