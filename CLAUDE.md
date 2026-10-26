@@ -107,6 +107,7 @@ CiteMine 案例：Browser Download Provider 优先级——本地版默认 `fall
 
 - 实施总计划：`docs/plans/2026-03-13-implementation-plan.md`（Phase 索引、文件清单）
 - 初始设计：`docs/plans/2026-03-12-initial-design-document.md`
+- 代码 Wiki：`docs/code-wiki.md`（各模块行数、进程模型、主要流程、改什么去哪找）
 - 调研报告索引：`docs/research/INDEX.md`
 - 已完成计划归档：`docs/plans/completed-archive.md`
 - 架构教训完整版：`docs/architecture-lessons.md`
