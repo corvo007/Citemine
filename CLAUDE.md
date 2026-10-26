@@ -88,15 +88,16 @@
 
 ### 进行中
 
-前两条是用户定的下一步，其余未排先后。
+前三条是用户定的下一步，其余未排先后。
 
+- **数据目录与空闲超时补实现**（下一步，用户 10-26）— `docs/plans/2026-04-09-distribution-design.md` §6.1–6.2（10-26 核对）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §4.2。04-09 定了并打了 ✅，代码从未实现。现状：SEA 在不同目录运行得到不同数据库，Claude Code 拉起 MCP 会在用户项目里建 `data/`，桌面壳从 `/Applications` 启动时写不进去。待做：(1) 数据目录收敛到 `Lib/Paths.ts` 一个函数——`CITEMINE_DATA_DIR` → 打包版用 `env-paths` 系统应用数据目录 → 源码开发用仓库 `data/`，替换 6 处 `?? "data"`（`src/Server.ts`、`src/CLI.ts`、`src/Lib/Logger.ts`、`src/Lib/DaemonClient.ts`、`src/DB/Client.ts`、`src/Services/Ingestion/Ingestion.ts`）；(2) `CITEMINE_IDLE_TIMEOUT` 覆盖 10 分钟空闲退出
 - **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，前端没有入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
 - **Handoff Notes 与 HTML 全文展示**（下一步，用户 10-26）— `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`、`docs/plans/2026-05-06-html-content-display-notes.md`。DR 页的 Research Notes 折叠面板与 section 重写 context；阅读页按 `fulltextSource` 切换，PDF 走 viewer、HTML 入库的论文走 Markdown 渲染
 - **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ 阅读页 / chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：独立聊天页、DR 追问接数据库工具（等证据卡）、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3：快搜接领域工具 + 独立证据卡
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-26 设计完成待实施：守护进程托管前端，Electron 薄壳拉起自带 SEA、窗口加载托管页面（03-14 进程内方案作废）；页面心跳，关窗 10 分钟内重开秒开；Windows / Linux 自动更新，macOS 只提示。待做按文档 §5：0 前置（全局 Host / Origin 中间件——`/api/settings` 返回 key 明文、只有连接器路由有检查；数据目录收敛到 `Lib/Paths.ts`——04-09 定的系统应用数据目录从未实现，6 处 `?? "data"` 相对工作目录；`/health` 带 `service` / `version`）→ 1 托管 → 2 桌面壳 → 3 自动更新
+- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-26 设计完成待实施：守护进程托管前端，Electron 薄壳拉起自带 SEA、窗口加载托管页面（03-14 进程内方案作废）；页面心跳，关窗 10 分钟内重开秒开；Windows / Linux 自动更新，macOS 只提示。待做按文档 §5：0 前置（全局 Host / Origin 中间件——`/api/settings` 返回 key 明文、只有连接器路由有检查；`/health` 带 `service` / `version`；数据目录见本节第一条）→ 1 托管 → 2 桌面壳 → 3 自动更新
 - **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）；分发形态见「桌面版与后端托管前端」
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
