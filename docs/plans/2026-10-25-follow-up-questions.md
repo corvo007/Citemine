@@ -42,7 +42,12 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 
 - **复制与导出（10-26 讨论定稿，待实施）**：`2026-10-26-answer-copy-and-export.md`。复制双写 Markdown + HTML；一键导出 Word（含追问，不含被引原文与检索过程），不做 PDF（用户：想要 PDF 的在 Word 里自己导出）；参考文献单独导出 RIS / BibTeX。
 - 独立聊天页（无初始上下文的同一套循环）未做。
-- DR 追问只给库工具：临床试验 / 药品标签等数据库工具的结果目前无法在页面上以证据卡呈现，等领域证据卡（Phase 3）再接。
+- **追问接领域工具**（10-27 用户定：先于快搜管线接领域，见 `2026-07-20-domain-database-integration-design.md` Phase 3a）。快搜与 DR 的追问都接；现在只给库工具（`FOLLOW_UP_TOOL_NAMES`）。改动点：
+  - 证据类型：`followups.evidence` 与 `evidence` 流事件都按论文段落 schema（`sseEvidenceEventSchema`）存取，改为论文段落 | 领域快照。`runTool` 只把 `paper_chunk` 推给页面；`tagToContextId` 一律补 `ctx-`，领域 tag 会变成 `ctx-nct-…`，再被 `dropUnmappedCitations` 删掉。
+  - DR 追问：每轮新建空的 `DomainEvidenceStore`，报告已引用的试验会被实时重查（快照可能已变）并另得新号。用 `restoreReportReferences` 灌回报告的冻结快照，报告已有的领域引用沿用其 [n]；之前轮次找到的领域记录同样恢复。
+  - 前端：试验 / 说明书 / FAERS 卡从 `pages/dr/` 移到 `components/`，快搜证据面板与 DR 抽屉共用；`reduceFollowUpTurn` 认新类型。
+  - Prompt 与步数：写明何时查数据库、说明书先看候选再按 setId 取、FAERS 计数不是发生率；查一次库至少两步，`MAX_STEPS` 8 可能要放宽。
+  - 导出：Word / RIS / BibTeX 要含追问里的领域引用，复用 DR `export.ts` 的处理。
 - 追问不能编辑或删除单轮（重新生成会删除其后的轮次）；重新生成不保留旧版本；不支持在追问里换模型（用 answer 角色）。
 - 原地重新生成快搜时，CLI / MCP 发起查询时传入的用户 filters 与 customPrompt 不保留（行里只存了合并后的 filters，分不出来源）；从前端发起的查询本来就没有这两项。
 - 实测时在 `q-1792917218662-p7kawa`（3 轮）和 `dr-figures-replay-20261025b`（3 轮）上留下了测试追问。
