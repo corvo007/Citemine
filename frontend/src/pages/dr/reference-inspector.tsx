@@ -7,17 +7,11 @@ import { TrialFacts, readTrialFacts } from "./trial-details";
 /** A report reference, as the source panel shows it. */
 function sourceFromReference(reference: ReportReferenceDetail): SourceView {
   const isPaper = reference.kind === "paper";
-  const quartile = reference.quartile?.match(/^Q([1-4])$/u)?.[1];
   return {
     id: `ref-${reference.refNum}`,
     number: reference.refNum,
     byline: isPaper
-      ? {
-          authors: reference.authors,
-          year: reference.year,
-          journal: reference.journal,
-          quality: quartile != null ? Number(quartile) : null,
-        }
+      ? { authors: reference.authors, year: reference.year, journal: reference.journal, quartile: reference.quartile }
       : null,
     label: isPaper ? null : reference.label,
     objectType: reference.chunkType,

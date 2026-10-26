@@ -5,6 +5,7 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { getSettings } from "@/Services/Settings";
 import { listLibraries } from "@/Services/Library/Management";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import {
@@ -143,11 +144,14 @@ async function answerFollowUp(
     const result = await executeTool(call, toolCtx);
     // The loop runs one step's read-only calls concurrently, so any of them may add to the registry;
     // `found` alone decides what the page has already been sent.
-    for (const [key, item] of evidenceRegistry) {
-      if (item.kind !== "paper_chunk" || found.has(ctxId(key))) continue;
+    const fresh = [...evidenceRegistry].flatMap(([key, item]) =>
+      item.kind === "paper_chunk" && !found.has(ctxId(key)) ? [{ key, result: item.result }] : [],
+    );
+    const papers = batchGetPaperMetadata([...new Set(fresh.map(({ result }) => result.paperId))]);
+    for (const { key, result } of fresh) {
       const rank = Number(tags.tagFor(key).slice(1));
       if (rank <= lastNumber) continue; // already on the reader's page
-      const evidence = evidenceFromRetrieved(item.result, rank);
+      const evidence = evidenceFromRetrieved(result, rank, papers.get(result.paperId)?.hasLocalPdf ?? false);
       found.set(evidence.contextId, evidence);
       contextIdByKey.set(key, evidence.contextId);
       write("evidence", evidence);

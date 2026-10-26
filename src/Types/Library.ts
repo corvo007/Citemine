@@ -86,6 +86,8 @@ export const paperMetadataSchema = z.object({
   abstract: z.string().nullable(),
   fullTextAvailable: z.boolean(),
   fulltextSource: z.string().nullable(),
+  /** A PDF is stored locally (papers ingested from web full text or abstract-only metadata have none). */
+  hasLocalPdf: z.boolean(),
   isRetracted: z.boolean(),
   paperType: z.string().nullable(),
   // Citation formatting fields (Writer needs these for reference lists)

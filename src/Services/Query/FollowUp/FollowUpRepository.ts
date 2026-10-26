@@ -2,6 +2,8 @@ import { z } from "zod";
 import { and, asc, eq, gt, max } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
+import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { sseEvidenceEventSchema, type SseEvidenceEvent } from "@/Types/Query";
 import { followUpStatusSchema, type FollowUpStatus } from "@/Types/FollowUp";
 
@@ -45,14 +47,28 @@ export function insertFollowUp(queryId: string, question: string, quote: string 
   });
 }
 
+/**
+ * A run's turns. Each passage's paper facts — JCR quartile, stored PDF — are read as they are now, the
+ * way a quick search's replay reads them, since the paper's record can change after the turn ran.
+ */
 export function listFollowUps(queryId: string): FollowUpRow[] {
-  return db
+  const rows = db
     .select()
     .from(followUps)
     .where(eq(followUps.queryId, queryId))
     .orderBy(asc(followUps.seq))
     .all()
     .map(parseRow);
+  const paperIds = rows.flatMap((row) => row.evidence.flatMap((item) => (item.paperId != null ? [item.paperId] : [])));
+  const papers = batchGetPaperMetadata([...new Set(paperIds)]);
+  return rows.map((row) => ({
+    ...row,
+    evidence: row.evidence.map((item) => {
+      const paper = item.paperId != null ? papers.get(item.paperId) : undefined;
+      if (paper == null) return item;
+      return { ...item, docQuartile: paper.quartile, pdfUrl: storedPdfUrl(paper.paperId, paper.hasLocalPdf) };
+    }),
+  }));
 }
 
 export function getFollowUp(id: string): FollowUpRow | null {

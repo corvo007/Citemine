@@ -9,6 +9,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 
 /**
  * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
@@ -57,10 +58,11 @@ export function streamPreliminaryEvidence(
       docYear: doc?.year ?? null,
       docJournal: doc?.journal ?? null,
       docDoi: doc?.doi ?? null,
+      docQuartile: doc?.quartile ?? null,
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
-      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.fulltextSource) : null,
+      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.hasLocalPdf) : null,
       fulltextSource: doc?.fulltextSource ?? null,
       externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: [],
@@ -86,6 +88,9 @@ export interface DocMeta {
   sources: string | null;
   /** article | review | preprint | ... — lets the answer model tell reviews from primary studies */
   paperType: string | null;
+  /** JCR quartile, resolved as the paper library resolves it */
+  quartile: string | null;
+  hasLocalPdf: boolean;
 }
 
 export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, DocMeta> {
@@ -112,8 +117,14 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
     .from(works)
     .where(inArray(works.id, workIds))
     .all();
+  const papers = batchGetPaperMetadata(workIds);
 
-  return new Map(rows.map((r) => [r.id, r]));
+  return new Map(
+    rows.map((r) => {
+      const paper = papers.get(r.id);
+      return [r.id, { ...r, quartile: paper?.quartile ?? null, hasLocalPdf: paper?.hasLocalPdf ?? false }];
+    }),
+  );
 }
 
 export function persistAndStreamEvidence(
@@ -284,10 +295,11 @@ export function persistAndStreamEvidence(
       docYear: doc?.year ?? null,
       docJournal: doc?.journal ?? null,
       docDoi: doc?.doi ?? null,
+      docQuartile: doc?.quartile ?? null,
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
-      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.fulltextSource) : null,
+      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.hasLocalPdf) : null,
       fulltextSource: doc?.fulltextSource ?? null,
       externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: mi.map((m, idx) => {

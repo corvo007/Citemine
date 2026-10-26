@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { stripContextPrefix } from "@/Lib/ContextPrefix";
+import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { zValidator } from "@/Lib/Validator";
@@ -207,7 +208,7 @@ papersRoute.get(
     if (resource == null) throw new NotFoundError(`Paper not found: ${paperId}`);
 
     const location = resource.fileLocation;
-    if (location.length === 0 || /^https?:\/\//i.test(location) || !location.toLowerCase().endsWith(".pdf")) {
+    if (!isLocalPdfLocation(location)) {
       throw new NotFoundError(`No local PDF available for paper: ${paperId}`);
     }
 

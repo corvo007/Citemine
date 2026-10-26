@@ -420,6 +420,7 @@ async function replayFromDatabase(
         docYear: ctx.docYear,
         docJournal: ctx.docJournal ?? null,
         docDoi: ctx.docDoi ?? null,
+        docQuartile: ctx.docQuartile,
         sourceQuality: ctx.docSourceQuality ?? null,
         citationCount: ctx.docCitationCount ?? null,
         fullTextAvailable: ctx.fullTextAvailable === 1,

@@ -98,8 +98,7 @@ export function canonicalToShortTags(text: string, tagByContextId: ReadonlyMap<s
 }
 
 /** A passage a follow-up retrieved, in the shape of a quick-search evidence item numbered `rank` in the thread. */
-export function evidenceFromRetrieved(result: RetrieveResult, rank: number): SseEvidenceEvent {
-  const quartile = result.quartile?.match(/^Q([1-4])$/u)?.[1];
+export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasLocalPdf: boolean): SseEvidenceEvent {
   // Readers see the passage itself, as quick-search evidence shows it; the section is its own field.
   const { section, body } = splitContextPrefix(result.content, result.paperTitle);
   return {
@@ -118,9 +117,9 @@ export function evidenceFromRetrieved(result: RetrieveResult, rank: number): Sse
     docYear: result.year > 0 ? result.year : null,
     docJournal: result.journal.length > 0 ? result.journal : null,
     docDoi: result.doi,
-    sourceQuality: quartile != null ? Number(quartile) : null,
+    docQuartile: result.quartile,
     fullTextAvailable: result.fullTextAvailable,
-    pdfUrl: storedPdfUrl(result.paperId, result.fulltextSource),
+    pdfUrl: storedPdfUrl(result.paperId, hasLocalPdf),
     fulltextSource: result.fulltextSource,
     externalUrl: result.doi != null ? `https://doi.org/${result.doi}` : null,
     media: [],

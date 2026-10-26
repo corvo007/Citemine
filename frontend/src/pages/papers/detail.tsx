@@ -89,7 +89,7 @@ export function PaperDetail({
                 {t("papers.openSource")}
               </a>
             )}
-            {pdfHref != null && paper.fulltextSource === "pdf_ocr" && (
+            {pdfHref != null && paper.hasLocalPdf && (
               <a
                 href={pdfHref}
                 target="_blank"

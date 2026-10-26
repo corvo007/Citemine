@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthorList } from "@/components/AuthorList";
 import { Markdown } from "@/components/Markdown";
-import { ExtractionBadge, ObjectTypeBadge, QualityBadge } from "@/components/SourceBadges";
+import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/components/SourceBadges";
 import { Badge } from "@/components/ui";
 import { apiUrl } from "@/lib/api/base";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -22,8 +22,8 @@ export interface SourceView {
     authors: readonly string[];
     year: number | null;
     journal: string | null;
-    /** 1–4, shown as Q1–Q4. */
-    quality: number | null;
+    /** JCR quartile, "Q1"–"Q4". */
+    quartile: string | null;
   } | null;
   label: string | null;
   objectType: string | null;
@@ -53,7 +53,7 @@ export function sourceFromEvidence(item: EvidenceEvent): SourceView {
       authors: item.docAuthors ?? [],
       year: item.docYear,
       journal: item.docJournal ?? null,
-      quality: item.sourceQuality ?? null,
+      quartile: item.docQuartile ?? null,
     },
     label: null,
     objectType: item.objectType ?? null,
@@ -138,7 +138,7 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
           <Badge tone="neutral" mono>
             [{source.number}]
           </Badge>
-          {source.byline != null && <QualityBadge value={source.byline.quality} />}
+          {source.byline != null && <QuartileBadge quartile={source.byline.quartile} />}
           <ObjectTypeBadge objectType={source.objectType} />
           <ExtractionBadge issue={source.extractionIssue} />
           {/* With a PDF the page goes on its link instead. */}

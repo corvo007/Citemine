@@ -7,6 +7,7 @@ import { extractionIssueSchema } from "@/Types/Retrieval";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -282,6 +283,7 @@ export function getQueryWithContexts(queryId: string) {
           .all()
       : [];
   const workById = new Map(workRows.map((w) => [w.id, w]));
+  const papers = batchGetPaperMetadata(workIds);
 
   const mediaRows = db
     .select({
@@ -308,13 +310,15 @@ export function getQueryWithContexts(queryId: string) {
     candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
+      const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;
       return {
         ...ctx,
         paperId: ctx.workId ?? null,
         docAuthors: safeParseAuthors(ctx.docAuthors),
+        docQuartile: paper?.quartile ?? null,
         extractionIssue:
           ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
-        pdfUrl: work != null ? storedPdfUrl(work.id, work.fulltextSource) : null,
+        pdfUrl: paper != null ? storedPdfUrl(paper.paperId, paper.hasLocalPdf) : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:
           work?.landingPageUrl ?? work?.pdfUrl ?? (ctx.docDoi != null ? `https://doi.org/${ctx.docDoi}` : null),

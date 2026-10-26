@@ -591,6 +591,7 @@ const assembly = assembleReport(
     },
   ],
   evidenceRegistry,
+  new Set(),
 );
 check("four source kinds remap to one continuous numeric citation cluster", assembly.text.includes("[1][2][3][4]"));
 check(

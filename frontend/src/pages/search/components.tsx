@@ -1,6 +1,6 @@
 import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { ExtractionBadge, ObjectTypeBadge, QualityBadge } from "@/components/SourceBadges";
+import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/components/SourceBadges";
 import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -117,7 +117,7 @@ export function EvidenceCard({
         </span>
         <span className="min-w-0 truncate text-xs font-semibold text-ink">{chip}</span>
         <span className="flex shrink-0 items-center gap-1.5">
-          <QualityBadge value={item.sourceQuality} />
+          <QuartileBadge quartile={item.docQuartile} />
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}

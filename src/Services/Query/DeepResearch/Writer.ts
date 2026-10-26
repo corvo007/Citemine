@@ -83,6 +83,7 @@ import {
 } from "@/Services/Query/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { log } from "@/Lib/Logger";
 import {
   normalizeEvidenceDoi,
@@ -557,7 +558,13 @@ export async function runWriter(
 
   // ── Phase 7: Assembly + Audit ──
   const preAssemblyText = [...revisedSections, availability].map((s) => s.text).join("\n") + "\n" + abstract;
-  const assembly = assembleReport(abstract, [...revisedSections, availability], evidenceRegistry);
+  const paperIds = [...evidenceRegistry.values()].flatMap((item) =>
+    item.kind === "paper_chunk" ? [item.result.paperId] : [],
+  );
+  const localPdfPaperIds = new Set(
+    [...batchGetPaperMetadata([...new Set(paperIds)]).values()].filter((p) => p.hasLocalPdf).map((p) => p.paperId),
+  );
+  const assembly = assembleReport(abstract, [...revisedSections, availability], evidenceRegistry, localPdfPaperIds);
   const fullReport = assembly.text;
   // Reviewer/revision tools can add evidence after the refusal gate; rebuild from the shared
   // registry so final facts and coverage use the actual final evidence set.
@@ -2510,6 +2517,8 @@ export function assembleReport(
   abstract: string,
   sections: WrittenSection[],
   evidenceRegistry: Map<string, DrEvidenceItem>,
+  /** Papers with a PDF stored locally; their references link to it. */
+  localPdfPaperIds: ReadonlySet<string>,
 ): AssemblyResult {
   const invalidSection = sections.find((section) => !sectionHasSingleExpectedH2(section.text, section.title));
   if (invalidSection != null) {
@@ -2657,7 +2666,7 @@ export function assembleReport(
         pageNumber: paper.pageNumber,
         chunkType: paper.chunkType,
         fulltextSource: paper.fulltextSource,
-        pdfUrl: storedPdfUrl(paper.paperId, paper.fulltextSource),
+        pdfUrl: storedPdfUrl(paper.paperId, localPdfPaperIds.has(paper.paperId)),
       };
     }
     switch (evidence.kind) {

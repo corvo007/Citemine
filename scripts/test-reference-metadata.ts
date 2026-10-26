@@ -145,6 +145,7 @@ const assembled = assembleReport(
     },
   ],
   evidence,
+  new Set(),
 );
 check("does not print Unknown placeholders", !assembled.text.includes("Unknown"));
 check("does not emit duplicate periods", !assembled.text.includes(".."));

@@ -51,6 +51,7 @@ export function toDemoEvidence(item: (typeof MOCK_EVIDENCE)[number]): EvidenceEv
     docYear: item.docYear,
     docJournal: item.docJournal,
     docDoi: null,
+    docQuartile: `Q${item.sourceQuality}`,
     sourceQuality: item.sourceQuality,
     citationCount: item.citationCount,
     fullTextAvailable: item.fullTextAvailable,

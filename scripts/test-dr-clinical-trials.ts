@@ -247,6 +247,7 @@ const assembly = assembleReport(
   "Citation-free abstract.",
   [{ title: "Results", text: "## Results\n\nPaper and trial agree [ctx-abc123][nct-NCT01234567]." }],
   evidenceRegistry,
+  new Set(),
 );
 check("canonical paper/trial tags become numeric references", assembly.text.includes("[1][2]"));
 check(

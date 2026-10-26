@@ -20,6 +20,7 @@ import {
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { log } from "@/Lib/Logger";
 
 /** Subquery: work IDs belonging to a library */
@@ -69,6 +70,7 @@ const paperColumns = {
   isRetracted: works.isRetracted,
   paperType: works.paperType,
   fulltextSource: works.fulltextSource,
+  fileLocation: works.fileLocation,
   volume: works.volume,
   issue: works.issue,
   pages: works.pages,
@@ -106,6 +108,7 @@ function mapRowToPaperMetadata(
         ? false
         : ["html_api", "pdf_ocr", "cross_library"].includes(w.fulltextSource ?? "") || w.embeddingStatus === "ready",
     fulltextSource: w.fulltextSource ?? null,
+    hasLocalPdf: isLocalPdfLocation(w.fileLocation),
     isRetracted: w.isRetracted === 1,
     paperType: w.paperType ?? null,
     volume: w.volume ?? null,

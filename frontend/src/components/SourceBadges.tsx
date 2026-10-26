@@ -40,19 +40,21 @@ export function ObjectTypeBadge({ objectType }: { objectType: string | null | un
   return null;
 }
 
-export function QualityBadge({ value }: { value: number | null | undefined }) {
+/** The journal's JCR quartile, as the paper library shows it. */
+export function QuartileBadge({ quartile }: { quartile: string | null | undefined }) {
   const { t } = useTranslation();
-  if (value == null) {
+  const rank = quartile?.match(/^Q([1-4])$/u)?.[1];
+  if (quartile == null || rank == null) {
     return (
-      <Badge tone="outline" title={t("search.qualityUnknown")}>
+      <Badge tone="outline" title={t("search.quartileUnknown")}>
         Q?
       </Badge>
     );
   }
-  const tone = value <= 1 ? "ok" : value === 2 ? "accent" : value === 3 ? "warn" : "neutral";
+  const tone = rank === "1" ? "ok" : rank === "2" ? "accent" : rank === "3" ? "warn" : "neutral";
   return (
-    <Badge tone={tone} title={t("search.qualityTier", { tier: value })}>
-      Q{value}
+    <Badge tone={tone} title={t("search.quartile", { quartile })}>
+      {quartile}
     </Badge>
   );
 }

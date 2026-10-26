@@ -316,6 +316,9 @@ export const sseEvidenceEventSchema = z.object({
   docYear: z.number().nullable(),
   docJournal: z.string().nullable().optional(),
   docDoi: z.string().nullable().optional(),
+  /** JCR quartile ("Q1"–"Q4") of the journal, as the paper library shows it; absent on follow-up passages stored before 2026-10-26 */
+  docQuartile: z.string().nullable().optional(),
+  /** CiteMine's 1–4 quality tier (impact factor + quartile), which quality filters use */
   sourceQuality: z.number().nullable().optional(),
   citationCount: z.number().nullable().optional(),
   fullTextAvailable: z.boolean(),

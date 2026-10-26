@@ -116,8 +116,8 @@ export const resources = {
         ingestTo: "新论文入库到",
         shortcutHint: "随时聚焦输入框",
         table: "表格",
-        qualityUnknown: "期刊分区未知",
-        qualityTier: "期刊分区 Q{{tier}}",
+        quartileUnknown: "JCR 分区未知",
+        quartile: "JCR 分区 {{quartile}}",
         evidencePlaceholderDesc:
           "检索完成后，命中的段落、表格和图注会按相关度排在这里；点击答案中的引用可定位到对应证据。",
         filterAll: "全部",
@@ -562,8 +562,8 @@ export const resources = {
         ingestTo: "Ingest new papers into",
         shortcutHint: "focus the question box from anywhere",
         table: "Table",
-        qualityUnknown: "Journal tier unknown",
-        qualityTier: "Journal tier Q{{tier}}",
+        quartileUnknown: "JCR quartile unknown",
+        quartile: "JCR quartile {{quartile}}",
         evidencePlaceholderDesc:
           "Matching paragraphs, tables and captions appear here ranked by relevance; click a citation in the answer to jump to its evidence.",
         filterAll: "All",
