@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DrTimelineEvent } from "@/stores/drStore";
-import { buildSectionNotes, comparableTitle } from "./section-notes-model";
+import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
+import { buildSectionNotes } from "./section-notes-model";
 
 function events(rows: Array<[string, Record<string, unknown>]>): DrTimelineEvent[] {
   return rows.map(([type, data], index) => ({ seq: index + 1, type, data }));
@@ -27,8 +28,12 @@ const issue = (id: string, section: string, obligation: string, impact = "major"
 
 describe("section writing notes", () => {
   it("keys sections by title without their numbering, as the report's headings read", () => {
-    expect(comparableTitle("1. 引言：三个变量")).toBe(comparableTitle("引言：三个变量"));
-    expect(comparableTitle("2.1) BPA")).toBe("bpa");
+    expect(normalizedSectionTitle("1. 引言：三个变量")).toBe(normalizedSectionTitle("引言：三个变量"));
+    expect(normalizedSectionTitle("2.1) BPA")).toBe("bpa");
+    // A number that opens the title itself is not a section number (BNCT replay 10-27, section 3).
+    expect(normalizedSectionTitle("3. 20–30 ppm 阈值的失效学")).toBe(normalizedSectionTitle("20–30 ppm 阈值的失效学"));
+    expect(normalizedSectionTitle("2.5 Gy 照射")).toBe("2.5 gy 照射");
+    expect(normalizedSectionTitle("2024 年进展")).toBe("2024 年进展");
   });
 
   it("gives each section its intent and handoff, and each finding its revision outcome", () => {
@@ -66,7 +71,7 @@ describe("section writing notes", () => {
       ]),
     );
 
-    const intro = notes.get(comparableTitle("1. 引言：三个变量"));
+    const intro = notes.get(normalizedSectionTitle("1. 引言：三个变量"));
     expect(intro?.direction).toBe("Frame the field");
     expect(intro?.handoff).toBe("(1) connect PK");
     expect(intro?.review.map((note) => [note.id, note.outcome.kind])).toEqual([
@@ -76,14 +81,14 @@ describe("section writing notes", () => {
     ]);
     expect(intro?.review[0]?.outcome).toEqual({ kind: "rejected", rationale: "source agrees" });
 
-    const pk = notes.get(comparableTitle("BPA 的药代"));
+    const pk = notes.get(normalizedSectionTitle("BPA 的药代"));
     expect(pk?.direction).toBeNull();
     expect(pk?.handoff).toBeNull();
     expect(pk?.review.map((note) => [note.id, note.outcome.kind])).toEqual([
       ["R4", "deferred"],
       ["R5", "unaddressed"],
     ]);
-    expect(notes.has(comparableTitle("Abstract"))).toBe(false);
+    expect(notes.has(normalizedSectionTitle("Abstract"))).toBe(false);
   });
 
   it("leaves out required findings when the run recorded no revision outcomes", () => {
@@ -97,7 +102,7 @@ describe("section writing notes", () => {
         ["dr_revision_done", { round: 1 }],
       ]),
     );
-    const intro = notes.get(comparableTitle("引言：三个变量"));
+    const intro = notes.get(normalizedSectionTitle("引言：三个变量"));
 
     expect(intro?.review.map((note) => note.id)).toEqual(["R2"]);
     expect(intro?.unrecordedRequired).toBe(1);

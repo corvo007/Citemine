@@ -81,6 +81,7 @@ import {
   extractCanonicalCitationIds,
   remapShortCitations,
 } from "@/Lib/CitationRepair";
+import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/SectionTitle";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
@@ -650,19 +651,6 @@ function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
       return `- [${priority}; ${gapKind}] ${claim.claim}${target}${reason}${affected}${mandatory}`;
     })
     .join("\n");
-}
-
-function stripSectionNumber(title: string): string {
-  return title.trim().replace(/^\d+(?:\.\d+)*[.)]?\s+/u, "");
-}
-
-function normalizedSectionTitle(title: string): string {
-  return stripSectionNumber(title)
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/['"`‘’“”]/gu, "")
-    .replace(/[‐‑‒–—―−]/gu, "-")
-    .replace(/\s+/gu, " ");
 }
 
 function canonicalAtxH2Title(text: string, start: number, end: number): string | null {

@@ -5,6 +5,7 @@ import {
   type RevisionDisposition,
 } from "@/Types/DeepResearch";
 import { parseLlmArgs } from "@/Lib/LlmHelpers";
+import { normalizedSectionTitle } from "@/Lib/SectionTitle";
 import type { TodoItem } from "./TodoState";
 
 /** Fixed reviewer plan: one structured result per rubric dimension. */
@@ -133,12 +134,6 @@ export function formatRegeneratedSectionIssues(issues: NumberedReviewIssue[], se
     .join("\n");
 }
 
-const comparableTitle = (title: string): string =>
-  title
-    .trim()
-    .replace(/^\d+(?:\.\d+)*[.)]?\s*/u, "")
-    .toLowerCase();
-
 /**
  * Accepted issues that still need an edit after a revision pass: the agent accepted them, but the
  * four-section budget left their sections unreturned.
@@ -148,12 +143,12 @@ export function deferredIssues(
   dispositions: RevisionDisposition[],
   changedTitles: string[],
 ): NumberedReviewIssue[] {
-  const changed = new Set(changedTitles.map(comparableTitle));
+  const changed = new Set(changedTitles.map(normalizedSectionTitle));
   return required.filter((issue) => {
     const disposition = dispositions.find((d) => d.issueId === issue.id);
     if (disposition?.status !== "accepted" || !disposition.requiresEdit) return false;
     const targets = disposition.targetSections.length > 0 ? disposition.targetSections : issueBodySections(issue);
-    return !targets.some((title) => changed.has(comparableTitle(title)));
+    return !targets.some((title) => changed.has(normalizedSectionTitle(title)));
   });
 }
 

@@ -27,7 +27,8 @@ import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
 import { NoteSourcePanel } from "./note-source-panel";
 import { noteChips, readNoteSources } from "./note-sources";
-import { buildSectionNotes, comparableTitle, type SectionNotes } from "./section-notes-model";
+import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
+import { buildSectionNotes, type SectionNotes } from "./section-notes-model";
 import { SectionNotesButton, SectionNotesView } from "./section-notes";
 import {
   ClinicalTrialCards,
@@ -128,7 +129,7 @@ export function ReportView({
   const headingAction = useCallback(
     (heading: string) => {
       if (!isReferencesHeading(heading)) {
-        const notes = sectionNotes.get(comparableTitle(heading));
+        const notes = sectionNotes.get(normalizedSectionTitle(heading));
         if (notes == null) return null;
         return <SectionNotesButton onOpen={() => openSectionNotes(notes)} />;
       }

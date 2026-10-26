@@ -1,5 +1,6 @@
 import { asRecord } from "@/lib/records";
 import type { DrTimelineEvent } from "@/stores/drStore";
+import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
 
 /** How the revision ended a reviewer's finding. Advisory findings never reach the revision. */
 export type IssueOutcome =
@@ -27,15 +28,10 @@ export interface SectionNotes {
 
 const IMPACT_ORDER: Record<string, number> = { critical: 0, major: 1, minor: 2 };
 
-/** A heading as the outline, the reviewer and the report each write it: numbering and case aside. */
-export function comparableTitle(title: string): string {
-  return title
-    .trim()
-    .replace(/^\d+(?:\.\d+)*[.)]?\s*/u, "")
-    .toLowerCase();
-}
-
-/** The body sections' notes, keyed by comparable title, from the run's writing and review events. */
+/**
+ * The body sections' notes, keyed by `normalizedSectionTitle` (the backend's own matching of a
+ * section's titles), from the run's writing and review events.
+ */
 export function buildSectionNotes(timeline: readonly DrTimelineEvent[]): Map<string, SectionNotes> {
   const outline = timeline.findLast((event) => event.type === "dr_writing_outline");
   const sections = Array.isArray(outline?.data.sections) ? outline.data.sections.map(asRecord) : [];
@@ -53,7 +49,7 @@ export function buildSectionNotes(timeline: readonly DrTimelineEvent[]): Map<str
   sections.forEach((section, index) => {
     const title = typeof section.title === "string" ? section.title : "";
     if (title.length === 0) return;
-    const key = comparableTitle(title);
+    const key = normalizedSectionTitle(title);
     const issues = review.issues.filter((issue) => issue.sectionKey === key);
     const shown = issues.flatMap((issue) => {
       const outcome = issueOutcome(issue, review.revision);
@@ -93,7 +89,7 @@ function readReview(timeline: readonly DrTimelineEvent[]): { issues: ReviewIssue
     }
     return [
       {
-        sectionKey: comparableTitle(issue.section),
+        sectionKey: normalizedSectionTitle(issue.section),
         required: issue.obligation === "required",
         note: {
           id: issue.id,
