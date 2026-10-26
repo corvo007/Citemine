@@ -14,7 +14,8 @@ export const drNotesStrings = {
     sectionNotesHint: "这一节的写作意图、交接笔记与审稿处理",
     direction: "写作意图",
     handoff: "交接笔记",
-    handoffHint: "本节作者写给下一节的：衔接的主题、矛盾与意外、证据缺口。",
+    handoffHint:
+      "本节作者初稿写完时写给下一节的：衔接的主题、矛盾与意外、证据缺口。写于审稿之前，其中的说法可能已被下方的审稿修订更正。",
     review: "审稿与修订",
     paragraph: "段落：{{anchor}}",
     outcomeRevised: "已修改",
@@ -44,7 +45,7 @@ export const drNotesStrings = {
     direction: "Intent",
     handoff: "Handoff",
     handoffHint:
-      "From this section's writer to the next: themes to connect, contradictions and surprises, evidence gaps.",
+      "From this section's writer to the next, written with the first draft: themes to connect, contradictions and surprises, evidence gaps. It predates the review, so the revision below may have corrected some of it.",
     review: "Review and revision",
     paragraph: "Paragraph: {{anchor}}",
     outcomeRevised: "Revised",

@@ -159,6 +159,19 @@ body {
   font-size: 1.5em;
 }
 
+/* A research note's own headings sit under its card's title, so none is much larger than its text. */
+.prose-note h1 {
+  font-size: 1.15em;
+}
+
+.prose-note h2 {
+  font-size: 1.07em;
+}
+
+.prose-note h3 {
+  font-size: 1em;
+}
+
 .prose-doc table,
 .prose-doc .caption {
   font-size: 0.86em;

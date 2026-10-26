@@ -95,7 +95,7 @@ function CollapsedMarkdown({ text }: { text: string }) {
           !full && clipped && "[mask-image:linear-gradient(to_bottom,black_70%,transparent)]",
         )}
       >
-        <Markdown content={text} />
+        <Markdown content={text} className="prose-note" />
       </div>
       {(clipped || full) && (
         <button
