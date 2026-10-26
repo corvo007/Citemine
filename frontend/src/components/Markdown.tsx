@@ -2,7 +2,9 @@ import { Children, cloneElement, isValidElement, useMemo, type ReactNode } from 
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
+import type { Root } from "hast";
 import { splitAnswerCitations } from "@/features/search/citations";
+import { captionParagraphs } from "@/lib/captions";
 import { paperChipLabel } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { headingSlug } from "@/lib/outline";
@@ -177,6 +179,11 @@ function cellClass(children: ReactNode): string | undefined {
   return headingText(children).trim().length <= SHORT_CELL_CHARS ? "whitespace-nowrap" : undefined;
 }
 
+/** Table and figure captions are set a size below the body, as a paper sets them. */
+const rehypeCaptions = () => (tree: Root) => {
+  for (const caption of captionParagraphs(tree)) caption.properties.className = ["caption"];
+};
+
 /** Recursively walk rendered inline children, replacing citation markers in string runs with chips. */
 function injectCitations(children: ReactNode, render: (text: string) => ReactNode): ReactNode {
   return Children.map(children, (child) => {
@@ -245,9 +252,9 @@ export function Markdown({
       ...(render == null
         ? {}
         : {
-            p: ({ children }) => {
+            p: ({ children, className }) => {
               const entries = references == null ? null : referenceEntries(children);
-              if (references == null || entries == null) return <p>{inline(children)}</p>;
+              if (references == null || entries == null) return <p className={className}>{inline(children)}</p>;
               // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
               return entries.map((entry) => (
                 <p
@@ -282,7 +289,11 @@ export function Markdown({
     <div
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkCjkFriendly]}
+        rehypePlugins={[rehypeCaptions]}
+        components={components}
+      >
         {content}
       </ReactMarkdown>
     </div>

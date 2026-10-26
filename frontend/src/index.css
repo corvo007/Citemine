@@ -159,7 +159,8 @@ body {
   font-size: 1.5em;
 }
 
-.prose-doc table {
+.prose-doc table,
+.prose-doc .caption {
   font-size: 0.86em;
 }
 

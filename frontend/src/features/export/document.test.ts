@@ -139,4 +139,14 @@ describe("HTML for the clipboard and Word", () => {
     expect(html).toContain('<table border="1" style="border-collapse:collapse">');
     expect(html).toContain("<td style=");
   });
+
+  it("sets captions a size below the body, and leaves prose that names a captioned table alone", () => {
+    const table = "| a | b |\n|---|---|\n| 1 | 2 |";
+    const html = markdownToHtml(
+      `**表 1. 两组对比**\n\n${table}\n\n表 1 的第二行需要校正。\n\n\`\`\`mermaid\nflowchart LR\n  A --> B\n\`\`\`\n\n图 1. 流程 [1]。`,
+    );
+    expect(html).toContain('<p style="font-size:9pt"><strong>表 1. 两组对比</strong></p>');
+    expect(html).toContain("<p>表 1 的第二行需要校正。</p>");
+    expect(html).toContain('<p style="font-size:9pt">图 1. 流程 [1]。</p>');
+  });
 });

@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import type { Element, Root, RootContent } from "hast";
+import { captionParagraphs } from "@/lib/captions";
 import { formatReference, type ExportDocument } from "./document";
 
 export interface ExportLabels {
@@ -91,11 +92,17 @@ function styleTableElement(element: Element): void {
   }
 }
 
+/** A caption is set a size below the body (10.5 pt in Word), as a paper sets it. */
+function smallCaptions(tree: Root): void {
+  for (const caption of captionParagraphs(tree)) caption.properties.style = "font-size:9pt";
+}
+
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkRehype)
   .use(() => borderTables)
+  .use(() => smallCaptions)
   .use(rehypeStringify);
 
 /** The HTML tree of the Markdown, for a caller that changes it before it is written (Word swaps figures in). */

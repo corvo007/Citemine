@@ -1,4 +1,5 @@
-import type { Element, ElementContent, Root } from "hast";
+import type { Element, Root } from "hast";
+import { hastText, isMermaidBlock } from "@/lib/captions";
 import { loadMermaid } from "@/lib/mermaid";
 
 interface RenderedFigure {
@@ -11,23 +12,12 @@ interface RenderedFigure {
 const SCALE = 2;
 const FONT_FAMILY = '-apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif';
 
-function isMermaidBlock(element: Element): boolean {
-  if (element.tagName !== "pre") return false;
-  const code = element.children.find((child): child is Element => child.type === "element" && child.tagName === "code");
-  const classes = code?.properties.className;
-  return Array.isArray(classes) && classes.includes("language-mermaid");
-}
-
 /** The `pre > code.language-mermaid` blocks of a tree, in document order. */
 function mermaidBlocks(node: Root | Element): Element[] {
   return node.children.flatMap((child) => {
     if (child.type !== "element") return [];
     return isMermaidBlock(child) ? [child] : mermaidBlocks(child);
   });
-}
-
-function textOf(nodes: readonly ElementContent[]): string {
-  return nodes.map((node) => (node.type === "text" ? node.value : node.type === "element" ? textOf(node.children) : "")).join("");
 }
 
 /** Draw Mermaid's SVG onto a white canvas as a PNG, which every word processor shows (docx needs one beside an SVG anyway). */
@@ -82,7 +72,7 @@ async function renderFigure(code: string, index: number): Promise<RenderedFigure
 export async function embedFigures(tree: Root): Promise<void> {
   for (const [index, block] of mermaidBlocks(tree).entries()) {
     try {
-      const figure = await renderFigure(textOf(block.children), index);
+      const figure = await renderFigure(hastText(block.children), index);
       block.tagName = "figure";
       block.properties = {};
       block.children = [
