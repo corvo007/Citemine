@@ -7,7 +7,7 @@
   <p>Ask one question. CiteMine reads the full texts, checks the trial registries and the FDA labels —<br>and hands back a report where <strong>every sentence links to its source</strong>.</p>
 
   <p>
-    📚 <b>73</b> traceable citations per report ·
+    📚 <b>73–97</b> traceable citations per report ·
     🧪 <b>18</b> trial &amp; regulatory databases ·
     ⚡ <b>2.7 s</b> to parse a PDF ·
     🤖 <b>23</b> MCP tools
@@ -93,11 +93,15 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 
 ## Example Output
 
-**One Deep Research run, unedited** (2026-10-26) — *"Write a review in Chinese of how boron delivery agents for boron neutron capture therapy (BNCT) developed and where they are heading: the design logic of each generation, tumor selectivity, tumor-to-normal-tissue and tumor-to-blood boron ratios, biodistribution and imaging guidance… include a comparison table."*
+Two Deep Research runs, both unedited.
+
+### Example 1: boron delivery agents for BNCT (2026-10-26)
+
+*"Write a review in Chinese of how boron delivery agents for boron neutron capture therapy (BNCT) developed and where they are heading: the design logic of each generation, tumor selectivity, tumor-to-normal-tissue and tumor-to-blood boron ratios, biodistribution and imaging guidance… include a comparison table."*
 
 - 9 sections + a data-availability section: from the loading race to three variables → first-generation agents → BPA's pharmacokinetic ceiling → quantification & imaging → an audit of third-generation gains → the mechanism debate → a taxonomy of failures → research directions → rewriting the generational narrative
 - **73 references**: 72 papers + 1 ClinicalTrials.gov record; 1,066 evidence items audited, 72 of the run's 243 papers cited
-- 2 figures (the dosimetry assumption chain, the failure taxonomy) + 1 comparison table (third-generation gains); 20 agents, $0.60 in API cost
+- 2 figures (the dosimetry assumption chain, the failure taxonomy) + 1 comparison table (third-generation gains); 20 agents, 40 minutes, $0.60 in API cost
 - It tests the field's received narrative, weighs evidence by strength, and states where its own conclusions stop — e.g. *"BSH carries the most boron per molecule, yet its tumor-to-blood ratio in human glioma is only 0.6 ± 0.2"*, *"the only third-generation platform that raises both concentration and ratio after a single dose is PVA-BPA, and it stops at parity with BPA"*, *"BNCT has no phase III randomized trial yet"* (translated)
 
 Papers are cited with journal quartile and DOI, trial records with ID, phase, status and access date:
@@ -109,6 +113,26 @@ Papers are cited with journal quartile and DOI, trial records with ID, phase, st
 [53] ClinicalTrials.gov. "Boron Neutron Capture Therapy (BNCT) Combined With Cetuximab in the
      Treatment of Locally Recurred Head and Neck Cancer." NCT00927147. Phase 1/2; Terminated.
      No posted results. Accessed 2026-10-26.
+```
+
+### Example 2: semaglutide — papers × trial registries × regulatory data (2026-10-20)
+
+*"Write a detailed, verifiable report on semaglutide in Chinese, combining full-text papers with official databases…"*
+
+- 10 sections: molecular design → routes of administration → efficacy & estimands → obesity → cardio-renal outcomes → MASH → off-label indications → safety → discussion
+- **97 references**: 84 papers + 13 database records (ClinicalTrials.gov, EU CTR, FDA labels, FAERS, EMA, EU Union Register)
+- Evidence is graded by type rather than listed — e.g. *"FAERS counts cannot be converted into incidence"*, *"STEP 1 −14.9% vs −2.4% at 68 weeks, but effect size shifts with population, dose and estimand"*
+
+Database records are cited as reproducibly as papers:
+
+```
+[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+     Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
 ```
 
 ---

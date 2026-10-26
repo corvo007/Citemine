@@ -7,7 +7,7 @@
   <p>一个问题，读完全文、查完试验、核完 FDA 说明书——<br>给你一份<strong>每句话都能点回原文</strong>的报告。</p>
 
   <p>
-    📚 <b>73</b> 条可溯源引用 / 一次调研 ·
+    📚 <b>73–97</b> 条可溯源引用 / 一次调研 ·
     🧪 <b>18</b> 个试验与监管数据库 ·
     ⚡ <b>2.7 秒</b>解析一篇 PDF ·
     🤖 <b>23</b> 个 MCP 工具
@@ -93,11 +93,15 @@
 
 ## 效果展示
 
-**一次 Deep Research，无人工修改**（2026-10-26）：「请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓度比……包含比较表。」
+两次 Deep Research，均无人工修改。
+
+### 例一：BNCT 硼递送体系综述（2026-10-26）
+
+「请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓度比……包含比较表。」
 
 - 9 个章节 + 数据与证据可用性：从载量竞赛到三个变量 → 第一代载体 → BPA 的药代天花板 → 定量与成像 → 第三代载体增益审计 → 机制路径之争 → 失败分型 → 研究方向 → 重写代际叙事
 - **73 条引用**：72 篇论文 + 1 条 ClinicalTrials.gov 记录；审核 1066 条证据，本次论文集 243 篇中引用 72 篇
-- 2 张图（剂量学假设链、失败分型）+ 1 张比较表（第三代载体增益审计）；20 个 Agent，API 费用 $0.60
+- 2 张图（剂量学假设链、失败分型）+ 1 张比较表（第三代载体增益审计）；20 个 Agent，用时 40 分钟，API 费用 $0.60
 - 先检验领域通行的叙事，再按证据强度下判断，并写明判断的边界：
 
 > ……BSH 单位分子载量最高，人体胶质瘤的肿瘤与血硼比却仅 0.6±0.2 [1]。BPA 的该比值不随剂量上升，稳定在约 3.7:1，其主导地位来自遍布全细胞并进入核内的分布 [3][6][7]。第三代平台的载量增益多由重复注射或延后取样换得，单次给药即同时抬高浓度与比值者目前仅 PVA-BPA 一例，且止步于与 BPA 相当 [8]。……需说明的是，BSH 经巯基混合二硫键滞留并致毒的机制仍属假说 [4]，跨载体比较普遍剂量与时点不一，BNCT 尚无 III 期随机对照试验 [11]，故上述判断的置信度受限于单一模型与自设方案。
@@ -111,6 +115,28 @@
 [53] ClinicalTrials.gov. "Boron Neutron Capture Therapy (BNCT) Combined With Cetuximab in the
      Treatment of Locally Recurred Head and Neck Cancer." NCT00927147. Phase 1/2; Terminated.
      No posted results. Accessed 2026-10-26.
+```
+
+### 例二：司美格鲁肽调研，论文 × 试验登记 × 监管数据（2026-10-20）
+
+「请用中文撰写一份详细、可核查的司美格鲁肽调研报告，结合原始论文正文与官方数据库……」
+
+- 10 个章节：分子设计 → 给药途径 → 疗效与 estimand → 肥胖 → 心肾硬终点 → MASH → 超说明书适应证 → 安全性 → 讨论
+- **97 条引用**：84 篇论文 + 13 条数据库记录（ClinicalTrials.gov、EU CTR、FDA 说明书、FAERS、EMA、欧盟上市登记）
+- 主动区分证据类型，而不是罗列结论：
+
+> ……在持续用药且剂量到位的高风险人群中，减重和心肾获益方向稳定——STEP 1 68 周 −14.9% 对 −2.4% [5]，SELECT MACE HR 0.80 [6]，FLOW 肾脏复合终点 HR 0.76 [7]；但效应量随人群、剂量与 estimand 移动，STEP 2 糖尿病队列仅 −9.6% [8]。……安全性须分级：胆囊事件合并 RR 2.08 [13]，胰腺炎随机数据无信号 [14]，FAERS 计数不能换算发生率 [15]。
+
+引用不只是 DOI，数据库记录同样可复现：
+
+```
+[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+     Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
 ```
 
 ---
