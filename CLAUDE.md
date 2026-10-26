@@ -83,41 +83,39 @@
 
 ### 当前决策（2026-10-26）
 
-开放方向（先后未重排；第 6 条是用户 10-25 定的下一次要做的）：
+开放方向（先后未重排；第 6、7 条是用户定的下一步：Zotero 前端入口 10-25，Handoff Notes 与 HTML 展示 10-26）：
 
 1. **课题反馈学习** — 方向已确认（10-20），从 F0 交互与标签起步。`docs/plans/2026-10-20-feedback-learning-roadmap.md`
-2. **查询理解后续验收** — `docs/plans/2026-10-21-query-understanding-followup.md`
+2. **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`
 3. **前端缺失页面** — 阅读页（PDF viewer + HTML fallback）、独立聊天页
 4. **领域数据库 Phase 3** — 快搜接领域工具 + 独立证据卡
 5. **开源准备** — `package.json` 去 `private` / 改名 / 加 `bin`（AGPL-3.0 已加）
 6. **Zotero 前端入口** — 后端已就绪；论文库「从 Zotero 导入」、导出到 Zotero、同步、连接状态。范围见 `docs/plans/2026-10-23-zotero-integration-followup.md`「下一步」第 4 条
+7. **Handoff Notes 与 HTML 全文展示** — DR 页 Research Notes 折叠面板；阅读页里 HTML 入库的论文按 Markdown 渲染。见「进行中」
+
+### 待你决定
+
+- 其余 468 篇 pdf_ocr 是否用 `scripts/reextract-works.ts` 重提取（10-25 跨列修复也要重提取才生效）
+- 结构化全文存量重处理：PMC 网页约 157 篇；其余批次 Springer 257、PMC 107、Elsevier 约 351（Elsevier 存量也缺 10-24 补上的正文）
+- 存量 166 条运行补标题（`scripts/name-queries.ts`）
+- 缺作者、期刊的存量回填（bnct3 / bnct4 批量导入与 10-23 前本地上传）
+- 10-26 前结束的 96 条 DR 运行补 `duration` / `completed_at` / `cost`（可按 `dr_events` 时间与各 agent 费用算）
+- 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空（`docs/plans/2026-10-25-library-tags-ui.md`）
+- 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
 
 ### 进行中
 
-- **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ 阅读页 / chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查。**待用户决定**：存量 166 条运行补标题（`scripts/name-queries.ts`）；缺作者、期刊的存量（bnct3 / bnct4 批量导入与 10-23 前本地上传）回填；10-26 前结束的 96 条 DR 运行补 `duration` / `completed_at` / `cost`（可按 `dr_events` 时间与各 agent 费用算）
+- **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ 阅读页 / chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
+- **Handoff Notes 与 HTML 全文展示**（用户 10-26：下一步可以做）— `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`、`docs/plans/2026-05-06-html-content-display-notes.md`。DR 页的 Research Notes 折叠面板与 section 重写 context；阅读页按 `fulltextSource` 切换，PDF 走 viewer、HTML 入库的论文走 Markdown 渲染
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：独立聊天页、DR 追问接数据库工具（等证据卡）、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
-- **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3
-- **检索质量** — `docs/reports/2026-10-17-retrieval-quality-decision.md`、`docs/reports/2026-10-18-text-model-daily-deployment.md`。日常用 Qwen3-Embedding-8B 文本模型；"直接相关率 > 80% 且保留来源多样性"未达成。下一步见报告 §当前瓶颈
-- **查询理解** — `docs/plans/2026-10-21-query-understanding-followup.md`。三轮已验收（`scripts/test-search-pipeline.ts` 22/24）。剩余：冻结问题集与留出题、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **本地 PDF 提取质量** — `docs/reports/2026-10-22-pdf-glyph-repair.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-10-23-bnct-reextraction.md`。**待用户决定**：其余 468 篇 pdf_ocr 是否用 `scripts/reextract-works.ts` 重做（10-25 跨列修复也要重提取才生效）。剩余见报告「下一步」：长尾字形、表头混入标题 / 横排表、引文块后段落错位；单元格换行拆行搁置（教训 #70）
-- **本地提取速度（CoreML）** — `docs/reports/2026-10-22-coreml-layout-performance.md`。剩余：启动 5 → 12 s（`ModelCacheDirectory` 可缓存）、Linux 未实测、空闲释放会话 / 内存紧张回退 CPU 待评估
-- **结构化全文提取（html_api，占库 71%）** — `docs/reports/2026-10-23-fulltext-path-audit.md`、`docs/reports/2026-10-24-tables-captions-notes-audit.md`。决定：图片不提取不保存，图注表注必须进索引（10-23）；保留原获取顺序与降级，只改各来源本身（10-24）。待做见报告末「下一步」：存量重处理其余批次（Springer 257、PMC 107、Elsevier 约 351，Elsevier 存量也缺 10-24 补上的正文；PMC 网页约 157 篇待用户决定）、CMAJ 未实测、上下标空格、旧 Springer 页面许可声明入库。`2026-10-18-fulltext-channel-audit.md` 的 `requirePdfText=true` 一段已过期
-- **浏览器连接器** — `docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/2026-10-20-connector-html-first.md`。0.4.1 已完成；剩余：Elsevier / T&F 之外的出版商按需扩
-- **Online 快搜速度** — `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5。全源 p50 88 s，剩余瓶颈不在代码
-- **DR 实测复盘与改进** — 复盘 `docs/research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md`、文风 `docs/research/2026-10-24-dr-writing-quality-vs-human-reviews.md`、**追踪 `docs/plans/2026-10-24-dr-fix-tracker.md`**。用户 10-24 定：评价金标准是优秀人类综述；可用性披露归一章；少用代码限制、语义交给 Reviewer。剩余见追踪表
-- **DR 引用广度** — `docs/research/2026-10-24-dr-citation-breadth-review.md`。剩余：C 等完整 E2E；数值图待 Phase 2
-- **DR 写作上下文** — `docs/plans/2026-05-07-writer-context-bloat-analysis.md`。待优化：context 膨胀（topK 降级 / 摘要模式）
-- **DR 信息架构** — `docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`。残余：篇幅超 editorial ceiling、少量 table / prose replay
-- **DR 成本** — 按角色配模型已就位（`llmRoleAssignments`），planner 已配快模型；剩余：其余角色配便宜模型
-- **Handoff Notes / HTML 内容展示** — `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`、`docs/plans/2026-05-06-html-content-display-notes.md`。随 DR 页与阅读页做
-- **库作为标签** — `docs/plans/2026-10-25-library-tags-ui.md`。**第二步待拍板**：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空
 - **Zotero** — `docs/plans/2026-10-23-zotero-integration-followup.md`。写入暂只用 Debug Bridge 3.0.1。剩余：前端入口（当前决策 6）、无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
-- **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。待做：入库门槛方案 C + 摘要入库方案 B；MCP `search_library` 是否保留重排；旧向量库重建前入库回滚（用户决定暂不处理）
-- **代码审计** — `docs/research/2026-05-29-comprehensive-code-audit.md`（剩结构性项：超 600 行文件、Registry 层级、daemonFetch 泛型）；`docs/research/2026-10-21-post-july-commit-review.md`
+- **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。下一步 Phase 3
+- **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
 - **课题反馈学习** — `docs/plans/2026-10-20-feedback-learning-roadmap.md`、`docs/research/2026-10-20-feedback-learning-asreview.md`。F0 交互与标签 → F1 学习原型 → F2 课题队列；约束：零 Python 依赖 + SEA 分发
-- **分发** — SEA 单 exe 三平台 + CI 已完成（`docs/research/2026-04-01-single-executable-packaging.md`），剩余见当前决策 5；Docker 兜底 + 后端托管前端待前端成熟（`docs/plans/2026-04-24-deployment-forms-and-defaults.md`）；检索与文本处理 native 迁移待评估（`docs/research/2026-04-24-code-protection-and-distribution-strategy.md`）
-- **商业模式** — `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md`。开源 + BYOK + 学术服务订阅；条件：前端完成 + 前 10 用户反馈
-- **遥测与日志** — `docs/plans/2026-06-30-backlog-design-notes.md`。遥测先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一
+- **库作为标签** — `docs/plans/2026-10-25-library-tags-ui.md`。第一步已做，第二步见「待你决定」
+- **7 月后提交审查后续** — `docs/plans/2026-10-22-post-july-review-followups.md`。方案 B / C 与重排见「待你决定」；旧向量库重建前入库回滚用户决定暂不处理
+
+主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 
 ### 持续
 
@@ -125,6 +123,8 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑待真实失败验证；入库长尾与 OpenAlex 429 待下次完整运行确认 |
+| 全文提取质量 | 本地 PDF：`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-10-22-pdf-glyph-repair.md`；网页 / API：`docs/reports/2026-10-23-fulltext-path-audit.md`、`docs/reports/2026-10-24-tables-captions-notes-audit.md` | 发现问题或抽检时按出版社 / 版式修，保留原获取顺序与降级、只改各来源本身（10-24）。挂着：长尾字形、表头混入标题 / 横排表、引文块后段落错位（单元格换行拆行搁置，教训 #70）；CMAJ 未实测、上下标空格、旧 Springer 页面许可声明入库。`2026-10-18-fulltext-channel-audit.md` 的 `requirePdfText=true` 一段已过期 |
 
 ### 搁置
 
@@ -144,6 +144,11 @@
 | MuPDF stderr 噪声 / Watermark v2 / CLI `dr status` | — | P3–P4，不紧迫 |
 | DR evaluator 阈值 | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | 质量回归两轮修复后唯一未修项，不紧迫 |
 | DR 方法透明度（Run Manifest 等） | `docs/research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md` §7 | 暂缓，先比较候选方案 |
+| Online 快搜速度 | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | 全源 p50 88 s，剩余瓶颈在外部 API 与 Sci-Hub，代码上没有可做的 |
+| Docker 兜底分发 + 后端托管前端 | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` | 等前端成熟（SEA 单 exe 已完成，开源准备见当前决策 5）；检索 / 文本处理 native 迁移待评估（`docs/research/2026-04-24-code-protection-and-distribution-strategy.md`） |
+| DR 写作上下文膨胀 | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 05 月写作占 60 min，10-26 BNCT 完整运行约 16 min；重测后再定是否要 topK 降级 / 摘要模式 |
+| 商业模式 | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 开源 + BYOK + 学术服务订阅；条件（前端完成 + 前 10 用户反馈）未满足 |
+| 遥测与日志埋点 | `docs/plans/2026-06-30-backlog-design-notes.md` | 先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一，暂无紧迫需求 |
 
 ### 放弃
 

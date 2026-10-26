@@ -237,8 +237,16 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **DR 引用广度 A/B/C**（10-24，`docs/research/2026-10-24-dr-citation-breadth-review.md`）：诊断修正——库大小已不是瓶颈（库 ≥138 篇时引用停在 66–84，BNCT 189 篇只引 38%），瓶颈在写作侧（每位点 1.16 篇引文对 Hou 2.25、`search_library` 页面小且无每篇上限、写作者看不到库清单）。已做：写作检索页面下限 10 块、每篇 1 块（A）、每节库内论文清单（B）、`get_references` 共引排序与引文扩展列为核心步骤（C）、写作结构改为"先概括再锚定"（用户决定）、摘要名下点名正文节的问题进修订且修订循环至多 3 轮。五次 BNCT 写作回放：引用 76 → 94 篇、每句引用 0.61 → 0.81、并引位点 15% → 24%；代价是正文 8,971 → 10,457 字、表格 1 → 6
 - **DR 报告图表**（10-25，`docs/research/2026-10-25-dr-figures-mermaid-evaluation.md` §5.1）：报告可带 Mermaid 图（flowchart / graph / timeline / quadrantChart / mindmap），大纲阶段规划（每节可选、≤3 张），节写作者画出，代码管二值规则（白名单、≤12 节点、标签 ≤24 字、图注带引用、`mermaid.parse`，`Lib/Mermaid` 用 jsdom 只在导入期间），审稿人 D1 判断图是否多余、修订可按其意见删图，装配时图注重编号，前端 strict 模式渲染并随主题。BNCT 回放 3 规划 / 3 画出 / 审稿删 1
 - **DR 完成列**（10-26）：完成时写 `completed_at` 与 `cost`（各 agent 估算费用之和，从事件日志取，重启后续跑不漏算），每段运行结束累加 `duration`；写作回放脚本同样写入。10-26 前结束的 96 条是否回填待用户决定
+- **DR 实测复盘结案**（10-26，`docs/plans/2026-10-24-dr-fix-tracker.md`）：复盘条目全部处理；S2 内部接口 405 修复已合并（`6207cf0`），10-26 BNCT 完整运行中正常；OpenAlex key 用户 10-26 已填。未完成行转入 CLAUDE.md「持续 · DR 写作质量」
+- **DR 引用广度结案**（10-26，`docs/research/2026-10-24-dr-citation-breadth-review.md`）：写作侧 A/B/C 经 10-24 完整运行验证（库内被引 38% → 67%、并引 22%）；遗留的研究阶段供给问题（评估者判充分前至少消化一轮引文扩展候选）转入「持续 · DR 写作质量」
 
 ### 其他
 - **Zotero 集成复查修复**（10-23，`docs/plans/2026-10-23-zotero-integration-followup.md`）：Zotero 10 实测后修了 export 返回值双重编码、集合归属改 `setCollections`、按 DOI/标题查重、三个动作接受 `libraryId`、附件选择排除 pdf2zh 派生件、sync 游标带 `Zotero-Server-ID`、abort 信号贯穿；新增 CLI `zotero export`
+- **主体完成、只剩尾巴的五条**（10-26 从 CLAUDE.md「进行中」移出，用户决定；尾巴照录）：
+  - 浏览器连接器（`docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/2026-10-20-connector-html-first.md`、验证 `docs/reports/2026-10-18-browser-connector-live-validation.md`）：0.2.0 实下载 → 0.4.0 HTML-first → 0.4.1 代理域名设置项。尾巴：Elsevier / T&F 之外的出版商按需扩
+  - 本地提取速度与内存（`docs/reports/2026-10-22-coreml-layout-performance.md`）。尾巴：进程启动 5 → 12 s（CoreML 编译 17 分区，`ModelCacheDirectory` 可缓存，P3）、Linux 未实测、空闲释放会话 / 内存紧张回退 CPU 待评估
+  - DR 成本：`llmRoleAssignments` 按角色配模型（06-23）、Semaphore(3) $37 → $7、10-21 一键 SiliconFlow 给 planner 配快模型。尾巴：其余角色配便宜模型
+  - 代码全面审计（`docs/research/2026-05-29-comprehensive-code-audit.md`）：127 条中 06-03 修 57、10-23 再修 30、19 条被后续工作覆盖。尾巴：结构性项（超 600 行文件、Registry 层级、daemonFetch 泛型）与按设计保留项；另见 `docs/research/2026-10-21-post-july-commit-review.md`
+  - 检索质量（`docs/reports/2026-10-17-retrieval-quality-decision.md`、`docs/reports/2026-10-18-text-model-daily-deployment.md`）：一轮修复完成，日常用 Qwen3-Embedding-8B 文本模型。"直接相关率 > 80% 且保留来源多样性"未达成（42 问开发集前十精确率 42.86%，AI 暂定标签），下一步并入 CLAUDE.md「检索与查询理解验收」
 - **代码 Wiki 与 README**（10-26）：`docs/code-wiki.md`（各模块行数、进程模型、主要流程、改什么去哪找）；README 换成当前界面截图，示例为 10-26 BNCT 与 10-24 司美格鲁肽两次 DR
 - **7 月后提交审查后续**（10-23，`docs/plans/2026-10-22-post-july-review-followups.md`）：Lib→Services 三处反向引用（`ShortTags` / `WorkIdentity` 移入 Lib，`Lib/Daemon` 改为 `src/Server`）、代理域名配置化、健康检查 search 改报「未探测」

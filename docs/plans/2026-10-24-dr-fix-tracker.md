@@ -9,6 +9,8 @@
 > 验证方式：零网络回归 + 写作阶段回放（冻结回放资产见 W-6）。完整付费 E2E 仍按 07-27 约束单独决定。
 >
 > 评价金标准（用户 10-24）：与优秀人类综述对比（`docs/research/refs/`），不是规则符合度或审稿分数。
+>
+> **10-26 结案**：复盘条目全部处理完。仍开着的 W-13 Phase 2（数值图）、W-15/16/17、P1-1（续跑待真实失败验证）、P2-b（入库长尾观察）、P2-c（待下次完整运行确认），以及研究阶段供给问题（`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1），转入 `CLAUDE.md`「持续 · DR 写作质量」，每次完整 DR 运行后复查。10-26 BNCT 完整运行（`q-1792978025551-6uirvv`）：40 分钟、$0.60、73 篇引用、2 张图。
 
 状态：✅ 已完成并验证 ｜ 🟡 已实现、待回放或 E2E 验证 ｜ 🔄 进行中 ｜ ⬜ 未开始 ｜ ⏸ 需要真实运行才能推进
 
@@ -51,9 +53,9 @@
 | P1-2 | 论文检索 provider（PubMed、OpenAlex、Crossref、S2、CORE 等）进来源活动台账 | ✅ | `0a3b6eb` | BNCT E2E：可用性一章写出各库检索次数与多次空结果 |
 | P2-a | 篇幅：用户字数目标折算为章节预算；中文按字数给预算 | ✅ | `d365316` | 回放 A–C 正文 9,096–10,065 字，均在 6,000–10,000 目标内 |
 | P2-b | 入库长尾（单次 `ingest_papers` 441 s）：先 `--trace` 定位 | ⏸ | | BNCT E2E 中研究员最长 518 s（含入库），未再出现 441 s 单次入库；继续观察 |
-| P2-c | OpenAlex 429 / reranker 超时 | 🟡 | `f62db43` | BNCT E2E：OpenAlex 966 次失败，根因是无 key 共享每 IP 日预算耗尽（retryAfter 约 22 小时）。已加 API key 设置与长等待暂停；用户账号已存在 key，需在 openalex.org/settings/api-key 复制后填入设置。另见 arXiv 429（534）、CORE 500（345）、S2 internal 405（174）、一次 reranker 返回分数缺 1 |
+| P2-c | OpenAlex 429 / reranker 超时 | 🟡 | `f62db43` | BNCT E2E：OpenAlex 966 次失败，根因是无 key 共享每 IP 日预算耗尽（retryAfter 约 22 小时）。已加 API key 设置与长等待暂停；用户 10-26 已在设置填入 key，待下次完整运行确认 429 消失。另见 arXiv 429（534）、CORE 500（345）、S2 internal 405（174）、一次 reranker 返回分数缺 1 |
 | P2-d | 台账：被 provider 在请求前拒绝的调用（PMDA 关键词检索需产品 URL）不计为失败 | ✅ | `c0a28cb` | BNCT 可用性一章曾写"PMDA 检索失败" |
-| P2-e | S2 internal 405：浏览器版本自动更新、错误不伪装为空结果；OpenAlex 暂停不进入长重试 | 🟡 | worktree `codex/s2-internal-405`；OpenAlex `dfb9daf` | 15/15 真实 internal 请求 200；独立 MCP 搜索、全文入库和阅读通过；最终搜索 9.33 s / 10 篇。已修单 provider 10 s 提前截止，网络超时记录保留；尚未合并主分支或重跑完整 DR。见 [复验报告](../research/2026-10-24-s2-internal-405-and-profile-refresh.md) |
+| P2-e | S2 internal 405：浏览器版本自动更新、错误不伪装为空结果；OpenAlex 暂停不进入长重试 | ✅ | `651cc5d`（合并 `6207cf0`）；OpenAlex `dfb9daf` | 15/15 真实 internal 请求 200；独立 MCP 搜索、全文入库和阅读通过；最终搜索 9.33 s / 10 篇。已修单 provider 10 s 提前截止，网络超时记录保留。10-24 合并主分支；10-26 BNCT 完整运行中 S2 内部 API 检索正常。见 [复验报告](../research/2026-10-24-s2-internal-405-and-profile-refresh.md) |
 
 ## 复盘 §3 问题的对应关系
 
