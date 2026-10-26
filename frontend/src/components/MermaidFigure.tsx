@@ -66,6 +66,9 @@ export function MermaidFigure({ code }: { code: string }) {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
+          // Otherwise a failed render draws Mermaid's own error graphic into a temporary element on
+          // <body> and leaves it there, below the whole page; the fallback below shows the source instead.
+          suppressErrorRendering: true,
           // Point labels are centred under their point with no box; a wider chart keeps them off the axes.
           quadrantChart: { chartWidth: 700, chartHeight: 500 },
           theme: "base",
