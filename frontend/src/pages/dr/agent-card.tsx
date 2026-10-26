@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
@@ -7,9 +7,6 @@ import { asRecord } from "@/lib/records";
 import type { DrAgentNote } from "@/stores/drStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./timeline-model";
 import { formatCost, formatMs } from "./shared";
-
-/** Text longer than this is clamped until the reader asks for all of it. */
-const LONG_TEXT = 320;
 
 const ROLE_KEYS = {
   coordinator: "drTimeline.roleCoordinator",
@@ -282,15 +279,28 @@ function DraftView({ title, text, compact }: { title: string; text: string; comp
   );
 }
 
-/** Pre-wrapped text, clamped to a few lines when long, with a toggle for the rest. */
+/** Pre-wrapped text, clamped to four lines, with a toggle only when the clamp actually hides something. */
 export function ClampedText({ text, className }: { text: string; className?: string }) {
   const { t } = useTranslation();
   const [full, setFull] = useState(false);
-  const long = text.length > LONG_TEXT;
+  const [clipped, setClipped] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  // Whether four lines hold the text depends on the width it is laid out at, not on its length.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el == null || full) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, full]);
   return (
     <div className={className}>
-      <p className={cn("whitespace-pre-wrap break-words", long && !full && "line-clamp-4")}>{text}</p>
-      {long && (
+      <p ref={ref} className={cn("whitespace-pre-wrap break-words", !full && "line-clamp-4")}>
+        {text}
+      </p>
+      {(clipped || full) && (
         <button
           type="button"
           onClick={() => setFull((value) => !value)}
