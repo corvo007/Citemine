@@ -143,6 +143,8 @@ export const queries = sqliteTable(
   {
     id: text("id").primaryKey(),
     question: text("question").notNull(),
+    /** A short name for the run, generated from the question; null until it is generated (or if that failed). */
+    title: text("title"),
     searchMode: text("search_mode").notNull(), // local|online|hybrid|deep_research
     libraryId: text("library_id")
       .notNull()

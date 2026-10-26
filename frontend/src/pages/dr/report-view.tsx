@@ -6,15 +6,23 @@ import { Markdown, type CitationContext } from "@/components/Markdown";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
 import { Button, cn } from "@/components/ui";
 import type { DrawerState } from "@/Layout";
-import { buildReportDocument, citedPapers, followUpParts, isReferencesHeading } from "@/features/export/document";
+import {
+  buildReportDocument,
+  citedPapers,
+  followUpParts,
+  isReferencesHeading,
+  titleFromQuestion,
+} from "@/features/export/document";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
 import { copyExportDocument } from "@/features/export/clipboard";
+import { WordExportButton } from "@/features/export/WordExportButton";
 import { readOutline } from "@/lib/outline";
 import type { DrTimelineEvent } from "@/stores/drStore";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { FollowUpThread } from "@/pages/followup/FollowUpThread";
 import type { FollowUpTurn } from "@/pages/followup/turn";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
+import { buildReportExport } from "./export";
 import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
 import {
@@ -26,9 +34,13 @@ import {
   readFdaSafetyReferences,
 } from "./reference-cards";
 
-/** The finished report with its outline, followed by the follow-up turns asked on it. */
+/**
+ * The finished report under its title, with copy and Word export beside the title and the outline
+ * beside the report, followed by the follow-up turns asked on it.
+ */
 export function ReportView({
   question,
+  title,
   report,
   timeline,
   scrollRef,
@@ -37,8 +49,9 @@ export function ReportView({
   onRegenerateFollowUp,
   followUpBusy,
 }: {
-  /** Names the exported reference file. */
   question: string;
+  /** The run's generated name; without one the report is titled from the question. */
+  title: string | null;
   report: string;
   timeline: DrTimelineEvent[];
   /** The scroll container, where text can be selected and quoted in a follow-up. */
@@ -51,10 +64,12 @@ export function ReportView({
   followUpBusy: boolean;
 }) {
   const { t } = useTranslation();
+  const reportTitle = title ?? titleFromQuestion(question);
   const [copied, setCopied] = useState(false);
+  // The copy is what the page shows: the title, then the report with its references.
   const copyReport = () => {
     const doc = buildReportDocument({ report, parts: [], reportReferences: referencesByNumber, evidence: [] });
-    void copyExportDocument(doc, { references: t("search.references") }).then(() => {
+    void copyExportDocument({ ...doc, title: reportTitle }, { references: t("search.references") }).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     });
@@ -106,9 +121,9 @@ export function ReportView({
         }));
         return citedPapers([...report, ...answers.references]);
       };
-      return <CitationExportMenu question={question} collect={collect} className="ml-3 align-middle" />;
+      return <CitationExportMenu name={reportTitle} collect={collect} className="ml-3 align-middle" />;
     },
-    [question],
+    [reportTitle],
   );
   // A follow-up's own passages open beside the report the way quick-search evidence does.
   const followUpCitations = useMemo<CitationContext>(
@@ -129,6 +144,34 @@ export function ReportView({
       {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
       <div className="mx-auto flex max-w-4xl gap-8 py-6">
         <div className="min-w-0 max-w-[76ch] flex-1">
+          {report.length > 0 && (
+            <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
+              {/* Above the report's own h2 sections (prose-base, 1.5em). */}
+              <h1 className="min-w-0 flex-1 font-serif text-[1.75rem] font-semibold leading-tight tracking-tight text-ink">
+                {reportTitle}
+              </h1>
+              <div className="flex shrink-0 items-center gap-1 pt-1">
+                <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyReport}>
+                  {copied ? t("search.copied") : t("dr.copyReport")}
+                </Button>
+                <WordExportButton
+                  size="xs"
+                  disabled={followUpBusy}
+                  build={() =>
+                    buildReportExport({
+                      question,
+                      title,
+                      report,
+                      timeline,
+                      followUps,
+                      followUpEvidence,
+                      followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
+                    })
+                  }
+                />
+              </div>
+            </header>
+          )}
           {evidenceChunks > 0 && (
             <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
               {t("dr.evidenceAudited", { count: evidenceChunks })}
@@ -143,11 +186,6 @@ export function ReportView({
               {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
               {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
               <DatabaseEvidenceCards references={facts?.references} />
-              <div className="mt-4 flex items-center gap-1">
-                <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyReport}>
-                  {copied ? t("search.copied") : t("dr.copyReport")}
-                </Button>
-              </div>
               <FollowUpThread
                 turns={followUps}
                 renderAnswer={(turn) => (

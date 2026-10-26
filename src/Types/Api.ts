@@ -91,6 +91,8 @@ export interface ApiErrorPayload {
 export interface RecentQuery {
   id: string;
   question: string;
+  /** Generated from the question; null until generated, or when generating failed. */
+  title: string | null;
   searchMode: SearchMode;
   libraryId: string;
   /** "all" when the query searched every library; libraryId is then where online papers were ingested. */

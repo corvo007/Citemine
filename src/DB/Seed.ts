@@ -186,6 +186,7 @@ function createTables(): void {
     CREATE TABLE IF NOT EXISTS queries (
       id TEXT PRIMARY KEY,
       question TEXT NOT NULL,
+      title TEXT,
       search_mode TEXT NOT NULL,
       library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'queued',
@@ -269,6 +270,11 @@ function createTables(): void {
   }
   try {
     sqlite.exec("ALTER TABLE queries ADD COLUMN library_scope TEXT NOT NULL DEFAULT 'library'");
+  } catch {
+    /* already exists */
+  }
+  try {
+    sqlite.exec("ALTER TABLE queries ADD COLUMN title TEXT");
   } catch {
     /* already exists */
   }

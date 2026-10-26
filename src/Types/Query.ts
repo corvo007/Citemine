@@ -22,6 +22,7 @@ export type RetrievalStrategy = z.infer<typeof retrievalStrategySchema>;
 
 export const sseEventTypeSchema = z.enum([
   "status",
+  "title", // The run's generated name
   "evidence",
   "answer_delta",
   "answer",

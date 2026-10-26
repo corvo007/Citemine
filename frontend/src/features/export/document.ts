@@ -43,7 +43,7 @@ export interface ExportSection {
 export interface ExportDocument {
   title: string | null;
   meta: string | null;
-  /** The whole question, quoted under the title when the title only gives its first sentence. */
+  /** The whole question, quoted under the title unless the title is the question itself. */
   question: string | null;
   sections: ExportSection[];
   /** A report's own reference list, kept as written; generated entries follow it. */
@@ -85,16 +85,29 @@ function sourceFromEvidence(item: ExportableEvidence): ExportSource {
 const MAX_TITLE = 80;
 
 /**
- * Put a run's question at the head of its document. A question that reads as a title is the title;
- * a long one (a Deep Research brief) gives its first sentence as the title and is quoted in full.
+ * What a run is called when it has no generated title (one from before titles, or naming failed): a
+ * question that reads as a title is the title; a long one (a Deep Research brief) gives its first sentence.
  */
-export function headedBy(doc: ExportDocument, question: string, meta: string): ExportDocument {
+export function titleFromQuestion(question: string): string {
   const asked = question.trim();
-  if (asked.length <= MAX_TITLE && !asked.includes("\n")) return { ...doc, title: asked, meta, question: null };
+  if (asked.length <= MAX_TITLE && !asked.includes("\n")) return asked;
   const sentence = /^[^\n]*?[。？！?!]/u.exec(asked)?.[0] ?? asked.split("\n")[0] ?? asked;
   const chars = [...sentence.replace(/[。.]$/u, "")];
-  const title = chars.length > MAX_TITLE ? `${chars.slice(0, MAX_TITLE - 1).join("")}…` : chars.join("");
-  return { ...doc, title, meta, question: asked };
+  return chars.length > MAX_TITLE ? `${chars.slice(0, MAX_TITLE - 1).join("")}…` : chars.join("");
+}
+
+/**
+ * Put a run's name at the head of its document: its generated title, or one taken from the
+ * question. The whole question is quoted under it unless the title is the question itself.
+ */
+export function headedBy(
+  doc: ExportDocument,
+  run: { question: string; title: string | null },
+  meta: string,
+): ExportDocument {
+  const asked = run.question.trim();
+  const title = run.title ?? titleFromQuestion(asked);
+  return { ...doc, title, meta, question: title === asked ? null : asked };
 }
 
 /**

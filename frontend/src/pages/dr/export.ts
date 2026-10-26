@@ -6,11 +6,12 @@ import type { FollowUpTurn } from "@/pages/followup/turn";
 import { readReportReferences, readWritingFacts } from "./report-references";
 
 /**
- * What "Export Word" writes for a report: the question as its title, the report, its finished
- * follow-ups, then the report's reference list with the follow-ups' passages added.
+ * What "Export Word" writes for a report: the run's title over its question, the report, its
+ * finished follow-ups, then the report's reference list with the follow-ups' passages added.
  */
 export function buildReportExport(input: {
   question: string;
+  title: string | null;
   report: string;
   timeline: readonly DrTimelineEvent[];
   followUps: readonly FollowUpTurn[];
@@ -24,8 +25,6 @@ export function buildReportExport(input: {
     reportReferences: readReportReferences(readWritingFacts(input.timeline)),
     evidence: input.followUpEvidence,
   });
-  return {
-    doc: headedBy(doc, input.question, `CiteMine Deep Research · ${formatDay(now)}`),
-    fileName: exportFileName(input.question, "docx", now),
-  };
+  const headed = headedBy(doc, input, `CiteMine Deep Research · ${formatDay(now)}`);
+  return { doc: headed, fileName: exportFileName(headed.title ?? input.question, "docx", now) };
 }

@@ -18,12 +18,13 @@ const FORMATS = [
  */
 export function CitationExportMenu({
   collect,
-  question,
+  name,
   className,
 }: {
   /** Read on click, from the page as it is then. */
   collect: () => { paperIds: string[]; skipped: number };
-  question: string;
+  /** What the run is called; names the file. */
+  name: string;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -60,7 +61,7 @@ export function CitationExportMenu({
     api
       .exportCitations({ paperIds, format: choice.format })
       .then((result) => {
-        const fileName = exportFileName(question, choice.extension, new Date());
+        const fileName = exportFileName(name, choice.extension, new Date());
         saveFile(new Blob([result.content], { type: choice.type }), fileName);
         const left = skipped + result.missing.length;
         if (left > 0) setNotice({ danger: false, text: t("export.skipped", { count: left }) });

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { SseEnvelope } from "@/lib/sse/events";
+import { readTitle, type SseEnvelope } from "@/lib/sse/events";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
@@ -7,6 +7,8 @@ export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]
 
 export interface QueryRunState {
   queryId: string | null;
+  /** The run's generated name; null until it arrives (or when generating it failed). */
+  title: string | null;
   statusStep: string;
   statusDetail: string;
   evidence: EvidenceEvent[];
@@ -18,6 +20,7 @@ export interface QueryRunState {
 
 export const initialQueryRunState: QueryRunState = {
   queryId: null,
+  title: null,
   statusStep: "idle",
   statusDetail: "",
   evidence: [],
@@ -58,6 +61,8 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
         statusDetail: detail.length > 0 ? detail : state.statusDetail,
       };
     }
+    case "title":
+      return { ...state, title: readTitle(data) ?? state.title };
     case "evidence":
       return { ...state, evidence: upsertEvidence(state.evidence, data as unknown as EvidenceEvent) };
     case "answer_delta":

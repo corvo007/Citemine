@@ -22,6 +22,8 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   progress: ["quick-search", "papers"],
   error: ["quick-search", "deep-research", "papers", "follow-up"],
   done: ["quick-search", "deep-research", "papers", "follow-up"],
+  // The run's generated name (quick search and Deep Research alike)
+  title: ["quick-search", "deep-research"],
   // Quick search
   evidence: ["quick-search", "follow-up"],
   answer: ["quick-search", "deep-research", "follow-up"],

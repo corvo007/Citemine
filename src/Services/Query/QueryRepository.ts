@@ -31,6 +31,11 @@ export function insertQueryFilters(queryId: string, filters: QueryFilters): void
     .run();
 }
 
+/** Name a run (the title generated from its question). */
+export function setQueryTitle(queryId: string, title: string): void {
+  db.update(queries).set({ title }).where(eq(queries.id, queryId)).run();
+}
+
 /** Persist the final answer and, for DR, its typed report-reference snapshots. */
 export function updateQueryAnswer(queryId: string, answer: string, references?: unknown[]): void {
   db.update(queries)
@@ -245,6 +250,7 @@ export function listQueries(libraryId?: string) {
     .select({
       id: queries.id,
       question: queries.question,
+      title: queries.title,
       searchMode: queries.searchMode,
       libraryId: queries.libraryId,
       libraryScope: queries.libraryScope,

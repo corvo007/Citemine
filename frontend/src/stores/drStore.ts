@@ -1,9 +1,9 @@
 import { create } from "zustand";
-import type { SseEnvelope } from "@/lib/sse/events";
+import { readTitle, type SseEnvelope } from "@/lib/sse/events";
 import { asRecord } from "@/lib/records";
 
 /** Event types consumed into report/agent state, never shown as timeline rows. */
-const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer"]);
+const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer", "title"]);
 
 export interface DrTimelineEvent {
   seq: number;
@@ -61,6 +61,8 @@ const EMPTY_AGGREGATE: DrAggregateStats = {
 };
 
 export interface DrRunState {
+  /** The run's generated name; null until it arrives (or when generating it failed). */
+  title: string | null;
   timeline: DrTimelineEvent[];
   /** Each agent's own text and reasoning, kept apart from the structured timeline. */
   notes: DrAgentNote[];
@@ -85,6 +87,7 @@ export interface DrRunState {
 }
 
 export const initialDrRunState: DrRunState = {
+  title: null,
   timeline: [],
   notes: [],
   unattributedNotes: 0,
@@ -132,6 +135,9 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     base.pendingInteractionId = null;
   }
 
+  if (envelope.type === "title") {
+    return { ...base, title: readTitle(data) ?? base.title };
+  }
   if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
     return { ...base, ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null) };
   }

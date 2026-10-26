@@ -55,9 +55,11 @@ export function Layout() {
   // Libraries are tags shown on rows and recent queries; nothing in the shell is scoped to one.
   const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
   // A run finishing (done, cancelled or failed) flips these; the recent list re-reads so the
-  // "running" marker clears without a route change.
+  // "running" marker clears without a route change. A new run's title arrives the same way.
   const quickSearchDone = useQueryStore((state) => state.done);
   const deepResearchDone = useDrStore((state) => state.done);
+  const quickSearchTitle = useQueryStore((state) => state.title);
+  const deepResearchTitle = useDrStore((state) => state.title);
 
   useEffect(() => {
     void load();
@@ -96,7 +98,7 @@ export function Layout() {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname, quickSearchDone, deepResearchDone]);
+  }, [location.pathname, quickSearchDone, deepResearchDone, quickSearchTitle, deepResearchTitle]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
@@ -199,7 +201,7 @@ export function Layout() {
                         <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent animate-pulse-dot" />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{query.question}</span>
+                    <span className="min-w-0 flex-1 truncate">{query.title ?? query.question}</span>
                     <span
                       className="hidden max-w-[4.5rem] shrink-0 truncate rounded bg-surface-2 px-1 text-[10px] leading-4 text-faint group-hover:text-muted sm:inline"
                       title={

@@ -1,10 +1,10 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/Layout";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
-import type { LibraryListResponse, SettingsResponse } from "@/types/api";
+import type { LibraryListResponse, RecentQuery, SettingsResponse } from "@/types/api";
 
 const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -72,6 +72,39 @@ describe("Layout recent queries", () => {
       expect(apiMock.listQueries).toHaveBeenCalled();
     });
     expect(apiMock.listQueries).toHaveBeenCalledWith();
+  });
+
+  it("lists a named run by its title and an unnamed one by its question", async () => {
+    const run = (id: string, question: string, title: string | null): RecentQuery => ({
+      id,
+      question,
+      title,
+      searchMode: "local",
+      libraryId: "lib-a",
+      libraryScope: "library",
+      status: "done",
+      createdAt: null,
+      completedAt: null,
+      duration: null,
+      isRunning: false,
+    });
+    apiMock.listQueries.mockResolvedValue([
+      run("q-named", "司美格鲁肽对肾脏结局的影响有哪些证据？", "司美格鲁肽与肾脏结局证据"),
+      run("q-old", "BTK inhibitors in CLL", null),
+    ]);
+    render(
+      <MemoryRouter initialEntries={["/search"]}>
+        <Routes>
+          <Route path="/" element={<Layout />}>
+            <Route path="search" element={<div>search content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const named = (await screen.findByText("司美格鲁肽与肾脏结局证据")).closest("a");
+    expect(named).toHaveAttribute("title", "司美格鲁肽对肾脏结局的影响有哪些证据？");
+    expect(screen.getByText("BTK inhibitors in CLL").closest("a")).toHaveAttribute("href", "/search/q-old");
   });
 });
 

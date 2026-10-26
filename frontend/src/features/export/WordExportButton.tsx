@@ -6,14 +6,16 @@ import { readError } from "@/lib/errors";
 import type { ExportDocument } from "./document";
 import { downloadWord } from "./word";
 
-/** "Export Word" in a run's question bar; the document is built on click, from the page as it is then. */
+/** "Export Word" for a run; the document is built on click, from the page as it is then. */
 export function WordExportButton({
   build,
   disabled,
+  size,
 }: {
   build: () => { doc: ExportDocument; fileName: string };
   /** The run or a follow-up is still writing. */
   disabled: boolean;
+  size?: "xs" | "sm";
 }) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
@@ -33,7 +35,7 @@ export function WordExportButton({
           {t("export.failed", { message: error })}
         </span>
       )}
-      <Button variant="ghost" icon={FileDown} loading={exporting} disabled={disabled} onClick={exportWord}>
+      <Button variant="ghost" size={size} icon={FileDown} loading={exporting} disabled={disabled} onClick={exportWord}>
         {t("export.word")}
       </Button>
     </>

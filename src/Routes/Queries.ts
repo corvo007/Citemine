@@ -4,6 +4,7 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
+import { runNamed } from "@/Services/Query/QueryTitle";
 import {
   clearQueryResults,
   insertQuery,
@@ -64,6 +65,7 @@ queriesRoute.post(
       "",
       "事件类型：",
       "- `status`：进度更新（step + detail + elapsedMs）",
+      "- `title`：由问题生成的运行标题（与检索并行，失败时不发）",
       "- `evidence`：检索到的证据条目",
       "- `answer_delta`：流式回答增量",
       "- `answer`：完整回答",
@@ -93,25 +95,27 @@ queriesRoute.post(
     insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library");
 
     // Start the task in the background — it runs independently of this SSE connection
-    startBackgroundTask(queryId, async (write, signal) => {
-      if (body.searchMode === "deep_research") {
-        await deepResearchExecute(queryId, body.question, body.filters, write, signal);
-      } else {
-        await executeQuery(
-          queryId,
-          body.question,
-          body.searchMode,
-          body.filters,
-          body.customPrompt,
-          write,
-          libraryId,
-          signal,
-          body.listOnly,
-          body.fresh,
-          scopeLibraryIds,
-        );
-      }
-    });
+    startBackgroundTask(queryId, (write, signal) =>
+      runNamed(queryId, body.question, write, signal, async () => {
+        if (body.searchMode === "deep_research") {
+          await deepResearchExecute(queryId, body.question, body.filters, write, signal);
+        } else {
+          await executeQuery(
+            queryId,
+            body.question,
+            body.searchMode,
+            body.filters,
+            body.customPrompt,
+            write,
+            libraryId,
+            signal,
+            body.listOnly,
+            body.fresh,
+            scopeLibraryIds,
+          );
+        }
+      }),
+    );
 
     // Return SSE as the first observer — send queryId so client knows what to reconnect to
     let observerWrite: SseWriter | undefined;
@@ -334,21 +338,24 @@ queriesRoute.post(
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
     const scopeLibraryIds = query.libraryScope === "all" ? listLibraries().map((library) => library.id) : undefined;
-    startBackgroundTask(queryId, (write, signal) =>
-      executeQuery(
-        queryId,
-        query.question,
-        searchMode,
-        undefined,
-        undefined,
-        write,
-        query.libraryId,
-        signal,
-        false,
-        false,
-        scopeLibraryIds,
-      ),
-    );
+    // The question is unchanged, so a named run keeps its title; one from before titles is named now.
+    startBackgroundTask(queryId, (write, signal) => {
+      const run = () =>
+        executeQuery(
+          queryId,
+          query.question,
+          searchMode,
+          undefined,
+          undefined,
+          write,
+          query.libraryId,
+          signal,
+          false,
+          false,
+          scopeLibraryIds,
+        );
+      return query.title == null ? runNamed(queryId, query.question, write, signal, run) : run();
+    });
 
     let observerWrite: SseWriter | undefined;
     return createObserverSseResponse(
@@ -401,6 +408,7 @@ async function replayFromDatabase(
   // Replay evidence (contexts from DB)
   const result = getQueryWithContexts(queryId);
   if (result != null) {
+    if (result.title != null) await write("title", { queryId, title: result.title, replay: true });
     for (const ctx of result.contexts) {
       await write("evidence", {
         contextId: ctx.id,

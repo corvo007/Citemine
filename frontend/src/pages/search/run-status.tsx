@@ -1,6 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Stepper, type QuickSearchMode } from "./components";
 
+/** A run's elapsed time: "42s", or "3m 05s" from a minute on. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
 /** A quick-search run's progress: the step bar, this tab's timer, the run log and any error. */
 export function RunStatusPanel({
   mode,

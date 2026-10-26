@@ -12,12 +12,12 @@ import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Markdown } from "@/components/Markdown";
 import { Badge, Button } from "@/components/ui";
-import { buildCitedDocument, citedPapers } from "@/features/export/document";
+import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { stripLeadingTitle } from "@/lib/outline";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { IdleState, type QuickSearchMode } from "./search/components";
-import { RunStatusPanel } from "./search/run-status";
+import { RunStatusPanel, formatElapsed } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
 import { buildSearchExport } from "./search/export";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
@@ -40,7 +40,7 @@ export function SearchPage() {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
   const demo = isDemoMode();
-  const { queryId, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
+  const { queryId, title, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
   const loadLibraries = useLibraryStore((state) => state.load);
@@ -394,9 +394,11 @@ export function SearchPage() {
 
   const modeLabel = t(`search.mode${capitalize(searchMode)}`);
   const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
+  const runName = title ?? titleFromQuestion(question);
   const buildExport = () =>
     buildSearchExport({
       question,
+      title,
       modeLabel,
       scopeLabel,
       answer: answerBody,
@@ -580,18 +582,12 @@ export function SearchPage() {
         onOpen={openEvidence}
         actions={
           done && answerBody.length > 0 ? (
-            <CitationExportMenu question={question} collect={() => citedPapers(buildExport().doc.references)} />
+            <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />
           ) : null
         }
       />
     </div>
   );
-}
-
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
 function capitalize(value: string): string {

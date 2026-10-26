@@ -11,8 +11,6 @@ import { useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
 import { ReportView } from "./dr/report-view";
-import { buildReportExport } from "./dr/export";
-import { WordExportButton } from "@/features/export/WordExportButton";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
@@ -29,6 +27,7 @@ export function DrPage() {
   const { t } = useTranslation();
   const demo = isDemoMode();
   const {
+    title,
     timeline,
     notes,
     unattributedNotes,
@@ -333,21 +332,6 @@ export function DrPage() {
                       {t("dr.resume")}
                     </Button>
                   )}
-                  {!isRunning && report.length > 0 && (
-                    <WordExportButton
-                      disabled={followUps.running}
-                      build={() =>
-                        buildReportExport({
-                          question,
-                          report,
-                          timeline,
-                          followUps: followUps.turns,
-                          followUpEvidence: followUps.evidence,
-                          followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
-                        })
-                      }
-                    />
-                  )}
                   {isRunning ? (
                     <Button variant="secondary" icon={Square} onClick={cancelResearch}>
                       {t("common.cancel")}
@@ -390,6 +374,7 @@ export function DrPage() {
             <div className="flex min-h-0 flex-1 flex-col">
               <ReportView
                 question={question}
+                title={title}
                 report={report}
                 timeline={timeline}
                 scrollRef={reportRef}

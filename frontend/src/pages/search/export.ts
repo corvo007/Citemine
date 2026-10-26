@@ -8,10 +8,11 @@ const clip = (text: string, length: number): string =>
 
 /**
  * What a quick search exports: the answer and its finished follow-ups with one reference list for
- * both, headed by the question. Word writes all of it; the reference menu takes its papers.
+ * both, headed by the run's title. Word writes all of it; the reference menu takes its papers.
  */
 export function buildSearchExport(input: {
   question: string;
+  title: string | null;
   modeLabel: string;
   scopeLabel: string;
   answer: string;
@@ -29,5 +30,6 @@ export function buildSearchExport(input: {
   });
   // A scope is a library name, which can be a whole research brief.
   const meta = `CiteMine · ${formatDay(now)} · ${input.modeLabel} · ${clip(input.scopeLabel, 30)}`;
-  return { doc: headedBy(doc, input.question, meta), fileName: exportFileName(input.question, "docx", now) };
+  const headed = headedBy(doc, input, meta);
+  return { doc: headed, fileName: exportFileName(headed.title ?? input.question, "docx", now) };
 }

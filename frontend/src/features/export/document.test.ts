@@ -36,7 +36,11 @@ describe("quick-search copies and exports", () => {
   });
 
   it("nests a follow-up's own headings under its question", () => {
-    const doc = headedBy(buildCitedDocument({ parts: [part("## Findings\nText", "More?")], evidence }), "Q", "Meta");
+    const doc = headedBy(
+      buildCitedDocument({ parts: [part("## Findings\nText", "More?")], evidence }),
+      { question: "Q", title: null },
+      "Meta",
+    );
     expect(toMarkdown(doc, labels)).toBe("# Q\n\n*Meta*\n\n## More?\n\n### Findings\nText");
   });
 
@@ -52,9 +56,18 @@ describe("quick-search copies and exports", () => {
 
   it("titles a long brief by its first sentence and quotes it whole", () => {
     const brief = `请撰写一篇综述：硼递送体系的发展。${"梳理设计逻辑与演进原因，".repeat(8)}包含比较表。`;
-    const doc = headedBy(buildCitedDocument({ parts: [], evidence }), brief, "Meta");
+    const doc = headedBy(buildCitedDocument({ parts: [], evidence }), { question: brief, title: null }, "Meta");
     expect(doc.title).toBe("请撰写一篇综述：硼递送体系的发展");
     expect(doc.question).toBe(brief);
+  });
+
+  it("heads a named run by its title and quotes the question under it", () => {
+    const doc = headedBy(
+      buildCitedDocument({ parts: [], evidence }),
+      { question: "司美格鲁肽对肾脏结局的影响有哪些证据？", title: "司美格鲁肽与肾脏结局证据" },
+      "Meta",
+    );
+    expect(toMarkdown(doc, labels)).toBe("# 司美格鲁肽与肾脏结局证据\n\n*Meta*\n\n> 司美格鲁肽对肾脏结局的影响有哪些证据？");
   });
 });
 

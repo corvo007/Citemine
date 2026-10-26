@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrPage } from "@/pages/DrPage";
@@ -42,6 +42,7 @@ describe("DR route replay", () => {
   it("hydrates a historical run once without resetting after replayed seq changes", async () => {
     reconnectQueryMock.mockImplementation(async (_queryId, afterSeq, handlers) => {
       if (afterSeq == null) {
+        handlers.onEvent({ type: "title", data: { queryId: "q-history", title: "Restored title", replay: true } });
         handlers.onEvent({ type: "answer_delta", data: { text: "restored report", replay: true } });
         handlers.onEvent({ type: "dr_progress", data: { seq: 1, phase: "writing", replay: true } });
       }
@@ -64,6 +65,12 @@ describe("DR route replay", () => {
     });
     expect(reconnectQueryMock).toHaveBeenCalledTimes(1);
     expect(reconnectQueryMock.mock.calls[0]?.[1]).toBeUndefined();
+    // The report is headed by the run's title, with its copy and Word export beside it.
+    const heading = await screen.findByRole("heading", { level: 1, name: "Restored title" });
+    const header = heading.closest("header");
+    expect(header).not.toBeNull();
+    expect(within(header as HTMLElement).getByRole("button", { name: /复制报告|Copy report/ })).toBeInTheDocument();
+    expect(within(header as HTMLElement).getByRole("button", { name: /导出 Word|Export Word/ })).toBeInTheDocument();
     // A loaded run folds to its question; opening it shows the whole question read-only, never an editor.
     // The only box on a finished report is the follow-up one.
     const questionBox = () => screen.queryByRole("textbox", { name: /Deep Research/ });

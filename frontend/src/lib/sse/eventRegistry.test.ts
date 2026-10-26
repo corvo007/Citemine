@@ -52,6 +52,7 @@ describe("SSE event coverage", () => {
       "error",
       "done",
       "status",
+      "title",
     ]);
     for (const type of eventsFor("deep-research")) {
       if (consumedElsewhere.has(type)) continue;
@@ -61,6 +62,14 @@ describe("SSE event coverage", () => {
         `drStore timeline must include "${type}"`,
       ).toBe(true);
     }
+  });
+
+  it("a run's title names the run in both stores, and is not a Deep Research timeline step", () => {
+    const event: SseEnvelope = { type: "title", data: { seq: 1, queryId: "q-1", title: "司美格鲁肽与肾脏结局证据" } };
+    expect(reduceQueryEvent(initialQueryRunState, event).title).toBe("司美格鲁肽与肾脏结局证据");
+    const dr = reduceDrEvent(initialDrRunState, event);
+    expect(dr.title).toBe("司美格鲁肽与肾脏结局证据");
+    expect(dr.timeline).toHaveLength(0);
   });
 
   it("every follow-up event is reduced into the turn", () => {
