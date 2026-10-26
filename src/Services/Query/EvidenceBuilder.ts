@@ -8,6 +8,7 @@ import { extractionIssueSchema, type ExtractionIssue } from "@/Types/Retrieval";
 import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
+import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 
 /**
  * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
@@ -59,7 +60,7 @@ export function streamPreliminaryEvidence(
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
-      pdfUrl: doc != null && doc.fulltextSource !== "html_api" ? `/api/papers/${doc.id}/pdf` : null,
+      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.fulltextSource) : null,
       fulltextSource: doc?.fulltextSource ?? null,
       externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: [],
@@ -286,7 +287,7 @@ export function persistAndStreamEvidence(
       sourceQuality: doc?.sourceQuality ?? null,
       citationCount: doc?.citationCount ?? null,
       fullTextAvailable: true,
-      pdfUrl: doc != null && doc.fulltextSource !== "html_api" ? `/api/papers/${doc.id}/pdf` : null,
+      pdfUrl: doc != null ? storedPdfUrl(doc.id, doc.fulltextSource) : null,
       fulltextSource: doc?.fulltextSource ?? null,
       externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: mi.map((m, idx) => {

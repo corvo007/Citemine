@@ -1,6 +1,7 @@
 import type { RetrieveResult } from "@/Types/Library";
 import type { SseEvidenceEvent } from "@/Types/Query";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
+import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { ctxId } from "@/Services/Query/Evidence";
 import { canonicalCitationRegex } from "@/Services/Query/CitationRepair";
 
@@ -119,7 +120,7 @@ export function evidenceFromRetrieved(result: RetrieveResult, rank: number): Sse
     docDoi: result.doi,
     sourceQuality: quartile != null ? Number(quartile) : null,
     fullTextAvailable: result.fullTextAvailable,
-    pdfUrl: result.fulltextSource !== "html_api" ? `/api/papers/${result.paperId}/pdf` : null,
+    pdfUrl: storedPdfUrl(result.paperId, result.fulltextSource),
     fulltextSource: result.fulltextSource,
     externalUrl: result.doi != null ? `https://doi.org/${result.doi}` : null,
     media: [],

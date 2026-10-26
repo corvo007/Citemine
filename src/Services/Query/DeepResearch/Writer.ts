@@ -82,6 +82,7 @@ import {
   remapShortCitations,
 } from "@/Services/Query/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
+import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { log } from "@/Lib/Logger";
 import {
   normalizeEvidenceDoi,
@@ -2654,6 +2655,9 @@ export function assembleReport(
         quartile: paper.quartile,
         content: paper.content.slice(0, 500),
         pageNumber: paper.pageNumber,
+        chunkType: paper.chunkType,
+        fulltextSource: paper.fulltextSource,
+        pdfUrl: storedPdfUrl(paper.paperId, paper.fulltextSource),
       };
     }
     switch (evidence.kind) {

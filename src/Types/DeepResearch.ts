@@ -660,6 +660,9 @@ export interface DrPaperReportReference {
   quartile: string | null;
   content: string;
   pageNumber: number | null;
+  chunkType: RetrieveResult["chunkType"];
+  fulltextSource: string | null;
+  pdfUrl: string | null;
 }
 
 export interface DrClinicalTrialReportReference {

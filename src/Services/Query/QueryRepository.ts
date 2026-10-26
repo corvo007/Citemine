@@ -6,6 +6,7 @@ import type { QueryFilters } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
 import { eq, desc, asc, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
+import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -313,7 +314,7 @@ export function getQueryWithContexts(queryId: string) {
         docAuthors: safeParseAuthors(ctx.docAuthors),
         extractionIssue:
           ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
-        pdfUrl: work != null && work.fulltextSource !== "html_api" ? `/api/papers/${work.id}/pdf` : null,
+        pdfUrl: work != null ? storedPdfUrl(work.id, work.fulltextSource) : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:
           work?.landingPageUrl ?? work?.pdfUrl ?? (ctx.docDoi != null ? `https://doi.org/${ctx.docDoi}` : null),
