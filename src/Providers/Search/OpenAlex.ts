@@ -128,7 +128,9 @@ export async function searchOpenAlex(
   return withRetry(
     async () => {
       const params = new URLSearchParams({
-        search: query,
+        // OpenAlex reads ? and * as wildcards and rejects them in its default (stemmed) search with a
+        // 400; a question's closing "?" means nothing to the search.
+        search: query.replace(/[?*]/gu, " ").trim(),
         per_page: String(limit),
         sort: "relevance_score:desc",
         filter: "type:article|review|preprint",
