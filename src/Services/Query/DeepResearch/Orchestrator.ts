@@ -475,7 +475,7 @@ export async function deepResearchExecute(
           searchLibraryCache,
           domainEvidenceStore,
         ));
-        emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+        emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion), revisedByUser: false });
 
         // ② Checkpoint: let user review decomposition before committing resources
         const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
@@ -499,7 +499,7 @@ export async function deepResearchExecute(
           if (userGuidedTasks.length > 0) {
             tasks.length = 0;
             tasks.push(...userGuidedTasks);
-            emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion) });
+            emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion), revisedByUser: true });
           }
         }
 

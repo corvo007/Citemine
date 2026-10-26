@@ -169,7 +169,9 @@ function describeMilestone(event: DrTimelineEvent, t: TFunction): { title: strin
     case "dr_decomposed": {
       const questions = listOf(data.subQuestions).filter((item): item is string => typeof item === "string");
       return {
-        title: t("drTimeline.decomposed", { count: questions.length }),
+        title: t(data.revisedByUser === true ? "drTimeline.decomposedRevised" : "drTimeline.decomposed", {
+          count: questions.length,
+        }),
         tone: "neutral",
         body: (
           <ol className="list-decimal space-y-1 pl-5 leading-relaxed text-ink-2">

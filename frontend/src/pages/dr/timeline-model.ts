@@ -65,6 +65,7 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
   const latestRun = new Map<string, AgentRun>();
   const runCount = new Map<string, number>();
   let round: number | null = null;
+  let decomposed = false;
 
   const openRun = (agentId: string): AgentRun => {
     const index = runCount.get(agentId) ?? 0;
@@ -117,6 +118,16 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
         const run = latestRun.get(agentId) ?? openRun(agentId);
         run.steps.push({ kind: "draft", key: `event-${event.seq}`, title, text: data.text });
       }
+      continue;
+    }
+
+    if (event.type === "dr_decomposed") {
+      // A second split is the plan redone from the user's changes at the plan checkpoint. Runs
+      // recorded before 2026-10-26 carry no flag; there the orchestrator re-emitted only in that case.
+      const revisedByUser = typeof data.revisedByUser === "boolean" ? data.revisedByUser : decomposed;
+      decomposed = true;
+      const flagged = { ...event, data: { ...data, revisedByUser } };
+      blocks.push({ kind: "milestone", key: `event-${event.seq}`, event: flagged });
       continue;
     }
 

@@ -78,6 +78,28 @@ describe("DR timeline grouping", () => {
     expect(blocks[0]?.kind === "agent" && blocks[0].run.sectionTitle).toBe("Intro");
   });
 
+  it("marks the split redone from the user's plan changes, flagged or (older runs) by order", () => {
+    const revised = (rows: Array<[string, Record<string, unknown>]>) =>
+      buildTimeline(events(rows), []).flatMap((block) =>
+        block.kind === "milestone" && block.event.type === "dr_decomposed" ? [block.event.data.revisedByUser] : [],
+      );
+
+    expect(
+      revised([
+        ["dr_decomposed", { subQuestions: ["a"], revisedByUser: false }],
+        ["dr_ask_user", { header: "Research Plan" }],
+        ["dr_decomposed", { subQuestions: ["b"], revisedByUser: true }],
+      ]),
+    ).toEqual([false, true]);
+    expect(
+      revised([
+        ["dr_decomposed", { subQuestions: ["a"] }],
+        ["dr_ask_user", { header: "Research Plan" }],
+        ["dr_decomposed", { subQuestions: ["b"] }],
+      ]),
+    ).toEqual([false, true]);
+  });
+
   it("names a call by its queries, the paper it read, or the candidates it ingested", () => {
     expect(summarizeToolCall("search_online", { queries: ["a", "b"], sources: ["pubmed"] })).toEqual({
       kind: "text",
