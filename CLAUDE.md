@@ -58,7 +58,7 @@
 
 **快搜 vs DR：** 快搜帮用户找到信息（证据列表 + 简短回答）；DR 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"，而是"替你读文献"：用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成研究想法）。对标高年级博士生两周做的 journal club，不是 Nature Reviews 专家综述。
 
-**运营模式：** 是否开源未定，开源与闭源两条路线都让出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
+**运营模式：** 是否开源未定，有完全开源（初衷，04-10）、部分开源、闭源三条路线；后两条让出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
 
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`）/ 跨源关联 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
@@ -83,7 +83,7 @@
 
 ### 待你决定
 
-- 是否开源：开源路线（客户端 AGPL 公开，公开前拆出获取层、用新历史；`package.json` 去 `private` / 改名 / 加 `bin`）或闭源路线（不公开仓库；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。两条路线的出版商获取都只在服务端，获取层迁移可以先做，异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
+- 是否开源，三选一：完全开源（初衷：除 `docs/` 外代码全部公开，含获取层，卖托管与维护的便利）、部分开源（客户端 AGPL 公开，获取层只在服务端）、闭源（不公开；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。公开的两条路线都要用不含 `docs/` 的新历史，`package.json` 去 `private` / 改名 / 加 `bin`。**要在获取层迁移开始前定**：完全开源路线不需要迁移。异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
 - 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）、`queries.library_id` 允许为空（`docs/plans/2026-10-25-library-tags-ui.md`）
 - DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
