@@ -2,6 +2,7 @@ import type { ReportReference } from "@/components/Markdown";
 import { paperChipLabel } from "@/lib/paperLabel";
 import { asRecord } from "@/lib/records";
 import type { DrTimelineEvent } from "@/stores/drStore";
+import { splitContextPrefix } from "../../../../src/Lib/ContextPrefix";
 
 /** One frozen reference of the report, with what the side panel shows for it. */
 export interface ReportReferenceDetail extends ReportReference {
@@ -14,7 +15,13 @@ export interface ReportReferenceDetail extends ReportReference {
   pmid: string | null;
   paperId: string | null;
   pageNumber: number | null;
-  /** The cited passage for a paper; empty for records. */
+  /** "text", "table", "figure_caption" or "abstract"; null on references frozen before 2026-10-26. */
+  chunkType: string | null;
+  fulltextSource: string | null;
+  pdfUrl: string | null;
+  /** The section the cited passage sits under. */
+  section: string | null;
+  /** The cited passage for a paper, without its stored "Title > Section: " header; empty for records. */
   content: string;
   /** Live record for trials, labels and database entries. */
   url: string | null;
@@ -38,13 +45,29 @@ export function readWritingFacts(timeline: readonly DrTimelineEvent[]): Record<s
   return timeline.findLast((event) => event.type === "dr_writing_facts")?.data;
 }
 
+/** The run's paper passages in full, by chunk id (a paper reference's `canonicalId`). */
+function readEvidencePassages(value: unknown): Map<string, { content: string; paperTitle: string | null }> {
+  const passages = new Map<string, { content: string; paperTitle: string | null }>();
+  if (!Array.isArray(value)) return passages;
+  for (const item of value) {
+    const chunk = asRecord(item);
+    const content = text(chunk.content);
+    if (typeof chunk.objectId === "string" && content != null)
+      passages.set(chunk.objectId, { content, paperTitle: text(chunk.paperTitle) });
+  }
+  return passages;
+}
+
 /**
  * The report's numbered reference list, from the frozen `dr_writing_facts` references, keyed by
  * number so a `[n]` in the prose and an entry in the list both open the same source.
  */
-export function readReportReferences(value: unknown): Map<number, ReportReferenceDetail> {
+export function readReportReferences(facts: Record<string, unknown> | undefined): Map<number, ReportReferenceDetail> {
   const references = new Map<number, ReportReferenceDetail>();
+  const value = facts?.references;
   if (!Array.isArray(value)) return references;
+  // A reference keeps only the first 500 characters of its passage; the run's evidence keeps it whole.
+  const passages = readEvidencePassages(facts?.evidenceChunks);
   for (const item of value) {
     const ref = asRecord(item);
     if (typeof ref.refNum !== "number" || typeof ref.kind !== "string") continue;
@@ -52,6 +75,12 @@ export function readReportReferences(value: unknown): Map<number, ReportReferenc
     const snapshot = asRecord(ref.snapshot);
     const authors = Array.isArray(ref.authors) ? ref.authors.filter((a): a is string => typeof a === "string") : [];
     const year = typeof ref.year === "number" && ref.year > 0 ? ref.year : null;
+    const passage = typeof ref.canonicalId === "string" ? passages.get(ref.canonicalId) : undefined;
+    // Readers see the passage itself, as quick-search evidence shows it; the section is its own field.
+    const { section, body } = splitContextPrefix(
+      passage?.content ?? text(ref.content) ?? "",
+      passage?.paperTitle ?? text(ref.paperTitle),
+    );
     const detail: ReportReferenceDetail = {
       refNum: ref.refNum,
       kind: ref.kind,
@@ -65,7 +94,11 @@ export function readReportReferences(value: unknown): Map<number, ReportReferenc
       pmid: text(ref.pmid),
       paperId: text(ref.paperId),
       pageNumber: typeof ref.pageNumber === "number" ? ref.pageNumber : null,
-      content: text(ref.content) ?? "",
+      chunkType: text(ref.chunkType),
+      fulltextSource: text(ref.fulltextSource),
+      pdfUrl: text(ref.pdfUrl),
+      section,
+      content: body,
       url: text(ref.url),
       accessDate: text(ref.accessDate),
       snapshot,

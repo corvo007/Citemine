@@ -2,6 +2,7 @@ import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, 
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/api/base";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/types/api";
+import { AuthorList } from "@/components/AuthorList";
 import { Badge, Button, IconButton } from "@/components/ui";
 import { CHUNK_WINDOW } from "./shared";
 
@@ -56,9 +57,12 @@ export function PaperDetail({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="border-b border-line px-4 py-4">
           <h2 className="text-base font-semibold leading-snug text-ink">{paper.title}</h2>
-          <div className="mt-2 text-xs leading-relaxed text-muted">
-            {paper.authors.join(", ") || t("papers.unknownAuthors")}
-          </div>
+          <AuthorList
+            key={paper.paperId}
+            authors={paper.authors}
+            unknown={t("papers.unknownAuthors")}
+            className="mt-2 text-xs leading-relaxed text-muted"
+          />
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge>{paper.year || t("papers.noDate")}</Badge>
             <Badge>{paper.journal || t("papers.journalUnknown")}</Badge>

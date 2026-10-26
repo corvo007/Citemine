@@ -21,7 +21,7 @@ export function buildReportExport(input: {
   const doc = buildReportDocument({
     report: input.report,
     parts: followUpParts(input.followUps, input.followUpHeading),
-    reportReferences: readReportReferences(readWritingFacts(input.timeline)?.references),
+    reportReferences: readReportReferences(readWritingFacts(input.timeline)),
     evidence: input.followUpEvidence,
   });
   return {

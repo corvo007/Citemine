@@ -1,57 +1,10 @@
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  ExternalLink,
-  FileText,
-  Image as ImageIcon,
-  Loader2,
-  Search,
-  Table as TableIcon,
-} from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { apiUrl } from "@/lib/api/base";
-import { Markdown } from "@/components/Markdown";
+import { ExtractionBadge, ObjectTypeBadge, QualityBadge } from "@/components/SourceBadges";
 import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import type { SearchMode } from "@/types/api";
-
-/** Evidence kept despite an extraction problem; the tooltip carries the full note. */
-function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] }) {
-  const { t } = useTranslation();
-  if (issue == null) return null;
-  const label =
-    issue.kind === "table_image_only"
-      ? t("search.extractionImageOnly")
-      : issue.kind === "table_structure_unverified"
-        ? t("search.extractionUnverified")
-        : t("search.extractionGlyphs");
-  return (
-    <Badge tone="warn" icon={AlertTriangle} title={issue.detail}>
-      {label}
-    </Badge>
-  );
-}
-
-function ObjectTypeBadge({ objectType }: { objectType: string | undefined }) {
-  const { t } = useTranslation();
-  if (objectType === "table") {
-    return (
-      <Badge tone="struct" icon={TableIcon}>
-        {t("search.table")}
-      </Badge>
-    );
-  }
-  if (objectType === "chart" || objectType === "diagram" || objectType === "image") {
-    return (
-      <Badge tone="struct" icon={ImageIcon}>
-        {t("search.figure")}
-      </Badge>
-    );
-  }
-  return null;
-}
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
@@ -227,23 +180,6 @@ export function EvidenceCard({
   );
 }
 
-export function QualityBadge({ value }: { value: number | null | undefined }) {
-  const { t } = useTranslation();
-  if (value == null) {
-    return (
-      <Badge tone="outline" title={t("search.qualityUnknown")}>
-        Q?
-      </Badge>
-    );
-  }
-  const tone = value <= 1 ? "ok" : value === 2 ? "accent" : value === 3 ? "warn" : "neutral";
-  return (
-    <Badge tone={tone} title={t("search.qualityTier", { tier: value })}>
-      Q{value}
-    </Badge>
-  );
-}
-
 export function EvidenceSkeleton() {
   return (
     <div className="space-y-2" aria-hidden="true">
@@ -259,111 +195,6 @@ export function EvidenceSkeleton() {
             <div className="h-2.5 w-3/5 animate-pulse rounded bg-surface-2" />
           </div>
         </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Extracted table chunks store the whole markdown table inline on one line
- * ("caption: | h | h | | --- | --- | | a | b |") which remark-gfm won't parse. Split the
- * caption off and put each row on its own line so it renders as a real table. No-op for
- * text that has no table separator.
- */
-function normalizeInlineTable(text: string): string {
-  // Real row boundaries preserve empty cells; only repair legacy flattened tables.
-  if (/\r?\n\s*\|/.test(text)) return text;
-  if (!/\|\s*:?-{3,}/.test(text)) return text;
-  const firstPipe = text.indexOf("|");
-  if (firstPipe < 0) return text;
-  const caption = text.slice(0, firstPipe).trim();
-  const table = text.slice(firstPipe).replace(/\|\s*\|/g, "|\n|");
-  return caption.length > 0 ? `${caption}\n\n${table}` : table;
-}
-
-function MetaLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex h-5 items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent-ink hover:brightness-95"
-    >
-      {children}
-    </a>
-  );
-}
-
-/** Rich evidence drawer body: metadata + markdown-rendered source (tables render as tables) + media. */
-export function EvidenceInspector({ item }: { item: EvidenceEvent }) {
-  const { t } = useTranslation();
-  const images = item.media.filter((media) => media.url != null && media.mediaType !== "table");
-  const tables = item.media.filter((media) => media.tableMarkdown != null && media.tableMarkdown.length > 0);
-  const body = item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary;
-  // A table chunk's text is the table itself, which the media block below renders with its caption.
-  const bodyIsTable = item.objectType === "table" && tables.length > 0;
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <div className="text-sm text-ink-2">
-          {item.docAuthors?.join(", ") ?? t("search.unknownAuthors")}
-          {item.docYear != null ? ` (${item.docYear})` : ""}
-        </div>
-        <div className="text-xs text-muted">{item.docJournal ?? t("search.journalUnknown")}</div>
-        <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
-          <QualityBadge value={item.sourceQuality} />
-          <ObjectTypeBadge objectType={item.objectType} />
-          <ExtractionBadge issue={item.extractionIssue} />
-          {item.pageNum != null && <Badge tone="neutral">{t("search.pageLabel", { page: item.pageNum })}</Badge>}
-          {item.fulltextSource != null && (
-            <Badge tone="outline" mono>
-              {item.fulltextSource}
-            </Badge>
-          )}
-          {item.docDoi != null && <MetaLink href={`https://doi.org/${item.docDoi}`}>DOI</MetaLink>}
-          {item.pdfUrl != null && (
-            <MetaLink href={`${apiUrl(item.pdfUrl)}${item.pageNum != null ? `#page=${item.pageNum}` : ""}`}>
-              PDF{item.pageNum != null ? ` · ${t("search.pageLabel", { page: item.pageNum })}` : ""}
-            </MetaLink>
-          )}
-          {item.externalUrl != null && (
-            <MetaLink href={item.externalUrl}>
-              <ExternalLink size={10} /> {t("common.open")}
-            </MetaLink>
-          )}
-        </div>
-      </div>
-
-      {!bodyIsTable && (
-        <div className="rounded-lg border border-line bg-surface p-4">
-          {/* The section the passage comes from reads as its heading, the way it does in the paper. */}
-          {item.section != null && item.section.length > 0 && (
-            <h4 className="mb-2 text-sm font-semibold leading-snug text-ink">{item.section}</h4>
-          )}
-          <Markdown content={normalizeInlineTable(body)} />
-        </div>
-      )}
-
-      {tables.map((media, index) => (
-        <div key={`table-${index}`} className="rounded-lg border border-struct/30 bg-struct-soft/40 p-3">
-          {media.description != null && (
-            <div className="mb-1 text-[11px] font-medium text-struct">{media.description}</div>
-          )}
-          <Markdown content={normalizeInlineTable(media.tableMarkdown ?? "")} />
-        </div>
-      ))}
-
-      {images.map((media, index) => (
-        <figure key={`img-${index}`} className="rounded-lg border border-line bg-surface-2 p-2">
-          <img
-            src={apiUrl(media.url ?? "")}
-            alt={media.description ?? t("search.figure")}
-            className="mx-auto max-h-[60vh] max-w-full rounded"
-          />
-          {media.description != null && (
-            <figcaption className="mt-1 text-center text-[11px] text-muted">{media.description}</figcaption>
-          )}
-        </figure>
       ))}
     </div>
   );

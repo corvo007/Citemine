@@ -15,7 +15,8 @@ import { Badge, Button } from "@/components/ui";
 import { buildCitedDocument, citedPapers } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { stripLeadingTitle } from "@/lib/outline";
-import { EvidenceInspector, IdleState, type QuickSearchMode } from "./search/components";
+import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
+import { IdleState, type QuickSearchMode } from "./search/components";
 import { RunStatusPanel } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
 import { buildSearchExport } from "./search/export";
@@ -367,8 +368,8 @@ export function SearchPage() {
     (item: EvidenceEvent) => {
       setDrawer({
         open: true,
-        title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.pageLabel", { page: item.pageNum })}` : ""}`,
-        content: <EvidenceInspector item={item} />,
+        title: item.docTitle ?? t("search.untitled"),
+        content: <SourceInspector source={sourceFromEvidence(item)} />,
       });
     },
     [setDrawer, t],

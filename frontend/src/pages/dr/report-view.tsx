@@ -14,7 +14,7 @@ import type { DrTimelineEvent } from "@/stores/drStore";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { FollowUpThread } from "@/pages/followup/FollowUpThread";
 import type { FollowUpTurn } from "@/pages/followup/turn";
-import { EvidenceInspector } from "@/pages/search/components";
+import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { readReportReferences, readWritingFacts } from "./report-references";
 import { ReferenceInspector } from "./reference-inspector";
 import {
@@ -66,7 +66,7 @@ export function ReportView({
   const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
-  const referencesByNumber = useMemo(() => readReportReferences(facts?.references), [facts]);
+  const referencesByNumber = useMemo(() => readReportReferences(facts), [facts]);
   // A `[n]` chip and the list entry it points at open the same source beside the report.
   const reportReferences = useMemo(
     () => ({
@@ -76,7 +76,7 @@ export function ReportView({
         if (reference == null) return;
         setDrawer({
           open: true,
-          title: `[${refNum}] ${reference.title.length > 0 ? reference.title : reference.label}`,
+          title: reference.title.length > 0 ? reference.title : reference.label,
           content: <ReferenceInspector reference={reference} />,
         });
       },
@@ -118,8 +118,8 @@ export function ReportView({
       onOpen: (item) =>
         setDrawer({
           open: true,
-          title: `${item.docTitle ?? t("search.untitled")}${item.pageNum != null ? ` — ${t("search.pageLabel", { page: item.pageNum })}` : ""}`,
-          content: <EvidenceInspector item={item} />,
+          title: item.docTitle ?? t("search.untitled"),
+          content: <SourceInspector source={sourceFromEvidence(item)} />,
         }),
     }),
     [followUpEvidence, setDrawer, t],

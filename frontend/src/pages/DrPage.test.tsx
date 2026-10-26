@@ -288,12 +288,12 @@ describe("DR route replay", () => {
 
     fireEvent.click(chip);
     expect(setDrawerMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ open: true, title: "[1] Convection enhanced delivery" }),
+      expect.objectContaining({ open: true, title: "Convection enhanced delivery" }),
     );
     const thirdEntry = document.getElementById("ref-3");
     expect(thirdEntry).not.toBeNull();
     if (thirdEntry != null) fireEvent.click(thirdEntry);
-    expect(setDrawerMock).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, title: "[3] Third" }));
+    expect(setDrawerMock).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, title: "Third" }));
   });
 
   it("renders the latest frozen FDA label and FAERS references with their provenance boundaries", async () => {

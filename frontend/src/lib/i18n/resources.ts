@@ -153,6 +153,11 @@ export const resources = {
         noPapers: "没有引用的论文可导出",
         skipped: "已跳过 {{count}} 条非论文来源（试验、标签、数据库记录）",
       },
+      source: {
+        citedPassage: "引用段落",
+        allAuthors: "展开全部 {{count}} 位作者",
+        fewerAuthors: "收起",
+      },
       followUp: {
         label: "追问",
         placeholder: "继续追问……（选中上面的文字可以引用）",
@@ -206,7 +211,6 @@ export const resources = {
         trialNoResults: "未发布结果",
         accessed: "访问于 {{date}}",
         primaryOutcomes: "主要终点",
-        citedPassage: "引用段落",
         openRecord: "打开原始记录",
         conditions: "适应症",
         interventions: "干预",
@@ -595,6 +599,11 @@ export const resources = {
         noPapers: "No cited papers to export",
         skipped: "Skipped {{count}} non-paper sources (trials, labels, database records)",
       },
+      source: {
+        citedPassage: "Cited passage",
+        allAuthors: "Show all {{count}} authors",
+        fewerAuthors: "Show fewer",
+      },
       followUp: {
         label: "Follow-up",
         placeholder: "Ask a follow-up… (select text above to quote it)",
@@ -648,7 +657,6 @@ export const resources = {
         trialNoResults: "No posted results",
         accessed: "Accessed {{date}}",
         primaryOutcomes: "Primary outcomes",
-        citedPassage: "Cited passage",
         openRecord: "Open record",
         conditions: "Conditions",
         interventions: "Interventions",
