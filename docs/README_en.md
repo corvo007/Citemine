@@ -7,7 +7,7 @@
   <p>Ask one question. CiteMine reads the full texts, checks the trial registries and the FDA labels —<br>and hands back a report where <strong>every sentence links to its source</strong>.</p>
 
   <p>
-    📚 <b>73–97</b> traceable citations per report ·
+    📚 <b>109</b> traceable citations per report ·
     🧪 <b>18</b> trial &amp; regulatory databases ·
     ⚡ <b>2.7 s</b> to parse a PDF ·
     🤖 <b>23</b> MCP tools
@@ -115,24 +115,27 @@ Papers are cited with journal quartile and DOI, trial records with ID, phase, st
      No posted results. Accessed 2026-10-26.
 ```
 
-### Example 2: semaglutide — papers × trial registries × regulatory data (2026-10-20)
+### Example 2: semaglutide — papers × trial registries × regulatory data (2026-10-24)
 
-*"Write a detailed, verifiable report on semaglutide in Chinese, combining full-text papers with official databases…"*
+*"Write a detailed, verifiable report on semaglutide in Chinese, search cutoff 2026-10-20, combining full-text papers with official databases: molecular design and pharmacology, oral and injectable formulations, type 2 diabetes and obesity, cardiovascular and kidney outcomes, MASH…"*
 
-- 10 sections: molecular design → routes of administration → efficacy & estimands → obesity → cardio-renal outcomes → MASH → off-label indications → safety → discussion
-- **97 references**: 84 papers + 13 database records (ClinicalTrials.gov, EU CTR, FDA labels, FAERS, EMA, EU Union Register)
-- Evidence is graded by type rather than listed — e.g. *"FAERS counts cannot be converted into incidence"*, *"STEP 1 −14.9% vs −2.4% at 68 weeks, but effect size shifts with population, dose and estimand"*
+- 12 sections + a data-availability section: framing → molecular design → oral vs subcutaneous → type 2 diabetes → obesity → cardiovascular & kidney → MASH → extrapolated indications → long-term maintenance → safety → the evidence landscape (duplicate registrations, label differences) → conclusions
+- **109 references**: 93 papers + 16 database records (4 FDA labels, FAERS, 3 ClinicalTrials.gov, 2 EMA, EU Union Register, Drugs@FDA, EU CTR, CTIS, UniProt, PubChem); 6 evidence tables
+- Research reuses the frozen results of the 10-20 run; writing, review and revision were rerun on 10-24 with the current writing pipeline (14 agents, 20 minutes, $0.22)
+- It explains why sources disagree instead of stacking their conclusions — on pancreatitis: *"31 placebo-controlled trials, 40,274 patients: fixed-effect OR 0.99 (0.67 to 1.45)… the same drug's FAERS disproportionality analysis gives a strong signal, ROR 20.27. The disagreement comes not from contradictory data but from the denominator"*; the label's warning *"is risk management, not a statement of incidence"* (translated)
 
 Database records are cited as reproducibly as papers:
 
 ```
-[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
-     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
-[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
-     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
-     Dataset last updated 2026-07-30. Accessed 2026-10-19.
-[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
-     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[7]   John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+      New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[28]  U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+      SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[97]  openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+      Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+      Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[101] EU Clinical Trials Information System (CTIS). "Efficacy and safety of once daily oral
+      semaglutide in adults with overweight or obesity." 2025-524626-18-00. Accessed 2026-10-24.
 ```
 
 ---

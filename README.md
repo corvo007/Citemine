@@ -7,7 +7,7 @@
   <p>一个问题，读完全文、查完试验、核完 FDA 说明书——<br>给你一份<strong>每句话都能点回原文</strong>的报告。</p>
 
   <p>
-    📚 <b>73–97</b> 条可溯源引用 / 一次调研 ·
+    📚 <b>109</b> 条可溯源引用 / 一次调研 ·
     🧪 <b>18</b> 个试验与监管数据库 ·
     ⚡ <b>2.7 秒</b>解析一篇 PDF ·
     🤖 <b>23</b> 个 MCP 工具
@@ -117,26 +117,29 @@
      No posted results. Accessed 2026-10-26.
 ```
 
-### 例二：司美格鲁肽调研，论文 × 试验登记 × 监管数据（2026-10-20）
+### 例二：司美格鲁肽调研，论文 × 试验登记 × 监管数据（2026-10-24）
 
-「请用中文撰写一份详细、可核查的司美格鲁肽调研报告，结合原始论文正文与官方数据库……」
+「请用中文撰写一份详细、可核查的司美格鲁肽（semaglutide）调研报告，检索截止日期为2026年10月20日。结合原始论文正文与官方数据库，覆盖分子设计及药理机制、口服和注射制剂、2型糖尿病与肥胖、心血管和肾脏结局、MASH……」
 
-- 10 个章节：分子设计 → 给药途径 → 疗效与 estimand → 肥胖 → 心肾硬终点 → MASH → 超说明书适应证 → 安全性 → 讨论
-- **97 条引用**：84 篇论文 + 13 条数据库记录（ClinicalTrials.gov、EU CTR、FDA 说明书、FAERS、EMA、欧盟上市登记）
-- 主动区分证据类型，而不是罗列结论：
+- 12 个章节 + 数据与证据可用性：问题提出 → 分子设计 → 口服与皮下 → 2 型糖尿病 → 肥胖 → 心血管与肾脏 → MASH → 适应证外推 → 长期维持 → 安全性 → 证据图景（重复登记与标签分歧）→ 结论
+- **109 条引用**：93 篇论文 + 16 条数据库记录（FDA 说明书 4 条、FAERS、ClinicalTrials.gov 3 条、EMA 2 条、欧盟上市登记、Drugs@FDA、EU CTR、CTIS、UniProt、PubChem）；6 张证据表
+- 研究阶段沿用 10-20 那次运行的冻结结果，写作、审稿与修订在 10-24 用新版写作流程重跑（14 个 Agent，20 分钟，$0.22）
+- 不把各来源的结论简单叠加，而是解释它们为什么不一致：
 
-> ……在持续用药且剂量到位的高风险人群中，减重和心肾获益方向稳定——STEP 1 68 周 −14.9% 对 −2.4% [5]，SELECT MACE HR 0.80 [6]，FLOW 肾脏复合终点 HR 0.76 [7]；但效应量随人群、剂量与 estimand 移动，STEP 2 糖尿病队列仅 −9.6% [8]。……安全性须分级：胆囊事件合并 RR 2.08 [13]，胰腺炎随机数据无信号 [14]，FAERS 计数不能换算发生率 [15]。
+> 同一事件在两个证据层级之间可以给出相反结论，胰腺炎是范例。31 项安慰剂对照试验、40,274 例中，活动组 59 例、安慰剂组 50 例急性胰腺炎，固定效应 OR 0.99（0.67 至 1.45），司美格鲁肽亚组 0.94 [10]。同一药物的 FAERS 失比例分析却给出胰腺炎 ROR 20.27 的强信号 [93]。分歧不出自数据矛盾，而出自分母：自发报告没有暴露人群，受适应证、公众关注与重复报告左右。……说明书保留胰腺炎警告并要求确诊后不得重启 [14]，这是风险管理，不是发生率的陈述。
 
 引用不只是 DOI，数据库记录同样可复现：
 
 ```
-[5]  John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
-     New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
-[15] openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
-     Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
-     Dataset last updated 2026-07-30. Accessed 2026-10-19.
-[16] U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
-     SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[7]   John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
+      New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
+[28]  U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
+      SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
+[97]  openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
+      Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
+      Dataset last updated 2026-07-30. Accessed 2026-10-19.
+[101] EU Clinical Trials Information System (CTIS). "Efficacy and safety of once daily oral
+      semaglutide in adults with overweight or obesity." 2025-524626-18-00. Accessed 2026-10-24.
 ```
 
 ---
