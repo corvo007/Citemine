@@ -8,9 +8,9 @@ export function runDemoDr(
 ) {
   const queryId = `demo-dr-${Date.now()}`;
   let seq = 1;
-  // Persisted events carry a seq; an agent's text and reasoning stream live without one.
+  // Persisted events carry a seq and their time; an agent's text and reasoning stream live without them.
   const schedule = (ms: number, type: string, data: Record<string, unknown>) =>
-    timers.push(setTimeout(() => handleEvent({ type, data: { ...data, seq: seq++, queryId } }), ms));
+    timers.push(setTimeout(() => handleEvent({ type, data: { ...data, seq: seq++, at: Date.now(), queryId } }), ms));
   const stream = (ms: number, type: string, data: Record<string, unknown>) =>
     timers.push(setTimeout(() => handleEvent({ type, data }), ms));
   const researchers = MOCK_DR_EVENTS.flatMap((event) =>

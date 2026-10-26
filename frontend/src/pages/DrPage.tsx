@@ -8,7 +8,7 @@ import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
-import { useDrStore } from "@/stores/drStore";
+import { runElapsedMs, useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
 import { ReportView } from "./dr/report-view";
@@ -36,6 +36,7 @@ export function DrPage() {
     report,
     stats,
     aggregateStats,
+    clock,
     pendingInteraction,
     done,
     cancelled,
@@ -73,6 +74,13 @@ export function DrPage() {
 
   const isRunning = timeline.length > 0 && !done;
   const succeeded = done && error == null && connectionError == null && !cancelled;
+  // A running run's time keeps counting between its events.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
   // A run's page shows the run's read-only header; only the blank page has a composer. The route id
   // covers a replay whose events have not arrived yet.
   const hasRun = routeQueryId != null || timeline.length > 0 || done;
@@ -263,7 +271,7 @@ export function DrPage() {
   };
 
   const canResume = error != null && !isRunning && !demo && (routeQueryId ?? streamRef.current?.queryId) != null;
-  const durationMs = readNumber(stats?.totalDurationMs) || aggregateStats.totalDurationMs;
+  const durationMs = runElapsedMs(clock, isRunning ? now : undefined);
   const cost = readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost;
   const tokensIn = readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens;
 

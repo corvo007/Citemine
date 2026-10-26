@@ -49,7 +49,6 @@ export interface DrAggregateStats {
   totalInputTokens: number;
   totalOutputTokens: number;
   estimatedCost: number;
-  totalDurationMs: number;
 }
 
 const EMPTY_AGGREGATE: DrAggregateStats = {
@@ -57,8 +56,22 @@ const EMPTY_AGGREGATE: DrAggregateStats = {
   totalInputTokens: 0,
   totalOutputTokens: 0,
   estimatedCost: 0,
-  totalDurationMs: 0,
 };
+
+/**
+ * When the run was active, from the times (`at`) of its persisted events. Agents run in parallel, so
+ * their loop times overlap and do not add up to the run's. A resume starts a new stretch: the wait
+ * between a failure and its resume is not run time.
+ */
+export interface DrRunClock {
+  /** Active time of the stretches before the current one. */
+  priorMs: number;
+  /** First and latest event of the current stretch (epoch ms); null before any. */
+  startAt: number | null;
+  lastAt: number | null;
+}
+
+const EMPTY_CLOCK: DrRunClock = { priorMs: 0, startAt: null, lastAt: null };
 
 export interface DrRunState {
   /** The run's generated name; null until it arrives (or when generating it failed). */
@@ -77,6 +90,7 @@ export interface DrRunState {
   stats: Record<string, unknown> | null;
   /** Fallback aggregate summed from dr_agent_done when no phase:stats arrives. */
   aggregateStats: DrAggregateStats;
+  clock: DrRunClock;
   pendingInteractionId: string | null;
   pendingInteraction: DrPendingInteraction | null;
   /** seq of the dr_ask_user that posed the pending interaction; later events clear a stale one. */
@@ -100,6 +114,7 @@ export const initialDrRunState: DrRunState = {
   lastSeq: 0,
   stats: null,
   aggregateStats: EMPTY_AGGREGATE,
+  clock: EMPTY_CLOCK,
   pendingInteractionId: null,
   pendingInteraction: null,
   pendingInteractionSeq: 0,
@@ -130,6 +145,10 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
         ? { ...state.agentLastSeq, [data.agentId]: seq }
         : state.agentLastSeq,
     lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
+    clock:
+      typeof data.at === "number"
+        ? advanceClock(state.clock, data.at, envelope.type === "dr_progress" && data.phase === "resumed")
+        : state.clock,
   };
 
   // A persisted event newer than the pending checkpoint means it was already resolved
@@ -241,8 +260,19 @@ function addAgentStats(current: DrAggregateStats, stats: Record<string, unknown>
     totalInputTokens: current.totalInputTokens + num(stats.totalInputTokens),
     totalOutputTokens: current.totalOutputTokens + num(stats.totalOutputTokens),
     estimatedCost: current.estimatedCost + num(stats.estimatedCost),
-    totalDurationMs: current.totalDurationMs + num(stats.totalDurationMs),
   };
+}
+
+function advanceClock(clock: DrRunClock, at: number, resumed: boolean): DrRunClock {
+  if (clock.startAt == null || clock.lastAt == null) return { ...clock, startAt: at, lastAt: at };
+  if (resumed) return { priorMs: clock.priorMs + clock.lastAt - clock.startAt, startAt: at, lastAt: at };
+  return { ...clock, lastAt: Math.max(clock.lastAt, at) };
+}
+
+/** The run's active time: up to its latest event, or up to `now` while it is still running. */
+export function runElapsedMs(clock: DrRunClock, now?: number): number {
+  if (clock.startAt == null || clock.lastAt == null) return 0;
+  return clock.priorMs + Math.max(now ?? clock.lastAt, clock.lastAt) - clock.startAt;
 }
 
 function readOptions(value: unknown): DrInteractionOption[] {

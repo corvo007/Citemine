@@ -128,7 +128,7 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
 
   const emitPersisted = (eventType: SseEventType, data: unknown): void => {
     const seq = insertDrEvent(queryId, eventType, data);
-    write(eventType, attachSeq(data, seq));
+    write(eventType, attachSeqAndTime(data, seq));
   };
 
   const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown) => {
@@ -169,11 +169,13 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   return emitter;
 }
 
-function attachSeq(data: unknown, seq: number): unknown {
+/** A persisted event as the client sees it: its seq, and when it happened (epoch ms), which times the run. */
+function attachSeqAndTime(data: unknown, seq: number): unknown {
+  const at = Date.now();
   if (typeof data === "object" && data != null && !Array.isArray(data)) {
-    return { ...(data as Record<string, unknown>), seq };
+    return { ...(data as Record<string, unknown>), seq, at };
   }
-  return { value: data, seq };
+  return { value: data, seq, at };
 }
 
 function getRecord(data: unknown): Record<string, unknown> | null {

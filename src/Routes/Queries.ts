@@ -42,6 +42,7 @@ import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
+import { sqliteUtcMs } from "@/Lib/SqliteTime";
 import { log } from "@/Lib/Logger";
 
 export const queriesRoute = new Hono();
@@ -462,8 +463,15 @@ async function replayFromDatabase(
         );
         continue;
       }
+      // `at` is when the event happened, as the live stream sends it: the client times the run from it.
+      const at = evt.createdAt != null ? sqliteUtcMs(evt.createdAt) : null;
       try {
-        await write(eventType.data, { ...JSON.parse(evt.data), seq: evt.seq, replay: true });
+        await write(eventType.data, {
+          ...JSON.parse(evt.data),
+          seq: evt.seq,
+          ...(at != null ? { at } : {}),
+          replay: true,
+        });
       } catch (err) {
         log.warn({ module: "Queries" }, `Skipping malformed DR event seq ${evt.seq}: ${(err as Error).message}`);
       }

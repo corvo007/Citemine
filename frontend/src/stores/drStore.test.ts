@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialDrRunState, reduceDrEvent } from "@/stores/drStore";
+import { initialDrRunState, reduceDrEvent, runElapsedMs } from "@/stores/drStore";
 
 describe("DR reducer", () => {
   it("keeps timeline sorted and deduped by seq", () => {
@@ -101,7 +101,20 @@ describe("DR reducer", () => {
     });
     expect(b.aggregateStats.agentsCompleted).toBe(2);
     expect(b.aggregateStats.totalInputTokens).toBe(80);
-    expect(b.aggregateStats.totalDurationMs).toBe(1500);
+  });
+
+  it("times the run from its events' times, not its agents' summed loop times", () => {
+    const events = [
+      { type: "dr_library_created", data: { seq: 1, at: 0 } },
+      { type: "dr_agent_done", data: { seq: 2, at: 60_000, agentId: "a1", stats: { totalDurationMs: 50_000 } } },
+      { type: "dr_agent_done", data: { seq: 3, at: 61_000, agentId: "a2", stats: { totalDurationMs: 55_000 } } },
+      // Failed at 61 s; resumed an hour later and ran 30 s more.
+      { type: "dr_progress", data: { seq: 4, at: 3_661_000, phase: "resumed" } },
+      { type: "answer", data: { seq: 5, at: 3_691_000, text: "report" } },
+    ];
+    const state = events.reduce(reduceDrEvent, initialDrRunState);
+    expect(runElapsedMs(state.clock)).toBe(91_000);
+    expect(runElapsedMs(state.clock, 3_701_000)).toBe(101_000);
   });
 
   it("tracks report replay and terminal done/error events", () => {
