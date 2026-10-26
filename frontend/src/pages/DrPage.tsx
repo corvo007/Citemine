@@ -18,7 +18,7 @@ import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
 import { asRecord } from "@/lib/records";
 import { formatCost, formatMs, readNumber } from "./dr/shared";
-import { Checkpoint, TimelineEvent } from "./dr/timeline";
+import { Checkpoint, RunTimeline } from "./dr/timeline";
 
 const DEFAULT_DR_QUESTION = "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene therapy?";
 
@@ -30,6 +30,8 @@ export function DrPage() {
   const demo = isDemoMode();
   const {
     timeline,
+    notes,
+    unattributedNotes,
     agents,
     report,
     stats,
@@ -47,7 +49,6 @@ export function DrPage() {
   const handedQuestion = readHandedQuestion(location.state);
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
   const [tab, setTab] = useState<"timeline" | "report">("timeline");
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [newCount, setNewCount] = useState(0);
   const [userScrolled, setUserScrolled] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -92,7 +93,6 @@ export function DrPage() {
 
   const resetView = useCallback(() => {
     setTab("timeline");
-    setExpanded(new Set());
     setNewCount(0);
     setUserScrolled(false);
     setQuote(null);
@@ -394,21 +394,7 @@ export function DrPage() {
             <div ref={timelineRef} onScroll={onTimelineScroll} className="relative min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6">
                 {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
-                {timeline.map((event) => (
-                  <TimelineEvent
-                    key={event.seq}
-                    event={event}
-                    expanded={expanded.has(event.seq)}
-                    toggle={() =>
-                      setExpanded((current) => {
-                        const next = new Set(current);
-                        if (next.has(event.seq)) next.delete(event.seq);
-                        else next.add(event.seq);
-                        return next;
-                      })
-                    }
-                  />
-                ))}
+                <RunTimeline timeline={timeline} notes={notes} unattributedNotes={unattributedNotes} finished={done} />
               </div>
               {userScrolled && newCount > 0 && (
                 <Button

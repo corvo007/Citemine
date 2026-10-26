@@ -1,12 +1,3 @@
-export function stringifyCompact(data: unknown): string {
-  if (typeof data === "string") return data;
-  return JSON.stringify(data, null, 2);
-}
-
-export function readText(data: Record<string, unknown>): string {
-  return typeof data.text === "string" ? data.text : "";
-}
-
 export function readNumber(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

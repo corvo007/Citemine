@@ -90,6 +90,21 @@
 - **放错位置的四项**（原来都在「本地召回」）：联系邮箱（Crossref / OpenAlex 礼貌池）与期刊分区（在线检索给候选查 IF 分档）→ 在线检索；入库正文词数门槛（在线全文、连接器、PDF 入库、重提取共用）与跳过图片（OCR 不出图、不做图片向量）→ OCR 改名「入库与提取」。Deep Research 的轮数 / 步数 / 并行上限是研究任务预算，单独成「研究」组。
 - 保存接口按分节走（API 原则"先画 UI 再定端点"）：`/settings/search` 多收联系邮箱、期刊分区、S2 推荐；`/settings/retrieval` 只收召回权重并合并；`/settings/ocr` 改为 `/settings/ingestion`（OCR + 门槛 + 跳过图片）。存储结构不变（门槛和跳过图片仍存在 `retrieval` 下），CLI 分节随接口改（`ocr` → `ingestion`，`contactEmail` 走 search）。浏览器里三节各保存一次，存储值前后一致。
 
+## 5.4 DR 时间线：显示不完整与按 agent 分组（10-26，用户提出）
+
+用户：时间线显示不完整，建议按 agent 分组。用 10-24 BNCT 完整运行（`dr-test-1792806326416`，2,670 条事件，13 个研究员每批 5 个并行）查原因：
+
+- **工具参数在源头被截断**：`Tools.ts` 发 `dr_agent_tool` 时 `detail: call.arguments.slice(0, 200)`，入库的就是半截 JSON，展开详情只能看到断在字符串中间的参数。改为原样保存（单次运行约 1,000 条，多数在 1 KB 内）。
+- **智能体自己的叙述与思考被并行 agent 拼接**：一次运行只有一个事件发射器，`dr_agent_text` / `dr_agent_thinking` 的缓冲按事件类型合并，并行研究员的流式片段被拼成一行、且不带 `agentId`（实测 seq 163 的"思考"是几个研究员的句子交错），前端因此整类不显示。改为按 agent 分缓冲、行内保留 `agentId`；`AgentLoop` 在每次 LLM 调用结束时（工具执行前）只写入本 agent 的缓冲，回放时叙述排在它引出的工具调用之前，与实时流一致；原来六处 flush 因此不再有内容可写，已删除。`scripts/resume-dr.ts` 按 `agentId` 收集研究员叙述、并假定叙述在工具调用之前，以前因缺 `agentId` 读不到入库行，现在可以读到。
+- **平铺列表**：约 2,160 行（其中约 1,000 行是每次工具调用派生的重复 `dr_agent_status`），并行研究员交错，标题单行截断。
+
+前端改为阶段 → agent → 步骤三层（`pages/dr/timeline-model.ts` 纯函数分组，`agent-card.tsx`、`timeline.tsx` 渲染）：阶段分隔取自 `dr_progress` 的阶段；每次 agent 运行一张卡（同一 agent 完成后再有工作即新卡，所以两轮评估者、两次修订各自成卡；写作 agent 由 `dr_writing_section.sectionIndex` 对应 `writer-section-n`，节草稿挂在卡内），卡头是角色、id、状态、步数 / 用时 / 成本 / 入库篇数、完整子问题或节标题、按次数排序的工具计数；运行中的卡收起时显示最近一步。展开后按顺序列出叙述（长文折叠）、思考（折叠）、工具调用（查询 / 读取的论文与块范围 / 候选数，完整参数可展开；入库进度并入同一行）、计划与逐项完成（`finding` 或 `keyFindings` 直接列出，完整输出用 `DatabaseRecordView`）。`manage_todo` 调用由 `dr_todo_update` 表达，不重复列出；`dr_agent_status`、`dr_role_handoff`、`dr_review_start` / `dr_revision_start` 与阶段分隔重复，不列出；修订后定稿的各节即报告本身，不列出。其余运行级事件（拆解、计划确认、评估、大纲、审稿意见、修订处理、参考文献冻结、证据审计、中断）是带摘要的里程碑，展开看完整字段。
+
+- 旧运行的叙述无法归属（混合了并行 agent），不猜测归属，只在时间线顶部说明条数（该运行 392 段）。
+- 同一运行：2,666 条事件 → 54 个块（29 张 agent 卡），整段回放归约 39 ms、分组 0.8 ms。
+- 演示模式改为发与后端相同形状的事件（开始 / 工具 / 无 seq 的实时叙述 / 完成）；原来只发 `dr_agent_status`，分组后会是空的。演示模式只在后端未配置时生效（`App.tsx` 检测到已配置即清除）。
+- 验证：发射器在临时库上实测（两个并行 agent 的片段各自成行、带 id，叙述 seq 在工具调用之前）；store 与分组各加测试；浏览器回放上述运行、并在页面里注入实时片段核对运行中卡片。**未做**：重启后端后的真实 DR 运行（见 §7）。
+
 ## 6. 顺带发现的非前端问题
 
 - **快搜回答模型空返回（已查明根因，2026-10-25）**：用该查询的 90 条真实证据块 + 真实 system prompt 直接重放 DeepSeek API（`deepseek-flash`，`max_tokens: 16384`，`temperature: 1`，thinking 走提供方默认=开启）：推理从 1.9 s 开始持续输出，第一个正文 token 在 86.9 s 才出现，90.5 s 以 `finish_reason: "length"` 结束，`completion_tokens` 恰好 16,384，其中 `reasoning_tokens` 15,555——**思考占满了 max_tokens 预算**；production 两次运行正文为 0 字就是同一现象的更坏一侧（temperature 1 下推理更长）。对照：同一请求 `thinking: {type: "disabled"}` 12.7 s 完成，1,916 个 token，`finish_reason: "stop"`，正文 5,579 字符。两处代码缺口让它静默：`Providers/LLM/OpenAI.ts` 的 `stream()` 只透传 `delta.content`、不看 `finish_reason`；`QueryExecutor` 回答阶段接受空字符串并标记 `done`，没有 warn 日志。**已修（10-25）**：(a) 思考按角色默认——`resolveAllRoles` 给快搜三角色填 `thinkingDefault: "disabled"`、DR 四角色填 `"enabled"`，设置页模型行新增「思考」开关，三态：开启 / 关闭（对 OpenAI 兼容端点直接发送 `thinking: {type}`，DeepSeek、SiliconFlow 实测接受，不按主机白名单）/ 不配置（不发参数、随模型默认）；没选过的条目按角色默认，界面显示为「开启/关闭（默认）」；(b) 空流报错——三个适配器的 `stream` / `streamHistory` 回传 `finish_reason`，回答阶段正文为空时抛 `ProviderError`（含 finish_reason / max_tokens / output_tokens）并记 warn，`length` 截断也记 warn。对照数据：同一请求 65536 预算下 47 s 完整；`reasoning_effort: low` 63 s；思考关闭 13 s。
@@ -99,6 +114,7 @@
 
 ## 7. 未做 / 下一步
 
+- DR 时间线（§5.4）：重新构建并重启 `dist/citemine.js` 后，下一次真实 DR 运行核对每张卡里有该 agent 的叙述与思考、工具参数完整，刷新回放与实时一致。
 - 阅读页（PDF viewer + HTML）与追问聊天仍未开始（CLAUDE.md 已列）。
 - 引用 chip hover 浮卡预览（Consensus / Perplexity 都有）；目录当前节高亮（scroll spy）；"来源有误"反馈入口随课题反馈学习一起做。
 - `Layout.tsx` / `search/components.tsx` / `Markdown.tsx` 导出了非组件常量，Vite Fast Refresh 会整页刷新（开发体验问题，不影响产品）。

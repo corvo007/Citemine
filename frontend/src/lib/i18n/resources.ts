@@ -1,3 +1,5 @@
+import { drTimelineStrings } from "@/lib/i18n/drTimeline";
+
 export const resources = {
   zh: {
     translation: {
@@ -264,6 +266,7 @@ export const resources = {
         faersInterpretationWarning:
           "FAERS 是自发报告（spontaneous-report）信号来源。这些是报告记录数，不是暴露人数或发生率（incidence），也不能证明因果关系（causality）、比较安全性或风险不存在。",
       },
+      drTimeline: drTimelineStrings.zh,
       papers: {
         library: "论文库",
         refresh: "刷新",
@@ -710,6 +713,7 @@ export const resources = {
         faersInterpretationWarning:
           "FAERS is a spontaneous-report signal source. These are report-record counts, not exposed patients or incidence, and they do not establish causality, comparative safety, or absence of risk.",
       },
+      drTimeline: drTimelineStrings.en,
       papers: {
         library: "Library",
         refresh: "Refresh",

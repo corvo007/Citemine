@@ -1,0 +1,304 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
+import { Badge, cn } from "@/components/ui";
+import { DatabaseRecordView } from "@/components/DatabaseRecordView";
+import { asRecord } from "@/lib/records";
+import type { DrAgentNote } from "@/stores/drStore";
+import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./timeline-model";
+import { formatCost, formatMs } from "./shared";
+
+/** Text longer than this is clamped until the reader asks for all of it. */
+const LONG_TEXT = 320;
+
+const ROLE_KEYS = {
+  coordinator: "drTimeline.roleCoordinator",
+  researcher: "drTimeline.roleResearcher",
+  evaluator: "drTimeline.roleEvaluator",
+  writer: "drTimeline.roleWriter",
+  reviewer: "drTimeline.roleReviewer",
+  revision: "drTimeline.roleRevision",
+} as const;
+
+type RunStatus = "running" | "done" | "stopped";
+
+/** One agent's run: who it is, what it was asked, how it ended, and every step it took. */
+export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const status: RunStatus = run.done != null ? "done" : finished ? "stopped" : "running";
+  const { role, ordinal } = agentRole(run.agentId);
+  const label = role === "other" ? run.agentId : t(ROLE_KEYS[role], { n: ordinal });
+  const subtitle = run.subQuestion ?? run.sectionTitle;
+  const latest = status === "running" ? run.steps.at(-1) : undefined;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div className="mb-2 rounded-lg border border-line bg-surface">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60"
+      >
+        <Chevron size={14} className="mt-0.5 shrink-0 text-faint" />
+        <span className="block min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-medium text-ink">{label}</span>
+            {role !== "other" && <span className="font-mono text-[10px] text-faint">{run.agentId}</span>}
+            <StatusBadge status={status} />
+            {run.done != null && <RunMeta done={run.done} />}
+          </span>
+          {subtitle != null && subtitle.length > 0 && (
+            <span className="mt-1 block break-words text-xs leading-relaxed text-ink-2">{subtitle}</span>
+          )}
+          {run.toolCounts.length > 0 && (
+            <span className="mt-1.5 flex flex-wrap gap-1">
+              {run.toolCounts.map(([tool, count]) => (
+                <Badge key={tool} tone="outline" mono>
+                  {tool} ×{count}
+                </Badge>
+              ))}
+            </span>
+          )}
+        </span>
+      </button>
+      {!open && latest != null && (
+        <div className="border-t border-line px-3 py-1.5 pl-9">
+          <StepView step={latest} compact />
+        </div>
+      )}
+      {open && (
+        <ol className="space-y-2.5 border-t border-line px-3 py-2.5 pl-9">
+          {run.steps.length === 0 ? (
+            <li className="text-xs text-faint">{t("drTimeline.noSteps")}</li>
+          ) : (
+            run.steps.map((step) => (
+              <li key={step.key}>
+                <StepView step={step} compact={false} />
+              </li>
+            ))
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: RunStatus }) {
+  const { t } = useTranslation();
+  if (status === "done") return <Badge tone="ok">{t("drTimeline.statusDone")}</Badge>;
+  if (status === "stopped") return <Badge tone="neutral">{t("drTimeline.statusStopped")}</Badge>;
+  return (
+    <Badge tone="accent">
+      <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" />
+      {t("drTimeline.statusRunning")}
+    </Badge>
+  );
+}
+
+function RunMeta({ done }: { done: Record<string, unknown> }) {
+  const { t } = useTranslation();
+  const stats = asRecord(done.stats);
+  const parts: string[] = [];
+  if (typeof stats.steps === "number") parts.push(t("drTimeline.steps", { count: stats.steps }));
+  if (typeof stats.totalDurationMs === "number") parts.push(formatMs(stats.totalDurationMs));
+  if (typeof stats.estimatedCost === "number") parts.push(formatCost(stats.estimatedCost));
+  if (typeof done.papersIngested === "number")
+    parts.push(t("drTimeline.papersIngested", { count: done.papersIngested }));
+  if (parts.length === 0) return null;
+  return <span className="ml-auto font-mono text-[10px] text-faint">{parts.join(" · ")}</span>;
+}
+
+/** A step in full, or (compact) as the one-line "what it is doing now" under a running card. */
+function StepView({ step, compact }: { step: AgentStep; compact: boolean }) {
+  if (step.kind === "note") return <NoteView note={step.note} compact={compact} />;
+  if (step.kind === "tool") return <ToolView step={step} compact={compact} />;
+  if (step.kind === "todo") return <TodoView data={step.data} compact={compact} />;
+  return <DraftView title={step.title} text={step.text} compact={compact} />;
+}
+
+function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
+  const { t } = useTranslation();
+  const text = note.text.trim();
+  if (note.kind === "thinking") {
+    if (compact) return <p className="line-clamp-1 text-xs italic text-faint">{text}</p>;
+    return (
+      <details className="group text-xs">
+        <summary className="cursor-pointer text-faint hover:text-muted">
+          {t("drTimeline.thinking", { count: text.length })}
+        </summary>
+        <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-muted">{text}</p>
+      </details>
+    );
+  }
+  if (compact) return <p className="line-clamp-1 text-xs text-ink-2">{text}</p>;
+  return <ClampedText text={text} className="text-[13px] leading-relaxed text-ink-2" />;
+}
+
+function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }>; compact: boolean }) {
+  const { t } = useTranslation();
+  const args = step.detail != null ? parseToolArgs(step.detail) : null;
+  const summary = args != null ? summarizeToolCall(step.tool, args) : null;
+  const summaryText =
+    summary == null
+      ? // Unparsable arguments are an older run's cut-off text: show what there is.
+        (step.detail ?? "")
+      : summary.kind === "text"
+        ? summary.text
+        : t(summary.kind === "batch" ? "drTimeline.batch" : "drTimeline.candidates", { count: summary.count });
+  const progress = step.progress.at(-1);
+  return (
+    <div className="text-xs">
+      <div className="flex min-w-0 items-start gap-2">
+        <Badge tone="struct" mono className="shrink-0">
+          {step.tool}
+        </Badge>
+        <span className={cn("min-w-0 flex-1 break-words leading-5 text-ink-2", compact && "line-clamp-1")}>
+          {summaryText}
+          {progress != null && <span className="ml-1.5 text-faint">{progress}</span>}
+        </span>
+      </div>
+      {!compact && args != null && (
+        <details className="mt-1 pl-1">
+          <summary className="cursor-pointer text-faint hover:text-muted">{t("drTimeline.arguments")}</summary>
+          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-line bg-paper p-2.5 font-mono text-[11px] leading-relaxed text-ink-2">
+            {JSON.stringify(args, null, 2)}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+interface TodoItemView {
+  id: string;
+  description: string;
+  status: string;
+  output: Record<string, unknown> | null;
+}
+
+function readTodoItems(value: unknown): TodoItemView[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    const record = asRecord(item);
+    return {
+      id: typeof record.id === "string" ? record.id : "",
+      description: typeof record.description === "string" ? record.description : "",
+      status: typeof record.status === "string" ? record.status : "",
+      output: record.output != null && typeof record.output === "object" ? asRecord(record.output) : null,
+    };
+  });
+}
+
+/** What a checked-off item found: coordinators write one `finding`, researchers a `keyFindings` list. */
+function readFindings(output: Record<string, unknown> | null): string[] {
+  if (output == null) return [];
+  if (typeof output.finding === "string") return [output.finding];
+  if (!Array.isArray(output.keyFindings)) return [];
+  return output.keyFindings.flatMap((entry): string[] => {
+    if (typeof entry === "string") return [entry];
+    const finding = asRecord(entry).finding;
+    return typeof finding === "string" ? [finding] : [];
+  });
+}
+
+/** A todo update: the plan as it was laid out, or the item just checked off with what it found. */
+function TodoView({ data, compact }: { data: Record<string, unknown>; compact: boolean }) {
+  const { t } = useTranslation();
+  const items = readTodoItems(data.snapshot);
+  if (data.action === "plan") {
+    return (
+      <div className="text-xs">
+        <div className="flex items-center gap-1.5 text-ink">
+          <ListTodo size={13} className="text-accent" />
+          {t("drTimeline.plan", { count: items.length })}
+        </div>
+        {!compact && (
+          <ol className="mt-1 list-decimal space-y-0.5 pl-8 text-ink-2">
+            {items.map((item) => (
+              <li key={item.id} className="break-words">
+                {item.description}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    );
+  }
+  const item = items.find((candidate) => candidate.id === data.itemId);
+  const skipped = data.action === "skip";
+  const Icon = skipped ? SkipForward : data.action === "check" ? Check : Plus;
+  const verb = t(skipped ? "drTimeline.skipped" : data.action === "check" ? "drTimeline.checked" : "drTimeline.added");
+  const findings = readFindings(item?.output ?? null);
+  return (
+    <div className="text-xs">
+      <div className={cn("flex items-start gap-1.5", skipped ? "text-muted" : "text-ink")}>
+        <Icon size={13} className={cn("mt-0.5 shrink-0", skipped ? "text-faint" : "text-ok")} />
+        <span className={cn("min-w-0 break-words", compact && "line-clamp-1")}>
+          <span className="font-medium">{verb}</span> {item?.description ?? String(data.itemId ?? "")}
+        </span>
+      </div>
+      {!compact && findings.length === 1 && (
+        <ClampedText text={findings[0] ?? ""} className="mt-1 pl-5 leading-relaxed text-ink-2" />
+      )}
+      {!compact && findings.length > 1 && (
+        <ul className="mt-1 list-disc space-y-1 pl-9 leading-relaxed text-ink-2">
+          {findings.map((finding, index) => (
+            <li key={index}>
+              <ClampedText text={finding} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {!compact && item?.output != null && (
+        <details className="mt-1 pl-5">
+          <summary className="cursor-pointer text-faint hover:text-muted">{t("drTimeline.output")}</summary>
+          <div className="mt-1.5">
+            <DatabaseRecordView
+              sections={Object.entries(item.output).map(([key, value]) => ({
+                id: key,
+                title: key,
+                text: JSON.stringify(value),
+              }))}
+            />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function DraftView({ title, text, compact }: { title: string; text: string; compact: boolean }) {
+  const { t } = useTranslation();
+  const label = t("drTimeline.draft", { count: text.length });
+  if (compact) return <p className="text-xs text-ink-2">{label}</p>;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-ink">
+        {label} <span className="text-muted">{title}</span>
+      </summary>
+      <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-ink-2">{text}</p>
+    </details>
+  );
+}
+
+/** Pre-wrapped text, clamped to a few lines when long, with a toggle for the rest. */
+export function ClampedText({ text, className }: { text: string; className?: string }) {
+  const { t } = useTranslation();
+  const [full, setFull] = useState(false);
+  const long = text.length > LONG_TEXT;
+  return (
+    <div className={className}>
+      <p className={cn("whitespace-pre-wrap break-words", long && !full && "line-clamp-4")}>{text}</p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setFull((value) => !value)}
+          className="mt-0.5 text-[11px] text-accent hover:underline"
+        >
+          {t(full ? "drTimeline.showLess" : "drTimeline.showMore")}
+        </button>
+      )}
+    </div>
+  );
+}

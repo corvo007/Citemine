@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
-import type { DrTimelineEvent, useDrStore } from "@/stores/drStore";
-import { Button, cn } from "@/components/ui";
-import { readText, stringifyCompact } from "./shared";
+import type { TFunction } from "i18next";
+import { AlertCircle } from "lucide-react";
+import type { DrAgentNote, DrTimelineEvent, useDrStore } from "@/stores/drStore";
+import { cn } from "@/components/ui";
+import { DatabaseRecordView } from "@/components/DatabaseRecordView";
+import { asRecord } from "@/lib/records";
+import { AgentCard, ClampedText } from "./agent-card";
+import { buildTimeline } from "./timeline-model";
 
 export function Checkpoint({
   interaction,
@@ -55,118 +59,214 @@ export function Checkpoint({
   );
 }
 
-export function TimelineEvent({
-  event,
-  expanded,
-  toggle,
+/** The run grouped for reading: stages, run-level milestones, and one card per agent run. */
+export function RunTimeline({
+  timeline,
+  notes,
+  unattributedNotes,
+  finished,
 }: {
-  event: DrTimelineEvent;
-  expanded: boolean;
-  toggle: () => void;
+  timeline: readonly DrTimelineEvent[];
+  notes: readonly DrAgentNote[];
+  unattributedNotes: number;
+  finished: boolean;
 }) {
   const { t } = useTranslation();
-  const summary = summarizeEvent(event);
-  const tone = eventTone(summary.kind);
+  const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
   return (
-    <div className="group relative flex gap-3 pb-4 pl-6">
-      <span className="absolute left-[7px] top-2 h-full w-px bg-line group-last:hidden" aria-hidden="true" />
-      <span
-        className={cn("absolute left-1 top-1.5 h-2 w-2 rounded-full ring-4 ring-surface", tone.dot)}
-        aria-hidden="true"
-      />
+    <>
+      {unattributedNotes > 0 && (
+        <p className="mb-4 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
+          {t("drTimeline.unattributed", { count: unattributedNotes })}
+        </p>
+      )}
+      {blocks.map((block) => {
+        if (block.kind === "stage") {
+          return <StageDivider key={block.key} phase={block.phase} data={block.data} round={block.round} />;
+        }
+        if (block.kind === "milestone") return <Milestone key={block.key} event={block.event} />;
+        return <AgentCard key={block.key} run={block.run} finished={finished} />;
+      })}
+    </>
+  );
+}
+
+function StageDivider({ phase, data, round }: { phase: string; data: Record<string, unknown>; round: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mb-2.5 mt-6 flex items-center gap-3 first:mt-0">
+      <span className="shrink-0 text-xs font-semibold text-ink">{stageLabel(phase, data, round, t)}</span>
+      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+    </div>
+  );
+}
+
+function stageLabel(phase: string, data: Record<string, unknown>, round: number | null, t: TFunction): string {
+  if (phase === "coordinator_warmup") return t("drTimeline.stageWarmup");
+  if (phase === "researching") return t("drTimeline.stageResearching", { round: data.round, count: data.agents });
+  if (phase === "evaluating") {
+    return round != null ? t("drTimeline.stageEvaluating", { round }) : t("drTimeline.stageEvaluatingNoRound");
+  }
+  if (phase === "re_decomposing") return t("drTimeline.stageReDecomposing");
+  if (phase === "writing") return t("drTimeline.stageWriting");
+  if (phase === "reviewing") return t("drTimeline.stageReviewing");
+  if (phase === "revising") return t("drTimeline.stageRevising");
+  return t("drTimeline.stageResumed", { stage: String(data.stage ?? "") });
+}
+
+type Tone = "neutral" | "ok" | "warn" | "danger" | "struct";
+
+const DOT: Record<Tone, string> = {
+  neutral: "bg-line-strong",
+  ok: "bg-ok",
+  warn: "bg-warn",
+  danger: "bg-danger",
+  struct: "bg-struct",
+};
+
+function Milestone({ event }: { event: DrTimelineEvent }) {
+  const { t } = useTranslation();
+  const { title, tone, body } = describeMilestone(event, t);
+  return (
+    <div className="mb-2 flex gap-2.5 px-1 py-1">
+      <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT[tone])} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex h-5 shrink-0 items-center rounded px-1.5 font-mono text-[10px] font-medium",
-              tone.pill,
-            )}
-          >
-            {summary.kind}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm text-ink">{summary.title}</span>
-          <span className="shrink-0 font-mono text-[10px] text-faint">#{event.seq}</span>
-        </div>
-        {summary.detail != null && (
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={expanded ? ChevronDown : ChevronRight}
-            onClick={toggle}
-            className="mt-0.5 -ml-2 text-faint"
-          >
-            {t("dr.details")}
-          </Button>
-        )}
-        {expanded && summary.detail != null && (
-          <pre className="mt-1 max-h-72 overflow-auto rounded-md border border-line bg-paper p-3 font-mono text-[11px] leading-relaxed text-ink-2 whitespace-pre-wrap break-words">
-            {summary.detail}
-          </pre>
+        {body == null ? (
+          <p className="break-words text-sm text-ink">{title}</p>
+        ) : (
+          <details>
+            <summary className="cursor-pointer break-words text-sm text-ink">{title}</summary>
+            <div className="mt-1.5 text-xs">{body}</div>
+          </details>
         )}
       </div>
     </div>
   );
 }
 
-export function summarizeEvent(event: DrTimelineEvent): { kind: string; title: string; detail: string | null } {
+/** Every field of an event, laid out as a record; the transport's seq/replay markers left out. */
+function RecordBody({ data }: { data: Record<string, unknown> }) {
+  const sections = Object.entries(data)
+    .filter(([key]) => key !== "seq" && key !== "replay")
+    .map(([key, value]) => ({ id: key, title: key, text: JSON.stringify(value) }));
+  return sections.length > 0 ? <DatabaseRecordView sections={sections} /> : null;
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function describeMilestone(event: DrTimelineEvent, t: TFunction): { title: string; tone: Tone; body: ReactNode } {
   const data = event.data;
+  const record = <RecordBody data={data} />;
   switch (event.type) {
-    case "dr_progress":
-      return { kind: "progress", title: String(data.phase ?? "progress"), detail: stringifyCompact(data) };
-    case "dr_agent_status":
+    case "dr_library_created":
       return {
-        kind: "agent",
-        title: [data.agentId, data.status, data.tool].filter(Boolean).join(" · "),
-        detail: stringifyCompact(data),
+        title: t("drTimeline.libraryCreated", { name: data.displayName ?? data.libraryId }),
+        tone: "neutral",
+        body: null,
       };
-    case "dr_agent_tool":
-      return { kind: "tool", title: String(data.tool ?? data.name ?? "tool call"), detail: stringifyCompact(data) };
-    case "dr_agent_thinking":
+    case "dr_decomposed": {
+      const questions = listOf(data.subQuestions).filter((item): item is string => typeof item === "string");
       return {
-        kind: "thinking",
-        title: readText(data).slice(0, 120) || "thinking",
-        detail: readText(data) || stringifyCompact(data),
+        title: t("drTimeline.decomposed", { count: questions.length }),
+        tone: "neutral",
+        body: (
+          <ol className="list-decimal space-y-1 pl-5 leading-relaxed text-ink-2">
+            {questions.map((question, index) => (
+              <li key={index} className="break-words">
+                {question}
+              </li>
+            ))}
+          </ol>
+        ),
       };
-    case "dr_agent_text":
-      return {
-        kind: "text",
-        title: readText(data).slice(0, 120) || "agent text",
-        detail: readText(data) || stringifyCompact(data),
-      };
+    }
     case "dr_ask_user":
       return {
-        kind: "ask",
-        title: String(data.question ?? data.header ?? "User checkpoint"),
-        detail: stringifyCompact(data),
+        title: typeof data.header === "string" ? data.header : t("dr.decisionPoint"),
+        tone: "warn",
+        body: (
+          <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-2">{String(data.question ?? "")}</p>
+        ),
       };
-    case "dr_writing_section":
+    case "dr_evaluation": {
+      const gaps = listOf(data.gaps).length;
       return {
-        kind: "write",
-        title: `${data.title ?? "section"} · ${data.status ?? ""}`,
-        detail: stringifyCompact(data),
+        title:
+          data.sufficient === true
+            ? t("drTimeline.evaluationSufficient", { conflicts: data.conflictCount ?? 0 })
+            : t("drTimeline.evaluationInsufficient", { gaps, conflicts: data.conflictCount ?? 0 }),
+        tone: "struct",
+        body: gaps > 0 ? record : null,
       };
+    }
+    case "dr_writing_outline": {
+      const sections = listOf(data.sections).map((item) => {
+        const section = asRecord(item);
+        return { title: String(section.title ?? ""), direction: String(section.direction ?? "") };
+      });
+      return {
+        title: t(data.final === true ? "drTimeline.finalOutline" : "drTimeline.outline", { count: sections.length }),
+        tone: data.final === true ? "ok" : "neutral",
+        body: (
+          <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed">
+            {sections.map((section, index) => (
+              <li key={index} className="break-words">
+                <span className="font-medium text-ink">{section.title}</span>
+                {section.direction.length > 0 && <span className="block text-muted">{section.direction}</span>}
+              </li>
+            ))}
+          </ol>
+        ),
+      };
+    }
+    case "dr_review_feedback":
+      return {
+        title: t("drTimeline.reviewFeedback", { count: listOf(data.issues).length }),
+        tone: "struct",
+        body: record,
+      };
+    case "dr_revision_done":
+      return { title: t("drTimeline.revisionDone"), tone: "ok", body: null };
     case "dr_writing_facts":
-      return { kind: "facts", title: "Writing facts assembled", detail: stringifyCompact(data) };
-    case "dr_evidence_audit":
-      return { kind: "audit", title: "Evidence audit", detail: stringifyCompact(data) };
-    case "answer_delta":
-      return { kind: "report", title: "Report text updated", detail: readText(data).slice(0, 1000) };
-    default:
       return {
-        kind: event.type.replace(/^dr_/, ""),
-        title: String(data.title ?? data.phase ?? event.type),
-        detail: stringifyCompact(data),
+        title: t("drTimeline.writingFacts", { count: listOf(data.references).length }),
+        tone: "ok",
+        body: record,
       };
+    case "dr_evidence_audit":
+      return {
+        title: t("drTimeline.evidenceAudit", { cited: data.citedPapers ?? 0, total: data.totalPapers ?? 0 }),
+        tone: "struct",
+        body: record,
+      };
+    case "dr_critical_error":
+      return { title: t("drTimeline.criticalError", { message: data.message ?? "" }), tone: "danger", body: record };
+    case "dr_progress":
+      return describePhase(data, t, record);
+    default:
+      return { title: event.type, tone: "neutral", body: record };
   }
 }
 
-export function eventTone(kind: string): { pill: string; dot: string } {
-  if (kind === "agent") return { pill: "bg-accent-soft text-accent-ink", dot: "bg-accent" };
-  if (kind === "tool") return { pill: "bg-struct-soft text-struct", dot: "bg-struct" };
-  if (kind === "write" || kind === "report" || kind === "facts") return { pill: "bg-ok-soft text-ok", dot: "bg-ok" };
-  if (kind === "ask") return { pill: "bg-warn-soft text-warn", dot: "bg-warn" };
-  if (kind === "audit" || kind === "evaluation" || kind === "review_feedback")
-    return { pill: "bg-struct-soft text-struct", dot: "bg-struct" };
-  if (kind === "critical_error") return { pill: "bg-danger-soft text-danger", dot: "bg-danger" };
-  return { pill: "bg-surface-2 text-ink-2", dot: "bg-line-strong" };
+function describePhase(
+  data: Record<string, unknown>,
+  t: TFunction,
+  record: ReactNode,
+): { title: string; tone: Tone; body: ReactNode } {
+  const text =
+    typeof data.text === "string" ? <ClampedText text={data.text} className="leading-relaxed text-ink-2" /> : null;
+  if (data.phase === "writing_abstract_done") return { title: t("drTimeline.abstractDone"), tone: "ok", body: text };
+  if (data.phase === "writing_availability_done")
+    return { title: t("drTimeline.availabilityDone"), tone: "ok", body: text };
+  if (data.phase === "revision_dispositions") {
+    return {
+      title: t("drTimeline.dispositions", { count: listOf(data.dispositions).length }),
+      tone: "struct",
+      body: record,
+    };
+  }
+  const extra = Object.keys(data).some((key) => key !== "phase" && key !== "seq" && key !== "replay");
+  return { title: String(data.phase ?? "dr_progress"), tone: "neutral", body: extra ? record : null };
 }

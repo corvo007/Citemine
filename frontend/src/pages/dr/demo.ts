@@ -1,5 +1,6 @@
 import { MOCK_DR_EVENTS } from "@/mock/data";
 
+/** Plays a short run with the event shapes the backend sends, so demo mode exercises the real timeline. */
 export function runDemoDr(
   question: string,
   handleEvent: (event: { type: string; data: unknown }) => void,
@@ -7,18 +8,41 @@ export function runDemoDr(
 ) {
   const queryId = `demo-dr-${Date.now()}`;
   let seq = 1;
+  // Persisted events carry a seq; an agent's text and reasoning stream live without one.
   const schedule = (ms: number, type: string, data: Record<string, unknown>) =>
     timers.push(setTimeout(() => handleEvent({ type, data: { ...data, seq: seq++, queryId } }), ms));
-  schedule(50, "dr_progress", { phase: "researching", question });
-  for (const [index, event] of MOCK_DR_EVENTS.slice(0, 14).entries()) {
-    schedule(400 + index * 420, "dr_agent_status", {
-      agentId: event.agent ?? `agent-${(index % 3) + 1}`,
-      status: event.type,
-      tool: event.type.includes("tool") ? "search_library" : undefined,
-      subQuestion: event.title,
-      stats: { steps: index + 1 },
+  const stream = (ms: number, type: string, data: Record<string, unknown>) =>
+    timers.push(setTimeout(() => handleEvent({ type, data }), ms));
+  const researchers = MOCK_DR_EVENTS.flatMap((event) =>
+    event.type === "agent_start" && event.agent != null ? [{ agentId: event.agent, subQuestion: event.title }] : [],
+  );
+
+  schedule(50, "dr_progress", { phase: "researching", round: 1, agents: researchers.length, question });
+  researchers.forEach(({ agentId, subQuestion }, index) => {
+    const at = 300 + index * 200;
+    schedule(at, "dr_agent_start", { agentId, subQuestion });
+    schedule(at + 10, "dr_agent_status", { agentId, status: "running", subQuestion });
+    stream(at + 400, "dr_agent_thinking", { agentId, text: "The sub-question needs clinical and mechanistic " });
+    stream(at + 700, "dr_agent_thinking", { agentId, text: "evidence; start with the library." });
+    stream(at + 1000, "dr_agent_text", { agentId, text: "Searching the library first, then online sources." });
+    schedule(at + 1400, "dr_agent_tool", {
+      agentId,
+      tool: "search_library",
+      detail: JSON.stringify({ query: subQuestion, topK: 10 }),
     });
-  }
+    stream(at + 2200, "dr_agent_text", { agentId, text: "Two relevant candidates found; ingesting them." });
+    schedule(at + 2600, "dr_agent_tool", {
+      agentId,
+      tool: "ingest_papers",
+      detail: JSON.stringify({ candidateIds: ["cand-1", "cand-2"] }),
+    });
+    schedule(at + 3000, "dr_agent_tool", { agentId, tool: "ingest_papers", detail: "Ingested 2/2" });
+    schedule(4200 + index * 300, "dr_agent_done", {
+      agentId,
+      papersIngested: 2,
+      stats: { steps: 4, totalDurationMs: 3900, estimatedCost: 0.02 },
+    });
+  });
   schedule(6500, "dr_ask_user", {
     interactionId: "demo-ask-1",
     header: "Scope checkpoint",
@@ -26,7 +50,8 @@ export function runDemoDr(
     options: [{ label: "Focused clinical evidence" }, { label: "Broaden mechanisms" }],
     isCheckpoint: true,
   });
-  schedule(7800, "dr_writing_section", { title: "Clinical evidence", status: "writing" });
+  schedule(7700, "dr_progress", { phase: "writing" });
+  schedule(7800, "dr_writing_section", { sectionIndex: 0, title: "Clinical evidence", status: "writing" });
   schedule(8300, "answer_delta", {
     text: `# ${question}\n\nThe current literature points to rapid progress across delivery chemistry, tissue targeting, and safety optimization. Demo mode uses local fixture events only.\n\n## Evidence Synthesis\n\nFocused delivery systems increasingly combine payload protection with cell-specific uptake, but translational evidence remains uneven across indications.`,
   });

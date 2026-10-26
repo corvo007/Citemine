@@ -376,7 +376,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
   }
 
   const emit = ctx.emitDrEvent ?? ctx.write;
-  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments.slice(0, 200) });
+  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments });
 
   const args: unknown = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
 
