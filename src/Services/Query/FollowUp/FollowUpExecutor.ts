@@ -8,11 +8,7 @@ import { listLibraries } from "@/Services/Library/Management";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
-import {
-  dropUnmappedCitations,
-  extractCanonicalCitationIds,
-  remapShortCitations,
-} from "@/Services/Query/CitationRepair";
+import { dropUnmappedCitations, extractCanonicalCitationIds, remapShortCitations } from "@/Lib/CitationRepair";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
 import { WRITER_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";

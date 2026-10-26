@@ -12,7 +12,7 @@ import {
   type WriterDraftSection,
   type WriterResumeState,
 } from "@/Services/Query/DeepResearch/Writer";
-import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
+import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type {

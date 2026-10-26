@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { BadRequestError } from "@/Lib/ApiError";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { DrEvidenceItem, paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DeepResearch";
-import { extractCanonicalCitationIds } from "@/Services/Query/CitationRepair";
+import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { detectRequestedDomainEvidence, type RequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
 import type { ProviderSearchOutcome } from "@/Services/Library/Operations";
 

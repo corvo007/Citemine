@@ -80,7 +80,7 @@ import {
   canonicalCitationRegex,
   extractCanonicalCitationIds,
   remapShortCitations,
-} from "@/Services/Query/CitationRepair";
+} from "@/Lib/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";

@@ -98,7 +98,7 @@ dist/ dist-sea/     构建产物（不入库）
   - 标识：`DoiIdentity` / `DoiQuality` / `DoiPrefix` / `DoiResolver`、`WorkIdentity`、`LocalPdfIdentity`
   - 检索辅助：`ObjectProjection`（大段落 / 表格切分）、`EvidenceViewPolicy`、`EvidenceDedup`、`LexicalConcepts`、`RerankerScores`、`EmbeddingIdentity`
   - 基础设施：`Logger`、`ApiError`、`Result`、`Validator`、`DefaultSettings`、`ModelCapabilities`、`ProviderRegistry`、`Paths`
-  - 其他：`CitationFormats`（RIS / BibTeX）、`ShortTags`（DR 引用短标签）、`RunTitle`、`Mermaid/`
+  - 其他：`CitationFormats`（RIS / BibTeX）、`ShortTags`（DR 引用短标签）、`CitationRepair`（短标签换回正式 id、正式 id 规则，前端也引用；10-27 从 `Services/Query/` 移入）、`RunTitle`、`Mermaid/`
 
 ### 4.4 数据层
 

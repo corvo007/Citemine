@@ -7,7 +7,7 @@
  * and the no-registry path is unchanged (backward compatible).
  */
 
-import { extractCanonicalCitationIds, remapShortCitations } from "@/Services/Query/CitationRepair";
+import { extractCanonicalCitationIds, remapShortCitations } from "@/Lib/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
 import type { RetrieveResult } from "@/Types/Library";
