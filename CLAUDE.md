@@ -94,7 +94,7 @@
 
 - **数据目录与空闲超时补实现**（下一步，用户 10-26）— `docs/plans/2026-04-09-distribution-design.md` §6.1–6.2（10-26 核对）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §4.2。04-09 定了并打了 ✅，代码从未实现。现状：SEA 在不同目录运行得到不同数据库，Claude Code 拉起 MCP 会在用户项目里建 `data/`，桌面壳从 `/Applications` 启动时写不进去。待做：(1) 数据目录收敛到 `Lib/Paths.ts` 一个函数——`CITEMINE_DATA_DIR` → 打包版用 `env-paths` 系统应用数据目录 → 源码开发用仓库 `data/`，替换 6 处 `?? "data"`（`src/Server.ts`、`src/CLI.ts`、`src/Lib/Logger.ts`、`src/Lib/DaemonClient.ts`、`src/DB/Client.ts`、`src/Services/Ingestion/Ingestion.ts`）；(2) `CITEMINE_IDLE_TIMEOUT` 覆盖 10 分钟空闲退出
 - **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，前端没有入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
-- **Handoff Notes 与 HTML 全文展示**（下一步，用户 10-26）— `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md`、`docs/plans/2026-05-06-html-content-display-notes.md`。DR 页的 Research Notes 折叠面板与 section 重写 context；阅读页按 `fulltextSource` 切换，PDF 走 viewer、HTML 入库的论文走 Markdown 渲染
+- **HTML 全文展示**（下一步，用户 10-26）— `docs/plans/2026-05-06-html-content-display-notes.md`。阅读页按 `fulltextSource` 切换，PDF 走 viewer、HTML 入库的论文走 Markdown 渲染。同条的 Handoff Notes 展示 10-27 已做（见归档）；尾巴：研究员交接与节间衔接待下次完整 DR 运行核对，节重写 API 未做（`docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5）
 - **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ 阅读页 / chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：追问接数据库工具（快搜与 DR，改动点见追问文档「未做 / 下一步」）、独立聊天页、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）先做；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
@@ -258,7 +258,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；73 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；74 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -309,11 +309,12 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73）
+### 验证与运行时（#70 #71 #73 #74）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
 - **#73** 流式调用必须看 `finish_reason`，空正文不是成功；排查用同一提示词直接重放 API
+- **#74** 多步完成契约（如正文 → 交接）在每条退出路径上都要走完；缺失时与"无内容"同形的可选产出，要在运行数据里按次统计出现率
 
 ## 编辑纪律
 

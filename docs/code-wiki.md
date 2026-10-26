@@ -150,7 +150,7 @@ Orchestrator.deepResearchExecute
 - 通用 agent 循环：`AgentLoop.ts`；工具定义：`Tools.ts`；上下文压缩：`ContextCompression.ts`；任务状态：`TodoState.ts`
 - 证据：`EvidenceIdentity` / `DomainEvidenceStore` / `DatabaseEvidenceStore` 给论文段落与数据库记录统一编号
 - Prompt：`Prompts.ts`（coordinator / researcher / evaluator）、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts`（共用块）
-- 事件持久化：`DrEventRepository.ts`（`dr_events` 表），失败可从检查点 `resumeDeepResearch` 续跑
+- 事件持久化：`DrEventRepository.ts`（`dr_events` 表），失败可从检查点 `resumeDeepResearch` 续跑。各 agent summary 步骤的文本带 `summary` 标记，节草稿事件带 handoff，修订完成事件带每条必改意见的处理结论，前端研究笔记标签与逐节写作笔记读这三处
 
 ### 5.4 本地 PDF 提取
 
@@ -161,7 +161,7 @@ Orchestrator.deepResearchExecute
 | 目录 | 文件 | 行数 | 内容 |
 | --- | ---: | ---: | --- |
 | `pages/`（顶层页） | 5 | 2,489 | `SearchPage`、`DrPage`、`PapersPage`、`SettingsPage`、`OnboardingPage` |
-| `pages/dr/` | 12 | 2,345 | DR 时间线（按阶段与 agent 分组）、报告视图、参考文献卡、试验详情 |
+| `pages/dr/` | 12 | 2,345 | DR 时间线（按阶段与 agent 分组）、报告视图、参考文献卡、试验详情、研究笔记标签与逐节写作笔记 |
 | `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
 | `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
 | `components/` | 12 | 1,566 | `Markdown`、`SourceInspector`（出处抽屉）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
