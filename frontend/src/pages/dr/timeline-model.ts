@@ -66,6 +66,8 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
   const runCount = new Map<string, number>();
   let round: number | null = null;
   let decomposed = false;
+  /** The evaluator's latest todo list: each dimension's output carries its conflicts. */
+  let evaluatorTodos: unknown[] = [];
 
   const openRun = (agentId: string): AgentRun => {
     const index = runCount.get(agentId) ?? 0;
@@ -129,6 +131,19 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       const flagged = { ...event, data: { ...data, revisedByUser } };
       blocks.push({ kind: "milestone", key: `event-${event.seq}`, event: flagged });
       continue;
+    }
+
+    if (event.type === "dr_evaluation") {
+      // Runs recorded before 2026-10-26 sent only the count; the conflicts are the ones the
+      // evaluator wrote into its todo outputs, which is what the verdict was aggregated from.
+      const conflicts = Array.isArray(data.conflicts)
+        ? readConflicts(data.conflicts)
+        : evaluatorTodos.flatMap((item) => readConflicts(asRecord(asRecord(item).output).conflicts));
+      blocks.push({ kind: "milestone", key: `event-${event.seq}`, event: { ...event, data: { ...data, conflicts } } });
+      continue;
+    }
+    if (event.type === "dr_todo_update" && data.agentId === "evaluator" && Array.isArray(data.snapshot)) {
+      evaluatorTodos = data.snapshot;
     }
 
     if (AGENT_EVENT_TYPES.has(event.type) && typeof data.agentId === "string") {
@@ -247,4 +262,19 @@ export function summarizeToolCall(tool: string, args: Record<string, unknown>): 
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string");
+}
+
+/** A place where the evaluator found the sources disagreeing, and the papers (ids) involved. */
+export interface EvaluationConflict {
+  claim: string;
+  papers: string[];
+}
+
+export function readConflicts(value: unknown): EvaluationConflict[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const conflict = asRecord(item);
+    if (typeof conflict.claim !== "string" || conflict.claim.length === 0) return [];
+    return [{ claim: conflict.claim, papers: isStringList(conflict.papers) ? conflict.papers : [] }];
+  });
 }

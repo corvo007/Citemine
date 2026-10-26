@@ -105,6 +105,7 @@ export async function runEvaluator(
         sufficient: evaluation.sufficient,
         gaps: evaluation.gaps.map((g) => g.subQuestion),
         conflictCount: evaluation.conflicts.length,
+        conflicts: evaluation.conflicts,
       });
       return evaluation;
     }

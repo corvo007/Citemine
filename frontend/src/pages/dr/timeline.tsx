@@ -7,7 +7,8 @@ import { cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
 import { asRecord } from "@/lib/records";
 import { AgentCard, ClampedText } from "./agent-card";
-import { buildTimeline } from "./timeline-model";
+import { EvaluationDetails } from "./evaluation-details";
+import { buildTimeline, readConflicts } from "./timeline-model";
 
 export function Checkpoint({
   interaction,
@@ -126,6 +127,7 @@ const DOT: Record<Tone, string> = {
 
 function Milestone({ event }: { event: DrTimelineEvent }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const { title, tone, body } = describeMilestone(event, t);
   return (
     <div className="mb-2 flex gap-2.5 px-1 py-1">
@@ -134,9 +136,10 @@ function Milestone({ event }: { event: DrTimelineEvent }) {
         {body == null ? (
           <p className="break-words text-sm text-ink">{title}</p>
         ) : (
-          <details>
+          <details onToggle={(toggle) => setOpen(toggle.currentTarget.open)}>
             <summary className="cursor-pointer break-words text-sm text-ink">{title}</summary>
-            <div className="mt-1.5 text-xs">{body}</div>
+            {/* Mounted only while open: a body may look papers up, and a closed one costs nothing. */}
+            {open && <div className="mt-1.5 text-xs">{body}</div>}
           </details>
         )}
       </div>
@@ -193,14 +196,18 @@ function describeMilestone(event: DrTimelineEvent, t: TFunction): { title: strin
         ),
       };
     case "dr_evaluation": {
-      const gaps = listOf(data.gaps).length;
+      const gaps = listOf(data.gaps).filter((item): item is string => typeof item === "string");
+      const conflicts = readConflicts(data.conflicts);
       return {
         title:
           data.sufficient === true
-            ? t("drTimeline.evaluationSufficient", { conflicts: data.conflictCount ?? 0 })
-            : t("drTimeline.evaluationInsufficient", { gaps, conflicts: data.conflictCount ?? 0 }),
+            ? t("drTimeline.evaluationSufficient", { conflicts: data.conflictCount ?? conflicts.length })
+            : t("drTimeline.evaluationInsufficient", {
+                gaps: gaps.length,
+                conflicts: data.conflictCount ?? conflicts.length,
+              }),
         tone: "struct",
-        body: gaps > 0 ? record : null,
+        body: gaps.length > 0 || conflicts.length > 0 ? <EvaluationDetails gaps={gaps} conflicts={conflicts} /> : null,
       };
     }
     case "dr_writing_outline": {

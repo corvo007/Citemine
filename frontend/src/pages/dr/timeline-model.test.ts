@@ -100,6 +100,33 @@ describe("DR timeline grouping", () => {
     ).toEqual([false, true]);
   });
 
+  it("lists an evaluation's conflicts, from the event or (older runs) the evaluator's todo outputs", () => {
+    const conflictsOf = (rows: Array<[string, Record<string, unknown>]>) =>
+      buildTimeline(events(rows), []).flatMap((block) =>
+        block.kind === "milestone" && block.event.type === "dr_evaluation" ? [block.event.data.conflicts] : [],
+      );
+    const conflict = { claim: "Dose and tumour boron disagree", papers: ["p1", "p2"] };
+
+    expect(
+      conflictsOf([["dr_evaluation", { sufficient: true, gaps: [], conflictCount: 1, conflicts: [conflict] }]]),
+    ).toEqual([[conflict]]);
+    expect(
+      conflictsOf([
+        [
+          "dr_todo_update",
+          {
+            agentId: "evaluator",
+            snapshot: [
+              { id: "1", output: { conflicts: [conflict] } },
+              { id: "2", output: { conflicts: [] } },
+            ],
+          },
+        ],
+        ["dr_evaluation", { sufficient: true, gaps: [], conflictCount: 1 }],
+      ]),
+    ).toEqual([[conflict]]);
+  });
+
   it("names a call by its queries, the paper it read, or the candidates it ingested", () => {
     expect(summarizeToolCall("search_online", { queries: ["a", "b"], sources: ["pubmed"] })).toEqual({
       kind: "text",
