@@ -31,7 +31,7 @@
 - 不引入无头 Chromium
 - 答案以中文为主
 - DR 报告含 Mermaid 图和表格
-- Electron 打包仍搁置
+- Electron 打包仍搁置（当时如此；同日稍后转为进行中，见 `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。本文结论不变：PDF 已从需求中去掉，桌面壳的 `printToPDF` 不用来恢复它）
 
 **被挑战的假设**：
 

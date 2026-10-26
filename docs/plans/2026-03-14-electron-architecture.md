@@ -1,7 +1,7 @@
 # Electron 桌面分发架构方案
 
 > 日期：2026-03-14
-> 状态：方案设计
+> 状态：**进程内方案已作废（2026-10-26）**，由 `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` 取代：Electron 只做薄壳，拉起自带 SEA（`citemine serve --daemon`），窗口加载守护进程托管的页面。作废原因：better-sqlite3 要按 Electron ABI 重编；主进程跑 OCR / DR 会冻住 UI；与 CLI / MCP 拉起的守护进程抢库；动态端口让浏览器连接器连不上。下文保留作历史记录，其中 IPC 白名单与安全清单在新方案里仍适用
 
 ## 1. 核心决策：HTTP 内嵌 + IPC 原生能力
 
