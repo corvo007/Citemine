@@ -280,6 +280,7 @@ export async function runWriter(
           role: section.role,
           text: result.text,
           evidence: citedEvidence,
+          handoff: handoffWithoutUnavailable(result.handoffNote),
         });
         onDraftCheckpoint?.({
           outline,
@@ -438,6 +439,8 @@ export async function runWriter(
       signal,
     );
     revisedSections = firstPass.sections;
+    // Each issue's latest disposition: a later pass decides again on the issues it was given.
+    const dispositions = new Map(firstPass.dispositions.map((disposition) => [disposition.issueId, disposition]));
     // The four-section budget can leave accepted issues in sections a pass did not return. Later passes
     // take only those, until none remain or the pass budget is spent. In the BNCT replays one extra
     // pass left four sections untouched, including the one carrying a critical contradiction.
@@ -460,9 +463,16 @@ export async function runWriter(
         signal,
       );
       revisedSections = outcome.sections;
+      for (const disposition of outcome.dispositions) dispositions.set(disposition.issueId, disposition);
       deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);
     }
-    emit("dr_revision_done", { round: 1 });
+    // How each required issue ended: the report shows a reviewer's finding only beside its outcome.
+    // Deferred issues were accepted but left unedited when the pass budget ran out.
+    emit("dr_revision_done", {
+      round: 1,
+      dispositions: [...dispositions.values()],
+      deferredIssueIds: deferred.map((issue) => issue.id),
+    });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
 
     // Round 2: re-check stop flags after revision
@@ -1395,6 +1405,12 @@ function extractHandoffFromText(text: string): string {
   }
   // No END marker — take everything after START (model may omit END)
   return text.slice(contentStart).trim();
+}
+
+/** The handoff as the report's reader sees it: its UNAVAILABLE list belongs to the data-availability section. */
+function handoffWithoutUnavailable(note: string): string {
+  const match = /^[^\p{L}\n]*UNAVAILABLE\b/mu.exec(note);
+  return (match == null ? note : note.slice(0, match.index)).trim();
 }
 
 /** Strip HANDOFF_START...HANDOFF_END fence (and content between) from prose text.

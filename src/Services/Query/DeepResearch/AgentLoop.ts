@@ -254,10 +254,12 @@ export async function runAgentLoop(opts: {
   const defaultSummaryPrompt = DEFAULT_SUMMARY_PROMPT;
 
   /** One streamed LLM call. This agent's buffered text and reasoning are persisted when the call
-   * ends, before any tool runs, so a replay places them ahead of the tool calls they led to. */
-  async function streamLlmCall(toolSpecs: ToolSpec[]): Promise<LlmToolResponse> {
+   * ends, before any tool runs, so a replay places them ahead of the tool calls they led to. The
+   * summary step's text is marked: it is the agent's handoff, which the report's research notes show. */
+  async function streamLlmCall(toolSpecs: ToolSpec[], summary = false): Promise<LlmToolResponse> {
     const emit = ctx.emitDrEvent ?? ctx.write;
-    const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text });
+    const marker = summary ? { summary: true } : {};
+    const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text, ...marker });
     const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
     try {
       return await callWithGateRetry(
@@ -271,10 +273,11 @@ export async function runAgentLoop(opts: {
   }
 
   /** Shared helper: one no-tools LLM call with usage tracking, compaction, and message push. */
-  async function runNoToolsStep(prompt: string, label: string, compact: boolean): Promise<LlmToolResponse> {
+  async function runNoToolsStep(prompt: string, step: "prose" | "summary"): Promise<LlmToolResponse> {
+    const label = `(${step})`;
     const stepStart = Date.now();
     messages.push({ role: "user", content: prompt });
-    if (compact) {
+    if (step === "summary") {
       const compacted = await compactMessages(messages, {
         utilization: stats.peakUtilization,
         summarizer: ctx.summarizer,
@@ -285,7 +288,7 @@ export async function runAgentLoop(opts: {
       if (compacted) compactionFailures = 0;
       else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     }
-    const resp = await streamLlmCall([]);
+    const resp = await streamLlmCall([], step === "summary");
     messages.push({ role: "assistant", content: resp.text });
     const tokIn = resp.usage?.inputTokens ?? 0;
     const tokOut = resp.usage?.outputTokens ?? 0;
@@ -324,7 +327,7 @@ export async function runAgentLoop(opts: {
     let proseAttempt = 0;
     for (; proseAttempt < 2; proseAttempt++) {
       try {
-        response ??= await runNoToolsStep(prompt, "(prose)", false);
+        response ??= await runNoToolsStep(prompt, "prose");
         const validationIssue =
           response.text.length < 100
             ? `response is only ${response.text.length} characters`
@@ -362,7 +365,7 @@ export async function runAgentLoop(opts: {
     const prompt = opts.summaryPrompt ?? defaultSummaryPrompt;
     if (prompt === false) return fallback;
     try {
-      return await runNoToolsStep(prompt, "(summary)", true);
+      return await runNoToolsStep(prompt, "summary");
     } catch (err) {
       if (isAborted()) throw err;
       if (err instanceof ServiceDownError) throw err;
