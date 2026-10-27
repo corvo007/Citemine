@@ -5,6 +5,7 @@ import type { SseEnvelope } from "@/lib/sse/events";
 import { reconnectFollowUp, regenerateFollowUp, streamFollowUp } from "@/lib/sse/stream";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { isAbortLike, readError } from "@/lib/errors";
+import type { UiMessage } from "@/lib/i18n/message";
 import { pendingTurn, reduceFollowUpTurn, restartTurn, turnFromFollowUp, type FollowUpTurn } from "./turn";
 
 /**
@@ -13,7 +14,7 @@ import { pendingTurn, reduceFollowUpTurn, restartTurn, turnFromFollowUp, type Fo
  */
 export function useFollowUps(queryId: string | null) {
   const [turns, setTurns] = useState<FollowUpTurn[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<UiMessage | null>(null);
   const controllers = useRef(new Set<AbortController>());
 
   const update = useCallback((key: string, event: SseEnvelope) => {
@@ -26,11 +27,14 @@ export function useFollowUps(queryId: string | null) {
       controllers.current.add(controller);
       void start(controller.signal)
         .catch((err) => {
-          if (!isAbortLike(err)) update(key, { type: "error", data: { message: readError(err) } });
+          if (isAbortLike(err)) return;
+          setTurns((current) => current.map((turn) =>
+            turn.key === key ? { ...turn, status: "error", error: readError(err), activity: null } : turn,
+          ));
         })
         .finally(() => controllers.current.delete(controller));
     },
-    [update],
+    [],
   );
 
   useEffect(() => {

@@ -15,6 +15,8 @@ import {
 import { Button } from "@/components/ui";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/features/settings/payloads";
 import { api } from "@/lib/api/client";
+import { readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
   DeepResearchConfig,
@@ -100,7 +102,7 @@ export function SettingsPage() {
   const [presets, setPresets] = useState<string[]>([]);
   const [presetName, setPresetName] = useState("");
   const [keepCredentials, setKeepCredentials] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<UiMessage | null>(null);
   const [healthResults, setHealthResults] = useState<HealthResult[]>([]);
   const [providerTest, setProviderTest] = useState<{ index: number; result: ProviderTestResult } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -180,7 +182,7 @@ export function SettingsPage() {
   );
 
   if (loading && settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingSettings")}</div>;
-  if (error != null) return <div className="p-6 text-sm text-danger">{error}</div>;
+  if (error != null) return <div className="p-6 text-sm text-danger">{messageText(error)}</div>;
   if (
     settings == null ||
     roles == null ||
@@ -207,10 +209,10 @@ export function SettingsPage() {
     // The backend validates apiHost (z.string().url()) on ALL providers — require a parseable URL.
     const invalidHost = providers.some((provider) => !isValidUrl(provider.apiHost));
     if (missingModel || invalidHost) {
-      setMessage(t("settings.saveFailValidation"));
+      setMessage({ key: "settings.saveFailValidation" });
       return;
     }
-    await runAction(t("settings.savedProviders"), async () => {
+    await runAction({ key: "settings.savedProviders" }, async () => {
       const saved = await api.saveLlmProviders(providers);
       setProviders(saved);
       await load();
@@ -220,7 +222,7 @@ export function SettingsPage() {
   // Discover available models WITHOUT destroying existing entries — appending only
   // genuinely new models preserves each model's id so LLM role assignments never orphan.
   const discoverModels = async (provider: LlmProviderConfig, index: number) => {
-    await runAction(t("settings.modelsUpdated"), async () => {
+    await runAction({ key: "settings.modelsUpdated" }, async () => {
       const result = await api.discoverModels(provider);
       setProviders((current) =>
         current.map((entry, entryIndex) => {
@@ -256,7 +258,7 @@ export function SettingsPage() {
     } catch (err) {
       setProviderTest({
         index,
-        result: { status: "error", message: err instanceof Error ? err.message : String(err) },
+        result: { status: "error", message: readError(err) },
       });
     } finally {
       setBusy(false);
@@ -264,56 +266,56 @@ export function SettingsPage() {
   };
 
   const saveRoles = async () => {
-    await runAction(t("settings.savedRoles"), async () => {
+    await runAction({ key: "settings.savedRoles" }, async () => {
       await api.saveLlmRoles(roles);
       await load();
     });
   };
 
   const saveEmbedding = async () => {
-    await runAction(t("settings.savedEmbedding"), async () => {
+    await runAction({ key: "settings.savedEmbedding" }, async () => {
       await api.saveEmbedding(embedding);
       await load();
     });
   };
 
   const saveReranker = async () => {
-    await runAction(t("settings.savedReranker"), async () => {
+    await runAction({ key: "settings.savedReranker" }, async () => {
       await api.saveReranker(reranker);
       await load();
     });
   };
 
   const saveSearch = async () => {
-    await runAction(t("settings.savedSearch"), async () => {
+    await runAction({ key: "settings.savedSearch" }, async () => {
       await api.saveSearch(buildSearchBody(onlineSearch, contactEmail, journalQuality));
       await load();
     });
   };
 
   const saveRetrieval = async () => {
-    await runAction(t("settings.savedRetrieval"), async () => {
+    await runAction({ key: "settings.savedRetrieval" }, async () => {
       await api.saveRetrieval(buildRetrievalBody(retrieval));
       await load();
     });
   };
 
   const saveIngestion = async () => {
-    await runAction(t("settings.savedIngestion"), async () => {
+    await runAction({ key: "settings.savedIngestion" }, async () => {
       await api.saveIngestion(buildIngestionBody(ocr, retrieval));
       await load();
     });
   };
 
   const saveDeepResearch = async () => {
-    await runAction(t("settings.savedDeepResearch"), async () => {
+    await runAction({ key: "settings.savedDeepResearch" }, async () => {
       await api.saveDeepResearch(deepResearch);
       await load();
     });
   };
 
   const runHealthcheck = async () => {
-    await runAction(t("settings.healthDone"), async () => {
+    await runAction({ key: "settings.healthDone" }, async () => {
       const result = await api.healthcheck(["all"]);
       setHealthResults(result.results);
     });
@@ -323,7 +325,7 @@ export function SettingsPage() {
     try {
       setPresets(await api.listPresets());
     } catch (err) {
-      setMessage(t("settings.presetsLoadFailed", { message: err instanceof Error ? err.message : String(err) }));
+      setMessage({ key: "settings.presetsLoadFailed", values: { message: readError(err) } });
     }
   }
 
@@ -343,10 +345,10 @@ export function SettingsPage() {
   const savePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage(t("settings.enterPresetName"));
+      setMessage({ key: "settings.enterPresetName" });
       return;
     }
-    await runAction(t("settings.presetSaved"), async () => {
+    await runAction({ key: "settings.presetSaved" }, async () => {
       await api.savePreset(name, snapshot());
       await refreshPresets();
     });
@@ -355,10 +357,10 @@ export function SettingsPage() {
   const applyPreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage(t("settings.selectPresetFirst"));
+      setMessage({ key: "settings.selectPresetFirst" });
       return;
     }
-    await runAction(t("settings.presetApplied"), async () => {
+    await runAction({ key: "settings.presetApplied" }, async () => {
       const preset = await api.getPreset(name);
       await api.applyPreset(name, preset, keepCredentials);
       await load();
@@ -369,24 +371,24 @@ export function SettingsPage() {
   const deletePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage(t("settings.selectPresetFirst"));
+      setMessage({ key: "settings.selectPresetFirst" });
       return;
     }
-    await runAction(t("settings.presetDeleted"), async () => {
+    await runAction({ key: "settings.presetDeleted" }, async () => {
       await api.deletePreset(name);
       setPresetName("");
       await refreshPresets();
     });
   };
 
-  async function runAction(success: string, action: () => Promise<void>) {
+  async function runAction(success: UiMessage, action: () => Promise<void>) {
     setBusy(true);
     setMessage(null);
     try {
       await action();
       setMessage(success);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
+      setMessage(readError(err));
     } finally {
       setBusy(false);
     }
@@ -433,7 +435,7 @@ export function SettingsPage() {
               role="status"
               className="fixed bottom-5 right-5 z-30 max-w-md rounded-lg border border-line bg-ink px-4 py-2.5 text-sm text-paper shadow-float animate-rise"
             >
-              {message}
+              {messageText(message)}
             </div>
           )}
           {active === "providers" && (

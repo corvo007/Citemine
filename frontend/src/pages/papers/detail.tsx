@@ -1,5 +1,6 @@
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { apiUrl } from "@/lib/api/base";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/types/api";
 import { AuthorList } from "@/components/AuthorList";
@@ -32,9 +33,9 @@ export function PaperDetail({
   relationTab: "chunks" | "references" | "citations" | "similar";
   relations: Record<"references" | "citations" | "similar", RelatedPaper[] | null>;
   relationsLoading: boolean;
-  relationError: string | null;
+  relationError: UiMessage | null;
   onRetryRelations: () => void;
-  detailError: string | null;
+  detailError: UiMessage | null;
   onClose: () => void;
   onChunkStart: (start: number) => void;
   onTab: (tab: "chunks" | "references" | "citations" | "similar") => void;
@@ -76,7 +77,7 @@ export function PaperDetail({
           {paper.abstract != null && (
             <p className="mt-3 line-clamp-5 text-sm leading-relaxed text-ink-2">{paper.abstract}</p>
           )}
-          {detailError != null && <div className="mt-3 text-xs text-danger">{detailError}</div>}
+          {detailError != null && <div className="mt-3 text-xs text-danger">{messageText(detailError)}</div>}
           <div className="mt-3 flex flex-wrap gap-2">
             {paper.doi != null && paper.doi.length > 0 && (
               <a
@@ -206,7 +207,7 @@ function RelationList({
 }: {
   items: RelatedPaper[] | null;
   loading: boolean;
-  error: string | null;
+  error: UiMessage | null;
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
@@ -221,7 +222,7 @@ function RelationList({
   if (error != null) {
     return (
       <div className="p-5">
-        <p className="text-sm text-danger">{error}</p>
+        <p className="text-sm text-danger">{messageText(error)}</p>
         <p className="mt-1 text-xs text-muted">{t("papers.relationUnavailable")}</p>
         <Button icon={RefreshCw} onClick={onRetry} className="mt-3">
           {t("common.retry")}

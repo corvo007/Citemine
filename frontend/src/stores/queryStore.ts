@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
-import { i18n } from "@/lib/i18n";
-import { formatProgressDetail, formatStatusDetail } from "@/lib/progress";
+import type { UiMessage } from "@/lib/i18n/message";
+import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
@@ -12,15 +12,15 @@ export interface QueryRunState {
   /** The run's generated name; null until it arrives (or when generating it failed). */
   title: string | null;
   statusStep: string;
-  statusDetail: string;
+  statusDetail: UiMessage;
   evidence: EvidenceEvent[];
   answer: string;
   done: boolean;
   cancelled: boolean;
   /** The run failed on the backend. */
-  error: string | null;
+  error: UiMessage | null;
   /** This page lost the run's stream, or never got it; the run itself may be fine. */
-  connectionError: string | null;
+  connectionError: UiMessage | null;
 }
 
 export const initialQueryRunState: QueryRunState = {
@@ -45,7 +45,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
         ...state,
         queryId: typeof data.queryId === "string" ? data.queryId : state.queryId,
         statusStep: step,
-        statusDetail: formatStatusDetail(data) ?? state.statusDetail,
+        statusDetail: statusDetailMessage(data) ?? state.statusDetail,
         done: step === "cancelled" ? true : state.done,
         cancelled: step === "cancelled" ? true : state.cancelled,
       };
@@ -56,7 +56,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
       // `stage`, so they refresh the detail line without moving the stepper.
       const level = typeof data.level === "string" ? data.level : "";
       const stage = typeof data.stage === "string" ? data.stage : "";
-      const detail = formatProgressDetail(data);
+      const detail = progressDetailMessage(data);
       // The reranked set follows the "evidence" stage; anything still marked as a retrieval preview
       // was not selected and goes away.
       const evidence = level === "stage" && stage === "evidence" ? state.evidence.filter((item) => item.preliminary !== true) : state.evidence;
@@ -64,7 +64,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
         ...state,
         evidence,
         statusStep: level === "stage" && stage.length > 0 ? stage : state.statusStep,
-        statusDetail: detail.length > 0 ? detail : state.statusDetail,
+        statusDetail: typeof detail !== "string" || detail.length > 0 ? detail : state.statusDetail,
       };
     }
     case "title":
@@ -91,7 +91,7 @@ interface QueryStore extends QueryRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
-  failConnection: (message: string) => void;
+  failConnection: (message: UiMessage) => void;
 }
 
 export const useQueryStore = create<QueryStore>((set) => ({
@@ -114,9 +114,9 @@ function readText(data: Record<string, unknown>): string {
   return typeof data.text === "string" ? data.text : "";
 }
 
-function readError(data: Record<string, unknown>): string {
+function readError(data: Record<string, unknown>): UiMessage {
   for (const key of ["detail", "message", "error"]) {
     if (typeof data[key] === "string") return data[key];
   }
-  return i18n.t("errors.unknown");
+  return { key: "errors.unknown" };
 }

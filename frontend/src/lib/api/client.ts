@@ -1,6 +1,6 @@
 import { apiUrl } from "@/lib/api/base";
 import { isAbortLike } from "@/lib/errors";
-import { i18n } from "@/lib/i18n";
+import { LocalizedError } from "@/lib/i18n/message";
 import type {
   ApiErrorPayload,
   CitationExportBody,
@@ -32,7 +32,7 @@ import type {
   StoredSettings,
 } from "@/types/api";
 
-export class ApiError extends Error {
+export class ApiError extends LocalizedError {
   /** 0 when no response came back at all. */
   readonly status: number;
   readonly payload: unknown;
@@ -45,7 +45,7 @@ export class ApiError extends Error {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
-    super(unreachable ? i18n.t("errors.unreachable") : (message ?? i18n.t("errors.requestFailed", { status })));
+    super(unreachable ? { key: "errors.unreachable" } : (message ?? { key: "errors.requestFailed", values: { status } }));
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;

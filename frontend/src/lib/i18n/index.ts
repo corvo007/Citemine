@@ -9,6 +9,10 @@ function initialLanguage(): "zh" | "en" {
   return saved === "en" || saved === "zh" ? saved : "zh";
 }
 
+i18n.on("languageChanged", (language) => {
+  if (typeof document !== "undefined") document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+});
+
 void i18n.use(initReactI18next).init({
   resources,
   lng: initialLanguage(),

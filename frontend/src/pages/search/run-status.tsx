@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { Stepper, type QuickSearchMode } from "./components";
 
 /** A run's elapsed time: "42s", or "3m 05s" from a minute on. */
@@ -26,11 +27,11 @@ export function RunStatusPanel({
   /** Shown only for a run timed in this tab. */
   elapsed: string | null;
   statusDetail: string;
-  statusLines: string[];
-  error: string | null;
+  statusLines: UiMessage[];
+  error: UiMessage | null;
 }) {
   const { t } = useTranslation();
-  const lines = statusLines.length > 0 ? statusLines : [statusDetail];
+  const lines = statusLines.length > 0 ? statusLines.map(messageText) : [statusDetail];
   return (
     <div className="rounded-lg border border-line bg-paper px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -53,7 +54,7 @@ export function RunStatusPanel({
       )}
       {error != null && (
         <div className="mt-2 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
-          {error}
+          {messageText(error)}
         </div>
       )}
     </div>

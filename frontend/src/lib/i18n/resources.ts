@@ -126,6 +126,10 @@ export const resources = {
         toDeepResearch: "转 Deep Research",
         references: "参考文献",
         pageLabel: "第 {{page}} 页",
+        sampleBtk: "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+        sampleProtac: "PROTAC 蛋白降解剂的临床试验",
+        sampleMrna: "mRNA 疫苗的稳定性与冷链储存",
+        sampleGlp1: "GLP-1 受体激动剂的心血管结局",
       },
       searchStep: {
         planning: "分析",
@@ -385,6 +389,10 @@ export const resources = {
         toDeepResearch: "Open in Deep Research",
         references: "References",
         pageLabel: "Page {{page}}",
+        sampleBtk: "BTK inhibitors in CLL treatment outcomes",
+        sampleProtac: "PROTAC degraders clinical trials",
+        sampleMrna: "mRNA vaccine stability and cold chain",
+        sampleGlp1: "GLP-1 receptor agonists cardiovascular outcomes",
       },
       searchStep: {
         planning: "Plan",

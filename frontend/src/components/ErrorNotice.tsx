@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "./ui";
 
@@ -10,11 +12,12 @@ export function ErrorNotice({
   className,
 }: {
   title: string;
-  message: string;
+  message: UiMessage;
   /** The actions that answer this failure. */
   children?: ReactNode;
   className?: string;
 }) {
+  useTranslation();
   return (
     <div
       role="alert"
@@ -26,7 +29,7 @@ export function ErrorNotice({
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-danger">{title}</p>
-        <p className="mt-0.5 whitespace-pre-line break-words text-xs leading-5 text-ink-2">{message}</p>
+        <p className="mt-0.5 whitespace-pre-line break-words text-xs leading-5 text-ink-2">{messageText(message)}</p>
       </div>
       {children != null && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
     </div>

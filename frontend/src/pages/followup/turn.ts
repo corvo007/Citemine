@@ -1,7 +1,7 @@
 import type { SseEnvelope } from "@/lib/sse/events";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import type { FollowUp, FollowUpStatus } from "@/types/api";
-import { i18n } from "@/lib/i18n";
+import type { UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 
 /** The tool step a running turn is on, shown in place of the answer until text arrives. */
@@ -21,7 +21,7 @@ export interface FollowUpTurn {
   answer: string;
   evidence: EvidenceEvent[];
   status: FollowUpStatus;
-  error: string | null;
+  error: UiMessage | null;
   activity: FollowUpActivity | null;
 }
 
@@ -81,7 +81,7 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
       return { ...turn, answer, evidence, status: "done", activity: null };
     }
     case "error":
-      return { ...turn, status: "error", error: text(data.message) || i18n.t("errors.unknown"), activity: null };
+      return { ...turn, status: "error", error: text(data.message) || { key: "errors.unknown" }, activity: null };
     // A turn that finished sent its answer first; one still running here was stopped.
     case "done":
       return { ...turn, status: turn.status === "running" ? "cancelled" : turn.status, activity: null };

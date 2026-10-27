@@ -5,7 +5,7 @@ import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
-import { formatProgressDetail, formatStatusDetail } from "@/lib/progress";
+import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
@@ -30,6 +30,7 @@ import { FollowUpThread, RegenerateButton } from "./followup/FollowUpThread";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 import { runDemoSearch } from "./search/demo";
 
@@ -43,8 +44,9 @@ export function SearchPage() {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
   const demo = isDemoMode();
-  const { queryId, title, statusStep, statusDetail, evidence, answer, done, cancelled, error, reset, applyEvent } =
+  const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
+  const statusDetail = messageText(statusMessage);
   const { connectionError, failConnection } = useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
   const loadLibraries = useLibraryStore((state) => state.load);
@@ -61,7 +63,7 @@ export function SearchPage() {
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   const needsIngestTarget = searchMode !== "local" && scopeLibraryId == null;
   const ingestTarget = scopeLibraryId ?? ingestLibraryId;
-  const [statusLines, setStatusLines] = useState<string[]>([]);
+  const [statusLines, setStatusLines] = useState<UiMessage[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ contextId: string } | null>(null);
@@ -113,8 +115,8 @@ export function SearchPage() {
     clearDemoTimers();
   }, [clearDemoTimers]);
 
-  const pushStatus = useCallback((detail: string) => {
-    if (detail.trim().length === 0) return;
+  const pushStatus = useCallback((detail: UiMessage) => {
+    if (typeof detail === "string" && detail.trim().length === 0) return;
     setStatusLines((current) => [...current.slice(-9), detail]);
   }, []);
 
@@ -130,11 +132,11 @@ export function SearchPage() {
   const handleStreamEvent = useCallback(
     (event: { type: string; data: unknown }) => {
       if (event.type === "progress") {
-        pushStatus(formatProgressDetail(asRecord(event.data)));
+        pushStatus(progressDetailMessage(asRecord(event.data)));
       }
       if (event.type === "status") {
         const data = asRecord(event.data);
-        pushStatus(formatStatusDetail(data) ?? "");
+        pushStatus(statusDetailMessage(data) ?? "");
         if (typeof data.queryId === "string" && streamRef.current != null) {
           streamRef.current.queryId = data.queryId;
           if (pendingCancelRef.current) {
@@ -355,10 +357,10 @@ export function SearchPage() {
     }
     applyEvent({
       type: "status",
-      data: { queryId: activeQueryId ?? undefined, step: "cancelled", detail: t("search.cancelledByUser") },
+      data: { queryId: activeQueryId ?? undefined, step: "cancelled", cancelledByUser: true },
     });
-    pushStatus(t("search.cancelledByUser"));
-  }, [applyEvent, clearDemoTimers, demo, pushStatus, queryId, t]);
+    pushStatus({ key: "search.cancelledByUser" });
+  }, [applyEvent, clearDemoTimers, demo, failConnection, pushStatus, queryId]);
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
   const focusEvidence = useCallback((item: EvidenceEvent) => {
@@ -526,7 +528,7 @@ export function SearchPage() {
                 />
                 {followUps.loadError != null && (
                   <p className="mt-4 text-xs text-danger">
-                    {t("followUp.loadFailed", { message: followUps.loadError })}
+                    {t("followUp.loadFailed", { message: messageText(followUps.loadError) })}
                   </p>
                 )}
               </div>
@@ -542,7 +544,7 @@ export function SearchPage() {
               // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
               // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
               <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
-                <p>{cancelled ? statusDetail || t("search.cancelledByUser") : (error ?? t("search.noAnswer"))}</p>
+                <p>{cancelled ? statusDetail || t("search.cancelledByUser") : messageText(error ?? { key: "search.noAnswer" })}</p>
                 {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
                 <Button icon={RefreshCw} onClick={regenerateAnswer} className="mt-3">
                   {t("followUp.regenerate")}

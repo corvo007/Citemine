@@ -25,6 +25,7 @@ import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@
 import { Segmented, CHUNK_WINDOW } from "./papers/shared";
 import { IconButton } from "@/components/ui";
 import { isAbortLike, readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import {
   buildDemoChunks,
   buildDemoStats,
@@ -63,9 +64,9 @@ export function PapersPage() {
   const [sortBy, setSortBy] = useState<PaperSortBy>("year");
   const [sortDir, setSortDir] = useState<PaperSortDir>("desc");
   const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
+  const [listError, setListError] = useState<UiMessage | null>(null);
   const [selected, setSelected] = useState<PaperMetadata | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<UiMessage | null>(null);
   const [chunks, setChunks] = useState<PaperChunk[]>([]);
   const [chunksLoading, setChunksLoading] = useState(false);
   const [chunkStart, setChunkStart] = useState(0);
@@ -76,7 +77,7 @@ export function PapersPage() {
     similar: null,
   });
   const [relationsLoading, setRelationsLoading] = useState(false);
-  const [relationError, setRelationError] = useState<string | null>(null);
+  const [relationError, setRelationError] = useState<UiMessage | null>(null);
   const [relationAttempt, setRelationAttempt] = useState(0);
   const [uploadState, setUploadState] = useState<PaperUploadState>(initialPaperUploadState);
   const uploadControllerRef = useRef<AbortController | null>(null);
@@ -230,7 +231,7 @@ export function PapersPage() {
     if (taskId == null) return;
     const controller = new AbortController();
     uploadControllerRef.current = controller;
-    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: t("papers.resumingUpload") });
+    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: { key: "papers.resumingUpload" } });
     void reconnectPaperUpload(taskId, { signal: controller.signal, onEvent: applyUploadEvent })
       .catch((error) => {
         // Task already finished and was cleaned up, or a transient error — drop the stale id.
@@ -246,7 +247,7 @@ export function PapersPage() {
         uploadControllerRef.current = null;
       }
     };
-  }, [demo, applyUploadEvent, t]);
+  }, [demo, applyUploadEvent]);
 
   useEffect(
     () => () => {
@@ -260,7 +261,7 @@ export function PapersPage() {
     (files: File[]) => {
       const pdfFiles = files.filter((file) => file.name.toLowerCase().endsWith(".pdf"));
       if (pdfFiles.length === 0) {
-        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: t("papers.noPdfSelected") });
+        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noPdfSelected" } });
         return;
       }
       uploadControllerRef.current?.abort();
@@ -269,7 +270,7 @@ export function PapersPage() {
       setUploadState({
         ...initialPaperUploadState,
         running: true,
-        detail: t("papers.uploading", { count: pdfFiles.length }),
+        detail: { key: "papers.uploading", values: { count: pdfFiles.length } },
       });
 
       if (demo) {
@@ -284,13 +285,15 @@ export function PapersPage() {
         onEvent: applyUploadEvent,
       })
         .catch((error) => {
-          if (!isAbortLike(error)) applyUploadEvent({ type: "error", data: { message: readError(error) } });
+          if (!isAbortLike(error)) setUploadState((current) => ({
+            ...current, running: false, done: true, failed: true, error: readError(error),
+          }));
         })
         .finally(() => {
           if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
         });
     },
-    [applyUploadEvent, demo, t, targetLibraryId],
+    [applyUploadEvent, demo, targetLibraryId],
   );
 
   const cancelUpload = useCallback(() => {
@@ -421,7 +424,7 @@ export function PapersPage() {
             {t("papers.countLine", { shown: papers.length.toLocaleString(), total: total.toLocaleString() })}
           </div>
           {loading && <Loader2 size={14} className="animate-spin text-faint" />}
-          {listError != null && <div className="min-w-0 truncate text-xs text-danger">{listError}</div>}
+          {listError != null && <div className="min-w-0 truncate text-xs text-danger">{messageText(listError)}</div>}
           <div className="ml-auto flex items-center gap-2 md:hidden">
             <input
               value={q}

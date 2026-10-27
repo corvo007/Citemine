@@ -1,5 +1,6 @@
 import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { messageText } from "@/lib/i18n/message";
 import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/components/SourceBadges";
 import { writePlainText } from "@/features/export/clipboard";
 import { useCopy } from "@/features/export/CopyButton";
@@ -179,13 +180,13 @@ export function EvidenceCard({
             event.stopPropagation();
             copy(() => writePlainText(`[${chip}] ${item.docTitle ?? ""}`));
           }}
-          title={copyError ?? undefined}
+          title={copyError != null ? messageText(copyError) : undefined}
           className={cn("flex min-w-0 items-center gap-1 hover:text-ink", copyError != null && "text-danger")}
         >
           {copied ? <Check size={11} /> : <Copy size={11} />}
           <span className="max-w-48 truncate">
             {copyError != null
-              ? t("export.copyFailed", { message: copyError })
+              ? t("export.copyFailed", { message: messageText(copyError) })
               : copied
                 ? t("search.copied")
                 : t("common.copy")}
@@ -216,11 +217,11 @@ export function EvidenceSkeleton() {
   );
 }
 
-const SAMPLE_QUESTIONS = [
-  "BTK inhibitors in CLL treatment outcomes",
-  "PROTAC degraders clinical trials",
-  "mRNA vaccine stability and cold chain",
-  "GLP-1 receptor agonists cardiovascular outcomes",
+const SAMPLE_QUESTION_KEYS = [
+  "search.sampleBtk",
+  "search.sampleProtac",
+  "search.sampleMrna",
+  "search.sampleGlp1",
 ];
 
 export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
@@ -233,14 +234,14 @@ export function IdleState({ setQuestion }: { setQuestion: (question: string) => 
       <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">{t("search.idleTitle")}</h1>
       <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{t("search.idleSubtitle")}</p>
       <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
-        {SAMPLE_QUESTIONS.map((sample) => (
+        {SAMPLE_QUESTION_KEYS.map((key) => (
           <button
-            key={sample}
+            key={key}
             type="button"
-            onClick={() => setQuestion(sample)}
+            onClick={() => setQuestion(t(key))}
             className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink"
           >
-            {sample}
+            {t(key)}
           </button>
         ))}
       </div>

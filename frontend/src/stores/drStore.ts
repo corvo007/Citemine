@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
-import { i18n } from "@/lib/i18n";
+import type { UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 
 /** Event types consumed into report/agent state, never shown as timeline rows. */
@@ -41,7 +41,7 @@ export interface DrInteractionOption {
 export interface DrPendingInteraction {
   interactionId: string;
   header?: string;
-  question: string;
+  question: UiMessage;
   options: DrInteractionOption[];
   multiSelect: boolean;
   isCheckpoint: boolean;
@@ -101,9 +101,9 @@ export interface DrRunState {
   done: boolean;
   cancelled: boolean;
   /** The run failed on the backend. */
-  error: string | null;
+  error: UiMessage | null;
   /** This page lost the run's stream, or never got it; the run itself may be fine. */
-  connectionError: string | null;
+  connectionError: UiMessage | null;
 }
 
 export const initialDrRunState: DrRunState = {
@@ -196,7 +196,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
       pendingInteraction: {
         interactionId: data.interactionId,
         header: typeof data.header === "string" ? data.header : undefined,
-        question: typeof data.question === "string" ? data.question : i18n.t("dr.decisionRequired"),
+        question: typeof data.question === "string" ? data.question : { key: "dr.decisionRequired" },
         options: readOptions(data.options),
         multiSelect: data.multiSelect === true,
         isCheckpoint: data.isCheckpoint === true,
@@ -235,7 +235,7 @@ interface DrStore extends DrRunState {
   clearPendingInteraction: () => void;
   markCancelled: () => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
-  failConnection: (message: string) => void;
+  failConnection: (message: UiMessage) => void;
 }
 
 export const useDrStore = create<DrStore>((set) => ({
@@ -292,11 +292,11 @@ function readOptions(value: unknown): DrInteractionOption[] {
     .filter((item): item is DrInteractionOption => item != null);
 }
 
-function readError(data: Record<string, unknown>): string {
+function readError(data: Record<string, unknown>): UiMessage {
   for (const key of ["detail", "message", "error"]) {
     if (typeof data[key] === "string") return data[key];
   }
-  return i18n.t("errors.unknown");
+  return { key: "errors.unknown" };
 }
 
 /**

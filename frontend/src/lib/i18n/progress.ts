@@ -1,6 +1,7 @@
 /** Strings of the run log (`progress.*`): what the server reports by code as a search or an upload runs. */
 export const progressStrings = {
   zh: {
+    withSource: "{{source}}: {{message}}",
     planning: "分析问题",
     localSearch: "检索本库",
     onlineSearch: "在线检索文献",
@@ -45,6 +46,7 @@ export const progressStrings = {
     ocrProviderFailed: "OCR 服务 {{provider}} 失败，换下一个",
   },
   en: {
+    withSource: "{{source}}: {{message}}",
     planning: "Analyzing the question",
     localSearch: "Searching the library",
     onlineSearch: "Searching online databases",

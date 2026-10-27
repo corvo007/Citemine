@@ -1,5 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { api } from "@/lib/api/client";
+import { readError } from "@/lib/errors";
+import type { UiMessage } from "@/lib/i18n/message";
 import type { LibraryListResponse, LibrarySummary } from "@/types/api";
 
 type LibraryApi = Pick<typeof api, "listLibraries" | "switchLibrary">;
@@ -8,7 +10,7 @@ export interface LibraryState {
   libraries: LibrarySummary[];
   currentLibraryId: string | null;
   loading: boolean;
-  error: string | null;
+  error: UiMessage | null;
   load: () => Promise<void>;
   switchTo: (id: string) => Promise<void>;
 }
@@ -27,7 +29,7 @@ export function createLibraryState(client: LibraryApi): UseBoundStore<StoreApi<L
       inflight = client
         .listLibraries()
         .then((result) => applyLibraryList(set, result))
-        .catch((error: unknown) => set({ error: error instanceof Error ? error.message : String(error), loading: false }))
+        .catch((error: unknown) => set({ error: readError(error), loading: false }))
         .finally(() => {
           inflight = null;
         });
@@ -40,7 +42,7 @@ export function createLibraryState(client: LibraryApi): UseBoundStore<StoreApi<L
         const result = await client.listLibraries();
         applyLibraryList(set, result);
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : String(error), loading: false });
+        set({ error: readError(error), loading: false });
       }
     },
   }));

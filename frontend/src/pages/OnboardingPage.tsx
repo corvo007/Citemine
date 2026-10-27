@@ -5,6 +5,8 @@ import { ArrowLeft, Check, FlaskConical, KeyRound, Settings, Sparkles } from "lu
 import { LogoMark, Wordmark } from "@/components/Brand";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api/client";
+import { readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { clearDemoMode, setDemoMode } from "@/lib/demo";
 import { buildSiliconFlowConfig, SILICONFLOW_HOST } from "@/features/onboarding/siliconflow";
 import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
@@ -29,7 +31,7 @@ export function OnboardingPage() {
     rerankerModel: "Qwen/Qwen3-Reranker-8B",
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiMessage | null>(null);
 
   useEffect(() => {
     if (settings == null && !loading) void load();
@@ -114,7 +116,7 @@ export function OnboardingPage() {
       await load();
       setMode("done");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(readError(err));
     } finally {
       setSaving(false);
     }
@@ -305,7 +307,7 @@ function OnboardingForm({
   title: string;
   children: ReactNode;
   disabled: boolean;
-  error: string | null;
+  error: UiMessage | null;
   onSubmit: () => Promise<void>;
   saving: boolean;
 }) {
@@ -324,7 +326,7 @@ function OnboardingForm({
       <div className="space-y-3">{children}</div>
       {error != null && (
         <div className="mt-4 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
-          {error}
+          {messageText(error)}
         </div>
       )}
       <div className="mt-5 flex justify-end">

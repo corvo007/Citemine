@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FileDown } from "lucide-react";
 import { Button } from "@/components/ui";
 import { readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import type { ExportDocument } from "./document";
 import { downloadWord } from "./word";
 
@@ -19,7 +20,7 @@ export function WordExportButton({
 }) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiMessage | null>(null);
   const exportWord = () => {
     const { doc, fileName } = build();
     setExporting(true);
@@ -31,8 +32,8 @@ export function WordExportButton({
   return (
     <>
       {error != null && (
-        <span className="max-w-48 truncate text-xs text-danger" title={error}>
-          {t("export.failed", { message: error })}
+        <span className="max-w-48 truncate text-xs text-danger" title={messageText(error)}>
+          {t("export.failed", { message: messageText(error) })}
         </span>
       )}
       <Button variant="ghost" size={size} icon={FileDown} loading={exporting} disabled={disabled} onClick={exportWord}>

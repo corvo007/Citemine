@@ -1,4 +1,4 @@
-import { i18n } from "@/lib/i18n";
+import { LocalizedError } from "@/lib/i18n/message";
 import type { ExportDocument } from "./document";
 import { markdownToHtml, toMarkdown, type ExportLabels } from "./render";
 
@@ -40,7 +40,7 @@ function copyByEvent(data: Record<string, string>): void {
   document.addEventListener("copy", onCopy, { once: true });
   const copied = document.execCommand("copy");
   document.removeEventListener("copy", onCopy);
-  if (!copied) throw new Error(i18n.t("export.copyBlocked"));
+  if (!copied) throw new LocalizedError({ key: "export.copyBlocked" });
 }
 
 export function copyExportDocument(doc: ExportDocument, labels: ExportLabels): Promise<void> {

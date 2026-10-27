@@ -4,6 +4,7 @@ import { BookMarked, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { exportFileName, saveFile } from "./download";
 
 const FORMATS = [
@@ -31,7 +32,7 @@ export function CitationExportMenu({
   const menuRef = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ danger: boolean; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ danger: boolean; text: UiMessage } | null>(null);
 
   // A <details> menu stays open on an outside click unless told otherwise.
   useEffect(() => {
@@ -53,7 +54,7 @@ export function CitationExportMenu({
     setOpen(false);
     const { paperIds, skipped } = collect();
     if (paperIds.length === 0) {
-      setNotice({ danger: false, text: t("export.noPapers") });
+      setNotice({ danger: false, text: { key: "export.noPapers" } });
       return;
     }
     setBusy(true);
@@ -64,9 +65,9 @@ export function CitationExportMenu({
         const fileName = exportFileName(name, choice.extension, new Date());
         saveFile(new Blob([result.content], { type: choice.type }), fileName);
         const left = skipped + result.missing.length;
-        if (left > 0) setNotice({ danger: false, text: t("export.skipped", { count: left }) });
+        if (left > 0) setNotice({ danger: false, text: { key: "export.skipped", values: { count: left } } });
       })
-      .catch((err: unknown) => setNotice({ danger: true, text: t("export.failed", { message: readError(err) }) }))
+      .catch((err: unknown) => setNotice({ danger: true, text: { key: "export.failed", values: { message: readError(err) } } }))
       .finally(() => setBusy(false));
   };
 
@@ -98,9 +99,9 @@ export function CitationExportMenu({
             "max-w-64 truncate font-sans text-[11px] font-normal",
             notice.danger ? "text-danger" : "text-muted",
           )}
-          title={notice.text}
+          title={messageText(notice.text)}
         >
-          {notice.text}
+          {messageText(notice.text)}
         </span>
       )}
     </span>

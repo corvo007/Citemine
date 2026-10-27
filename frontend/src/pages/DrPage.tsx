@@ -16,6 +16,7 @@ import { ResearchNotesView } from "./dr/research-notes";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
+import type { UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 import { formatCost, formatMs, readNumber } from "./dr/shared";
 import { Checkpoint, RunTimeline } from "./dr/timeline";
@@ -57,7 +58,7 @@ export function DrPage() {
   // Bumped by "Reconnect" to load the run again after its stream failed.
   const [reconnects, setReconnects] = useState(0);
   // A checkpoint answer or a cancel that the backend refused; the run itself goes on.
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<UiMessage | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(

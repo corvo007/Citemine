@@ -6,6 +6,7 @@ import type { DrAgentNote, DrTimelineEvent, useDrStore } from "@/stores/drStore"
 import { cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
 import { asRecord } from "@/lib/records";
+import { messageText } from "@/lib/i18n/message";
 import { AgentCard, ClampedText } from "./agent-card";
 import { EvaluationDetails } from "./evaluation-details";
 import { buildTimeline, readConflicts } from "./timeline-model";
@@ -25,7 +26,7 @@ export function Checkpoint({
         <AlertCircle size={16} className="text-warn" />
         <span className="text-sm font-semibold text-ink">{interaction.header ?? t("dr.decisionPoint")}</span>
       </div>
-      <p className="text-sm leading-relaxed text-ink-2">{interaction.question}</p>
+      <p className="text-sm leading-relaxed text-ink-2">{messageText(interaction.question)}</p>
       <textarea
         value={freeText}
         onChange={(event) => setFreeText(event.target.value)}

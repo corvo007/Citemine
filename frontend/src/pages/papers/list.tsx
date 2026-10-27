@@ -1,5 +1,7 @@
 import { useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { messageText } from "@/lib/i18n/message";
+import { formatProgressDetail } from "@/lib/progress";
 import { FileText, FolderInput, Loader2, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
 import type { LibrarySummary, PaperMetadata, PaperStatsResponse } from "@/types/api";
@@ -90,7 +92,7 @@ export function UploadPanel({
           <span className="text-[11px] text-faint">{t("papers.dropHint")}</span>
         </button>
         {state.detail != null && !state.cancelled && (
-          <div className="mt-2 truncate text-xs text-muted">{state.detail}</div>
+          <div className="mt-2 truncate text-xs text-muted">{messageText(state.detail)}</div>
         )}
         {state.result != null && state.done && !state.failed && !state.cancelled && (
           <div className="mt-2 text-xs text-ok">
@@ -99,7 +101,7 @@ export function UploadPanel({
         )}
         {state.cancelled && <div className="mt-2 text-xs text-muted">{t("papers.uploadCancelled")}</div>}
         {state.failed && (
-          <div className="mt-2 text-xs text-danger">{state.error ?? t("papers.uploadUnknownError")}</div>
+          <div className="mt-2 text-xs text-danger">{messageText(state.error ?? { key: "papers.uploadUnknownError" })}</div>
         )}
         {state.running && (
           <Button variant="ghost" size="xs" icon={X} onClick={onCancel} className="mt-1 text-danger">
@@ -110,7 +112,7 @@ export function UploadPanel({
           <div className="mt-2 max-h-24 space-y-1 overflow-auto border-t border-line pt-2">
             {state.progress.slice(-4).map((item, index) => (
               <div key={`${item.workId ?? "progress"}-${index}`} className="truncate text-[11px] text-muted">
-                {item.paperTitle != null ? `${item.paperTitle} — ${item.message}` : item.message}
+                {formatProgressDetail(item)}
               </div>
             ))}
           </div>

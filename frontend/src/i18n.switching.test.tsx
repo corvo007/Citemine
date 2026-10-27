@@ -1,0 +1,76 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Layout } from "@/Layout";
+import { DrPage } from "@/pages/DrPage";
+import { api, ApiError } from "@/lib/api/client";
+import { i18n, LANG_STORAGE_KEY, setLanguage } from "@/lib/i18n";
+import { messageText } from "@/lib/i18n/message";
+import { reconnectQuery } from "@/lib/sse/stream";
+import { initialDrRunState, useDrStore } from "@/stores/drStore";
+import { useLibraryStore } from "@/stores/libraryStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+
+vi.mock("@/lib/sse/stream", () => ({
+  reconnectQuery: vi.fn(async () => { throw new ApiError(0, null); }),
+  streamQuery: vi.fn(),
+}));
+
+beforeEach(async () => {
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
+  await i18n.changeLanguage("zh");
+  useDrStore.setState(initialDrRunState);
+  useLibraryStore.setState({ libraries: [], currentLibraryId: null, loading: false, error: null });
+  useSettingsStore.setState({ settings: null, loading: false, error: null });
+  vi.spyOn(api, "listLibraries").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "getSettings").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "listQueries").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "getQuery").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "listFollowUps").mockRejectedValue(new ApiError(0, null));
+});
+
+afterEach(async () => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  localStorage.removeItem(LANG_STORAGE_KEY);
+  await i18n.changeLanguage("zh");
+});
+
+it("switches the existing API banner and DR connection failure together without restarting the stream", async () => {
+  render(
+    <MemoryRouter initialEntries={["/dr/disconnected"]}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/dr/:id" element={<DrPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByText("没能取得这次运行的最新状态");
+  expect(screen.getAllByText("连不上 CiteMine 后端，它可能正在重启。")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: /时间线/ })).toBeInTheDocument();
+  const calls = vi.mocked(reconnectQuery).mock.calls.length;
+
+  fireEvent.click(screen.getByTitle("切换语言"));
+  await screen.findByText("Couldn't load this run's latest state");
+  expect(screen.getAllByText("Can't reach the CiteMine backend; it may be restarting.")).toHaveLength(2);
+  expect(screen.queryByText("连不上 CiteMine 后端，它可能正在重启。")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Timeline/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Research notes" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
+  expect(document.documentElement.lang).toBe("en");
+  expect(localStorage.getItem(LANG_STORAGE_KEY)).toBe("en");
+  expect(reconnectQuery).toHaveBeenCalledTimes(calls);
+});
+
+it("keeps a pending API failure translatable when it completes after the language switch", async () => {
+  const failure = new ApiError(0, null);
+  let rejectRequest: ((reason: Error) => void) | undefined;
+  vi.mocked(api.listLibraries).mockReturnValue(new Promise((_resolve, reject) => { rejectRequest = reject; }));
+  const pending = useLibraryStore.getState().load();
+  setLanguage("en");
+  rejectRequest?.(failure);
+  await pending;
+  expect(messageText(useLibraryStore.getState().error ?? "")).toBe("Can't reach the CiteMine backend; it may be restarting.");
+});

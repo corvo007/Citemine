@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { readError } from "@/lib/errors";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { useDemoMode } from "@/lib/demo";
 import { setLanguage } from "@/lib/i18n";
 import { useTheme, type ThemePreference } from "@/lib/theme";
@@ -45,7 +46,7 @@ export function Layout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
-  const [recentError, setRecentError] = useState<string | null>(null);
+  const [recentError, setRecentError] = useState<UiMessage | null>(null);
   // Bumped by the error banner's "Retry".
   const [retries, setRetries] = useState(0);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -379,8 +380,8 @@ function readBanner({
   online: boolean;
   demo: boolean;
   reindex: boolean;
-  libraryError: string | null;
-  recentError: string | null;
+  libraryError: UiMessage | null;
+  recentError: UiMessage | null;
   t: (key: string) => string;
 }) {
   if (!online) {
@@ -393,7 +394,7 @@ function readBanner({
   if (libraryError != null || recentError != null) {
     return {
       title: t("shell.apiTitle"),
-      detail: libraryError ?? recentError ?? "",
+      detail: messageText(libraryError ?? recentError ?? ""),
       className: "border-danger/20 bg-danger-soft text-danger",
     };
   }

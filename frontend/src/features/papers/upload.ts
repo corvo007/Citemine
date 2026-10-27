@@ -1,5 +1,6 @@
 import type { SseEnvelope } from "@/lib/sse/events";
-import { formatProgressDetail } from "@/lib/progress";
+import { progressDetailMessage } from "@/lib/progress";
+import type { UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 import type { ProgressEvent, SseStatusEvent, UploadResultEvent } from "@/types/api";
 
@@ -11,10 +12,10 @@ export interface PaperUploadState {
   cancelled: boolean;
   /** Ended with an error event; `error` carries the server's message when it sent one. */
   failed: boolean;
-  detail: string | null;
+  detail: UiMessage | null;
   progress: ProgressEvent[];
   result: UploadResultEvent | null;
-  error: string | null;
+  error: UiMessage | null;
 }
 
 export const initialPaperUploadState: PaperUploadState = {
@@ -45,12 +46,13 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
   }
   if (envelope.type === "progress") {
     const progress = data as ProgressEvent;
+    const detail = progressDetailMessage(data);
     return {
       ...state,
       running: true,
       done: false,
       progress: [...state.progress.slice(-19), progress],
-      detail: formatProgressDetail(data) || state.detail,
+      detail: typeof detail !== "string" || detail.length > 0 ? detail : state.detail,
     };
   }
   if (envelope.type === "upload_result") {

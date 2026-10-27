@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import { api } from "@/lib/api/client";
+import { readError } from "@/lib/errors";
+import type { UiMessage } from "@/lib/i18n/message";
 import type { LlmRoleAssignments, SettingsResponse } from "@/types/api";
 
 export interface SettingsState {
   settings: SettingsResponse | null;
   loading: boolean;
-  error: string | null;
+  error: UiMessage | null;
   load: () => Promise<void>;
 }
 
@@ -23,7 +25,7 @@ export const useSettingsStore = create<SettingsState>((set) => {
       inflight = api
         .getSettings()
         .then((settings) => set({ settings, loading: false }))
-        .catch((error: unknown) => set({ error: error instanceof Error ? error.message : String(error), loading: false }))
+        .catch((error: unknown) => set({ error: readError(error), loading: false }))
         .finally(() => {
           inflight = null;
         });

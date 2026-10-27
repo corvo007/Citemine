@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { messageText } from "@/lib/i18n/message";
 import { CornerDownRight, FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { ExportDocument } from "@/features/export/document";
@@ -83,7 +84,7 @@ function TurnView({
       {running && turn.answer.length > 0 && <span className="cursor-blink" />}
       {turn.status === "error" && (
         <div className="mt-3 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
-          {t("followUp.failed", { message: turn.error ?? "" })}
+          {t("followUp.failed", { message: messageText(turn.error ?? "") })}
         </div>
       )}
       {turn.status === "cancelled" && (

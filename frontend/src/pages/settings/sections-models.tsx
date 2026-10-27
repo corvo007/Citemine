@@ -1,6 +1,7 @@
 import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { resolveRoleModelId } from "@/stores/settingsStore";
 import { newModelId } from "./factories";
 import type {
@@ -25,7 +26,7 @@ const ROLE_LABEL_KEYS = {
 /** Outcome of probing a provider's API host with the values currently in the form (saved or not). */
 export type ProviderTestResult =
   | { status: "ok"; latencyMs: number; modelCount: number }
-  | { status: "error"; message: string };
+  | { status: "error"; message: UiMessage };
 
 export function ProvidersSection({
   busy,
@@ -210,7 +211,7 @@ export function ProvidersSection({
                 >
                   {testResult.result.status === "ok"
                     ? t("settings.testOk", { count: testResult.result.modelCount, ms: testResult.result.latencyMs })
-                    : t("settings.testFailed", { message: testResult.result.message })}
+                    : t("settings.testFailed", { message: messageText(testResult.result.message) })}
                 </span>
               )}
             </div>

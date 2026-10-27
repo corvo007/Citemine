@@ -1,6 +1,16 @@
-import { i18n } from "@/lib/i18n";
+import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
 import { progressCodeSchema, type ProgressCode } from "../../../src/Types/Progress";
+
+/** Format only when rendering; stored log lines use the message helpers above. */
+export function formatProgressDetail(data: Record<string, unknown>): string {
+  return messageText(progressDetailMessage(data));
+}
+
+export function formatStatusDetail(data: Record<string, unknown>): string | null {
+  const message = statusDetailMessage(data);
+  return message == null ? null : messageText(message);
+}
 
 const PROGRESS_KEYS: Record<ProgressCode, string> = {
   planning: "progress.planning",
@@ -46,9 +56,14 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
 };
 
 /** The event's own words: from its code when the client knows it, else the server's message. */
-function progressMessage(data: Record<string, unknown>): string {
+function progressMessage(data: Record<string, unknown>): UiMessage {
   const code = progressCodeSchema.safeParse(data.code);
-  if (code.success) return i18n.t(PROGRESS_KEYS[code.data], { ...asRecord(data.metrics), error: data.error });
+  if (code.success) {
+    const metrics = Object.fromEntries(Object.entries(asRecord(data.metrics)).filter(
+      (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
+    ));
+    return { key: PROGRESS_KEYS[code.data], values: { ...metrics, error: typeof data.error === "string" ? data.error : "" } };
+  }
   return typeof data.message === "string" ? data.message : "";
 }
 
@@ -57,9 +72,10 @@ function progressMessage(data: Record<string, unknown>): string {
  * on a reconnect, so those are worded here; any other step brings its own detail (a cancel reason,
  * empty when there is none). Null when the event says nothing.
  */
-export function formatStatusDetail(data: Record<string, unknown>): string | null {
-  if (data.step === "init") return i18n.t("progress.started");
-  if (data.step === "reconnected") return i18n.t("progress.reconnected");
+export function statusDetailMessage(data: Record<string, unknown>): UiMessage | null {
+  if (data.step === "init") return { key: "progress.started" };
+  if (data.step === "reconnected") return { key: "progress.reconnected" };
+  if (data.step === "cancelled" && data.cancelledByUser === true) return { key: "search.cancelledByUser" };
   return typeof data.detail === "string" ? data.detail : null;
 }
 
@@ -68,7 +84,7 @@ export function formatStatusDetail(data: Record<string, unknown>): string | null
  * message ("+38 papers") across many sources, so prefix with the source label that distinguishes
  * them — otherwise the live log shows a column of identical, contextless lines.
  */
-export function formatProgressDetail(data: Record<string, unknown>): string {
+export function progressDetailMessage(data: Record<string, unknown>): UiMessage {
   const message = progressMessage(data);
   const label =
     typeof data.provider === "string" && data.provider.length > 0
@@ -78,5 +94,7 @@ export function formatProgressDetail(data: Record<string, unknown>): string {
         : typeof data.paperTitle === "string" && data.paperTitle.length > 0
           ? data.paperTitle
           : "";
-  return label.length > 0 && message.length > 0 ? `${label}: ${message}` : message;
+  return label.length > 0 && (typeof message !== "string" || message.length > 0)
+    ? { key: "progress.withSource", values: { source: label, message } }
+    : message;
 }
