@@ -71,6 +71,9 @@ export const resources = {
         expand: "展开",
         collapse: "收起",
         figureFailed: "图未能渲染",
+        previewImage: "点击放大查看",
+        zoomIn: "放大",
+        zoomOut: "缩小",
       },
       search: {
         placeholder: "输入研究问题...",
@@ -326,6 +329,9 @@ export const resources = {
         expand: "Expand",
         collapse: "Collapse",
         figureFailed: "Figure failed to render",
+        previewImage: "Open image preview",
+        zoomIn: "Zoom in",
+        zoomOut: "Zoom out",
       },
       search: {
         placeholder: "Enter a research question...",

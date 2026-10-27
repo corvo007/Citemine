@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadMermaid } from "@/lib/mermaid";
 import { useTheme } from "@/lib/theme";
+import { svgPreview } from "@/lib/figurePreview";
+import { ImagePreview } from "./ImagePreview";
 
 /**
  * Timeline and mindmap sections take Mermaid's colour slots cScale0–11 in turn, with cScaleInv as their
@@ -114,9 +116,14 @@ export function MermaidFigure({ code }: { code: string }) {
   }
   if (svg == null) return <div className="not-prose my-4 h-32 animate-pulse rounded bg-surface-2" aria-busy="true" />;
   return (
-    <figure className="not-prose my-4 overflow-x-auto rounded border border-line bg-surface p-3">
-      {/* Mermaid returns SVG it has already sanitized in strict mode; a generic sanitizer would strip the label foreignObjects. */}
-      <div className="mermaid-figure flex justify-center [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-    </figure>
+    <ImagePreview source={() => svgPreview(svg)}>
+      <figure className="not-prose my-4 overflow-x-auto rounded border border-line bg-surface p-3">
+        {/* Mermaid returns SVG it has already sanitized in strict mode; a generic sanitizer would strip the label foreignObjects. */}
+        <div
+          className="mermaid-figure flex justify-center [&_svg]:h-auto [&_svg]:max-w-full"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      </figure>
+    </ImagePreview>
   );
 }

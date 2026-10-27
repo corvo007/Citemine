@@ -11,6 +11,7 @@ import { headingSlug } from "@/lib/outline";
 import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./ui";
 import { MermaidFigure } from "./MermaidFigure";
+import { ImagePreview } from "./ImagePreview";
 
 /** The source of a ```mermaid fence, when a <pre> wraps exactly that; otherwise null. */
 function mermaidSource(children: ReactNode): string | null {
@@ -291,6 +292,14 @@ export const Markdown = memo(function Markdown({
             );
     const inline = (children: ReactNode) => (render == null ? children : injectCitations(children, render));
     return {
+      img: ({ node: _node, src, alt, ...props }) =>
+        typeof src === "string" && src.length > 0 ? (
+          <ImagePreview source={src} alt={alt}>
+            <img {...props} src={src} alt={alt ?? ""} />
+          </ImagePreview>
+        ) : (
+          <img {...props} src={src} alt={alt ?? ""} />
+        ),
       // Headings carry stable ids so a table of contents (DR report) can scroll to them.
       h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
       h2: ({ children }) => (
