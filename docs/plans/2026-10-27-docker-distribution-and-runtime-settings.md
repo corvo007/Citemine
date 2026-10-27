@@ -1,6 +1,6 @@
 # Docker 分发、运行目录与 Zotero 配置
 
-日期：2026-10-27。状态：代码已实现；本机 HTTP 与进程验证通过，Docker 镜像验证进行中。
+日期：2026-10-27。状态：已实现并通过本机 HTTP、进程、SEA 与 Docker 容器验证。
 
 ## 范围与原因
 
@@ -37,3 +37,41 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 写入配置，适用于容器部署。
 
 Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通过现有 Debug Bridge 插件及 `extensions.zotero.debug-bridge.token`。容器修改地址不替代 Zotero 自身的网络监听限制，连接测试以实际可达结果为准。
+
+## Docker 使用
+
+```sh
+git lfs pull
+docker compose up -d --build
+# 浏览器打开 http://127.0.0.1:3000，在引导页配置 provider
+docker compose logs -f
+docker compose down
+```
+
+命名卷 `citemine-data` 保存全部状态，重建容器保留；`down -v` 会删除数据，不作为常规停止命令。
+
+镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证 API v4，保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。Git LFS 模型未下载时立即报错。
+
+容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；未提供的 Zotero 环境变量不覆盖界面保存值。
+
+宿主机 Zotero 需后端确实可达的地址；在 Docker Desktop 常用 `host.docker.internal`，其他引擎按其网络配置填写。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
+
+验证命令：`docker compose config --quiet`、`docker build --platform linux/amd64 -t citemine:local .`、`node scripts/smoke-docker.mjs citemine:local`。Smoke 使用独立临时容器 / 卷，检查托管、API 边界、原生加载及重建后配置持久化，结束后清理自身测试资源。GitHub Actions 的 `docker-smoke` 工作流执行同样检查，不发布镜像。
+
+## 2026-10-27 验证记录
+
+| 验证 | 结果 |
+| --- | --- |
+| 后端 typecheck / 全仓 lint / 前端 build | 通过 |
+| 前端测试 | 37 个文件、112 项通过，含地址与密码输入、Bridge 失败区分、测试与保存相同配置 |
+| 数据目录与超时 | 不同 cwd 下源码默认目录一致；打包 / SEA 编译分支系统目录一致；环境覆盖、禁用、非法值及隔离数据库落点通过 |
+| 源码守护进程 | 从无项目 cwd 自动拉起成功，tsx loader 与 tsconfig 按仓库位置解析 |
+| 真实 HTTP 进程 | 首页与 SPA 路由、静态缓存、API / 缺失资源 404、Host / Origin 与简单请求防护、JSON 415 通过 |
+| Zotero（HTTP mock）| 配置、正误 token 连接测试、默认 token 导出、导出 PDF 路径转换、预设保存 / 保留凭据 / 完整恢复、重启保留通过；未写 Zotero 真实条目 |
+| Zotero（现有本机配置，只读）| 读取既有 token 后，本地 API 与 Debug Bridge ping 均通过，未持久化或输出 token 值 |
+| Windows 附件 | `file:///C:/...` 重定向映射为本机目录读取；盘符路径大小写、目录边界、导出反向映射通过 |
+| macOS arm64 SEA | 使用官方独立 Node 运行时构建、签名与归档成功；自带运行时的 CLI → HTTP → MCP 23 工具回环通过 |
+| Docker 安装 | Homebrew 安装 CLI / Compose / Buildx / Colima；4 CPU / 4 GiB、VZ + Rosetta；hello-world 成功 |
+| Docker 镜像 | Linux amd64 构建成功（Mac 的 VZ + Rosetta 运行）；页面 / SPA、API 404、跨源拒绝、原生 API v4 与样例 PDF 提取、移除并重建容器后设置保留通过；临时容器与卷已清理 |
+
+SEA 构建应使用官方独立 Node 二进制；Homebrew 的 Node 可链接外部 libnode，复制一个启动文件不足以得到独立运行时。打包脚本已确保复制后的可执行文件可写，供 postject 注入。

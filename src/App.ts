@@ -157,7 +157,7 @@ app.get(
   describeRoute({
     tags: ["System"],
     summary: "健康检查",
-    responses: { 200: { description: '{ status: "ok" }' } },
+    responses: { 200: { description: '{ status: "ok", service: "citemine", version }' } },
   }),
   (c) => c.json({ status: "ok", service: "citemine", version: CITEMINE_VERSION }),
 );

@@ -1,0 +1,19 @@
+services:
+  citemine:
+    build: .
+    image: citemine:local
+    platform: linux/amd64
+    init: true
+    environment:
+      - CITEMINE_API_KEY
+      - CITEMINE_ALLOWED_HOSTS
+      - CITEMINE_ZOTERO_URL
+      - CITEMINE_BBT_TOKEN
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - citemine-data:/data
+    restart: unless-stopped
+
+volumes:
+  citemine-data:

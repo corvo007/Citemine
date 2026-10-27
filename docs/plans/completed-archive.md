@@ -3,6 +3,7 @@
 Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 
 ## 2026-10-27：运行目录与连接配置
+- Docker 兜底分发：`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。Linux amd64 / CPU 镜像与 Compose、本机端口、数据卷、CI smoke；本机 Colima + Rosetta 构建、PDF 原生提取、页面 / API 边界及重建容器后配置保留均通过。Electron 壳与自动更新仍待实施。
 - 数据目录与空闲超时：`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。统一数据路径、系统应用目录、超时覆盖 / 禁用 / 参数验证；隔离进程测试通过。
 - Zotero 连接设置：同文档。地址 / token / 超时 / 双向路径映射、前端测试与预设凭据保留；真实 HTTP mock 服务导出与重启持久化通过。操作入口仍见 Zotero 后续计划。
 

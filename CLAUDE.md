@@ -102,7 +102,7 @@
 - **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— 在 API Key 之外评估 Sign in with ChatGPT，先验证本地个人项目使用订阅额度。SDK 可选：比较官方教程的 SIWC DevKit（`@siwc/local` / `@siwc/react`）与按 OAuth / PKCE 协议自行实现，检查现有运行与 SEA / Electron 打包兼容性；无需引入 ChatGPT 桌面客户端或 Codex agent 引擎。验证范围：浏览器授权与本地回调、身份与权限校验、凭据本地保护与刷新、模型发现、Responses 流式调用，以及现有 LLM 角色 / 工具调用适配和额度错误展示；Embedding / Reranker 仍单独配置。实施前复核开放资格与条款：当前文档包含本地个人项目及开源应用，收费 / 远程托管需申请，用户须能免费使用订阅接入路径。官方资料：[教程](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)、[登录协议](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)、[接口限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)、[条款](https://openai.com/policies/sign-in-with-chatgpt-terms/)。尚未实现或实测，未排为下一步。
 - **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-27 已实现阶段 0（数据目录、全局 Host / Origin 与 JSON 检查、服务身份）与 1（前端托管、SPA / 缓存、页面心跳），本机进程 / HTTP 验证通过。剩余：2 Electron 薄壳拉起 SEA；3 自动更新。
 
-- **Docker 兜底分发**（10-27 重启）— `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。单用户 Linux amd64 / CPU 镜像、Compose、本机端口映射、数据卷与 CI smoke 已写，正在安装本机 Docker 并验证镜像。
+
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 

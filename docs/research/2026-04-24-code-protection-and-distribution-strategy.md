@@ -1,5 +1,7 @@
 # 代码保护与分发策略设计文档
 
+> **2026-10-27 核对**：OCR 核心已使用 C++ `@citemine/docext`，本文 Rust OCR 统一迁移方案已过时。检索 / 文本处理 native 迁移仍独立待评估；Docker 已在现有 TypeScript + 原生依赖架构上完成，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。
+
 > **2026-10-26**：获取层的保护与分发方式改由 `docs/plans/2026-10-26-thin-client-server-acquisition.md` 决定（客户端只取件、出版商知识只在服务端），本文中相应结论以该文为准。
 
 > 日期：2026-04-24

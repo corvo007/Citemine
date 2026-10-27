@@ -185,7 +185,20 @@ export CITEMINE_API_KEY=sk-...
 >
 > - 也可以在设置里换成 OpenAI 兼容端点（DeepSeek、OpenRouter、本地 vLLM / Ollama 等）、Anthropic 或 Gemini，并为 Deep Research 的每个角色单独指定模型来控制成本
 > - Deep Research 依赖稳定的 function calling，Agent 角色建议使用能力较强的模型
-> - Web 界面目前需要从源码运行（见下方[本地开发](#本地开发)），后端托管前端正在开发中
+> - 新构建的发布包已内置 Web 界面：运行 `./citemine serve` 后访问 `http://127.0.0.1:3000`。从源码打包前需先运行 `yarn --cwd frontend build`
+
+### Docker（单用户 / Linux amd64）
+
+先安装 Docker 与 Compose，并下载 Git LFS 模型：
+
+```bash
+git lfs pull
+docker compose up -d --build
+```
+
+访问 `http://127.0.0.1:3000`，在引导页填写 API Key。数据保存在命名卷中，`docker compose down` 停止服务并保留数据。镜像默认使用 CPU，端口只映射到本机。
+
+Zotero 的地址、Debug Bridge token、超时及附件目录映射可在「设置 → Zotero」填写。Docker 访问宿主机 Zotero 时，地址须能从容器到达，附件目录还需挂载并配置路径映射。详细配置见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
 
 ### 接入 Claude Code / Cursor（MCP）
 

@@ -16,6 +16,8 @@ POST /api/settings/retrieval    本地召回：融合权重 + 候选上限 + 最
 POST /api/settings/ingestion    入库与提取：OCR + 入库正文门槛 + 跳过图片
 POST /api/settings/llm          LLM 角色分配（planner/answer/summarizer/dr.*）
 POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
+POST /api/settings/zotero       Zotero 地址、Debug Bridge token、超时与双向附件路径映射
+POST /api/settings/zotero/test  测试当前表单配置（不保存），返回 available / bridgeAvailable
 POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快照，存到 ${DATA_DIR}/presets/）
 ```
 
@@ -53,4 +55,4 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 `POST /api/papers/citations` `{ paperIds, format: "ris" | "bibtex" }` 即时返回 `{ content, count, missing }`：按给定顺序写出论文题录（`src/Lib/CitationFormats.ts`，作者写成「姓, 名」），前端存成 .ris / .bib；`missing` 是 works 表里没有的 id。
 
-`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`import` / `sync` / `export` 为后台任务，三者都接受可选 `libraryId`（缺省为活动库，未知 ID 直接 404）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），请求须带 `bbtToken`，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, skipped, failed, total}`，sync 另有 `updated`，export `{exported, matched, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。
+`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，三者都接受可选 `libraryId`（缺省为活动库，未知 ID 直接 404）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, skipped, failed, total}`，sync 另有 `updated`，export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。
