@@ -765,8 +765,9 @@ async function executeIngestPapers(
   const result = await ingestPapers(
     papers,
     ctx.libraryId,
-    (detail) =>
-      (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", detail }),
+    // Progress goes in `progress`, never `detail`: `detail` is a tool call's JSON arguments.
+    (line) =>
+      (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", progress: line }),
     ctx.signal,
     ctx.tracer,
   );

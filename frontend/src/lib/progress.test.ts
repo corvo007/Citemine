@@ -33,6 +33,9 @@ describe("formatProgressDetail", () => {
         stage: "degradation",
       }),
     ).toBe("质量筛选从第 1 档放宽到第 2 档（4 条）");
+    expect(
+      formatProgressDetail({ code: "papers_ingested", message: "Ingested 3/10", metrics: { ingested: 3, total: 10 } }),
+    ).toBe("已入库 3/10 篇");
   });
 });
 

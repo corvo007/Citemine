@@ -267,6 +267,15 @@ function describePhase(
   const text =
     typeof data.text === "string" ? <ClampedText text={data.text} className="leading-relaxed text-ink-2" /> : null;
   if (data.phase === "writing_abstract_done") return { title: t("drTimeline.abstractDone"), tone: "ok", body: text };
+  // A resumed run keeps what its writer had already finished.
+  if (data.phase === "writing_sections_restored") {
+    return {
+      title: t("drTimeline.sectionsRestored", { count: data.sectionCount ?? 0, total: data.totalSectionCount ?? 0 }),
+      tone: "neutral",
+      body: null,
+    };
+  }
+  if (data.phase === "writing_abstract_restored") return { title: t("drTimeline.abstractRestored"), tone: "neutral", body: null };
   if (data.phase === "writing_availability_done")
     return { title: t("drTimeline.availabilityDone"), tone: "ok", body: text };
   if (data.phase === "revision_dispositions") {

@@ -30,6 +30,9 @@ export const progressCodeSchema = z.enum([
   "duplicate",
   "ingested",
   "ingest_failed",
+  "papers_ingested",
+  "embedding_done",
+  "embedding_failed",
   // Degradations: a fallback the run took, said once in the log beside the stage it hit.
   "keyword_only_index_mismatch",
   "query_embedding_failed",

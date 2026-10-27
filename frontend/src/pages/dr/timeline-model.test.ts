@@ -142,4 +142,19 @@ describe("DR timeline grouping", () => {
     });
     expect(summarizeToolCall("get_trial_details", { nctId: "NCT01" })).toEqual({ kind: "text", text: "NCT01" });
   });
+
+  it("keeps ingest_papers' coded progress lines for the card to word", () => {
+    const line = { code: "papers_ingested", message: "Ingested 1/2", metrics: { ingested: 1, total: 2 } };
+    const blocks = buildTimeline(
+      events([
+        ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
+        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", detail: '{"candidateIds":["c1","c2"]}' }],
+        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", progress: line }],
+      ]),
+      [],
+    );
+    const run = blocks[0]?.kind === "agent" ? blocks[0].run : null;
+    expect(run?.steps).toHaveLength(1);
+    expect(run?.steps[0]).toMatchObject({ tool: "ingest_papers", progress: [line] });
+  });
 });

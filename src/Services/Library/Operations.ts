@@ -527,7 +527,7 @@ export async function rankPapers(
 export async function ingestPapers(
   papers: NormalizedPaper[],
   libraryId: string,
-  onProgress?: (detail: string) => void,
+  onProgress?: (line: ProgressLine) => void,
   signal?: AbortSignal,
   tracer?: Tracer,
 ): Promise<{
@@ -583,7 +583,11 @@ export async function ingestPapers(
       });
       if (result.status === "ingested") {
         ingested.push(result.workId);
-        onProgress?.(`Ingested ${ingested.length}/${papers.length}`);
+        onProgress?.({
+          code: "papers_ingested",
+          message: `Ingested ${ingested.length}/${papers.length}`,
+          metrics: { ingested: ingested.length, total: papers.length },
+        });
       } else if (result.status === "duplicate") {
         skipped.push(result.workId);
       } else if (result.status === "abstract-only") {
@@ -604,11 +608,15 @@ export async function ingestPapers(
   let embedError: string | undefined;
   try {
     const embedStats = await embedDone;
-    onProgress?.(`Embedding done: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`);
+    onProgress?.({
+      code: "embedding_done",
+      message: `Embedding done: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
+      metrics: { vectors: embedStats.totalEmbeddings, batches: embedStats.batches },
+    });
   } catch (err) {
     embedFailed = true;
     embedError = (err as Error).message;
-    onProgress?.(`Embedding failed: ${embedError}`);
+    onProgress?.({ code: "embedding_failed", message: `Embedding failed: ${embedError}`, error: embedError });
     const failedIds = ingested.filter((id) => getWorkEmbeddingStatus(id) !== "ready");
     if (failedIds.length > 0) {
       await cleanupLanceDbForWorks(failedIds);

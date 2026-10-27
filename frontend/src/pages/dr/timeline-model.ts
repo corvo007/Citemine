@@ -1,5 +1,6 @@
 import { asRecord } from "@/lib/records";
 import type { DrAgentNote, DrTimelineEvent } from "@/stores/drStore";
+import { progressLineSchema, type ProgressLine } from "../../../../src/Types/Progress";
 
 /**
  * The run as the timeline shows it: stage dividers, run-level milestones, and one card per agent
@@ -13,7 +14,8 @@ export type TimelineBlock =
 
 export type AgentStep =
   | { kind: "note"; key: string; note: DrAgentNote }
-  | { kind: "tool"; key: string; tool: string; detail: string | null; progress: string[] }
+  /** `progress` holds coded lines, worded when shown; runs before 2026-10-27 recorded plain text. */
+  | { kind: "tool"; key: string; tool: string; detail: string | null; progress: Array<ProgressLine | string> }
   | { kind: "todo"; key: string; data: Record<string, unknown> }
   | { kind: "draft"; key: string; title: string; text: string };
 
@@ -187,11 +189,16 @@ function applyAgentEvent(
   const tool = typeof data.tool === "string" ? data.tool : "tool";
   if (tool === "manage_todo") return;
   const detail = typeof data.detail === "string" ? data.detail : null;
-  // ingest_papers reports progress ("Ingested 3/10") as further events under the same tool name.
-  if (tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{")) {
+  // ingest_papers reports progress ("Ingested 3/10") as further events under the same tool name, as a
+  // coded line in `progress`. Runs before 2026-10-27 put it in `detail` beside the calls' JSON
+  // arguments, so there the only tell is that it is not JSON.
+  const line = progressLineSchema.safeParse(data.progress);
+  const progress =
+    line.success ? line.data : tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{") ? detail : null;
+  if (progress != null) {
     const last = run.steps.at(-1);
-    if (last?.kind === "tool" && last.tool === "ingest_papers") last.progress.push(detail);
-    else run.steps.push({ kind: "tool", key, tool, detail: null, progress: [detail] });
+    if (last?.kind === "tool" && last.tool === tool) last.progress.push(progress);
+    else run.steps.push({ kind: "tool", key, tool, detail: null, progress: [progress] });
     return;
   }
   run.steps.push({ kind: "tool", key, tool, detail, progress: [] });

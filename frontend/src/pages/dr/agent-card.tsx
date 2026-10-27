@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
+import { formatProgressDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { DrAgentNote } from "@/stores/drStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./timeline-model";
@@ -152,7 +153,8 @@ function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }
       : summary.kind === "text"
         ? summary.text
         : t(summary.kind === "batch" ? "drTimeline.batch" : "drTimeline.candidates", { count: summary.count });
-  const progress = step.progress.at(-1);
+  const last = step.progress.at(-1);
+  const progress = last == null || typeof last === "string" ? last : formatProgressDetail(last);
   return (
     <div className="text-xs">
       <div className="flex min-w-0 items-start gap-2">

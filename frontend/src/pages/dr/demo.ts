@@ -36,7 +36,11 @@ export function runDemoDr(
       tool: "ingest_papers",
       detail: JSON.stringify({ candidateIds: ["cand-1", "cand-2"] }),
     });
-    schedule(at + 3000, "dr_agent_tool", { agentId, tool: "ingest_papers", detail: "Ingested 2/2" });
+    schedule(at + 3000, "dr_agent_tool", {
+      agentId,
+      tool: "ingest_papers",
+      progress: { code: "papers_ingested", message: "Ingested 2/2", metrics: { ingested: 2, total: 2 } },
+    });
     schedule(4200 + index * 300, "dr_agent_done", {
       agentId,
       papersIngested: 2,
