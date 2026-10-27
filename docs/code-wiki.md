@@ -56,7 +56,7 @@ dist/ dist-sea/     构建产物（不入库）
 | `Lib/` | 82 | 8,010 | 纯函数与基础设施 |
 | `Types/` | 15 | 3,751 | Zod schema（唯一类型来源） |
 | `Routes/` | 11 | 2,458 | Hono 路由，`/api/*` |
-| `CLI.ts` + `CLI/` | 2 | 1,807 | 命令行 |
+| `CLI.ts` + `CLI/` | 3 | 1,834 | 命令行（`CLI/Domain.ts` 领域数据库命令，`CLI/DrEvents.ts` DR 事件的一行摘要） |
 | `DB/` | 3 | 1,066 | Drizzle schema、建表与迁移、连接 |
 | `MCP.ts` | 1 | 921 | MCP 工具 |
 | 入口（Server / App / Entry 等） | 6 | 593 | 进程生命周期、中间件、错误映射 |
@@ -185,7 +185,7 @@ Orchestrator.deepResearchExecute
 | 行数 | 文件 |
 | ---: | --- |
 | 2,790 | `src/Services/Query/DeepResearch/Writer.ts` |
-| 1,688 | `src/CLI.ts` |
+| 1,654 | `src/CLI.ts` |
 | 1,091 | `src/Services/Query/DeepResearch/Orchestrator.ts` |
 | 1,077 | `src/Services/Query/DeepResearch/Tools.ts` |
 | 1,035 | `src/Providers/FullText/ApiExtractor.ts` |

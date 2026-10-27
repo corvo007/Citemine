@@ -23,6 +23,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { UploadResultEvent } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
+import { summarizeDrEvent } from "@/CLI/DrEvents";
 
 // CLI resolves DATA_DIR inline (importing from DB/Client would trigger SQLite init)
 const cliDataDir = (): string => process.env["CITEMINE_DATA_DIR"] ?? "data";
@@ -580,34 +581,17 @@ drCmd
       );
     }
 
-    // Show recent DR events
-    try {
-      const events = await daemonFetch<Array<{ seq: number; eventType: string; data: string; createdAt?: string }>>(
-        `/api/queries/${taskId}/events`,
-      );
-      const recent = events.slice(-5);
-      if (recent.length > 0) {
-        out(`\n${B}Recent events:${X}`);
-        for (const ev of recent) {
-          const ts = ev.createdAt?.slice(11, 19) ?? "";
-          let summary = "";
-          try {
-            const d = JSON.parse(ev.data) as Record<string, unknown>;
-            if (ev.eventType === "dr_agent_tool")
-              summary = `${(d.tool as string) ?? ""}${d.summary != null ? ": " + (d.summary as string) : ""}`;
-            else if (ev.eventType === "dr_agent_start")
-              summary = `${d.agentId as string} (${(d.role as string) ?? ""})`;
-            else if (ev.eventType === "dr_role_handoff") summary = `${d.from as string} → ${d.to as string}`;
-            else if (ev.eventType === "dr_writing_section") summary = (d.title as string) ?? "";
-            else summary = JSON.stringify(d).slice(0, 100);
-          } catch {
-            summary = ev.data.slice(0, 100);
-          }
-          out(`  ${D}[${ev.seq}] ${ts}${X}  ${C}${ev.eventType}${X}  ${summary}`);
-        }
+    // Show recent DR events (a query that is not a DR run has none)
+    const events = await daemonFetch<Array<{ seq: number; eventType: string; data: string; createdAt?: string }>>(
+      `/api/queries/${taskId}/events`,
+    );
+    const recent = events.slice(-5);
+    if (recent.length > 0) {
+      out(`\n${B}Recent events:${X}`);
+      for (const ev of recent) {
+        const ts = ev.createdAt?.slice(11, 19) ?? "";
+        out(`  ${D}[${ev.seq}] ${ts}${X}  ${C}${ev.eventType}${X}  ${summarizeDrEvent(ev.eventType, ev.data)}`);
       }
-    } catch {
-      /* events endpoint may not exist for non-DR queries */
     }
   });
 
@@ -917,25 +901,7 @@ query
     out(`\n  ${B}DR Events for ${queryId}${X} (${events.length})\n`);
     for (const ev of events) {
       const ts = ev.createdAt != null ? ev.createdAt.slice(11, 19) : "??:??:??";
-      let summary = "";
-      try {
-        const d = JSON.parse(ev.data) as Record<string, unknown>;
-        if (ev.eventType === "dr_agent_tool")
-          summary = `${(d.tool as string) ?? ""}${d.summary != null ? ": " + (d.summary as string) : ""}`;
-        else if (ev.eventType === "dr_agent_start")
-          summary = `${(d.agentId as string) ?? ""} (${(d.role as string) ?? ""})`;
-        else if (ev.eventType === "dr_agent_done") {
-          const stats = d.stats as Record<string, unknown> | undefined;
-          summary = stats != null ? `${(stats.steps as number | undefined) ?? "?"} steps` : "";
-        } else if (ev.eventType === "dr_evaluation") summary = d.sufficient === true ? "sufficient" : "insufficient";
-        else if (ev.eventType === "dr_decomposed")
-          summary = `${(d.subQuestions as unknown[] | undefined)?.length ?? 0} sub-questions`;
-        else if (ev.eventType === "dr_role_handoff") summary = `${d.from as string} → ${d.to as string}`;
-        else if (ev.eventType === "dr_writing_section") summary = (d.title as string) ?? "";
-        else summary = JSON.stringify(d).slice(0, 200);
-      } catch {
-        summary = ev.data.slice(0, 200);
-      }
+      const summary = summarizeDrEvent(ev.eventType, ev.data);
       const typeColor = ev.eventType.includes("error")
         ? R
         : ev.eventType.includes("done")
