@@ -15,7 +15,7 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
   return (
     <section className="mt-8 space-y-3 border-t border-line pt-5">
       <h2 className="text-sm font-semibold text-ink">
-        {t("dr.databaseEvidence", { defaultValue: "Database evidence snapshots" })}
+        {t("dr.databaseEvidence")}
       </h2>
       {records.map(({ canonicalId, refNum, snapshot, accessDate }) => (
         <article key={canonicalId} className="rounded-lg border border-line bg-surface p-4">
@@ -27,7 +27,7 @@ export function DatabaseEvidenceCards({ references }: { references: unknown }) {
               <h3 className="mt-1 text-sm font-medium text-ink">{snapshot.title}</h3>
             </div>
             <a href={snapshot.url} target="_blank" rel="noreferrer" className="shrink-0 text-struct">
-              <ExternalLink size={16} aria-label={t("dr.openDatabaseSource", { defaultValue: "Open source" })} />
+              <ExternalLink size={16} aria-label={t("dr.openRecord")} />
             </a>
           </div>
           <p className="mt-2 text-xs text-ink-2">{snapshot.coverage}</p>

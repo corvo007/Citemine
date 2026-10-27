@@ -33,10 +33,15 @@ export const PDF_SOURCE_OPTIONS: Array<{ value: PdfSourceProviderConfig["provide
   { value: "wiley_tdm", label: "Wiley TDM" },
 ];
 
-export const DOWNLOAD_PROVIDER_OPTIONS: Array<{ value: DownloadProviderConfig["provider"]; label: string }> = [
-  { value: "browser_extension", label: "Edge / Chrome Connector" },
-  { value: "fetch", label: "Fetch" },
-];
+/** The connector goes by the name its settings card gives it, in the interface language. */
+export function downloadProviderOptions(
+  connectorLabel: string,
+): Array<{ value: DownloadProviderConfig["provider"]; label: string }> {
+  return [
+    { value: "browser_extension", label: connectorLabel },
+    { value: "fetch", label: "Fetch" },
+  ];
+}
 
 export const FULLTEXT_PROVIDER_OPTIONS: Array<{ value: FullTextProviderConfig["provider"]; label: string }> = [
   { value: "html_scraper", label: "HTML Scraper" },

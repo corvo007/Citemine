@@ -1,6 +1,8 @@
 import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/components/SourceBadges";
+import { writePlainText } from "@/features/export/clipboard";
+import { useCopy } from "@/features/export/CopyButton";
 import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -100,6 +102,7 @@ export function EvidenceCard({
 }) {
   const { t } = useTranslation();
   const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
+  const { copied, error: copyError, copy } = useCopy();
   return (
     <article
       id={`evidence-${item.contextId}`}
@@ -174,11 +177,19 @@ export function EvidenceCard({
           type="button"
           onClick={(event) => {
             event.stopPropagation();
-            void navigator.clipboard.writeText(`[${chip}] ${item.docTitle ?? ""}`);
+            copy(() => writePlainText(`[${chip}] ${item.docTitle ?? ""}`));
           }}
-          className="flex items-center gap-1 hover:text-ink"
+          title={copyError ?? undefined}
+          className={cn("flex min-w-0 items-center gap-1 hover:text-ink", copyError != null && "text-danger")}
         >
-          <Copy size={11} /> {t("common.copy")}
+          {copied ? <Check size={11} /> : <Copy size={11} />}
+          <span className="max-w-48 truncate">
+            {copyError != null
+              ? t("export.copyFailed", { message: copyError })
+              : copied
+                ? t("search.copied")
+                : t("common.copy")}
+          </span>
         </button>
       </div>
     </article>

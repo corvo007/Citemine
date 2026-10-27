@@ -165,7 +165,7 @@ Orchestrator.deepResearchExecute
 | `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
 | `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
 | `components/` | 12 | 1,566 | `Markdown`、`SourceInspector`（出处抽屉）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
-| `lib/` | 17 | 1,850 | `api/` 客户端、`sse/` 事件流与事件注册表、`i18n/`（文案表 916 行）、主题 |
+| `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表、`i18n/`（总表 `resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
 | `features/` | 13 | 954 | 复制与 Word / 参考文献导出、上传、引用、设置 payload |
 | `stores/` | 4 | 575 | zustand：`queryStore`、`drStore`、`libraryStore`、`settingsStore` |
 | 根文件、`mock/`、`types/` | 6 | 1,036 | `App.tsx` 路由、`Layout.tsx`、`index.css`（设计令牌） |
@@ -192,7 +192,6 @@ Orchestrator.deepResearchExecute
 | 1,022 | `src/Providers/OCR/LocalExtractor.ts` |
 | 926 | `src/Services/Query/DeepResearch/AgentLoop.ts` |
 | 921 | `src/MCP.ts` |
-| 916 | `frontend/src/lib/i18n/resources.ts`（文案表） |
 | 911 | `src/Types/DeepResearch.ts` |
 | 761 | `src/Services/Library/Operations.ts` |
 | 721 | `src/Services/Query/QueryExecutor.ts` |
@@ -200,7 +199,7 @@ Orchestrator.deepResearchExecute
 | 671 | `src/Services/Query/LocalRetrieval.ts` |
 | 666 | `src/DB/Seed.ts` |
 
-后端 14 个、前端 1 个；`scripts/` 另有 4 个（DR 的 E2E 与续跑脚本）。拆分是结构性审计项，见 `docs/research/2026-05-29-comprehensive-code-audit.md`。
+后端 14 个，前端没有；`scripts/` 另有 4 个（DR 的 E2E 与续跑脚本）。拆分是结构性审计项，见 `docs/research/2026-05-29-comprehensive-code-audit.md`。
 
 ## 9. 去哪找
 
@@ -215,7 +214,7 @@ Orchestrator.deepResearchExecute
 | 加表 / 改表 | `DB/Schema.ts` 与 `DB/Seed.ts` 同步改 |
 | 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
 | 前端新 SSE 事件 | `frontend/src/lib/sse/eventRegistry.ts` + 对应 store |
-| 前端文案 / 颜色 | `frontend/src/lib/i18n/resources.ts` / `frontend/src/index.css` |
+| 前端文案 / 颜色 | `frontend/src/lib/i18n/`（`resources.ts` 总表，`dr.ts` / `settings.ts` / `drTimeline.ts` / `drNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 
 ## 10. 统计方法

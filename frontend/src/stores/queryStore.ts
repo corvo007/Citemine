@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
+import { i18n } from "@/lib/i18n";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
@@ -134,5 +135,5 @@ function readError(data: Record<string, unknown>): string {
   for (const key of ["detail", "message", "error"]) {
     if (typeof data[key] === "string") return data[key];
   }
-  return "Unknown error";
+  return i18n.t("errors.unknown");
 }

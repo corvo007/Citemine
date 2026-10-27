@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
+import { i18n } from "@/lib/i18n";
 import { asRecord } from "@/lib/records";
 
 /** Event types consumed into report/agent state, never shown as timeline rows. */
@@ -195,7 +196,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
       pendingInteraction: {
         interactionId: data.interactionId,
         header: typeof data.header === "string" ? data.header : undefined,
-        question: typeof data.question === "string" ? data.question : "Decision required",
+        question: typeof data.question === "string" ? data.question : i18n.t("dr.decisionRequired"),
         options: readOptions(data.options),
         multiSelect: data.multiSelect === true,
         isCheckpoint: data.isCheckpoint === true,
@@ -295,7 +296,7 @@ function readError(data: Record<string, unknown>): string {
   for (const key of ["detail", "message", "error"]) {
     if (typeof data[key] === "string") return data[key];
   }
-  return "Unknown error";
+  return i18n.t("errors.unknown");
 }
 
 /**

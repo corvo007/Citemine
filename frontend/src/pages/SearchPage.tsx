@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, FlaskConical, Loader2, RefreshCw } from "lucide-react";
+import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
@@ -15,6 +15,7 @@ import { Badge, Button } from "@/components/ui";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
+import { CopyButton } from "@/features/export/CopyButton";
 import { stripLeadingTitle } from "@/lib/outline";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
@@ -63,7 +64,6 @@ export function SearchPage() {
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
   const [filter, setFilter] = useState<EvidenceFilter>("all");
-  const [copied, setCopied] = useState(false);
   // Bumped by "Reconnect" to load the run again after its stream failed.
   const [reconnects, setReconnects] = useState(0);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
@@ -121,7 +121,6 @@ export function SearchPage() {
     setHighlightCtx(null);
     setFocusCtx(null);
     setFilter("all");
-    setCopied(false);
     setQuote(null);
   }, []);
 
@@ -388,13 +387,6 @@ export function SearchPage() {
     (text: string) => buildCitedDocument({ parts: [{ heading: null, quote: null, text }], evidence: sortedEvidence }),
     [sortedEvidence],
   );
-  const copyAnswer = useCallback(() => {
-    void copyExportDocument(answerDocument(answerBody), { references: t("search.references") }).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
-  }, [answerBody, answerDocument, t]);
-
   const modeLabel = t(modeLabelKey(searchMode));
   const scopeLabel = libraryLabel(libraries, scopeLibraryId, t("shell.allLibraries"));
   const runName = title ?? titleFromQuestion(question);
@@ -495,9 +487,14 @@ export function SearchPage() {
                 {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
                 {done && !isRunning && (
                   <div className="mt-3 flex flex-wrap items-center gap-1">
-                    <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyAnswer}>
-                      {copied ? t("search.copied") : t("search.copyAnswer")}
-                    </Button>
+                    {/* Keyed by run, so another run's answer does not show this one's copy result. */}
+                    <CopyButton
+                      key={queryId ?? ""}
+                      label={t("search.copyAnswer")}
+                      write={() =>
+                        copyExportDocument(answerDocument(answerBody), { references: t("search.references") })
+                      }
+                    />
                     <RegenerateButton
                       dropsTurns={followUps.turns.length}
                       onRegenerate={regenerateAnswer}

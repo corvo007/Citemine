@@ -14,7 +14,6 @@ import type {
 import { CheckboxField, Field, Header, NumberField, ProviderGroup, ProviderRow, SelectField } from "./fields";
 import { JournalQualityBlock } from "./sections-misc";
 import {
-  DOWNLOAD_PROVIDER_OPTIONS,
   FULLTEXT_PROVIDER_OPTIONS,
   OCR_PROVIDER_OPTIONS,
   PDF_SOURCE_OPTIONS,
@@ -24,6 +23,7 @@ import {
   createOcrProvider,
   createPdfSourceProvider,
   createSearchProvider,
+  downloadProviderOptions,
   labelFor,
 } from "./factories";
 
@@ -53,47 +53,47 @@ export function SearchSection({
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <NumberField
-            label="Max Results"
+            label={t("settings.maxResults")}
             value={onlineSearch.maxResults}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, maxResults: value })}
           />
           <NumberField
-            label="Over Fetch"
+            label={t("settings.overFetch")}
             value={onlineSearch.overFetchMultiplier}
             step="0.5"
             onChange={(value) => setOnlineSearch({ ...onlineSearch, overFetchMultiplier: value })}
           />
           <NumberField
-            label="Target Ingested"
+            label={t("settings.targetIngested")}
             value={onlineSearch.targetIngested}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, targetIngested: value })}
           />
           <NumberField
-            label="Top Candidates"
+            label={t("settings.topCandidates")}
             value={onlineSearch.topCandidates}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, topCandidates: value })}
           />
           <NumberField
-            label="Initial Concurrency"
+            label={t("settings.initialConcurrency")}
             value={onlineSearch.initialConcurrency}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, initialConcurrency: value })}
           />
           <NumberField
-            label="Max Concurrency"
+            label={t("settings.maxConcurrency")}
             value={onlineSearch.maxConcurrency}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, maxConcurrency: value })}
           />
           <NumberField
-            label="Stall Threshold ms"
+            label={t("settings.stallThresholdMs")}
             value={onlineSearch.stallThresholdMs}
             onChange={(value) => setOnlineSearch({ ...onlineSearch, stallThresholdMs: value })}
           />
           <SelectField
-            label="Acquisition"
+            label={t("settings.acquisition")}
             value={onlineSearch.acquisitionMode}
             options={[
-              { value: "race", label: "Race" },
-              { value: "fallback", label: "Fallback" },
+              { value: "race", label: t("settings.modeRace") },
+              { value: "fallback", label: t("settings.modeFallback") },
             ]}
             onChange={(value) =>
               setOnlineSearch({ ...onlineSearch, acquisitionMode: value as OnlineSearchConfig["acquisitionMode"] })
@@ -102,7 +102,7 @@ export function SearchSection({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Contact Email" value={contactEmail} onChange={setContactEmail} />
+          <Field label={t("settings.contactEmail")} value={contactEmail} onChange={setContactEmail} />
           <CheckboxField
             label={t("settings.s2Recommendations")}
             hint={t("settings.s2RecommendationsHint")}
@@ -174,13 +174,13 @@ function SearchProviderList({
           onRemove={() => remove(index)}
         >
           <NumberField
-            label="Timeout ms"
+            label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
             onChange={(timeoutMs) => update(index, { timeoutMs })}
           />
           {"proxyUrl" in provider && (
             <Field
-              label="Proxy URL"
+              label={t("settings.proxyUrl")}
               type="password"
               autoComplete="off"
               data-1p-ignore
@@ -246,14 +246,14 @@ function PdfSourceProviderList({
         >
           {"mirror" in provider && (
             <Field
-              label="Mirror"
+              label={t("settings.mirror")}
               value={provider.mirror}
               onChange={(mirror) => update(index, { mirror } as Partial<PdfSourceProviderConfig>)}
             />
           )}
           {"email" in provider && (
             <Field
-              label="Email"
+              label={t("settings.email")}
               value={provider.email}
               onChange={(email) => update(index, { email } as Partial<PdfSourceProviderConfig>)}
             />
@@ -272,14 +272,14 @@ function PdfSourceProviderList({
           )}
           {"timeoutMs" in provider && (
             <NumberField
-              label="Timeout ms"
+              label={t("settings.timeoutMs")}
               value={provider.timeoutMs}
               onChange={(timeoutMs) => update(index, { timeoutMs })}
             />
           )}
           {"skipHeadValidation" in provider && (
             <CheckboxField
-              label="Skip HEAD"
+              label={t("settings.skipHead")}
               checked={provider.skipHeadValidation}
               onChange={(skipHeadValidation) =>
                 update(index, { skipHeadValidation } as Partial<PdfSourceProviderConfig>)
@@ -301,6 +301,7 @@ function DownloadProviderList({
 }) {
   const { t } = useTranslation();
   const providers = onlineSearch.downloadProviders;
+  const options = downloadProviderOptions(t("settings.connectorTitle"));
   const update = (index: number, patch: Partial<DownloadProviderConfig>) =>
     setOnlineSearch({
       ...onlineSearch,
@@ -316,20 +317,20 @@ function DownloadProviderList({
   return (
     <ProviderGroup
       title={t("settings.downloadTitle")}
-      options={DOWNLOAD_PROVIDER_OPTIONS}
+      options={options}
       existing={providers.map((p) => p.provider)}
       onAdd={add}
     >
       {providers.map((provider, index) => (
         <ProviderRow
           key={`${provider.provider}-${index}`}
-          title={labelFor(DOWNLOAD_PROVIDER_OPTIONS, provider.provider)}
+          title={labelFor(options, provider.provider)}
           enabled={provider.enabled !== false}
           onEnabled={(enabled) => update(index, { enabled })}
           onRemove={() => remove(index)}
         >
           <NumberField
-            label="Timeout ms"
+            label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
             onChange={(timeoutMs) => update(index, { timeoutMs })}
           />
@@ -389,7 +390,7 @@ function FullTextProviderList({
           )}
           {"insttoken" in provider && (
             <Field
-              label="Inst Token"
+              label={t("settings.instToken")}
               type="password"
               autoComplete="off"
               data-1p-ignore
@@ -400,15 +401,10 @@ function FullTextProviderList({
             />
           )}
           <NumberField
-            label="Timeout ms"
+            label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
             onChange={(timeoutMs) => update(index, { timeoutMs })}
           />
-          {provider.provider === "html_scraper" && (
-            <p className="text-sm text-muted">
-              Browser Fallback: deprecated and disabled. HTTP extraction remains available.
-            </p>
-          )}
         </ProviderRow>
       ))}
     </ProviderGroup>
@@ -450,7 +446,7 @@ export function IngestionSection({
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <NumberField
-            label="Min Article Words"
+            label={t("settings.minArticleWords")}
             value={retrieval.minArticleWords}
             onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
           />
@@ -463,11 +459,11 @@ export function IngestionSection({
           />
         </div>
         <SelectField
-          label="OCR Mode"
+          label={t("settings.ocrMode")}
           value={ocr.ocrMode}
           options={[
-            { value: "fallback", label: "Fallback" },
-            { value: "race", label: "Race" },
+            { value: "fallback", label: t("settings.modeFallback") },
+            { value: "race", label: t("settings.modeRace") },
           ]}
           onChange={(ocrMode) => setOcr({ ...ocr, ocrMode: ocrMode as OcrConfig["ocrMode"] })}
         />
@@ -487,7 +483,7 @@ export function IngestionSection({
             >
               {"serviceUrl" in provider && (
                 <Field
-                  label="Service URL"
+                  label={t("settings.serviceUrl")}
                   value={provider.serviceUrl}
                   onChange={(serviceUrl) => update(index, { serviceUrl } as Partial<OcrProviderConfig>)}
                 />
@@ -518,7 +514,7 @@ export function IngestionSection({
               )}
               {"modelVersion" in provider && (
                 <SelectField
-                  label="Model"
+                  label={t("settings.model")}
                   value={provider.modelVersion}
                   options={[
                     { value: "pipeline", label: "Pipeline" },
@@ -536,14 +532,14 @@ export function IngestionSection({
               )}
               {"timeoutMs" in provider && (
                 <NumberField
-                  label="Timeout ms"
+                  label={t("settings.timeoutMs")}
                   value={provider.timeoutMs}
                   onChange={(timeoutMs) => update(index, { timeoutMs })}
                 />
               )}
               {"confidenceThreshold" in provider && (
                 <NumberField
-                  label="Confidence"
+                  label={t("settings.confidence")}
                   value={provider.confidenceThreshold}
                   step="0.05"
                   onChange={(confidenceThreshold) =>

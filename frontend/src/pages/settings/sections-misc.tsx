@@ -3,6 +3,12 @@ import { useTranslation } from "react-i18next";
 import type { DeepResearchConfig, HealthResult, JournalQualityConfig, RetrievalConfig } from "@/types/api";
 import { ActionButton, CheckboxField, Field, Header, NumberField, SectionBlock, SelectField } from "./fields";
 
+const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
+  ok: "settings.healthOk",
+  error: "settings.healthError",
+  skipped: "settings.healthSkipped",
+};
+
 export function RetrievalSection({
   busy,
   retrieval,
@@ -20,25 +26,25 @@ export function RetrievalSection({
       <Header title={t("settings.navRetrieval")} description={t("settings.retrievalDesc")} onSave={onSave} busy={busy} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
-          label="FTS Weight"
+          label={t("settings.ftsWeight")}
           value={retrieval.ftsWeight}
           step="0.1"
           onChange={(ftsWeight) => setRetrieval({ ...retrieval, ftsWeight })}
         />
         <NumberField
-          label="ANN Weight"
+          label={t("settings.annWeight")}
           value={retrieval.annWeight}
           step="0.1"
           onChange={(annWeight) => setRetrieval({ ...retrieval, annWeight })}
         />
         <NumberField label="RRF K" value={retrieval.rrfK} onChange={(rrfK) => setRetrieval({ ...retrieval, rrfK })} />
         <NumberField
-          label="Max Candidates"
+          label={t("settings.maxCandidates")}
           value={retrieval.maxCandidates}
           onChange={(maxCandidates) => setRetrieval({ ...retrieval, maxCandidates })}
         />
         <NumberField
-          label="Min Rerank Score"
+          label={t("settings.minRerankScore")}
           value={retrieval.minRerankScore}
           step="0.01"
           onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
@@ -64,24 +70,24 @@ export function JournalQualityBlock({
     <SectionBlock title={t("settings.journalQuality")}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <NumberField
-          label="Cache TTL Days"
+          label={t("settings.cacheTtlDays")}
           value={journalQuality.cacheTtlDays}
           onChange={(cacheTtlDays) => setJournalQuality({ ...journalQuality, cacheTtlDays })}
         />
         <NumberField
-          label="Tier 1 IF"
+          label={t("settings.tierMinIf", { tier: 1 })}
           value={journalQuality.tierThresholds.tier1MinIf}
           step="0.1"
           onChange={(tier1MinIf) => setTier({ tier1MinIf })}
         />
         <NumberField
-          label="Tier 2 IF"
+          label={t("settings.tierMinIf", { tier: 2 })}
           value={journalQuality.tierThresholds.tier2MinIf}
           step="0.1"
           onChange={(tier2MinIf) => setTier({ tier2MinIf })}
         />
         <NumberField
-          label="Tier 3 IF"
+          label={t("settings.tierMinIf", { tier: 3 })}
           value={journalQuality.tierThresholds.tier3MinIf}
           step="0.1"
           onChange={(tier3MinIf) => setTier({ tier3MinIf })}
@@ -92,7 +98,7 @@ export function JournalQualityBlock({
           onChange={(enabled) => setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, enabled } })}
         />
         <Field
-          label="EasyScholar Secret"
+          label={t("settings.easyScholarSecret")}
           type="password"
           autoComplete="off"
           data-1p-ignore
@@ -124,37 +130,37 @@ export function DeepResearchSection({
       <Header title={t("settings.navDeepResearch")} onSave={onSave} busy={busy} />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
-          label="Max Rounds"
+          label={t("settings.maxRounds")}
           value={config.maxRounds}
           onChange={(maxRounds) => setConfig({ ...config, maxRounds })}
         />
         <NumberField
-          label="Max Steps / Agent"
+          label={t("settings.maxStepsPerAgent")}
           value={config.maxStepsPerAgent}
           onChange={(maxStepsPerAgent) => setConfig({ ...config, maxStepsPerAgent })}
         />
         <NumberField
-          label="Coordinator Steps"
+          label={t("settings.coordinatorSteps")}
           value={config.maxCoordinatorSteps}
           onChange={(maxCoordinatorSteps) => setConfig({ ...config, maxCoordinatorSteps })}
         />
         <NumberField
-          label="Writer Steps"
+          label={t("settings.writerSteps")}
           value={config.maxWriterSteps}
           onChange={(maxWriterSteps) => setConfig({ ...config, maxWriterSteps })}
         />
         <NumberField
-          label="Evaluator Steps"
+          label={t("settings.evaluatorSteps")}
           value={config.maxEvaluatorSteps}
           onChange={(maxEvaluatorSteps) => setConfig({ ...config, maxEvaluatorSteps })}
         />
         <NumberField
-          label="Reviewer Steps"
+          label={t("settings.reviewerSteps")}
           value={config.maxReviewerSteps}
           onChange={(maxReviewerSteps) => setConfig({ ...config, maxReviewerSteps })}
         />
         <NumberField
-          label="Parallel Agents"
+          label={t("settings.parallelAgents")}
           value={config.maxParallelAgents}
           onChange={(maxParallelAgents) => setConfig({ ...config, maxParallelAgents })}
         />
@@ -252,7 +258,7 @@ export function HealthSection({
             />
             <span className="min-w-0 flex-1 truncate text-ink-2">{result.service}</span>
             <span className="text-xs text-faint">
-              {result.latencyMs != null ? `${result.latencyMs}ms` : result.status}
+              {result.latencyMs != null ? `${result.latencyMs}ms` : t(HEALTH_STATUS_KEYS[result.status])}
             </span>
             {result.error != null && <span className="max-w-xs truncate text-xs text-danger">{result.error}</span>}
           </div>

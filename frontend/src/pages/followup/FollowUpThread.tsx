@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, Copy, CornerDownRight, FlaskConical, Loader2, RefreshCw } from "lucide-react";
+import { CornerDownRight, FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { ExportDocument } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
+import { CopyButton } from "@/features/export/CopyButton";
 import type { FollowUpActivity, FollowUpTurn } from "./turn";
 
 interface TurnActions {
@@ -60,13 +61,6 @@ function TurnView({
   ref,
 }: TurnActions & { turn: FollowUpTurn; dropsTurns: number; ref?: React.Ref<HTMLElement> }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void copyExportDocument(copyDocument(turn), { references: t("search.references") }).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
-  };
   const running = turn.status === "running";
   return (
     <section ref={ref} className="mt-8 scroll-mt-4 border-t border-line pt-6">
@@ -100,9 +94,10 @@ function TurnView({
       {!running && (
         <div className="mt-3 flex flex-wrap items-center gap-1">
           {turn.answer.length > 0 && (
-            <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copy}>
-              {copied ? t("search.copied") : t("followUp.copy")}
-            </Button>
+            <CopyButton
+              label={t("followUp.copy")}
+              write={() => copyExportDocument(copyDocument(turn), { references: t("search.references") })}
+            />
           )}
           <RegenerateButton
             dropsTurns={dropsTurns}

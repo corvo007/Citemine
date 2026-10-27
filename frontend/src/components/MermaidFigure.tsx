@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { loadMermaid } from "@/lib/mermaid";
 import { useTheme } from "@/lib/theme";
 
@@ -69,6 +70,7 @@ function themeVariables(): Record<string, string> {
  * to render falls back to its source so the reader still sees what was intended.
  */
 export function MermaidFigure({ code }: { code: string }) {
+  const { t } = useTranslation();
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const { resolved } = useTheme();
   const [svg, setSvg] = useState<string | null>(null);
@@ -105,7 +107,7 @@ export function MermaidFigure({ code }: { code: string }) {
   if (error != null) {
     return (
       <div className="not-prose my-4 rounded border border-warn/40 bg-warn-soft/40 p-3 text-xs text-ink-2">
-        <div className="mb-1 font-medium">图未能渲染 / Figure failed to render</div>
+        <div className="mb-1 font-medium">{t("common.figureFailed")}</div>
         <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px]">{code}</pre>
       </div>
     );

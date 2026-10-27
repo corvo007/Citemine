@@ -45,7 +45,7 @@ export class ApiError extends Error {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
-    super(unreachable ? i18n.t("errors.unreachable") : (message ?? `Request failed (${status})`));
+    super(unreachable ? i18n.t("errors.unreachable") : (message ?? i18n.t("errors.requestFailed", { status })));
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;

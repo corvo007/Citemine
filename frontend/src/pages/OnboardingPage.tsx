@@ -21,7 +21,7 @@ export function OnboardingPage() {
   const [mode, setMode] = useState<Mode>("choice");
   const [apiKey, setApiKey] = useState("");
   const [custom, setCustom] = useState({
-    name: "OpenAI Compatible",
+    name: t("settings.typeOpenai"),
     apiHost: "",
     apiKey: "",
     model: "",
@@ -49,7 +49,7 @@ export function OnboardingPage() {
     const current = await ensureSettings(settings);
     const provider: LlmProviderConfig = {
       id: "prov_custom",
-      name: custom.name.trim() || "Custom",
+      name: custom.name.trim() || t("onboarding.customName"),
       type: "openai",
       apiHost: custom.apiHost.trim(),
       apiKey: custom.apiKey.trim(),
@@ -233,17 +233,17 @@ export function OnboardingPage() {
               type="password"
             />
             <Field
-              label="LLM Model"
+              label={t("onboarding.llmModel")}
               value={custom.model}
               onChange={(value) => setCustom((draft) => ({ ...draft, model: value }))}
             />
             <Field
-              label="Embedding Model"
+              label={t("onboarding.embeddingModel")}
               value={custom.embeddingModel}
               onChange={(value) => setCustom((draft) => ({ ...draft, embeddingModel: value }))}
             />
             <Field
-              label="Reranker Model"
+              label={t("onboarding.rerankerModel")}
               value={custom.rerankerModel}
               onChange={(value) => setCustom((draft) => ({ ...draft, rerankerModel: value }))}
             />

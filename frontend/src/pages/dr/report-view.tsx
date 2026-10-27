@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, Copy } from "lucide-react";
 import { Markdown, type CitationContext } from "@/components/Markdown";
 import { DatabaseEvidenceCards } from "@/components/DatabaseEvidenceCards";
-import { Button, cn } from "@/components/ui";
+import { cn } from "@/components/ui";
 import type { DrawerState } from "@/Layout";
 import {
   buildReportDocument,
@@ -15,6 +14,7 @@ import {
 } from "@/features/export/document";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
 import { copyExportDocument } from "@/features/export/clipboard";
+import { CopyButton } from "@/features/export/CopyButton";
 import { WordExportButton } from "@/features/export/WordExportButton";
 import { readOutline } from "@/lib/outline";
 import type { DrTimelineEvent } from "@/stores/drStore";
@@ -70,14 +70,10 @@ export function ReportView({
 }) {
   const { t } = useTranslation();
   const reportTitle = title ?? titleFromQuestion(question);
-  const [copied, setCopied] = useState(false);
   // The copy is what the page shows: the title, then the report with its references.
   const copyReport = () => {
     const doc = buildReportDocument({ report, parts: [], reportReferences: referencesByNumber, evidence: [] });
-    void copyExportDocument({ ...doc, title: reportTitle }, { references: t("search.references") }).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
+    return copyExportDocument({ ...doc, title: reportTitle }, { references: t("search.references") });
   };
   const facts = readWritingFacts(timeline);
   const evidenceChunks = Array.isArray(facts?.evidenceChunks) ? facts.evidenceChunks.length : 0;
@@ -177,9 +173,7 @@ export function ReportView({
                 {reportTitle}
               </h1>
               <div className="flex shrink-0 items-center gap-1 pt-1">
-                <Button size="xs" variant="ghost" icon={copied ? Check : Copy} onClick={copyReport}>
-                  {copied ? t("search.copied") : t("dr.copyReport")}
-                </Button>
+                <CopyButton label={t("dr.copyReport")} write={copyReport} />
                 <WordExportButton
                   size="xs"
                   disabled={followUpBusy}
