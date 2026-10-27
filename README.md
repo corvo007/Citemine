@@ -251,18 +251,34 @@ PDF 由 [`@citemine/docext`](packages/docext) 解析：MuPDF 渲染与文字提�
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-yarn
+yarn setup                        # 安装前后端依赖
 
-yarn dev                          # 后端 → http://127.0.0.1:3000
-cd frontend && yarn && yarn dev   # Web 界面 → http://localhost:5173
+yarn dev                          # 同时启动前后端（等同 dev:all）
+yarn dev:frontend                 # 只启动 Vite → http://localhost:5173
+yarn dev:backend                  # 只启动后端 → http://127.0.0.1:3000
 ```
 
 ```bash
-yarn typecheck   # 类型检查
-yarn lint        # ESLint
-yarn build       # 打包
-node scripts/build-sea.mjs   # 构建单文件可执行程序
+yarn build                        # 构建前端与后端，输出 dist/
+yarn build:frontend               # 只构建前端，输出 frontend/dist/
+yarn build:backend                # 只构建 API / CLI / MCP，输出 dist/
+yarn build:sea                    # SEA 免 Node 发布包，输出 release-sea/
+yarn build:portable               # 自带 Node 的便携包，输出 release/
+yarn build:docker                 # 构建 Docker 镜像
+yarn start                        # 启动已构建的 dist 服务
+
+yarn typecheck                    # 前后端类型检查（也可分别 :frontend / :backend）
+yarn lint                         # ESLint
+yarn test:frontend                # 前端测试
+yarn test:docker                  # Docker 容器 smoke
+yarn docker:up                    # 启动容器
+yarn docker:logs                  # 容器日志
+yarn docker:down                  # 停止容器并保留数据
 ```
+
+开发默认端口为后端 3000、前端 5173，可用 `PORT` / `VITE_PORT` 覆盖；前端开发代理跟随后端 `PORT`。前后端联合运行时，Ctrl+C 会一并停止；任一进程退出也会停止另一端。
+
+SEA / 便携包打包时自动检查 Node：Homebrew 等共享 libnode 的运行时会切换为从 nodejs.org 下载、SHA-256 校验并缓存的同版本独立 Node；可用 `CITEMINE_NODE_BINARY` 指定已有的独立 Node，平台、架构及原生模块 ABI 必须匹配。`yarn package` 默认构建 SEA，`yarn package:sea --no-models` 可省去 OCR 模型。
 
 编码约定与架构原则见 [`CLAUDE.md`](CLAUDE.md)，代码结构与各模块说明见 [`docs/code-wiki.md`](docs/code-wiki.md)。
 

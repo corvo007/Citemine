@@ -7,7 +7,7 @@
  * jsdom (it reads its own files beside its sources), plus a copy of resources/
  * beside it so resolveResource() finds them.
  *
- * Run:  node scripts/build.mjs        (or `yarn build`)
+ * Run:  yarn build (frontend + backend), or yarn build:backend (API/CLI/MCP only).
  * Test: node dist/citemine.js --help
  *
  * The L2 packaging step (separate) copies a pruned node_modules + a Node runtime
@@ -65,6 +65,6 @@ await build({
 
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
-stageFrontend(join(outdir, "resources"));
+if (!process.argv.includes("--backend-only")) stageFrontend(join(outdir, "resources"));
 
 console.log("Build complete → dist/citemine.js + dist/resources/ + matching docext runtime");

@@ -173,7 +173,8 @@ writeFileSync(
     "First set your API key (SiliconFlow covers LLM + embedding + reranker):",
     `  ${setKey}`,
     "",
-    "Data is written to a 'data' folder next to where you run the command.",
+    `Web UI: ${isWin ? launcher : "./" + launcher} serve, then open http://127.0.0.1:3000`,
+    "Data uses CITEMINE_DATA_DIR or the system application-data directory.",
     withModels ? "" : "NOTE: local OCR models omitted (--no-models). Local PDF layout extraction unavailable.",
   ].join("\n"),
 );

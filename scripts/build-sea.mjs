@@ -178,6 +178,8 @@ writeFileSync(
     "First set your API key:  " + (isWin ? "set CITEMINE_API_KEY=sk-..." : "export CITEMINE_API_KEY=sk-..."),
     "",
     "The .node native addons live in ./node_modules beside the exe (dlopen needs real files).",
+    `Web UI: ${isWin ? "citemine.exe" : "./citemine"} serve, then open http://127.0.0.1:3000`,
+    "Data uses CITEMINE_DATA_DIR or the system application-data directory.",
   ].join("\n"),
 );
 

@@ -270,18 +270,35 @@ extensions/       Browser connector (MV3)
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-yarn
+yarn setup                        # install backend and frontend dependencies
 
-yarn dev                          # backend → http://127.0.0.1:3000
-cd frontend && yarn && yarn dev   # web UI → http://localhost:5173
+yarn dev                          # backend + frontend (alias: dev:all)
+yarn dev:frontend                 # Vite → http://localhost:5173
+yarn dev:backend                  # API → http://127.0.0.1:3000
 ```
 
 ```bash
-yarn typecheck               # tsc --noEmit (strict)
-yarn lint                    # ESLint
-yarn build                   # esbuild bundle
-node scripts/build-sea.mjs   # single-executable build
+yarn build                        # frontend + backend → dist/
+yarn build:frontend               # frontend only → frontend/dist/
+yarn build:backend                # API / CLI / MCP only → dist/
+yarn build:sea                    # SEA archive → release-sea/
+yarn build:portable               # portable archive with Node → release/
+yarn build:docker                 # Docker image
+yarn start                        # run the built dist server
+
+yarn typecheck                    # backend + frontend type checks
+yarn typecheck:frontend           # frontend only (:backend is also available)
+yarn lint                         # ESLint
+yarn test:frontend                # frontend tests
+yarn test:docker                  # Docker smoke test
+yarn docker:up                    # start containers
+yarn docker:logs                  # stream container logs
+yarn docker:down                  # stop containers, keep data
 ```
+
+Development ports default to 3000 (backend) and 5173 (frontend), overridable through `PORT` / `VITE_PORT`; the Vite proxy follows `PORT`. The combined dev command stops both process trees on Ctrl+C or when either process exits.
+
+Packaging detects shared-libnode runtimes such as Homebrew Node, then downloads and caches the same standalone Node version from nodejs.org after verifying SHA-256. Set `CITEMINE_NODE_BINARY` to reuse a standalone runtime with a matching platform, architecture and native-module ABI. `yarn package` defaults to SEA; `yarn package:sea --no-models` omits OCR models.
 
 Conventions and architecture principles: [`CLAUDE.md`](../CLAUDE.md) · [`docs/architecture-lessons.md`](architecture-lessons.md) · API: [`docs/api-endpoints.md`](api-endpoints.md) · Code map (Chinese): [`docs/code-wiki.md`](code-wiki.md)
 

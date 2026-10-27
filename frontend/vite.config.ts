@@ -11,10 +11,14 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.VITE_PORT ?? 5173),
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:3000",
+        target: `http://127.0.0.1:${process.env.PORT ?? 3000}`,
+        changeOrigin: true,
+      },
+      "/health": {
+        target: `http://127.0.0.1:${process.env.PORT ?? 3000}`,
         changeOrigin: true,
       },
     },

@@ -74,8 +74,30 @@ docker compose down
 | Docker 安装 | Homebrew 安装 CLI / Compose / Buildx / Colima；4 CPU / 4 GiB、VZ + Rosetta；hello-world 成功 |
 | Docker 镜像 | Linux amd64 构建成功（Mac 的 VZ + Rosetta 运行）；页面 / SPA、API 404、跨源拒绝、原生 API v4 与样例 PDF 提取、移除并重建容器后设置保留通过；临时容器与卷已清理 |
 
-SEA 构建应使用官方独立 Node 二进制；Homebrew 的 Node 可链接外部 libnode，复制一个启动文件不足以得到独立运行时。打包脚本已确保复制后的可执行文件可写，供 postject 注入。
+SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 libnode，复制一个启动文件不足以得到独立运行时。下述 package 命令已自动选择独立运行时。打包脚本确保复制后的可执行文件可写，供 postject 注入。
 
 ## 2026-10-27：Zotero 设置样式校正
 
 按用户反馈，将 Zotero 从「系统」移到「检索与入库」，使用文献库图标；附件路径映射隐藏浏览器原生三角标记，统一为应用的 Lucide 箭头、圆角卡片、悬停及展开分隔线。保留原生键盘展开 / 收起及配置编辑行为。前端构建、相关测试与 lint 通过，浏览器核对分类与展开状态；同步更新 dist、SEA 发布包与本机 Docker 镜像中的前端资源。
+
+## 2026-10-28：统一开发与构建命令
+
+根目录 `package.json` 提供完整入口，中英文 README 同步说明：
+
+| 用途 | 命令 |
+| --- | --- |
+| 安装前后端依赖 | `yarn setup` |
+| 联合开发 / 独立前端 / 独立后端 | `yarn dev`（`dev:all`）、`dev:frontend`、`dev:backend` |
+| 完整构建 / 单独前端 / 单独后端 | `yarn build`、`build:frontend`、`build:backend` |
+| Docker / SEA / 自带 Node 便携包 | `yarn build:docker`、`build:sea`、`build:portable` |
+| 运行构建结果 / 源码 CLI | `yarn start`、`yarn cli` |
+| 类型检查 / lint / 前端测试 / Docker smoke | `yarn typecheck`、`lint`、`test:frontend`、`test:docker` |
+| 容器启动 / 停止 / 日志 | `yarn docker:up`、`docker:down`、`docker:logs` |
+
+`build` 将前端构建并托管于 `dist/resources/frontend`；`build:backend` 无需前端构建，仅产生 API / CLI / MCP。`build:check` 先检查前后端类型再完整构建。`package` 默认 SEA；`package:sea` / `package:portable` 与对应 `build:*` 等价并归档，可追加 `--no-models`。
+
+开发端口支持 `PORT` / `VITE_PORT`，Vite 的 `/api` 与 `/health` 代理跟随 `PORT`。联合开发使用进程组管理，Ctrl+C 或任一子进程退出时停止另一端；端口冲突不会静默换端口。
+
+打包入口检测 Homebrew 等共享 libnode 的 Node，自动从 nodejs.org 下载同版本、同平台、同架构的独立运行时，校验 SHA-256 后缓存到 `node_modules/.cache/citemine-node`。可用 `CITEMINE_NODE_BINARY` 指定独立运行时；启动打包前检查平台、架构和原生模块 ABI 一致。
+
+本机验证：独立前端 / 后端及联合启动、自定义端口与健康检查代理、联合停止和端口冲突退出通过；后端独立构建与完整构建、`yarn start` 页面和 API 通过。Homebrew Node 自动获取独立 Node 24.22.0 后，两类完整归档均通过仓库外 CLI → HTTP → MCP 23 工具回环。前后端 typecheck、lint、112 项前端测试及脚本语法检查通过；Docker 命令转发和 Compose 配置通过，本次未重复构建镜像。
