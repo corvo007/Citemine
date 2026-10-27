@@ -165,7 +165,11 @@ stageFrontend(join(stage, "resources"));
 // pruned node_modules (native addons + runtime transitive deps)
 const deps = collectDeps();
 console.log(`→ copying ${deps.size} runtime packages into node_modules`);
-for (const name of deps) cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });
+for (const name of deps)
+  cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
+    recursive: true,
+    verbatimSymlinks: true,
+  });
 // SEA does not run build.mjs; stage the same wrapper/binary contract here too.
 stageLocalDocext(join(stage, "node_modules"));
 

@@ -1,7 +1,7 @@
 /**
  * Daemon — Reusable server lifecycle for all entry points.
  *
- * Called by: DevServer.ts (dev), CLI `serve`, Electron main process, SEA entry.
+ * Called by: DevServer.ts (dev), CLI `serve`, SEA entry (including desktop sidecar).
  * Owns: logger init → DB init → provider registration → HTTP serve →
  *       idle timeout → graceful shutdown → port file management.
  */
@@ -54,7 +54,7 @@ export interface StartServerOpts {
   logLevel?: string;
   /** Idle timeout in ms. 0 = disabled. Default: CITEMINE_IDLE_TIMEOUT or 10 min. */
   idleTimeoutMs?: number;
-  /** Register SIGTERM/SIGINT handlers. Default: true. Set false for Electron. */
+  /** Register SIGTERM/SIGINT handlers. Default: true. */
   registerSignals?: boolean;
   /** Path to JSON config file for deep merge into settings. */
   configPath?: string;
@@ -93,7 +93,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // Set data dir for DB/Client.ts. NOTE: DB/Client.ts reads this env var at import time
   // (static import, module-scope singleton). For forked daemon processes this works because
-  // ensureDaemon() passes the env var before spawning. For in-process callers (Electron),
+  // ensureDaemon() passes the env var before spawning. For in-process callers,
   // set CITEMINE_DATA_DIR before importing any @/DB/* module.
   process.env["CITEMINE_DATA_DIR"] = dataDir;
 

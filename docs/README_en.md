@@ -277,6 +277,8 @@ yarn dev:frontend                 # Vite → http://localhost:5173
 yarn dev:backend                  # API → http://127.0.0.1:3000
 ```
 
+Desktop shell: run `yarn setup:desktop`, then `yarn build:sea && yarn dev:desktop`. `yarn build:desktop` creates host-platform installers; `yarn build:desktop:dir` creates the unpacked app; `yarn test:desktop` launches and checks the packaged app. See [`desktop/README.md`](../desktop/README.md) for installation, data directories and first-launch details.
+
 ```bash
 yarn build                        # frontend + backend → dist/
 yarn build:frontend               # frontend only → frontend/dist/

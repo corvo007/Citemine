@@ -1,7 +1,7 @@
 # 桌面版（Electron 薄壳）与后端托管前端设计
 
 > 日期：2026-10-26
-> 状态：阶段 0 前置与阶段 1 托管于 2026-10-27 实现并通过本机验证；Electron 壳与自动更新待实施
+> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做
 > 研究类型：验证型（"时机是否成熟"）+ 比较型（Electron / Tauri / 不加壳）
 > 前置：`docs/plans/2026-03-14-electron-architecture.md`（本文件取代其进程内方案）、`docs/plans/2026-04-09-distribution-design.md`（单守护进程 + 瘦客户端；§6.2 数据目录）、`docs/research/2026-04-01-single-executable-packaging.md`（SEA Session 3–5）、`docs/plans/2026-04-24-deployment-forms-and-defaults.md`
 
@@ -214,7 +214,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 ### 4.4 Electron 薄壳
 
-**位置**：仓库根新增 `desktop/`（与 `frontend/` 平级，独立 `package.json`：`electron`、`electron-builder`、`electron-updater`），根依赖不变。
+**位置**：仓库根 `desktop/`（与 `frontend/` 平级，独立 `package.json`：`electron`、`electron-builder`；`electron-updater` 留阶段 3），根依赖不变。
 
 **启动流程**：
 
@@ -222,21 +222,21 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 双击 CiteMine
   → requestSingleInstanceLock()（第二个实例只聚焦已有窗口）
   → execFile(<resources>/citemine/citemine, ["serve", "--daemon", "--json"], { windowsHide })
-       └ SEA 内 ensureDaemon：健康检查 → 未运行则拉起守护进程 → 输出 {"port":3000,"version":"x.y.z"}
-  → 版本错配（守护进程版本 ≠ 壳自带 SEA 版本）且无运行中任务 → POST /shutdown → 重新执行上一步
+       └ SEA 内 ensureDaemon：校验服务 / 数据目录 / 版本 → 未运行则拉起 → 输出 {port, version, dataDir}
+       └ 版本错配时 POST /shutdown/idle；忙碌或不支持安全重启则报错，无任务时等待退出并重启
   → BrowserWindow.loadURL("http://127.0.0.1:<port>/")
        contextIsolation: true, sandbox: true, nodeIntegration: false；v1 无 preload
 ```
 
 - `citemine serve --daemon --json`：CLI 新增 `--json`，输出一行结构化结果供壳读取（不解析人读文本，教训 #12）
-- 外链：`setWindowOpenHandler` / `will-navigate` 把非本源的 http(s) 链接（DOI、出版社页面）交给 `shell.openExternal`，窗口内只允许本源导航
+- 外链：`setWindowOpenHandler` / `will-navigate` 把非本源的 http(s) 链接（DOI、出版社页面）交给 `shell.openExternal`；本源 PDF / 文档在独立的隔离子窗口打开，保留主窗口。所有子窗口复用导航防护，不允许任意协议或 webview
 - 失败：SEA 退出码非 0 或端口被非 CiteMine 程序占用 → 原生对话框说明原因与日志位置（`<数据目录>/logs`）
 - 关窗：macOS 关窗留 Dock，`activate` 时重跑启动流程（守护进程可能已空闲退出）；Windows / Linux 关最后一个窗口即退出壳
 - 退出：不杀守护进程
 
 **打包（electron-builder）**：
 
-- `extraResources`：`release-sea/citemine/` → `citemine/`（SEA 文件夹整体在 asar 之外，无需 `asarUnpack`、无需 `@electron/rebuild`）
+- `extraResources`：SEA 与 `node_modules` → `citemine/`，资源 → `citemine/assets`，由壳传 `CITEMINE_RESOURCES_DIR`；都在 asar 外，无需 `@electron/rebuild`。显式复制原生依赖，保留包内相对链接；`assets` 避免 macOS 的 `resources` bundle 识别问题
 - 目标：mac `dmg` + `zip`（zip 用于生成 `latest-mac.yml`）、win `nsis`、linux `AppImage`
 - macOS：整包 ad-hoc 签名（壳、SEA、每个 `.node` / `.dylib`）；不公证
 - 发布：与独立 CLI 版同一个 Release，附带 `latest*.yml`

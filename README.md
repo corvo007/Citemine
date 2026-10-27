@@ -258,6 +258,8 @@ yarn dev:frontend                 # 只启动 Vite → http://localhost:5173
 yarn dev:backend                  # 只启动后端 → http://127.0.0.1:3000
 ```
 
+桌面壳：`yarn setup:desktop` 安装依赖，`yarn build:sea && yarn dev:desktop` 启动；`yarn build:desktop` 生成当前平台安装包，`yarn build:desktop:dir` 只生成应用目录，`yarn test:desktop` 测试实际打包应用。安装、数据目录和首次运行说明见 [`desktop/README.md`](desktop/README.md)。
+
 ```bash
 yarn build                        # 构建前端与后端，输出 dist/
 yarn build:frontend               # 只构建前端，输出 frontend/dist/

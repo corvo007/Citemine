@@ -26,6 +26,7 @@ on:
       - ".github/workflows/package.yml"
       - "src/**"
       - "frontend/**"
+      - "desktop/**"
       - "package.json"
       - "yarn.lock"
     tags: ["v*"]
@@ -105,6 +106,20 @@ jobs:
         shell: bash
         run: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"
 
+      # Reuse the already-built SEA; Electron never loads its native modules.
+      - name: Build desktop installers
+        run: |
+          yarn --cwd desktop install --frozen-lockfile
+          yarn --cwd desktop package
+
+      - name: Smoke desktop (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a yarn test:desktop
+
+      - name: Smoke desktop (macOS / Windows)
+        if: runner.os != 'Linux'
+        run: yarn test:desktop
+
       # Branch/dispatch builds stop here — smoke is the validation, nothing to ship.
       # Tag builds publish the single-exe as a Release asset (separate storage from the
       # Actions artifact quota; the proper distribution channel for downloads).
@@ -119,3 +134,4 @@ jobs:
             --notes "Single-executable builds — one \`citemine.exe\` (Windows) / \`./citemine\` (macOS/Linux) + sidecar native addons (resources/ + node_modules/). No Node/Python required. Includes local OCR models." \
             --prerelease 2>/dev/null || true
           gh release upload "${GITHUB_REF_NAME}" release-sea/citemine-${{ matrix.target }}.* --clobber
+          gh release upload "${GITHUB_REF_NAME}" release-desktop/CiteMine-* --clobber

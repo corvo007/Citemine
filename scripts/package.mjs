@@ -146,7 +146,10 @@ if (!isWin) chmodSync(join(stage, nodeBin), 0o755);
 const deps = collectDeps([...NATIVE, ...READS_OWN_FILES]);
 console.log(`→ copying ${deps.size} runtime packages into node_modules`);
 for (const name of deps) {
-  cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), { recursive: true });
+  cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
+    recursive: true,
+    verbatimSymlinks: true,
+  });
 }
 // Override the installed wrapper/binary together after the dependency copy.
 stageLocalDocext(join(stage, "node_modules"));

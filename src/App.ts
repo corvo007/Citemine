@@ -34,6 +34,8 @@ import { log } from "@/Lib/Logger";
 import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/LocalServerSecurity";
 import { frontendMiddleware } from "@/Lib/Frontend";
 import { CITEMINE_VERSION } from "@/Lib/Version";
+import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
+import { resolveDataDir } from "@/Lib/Paths";
 
 // Type declaration for Hono context variables
 type Variables = {
@@ -159,7 +161,7 @@ app.get(
     summary: "健康检查",
     responses: { 200: { description: '{ status: "ok", service: "citemine", version }' } },
   }),
-  (c) => c.json({ status: "ok", service: "citemine", version: CITEMINE_VERSION }),
+  (c) => c.json({ status: "ok", service: "citemine", version: CITEMINE_VERSION, dataDir: resolveDataDir() }),
 );
 
 // Shutdown callback — injected by Daemon.ts via setShutdownCallback()
@@ -168,6 +170,13 @@ let shutdownCallback: (() => Promise<void>) | null = null;
 export function setShutdownCallback(cb: () => Promise<void>): void {
   shutdownCallback = cb;
 }
+
+app.post("/shutdown/idle", (c) => {
+  if (getRunningTaskIds().size > 0) return c.json({ error: "Tasks are running; restart postponed" }, 409);
+  if (shutdownCallback == null) return c.json({ error: "No shutdown handler registered" }, 503);
+  setImmediate(() => void shutdownCallback?.());
+  return c.json({ ok: true });
+});
 
 app.post(
   "/shutdown",

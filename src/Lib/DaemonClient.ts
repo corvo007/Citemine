@@ -52,12 +52,12 @@ export function getDaemonUrl(): string {
 
 // ─── ensureDaemon ───
 
-async function isCitemineDaemon(url: string): Promise<boolean> {
+async function readDaemonHealth(url: string): Promise<ReturnType<typeof daemonHealthSchema.parse> | null> {
   let res: Response;
   try {
     res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
   } catch {
-    return false; // No listener or a timed-out listener: try starting the daemon.
+    return null; // No listener or a timed-out listener: try starting the daemon.
   }
   const message = `Port at ${url} is occupied by a service without CiteMine daemon identity. Stop it or choose another port.`;
   if (!res.ok) throw new Error(message);
@@ -67,20 +67,47 @@ async function isCitemineDaemon(url: string): Promise<boolean> {
   } catch (cause) {
     throw new Error(message, { cause });
   }
-  if (!daemonHealthSchema.safeParse(body).success) throw new Error(message);
-  return true;
+  const parsed = daemonHealthSchema.safeParse(body);
+  if (!parsed.success) throw new Error(message);
+  return parsed.data;
 }
 
 /**
  * Ensure daemon is running. Auto-starts if not.
  * Prints a message to stderr if daemon needs starting.
  */
-export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, debug?: boolean): Promise<number> {
+export async function ensureDaemon(
+  opts?: { port?: number; expectedVersion?: string },
+  trace?: boolean,
+  debug?: boolean,
+): Promise<number> {
   const port = opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
 
   // Health check — already running?
-  if (await isCitemineDaemon(url)) return port;
+  const health = await readDaemonHealth(url);
+  if (health != null) {
+    if (health.dataDir !== resolveDataDir()) {
+      throw new Error(
+        `CiteMine at ${url} uses ${health.dataDir}; requested ${resolveDataDir()}. Use its data directory or choose another port.`,
+      );
+    }
+    if (opts?.expectedVersion == null || health.version === opts.expectedVersion) return port;
+    const stopped = await fetch(`${url}/shutdown/idle`, {
+      method: "POST",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!stopped.ok) {
+      throw new Error(
+        `Daemon ${health.version} differs from ${opts.expectedVersion}; safe restart refused (${stopped.status}). Finish running tasks and stop the old daemon before reopening CiteMine.`,
+      );
+    }
+    const deadline = Date.now() + 10_000;
+    while (await readDaemonHealth(url)) {
+      if (Date.now() >= deadline) throw new Error("Old daemon did not shut down within 10s");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
 
   // Fork daemon
   process.stderr.write("Starting CiteMine daemon...\n");
@@ -116,7 +143,13 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
-    if (await isCitemineDaemon(url)) {
+    const ready = await readDaemonHealth(url);
+    if (ready != null) {
+      if (ready.dataDir !== resolveDataDir())
+        throw new Error(`Daemon data directory does not match ${resolveDataDir()}`);
+      if (opts?.expectedVersion != null && ready.version !== opts.expectedVersion) {
+        throw new Error(`Daemon version ${ready.version} does not match ${opts.expectedVersion}`);
+      }
       process.stderr.write("Daemon ready.\n");
       return port;
     }

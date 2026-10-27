@@ -20,7 +20,7 @@ import { Command } from "commander";
 import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
 import { daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, resolve, join } from "node:path";
 import type { UploadResultEvent } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
@@ -136,6 +136,7 @@ program
   .command("serve")
   .description("Start daemon (foreground by default)")
   .option("--daemon", "Run in background")
+  .option("--json", "Output desktop bootstrap JSON (requires --daemon; ensures matching version)")
   .option("--port <n>", "Port number")
   .option("--config <path>", "JSON config file for deep merge into settings")
   .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
@@ -149,6 +150,7 @@ program
   .action(
     async (opts: {
       daemon?: boolean;
+      json?: boolean;
       port?: string;
       config?: string;
       trace?: boolean;
@@ -162,14 +164,27 @@ program
       if (opts.modelsDir != null) process.env["CITEMINE_MODELS_DIR"] = opts.modelsDir;
 
       const enableTrace = opts.trace === true || opts.debug === true;
+      if (opts.json === true && opts.daemon !== true) die("--json requires --daemon");
 
       if (opts.daemon === true) {
         const port = await ensureDaemon(
-          opts.port != null ? { port: Number(opts.port) } : undefined,
+          {
+            ...(opts.port != null ? { port: Number(opts.port) } : {}),
+            ...(opts.json === true ? { expectedVersion: CITEMINE_VERSION } : {}),
+          },
           enableTrace,
           opts.debug,
+        ).catch((cause: unknown) => {
+          throw new Error(
+            `${cause instanceof Error ? cause.message : String(cause)}\nLogs: ${join(resolveDataDir(), "logs")}`,
+            { cause },
+          );
+        });
+        out(
+          opts.json === true
+            ? JSON.stringify({ port, version: CITEMINE_VERSION, dataDir: resolveDataDir() })
+            : `Daemon running on port ${port}`,
         );
-        out(`Daemon running on port ${port}`);
       } else {
         const { startServer } = await import("@/Server");
         await startServer({

@@ -16,6 +16,8 @@ dist/
 dist-sea/
 release/
 release-sea/
+release-desktop/
+desktop/build/
 drizzle/
 
 # Environment
