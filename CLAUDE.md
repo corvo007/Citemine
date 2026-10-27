@@ -113,7 +113,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 20 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 19 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -127,7 +127,8 @@
 | Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
 | `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
 | 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
-| 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（搁置项，重启条件失效）、报告图表的 PDF 导出 |
+| 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（随之放弃，见下行）、报告图表的 PDF 导出 |
+| 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 10-27 用户决定：原定阅读页做完后再按高亮方案倒推，阅读页放弃后无从倒推；与 10-26「存量不回填」同类，新入库的正确即可 |
 
 ## 架构约束
 

@@ -11,7 +11,6 @@
 | API 文档 | `docs/plans/2026-03-14-api-documentation.md` | 前端开发前再写 |
 | 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪，自用功能，优先级低 |
 | Query Routing + Library Analysis | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | Routing 需用户行为数据；Library Analysis 等前端上线后评估 |
-| 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | DB 已重建；惰性重投影机制有长期价值。原定阅读页做完后继续，阅读页 10-27 放弃，重启条件失效，去留待用户定 |
 | 跨查询污染 | — | 同库旧查询论文被新查询召回；待评估 per-query 隔离 / 自动清理 / rerank 阈值 |
 | Provenance funnel `citedInAnswer` | — | 剩 A5（解析 LLM 引用标记），可观测性增强 |
 | MuPDF stderr 噪声 / Watermark v2 / CLI `dr status` | — | P3–P4，不紧迫 |
