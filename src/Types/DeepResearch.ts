@@ -820,13 +820,73 @@ export const writerDraftSectionSchema = z.object({
   title: z.string(),
   text: z.string(),
   role: outlineSectionSchema.shape.role.optional(),
+  evidenceCoverage: z
+    .object({
+      shown: z.array(z.object({ paperId: z.string(), title: z.string() })),
+      citedPaperIds: z.array(z.string()),
+    })
+    .optional(),
 });
+
+const numberedReviewIssueSchema = reviewIssueSchema.extend({
+  id: z.string(),
+  dimension: z.enum(["D1", "D2", "D3", "D4", "D5"]),
+});
+export const writerReviewFeedbackSchema = z.object({
+  feedbackText: z.string(),
+  scores: z.object({ D1: z.number(), D2: z.number(), D3: z.number(), D4: z.number(), D5: z.number() }),
+  issues: z.array(numberedReviewIssueSchema),
+  criticalCount: z.number().int().nonnegative(),
+});
+export type WriterReviewFeedback = z.infer<typeof writerReviewFeedbackSchema>;
+
+/** Completed outputs, retained together with the exact body and evidence they were produced from. */
+export const writerProgressCheckpointSchema = z
+  .object({
+    abstract: z.string().optional(),
+    draftAvailability: writerDraftSectionSchema.optional(),
+    reviewFeedback: writerReviewFeedbackSchema.optional(),
+    revisionState: z
+      .object({
+        nextPass: z.number().int().min(2),
+        pendingIssues: z.array(numberedReviewIssueSchema),
+        dispositions: z.array(revisionDispositionSchema),
+      })
+      .optional(),
+    revisionComplete: z.literal(true).optional(),
+    availability: writerDraftSectionSchema.optional(),
+    finalAbstract: z.string().optional(),
+    sectionHandoffNotes: z.array(z.string()).optional(),
+    previousSectionHandoff: z.string().optional(),
+  })
+  .superRefine((progress, ctx) => {
+    const invalid = [
+      ["draftAvailability", progress.draftAvailability != null && progress.abstract == null],
+      [
+        "reviewFeedback",
+        progress.reviewFeedback != null && (progress.abstract == null || progress.draftAvailability == null),
+      ],
+      ["revisionState", progress.revisionState != null && progress.reviewFeedback == null],
+      ["revisionComplete", progress.revisionComplete === true && progress.reviewFeedback == null],
+      ["availability", progress.availability != null && progress.revisionComplete !== true],
+      ["finalAbstract", progress.finalAbstract != null && progress.availability == null],
+    ] as const;
+    for (const [field, missingDependency] of invalid) {
+      if (missingDependency)
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Completed output is missing its prerequisite checkpoint",
+        });
+    }
+  });
+export type WriterProgressCheckpoint = z.infer<typeof writerProgressCheckpointSchema>;
 
 /**
  * Stage checkpoints, newest wins. `research_in_progress` is written after each researcher of a round
  * finishes (`statuses` holds the earlier rounds, `roundStatuses` this round so far), `writing` after
- * each completed body section (`paperEvidence` is every paper chunk those sections cite, so the
- * restored sections keep their references). A resumed run redoes only what no checkpoint covers.
+ * each completed body/review/revision/finalization operation. `paperEvidence` retains the paper
+ * registry, including sources found in review but not yet cited. `progress` selects the remaining work.
  */
 export const drCheckpointSchema = z.discriminatedUnion("stage", [
   z.object({
@@ -836,14 +896,25 @@ export const drCheckpointSchema = z.discriminatedUnion("stage", [
   }),
   z.object({ stage: z.literal("research_done"), ...checkpointBase }),
   z.object({ stage: z.literal("evaluation_done"), ...checkpointBase, evaluation: evaluationResultSchema }),
-  z.object({
-    stage: z.literal("writing"),
-    ...checkpointBase,
-    evaluation: evaluationResultSchema,
-    outline: writerOutlineSchema,
-    sections: z.array(writerDraftSectionSchema),
-    paperEvidence: z.array(retrieveResultSchema),
-  }),
+  z
+    .object({
+      stage: z.literal("writing"),
+      ...checkpointBase,
+      evaluation: evaluationResultSchema,
+      outline: writerOutlineSchema,
+      sections: z.array(writerDraftSectionSchema),
+      paperEvidence: z.array(retrieveResultSchema),
+      progress: writerProgressCheckpointSchema.optional(),
+    })
+    .superRefine((checkpoint, ctx) => {
+      if (checkpoint.progress?.abstract != null && checkpoint.sections.length !== checkpoint.outline.sections.length) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sections"],
+          message: "Post-body outputs require the complete canonical body",
+        });
+      }
+    }),
 ]);
 export type DrCheckpoint = z.infer<typeof drCheckpointSchema>;
 /** The stage-specific part of a checkpoint, without the fields the orchestrator fills in itself. */

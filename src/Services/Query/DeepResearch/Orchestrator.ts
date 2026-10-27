@@ -460,7 +460,20 @@ export async function deepResearchExecute(
             evidenceRegistry.set(result.objectId, { kind: "paper_chunk", canonicalId: result.objectId, result });
           }
         }
-        emitDrEvent("dr_progress", { phase: "resumed", stage: resumeFrom.stage, round: resumeFrom.round + 1 });
+        const writerProgress = resumeFrom.stage === "writing" ? resumeFrom.progress : undefined;
+        const stage =
+          writerProgress?.finalAbstract != null
+            ? "assembly"
+            : writerProgress?.availability != null
+              ? "final_abstract"
+              : writerProgress?.revisionComplete === true
+                ? "final_availability"
+                : writerProgress?.reviewFeedback != null
+                  ? "revising"
+                  : writerProgress?.draftAvailability != null
+                    ? "reviewing"
+                    : resumeFrom.stage;
+        emitDrEvent("dr_progress", { phase: "resumed", stage, round: resumeFrom.round + 1 });
       } else {
         // ① Create research library
         emitDrEvent("dr_library_created", { libraryId, displayName: researchLibrary.displayName });
@@ -726,8 +739,8 @@ export async function deepResearchExecute(
             },
             drConfig,
             signal,
-            resumedRound && resumeFrom.stage === "writing" && resumeFrom.sections.length > 0
-              ? { outline: resumeFrom.outline, sections: resumeFrom.sections }
+            resumedRound && resumeFrom.stage === "writing"
+              ? { outline: resumeFrom.outline, sections: resumeFrom.sections, progress: resumeFrom.progress }
               : undefined,
             (draft) => emitCheckpoint(round, { stage: "writing", evaluation, ...draft }),
           );

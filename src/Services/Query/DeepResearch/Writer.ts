@@ -13,6 +13,8 @@ import type {
   UnverifiedClaim,
   WriterHandoff,
   WriterOutline,
+  WriterProgressCheckpoint,
+  WriterReviewFeedback,
 } from "@/Types/DeepResearch";
 import { canonicalizeMandatoryDisclosureSections, writerOutlineSchema } from "@/Types/DeepResearch";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
@@ -72,7 +74,6 @@ import {
   availabilityHeading,
   issuesWithoutDisposition,
   readDispositions,
-  type CollectedReview,
   type NumberedReviewIssue,
 } from "./ReviewIssues";
 import {
@@ -113,21 +114,10 @@ export interface WriterResumeState {
   outline: WriterOutline;
   sections: WriterDraftSection[];
   abstract?: string;
+  progress?: WriterProgressCheckpoint;
 }
 
 type WrittenSection = WriterDraftSection;
-
-/** Every paper chunk the given sections cite, for a checkpoint that must let them keep their references. */
-function citedPaperEvidence(sections: WrittenSection[], registry: Map<string, DrEvidenceItem>): RetrieveResult[] {
-  const results = new Map<string, RetrieveResult>();
-  for (const section of sections) {
-    for (const canonicalId of extractCanonicalCitationIds(section.text)) {
-      const item = registry.get(canonicalId);
-      if (item?.kind === "paper_chunk") results.set(canonicalId, item.result);
-    }
-  }
-  return [...results.values()];
-}
 
 function formatSectionRoleMap(sections: WrittenSection[]): string {
   return sections
@@ -169,15 +159,17 @@ export async function runWriter(
   drConfig: DeepResearchConfig,
   signal?: AbortSignal,
   resumeState?: WriterResumeState,
-  /** Called after each completed body section with everything a resume needs to continue from it. */
-  onDraftCheckpoint?: (draft: {
+  /** Called after each completed writing/review/revision/finalization operation. */
+  onCheckpoint?: (draft: {
     outline: WriterOutline;
     sections: WriterDraftSection[];
     paperEvidence: RetrieveResult[];
+    progress: WriterProgressCheckpoint;
   }) => void,
 ): Promise<WriterResult> {
   const emit = ctx.emitDrEvent ?? ctx.write;
-  emit("dr_progress", { phase: "writing" });
+  const progress: WriterProgressCheckpoint = structuredClone(resumeState?.progress ?? {});
+  if (progress.reviewFeedback == null) emit("dr_progress", { phase: "writing" });
 
   const evidenceRegistry = ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>();
   ctx.evidenceRegistry = evidenceRegistry;
@@ -189,7 +181,7 @@ export async function runWriter(
   let activeHandoff = sourceReconciliation.handoff;
   const writtenSections: WrittenSection[] = [];
   // Section writers record the sources they could not read here; the availability section lists them.
-  const sectionHandoffNotes: string[] = [];
+  const sectionHandoffNotes: string[] = [...(progress.sectionHandoffNotes ?? [])];
   let outline: WriterOutline;
   if (resumeState == null) {
     // ── Phase 1: Light outline generation ──
@@ -199,9 +191,6 @@ export async function runWriter(
     log.info({ module: "Writer" }, `Phase 1: outline with ${outline.sections.length} sections`);
   } else {
     outline = resumeState.outline;
-    if (resumeState.sections.length === 0) {
-      throw new Error("Writer resume requires at least one completed draft section");
-    }
     if (resumeState.sections.length > outline.sections.length) {
       throw new Error(
         `Writer resume contains ${resumeState.sections.length} sections for a ${outline.sections.length}-section outline`,
@@ -215,22 +204,36 @@ export async function runWriter(
       }
     }
     writtenSections.push(...resumeState.sections);
-    emit("dr_progress", {
-      phase: "writing_sections_restored",
-      sectionCount: resumeState.sections.length,
-      totalSectionCount: outline.sections.length,
-    });
+    if (progress.reviewFeedback == null)
+      emit("dr_progress", {
+        phase: "writing_sections_restored",
+        sectionCount: resumeState.sections.length,
+        totalSectionCount: outline.sections.length,
+      });
     log.info(
       { module: "Writer" },
-      `Restored ${resumeState.sections.length}/${outline.sections.length} canonical draft sections`,
+      `Restored ${resumeState.sections.length}/${outline.sections.length} canonical sections`,
     );
   }
+
+  const saveCheckpoint = (sections: WrittenSection[] = writtenSections): void => {
+    onCheckpoint?.({
+      outline,
+      sections: sections.map((section) => ({ ...section })),
+      // Review tools may find evidence not yet cited by the body; keep it for the pending revision.
+      paperEvidence: [...evidenceRegistry.values()].flatMap((item) =>
+        item.kind === "paper_chunk" ? [item.result] : [],
+      ),
+      progress: { ...progress, sectionHandoffNotes: [...sectionHandoffNotes] },
+    });
+  };
+  saveCheckpoint();
 
   if (writtenSections.length < outline.sections.length) {
     // ── Phase 2: Sequential section writing (independent agent loop per section) ──
     emit("dr_progress", { phase: "writing_sections" });
     const sections = outline.sections;
-    let prevSectionHandoff = "";
+    let prevSectionHandoff = progress.previousSectionHandoff ?? "";
 
     for (let i = writtenSections.length; i < sections.length; i++) {
       const section = sections[i]!;
@@ -271,6 +274,7 @@ export async function runWriter(
           evidenceCoverage: result.evidenceCoverage,
         });
         prevSectionHandoff = result.handoffNote;
+        progress.previousSectionHandoff = result.handoffNote;
         if (result.handoffNote.length > 0) sectionHandoffNotes.push(`### ${section.title}\n${result.handoffNote}`);
         const citedEvidence = [...new Set(extractCanonicalCitationIds(result.text))]
           .map((canonicalId) => evidenceRegistry.get(canonicalId))
@@ -284,11 +288,7 @@ export async function runWriter(
           evidence: citedEvidence,
           handoff: result.readerHandoff,
         });
-        onDraftCheckpoint?.({
-          outline,
-          sections: writtenSections.map(({ title, text, role }) => ({ title, text, role })),
-          paperEvidence: citedPaperEvidence(writtenSections, evidenceRegistry),
-        });
+        saveCheckpoint();
       };
 
       try {
@@ -343,9 +343,9 @@ export async function runWriter(
 
   // ── Phase 3: Abstract (written last) ──
   let abstract: string;
-  if (resumeState?.abstract != null) {
-    abstract = resumeState.abstract;
-    emit("dr_progress", { phase: "writing_abstract_restored" });
+  if (progress.abstract != null || resumeState?.abstract != null) {
+    abstract = progress.abstract ?? resumeState!.abstract!;
+    if (progress.reviewFeedback == null) emit("dr_progress", { phase: "writing_abstract_restored" });
     log.info({ module: "Writer" }, `Restored canonical abstract (${abstract.length} chars)`);
   } else {
     log.info({ module: "Writer" }, `Phase 3: generating abstract...`);
@@ -360,9 +360,12 @@ export async function runWriter(
       signal,
     );
     abstract = typeset(abstract);
+    progress.abstract = abstract;
+    saveCheckpoint();
     emit("dr_progress", { phase: "writing_abstract_done", text: abstract });
     log.info({ module: "Writer" }, `Phase 3: abstract done (${abstract.length} chars)`);
   }
+  progress.abstract = abstract;
 
   // ── Phase 4: Code-level hard checks ──
   const hardCheckResults = runHardChecks(
@@ -379,44 +382,55 @@ export async function runWriter(
   }
 
   // Draft availability section, so the reviewer checks it with the body; regenerated after revision.
-  const generatedDraftAvailability = await generateAvailabilitySection(
-    question,
-    writtenSections,
-    activeHandoff,
-    sectionHandoffNotes,
-    evidenceRegistry,
-    formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
-    config,
-    signal,
-  );
+  const generatedDraftAvailability =
+    progress.draftAvailability ??
+    (await generateAvailabilitySection(
+      question,
+      writtenSections,
+      activeHandoff,
+      sectionHandoffNotes,
+      evidenceRegistry,
+      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
+      config,
+      signal,
+    ));
   const draftAvailability = { ...generatedDraftAvailability, text: typeset(generatedDraftAvailability.text) };
+  if (progress.draftAvailability == null) {
+    progress.draftAvailability = draftAvailability;
+    saveCheckpoint();
+  }
 
   // ── Phase 5: Independent Reviewer ──
-  emit("dr_progress", { phase: "reviewing" });
-  emit("dr_review_start", { phase: "review" });
-  log.info({ module: "Writer" }, "Phase 5: independent review...");
-  const reviewFeedback = await runReviewer(
-    question,
-    writtenSections,
-    abstract,
-    draftAvailability,
-    activeHandoff,
-    sourceReconciliation.resolvedClaims,
-    config,
-    ctx,
-    drConfig,
-    domainSources,
-    signal,
-  );
-  emit("dr_review_feedback", {
-    scores: reviewFeedback.scores,
-    criticalCount: reviewFeedback.criticalCount,
-    issues: reviewFeedback.issues,
-  });
-  log.info(
-    { module: "Writer" },
-    `Phase 5: review done — D1=${reviewFeedback.scores.D1} D2=${reviewFeedback.scores.D2} D3=${reviewFeedback.scores.D3} D4=${reviewFeedback.scores.D4} D5=${reviewFeedback.scores.D5}, ${reviewFeedback.criticalCount} critical`,
-  );
+  let reviewFeedback = progress.reviewFeedback;
+  if (reviewFeedback == null) {
+    emit("dr_progress", { phase: "reviewing" });
+    emit("dr_review_start", { phase: "review" });
+    log.info({ module: "Writer" }, "Phase 5: independent review...");
+    reviewFeedback = await runReviewer(
+      question,
+      writtenSections,
+      abstract,
+      draftAvailability,
+      activeHandoff,
+      sourceReconciliation.resolvedClaims,
+      config,
+      ctx,
+      drConfig,
+      domainSources,
+      signal,
+    );
+    progress.reviewFeedback = reviewFeedback;
+    saveCheckpoint();
+    emit("dr_review_feedback", {
+      scores: reviewFeedback.scores,
+      criticalCount: reviewFeedback.criticalCount,
+      issues: reviewFeedback.issues,
+    });
+    log.info(
+      { module: "Writer" },
+      `Phase 5: review done — D1=${reviewFeedback.scores.D1} D2=${reviewFeedback.scores.D2} D3=${reviewFeedback.scores.D3} D4=${reviewFeedback.scores.D4} D5=${reviewFeedback.scores.D5}, ${reviewFeedback.criticalCount} critical`,
+    );
+  }
 
   // ── Phase 6: Targeted Revision ──
   let revisedSections = writtenSections;
@@ -424,30 +438,43 @@ export async function runWriter(
   activeHandoff = sourceReconciliation.handoff;
   // Scores summarize the review; only required issues and code-level findings reach the revision.
   const requiredIssues = revisionIssues(reviewFeedback.issues);
-  if (requiredIssues.length > 0 || hardCheckResults.issues.length > 0) {
+  if (
+    progress.revisionComplete !== true &&
+    (progress.revisionState != null || requiredIssues.length > 0 || hardCheckResults.issues.length > 0)
+  ) {
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
-    const firstPass = await runTargetedRevision(
-      question,
-      writtenSections,
-      requiredIssues,
-      hardCheckResults.issues,
-      activeHandoff,
-      config,
-      ctx,
-      drConfig,
-      domainSources,
-      signal,
-    );
-    revisedSections = firstPass.sections;
+    if (progress.revisionState == null) {
+      const firstPass = await runTargetedRevision(
+        question,
+        writtenSections,
+        requiredIssues,
+        hardCheckResults.issues,
+        activeHandoff,
+        config,
+        ctx,
+        drConfig,
+        domainSources,
+        signal,
+      );
+      revisedSections = firstPass.sections;
+      progress.revisionState = {
+        nextPass: 2,
+        pendingIssues: deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles),
+        dispositions: firstPass.dispositions,
+      };
+      saveCheckpoint(revisedSections);
+    }
     // Each issue's latest disposition: a later pass decides again on the issues it was given.
-    const dispositions = new Map(firstPass.dispositions.map((disposition) => [disposition.issueId, disposition]));
+    const dispositions = new Map(
+      progress.revisionState.dispositions.map((disposition) => [disposition.issueId, disposition]),
+    );
     // The four-section budget can leave accepted issues in sections a pass did not return. Later passes
     // take only those, until none remain or the pass budget is spent. In the BNCT replays one extra
     // pass left four sections untouched, including the one carrying a critical contradiction.
-    let deferred = deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles);
-    for (let pass = 2; deferred.length > 0 && pass <= REVISION_MAX_PASSES; pass++) {
+    let deferred = progress.revisionState.pendingIssues;
+    for (let pass = progress.revisionState.nextPass; deferred.length > 0 && pass <= REVISION_MAX_PASSES; pass++) {
       log.info(
         { module: "Writer" },
         `Phase 6: revision pass ${pass} for ${deferred.length} deferred accepted issue(s)`,
@@ -467,6 +494,12 @@ export async function runWriter(
       revisedSections = outcome.sections;
       for (const disposition of outcome.dispositions) dispositions.set(disposition.issueId, disposition);
       deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);
+      progress.revisionState = {
+        nextPass: pass + 1,
+        pendingIssues: deferred,
+        dispositions: [...dispositions.values()],
+      };
+      saveCheckpoint(revisedSections);
     }
     // How each required issue ended: the report shows a reviewer's finding only beside its outcome.
     // Deferred issues were accepted but left unedited when the pass budget ran out.
@@ -516,57 +549,74 @@ export async function runWriter(
   if (fatalFinalFlags.length > 0) {
     throw new Error(`Writer could not resolve evidence invariants: ${fatalFinalFlags.join("; ")}`);
   }
+  if (progress.revisionComplete !== true) {
+    progress.revisionComplete = true;
 
-  // Persist one self-contained canonical post-revision checkpoint. Earlier section events describe
-  // the draft as it existed before independent review; resume tooling must not replay those stale
-  // versions or reconstruct canonical citations from the assembled numbered report.
-  emit("dr_writing_outline", { sections: outline.sections, final: true });
-  revisedSections.forEach((section, sectionIndex) => {
-    const citedEvidence = [...new Set(extractCanonicalCitationIds(section.text))]
-      .map((canonicalId) => evidenceRegistry.get(canonicalId))
-      .filter((item): item is DrEvidenceItem => item != null);
-    emit("dr_writing_section", {
-      sectionIndex,
-      title: section.title,
-      status: "done",
-      role: section.role,
-      text: section.text,
-      evidence: citedEvidence,
-      final: true,
+    // Persist one self-contained canonical post-revision checkpoint. Earlier section events describe
+    // the draft as it existed before independent review; resume tooling must not replay those stale
+    // versions or reconstruct canonical citations from the assembled numbered report.
+    emit("dr_writing_outline", { sections: outline.sections, final: true });
+    revisedSections.forEach((section, sectionIndex) => {
+      const citedEvidence = [...new Set(extractCanonicalCitationIds(section.text))]
+        .map((canonicalId) => evidenceRegistry.get(canonicalId))
+        .filter((item): item is DrEvidenceItem => item != null);
+      emit("dr_writing_section", {
+        sectionIndex,
+        title: section.title,
+        status: "done",
+        role: section.role,
+        text: section.text,
+        evidence: citedEvidence,
+        final: true,
+      });
     });
-  });
+    saveCheckpoint(revisedSections);
+  }
 
   // The draft abstract exists only so the independent reviewer can inspect it. This single final
   // generation consumes the revised body plus the review as free-text guidance. The Abstract model
   // selects only relevant findings; code does not reverse-parse another model's prose for ownership.
   // The one place that reports which sources could not be read or reached; the body never discloses.
-  const generatedAvailability = await generateAvailabilitySection(
-    question,
-    revisedSections,
-    activeHandoff,
-    sectionHandoffNotes,
-    evidenceRegistry,
-    formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
-    config,
-    signal,
-    formatRegeneratedSectionIssues(reviewFeedback.issues, "availability"),
-  );
+  const generatedAvailability =
+    progress.availability ??
+    (await generateAvailabilitySection(
+      question,
+      revisedSections,
+      activeHandoff,
+      sectionHandoffNotes,
+      evidenceRegistry,
+      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
+      config,
+      signal,
+      formatRegeneratedSectionIssues(reviewFeedback.issues, "availability"),
+    ));
   const availability = { ...generatedAvailability, text: typeset(generatedAvailability.text) };
-  emit("dr_progress", { phase: "writing_availability_done", text: availability.text });
+  if (progress.availability == null) {
+    progress.availability = availability;
+    saveCheckpoint(revisedSections);
+    emit("dr_progress", { phase: "writing_availability_done", text: availability.text });
+  }
 
-  log.info({ module: "Writer" }, "Phase 6b: generating final abstract from revised body...");
-  abstract = await generateAbstract(
-    question,
-    revisedSections,
-    activeHandoff,
-    evidenceRegistry,
-    formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
-    config,
-    signal,
-    formatRegeneratedSectionIssues(reviewFeedback.issues, "abstract"),
-  );
+  if (progress.finalAbstract == null)
+    log.info({ module: "Writer" }, "Phase 6b: generating final abstract from revised body...");
+  abstract =
+    progress.finalAbstract ??
+    (await generateAbstract(
+      question,
+      revisedSections,
+      activeHandoff,
+      evidenceRegistry,
+      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
+      config,
+      signal,
+      formatRegeneratedSectionIssues(reviewFeedback.issues, "abstract"),
+    ));
   abstract = typeset(abstract);
-  emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
+  if (progress.finalAbstract == null) {
+    progress.finalAbstract = abstract;
+    saveCheckpoint(revisedSections);
+    emit("dr_progress", { phase: "writing_abstract_done", text: abstract, final: true });
+  }
 
   // ── Phase 7: Assembly + Audit ──
   const preAssemblyText = [...revisedSections, availability].map((s) => s.text).join("\n") + "\n" + abstract;
@@ -1812,14 +1862,6 @@ function runHardChecks(
 
 // ── Phase 5: Independent Reviewer ───────────────────────────
 
-interface ReviewFeedback {
-  /** Strengths and overall remarks, for the record. Issues travel as structured data. */
-  feedbackText: string;
-  scores: CollectedReview["scores"];
-  issues: NumberedReviewIssue[];
-  criticalCount: number;
-}
-
 async function runReviewer(
   question: string,
   sections: WrittenSection[],
@@ -1832,7 +1874,7 @@ async function runReviewer(
   drConfig: DeepResearchConfig,
   domainSources: boolean,
   signal?: AbortSignal,
-): Promise<ReviewFeedback> {
+): Promise<WriterReviewFeedback> {
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
   const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);

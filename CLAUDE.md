@@ -111,7 +111,7 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑待真实失败验证；入库长尾与 OpenAlex 429 待下次完整运行确认；研究笔记（10-27 已上线，见归档）的尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5：协调者与研究员的交接卡片待完整运行核对、修订理由的标签格式规则未加、节重写 API 未做 |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑后半程检查点已补齐（`docs/reports/2026-10-27-dr-finalization-checkpoints.md`），待新真实失败复查；入库长尾与 OpenAlex 429 待下次完整运行确认；研究笔记（10-27 已上线，见归档）的尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5：协调者与研究员的交接卡片待完整运行核对、修订理由的标签格式规则未加、节重写 API 未做 |
 | 全文提取质量 | 本地 PDF：`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-10-22-pdf-glyph-repair.md`；网页 / API：`docs/reports/2026-10-23-fulltext-path-audit.md`、`docs/reports/2026-10-24-tables-captions-notes-audit.md` | 发现问题或抽检时按出版社 / 版式修，保留原获取顺序与降级、只改各来源本身（10-24）。挂着：长尾字形、表头混入标题 / 横排表、引文块后段落错位（单元格换行拆行搁置，教训 #70）；CMAJ 未实测、上下标空格、旧 Springer 页面许可声明入库。`2026-10-18-fulltext-channel-audit.md` 的 `requirePdfText=true` 一段已过期 |
 
 ### 搁置
