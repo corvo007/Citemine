@@ -12,6 +12,7 @@ const CoreWorkSchema = z
   .object({
     id: z.number(),
     title: z.string(),
+    documentType: z.string().nullish(),
     abstract: z
       .string()
       .nullable()
@@ -66,6 +67,7 @@ const CoreSearchResponseSchema = z
   .passthrough();
 
 const CORE_BASE = "https://api.core.ac.uk/v3/search/works/";
+const EXCLUDED_DOCUMENT_TYPE = /(?:^|[^a-z])(?:thesis|theses|datasets?|patents?|presentations?|slides?)(?:$|[^a-z])/i;
 
 /** Search CORE (core.ac.uk) — works with or without API key */
 export async function searchCore(
@@ -77,7 +79,8 @@ export async function searchCore(
   return withRetry(
     async () => {
       const params = new URLSearchParams({
-        q: `(${query}) NOT documentType:(thesis OR dataset OR patent OR presentation OR slides)`,
+        // CORE returns documentType metadata, but rejects it as a searchable field.
+        q: query,
         limit: String(limit),
       });
 
@@ -98,7 +101,9 @@ export async function searchCore(
       }
 
       const data = CoreSearchResponseSchema.parse(await response.json());
-      return parseEach(CoreWorkSchema, data.results, "CORE search");
+      return parseEach(CoreWorkSchema, data.results, "CORE search").filter(
+        (work) => !EXCLUDED_DOCUMENT_TYPE.test(work.documentType?.replace(/([a-z])([A-Z])/g, "$1 $2") ?? ""),
+      );
     },
     {
       label: "CORE search",
