@@ -144,7 +144,11 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       funnel?.upsertBatch(papers);
       onProviderResult?.(providerName, error != null ? { error: error.message } : { results: papers.length });
       const novel = dedup(papers, seenDoi, seenTitle);
-      progress?.provider(providerName, "done", `+${novel.length} papers`);
+      progress?.provider(providerName, "done", {
+        code: "provider_results",
+        message: `+${novel.length} papers`,
+        metrics: { count: novel.length },
+      });
       for (const p of novel) pushPromises.push(paperQueue.push(p, signal));
     },
     (providerName, error, wallStartMs, durationMs) => {
@@ -158,7 +162,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
           attrs: { resultCount: 0, requested: fetchLimit, error: message },
         })
         .setStatus("error");
-      progress?.provider(providerName, "failed", message);
+      progress?.provider(providerName, "failed", { code: "provider_failed", message: "Search failed", error: message });
       onDegradation?.(`${providerName}: search failed: ${message}`);
       onProviderResult?.(providerName, { error: message });
     },
@@ -226,7 +230,13 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
           s2Span?.setAttr(k, v);
         }
         s2Span?.end();
-        if (novel.length > 0) progress?.provider("s2_recommendations", "done", `+${novel.length} papers`);
+        if (novel.length > 0) {
+          progress?.provider("s2_recommendations", "done", {
+            code: "provider_results",
+            message: `+${novel.length} papers`,
+            metrics: { count: novel.length },
+          });
+        }
       } catch (err) {
         s2Span?.setStatus("error");
         s2Span?.end();

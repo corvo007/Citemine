@@ -15,7 +15,7 @@ import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestSte
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { IngestionInput } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
-import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
+import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
@@ -355,7 +355,13 @@ async function runFullTextPath(
   acquisitionTrace?: AcquisitionTraceEntry[],
 ): Promise<PipelineResult> {
   const title = input.metadata?.title;
-  ctx.progress?.paper(input.workId, "fulltext", "start", "Extracting content from full text", title);
+  ctx.progress?.paper(
+    input.workId,
+    "fulltext",
+    "start",
+    { code: "fulltext_extracting", message: "Extracting content from full text" },
+    title,
+  );
 
   const tid = ctx.paperTidMap?.get(input.workId) ?? 0;
   const stepCtx: StepContext = {
@@ -366,7 +372,7 @@ async function runFullTextPath(
     tracerPid: PID.INGESTION,
     tracerTid: tid,
     onProgress: (stepName, status) => {
-      ctx.progress?.paper(input.workId, stepName, mapStepStatus(status), `${stepName}: ${status}`, title);
+      ctx.progress?.paper(input.workId, stepName, mapStepStatus(status), stepText(stepName, status), title);
     },
   };
 
@@ -382,13 +388,13 @@ async function runFullTextPath(
     );
 
     if (result.output.abstractOnly === true) {
-      ctx.progress?.paper(input.workId, "fulltext", "done", "abstract-only: no body; indexing skipped", title);
+      ctx.progress?.paper(input.workId, "fulltext", "done", ABSTRACT_ONLY_TEXT, title);
       return { workId: result.output.workId, status: "abstract-only", contentHash: result.output.contentHash };
     }
 
     if (result.output.isDuplicate) {
       ctx.funnel?.recordIngestDuplicate(input.workId);
-      ctx.progress?.paper(input.workId, "fulltext", "done", "Duplicate detected, skipped", title);
+      ctx.progress?.paper(input.workId, "fulltext", "done", DUPLICATE_TEXT, title);
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
 
@@ -418,7 +424,7 @@ async function runFullTextPath(
     }
     updateAcquisitionMetadata(result.output.workId, fulltextSource ?? "html_api", acquisitionTrace);
     ctx.funnel?.recordIngestion(result.output.workId, result.output.objectCount);
-    ctx.progress?.paper(input.workId, "fulltext", "done", "Ingestion complete", title);
+    ctx.progress?.paper(input.workId, "fulltext", "done", INGESTED_TEXT, title);
     return {
       workId: result.output.workId,
       status: "ingested",
@@ -427,21 +433,27 @@ async function runFullTextPath(
     };
   } catch (err) {
     ctx.funnel?.recordIngestFailure(input.workId);
-    ctx.progress?.paper(input.workId, "fulltext", "failed", (err as Error).message, title);
+    ctx.progress?.paper(input.workId, "fulltext", "failed", ingestFailedText(err), title);
     throw err;
   }
 }
 
 async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
   const title = item.input.metadata?.title;
-  ctx.progress?.paper(item.input.workId, "pdf_ocr", "start", "Processing PDF with OCR", title);
+  ctx.progress?.paper(
+    item.input.workId,
+    "pdf_ocr",
+    "start",
+    { code: "pdf_ocr", message: "Processing PDF with OCR" },
+    title,
+  );
 
   const tid = ctx.paperTidMap?.get(item.input.workId) ?? 0;
   const stepCtx: StepContext = {
     paperId: item.input.workId,
     semaphores: { ingest: ctx.ocrSem },
     onProgress: (stepName, status) => {
-      ctx.progress?.paper(item.input.workId, stepName, mapStepStatus(status), `${stepName}: ${status}`, title);
+      ctx.progress?.paper(item.input.workId, stepName, mapStepStatus(status), stepText(stepName, status), title);
     },
     libraryId: ctx.libraryId,
     signal: ctx.signal,
@@ -462,13 +474,13 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     );
 
     if (result.output.abstractOnly === true) {
-      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "abstract-only: no body; indexing skipped", title);
+      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", ABSTRACT_ONLY_TEXT, title);
       return { workId: result.output.workId, status: "abstract-only", contentHash: result.output.contentHash };
     }
 
     if (result.output.isDuplicate) {
       ctx.funnel?.recordIngestDuplicate(item.input.workId);
-      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Duplicate detected, skipped", title);
+      ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", DUPLICATE_TEXT, title);
       return { workId: result.output.workId, status: "duplicate", contentHash: result.output.contentHash };
     }
 
@@ -500,7 +512,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     updateAcquisitionMetadata(result.output.workId, item.fulltextSource ?? "pdf_ocr", item.acquisitionTrace);
     ctx.funnel?.recordIngestion(result.output.workId, result.output.objectCount);
     const storedTitle = result.output.title ?? item.input.metadata?.title;
-    ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", "Ingestion complete", storedTitle ?? title);
+    ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", INGESTED_TEXT, storedTitle ?? title);
     return {
       workId: result.output.workId,
       status: "ingested",
@@ -510,7 +522,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     };
   } catch (err) {
     ctx.funnel?.recordIngestFailure(item.input.workId);
-    ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", (err as Error).message, title);
+    ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", ingestFailedText(err), title);
     throw err;
   }
 }
@@ -542,4 +554,29 @@ function emitIngestionPhaseSpans(
 /** Map BaseStep status to ProgressReporter status */
 function mapStepStatus(status: "waiting" | "processing" | "done" | "failed"): "start" | "progress" | "done" | "failed" {
   return status === "waiting" || status === "processing" ? "progress" : status;
+}
+
+// ─── Per-paper progress lines (the client words them from `code`) ───
+
+const STEP_CODES = {
+  waiting: "step_waiting",
+  processing: "step_processing",
+  done: "step_done",
+  failed: "step_failed",
+} as const;
+
+function stepText(stepName: string, status: keyof typeof STEP_CODES): ProgressText {
+  return { code: STEP_CODES[status], message: `${stepName}: ${status}` };
+}
+
+const ABSTRACT_ONLY_TEXT: ProgressText = { code: "abstract_only", message: "abstract-only: no body; indexing skipped" };
+const DUPLICATE_TEXT: ProgressText = { code: "duplicate", message: "Duplicate detected, skipped" };
+const INGESTED_TEXT: ProgressText = { code: "ingested", message: "Ingestion complete" };
+
+function ingestFailedText(err: unknown): ProgressText {
+  return {
+    code: "ingest_failed",
+    message: "Ingestion failed",
+    error: err instanceof Error ? err.message : String(err),
+  };
 }

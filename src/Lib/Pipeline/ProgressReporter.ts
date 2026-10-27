@@ -10,7 +10,7 @@
 
 import type { SseWriter } from "./SSE";
 import { log } from "@/Lib/Logger";
-import type { ProgressLevel, ProgressStatus, ProgressEvent } from "@/Types/Progress";
+import type { ProgressCode, ProgressLevel, ProgressStatus, ProgressEvent } from "@/Types/Progress";
 
 // ─── Reporter Configuration ──────────────────────────────────────────────────
 
@@ -74,21 +74,34 @@ function logProgress(event: ProgressEvent): void {
 
 // ─── Progress Reporter Interface ─────────────────────────────────────────────
 
+/** A line the client words from its code; a plain string is shown as it is. */
+export type ProgressText =
+  | string
+  | { code: ProgressCode; message: string; metrics?: Record<string, unknown>; error?: string };
+
+function textFields(
+  text: ProgressText | undefined,
+  fallback: string,
+): Pick<ProgressEvent, "message" | "code" | "metrics" | "error"> {
+  if (text === undefined) return { message: fallback };
+  return typeof text === "string" ? { message: text } : text;
+}
+
 export interface ProgressReporter {
   /** Core method: report a progress event */
   report(event: ProgressEvent): void;
 
   /** Convenience: report stage-level progress */
-  stage(name: string, status: ProgressStatus, message?: string): void;
+  stage(name: string, status: ProgressStatus, message?: ProgressText): void;
 
   /** Convenience: report paper-level progress */
-  paper(workId: string, step: string, status: ProgressStatus, message?: string, title?: string): void;
+  paper(workId: string, step: string, status: ProgressStatus, message?: ProgressText, title?: string): void;
 
   /** Convenience: report tool-level progress (for Deep Research) */
-  tool(name: string, status: ProgressStatus, message?: string, callId?: string): void;
+  tool(name: string, status: ProgressStatus, message?: ProgressText, callId?: string): void;
 
   /** Convenience: report provider-level progress */
-  provider(name: string, status: ProgressStatus, message?: string, attempt?: number): void;
+  provider(name: string, status: ProgressStatus, message?: ProgressText, attempt?: number): void;
 }
 
 // ─── Factory Function ────────────────────────────────────────────────────────
@@ -117,7 +130,7 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
         level: "stage",
         stage: name,
         status,
-        message: message ?? `${name} ${status}`,
+        ...textFields(message, `${name} ${status}`),
       });
     },
 
@@ -127,7 +140,7 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
         workId,
         paperStep: step,
         status,
-        message: message ?? `${step} ${status}`,
+        ...textFields(message, `${step} ${status}`),
         paperTitle: title,
       });
     },
@@ -137,7 +150,7 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
         level: "tool",
         toolName: name,
         status,
-        message: message ?? `${name} ${status}`,
+        ...textFields(message, `${name} ${status}`),
         toolCallId: callId,
       });
     },
@@ -147,7 +160,7 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
         level: "provider",
         provider: name,
         status,
-        message: message ?? `${name} ${status}`,
+        ...textFields(message, `${name} ${status}`),
         attempt,
       });
     },

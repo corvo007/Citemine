@@ -109,7 +109,7 @@ export async function executeQuery(
       // ① Planning + Early Retrieval (overlapped)
       // Start FTS+ANN with original question immediately while LLM generates rewrites
       ctx.checkAbort();
-      ctx.progress.stage("planning", "start", "Analyzing question");
+      ctx.progress.stage("planning", "start", { code: "planning", message: "Analyzing question" });
       const planSpan = ctx.tracer.startSpan("planning", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
       const { retrieval: retrievalConfig } = settings;
       const limit = retrievalConfig.maxCandidates;
@@ -171,7 +171,7 @@ export async function executeQuery(
       let localCandidates: CandidateEvidence[] = [];
       if (searchMode !== "online") {
         ctx.checkAbort();
-        ctx.progress.stage("retrieval", "start", "Searching local library");
+        ctx.progress.stage("retrieval", "start", { code: "local_search", message: "Searching local library" });
         progress.step = "retrieval";
         ctx.startTimer("retrieval");
 
@@ -309,7 +309,7 @@ export async function executeQuery(
       let metadataFallbacks: MetadataFallback[] = [];
       if (searchMode === "online" || searchMode === "hybrid") {
         ctx.checkAbort();
-        ctx.progress.stage("online_search", "start", "Searching online databases");
+        ctx.progress.stage("online_search", "start", { code: "online_search", message: "Searching online databases" });
         progress.step = "online_search";
         ctx.startTimer("online_search");
         const onlineResult = await onlineSearch(
@@ -328,7 +328,10 @@ export async function executeQuery(
         progress.timings = ctx.getTimings();
 
         // Re-retrieve only newly ingested papers (avoid re-searching entire library)
-        ctx.progress.stage("retrieval", "progress", "Searching newly ingested papers");
+        ctx.progress.stage("retrieval", "progress", {
+          code: "new_papers_search",
+          message: "Searching newly ingested papers",
+        });
         ctx.startTimer("retrieval_expanded");
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,
@@ -392,7 +395,11 @@ export async function executeQuery(
         streamPreliminaryEvidence(preview, loadDocMetadata(preview), write);
       }
 
-      ctx.progress.stage("reranking", "start", `Reranking ${rerankCandidates.length} candidates`);
+      ctx.progress.stage("reranking", "start", {
+        code: "reranking",
+        message: `Reranking ${rerankCandidates.length} candidates`,
+        metrics: { count: rerankCandidates.length },
+      });
       progress.step = "reranking";
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
@@ -454,7 +461,7 @@ export async function executeQuery(
       }
 
       // ⑤ Build evidence + SSE push
-      ctx.progress.stage("evidence", "start", "Building evidence");
+      ctx.progress.stage("evidence", "start", { code: "evidence", message: "Building evidence" });
       progress.step = "evidence";
 
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
@@ -535,7 +542,7 @@ export async function executeQuery(
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {
         ctx.checkAbort();
-        ctx.progress.stage("answering", "start", "Generating answer");
+        ctx.progress.stage("answering", "start", { code: "answering", message: "Generating answer" });
         progress.step = "answering";
         progress.status = "answering";
         updateQueryStatus(queryId, "answering");

@@ -1,4 +1,5 @@
 import type { SseEnvelope } from "@/lib/sse/events";
+import { formatProgressDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { ProgressEvent, SseStatusEvent, UploadResultEvent } from "@/types/api";
 
@@ -30,6 +31,8 @@ export const initialPaperUploadState: PaperUploadState = {
 
 export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnvelope): PaperUploadState {
   const data = asRecord(envelope.data);
+  // The server's status lines ("Upload started", "Processing 3 PDF(s)") repeat what the page already
+  // says in its own language when an upload starts or resumes; only the taskId is news.
   if (envelope.type === "status") {
     const status = data as SseStatusEvent;
     return {
@@ -37,7 +40,6 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
       taskId: typeof status.taskId === "string" ? status.taskId : state.taskId,
       running: true,
       done: false,
-      detail: typeof status.detail === "string" ? status.detail : state.detail,
       error: null,
     };
   }
@@ -48,7 +50,7 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
       running: true,
       done: false,
       progress: [...state.progress.slice(-19), progress],
-      detail: typeof progress.message === "string" ? progress.message : state.detail,
+      detail: formatProgressDetail(data) || state.detail,
     };
   }
   if (envelope.type === "upload_result") {

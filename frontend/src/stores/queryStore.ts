@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
 import { i18n } from "@/lib/i18n";
+import { formatProgressDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
@@ -108,24 +109,6 @@ function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): Evidence
   return copy;
 }
 
-
-/**
- * Human-readable line for a progress event. Provider/tool/paper events carry the same generic
- * message ("+38 papers") across many sources, so prefix with the source label that distinguishes
- * them — otherwise the live log shows a column of identical, contextless lines.
- */
-export function formatProgressDetail(data: Record<string, unknown>): string {
-  const message = typeof data.message === "string" ? data.message : "";
-  const label =
-    typeof data.provider === "string" && data.provider.length > 0
-      ? data.provider
-      : typeof data.toolName === "string" && data.toolName.length > 0
-        ? data.toolName
-        : typeof data.paperTitle === "string" && data.paperTitle.length > 0
-          ? data.paperTitle
-          : "";
-  return label.length > 0 && message.length > 0 ? `${label}: ${message}` : message;
-}
 
 function readText(data: Record<string, unknown>): string {
   return typeof data.text === "string" ? data.text : "";
