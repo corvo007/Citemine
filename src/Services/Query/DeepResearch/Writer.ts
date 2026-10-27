@@ -2497,8 +2497,7 @@ function formatPaperReference(refNum: number, paper: PaperEvidenceResult): strin
   const authorText = authors.length === 0 ? "" : authors.length > 1 ? `${authors[0]} et al. ` : `${authors[0]}. `;
   const title = formatReferenceTitle(paper.paperTitle);
   const journalName = normalizeReferenceJournal(paper.journal);
-  const journalText =
-    journalName == null ? "" : paper.quartile != null ? ` *${journalName}* (${paper.quartile}),` : ` *${journalName}*,`;
+  const journalText = journalName == null ? "" : ` *${journalName}*,`;
   const year = paper.year > 0 ? `${paper.year}.` : "n.d.";
   const normalizedDoi = normalizeReferenceDoi(paper.doi);
   const doi = normalizedDoi != null ? ` DOI: ${normalizedDoi}` : "";

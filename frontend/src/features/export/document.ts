@@ -156,6 +156,17 @@ export function isReferencesHeading(text: string): boolean {
   return new RegExp(`^(${REFERENCES_TITLE})$`, "iu").test(text.trim());
 }
 
+/** Older reports included JCR quartiles after italic journal names in their numbered bibliography. */
+export function withoutReferenceQuartiles(report: string): string {
+  const heading = REFERENCES_HEADING.exec(report);
+  if (heading == null) return report;
+  const start = heading.index + heading[0].length;
+  return (
+    report.slice(0, start) +
+    report.slice(start).replace(/^(\[\d+\][^\r\n]*\*)[ \t]+\(Q[1-4]\)(?=,[ \t]+(?:\d{4}\.|n\.d\.))/gmu, "$1")
+  );
+}
+
 /** The papers among cited sources, once each; the rest (trials, labels, records) are counted as skipped. */
 export function citedPapers(sources: readonly { paperId?: string | null }[]): { paperIds: string[]; skipped: number } {
   const paperIds = [...new Set(sources.flatMap((source) => (source.paperId != null ? [source.paperId] : [])))];
@@ -218,9 +229,10 @@ export function buildReportDocument(input: {
   if (input.report == null) {
     return { title: null, meta: null, question: null, sections: followUps, referencesPreamble: null, references };
   }
-  const heading = REFERENCES_HEADING.exec(input.report);
-  const body = heading == null ? input.report : input.report.slice(0, heading.index);
-  const list = heading == null ? null : input.report.slice(heading.index + heading[0].length).trim();
+  const report = withoutReferenceQuartiles(input.report);
+  const heading = REFERENCES_HEADING.exec(report);
+  const body = heading == null ? report : report.slice(0, heading.index);
+  const list = heading == null ? null : report.slice(heading.index + heading[0].length).trim();
   return {
     title: null,
     meta: null,

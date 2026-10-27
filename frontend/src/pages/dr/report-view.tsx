@@ -11,6 +11,7 @@ import {
   followUpParts,
   isReferencesHeading,
   titleFromQuestion,
+  withoutReferenceQuartiles,
 } from "@/features/export/document";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
 import { copyExportDocument } from "@/features/export/clipboard";
@@ -46,7 +47,7 @@ import {
 export function ReportView({
   question,
   title,
-  report,
+  report: rawReport,
   timeline,
   scrollRef,
   followUps,
@@ -69,6 +70,7 @@ export function ReportView({
   followUpBusy: boolean;
 }) {
   const { t } = useTranslation();
+  const report = useMemo(() => withoutReferenceQuartiles(rawReport), [rawReport]);
   const reportTitle = title ?? titleFromQuestion(question);
   // The copy is what the page shows: the title, then the report with its references.
   const copyReport = () => {

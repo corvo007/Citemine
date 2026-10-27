@@ -154,8 +154,8 @@ check(
   assembled.text.includes('[1] "Title without metadata." n.d. DOI: 10.1/missing'),
 );
 check(
-  "formats author, title, journal, quartile, and DOI once",
-  assembled.text.includes('[2] Galindo RJ et al. "Review title." *Nature Medicine* (Q1), 2024. DOI: 10.1/known'),
+  "formats author, title, journal, and DOI without a journal quartile",
+  assembled.text.includes('[2] Galindo RJ et al. "Review title." *Nature Medicine*, 2024. DOI: 10.1/known'),
 );
 console.log("\n=== 4. Duplicate metadata enrichment ===");
 const existingMetadata = {
