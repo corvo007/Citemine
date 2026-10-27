@@ -3,6 +3,8 @@
 **日期**：2026-10-25
 **状态**：第一步已实施（界面层）；第二步待用户拍板
 
+**10-27 后续**：取消 CLI / MCP 与守护进程全局当前库已单列为下一步，见 [取消全局当前库](2026-10-27-remove-global-active-library.md)。纯全库查询允许空库归属随该任务迁移；DR 运行标签及允许无库论文仍属本文件第二步，待实施范围另行确认。
+
 ## 为什么
 
 2026-04-30 的 Tag 模型已经把论文做成全局唯一、库是贴在论文上的标签。界面却一直按「当前库」组织：侧边栏一个全局切换器，论文库、最近查询、快搜范围、上传去向全跟着它走。到 10-25 库里有 51 个库，其中 41 个是 Deep Research 每跑一次自动建的（同一问题重跑一次就多一个），2,119 篇论文里 462 篇同时属于多个库。于是「当前库」成了负担：想看一篇论文要先记起它是哪次运行带进来的，切库前看不到别的库的查询，重跑一次 DR 切换器就多一项。
@@ -33,11 +35,11 @@
 这一步牵涉前提漂移（第一原则 20）。以下代码都默认「每篇论文至少属于一个库」或「每个查询属于一个库」，改之前逐条核对：
 
 - 启动时的孤儿清理：`deleteLibrary` 之后没有任何库归属的论文会被删除。允许无库论文后这条必须改为只清理显式删除的论文，否则「全部」视图下摘掉最后一个标签等于删论文。
-- `queries.library_id NOT NULL DEFAULT 'default' REFERENCES libraries`：全库查询现在借 `library_scope='all'` 并把 `library_id` 记为入库目标；第二步要么允许 NULL（SQLite 需重建表），要么保留现状并明确语义。
-- `Orchestrator.ts` 的 `createLibrary("DR: …", question, "deep_research")`、`listLibraries()` 作为搜全库的手段、`resumeFrom.libraryId`。
-- MCP：`switch_library`、`list_libraries`、`create_library`、`add_to_library`、`remove_paper`、`list_papers`、`get_corpus_overview` 的「当前库」语义；CLI 同理。
+- `queries.library_id NOT NULL DEFAULT 'default' REFERENCES libraries`：全库查询现在借 `library_scope='all'` 并把 `library_id` 记为入库目标。10-27 将纯全库查询允许 NULL 的局部迁移拆入 [取消全局当前库](2026-10-27-remove-global-active-library.md)，其余运行标签和无库论文模型继续在本文件追踪。
+- `ResearchLibrary.ts` 的 `prepareResearchLibrary`、`Orchestrator.ts` 的论文集与全库检索编排、`resumeFrom.libraryId`。
+- MCP / CLI 的共享「当前库」语义已拆入取消全局当前库任务；本文件第二步继续核对这些工具对运行标签、无库论文的处理。
 - 按库统计、`getLibraryWorkCount`、`getLanguageDistribution` 的调用方。
 - Zotero 同步按库记录游标（`zotero_sync_version`、`zotero_server_id`）。
 - 重跑同一问题的 DR 现在会建第二个库；运行标签模型下应复用或标明第几次运行。
 
-建议顺序：先改孤儿清理与「无库论文」的展示，再把 DR 建库改为运行标签，最后处理 `queries.library_id`。每一步 grep 全项目列出受影响点后再动手。
+建议顺序：取消全局当前库及纯全库查询空归属先按独立文档推进；本文件第二步先改孤儿清理与「无库论文」的展示，再把 DR 建库改为运行标签。每一步 grep 全项目列出受影响点后再动手。
