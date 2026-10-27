@@ -103,7 +103,8 @@ describe("Layout recent queries", () => {
     );
 
     const named = (await screen.findByText("司美格鲁肽与肾脏结局证据")).closest("a");
-    expect(named).toHaveAttribute("title", "司美格鲁肽对肾脏结局的影响有哪些证据？");
+    // Hovering shows the whole title; the question is only in the run's own question bar.
+    expect(named).toHaveAttribute("title", "司美格鲁肽与肾脏结局证据");
     expect(screen.getByText("BTK inhibitors in CLL").closest("a")).toHaveAttribute("href", "/search/q-old");
   });
 });

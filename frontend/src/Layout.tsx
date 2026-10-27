@@ -70,6 +70,11 @@ export function Layout() {
   }, [load, loadSettings]);
 
   useEffect(() => {
+    // A DR title also renames its collection; refresh the names used by tags and selectors.
+    if (deepResearchTitle != null) void load();
+  }, [deepResearchTitle, load]);
+
+  useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -188,11 +193,14 @@ export function Layout() {
               {recentQueries.length === 0 && <div className="px-2 py-2 text-xs text-faint">{t("shell.noQueries")}</div>}
               {recentQueries.map((query) => {
                 const isDr = query.searchMode === "deep_research";
+                // A run goes by its title; hovering shows the whole of it, and only the run's own
+                // question bar opens onto the question.
+                const name = query.title ?? query.question;
                 return (
                   <NavLink
                     key={query.id}
                     to={isDr ? `/dr/${query.id}` : `/search/${query.id}`}
-                    title={query.question}
+                    title={name}
                     className={({ isActive }) =>
                       cn(
                         "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px]",
@@ -206,7 +214,7 @@ export function Layout() {
                         <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent animate-pulse-dot" />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{query.title ?? query.question}</span>
+                    <span className="min-w-0 flex-1 truncate">{name}</span>
                     <span
                       className="hidden max-w-[4.5rem] shrink-0 truncate rounded bg-surface-2 px-1 text-[10px] leading-4 text-faint group-hover:text-muted sm:inline"
                       title={

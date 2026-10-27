@@ -4,13 +4,15 @@ import { ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
 import { cn } from "./ui";
 
 /**
- * The question of a loaded run, read-only. Folded it is one line beside a short summary; opened it
- * shows the whole question and the run's details. A new question starts from the page's blank
+ * The question of a loaded run, read-only. Folded it is one line beside a short summary: the run's
+ * title once it has one (whole on hover, as in the recent list), else the question; only opening
+ * it shows the whole question, with the run's details. A new question starts from the page's blank
  * route (one of the actions), never by editing this one.
  */
 export function RunHeader({
   icon: Icon,
   question,
+  title,
   placeholder,
   summary,
   details,
@@ -18,6 +20,8 @@ export function RunHeader({
 }: {
   icon: LucideIcon;
   question: string;
+  /** The run's generated name; null until it arrives, or when naming failed. */
+  title?: string | null;
   /** Stands in until a replayed run's question has loaded. */
   placeholder: string;
   /** One line of facts beside the folded question. */
@@ -31,6 +35,7 @@ export function RunHeader({
   const [open, setOpen] = useState(false);
   const hasQuestion = question.trim().length > 0;
   const text = hasQuestion ? question : placeholder;
+  const name = title != null && title.trim().length > 0 ? title : null;
   const toggleClass =
     "flex shrink-0 items-center gap-0.5 rounded border border-line px-1.5 py-px text-[11px] text-muted transition-colors";
 
@@ -41,11 +46,13 @@ export function RunHeader({
           type="button"
           aria-expanded={false}
           onClick={() => setOpen(true)}
-          title={hasQuestion ? question : undefined}
+          title={name ?? (hasQuestion ? question : undefined)}
           className="group -ml-2 flex min-w-[35%] flex-1 items-center gap-3 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-2"
         >
           <Icon size={16} className="shrink-0 text-faint" />
-          <span className={cn("min-w-0 truncate text-sm", hasQuestion ? "text-ink" : "text-faint")}>{text}</span>
+          <span className={cn("min-w-0 truncate text-sm", hasQuestion || name != null ? "text-ink" : "text-faint")}>
+            {name ?? text}
+          </span>
           <span className={cn(toggleClass, "group-hover:border-line-strong group-hover:text-ink")}>
             <ChevronDown size={12} />
             {t("common.expand")}

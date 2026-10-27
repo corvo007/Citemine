@@ -36,6 +36,12 @@ export function setQueryTitle(queryId: string, title: string): void {
   db.update(queries).set({ title }).where(eq(queries.id, queryId)).run();
 }
 
+/** Link a DR run to its own collection; its retrieval scope still spans every library. */
+export function attachResearchLibrary(queryId: string, libraryId: string): string | null {
+  db.update(queries).set({ libraryId, libraryScope: "all" }).where(eq(queries.id, queryId)).run();
+  return db.select({ title: queries.title }).from(queries).where(eq(queries.id, queryId)).get()?.title ?? null;
+}
+
 /** Persist the final answer and, for DR, its typed report-reference snapshots. */
 export function updateQueryAnswer(queryId: string, answer: string, references?: unknown[]): void {
   db.update(queries)

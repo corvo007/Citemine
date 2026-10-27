@@ -17,6 +17,12 @@ export const librarySchema = z.object({
 });
 export type Library = z.infer<typeof librarySchema>;
 
+/** The collection actually created by a DR run, persisted in its event log. */
+export const researchLibraryEventSchema = z.object({
+  libraryId: librarySchema.shape.id,
+  displayName: librarySchema.shape.displayName,
+});
+
 // --- Library API action (POST /api/libraries body) ---
 
 export const libraryActionSchema = z.discriminatedUnion("action", [

@@ -8,6 +8,7 @@ import { WordExportButton } from "@/features/export/WordExportButton";
 /** The loaded quick search's question bar: mode and scope folded, run details opened, and the run's actions. */
 export function SearchRunHeader({
   question,
+  title,
   modeLabel,
   scopeLabel,
   ingestLabel,
@@ -19,6 +20,7 @@ export function SearchRunHeader({
   exportDisabled,
 }: {
   question: string;
+  title: string | null;
   modeLabel: string;
   scopeLabel: string;
   /** Where online papers go; null when the search does not ingest. */
@@ -36,6 +38,7 @@ export function SearchRunHeader({
     <RunHeader
       icon={Search}
       question={question}
+      title={title}
       placeholder={t("search.question")}
       summary={`${modeLabel} · ${scopeLabel}`}
       details={

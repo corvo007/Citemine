@@ -413,6 +413,7 @@ export function SearchPage() {
           <div className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
             <SearchRunHeader
               question={question}
+              title={title}
               modeLabel={modeLabel}
               scopeLabel={scopeLabel}
               ingestLabel={

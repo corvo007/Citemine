@@ -2,6 +2,7 @@ import { chatComplete } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { setQueryTitle } from "@/Services/Query/QueryRepository";
 import { normalizeRunTitle } from "@/Lib/RunTitle";
+import { nameResearchLibrary } from "@/Services/Query/DeepResearch/ResearchLibrary";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { log } from "@/Lib/Logger";
 
@@ -37,6 +38,14 @@ async function nameQuery(queryId: string, question: string, write: SseWriter, si
       return;
     }
     setQueryTitle(queryId, title);
+    try {
+      nameResearchLibrary(queryId, title);
+    } catch (err) {
+      log.warn(
+        { module: "QueryTitle" },
+        `Title saved for ${queryId}, but naming its research library failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     await write("title", { queryId, title });
   } catch (err) {
     if (signal.aborted) return;

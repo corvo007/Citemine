@@ -316,6 +316,7 @@ export function DrPage() {
             <RunHeader
               icon={FlaskConical}
               question={question}
+              title={title}
               placeholder={t("dr.question")}
               summary={
                 <span className="font-mono">

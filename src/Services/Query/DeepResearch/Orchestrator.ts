@@ -6,7 +6,8 @@ import { sleep } from "@/Lib/Pipeline/PipelineConstants";
 
 /** Gap between parallel researcher starts. Step 1 of a researcher took 3–15 s in the BNCT traces. */
 const RESEARCHER_START_STAGGER_MS = 3000;
-import { createLibrary, listLibraries } from "@/Services/Library";
+import { listLibraries } from "@/Services/Library";
+import { prepareResearchLibrary } from "./ResearchLibrary";
 import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import {
@@ -435,8 +436,8 @@ export async function deepResearchExecute(
     const searchLibraryCache = new Map<string, RetrieveResult[]>();
     const domainEvidenceStore = new DomainEvidenceStore();
 
-    const drDisplayName = `DR: ${question.slice(0, 50)}`;
-    const libraryId = resumeFrom?.libraryId ?? createLibrary(drDisplayName, question, "deep_research").id;
+    const researchLibrary = prepareResearchLibrary(queryId, question, resumeFrom?.libraryId);
+    const libraryId = researchLibrary.id;
     try {
       const allLibraryIds = listLibraries().map((l) => l.id);
       let tasks: ResearchTask[];
@@ -462,7 +463,7 @@ export async function deepResearchExecute(
         emitDrEvent("dr_progress", { phase: "resumed", stage: resumeFrom.stage, round: resumeFrom.round + 1 });
       } else {
         // ① Create research library
-        emitDrEvent("dr_library_created", { libraryId, displayName: drDisplayName });
+        emitDrEvent("dr_library_created", { libraryId, displayName: researchLibrary.displayName });
 
         // ② Coordinator: warm-up + decompose
         ({ tasks, coordinatorHandoff } = await runCoordinator(

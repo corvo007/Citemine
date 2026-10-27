@@ -71,10 +71,12 @@ describe("DR route replay", () => {
     expect(header).not.toBeNull();
     expect(within(header as HTMLElement).getByRole("button", { name: /复制报告|Copy report/ })).toBeInTheDocument();
     expect(within(header as HTMLElement).getByRole("button", { name: /导出 Word|Export Word/ })).toBeInTheDocument();
-    // A loaded run folds to its question; opening it shows the whole question read-only, never an editor.
-    // The only box on a finished report is the follow-up one.
+    // A loaded run folds to its title (whole on hover); only opening it shows the whole question,
+    // read-only, never an editor. The only box on a finished report is the follow-up one.
     const questionBox = () => screen.queryByRole("textbox", { name: /Deep Research/ });
-    const folded = await screen.findByRole("button", { name: /restored question/ });
+    const folded = await screen.findByRole("button", { name: /Restored title/ });
+    expect(folded).toHaveAttribute("title", "Restored title");
+    expect(screen.queryByText("restored question")).not.toBeInTheDocument();
     expect(questionBox()).not.toBeInTheDocument();
     fireEvent.click(folded);
     expect(screen.getByText("restored question")).toBeInTheDocument();
