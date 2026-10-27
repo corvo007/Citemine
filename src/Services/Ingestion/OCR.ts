@@ -1,3 +1,4 @@
+import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
@@ -18,7 +19,7 @@ import { log } from "@/Lib/Logger";
  */
 export async function parsePdf(
   pdfPath: string,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
 ): Promise<ContentRegion[]> {
@@ -41,7 +42,7 @@ export async function parsePdf(
 async function race(
   active: OcrProviderConfig[],
   pdfPath: string,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
   signal?: AbortSignal,
   skipImages?: boolean,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
@@ -86,7 +87,7 @@ async function race(
     }
     if (err instanceof AggregateError) {
       const messages = err.errors.map((e: unknown) => (e instanceof Error ? e.message : String(e)));
-      onDegradation?.(`OCR: all providers failed in race mode`);
+      onDegradation?.({ code: "ocr_all_failed", message: "OCR: all providers failed in race mode" });
       throw new ServiceUnavailableError(`All OCR providers failed:\n${messages.join("\n")}`, "ocr");
     }
     throw err;
@@ -97,7 +98,7 @@ async function race(
 async function fallback(
   active: OcrProviderConfig[],
   pdfPath: string,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
   signal?: AbortSignal,
   skipImages?: boolean,
   traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
@@ -125,7 +126,11 @@ async function fallback(
       sp?.end();
       if (i > 0) {
         log.info({ module: "OCR" }, `Fallback to ${config.provider} succeeded for ${pdfPath}`);
-        onDegradation?.(`OCR fallback: primary provider failed, using ${config.provider}`);
+        onDegradation?.({
+          code: "ocr_fallback",
+          message: `OCR fallback: primary provider failed, using ${config.provider}`,
+          metrics: { provider: config.provider },
+        });
       }
       return regions;
     } catch (err) {
@@ -139,7 +144,11 @@ async function fallback(
       if (isPermanentFailure(lastError)) throw lastError;
 
       log.warn({ module: "OCR" }, `${config.provider} failed, trying next provider: ${lastError.message}`);
-      onDegradation?.(`OCR: ${config.provider} failed, trying next provider`);
+      onDegradation?.({
+        code: "ocr_provider_failed",
+        message: `OCR: ${config.provider} failed, trying next provider`,
+        metrics: { provider: config.provider },
+      });
     }
   }
 

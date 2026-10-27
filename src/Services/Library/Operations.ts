@@ -21,6 +21,7 @@ import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
+import type { ProgressLine } from "@/Types/Progress";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
@@ -69,7 +70,7 @@ export interface SearchOptions {
   tracer?: Tracer;
   funnel?: PaperFunnel;
   /** Receive filter relaxation / degradation messages */
-  onDegradation?: (msg: string) => void;
+  onDegradation?: (notice: ProgressLine) => void;
   /** Receive each provider's outcome: how many results it returned, or why it failed */
   onProviderResult?: (provider: string, outcome: ProviderSearchOutcome) => void;
 }
@@ -137,7 +138,12 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       if (error != null) {
         span?.setStatus("degraded");
         span?.setAttr("error", error.message);
-        onDegradation?.(`${providerName}: partial search failure: ${error.message}`);
+        onDegradation?.({
+          code: "source_partial_failure",
+          message: `${providerName}: partial search failure: ${error.message}`,
+          metrics: { source: providerName },
+          error: error.message,
+        });
       }
       // Seed funnel BEFORE dedup — captures pre-merge state for later analysis.
       // dedup mutates kept papers in place to merge sources arrays.
@@ -163,7 +169,12 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
         })
         .setStatus("error");
       progress?.provider(providerName, "failed", { code: "provider_failed", message: "Search failed", error: message });
-      onDegradation?.(`${providerName}: search failed: ${message}`);
+      onDegradation?.({
+        code: "source_failed",
+        message: `${providerName}: search failed: ${message}`,
+        metrics: { source: providerName },
+        error: message,
+      });
       onProviderResult?.(providerName, { error: message });
     },
     signal,
@@ -181,9 +192,15 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     clearTimeout(deadlineTimer);
   }
   if (searchStream.resolved < searchStream.total) {
-    onDegradation?.(
-      `Search deadline exceeded after ${searchDeadlineMs}ms; ${searchStream.resolved}/${searchStream.total} providers completed`,
-    );
+    onDegradation?.({
+      code: "search_deadline",
+      message: `Search deadline exceeded after ${searchDeadlineMs}ms; ${searchStream.resolved}/${searchStream.total} providers completed`,
+      metrics: {
+        seconds: Math.round(searchDeadlineMs / 1000),
+        resolved: searchStream.resolved,
+        total: searchStream.total,
+      },
+    });
     tracer?.event("search_deadline", {
       pid: PID.SEARCH,
       attrs: {
@@ -290,9 +307,9 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // Metadata filters (user-specified year, journal, etc.)
   const filteredPapers =
     filters != null
-      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (msg) => {
-          progress?.stage("search", "progress", msg);
-          onDegradation?.(msg);
+      ? applyMetadataFiltersWithRelaxation(dedupedPapers, filters, (notice) => {
+          progress?.stage("search", "progress", notice);
+          onDegradation?.(notice);
         })
       : dedupedPapers;
   const funnelFiltered = filteredPapers.length;

@@ -10,7 +10,7 @@
 
 import type { SseWriter } from "./SSE";
 import { log } from "@/Lib/Logger";
-import type { ProgressCode, ProgressLevel, ProgressStatus, ProgressEvent } from "@/Types/Progress";
+import type { ProgressLevel, ProgressLine, ProgressStatus, ProgressEvent } from "@/Types/Progress";
 
 // ─── Reporter Configuration ──────────────────────────────────────────────────
 
@@ -75,9 +75,7 @@ function logProgress(event: ProgressEvent): void {
 // ─── Progress Reporter Interface ─────────────────────────────────────────────
 
 /** A line the client words from its code; a plain string is shown as it is. */
-export type ProgressText =
-  | string
-  | { code: ProgressCode; message: string; metrics?: Record<string, unknown>; error?: string };
+export type ProgressText = string | ProgressLine;
 
 function textFields(
   text: ProgressText | undefined,

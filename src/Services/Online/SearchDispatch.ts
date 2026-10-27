@@ -7,6 +7,7 @@ import { isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiErro
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
+import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
@@ -383,7 +384,7 @@ function applyMetadataFilters(papers: NormalizedPaper[], filters: QueryFilters):
 export function applyMetadataFiltersWithRelaxation(
   papers: NormalizedPaper[],
   filters: QueryFilters,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
 ): NormalizedPaper[] {
   const result = applyMetadataFilters(papers, filters);
   if (result.length > 0) return result;
@@ -409,9 +410,11 @@ export function applyMetadataFiltersWithRelaxation(
   });
 
   if (relaxedQuality.length > 0) {
-    onDegradation?.(
-      `Online quality filters yielded 0 papers, relaxed to all tiers (${relaxedQuality.length} papers available)`,
-    );
+    onDegradation?.({
+      code: "online_quality_relaxed",
+      message: `Online quality filters yielded 0 papers, relaxed to all tiers (${relaxedQuality.length} papers available)`,
+      metrics: { count: relaxedQuality.length },
+    });
     return relaxedQuality;
   }
 
@@ -427,13 +430,19 @@ export function applyMetadataFiltersWithRelaxation(
     });
 
     if (relaxedCitation.length > 0) {
-      onDegradation?.(
-        `Quality + citation filters yielded 0 papers, relaxed both (${relaxedCitation.length} papers available)`,
-      );
+      onDegradation?.({
+        code: "online_citation_relaxed",
+        message: `Quality + citation filters yielded 0 papers, relaxed both (${relaxedCitation.length} papers available)`,
+        metrics: { count: relaxedCitation.length },
+      });
       return relaxedCitation;
     }
   }
 
-  onDegradation?.(`${papers.length} papers found before filtering, 0 after all filters (even after relaxation)`);
+  onDegradation?.({
+    code: "online_filters_empty",
+    message: `${papers.length} papers found before filtering, 0 after all filters (even after relaxation)`,
+    metrics: { count: papers.length },
+  });
   return [];
 }

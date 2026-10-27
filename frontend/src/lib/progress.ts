@@ -22,6 +22,24 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   duplicate: "progress.duplicate",
   ingested: "progress.ingested",
   ingest_failed: "progress.ingestFailed",
+  keyword_only_index_mismatch: "progress.keywordOnlyIndexMismatch",
+  query_embedding_failed: "progress.queryEmbeddingFailed",
+  vector_search_failed: "progress.vectorSearchFailed",
+  keyword_search_failed: "progress.keywordSearchFailed",
+  expanded_vector_search_skipped: "progress.expandedVectorSearchSkipped",
+  reranker_unavailable: "progress.rerankerUnavailable",
+  quality_filter_relaxed: "progress.qualityFilterRelaxed",
+  quality_filter_removed: "progress.qualityFilterRemoved",
+  no_results_after_relaxation: "progress.noResultsAfterRelaxation",
+  source_partial_failure: "progress.sourcePartialFailure",
+  source_failed: "progress.sourceFailed",
+  search_deadline: "progress.searchDeadline",
+  online_quality_relaxed: "progress.onlineQualityRelaxed",
+  online_citation_relaxed: "progress.onlineCitationRelaxed",
+  online_filters_empty: "progress.onlineFiltersEmpty",
+  ocr_all_failed: "progress.ocrAllFailed",
+  ocr_fallback: "progress.ocrFallback",
+  ocr_provider_failed: "progress.ocrProviderFailed",
 };
 
 /** The event's own words: from its code when the client knows it, else the server's message. */
@@ -29,6 +47,17 @@ function progressMessage(data: Record<string, unknown>): string {
   const code = progressCodeSchema.safeParse(data.code);
   if (code.success) return i18n.t(PROGRESS_KEYS[code.data], { ...asRecord(data.metrics), error: data.error });
   return typeof data.message === "string" ? data.message : "";
+}
+
+/**
+ * The line a status event adds to the run log. Its step already says what happened at the start and
+ * on a reconnect, so those are worded here; any other step brings its own detail (a cancel reason,
+ * empty when there is none). Null when the event says nothing.
+ */
+export function formatStatusDetail(data: Record<string, unknown>): string | null {
+  if (data.step === "init") return i18n.t("progress.started");
+  if (data.step === "reconnected") return i18n.t("progress.reconnected");
+  return typeof data.detail === "string" ? data.detail : null;
 }
 
 /**

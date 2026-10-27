@@ -30,6 +30,25 @@ export const progressCodeSchema = z.enum([
   "duplicate",
   "ingested",
   "ingest_failed",
+  // Degradations: a fallback the run took, said once in the log beside the stage it hit.
+  "keyword_only_index_mismatch",
+  "query_embedding_failed",
+  "vector_search_failed",
+  "keyword_search_failed",
+  "expanded_vector_search_skipped",
+  "reranker_unavailable",
+  "quality_filter_relaxed",
+  "quality_filter_removed",
+  "no_results_after_relaxation",
+  "source_partial_failure",
+  "source_failed",
+  "search_deadline",
+  "online_quality_relaxed",
+  "online_citation_relaxed",
+  "online_filters_empty",
+  "ocr_all_failed",
+  "ocr_fallback",
+  "ocr_provider_failed",
 ]);
 export type ProgressCode = z.infer<typeof progressCodeSchema>;
 
@@ -55,3 +74,9 @@ export const progressEventSchema = z.object({
 });
 
 export type ProgressEvent = z.infer<typeof progressEventSchema>;
+
+/** A line the client words from its code, with the English kept for logs and API readers. */
+export const progressLineSchema = progressEventSchema
+  .pick({ message: true, metrics: true, error: true })
+  .extend({ code: progressCodeSchema });
+export type ProgressLine = z.infer<typeof progressLineSchema>;

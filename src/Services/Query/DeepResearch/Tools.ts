@@ -729,7 +729,7 @@ async function executeSearchOnline(
     sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
-    onDegradation: (msg) => degradations.push(msg),
+    onDegradation: (notice) => degradations.push(notice.message),
     onProviderResult: (provider, outcome) => {
       if ("error" in outcome) providerFailed = true;
       ctx.domainEvidenceStore.activity.recordPaperSearch(provider, outcome);

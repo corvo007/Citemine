@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/lib/sse/events";
 import { i18n } from "@/lib/i18n";
-import { formatProgressDetail } from "@/lib/progress";
+import { formatProgressDetail, formatStatusDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
 
@@ -45,7 +45,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
         ...state,
         queryId: typeof data.queryId === "string" ? data.queryId : state.queryId,
         statusStep: step,
-        statusDetail: typeof data.detail === "string" ? data.detail : state.statusDetail,
+        statusDetail: formatStatusDetail(data) ?? state.statusDetail,
         done: step === "cancelled" ? true : state.done,
         cancelled: step === "cancelled" ? true : state.cancelled,
       };

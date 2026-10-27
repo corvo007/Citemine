@@ -5,7 +5,7 @@ import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
-import { formatProgressDetail } from "@/lib/progress";
+import { formatProgressDetail, formatStatusDetail } from "@/lib/progress";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
@@ -132,7 +132,7 @@ export function SearchPage() {
       }
       if (event.type === "status") {
         const data = asRecord(event.data);
-        if (typeof data.detail === "string") pushStatus(data.detail);
+        pushStatus(formatStatusDetail(data) ?? "");
         if (typeof data.queryId === "string" && streamRef.current != null) {
           streamRef.current.queryId = data.queryId;
           if (pendingCancelRef.current) {

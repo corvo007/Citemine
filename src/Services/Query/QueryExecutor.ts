@@ -41,6 +41,7 @@ import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
+import type { ProgressLine } from "@/Types/Progress";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
@@ -81,12 +82,6 @@ export async function executeQuery(
 
       // FTS-only degradation during reindex (instead of hard 503 block)
       const ftsOnly = isReindexRequired();
-      if (ftsOnly) {
-        write("status", {
-          step: "degradation",
-          detail: "Embedding provenance is unverified or changed; run citemine reindex. Using keyword search only.",
-        });
-      }
 
       // Preflight: fail fast if required providers are missing/disabled
       preflightCheck(settings, searchMode, { listOnly, ftsOnly });
@@ -96,8 +91,13 @@ export async function executeQuery(
       ctx.tracer.nameTid(PID.PIPELINE, 2, "early_ann");
       ctx.tracer.nameTid(PID.PIPELINE, 3, "early_fts");
       ctx.tracer.event("pipeline_mode", { attrs: { searchMode } });
-      if (ftsOnly)
+      if (ftsOnly) {
+        ctx.progress.stage("degradation", "progress", {
+          code: "keyword_only_index_mismatch",
+          message: "Embedding provenance is unverified or changed; run citemine reindex. Using keyword search only.",
+        });
         ctx.tracer.event("fts_only_degradation", { attrs: { reason: "embedding_provenance_unverified_or_changed" } });
+      }
 
       // Persist query record (status=searching) — row already exists with status "queued" from route
       updateQueryStatus(queryId, "searching");
@@ -114,8 +114,8 @@ export async function executeQuery(
       const { retrieval: retrievalConfig } = settings;
       const limit = retrievalConfig.maxCandidates;
 
-      const notifyDegradation = (msg: string): void => {
-        if (ctx != null) ctx.updateStep("degradation", msg);
+      const notifyDegradation = (notice: ProgressLine): void => {
+        if (ctx != null) ctx.progress.stage("degradation", "progress", notice);
       };
 
       // Launch early retrieval during planning (local/hybrid only)
@@ -133,7 +133,10 @@ export async function executeQuery(
             }
             log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
             earlyAnnSpan?.setStatus("degraded");
-            notifyDegradation(`Early ANN search failed, using FTS-only results`);
+            notifyDegradation({
+              code: "vector_search_failed",
+              message: "Early ANN search failed, using FTS-only results",
+            });
             return [] as CandidateEvidence[];
           });
         }
@@ -146,7 +149,10 @@ export async function executeQuery(
             efSpan.setStatus("error");
             if (signal?.aborted === true) throw err;
             log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
-            notifyDegradation("Early FTS search failed, using ANN-only results");
+            notifyDegradation({
+              code: "keyword_search_failed",
+              message: "Early FTS search failed, using ANN-only results",
+            });
           } finally {
             efSpan.end();
           }
@@ -243,7 +249,10 @@ export async function executeQuery(
                     throw err;
                   log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
                   exAnnSpan.setStatus("degraded");
-                  notifyDegradation("Expanded vector search skipped; results use the remaining retrieval routes.");
+                  notifyDegradation({
+                    code: "expanded_vector_search_skipped",
+                    message: "Expanded vector search skipped; results use the remaining retrieval routes.",
+                  });
                   return [] as CandidateEvidence[];
                 }),
               ),
@@ -413,7 +422,10 @@ export async function executeQuery(
           err instanceof Error && err.cause != null ? ` (${(err.cause as Error).message ?? err.cause})` : "";
         log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
         ctx.tracer.event("reranker_degradation", { attrs: { reason: msg } });
-        notifyDegradation("Reranker unavailable, results ranked by retrieval score only");
+        notifyDegradation({
+          code: "reranker_unavailable",
+          message: "Reranker unavailable, results ranked by retrieval score only",
+        });
         reranked = rerankCandidates;
       }
       ctx.stopTimer("reranking");

@@ -124,7 +124,9 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
     if (!existsSync(pdfPath)) return { ...base, status: "skipped", reason: `PDF missing: ${pdfPath}` };
     // Cache-first: a version bump already invalidates stale caches
     const cached = getOcrCache(row.contentHash);
-    regions = cached ?? setOcrCache(row.contentHash, await parsePdf(pdfPath, opts.onStatus, opts.signal));
+    regions =
+      cached ??
+      setOcrCache(row.contentHash, await parsePdf(pdfPath, (notice) => opts.onStatus?.(notice.message), opts.signal));
     timings["ocr"] = Date.now() - t;
   } else if (row.fulltextSource === "html_api") {
     const key = opts.cache != null ? fetchCacheKey(opts.cache.version, fetchInputs(row, minWords)) : "";

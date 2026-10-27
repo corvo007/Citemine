@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { i18n } from "@/lib/i18n";
-import { formatProgressDetail } from "@/lib/progress";
+import { formatProgressDetail, formatStatusDetail } from "@/lib/progress";
 
 describe("formatProgressDetail", () => {
   it("words a coded line in the interface language, with its numbers and its source", async () => {
@@ -21,5 +21,29 @@ describe("formatProgressDetail", () => {
     await i18n.changeLanguage("zh");
     expect(formatProgressDetail({ message: "Ingestion complete", paperTitle: "T" })).toBe("T: Ingestion complete");
     expect(formatProgressDetail({ code: "something_new", message: "Something new" })).toBe("Something new");
+  });
+
+  it("words a degradation with its numbers", async () => {
+    await i18n.changeLanguage("zh");
+    expect(
+      formatProgressDetail({
+        code: "quality_filter_relaxed",
+        message: "Quality filter relaxed: top → high (4 results)",
+        metrics: { fromTier: 1, toTier: 2, count: 4 },
+        stage: "degradation",
+      }),
+    ).toBe("质量筛选从第 1 档放宽到第 2 档（4 条）");
+  });
+});
+
+describe("formatStatusDetail", () => {
+  it("words the start and a reconnect from the step, and keeps a cancel's reason, empty or not", async () => {
+    await i18n.changeLanguage("zh");
+    expect(formatStatusDetail({ step: "init", detail: "Query started" })).toBe("开始检索");
+    expect(formatStatusDetail({ step: "reconnected", detail: "Rejoined: done" })).toBe("已重新连接");
+    expect(formatStatusDetail({ step: "cancelled", detail: "Server restarted" })).toBe("Server restarted");
+    expect(formatStatusDetail({ step: "cancelled", detail: "" })).toBe("");
+    expect(formatStatusDetail({ step: "init", followUpId: "f" })).toBe("开始检索");
+    expect(formatStatusDetail({ step: "answering" })).toBeNull();
   });
 });

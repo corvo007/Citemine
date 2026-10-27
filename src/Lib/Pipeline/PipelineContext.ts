@@ -31,8 +31,6 @@ export interface PipelineContext {
   /** Per-paper provenance funnel (Online search only). undefined when TRACE != "1". */
   readonly funnel?: PaperFunnel;
 
-  /** @deprecated Use ctx.progress.stage() instead */
-  updateStep(step: string, detail: string): void;
   checkAbort(): void;
 
   startTimer(name: string): void;
@@ -76,13 +74,6 @@ export function createPipelineContext(opts: {
     progress,
     tracer,
     funnel,
-
-    updateStep(step: string, detail: string) {
-      // Legacy: also push status event for backward compatibility
-      opts.write("status", { step, detail, elapsedMs: Date.now() - startedAt });
-      // New: also report via progress
-      progress.stage(step, "progress", detail);
-    },
 
     checkAbort() {
       if (opts.signal != null && opts.signal.aborted) throw new AbortError();

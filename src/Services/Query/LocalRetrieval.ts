@@ -22,6 +22,7 @@ import {
 import { log } from "@/Lib/Logger";
 import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
+import type { ProgressLine } from "@/Types/Progress";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
@@ -38,7 +39,7 @@ function getWorkIdsForLibraries(libraryIds: string[]): Set<string> {
 
 export interface LocalRetrievalOptions {
   filters?: QueryFilters;
-  onDegradation?: (msg: string) => void;
+  onDegradation?: (notice: ProgressLine) => void;
   /** Search across multiple libraries (default: current library) */
   libraryIds?: string[];
   retrievalConfig?: RetrievalConfig;
@@ -74,7 +75,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (!compatibility.compatible) {
     const message = `${compatibility.reason} Using keyword search only.`;
     log.warn({ module: "Retrieval" }, message);
-    onDegradation?.(message);
+    onDegradation?.({ code: "keyword_only_index_mismatch", message });
     opts.tracer?.event("fts_only_degradation", { attrs: { reason: "embedding_provenance_unverified_or_changed" } });
   }
 
@@ -98,7 +99,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
       signal?.throwIfAborted();
       if (err instanceof Error && err.name === "AbortError") throw err;
       log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
-      onDegradation?.("Query embedding failed, using FTS-only results");
+      onDegradation?.({ code: "query_embedding_failed", message: "Query embedding failed, using FTS-only results" });
     }
   }
 
@@ -139,7 +140,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     allAnn.push(...annResult.value.map(uniqueRouteCandidates));
   } else {
     log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${annResult.reason}`);
-    onDegradation?.("ANN search failed, using FTS-only results");
+    onDegradation?.({ code: "vector_search_failed", message: "ANN search failed, using FTS-only results" });
   }
   log.debug({ module: "Retrieval" }, `FTS+ANN across ${libraryIds.length} libs: ${Date.now() - searchStart}ms`);
 
@@ -638,7 +639,7 @@ function quartileRank(q: string): number {
 function applyFiltersWithRelaxation(
   candidates: CandidateEvidence[],
   filters: QueryFilters,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
 ): CandidateEvidence[] {
   // Fetch metadata once — reuse across all relaxation attempts (was: up to 5× redundant DB queries)
   const meta = prefetchFilterMetadata(candidates);
@@ -654,7 +655,11 @@ function applyFiltersWithRelaxation(
     if (relaxed.length > 0) {
       const from = TIER_LABELS[filters.minSourceQuality] ?? String(filters.minSourceQuality);
       const to = TIER_LABELS[tier] ?? String(tier);
-      onDegradation?.(`Quality filter relaxed: ${from} → ${to} (${relaxed.length} results)`);
+      onDegradation?.({
+        code: "quality_filter_relaxed",
+        message: `Quality filter relaxed: ${from} → ${to} (${relaxed.length} results)`,
+        metrics: { fromTier: filters.minSourceQuality, toTier: tier, count: relaxed.length },
+      });
       return relaxed;
     }
   }
@@ -662,10 +667,14 @@ function applyFiltersWithRelaxation(
   // Try with no quality filter at all
   const noQuality = applyFiltersWithMeta(candidates, { ...filters, minSourceQuality: undefined }, meta);
   if (noQuality.length > 0) {
-    onDegradation?.(`Quality filter removed entirely (${noQuality.length} results)`);
+    onDegradation?.({
+      code: "quality_filter_removed",
+      message: `Quality filter removed entirely (${noQuality.length} results)`,
+      metrics: { count: noQuality.length },
+    });
     return noQuality;
   }
 
-  onDegradation?.("No results even after filter relaxation");
+  onDegradation?.({ code: "no_results_after_relaxation", message: "No results even after filter relaxation" });
   return [];
 }

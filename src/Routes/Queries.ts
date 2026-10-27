@@ -532,7 +532,7 @@ queriesRoute.post(
       sources: body.sources,
       filters: body.filters,
       signal: c.req.raw.signal,
-      onDegradation: (msg) => degradations.push(msg),
+      onDegradation: (notice) => degradations.push(notice.message),
     });
     const cached = cacheCandidates(papers);
     const candidates = [...cached.entries()].map(([candidateId, p]) => ({

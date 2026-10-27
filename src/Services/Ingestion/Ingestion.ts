@@ -5,6 +5,7 @@ import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
+import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion, IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/types";
 import { convertToContentRegions } from "@/Providers/FullText/types";
@@ -72,7 +73,7 @@ export async function ingestPaper(input: IngestionInput): Promise<string> {
  */
 export async function ingestPaperCore(
   input: IngestionInput,
-  onDegradation?: (msg: string) => void,
+  onDegradation?: (notice: ProgressLine) => void,
   libraryId?: string,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; tid?: number },
