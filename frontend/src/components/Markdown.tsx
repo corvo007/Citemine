@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useMemo, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
@@ -249,7 +249,7 @@ function injectCitations(children: ReactNode, render: (text: string) => ReactNod
  * text-bearing blocks become clickable evidence chips; with a report's numbered references, `[n]`
  * becomes a chip named after its source that jumps to the entry, and the entries carry ids.
  */
-export function Markdown({
+export const Markdown = memo(function Markdown({
   content,
   citations,
   references,
@@ -354,4 +354,4 @@ export function Markdown({
       </ReactMarkdown>
     </div>
   );
-}
+});

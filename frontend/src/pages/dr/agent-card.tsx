@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Virtuoso } from "react-virtuoso";
 import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
+import { ExpansionScope, LazyDetails } from "@/components/LazyDetails";
+import { useExpansionState } from "@/lib/expansion-state";
 import { formatProgressDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { DrAgentNote } from "@/stores/drStore";
@@ -24,6 +27,13 @@ type RunStatus = "running" | "done" | "stopped";
 export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollParent, setScrollParent] = useState<HTMLElement>();
+  useLayoutEffect(() => {
+    let parent = ref.current?.parentElement;
+    while (parent != null && !/auto|scroll/u.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+    setScrollParent(parent ?? undefined);
+  }, []);
   const status: RunStatus = run.done != null ? "done" : finished ? "stopped" : "running";
   const { role, ordinal } = agentRole(run.agentId);
   const label = role === "other" ? run.agentId : t(ROLE_KEYS[role], { n: ordinal });
@@ -31,54 +41,66 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
   const latest = status === "running" ? run.steps.at(-1) : undefined;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <div className="mb-2 rounded-lg border border-line bg-surface">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60"
-      >
-        <Chevron size={14} className="mt-0.5 shrink-0 text-faint" />
-        <span className="block min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium text-ink">{label}</span>
-            {role !== "other" && <span className="font-mono text-[10px] text-faint">{run.agentId}</span>}
-            <StatusBadge status={status} />
-            {run.done != null && <RunMeta done={run.done} />}
-          </span>
-          {subtitle != null && subtitle.length > 0 && (
-            <span className="mt-1 block break-words text-xs leading-relaxed text-ink-2">{subtitle}</span>
-          )}
-          {run.toolCounts.length > 0 && (
-            <span className="mt-1.5 flex flex-wrap gap-1">
-              {run.toolCounts.map(([tool, count]) => (
-                <Badge key={tool} tone="outline" mono>
-                  {tool} ×{count}
-                </Badge>
-              ))}
+    <ExpansionScope id={run.key}>
+      <div ref={ref} className="mb-2 rounded-lg border border-line bg-surface">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60"
+        >
+          <Chevron size={14} className="mt-0.5 shrink-0 text-faint" />
+          <span className="block min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-sm font-medium text-ink">{label}</span>
+              {role !== "other" && <span className="font-mono text-[10px] text-faint">{run.agentId}</span>}
+              <StatusBadge status={status} />
+              {run.done != null && <RunMeta done={run.done} />}
             </span>
-          )}
-        </span>
-      </button>
-      {!open && latest != null && (
-        <div className="border-t border-line px-3 py-1.5 pl-9">
-          <StepView step={latest} compact />
-        </div>
-      )}
-      {open && (
-        <ol className="space-y-2.5 border-t border-line px-3 py-2.5 pl-9">
-          {run.steps.length === 0 ? (
-            <li className="text-xs text-faint">{t("drTimeline.noSteps")}</li>
-          ) : (
-            run.steps.map((step) => (
-              <li key={step.key}>
-                <StepView step={step} compact={false} />
-              </li>
-            ))
-          )}
-        </ol>
-      )}
-    </div>
+            {subtitle != null && subtitle.length > 0 && (
+              <span className="mt-1 block break-words text-xs leading-relaxed text-ink-2">{subtitle}</span>
+            )}
+            {run.toolCounts.length > 0 && (
+              <span className="mt-1.5 flex flex-wrap gap-1">
+                {run.toolCounts.map(([tool, count]) => (
+                  <Badge key={tool} tone="outline" mono>
+                    {tool} ×{count}
+                  </Badge>
+                ))}
+              </span>
+            )}
+          </span>
+        </button>
+        {!open && latest != null && (
+          <div className="border-t border-line px-3 py-1.5 pl-9">
+            <StepView step={latest} compact />
+          </div>
+        )}
+        {open && (
+          <div className="border-t border-line px-3 py-2.5 pl-9">
+            {run.steps.length === 0 ? (
+              <p className="text-xs text-faint">{t("drTimeline.noSteps")}</p>
+            ) : (
+              scrollParent != null && (
+                <Virtuoso
+                  data={run.steps}
+                  customScrollParent={scrollParent}
+                  defaultItemHeight={84}
+                  computeItemKey={(_index, step) => step.key}
+                  itemContent={(_index, step) => (
+                    <ExpansionScope id={step.key}>
+                      <div className="py-1.5" data-testid="agent-step">
+                        <StepView step={step} compact={false} />
+                      </div>
+                    </ExpansionScope>
+                  )}
+                />
+              )
+            )}
+          </div>
+        )}
+      </div>
+    </ExpansionScope>
   );
 }
 
@@ -121,12 +143,15 @@ function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
   if (note.kind === "thinking") {
     if (compact) return <p className="line-clamp-1 text-xs italic text-faint">{text}</p>;
     return (
-      <details className="group text-xs">
-        <summary className="cursor-pointer text-faint hover:text-muted">
-          {t("drTimeline.thinking", { count: text.length })}
-        </summary>
-        <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-muted">{text}</p>
-      </details>
+      <LazyDetails
+        id="thinking"
+        className="group text-xs"
+        summary={
+          <span className="text-faint hover:text-muted">{t("drTimeline.thinking", { count: text.length })}</span>
+        }
+      >
+        {() => <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-muted">{text}</p>}
+      </LazyDetails>
     );
   }
   if (compact) return <p className="line-clamp-1 text-xs text-ink-2">{text}</p>;
@@ -167,12 +192,17 @@ function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }
         </span>
       </div>
       {!compact && args != null && (
-        <details className="mt-1 pl-1">
-          <summary className="cursor-pointer text-faint hover:text-muted">{t("drTimeline.arguments")}</summary>
-          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-line bg-paper p-2.5 font-mono text-[11px] leading-relaxed text-ink-2">
-            {JSON.stringify(args, null, 2)}
-          </pre>
-        </details>
+        <LazyDetails
+          id="arguments"
+          className="mt-1 pl-1"
+          summary={<span className="text-faint hover:text-muted">{t("drTimeline.arguments")}</span>}
+        >
+          {() => (
+            <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-line bg-paper p-2.5 font-mono text-[11px] leading-relaxed text-ink-2">
+              {JSON.stringify(args, null, 2)}
+            </pre>
+          )}
+        </LazyDetails>
       )}
     </div>
   );
@@ -253,24 +283,29 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
         <ul className="mt-1 list-disc space-y-1 pl-9 leading-relaxed text-ink-2">
           {findings.map((finding, index) => (
             <li key={index}>
-              <ClampedText text={finding} />
+              <ClampedText text={finding} expansionId={`finding-${index}`} />
             </li>
           ))}
         </ul>
       )}
       {!compact && item?.output != null && (
-        <details className="mt-1 pl-5">
-          <summary className="cursor-pointer text-faint hover:text-muted">{t("drTimeline.output")}</summary>
-          <div className="mt-1.5">
-            <DatabaseRecordView
-              sections={Object.entries(item.output).map(([key, value]) => ({
-                id: key,
-                title: key,
-                text: JSON.stringify(value),
-              }))}
-            />
-          </div>
-        </details>
+        <LazyDetails
+          id="output"
+          className="mt-1 pl-5"
+          summary={<span className="text-faint hover:text-muted">{t("drTimeline.output")}</span>}
+        >
+          {() => (
+            <div className="mt-1.5">
+              <DatabaseRecordView
+                    sections={Object.entries(item.output ?? {}).map(([key, value]) => ({
+                  id: key,
+                  title: key,
+                  text: JSON.stringify(value),
+                }))}
+              />
+            </div>
+          )}
+        </LazyDetails>
       )}
     </div>
   );
@@ -281,19 +316,32 @@ function DraftView({ title, text, compact }: { title: string; text: string; comp
   const label = t("drTimeline.draft", { count: text.length });
   if (compact) return <p className="text-xs text-ink-2">{label}</p>;
   return (
-    <details className="text-xs">
-      <summary className="cursor-pointer text-ink">
-        {label} <span className="text-muted">{title}</span>
-      </summary>
-      <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-ink-2">{text}</p>
-    </details>
+    <LazyDetails
+      id="draft"
+      className="text-xs"
+      summary={
+        <span className="text-ink">
+          {label} <span className="text-muted">{title}</span>
+        </span>
+      }
+    >
+      {() => <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-ink-2">{text}</p>}
+    </LazyDetails>
   );
 }
 
 /** Pre-wrapped text, clamped to four lines, with a toggle only when the clamp actually hides something. */
-export function ClampedText({ text, className }: { text: string; className?: string }) {
+export function ClampedText({
+  text,
+  className,
+  expansionId = "text",
+}: {
+  text: string;
+  className?: string;
+  expansionId?: string;
+}) {
   const { t } = useTranslation();
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useExpansionState(expansionId);
   const [clipped, setClipped] = useState(false);
   const ref = useRef<HTMLParagraphElement>(null);
   // Whether four lines hold the text depends on the width it is laid out at, not on its length.

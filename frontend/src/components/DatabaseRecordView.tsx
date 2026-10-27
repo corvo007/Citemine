@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { ExpansionScope, LazyDetails } from "./LazyDetails";
 
 /** One field of a frozen database record: the providers store each field's value as JSON text. */
 export interface RecordSection {
@@ -121,15 +123,17 @@ function InlinePairs({ record, mode }: { record: { [key: string]: Json }; mode: 
   return (
     <span className="break-words">
       {entries.slice(0, 4).map(([key, item], index) => (
-        <span key={key}>
-          {index > 0 ? " · " : ""}
-          <span className="text-muted">{humanizeKey(key)}: </span>
-          {isPrimitive(unwrap(item)) ? (
-            <Primitive value={unwrap(item) as string | number | boolean | null} place="cell" />
-          ) : (
-            <Value value={item} depth={MAX_DEPTH} mode={mode} place="cell" />
-          )}
-        </span>
+        <ExpansionScope key={key} id={key}>
+          <span>
+            {index > 0 ? " · " : ""}
+            <span className="text-muted">{humanizeKey(key)}: </span>
+            {isPrimitive(unwrap(item)) ? (
+              <Primitive value={unwrap(item) as string | number | boolean | null} place="cell" />
+            ) : (
+              <Value value={item} depth={MAX_DEPTH} mode={mode} place="cell" />
+            )}
+          </span>
+        </ExpansionScope>
       ))}
       <More count={entries.length - 4} />
     </span>
@@ -165,7 +169,9 @@ function RecordTable({
             <tr key={index} className="border-b border-line align-top">
               {columns.map((column) => (
                 <td key={column} className="py-1 pr-3">
-                  <Value value={row[column] ?? null} depth={depth + 1} mode={mode} place="cell" />
+                  <ExpansionScope id={`${index}/${column}`}>
+                    <Value value={row[column] ?? null} depth={depth + 1} mode={mode} place="cell" />
+                  </ExpansionScope>
                 </td>
               ))}
             </tr>
@@ -187,12 +193,17 @@ function Value({ value: raw, depth, mode, place }: { value: Json; depth: number;
       <div className="space-y-2">
         {value.map((section, index) =>
           mode === "compact" || place === "cell" ? (
-            <details key={index}>
-              <summary className="cursor-pointer font-medium text-ink">{section.title}</summary>
-              <div className="mt-1 text-ink-2">
-                <Text value={section.text} place="block" />
-              </div>
-            </details>
+            <LazyDetails
+              key={index}
+              id={`section-${index}`}
+              summary={<span className="font-medium text-ink">{section.title}</span>}
+            >
+              {() => (
+                <div className="mt-1 text-ink-2">
+                  <Text value={section.text} place="block" />
+                </div>
+              )}
+            </LazyDetails>
           ) : (
             <div key={index}>
               <div className="font-medium text-ink">{section.title}</div>
@@ -227,21 +238,27 @@ function Value({ value: raw, depth, mode, place }: { value: Json; depth: number;
     // Rows inside a cell fold to their count: a table in a table cell has no room to read.
     if (place === "cell" || depth >= MAX_DEPTH) {
       return (
-        <details>
-          <summary className="cursor-pointer text-ink">{t("dr.itemCount", { count: value.length })}</summary>
-          <ol className="mt-1 list-decimal space-y-1 pl-4">
-            {value.slice(0, limits.rows).map((item, index) => (
-              <li key={index}>
-                {isRecord(unwrap(item)) ? (
-                  <InlinePairs record={unwrap(item) as { [key: string]: Json }} mode={mode} />
-                ) : (
-                  <Value value={item} depth={depth + 1} mode={mode} place="cell" />
-                )}
-              </li>
-            ))}
-            <More count={value.length - limits.rows} />
-          </ol>
-        </details>
+        <LazyDetails
+          id="items"
+          summary={<span className="text-ink">{t("dr.itemCount", { count: value.length })}</span>}
+        >
+          {() => (
+            <ol className="mt-1 list-decimal space-y-1 pl-4">
+              {value.slice(0, limits.rows).map((item, index) => (
+                <li key={index}>
+                  <ExpansionScope id={String(index)}>
+                    {isRecord(unwrap(item)) ? (
+                      <InlinePairs record={unwrap(item) as { [key: string]: Json }} mode={mode} />
+                    ) : (
+                      <Value value={item} depth={depth + 1} mode={mode} place="cell" />
+                    )}
+                  </ExpansionScope>
+                </li>
+              ))}
+              <More count={value.length - limits.rows} />
+            </ol>
+          )}
+        </LazyDetails>
       );
     }
     if (tabular) return <RecordTable rows={rows} columns={columns} depth={depth} mode={mode} />;
@@ -249,7 +266,9 @@ function Value({ value: raw, depth, mode, place }: { value: Json; depth: number;
       <ol className="list-decimal space-y-1 pl-4">
         {value.slice(0, limits.rows).map((item, index) => (
           <li key={index}>
-            <Value value={item} depth={depth + 1} mode={mode} place={place} />
+            <ExpansionScope id={String(index)}>
+              <Value value={item} depth={depth + 1} mode={mode} place={place} />
+            </ExpansionScope>
           </li>
         ))}
         <More count={value.length - limits.rows} />
@@ -262,12 +281,14 @@ function Value({ value: raw, depth, mode, place }: { value: Json; depth: number;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
       {entries.map(([key, item]) => (
-        <div key={key} className="contents">
-          <dt className="text-muted">{humanizeKey(key)}</dt>
-          <dd className="min-w-0">
-            <Value value={item} depth={depth + 1} mode={mode} place={place} />
-          </dd>
-        </div>
+        <ExpansionScope key={key} id={key}>
+          <div className="contents">
+            <dt className="text-muted">{humanizeKey(key)}</dt>
+            <dd className="min-w-0">
+              <Value value={item} depth={depth + 1} mode={mode} place={place} />
+            </dd>
+          </div>
+        </ExpansionScope>
       ))}
     </dl>
   );
@@ -278,25 +299,33 @@ const FOLD_THRESHOLD = { compact: 2500, full: 12000 };
 
 function Section({ section, mode }: { section: RecordSection; mode: Mode }) {
   const { t } = useTranslation();
-  const value = parseValue(section.text);
-  const folded = !isPrimitive(value) && !isSectionList(value) && section.text.length > FOLD_THRESHOLD[mode];
+  const folded = section.text.length > FOLD_THRESHOLD[mode];
   return (
     <div className="contents">
       <dt className="text-muted">{humanizeKey(section.title)}</dt>
       <dd className="min-w-0 text-ink-2">
         {folded ? (
-          <details>
-            <summary className="cursor-pointer text-ink">{t("dr.foldedField", { count: section.text.length })}</summary>
-            <div className="mt-1.5">
-              <Value value={value} depth={0} mode={mode} place="block" />
-            </div>
-          </details>
+          <LazyDetails
+            id="field"
+            summary={<span className="text-ink">{t("dr.foldedField", { count: section.text.length })}</span>}
+          >
+            {() => (
+              <div className="mt-1.5">
+                <SectionValue text={section.text} mode={mode} />
+              </div>
+            )}
+          </LazyDetails>
         ) : (
-          <Value value={value} depth={0} mode={mode} place="block" />
+          <SectionValue text={section.text} mode={mode} />
         )}
       </dd>
     </div>
   );
+}
+
+function SectionValue({ text, mode }: { text: string; mode: Mode }) {
+  const value = useMemo(() => parseValue(text), [text]);
+  return <Value value={value} depth={0} mode={mode} place="block" />;
 }
 
 /**
@@ -314,18 +343,27 @@ export function DatabaseRecordView({ sections, compact = false }: { sections: Re
     <div className="text-xs">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
         {shown.map((section) => (
-          <Section key={section.id} section={section} mode={mode} />
+          <ExpansionScope key={section.id} id={section.id}>
+            <Section section={section} mode={mode} />
+          </ExpansionScope>
         ))}
       </dl>
       {rest.length > 0 && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-ink-2">{t("dr.moreFields", { count: rest.length })}</summary>
-          <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-            {rest.map((section) => (
-              <Section key={section.id} section={section} mode={mode} />
-            ))}
-          </dl>
-        </details>
+        <LazyDetails
+          id="more-fields"
+          className="mt-2"
+          summary={<span className="text-ink-2">{t("dr.moreFields", { count: rest.length })}</span>}
+        >
+          {() => (
+            <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+              {rest.map((section) => (
+                <ExpansionScope key={section.id} id={section.id}>
+                  <Section section={section} mode={mode} />
+                </ExpansionScope>
+              ))}
+            </dl>
+          )}
+        </LazyDetails>
       )}
     </div>
   );

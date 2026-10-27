@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { api } from "@/lib/api/client";
 import type { SseEnvelope } from "@/lib/sse/events";
 import { reconnectFollowUp, regenerateFollowUp, streamFollowUp } from "@/lib/sse/stream";
@@ -110,7 +111,8 @@ export function useFollowUps(queryId: string | null) {
 
   const running = turns.some((turn) => turn.status === "running");
   // Passages the thread found, numbered after everything already on the page.
-  const evidence = useMemo<EvidenceEvent[]>(() => turns.flatMap((turn) => turn.evidence), [turns]);
+  const selectEvidence = useShallow((list: FollowUpTurn[]): EvidenceEvent[] => list.flatMap((turn) => turn.evidence));
+  const evidence = selectEvidence(turns);
 
   return { turns, evidence, running, loadError, ask, regenerate, clear, cancel };
 }

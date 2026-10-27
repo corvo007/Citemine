@@ -64,6 +64,7 @@ export function SearchPage() {
   const [statusLines, setStatusLines] = useState<string[]>([]);
   const [highlightCtx, setHighlightCtx] = useState<string | null>(null);
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ contextId: string } | null>(null);
   const [filter, setFilter] = useState<EvidenceFilter>("all");
   // Bumped by "Reconnect" to load the run again after its stream failed.
   const [reconnects, setReconnects] = useState(0);
@@ -121,6 +122,7 @@ export function SearchPage() {
     setStatusLines([]);
     setHighlightCtx(null);
     setFocusCtx(null);
+    setFocusRequest(null);
     setFilter("all");
     setQuote(null);
   }, []);
@@ -362,9 +364,7 @@ export function SearchPage() {
   const focusEvidence = useCallback((item: EvidenceEvent) => {
     setFilter("all");
     setFocusCtx(item.contextId);
-    window.setTimeout(() => {
-      document.getElementById(`evidence-${item.contextId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 0);
+    setFocusRequest({ contextId: item.contextId });
   }, []);
 
   const openEvidence = useCallback(
@@ -581,6 +581,7 @@ export function SearchPage() {
       />
 
       <EvidencePanel
+        focusRequest={focusRequest}
         evidence={sortedEvidence}
         followUpFromRank={lastRunRank}
         filter={filter}

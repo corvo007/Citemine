@@ -1,4 +1,5 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
 import { Segmented } from "@/components/ui";
 import type { EvidenceEvent } from "@/stores/queryStore";
@@ -19,6 +20,7 @@ export function EvidencePanel({
   highlighted,
   onOpen,
   actions,
+  focusRequest,
 }: {
   /** Every passage on the page, sorted by rank. */
   evidence: EvidenceEvent[];
@@ -31,10 +33,24 @@ export function EvidencePanel({
   onOpen: (item: EvidenceEvent) => void;
   /** The export of the references the answer cites, beside the filter. */
   actions?: ReactNode;
+  focusRequest?: { contextId: string } | null;
 }) {
   const { t } = useTranslation();
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
   const firstFollowUp = visible.find((item) => item.rank > followUpFromRank)?.contextId;
+  const listRef = useRef<VirtuosoHandle>(null);
+  const handledFocus = useRef<typeof focusRequest>(null);
+  useEffect(() => {
+    if (focusRequest == null || handledFocus.current === focusRequest) return;
+    const index = visible.findIndex((item) => item.contextId === focusRequest.contextId);
+    if (index < 0 || listRef.current == null) return;
+    // Virtuoso consumes new filtered data in its own effects before accepting a new index.
+    const frame = requestAnimationFrame(() => {
+      listRef.current?.scrollToIndex({ index, align: "center", behavior: "auto" });
+      handledFocus.current = focusRequest;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, visible]);
   return (
     <aside
       data-testid="search-evidence-panel"
@@ -58,18 +74,26 @@ export function EvidencePanel({
         )}
         {actions}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 p-3">
         {running && evidence.length === 0 && <EvidenceSkeleton />}
-        {visible.map((item) => (
-          <Fragment key={item.contextId}>
-            {item.contextId === firstFollowUp && (
-              <div className="mb-2 mt-4 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {t("followUp.foundEvidence")}
+        {visible.length > 0 && (
+          <Virtuoso
+            ref={listRef}
+            className="h-full"
+            data={visible}
+            computeItemKey={(_index, item) => item.contextId}
+            itemContent={(_index, item) => (
+              <div>
+                {item.contextId === firstFollowUp && (
+                  <div className="mb-2 mt-4 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                    {t("followUp.foundEvidence")}
+                  </div>
+                )}
+                <EvidenceRow item={item} highlighted={highlighted(item.contextId)} onOpen={onOpen} />
               </div>
             )}
-            <EvidenceCard item={item} highlighted={highlighted(item.contextId)} onOpen={() => onOpen(item)} />
-          </Fragment>
-        ))}
+          />
+        )}
         {evidence.length > 0 && visible.length === 0 && (
           <div className="px-2 py-6 text-center text-xs text-faint">{t("search.filterEmpty")}</div>
         )}
@@ -78,6 +102,18 @@ export function EvidencePanel({
     </aside>
   );
 }
+
+const EvidenceRow = memo(function EvidenceRow({
+  item,
+  highlighted,
+  onOpen,
+}: {
+  item: EvidenceEvent;
+  highlighted: boolean;
+  onOpen: (item: EvidenceEvent) => void;
+}) {
+  return <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} />;
+});
 
 function matchesFilter(item: EvidenceEvent, filter: EvidenceFilter): boolean {
   if (filter === "fulltext") return item.fullTextAvailable;
