@@ -30,6 +30,7 @@ import type {
   RerankerConfig,
   RetrievalConfig,
   StoredSettings,
+  ZoteroConfig,
 } from "@/types/api";
 import {
   EmbeddingSection,
@@ -41,8 +42,10 @@ import {
 import { IngestionSection, SearchSection } from "./settings/sections-sources";
 import { newModelId } from "./settings/factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./settings/sections-misc";
+import { ZoteroSection } from "./settings/sections-zotero";
 
 type Section =
+  | "zotero"
   | "providers"
   | "roles"
   | "embedding"
@@ -55,6 +58,7 @@ type Section =
   | "health";
 
 const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = {
+  zotero: { labelKey: "settings.navZotero", icon: Database },
   providers: { labelKey: "settings.navProviders", icon: Database },
   roles: { labelKey: "settings.navRoles", icon: Cpu },
   embedding: { labelKey: "settings.navEmbedding", icon: BarChart3 },
@@ -71,7 +75,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
   { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
   { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion"] },
   { labelKey: "settings.groupResearch", items: ["deepResearch"] },
-  { labelKey: "settings.groupSystem", items: ["presets", "health"] },
+  { labelKey: "settings.groupSystem", items: ["zotero", "presets", "health"] },
 ];
 
 /** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */
@@ -97,6 +101,7 @@ export function SettingsPage() {
   const [retrieval, setRetrieval] = useState<RetrievalConfig | null>(null);
   const [journalQuality, setJournalQuality] = useState<JournalQualityConfig | null>(null);
   const [contactEmail, setContactEmail] = useState("");
+  const [zotero, setZotero] = useState<ZoteroConfig | null>(null);
   const [ocr, setOcr] = useState<OcrConfig | null>(null);
   const [deepResearch, setDeepResearch] = useState<DeepResearchConfig | null>(null);
   const [presets, setPresets] = useState<string[]>([]);
@@ -122,6 +127,7 @@ export function SettingsPage() {
     setRetrieval(settings.retrieval);
     setJournalQuality(settings.journalQuality);
     setContactEmail(settings.contactEmail);
+    setZotero(settings.zotero);
     setOcr(settings.ocr);
     setDeepResearch(settings.deepResearch);
   }, [settings]);
@@ -191,6 +197,7 @@ export function SettingsPage() {
     onlineSearch == null ||
     retrieval == null ||
     journalQuality == null ||
+    zotero == null ||
     ocr == null ||
     deepResearch == null
   ) {
@@ -215,6 +222,13 @@ export function SettingsPage() {
     await runAction({ key: "settings.savedProviders" }, async () => {
       const saved = await api.saveLlmProviders(providers);
       setProviders(saved);
+      await load();
+    });
+  };
+
+  const saveZotero = async () => {
+    await runAction({ key: "settings.savedZotero" }, async () => {
+      await api.saveZotero(zotero);
       await load();
     });
   };
@@ -331,6 +345,7 @@ export function SettingsPage() {
 
   const snapshot = (): StoredSettings => ({
     contactEmail,
+    zotero,
     llmProviders: providers,
     llmRoleAssignments: roles,
     embedding,
@@ -482,12 +497,7 @@ export function SettingsPage() {
             />
           )}
           {active === "retrieval" && (
-            <RetrievalSection
-              busy={busy}
-              retrieval={retrieval}
-              setRetrieval={setRetrieval}
-              onSave={saveRetrieval}
-            />
+            <RetrievalSection busy={busy} retrieval={retrieval} setRetrieval={setRetrieval} onSave={saveRetrieval} />
           )}
           {active === "ingestion" && (
             <IngestionSection
@@ -506,6 +516,9 @@ export function SettingsPage() {
               setConfig={setDeepResearch}
               onSave={saveDeepResearch}
             />
+          )}
+          {active === "zotero" && (
+            <ZoteroSection busy={busy} config={zotero} setConfig={setZotero} onSave={saveZotero} />
           )}
           {active === "presets" && (
             <PresetsSection

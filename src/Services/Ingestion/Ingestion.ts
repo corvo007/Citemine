@@ -28,6 +28,7 @@ import { assessBodyPresence } from "@/Lib/BodyPresence";
 import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
+import { resolveDataDir } from "@/Lib/Paths";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -504,7 +505,7 @@ export function cleanupFailedWork(workId: string, filePath?: string, contentHash
 
   const mediaDirKey = resolvedHash ?? (filePath != null ? basename(filePath).replace(/\.pdf$/i, "") : null);
   if (mediaDirKey != null) {
-    const dataDir = process.env["CITEMINE_DATA_DIR"] ?? "data";
+    const dataDir = resolveDataDir();
     const mediaDir = join(dataDir, "media", mediaDirKey);
     try {
       rmSync(mediaDir, { recursive: true, force: true });

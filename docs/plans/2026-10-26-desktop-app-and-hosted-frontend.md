@@ -1,7 +1,7 @@
 # 桌面版（Electron 薄壳）与后端托管前端设计
 
 > 日期：2026-10-26
-> 状态：设计完成，待实施
+> 状态：阶段 0 前置与阶段 1 托管于 2026-10-27 实现并通过本机验证；Electron 壳与自动更新待实施
 > 研究类型：验证型（"时机是否成熟"）+ 比较型（Electron / Tauri / 不加壳）
 > 前置：`docs/plans/2026-03-14-electron-architecture.md`（本文件取代其进程内方案）、`docs/plans/2026-04-09-distribution-design.md`（单守护进程 + 瘦客户端；§6.2 数据目录）、`docs/research/2026-04-01-single-executable-packaging.md`（SEA Session 3–5）、`docs/plans/2026-04-24-deployment-forms-and-defaults.md`
 

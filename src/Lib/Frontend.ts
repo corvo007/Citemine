@@ -1,0 +1,23 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { MiddlewareHandler } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { resolveResource } from "@/Lib/Paths";
+
+/** One frontend build shared by the portable bundle, SEA and Docker. */
+export function frontendMiddleware(): MiddlewareHandler {
+  const root = resolveResource("frontend");
+  if (!existsSync(join(root, "index.html"))) return async (_c, next) => next();
+  const files = serveStatic({ root });
+  const index = serveStatic({ path: join(root, "index.html") });
+  return async (c, next) => {
+    if (!["GET", "HEAD"].includes(c.req.method) || c.req.path === "/api" || c.req.path.startsWith("/api/"))
+      return next();
+    const hashedAsset = /^\/assets\/.+-[\w-]+\.[\w.]+$/.test(c.req.path);
+    c.header("Cache-Control", hashedAsset ? "public, max-age=31536000, immutable" : "no-cache");
+    const response = await files(c, async () => {});
+    if (response != null) return response;
+    if (c.req.path.startsWith("/assets/")) return next();
+    return index(c, next);
+  };
+}

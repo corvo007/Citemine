@@ -13,6 +13,7 @@ import pino from "pino";
 import type { Logger, DestinationStream } from "pino";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createSplitStream } from "./SplitTransport";
+import { resolveDataDir } from "@/Lib/Paths";
 
 // ─── AsyncLocalStorage ─────────────────────────────────────────────────────────
 
@@ -44,12 +45,10 @@ async function createFileStream(logDir: string): Promise<DestinationStream> {
 export async function initLogger(opts: {
   mode: "api" | "cli";
   level?: string; // 'debug' | 'info' | 'warn' | 'error' | 'silent'
-  logDir?: string; // default: 'data/logs'
+  logDir?: string; // default: '<resolved data directory>/logs'
 }): Promise<void> {
   const level = opts.level ?? process.env["LOG_LEVEL"] ?? "info";
-  // Inline DATA_DIR resolution — importing from DB/Client would create a cycle
-  // because Client.ts uses log.warn during DB init.
-  const dataDir = process.env["CITEMINE_DATA_DIR"] ?? "data";
+  const dataDir = resolveDataDir();
   const logDir = opts.logDir ?? `${dataDir}/logs`;
 
   // Terminal stream: pino-pretty → stderr (skips output-flagged messages)

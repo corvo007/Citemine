@@ -90,10 +90,9 @@
 
 ### 进行中
 
-前三条是用户定的下一步，其余未排先后。
+标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **数据目录与空闲超时补实现**（下一步，用户 10-26）— `docs/plans/2026-04-09-distribution-design.md` §6.1–6.2（10-26 核对）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §4.2。04-09 定了并打了 ✅，代码从未实现。现状：SEA 在不同目录运行得到不同数据库，Claude Code 拉起 MCP 会在用户项目里建 `data/`，桌面壳从 `/Applications` 启动时写不进去。待做：(1) 数据目录收敛到 `Lib/Paths.ts` 一个函数——`CITEMINE_DATA_DIR` → 打包版用 `env-paths` 系统应用数据目录 → 源码开发用仓库 `data/`，替换 6 处 `?? "data"`（`src/Server.ts`、`src/CLI.ts`、`src/Lib/Logger.ts`、`src/Lib/DaemonClient.ts`、`src/DB/Client.ts`、`src/Services/Ingestion/Ingestion.ts`）；(2) `CITEMINE_IDLE_TIMEOUT` 覆盖 10 分钟空闲退出
-- **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，前端没有入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
+- **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，10-27 已补「设置 → Zotero」（地址 / token / 超时 / 路径映射与连接测试，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`）；待做操作入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
 - **取消全局「当前库」**（下一步，用户 10-27）— `docs/plans/2026-10-27-remove-global-active-library.md`。方案已整理，代码待实施：CLI / MCP 与后端统一为读取默认全库、写入显式目标；迁移纯全库查询的空归属、Zotero / 连接器 / 上传及前端残留，移除共享切换状态；DR 保留独立论文集，运行标签与无库论文另行推进。
 - **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。研究笔记的高频重渲染与全量挂载已修，Safari 长时堆保留与运行结束后内存回落待复查（`docs/reports/2026-10-27-research-notes-memory-audit.md`）。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
 - **快搜 list-only 前端入口**（待做，用户 10-27）— 后端已支持 `listOnly: true`，CLI 已有 `search --list`；前端 `frontend/src/pages/SearchPage.tsx` 仍固定传 `listOnly: false`。待做：增加“仅列出证据 / 不生成回答”的切换入口，接入现有参数并适配结果展示；保留查询理解、检索与重排，跳过回答生成。后端入口见 `src/Routes/Queries.ts`、`src/Services/Query/QueryExecutor.ts`。
@@ -101,7 +100,9 @@
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）先做；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
 - **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— 在 API Key 之外评估 Sign in with ChatGPT，先验证本地个人项目使用订阅额度。SDK 可选：比较官方教程的 SIWC DevKit（`@siwc/local` / `@siwc/react`）与按 OAuth / PKCE 协议自行实现，检查现有运行与 SEA / Electron 打包兼容性；无需引入 ChatGPT 桌面客户端或 Codex agent 引擎。验证范围：浏览器授权与本地回调、身份与权限校验、凭据本地保护与刷新、模型发现、Responses 流式调用，以及现有 LLM 角色 / 工具调用适配和额度错误展示；Embedding / Reranker 仍单独配置。实施前复核开放资格与条款：当前文档包含本地个人项目及开源应用，收费 / 远程托管需申请，用户须能免费使用订阅接入路径。官方资料：[教程](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)、[登录协议](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)、[接口限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)、[条款](https://openai.com/policies/sign-in-with-chatgpt-terms/)。尚未实现或实测，未排为下一步。
-- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-26 设计完成待实施：守护进程托管前端，Electron 薄壳拉起自带 SEA、窗口加载托管页面（03-14 进程内方案作废）；页面心跳，关窗 10 分钟内重开秒开；Windows / Linux 自动更新，macOS 只提示。待做按文档 §5：0 前置（全局 Host / Origin 中间件——`/api/settings` 返回 key 明文、只有连接器路由有检查；`/health` 带 `service` / `version`；数据目录见本节第一条）→ 1 托管 → 2 桌面壳 → 3 自动更新
+- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。10-27 已实现阶段 0（数据目录、全局 Host / Origin 与 JSON 检查、服务身份）与 1（前端托管、SPA / 缓存、页面心跳），本机进程 / HTTP 验证通过。剩余：2 Electron 薄壳拉起 SEA；3 自动更新。
+
+- **Docker 兜底分发**（10-27 重启）— `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。单用户 Linux amd64 / CPU 镜像、Compose、本机端口映射、数据卷与 CI smoke 已写，正在安装本机 Docker 并验证镜像。
 
 主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
 

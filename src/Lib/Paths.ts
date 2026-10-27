@@ -15,7 +15,21 @@
  * in dev. `CITEMINE_RESOURCES_DIR` overrides everything (tests, custom installs).
  */
 
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
+import envPaths from "env-paths";
+
+/** Shared by DB, CLI, MCP and daemon discovery; independent of the launch directory. */
+export function resolveDataDir(): string {
+  const override = process.env["CITEMINE_DATA_DIR"];
+  if (override != null && override.length > 0) return resolve(override);
+  if (
+    (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) ||
+    (typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__)
+  ) {
+    return envPaths("citemine", { suffix: "" }).data;
+  }
+  return resolve(import.meta.dirname, "..", "..", "data");
+}
 
 function resourceRoot(): string {
   const override = process.env["CITEMINE_RESOURCES_DIR"];

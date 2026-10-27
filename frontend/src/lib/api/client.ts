@@ -30,6 +30,8 @@ import type {
   SettingsHealthcheckResponse,
   SettingsResponse,
   StoredSettings,
+  ZoteroConfig,
+  ZoteroStatus,
 } from "@/types/api";
 
 export class ApiError extends LocalizedError {
@@ -45,7 +47,9 @@ export class ApiError extends LocalizedError {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
-    super(unreachable ? { key: "errors.unreachable" } : (message ?? { key: "errors.requestFailed", values: { status } }));
+    super(
+      unreachable ? { key: "errors.unreachable" } : (message ?? { key: "errors.requestFailed", values: { status } }),
+    );
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
@@ -77,6 +81,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export const api = {
   getSettings: () => apiFetch<SettingsResponse>("/api/settings"),
+  saveZotero: (config: ZoteroConfig) =>
+    apiFetch<ZoteroConfig>("/api/settings/zotero", { method: "POST", body: JSON.stringify(config) }),
+  testZotero: (config: ZoteroConfig) =>
+    apiFetch<ZoteroStatus>("/api/settings/zotero/test", { method: "POST", body: JSON.stringify(config) }),
   saveLlmProviders: (providers: LlmProviderConfig[]) =>
     apiFetch<LlmProviderConfig[]>("/api/settings/providers", { method: "POST", body: JSON.stringify(providers) }),
   saveLlmRoles: (assignments: LlmRoleAssignments) =>
@@ -149,13 +157,11 @@ export const api = {
   cancelQuery: (queryId: string) => apiFetch<void>(`/api/queries/${queryId}/cancel`, { method: "POST" }),
   exportCitations: (body: CitationExportBody) =>
     apiFetch<CitationExportResponse>("/api/papers/citations", { method: "POST", body: JSON.stringify(body) }),
-  listFollowUps: (queryId: string) =>
-    apiFetch<FollowUp[]>(`/api/queries/${encodeURIComponent(queryId)}/followups`),
+  listFollowUps: (queryId: string) => apiFetch<FollowUp[]>(`/api/queries/${encodeURIComponent(queryId)}/followups`),
   cancelFollowUp: (queryId: string, followUpId: string) =>
-    apiFetch<void>(
-      `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/cancel`,
-      { method: "POST" },
-    ),
+    apiFetch<void>(`/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/cancel`, {
+      method: "POST",
+    }),
   resumeDr: (queryId: string) =>
     apiFetch<{ queryId: string }>(`/api/queries/${encodeURIComponent(queryId)}/resume`, { method: "POST" }),
   respondToDr: (queryId: string, interactionId: string, response: unknown) =>

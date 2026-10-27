@@ -13,6 +13,7 @@ import {
   type SearchBody,
   type RetrievalBody,
   type IngestionBody,
+  type ZoteroConfig,
   requiredCredentials,
   pruneRoleAssignments,
 } from "@/Types/Settings";
@@ -219,6 +220,12 @@ export function resetSettings(): StoredSettings {
 
 // ─── Per-page save functions ───
 
+export function saveZotero(body: ZoteroConfig): ZoteroConfig {
+  const { stored: current, version } = getStoredWithVersion();
+  replaceSettings(storedSettingsSchema.parse({ ...current, zotero: body }), version);
+  return body;
+}
+
 /** Generate IDs for new providers/models that don't have one */
 function ensureIds(providers: LlmProviderConfig[]): LlmProviderConfig[] {
   return providers.map((p) => ({
@@ -342,6 +349,7 @@ function copyCredentials(current: StoredSettings, target: StoredSettings): Store
 
   updated.embedding.apiKey = current.embedding.apiKey;
   updated.reranker.apiKey = current.reranker.apiKey;
+  updated.zotero.bbtToken = current.zotero.bbtToken;
 
   updated.ocr.providers = updated.ocr.providers.map((provider) => {
     const currentProvider = current.ocr.providers.find((p) => p.provider === provider.provider);

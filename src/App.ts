@@ -31,6 +31,9 @@ import {
 import { requestLoggerMiddleware } from "@/Lib/RequestLogger";
 import { formatZodError } from "@/Lib/Validator";
 import { log } from "@/Lib/Logger";
+import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/LocalServerSecurity";
+import { frontendMiddleware } from "@/Lib/Frontend";
+import { CITEMINE_VERSION } from "@/Lib/Version";
 
 // Type declaration for Hono context variables
 type Variables = {
@@ -41,11 +44,12 @@ const app = new Hono<{ Variables: Variables }>();
 
 // Request logging middleware
 app.use("*", requestLoggerMiddleware);
+app.use("*", localServerSecurity);
 
 app.use(
   "*",
   cors({
-    origin: (origin) => (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? origin : null),
+    origin: (origin, c) => (isAllowedOrigin(origin) || isConnectorOrigin(c.req.path, origin) ? origin : null),
   }),
 );
 
@@ -155,7 +159,7 @@ app.get(
     summary: "健康检查",
     responses: { 200: { description: '{ status: "ok" }' } },
   }),
-  (c) => c.json({ status: "ok" }),
+  (c) => c.json({ status: "ok", service: "citemine", version: CITEMINE_VERSION }),
 );
 
 // Shutdown callback — injected by Daemon.ts via setShutdownCallback()
@@ -200,6 +204,8 @@ app.get(
 app.get("/api/ui", swaggerUI({ url: "/api/doc" }));
 
 // ─── 404 Handler (catch-all for unmatched routes) ───
+
+app.use("*", frontendMiddleware());
 
 app.notFound((c) => {
   const requestId = c.get("requestId") as string | undefined;

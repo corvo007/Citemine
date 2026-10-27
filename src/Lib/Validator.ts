@@ -11,6 +11,7 @@
  * ```
  */
 import type { MiddlewareHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ZodError, z } from "zod";
 import type { Simplify } from "hono/utils/types";
 import { validator as honoValidator } from "hono-openapi";
@@ -83,13 +84,25 @@ export function createValidator() {
     P extends string,
     V extends Simplify<z.output<T>>,
   >(target: Target, schema: T): MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }> {
-    return honoValidator(target, schema, (result, c) => {
+    const validate = honoValidator(target, schema, (result, c) => {
       if (!result.success) {
         // requestId is not available in generic middleware context; App.ts global handler
         // will attach it if this error propagates. For direct responses, omit it.
         const { error, body } = formatValidationIssues(result.error);
         return c.json(body, error.status);
       }
+    }) as MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }>;
+    return (async (c, next) => {
+      if (target === "json") {
+        const contentType = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+        if (
+          contentType !== "application/json" &&
+          !(contentType != null && contentType.startsWith("application/") && contentType.endsWith("+json"))
+        ) {
+          throw new HTTPException(415, { message: "Content-Type must be application/json" });
+        }
+      }
+      return validate(c, next);
     }) as MiddlewareHandler<E, P, { in: { [K in Target]: V }; out: { [K in Target]: V } }>;
   };
 }

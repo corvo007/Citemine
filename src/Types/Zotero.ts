@@ -1,5 +1,34 @@
 import { z } from "zod";
 
+export const zoteroConfigSchema = z.object({
+  pathMappings: z
+    .array(
+      z.object({
+        zoteroPath: z
+          .string()
+          .trim()
+          .regex(/^(?:\/|[A-Za-z]:[\\/]|\\\\)/, "Use an absolute Zotero path"),
+        citeminePath: z
+          .string()
+          .trim()
+          .regex(/^(?:\/|[A-Za-z]:[\\/]|\\\\)/, "Use an absolute CiteMine path"),
+      }),
+    )
+    .default([]),
+  baseUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((value) => {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+    }, "Zotero URL must use HTTP(S), without credentials, query or fragment")
+    .transform((value) => value.replace(/\/+$/, "")),
+  bbtToken: z.string().trim().default(""),
+  timeoutMs: z.number().int().positive().default(30000),
+});
+export type ZoteroConfig = z.infer<typeof zoteroConfigSchema>;
+
 // ─── Zotero API response schemas (lenient — .passthrough() tolerates unknown fields) ───
 
 /** Creator: individual (firstName+lastName) or institutional (name) */
@@ -85,7 +114,7 @@ export const zoteroActionSchema = z.discriminatedUnion("action", [
     /** Works to export; omitted = every work in the library without a Zotero key */
     workIds: z.array(z.string()).optional(),
     collectionKey: z.string().optional(),
-    bbtToken: z.string().min(1),
+    bbtToken: z.string().trim().min(1).optional(),
     libraryId: z.string().optional(),
   }),
   z.object({
@@ -112,6 +141,7 @@ export const ACADEMIC_ITEM_TYPES = new Set([
 
 export const zoteroStatusSchema = z.object({
   available: z.boolean(),
+  bridgeAvailable: z.boolean().nullable(),
 });
 export type ZoteroStatus = z.infer<typeof zoteroStatusSchema>;
 
@@ -188,7 +218,8 @@ export function extractJournal(item: ZoteroItemData): string | null {
  * ingested in its place: pdf2zh translations (`.zh-CN.mono.pdf`, `.dual.pdf`,
  * `-mono.pdf`, `.no_watermark.`) and similar "translated" variants.
  */
-const DERIVED_PDF_PATTERN = /(\.no_watermark\.|\.translated\.|[.-](mono|dual)\.pdf$|\.[a-z]{2}(-[a-z]{2})?\.(mono|dual)\.pdf$)/i;
+const DERIVED_PDF_PATTERN =
+  /(\.no_watermark\.|\.translated\.|[.-](mono|dual)\.pdf$|\.[a-z]{2}(-[a-z]{2})?\.(mono|dual)\.pdf$)/i;
 
 function attachmentFileName(att: ZoteroAttachmentData): string {
   if (att.filename != null) return att.filename;

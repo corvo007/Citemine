@@ -1,6 +1,20 @@
 /** Strings of the settings page (`settings.*`): its sections, their fields and the save / preset messages. */
 export const settingsStrings = {
   zh: {
+    navZotero: "Zotero",
+    savedZotero: "Zotero 配置已保存",
+    zoteroDesc: "配置 Zotero 桌面接口及 Debug Bridge，供导入、同步和导出共用。",
+    zoteroAddressHint:
+      "填写 CiteMine 后端能访问的地址。Docker 中 localhost 指向容器自身，访问宿主机需填写可达的宿主机地址。",
+    zoteroTokenHint:
+      "导出需要安装 Debug Bridge 插件，并填写 Zotero 高级设置 extensions.zotero.debug-bridge.token 中的值。导入和同步需启用 Zotero 本地 API。",
+    zoteroDesktop: "Zotero 桌面接口",
+    zoteroTokenMissing: "未填写 Token",
+    zoteroPathMappings: "附件路径映射（Docker / 不同电脑）",
+    zoteroPathHint:
+      "先将文件目录挂载或共享，再填写两端对应的绝对路径。导入时映射为 CiteMine 路径，导出时反向映射为 Zotero 路径。本机运行可留空。",
+    zoteroHostPath: "Zotero 端目录",
+    zoteroCiteminePath: "CiteMine 端目录",
     navProviders: "LLM 服务",
     navRoles: "模型角色",
     navEmbedding: "Embedding",
@@ -163,6 +177,20 @@ export const settingsStrings = {
     healthNoMatch: "没有匹配的已启用服务",
   },
   en: {
+    navZotero: "Zotero",
+    savedZotero: "Zotero settings saved",
+    zoteroDesc: "Configure the Zotero desktop API and Debug Bridge for import, sync and export.",
+    zoteroAddressHint:
+      "Use an address reachable by the CiteMine backend. In Docker, localhost refers to the container; use a reachable host address to connect to Zotero on the host.",
+    zoteroTokenHint:
+      "Export requires the Debug Bridge plugin and the value of Zotero's advanced preference extensions.zotero.debug-bridge.token. Enable Zotero's local API for import and sync.",
+    zoteroDesktop: "Zotero desktop API",
+    zoteroTokenMissing: "Token not configured",
+    zoteroPathMappings: "Attachment path mappings (Docker / separate hosts)",
+    zoteroPathHint:
+      "Mount or share the directory first, then enter its absolute path on each side. Import maps to CiteMine paths; export maps back to Zotero paths. Leave empty when both run locally.",
+    zoteroHostPath: "Directory on the Zotero side",
+    zoteroCiteminePath: "Directory on the CiteMine side",
     navProviders: "LLM Services",
     navRoles: "Model Roles",
     navEmbedding: "Embedding",
@@ -206,8 +234,10 @@ export const settingsStrings = {
     skipImagesHint: "OCR extracts no images and no image vectors are made",
     s2Recommendations: "S2 recommendations",
     s2RecommendationsHint: "Add related papers starting from highly cited search results",
-    retrievalDesc: "How full-text and vector search are fused for library search, how many candidates to keep, and the rerank cut-off.",
-    ingestionDesc: "How a paper's body gets indexed: the body-word threshold, image extraction, and which OCR services to use.",
+    retrievalDesc:
+      "How full-text and vector search are fused for library search, how many candidates to keep, and the rerank cut-off.",
+    ingestionDesc:
+      "How a paper's body gets indexed: the body-word threshold, image extraction, and which OCR services to use.",
     journalQuality: "Journal Quality",
     tableRecognition: "Table recognition",
     presetsTitle: "Presets",
@@ -245,7 +275,8 @@ export const settingsStrings = {
     groupSystem: "System",
     thinking: "Thinking",
     baseModel: "Capability name",
-    baseModelHint: "Context window and pricing are looked up by this name; fill in the real model when a relay uses an alias, leave empty to use Model",
+    baseModelHint:
+      "Context window and pricing are looked up by this name; fill in the real model when a relay uses an alias, leave empty to use Model",
     thinkingDefaultSuffix: " (default)",
     thinkingProvider: "Not set",
     thinkingOff: "Off",

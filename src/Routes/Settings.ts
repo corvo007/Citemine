@@ -1,3 +1,4 @@
+import { zoteroConfigSchema } from "@/Types/Zotero";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
@@ -12,6 +13,7 @@ import {
   saveRetrieval,
   saveIngestion,
   saveDeepResearch,
+  saveZotero,
   listPresets,
   getPreset,
   applyPreset,
@@ -37,6 +39,7 @@ import {
 } from "@/Types/Settings";
 import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse, SettingsResponse } from "@/Types/Api";
 import { ProviderError } from "@/Lib/ApiError";
+import { getZoteroStatus } from "@/Services/Zotero";
 
 export const settingsRoute = new Hono();
 
@@ -99,6 +102,11 @@ settingsRoute.get(
 );
 
 // ─── Per-page POST endpoints ───
+
+settingsRoute.post("/zotero", zValidator("json", zoteroConfigSchema), (c) => c.json(saveZotero(c.req.valid("json"))));
+settingsRoute.post("/zotero/test", zValidator("json", zoteroConfigSchema), async (c) =>
+  c.json(await getZoteroStatus(c.req.valid("json"))),
+);
 
 settingsRoute.post(
   "/providers",
@@ -218,6 +226,12 @@ settingsRoute.get(
     };
 
     return c.json({
+      zotero: {
+        baseUrl: s.zotero.baseUrl,
+        hasBbtToken: s.zotero.bbtToken.length > 0,
+        timeoutMs: s.zotero.timeoutMs,
+        pathMappings: s.zotero.pathMappings,
+      },
       llmProviders: s.llmProviders.map((p) => ({
         name: p.name,
         type: p.type,

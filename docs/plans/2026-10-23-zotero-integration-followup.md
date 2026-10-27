@@ -91,3 +91,8 @@
    - 设置页 Zotero 一节（或健康检查一项）：Zotero 是否在运行、Debug Bridge 插件是否可用，不可用时给安装说明。
    - 无 PDF 条目的处理随第 1 条（摘要入库方案 B）决定。
 5. **与「导出 RIS / BibTeX」联动（用户 2026-10-26，后面再做）**：快搜证据面板和 DR 参考文献处的「导出参考文献 ▾ RIS / BibTeX」（`2026-10-26-answer-copy-and-export.md` §4.4）先以下载文件实现。以后可在同一菜单加「写入 Zotero」，复用上面第 4 条的导出到 Zotero（同一批引用过的论文、DOI / 标题查重），省掉下载再导入一步。
+
+
+## 2026-10-27：连接设置已接入前端
+
+「设置 → Zotero」已支持地址、Debug Bridge token、超时、附件目录双向映射及分别测试 API / Bridge。所有配置进入预设，保留凭据包含 token；CLI / API 导出复用已保存 token。隔离 HTTP 测试验证实际导出、映射与持久化；未改 Zotero 真实条目。详情见 `2026-10-27-docker-distribution-and-runtime-settings.md`。上面的论文库导入 / 导出 / 同步操作入口仍待做。

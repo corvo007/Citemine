@@ -25,6 +25,7 @@ on:
       - "packages/docext/**"
       - ".github/workflows/package.yml"
       - "src/**"
+      - "frontend/**"
       - "package.json"
       - "yarn.lock"
     tags: ["v*"]
@@ -89,6 +90,11 @@ jobs:
       # (postject), staged beside resources + node_modules. macOS code-signing is in
       # build-sea.mjs. The folder build (scripts/package.mjs) is kept in-repo for
       # local use but is no longer built or released here.
+      - name: Build frontend
+        run: |
+          yarn --cwd frontend install --frozen-lockfile
+          yarn --cwd frontend build
+
       - name: Build single-exe (SEA)
         # Tag builds include models; branch/dispatch builds are core-only (--no-models).
         # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`

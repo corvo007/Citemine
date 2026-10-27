@@ -12,6 +12,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { paperListResponseSchema, type PaperMetadata } from "@/Types/Library";
+import { resolveDataDir } from "@/Lib/Paths";
+import { daemonHealthSchema } from "@/Types/Daemon";
 
 // ─── Error class ───
 
@@ -26,10 +28,6 @@ export class DaemonError extends Error {
 }
 
 // ─── Port discovery ───
-
-function resolveDataDir(): string {
-  return process.env["CITEMINE_DATA_DIR"] ?? "data";
-}
 
 function resolvePort(): number {
   // 1. Port file (written by daemon on startup)
@@ -54,6 +52,25 @@ export function getDaemonUrl(): string {
 
 // ─── ensureDaemon ───
 
+async function isCitemineDaemon(url: string): Promise<boolean> {
+  let res: Response;
+  try {
+    res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+  } catch {
+    return false; // No listener or a timed-out listener: try starting the daemon.
+  }
+  const message = `Port at ${url} is occupied by a service without CiteMine daemon identity. Stop it or choose another port.`;
+  if (!res.ok) throw new Error(message);
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch (cause) {
+    throw new Error(message, { cause });
+  }
+  if (!daemonHealthSchema.safeParse(body).success) throw new Error(message);
+  return true;
+}
+
 /**
  * Ensure daemon is running. Auto-starts if not.
  * Prints a message to stderr if daemon needs starting.
@@ -63,12 +80,7 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
   const url = `http://127.0.0.1:${port}`;
 
   // Health check — already running?
-  try {
-    const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
-    if (res.ok) return port;
-  } catch {
-    /* not running */
-  }
+  if (await isCitemineDaemon(url)) return port;
 
   // Fork daemon
   process.stderr.write("Starting CiteMine daemon...\n");
@@ -81,7 +93,7 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
       ? [] // SEA: process.execPath IS the citemine exe — re-run it (role via env)
       : typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__
         ? [join(import.meta.dirname, "citemine.js")]
-        : ["--import", "tsx/esm", join(import.meta.dirname, "..", "Entry.ts")];
+        : ["--import", import.meta.resolve("tsx/esm"), join(import.meta.dirname, "..", "Entry.ts")];
   const child = spawn(process.execPath, spawnArgs, {
     detached: true,
     stdio: "ignore",
@@ -91,6 +103,9 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
       CITEMINE_ROLE: "daemon",
       CITEMINE_DATA_DIR: resolveDataDir(),
       PORT: String(port),
+      ...(typeof __CITEMINE_PACKAGED__ === "undefined" || !__CITEMINE_PACKAGED__
+        ? { TSX_TSCONFIG_PATH: join(import.meta.dirname, "..", "..", "tsconfig.json") }
+        : {}),
       ...(trace === true ? { TRACE: "1" } : {}),
       ...(debug === true ? { LOG_LEVEL: "debug" } : {}),
     },
@@ -101,14 +116,9 @@ export async function ensureDaemon(opts?: { port?: number }, trace?: boolean, de
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
-    try {
-      const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1000) });
-      if (res.ok) {
-        process.stderr.write("Daemon ready.\n");
-        return port;
-      }
-    } catch {
-      /* still starting */
+    if (await isCitemineDaemon(url)) {
+      process.stderr.write("Daemon ready.\n");
+      return port;
     }
   }
 

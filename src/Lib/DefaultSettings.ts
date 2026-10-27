@@ -5,6 +5,7 @@ import type { StoredSettings } from "@/Types/Settings";
 
 export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   contactEmail: "",
+  zotero: { baseUrl: "http://localhost:23119", bbtToken: "", timeoutMs: 30000, pathMappings: [] },
 
   llmProviders: [],
 

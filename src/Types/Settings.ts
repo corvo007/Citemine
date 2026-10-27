@@ -1,3 +1,5 @@
+import { zoteroConfigSchema } from "@/Types/Zotero";
+export type { ZoteroConfig } from "@/Types/Zotero";
 import { z } from "zod";
 import { BadRequestError } from "@/Lib/ApiError";
 import { deepResearchConfigSchema } from "@/Types/DeepResearch";
@@ -621,6 +623,12 @@ export const requiredCredentials: Record<string, readonly string[]> = {
 // --- Stored settings (persisted to DB — role assignments are model IDs) ---
 export const storedSettingsSchema = z.object({
   contactEmail: z.string().default(""),
+  zotero: zoteroConfigSchema.default({
+    baseUrl: "http://localhost:23119",
+    bbtToken: "",
+    timeoutMs: 30000,
+    pathMappings: [],
+  }),
   llmProviders: z.array(llmProviderConfigSchema).default([]),
   llmRoleAssignments: llmRoleAssignmentsSchema.default({
     defaultModelId: "",

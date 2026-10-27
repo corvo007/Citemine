@@ -31,6 +31,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
+import { stageFrontend } from "./stage-frontend.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -155,6 +156,8 @@ cpSync(join(root, "resources"), join(stage, "resources"), {
   recursive: true,
   filter: (src) => withModels || !src.replace(/\\/g, "/").includes("/resources/models"),
 });
+
+stageFrontend(join(stage, "resources"));
 
 // pruned node_modules (native addons + runtime transitive deps)
 const deps = collectDeps();

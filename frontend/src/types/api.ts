@@ -1,4 +1,6 @@
 export type {
+  ZoteroConfig,
+  ZoteroStatus,
   ApiErrorPayload,
   CitationExportBody,
   CitationExportResponse,

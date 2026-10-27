@@ -4,17 +4,9 @@ import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { generateId } from "@/Lib/IdGenerator";
 import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
-import {
-  pingZotero,
-  fetchZoteroItems,
-  fetchZoteroChildren,
-  fetchZoteroCollections,
-  fetchZoteroServerId,
-  downloadZoteroFile,
-  executeBBT,
-  pingBBT,
-  fetchZoteroItemsSince,
-} from "@/Providers/Zotero/Client";
+import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
+import { getSettings } from "@/Services/Settings";
+import type { ZoteroConfig } from "@/Types/Settings";
 import {
   zoteroItemDataSchema,
   zoteroAttachmentDataSchema,
@@ -53,7 +45,7 @@ export interface ZoteroImportOptions {
 
 export interface ZoteroExportOptions {
   /** Debug Bridge token (Zotero hidden pref `extensions.zotero.debug-bridge.token`) */
-  bbtToken: string;
+  bbtToken?: string;
   /** Works to export; omitted = every work in the library without a Zotero key */
   workIds?: string[];
   /** Zotero collection to file the items under */
@@ -65,14 +57,18 @@ export interface ZoteroExportOptions {
 // ─── Public API ───
 
 /** Check if Zotero desktop is running */
-export async function getZoteroStatus(): Promise<ZoteroStatus> {
-  return { available: await pingZotero() };
+export async function getZoteroStatus(config: ZoteroConfig = getSettings().zotero): Promise<ZoteroStatus> {
+  const client = createZoteroClient(config);
+  const available = await client.pingZotero();
+  const bridgeAvailable = config.bbtToken.length > 0 ? await client.pingBBT(config.bbtToken) : null;
+  return { available, bridgeAvailable };
 }
 
 /** List Zotero collections */
 export async function listZoteroCollections(signal?: AbortSignal): Promise<ZoteroCollectionInfo[]> {
-  await requireZotero();
-  const collections = await fetchZoteroCollections(signal);
+  const client = createZoteroClient(getSettings().zotero);
+  await requireZotero(client);
+  const collections = await client.fetchZoteroCollections(signal);
   return collections.map((c) => ({
     key: c.key,
     name: c.data.name,
@@ -84,10 +80,11 @@ export async function listZoteroCollections(signal?: AbortSignal): Promise<Zoter
 /** Import papers from Zotero into a CiteMine library */
 export async function importFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroImportResult> {
   const { collectionKey, signal } = options;
-  await requireZotero();
+  const client = createZoteroClient(getSettings().zotero);
+  await requireZotero(client);
   const libId = resolveLibraryId(options.libraryId);
 
-  const envelopes = await fetchZoteroItems(collectionKey, signal);
+  const envelopes = await client.fetchZoteroItems(collectionKey, signal);
   log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
 
   const academic = filterAcademic(envelopes);
@@ -105,7 +102,7 @@ export async function importFromZotero(options: ZoteroImportOptions = {}): Promi
     return { imported: 0, skipped, failed: 0, total: academic.length };
   }
 
-  const { imported, noPdf, duplicates, failed } = await importNewItems(newItems, libId, signal);
+  const { imported, noPdf, duplicates, failed } = await importNewItems(client, newItems, libId, signal);
 
   return {
     imported,
@@ -124,10 +121,18 @@ export async function importFromZotero(options: ZoteroImportOptions = {}): Promi
  * abort or crash mid-batch never leaves created items untracked.
  */
 export async function exportToZotero(options: ZoteroExportOptions): Promise<ZoteroExportResult> {
-  const { bbtToken, workIds, collectionKey, signal } = options;
+  const { workIds, collectionKey, signal } = options;
+  const config = getSettings().zotero;
+  const bbtToken = options.bbtToken ?? config.bbtToken;
+  if (bbtToken.length === 0)
+    throw new ServiceUnavailableError(
+      "Configure the Zotero Debug Bridge token in Settings → Zotero or pass --token",
+      "zotero-bbt",
+    );
+  const client = createZoteroClient(config);
   const libId = resolveLibraryId(options.libraryId);
 
-  const reachable = await pingBBT(bbtToken, signal);
+  const reachable = await client.pingBBT(bbtToken, signal);
   if (!reachable) {
     throw new ServiceUnavailableError(
       "Zotero Debug Bridge is not reachable (Zotero running? plugin installed? token matches extensions.zotero.debug-bridge.token?)",
@@ -137,7 +142,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
 
   // One preflight instead of N identical per-item failures inside the bridge
   if (collectionKey != null) {
-    const collections = await fetchZoteroCollections(signal);
+    const collections = await client.fetchZoteroCollections(signal);
     if (!collections.some((c) => c.key === collectionKey)) {
       throw new NotFoundError(`Zotero collection not found: ${collectionKey}`);
     }
@@ -190,10 +195,10 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       journal: row.journal,
       url: row.landingPageUrl ?? (/^https?:\/\//.test(row.fileLocation) ? row.fileLocation : null),
     };
-    const script = buildItemScript(work, pdfAbsPath, collectionKey);
+    const script = buildItemScript(work, pdfAbsPath != null ? client.zoteroFilePath(pdfAbsPath) : null, collectionKey);
 
     try {
-      const result = bbtExportResultSchema.parse(await executeBBT(script, bbtToken, signal));
+      const result = bbtExportResultSchema.parse(await client.executeBBT(script, bbtToken, signal));
       db.update(works).set({ zoteroItemKey: result.key }).where(eq(works.id, row.id)).run();
       if (result.existed) matched++;
       else exported++;
@@ -233,10 +238,11 @@ function localPdfPath(fileLocation: string): string | null {
  */
 export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroSyncResult> {
   const { collectionKey, signal } = options;
-  await requireZotero();
+  const client = createZoteroClient(getSettings().zotero);
+  await requireZotero(client);
   const libId = resolveLibraryId(options.libraryId);
 
-  const serverId = await fetchZoteroServerId(signal);
+  const serverId = await client.fetchZoteroServerId(signal);
   const cursor = getSyncCursor(libId);
   let sinceVersion = cursor.version ?? 0;
   if (cursor.version != null && cursor.serverId !== serverId) {
@@ -247,7 +253,7 @@ export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise
     sinceVersion = 0;
   }
 
-  const { items: envelopes, libraryVersion: newVersion } = await fetchZoteroItemsSince(
+  const { items: envelopes, libraryVersion: newVersion } = await client.fetchZoteroItemsSince(
     sinceVersion,
     collectionKey,
     signal,
@@ -291,7 +297,7 @@ export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise
   let failed = 0;
 
   if (toImport.length > 0) {
-    const result = await importNewItems(toImport, libId, signal);
+    const result = await importNewItems(client, toImport, libId, signal);
     imported = result.imported;
     noPdf = result.noPdf;
     duplicates = result.duplicates;
@@ -322,6 +328,7 @@ export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise
 
 /** Import new Zotero items: acquire PDFs + run ingestion + write back keys */
 async function importNewItems(
+  client: ZoteroClient,
   envelopes: ZoteroEnvelope[],
   libraryId: string,
   signal?: AbortSignal,
@@ -336,7 +343,7 @@ async function importNewItems(
   for (const env of envelopes) {
     signal?.throwIfAborted();
     const itemData = zoteroItemDataSchema.parse(env.data);
-    const pdf = await findPdfAttachment(env.key, signal);
+    const pdf = await findPdfAttachment(client, env.key, signal);
 
     if (pdf == null) {
       log.warn({ module: "Zotero" }, `No PDF for "${itemData.title}" (${env.key}), skipping`);
@@ -349,12 +356,15 @@ async function importNewItems(
     const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
 
     try {
-      await acquirePdf(pdf, destPath, signal);
+      await acquirePdf(client, pdf, destPath, signal);
     } catch (err) {
       if (signal?.aborted === true) throw err;
       // Intentional batch-continuation: one unreadable/moved file must not sink the batch
       acquireFailed++;
-      log.error({ module: "Zotero" }, `Cannot read PDF for "${itemData.title}" (${env.key}): ${(err as Error).message}`);
+      log.error(
+        { module: "Zotero" },
+        `Cannot read PDF for "${itemData.title}" (${env.key}): ${(err as Error).message}`,
+      );
       continue;
     }
 
@@ -412,8 +422,8 @@ async function importNewItems(
 
 // ─── Internal helpers ───
 
-async function requireZotero(): Promise<void> {
-  if (!(await pingZotero())) throw new ServiceUnavailableError("Zotero is not running", "zotero");
+async function requireZotero(client: ZoteroClient): Promise<void> {
+  if (!(await client.pingZotero())) throw new ServiceUnavailableError("Zotero is not running", "zotero");
 }
 
 /** Default to the active library; reject unknown IDs up front (404) */
@@ -486,8 +496,12 @@ function setSyncCursor(libraryId: string, version: number, serverId: string | nu
 }
 
 /** Pick the PDF to ingest among an item's children (original over derived copies) */
-async function findPdfAttachment(itemKey: string, signal?: AbortSignal): Promise<ZoteroAttachmentData | null> {
-  const children = await fetchZoteroChildren(itemKey, signal);
+async function findPdfAttachment(
+  client: ZoteroClient,
+  itemKey: string,
+  signal?: AbortSignal,
+): Promise<ZoteroAttachmentData | null> {
+  const children = await client.fetchZoteroChildren(itemKey, signal);
   const attachments: ZoteroAttachmentData[] = [];
   for (const child of children) {
     const parsed = zoteroAttachmentDataSchema.safeParse(child.data);
@@ -497,14 +511,22 @@ async function findPdfAttachment(itemKey: string, signal?: AbortSignal): Promise
 }
 
 /** Copy linked_file or download imported_file to destPath */
-async function acquirePdf(att: ZoteroAttachmentData, destPath: string, signal?: AbortSignal): Promise<void> {
+async function acquirePdf(
+  client: ZoteroClient,
+  att: ZoteroAttachmentData,
+  destPath: string,
+  signal?: AbortSignal,
+): Promise<void> {
   if (att.linkMode === "linked_file" && att.path != null) {
-    if (!existsSync(att.path)) {
-      throw new NotFoundError(`Linked PDF not found: ${att.path}`);
+    const path = client.localFilePath(att.path);
+    if (!existsSync(path)) {
+      throw new NotFoundError(
+        `Linked PDF not found: ${path}. For Docker, mount the attachment directory and configure Zotero path mappings.`,
+      );
     }
-    copyFileSync(att.path, destPath);
+    copyFileSync(path, destPath);
   } else {
-    const buf = await downloadZoteroFile(att.key, signal);
+    const buf = await client.downloadZoteroFile(att.key, signal);
     writeFileSync(destPath, buf);
   }
 }

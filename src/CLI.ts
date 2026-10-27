@@ -24,9 +24,9 @@ import { basename, resolve } from "node:path";
 import type { UploadResultEvent } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
-
-// CLI resolves DATA_DIR inline (importing from DB/Client would trigger SQLite init)
-const cliDataDir = (): string => process.env["CITEMINE_DATA_DIR"] ?? "data";
+import { resolveDataDir } from "@/Lib/Paths";
+import { CITEMINE_VERSION } from "@/Lib/Version";
+import { zoteroConfigSchema } from "@/Types/Zotero";
 
 // ─── ANSI colors ───
 
@@ -127,7 +127,7 @@ function deepSet(obj: Record<string, unknown>, path: string, value: unknown): vo
 // ══════════════════════════════════════════════════════════════
 
 const program = new Command();
-program.name("citemine").description("Pharma-focused cross-source evidence retrieval engine").version("0.1.0");
+program.name("citemine").description("Pharma-focused cross-source evidence retrieval engine").version(CITEMINE_VERSION);
 registerDomainCommands(program, globalAbort.signal);
 
 // ─── serve / stop ───
@@ -140,8 +140,11 @@ program
   .option("--config <path>", "JSON config file for deep merge into settings")
   .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
   .option("--debug", "Enable debug-level logging")
-  .option("--data-dir <path>", "Data directory (default: data)")
-  .option("--api-key <key>", "API key for HTTP authentication")
+  .option(
+    "--data-dir <path>",
+    "Data directory (default: system app data when packaged, repository data in development)",
+  )
+  .option("--api-key <key>", "SiliconFlow API key for one-step provider setup")
   .option("--models-dir <path>", "ONNX models directory")
   .action(
     async (opts: {
@@ -619,7 +622,7 @@ drCmd
       out(q.answer);
 
       // Save to file
-      const reportPath = opts.output ?? `${cliDataDir()}/dr-report-${taskId}.md`;
+      const reportPath = opts.output ?? `${resolveDataDir()}/dr-report-${taskId}.md`;
       writeFileSync(reportPath, q.answer);
       out(`\n${G}Report saved:${X} ${reportPath}`);
     } else {
@@ -771,7 +774,7 @@ drCmd
       try {
         const q = await daemonFetch<{ answer?: string }>(`/api/queries/${queryId}`);
         if (q.answer != null) {
-          const reportPath = `${cliDataDir()}/dr-cli-report-${Date.now()}.md`;
+          const reportPath = `${resolveDataDir()}/dr-cli-report-${Date.now()}.md`;
           writeFileSync(reportPath, q.answer);
           out(`  Report saved: ${reportPath}\n`);
         }
@@ -1021,20 +1024,13 @@ zotero
 zotero
   .command("export")
   .description("Create Zotero items (PDF linked) for CiteMine works via the Debug Bridge plugin")
-  .option("--token <token>", "Debug Bridge token (or CITEMINE_BBT_TOKEN)")
+  .option("--token <token>", "Override the saved Debug Bridge token (or CITEMINE_BBT_TOKEN)")
   .option("--ids <ids>", "Comma-separated work IDs to export")
   .option("--all", "Export every work in the library that has no Zotero item yet")
   .option("--collection <key>", "Zotero collection to file the items under")
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { token?: string; ids?: string; all?: boolean; collection?: string; library?: string }) => {
     const bbtToken = opts.token ?? process.env["CITEMINE_BBT_TOKEN"];
-    if (bbtToken == null || bbtToken === "") {
-      out(
-        `${R}Error:${X} --token or CITEMINE_BBT_TOKEN is required (Zotero hidden pref extensions.zotero.debug-bridge.token)`,
-      );
-      process.exitCode = 1;
-      return;
-    }
     const workIds = opts.ids
       ?.split(",")
       .map((s) => s.trim())
@@ -1196,6 +1192,7 @@ program
 const settings = program.command("settings").description("Settings management");
 
 const WRITABLE_SECTIONS = [
+  "zotero",
   "providers",
   "embedding",
   "reranker",
@@ -1216,6 +1213,7 @@ type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
  * endpoint (see Routes/Settings.ts).
  */
 const SECTION_TO_API: Record<SettingsSection, string> = {
+  zotero: "zotero",
   providers: "providers",
   embedding: "embedding",
   reranker: "reranker",
@@ -1230,6 +1228,8 @@ const SECTION_TO_API: Record<SettingsSection, string> = {
 
 function getSettingsSection(s: Record<string, unknown>, section: SettingsSection): unknown {
   switch (section) {
+    case "zotero":
+      return s.zotero;
     case "providers":
       return s.llmProviders;
     case "embedding":
@@ -1302,6 +1302,12 @@ settings
     );
 
     // LLM Providers
+    const zoteroConfig = zoteroConfigSchema.parse(s.zotero);
+    out(`${B}Zotero:${X} ${zoteroConfig.baseUrl}  timeout=${zoteroConfig.timeoutMs}ms`);
+    out(
+      `  Debug Bridge token: ${zoteroConfig.bbtToken.length > 0 ? "configured" : "not set"}  path mappings=${zoteroConfig.pathMappings.length}\n`,
+    );
+
     out(`${B}LLM Providers:${X}`);
     for (const p of providers) {
       const hasKey = (p.apiKey as string)?.length > 0;

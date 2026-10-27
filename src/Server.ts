@@ -7,13 +7,16 @@
  */
 
 import { writeFileSync, unlinkSync, existsSync, readFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { z } from "zod";
+import { resolveDataDir } from "@/Lib/Paths";
 import { initLogger, log, flushLogger } from "@/Lib/Logger";
 import { serve, type ServerType } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
-import { sqlite } from "@/DB/Client";
+import { sqlite, DATA_DIR } from "@/DB/Client";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from "@/Types/Settings";
+import { zoteroConfigSchema } from "@/Types/Zotero";
 import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
@@ -25,6 +28,7 @@ import {
   saveEmbedding,
   saveReranker,
   isReindexRequired,
+  saveZotero,
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { disposeDocextIfLoaded } from "@/Lib/Docext";
@@ -40,13 +44,15 @@ export interface DaemonHandle {
 }
 
 export interface StartServerOpts {
+  /** Listen address. Default: CITEMINE_HOST or 127.0.0.1; containers use 0.0.0.0. */
+  hostname?: string;
   /** HTTP port. Default: env PORT ?? 3000 */
   port?: number;
-  /** Data directory. Default: env CITEMINE_DATA_DIR ?? "data" */
+  /** Must be set via CITEMINE_DATA_DIR before importing Server when overriding the default. */
   dataDir?: string;
   /** Log level. Default: env LOG_LEVEL ?? "info" */
   logLevel?: string;
-  /** Idle timeout in ms. 0 = disabled (for dev/Electron). Default: 10 min */
+  /** Idle timeout in ms. 0 = disabled. Default: CITEMINE_IDLE_TIMEOUT or 10 min. */
   idleTimeoutMs?: number;
   /** Register SIGTERM/SIGINT handlers. Default: true. Set false for Electron. */
   registerSignals?: boolean;
@@ -59,10 +65,28 @@ export interface StartServerOpts {
 // ─── startServer ───
 
 export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle> {
-  const dataDir = opts?.dataDir ?? process.env["CITEMINE_DATA_DIR"] ?? "data";
+  const dataDir = opts?.dataDir != null ? resolve(opts.dataDir) : resolveDataDir();
+  if (dataDir !== DATA_DIR) {
+    throw new Error("Set CITEMINE_DATA_DIR before importing Server so the database and daemon use the same directory.");
+  }
   const port = opts?.port ?? Number(process.env["PORT"] ?? 3000);
+  const hostname = z
+    .string()
+    .min(1)
+    .parse(opts?.hostname ?? process.env["CITEMINE_HOST"] ?? "127.0.0.1");
   const logLevel = opts?.logLevel ?? process.env["LOG_LEVEL"] ?? "info";
-  const idleTimeoutMs = opts?.idleTimeoutMs ?? 10 * 60 * 1000;
+  const idleTimeoutMs = z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .safe()
+    .parse(
+      opts?.idleTimeoutMs ??
+        z
+          .string()
+          .regex(/^\d+$/, "CITEMINE_IDLE_TIMEOUT must be milliseconds (0 disables idle shutdown)")
+          .parse(process.env["CITEMINE_IDLE_TIMEOUT"] ?? "600000"),
+    );
   const registerSignals = opts?.registerSignals ?? true;
 
   if (opts?.trace === true) process.env["TRACE"] = "1";
@@ -89,6 +113,17 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   });
 
   await initializeDatabase();
+  const zoteroUrl = process.env["CITEMINE_ZOTERO_URL"];
+  const bbtToken = process.env["CITEMINE_BBT_TOKEN"];
+  if (zoteroUrl != null || bbtToken != null) {
+    saveZotero(
+      zoteroConfigSchema.parse({
+        ...getSettings().zotero,
+        ...(zoteroUrl != null ? { baseUrl: zoteroUrl } : {}),
+        ...(bbtToken != null ? { bbtToken } : {}),
+      }),
+    );
+  }
   registerAllProviders();
 
   const orphaned = cleanupOrphanQueriesOnStartup();
@@ -189,6 +224,10 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
         const configData = JSON.parse(readFileSync(opts.configPath, "utf8")) as Record<string, unknown>;
         const s = getSettings();
 
+        if (configData.zotero != null) {
+          saveZotero(zoteroConfigSchema.parse(configData.zotero));
+        }
+
         if (configData.llmProviders != null) {
           saveLlmProviders(llmProvidersBodySchema.parse(configData.llmProviders));
           log.info({ module: "Config" }, `Config applied: llmProviders`);
@@ -237,8 +276,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Start HTTP server ──
 
-  const server: ServerType = serve({ fetch: wrappedFetch, port, hostname: "127.0.0.1" });
-  log.info(`Server running on http://localhost:${port}`);
+  const server: ServerType = serve({ fetch: wrappedFetch, port, hostname });
+  log.info(`Server running on http://${hostname}:${port}`);
 
   // ── Port file ──
 
@@ -259,14 +298,21 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Idle timeout check ──
 
-  const idleTimer = setInterval(() => {
-    if (idleTimeoutMs === 0) return;
-    const hasRunningTasks = getRunningTaskIds().size > 0;
-    if (!hasRunningTasks && Date.now() - lastActivity > idleTimeoutMs) {
-      log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
-      void shutdown();
-    }
-  }, 30_000);
+  const idleTimer = setInterval(
+    () => {
+      if (idleTimeoutMs === 0) return;
+      const hasRunningTasks = getRunningTaskIds().size > 0;
+      if (hasRunningTasks) {
+        lastActivity = Date.now();
+        return;
+      }
+      if (Date.now() - lastActivity > idleTimeoutMs) {
+        log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
+        void shutdown();
+      }
+    },
+    idleTimeoutMs === 0 ? 30_000 : Math.min(30_000, Math.max(100, idleTimeoutMs)),
+  );
   idleTimer.unref();
 
   // ── Graceful shutdown ──

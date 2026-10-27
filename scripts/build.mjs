@@ -19,6 +19,7 @@ import { rmSync, mkdirSync, cpSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stageLocalDocext } from "./stage-docext.mjs";
+import { stageFrontend } from "./stage-frontend.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outdir = join(root, "dist");
@@ -64,5 +65,6 @@ await build({
 
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
+stageFrontend(join(outdir, "resources"));
 
 console.log("Build complete → dist/citemine.js + dist/resources/ + matching docext runtime");

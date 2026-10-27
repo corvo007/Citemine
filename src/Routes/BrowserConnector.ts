@@ -23,14 +23,12 @@ import {
   startBrowserImport,
 } from "@/Services/BrowserConnector/Imports";
 import { listLibraries, getCurrentLibraryId } from "@/Services/Library";
+import { isAllowedOrigin } from "@/Lib/LocalServerSecurity";
 
 export const browserConnectorRoute = new Hono();
 browserConnectorRoute.use("*", async (c, next) => {
-  const host = c.req.header("host") ?? "";
   const origin = c.req.header("origin");
-  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host))
-    throw new HTTPException(403, { message: "Loopback host required" });
-  const local = origin == null || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  const local = origin == null || isAllowedOrigin(origin);
   const extension = authenticateConnector(c.req.header("authorization")?.replace(/^Bearer /, ""), origin);
   const path = new URL(c.req.url).pathname;
   if (path.endsWith("/pair")) {

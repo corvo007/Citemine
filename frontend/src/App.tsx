@@ -12,8 +12,24 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { Button } from "@/components/ui";
 import { clearDemoMode, useDemoMode } from "@/lib/demo";
 import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
+import { apiUrl } from "@/lib/api/base";
 
 export default function App() {
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      void fetch(apiUrl("/health"), {
+        cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+      }).catch((error: unknown) => {
+        if (!controller.signal.aborted) console.debug("CiteMine heartbeat failed", error);
+      });
+    }, 120_000);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, []);
   return (
     <Routes>
       <Route path="/onboarding" element={<OnboardingPage />} />

@@ -2,6 +2,10 @@
 
 Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 
+## 2026-10-27：运行目录与连接配置
+- 数据目录与空闲超时：`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。统一数据路径、系统应用目录、超时覆盖 / 禁用 / 参数验证；隔离进程测试通过。
+- Zotero 连接设置：同文档。地址 / token / 超时 / 双向路径映射、前端测试与预设凭据保留；真实 HTTP mock 服务导出与重启持久化通过。操作入口仍见 Zotero 后续计划。
+
 ## Core Infrastructure (Phase 1-6)
 - `docs/plans/phase-{1..6}-*.md`
 

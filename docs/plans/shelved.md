@@ -17,7 +17,7 @@
 | DR evaluator 阈值 | `docs/research/2026-05-12-dr-quality-regression-investigation.md` | 质量回归两轮修复后唯一未修项，不紧迫 |
 | DR 方法透明度（Run Manifest 等） | `docs/research/2026-10-24-dr-semaglutide-run-review-and-next-steps.md` §7 | 暂缓，先比较候选方案 |
 | Online 快搜速度 | `docs/plans/2026-04-24-trace-implementation-and-performance-handoff.md` §5 | 全源 p50 88 s，剩余瓶颈在外部 API 与 Sci-Hub，代码上没有可做的 |
-| Docker 兜底分发 | `docs/plans/2026-04-24-deployment-forms-and-defaults.md` | 10-26 起后端托管前端随桌面版进入 CLAUDE.md「进行中」（`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`），Docker 本身仍搁置；重启时 Host 白名单要可配置（容器内绑 `0.0.0.0`）。检索 / 文本处理 native 迁移待评估（`docs/research/2026-04-24-code-protection-and-distribution-strategy.md`） |
+| 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 独立待评估；OCR 核心已有 C++ docext。Docker 于 10-27 单独重启，见 CLAUDE.md「进行中」 |
 | DR 写作上下文膨胀 | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 05 月写作占 60 min，10-26 BNCT 完整运行约 16 min；重测后再定是否要 topK 降级 / 摘要模式 |
 | 商业模式 | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 开源 + BYOK + 学术服务订阅；条件（前端完成 + 前 10 用户反馈）未满足 |
 | 遥测与日志埋点 | `docs/plans/2026-06-30-backlog-design-notes.md` | 先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一，暂无紧迫需求 |

@@ -524,11 +524,13 @@ Ollama 模型 unload 默认 5 分钟（`OLLAMA_KEEP_ALIVE`），但 daemon 进�
 |------|------|
 | Linux | `$XDG_DATA_HOME/citemine/`（默认 `~/.local/share/citemine/`）|
 | macOS | `~/Library/Application Support/citemine/` |
-| Windows | `%LOCALAPPDATA%\citemine\` |
+| Windows | `%LOCALAPPDATA%\citemine\Data\`（env-paths 实际路径）|
 
 pnpm 遵循此规范。Ollama 用 `~/.ollama/` 曾被用户投诉（[#228](https://github.com/ollama/ollama/issues/228)）。`env-paths` npm 包（零依赖）已实现全部逻辑。`CITEMINE_DATA_DIR` env var 覆盖一切。
 
 > **2026-10-26 核对**：上面的 ✅ 只代表"决定已做"，代码从未实现——6 处各写 `?? "data"`，相对当前工作目录（`src/Server.ts`、`src/CLI.ts`、`src/Lib/Logger.ts`、`src/Lib/DaemonClient.ts`、`src/DB/Client.ts`、`src/Services/Ingestion/Ingestion.ts`）；§6.1 的 `CITEMINE_IDLE_TIMEOUT` 覆盖也没有实现。数据目录作为桌面版前置在 `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §4.2 落地（打包版用本节路径，源码开发仍用仓库 `data/`）。
+
+> **2026-10-27 已实现**：`resolveDataDir()` 统一上述六处；`CITEMINE_IDLE_TIMEOUT` 使用毫秒，`0` 禁用，非法值报错；活跃任务刷新空闲时间。源码、打包分支及隔离进程验证通过。细节与验证见 `2026-10-27-docker-distribution-and-runtime-settings.md`。
 
 ### 6.3 Native addon npm install -g → 主流平台可行 ✅
 
