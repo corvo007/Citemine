@@ -8,6 +8,7 @@ import {
   Database,
   FileSearch,
   FlaskConical,
+  LibraryBig,
   ScanText,
   Search,
   SlidersHorizontal,
@@ -58,7 +59,7 @@ type Section =
   | "health";
 
 const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = {
-  zotero: { labelKey: "settings.navZotero", icon: Database },
+  zotero: { labelKey: "settings.navZotero", icon: LibraryBig },
   providers: { labelKey: "settings.navProviders", icon: Database },
   roles: { labelKey: "settings.navRoles", icon: Cpu },
   embedding: { labelKey: "settings.navEmbedding", icon: BarChart3 },
@@ -73,9 +74,9 @@ const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = 
 
 const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
   { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
-  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion"] },
+  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
   { labelKey: "settings.groupResearch", items: ["deepResearch"] },
-  { labelKey: "settings.groupSystem", items: ["zotero", "presets", "health"] },
+  { labelKey: "settings.groupSystem", items: ["presets", "health"] },
 ];
 
 /** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */

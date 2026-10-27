@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { readError } from "@/lib/errors";
@@ -65,50 +66,57 @@ export function ZoteroSection({
           value={config.timeoutMs}
           onChange={(timeoutMs) => update({ ...config, timeoutMs })}
         />
-        <details className="rounded-md border border-line p-3">
-          <summary className="cursor-pointer text-sm font-medium">{t("settings.zoteroPathMappings")}</summary>
-          <p className="my-3 text-xs leading-5 text-muted">{t("settings.zoteroPathHint")}</p>
-          <div className="space-y-3">
-            {config.pathMappings.map((mapping, index) => (
-              <div key={index} className="grid gap-2 sm:grid-cols-2">
-                <Field
-                  label={t("settings.zoteroHostPath")}
-                  value={mapping.zoteroPath}
-                  onChange={(zoteroPath) =>
-                    update({
-                      ...config,
-                      pathMappings: config.pathMappings.map((entry, i) =>
-                        i === index ? { ...entry, zoteroPath } : entry,
-                      ),
-                    })
-                  }
-                />
-                <Field
-                  label={t("settings.zoteroCiteminePath")}
-                  value={mapping.citeminePath}
-                  onChange={(citeminePath) =>
-                    update({
-                      ...config,
-                      pathMappings: config.pathMappings.map((entry, i) =>
-                        i === index ? { ...entry, citeminePath } : entry,
-                      ),
-                    })
-                  }
-                />
-                <Button
-                  onClick={() => update({ ...config, pathMappings: config.pathMappings.filter((_, i) => i !== index) })}
-                >
-                  {t("settings.remove")}
-                </Button>
-              </div>
-            ))}
-            <Button
-              onClick={() =>
-                update({ ...config, pathMappings: [...config.pathMappings, { zoteroPath: "", citeminePath: "" }] })
-              }
-            >
-              {t("settings.add")}
-            </Button>
+        <details className="group rounded-lg border border-line bg-surface">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+            <ChevronRight size={14} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
+            {t("settings.zoteroPathMappings")}
+          </summary>
+          <div className="border-t border-line px-4 py-3">
+            <p className="mb-3 text-xs leading-5 text-muted">{t("settings.zoteroPathHint")}</p>
+            <div className="space-y-3">
+              {config.pathMappings.map((mapping, index) => (
+                <div key={index} className="grid gap-2 sm:grid-cols-2">
+                  <Field
+                    label={t("settings.zoteroHostPath")}
+                    value={mapping.zoteroPath}
+                    onChange={(zoteroPath) =>
+                      update({
+                        ...config,
+                        pathMappings: config.pathMappings.map((entry, i) =>
+                          i === index ? { ...entry, zoteroPath } : entry,
+                        ),
+                      })
+                    }
+                  />
+                  <Field
+                    label={t("settings.zoteroCiteminePath")}
+                    value={mapping.citeminePath}
+                    onChange={(citeminePath) =>
+                      update({
+                        ...config,
+                        pathMappings: config.pathMappings.map((entry, i) =>
+                          i === index ? { ...entry, citeminePath } : entry,
+                        ),
+                      })
+                    }
+                  />
+                  <Button
+                    onClick={() =>
+                      update({ ...config, pathMappings: config.pathMappings.filter((_, i) => i !== index) })
+                    }
+                  >
+                    {t("settings.remove")}
+                  </Button>
+                </div>
+              ))}
+              <Button
+                onClick={() =>
+                  update({ ...config, pathMappings: [...config.pathMappings, { zoteroPath: "", citeminePath: "" }] })
+                }
+              >
+                {t("settings.add")}
+              </Button>
+            </div>
           </div>
         </details>
         <Button disabled={busy || testing} loading={testing} onClick={() => void test()}>
