@@ -21,6 +21,7 @@ import {
   mkdirSync,
   cpSync,
   copyFileSync,
+  chmodSync,
   writeFileSync,
   existsSync,
   readFileSync,
@@ -140,6 +141,8 @@ mkdirSync(stage, { recursive: true });
 
 const exe = join(stage, isWin ? "citemine.exe" : "citemine");
 copyFileSync(process.execPath, exe);
+// Package managers can ship a read-only executable; postject must write this copy.
+chmodSync(exe, 0o755);
 
 if (isMac) execSync(`codesign --remove-signature "${exe}"`, { stdio: "inherit" });
 
