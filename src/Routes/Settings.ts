@@ -319,7 +319,12 @@ settingsRoute.post(
       for (const provider of s.llmProviders.filter((p) => p.enabled !== false)) {
         if (provider.type !== "openai") {
           tasks.push(
-            Promise.resolve({ service: `llm:${provider.name}`, status: "skipped", error: "No probe implemented" }),
+            Promise.resolve({
+              service: `llm:${provider.name}`,
+              status: "skipped",
+              error: "No probe implemented",
+              reason: "no_probe",
+            }),
           );
           continue;
         }
@@ -336,7 +341,12 @@ settingsRoute.post(
     if (wantsTarget(targets, "embedding")) {
       tasks.push(
         s.embedding.baseUrl.length === 0
-          ? Promise.resolve({ service: "embedding", status: "error", error: "Missing baseUrl" })
+          ? Promise.resolve({
+              service: "embedding",
+              status: "error",
+              error: "Missing baseUrl",
+              reason: "missing_base_url",
+            })
           : checkUrl(
               "embedding",
               `${s.embedding.baseUrl.replace(/\/$/, "")}/models`,
@@ -348,7 +358,12 @@ settingsRoute.post(
     if (wantsTarget(targets, "reranker")) {
       tasks.push(
         s.reranker.baseUrl.length === 0
-          ? Promise.resolve({ service: "reranker", status: "error", error: "Missing baseUrl" })
+          ? Promise.resolve({
+              service: "reranker",
+              status: "error",
+              error: "Missing baseUrl",
+              reason: "missing_base_url",
+            })
           : checkUrl(
               "reranker",
               `${s.reranker.baseUrl.replace(/\/$/, "")}/models`,
@@ -361,14 +376,24 @@ settingsRoute.post(
       // Search sources have no probe; report them as enabled, never as verified.
       for (const provider of s.onlineSearch.searchProviders.filter((p) => p.enabled !== false)) {
         tasks.push(
-          Promise.resolve({ service: `search:${provider.provider}`, status: "skipped", error: "Enabled, not probed" }),
+          Promise.resolve({
+            service: `search:${provider.provider}`,
+            status: "skipped",
+            error: "Enabled, not probed",
+            reason: "not_probed",
+          }),
         );
       }
     }
 
     if (tasks.length === 0) {
       tasks.push(
-        Promise.resolve({ service: targets.join(","), status: "skipped", error: "No enabled providers matched" }),
+        Promise.resolve({
+          service: targets.join(","),
+          status: "skipped",
+          error: "No enabled providers matched",
+          reason: "no_match",
+        }),
       );
     }
 

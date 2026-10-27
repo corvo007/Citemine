@@ -665,7 +665,7 @@ export async function executeQuery(
         progress.status = "cancelled";
         return; // don't re-throw — SSE handler will close cleanly
       }
-      const message = err instanceof Error ? err.message : "Unknown error";
+      const message = err instanceof Error ? err.message : String(err);
       setQueryError(queryId, message);
       progress.status = "error";
       throw err; // Let SSE handler send error event

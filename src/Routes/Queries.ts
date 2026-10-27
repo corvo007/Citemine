@@ -237,13 +237,13 @@ queriesRoute.get(
           // Task is not running — surface the real terminal state so a failed or
           // cancelled query does not render as a successful "done" (green).
           if (queryStatus.status === "error") {
-            await write("error", { message: queryStatus.errorMessage ?? "查询失败" });
+            await write("error", queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {});
           } else if (queryStatus.status === "cancelled") {
             // Carry the cancellation reason (e.g. "Server restarted") so the client can tell an
-            // interrupted run apart from a user-initiated cancel instead of a bare "已取消".
+            // interrupted run apart from a user-initiated cancel; without one the client words it.
             await write("status", {
               step: "cancelled",
-              detail: queryStatus.errorMessage ?? "已取消",
+              detail: queryStatus.errorMessage ?? "",
               reason: queryStatus.errorMessage ?? null,
             });
             await write("done", {});

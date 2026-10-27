@@ -1,12 +1,19 @@
 import { RefreshCw, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { DeepResearchConfig, HealthResult, JournalQualityConfig, RetrievalConfig } from "@/types/api";
+import type { DeepResearchConfig, HealthReason, HealthResult, JournalQualityConfig, RetrievalConfig } from "@/types/api";
 import { ActionButton, CheckboxField, Field, Header, NumberField, SectionBlock, SelectField } from "./fields";
 
 const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
   ok: "settings.healthOk",
   error: "settings.healthError",
   skipped: "settings.healthSkipped",
+};
+
+const HEALTH_REASON_KEYS: Record<HealthReason, string> = {
+  no_probe: "settings.healthNoProbe",
+  missing_base_url: "settings.healthMissingBaseUrl",
+  not_probed: "settings.healthNotProbed",
+  no_match: "settings.healthNoMatch",
 };
 
 export function RetrievalSection({
@@ -260,7 +267,13 @@ export function HealthSection({
             <span className="text-xs text-faint">
               {result.latencyMs != null ? `${result.latencyMs}ms` : t(HEALTH_STATUS_KEYS[result.status])}
             </span>
-            {result.error != null && <span className="max-w-xs truncate text-xs text-danger">{result.error}</span>}
+            {(result.reason != null || result.error != null) && (
+              <span
+                className={`max-w-xs truncate text-xs ${result.status === "error" ? "text-danger" : "text-muted"}`}
+              >
+                {result.reason != null ? t(HEALTH_REASON_KEYS[result.reason]) : result.error}
+              </span>
+            )}
           </div>
         ))}
       </div>

@@ -84,7 +84,7 @@ export function startBackgroundTask(
     .catch((err) => {
       if (err instanceof AbortError || (err instanceof Error && err.name === "AbortError")) return;
       // Broadcast error to connected observers
-      write("error", { message: err instanceof Error ? err.message : "Unknown error" });
+      write("error", { message: err instanceof Error ? err.message : String(err) });
     })
     .finally(() => {
       task.completed = true;

@@ -157,6 +157,10 @@ export const settingsStrings = {
     healthOk: "正常",
     healthError: "失败",
     healthSkipped: "跳过",
+    healthNoProbe: "暂不支持探测这类服务",
+    healthMissingBaseUrl: "未填写 Base URL",
+    healthNotProbed: "已启用，未探测",
+    healthNoMatch: "没有匹配的已启用服务",
   },
   en: {
     navProviders: "LLM Services",
@@ -315,5 +319,9 @@ export const settingsStrings = {
     healthOk: "OK",
     healthError: "Error",
     healthSkipped: "Skipped",
+    healthNoProbe: "No probe for this service type",
+    healthMissingBaseUrl: "Base URL is missing",
+    healthNotProbed: "Enabled, not probed",
+    healthNoMatch: "No enabled service matched",
   },
 } as const;

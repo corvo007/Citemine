@@ -11,6 +11,7 @@ export type {
   FollowUpStatus,
   FullTextGlobalConfig,
   FullTextProviderConfig,
+  HealthReason,
   HealthResult,
   HealthStatus,
   JournalQualityConfig,

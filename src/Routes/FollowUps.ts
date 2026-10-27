@@ -153,7 +153,7 @@ followUpsRoute.get(
           return;
         }
         for (const item of turn.evidence) await write("evidence", item);
-        if (turn.status === "error") await write("error", { message: turn.error ?? "追问失败" });
+        if (turn.status === "error") await write("error", turn.error != null ? { message: turn.error } : {});
         else if (turn.status === "cancelled") await write("status", { step: "cancelled", detail: turn.error });
         else await write("answer", { text: turn.answer });
         await write("done", {});
