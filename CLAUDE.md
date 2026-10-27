@@ -90,12 +90,11 @@
 
 ### 进行中
 
-前三条是用户定的下一步，其余未排先后。
+前两条是用户定的下一步，其余未排先后。
 
 - **数据目录与空闲超时补实现**（下一步，用户 10-26）— `docs/plans/2026-04-09-distribution-design.md` §6.1–6.2（10-26 核对）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §4.2。04-09 定了并打了 ✅，代码从未实现。现状：SEA 在不同目录运行得到不同数据库，Claude Code 拉起 MCP 会在用户项目里建 `data/`，桌面壳从 `/Applications` 启动时写不进去。待做：(1) 数据目录收敛到 `Lib/Paths.ts` 一个函数——`CITEMINE_DATA_DIR` → 打包版用 `env-paths` 系统应用数据目录 → 源码开发用仓库 `data/`，替换 6 处 `?? "data"`（`src/Server.ts`、`src/CLI.ts`、`src/Lib/Logger.ts`、`src/Lib/DaemonClient.ts`、`src/DB/Client.ts`、`src/Services/Ingestion/Ingestion.ts`）；(2) `CITEMINE_IDLE_TIMEOUT` 覆盖 10 分钟空闲退出
 - **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，前端没有入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
-- **HTML 全文展示**（下一步，用户 10-26）— `docs/plans/2026-05-06-html-content-display-notes.md`。阅读页按 `fulltextSource` 切换，PDF 走 viewer、HTML 入库的论文走 Markdown 渲染。同条的 Handoff Notes 展示 10-27 已做（见归档）；尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5：研究员交接待下次完整 DR 运行核对、修订理由的标签格式规则未加、节重写 API 未做
-- **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ 阅读页 / chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
+- **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：追问接数据库工具（快搜与 DR，改动点见追问文档「未做 / 下一步」）、独立聊天页、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）先做；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
@@ -109,7 +108,7 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑待真实失败验证；入库长尾与 OpenAlex 429 待下次完整运行确认 |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑待真实失败验证；入库长尾与 OpenAlex 429 待下次完整运行确认；研究笔记（10-27 已上线，见归档）的尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5：协调者与研究员的交接卡片待完整运行核对、修订理由的标签格式规则未加、节重写 API 未做 |
 | 全文提取质量 | 本地 PDF：`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-10-22-pdf-glyph-repair.md`；网页 / API：`docs/reports/2026-10-23-fulltext-path-audit.md`、`docs/reports/2026-10-24-tables-captions-notes-audit.md` | 发现问题或抽检时按出版社 / 版式修，保留原获取顺序与降级、只改各来源本身（10-24）。挂着：长尾字形、表头混入标题 / 横排表、引文块后段落错位（单元格换行拆行搁置，教训 #70）；CMAJ 未实测、上下标空格、旧 Springer 页面许可声明入库。`2026-10-18-fulltext-channel-audit.md` 的 `requirePdfText=true` 一段已过期 |
 
 ### 搁置
@@ -128,6 +127,7 @@
 | Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
 | `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
 | 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
+| 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（搁置项，重启条件失效）、报告图表的 PDF 导出 |
 
 ## 架构约束
 

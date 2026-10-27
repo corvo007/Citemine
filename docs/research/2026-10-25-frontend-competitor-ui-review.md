@@ -115,7 +115,7 @@
 ## 7. 未做 / 下一步
 
 - DR 时间线（§5.4）：重新构建并重启 `dist/citemine.js` 后，下一次真实 DR 运行核对每张卡里有该 agent 的叙述与思考、工具参数完整，刷新回放与实时一致。
-- 阅读页（PDF viewer + HTML）与追问聊天仍未开始（CLAUDE.md 已列）。
+- 阅读页（PDF viewer + HTML）2026-10-27 放弃（文献阅读器已经很多）；追问聊天仍未开始（CLAUDE.md 已列）。
 - 引用 chip hover 浮卡预览（Consensus / Perplexity 都有）；目录当前节高亮（scroll spy）；"来源有误"反馈入口随课题反馈学习一起做。
 - `Layout.tsx` / `search/components.tsx` / `Markdown.tsx` 导出了非组件常量，Vite Fast Refresh 会整页刷新（开发体验问题，不影响产品）。
 - 真实窗口宽度 < 1024 的布局只经 iframe 核对，未在真实窗口尺寸下跑过。
