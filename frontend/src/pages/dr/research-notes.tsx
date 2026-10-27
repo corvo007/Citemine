@@ -1,4 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Virtuoso } from "react-virtuoso";
+import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Markdown, type NoteSources } from "@/components/Markdown";
@@ -9,7 +11,7 @@ import { NoteSourcePanel } from "./note-source-panel";
 import { bracketKnownIds, noteChips, readNoteSources, type NoteSource } from "./note-sources";
 import { readReportReferences, readWritingFacts } from "./report-references";
 import { buildResearchNotes, type ResearchNote } from "./research-notes-model";
-import { buildTimeline } from "./timeline-model";
+import { agentRole, buildTimeline } from "./timeline-model";
 
 const ROLE_LABEL: Record<ResearchNote["role"], string> = {
   coordinator: "drTimeline.roleCoordinator",
@@ -30,15 +32,30 @@ export function ResearchNotesView({
 }) {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
-  const researchNotes = useMemo(() => buildResearchNotes(buildTimeline(timeline, notes)), [timeline, notes]);
+  // Streaming section prose and reasoning do not change the run-level handoff notes.
+  const selectHandoffs = useShallow((items: readonly DrAgentNote[]) =>
+    items.filter((note) => note.summary && note.kind === "text" && agentRole(note.agentId).role in ROLE_LABEL),
+  );
+  const handoffs = selectHandoffs(notes);
+  const researchNotes = useMemo(() => buildResearchNotes(buildTimeline(timeline, handoffs)), [timeline, handoffs]);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = useCallback(
+    (key: string) =>
+      setExpanded((current) => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
   // The ids the notes name resolve once the writer has frozen the run's facts.
+  const facts = readWritingFacts(timeline);
   const sources = useMemo(() => {
-    const facts = readWritingFacts(timeline);
     const known = readNoteSources(facts, readReportReferences(facts));
     const open = (source: NoteSource) =>
       setDrawer({ open: true, title: source.label, content: <NoteSourcePanel source={source} /> });
     return { known, chips: noteChips(known, open) };
-  }, [timeline, setDrawer]);
+  }, [facts, setDrawer]);
   if (researchNotes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
@@ -47,49 +64,92 @@ export function ResearchNotesView({
     );
   }
   return (
-    <div className="space-y-3">
-      <p className="text-xs leading-relaxed text-muted">{t("drNotes.intro")}</p>
-      {researchNotes.map((note) => (
-        <NoteCard key={note.key} note={note} text={bracketKnownIds(note.text, sources.known)} sources={sources.chips} />
-      ))}
-    </div>
+    <Virtuoso
+      className="h-full"
+      data={researchNotes}
+      computeItemKey={(_, note) => note.key}
+      components={{ Header: NotesIntro }}
+      itemContent={(_, { key, ...note }) => (
+        <div className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
+          <NoteCard
+            {...note}
+            noteKey={key}
+            text={bracketKnownIds(note.text, sources.known)}
+            sources={sources.chips}
+            full={expanded.has(key)}
+            onToggle={toggle}
+          />
+        </div>
+      )}
+    />
+  );
+}
+
+function NotesIntro() {
+  const { t } = useTranslation();
+  return (
+    <p className="mx-auto max-w-4xl px-4 pb-3 pt-5 text-xs leading-relaxed text-muted sm:px-6">{t("drNotes.intro")}</p>
   );
 }
 
 /** `text` is the note as rendered: its known ids bracketed, so `sources` makes them chips. */
-function NoteCard({ note, text, sources }: { note: ResearchNote; text: string; sources: NoteSources }) {
+const NoteCard = memo(function NoteCard({
+  noteKey,
+  role,
+  subQuestion,
+  round,
+  text,
+  sources,
+  full,
+  onToggle,
+}: Omit<ResearchNote, "key"> & {
+  noteKey: string;
+  sources: NoteSources;
+  full: boolean;
+  onToggle: (key: string) => void;
+}) {
   const { t } = useTranslation();
+  const toggle = useCallback(() => onToggle(noteKey), [onToggle, noteKey]);
   const title =
-    note.role === "researcher"
-      ? (note.subQuestion ?? t("drNotes.researcherTitle"))
+    role === "researcher"
+      ? (subQuestion ?? t("drNotes.researcherTitle"))
       : t(
-          note.role === "coordinator"
+          role === "coordinator"
             ? "drNotes.coordinatorTitle"
-            : note.role === "evaluator"
+            : role === "evaluator"
               ? "drNotes.evaluatorTitle"
               : "drNotes.reviewerTitle",
-          { round: note.round },
+          { round },
         );
   return (
     <article className="rounded-lg border border-line bg-surface p-4">
       <header className="mb-2 flex items-start gap-2">
         <Badge tone="struct" className="mt-0.5 shrink-0">
-          {t(ROLE_LABEL[note.role])}
+          {t(ROLE_LABEL[role])}
         </Badge>
         <h3 className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">{title}</h3>
         <span className="shrink-0 pt-0.5 font-mono text-[10px] text-faint">
-          {t("drNotes.length", { count: note.text.length })}
+          {t("drNotes.length", { count: text.length })}
         </span>
       </header>
-      <CollapsedMarkdown text={text} sources={sources} />
+      <CollapsedMarkdown text={text} sources={sources} full={full} onToggle={toggle} />
     </article>
   );
-}
+});
 
 /** A long note shows its opening until opened; whether it overflows depends on its laid-out height. */
-function CollapsedMarkdown({ text, sources }: { text: string; sources: NoteSources }) {
+function CollapsedMarkdown({
+  text,
+  sources,
+  full,
+  onToggle,
+}: {
+  text: string;
+  sources: NoteSources;
+  full: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useTranslation();
-  const [full, setFull] = useState(false);
   const [clipped, setClipped] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -113,11 +173,7 @@ function CollapsedMarkdown({ text, sources }: { text: string; sources: NoteSourc
         <Markdown content={text} sources={sources} className="prose-note" />
       </div>
       {(clipped || full) && (
-        <button
-          type="button"
-          onClick={() => setFull((value) => !value)}
-          className="mt-1 text-xs text-accent hover:underline"
-        >
+        <button type="button" onClick={onToggle} className="mt-1 text-xs text-accent hover:underline">
           {t(full ? "drTimeline.showLess" : "drTimeline.showMore")}
         </button>
       )}
