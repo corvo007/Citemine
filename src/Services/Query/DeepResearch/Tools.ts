@@ -777,7 +777,8 @@ async function executeIngestPapers(
   // in the 10-24 BNCT E2E and took the whole round with them.
   const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
-  const ingestedPapers = listLibraryPapers(ctx.libraryId).filter((p) => result.ingested.includes(p.paperId));
+  const libraryPapers = listLibraryPapers(ctx.libraryId);
+  const ingestedPapers = libraryPapers.filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
       const ftTag = p.fullTextAvailable ? "full-text" : "abstract-only";
@@ -789,6 +790,17 @@ async function executeIngestPapers(
     `Ingested ${result.ingested.length}/${papers.length} papers (${ftCount} full-text, ${ingestedPapers.length - ftCount} abstract-only):`,
     summary,
   ];
+  if (result.skipped.length > 0) {
+    const paperMap = new Map(libraryPapers.map((p) => [p.paperId, p]));
+    parts.push(
+      `\nAlready in library: ${result.skipped.length} paper(s), reused without re-ingestion:`,
+      ...result.skipped.map((id) => {
+        const paper = paperMap.get(id);
+        return `  paperId: ${id}${paper != null ? `: "${paper.title}"` : ""}`;
+      }),
+      "These papers are available to search_library and read_paper; no retry is needed for them.",
+    );
+  }
   if (result.failed.length > 0) {
     parts.push(
       `\nFailed to acquire ${result.failed.length} paper(s):`,

@@ -5,6 +5,7 @@ import {
   enrichMissingWorkMetadata,
   findExistingWork,
   findCrossLibraryContent,
+  findReusableFullTextByDoi,
   getWorkFileLocation,
 } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
@@ -160,11 +161,12 @@ async function processPaper(
     // The ingestion pipeline will fast-dedup via content hash and return isDuplicate: true.
     const existingFileLoc = getWorkFileLocation(existingWorkId);
     if (existingFileLoc != null) {
-      // fileLocation is a URL for fulltext-ingested papers (no local PDF exists).
-      // These are already fully ingested with content + embeddings — skip re-ingestion
-      // to avoid ENOENT from trying to read a URL as a file path.
+      // Reuse indexed text without reopening its source PDF when the caller handles reuse.
+      // The original file may be unavailable while the indexed evidence remains usable.
+      const reusableText =
+        onSkipped != null && paper.doi != null && findReusableFullTextByDoi(paper.doi)?.id === existingWorkId;
       const isUrl = existingFileLoc.startsWith("http://") || existingFileLoc.startsWith("https://");
-      if (isUrl) {
+      if (isUrl || reusableText) {
         stats.acquired++;
         onSkipped?.(existingWorkId);
         return;

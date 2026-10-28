@@ -8,9 +8,10 @@ import {
   copyFileSync,
   renameSync,
   unlinkSync,
+  statSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { join, basename } from "node:path";
+import { join, basename, resolve } from "node:path";
 import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
 import { DATA_DIR } from "@/DB/Client";
@@ -38,9 +39,13 @@ export function ensureContentAddressed(sourcePath: string, contentHash: string):
   mkdirSync(PAPERS_DIR, { recursive: true });
   const canonical = join(PAPERS_DIR, `${contentHash}.pdf`);
 
-  if (sourcePath === canonical) return canonical;
+  if (resolve(sourcePath) === resolve(canonical)) return canonical;
 
   if (existsSync(canonical)) {
+    // Aliases (including symlinks and hard links) may refer to the stored PDF itself.
+    const sourceInfo = statSync(sourcePath);
+    const canonicalInfo = statSync(canonical);
+    if (sourceInfo.dev === canonicalInfo.dev && sourceInfo.ino === canonicalInfo.ino) return canonical;
     try {
       unlinkSync(sourcePath);
     } catch (err) {
