@@ -4,10 +4,13 @@ import { ApiError, readPayload } from "@/lib/api/client";
 import { normalizeSseMessage, type SseEnvelope } from "@/lib/sse/events";
 import { SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
 import type { FollowUpBody, QueryRequest } from "@/types/api";
+import { querySnapshotSchema } from "@/Types/QueryReplay";
 
 export interface SseHandlers {
   onEvent: (event: SseEnvelope) => void;
   onError?: (error: unknown) => void;
+  /** Restore persisted history atomically; subsequent live events still use onEvent. */
+  onReplay?: (events: readonly SseEnvelope[]) => void;
   signal?: AbortSignal;
 }
 
@@ -26,7 +29,10 @@ export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<
 }
 
 export function reconnectQuery(queryId: string, afterSeq: number | undefined, handlers: SseHandlers): Promise<void> {
-  const suffix = afterSeq != null && afterSeq > 0 ? `?after=${afterSeq}` : "";
+  const params = new URLSearchParams();
+  if (afterSeq != null && afterSeq > 0) params.set("after", String(afterSeq));
+  if (handlers.onReplay != null) params.set("snapshot", "1");
+  const suffix = params.size > 0 ? `?${params}` : "";
   return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), { method: "GET", ...observe(handlers) });
 }
 
@@ -92,7 +98,12 @@ function observe(handlers: SseHandlers): Omit<FetchEventSourceInit, "method" | "
       const isStream = (response.headers.get("Content-Type") ?? "").startsWith("text/event-stream");
       if (!response.ok || !isStream) throw new ApiError(response.status, await readPayload(response));
     },
-    onmessage: (message) => handlers.onEvent(fromFetchEventSource(message)),
+    onmessage: (message) => {
+      const event = fromFetchEventSource(message);
+      if (event.type === "query_snapshot" && handlers.onReplay != null) {
+        handlers.onReplay(querySnapshotSchema.parse(event.data).events);
+      } else handlers.onEvent(event);
+    },
     onerror: (error) => {
       // fetch and the body reader fail with a TypeError when the connection fails or drops.
       const failure = error instanceof TypeError ? new ApiError(0, null) : error;

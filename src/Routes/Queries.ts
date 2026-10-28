@@ -20,13 +20,7 @@ import {
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
-import {
-  queryBodySchema,
-  queryStatusSchema,
-  searchModeSchema,
-  sseEventTypeSchema,
-  type QueryPlan,
-} from "@/Types/Query";
+import { queryBodySchema, queryStatusSchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
 import type { RecentQuery } from "@/Types/Api";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -42,8 +36,8 @@ import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
-import { sqliteUtcMs } from "@/Lib/SqliteTime";
-import { log } from "@/Lib/Logger";
+import { buildQueryReplay } from "@/Services/Query/Replay";
+import { queryStreamParamsSchema } from "@/Types/QueryReplay";
 
 export const queriesRoute = new Hono();
 
@@ -211,9 +205,10 @@ queriesRoute.get(
       404: { description: "查询不存在" },
     },
   }),
+  zValidator("query", queryStreamParamsSchema),
   (c) => {
     const queryId = c.req.param("id");
-    const afterSeq = Number(c.req.query("after") ?? 0);
+    const { after: afterSeq, snapshot } = c.req.valid("query");
     // Verify query exists
     const queryStatus = getQueryStatus(queryId);
     if (queryStatus == null) throw new NotFoundError(`Query not found: ${queryId}`);
@@ -224,32 +219,35 @@ queriesRoute.get(
       async (write) => {
         observerWrite = write;
 
-        // ① Replay persisted state from database
-        await replayFromDatabase(queryId, queryStatus, afterSeq, write);
-
-        // ② Attach as live observer if the task is still running.
-        // replayBuffer=false: replayFromDatabase already replayed the authoritative persisted
-        // state (evidence + full answer + DR events). Re-replaying the ring buffer would
-        // re-emit every buffered answer_delta as replay:true and collapse the answer.
-        if (isTaskRunning(queryId)) {
-          attachObserver(queryId, write, 0, false);
-        } else {
-          // Task is not running — surface the real terminal state so a failed or
-          // cancelled query does not render as a successful "done" (green).
+        const replay = buildQueryReplay(queryId, queryStatus, afterSeq);
+        const running = isTaskRunning(queryId);
+        if (!running) {
           if (queryStatus.status === "error") {
-            await write("error", queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {});
-          } else if (queryStatus.status === "cancelled") {
-            // Carry the cancellation reason (e.g. "Server restarted") so the client can tell an
-            // interrupted run apart from a user-initiated cancel; without one the client words it.
-            await write("status", {
-              step: "cancelled",
-              detail: queryStatus.errorMessage ?? "",
-              reason: queryStatus.errorMessage ?? null,
+            replay.events.push({
+              type: "error",
+              data: queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {},
             });
-            await write("done", {});
-          } else {
-            await write("done", {});
+          } else if (queryStatus.status === "cancelled") {
+            replay.events.push({
+              type: "status",
+              data: {
+                step: "cancelled",
+                detail: queryStatus.errorMessage ?? "",
+                reason: queryStatus.errorMessage ?? null,
+              },
+            });
           }
+          replay.events.push({ type: "done", data: {} });
+        }
+
+        if (snapshot === "1") {
+          // Queue the complete state before live events, then attach without awaiting network I/O.
+          void write("query_snapshot", replay);
+          if (running) attachObserver(queryId, write, 0, false);
+          else void write("done", {}); // Close the transport; the snapshot already contains terminal state.
+        } else {
+          for (const event of replay.events) await write(event.type, event.data);
+          if (running) attachObserver(queryId, write, 0, false);
         }
       },
       () => {
@@ -388,96 +386,6 @@ queriesRoute.get(
     return c.json(events);
   },
 );
-
-// ── Reconnection replay helper ────────────────────────────────
-
-/**
- * Replay persisted state from the database to a reconnecting SSE observer.
- *
- * Sends: status (current phase) → evidence (contexts) → partial answer → DR events.
- * The client sees the same event types as the original stream.
- */
-async function replayFromDatabase(
-  queryId: string,
-  queryStatus: { status: string | null; answer: string | null; searchMode: string | null; errorMessage: string | null },
-  afterSeq: number,
-  write: SseWriter,
-): Promise<void> {
-  // Current status
-  await write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
-
-  // Replay evidence (contexts from DB)
-  const result = getQueryWithContexts(queryId);
-  if (result != null) {
-    if (result.title != null) await write("title", { queryId, title: result.title, replay: true });
-    for (const ctx of result.contexts) {
-      await write("evidence", {
-        contextId: ctx.id,
-        rank: ctx.rank,
-        paperId: ctx.paperId,
-        summary: ctx.summary,
-        section: ctx.section ?? null,
-        score: ctx.score / 10000,
-        rrfScore: ctx.rrfScore ?? null,
-        rerankScore: ctx.rerankScore ?? null,
-        strategy: ctx.strategy ?? null,
-        sourceText: ctx.sourceText,
-        objectType: ctx.objectType,
-        pageNum: ctx.pageNum ?? null,
-        docTitle: ctx.docTitle,
-        docAuthors: ctx.docAuthors,
-        docYear: ctx.docYear,
-        docJournal: ctx.docJournal ?? null,
-        docDoi: ctx.docDoi ?? null,
-        docQuartile: ctx.docQuartile,
-        sourceQuality: ctx.docSourceQuality ?? null,
-        citationCount: ctx.docCitationCount ?? null,
-        fullTextAvailable: ctx.fullTextAvailable === 1,
-        pdfUrl: ctx.pdfUrl,
-        fulltextSource: ctx.fulltextSource,
-        externalUrl: ctx.externalUrl,
-        media: ctx.media,
-        replay: true,
-      });
-    }
-
-    // Replay partial or complete answer
-    // replay: true tells the frontend to REPLACE its buffer, not append
-    if (result.answer != null && result.answer.length > 0) {
-      await write("answer_delta", { text: result.answer, replay: true });
-      if (queryStatus.status === "done") {
-        await write("answer", { text: result.answer });
-      }
-    }
-  }
-
-  // Replay DR events (for deep_research queries)
-  if (queryStatus.searchMode === "deep_research") {
-    const events = getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined);
-    for (const evt of events) {
-      const eventType = sseEventTypeSchema.safeParse(evt.eventType);
-      if (!eventType.success) {
-        log.warn(
-          { module: "Queries" },
-          `Skipping stored DR event with unknown type "${evt.eventType}" (seq ${evt.seq})`,
-        );
-        continue;
-      }
-      // `at` is when the event happened, as the live stream sends it: the client times the run from it.
-      const at = evt.createdAt != null ? sqliteUtcMs(evt.createdAt) : null;
-      try {
-        await write(eventType.data, {
-          ...JSON.parse(evt.data),
-          seq: evt.seq,
-          ...(at != null ? { at } : {}),
-          replay: true,
-        });
-      } catch (err) {
-        log.warn({ module: "Queries" }, `Skipping malformed DR event seq ${evt.seq}: ${(err as Error).message}`);
-      }
-    }
-  }
-}
 
 /** POST /api/queries/:id/respond — Submit user response to a DR ask_user interaction */
 

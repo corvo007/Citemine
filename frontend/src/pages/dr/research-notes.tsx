@@ -1,5 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Virtuoso } from "react-virtuoso";
+import { Virtuoso, type ScrollSeekPlaceholderProps } from "react-virtuoso";
+import type { TFunction } from "i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -56,6 +57,10 @@ export function ResearchNotesView({
       setDrawer({ open: true, title: source.label, content: <NoteSourcePanel source={source} /> });
     return { known, chips: noteChips(known, open) };
   }, [facts, setDrawer]);
+  const preparedNotes = useMemo(
+    () => researchNotes.map((note) => ({ ...note, text: bracketKnownIds(note.text, sources.known) })),
+    [researchNotes, sources.known],
+  );
   if (researchNotes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
@@ -66,30 +71,76 @@ export function ResearchNotesView({
   return (
     <Virtuoso
       className="h-full"
-      data={researchNotes}
+      data={preparedNotes}
+      context={preparedNotes}
+      increaseViewportBy={360}
+      minOverscanItemCount={1}
+      skipAnimationFrameInResizeObserver
+      scrollSeekConfiguration={NOTE_SCROLL_SEEK}
       computeItemKey={(_, note) => note.key}
-      components={{ Header: NotesIntro }}
+      components={NOTE_COMPONENTS}
       itemContent={(_, { key, ...note }) => (
         <div className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
-          <NoteCard
-            {...note}
-            noteKey={key}
-            text={bracketKnownIds(note.text, sources.known)}
-            sources={sources.chips}
-            full={expanded.has(key)}
-            onToggle={toggle}
-          />
+          <NoteCard {...note} noteKey={key} sources={sources.chips} full={expanded.has(key)} onToggle={toggle} />
         </div>
       )}
     />
   );
 }
 
+const NOTE_SCROLL_SEEK = {
+  enter: (velocity: number) => Math.abs(velocity) > 1200,
+  exit: (velocity: number) => Math.abs(velocity) < 120,
+};
+const NOTE_COMPONENTS = { Header: NotesIntro, ScrollSeekPlaceholder: NoteScrollPreview };
+
 function NotesIntro() {
   const { t } = useTranslation();
   return (
     <p className="mx-auto max-w-4xl px-4 pb-3 pt-5 text-xs leading-relaxed text-muted sm:px-6">{t("drNotes.intro")}</p>
   );
+}
+
+/** Keep real content visible while seeking; full Markdown returns as soon as scrolling slows. */
+function NoteScrollPreview({
+  height,
+  index,
+  context,
+}: ScrollSeekPlaceholderProps & { context?: readonly ResearchNote[] }) {
+  const { t } = useTranslation();
+  const note = context?.[index];
+  return (
+    <div style={{ height }} className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
+      {note != null && (
+        <article
+          className="sticky top-0 overflow-hidden rounded-lg border border-line bg-surface p-4"
+          style={{ maxHeight: "100%" }}
+          data-testid="note-scroll-preview"
+        >
+          <header className="mb-2 flex items-start gap-2">
+            <Badge tone="struct" className="shrink-0">
+              {t(ROLE_LABEL[note.role])}
+            </Badge>
+            <h3 className="text-sm font-medium leading-snug text-ink">{noteTitle(note, t)}</h3>
+          </header>
+          <p className="line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{note.text}</p>
+        </article>
+      )}
+    </div>
+  );
+}
+
+function noteTitle(note: Pick<ResearchNote, "role" | "subQuestion" | "round">, t: TFunction): string {
+  return note.role === "researcher"
+    ? (note.subQuestion ?? t("drNotes.researcherTitle"))
+    : t(
+        note.role === "coordinator"
+          ? "drNotes.coordinatorTitle"
+          : note.role === "evaluator"
+            ? "drNotes.evaluatorTitle"
+            : "drNotes.reviewerTitle",
+        { round: note.round },
+      );
 }
 
 /** `text` is the note as rendered: its known ids bracketed, so `sources` makes them chips. */
@@ -110,17 +161,7 @@ const NoteCard = memo(function NoteCard({
 }) {
   const { t } = useTranslation();
   const toggle = useCallback(() => onToggle(noteKey), [onToggle, noteKey]);
-  const title =
-    role === "researcher"
-      ? (subQuestion ?? t("drNotes.researcherTitle"))
-      : t(
-          role === "coordinator"
-            ? "drNotes.coordinatorTitle"
-            : role === "evaluator"
-              ? "drNotes.evaluatorTitle"
-              : "drNotes.reviewerTitle",
-          { round },
-        );
+  const title = noteTitle({ role, subQuestion, round }, t);
   return (
     <article className="rounded-lg border border-line bg-surface p-4">
       <header className="mb-2 flex items-start gap-2">

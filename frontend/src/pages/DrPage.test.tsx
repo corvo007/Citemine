@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrPage } from "@/pages/DrPage";
 import { initialDrRunState, useDrStore } from "@/stores/drStore";
+import type { SseHandlers } from "@/lib/sse/stream";
 
-type ReconnectHandlers = { onEvent: (event: { type: string; data: unknown }) => void };
+type ReconnectHandlers = SseHandlers;
 const setDrawerMock = vi.fn();
 const reconnectQueryMock =
   vi.fn<(queryId: string, afterSeq: number | undefined, handlers: ReconnectHandlers) => Promise<void>>();
@@ -32,6 +33,35 @@ afterEach(() => {
 });
 
 describe("DR route replay", () => {
+  it("waits for the complete history and renders the terminal state without past running steps", async () => {
+    let handlers: ReconnectHandlers | undefined;
+    reconnectQueryMock.mockImplementation((_id, _after, next) => {
+      handlers = next;
+      return new Promise(() => undefined);
+    });
+    render(
+      <MemoryRouter initialEntries={["/dr/q-history"]}>
+        <Routes>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+            <Route path="/dr/:id" element={<DrPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(handlers?.onReplay).toBeDefined());
+    expect(screen.queryByText("Historical sub-question")).not.toBeInTheDocument();
+    act(() =>
+      handlers?.onReplay?.([
+        { type: "dr_agent_start", data: { seq: 1, agentId: "agent-r1-1", subQuestion: "Historical sub-question" } },
+        { type: "dr_agent_done", data: { seq: 2, agentId: "agent-r1-1", stats: {} } },
+        { type: "done", data: {} },
+      ]),
+    );
+    expect(await screen.findByText("Historical sub-question")).toBeInTheDocument();
+    expect(screen.queryByText(/^(运行中|Running)$/)).not.toBeInTheDocument();
+    expect(useDrStore.getState().timeline).toHaveLength(2);
+    expect(useDrStore.getState().done).toBe(true);
+  });
   beforeEach(() => {
     Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
     reconnectQueryMock.mockReset();
@@ -257,7 +287,9 @@ describe("DR route replay", () => {
     // With a posted result the card shows the per-arm values and statistics instead of the brief summary.
     expect(screen.getByText("-4.2")).toBeInTheDocument();
     expect(screen.getByText("ExampleDrug vs Placebo")).toBeInTheDocument();
-    expect(screen.getByText(/Treatment difference -3\.1 \(95% CI -4\.0 to -2\.2\), p < 0\.001, ANCOVA/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Treatment difference -3\.1 \(95% CI -4\.0 to -2\.2\), p < 0\.001, ANCOVA/),
+    ).toBeInTheDocument();
     expect(screen.queryByText("A single-arm study of ExampleDrug.")).not.toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://clinicaltrials.gov/study/NCT01234567");
   });
@@ -270,7 +302,13 @@ describe("DR route replay", () => {
           seq: 1,
           evidenceChunks: [],
           references: [
-            { kind: "paper", refNum: 1, paperTitle: "Convection enhanced delivery", authors: ["Shinji Kawabata"], year: 2010 },
+            {
+              kind: "paper",
+              refNum: 1,
+              paperTitle: "Convection enhanced delivery",
+              authors: ["Shinji Kawabata"],
+              year: 2010,
+            },
             { kind: "paper", refNum: 2, paperTitle: "Boron carriers", authors: ["R. Barth", "W. Yang"], year: 2015 },
             { kind: "paper", refNum: 3, paperTitle: "Third", authors: ["A. Wittig"], year: 2008 },
           ],

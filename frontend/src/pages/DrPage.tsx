@@ -8,6 +8,7 @@ import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
+import type { SseEnvelope } from "@/lib/sse/events";
 import { runElapsedMs, useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
 import { runDemoDr } from "./dr/demo";
@@ -46,6 +47,7 @@ export function DrPage() {
     connectionError,
     reset,
     applyEvent,
+    applyReplay,
     clearPendingInteraction,
     markCancelled,
     failConnection,
@@ -55,6 +57,7 @@ export function DrPage() {
   const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
   const [tab, setTab] = useState<"timeline" | "notes" | "report">("timeline");
   const [userScrolled, setUserScrolled] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   // Bumped by "Reconnect" to load the run again after its stream failed.
   const [reconnects, setReconnects] = useState(0);
   // A checkpoint answer or a cancel that the backend refused; the run itself goes on.
@@ -111,10 +114,22 @@ export function DrPage() {
     setUserScrolled(false);
     setQuote(null);
     setActionError(null);
+    setLoadingHistory(false);
   }, []);
+
+  const handleReplay = useCallback(
+    (events: readonly SseEnvelope[]) => {
+      applyReplay(events);
+      setLoadingHistory(false);
+      // A finished timeline opens for reading; a running one jumps straight to its current state.
+      setUserScrolled(events.at(-1)?.type === "done");
+    },
+    [applyReplay],
+  );
 
   const handleStreamEvent = useCallback(
     (event: { type: string; data: unknown }) => {
+      if (event.type === "done" || event.type === "error") setLoadingHistory(false);
       const data = asRecord(event.data);
       if (typeof data.queryId === "string" && streamRef.current != null) {
         streamRef.current.queryId = data.queryId;
@@ -131,6 +146,7 @@ export function DrPage() {
   const applyStreamFailure = useCallback(
     (err: unknown) => {
       if (isAbortLike(err)) return;
+      setLoadingHistory(false);
       failConnection(readError(err));
     },
     [failConnection],
@@ -152,6 +168,7 @@ export function DrPage() {
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
     resetView();
+    setLoadingHistory(true);
     // The SSE replay does not carry the question; show the run's real question, never the last run's
     // (the header shows its placeholder until it loads).
     setQuestion("");
@@ -165,6 +182,7 @@ export function DrPage() {
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
       onEvent: handleStreamEvent,
+      onReplay: handleReplay,
     })
       .catch(applyStreamFailure)
       .finally(() => {
@@ -177,7 +195,7 @@ export function DrPage() {
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
+  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -237,14 +255,17 @@ export function DrPage() {
         streamRef.current = { controller, queryId: activeId, source: "reconnect" };
         reset();
         setTab("timeline");
-        return reconnectQuery(activeId, undefined, { signal: controller.signal, onEvent: handleStreamEvent }).finally(
-          () => {
-            if (streamRef.current?.controller === controller) streamRef.current = null;
-          },
-        );
+        setLoadingHistory(true);
+        return reconnectQuery(activeId, undefined, {
+          signal: controller.signal,
+          onEvent: handleStreamEvent,
+          onReplay: handleReplay,
+        }).finally(() => {
+          if (streamRef.current?.controller === controller) streamRef.current = null;
+        });
       })
       .catch(applyStreamFailure);
-  }, [applyStreamFailure, demo, handleStreamEvent, reset, routeQueryId, stopStream]);
+  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, reset, routeQueryId, stopStream]);
 
   const respond = useCallback(
     (option: string, freeText?: string) => {
@@ -417,6 +438,11 @@ export function DrPage() {
           {tab === "timeline" ? (
             <div ref={timelineRef} onScroll={onTimelineScroll} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
               <div className="mx-auto max-w-4xl py-5">
+                {loadingHistory && (
+                  <p role="status" className="py-6 text-center text-sm text-muted">
+                    {t("common.loading")}
+                  </p>
+                )}
                 {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
                 <RunTimeline timeline={timeline} notes={notes} unattributedNotes={unattributedNotes} finished={done} />
               </div>

@@ -128,6 +128,7 @@ export const initialDrRunState: DrRunState = {
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
+  if (envelope.type === "done" && state.done) return state;
   const data = asRecord(envelope.data);
   const hasSeq = typeof data.seq === "number";
   const seq = hasSeq ? (data.seq as number) : state.lastSeq;
@@ -137,9 +138,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   // aggregate rows WITH a seq. The timeline shows only structured, seq-bearing events; report
   // text is consumed below into `report`.
   const structured = hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type);
-  const nextTimeline = structured
-    ? upsertTimeline(state.timeline, { seq, type: envelope.type, data })
-    : state.timeline;
+  const nextTimeline = structured ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
   const base: DrRunState = {
     ...state,
     timeline: nextTimeline,
@@ -164,8 +163,14 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   if (envelope.type === "title") {
     return { ...base, title: readTitle(data) ?? base.title };
   }
+  if (envelope.type === "dr_progress" && data.phase === "resumed") {
+    return { ...base, done: false, cancelled: false, error: null };
+  }
   if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
-    return { ...base, ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null) };
+    return {
+      ...base,
+      ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null),
+    };
   }
   if (envelope.type === "dr_agent_status" && typeof data.agentId === "string" && typeof data.status === "string") {
     return {
@@ -185,7 +190,12 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   if (envelope.type === "dr_agent_done") {
     return { ...base, aggregateStats: addAgentStats(base.aggregateStats, getRecord(data.stats)) };
   }
-  if (envelope.type === "dr_progress" && data.phase === "stats" && data.stats != null && typeof data.stats === "object") {
+  if (
+    envelope.type === "dr_progress" &&
+    data.phase === "stats" &&
+    data.stats != null &&
+    typeof data.stats === "object"
+  ) {
     return { ...base, stats: data.stats as Record<string, unknown> };
   }
   if (envelope.type === "dr_ask_user" && typeof data.interactionId === "string") {
@@ -232,6 +242,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
 interface DrStore extends DrRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
+  applyReplay: (events: readonly SseEnvelope[]) => void;
   clearPendingInteraction: () => void;
   markCancelled: () => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
@@ -242,14 +253,16 @@ export const useDrStore = create<DrStore>((set) => ({
   ...initialDrRunState,
   reset: () => set(initialDrRunState),
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
+  applyReplay: (events) => set((state) => events.reduce<DrRunState>(reduceDrEvent, state)),
   clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
   markCancelled: () => set({ cancelled: true, done: true }),
   failConnection: (message) => set({ connectionError: message, done: true }),
 }));
 
-
 function getRecord(value: unknown): Record<string, unknown> | null {
-  return value != null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return value != null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 function num(value: unknown): number {
@@ -285,7 +298,10 @@ function readOptions(value: unknown): DrInteractionOption[] {
       if (typeof item === "string") return item.length > 0 ? { label: item } : null;
       const record = getRecord(item);
       if (record != null && typeof record.label === "string" && record.label.length > 0) {
-        return { label: record.label, description: typeof record.description === "string" ? record.description : undefined };
+        return {
+          label: record.label,
+          description: typeof record.description === "string" ? record.description : undefined,
+        };
       }
       return null;
     })
@@ -334,6 +350,7 @@ function reduceNote(
 }
 
 function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {
+  if (current.length === 0 || (current.at(-1)?.seq ?? 0) < next.seq) return [...current, next];
   const index = current.findIndex((event) => event.seq === next.seq);
   if (index < 0) return [...current, next].sort((a, b) => a.seq - b.seq);
   const copy = current.slice();

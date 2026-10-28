@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
+      "@/Types": fileURLToPath(new URL("../src/Types", import.meta.url)),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },

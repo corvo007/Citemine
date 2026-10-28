@@ -1,7 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { initialDrRunState, reduceDrEvent, runElapsedMs } from "@/stores/drStore";
+import { initialDrRunState, reduceDrEvent, runElapsedMs, useDrStore } from "@/stores/drStore";
 
 describe("DR reducer", () => {
+  it("publishes a restored history once with its final status and then accepts live events", () => {
+    useDrStore.getState().reset();
+    const changes: Array<{ count: number; done: boolean }> = [];
+    const unsubscribe = useDrStore.subscribe((state) =>
+      changes.push({ count: state.timeline.length, done: state.done }),
+    );
+    try {
+      useDrStore.getState().applyReplay([
+        { type: "dr_agent_start", data: { seq: 1, agentId: "agent-r1-1" } },
+        { type: "dr_agent_done", data: { seq: 2, agentId: "agent-r1-1" } },
+        { type: "answer", data: { text: "Complete report" } },
+        { type: "done", data: {} },
+      ]);
+      expect(changes).toEqual([{ count: 2, done: true }]);
+      expect(useDrStore.getState().report).toBe("Complete report");
+      useDrStore.getState().applyEvent({ type: "done", data: {} });
+      expect(changes).toHaveLength(1);
+      useDrStore.getState().applyEvent({ type: "dr_progress", data: { seq: 3, phase: "resumed" } });
+      expect(useDrStore.getState().done).toBe(false);
+      expect(useDrStore.getState().timeline).toHaveLength(3);
+    } finally {
+      unsubscribe();
+      useDrStore.getState().reset();
+    }
+  });
+
+  it("restores the current resumed state without retaining an earlier failure badge", () => {
+    const state = [
+      { type: "dr_critical_error", data: { seq: 1, message: "Past failure" } },
+      { type: "dr_progress", data: { seq: 2, phase: "resumed" } },
+      { type: "dr_agent_status", data: { seq: 3, agentId: "writer", status: "running" } },
+    ].reduce(reduceDrEvent, initialDrRunState);
+    expect(state.done).toBe(false);
+    expect(state.error).toBeNull();
+    expect(state.timeline).toHaveLength(3);
+  });
   it("keeps timeline sorted and deduped by seq", () => {
     const one = reduceDrEvent(initialDrRunState, { type: "dr_progress", data: { seq: 2, phase: "writing" } });
     const two = reduceDrEvent(one, { type: "dr_progress", data: { seq: 1, phase: "researching" } });
@@ -46,7 +82,10 @@ describe("DR reducer", () => {
       data: { seq: 1, agentId: "agent-1", tool: "search_library" },
     });
     // dr_agent_thinking / dr_agent_text arrive live WITHOUT a seq — they must not overwrite seq 1.
-    const withThinking = reduceDrEvent(withTool, { type: "dr_agent_thinking", data: { agentId: "agent-1", text: "..." } });
+    const withThinking = reduceDrEvent(withTool, {
+      type: "dr_agent_thinking",
+      data: { agentId: "agent-1", text: "..." },
+    });
 
     expect(withThinking.timeline).toHaveLength(1);
     expect(withThinking.timeline[0]?.type).toBe("dr_agent_tool");

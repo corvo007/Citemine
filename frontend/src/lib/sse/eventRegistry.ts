@@ -17,6 +17,8 @@ import type { SseEventType } from "@/types/api";
 export type SseConsumer = "quick-search" | "deep-research" | "papers" | "follow-up";
 
 export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> = {
+  // Transport-only: reconnectQuery dispatches the snapshot as one batch, never as a timeline row.
+  query_snapshot: [],
   // Shared pipeline lifecycle
   status: ["quick-search", "deep-research", "papers", "follow-up"],
   progress: ["quick-search", "papers"],
