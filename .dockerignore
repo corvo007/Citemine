@@ -11,6 +11,7 @@ outputs
 dist-sea
 release
 release-sea
+release-desktop
 packages/docext/native/build
 packages/docext/native/lib
 docs
