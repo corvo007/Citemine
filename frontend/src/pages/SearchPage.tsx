@@ -5,6 +5,7 @@ import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
+import { useRunRecovery } from "@/lib/sse/useRunRecovery";
 import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
@@ -114,6 +115,12 @@ export function SearchPage() {
     streamRef.current = null;
     clearDemoTimers();
   }, [clearDemoTimers]);
+
+  const reconnectRun = useCallback(() => {
+    stopStream();
+    setReconnects((count) => count + 1);
+  }, [stopStream]);
+  useRunRecovery(!demo && routeQueryId != null && (!done || connectionError != null), connectionError, reconnectRun);
 
   const pushStatus = useCallback((detail: UiMessage) => {
     if (typeof detail === "string" && detail.trim().length === 0) return;
@@ -536,7 +543,7 @@ export function SearchPage() {
               <IdleState setQuestion={setQuestion} />
             ) : connectionError != null ? (
               <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>
-                <Button icon={RefreshCw} onClick={routeQueryId != null ? () => setReconnects((n) => n + 1) : runSearch}>
+                <Button icon={RefreshCw} onClick={routeQueryId != null ? reconnectRun : runSearch}>
                   {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
                 </Button>
               </ErrorNotice>

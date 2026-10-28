@@ -91,6 +91,7 @@ export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Pro
  * event stream; both become an ApiError, as does a request that got no response at all.
  */
 function observe(handlers: SseHandlers): Omit<FetchEventSourceInit, "method" | "headers" | "body"> {
+  let finished = false;
   return {
     signal: handlers.signal,
     openWhenHidden: KEEP_OPEN,
@@ -100,9 +101,16 @@ function observe(handlers: SseHandlers): Omit<FetchEventSourceInit, "method" | "
     },
     onmessage: (message) => {
       const event = fromFetchEventSource(message);
+      if (event.type === "done") finished = true;
       if (event.type === "query_snapshot" && handlers.onReplay != null) {
-        handlers.onReplay(querySnapshotSchema.parse(event.data).events);
+        const { events } = querySnapshotSchema.parse(event.data);
+        finished = events.some((item) => item.type === "done");
+        handlers.onReplay(events);
       } else handlers.onEvent(event);
+    },
+    onclose: () => {
+      // A clean EOF without the task's terminal event is still a lost observer.
+      if (!finished) throw new ApiError(0, null);
     },
     onerror: (error) => {
       // fetch and the body reader fail with a TypeError when the connection fails or drops.

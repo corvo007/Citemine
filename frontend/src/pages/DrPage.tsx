@@ -8,6 +8,7 @@ import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
+import { useRunRecovery } from "@/lib/sse/useRunRecovery";
 import type { SseEnvelope } from "@/lib/sse/events";
 import { runElapsedMs, useDrStore } from "@/stores/drStore";
 import type { QueryRequest } from "@/types/api";
@@ -108,6 +109,12 @@ export function DrPage() {
     streamRef.current = null;
     clearDemoTimers();
   }, [clearDemoTimers]);
+
+  const reconnectRun = useCallback(() => {
+    stopStream();
+    setReconnects((count) => count + 1);
+  }, [stopStream]);
+  useRunRecovery(!demo && routeQueryId != null && (!done || connectionError != null), connectionError, reconnectRun);
 
   const resetView = useCallback(() => {
     setTab("timeline");
@@ -420,7 +427,7 @@ export function DrPage() {
                   <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
                     {/* A run that never started has nothing to load again; it is started again instead. */}
                     {routeQueryId != null ? (
-                      <Button variant="soft" icon={RefreshCw} onClick={() => setReconnects((count) => count + 1)}>
+                      <Button variant="soft" icon={RefreshCw} onClick={reconnectRun}>
                         {t("errors.reconnect")}
                       </Button>
                     ) : (

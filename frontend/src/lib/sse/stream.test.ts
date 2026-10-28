@@ -1,6 +1,6 @@
 import type { FetchEventSourceInit } from "@microsoft/fetch-event-source";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reconnectQuery } from "./stream";
+import { reconnectQuery, streamQuery } from "./stream";
 
 const fetchSource = vi.hoisted(() => vi.fn<(url: string, options: FetchEventSourceInit) => Promise<void>>());
 vi.mock("@microsoft/fetch-event-source", () => ({ fetchEventSource: fetchSource }));
@@ -30,6 +30,29 @@ describe("query history transport", () => {
     fetchSource.mockResolvedValue();
     await reconnectQuery("q-live", undefined, { onEvent: vi.fn() });
     expect(fetchSource.mock.calls[0]?.[0]).toMatch(/\/q-live\/stream$/);
+  });
+
+  it("treats EOF without done as a disconnect while allowing terminal snapshots to close", async () => {
+    fetchSource.mockImplementation(async (_url, options) => {
+      options.onclose?.();
+    });
+    await expect(reconnectQuery("q-cut", undefined, { onEvent: vi.fn() })).rejects.toMatchObject({ status: 0 });
+    fetchSource.mockImplementation(async (_url, options) => {
+      options.onmessage?.({ event: "query_snapshot", data: '{"events":[{"type":"done","data":{}}]}', id: "" });
+      options.onclose?.();
+    });
+    await expect(reconnectQuery("q-done", undefined, { onEvent: vi.fn(), onReplay: vi.fn() })).resolves.toBeUndefined();
+  });
+
+  it("never lets the transport replay a creating POST after a disconnect or visibility change", async () => {
+    fetchSource.mockImplementation(async (_url, options) => {
+      expect(options.openWhenHidden).toBe(true);
+      options.onerror?.(new TypeError("network lost"));
+    });
+    await expect(streamQuery({ question: "test", searchMode: "deep_research", listOnly: false, fresh: false }, {
+      onEvent: vi.fn(),
+    })).rejects.toMatchObject({ status: 0 });
+    expect(fetchSource).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an invalid snapshot instead of publishing partially restored state", async () => {
