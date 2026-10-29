@@ -2,6 +2,8 @@
 
 > **Session**: `1e1cc1c8-f876-4fbe-a582-b7a95d9bd30f` — 包含完整的 E2E 测试执行 + 5 分钟 cron 监控 + 根因分析讨论。
 
+> **2026-10-29 状态核对**：本文 Bug 5（Evaluator corpus 阈值）已由后续机制替代，移出搁置清单。`02bcbfc` 已删除 `subQuestions × 5` 的总库数量规则；当前 Evaluator 按固定评估维度覆盖情况与 blocking source gaps 判断充分性，Orchestrator 同时检查累计阻塞缺口。本文建议的 `×12` 不再单独实施。`docs/research/2026-10-24-dr-citation-breadth-review.md` §8 已将旧问题判为过期；§9.1 的引文扩展候选消化仍独立追踪。下文保留当时的诊断与建议，本次不改其他问题的状态。
+
 ## Background
 
 2026-05-12 E2E test (`test-dr-e2e.ts`, default CRISPR question) produced 27 unique references — down from 60-84 in recent runs using the same topic. This investigation traces the root causes across the full pipeline, correlating code changes with observable outcomes across 13 historical DR runs.
@@ -142,6 +144,8 @@ Key observations:
 **Fix**: Match revised sections to original sections by title similarity (fuzzy matching or Levenshtein), not by count. Apply matched sections and keep originals for unmatched ones.
 
 ### Bug 5: Evaluator Corpus Threshold Too Low
+
+**当前状态（2026-10-29）：已由覆盖维度与阻塞缺口机制替代，已结案；以下为历史诊断。**
 
 **Root cause**: Evaluator checks `totalPapers ≥ subQuestions × 5 = 30`. With 48 papers, it passes. But historical runs with the same topic produced 138-323 papers and cited 47-84.
 

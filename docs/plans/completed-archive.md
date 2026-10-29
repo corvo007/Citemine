@@ -3,6 +3,7 @@
 Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 
 ## 2026-10-29：搁置清单核对后归档
+- **DR evaluator 旧 corpus 阈值待办：已由后续机制替代，已结案**。`02bcbfc` 已移除 `subQuestions × 5` 的总库数量规则；当前 `Evaluator.ts` 按固定评估维度逐项形成 coverage，缺失 / 跳过 / 无效输出均记为 missing，`sufficient = allAdequate && blockingClaims.length === 0`；`Orchestrator.ts` 另核对累计阻塞来源缺口。原 `docs/research/2026-05-12-dr-quality-regression-investigation.md` 的 `×12` 备选不再单独推进。10-24 引用广度复查 §8 也已将旧阈值问题判为过期；判充分前消化引文扩展候选仍按该文 §9.1 留在「持续 · DR 写作质量」。本次为代码与历史核对，未新跑 DR。
 - **API 文档：已完成**。`docs/plans/2026-03-14-api-documentation.md` 已标明实施；当前 `src/App.ts` 提供 `/api/doc`（OpenAPI JSON）与 `/api/ui`（Swagger UI），路由使用 `describeRoute()`。移除过期的「前端开发前再写」。本次只核对文档与代码，未重跑 HTTP 验收。
 - **CLI `dr status`：已完成**。`src/CLI.ts` 已展示状态、耗时与最近 5 条 DR 事件；`e050ba9` 已修复事件摘要与吞掉事件请求错误的问题，共享格式化在 `src/CLI/DrEvents.ts`。从原合并条目拆出归档。本次未重跑 CLI 验收。
 - **DR 写作上下文膨胀优化：已由后续实现覆盖**。`9b14b89` 已让同一 agent 的重复证据块只返回一行引用（`Tools.ts` → `formatEvidenceBlocks`，`shownEvidence` 每个 loop 重置）；`AgentLoop.ts` 已接入 turn-based compaction 和上下文预算控制。写作者前缀重排也已获 trace 验证，见 `docs/research/2026-10-24-dr-cache-round-8.md` §4。原 `docs/plans/2026-05-07-writer-context-bloat-analysis.md` 按已覆盖结案，旧 topK 降级 / 摘要模式等备选方案不再单独推进；重复折叠的完整运行收益仍按 W-18 记录观察。
