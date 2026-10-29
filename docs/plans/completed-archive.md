@@ -3,6 +3,7 @@
 Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 
 ## 2026-10-29：搁置清单核对后归档
+- **DR 方法透明度：已完成，按当前能力结案**（用户 10-29 确认）。详细 agent 运行日志（完整工具参数与过程事件）、来源活动台账、跨续跑恢复、研究 / 写作笔记、最终引用审计及报告可用性披露已满足当前查看研究过程和追溯证据来源的需求。核对见 `docs/reports/2026-10-29-dr-method-transparency-audit.md`。原 §7 的完整 Run Manifest、逐候选选择档案、study-unit 汇总和统一导出保留为扩展方向，退出现有待办；未来有明确使用需求时另行立项。
 - **DR evaluator 旧 corpus 阈值待办：已由后续机制替代，已结案**。`02bcbfc` 已移除 `subQuestions × 5` 的总库数量规则；当前 `Evaluator.ts` 按固定评估维度逐项形成 coverage，缺失 / 跳过 / 无效输出均记为 missing，`sufficient = allAdequate && blockingClaims.length === 0`；`Orchestrator.ts` 另核对累计阻塞来源缺口。原 `docs/research/2026-05-12-dr-quality-regression-investigation.md` 的 `×12` 备选不再单独推进。10-24 引用广度复查 §8 也已将旧阈值问题判为过期；判充分前消化引文扩展候选仍按该文 §9.1 留在「持续 · DR 写作质量」。本次为代码与历史核对，未新跑 DR。
 - **API 文档：已完成**。`docs/plans/2026-03-14-api-documentation.md` 已标明实施；当前 `src/App.ts` 提供 `/api/doc`（OpenAPI JSON）与 `/api/ui`（Swagger UI），路由使用 `describeRoute()`。移除过期的「前端开发前再写」。本次只核对文档与代码，未重跑 HTTP 验收。
 - **CLI `dr status`：已完成**。`src/CLI.ts` 已展示状态、耗时与最近 5 条 DR 事件；`e050ba9` 已修复事件摘要与吞掉事件请求错误的问题，共享格式化在 `src/CLI/DrEvents.ts`。从原合并条目拆出归档。本次未重跑 CLI 验收。
