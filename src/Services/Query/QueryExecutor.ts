@@ -1,5 +1,6 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { ConflictError, ProviderError } from "@/Lib/ApiError";
+import { withErrorContext } from "@/Lib/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -110,6 +111,7 @@ export async function executeQuery(
       // Start FTS+ANN with original question immediately while LLM generates rewrites
       ctx.checkAbort();
       ctx.progress.stage("planning", "start", { code: "planning", message: "Analyzing question" });
+      progress.step = "planning";
       const planSpan = ctx.tracer.startSpan("planning", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
       const { retrieval: retrievalConfig } = settings;
       const limit = retrievalConfig.maxCandidates;
@@ -341,6 +343,7 @@ export async function executeQuery(
           code: "new_papers_search",
           message: "Searching newly ingested papers",
         });
+        progress.step = "retrieval";
         ctx.startTimer("retrieval_expanded");
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,
@@ -684,10 +687,10 @@ export async function executeQuery(
         progress.status = "cancelled";
         return; // don't re-throw — SSE handler will close cleanly
       }
-      const message = err instanceof Error ? err.message : String(err);
-      setQueryError(queryId, message);
+      const failure = withErrorContext(err, `QuickSearch/${progress.step}`);
+      setQueryError(queryId, failure.message);
       progress.status = "error";
-      throw err; // Let SSE handler send error event
+      throw failure; // Persist and broadcast the same contextual message.
     }
   }); // runWithLogContext
 }

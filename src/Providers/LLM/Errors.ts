@@ -1,4 +1,6 @@
 import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+import { withErrorContext } from "@/Lib/ErrorContext";
+import type { LlmProvider } from "@/Types/Settings";
 
 /**
  * Map an LLM SDK error or HTTP status error to a structured ApiError.
@@ -8,7 +10,14 @@ import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, Time
  *   - "TimeoutError" (from AbortSignal.timeout) → retryable TimeoutError
  *   - "AbortError" (from user AbortController) → preserved as-is, NOT retryable
  */
-export function wrapLlmError(err: unknown, provider: string): Error {
+export function wrapLlmError(err: unknown, config: LlmProvider): Error {
+  // Only the host is diagnostic: URLs may carry credentials in userinfo, paths or query strings.
+  const host = URL.parse(config.baseUrl)?.host;
+  const source = ["LLM", config.providerName ?? config.provider, host, config.model].filter(Boolean).join(" · ");
+  return withErrorContext(classifyLlmError(err, config.provider), source);
+}
+
+function classifyLlmError(err: unknown, provider: string): Error {
   if (!(err instanceof Error)) return new ProviderError(String(err), provider);
 
   // DOMException from AbortSignal.timeout() — retryable

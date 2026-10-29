@@ -42,6 +42,8 @@ export type LlmProviderConfig = z.infer<typeof llmProviderConfigSchema>;
 // --- Resolved LLM config (used by business logic, flattened from provider + model) ---
 export const llmProviderSchema = z.object({
   provider: z.enum(["openai", "anthropic", "gemini"]),
+  /** Configured service name retained for diagnostics; the adapter type alone cannot identify a relay. */
+  providerName: z.string().optional(),
   /** Resolved from llmProviderConfigSchema.apiHost; "" only valid in DEFAULT_STORED_SETTINGS until a provider is configured. Preflight blocks queries while empty. */
   baseUrl: z.string().url().or(z.literal("")),
   apiKey: z.string().default(""),
@@ -446,6 +448,7 @@ export function resolveModel(providers: LlmProviderConfig[], modelId: string): L
   const { provider, model } = findModelEntry(providers, modelId);
   return llmProviderSchema.parse({
     provider: provider.type,
+    providerName: provider.name,
     baseUrl: provider.apiHost,
     apiKey: provider.apiKey,
     model: model.model,

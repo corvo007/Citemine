@@ -67,6 +67,7 @@
 | 复制、Word 与文献导出（10-26） | **三阶段完成**。Markdown + HTML 双写复制、含追问的 Word、Mermaid 转图、RIS / BibTeX；Word 逐页及 Notion 粘贴实看，Zotero 导入器核对 | [实现与验收](2026-10-26-answer-copy-and-export.md)、[调研](../research/2026-10-26-answer-copy-and-export.md) |
 | PNG 图片与报告复制（10-29） | **已完成**。放大预览按钮 / 右键复制 PNG，报告 HTML 与 Markdown 将 Mermaid 替换为 PNG；本机 Chromium 真剪贴板及四类中文图核对通过。跨软件粘贴矩阵、Safari 尚未复测 | [实现与验证](../reports/2026-10-29-png-clipboard.md) |
 | 快搜正文标题一致性（10-29） | **已修复并部署**。正文优先显示生成标题，完整问题保留在页头展开区；截图对应记录及无生成标题的旧记录均经本机生产页面核对 | [修复与验证](../reports/2026-10-29-search-answer-title.md) |
+| 查询错误来源（10-29） | **已实现并验收**。快搜错误携带阶段，LLM 错误携带配置中的服务名 / host / 模型，实时、持久化与回放一致；隔离 Mock 402 端到端通过，旧记录不猜测回填 | [修复与验证](../reports/2026-10-29-error-source-context.md) |
 | 切页时查询进度隔离（10-29） | **已修复并部署**。快搜 / DR 切记录时关闭旧观察连接，迟到事件、报错、快照与续跑响应按连接归属隔离；后台任务继续。129 项前端测试、类型 / lint / 构建通过，生产资源核对通过 | [修复与验证](../reports/2026-10-29-query-stream-navigation-isolation.md) |
 | 标题、断线恢复与 DR 时间线（10-26～28） | **已实现并完成相应检查**。自动运行标题、按 agent 展示、连接错误与运行错误分开、历史原子恢复及笔记滚动优化；Safari 长时堆与惯性滑动仍观察 | [标题与导出 §8](2026-10-26-answer-copy-and-export.md)、[历史与滚动验证](../reports/2026-10-28-dr-history-and-notes-scroll.md) |
 | 库标签界面第一步（10-25） | **已完成**。全库列表与库标签、查询时选择范围及在线入库目标、DR 分组；CLI / MCP 全局当前库移除另有进行中计划 | [标签界面](2026-10-25-library-tags-ui.md)、[当前库迁移](2026-10-27-remove-global-active-library.md) |

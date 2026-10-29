@@ -101,7 +101,7 @@ export async function* streamChat(
   try {
     yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage, onFinish);
   } catch (err) {
-    throw wrapLlmError(err, config.provider);
+    throw wrapLlmError(err, config);
   }
 }
 
@@ -119,7 +119,7 @@ export async function* streamChatWithHistory(
   try {
     yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage, onFinish);
   } catch (err) {
-    throw wrapLlmError(err, config.provider);
+    throw wrapLlmError(err, config);
   }
 }
 
@@ -158,7 +158,7 @@ export async function chatWithTools(
             onReasoningChunk,
           );
         } catch (err) {
-          throw wrapLlmError(err, config.provider);
+          throw wrapLlmError(err, config);
         }
         // Detect silent stream truncation: some OpenAI-compatible providers end `for await`
         // without throwing when the timeout aborts. Any response returned after our timeout is
