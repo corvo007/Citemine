@@ -498,7 +498,7 @@ export function SearchPage() {
               <div className="max-w-[72ch]">
                 <header className="mb-5 border-b border-line pb-4">
                   <h1 className="whitespace-pre-line font-serif text-xl font-semibold leading-snug tracking-tight text-ink">
-                    {question}
+                    {runName}
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                     <Badge tone="neutral">{modeLabel}</Badge>
