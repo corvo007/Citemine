@@ -54,7 +54,7 @@ export function ResearchNotesView({
   const sources = useMemo(() => {
     const known = readNoteSources(facts, readReportReferences(facts));
     const open = (source: NoteSource) =>
-      setDrawer({ open: true, title: source.label, content: <NoteSourcePanel source={source} /> });
+      setDrawer({ open: true, title: source.title, content: <NoteSourcePanel source={source} /> });
     return { known, chips: noteChips(known, open) };
   }, [facts, setDrawer]);
   const preparedNotes = useMemo(

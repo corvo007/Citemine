@@ -14,7 +14,7 @@ export interface NoteSource {
   refNum: number | null;
   /** "Doi 2008", an NCT id: what an unnumbered chip shows. */
   label: string;
-  /** The chip's tooltip. */
+  /** The full source title, used by the chip's tooltip and drawer; falls back to the label. */
   title: string;
   /** What the side panel shows: the report's reference entry, or the passage (or paper) itself. */
   view: { kind: "reference"; reference: ReportReferenceDetail } | { kind: "source"; source: SourceView };
@@ -36,7 +36,7 @@ export function readNoteSources(
   const referenceOfPaper = new Map<string, ReportReferenceDetail>();
   for (const reference of references.values()) {
     const canonicalId = text(asRecord(reference.raw).canonicalId);
-    const title = reference.title.length > 0 ? `${reference.label} · ${reference.title}` : reference.label;
+    const title = reference.title.length > 0 ? reference.title : reference.label;
     const cited: NoteSource = {
       refNum: reference.refNum,
       label: reference.label,
@@ -85,7 +85,7 @@ export function readNoteSources(
       passage: body,
       media: [],
     };
-    const title = paperTitle.length > 0 ? `${label} · ${paperTitle}` : label;
+    const title = paperTitle.length > 0 ? paperTitle : label;
     if (!sources.has(id))
       sources.set(id, { refNum: reference?.refNum ?? null, label, title, view: { kind: "source", source } });
     // An uncited paper named by its id opens as the paper, without any one passage.

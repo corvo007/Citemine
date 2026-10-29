@@ -116,7 +116,7 @@ export function ReportView({
       const sources = noteChips(noteSources, (source) =>
         setDrawer({
           open: true,
-          title: source.label,
+          title: source.title,
           content: <NoteSourcePanel source={source} onBack={() => open(notes)} />,
         }),
       );
