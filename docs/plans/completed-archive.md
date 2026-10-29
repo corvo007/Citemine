@@ -65,6 +65,7 @@
 | 引用与来源抽屉（10-25～26） | **已实现**。作者年份 chip / DR 数字引用、完整引用段落、冻结试验及数据库记录、完整作者、JCR 分区与有效 PDF 链接；Markdown 组件复用消除点击重挂载 | [复查记录](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
 | 结果页追问（10-25） | **基础功能完成**。复用 agent loop、后台任务与 SSE、持久化、选中文字追问、重跑和转 DR；领域工具与独立聊天页仍在进行中 | [追问计划](2026-10-25-follow-up-questions.md) |
 | 复制、Word 与文献导出（10-26） | **三阶段完成**。Markdown + HTML 双写复制、含追问的 Word、Mermaid 转图、RIS / BibTeX；Word 逐页及 Notion 粘贴实看，Zotero 导入器核对 | [实现与验收](2026-10-26-answer-copy-and-export.md)、[调研](../research/2026-10-26-answer-copy-and-export.md) |
+| 切页时查询进度隔离（10-29） | **已修复并部署**。快搜 / DR 切记录时关闭旧观察连接，迟到事件、报错、快照与续跑响应按连接归属隔离；后台任务继续。129 项前端测试、类型 / lint / 构建通过，生产资源核对通过 | [修复与验证](../reports/2026-10-29-query-stream-navigation-isolation.md) |
 | 标题、断线恢复与 DR 时间线（10-26～28） | **已实现并完成相应检查**。自动运行标题、按 agent 展示、连接错误与运行错误分开、历史原子恢复及笔记滚动优化；Safari 长时堆与惯性滑动仍观察 | [标题与导出 §8](2026-10-26-answer-copy-and-export.md)、[历史与滚动验证](../reports/2026-10-28-dr-history-and-notes-scroll.md) |
 | 库标签界面第一步（10-25） | **已完成**。全库列表与库标签、查询时选择范围及在线入库目标、DR 分组；CLI / MCP 全局当前库移除另有进行中计划 | [标签界面](2026-10-25-library-tags-ui.md)、[当前库迁移](2026-10-27-remove-global-active-library.md) |
 

@@ -113,8 +113,14 @@ export function SearchPage() {
   const stopStream = useCallback(() => {
     streamRef.current?.controller.abort();
     streamRef.current = null;
+    pendingCancelRef.current = false;
     clearDemoTimers();
   }, [clearDemoTimers]);
+
+  const ownsStream = useCallback(
+    (controller: AbortController) => streamRef.current?.controller === controller && !controller.signal.aborted,
+    [],
+  );
 
   const reconnectRun = useCallback(() => {
     stopStream();
@@ -137,7 +143,8 @@ export function SearchPage() {
   }, []);
 
   const handleStreamEvent = useCallback(
-    (event: { type: string; data: unknown }) => {
+    (event: { type: string; data: unknown }, controller?: AbortController) => {
+      if (controller != null && !ownsStream(controller)) return;
       if (event.type === "progress") {
         pushStatus(progressDetailMessage(asRecord(event.data)));
       }
@@ -160,7 +167,7 @@ export function SearchPage() {
       }
       applyEvent(event);
     },
-    [applyEvent, navigate, pushStatus, routeQueryId],
+    [applyEvent, navigate, ownsStream, pushStatus, routeQueryId],
   );
 
   const applyStreamFailure = useCallback(
@@ -187,6 +194,8 @@ export function SearchPage() {
 
   useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
+    // A creating POST is not owned by this effect's cleanup; detach it before viewing another run.
+    stopStream();
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
@@ -217,20 +226,22 @@ export function SearchPage() {
       .catch(() => undefined);
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
-      onEvent: handleStreamEvent,
+      onEvent: (event) => handleStreamEvent(event, controller),
     })
-      .catch(applyStreamFailure)
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
     return () => {
       cancelled = true;
+      controller.abort();
       if (streamRef.current?.controller === controller) {
-        controller.abort();
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
+  }, [applyStreamFailure, demo, handleStreamEvent, ownsStream, reconnects, reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -292,9 +303,11 @@ export function SearchPage() {
     };
     void streamQuery(body, {
       signal: controller.signal,
-      onEvent: handleStreamEvent,
+      onEvent: (event) => handleStreamEvent(event, controller),
     })
-      .catch(applyStreamFailure)
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
@@ -305,6 +318,7 @@ export function SearchPage() {
     ingestLibraryId,
     isRunning,
     needsIngestTarget,
+    ownsStream,
     question,
     reset,
     resetView,
@@ -330,8 +344,10 @@ export function SearchPage() {
     setElapsedMs(0);
     const controller = new AbortController();
     streamRef.current = { controller, queryId: id, source: "run" };
-    void regenerateQuery(id, { signal: controller.signal, onEvent: handleStreamEvent })
-      .catch(applyStreamFailure)
+    void regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) })
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
@@ -341,6 +357,7 @@ export function SearchPage() {
     followUps.clear,
     handleStreamEvent,
     isRunning,
+    ownsStream,
     reset,
     resetView,
     routeQueryId,

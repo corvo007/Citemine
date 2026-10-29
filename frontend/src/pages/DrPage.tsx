@@ -110,6 +110,11 @@ export function DrPage() {
     clearDemoTimers();
   }, [clearDemoTimers]);
 
+  const ownsStream = useCallback(
+    (controller: AbortController) => streamRef.current?.controller === controller && !controller.signal.aborted,
+    [],
+  );
+
   const reconnectRun = useCallback(() => {
     stopStream();
     setReconnects((count) => count + 1);
@@ -125,17 +130,19 @@ export function DrPage() {
   }, []);
 
   const handleReplay = useCallback(
-    (events: readonly SseEnvelope[]) => {
+    (events: readonly SseEnvelope[], controller?: AbortController) => {
+      if (controller != null && !ownsStream(controller)) return;
       applyReplay(events);
       setLoadingHistory(false);
       // A finished timeline opens for reading; a running one jumps straight to its current state.
       setUserScrolled(events.at(-1)?.type === "done");
     },
-    [applyReplay],
+    [applyReplay, ownsStream],
   );
 
   const handleStreamEvent = useCallback(
-    (event: { type: string; data: unknown }) => {
+    (event: { type: string; data: unknown }, controller?: AbortController) => {
+      if (controller != null && !ownsStream(controller)) return;
       if (event.type === "done" || event.type === "error") setLoadingHistory(false);
       const data = asRecord(event.data);
       if (typeof data.queryId === "string" && streamRef.current != null) {
@@ -146,7 +153,7 @@ export function DrPage() {
       }
       applyEvent(event);
     },
-    [applyEvent, navigate, routeQueryId],
+    [applyEvent, navigate, ownsStream, routeQueryId],
   );
 
   // The stream failed, not the run: the page stops following it and offers to load it again.
@@ -171,6 +178,7 @@ export function DrPage() {
 
   useEffect(() => {
     if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
+    stopStream();
     const controller = new AbortController();
     streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
     reset();
@@ -188,21 +196,23 @@ export function DrPage() {
       .catch(() => undefined);
     void reconnectQuery(routeQueryId, undefined, {
       signal: controller.signal,
-      onEvent: handleStreamEvent,
-      onReplay: handleReplay,
+      onEvent: (event) => handleStreamEvent(event, controller),
+      onReplay: (events) => handleReplay(events, controller),
     })
-      .catch(applyStreamFailure)
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
     return () => {
       cancelled = true;
+      controller.abort();
       if (streamRef.current?.controller === controller) {
-        controller.abort();
         streamRef.current = null;
       }
     };
-  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, reconnects, reset, resetView, routeQueryId]);
+  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, ownsStream, reconnects, reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -232,12 +242,14 @@ export function DrPage() {
     const controller = new AbortController();
     streamRef.current = { controller, queryId: null, source: "run" };
     const body: QueryRequest = { question: trimmed, searchMode: "deep_research", listOnly: false, fresh: false };
-    void streamQuery(body, { signal: controller.signal, onEvent: handleStreamEvent })
-      .catch(applyStreamFailure)
+    void streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) })
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
       .finally(() => {
         if (streamRef.current?.controller === controller) streamRef.current = null;
       });
-  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, question, reset, resetView, stopStream]);
+  }, [applyStreamFailure, demo, handleStreamEvent, isRunning, ownsStream, question, reset, resetView, stopStream]);
 
   const cancelResearch = useCallback(() => {
     const activeId = routeQueryId ?? streamRef.current?.queryId;
@@ -255,24 +267,28 @@ export function DrPage() {
     const activeId = routeQueryId ?? streamRef.current?.queryId;
     if (activeId == null || demo) return;
     stopStream();
+    const controller = new AbortController();
+    streamRef.current = { controller, queryId: activeId, source: "reconnect" };
     void api
       .resumeDr(activeId)
       .then(() => {
-        const controller = new AbortController();
-        streamRef.current = { controller, queryId: activeId, source: "reconnect" };
+        if (!ownsStream(controller)) return;
         reset();
         setTab("timeline");
         setLoadingHistory(true);
         return reconnectQuery(activeId, undefined, {
           signal: controller.signal,
-          onEvent: handleStreamEvent,
-          onReplay: handleReplay,
-        }).finally(() => {
-          if (streamRef.current?.controller === controller) streamRef.current = null;
+          onEvent: (event) => handleStreamEvent(event, controller),
+          onReplay: (events) => handleReplay(events, controller),
         });
       })
-      .catch(applyStreamFailure);
-  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, reset, routeQueryId, stopStream]);
+      .catch((err: unknown) => {
+        if (ownsStream(controller)) applyStreamFailure(err);
+      })
+      .finally(() => {
+        if (streamRef.current?.controller === controller) streamRef.current = null;
+      });
+  }, [applyStreamFailure, demo, handleReplay, handleStreamEvent, ownsStream, reset, routeQueryId, stopStream]);
 
   const respond = useCallback(
     (option: string, freeText?: string) => {
