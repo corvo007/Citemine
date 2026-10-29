@@ -92,6 +92,7 @@
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
+- **连接器京大代理残留与打包清理**（下一步，用户 10-29）— `docs/plans/2026-10-29-connector-proxy-cleanup.md`。代理入口已读取用户配置，但 IEEE 解析和旧 `htmlParser.js` 仍有京大域名硬编码；旧 bundle 会覆盖新版 `CiteMineCore` 并丢失 `unproxyHostname`。待统一通用代理识别、同步构建产物、清理过期说明，并按扩展真实加载顺序验收；浏览器已安装版本与保存配置尚未核对。
 - **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，10-27 已补「设置 → Zotero」（地址 / token / 超时 / 路径映射与连接测试，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`）；待做操作入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
 - **取消全局「当前库」**（下一步，用户 10-27）— `docs/plans/2026-10-27-remove-global-active-library.md`。方案已整理，代码待实施：CLI / MCP 与后端统一为读取默认全库、写入显式目标；迁移纯全库查询的空归属、Zotero / 连接器 / 上传及前端残留，移除共享切换状态；DR 保留独立论文集，运行标签与无库论文另行推进。
 - **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。领域数据库、竞品与开源方案的首轮实现核对已归档；待逐项关联「来源 / 借鉴点 → 用户决定 → 实现 → 验收 → 剩余缺口」，更新过期状态，并按当前定位整理后续优先级；保留已有暂缓与放弃决定，具体功能沿用各自计划追踪。
