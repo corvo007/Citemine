@@ -298,9 +298,9 @@ export function Layout() {
               onClick={closeDrawer}
             />
             <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-                <h3 className="min-w-0 truncate text-sm font-semibold text-ink">{drawer.title}</h3>
-                <IconButton label={t("common.close")} icon={X} onClick={closeDrawer} />
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3">
+                <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-ink">{drawer.title}</h3>
+                <IconButton label={t("common.close")} icon={X} onClick={closeDrawer} className="shrink-0" />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-ink-2">{drawer.content}</div>
             </section>
