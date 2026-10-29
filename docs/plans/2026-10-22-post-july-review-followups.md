@@ -48,8 +48,11 @@
 4. **其余 Lib → Services 引用**：`src/Lib/LlmHelpers.ts`（`ShortTagRegistry` 类型）、`src/Lib/Daemon.ts`（启动编排，引用 `QueryRepository` 与 `Settings`）、`src/Lib/Pipeline/PaperFunnel.ts`（`computeTitleFingerprint`）。`ProviderRegistry` 那一处已在 `f1a4ce8` 修复。
 5. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
 6. **docext 版本错位**（用户决定 10-22：暂缓，做好后发布到 npm）：`f949336`（10-20）把原生接口升到 v2、`packages/docext` 升到 0.2.0，但 0.2.0 从未发布（无 `docext-v*` tag，npm 上只有 0.1.1），根 `package.json` 仍锁 0.1.1。没有本地编译 addon 的新克隆或新 worktree 只能拿到 v1 二进制：`scripts/build.mjs` 失败，开发态本地 PDF 提取也会报 "requires native API v2"。修法：推 `docext-v0.2.0` tag 由 `docext-publish.yml` 发布，再把根依赖升到 0.2.0 并更新 `yarn.lock`。
-7. **旧向量库重建前入库被回滚**（审查 1.3，用户决定暂不处理）。
-8. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
+7. **本地 PDF 提取 P0**：另一会话正在修复（main `d626ee6`、`110de16`）。
+
+## 已放弃（2026-10-29，用户决定）
+
+- **旧向量库重建前入库被回滚**（审查 1.3）：放弃修复该兼容场景，保留旧向量库的重建保护；从搁置清单移除，未标记为已解决。
 
 ## 仓库清理（2026-10-22，经用户确认）
 

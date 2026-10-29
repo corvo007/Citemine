@@ -477,10 +477,10 @@ section[data-title="Further reading"],
 ### 待解决
 
 1. **Reindex 策略**：已入库的垃圾 chunk 何时清除？等 reindex 机制实现后统一处理，还是手动删除特定论文重新入库？
-2. **前缀检测（v2）**：水印检测 v2 可识别共享前缀（如 "浙江大学硕士学位论文"）跨多行出现，即使后缀不同（章节名），也能去除。复杂度较高，当前 15% 阈值已覆盖大部分场景
 
 ### 已否决
 
+- **前缀检测（Watermark v2）**：2026-10-29 用户决定放弃，未实现共享前缀检测（如同一学位论文页眉拼接不同章节名）；现有 `PostProcessor.ts` 的页边重复文本、数字归一化及版面标签过滤保留。
 - ~~**结构化数据路径**~~：直接用 `content_list.json`/`layout_details` 构建 ContentRegion[] 替代 markdown 路径。**否决原因**：OCR API 已返回 markdown（含段落合并 + 格式化），重建文本组装 = 复制 OCR 服务已有的能力（违反原则 #5）。当前"markdown + 元数据增强"方案已足够——用 markdown 的文本质量 + 元数据的 page_idx/type 标签，不造轮子
 - ~~**Fallback 路径保留**~~：PaddleOCR/GLM-OCR 各有 ~80 行的 `convertToRegions` fallback（structured data → regions）。**2026-04-22 删除原因**：API 保证返回 markdown，fallback 从未触发且增加维护负担。fallback 路径的优点（正确 pageNum、reference_content 过滤、图片下载）全部搬到 markdown + 元数据标注方案中
 - ~~**Regex 删除 HTML `<script>` 和 `<section>`**~~：原计划在 Layer 1+2 用正则预清理。**2026-04-22 否决原因**：`<script>` 内含 `</script>` 字面量导致正则提前终止留孤儿标签；嵌套 `<section>` 同理。Layer 3 DOM API 已覆盖，Fix 5 ChunkFilter 兜底

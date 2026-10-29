@@ -117,7 +117,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 19 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 12 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -133,6 +133,12 @@
 | 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
 | 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（随之放弃，见下行）、报告图表的 PDF 导出 |
 | 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 10-27 用户决定：原定阅读页做完后再按高亮方案倒推，阅读页放弃后无从倒推；与 10-26「存量不回填」同类，新入库的正确即可 |
+| 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 10-29 用户决定放弃修复；保留旧向量库的重建保护，不再挂起此项 |
+| MuPDF stderr 噪声 / Watermark v2 | `docs/plans/2026-04-27-session-handoff.md`、`docs/plans/2026-04-18-chunk-quality-redesign.md` §6 | 10-29 用户决定放弃：未接入 MuPDF 警告过滤，也未实现共享前缀水印检测；现有页边重复文本过滤保留。原合并条目中的 CLI `dr status` 已完成，见归档 |
+| DR 写作上下文膨胀优化 | `docs/plans/2026-05-07-writer-context-bloat-analysis.md` | 10-29 用户决定放弃旧优化计划（topK 降级 / 摘要模式等）；未验收为已解决，历史分析保留 |
+| 跨查询污染的专项隔离 / 自动清理 / 阈值方案 | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃该专项；当前 DR 检索全库，旧查询论文仍可被召回，未标记为已解决 |
+| Provenance funnel `citedInAnswer`（A5） | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃剩余可观测性增强；当前 funnel 未实现回答引用标记解析 |
+| Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
 
 ## 架构约束
 

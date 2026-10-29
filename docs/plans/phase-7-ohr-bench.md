@@ -1,5 +1,6 @@
 # Phase 7: OHR-Bench 基准评测
 
+> **状态（2026-10-29）：已放弃，用户决定。** OHR-Bench 评测框架与 baseline 未实施；下文保留历史设计和未完成清单，不再安排实施。
 > **前置依赖:** Phase 6（Answer 生成跑通 — 完整 local 检索 + 回答管线）
 > **产出:** 评测框架可运行，OHR-Bench 数据集跑出 baseline 数据
 > **参考:** [OHR-Bench 论文](https://arxiv.org/abs/2412.02592)、[HuggingFace 数据集](https://huggingface.co/datasets/opendatalab/OHR-Bench)
