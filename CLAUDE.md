@@ -72,14 +72,14 @@
 
 - 代码 Wiki：`docs/code-wiki.md`（各模块行数、进程模型、主要流程、改什么去哪找）
 - 第一原则全文：`docs/first-principles.md`；架构教训全文：`docs/architecture-lessons.md`
-- 已完成计划归档：`docs/plans/completed-archive.md`；调研索引：`docs/research/INDEX.md`；API 端点：`docs/api-endpoints.md`
+- 已完成计划归档：`docs/plans/completed-archive.md`（按模块索引，含详细历史记录入口）；调研索引：`docs/research/INDEX.md`；API 端点：`docs/api-endpoints.md`
 - 实施总计划与初始设计：`docs/plans/2026-03-13-implementation-plan.md`、`docs/plans/2026-03-12-initial-design-document.md`
 - 最近 handoff：`docs/plans/2026-10-24-dr-fix-tracker.md`（DR 修复追踪）、`docs/research/2026-10-25-frontend-competitor-ui-review.md`（前端改版与复查）
 - DR 评估与信息架构：`docs/plans/2026-04-27-dr-evaluation-report.md`、`docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`；Provenance：`docs/plans/2026-04-26-provenance-tracking-handoff.md`
 
 ## 计划状态追踪
 
-> 核心引擎、前端 MVP、SEA 单 exe 打包已完成；10 月两批明细见归档。维护规则：做完的移入 `docs/plans/completed-archive.md`；取消的标注原因；每条「进行中」只留文档指针、一句现状和剩余待做，数字与过程写进被引用的文档。
+> 核心引擎、前端 MVP、SEA 单 exe 打包已完成；结果与验证按模块见归档，历次实施明细见归档中的历史记录。维护规则：做完的并入 `docs/plans/completed-archive.md` 对应模块；取消的标注原因；每条「进行中」只留文档指针、一句现状和剩余待做，数字与过程写进被引用的文档。
 
 ### 待你决定
 
