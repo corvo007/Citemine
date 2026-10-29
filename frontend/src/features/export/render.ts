@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import type { Element, Root, RootContent } from "hast";
+import type { Nodes } from "mdast";
 import { captionParagraphs } from "@/lib/captions";
 import { formatReference, type ExportDocument } from "./document";
 
@@ -117,4 +118,25 @@ export function treeToHtml(tree: Root): string {
 /** Semantic HTML (no classes, no page chrome) rendered from the same Markdown, for clipboard text/html and Word. */
 export function markdownToHtml(markdown: string): string {
   return treeToHtml(markdownToTree(markdown));
+}
+
+/** Keep Markdown formatting in plain-text destinations, with the same PNGs as the HTML copy. */
+export function withFigureImages(markdown: string, sources: readonly string[]): string {
+  const replacements: { start: number; end: number; image: string }[] = [];
+  const visit = (node: Nodes): void => {
+    if (node.type === "code" && node.lang === "mermaid") {
+      const index = replacements.length;
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      const src = sources[index];
+      if (start == null || end == null || src == null) throw new Error("Missing rendered figure");
+      replacements.push({ start, end, image: `![Figure ${index + 1}](${src})` });
+    }
+    if ("children" in node) node.children.forEach(visit);
+  };
+  visit(processor.parse(markdown));
+  for (const { start, end, image } of replacements.reverse()) {
+    markdown = markdown.slice(0, start) + image + markdown.slice(end);
+  }
+  return markdown;
 }

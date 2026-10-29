@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadMermaid } from "@/lib/mermaid";
+import { renderMermaid } from "@/lib/mermaid";
 import { useTheme } from "@/lib/theme";
 import { svgPreview } from "@/lib/figurePreview";
+import { renderFigure } from "@/features/export/figures";
 import { ImagePreview } from "./ImagePreview";
 
 /**
@@ -81,21 +82,19 @@ export function MermaidFigure({ code }: { code: string }) {
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    loadMermaid()
-      .then(async (mermaid) => {
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          // Otherwise a failed render draws Mermaid's own error graphic into a temporary element on
-          // <body> and leaves it there, below the whole page; the fallback below shows the source instead.
-          suppressErrorRendering: true,
-          // Point labels are centred under their point with no box; a wider chart keeps them off the axes.
-          quadrantChart: { chartWidth: 700, chartHeight: 500 },
-          theme: "base",
-          themeVariables: themeVariables(),
-          flowchart: { htmlLabels: true, curve: "basis" },
-        });
-        const result = await mermaid.render(`fig-${id}-${resolved}`, code.trim());
+    renderMermaid(`fig-${id}-${resolved}`, code, {
+      startOnLoad: false,
+      securityLevel: "strict",
+      // Otherwise a failed render draws Mermaid's own error graphic into a temporary element on
+      // <body> and leaves it there, below the whole page; the fallback below shows the source instead.
+      suppressErrorRendering: true,
+      // Point labels are centred under their point with no box; a wider chart keeps them off the axes.
+      quadrantChart: { chartWidth: 700, chartHeight: 500 },
+      theme: "base",
+      themeVariables: themeVariables(),
+      flowchart: { htmlLabels: true, curve: "basis" },
+    })
+      .then((result) => {
         if (!cancelled) setSvg(result.svg);
       })
       .catch((err: unknown) => {
@@ -116,7 +115,7 @@ export function MermaidFigure({ code }: { code: string }) {
   }
   if (svg == null) return <div className="not-prose my-4 h-32 animate-pulse rounded bg-surface-2" aria-busy="true" />;
   return (
-    <ImagePreview source={() => svgPreview(svg)}>
+    <ImagePreview source={() => svgPreview(svg)} pngSource={() => renderFigure(code).then((image) => image.src)}>
       <figure className="not-prose my-4 overflow-x-auto rounded border border-line bg-surface p-3">
         {/* Mermaid returns SVG it has already sanitized in strict mode; a generic sanitizer would strip the label foreignObjects. */}
         <div

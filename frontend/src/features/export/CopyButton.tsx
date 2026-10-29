@@ -14,14 +14,17 @@ export function useCopy(): { copied: boolean; error: UiMessage | null; copy: (wr
   const [error, setError] = useState<UiMessage | null>(null);
   const copy = (write: () => Promise<void>) => {
     setError(null);
-    // Building the copy can throw too, and fails it the same way.
-    void Promise.resolve()
-      .then(write)
-      .then(() => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1600);
-      })
-      .catch((err: unknown) => setError(readError(err)));
+    try {
+      // Invoke during the gesture; ClipboardItem may contain promises for images still rendering.
+      void write()
+        .then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        })
+        .catch((err: unknown) => setError(readError(err)));
+    } catch (err) {
+      setError(readError(err));
+    }
   };
   return { copied, error, copy };
 }
