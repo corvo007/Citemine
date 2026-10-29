@@ -4,7 +4,10 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 
 ## 2026-10-29：搁置清单核对后归档
 - **API 文档：已完成**。`docs/plans/2026-03-14-api-documentation.md` 已标明实施；当前 `src/App.ts` 提供 `/api/doc`（OpenAPI JSON）与 `/api/ui`（Swagger UI），路由使用 `describeRoute()`。移除过期的「前端开发前再写」。本次只核对文档与代码，未重跑 HTTP 验收。
-- **CLI `dr status`：已完成**。`src/CLI.ts` 已展示状态、耗时与最近 5 条 DR 事件；`e050ba9` 已修复事件摘要与吞掉事件请求错误的问题，共享格式化在 `src/CLI/DrEvents.ts`。从原「MuPDF stderr 噪声 / Watermark v2 / CLI `dr status`」合并条目中拆出归档；另两项按用户决定放弃。本次未重跑 CLI 验收。
+- **CLI `dr status`：已完成**。`src/CLI.ts` 已展示状态、耗时与最近 5 条 DR 事件；`e050ba9` 已修复事件摘要与吞掉事件请求错误的问题，共享格式化在 `src/CLI/DrEvents.ts`。从原合并条目拆出归档。本次未重跑 CLI 验收。
+- **DR 写作上下文膨胀优化：已由后续实现覆盖**。`9b14b89` 已让同一 agent 的重复证据块只返回一行引用（`Tools.ts` → `formatEvidenceBlocks`，`shownEvidence` 每个 loop 重置）；`AgentLoop.ts` 已接入 turn-based compaction 和上下文预算控制。写作者前缀重排也已获 trace 验证，见 `docs/research/2026-10-24-dr-cache-round-8.md` §4。原 `docs/plans/2026-05-07-writer-context-bloat-analysis.md` 按已覆盖结案，旧 topK 降级 / 摘要模式等备选方案不再单独推进；重复折叠的完整运行收益仍按 W-18 记录观察。
+- **`citedInAnswer` 的引用使用追踪：已由 DR 最终证据审计覆盖**。`Writer.ts` 在装配后执行 `auditEvidenceCoverage`，使用最终 references 与 evidence registry 统计 `citedPapers` / `coverageRatio` / `unmatchedCitations`，发送 `dr_evidence_audit`，CLI 与前端时间线均已消费。旧 Online `PaperFunnel` 的同名逐论文布尔字段未接线；这项旧待办按现有 DR 审计能力覆盖结案，不再要求补旧字段。
+- **MuPDF stderr 降噪 / Watermark v2：实现变更后不再需要，已结案**（用户 10-29 澄清）。提取已迁到 C++ native docext，页眉页脚处理已有版面标签与页边重复文本过滤；旧 stderr 过滤与共享前缀检测方案按旧任务失效归档。
 
 ## 2026-10-27：运行目录与连接配置
 - Docker 兜底分发：`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。Linux amd64 / CPU 镜像与 Compose、本机端口、数据卷、CI smoke；本机 Colima + Rosetta 构建、PDF 原生提取、页面 / API 边界及重建容器后配置保留均通过。Electron 壳与自动更新仍待实施。
@@ -140,7 +143,7 @@ Moved from CLAUDE.md to keep the main file concise. Only doc paths preserved.
 - **acquisitionTrace 归一化**：fulltext URL→hostname、download winning provider (`download:unpaywall` 等)、`ResolvedPdf { url, provider, attempts? }` 端到端传递。Fallback 模式 per-provider `ResolveAttempt[]` 记录中间失败
 - **paperType 归一化**：`Lib/PaperTypeNormalize.ts`（13 种归一化值，4 家 API 文档验证——S2 13 types / CrossRef 30 types / OpenAlex 24 types / PubMed 172 MEDLINE types）。4 provider normalizer 接入。S2 幻影 `Preprint` filter 移除。PubMed 改读 `pubTypeList.pubType[]` 数组 + `pickBestPubType` 取第一个可归一化值
 - **搜索过滤能力缺口 P0-P3 全部完成**：P0 paperType 过滤（includePaperTypes/excludePaperTypes）、P1 search_library 加 `filters: queryFiltersSchema.optional()`、P2 幽灵参数（databases 删除、maxResultsPerQuery 接线）、P3 language 过滤（online + local 双路径）。`mergeFilters` 同步传播新字段。TOOL_GUIDE_SEARCH prompt 更新。`docs/plans/2026-04-28-search-filter-gap-analysis.md`
-- **Provenance funnel 后半段 2/3**：`rerank_below_threshold` death state 触发、`recalledChunkCount` 赋值。`citedInAnswer` 当时因 funnel dump 时序问题搁置，2026-10-29 用户决定放弃该增强（见 CLAUDE.md「放弃」）
+- **Provenance funnel 后半段 2/3**：`rerank_below_threshold` death state 触发、`recalledChunkCount` 赋值。`citedInAnswer` 当时因 funnel dump 时序问题搁置，2026-10-29 核对后按 DR 最终证据审计已覆盖结案（见本文件当日归档）
 - **架构教训 #50-#58**：#50-#57 从 CLAUDE.md 补全到 architecture-lessons.md，#58 新增（pass-through 层不能手拼字段子集）
 
 ## MCP 原子工具重新设计 (2026-05-09)

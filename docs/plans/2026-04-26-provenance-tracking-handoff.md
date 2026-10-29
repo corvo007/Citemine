@@ -4,7 +4,7 @@
 > 状态：实施完成 + 数据采集完成，待执行决策
 > 设计文档：`docs/plans/2026-04-25-pipeline-provenance-tracking.md`（含 §8 修订）
 
-> 2026-10-29 更新：用户决定放弃跨查询污染的专项隔离 / 自动清理 / 阈值方案，以及 funnel `citedInAnswer`（A5）增强。当前 DR 仍检索全库，funnel 未实现回答引用标记解析；这两项已移出搁置清单，未标记为已解决。下文数据与建议保留为历史记录。
+> 2026-10-29 更新：跨查询污染的专项隔离 / 自动清理 / 阈值方案按用户决定放弃，当前 DR 仍检索全库。`citedInAnswer` 的引用使用追踪已由 DR 最终证据审计覆盖：`Writer.ts` 的 `auditEvidenceCoverage` 统计实际被引论文、引用比例与未匹配标签，发送 `dr_evidence_audit` 供 CLI / 前端展示；旧 Online funnel 的同名逐论文字段未接线，不再作为独立待办。两项均已移出搁置清单，下文数据与建议保留为历史记录。
 
 ## 1. 完成内容
 
@@ -178,6 +178,6 @@ P0 已完成。P1+P2 叠加预期 p50 从 97s → **50~67s**，接近 SLO 60s。
 
 - `rerank_below_threshold` death state 声明但未接入（需 chunk-level retrieval tracking）
 - `recalledChunkCount` 字段始终为 null（Local mode chunk retrieval 不在 funnel scope）
-- `citedInAnswer` (A5) 已放弃（2026-10-29，用户决定；未实现 LLM marker 解析）
+- `citedInAnswer` (A5) 已由 DR 最终证据审计覆盖，已结案（2026-10-29 核对；旧 Online funnel 字段不再单独接线）
 - Acquisition error.category 在 funnel 层仍偏粗（`all_providers_failed`），per-span 级别已细化（paywall/timeout/404）
 - `doi.org` 58 次失败 = DOI prefix 不在 `doi-prefixes.json` 里的论文，需要扩充 prefix 表覆盖

@@ -1,10 +1,10 @@
 # DR Writer 分析：Context 膨胀 + Chunk 异常 + Tool Call 格式问题
 
 > 日期：2026-05-07
-> 状态：写作上下文膨胀优化计划已放弃（2026-10-29，用户决定）；下文保留历史分析
+> 状态：写作上下文膨胀优化已由后续实现覆盖，已结案（2026-10-29 核对）；下文保留历史分析
 > 来源：DR E2E trace `dr-test-1778134181342`（CRISPR 查询，77 min）+ 当前运行 `dr-test-1778154413273`（纳米药物递送，进行中）
 
-2026-10-29 结案：不再推进本文 §4–5 的 topK 降级、摘要模式、writer 专用 compaction 或 batch result 预算方案，也不再挂起重测任务。此结案未验收上下文膨胀为已解决；§7–8 的 chunk / tool-call 问题为历史记录，各自修复状态不由本次决定变更。
+2026-10-29 核对后结案：`9b14b89` 已实现同一 agent 重复证据块只返回一行引用；当前 `AgentLoop.ts` 每次 agent loop 启动时重置 `shownEvidence`，`Tools.ts` 将其传给 `formatEvidenceBlocks`，同时保留结构化 evidence registry。Agent loop 已接入 turn-based compaction 与上下文预算控制；写作者前缀重排已获 trace 验证（`docs/research/2026-10-24-dr-cache-round-8.md` §4）。因此本文按后续实现已覆盖归档，§4–5 的 topK 降级、摘要模式等旧备选方案不再单独推进。重复折叠的完整运行收益仍沿 W-18 观察；§7–8 的历史问题各自状态不由本次结案变更。
 
 ## 1. 问题
 
