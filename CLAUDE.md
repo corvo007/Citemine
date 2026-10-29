@@ -119,7 +119,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 10 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 9 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -138,6 +138,7 @@
 | 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 10-29 用户决定放弃修复；保留旧向量库的重建保护，不再挂起此项 |
 | 跨查询污染的专项隔离 / 自动清理 / 阈值方案 | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃该专项；当前 DR 检索全库，旧查询论文仍可被召回，未标记为已解决 |
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
+| 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 10-29 用户决定放弃：现有 TypeScript 实现成熟，迁移到 Rust 没有明确收益；继续使用现有 TS 实现与 C++ docext，退出待评估清单 |
 
 ## 架构约束
 

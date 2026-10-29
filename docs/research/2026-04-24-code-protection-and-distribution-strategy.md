@@ -1,12 +1,14 @@
 # 代码保护与分发策略设计文档
 
-> **2026-10-27 核对**：OCR 核心已使用 C++ `@citemine/docext`，本文 Rust OCR 统一迁移方案已过时。检索 / 文本处理 native 迁移仍独立待评估；Docker 已在现有 TypeScript + 原生依赖架构上完成，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。
+> **2026-10-29 用户决定：放弃检索 / 文本处理 native 迁移。** 现有 TypeScript 实现已成熟，迁移到 Rust 没有明确收益，继续采用现有 TS 实现与 C++ `@citemine/docext`。该迁移退出待评估清单，记录在 `CLAUDE.md`「放弃」表；下文 Rust 模块设计及路线图保留为历史方案。
+
+> **2026-10-27 核对**：OCR 核心已使用 C++ `@citemine/docext`，本文 Rust OCR 统一迁移方案已过时；当时独立待评估的检索 / 文本处理迁移已按 10-29 决定放弃。Docker 已在现有 TypeScript + 原生依赖架构上完成，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`。
 
 > **2026-10-26**：获取层的保护与分发方式改由 `docs/plans/2026-10-26-thin-client-server-acquisition.md` 决定（客户端只取件、出版商知识只在服务端），本文中相应结论以该文为准。
 
 > 日期：2026-04-24
-> 状态：设计完成，待实施（Rust 核心模块在前端开发之后、开源/发布之前）
-> 前置依赖：前端开发完成、打包方案确定
+> 状态：历史设计；检索 / 文本处理 Rust 迁移已放弃，Rust OCR 方案已过时。当前获取层分发与 Docker 实施分别以以上链接为准。
+> 原前置依赖（历史）：前端开发完成、打包方案确定
 
 ## 1. 问题定义
 
@@ -223,7 +225,7 @@ CiteMine API（付费） ← LLM / Embedding / Reranker / OCR
 - React 19 / Vite / shadcn / Tailwind v4 / Zustand
 - 与 Rust 迁移无关，先做
 
-### Phase 2：Rust 核心模块
+### Phase 2：Rust 核心模块（迁移已放弃 / 过时，保留历史）
 1. 建 `packages/core/` Rust workspace（napi-rs 脚手架）
 2. 迁移检索纯函数（RRF → ChunkFilter → blending → PlannerPrompt），~400 行
 3. 迁移 OCR 管线（ort + mupdf-rs + image），~2000 行
