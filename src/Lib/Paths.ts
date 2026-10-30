@@ -18,15 +18,20 @@
 import { join, dirname, resolve } from "node:path";
 import envPaths from "env-paths";
 
-/** Shared by DB, CLI, MCP and daemon discovery; independent of the launch directory. */
+/**
+ * Shared by DB, CLI, MCP and daemon discovery; independent of the launch directory.
+ * Release builds use the system app-data directory; development (tsx, or the repo's
+ * dist/ bundle that the MCP runs) uses the repository's data/.
+ */
 export function resolveDataDir(): string {
   const override = process.env["CITEMINE_DATA_DIR"];
   if (override != null && override.length > 0) return resolve(override);
-  if (
-    (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) ||
-    (typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__)
-  ) {
+  if (typeof __CITEMINE_RELEASE__ !== "undefined" && __CITEMINE_RELEASE__) {
     return envPaths("citemine", { suffix: "" }).data;
+  }
+  // dist/citemine.js → repo root is one level up; src/Lib/Paths.ts → two.
+  if (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) {
+    return resolve(import.meta.dirname, "..", "data");
   }
   return resolve(import.meta.dirname, "..", "..", "data");
 }

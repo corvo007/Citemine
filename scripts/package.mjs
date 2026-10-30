@@ -43,7 +43,8 @@ import { stageLocalDocext } from "./stage-docext.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
-const dist = join(root, "dist");
+// A release bundle (data in the system app-data directory), kept apart from the dev dist/.
+const dist = join(root, "dist-release");
 
 // Build for the host platform/arch — run on each OS (CI matrix) to cover all
 // targets. The buildable set is bounded by @lancedb/lancedb's native binaries,
@@ -119,8 +120,8 @@ function dirSizeMB(p) {
 
 // ── stage ──────────────────────────────────────────────────────────────────
 
-console.log("→ building bundle (node scripts/build.mjs)…");
-execSync("node scripts/build.mjs", { cwd: root, stdio: "inherit" });
+console.log("→ building release bundle (node scripts/build.mjs --release)…");
+execSync("node scripts/build.mjs --release", { cwd: root, stdio: "inherit" });
 
 console.log(`→ staging into ${stage}`);
 rmSync(stage, { recursive: true, force: true });

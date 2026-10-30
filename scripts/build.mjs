@@ -8,6 +8,9 @@
  * beside it so resolveResource() finds them.
  *
  * Run:  yarn build (frontend + backend), or yarn build:backend (API/CLI/MCP only).
+ *       --release builds into dist-release/ for package.mjs: a release bundle keeps
+ *       its data in the system app-data directory, while dist/ (which the MCP runs)
+ *       keeps using the repository's data/.
  * Test: node dist/citemine.js --help
  *
  * The L2 packaging step (separate) copies a pruned node_modules + a Node runtime
@@ -22,7 +25,9 @@ import { stageLocalDocext } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outdir = join(root, "dist");
+const release = process.argv.includes("--release");
+const outName = release ? "dist-release" : "dist";
+const outdir = join(root, outName);
 
 // Native addons (node-gyp + napi-rs) plus their per-platform subpackages.
 // Kept external; resolved from dist/node_modules at runtime (copied in L2).
@@ -52,7 +57,7 @@ await build({
   format: "esm",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true" },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: String(release) },
   // Fold the __CITEMINE_PACKAGED__ ternaries and drop the dead dev branches
   // (e.g. the tsx/esm daemon spawn) without mangling identifiers.
   minifySyntax: true,
@@ -67,4 +72,4 @@ await build({
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
 if (!process.argv.includes("--backend-only")) stageFrontend(join(outdir, "resources"));
 
-console.log("Build complete → dist/citemine.js + dist/resources/ + matching docext runtime");
+console.log(`Build complete → ${outName}/citemine.js + ${outName}/resources/ + matching docext runtime`);

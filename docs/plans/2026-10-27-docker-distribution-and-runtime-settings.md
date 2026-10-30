@@ -8,7 +8,8 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 
 ## 运行目录与生命周期
 
-- `Lib/Paths.ts` 的 `resolveDataDir()` 是唯一解析入口：非空 `CITEMINE_DATA_DIR`（相对路径转绝对路径）→ 打包 / SEA 使用 `env-paths("citemine", { suffix: "" }).data` → 源码开发使用仓库 `data/`。
+- `Lib/Paths.ts` 的 `resolveDataDir()` 是唯一解析入口：非空 `CITEMINE_DATA_DIR`（相对路径转绝对路径）→ 正式发行（`__CITEMINE_RELEASE__`：便携包、Docker 镜像、SEA、桌面版）使用 `env-paths("citemine", { suffix: "" }).data` → 开发（tsx 源码，及 MCP 运行的仓库 `dist/citemine.js`）使用仓库 `data/`。
+- 10-31 修正（用户 10-31：MCP 是开发模式，用项目目录；正式版用系统目录）：10-27 把仓库 `dist/` 也当成打包版，`.mcp.json` 拉起的 MCP 因而请求系统目录，与仓库 `data/` 上的守护进程不一致而启动失败，`yarn start` 则打开空库。现在 `scripts/build.mjs` 默认构建开发 bundle 到 `dist/`；`--release` 构建发行 bundle 到 `dist-release/`（`scripts/package.mjs` 与 Docker 使用），`build-sea.mjs` 同样标记为发行版，打包不再覆盖开发用的 `dist/`。
 - Windows 的实际 env-paths 路径为 `%LOCALAPPDATA%/citemine/Data`；macOS 为 `~/Library/Application Support/citemine`；Linux 为 `$XDG_DATA_HOME/citemine` 或 `~/.local/share/citemine`。
 - CLI、MCP 守护进程发现、数据库、日志、入库清理统一使用该入口。CLI `serve --data-dir` 在导入数据库前设置环境变量。直接调用 `startServer({dataDir})` 时，若与数据库初始化目录不一致则立即报错，避免数据分裂。
 - 守护进程默认空闲 600000 ms 后退出；`CITEMINE_IDLE_TIMEOUT` 为非负整数毫秒，`0` 禁用，非法值报错。显式 `idleTimeoutMs` 优先；前台 `serve` 与开发服务始终传 `0`。任务运行期间持续刷新活动时间，完成后留出空闲窗口。

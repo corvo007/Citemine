@@ -200,7 +200,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 ### 4.2 数据目录
 
-- `src/Lib/Paths.ts` 新增 `resolveDataDir()`：`CITEMINE_DATA_DIR` → 打包版（`__CITEMINE_PACKAGED__` / `__CITEMINE_SEA__`）用 `env-paths("citemine", { suffix: "" }).data` → 源码开发用仓库 `data/`
+- `src/Lib/Paths.ts` 新增 `resolveDataDir()`：`CITEMINE_DATA_DIR` → 正式发行版（`__CITEMINE_RELEASE__`：便携包 / Docker / SEA / 桌面版）用 `env-paths("citemine", { suffix: "" }).data` → 开发（tsx 源码与仓库 `dist/` bundle，MCP 运行的就是后者）用仓库 `data/`。10-31 修正：原先按 `__CITEMINE_PACKAGED__` 判断，仓库 `dist/` 也被当成打包版，MCP 因数据目录不一致而启动失败（见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`）
 - 6 处 `?? "data"` 全部改为调用它；`DB/Client.ts` 在导入时读取，函数必须无副作用
 - 桌面壳不自选目录（不用 Electron `app.getPath("userData")`），完全交给 SEA，保证 CLI、MCP、桌面版同一份数据
 

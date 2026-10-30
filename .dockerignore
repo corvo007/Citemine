@@ -9,6 +9,7 @@ data
 work
 outputs
 dist-sea
+dist-release
 release
 release-sea
 release-desktop

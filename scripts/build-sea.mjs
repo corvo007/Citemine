@@ -106,7 +106,7 @@ await build({
   format: "cjs",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_SEA__: "true" },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
   minifySyntax: true, // DCE the non-SEA branches (import.meta.dirname etc.)
   external,
   // SEA has no file-based require() — rebind to createRequire so external natives
