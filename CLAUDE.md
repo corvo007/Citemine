@@ -97,7 +97,6 @@
 - **取消全局「当前库」**（下一步，用户 10-27）— `docs/plans/2026-10-27-remove-global-active-library.md`。方案已整理，代码待实施：CLI / MCP 与后端统一为读取默认全库、写入显式目标；迁移纯全库查询的空归属、Zotero / 连接器 / 上传及前端残留，移除共享切换状态；DR 保留独立论文集，运行标签与无库论文另行推进。
 - **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。领域数据库、竞品与开源方案的首轮实现核对已归档；待逐项关联「来源 / 借鉴点 → 用户决定 → 实现 → 验收 → 剩余缺口」，更新过期状态，并按当前定位整理后续优先级；保留已有暂缓与放弃决定，具体功能沿用各自计划追踪。
 - **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。研究笔记挂载优化与历史快照恢复已实现；Safari 本机分页往返后内容正常、展开状态保留，测试范围见 `docs/reports/2026-10-28-dr-history-and-notes-scroll.md`；连续惯性滑动的瞬间白帧、长时堆保留与内存回落待复查（`docs/reports/2026-10-27-research-notes-memory-audit.md`）。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
-- **引用段落的章节编号与完整路径**（待做，用户 10-29）— `docs/reports/2026-10-29-source-section-hierarchy-audit.md`。已核对 delivery dilemma 论文只存纯标题，`3.4` 与父级路径在提取时丢失；贯通来源编号 / 层级、对象存储、快搜 / DR 证据与共享抽屉，按“上级 → 当前小节”展示。只采用来源已有结构，不推算编号；旧对象恢复需原始结构，沿用存量不批量回填决定。
 - **快搜 list-only 前端入口**（待做，用户 10-27）— 后端已支持 `listOnly: true`，CLI 已有 `search --list`；前端 `frontend/src/pages/SearchPage.tsx` 仍固定传 `listOnly: false`。待做：增加“仅列出证据 / 不生成回答”的切换入口，接入现有参数并适配结果展示；保留查询理解、检索与重排，跳过回答生成。后端入口见 `src/Routes/Queries.ts`、`src/Services/Query/QueryExecutor.ts`。
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：追问接数据库工具（快搜与 DR，改动点见追问文档「未做 / 下一步」）、独立聊天页、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）先做；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
@@ -120,7 +119,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 9 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 10 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 

@@ -4,6 +4,7 @@
 
 | 计划 | 文档 | 原因 |
 | --- | --- | --- |
+| 引用段落的章节编号与完整标题路径 | `docs/research/2026-10-30-source-section-hierarchy-design.md`；现场核对 `docs/reports/2026-10-29-source-section-hierarchy-audit.md` | 10-30 用户决定：实现有些困难，先搁置。全来源调查及添加建议已保留，当前未实施；待用户明确重启时再评估，延续不推算编号、不批量回填存量的决定 |
 | 中文注册 / 监管源（ChiCTR / NMPA / CDE） | `docs/plans/2026-10-20-regional-regulatory-databases.md` | 10-20 实测无可用官方查询路径（405 / 412 / JS 挑战）；不注册空 provider，不用 CT.gov China 记录冒充 |
 | Cloud-First / Go-to-Market | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md`、`docs/plans/2026-03-30-go-to-market-strategy.md` | 04-10 修正：技术架构与多渠道分发仍有参考价值，摩擦漏斗与数据飞轮废弃 |
 | Provider 插件化 | `docs/research/2026-04-01-provider-plugin-architecture.md` | 不做 Open Core；高级 provider 独立包，核心单仓库开源 |
