@@ -1,7 +1,7 @@
 # 桌面版（Electron 薄壳）与后端托管前端设计
 
 > 日期：2026-10-26
-> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做
+> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做；10-31 修复版本身份与后端退出后的窗口恢复（§8）
 > 研究类型：验证型（"时机是否成熟"）+ 比较型（Electron / Tauri / 不加壳）
 > 前置：`docs/plans/2026-03-14-electron-architecture.md`（本文件取代其进程内方案）、`docs/plans/2026-04-09-distribution-design.md`（单守护进程 + 瘦客户端；§6.2 数据目录）、`docs/research/2026-04-01-single-executable-packaging.md`（SEA Session 3–5）、`docs/plans/2026-04-24-deployment-forms-and-defaults.md`
 
@@ -232,6 +232,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - 外链：`setWindowOpenHandler` / `will-navigate` 把非本源的 http(s) 链接（DOI、出版社页面）交给 `shell.openExternal`；本源 PDF / 文档在独立的隔离子窗口打开，保留主窗口。所有子窗口复用导航防护，不允许任意协议或 webview
 - 失败：SEA 退出码非 0 或端口被非 CiteMine 程序占用 → 原生对话框说明原因与日志位置（`<数据目录>/logs`）
 - 关窗：macOS 关窗留 Dock，`activate` 时重跑启动流程（守护进程可能已空闲退出）；Windows / Linux 关最后一个窗口即退出壳
+- 后端中途退出：本源主框架加载失败（`did-fail-load`）与系统唤醒（`powerMonitor` `resume`）时重跑启动流程；页面加载失败或守护进程是新拉起的才重新加载（§8.2）
 - 退出：不杀守护进程
 
 **打包（electron-builder）**：
@@ -298,3 +299,14 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - **更旧的守护进程**：10-27 之前的 `/health` 只返回 `{status:"ok"}`，原先报"没有 CiteMine 身份"会误导用户；现在说明它很可能是旧版 CiteMine，并给出 `citemine stop`、`curl -X POST …/shutdown` 或结束进程三种停止方式。
 - `serve --daemon --json` 输出增加 `build` 与 `started`（本次调用是否拉起了守护进程）。
 - 未做：Windows 上运行中的 `citemine.exe` 被锁定，阶段 3 自动更新安装前需要先让旧守护进程退出，届时一起处理。
+
+### 8.2 窗口在后端退出后自动恢复
+
+问题：守护进程退出（空闲退出、崩溃、睡眠）后，壳没有 `did-fail-load` 处理、没有存活检查、不会重启，用户一直看到"无法访问"，只能退出重开。
+
+- `desktop/src/main.ts`：首次加载成功后，本源主框架的 `did-fail-load`（忽略 `ERR_ABORTED` 这类被新导航取代的加载）与 `powerMonitor` 的 `resume` 都重跑 `connectBackend()`（即 SEA 的 `serve --daemon --json`，需要时拉起或替换守护进程）。
+- 何时刷新：加载失败时重新加载失败的地址；唤醒时只有守护进程是本次新拉起的（`started`）才刷新，后端还在就不刷新，保留页面状态（流式进度由前端自己的挂起恢复处理）。守护进程换了端口时重建窗口，导航防护随之换源。
+- 并发触发合并成一次恢复，恢复中再次加载失败不会循环；失败弹窗提示「视图 → 重新加载」重试，不退出壳。首次启动失败仍按原逻辑弹窗退出。
+- 约束不变：壳不加载原生模块，退出壳不杀守护进程，单实例锁。没有另加轮询式存活检查：页面的 2 分钟心跳 + 上述两个事件已覆盖"窗口开着、后端没了"的场景。
+- 同批修复的守护进程侧根因见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`「2026-10-31」：睡眠醒来后空闲检查不再立即退出；缺失资源的 404 不再带长缓存头。
+- 验证：desktop typecheck / lint 通过；未打包运行真实应用（`yarn test:desktop` 需要先构建 SEA 与安装包），睡眠唤醒与杀掉后端后的恢复待本机实测。

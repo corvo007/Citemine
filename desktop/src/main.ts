@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, Menu, session } from "electron";
+import { app, BrowserWindow, dialog, Menu, powerMonitor, session } from "electron";
 import { connectBackend } from "./backend.js";
 import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
+import { z } from "zod";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -10,7 +11,13 @@ if (profile.length > 0) {
   app.setPath("userData", profile);
 }
 let window: BrowserWindow | null = null;
+let windowOrigin = "";
 let opening: Promise<void> | undefined;
+let recovering: Promise<void> | undefined;
+
+/** Chromium's ERR_ABORTED: a newer navigation replaced this one; not a backend failure. */
+const ERR_ABORTED = -3;
+const abortedLoadSchema = z.object({ code: z.literal("ERR_ABORTED") });
 
 async function openWindow(): Promise<void> {
   if (window != null) {
@@ -31,8 +38,43 @@ async function openWindow(): Promise<void> {
   return opening;
 }
 
+/**
+ * The daemon may have exited while the window stayed open (idle shutdown, crash, system sleep).
+ * Re-run the bootstrap, which restarts it if needed, then reload the page when it failed to load or
+ * now talks to a new daemon process. Concurrent triggers share one attempt, so a reload that fails
+ * again cannot loop; the user retries from 视图 → 重新加载.
+ */
+function recover(target: BrowserWindow, url: string, failed: boolean): Promise<void> {
+  recovering ??= (async () => {
+    try {
+      const backend = await connectBackend();
+      if (target.isDestroyed()) return;
+      if (backend.origin !== windowOrigin) {
+        // The daemon came back on another port: the window's navigation guard is bound to the old origin.
+        target.destroy();
+        window = null;
+        await openWindow();
+        return;
+      }
+      if (!failed && !backend.started) return;
+      await target.loadURL(URL.parse(url)?.origin === backend.origin ? url : backend.origin);
+    } catch (error) {
+      if (abortedLoadSchema.safeParse(error).success) return;
+      console.error("CiteMine backend recovery failed", error);
+      dialog.showErrorBox(
+        "CiteMine 后端不可用",
+        `${error instanceof Error ? error.message : String(error)}\n\n可在「视图 → 重新加载」重试。`,
+      );
+    }
+  })().finally(() => {
+    recovering = undefined;
+  });
+  return recovering;
+}
+
 async function createWindow(): Promise<void> {
-  const origin = await connectBackend();
+  const { origin } = await connectBackend();
+  windowOrigin = origin;
   const canWriteClipboard = (permission: string, url: string): boolean =>
     permission === "clipboard-sanitized-write" && URL.parse(url)?.origin === origin;
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
@@ -54,7 +96,7 @@ async function createWindow(): Promise<void> {
   window = next;
   guardNavigation(next.webContents, origin);
   next.on("closed", () => {
-    window = null;
+    if (window === next) window = null;
   });
   next.once("ready-to-show", () => next.show());
   next.webContents.on("render-process-gone", (_event, details) => {
@@ -65,6 +107,11 @@ async function createWindow(): Promise<void> {
     }
   });
   await next.loadURL(origin);
+  // After the first load: a failed first load is reported by openWindow instead.
+  next.webContents.on("did-fail-load", (_event, errorCode, _description, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === ERR_ABORTED || URL.parse(validatedURL)?.origin !== origin) return;
+    void recover(next, validatedURL, true);
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -102,6 +149,9 @@ if (!app.requestSingleInstanceLock()) {
           { role: "windowMenu" },
         ]),
       );
+      powerMonitor.on("resume", () => {
+        if (window != null && !window.isDestroyed()) void recover(window, window.webContents.getURL(), false);
+      });
       await openWindow();
     })
     .catch((error: unknown) => {
