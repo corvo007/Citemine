@@ -101,7 +101,7 @@
 - **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。剩余：追问接数据库工具（快搜与 DR，改动点见追问文档「未做 / 下一步」）、独立聊天页、复制粘贴矩阵待用户确认；库内 12 篇标题存的是转义 HTML（来自 PubMed / Crossref），应在入库时解码并回填
 - **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）先做；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— 在 API Key 之外评估 Sign in with ChatGPT，先验证本地个人项目使用订阅额度。SDK 可选：比较官方教程的 SIWC DevKit（`@siwc/local` / `@siwc/react`）与按 OAuth / PKCE 协议自行实现，检查现有运行与 SEA / Electron 打包兼容性；无需引入 ChatGPT 桌面客户端或 Codex agent 引擎。验证范围：浏览器授权与本地回调、身份与权限校验、凭据本地保护与刷新、模型发现、Responses 流式调用，以及现有 LLM 角色 / 工具调用适配和额度错误展示；Embedding / Reranker 仍单独配置。实施前复核开放资格与条款：当前文档包含本地个人项目及开源应用，收费 / 远程托管需申请，用户须能免费使用订阅接入路径。官方资料：[教程](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)、[登录协议](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)、[接口限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)、[条款](https://openai.com/policies/sign-in-with-chatgpt-terms/)。尚未实现或实测，未排为下一步。
+- **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`。在 API Key 之外评估 Sign in with ChatGPT 使用订阅额度；SDK 选型、验证范围与条款复核见文档。尚未实现或实测，未排为下一步。
 - **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。阶段 0–1 已完成；10-28 实现 Electron 薄壳与安装包，macOS arm64 只读 DMG / 进程 / 窗口验证见 `docs/reports/2026-10-28-electron-shell-validation.md`。剩余：Windows / Linux 与下载隔离标记的首次安装实测；阶段 3 自动更新。
 
 
@@ -222,7 +222,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
 | Local 快搜 | 9.1 s（p50） | ≤ 30 s | planning 4.5 s + reranking 3.1 s |
-| Online 快搜 | 88.3 s（p50） | ≤ 60 s | 全文 API 超时 + Sci-Hub 延迟 |
+| Online 快搜 | 63.9 / 68.4 s（10-29 同题 hybrid 两次；04 月 p50 88.7 s 为历史基线） | ≤ 60 s | 最终证据重排约 12–18 s、回答约 18 s、新论文获取入库；长尾为 reranker 30 s 超时重试（`docs/reports/2026-10-29-quick-search-trace-review.md`） |
 | 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML ~3 s（12 页） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 进程首篇预热 16 s |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
