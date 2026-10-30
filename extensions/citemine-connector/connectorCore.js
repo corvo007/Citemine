@@ -9,6 +9,16 @@
       throw new Error("A public HTTPS article URL is required");
     return u;
   }
+  function normalizeProxyHost(value) {
+    const input = (value || "").trim().toLowerCase();
+    if (!input) return "";
+    const host = input.replace(/^https:\/\//, "").replace(/\/$/, "");
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ||
+        host.endsWith(".localhost"))
+      throw new Error("请填写机构的 EZproxy 域名，例如 example-u.idm.oclc.org；不含路径、端口或登录参数。");
+    validateRemoteUrl("https://" + host);
+    return host;
+  }
   // EZproxy-by-hostname serves "www.nature.com" as "www-nature-com.<institution>.idm.oclc.org".
   function unproxyHostname(h) {
     const m = /^(.+)\.[^.]+\.idm\.oclc\.org$/.exec(h);
@@ -52,7 +62,7 @@
     if (task.doi && article.doi) return normalizeDoi(task.doi) === normalizeDoi(article.doi);
     return sameArticleUrl(task.articleUrl, article.articleUrl);
   }
-  const api = { validateRemoteUrl, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
+  const api = { validateRemoteUrl, normalizeProxyHost, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
   root.CiteMineCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

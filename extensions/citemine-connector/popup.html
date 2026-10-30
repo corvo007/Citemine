@@ -28,11 +28,19 @@
     <p class="privacy">复用浏览器登录状态 · Cookie 留在本机</p>
   </main>
   <footer>
+    <details id="institution">
+      <summary>机构访问 <span id="proxy-summary">未配置代理</span></summary>
+      <form id="proxy-settings" class="settings">
+        <label for="proxyHost">机构代理域名（EZproxy，可留空）</label>
+        <div class="pair-row"><input id="proxyHost" placeholder="例如 example-u.idm.oclc.org" spellcheck="false" autocomplete="off" aria-describedby="proxy-hint proxy-status" /><button id="save-proxy" class="secondary" type="submit">保存</button></div>
+        <p id="proxy-hint" class="muted">原站访问失败后，使用此代理重试。填写学校提供的 EZproxy 域名；留空并保存可关闭自动代理。登录状态沿用当前浏览器。</p>
+        <p id="proxy-status" class="muted" role="status" aria-live="polite" hidden></p>
+      </form>
+    </details>
     <details id="pairing">
       <summary>连接设置 <span id="version"></span></summary>
       <div class="settings">
         <label for="server">本机服务地址</label><input id="server" value="http://127.0.0.1:3000" spellcheck="false" />
-        <label for="proxyHost">机构代理域名（EZproxy，可留空）</label><input id="proxyHost" placeholder="例如 proxy.example.edu" spellcheck="false" />
         <label for="code">配对码</label><div class="pair-row"><input id="code" placeholder="输入配对码" autocomplete="off" /><button id="pair" class="secondary">配对</button></div>
         <p class="muted">在 CiteMine 设置中生成配对码。已配对的设备重启后会自动重连。</p>
         <p id="pair-error" class="error" role="alert" hidden></p>

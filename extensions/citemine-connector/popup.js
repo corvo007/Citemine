@@ -63,6 +63,26 @@ async function status() {
 }
 $("refresh").onclick = () => Promise.all([status(), page()]);
 $("library").onchange = controls;
+$("proxy-settings").onsubmit = async (event) => {
+  event.preventDefault();
+  $("save-proxy").disabled = true;
+  $("proxy-status").hidden = true;
+  try {
+    const { proxyHost } = await send({ type: "save-proxy", proxyHost: $("proxyHost").value });
+    $("proxyHost").value = proxyHost;
+    $("proxyHost").removeAttribute("aria-invalid");
+    $("proxy-summary").textContent = proxyHost || "未配置代理";
+    $("proxy-status").className = "muted";
+    $("proxy-status").textContent = proxyHost ? "已保存，下次获取全文时生效。" : "已关闭自动代理，仍可保存手动打开的代理页面。";
+  } catch (error) {
+    $("proxyHost").setAttribute("aria-invalid", "true");
+    $("proxy-status").className = "error";
+    $("proxy-status").textContent = error.message;
+  } finally {
+    $("proxy-status").hidden = false;
+    $("save-proxy").disabled = false;
+  }
+};
 $("pair").onclick = async () => {
   $("pair").disabled = true;
   $("pair-error").hidden = true;
@@ -157,7 +177,7 @@ async function page() {
   const saved = await chrome.storage.local.get(["server", "lastJob", "proxyHost"]);
   if (saved.server) $("server").value = saved.server;
   if (saved.proxyHost) $("proxyHost").value = saved.proxyHost;
-  $("proxyHost").onchange = () => chrome.storage.local.set({ proxyHost: $("proxyHost").value.trim() });
+  $("proxy-summary").textContent = saved.proxyHost || "未配置代理";
   jobId = saved.lastJob;
   active = !!jobId;
   await Promise.all([status(), page()]);

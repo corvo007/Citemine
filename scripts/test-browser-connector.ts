@@ -109,7 +109,7 @@ test("queued requests retain distinct identity and file destinations", async () 
   assert.equal(ids.size, 20);
   assert.equal(bridge.connectorStatus().pending, 0);
 });
-test("article matching rejects same-host different papers and recognizes Kyoto proxy", () => {
+test("article matching rejects same-host different papers and recognizes institutional proxy", () => {
   const sandbox: {
     CiteMineCore?: {
       sameArticleUrl: (a: string, b: string) => boolean;

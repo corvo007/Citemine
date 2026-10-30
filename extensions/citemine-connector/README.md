@@ -1,6 +1,6 @@
 # CiteMine Connector (development build)
 
-Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.0 sends available article HTML to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
+Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.2 keeps institutional proxy configuration in the extension popup and shares publisher rules across institutions. Available article HTML is sent to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
 
 ## Install once
 
@@ -8,7 +8,8 @@ Saves papers to a CiteMine library through the user's signed-in Edge/Chrome sess
 2. In Edge, open `edge://extensions`, enable Developer mode, choose **Load unpacked**, and select this directory (the directory containing `manifest.json`).
 3. Run `citemine browser pair`, or open CiteMine Settings → Search → Edge / Chrome Connector → Generate pairing code.
 4. Open the extension popup and enter the code. The default server is `http://127.0.0.1:3000`. Codes expire after five minutes.
-5. Open a publisher article with full-text access. Choose a library and click **保存到文献库**.
+5. If your institution uses EZproxy, open **机构访问**, enter its proxy hostname (for example `example-u.idm.oclc.org`) and click **保存**. An HTTPS origin is also accepted and normalized to its hostname. Leave empty and save to disable automatic proxy fallback. Existing saved proxy settings are retained. This setting belongs to the browser profile; the desktop app links here rather than storing a second copy.
+6. Open a publisher article with full-text access. Choose a library and click **保存到文献库**.
 
 Every save uses the existing body qualification, cleaning, deduplication and embedding pipeline. PDF input additionally uses OCR. HTML below the existing 1,000-word body threshold is rejected without ending acquisition, allowing PDF fallback. The popup reports success only after ingestion completes. Intermediate PDFs are cached under `data/browser-downloads/` for processing; there is no standalone download mode.
 
@@ -32,14 +33,14 @@ The explicit popup / CLI / MCP library-save entry starts directly with the brows
 Within each direct or proxy route, HTML from the response or task-owned article page is offered to the backend first. Manual saves can offer the exact user-selected page's DOM. The server checks article identity and uses `extractHtmlContent` plus `assessBodyPresence`; it does not launch the retired built-in browser renderer. Accepted HTML goes to the existing full-text ingestion path without a PDF/OCR round trip. Rejected HTML leaves the PDF/session workflow available. The authenticated `/html` endpoint accepts at most 8 MB; scripts, forms and executable attributes are removed before transmission. Old backend tasks that do not advertise HTML support keep the existing PDF behavior. Import job status exposes `acquisitionFormat` as `html` or `pdf`.
 
 - ScienceDirect with institutional access attached to an already signed-in account.
-- Nature and Wiley through an institutional EZproxy host. Enter the host (for example `proxy.example.edu`) under 连接设置 in the popup; leave it empty when your institution has none. EZproxy-by-hostname URLs (`www-nature-com.<institution>.idm.oclc.org`) are recognised automatically.
+- Institutional EZproxy access for the publisher families listed below. Configure the host under **机构访问** in the popup. Automatic fallback uses `https://<host>/login?qurl=<encoded publisher URL>` after direct/session access fails; use a host supporting that login route. OCLC EZproxy-by-hostname URLs (`www-nature-com.<institution>.idm.oclc.org`) are recognised across institutions, including IEEE, T&F and SAGE parsing. Direct access and explicitly opened proxy URLs work with the setting empty. Other proxy URL formats are not automatically decoded.
 - Publisher PDF links / citation metadata on public HTTPS websites; manifest host permissions cover all HTTP/HTTPS sites.
 
 ScienceDirect acquisition restores the validated publisher-session workflow: create a new temporary article page, wait for its rendered signed PDF link, request it with the browser session, and use a temporary verification window when required. The monitor captures the publisher's final PDF response; the extension then retrieves and uploads the PDF. The request layer includes partitioned/clearance cookies and the article Referer, scoped to extension-origin requests on the target host. These headers are never forced on browser navigations. Existing user tabs are never enumerated or reused for automatic acquisition. Only task-owned pages/windows are closed.
 
 Version 0.3.5 tries the publisher's original site first, including the existing owned-page/session recovery. The configured publisher families use the institutional proxy host from the popup settings only after that route fails. Their returned HTML is parsed with a bundled inert parser. A DOI is resolved before publisher routing. Publisher DOI mismatches and non-PDF responses are rejected. The manual popup reads metadata from the page selected by the user. Interactive login or CAPTCHA may require user action; access is provided by the user's existing publisher/university entitlement.
 
-Version 0.3.0 requests all HTTP/HTTPS host permissions, as requested by the user. This permits publisher and PDF-asset requests without a per-publisher allowlist. Article acquisition still accepts public HTTPS URLs; local/private targets remain rejected. Cookies remain inside the browser and are not exported to CiteMine. Version 0.3.6 expands automatic Kyoto proxy fallback to all 27 publisher platforms covered by the preceding live acquisition round; explicit proxy URLs remain supported. Failed direct acquisition retries scoped session headers, then a new task-owned article page and verification window. DOI mismatches and cancellation do not trigger fallback. Taylor & Francis ePDF viewer links are normalized to its PDF download route. Broader permissions require browser approval when loading the update.
+Version 0.3.0 requests all HTTP/HTTPS host permissions, as requested by the user. This permits publisher and PDF-asset requests without a per-publisher allowlist. Article acquisition still accepts public HTTPS URLs; local/private targets remain rejected. Cookies remain inside the browser and are not exported to CiteMine. Proxy fallback covers the 27 publisher platforms listed below and uses the configured institutional host; explicit proxy URLs remain supported. Failed direct acquisition retries scoped session headers, then a new task-owned article page and verification window. DOI mismatches and cancellation do not trigger fallback. Taylor & Francis ePDF viewer links are normalized to its PDF download route. Broader permissions require browser approval when loading the update.
 
 ## Publisher compatibility in 0.3.4
 
@@ -61,7 +62,7 @@ Network attempts have an idle deadline so an unresponsive request can reach the 
 
 ## Build and validation
 
-After changing `articleParser.mjs`, run `node scripts/build-connector.mjs` from the repository root to regenerate `htmlParser.js`. The bundle uses the existing locked `linkedom` dependency; no remotely loaded code is used. Reload the installed extension after copying the updated folder.
+After changing `articleParser.mjs`, run `node scripts/build-connector.mjs` from the repository root to regenerate `htmlParser.js`. The worker loads `connectorCore.js` once before the parser; the parser bundle must not embed another core that overwrites it. Rendered-page inspection injects the same core into the tab's isolated world before reading metadata. The bundle uses the existing locked `linkedom` dependency; no remotely loaded code is used. Reload the installed extension after copying the updated folder.
 
 Run the regression suites with:
 
@@ -89,7 +90,7 @@ Inside the connector, original publisher access precedes configured institutiona
 
 Configured platforms: Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP and APS.
 
-For original publisher URLs, the existing direct/session route runs first; failure invokes the Kyoto login URL with the original publisher URL encoded as `qurl`. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task.
+For original publisher URLs, the existing direct/session route runs first; failure invokes the configured institution's login URL with the original publisher URL encoded as `qurl`. An empty setting skips automatic proxy fallback. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task. The original 0.3.6 release used a fixed Kyoto host; 0.4.1 introduced configuration and 0.4.2 completes the parser/bundle migration.
 
 This update changes only the fallback publisher list and version/docs. No automated tests or live acquisition reruns were performed, as requested. Previous acquisition evidence includes both original-site and explicit-proxy samples; it does not establish proxy entitlement for every listed platform/article (IOP's selected subscription sample remained inaccessible).
 

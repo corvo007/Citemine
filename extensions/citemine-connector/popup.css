@@ -39,6 +39,8 @@ select { text-overflow: ellipsis; padding-right: 24px; }
 footer { border-top: 1px solid var(--line); padding: 12px 22px; background: var(--surface); }
 summary { cursor: pointer; font-size: 11px; color: var(--muted); }
 #version { float: right; font-variant-numeric: tabular-nums; }
+#proxy-summary { float: right; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+footer details + details { margin-top: 12px; }
 .settings { padding: 16px 0 6px; }.settings label:not(:first-child) { margin-top: 12px; }
 .pair-row { display: flex; gap: 8px; }.secondary { flex-shrink: 0; border-radius: 8px; padding: 0 16px; background: var(--soft); color: var(--accent); }
 .error { font-size: 11px; margin-bottom: 0; }[hidden] { display: none !important; }

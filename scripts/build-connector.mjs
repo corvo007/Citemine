@@ -8,6 +8,8 @@ await build({
   format: "iife",
   globalName: "CiteMineHTML",
   target: "chrome128",
+  // Emit escaped newlines in dependency strings for whitespace-clean generated code.
+  supported: { "template-literal": false },
   minify: true,
   legalComments: "eof",
 });

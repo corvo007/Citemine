@@ -108,7 +108,7 @@ export const settingsStrings = {
     connectorUnpaired: "未配对",
     connectorError: "状态读取失败",
     connectorDesc:
-      "通过你已登录的浏览器把论文存入 CiteMine 库。安装 extensions/citemine-connector，在弹窗中输入配对码；在「下载器」里加入 Edge / Chrome 连接器即可优先走浏览器下载。",
+      "通过你已登录的浏览器把论文存入 CiteMine 库。安装 extensions/citemine-connector 并配对，在「下载器」里启用连接器，常规全文获取失败后会使用浏览器重试。机构 EZproxy 域名在扩展弹窗的「机构访问」中设置，留空可关闭自动代理。",
     connectorPair: "生成配对码",
     connectorCodeTtl: "5 分钟内有效",
     // Field labels. API Key / API Host / Base URL / API URL / Token / RRF K name the same thing in both languages.
@@ -288,7 +288,7 @@ export const settingsStrings = {
     connectorUnpaired: "Not paired",
     connectorError: "Status unavailable",
     connectorDesc:
-      "Save papers to your CiteMine library through your signed-in browser. Install extensions/citemine-connector, enter a pairing code in its popup, then add the Edge / Chrome connector to Downloaders to use it before other PDF sources.",
+      "Save papers through your signed-in browser. Install and pair extensions/citemine-connector, then enable it in Downloaders to retry after ordinary full-text acquisition fails. Set your institution's EZproxy host under Institutional access (机构访问) in the extension popup; leave it empty to disable automatic proxy fallback.",
     connectorPair: "Generate pairing code",
     connectorCodeTtl: "valid for 5 minutes",
     newProvider: "New service",

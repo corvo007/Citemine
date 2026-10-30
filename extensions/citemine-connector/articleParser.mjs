@@ -1,6 +1,6 @@
 // Pure HTML parsing: no scripts execute and no browser tab is opened.
 import { DOMParser } from "linkedom/worker";
-import "./connectorCore.js";
+// connectorCore.js is loaded once by the worker before this parser bundle.
 
 // Send inert article markup to the local parser, excluding scripts and form data.
 export function cleanSnapshot(html) {
@@ -24,7 +24,7 @@ export function parseArticle(html, articleUrl) {
   let ieee;
   const pageUrl = new URL(articleUrl);
   const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && /^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(pageUrl.hostname)) {
+  if (ieeeId && globalThis.CiteMineCore.unproxyHostname(pageUrl.hostname) === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -57,7 +57,7 @@ export function parseArticle(html, articleUrl) {
       .map((a) => a.getAttribute("href")),
   ];
   const page = new URL(articleUrl);
-  if (/(^|\.)sciencedirect\.com$/.test(page.hostname)) {
+  if (/(^|\.)sciencedirect\.com$/.test(globalThis.CiteMineCore.unproxyHostname(page.hostname))) {
     // Retain the original prototype's signed PDF metadata extraction, using
     // inert response HTML rather than an existing browser tab.
     for (const script of document.querySelectorAll('script[type="application/json"]')) {
@@ -88,7 +88,7 @@ export function parseArticle(html, articleUrl) {
 
 export function parseIeeePdfViewer(html, viewerUrl, expectedId) {
   const viewer = new URL(viewerUrl);
-  if (!/^(?:ieeexplore\.ieee\.org|ieeexplore-ieee-org\.kyoto-u\.idm\.oclc\.org)$/.test(viewer.hostname) ||
+  if (globalThis.CiteMineCore.unproxyHostname(viewer.hostname) !== "ieeexplore.ieee.org" ||
       viewer.pathname !== '/stamp/stamp.jsp' || !expectedId || viewer.searchParams.get('arnumber') !== expectedId) return undefined;
   const document = new DOMParser().parseFromString(html, 'text/html');
   for (const frame of document.querySelectorAll('iframe[src]')) {

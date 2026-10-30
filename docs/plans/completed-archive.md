@@ -1,6 +1,6 @@
 # 已完成计划归档
 
-更新：2026-10-29。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
+更新：2026-10-30。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
 
 - 当前待做与持续观察以 [CLAUDE.md](../../CLAUDE.md) 为准，搁置事项见 [搁置清单](shelved.md)。
 - 历次实施过程、具体数字、提交和旧状态完整保存在 [历史记录](archive/completed-history-2026-10-29.md)。其中的“待做”按原日期理解。
@@ -53,6 +53,7 @@
 | 本地上传与连接器元数据（10-23～25） | **已完成当轮改动**。DOI / 标题发现、Crossref + OpenAlex 补齐，作者 / 期刊与 HTML 实体恢复；连接器入库前按 DOI 补元数据 | [本地 PDF 方案](2026-06-30-backlog-design-notes.md)、[前端复查](../research/2026-10-25-frontend-competitor-ui-review.md) |
 | 作者、期刊存量回填（10-26） | **已执行**。162 篇只填空字段，缺作者 94→2、缺期刊 99→6；其余存量回填 / 重处理按用户决定不做 | [回填脚本](../../scripts/backfill-work-metadata.ts)、[执行与停止范围](archive/completed-history-2026-10-29.md) |
 | 浏览器连接器 0.2.0→0.4.1（10-18～23） | **主体完成**。ScienceDirect 实下载、入库管线、HTML-first、代理域名设置与元数据补齐；出版商扩展按需 | [实时验证](../reports/2026-10-18-browser-connector-live-validation.md)、[HTML-first](2026-10-20-connector-html-first.md) |
+| 通用机构代理配置与连接器 0.4.2（10-30） | **实现完成，离线验证通过**。扩展独立「机构访问」设置，保留通用出版社 / PDF 规则，修复旧 bundle 覆盖 core 与 tab helper 注入；42 项扩展检查通过。本机重载与真实获取待验收，旧 HTTP 集成基线失败见详情 | [实现、验证与边界](2026-10-29-connector-proxy-cleanup.md) |
 | 获取提速与降级（04～06） | **历史实施已归档**。DOI publisher routing、挑战检测、内容嗅探、provider 冷却、race / fallback、Sci-Hub 竞速、自适应源打分、超时与背压改善 | [获取优化](2026-04-25-acquisition-optimization-roadmap.md)、[架构借鉴](../research/2026-06-21-scansci-pdf-architecture-comparison.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | 元数据、身份与溯源（04～05） | **已归档**。metadata 字段端到端透传、DOI 大小写 / 标题指纹去重、publication type 与语言归一化、IF / JCR fallback、provider 来源合并、PaperFunnel 与错误分类 | [元数据修复](2026-05-08-metadata-pipeline-fix.md)、[Provenance](2026-04-26-provenance-tracking-handoff.md)、[DOI 路由](2026-04-25-doi-publisher-routing.md) |
 

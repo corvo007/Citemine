@@ -126,7 +126,12 @@ async function inspect(tabId, signal, includeHtml = false) {
       signal?.addEventListener("abort", cancel, { once: true });
     });
     const result = await Promise.race([
-      chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml] }),
+      (async () => {
+        // Serialized functions run in the tab's isolated world, without worker globals.
+        await chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, files: ["connectorCore.js"] });
+        signal?.throwIfAborted();
+        return chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml] });
+      })(),
       deadline,
     ]);
     const article = result[0]?.result;
@@ -152,8 +157,8 @@ const PROXY_PUBLISHERS = [
 ];
 function accessUrl(value, proxyHost) {
   const u = CiteMineCore.validateRemoteUrl(value);
-  const host = (proxyHost || "").trim().toLowerCase();
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return u.href;
+  const host = CiteMineCore.normalizeProxyHost(proxyHost);
+  if (!host || u.hostname === host || u.hostname.endsWith("." + host)) return u.href;
   if (PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
     return "https://" + host + "/login?qurl=" + encodeURIComponent(u.href);
   }
@@ -441,6 +446,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message.type === "attachment-monitor-loaded") return;
   (async () => {
     switch (message.type) {
+      case "save-proxy": {
+        const proxyHost = CiteMineCore.normalizeProxyHost(message.proxyHost);
+        await chrome.storage.local.set({ proxyHost });
+        return { proxyHost };
+      }
       case "pair": {
         if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(message.server))
           throw new Error("Use a localhost server URL");
