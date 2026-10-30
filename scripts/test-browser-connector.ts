@@ -132,6 +132,30 @@ test("article matching rejects same-host different papers and recognizes institu
   assert.throws(() => core.validateRemoteUrl("https://127.0.0.1/private"));
   assert.throws(() => core.validateRemoteUrl("file:///etc/passwd"));
 });
+test("extension and backend decode EZproxy hostnames identically", async () => {
+  const { unproxyHostname } = await import("../src/Lib/EzProxy");
+  const sandbox: {
+    CiteMineCore?: { unproxyHostname: (hostname: string, proxyHost?: string) => string };
+    URL: typeof URL;
+  } = { URL };
+  vm.runInNewContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), sandbox);
+  const cases: [string, string?][] = [
+    ["www-thieme--connect-de.example-u.idm.oclc.org"],
+    ["www.thieme-connect.de.example-u.idm.oclc.org"],
+    ["www-nature-com.another-school.idm.oclc.org"],
+    ["www.nature.com"],
+    ["www-thieme--connect-de.ezproxy.example.edu", "ezproxy.example.edu:2443"],
+    ["www-sciencedirect-com.ezproxy.example.edu", "ezproxy.example.edu"],
+    ["ezproxy.example.edu", "ezproxy.example.edu"],
+    ["www-nature-com.ezproxy.example.edu"],
+  ];
+  for (const [hostname, proxyHost] of cases)
+    assert.equal(sandbox.CiteMineCore!.unproxyHostname(hostname, proxyHost), unproxyHostname(hostname, proxyHost));
+  assert.equal(unproxyHostname("www-thieme--connect-de.example-u.idm.oclc.org"), "www.thieme-connect.de");
+  assert.equal(unproxyHostname("www-sciencedirect-com.ezproxy.example.edu", "ezproxy.example.edu:2443"), "www.sciencedirect.com");
+  assert.equal(bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu:2443" }).proxyHost, "ezproxy.example.edu:2443");
+  assert.throws(() => bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu/login" }));
+});
 test("HTTP route rejects hostile origins and unauthenticated extension uploads", async () => {
   const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
   const request = (path: string, init: RequestInit = {}) =>

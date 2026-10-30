@@ -3,50 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import { DOMParser } from "linkedom/worker";
-import { JSDOM } from "jsdom";
-
-function worker(fetcher, saved = {}) {
-  const forbidden = () => {
-    throw new Error("Automatic acquisition touched a browser tab/window");
-  };
-  const context = vm.createContext({
-    URL,
-    URLSearchParams,
-    AbortController,
-    Blob,
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    fetch: fetcher,
-    importScripts(...files) {
-      for (const file of files)
-        vm.runInContext(readFileSync("extensions/citemine-connector/" + file, "utf8"), context);
-    },
-    chrome: {
-      runtime: { id: "test-extension", onStartup: { addListener() {} }, onMessage: { addListener(handler) { context.onMessage = handler; } } },
-      alarms: { create() {}, onAlarm: { addListener() {} } },
-      storage: { local: { get: async () => saved, set: async (value) => Object.assign(saved, value) } },
-      tabs: { query: forbidden, create: forbidden, get: forbidden },
-      windows: { create: forbidden },
-      scripting: { executeScript: forbidden },
-    },
-  });
-  const manifest = JSON.parse(readFileSync("extensions/citemine-connector/manifest.json", "utf8"));
-  vm.runInContext(readFileSync("extensions/citemine-connector/" + manifest.background.service_worker, "utf8"), context);
-  context.CiteMinePublisherSession = vm.runInContext("CiteMinePublisherSession", context);
-  return context;
-}
-const canonical = "https://www.nature.com/articles/target";
-const proxy = "https://www-nature-com.example-u.idm.oclc.org/articles/target";
-const task = { articleUrl: "https://doi.org/10.1038/target", doi: "10.1038/target", title: "Target article" };
-function response(body, url, headers = {}) {
-  const result = new Response(body, { headers });
-  Object.defineProperty(result, "url", { value: url });
-  return result;
-}
-const html = `<meta content="10.1038/target" name="citation_doi"><meta name="citation_pdf_url" content="/articles/target.pdf?x=1&amp;y=2"><meta name="citation_title" content="Target article">`;
+import { worker, response, canonical, proxy, task, html } from "./connector-test-worker.mjs";
 
 test("manifest worker keeps one core when loading the parser bundle", () => {
   const context = worker(() => assert.fail("loading must not fetch"));
@@ -54,60 +11,6 @@ test("manifest worker keeps one core when loading the parser bundle", () => {
   vm.runInContext(readFileSync("extensions/citemine-connector/htmlParser.js", "utf8"), context);
   assert.equal(context.CiteMineCore, core);
   assert.equal(typeof core.unproxyHostname, "function");
-  assert.equal(core.normalizeProxyHost(" HTTPS://Example-U.idm.oclc.org/ "), "example-u.idm.oclc.org");
-  assert.equal(core.normalizeProxyHost(" "), "");
-  for (const invalid of ["https://", "http://proxy.example.edu", "proxy.example.edu/login?qurl=x", "user@proxy.example.edu", "proxy.example.edu:3000", "127.0.0.1", "proxy.local", "proxy.localhost", "bad..example.edu"])
-    assert.throws(() => core.normalizeProxyHost(invalid));
-});
-
-test("proxy settings persist normalized input, preserve pairing settings, reject invalid input and clear", async () => {
-  const saved = { server: "http://127.0.0.1:3000" };
-  const context = worker(() => assert.fail("saving settings must not fetch"), saved);
-  const send = (proxyHost) => new Promise((reply) => context.onMessage({ type: "save-proxy", proxyHost }, { id: "test-extension" }, reply));
-  assert.equal((await send(" HTTPS://Another-School.idm.oclc.org/ ")).value.proxyHost, "another-school.idm.oclc.org");
-  assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
-  assert.equal(saved.server, "http://127.0.0.1:3000");
-  assert.ok((await send("https://proxy.example.edu/login?url=x")).error);
-  assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
-  assert.equal((await send(" ")).value.proxyHost, "");
-  assert.equal(saved.proxyHost, "");
-});
-
-test("popup saves institutional settings independently of pairing and restores them on reopen", async () => {
-  const saved = { proxyHost: "example-u.idm.oclc.org" };
-  const context = worker(() => assert.fail("unpaired popup must not fetch"), saved);
-  const open = async () => {
-    const dom = new JSDOM(readFileSync("extensions/citemine-connector/popup.html", "utf8"), { runScripts: "outside-only" });
-    dom.window.chrome = { storage: { local: context.chrome.storage.local },
-      runtime: { getManifest: () => ({ version: "0.4.2" }), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
-      tabs: { query: async () => [{ id: 77, url: "about:blank", title: "Blank" }] } };
-    dom.window.setInterval = () => 0;
-    dom.window.eval(readFileSync("extensions/citemine-connector/popup.js", "utf8"));
-    await new Promise((resolve) => setImmediate(resolve));
-    return dom;
-  };
-  const dom = await open(), $ = (id) => dom.window.document.getElementById(id);
-  try {
-    assert.equal($("proxyHost").value, "example-u.idm.oclc.org");
-    const submit = () => $("proxy-settings").onsubmit({ preventDefault() {} });
-    $("proxyHost").value = " HTTPS://Another-School.idm.oclc.org/ ";
-    await submit();
-    assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
-    assert.equal($("proxy-summary").textContent, saved.proxyHost);
-    assert.match($("proxy-status").textContent, /已保存/);
-    $("proxyHost").value = "proxy.example.edu/login?qurl=x";
-    await submit();
-    assert.equal($("proxyHost").getAttribute("aria-invalid"), "true");
-    assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
-    const reopened = await open();
-    assert.equal(reopened.window.document.getElementById("proxyHost").value, saved.proxyHost);
-    reopened.window.close();
-    $("proxyHost").value = "";
-    await submit();
-    assert.equal(saved.proxyHost, "");
-    assert.equal($("proxy-summary").textContent, "未配置代理");
-    assert.match($("proxy-status").textContent, /已关闭自动代理/);
-  } finally { dom.window.close(); }
 });
 
 test("rendered IEEE inspection loads shared helpers in the tab's isolated world", async () => {
@@ -124,27 +27,6 @@ test("rendered IEEE inspection loads shared helpers in the tab's isolated world"
   assert.equal(article.doi, "10.1109/target");
   assert.equal(article.pdfUrl, "https://ieeexplore-ieee-org.another-school.idm.oclc.org/123.pdf");
 });
-
-for (const institution of ["example-u", "another-school"]) {
-  test(`${institution}: shared publisher rules recognize institutional URLs`, () => {
-    const context = worker(() => {}), suffix = institution + ".idm.oclc.org";
-    const core = context.CiteMineCore;
-    assert.equal(core.sameArticleUrl(canonical, `https://www-nature-com.${suffix}/articles/target`), true);
-    for (const [host, path] of [["www-tandfonline-com", "epdf"], ["journals-sagepub-com", "reader"]]) {
-      const url = `https://${host}.${suffix}/doi/${path}/10.1234/target`;
-      assert.equal(core.normalizePdfUrl(url), url.replace(`/${path}/`, "/pdf/"));
-    }
-    const origin = `https://ieeexplore-ieee-org.${suffix}`;
-    context.url = origin + "/document/123/";
-    context.html = '<script>xplGlobal.document.metadata={"articleNumber":"123","doi":"10.1109/target","pdfPath":"/123.pdf"};</script>';
-    assert.equal(vm.runInContext("CiteMineHTML.parseArticle(html,url).pdfUrl", context), origin + "/123.pdf");
-    context.viewer = origin + "/stamp/stamp.jsp?arnumber=123";
-    context.html = '<iframe src="/stampPDF/getPDF.jsp?arnumber=123"></iframe>';
-    assert.equal(vm.runInContext('CiteMineHTML.parseIeeePdfViewer(html,viewer,"123")', context), origin + "/stampPDF/getPDF.jsp?arnumber=123");
-    context.html = '<iframe src="/stampPDF/getPDF.jsp?arnumber=999"></iframe>';
-    assert.equal(vm.runInContext('CiteMineHTML.parseIeeePdfViewer(html,viewer,"123")', context), undefined);
-  });
-}
 
 test("DOI resolves and successful original-site PDF never requests a configured proxy or touches tabs", async () => {
   const requests = [],
@@ -322,7 +204,7 @@ test("SAGE PDF/EPUB reader resolves to the article PDF without selecting supplem
 
 test("Thieme ignores stale insecure metadata in favor of the actual HTTPS download link", () => {
   const context=worker(()=>{});
-  context.url="https://www-thieme-connect-de.example-u.idm.oclc.org/products/ejournals/abstract/10.1055/a-2764-8938";
+  context.url="https://www-thieme--connect-de.example-u.idm.oclc.org/products/ejournals/abstract/10.1055/a-2764-8938";
   context.html='<meta name="citation_pdf_url" content="http://www.thieme-connect.de.example-u.idm.oclc.org/products/ejournals/pdf/10.1055/a-2764-8938.pdf"><a href="javascript:void(0)">Download PDF</a><a href="/products/ejournals/pdf/10.1055/a-2764-8938.pdf">Download PDF</a>';
   assert.equal(vm.runInContext('CiteMineHTML.parseArticle(html,url).pdfUrl',context),context.url.replace('/abstract/','/pdf/')+'.pdf');
   context.html='<meta name="citation_pdf_url" content="http://insecure.example/paper.pdf">';
@@ -423,61 +305,4 @@ test("article inspection reads available DOM without waiting for document_idle",
   context.signal=new AbortController().signal;
   const article=await vm.runInContext('inspect(77,signal)',context);
   assert.equal(article.pdfUrl,proxy+'.pdf');
-});
-
-for (const publisher of ['nature', 'wiley']) {
-  test(`${publisher} uses proxy only after original request and owned-page session fail`, async () => {
-    const original = publisher === 'nature' ? canonical : 'https://onlinelibrary.wiley.com/doi/10.1002/target';
-    const doi = publisher === 'nature' ? '10.1038/target' : '10.1002/target';
-    const proxyEntry = 'https://example-u.idm.oclc.org/login?qurl=' + encodeURIComponent(original);
-    const proxyArticle = 'https://' + new URL(original).hostname.replaceAll('.', '-') + '.example-u.idm.oclc.org' + new URL(original).pathname;
-    const events=[];
-    const context=worker(async(url)=>{
-      events.push(url);
-      if (url === original) throw new Error('direct denied');
-      if (url === proxyEntry) return response(html.replaceAll('10.1038/target',doi),proxyArticle);
-      return response('%PDF-proxy',url,{'content-type':'application/pdf'});
-    }, { proxyHost: 'example-u.idm.oclc.org' });
-    Object.assign(context.CiteMinePublisherSession,{acquire:async(t)=>{events.push('page:'+t.articleUrl);throw new Error('session denied')}});
-    context.task={articleUrl:original,doi};context.signal=new AbortController().signal;context.report=async()=>{};
-    const result=await vm.runInContext('acquirePaper(task,signal,report)',context);
-    assert.deepEqual(events.slice(0,3),[original,'page:'+original,proxyEntry]);
-    assert.equal(await result.pdf.blob.text(),'%PDF-proxy');
-  });
-}
-for (const proxyHost of [undefined, "", "another-school.idm.oclc.org", "proxy.example.edu"]) {
-  test(`failed direct access respects proxy configuration: ${proxyHost || "disabled"}`, async () => {
-    const events = [];
-    const context = worker(async (url) => { events.push(url); throw new Error("denied"); }, { proxyHost });
-    Object.assign(context.CiteMinePublisherSession, { acquire: async (task) => { events.push("page:" + task.articleUrl); throw new Error("denied"); } });
-    context.task = { articleUrl: canonical };
-    context.signal = new AbortController().signal;
-    context.report = async () => {};
-    await assert.rejects(vm.runInContext("acquirePaper(task,signal,report)", context), /denied/);
-    const expected = [canonical, "page:" + canonical];
-    if (proxyHost) {
-      const login = `https://${proxyHost}/login?qurl=${encodeURIComponent(canonical)}`;
-      expected.push(login, "page:" + login);
-    }
-    assert.deepEqual(events, expected);
-  });
-}
-test('failed DOI-resolved article keeps the publisher URL for proxy fallback',async()=>{
-  const events=[];const context=worker(async(url)=>{
-    events.push(url);
-    if(url===task.articleUrl) return response('<html>Abstract only</html>',canonical);
-    if(url.startsWith('https://example-u.idm.oclc.org/login?')) return response(html,proxy);
-    return response('%PDF-proxy',url);
-  }, { proxyHost: 'example-u.idm.oclc.org' });
-  Object.assign(context.CiteMinePublisherSession,{acquire:async()=>{throw new Error('session denied')}});
-  context.task=task;context.signal=new AbortController().signal;context.report=async()=>{};
-  await vm.runInContext('acquirePaper(task,signal,report)',context);
-  assert.equal(events[1],'https://example-u.idm.oclc.org/login?qurl='+encodeURIComponent(canonical));
-});
-test('an explicit proxy URL is not retried as a nested proxy on failure',async()=>{
-  const events=[];const context=worker(async(url)=>{events.push(url);throw new Error('denied')}, { proxyHost: 'example-u.idm.oclc.org' });
-  Object.assign(context.CiteMinePublisherSession,{acquire:async(t)=>{events.push('page:'+t.articleUrl);throw new Error('denied')}});
-  context.task={articleUrl:proxy};context.signal=new AbortController().signal;context.report=async()=>{};
-  await assert.rejects(vm.runInContext('acquirePaper(task,signal,report)',context),/denied/);
-  assert.deepEqual(events,[proxy,'page:'+proxy]);
 });

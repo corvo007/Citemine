@@ -63,23 +63,32 @@ async function status() {
 }
 $("refresh").onclick = () => Promise.all([status(), page()]);
 $("library").onchange = controls;
+function proxyStatus(text, tone = "muted") {
+  $("proxy-status").className = tone;
+  $("proxy-status").textContent = text;
+  $("proxy-status").hidden = false;
+}
+// `invalid` is a saved value the worker cannot use; proxy fallback stays off until it is replaced.
+function showProxy({ proxyHost, invalid }) {
+  $("proxyHost").value = invalid ?? proxyHost;
+  $("proxy-summary").textContent = invalid != null ? "已保存的值无效" : proxyHost || "未配置代理";
+  if (invalid == null) return $("proxyHost").removeAttribute("aria-invalid");
+  $("proxyHost").setAttribute("aria-invalid", "true");
+  $("institution").open = true;
+  proxyStatus("已保存的代理设置无效，自动代理未启用。请改为机构的 EZproxy 域名并保存，或清空后保存。", "error");
+}
 $("proxy-settings").onsubmit = async (event) => {
   event.preventDefault();
   $("save-proxy").disabled = true;
   $("proxy-status").hidden = true;
   try {
     const { proxyHost } = await send({ type: "save-proxy", proxyHost: $("proxyHost").value });
-    $("proxyHost").value = proxyHost;
-    $("proxyHost").removeAttribute("aria-invalid");
-    $("proxy-summary").textContent = proxyHost || "未配置代理";
-    $("proxy-status").className = "muted";
-    $("proxy-status").textContent = proxyHost ? "已保存，下次获取全文时生效。" : "已关闭自动代理，仍可保存手动打开的代理页面。";
+    showProxy({ proxyHost });
+    proxyStatus(proxyHost ? "已保存，下次获取全文时生效。" : "已关闭自动代理，仍可保存手动打开的代理页面。");
   } catch (error) {
     $("proxyHost").setAttribute("aria-invalid", "true");
-    $("proxy-status").className = "error";
-    $("proxy-status").textContent = error.message;
+    proxyStatus(error.message, "error");
   } finally {
-    $("proxy-status").hidden = false;
     $("save-proxy").disabled = false;
   }
 };
@@ -174,10 +183,9 @@ async function page() {
 }
 (async () => {
   $("version").textContent = "v" + chrome.runtime.getManifest().version;
-  const saved = await chrome.storage.local.get(["server", "lastJob", "proxyHost"]);
+  const saved = await chrome.storage.local.get(["server", "lastJob"]);
   if (saved.server) $("server").value = saved.server;
-  if (saved.proxyHost) $("proxyHost").value = saved.proxyHost;
-  $("proxy-summary").textContent = saved.proxyHost || "未配置代理";
+  showProxy(await send({ type: "proxy-settings" }));
   jobId = saved.lastJob;
   active = !!jobId;
   await Promise.all([status(), page()]);

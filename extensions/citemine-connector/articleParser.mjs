@@ -16,7 +16,8 @@ export function cleanSnapshot(html) {
   return document.toString();
 }
 
-export function parseArticle(html, articleUrl) {
+// `proxyHost` is the configured EZproxy host, decoded like OCLC-hosted proxy hostnames.
+export function parseArticle(html, articleUrl, proxyHost) {
   const document = new DOMParser().parseFromString(html, "text/html");
   const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content");
   // IEEE exposes article metadata in a JSON assignment before its app renders.
@@ -24,7 +25,7 @@ export function parseArticle(html, articleUrl) {
   let ieee;
   const pageUrl = new URL(articleUrl);
   const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && globalThis.CiteMineCore.unproxyHostname(pageUrl.hostname) === "ieeexplore.ieee.org") {
+  if (ieeeId && globalThis.CiteMineCore.unproxyHostname(pageUrl.hostname, proxyHost) === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -57,7 +58,7 @@ export function parseArticle(html, articleUrl) {
       .map((a) => a.getAttribute("href")),
   ];
   const page = new URL(articleUrl);
-  if (/(^|\.)sciencedirect\.com$/.test(globalThis.CiteMineCore.unproxyHostname(page.hostname))) {
+  if (/(^|\.)sciencedirect\.com$/.test(globalThis.CiteMineCore.unproxyHostname(page.hostname, proxyHost))) {
     // Retain the original prototype's signed PDF metadata extraction, using
     // inert response HTML rather than an existing browser tab.
     for (const script of document.querySelectorAll('script[type="application/json"]')) {
@@ -82,13 +83,13 @@ export function parseArticle(html, articleUrl) {
     articleUrl,
     title: ieee?.title || meta("citation_title") || document.querySelector("title")?.textContent,
     doi: doi ? decodeURIComponent(doi).trim().replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "") : undefined,
-    pdfUrl: pdf ? globalThis.CiteMineCore.normalizePdfUrl(pdf, articleUrl) : undefined,
+    pdfUrl: pdf ? globalThis.CiteMineCore.normalizePdfUrl(pdf, articleUrl, proxyHost) : undefined,
   };
 }
 
-export function parseIeeePdfViewer(html, viewerUrl, expectedId) {
+export function parseIeeePdfViewer(html, viewerUrl, expectedId, proxyHost) {
   const viewer = new URL(viewerUrl);
-  if (globalThis.CiteMineCore.unproxyHostname(viewer.hostname) !== "ieeexplore.ieee.org" ||
+  if (globalThis.CiteMineCore.unproxyHostname(viewer.hostname, proxyHost) !== "ieeexplore.ieee.org" ||
       viewer.pathname !== '/stamp/stamp.jsp' || !expectedId || viewer.searchParams.get('arnumber') !== expectedId) return undefined;
   const document = new DOMParser().parseFromString(html, 'text/html');
   for (const frame of document.querySelectorAll('iframe[src]')) {
