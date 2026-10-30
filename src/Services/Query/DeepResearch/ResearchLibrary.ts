@@ -1,17 +1,31 @@
-import { createLibrary, getLibrary, renameLibrary } from "@/Services/Library/Management";
+import { createLibrary, findLibrary, getLibrary, renameLibrary } from "@/Services/Library/Management";
 import { attachResearchLibrary } from "@/Services/Query/QueryRepository";
 import { researchLibraryEventSchema } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
+import { log } from "@/Lib/Logger";
 import { getLastDrEvent } from "./DrEventRepository";
 
-/** New and resumed runs keep the collection ID, regardless of when their title arrives. */
+/**
+ * New and resumed runs keep the collection ID, regardless of when their title arrives. A resumed
+ * run whose collection was deleted gets a new one; `created` says the run needs its creation event.
+ */
 export function prepareResearchLibrary(queryId: string, question: string, resumeLibraryId?: string) {
-  const library =
-    resumeLibraryId != null
-      ? getLibrary(resumeLibraryId)
-      : createLibrary(`DR: ${question.slice(0, 50)}`, question, "deep_research");
+  const kept = resumeLibraryId != null ? findLibrary(resumeLibraryId) : null;
+  if (resumeLibraryId != null && kept == null) {
+    log.warn(
+      { module: "DeepResearch" },
+      `Collection ${resumeLibraryId} of ${queryId} was deleted; resuming into a new one`,
+    );
+  }
+  const provisionalName = `DR: ${question.slice(0, 50)}`;
+  const library = kept ?? createLibrary(provisionalName, question, "deep_research");
   const title = attachResearchLibrary(queryId, library.id);
-  return title != null && library.origin === "deep_research" ? renameLibrary(library.id, `DR: ${title}`) : library;
+  // Name it only while it carries the provisional name, so a resume keeps the user's own rename.
+  const named =
+    title != null && library.origin === "deep_research" && library.displayName === provisionalName
+      ? renameLibrary(library.id, `DR: ${title}`)
+      : library;
+  return { library: named, created: kept == null };
 }
 
 /** Use the run's creation event so an old query's stale libraryId cannot rename another library. */

@@ -436,9 +436,17 @@ export async function deepResearchExecute(
     const searchLibraryCache = new Map<string, RetrieveResult[]>();
     const domainEvidenceStore = new DomainEvidenceStore();
 
-    const researchLibrary = prepareResearchLibrary(queryId, question, resumeFrom?.libraryId);
+    const { library: researchLibrary, created: libraryCreated } = prepareResearchLibrary(
+      queryId,
+      question,
+      resumeFrom?.libraryId,
+    );
     const libraryId = researchLibrary.id;
     try {
+      // ① Create research library (a resume whose collection was deleted gets a new one)
+      if (libraryCreated) {
+        emitDrEvent("dr_library_created", { libraryId, displayName: researchLibrary.displayName });
+      }
       const allLibraryIds = listLibraries().map((l) => l.id);
       let tasks: ResearchTask[];
       let coordinatorHandoff: string;
@@ -475,9 +483,6 @@ export async function deepResearchExecute(
                     : resumeFrom.stage;
         emitDrEvent("dr_progress", { phase: "resumed", stage, round: resumeFrom.round + 1 });
       } else {
-        // ① Create research library
-        emitDrEvent("dr_library_created", { libraryId, displayName: researchLibrary.displayName });
-
         // ② Coordinator: warm-up + decompose
         ({ tasks, coordinatorHandoff } = await runCoordinator(
           question,

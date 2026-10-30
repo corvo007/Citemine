@@ -3,7 +3,7 @@ import type { LibraryOrigin } from "@/Types/Library";
 import { libraries, queries, libraryWorks } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, or, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 
 /** In-process cache — initialized once at startup via initActiveLibrary() */
@@ -51,9 +51,14 @@ export function listLibraries() {
   return db.select().from(libraries).all();
 }
 
+/** A library by ID, or null when it does not exist (e.g. a run's collection the user deleted) */
+export function findLibrary(id: string) {
+  return db.select().from(libraries).where(eq(libraries.id, id)).get() ?? null;
+}
+
 /** Get a single library by ID */
 export function getLibrary(id: string) {
-  const row = db.select().from(libraries).where(eq(libraries.id, id)).get();
+  const row = findLibrary(id);
   if (row == null) throw new NotFoundError(`Library not found: ${id}`);
   return row;
 }
@@ -88,7 +93,7 @@ export function switchLibrary(id: string) {
   return getLibrary(id);
 }
 
-/** Delete a library and all its data */
+/** Delete a library, the runs scoped to it and its paper tags; runs over every library are kept */
 export async function deleteLibrary(id: string) {
   if (id === "default") throw new BadRequestError("Cannot delete the default library");
 
@@ -110,11 +115,18 @@ export async function deleteLibrary(id: string) {
     switchLibrary("default");
   }
 
-  // 1. Remove library membership tags + library itself
+  // 1. Runs that searched every library (every DR run) only used this one as their ingest
+  //    target, so they move to the default library; runs scoped to this library go with it.
   //    queries CASCADE → contexts + queryFilters + media + drEvents
   //    library_works ON DELETE CASCADE handles junction rows when library is deleted
   //    Orphaned works (no remaining library tags) cleaned on next startup
   db.transaction((tx) => {
+    tx.update(queries)
+      .set({ libraryId: "default" })
+      .where(
+        and(eq(queries.libraryId, id), or(eq(queries.libraryScope, "all"), eq(queries.searchMode, "deep_research"))),
+      )
+      .run();
     tx.delete(queries).where(eq(queries.libraryId, id)).run();
     tx.delete(libraryWorks).where(eq(libraryWorks.libraryId, id)).run();
     tx.delete(libraries).where(eq(libraries.id, id)).run();
