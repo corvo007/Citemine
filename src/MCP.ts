@@ -13,6 +13,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { ensureDaemon, daemonFetch, daemonListPapers, DaemonError } from "@/Lib/DaemonClient";
+import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
@@ -34,7 +35,7 @@ import {
 
 const server = new McpServer({
   name: "citemine",
-  version: "0.2.0",
+  version: CITEMINE_VERSION,
 });
 
 // ── Error helper ───────────────────────────────────────────────
