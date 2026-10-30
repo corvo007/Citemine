@@ -146,6 +146,18 @@ for (const institution of ["example-u", "another-school"]) {
   });
 }
 
+test("EZproxy hostname decoding restores literal hyphens and keeps dotted proxy hosts", () => {
+  const core = worker(() => {}).CiteMineCore;
+  for (const [proxied, publisher] of [
+    ["www-thieme--connect-de.example-u.idm.oclc.org", "www.thieme-connect.de"],
+    ["www-nature-com.another-school.idm.oclc.org", "www.nature.com"],
+    ["www.thieme-connect.de.example-u.idm.oclc.org", "www.thieme-connect.de"],
+    ["www.thieme-connect.de", "www.thieme-connect.de"],
+  ]) assert.equal(core.unproxyHostname(proxied), publisher);
+  const path = "/products/ejournals/abstract/10.1055/a-2764-8938";
+  assert.equal(core.sameArticleUrl("https://www-thieme--connect-de.example-u.idm.oclc.org" + path, "https://www.thieme-connect.de" + path), true);
+});
+
 test("DOI resolves and successful original-site PDF never requests a configured proxy or touches tabs", async () => {
   const requests = [],
     uploads = [],
@@ -322,7 +334,7 @@ test("SAGE PDF/EPUB reader resolves to the article PDF without selecting supplem
 
 test("Thieme ignores stale insecure metadata in favor of the actual HTTPS download link", () => {
   const context=worker(()=>{});
-  context.url="https://www-thieme-connect-de.example-u.idm.oclc.org/products/ejournals/abstract/10.1055/a-2764-8938";
+  context.url="https://www-thieme--connect-de.example-u.idm.oclc.org/products/ejournals/abstract/10.1055/a-2764-8938";
   context.html='<meta name="citation_pdf_url" content="http://www.thieme-connect.de.example-u.idm.oclc.org/products/ejournals/pdf/10.1055/a-2764-8938.pdf"><a href="javascript:void(0)">Download PDF</a><a href="/products/ejournals/pdf/10.1055/a-2764-8938.pdf">Download PDF</a>';
   assert.equal(vm.runInContext('CiteMineHTML.parseArticle(html,url).pdfUrl',context),context.url.replace('/abstract/','/pdf/')+'.pdf');
   context.html='<meta name="citation_pdf_url" content="http://insecure.example/paper.pdf">';

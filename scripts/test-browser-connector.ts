@@ -132,6 +132,19 @@ test("article matching rejects same-host different papers and recognizes institu
   assert.throws(() => core.validateRemoteUrl("https://127.0.0.1/private"));
   assert.throws(() => core.validateRemoteUrl("file:///etc/passwd"));
 });
+test("extension and backend decode EZproxy hostnames identically", async () => {
+  const { unproxyHostname } = await import("../src/Lib/EzProxy");
+  const sandbox: { CiteMineCore?: { unproxyHostname: (hostname: string) => string }; URL: typeof URL } = { URL };
+  vm.runInNewContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), sandbox);
+  const hostnames = [
+    "www-thieme--connect-de.example-u.idm.oclc.org",
+    "www.thieme-connect.de.example-u.idm.oclc.org",
+    "www-nature-com.another-school.idm.oclc.org",
+    "www.nature.com",
+  ];
+  for (const hostname of hostnames) assert.equal(sandbox.CiteMineCore!.unproxyHostname(hostname), unproxyHostname(hostname));
+  assert.equal(unproxyHostname(hostnames[0]!), "www.thieme-connect.de");
+});
 test("HTTP route rejects hostile origins and unauthenticated extension uploads", async () => {
   const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
   const request = (path: string, init: RequestInit = {}) =>

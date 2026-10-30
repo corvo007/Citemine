@@ -19,10 +19,13 @@
     validateRemoteUrl("https://" + host);
     return host;
   }
-  // EZproxy-by-hostname serves "www.nature.com" as "www-nature-com.<institution>.idm.oclc.org".
+  // EZproxy-by-hostname serves "www.thieme-connect.de" as "www-thieme--connect-de.<institution>.idm.oclc.org":
+  // "." becomes "-" and a literal "-" becomes "--". Without HttpsHyphens the dotted host is kept as is.
+  // Same logic as src/Lib/EzProxy.ts; the extension cannot import backend code.
   function unproxyHostname(h) {
-    const m = /^(.+)\.[^.]+\.idm\.oclc\.org$/.exec(h);
-    return m ? m[1].replaceAll("-", ".") : h;
+    const label = /^(.+)\.[^.]+\.idm\.oclc\.org$/.exec(h)?.[1];
+    if (!label) return h;
+    return label.includes(".") ? label : label.replace(/--?/g, (m) => (m === "--" ? "-" : "."));
   }
   // Only normalize the observed T&F viewer route, never arbitrary publisher paths.
   function normalizePdfUrl(value, base) {
