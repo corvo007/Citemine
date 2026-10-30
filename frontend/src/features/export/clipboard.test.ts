@@ -68,11 +68,20 @@ it("starts writing during the gesture before a diagram finishes rendering", asyn
   await copying;
 });
 
-it("reports failed diagrams instead of silently copying Mermaid source", async () => {
+it("copies a diagram that cannot be drawn as its source, keeps the others as PNG and says so", async () => {
   vi.mocked(renderMermaid).mockRejectedValueOnce(new Error("Invalid diagram"));
-  await expect(copyExportDocument(doc("```mermaid\nbad diagram\n```"), { references: "References" })).rejects.toThrow(
-    "Invalid diagram",
+  const result = await copyExportDocument(
+    doc("```mermaid\nbad diagram\n```\n\nBetween\n\n```mermaid\nflowchart LR\n A-->B\n```"),
+    { references: "References" },
   );
+  const data = write.mock.calls[0][0][0].data;
+  const html = await (await data["text/html"]).text();
+  const markdown = await (await data["text/plain"]).text();
+  expect(html.match(/<img /gu)).toHaveLength(1);
+  expect(markdown).toContain("```mermaid\nbad diagram\n```");
+  expect(markdown).toContain(`![Figure 2](${png})`);
+  expect(markdown).not.toContain("A-->B");
+  expect(result.notice).toEqual({ key: "export.figuresKeptAsSource", values: { count: 1 } });
 });
 
 it("writes an image/png clipboard item while conversion is pending", async () => {

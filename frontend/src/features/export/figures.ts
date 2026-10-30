@@ -35,11 +35,12 @@ export async function renderFigure(code: string): Promise<PngImage> {
 }
 
 /**
- * Turn each Mermaid block into a picture, one at a time (Mermaid's configuration is global). A
- * figure that fails stays as its source for Word; clipboard copying reports the failure.
+ * Turn each Mermaid block into a picture, one at a time (Mermaid's configuration is global). One
+ * entry per block, in document order; a figure that fails is null and stays as its source, so one
+ * broken diagram never stops the rest of the document.
  */
-export async function embedFigures(tree: Root, options: { strict?: boolean } = {}): Promise<PngImage[]> {
-  const figures: PngImage[] = [];
+export async function embedFigures(tree: Root): Promise<Array<PngImage | null>> {
+  const figures: Array<PngImage | null> = [];
   for (const [index, block] of mermaidBlocks(tree).entries()) {
     try {
       const figure = await renderFigure(hastText(block.children));
@@ -55,8 +56,8 @@ export async function embedFigures(tree: Root, options: { strict?: boolean } = {
         },
       ];
     } catch (err) {
-      if (options.strict === true) throw err;
-      console.warn("Word export: a figure could not be drawn and stays as its source", err);
+      figures.push(null);
+      console.warn("Export: a figure could not be drawn and stays as its source", err);
     }
   }
   return figures;

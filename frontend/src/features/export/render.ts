@@ -120,17 +120,21 @@ export function markdownToHtml(markdown: string): string {
   return treeToHtml(markdownToTree(markdown));
 }
 
-/** Keep Markdown formatting in plain-text destinations, with the same PNGs as the HTML copy. */
-export function withFigureImages(markdown: string, sources: readonly string[]): string {
+/**
+ * Keep Markdown formatting in plain-text destinations, with the same PNGs as the HTML copy: one
+ * source per Mermaid block in document order, null for a figure that stays as its code.
+ */
+export function withFigureImages(markdown: string, sources: ReadonlyArray<string | null>): string {
   const replacements: { start: number; end: number; image: string }[] = [];
+  let blocks = 0;
   const visit = (node: Nodes): void => {
     if (node.type === "code" && node.lang === "mermaid") {
-      const index = replacements.length;
+      const index = blocks++;
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
+      if (start == null || end == null || index >= sources.length) throw new Error("Missing rendered figure");
       const src = sources[index];
-      if (start == null || end == null || src == null) throw new Error("Missing rendered figure");
-      replacements.push({ start, end, image: `![Figure ${index + 1}](${src})` });
+      if (src != null) replacements.push({ start, end, image: `![Figure ${index + 1}](${src})` });
     }
     if ("children" in node) node.children.forEach(visit);
   };

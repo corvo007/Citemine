@@ -1,4 +1,4 @@
-import { LocalizedError } from "@/lib/i18n/message";
+import { LocalizedError, type UiMessage } from "@/lib/i18n/message";
 import type { ExportDocument } from "./document";
 import { embedFigures } from "./figures";
 import { markdownToTree, treeToHtml, toMarkdown, withFigureImages, type ExportLabels } from "./render";
@@ -56,17 +56,25 @@ function copyByEvent(data: Record<string, string>): void {
   if (!copied) throw new LocalizedError({ key: "export.copyBlocked" });
 }
 
-export function copyExportDocument(doc: ExportDocument, labels: ExportLabels): Promise<void> {
+/** What a copy wants the user to know although it succeeded. */
+export interface CopyResult {
+  notice?: UiMessage;
+}
+
+/** Copy a document with its figures as PNG; a figure that cannot be drawn is copied as its source. */
+export async function copyExportDocument(doc: ExportDocument, labels: ExportLabels): Promise<CopyResult> {
   const markdown = toMarkdown(doc, labels);
   const tree = markdownToTree(markdown);
-  const rendered = embedFigures(tree, { strict: true });
-  return writeRichText(
+  const rendered = embedFigures(tree);
+  await writeRichText(
     rendered.then((figures) =>
       withFigureImages(
         markdown,
-        figures.map((figure) => figure.src),
+        figures.map((figure) => figure?.src ?? null),
       ),
     ),
     rendered.then(() => treeToHtml(tree)),
   );
+  const kept = (await rendered).filter((figure) => figure == null).length;
+  return kept > 0 ? { notice: { key: "export.figuresKeptAsSource", values: { count: kept } } } : {};
 }
