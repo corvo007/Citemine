@@ -15,6 +15,9 @@ import type {
   WriterOutline,
   WriterProgressCheckpoint,
   WriterReviewFeedback,
+  NumberedReviewIssue,
+  SectionEvidenceCoverage,
+  WriterDraftSection,
 } from "@/Types/DeepResearch";
 import { canonicalizeMandatoryDisclosureSections, writerOutlineSchema } from "@/Types/DeepResearch";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
@@ -67,14 +70,12 @@ import {
   formatRepeatedEndings,
   formatReviewIssues,
   formatUncitedEvidence,
-  type SectionEvidenceCoverage,
   parseReviewDimensionOutput,
   REVIEW_DIMENSIONS,
   revisionIssues,
   availabilityHeading,
   issuesWithoutDisposition,
   readDispositions,
-  type NumberedReviewIssue,
 } from "./ReviewIssues";
 import {
   CANONICAL_CITATION_ID_SOURCE,
@@ -100,14 +101,6 @@ import { domainSourcesInPlay, formatSourceActivity, type SourceActivityEntry } f
 export interface WriterResult {
   text: string;
   references: DrReportReference[];
-}
-
-export interface WriterDraftSection {
-  title: string;
-  text: string;
-  role?: OutlineSection["role"];
-  /** Papers the section writer was shown versus cited. Absent on sections restored from a checkpoint. */
-  evidenceCoverage?: SectionEvidenceCoverage;
 }
 
 export interface WriterResumeState {

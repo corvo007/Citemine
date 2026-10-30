@@ -6,12 +6,7 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { db, sqlite } from "@/DB/Client";
 import { queries } from "@/DB/Schema";
 import { runEvaluator } from "@/Services/Query/DeepResearch/Evaluator";
-import {
-  runWriter,
-  sectionHasSingleExpectedH2,
-  type WriterDraftSection,
-  type WriterResumeState,
-} from "@/Services/Query/DeepResearch/Writer";
+import { runWriter, sectionHasSingleExpectedH2, type WriterResumeState } from "@/Services/Query/DeepResearch/Writer";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
@@ -22,6 +17,7 @@ import type {
   ResearchStatus,
   ResearchTask,
   UnverifiedClaim,
+  WriterDraftSection,
   WriterHandoff,
 } from "@/Types/DeepResearch";
 import {

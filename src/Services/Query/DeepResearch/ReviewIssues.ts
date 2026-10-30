@@ -1,8 +1,11 @@
 import {
   reviewDimensionOutputSchema,
   revisionDispositionsOutputSchema,
+  type NumberedReviewIssue,
   type ReviewIssue,
+  type ReviewDimension,
   type RevisionDisposition,
+  type SectionEvidenceCoverage,
 } from "@/Types/DeepResearch";
 import { parseLlmArgs } from "@/Lib/LlmHelpers";
 import { normalizedSectionTitle } from "@/Lib/SectionTitle";
@@ -15,14 +18,7 @@ export const REVIEW_DIMENSIONS = [
   { id: "D3", description: "D3 Accuracy and hedging" },
   { id: "D4", description: "D4 Citation integrity" },
   { id: "D5", description: "D5 Writing quality" },
-] as const;
-
-export type ReviewDimension = (typeof REVIEW_DIMENSIONS)[number]["id"];
-
-export interface NumberedReviewIssue extends ReviewIssue {
-  id: string;
-  dimension: ReviewDimension;
-}
+] as const satisfies ReadonlyArray<{ id: ReviewDimension; description: string }>;
 
 export interface CollectedReview {
   scores: Record<ReviewDimension, number>;
@@ -184,11 +180,6 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
     lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`, ...examples);
   }
   return lines.join("\n");
-}
-
-export interface SectionEvidenceCoverage {
-  shown: Array<{ paperId: string; title: string }>;
-  citedPaperIds: string[];
 }
 
 const UNCITED_TITLES_PER_SECTION = 8;

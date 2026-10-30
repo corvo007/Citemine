@@ -815,23 +815,30 @@ const checkpointBase = {
   paperSearches: z.array(paperSearchEntrySchema),
 };
 
+/** Papers a section writer was shown versus cited, for the reviewer's single-source check. */
+export const sectionEvidenceCoverageSchema = z.object({
+  shown: z.array(z.object({ paperId: z.string(), title: z.string() })),
+  citedPaperIds: z.array(z.string()),
+});
+export type SectionEvidenceCoverage = z.infer<typeof sectionEvidenceCoverageSchema>;
+
 /** A completed body section as the writing checkpoint stores it. */
 export const writerDraftSectionSchema = z.object({
   title: z.string(),
   text: z.string(),
   role: outlineSectionSchema.shape.role.optional(),
-  evidenceCoverage: z
-    .object({
-      shown: z.array(z.object({ paperId: z.string(), title: z.string() })),
-      citedPaperIds: z.array(z.string()),
-    })
-    .optional(),
+  evidenceCoverage: sectionEvidenceCoverageSchema.optional(),
 });
+export type WriterDraftSection = z.infer<typeof writerDraftSectionSchema>;
+
+export const reviewDimensionSchema = z.enum(["D1", "D2", "D3", "D4", "D5"]);
+export type ReviewDimension = z.infer<typeof reviewDimensionSchema>;
 
 const numberedReviewIssueSchema = reviewIssueSchema.extend({
   id: z.string(),
-  dimension: z.enum(["D1", "D2", "D3", "D4", "D5"]),
+  dimension: reviewDimensionSchema,
 });
+export type NumberedReviewIssue = z.infer<typeof numberedReviewIssueSchema>;
 export const writerReviewFeedbackSchema = z.object({
   feedbackText: z.string(),
   scores: z.object({ D1: z.number(), D2: z.number(), D3: z.number(), D4: z.number(), D5: z.number() }),
