@@ -29,6 +29,7 @@ import {
   saveReranker,
   isReindexRequired,
   saveZotero,
+  applyStartupEnv,
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { disposeDocextIfLoaded } from "@/Lib/Docext";
@@ -113,16 +114,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   });
 
   await initializeDatabase();
-  const zoteroUrl = process.env["CITEMINE_ZOTERO_URL"];
-  const bbtToken = process.env["CITEMINE_BBT_TOKEN"];
-  if (zoteroUrl != null || bbtToken != null) {
-    saveZotero(
-      zoteroConfigSchema.parse({
-        ...getSettings().zotero,
-        ...(zoteroUrl != null ? { baseUrl: zoteroUrl } : {}),
-        ...(bbtToken != null ? { bbtToken } : {}),
-      }),
-    );
+  const appliedEnv = applyStartupEnv(process.env);
+  if (appliedEnv.length > 0) {
+    log.info({ module: "Config" }, `${appliedEnv.join(", ")} changed since the last start → Zotero settings updated`);
   }
   registerAllProviders();
 

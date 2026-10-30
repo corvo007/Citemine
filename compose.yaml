@@ -7,6 +7,7 @@ services:
     environment:
       - CITEMINE_API_KEY
       - CITEMINE_ALLOWED_HOSTS
+      # Seed Settings → Zotero only when the value changes between starts; empty = unset.
       - CITEMINE_ZOTERO_URL
       - CITEMINE_BBT_TOKEN
     ports:

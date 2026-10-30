@@ -34,7 +34,12 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 
 「测试」使用当前表单值且不保存，分别检查本地 API 与 Debug Bridge。读取 API 未启用时测试失败；未填 token 时 Bridge 显示未配置。
 
-所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 写入配置，适用于容器部署。
+所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 用于容器部署，只作初始值：
+
+- 空值或空白视为未设置，不覆盖、不报错。
+- 每次启动把变量与上次启动时的值比较（以 SHA-256 记在 `settings.applied_env`，token 不另存明文）。新设置或值改变时写入配置；未变时不动配置，界面「设置 → Zotero」的修改在重启后保留，直到环境变量本身改变。
+- 删除变量会清除记录，之后再设回同一值会重新写入；「重置设置」同样清除记录，下次启动重新写入。
+- 非空但非法的地址在启动时报错，错误信息指明变量名。
 
 Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通过现有 Debug Bridge 插件及 `extensions.zotero.debug-bridge.token`。容器修改地址不替代 Zotero 自身的网络监听限制，连接测试以实际可达结果为准。
 
@@ -52,7 +57,7 @@ docker compose down
 
 镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证 API v4，保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。Git LFS 模型未下载时立即报错。
 
-容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；未提供的 Zotero 环境变量不覆盖界面保存值。
+容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；Zotero 两项按上文「只作初始值」规则写入，未提供或留空不覆盖界面保存值。
 
 宿主机 Zotero 需后端确实可达的地址；在 Docker Desktop 常用 `host.docker.internal`，其他引擎按其网络配置填写。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
 
@@ -101,3 +106,9 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 打包入口检测 Homebrew 等共享 libnode 的 Node，自动从 nodejs.org 下载同版本、同平台、同架构的独立运行时，校验 SHA-256 后缓存到 `node_modules/.cache/citemine-node`。可用 `CITEMINE_NODE_BINARY` 指定独立运行时；启动打包前检查平台、架构和原生模块 ABI 一致。
 
 本机验证：独立前端 / 后端及联合启动、自定义端口与健康检查代理、联合停止和端口冲突退出通过；后端独立构建与完整构建、`yarn start` 页面和 API 通过。Homebrew Node 自动获取独立 Node 24.22.0 后，两类完整归档均通过仓库外 CLI → HTTP → MCP 23 工具回环。前后端 typecheck、lint、112 项前端测试及脚本语法检查通过；Docker 命令转发和 Compose 配置通过，本次未重复构建镜像。
+
+## 2026-10-31：运行时与分发修复
+
+代码审查发现的问题，均已修复：
+
+- **Zotero 环境变量**：此前 `!= null` 把空字符串当作已设置，`.env` 中 `CITEMINE_ZOTERO_URL=` 让 Zod 校验失败、`serve` 退出、容器反复重启，`CITEMINE_BBT_TOKEN=` 每次启动清空界面保存的 token；设置了值时又每次启动覆盖界面修改，形成两个事实来源。现在空值等于未设置，并按「只作初始值」规则写入（见「Zotero 设置完整接入」）。CLI `zotero export` 读取 `CITEMINE_BBT_TOKEN` 的同一空值问题一并修正。

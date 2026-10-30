@@ -1045,7 +1045,8 @@ zotero
   .option("--collection <key>", "Zotero collection to file the items under")
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { token?: string; ids?: string; all?: boolean; collection?: string; library?: string }) => {
-    const bbtToken = opts.token ?? process.env["CITEMINE_BBT_TOKEN"];
+    const envToken = process.env["CITEMINE_BBT_TOKEN"]?.trim();
+    const bbtToken = opts.token ?? (envToken != null && envToken.length > 0 ? envToken : undefined);
     const workIds = opts.ids
       ?.split(",")
       .map((s) => s.trim())
