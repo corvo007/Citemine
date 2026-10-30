@@ -63,6 +63,14 @@ export interface StartServerOpts {
   trace?: boolean;
 }
 
+/** `serve --config` file: each present block is merged over the current settings, then validated. */
+const configFileSchema = z.object({
+  zotero: z.record(z.string(), z.unknown()).nullish(),
+  llmProviders: z.unknown(),
+  embedding: z.record(z.string(), z.unknown()).nullish(),
+  reranker: z.record(z.string(), z.unknown()).nullish(),
+});
+
 // ─── startServer ───
 
 export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle> {
@@ -215,11 +223,12 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       log.error({ module: "Config" }, `Config file not found: ${opts.configPath}`);
     } else {
       try {
-        const configData = JSON.parse(readFileSync(opts.configPath, "utf8")) as Record<string, unknown>;
+        const configData = configFileSchema.parse(JSON.parse(readFileSync(opts.configPath, "utf8")));
         const s = getSettings();
 
         if (configData.zotero != null) {
-          saveZotero(zoteroConfigSchema.parse(configData.zotero));
+          saveZotero(zoteroConfigSchema.parse({ ...s.zotero, ...configData.zotero }));
+          log.info({ module: "Config" }, `Config applied: zotero`);
         }
 
         if (configData.llmProviders != null) {
@@ -227,15 +236,11 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
           log.info({ module: "Config" }, `Config applied: llmProviders`);
         }
         if (configData.embedding != null) {
-          saveEmbedding(
-            embeddingBodySchema.parse({ ...s.embedding, ...(configData.embedding as Record<string, unknown>) }),
-          );
+          saveEmbedding(embeddingBodySchema.parse({ ...s.embedding, ...configData.embedding }));
           log.info({ module: "Config" }, `Config applied: embedding`);
         }
         if (configData.reranker != null) {
-          saveReranker(
-            rerankerBodySchema.parse({ ...s.reranker, ...(configData.reranker as Record<string, unknown>) }),
-          );
+          saveReranker(rerankerBodySchema.parse({ ...s.reranker, ...configData.reranker }));
           log.info({ module: "Config" }, `Config applied: reranker`);
         }
       } catch (err) {

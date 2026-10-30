@@ -34,7 +34,7 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 
 「测试」使用当前表单值且不保存，分别检查本地 API 与 Debug Bridge。读取 API 未启用时测试失败；未填 token 时 Bridge 显示未配置。
 
-所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 用于容器部署，只作初始值：
+所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`，与 embedding / reranker 一样合并到当前设置，文件里未写的字段保留；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 用于容器部署，只作初始值：
 
 - 空值或空白视为未设置，不覆盖、不报错。
 - 每次启动把变量与上次启动时的值比较（以 SHA-256 记在 `settings.applied_env`，token 不另存明文）。新设置或值改变时写入配置；未变时不动配置，界面「设置 → Zotero」的修改在重启后保留，直到环境变量本身改变。
@@ -112,3 +112,4 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 代码审查发现的问题，均已修复：
 
 - **Zotero 环境变量**：此前 `!= null` 把空字符串当作已设置，`.env` 中 `CITEMINE_ZOTERO_URL=` 让 Zod 校验失败、`serve` 退出、容器反复重启，`CITEMINE_BBT_TOKEN=` 每次启动清空界面保存的 token；设置了值时又每次启动覆盖界面修改，形成两个事实来源。现在空值等于未设置，并按「只作初始值」规则写入（见「Zotero 设置完整接入」）。CLI `zotero export` 读取 `CITEMINE_BBT_TOKEN` 的同一空值问题一并修正。
+- **`serve --config` 的 `zotero` 块**：此前直接替换整份 Zotero 设置，`{"zotero":{"baseUrl":…}}` 会清空 token 与路径映射；现在先与当前设置合并再校验。配置文件改为 Zod 解析，去掉 `as Record<string, unknown>`。
