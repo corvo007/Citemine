@@ -367,6 +367,29 @@ export async function executeQuery(
         localCandidates = expandedCandidates;
       }
 
+      // Abstract-only papers that clear the quality bar are evidence too, even with no full text found.
+      const MIN_KEYWORD_SCORE = 3;
+      const MAX_QUALITY_TIER = 2;
+      const worthyFallbacks = metadataFallbacks.filter(
+        (fb) => fb.keywordScore >= MIN_KEYWORD_SCORE || (fb.qualityTier != null && fb.qualityTier <= MAX_QUALITY_TIER),
+      );
+      // The English text is for the API, CLI and MCP; the interface words a run with no evidence itself.
+      const finishWithoutEvidence = (pipeline: PipelineContext): void => {
+        if (listOnly !== true) {
+          const noResultMsg =
+            searchMode === "local"
+              ? "No relevant evidence found in this library. Try adding papers or switching to online search."
+              : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
+          write("answer_delta", { text: noResultMsg });
+          write("answer", { text: noResultMsg });
+          updateQueryAnswer(queryId, noResultMsg);
+        }
+        const finalTimings = pipeline.getTimings();
+        finalTimings["total"] = Date.now() - startedAt;
+        finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
+        writeTraceFiles(queryId, pipeline.tracer);
+      };
+
       // Provenance: record recalled chunk counts per paper
       if (ctx.funnel != null && localCandidates.length > 0) {
         const recalledPerWork = new Map<string, number>();
@@ -378,22 +401,10 @@ export async function executeQuery(
         }
       }
 
-      // Early stop: no evidence found after all retrieval + filter relaxation
-      if (localCandidates.length === 0) {
+      // Early stop: no full text and no qualifying abstract after all retrieval + filter relaxation
+      if (localCandidates.length === 0 && worthyFallbacks.length === 0) {
         ctx.tracer.event("no_evidence", { attrs: { searchMode } });
-        if (listOnly !== true) {
-          const noResultMsg =
-            searchMode === "local"
-              ? "No relevant evidence found in this library. Try adding papers or switching to online search."
-              : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
-          write("answer_delta", { text: noResultMsg });
-          write("answer", { text: noResultMsg });
-          updateQueryAnswer(queryId, noResultMsg);
-        }
-        const finalTimings = ctx.getTimings();
-        finalTimings["total"] = Date.now() - startedAt;
-        finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
-        writeTraceFiles(queryId, ctx.tracer);
+        finishWithoutEvidence(ctx);
         return;
       }
 
@@ -457,21 +468,9 @@ export async function executeQuery(
         });
       }
 
-      if (topK.length === 0) {
+      if (topK.length === 0 && worthyFallbacks.length === 0) {
         ctx.tracer.event("no_evidence_after_rerank", { attrs: { searchMode, beforeFilter } });
-        if (listOnly !== true) {
-          const noResultMsg =
-            searchMode === "local"
-              ? "No relevant evidence found in this library. Try adding papers or switching to online search."
-              : "No relevant evidence found from any source. Try broadening your question or adjusting filters.";
-          write("answer_delta", { text: noResultMsg });
-          write("answer", { text: noResultMsg });
-          updateQueryAnswer(queryId, noResultMsg);
-        }
-        const finalTimings = ctx.getTimings();
-        finalTimings["total"] = Date.now() - startedAt;
-        finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
-        writeTraceFiles(queryId, ctx.tracer);
+        finishWithoutEvidence(ctx);
         return;
       }
 
@@ -481,11 +480,6 @@ export async function executeQuery(
 
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(topK);
-      const MIN_KEYWORD_SCORE = 3;
-      const MAX_QUALITY_TIER = 2;
-      const worthyFallbacks = metadataFallbacks.filter(
-        (fb) => fb.keywordScore >= MIN_KEYWORD_SCORE || (fb.qualityTier != null && fb.qualityTier <= MAX_QUALITY_TIER),
-      );
       persistAndStreamEvidence(queryId, topK, docMeta, worthyFallbacks, write);
       evidenceSpan.setAttr("evidenceCount", topK.length);
       evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
