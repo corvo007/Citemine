@@ -1,6 +1,7 @@
 # CiteMine 代码 Wiki
 
 > 2026-10-26，基于 `f0cf571`（`main`，970 个提交，始于 2026-03-13）。行数是 git 跟踪文件的物理行（含空行与注释），统计方法见末节。设计原则与计划状态见 `CLAUDE.md`，HTTP 端点见 `docs/api-endpoints.md`。
+> 2026-10-31 补记 10-27 起新增的桌面壳、Docker、构建入口、数据目录与前端运行流（§2、§3、§6、§7、§9）；行数统计仍是 10-26 的。
 
 ## 1. 规模
 
@@ -25,11 +26,13 @@ src/                后端（Node 22 + tsx，Hono + Drizzle + SQLite + LanceDB�
 frontend/           前端（React 19 + Vite + Tailwind 4 + zustand）
 packages/docext/    @citemine/docext：MuPDF + PP-DocLayoutV3 + TATR 的 C++ addon，独立发 npm
 extensions/         citemine-connector：浏览器扩展，用用户的浏览器会话取出版商全文
-scripts/            build.mjs / build-sea.mjs / package.mjs 打包；test-*.ts 端到端；glyph-* 字形修复评测
+desktop/            Electron 薄壳：只开窗口，执行自带 SEA 的 `serve --daemon --json`（不跑后端、不加载原生模块）
+Dockerfile compose.yaml  单用户 Docker 分发（Linux amd64，端口只映射到本机）
+scripts/            dev.mjs 开发总入口；build.mjs（--release）/ build-sea.mjs / package.mjs / package-runtime.mjs 打包；test-*.ts 端到端；glyph-* 字形修复评测
 resources/          版面与表格模型（Git LFS）、DOI 前缀表、模型能力快照、英文词表
 docs/               plans/ 计划 · research/ 调研 · reports/ 实测报告 · architecture-lessons.md 教训
 data/               运行时数据（不入库）：SQLite、LanceDB、PDF、media、logs
-dist/ dist-sea/     构建产物（不入库）
+dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是 MCP 运行的开发 bundle，dist-release/ 是便携包与 Docker 用的发行 bundle
 ```
 
 ## 3. 进程模型
@@ -42,8 +45,11 @@ dist/ dist-sea/     构建产物（不入库）
 | MCP | `citemine mcp` | `MCP.ts` | stdio MCP 服务，23 个工具；`ensureDaemon()` 后经 HTTP 调守护进程 |
 | CLI | 其他参数 | `CLI.ts` | commander 命令行，同样只是守护进程的 HTTP 客户端（`Lib/DaemonClient.ts`） |
 | 开发 | `yarn dev` | `DevServer.ts` | watch 模式，不空闲退出 |
+| 桌面壳 | `desktop/` | `desktop/src/main.ts` | Electron 只开窗口：经 SEA 的 `serve --daemon --json` 复用 / 替换 / 拉起守护进程；页面加载失败或系统唤醒后重连；退出壳不停守护进程 |
 
-所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。
+所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。守护进程托管 `dist/resources/frontend` 的前端静态文件（`Lib/Frontend.ts`）。
+
+数据目录只由 `Lib/Paths.ts` 的 `resolveDataDir()` 决定：`CITEMINE_DATA_DIR` → 发行构建（`__CITEMINE_RELEASE__`：便携包 / Docker / SEA / 桌面版）用系统应用目录 → 开发（tsx 与仓库 `dist/`，含 MCP）用仓库 `data/`。版本号只来自根 `package.json`；SEA 另有可执行文件哈希作 build id，只在两个发行版之间替换旧守护进程（`Lib/Version.ts`）。空闲退出由 `Lib/IdleClock.ts` 判断，系统睡眠不算空闲。
 
 ## 4. 后端模块（`src/`，57,530 行）
 
@@ -165,7 +171,7 @@ Orchestrator.deepResearchExecute
 | `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
 | `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
 | `components/` | 12 | 1,566 | `Markdown`、`SourceInspector`（出处抽屉）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
-| `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表、`i18n/`（总表 `resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
+| `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表（运行页的流所有权 `useRunStream`、断线恢复 `useRunRecovery`）、`i18n/`（总表 `resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
 | `features/` | 13 | 954 | 复制与 Word / 参考文献导出、上传、引用、设置 payload |
 | `stores/` | 4 | 575 | zustand：`queryStore`、`drStore`、`libraryStore`、`settingsStore` |
 | 根文件、`mock/`、`types/` | 6 | 1,036 | `App.tsx` 路由、`Layout.tsx`、`index.css`（设计令牌） |
@@ -216,6 +222,9 @@ Orchestrator.deepResearchExecute
 | 前端新 SSE 事件 | `frontend/src/lib/sse/eventRegistry.ts` + 对应 store |
 | 前端文案 / 颜色 | `frontend/src/lib/i18n/`（`resources.ts` 总表，`dr.ts` / `settings.ts` / `drTimeline.ts` / `drNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
+| 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
+| 运行页的 SSE 跟随、重连、取消 | `frontend/src/lib/sse/useRunStream.ts`、`useRunRecovery.ts`；快照回放在 `stores/*Store.ts` 的 `applyReplay` |
+| 桌面壳 / Docker | `desktop/src/`（`main.ts`、`backend.ts`、`navigation.ts`）/ `Dockerfile`、`compose.yaml`、`scripts/smoke-docker.mjs` |
 
 ## 10. 统计方法
 

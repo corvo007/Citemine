@@ -165,7 +165,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 **论文全局唯一，Library 是标签**（Zotero collectionItems 模型）：`works` 一篇一行，`library_works` 多对多，证据对象、检索视图、LanceDB 向量各一份（向量无 libraryId）。
 
-- 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works
+- 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）改挂默认库保留（10-31）
 - 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标
 - `libraries.origin`：`user` / `deep_research`。界面没有全局「当前库」（10-25）；CLI / MCP、Zotero、连接器及部分后端入口仍依赖守护进程当前库，取消方案已列下一步（`docs/plans/2026-10-27-remove-global-active-library.md`）；运行标签与无库论文见 `docs/plans/2026-10-25-library-tags-ui.md`
 - LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片
