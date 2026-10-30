@@ -447,66 +447,18 @@ function buildAnalysis(
 }
 
 /**
- * Compute stage breakdown with parallel overlap handling.
- * Overlapping spans form a group whose wall-time contribution is the group's
- * coverage (union of intervals), not the sum of individual durations.
- * Each span's pct reflects its own duration / totalMs (for "which stage is slowest"),
- * but the sum of all pct values will be ≤ 100% because parallel groups are merged.
+ * Each pipeline span's duration and its share of the run's total time (duration / totalMs), in start
+ * order: the share the bottleneck reason quotes beside the same two numbers. Parallel spans overlap,
+ * so the shares can add up to more than 100%.
  */
 function computeStageBreakdown(
   spans: readonly CompletedSpan[],
   totalMs: number,
 ): Array<{ stage: string; durationMs: number; pct: number }> {
-  if (spans.length === 0 || totalMs <= 0) return [];
-
-  // Sort by start time to detect overlap groups
-  const sorted = [...spans].sort((a, b) => a.startMs - b.startMs);
-
-  // Group overlapping spans, compute each group's wall-time coverage
-  const result: Array<{ stage: string; durationMs: number; pct: number }> = [];
-  const first = sorted[0] as CompletedSpan;
-  let groupStart = first.startMs;
-  let groupEnd = first.startMs + first.durationMs;
-  let group: CompletedSpan[] = [first];
-
-  for (let i = 1; i < sorted.length; i++) {
-    const s = sorted[i] as CompletedSpan;
-    if (s.startMs <= groupEnd) {
-      // Overlaps with current group
-      group.push(s);
-      const sEnd = s.startMs + s.durationMs;
-      if (sEnd > groupEnd) groupEnd = sEnd;
-    } else {
-      // No overlap — flush current group
-      flushGroup(group, groupEnd - groupStart, totalMs, result);
-      group = [s];
-      groupStart = s.startMs;
-      groupEnd = s.startMs + s.durationMs;
-    }
-  }
-  flushGroup(group, groupEnd - groupStart, totalMs, result);
-
-  return result;
-}
-
-function flushGroup(
-  group: CompletedSpan[],
-  wallMs: number,
-  totalMs: number,
-  out: Array<{ stage: string; durationMs: number; pct: number }>,
-): void {
-  if (group.length === 1) {
-    // Single span — use its own duration
-    const s = group[0] as CompletedSpan;
-    out.push({ stage: s.name, durationMs: s.durationMs, pct: Math.round((s.durationMs / totalMs) * 1000) / 10 });
-  } else {
-    // Parallel group — each span gets proportional share of wall time
-    const sumDuration = group.reduce((sum, s) => sum + s.durationMs, 0);
-    for (const s of group) {
-      const share = sumDuration > 0 ? (s.durationMs / sumDuration) * wallMs : wallMs / group.length;
-      out.push({ stage: s.name, durationMs: s.durationMs, pct: Math.round((share / totalMs) * 1000) / 10 });
-    }
-  }
+  if (totalMs <= 0) return [];
+  return [...spans]
+    .sort((a, b) => a.startMs - b.startMs)
+    .map((s) => ({ stage: s.name, durationMs: s.durationMs, pct: Math.round((s.durationMs / totalMs) * 1000) / 10 }));
 }
 
 function computeMaxParallel(spans: readonly CompletedSpan[]): number {
