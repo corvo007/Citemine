@@ -21,6 +21,7 @@ import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
+import { IdleClock } from "@/Lib/IdleClock";
 import {
   getSettings,
   saveLlmProviders,
@@ -267,9 +268,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Idle timeout tracking ──
 
-  let lastActivity = Date.now();
+  const idle = new IdleClock(idleTimeoutMs);
   const wrappedFetch: typeof app.fetch = (req, env, ctx) => {
-    lastActivity = Date.now();
+    idle.touch();
     return app.fetch(req, env, ctx);
   };
 
@@ -297,22 +298,22 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Idle timeout check ──
 
-  const idleTimer = setInterval(
-    () => {
-      if (idleTimeoutMs === 0) return;
-      const hasRunningTasks = getRunningTaskIds().size > 0;
-      if (hasRunningTasks) {
-        lastActivity = Date.now();
-        return;
-      }
-      if (Date.now() - lastActivity > idleTimeoutMs) {
-        log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
-        void shutdown();
-      }
-    },
-    idleTimeoutMs === 0 ? 30_000 : Math.min(30_000, Math.max(100, idleTimeoutMs)),
-  );
-  idleTimer.unref();
+  const idleTimer =
+    idleTimeoutMs === 0
+      ? undefined
+      : setInterval(() => {
+          const result = idle.check(getRunningTaskIds().size > 0);
+          if (result.action === "resumed") {
+            log.info(
+              { module: "Daemon" },
+              `Idle check ran ${Math.round(result.suspendedMs / 1000)} s late (system suspend) — idle timer restarted`,
+            );
+          } else if (result.action === "shutdown") {
+            log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
+            void shutdown();
+          }
+        }, idle.intervalMs);
+  idleTimer?.unref();
 
   // ── Graceful shutdown ──
 

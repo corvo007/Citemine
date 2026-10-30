@@ -11,7 +11,7 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 - `Lib/Paths.ts` 的 `resolveDataDir()` 是唯一解析入口：非空 `CITEMINE_DATA_DIR`（相对路径转绝对路径）→ 打包 / SEA 使用 `env-paths("citemine", { suffix: "" }).data` → 源码开发使用仓库 `data/`。
 - Windows 的实际 env-paths 路径为 `%LOCALAPPDATA%/citemine/Data`；macOS 为 `~/Library/Application Support/citemine`；Linux 为 `$XDG_DATA_HOME/citemine` 或 `~/.local/share/citemine`。
 - CLI、MCP 守护进程发现、数据库、日志、入库清理统一使用该入口。CLI `serve --data-dir` 在导入数据库前设置环境变量。直接调用 `startServer({dataDir})` 时，若与数据库初始化目录不一致则立即报错，避免数据分裂。
-- 守护进程默认空闲 600000 ms 后退出；`CITEMINE_IDLE_TIMEOUT` 为非负整数毫秒，`0` 禁用，非法值报错。显式 `idleTimeoutMs` 优先；前台 `serve` 与开发服务始终传 `0`。任务运行期间持续刷新活动时间，完成后留出空闲窗口。
+- 守护进程默认空闲 600000 ms 后退出；`CITEMINE_IDLE_TIMEOUT` 为非负整数毫秒，`0` 禁用，非法值报错。显式 `idleTimeoutMs` 优先；前台 `serve` 与开发服务始终传 `0`。任务运行期间持续刷新活动时间，完成后留出空闲窗口。系统睡眠期间进程不运行而墙钟照走：空闲检查比计划迟到超过一个检查间隔（且至少 10 s）即视为唤醒，重新开始空闲计时（`Lib/IdleClock.ts`）。
 - 不自动搬迁旧数据库。已有便携目录可继续通过 `CITEMINE_DATA_DIR` 指定。
 
 ## 托管与访问边界
@@ -113,3 +113,4 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 
 - **Zotero 环境变量**：此前 `!= null` 把空字符串当作已设置，`.env` 中 `CITEMINE_ZOTERO_URL=` 让 Zod 校验失败、`serve` 退出、容器反复重启，`CITEMINE_BBT_TOKEN=` 每次启动清空界面保存的 token；设置了值时又每次启动覆盖界面修改，形成两个事实来源。现在空值等于未设置，并按「只作初始值」规则写入（见「Zotero 设置完整接入」）。CLI `zotero export` 读取 `CITEMINE_BBT_TOKEN` 的同一空值问题一并修正。
 - **`serve --config` 的 `zotero` 块**：此前直接替换整份 Zotero 设置，`{"zotero":{"baseUrl":…}}` 会清空 token 与路径映射；现在先与当前设置合并再校验。配置文件改为 Zod 解析，去掉 `as Record<string, unknown>`。
+- **睡眠后空闲退出**：空闲检查只比较 `Date.now()` 与最后一次请求，整夜睡眠后醒来约 30 s 内就退出，早于页面 120 s 的心跳，窗口开着守护进程却没了。现在检查迟到（挂起）计作活动并记 info 日志；超时与检查间隔数值不变，`0` 时不再创建空转计时器。
