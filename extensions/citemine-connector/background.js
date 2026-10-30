@@ -1,7 +1,17 @@
 importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
 let polling = false;
 async function config() {
-  return chrome.storage.local.get(["server", "token", "proxyHost"]);
+  return chrome.storage.local.get(["server", "token"]);
+}
+// 0.4.1 saved the raw input (e.g. "https://ezproxy.u.edu/login?url=") and skipped values it could
+// not use. A login prefix is read as its host; any other invalid value leaves proxy fallback off
+// and is reported in the popup, never thrown from an acquisition.
+async function proxySettings() {
+  const { proxyHost: saved = "" } = await chrome.storage.local.get("proxyHost");
+  const value = String(saved);
+  const loginPrefix = /^(?:https:\/\/)?([^/?#]+)\/(?:login\/?)?(?:[?#].*)?$/i.exec(value.trim())?.[1];
+  const proxyHost = CiteMineCore.parseProxyHost(loginPrefix ?? value);
+  return proxyHost == null ? { proxyHost: "", invalid: value } : { proxyHost };
 }
 async function api(path, init = {}) {
   const { server = "http://127.0.0.1:3000", token } = await config();
@@ -157,7 +167,7 @@ const PROXY_PUBLISHERS = [
 ];
 function accessUrl(value, proxyHost) {
   const u = CiteMineCore.validateRemoteUrl(value);
-  const host = CiteMineCore.normalizeProxyHost(proxyHost);
+  const host = CiteMineCore.parseProxyHost(proxyHost);
   if (!host || u.hostname === host || u.hostname.endsWith("." + host)) return u.href;
   if (PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
     return "https://" + host + "/login?qurl=" + encodeURIComponent(u.href);
@@ -357,8 +367,7 @@ async function acquirePaper(task, signal, report) {
     signal.throwIfAborted();
     if (error.identityMismatch) throw error;
     const originalUrl = error.articleUrl || task.articleUrl;
-    const { proxyHost } = await config();
-    const proxyUrl = accessUrl(originalUrl, proxyHost);
+    const proxyUrl = accessUrl(originalUrl, task.proxyHost);
     // Explicit proxy input is honored as supplied; it must not loop or nest.
     if (proxyUrl === originalUrl) throw error;
     await report("proxy-fallback");
@@ -387,6 +396,8 @@ async function processTask(task) {
   );
   const report = (phase) => post("/heartbeat", { id: task.id, lease: task.lease, phase });
   try {
+    // One validated settings snapshot per task; an invalid saved value means no proxy fallback.
+    task.proxyHost = (await proxySettings()).proxyHost;
     await report("finding-article");
     // Manual save may use its explicitly selected page; automated jobs own new pages.
     if (task.acceptHtml && task.tabId != null) {
@@ -451,6 +462,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         await chrome.storage.local.set({ proxyHost });
         return { proxyHost };
       }
+      case "proxy-settings":
+        return proxySettings();
       case "pair": {
         if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(message.server))
           throw new Error("Use a localhost server URL");

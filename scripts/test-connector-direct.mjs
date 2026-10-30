@@ -56,8 +56,10 @@ test("manifest worker keeps one core when loading the parser bundle", () => {
   assert.equal(typeof core.unproxyHostname, "function");
   assert.equal(core.normalizeProxyHost(" HTTPS://Example-U.idm.oclc.org/ "), "example-u.idm.oclc.org");
   assert.equal(core.normalizeProxyHost(" "), "");
-  for (const invalid of ["https://", "http://proxy.example.edu", "proxy.example.edu/login?qurl=x", "user@proxy.example.edu", "proxy.example.edu:3000", "127.0.0.1", "proxy.local", "proxy.localhost", "bad..example.edu"])
+  for (const invalid of ["https://", "http://proxy.example.edu", "proxy.example.edu/login?qurl=x", "user@proxy.example.edu", "proxy.example.edu:3000", "127.0.0.1", "proxy.local", "proxy.localhost", "bad..example.edu"]) {
     assert.throws(() => core.normalizeProxyHost(invalid));
+    assert.equal(core.parseProxyHost(invalid), null);
+  }
 });
 
 test("proxy settings persist normalized input, preserve pairing settings, reject invalid input and clear", async () => {
@@ -73,19 +75,21 @@ test("proxy settings persist normalized input, preserve pairing settings, reject
   assert.equal(saved.proxyHost, "");
 });
 
+async function openPopup(context) {
+  const dom = new JSDOM(readFileSync("extensions/citemine-connector/popup.html", "utf8"), { runScripts: "outside-only" });
+  dom.window.chrome = { storage: { local: context.chrome.storage.local },
+    runtime: { getManifest: () => ({ version: "0.4.2" }), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
+    tabs: { query: async () => [{ id: 77, url: "about:blank", title: "Blank" }] } };
+  dom.window.setInterval = () => 0;
+  dom.window.eval(readFileSync("extensions/citemine-connector/popup.js", "utf8"));
+  await new Promise((resolve) => setImmediate(resolve));
+  return dom;
+}
+
 test("popup saves institutional settings independently of pairing and restores them on reopen", async () => {
   const saved = { proxyHost: "example-u.idm.oclc.org" };
   const context = worker(() => assert.fail("unpaired popup must not fetch"), saved);
-  const open = async () => {
-    const dom = new JSDOM(readFileSync("extensions/citemine-connector/popup.html", "utf8"), { runScripts: "outside-only" });
-    dom.window.chrome = { storage: { local: context.chrome.storage.local },
-      runtime: { getManifest: () => ({ version: "0.4.2" }), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
-      tabs: { query: async () => [{ id: 77, url: "about:blank", title: "Blank" }] } };
-    dom.window.setInterval = () => 0;
-    dom.window.eval(readFileSync("extensions/citemine-connector/popup.js", "utf8"));
-    await new Promise((resolve) => setImmediate(resolve));
-    return dom;
-  };
+  const open = () => openPopup(context);
   const dom = await open(), $ = (id) => dom.window.document.getElementById(id);
   try {
     assert.equal($("proxyHost").value, "example-u.idm.oclc.org");
@@ -108,6 +112,60 @@ test("popup saves institutional settings independently of pairing and restores t
     assert.equal($("proxy-summary").textContent, "未配置代理");
     assert.match($("proxy-status").textContent, /已关闭自动代理/);
   } finally { dom.window.close(); }
+});
+
+test("popup reads a 0.4.1 login prefix as its host and flags an unusable saved value until replaced", async () => {
+  const saved = { proxyHost: "https://EZproxy.Example.edu/login?url=" };
+  const context = worker(() => assert.fail("unpaired popup must not fetch"), saved);
+  const legacy = await openPopup(context);
+  assert.equal(legacy.window.document.getElementById("proxyHost").value, "ezproxy.example.edu");
+  assert.equal(legacy.window.document.getElementById("proxy-summary").textContent, "ezproxy.example.edu");
+  legacy.window.close();
+  saved.proxyHost = "http://ezproxy.example.edu/login?url=";
+  const dom = await openPopup(context), $ = (id) => dom.window.document.getElementById(id);
+  try {
+    assert.equal($("proxyHost").value, saved.proxyHost);
+    assert.equal($("proxyHost").getAttribute("aria-invalid"), "true");
+    assert.equal($("proxy-summary").textContent, "已保存的值无效");
+    assert.equal($("institution").open, true);
+    assert.equal($("proxy-status").hidden, false);
+    assert.match($("proxy-status").textContent, /自动代理未启用/);
+    $("proxyHost").value = "ezproxy.example.edu";
+    await $("proxy-settings").onsubmit({ preventDefault() {} });
+    assert.equal(saved.proxyHost, "ezproxy.example.edu");
+    assert.equal($("proxyHost").hasAttribute("aria-invalid"), false);
+    assert.equal($("proxy-summary").textContent, "ezproxy.example.edu");
+  } finally { dom.window.close(); }
+});
+
+test("saved 0.4.1 proxy values: login prefixes still fall back, invalid values report the publisher error", async () => {
+  const cases = [
+    ["https://EZproxy.Example.edu/login?url=", "ezproxy.example.edu"],
+    ["ezproxy.example.edu/login?qurl=", "ezproxy.example.edu"],
+    ["http://ezproxy.example.edu/login?url=", null],
+    ["ezproxy.example.edu/menu", null],
+  ];
+  for (const [proxyHost, host] of cases) {
+    const events = [], failures = [];
+    const context = worker(async (url) => { events.push(url); throw new Error("direct denied"); }, { proxyHost });
+    Object.assign(context.CiteMinePublisherSession, { acquire: async (t) => { events.push("page:" + t.articleUrl); throw new Error("session denied"); } });
+    context.api = async (path, init) => {
+      if (path === "/failure") failures.push(JSON.parse(init.body).error);
+      return { active: true };
+    };
+    const settings = await new Promise((reply) => context.onMessage({ type: "proxy-settings" }, { id: "test-extension" }, reply));
+    assert.deepEqual({ ...settings.value }, host ? { proxyHost: host } : { proxyHost: "", invalid: proxyHost });
+    context.task = { articleUrl: canonical, id: "legacy", lease: "lease", deadline: Date.now() + 10000 };
+    await vm.runInContext("processTask(task)", context);
+    assert.equal(failures.length, 1);
+    if (host) {
+      assert.equal(events[2], `https://${host}/login?qurl=${encodeURIComponent(canonical)}`);
+      assert.match(failures[0], /; proxy fallback: /);
+    } else {
+      assert.deepEqual(events, [canonical, "page:" + canonical]);
+      assert.equal(failures[0], "Direct request: Article request to www.nature.com failed: direct denied; browser session: session denied");
+    }
+  }
 });
 
 test("rendered IEEE inspection loads shared helpers in the tab's isolated world", async () => {
@@ -449,9 +507,9 @@ for (const publisher of ['nature', 'wiley']) {
       if (url === original) throw new Error('direct denied');
       if (url === proxyEntry) return response(html.replaceAll('10.1038/target',doi),proxyArticle);
       return response('%PDF-proxy',url,{'content-type':'application/pdf'});
-    }, { proxyHost: 'example-u.idm.oclc.org' });
+    });
     Object.assign(context.CiteMinePublisherSession,{acquire:async(t)=>{events.push('page:'+t.articleUrl);throw new Error('session denied')}});
-    context.task={articleUrl:original,doi};context.signal=new AbortController().signal;context.report=async()=>{};
+    context.task={articleUrl:original,doi,proxyHost:'example-u.idm.oclc.org'};context.signal=new AbortController().signal;context.report=async()=>{};
     const result=await vm.runInContext('acquirePaper(task,signal,report)',context);
     assert.deepEqual(events.slice(0,3),[original,'page:'+original,proxyEntry]);
     assert.equal(await result.pdf.blob.text(),'%PDF-proxy');
@@ -460,9 +518,9 @@ for (const publisher of ['nature', 'wiley']) {
 for (const proxyHost of [undefined, "", "another-school.idm.oclc.org", "proxy.example.edu"]) {
   test(`failed direct access respects proxy configuration: ${proxyHost || "disabled"}`, async () => {
     const events = [];
-    const context = worker(async (url) => { events.push(url); throw new Error("denied"); }, { proxyHost });
+    const context = worker(async (url) => { events.push(url); throw new Error("denied"); });
     Object.assign(context.CiteMinePublisherSession, { acquire: async (task) => { events.push("page:" + task.articleUrl); throw new Error("denied"); } });
-    context.task = { articleUrl: canonical };
+    context.task = { articleUrl: canonical, proxyHost };
     context.signal = new AbortController().signal;
     context.report = async () => {};
     await assert.rejects(vm.runInContext("acquirePaper(task,signal,report)", context), /denied/);
@@ -480,16 +538,16 @@ test('failed DOI-resolved article keeps the publisher URL for proxy fallback',as
     if(url===task.articleUrl) return response('<html>Abstract only</html>',canonical);
     if(url.startsWith('https://example-u.idm.oclc.org/login?')) return response(html,proxy);
     return response('%PDF-proxy',url);
-  }, { proxyHost: 'example-u.idm.oclc.org' });
+  });
   Object.assign(context.CiteMinePublisherSession,{acquire:async()=>{throw new Error('session denied')}});
-  context.task=task;context.signal=new AbortController().signal;context.report=async()=>{};
+  context.task={...task,proxyHost:'example-u.idm.oclc.org'};context.signal=new AbortController().signal;context.report=async()=>{};
   await vm.runInContext('acquirePaper(task,signal,report)',context);
   assert.equal(events[1],'https://example-u.idm.oclc.org/login?qurl='+encodeURIComponent(canonical));
 });
 test('an explicit proxy URL is not retried as a nested proxy on failure',async()=>{
-  const events=[];const context=worker(async(url)=>{events.push(url);throw new Error('denied')}, { proxyHost: 'example-u.idm.oclc.org' });
+  const events=[];const context=worker(async(url)=>{events.push(url);throw new Error('denied')});
   Object.assign(context.CiteMinePublisherSession,{acquire:async(t)=>{events.push('page:'+t.articleUrl);throw new Error('denied')}});
-  context.task={articleUrl:proxy};context.signal=new AbortController().signal;context.report=async()=>{};
+  context.task={articleUrl:proxy,proxyHost:'example-u.idm.oclc.org'};context.signal=new AbortController().signal;context.report=async()=>{};
   await assert.rejects(vm.runInContext('acquirePaper(task,signal,report)',context),/denied/);
   assert.deepEqual(events,[proxy,'page:'+proxy]);
 });
