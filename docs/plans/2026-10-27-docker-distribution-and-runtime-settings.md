@@ -17,7 +17,7 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 ## 托管与访问边界
 
 - `scripts/stage-frontend.mjs` 将已构建的 `frontend/dist` 复制进两种打包方式的 `resources/frontend`；缺少前端构建时报错。SEA CI 同步构建前端。
-- 同一后端提供静态文件及 SPA 回退；`/api` 与 `/api/*` 未命中保持 JSON 404；缺失 assets 也返回 404。哈希资源长缓存，页面不缓存。
+- 同一后端提供静态文件及 SPA 回退；`/api` 与 `/api/*` 未命中保持 JSON 404；缺失 assets 也返回 404。存在的哈希资源长缓存，页面与缺失资源的 404 都是 `no-cache`。
 - 页面每两分钟请求 `/health`，卸载清理定时器。健康检查包含 `status/service/version`，CLI / MCP 不再把任意 HTTP 200 当作 CiteMine。
 - 默认绑定 `127.0.0.1`；`CITEMINE_HOST=0.0.0.0` 用于容器。`CITEMINE_ALLOWED_HOSTS` 是逗号分隔的额外主机名，可带端口。默认允许 localhost / 127.0.0.1 / ::1。
 - 全局 Host / Origin 检查覆盖设置、上传、shutdown；跨站写入被拒绝，JSON 路由拒绝非 JSON Content-Type。连接器保留配对及 token + extension Origin 校验。
@@ -114,3 +114,4 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 - **Zotero 环境变量**：此前 `!= null` 把空字符串当作已设置，`.env` 中 `CITEMINE_ZOTERO_URL=` 让 Zod 校验失败、`serve` 退出、容器反复重启，`CITEMINE_BBT_TOKEN=` 每次启动清空界面保存的 token；设置了值时又每次启动覆盖界面修改，形成两个事实来源。现在空值等于未设置，并按「只作初始值」规则写入（见「Zotero 设置完整接入」）。CLI `zotero export` 读取 `CITEMINE_BBT_TOKEN` 的同一空值问题一并修正。
 - **`serve --config` 的 `zotero` 块**：此前直接替换整份 Zotero 设置，`{"zotero":{"baseUrl":…}}` 会清空 token 与路径映射；现在先与当前设置合并再校验。配置文件改为 Zod 解析，去掉 `as Record<string, unknown>`。
 - **睡眠后空闲退出**：空闲检查只比较 `Date.now()` 与最后一次请求，整夜睡眠后醒来约 30 s 内就退出，早于页面 120 s 的心跳，窗口开着守护进程却没了。现在检查迟到（挂起）计作活动并记 info 日志；超时与检查间隔数值不变，`0` 时不再创建空转计时器。
+- **缺失资源的缓存头**：缺失的 `/assets/x-hash.js` 返回 404 时带着一年的 `immutable` 缓存头，浏览器可能长期记住这个 404；现在只给实际存在的文件发长缓存头。

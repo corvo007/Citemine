@@ -17,6 +17,8 @@ export function frontendMiddleware(): MiddlewareHandler {
     c.header("Cache-Control", hashedAsset ? "public, max-age=31536000, immutable" : "no-cache");
     const response = await files(c, async () => {});
     if (response != null) return response;
+    // Not a file: neither the 404 nor the SPA page may inherit the year-long immutable asset header.
+    c.header("Cache-Control", "no-cache");
     if (c.req.path.startsWith("/assets/")) return next();
     return index(c, next);
   };
