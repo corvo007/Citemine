@@ -34,7 +34,7 @@ test("proxy settings persist normalized input, preserve pairing settings, reject
 async function openPopup(context) {
   const dom = new JSDOM(readFileSync("extensions/citemine-connector/popup.html", "utf8"), { runScripts: "outside-only" });
   dom.window.chrome = { storage: { local: context.chrome.storage.local },
-    runtime: { getManifest: () => ({ version: "0.4.2" }), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
+    runtime: { getManifest: () => JSON.parse(readFileSync("extensions/citemine-connector/manifest.json", "utf8")), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
     tabs: { query: async () => [{ id: 77, url: "about:blank", title: "Blank" }] } };
   dom.window.setInterval = () => 0;
   dom.window.eval(readFileSync("extensions/citemine-connector/popup.js", "utf8"));

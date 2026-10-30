@@ -1,6 +1,24 @@
 # 通用机构代理配置与连接器打包
 
-状态：2026-10-30 实现完成，连接器 0.4.2；离线验证通过，本机浏览器重新加载与真实论文获取尚未验收。
+状态：2026-10-31 代码审查缺陷已修复，连接器 0.4.3；离线验证通过，本机浏览器重新加载与真实论文获取尚未验收。
+
+## 2026-10-31 审查修复（0.4.3）
+
+代码审查确认 0.4.2 的三处缺陷，已按根因修复：
+
+- **0.4.1 保存值升级路径**：0.4.1 保存原始输入（如 `https://ezproxy.u.edu/login?url=`），用不了就静默跳过；0.4.2 在 `acquirePaper` 的回退里调用会抛错的 `normalizeProxyHost`，出版社的真实错误被「请填写机构的 EZproxy 域名…」替换，弹窗摘要还把无效值当作已配置显示。现在 core 提供不抛错的 `parseProxyHost`，worker 的 `proxySettings()` 统一读取：登录前缀取其域名，其他无效值视为未配置并返回 `invalid`。`processTask` 每个任务取一次设置快照（`task.proxyHost`），获取路径不再校验或抛错，原始错误照常上报。弹窗改为经 worker 读取设置，无效时显示「已保存的值无效」、标红输入并展开「机构访问」；重新保存或清空后恢复。存储中的旧值在用户重新保存前保留，读取时规范化（不在读取时回写，避免与弹窗保存竞争）。
+- **连字符还原**：EZproxy 主机名代理把 `.` 编码为 `-`、字面 `-` 编码为 `--`。原解码把每个 `-` 都换成 `.`（`www-thieme--connect-de` → `www.thieme..connect.de`）。扩展 `connectorCore.js` 与后端 `src/Lib/EzProxy.ts` 两份同步改为 `--` → `-`、`-` → `.`；未启用 HttpsHyphens 的点分形式（`www.thieme-connect.de.<proxy>`）原样保留。两处注释互指，`scripts/test-browser-connector.ts` 新增两份实现逐例比对。
+- **自建 EZproxy 与端口**：解码原先只认 `*.idm.oclc.org`，配置自建域名（如 `ezproxy.u.edu`）后，ScienceDirect / IEEE / T&F / SAGE 规则识别不了 `www-sciencedirect-com.ezproxy.u.edu`。现在 `unproxyHostname(hostname, proxyHost)` 也剥离已配置的域名后缀（忽略端口），并经 `normalizePdfUrl`、`sameArticleUrl` / `matchesArticle`（读 `task.proxyHost`）、`parseArticle`、`parseIeeePdfViewer`、页面 `readArticle`、`fetchPdf`（改为 options 参数）贯通；HTML 回执增加可选 `proxyHost`，后端 `receiptSchema` 校验后传给 `extractBrowserHtml`，解码后去掉代理端口再比对出版社 origin。端口逐段核对后放开：保存值为 `host[:port]`（默认 443 省略），登录 URL 带端口，显式代理 URL 判断按主机名不再重复包装，会话请求头的 DNR `regexFilter` 改用 `URL.host` 以匹配带端口的地址。按端口代理（proxy-by-port）仍不解码。
+
+验证（均为离线，未启动守护进程或浏览器）：
+
+- `node --test scripts/test-connector-direct.mjs scripts/test-connector-proxy.mjs scripts/test-connector-session.mjs`：50 / 50 通过。新增：旧值登录前缀回退、无效旧值经 `processTask` 上报原始错误、弹窗无效态与修复、`--` 还原与点分形式、自建域名（含 / 不含 `:2443`）下 ScienceDirect / IEEE / T&F 规则、经自建代理登录 → IEEE viewer → PDF 上传及回执 `proxyHost`、带端口显式代理不嵌套、端口合法性。把新测试放到 0.4.2 源码上跑，13 项失败，确认能捕获上述缺陷。
+- 代理相关检查拆到 `scripts/test-connector-proxy.mjs`，共享 worker 夹具放 `scripts/connector-test-worker.mjs`，使 `test-connector-direct.mjs` 回到 600 行以内；README 回归命令已加入新文件。
+- `node --experimental-test-module-mocks --import tsx --test scripts/test-browser-connector.ts scripts/test-browser-pdf-dedup.ts scripts/test-body-presence.ts scripts/test-html-body.ts`：23 / 31 通过，失败的 8 项与修改前基线相同（修改前 22 / 30，见下文验证边界），新增的双实现比对通过。
+- 临时脚本（未提交）用独立数据目录调用 `extractBrowserHtml`：自建代理带 / 不带端口时，回执带 `proxyHost` 即通过身份比对，不带则拒绝；OCLC 照常通过；路径不同仍拒绝。
+- `yarn -s typecheck:backend`、`yarn -s lint`、JavaScript 语法检查、`git diff --check` 通过；`node scripts/build-connector.mjs` 重建 `htmlParser.js`（修改前重建无差异，构建可复现）。
+
+剩余：后端改动需重新构建并重启 `dist/citemine.js` 才生效；本机扩展重新加载到 0.4.3、核对已保存的代理值（尤其 0.4.1 遗留值的显示）并做一次真实获取（含自建代理机构，如有）仍待验收；旧 HTTP 集成脚本的 8 项基线失败未处理。
 
 ## 本轮决定与实现
 
@@ -36,7 +54,8 @@
 - [x] 核对 core 的打包与全局初始化方式，消除源码 / bundle 行为分叉；用 `node scripts/build-connector.mjs` 同步 `htmlParser.js` 及依赖声明，不直接手改压缩产物。
 - [x] 全局搜索京大域名与固定后缀长度等旧假设，清理运行路径中的机构专用逻辑；测试改用通用机构样例并覆盖多机构，历史验收记录保留原证据，标明过期行为说明。
 - [x] 独立扩展「机构访问」设置，加入规范化、校验、保存反馈；更新 README 与本体设置说明，明确代理由用户配置、留空跳过。
-- [ ] 在本机重新加载扩展，核对版本与保存配置并进行一次真实全文获取；旧 HTTP 集成脚本的基线失败单独核对，详见上文验证边界。
+- [x] 10-31 审查修复：0.4.1 保存值读取不再掩盖获取错误、`--` 连字符还原、自建 EZproxy 域名与端口（见上文「2026-10-31 审查修复」）。
+- [ ] 在本机重新加载扩展（0.4.3），核对版本与保存配置并进行一次真实全文获取；旧 HTTP 集成脚本的基线失败单独核对，详见上文验证边界。
 
 ## 验收要求
 
