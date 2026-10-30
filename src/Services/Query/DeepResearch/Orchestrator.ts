@@ -57,7 +57,7 @@ import { UserInteractionRegistry } from "./UserInteraction";
 import {
   createDrEventEmitter,
   getLastDrEvent,
-  insertDrEvent,
+  replaceDrCheckpoint,
   sumAgentCost,
   type DrEventEmitter,
 } from "./DrEventRepository";
@@ -558,7 +558,7 @@ export async function deepResearchExecute(
           paperSearches: domainEvidenceStore.activity.listPaperSearches(),
         };
         // Database only: the checkpoint can exceed a megabyte and the client never needs it.
-        insertDrEvent(queryId, "dr_checkpoint", drCheckpointSchema.parse({ ...base, ...payload }));
+        replaceDrCheckpoint(queryId, drCheckpointSchema.parse({ ...base, ...payload }));
       };
 
       for (let round = resumeFrom?.round ?? 0; round < drConfig.maxRounds; round++) {

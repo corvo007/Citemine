@@ -58,6 +58,23 @@ export function insertDrEvent(queryId: string, eventType: string, data: unknown)
   return seq;
 }
 
+/**
+ * Store a run's stage checkpoint, replacing its earlier ones: resume reads only the latest, and
+ * each holds the run's whole evidence registry (up to a few megabytes, written after every section).
+ */
+export function replaceDrCheckpoint(queryId: string, data: unknown): number {
+  const seq = nextSeq(queryId);
+  db.transaction((tx) => {
+    tx.delete(drEvents)
+      .where(and(eq(drEvents.queryId, queryId), eq(drEvents.eventType, "dr_checkpoint")))
+      .run();
+    tx.insert(drEvents)
+      .values({ queryId, seq, eventType: "dr_checkpoint", data: JSON.stringify(data) })
+      .run();
+  });
+  return seq;
+}
+
 /** Fetch events for a query, optionally after a given seq (for incremental polling). */
 export function getDrEvents(
   queryId: string,
