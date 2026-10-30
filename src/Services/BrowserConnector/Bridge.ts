@@ -25,6 +25,12 @@ export const receiptSchema = z.object({
   doi: z.string().max(300).optional(),
   title: z.string().max(2000).optional(),
   elapsedMs: z.number().nonnegative(),
+  /** The extension's configured EZproxy host[:port], used to decode self-hosted proxy hostnames. */
+  proxyHost: z
+    .string()
+    .max(260)
+    .regex(/^[a-z0-9.-]+(?::\d{1,5})?$/u)
+    .optional(),
 });
 export type BrowserReceipt = z.infer<typeof receiptSchema>;
 export type BrowserAcquisition = BrowserReceipt & { fullText?: ExtractedFullText };
@@ -182,7 +188,12 @@ export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8A
   validateDownloadUrl(receipt.finalUrl);
   task.writing = true;
   try {
-    const fullText = await extractBrowserHtml(Buffer.from(bytes).toString("utf8"), receipt.articleUrl, task.target);
+    const fullText = await extractBrowserHtml(
+      Buffer.from(bytes).toString("utf8"),
+      receipt.articleUrl,
+      task.target,
+      receipt.proxyHost,
+    );
     if (!tasks.has(id) || task.deadline <= Date.now() || task.lease !== lease)
       throw new Error("Article task expired during HTML parsing");
     if (!fullText) return { accepted: false, reason: "no_qualifying_body" };

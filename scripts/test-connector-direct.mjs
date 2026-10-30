@@ -14,6 +14,8 @@ function worker(fetcher, saved = {}) {
     URLSearchParams,
     AbortController,
     Blob,
+    TextEncoder,
+    crypto,
     console,
     setTimeout,
     clearTimeout,
@@ -56,7 +58,10 @@ test("manifest worker keeps one core when loading the parser bundle", () => {
   assert.equal(typeof core.unproxyHostname, "function");
   assert.equal(core.normalizeProxyHost(" HTTPS://Example-U.idm.oclc.org/ "), "example-u.idm.oclc.org");
   assert.equal(core.normalizeProxyHost(" "), "");
-  for (const invalid of ["https://", "http://proxy.example.edu", "proxy.example.edu/login?qurl=x", "user@proxy.example.edu", "proxy.example.edu:3000", "127.0.0.1", "proxy.local", "proxy.localhost", "bad..example.edu"]) {
+  // Self-hosted EZproxy may listen on its own HTTPS port; the default port is dropped.
+  assert.equal(core.normalizeProxyHost("https://EZproxy.Example.edu:2443/"), "ezproxy.example.edu:2443");
+  assert.equal(core.normalizeProxyHost("ezproxy.example.edu:443"), "ezproxy.example.edu");
+  for (const invalid of ["https://", "http://proxy.example.edu", "proxy.example.edu/login?qurl=x", "user@proxy.example.edu", "proxy.example.edu:", "proxy.example.edu:0", "proxy.example.edu:65536", "127.0.0.1", "proxy.local", "proxy.localhost", "bad..example.edu"]) {
     assert.throws(() => core.normalizeProxyHost(invalid));
     assert.equal(core.parseProxyHost(invalid), null);
   }
@@ -215,6 +220,64 @@ test("EZproxy hostname decoding restores literal hyphens and keeps dotted proxy 
   const path = "/products/ejournals/abstract/10.1055/a-2764-8938";
   assert.equal(core.sameArticleUrl("https://www-thieme--connect-de.example-u.idm.oclc.org" + path, "https://www.thieme-connect.de" + path), true);
 });
+
+const ieeeArticleHtml = '<script>xplGlobal.document.metadata={"articleNumber":"123","doi":"10.1109/target","pdfPath":"/123.pdf"};</script>';
+for (const proxyHost of ["ezproxy.example.edu", "ezproxy.example.edu:2443"]) {
+  const at = (label) => `https://${label}.${proxyHost}`;
+  test(`self-hosted ${proxyHost}: shared publisher rules decode the configured suffix`, () => {
+    const context = worker(() => {}), core = context.CiteMineCore;
+    assert.equal(core.unproxyHostname("www-thieme--connect-de.ezproxy.example.edu", proxyHost), "www.thieme-connect.de");
+    assert.equal(core.unproxyHostname("ezproxy.example.edu", proxyHost), "ezproxy.example.edu");
+    assert.equal(core.unproxyHostname("www-nature-com.ezproxy.example.edu"), "www-nature-com.ezproxy.example.edu");
+    assert.equal(core.matchesArticle({ articleUrl: canonical, proxyHost }, { articleUrl: at("www-nature-com") + "/articles/target" }), true);
+    const tf = at("www-tandfonline-com") + "/doi/epdf/10.1080/target";
+    assert.equal(core.normalizePdfUrl(tf, undefined, proxyHost), tf.replace("/epdf/", "/pdf/"));
+    Object.assign(context, { proxyHost, url: at("www-sciencedirect-com") + "/science/article/pii/S0960894X18302804" });
+    assert.equal(vm.runInContext('CiteMineHTML.parseArticle("", url, proxyHost).pdfUrl', context), context.url + "/pdfft?isDTMRedir=true&download=true");
+    assert.equal(vm.runInContext('CiteMineHTML.parseArticle("", url).pdfUrl', context), undefined);
+    Object.assign(context, { url: at("ieeexplore-ieee-org") + "/document/123/", html: ieeeArticleHtml });
+    assert.equal(vm.runInContext("CiteMineHTML.parseArticle(html, url, proxyHost).pdfUrl", context), at("ieeexplore-ieee-org") + "/123.pdf");
+    Object.assign(context, { viewer: at("ieeexplore-ieee-org") + "/stamp/stamp.jsp?arnumber=123", html: '<iframe src="/stampPDF/getPDF.jsp?arnumber=123"></iframe>' });
+    assert.equal(vm.runInContext('CiteMineHTML.parseIeeePdfViewer(html, viewer, "123", proxyHost)', context), at("ieeexplore-ieee-org") + "/stampPDF/getPDF.jsp?arnumber=123");
+  });
+
+  test(`self-hosted ${proxyHost}: fallback logs in, follows the IEEE viewer and reports the host with HTML`, async () => {
+    const original = "https://ieeexplore.ieee.org/document/123/";
+    const entry = `https://${proxyHost}/login?qurl=${encodeURIComponent(original)}`;
+    const article = at("ieeexplore-ieee-org") + "/document/123/", viewer = at("ieeexplore-ieee-org") + "/stamp/stamp.jsp?arnumber=123";
+    const pdf = at("ieeexplore-ieee-org") + "/stampPDF/getPDF.jsp?arnumber=123";
+    const events = [], receipts = [], uploads = [], failures = [];
+    const context = worker(async (url) => {
+      events.push(url);
+      if (url === original) throw new TypeError("Failed to fetch");
+      if (url === entry) return response(ieeeArticleHtml, article, { "content-type": "text/html" });
+      if (url === at("ieeexplore-ieee-org") + "/123.pdf") return response(`<iframe src="${pdf}"></iframe>`, viewer, { "content-type": "text/html" });
+      if (url === pdf) return response("%PDF-self-hosted", url, { "content-type": "application/pdf" });
+      throw new Error("unexpected request " + url);
+    }, { proxyHost });
+    Object.assign(context.CiteMinePublisherSession, { acquire: async () => { throw new Error("session denied"); } });
+    context.api = async (path, init) => {
+      const receipt = () => JSON.parse(decodeURIComponent(init.headers["X-CiteMine-Receipt"]));
+      if (path.startsWith("/html")) { receipts.push(receipt()); return { accepted: false }; }
+      if (path.startsWith("/upload")) uploads.push({ receipt: receipt(), body: await init.body.text() });
+      if (path === "/failure") failures.push(JSON.parse(init.body).error);
+      return { active: true };
+    };
+    context.task = { articleUrl: original, doi: "10.1109/target", acceptHtml: true, id: "self-hosted", lease: "lease", deadline: Date.now() + 10000 };
+    await vm.runInContext("processTask(task)", context);
+    assert.deepEqual(failures, []);
+    assert.deepEqual(events, [original, entry, at("ieeexplore-ieee-org") + "/123.pdf", pdf]);
+    assert.equal(receipts[0].proxyHost, proxyHost);
+    assert.equal(receipts[0].articleUrl, article);
+    assert.equal(uploads[0].body, "%PDF-self-hosted");
+    const explicit = [];
+    const nested = worker(async (url) => { explicit.push(url); throw new Error("denied"); });
+    Object.assign(nested.CiteMinePublisherSession, { acquire: async (t) => { explicit.push("page:" + t.articleUrl); throw new Error("denied"); } });
+    Object.assign(nested, { task: { articleUrl: article, proxyHost }, signal: new AbortController().signal, report: async () => {} });
+    await assert.rejects(vm.runInContext("acquirePaper(task,signal,report)", nested), /denied/);
+    assert.deepEqual(explicit, [article, "page:" + article]);
+  });
+}
 
 test("DOI resolves and successful original-site PDF never requests a configured proxy or touches tabs", async () => {
   const requests = [],

@@ -9,9 +9,14 @@ import { getSettings } from "@/Services/Settings";
 
 export const MAX_HTML_BYTES = 8 * 1024 * 1024;
 
-function publisherUrl(value: string): URL {
+function publisherUrl(value: string, proxyHost: string | undefined): URL {
   const url = new URL(value);
-  url.hostname = unproxyHostname(url.hostname);
+  const hostname = unproxyHostname(url.hostname, proxyHost);
+  if (hostname !== url.hostname) {
+    // A self-hosted proxy's port belongs to the proxy, not to the publisher origin.
+    url.hostname = hostname;
+    url.port = "";
+  }
   return url;
 }
 
@@ -20,6 +25,7 @@ export async function extractBrowserHtml(
   html: string,
   articleUrl: string,
   target: { articleUrl: string; doi?: string },
+  proxyHost?: string,
 ): Promise<ExtractedFullText | null> {
   const { document } = parseHTML(html);
   const doiValues = Array.from(document.querySelectorAll("meta[name]")).filter((node) =>
@@ -30,8 +36,8 @@ export async function extractBrowserHtml(
   if (expected != null && observed.length > 0 && !observed.includes(expected))
     throw new Error("HTML article DOI differs from requested DOI");
   if (expected == null || !observed.includes(expected)) {
-    const actual = publisherUrl(articleUrl),
-      requested = publisherUrl(target.articleUrl);
+    const actual = publisherUrl(articleUrl, proxyHost),
+      requested = publisherUrl(target.articleUrl, proxyHost);
     if (
       actual.origin !== requested.origin ||
       actual.pathname.replace(/\/$/, "") !== requested.pathname.replace(/\/$/, "") ||
@@ -39,7 +45,9 @@ export async function extractBrowserHtml(
     )
       return null;
   }
-  const selector = getStrategiesForUrl(publisherUrl(articleUrl).href).find((strategy) => strategy.type === "html");
+  const selector = getStrategiesForUrl(publisherUrl(articleUrl, proxyHost).href).find(
+    (strategy) => strategy.type === "html",
+  );
   const minWords = getSettings().retrieval.minArticleWords;
   const extracted = await extractHtmlContent(
     html,

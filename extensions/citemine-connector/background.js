@@ -34,14 +34,14 @@ async function api(path, init = {}) {
 }
 const post = (path, value) =>
   api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
-function readArticle(includeHtml = false) {
+function readArticle(includeHtml = false, proxyHost = "") {
   const meta = (name) => document.querySelector('meta[name="' + name + '"]')?.content;
   // IEEE exposes article metadata in a JSON assignment before its app renders.
   // Parse only that JSON value; never execute publisher scripts.
   let ieee;
   const pageUrl = new URL(location.href);
   const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && CiteMineCore.unproxyHostname(pageUrl.hostname) === "ieeexplore.ieee.org") {
+  if (ieeeId && CiteMineCore.unproxyHostname(pageUrl.hostname, proxyHost) === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -127,6 +127,7 @@ function readArticle(includeHtml = false) {
 }
 async function inspect(tabId, signal, includeHtml = false) {
   signal?.throwIfAborted();
+  const { proxyHost } = await proxySettings();
   let timer;
   let cancel;
   try {
@@ -140,12 +141,12 @@ async function inspect(tabId, signal, includeHtml = false) {
         // Serialized functions run in the tab's isolated world, without worker globals.
         await chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, files: ["connectorCore.js"] });
         signal?.throwIfAborted();
-        return chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml] });
+        return chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml, proxyHost] });
       })(),
       deadline,
     ]);
     const article = result[0]?.result;
-    if (article?.pdfUrl) article.pdfUrl = CiteMineCore.normalizePdfUrl(article.pdfUrl, article.articleUrl);
+    if (article?.pdfUrl) article.pdfUrl = CiteMineCore.normalizePdfUrl(article.pdfUrl, article.articleUrl, proxyHost);
     return article;
   } finally {
     clearTimeout(timer);
@@ -168,7 +169,8 @@ const PROXY_PUBLISHERS = [
 function accessUrl(value, proxyHost) {
   const u = CiteMineCore.validateRemoteUrl(value);
   const host = CiteMineCore.parseProxyHost(proxyHost);
-  if (!host || u.hostname === host || u.hostname.endsWith("." + host)) return u.href;
+  const hostname = (host || "").replace(/:\d+$/, "");
+  if (!host || u.hostname === hostname || u.hostname.endsWith("." + hostname)) return u.href;
   if (PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
     return "https://" + host + "/login?qurl=" + encodeURIComponent(u.href);
   }
@@ -191,6 +193,7 @@ async function tryHtml(task, article, html, signal, report) {
       "X-CiteMine-Receipt": encodeURIComponent(JSON.stringify({
         articleUrl: article.articleUrl, finalUrl: article.articleUrl,
         doi: article.doi, title: article.title, elapsedMs: Date.now() - task.started,
+        proxyHost: task.proxyHost || undefined,
       })),
     },
     body: bytes,
@@ -202,7 +205,7 @@ async function fetchArticle(task, signal, progress, report) {
   CiteMineCore.validateRemoteUrl(task.articleUrl);
   // Popup requests already carry the selected page's metadata and PDF URL.
   if (task.pdfUrl && !task.acceptHtml)
-    return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl) }, pdf: null };
+    return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl, task.proxyHost) }, pdf: null };
   const request = async (url) => {
     try {
       return await fetch(url, { credentials: "include", redirect: "follow", signal });
@@ -220,7 +223,7 @@ async function fetchArticle(task, signal, progress, report) {
       return { article: { ...task, articleUrl: response.url }, pdf: await readPdf(response, progress) };
     }
     const html = await response.text();
-    const article = CiteMineHTML.parseArticle(html, response.url);
+    const article = CiteMineHTML.parseArticle(html, response.url, task.proxyHost);
     // Resolve DOI requests against the actual publisher URL, while always rejecting
     // an explicit mismatching DOI supplied by the publisher metadata.
     const expected = { ...task, articleUrl: response.url };
@@ -239,7 +242,7 @@ async function fetchArticle(task, signal, progress, report) {
     throw error;
   }
 }
-async function fetchPdf(url, signal, progress, request) {
+async function fetchPdf(url, signal, { progress, request, proxyHost } = {}) {
   const initial = CiteMineCore.validateRemoteUrl(url);
   const fetcher = request || ((target) => fetch(target, { credentials: "include", redirect: "follow", signal }));
   let response = await fetcher(url);
@@ -247,11 +250,11 @@ async function fetchPdf(url, signal, progress, request) {
   if (
     response.ok &&
     /text\/html/i.test(response.headers.get("content-type") || "") &&
-    CiteMineCore.unproxyHostname(final.hostname) === "ieeexplore.ieee.org" &&
+    CiteMineCore.unproxyHostname(final.hostname, proxyHost) === "ieeexplore.ieee.org" &&
     final.pathname === "/stamp/stamp.jsp"
   ) {
     const expectedId = initial.searchParams.get("arnumber") || initial.pathname.match(/\/(\d+)\.pdf$/)?.[1];
-    const pdfUrl = CiteMineHTML.parseIeeePdfViewer(await response.text(), response.url, expectedId);
+    const pdfUrl = CiteMineHTML.parseIeeePdfViewer(await response.text(), response.url, expectedId, proxyHost);
     if (!pdfUrl) throw new Error("IEEE PDF reader did not expose a matching article PDF");
     signal.throwIfAborted();
     response = await fetcher(pdfUrl);
@@ -329,7 +332,7 @@ async function acquireAtUrl(task, signal, report) {
     await report("fetching-pdf");
     try {
       acquired.pdf = await networkAttempt(
-        (attemptSignal, progress) => fetchPdf(acquired.article.pdfUrl, attemptSignal, progress),
+        (attemptSignal, progress) => fetchPdf(acquired.article.pdfUrl, attemptSignal, { progress, proxyHost: task.proxyHost }),
         signal,
       );
     } catch (error) {
@@ -338,9 +341,10 @@ async function acquireAtUrl(task, signal, report) {
       // spending time opening a page. No cookie values leave the extension.
       acquired.pdf = await networkAttempt(
         async (attemptSignal, progress) =>
-          fetchPdf(acquired.article.pdfUrl, attemptSignal, progress, (url) =>
-            CiteMinePublisherSession.sessionFetch(url, attemptSignal, acquired.article.articleUrl),
-          ),
+          fetchPdf(acquired.article.pdfUrl, attemptSignal, {
+            progress, proxyHost: task.proxyHost,
+            request: (url) => CiteMinePublisherSession.sessionFetch(url, attemptSignal, acquired.article.articleUrl),
+          }),
         signal,
       );
     }
@@ -414,7 +418,7 @@ async function processTask(task) {
     let pdf = acquired.pdf;
     if (!pdf) {
       await report("fetching-pdf");
-      pdf = await fetchPdf(article.pdfUrl, controller.signal);
+      pdf = await fetchPdf(article.pdfUrl, controller.signal, { proxyHost: task.proxyHost });
     }
     await report("uploading-pdf");
     await api("/upload?id=" + task.id + "&lease=" + task.lease, {

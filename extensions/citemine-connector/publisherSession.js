@@ -113,7 +113,8 @@ const CiteMinePublisherSession = (() => {
     let installed = false;
     try {
       if (requestHeaders.length) {
-        const host = new URL(url).hostname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // `host` keeps a non-default port, e.g. a self-hosted EZproxy on :2443.
+        const host = new URL(url).host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         await chrome.declarativeNetRequest.updateSessionRules({
           removeRuleIds: [ruleId],
           addRules: [
@@ -217,7 +218,7 @@ const CiteMinePublisherSession = (() => {
       await report("fetching-pdf");
       let pdf;
       try {
-        pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(owned.article.pdfUrl, attemptSignal, progress, (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl)), signal);
+        pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(owned.article.pdfUrl, attemptSignal, { progress, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal);
       } catch (error) {
         signal.throwIfAborted();
         await report("visible-window-fallback");
@@ -226,7 +227,7 @@ const CiteMinePublisherSession = (() => {
         const finalUrl = await verifiedWindow(owned.article.pdfUrl, signal);
         await report("fetching-pdf");
         try {
-          pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(finalUrl, attemptSignal, progress, (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl)), signal, 30000);
+          pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(finalUrl, attemptSignal, { progress, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal, 30000);
         } catch (error) {
           const target = new URL(finalUrl);
           throw new Error(`${error.message}; captured PDF location: ${target.hostname}${target.pathname}`);
