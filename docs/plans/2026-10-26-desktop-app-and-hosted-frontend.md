@@ -223,7 +223,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
   → requestSingleInstanceLock()（第二个实例只聚焦已有窗口）
   → execFile(<resources>/citemine/citemine, ["serve", "--daemon", "--json"], { windowsHide })
        └ SEA 内 ensureDaemon：校验服务 / 数据目录 / 版本 → 未运行则拉起 → 输出 {port, version, dataDir}
-       └ 版本错配时 POST /shutdown/idle；忙碌或不支持安全重启则报错，无任务时等待退出并重启
+       └ 双方都是发布版 SEA 且构建身份（版本 + 可执行文件哈希）不同时 POST /shutdown/idle；忙碌则报错，无任务时等待退出并重启。开发版或无构建 ID 的旧守护进程只在版本相同时复用，从不被停止（§8）
   → BrowserWindow.loadURL("http://127.0.0.1:<port>/")
        contextIsolation: true, sandbox: true, nodeIntegration: false；v1 无 preload
 ```
@@ -284,3 +284,17 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - "守护进程生命周期 发心跳呗 这样下次打开如果不超过10分钟还能秒开 相当于preload"
 - "electron可以现在就做 一大把开发者没有开发者账号的"
 - "自动更新 好像也能做 毕竟我们是自行分发的"
+
+## 8. 2026-10-31 修订（代码审查）
+
+### 8.1 版本身份
+
+问题：`Lib/Version.ts` 写死 0.1.0，桌面 `package.json` 也是 0.1.0。桌面更新后，仍在运行的旧守护进程（退出壳不杀它）照样通过相等比较被复用、继续托管旧前端，§4.4 的按版本重启从未触发。
+
+- **semver 唯一来源是根 `package.json`**：tsconfig 别名 `@root/package.json` + JSON import，tsx 与 esbuild（ESM 与 SEA 的 CJS）都直接解析，不加 build.mjs define。OpenAPI 文档版本同源。桌面 `package.json` 的版本只供 electron-builder 与 `app.getVersion()`，preflight 校验它等于根版本、也等于 SEA `--version`。
+- **发布版构建 ID = SEA 可执行文件 SHA-256 前 12 位**：`node:sea` 的 `isSea()` 判定发布版；守护进程在监听前算好，更新替换磁盘文件后旧进程仍报告它启动时的构建。本机 122 MB 测试 SEA 启动连哈希约 0.1 s。tsx 开发版和仓库 `dist` / 便携包没有构建 ID（`/health` 的 `build: null`）。
+- **为什么这样选**：不能改 `build-sea.mjs` / `build.mjs`（数据目录改动并行进行）。构建期写戳文件，要么排在 build-sea 的 `--zip` 归档之后（归档里缺文件），要么写进仓库 `resources/`（开发版也会读到，把自己当成发布版）；只同步桌面版本号又区分不了同一 semver 的两次构建。哈希可执行文件不依赖构建脚本、不会忘记更新，并与实际运行的二进制一一对应。代价：桌面包内经 electron-builder 重新签名的 SEA 与独立 CLI 包哈希不同，同一构建的两份安装互相视为不同构建；只有桌面壳的 `serve --daemon --json` 会触发替换，且只在旧进程空闲时替换一次，不会来回切换。
+- **复用规则**（`Lib/Version.ts` `planDaemonReuse`，`DaemonClient.connectDaemon`）：双方都是发布版且身份不同 → `POST /shutdown/idle`，等健康检查失败且端口文件删除（数据库已关闭）后再拉起自带版本；有任务时 409，报错让用户先结束任务。任一方是开发版 → 只在版本相同时复用，从不停止开发版守护进程（原行为）。10-31 之前的守护进程没有 `build` 字段 → 发布版客户端既不复用也不停止，报错提示 `citemine stop`；这是从 10-28 版本升级时的一次性手动步骤。
+- **更旧的守护进程**：10-27 之前的 `/health` 只返回 `{status:"ok"}`，原先报"没有 CiteMine 身份"会误导用户；现在说明它很可能是旧版 CiteMine，并给出 `citemine stop`、`curl -X POST …/shutdown` 或结束进程三种停止方式。
+- `serve --daemon --json` 输出增加 `build` 与 `started`（本次调用是否拉起了守护进程）。
+- 未做：Windows 上运行中的 `citemine.exe` 被锁定，阶段 3 自动更新安装前需要先让旧守护进程退出，届时一起处理。

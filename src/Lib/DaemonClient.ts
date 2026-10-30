@@ -13,7 +13,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { paperListResponseSchema, type PaperMetadata } from "@/Types/Library";
 import { resolveDataDir } from "@/Lib/Paths";
-import { daemonHealthSchema } from "@/Types/Daemon";
+import { daemonHealthSchema, legacyHealthSchema, type DaemonHealth } from "@/Types/Daemon";
+import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Version";
 
 // ─── Error class ───
 
@@ -52,14 +53,15 @@ export function getDaemonUrl(): string {
 
 // ─── ensureDaemon ───
 
-async function readDaemonHealth(url: string): Promise<ReturnType<typeof daemonHealthSchema.parse> | null> {
+async function readDaemonHealth(url: string): Promise<DaemonHealth | null> {
   let res: Response;
   try {
     res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
   } catch {
     return null; // No listener or a timed-out listener: try starting the daemon.
   }
-  const message = `Port at ${url} is occupied by a service without CiteMine daemon identity. Stop it or choose another port.`;
+  const stopHint = `stop it with \`citemine stop\`, \`curl -X POST ${url}/shutdown\` or by ending its process, then retry`;
+  const message = `Port at ${url} is occupied by a service without CiteMine daemon identity — another program, or a CiteMine daemon from before 2026-10-27. Stop that program or choose another port (CITEMINE_PORT); for an old CiteMine, ${stopHint}.`;
   if (!res.ok) throw new Error(message);
   let body: unknown;
   try {
@@ -68,8 +70,13 @@ async function readDaemonHealth(url: string): Promise<ReturnType<typeof daemonHe
     throw new Error(message, { cause });
   }
   const parsed = daemonHealthSchema.safeParse(body);
-  if (!parsed.success) throw new Error(message);
-  return parsed.data;
+  if (parsed.success) return parsed.data;
+  if (legacyHealthSchema.safeParse(body).success) {
+    throw new Error(
+      `Port at ${url} answers like a CiteMine daemon from before 2026-10-27, which cannot report its version or data directory. To replace it, ${stopHint}.`,
+    );
+  }
+  throw new Error(message);
 }
 
 /**
@@ -77,12 +84,26 @@ async function readDaemonHealth(url: string): Promise<ReturnType<typeof daemonHe
  * Prints a message to stderr if daemon needs starting.
  */
 export async function ensureDaemon(
-  opts?: { port?: number; expectedVersion?: string },
+  opts?: { port?: number; expected?: DaemonIdentity },
   trace?: boolean,
   debug?: boolean,
 ): Promise<number> {
+  return (await connectDaemon(opts, trace, debug)).port;
+}
+
+/**
+ * ensureDaemon, also reporting whether this call started the daemon. With `expected`, a release
+ * daemon of another build is stopped once idle (`/shutdown/idle`) and replaced; development daemons
+ * are only reused on an equal version (planDaemonReuse).
+ */
+export async function connectDaemon(
+  opts?: { port?: number; expected?: DaemonIdentity },
+  trace?: boolean,
+  debug?: boolean,
+): Promise<{ port: number; started: boolean }> {
   const port = opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
+  const expected = opts?.expected;
 
   // Health check — already running?
   const health = await readDaemonHealth(url);
@@ -92,19 +113,25 @@ export async function ensureDaemon(
         `CiteMine at ${url} uses ${health.dataDir}; requested ${resolveDataDir()}. Use its data directory or choose another port.`,
       );
     }
-    if (opts?.expectedVersion == null || health.version === opts.expectedVersion) return port;
-    const stopped = await fetch(`${url}/shutdown/idle`, {
-      method: "POST",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!stopped.ok) {
+    const plan = expected == null ? "reuse" : planDaemonReuse(health, expected);
+    if (expected == null || plan === "reuse") return { port, started: false };
+    const mismatch = `CiteMine at ${url} runs ${formatIdentity(health)}; this client needs ${formatIdentity(expected)}.`;
+    if (plan === "refuse") {
       throw new Error(
-        `Daemon ${health.version} differs from ${opts.expectedVersion}; safe restart refused (${stopped.status}). Finish running tasks and stop the old daemon before reopening CiteMine.`,
+        `${mismatch} A daemon is replaced automatically only between two release builds, so development and pre-build-id daemons are left running: stop it with \`citemine stop\` (or end \`yarn dev\` / its process), then reopen CiteMine.`,
       );
     }
+    const stopped = await fetch(`${url}/shutdown/idle`, { method: "POST", signal: AbortSignal.timeout(5000) });
+    if (!stopped.ok) {
+      throw new Error(
+        `${mismatch} Safe restart refused (${stopped.status}): finish or cancel its running tasks, then reopen CiteMine.`,
+      );
+    }
+    // The port file is removed last in shutdown, after the database is closed.
+    const portFile = join(resolveDataDir(), "daemon.port");
     const deadline = Date.now() + 10_000;
-    while (await readDaemonHealth(url)) {
-      if (Date.now() >= deadline) throw new Error("Old daemon did not shut down within 10s");
+    while ((await readDaemonHealth(url)) != null || existsSync(portFile)) {
+      if (Date.now() >= deadline) throw new Error(`Old daemon ${formatIdentity(health)} did not shut down within 10s`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
@@ -147,11 +174,11 @@ export async function ensureDaemon(
     if (ready != null) {
       if (ready.dataDir !== resolveDataDir())
         throw new Error(`Daemon data directory does not match ${resolveDataDir()}`);
-      if (opts?.expectedVersion != null && ready.version !== opts.expectedVersion) {
-        throw new Error(`Daemon version ${ready.version} does not match ${opts.expectedVersion}`);
+      if (expected != null && planDaemonReuse(ready, expected) !== "reuse") {
+        throw new Error(`Started daemon ${formatIdentity(ready)} does not match ${formatIdentity(expected)}`);
       }
       process.stderr.write("Daemon ready.\n");
-      return port;
+      return { port, started: true };
     }
   }
 

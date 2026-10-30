@@ -18,14 +18,14 @@ import "dotenv/config";
 
 import { Command } from "commander";
 import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
-import { daemonListPapers } from "@/Lib/DaemonClient";
+import { connectDaemon, daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve, join } from "node:path";
 import type { UploadResultEvent } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
-import { CITEMINE_VERSION } from "@/Lib/Version";
+import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { zoteroConfigSchema } from "@/Types/Zotero";
 
 // ─── ANSI colors ───
@@ -167,10 +167,11 @@ program
       if (opts.json === true && opts.daemon !== true) die("--json requires --daemon");
 
       if (opts.daemon === true) {
-        const port = await ensureDaemon(
+        const build = await citemineBuildId();
+        const { port, started } = await connectDaemon(
           {
             ...(opts.port != null ? { port: Number(opts.port) } : {}),
-            ...(opts.json === true ? { expectedVersion: CITEMINE_VERSION } : {}),
+            ...(opts.json === true ? { expected: { version: CITEMINE_VERSION, build } } : {}),
           },
           enableTrace,
           opts.debug,
@@ -182,7 +183,7 @@ program
         });
         out(
           opts.json === true
-            ? JSON.stringify({ port, version: CITEMINE_VERSION, dataDir: resolveDataDir() })
+            ? JSON.stringify({ port, version: CITEMINE_VERSION, build, started, dataDir: resolveDataDir() })
             : `Daemon running on port ${port}`,
         );
       } else {

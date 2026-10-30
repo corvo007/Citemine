@@ -22,6 +22,7 @@ import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Q
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { IdleClock } from "@/Lib/IdleClock";
+import { citemineBuildId } from "@/Lib/Version";
 import {
   getSettings,
   saveLlmProviders,
@@ -276,6 +277,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Start HTTP server ──
 
+  // Fix the build identity before listening, so /health reports the executable this daemon started from.
+  await citemineBuildId();
   const server: ServerType = serve({ fetch: wrappedFetch, port, hostname });
   log.info(`Server running on http://${hostname}:${port}`);
 
