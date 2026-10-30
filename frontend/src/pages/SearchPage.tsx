@@ -96,6 +96,8 @@ export function SearchPage() {
   const hasRun = routeQueryId != null || statusStep !== "idle" || done;
   // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
   const canFollowUp = !demo && routeQueryId != null && done && !isRunning && answer.length > 0;
+  // A finished run that found nothing; its stored answer is the API's English notice, worded here.
+  const noEvidence = done && !cancelled && error == null && connectionError == null && evidence.length === 0;
   const quoteSelection = useSelectionQuote(articleRef, canFollowUp);
 
   const clearDemoTimers = useCallback(() => {
@@ -421,7 +423,7 @@ export function SearchPage() {
               onCancel={cancelSearch}
               onNewSearch={() => navigate("/search")}
               buildExport={buildExport}
-              exportDisabled={!done || answerBody.trim().length === 0 || followUps.running}
+              exportDisabled={!done || noEvidence || answerBody.trim().length === 0 || followUps.running}
             />
           </div>
         )}
@@ -463,7 +465,7 @@ export function SearchPage() {
 
           {/* The answer scrolls on its own so the evidence panel beside it stays put. */}
           <article ref={articleRef} className="min-h-0 flex-1 overflow-y-auto py-6">
-            {answer.length > 0 ? (
+            {answer.length > 0 && !noEvidence ? (
               <div className="max-w-[72ch]">
                 <header className="mb-5 border-b border-line pb-4">
                   <h1 className="whitespace-pre-line font-serif text-xl font-semibold leading-snug tracking-tight text-ink">
@@ -538,6 +540,8 @@ export function SearchPage() {
                 cancelled={cancelled}
                 statusDetail={statusDetail}
                 error={error}
+                noEvidence={noEvidence}
+                mode={searchMode}
                 onRegenerate={regenerateAnswer}
               />
             ) : (
@@ -582,7 +586,7 @@ export function SearchPage() {
         highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
         onOpen={openEvidence}
         actions={
-          done && answerBody.length > 0 ? (
+          done && !noEvidence && answerBody.length > 0 ? (
             <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />
           ) : null
         }

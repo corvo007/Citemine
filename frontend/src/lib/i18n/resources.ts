@@ -84,6 +84,9 @@ export const resources = {
         waitingForStream: "等待服务响应…",
         noAnswer: "本次检索没有生成回答",
         noAnswerHint: "证据已检索到，但回答模型没有返回内容。可以重试，或在设置 → 模型角色里换一个回答模型。",
+        noEvidence: "没有找到相关证据",
+        noEvidenceLocalHint: "论文库里没有与问题相关的段落。可以先添加论文，或改用在线检索。",
+        noEvidenceHint: "各来源都没有找到相关段落或合格摘要。可以放宽问题或调整筛选条件后重试。",
         idleTitle: "输入研究问题开始检索",
         idleSubtitle: "段落级证据 · 可溯源引用 · 跨源检索",
         cancelledByUser: "用户已取消",
@@ -349,6 +352,10 @@ export const resources = {
         noAnswer: "No answer was generated",
         noAnswerHint:
           "Evidence was retrieved, but the answer model returned nothing. Try again, or pick another answer model under Settings → Model roles.",
+        noEvidence: "No relevant evidence found",
+        noEvidenceLocalHint: "No passage in your libraries matches the question. Add papers, or search online.",
+        noEvidenceHint:
+          "No source returned a relevant passage or a qualifying abstract. Broaden the question or adjust the filters, then try again.",
         idleTitle: "Enter a research question to start searching",
         idleSubtitle: "Paragraph-level evidence · Traceable citations · Cross-source retrieval",
         cancelledByUser: "Cancelled by user",

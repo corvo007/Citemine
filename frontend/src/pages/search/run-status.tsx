@@ -64,28 +64,38 @@ export function RunStatusPanel({
 }
 
 /**
- * A finished run with no answer to show: cancelled, failed, or an answer model that returned nothing. For a cancel, the reason it carries ("Server restarted") beats the generic label.
+ * A finished run with no answer to show: cancelled, failed, nothing found, or an answer model that
+ * returned nothing. For a cancel, the reason it carries ("Server restarted") beats the generic label.
  */
 export function RunEndNotice({
   cancelled,
   statusDetail,
   error,
+  noEvidence,
+  mode,
   onRegenerate,
 }: {
   cancelled: boolean;
   statusDetail: string;
   error: UiMessage | null;
+  noEvidence: boolean;
+  mode: QuickSearchMode;
   onRegenerate: () => void;
 }) {
   const { t } = useTranslation();
+  const hint = !noEvidence
+    ? "search.noAnswerHint"
+    : mode === "local"
+      ? "search.noEvidenceLocalHint"
+      : "search.noEvidenceHint";
   return (
     <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
       <p>
         {cancelled
           ? statusDetail || t("search.cancelledByUser")
-          : messageText(error ?? { key: "search.noAnswer" })}
+          : messageText(error ?? { key: noEvidence ? "search.noEvidence" : "search.noAnswer" })}
       </p>
-      {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
+      {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t(hint)}</p>}
       <Button icon={RefreshCw} onClick={onRegenerate} className="mt-3">
         {t("followUp.regenerate")}
       </Button>
