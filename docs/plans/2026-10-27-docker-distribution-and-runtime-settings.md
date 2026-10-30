@@ -57,9 +57,26 @@ docker compose down
 
 镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证 API v4，保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。Git LFS 模型未下载时立即报错。
 
-容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；Zotero 两项按上文「只作初始值」规则写入，未提供或留空不覆盖界面保存值。
+容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。
+
+> **端口只发布到 127.0.0.1。** 容器内必须监听 `0.0.0.0`，能否被局域网访问取决于端口映射。`docker run -p 3000:3000` 会发布到宿主机所有网卡，同一网络的任何人都能读 `GET /api/settings`（含 API key 明文）、调用写接口：Host / Origin 检查只防浏览器里的 DNS rebinding，直接发请求可以伪造 `Host: localhost`，而且服务没有登录鉴权。不用 Compose 时写成：
+>
+> ```sh
+> docker run -d --name citemine -p 127.0.0.1:3000:3000 -v citemine-data:/data citemine:local
+> ```
+>
+> 需要从其他设备访问时，用 SSH 隧道或自带鉴权的反向代理，不要直接发布端口；`CITEMINE_ALLOWED_HOSTS` 只放行主机名，不是访问控制。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；Zotero 两项按上文「只作初始值」规则写入，未提供或留空不覆盖界面保存值。
 
 宿主机 Zotero 需后端确实可达的地址；在 Docker Desktop 常用 `host.docker.internal`，其他引擎按其网络配置填写。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
+
+Linux 上换成绑定挂载前，先把宿主机目录交给容器用户（UID / GID 10001），否则容器写不进 `/data`、启动即失败；Docker Desktop（macOS / Windows）的文件共享会转换权限，一般不需要这一步：
+
+```sh
+mkdir -p ./citemine-data
+sudo chown -R 10001:10001 ./citemine-data
+# compose.yaml：volumes 改为 - ./citemine-data:/data
+# 或：docker run ... -v "$PWD/citemine-data:/data" citemine:local
+```
 
 验证命令：`docker compose config --quiet`、`docker build --platform linux/amd64 -t citemine:local .`、`node scripts/smoke-docker.mjs citemine:local`。Smoke 使用独立临时容器 / 卷，检查托管、API 边界、原生加载及重建后配置持久化，结束后清理自身测试资源。GitHub Actions 的 `docker-smoke` 工作流执行同样检查，不发布镜像。
 
@@ -115,3 +132,4 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 - **`serve --config` 的 `zotero` 块**：此前直接替换整份 Zotero 设置，`{"zotero":{"baseUrl":…}}` 会清空 token 与路径映射；现在先与当前设置合并再校验。配置文件改为 Zod 解析，去掉 `as Record<string, unknown>`。
 - **睡眠后空闲退出**：空闲检查只比较 `Date.now()` 与最后一次请求，整夜睡眠后醒来约 30 s 内就退出，早于页面 120 s 的心跳，窗口开着守护进程却没了。现在检查迟到（挂起）计作活动并记 info 日志；超时与检查间隔数值不变，`0` 时不再创建空转计时器。
 - **缺失资源的缓存头**：缺失的 `/assets/x-hash.js` 返回 404 时带着一年的 `immutable` 缓存头，浏览器可能长期记住这个 404；现在只给实际存在的文件发长缓存头。
+- **Docker 文档补充**：未改 API。补充 `docker run -p 3000:3000` 会把含明文 key 的设置接口暴露给局域网的警告与 `-p 127.0.0.1:3000:3000` 写法；补充 Linux 绑定挂载前 `chown 10001:10001` 的步骤（原文只说换成绑定挂载，容器以 UID 10001 运行，直接换会写不进去）。
