@@ -10,12 +10,14 @@ import { reconnectQuery, streamQuery, type SseHandlers } from "@/lib/sse/stream"
 import type { SseEnvelope } from "@/lib/sse/events";
 import { api } from "@/lib/api/client";
 import { i18n } from "@/lib/i18n";
+import type * as ApiClient from "@/lib/api/client";
 
 vi.mock("@/lib/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/lib/sse/stream", () => ({ reconnectQuery: vi.fn(), streamQuery: vi.fn(), regenerateQuery: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ api: {
-  getQuery: vi.fn(), listFollowUps: vi.fn(), cancelQuery: vi.fn(), resumeDr: vi.fn(),
-} }));
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  api: { getQuery: vi.fn(), listFollowUps: vi.fn(), cancelQuery: vi.fn(), resumeDr: vi.fn() },
+}));
 
 function deferred() {
   let resolve!: () => void;
@@ -119,6 +121,32 @@ describe.each(["search", "dr"] as const)("%s stream ownership", (kind) => {
     expect(kind === "search" ? useQueryStore.getState().answer : useDrStore.getState().report).toBe("Current answer");
     expect(streamQuery).toHaveBeenCalledTimes(1);
     expect(api.cancelQuery).not.toHaveBeenCalled();
+  });
+
+  it("cancels a run cancelled before its id arrived once the id does, after the page moved on", async () => {
+    let creating!: SseHandlers;
+    vi.mocked(streamQuery).mockImplementation((_body, handlers) => {
+      creating = handlers;
+      return new Promise(() => undefined);
+    });
+    vi.mocked(reconnectQuery).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(api.cancelQuery).mockResolvedValue(undefined);
+    renderPage(kind);
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Live question" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    // A first event without the run's id puts the run on the page with its Cancel button.
+    act(() => creating.onEvent(kind === "search"
+      ? { type: "status", data: { step: "planning" } }
+      : { type: "dr_progress", data: { seq: 1, phase: "planning" } }));
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("common.cancel") }));
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+    await waitFor(() => expect(reconnectQuery).toHaveBeenCalled());
+    expect(creating.signal?.aborted).toBe(false);
+    act(() => creating.onEvent({ type: "status", data: { queryId: "q-live", step: "planning" } }));
+    expect(api.cancelQuery).toHaveBeenCalledWith("q-live");
+    expect(creating.signal?.aborted).toBe(true);
+    expect(screen.getByTestId("route")).toHaveTextContent(`/${kind}/q-history`);
   });
 });
 

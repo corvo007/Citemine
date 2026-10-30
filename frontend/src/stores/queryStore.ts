@@ -21,6 +21,8 @@ export interface QueryRunState {
   error: UiMessage | null;
   /** This page lost the run's stream, or never got it; the run itself may be fine. */
   connectionError: UiMessage | null;
+  /** The backend never answered, so following the run can be tried again on its own. */
+  connectionRetryable: boolean;
 }
 
 export const initialQueryRunState: QueryRunState = {
@@ -34,6 +36,7 @@ export const initialQueryRunState: QueryRunState = {
   cancelled: false,
   error: null,
   connectionError: null,
+  connectionRetryable: false,
 };
 
 export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): QueryRunState {
@@ -90,15 +93,18 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
 interface QueryStore extends QueryRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
+  /** A snapshot is the run's whole state; it replaces the current one in one update (see the DR store). */
+  applyReplay: (events: readonly SseEnvelope[]) => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
-  failConnection: (message: UiMessage) => void;
+  failConnection: (message: UiMessage, retryable: boolean) => void;
 }
 
 export const useQueryStore = create<QueryStore>((set) => ({
   ...initialQueryRunState,
   reset: () => set(initialQueryRunState),
   applyEvent: (event) => set((state) => reduceQueryEvent(state, event)),
-  failConnection: (message) => set({ connectionError: message, done: true }),
+  applyReplay: (events) => set(events.reduce<QueryRunState>(reduceQueryEvent, initialQueryRunState)),
+  failConnection: (message, retryable) => set({ connectionError: message, connectionRetryable: retryable, done: true }),
 }));
 
 function upsertEvidence(current: EvidenceEvent[], next: EvidenceEvent): EvidenceEvent[] {

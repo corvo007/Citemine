@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui";
 import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { Stepper, type QuickSearchMode } from "./components";
 
@@ -57,6 +59,36 @@ export function RunStatusPanel({
           {messageText(error)}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A finished run with no answer to show: cancelled, failed, or an answer model that returned nothing. For a cancel, the reason it carries ("Server restarted") beats the generic label.
+ */
+export function RunEndNotice({
+  cancelled,
+  statusDetail,
+  error,
+  onRegenerate,
+}: {
+  cancelled: boolean;
+  statusDetail: string;
+  error: UiMessage | null;
+  onRegenerate: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
+      <p>
+        {cancelled
+          ? statusDetail || t("search.cancelledByUser")
+          : messageText(error ?? { key: "search.noAnswer" })}
+      </p>
+      {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
+      <Button icon={RefreshCw} onClick={onRegenerate} className="mt-3">
+        {t("followUp.regenerate")}
+      </Button>
     </div>
   );
 }

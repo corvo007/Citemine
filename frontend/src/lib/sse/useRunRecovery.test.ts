@@ -1,10 +1,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useRunRecovery } from "./useRunRecovery";
+import { SUSPEND_SUSPECT_MS, useRunRecovery } from "./useRunRecovery";
 
+let visibility: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 });
 afterEach(() => {
   cleanup();
@@ -12,24 +13,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("replaces a suspended observer once when foreground and online events arrive together", () => {
+function hideFor(ms: number) {
+  visibility.mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+  vi.advanceTimersByTime(ms);
+  visibility.mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+it("leaves a live stream alone on a brief tab switch", () => {
   const recover = vi.fn();
-  renderHook(() => useRunRecovery(true, null, recover));
+  renderHook(() => useRunRecovery(true, null, false, recover));
   act(() => {
-    document.dispatchEvent(new Event("visibilitychange"));
+    hideFor(5000);
+    window.dispatchEvent(new Event("online"));
+    vi.runOnlyPendingTimers();
+  });
+  expect(recover).not.toHaveBeenCalled();
+});
+
+it("follows a run again once after a suspension, however many return events arrive", () => {
+  const recover = vi.fn();
+  renderHook(() => useRunRecovery(true, null, false, recover));
+  act(() => {
+    hideFor(SUSPEND_SUSPECT_MS);
     window.dispatchEvent(new Event("online"));
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     vi.runOnlyPendingTimers();
   });
   expect(recover).toHaveBeenCalledTimes(1);
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+    vi.runOnlyPendingTimers();
+  });
+  expect(recover).toHaveBeenCalledTimes(2);
 });
 
-it("backs off repeated network failures and stops after recovery or unmount", () => {
+it("backs off repeated network failures, starts over after a recovery and stops on unmount", () => {
   const recover = vi.fn();
   const unreachable = () => ({ key: "errors.unreachable" });
-  const { rerender, unmount } = renderHook(
-    ({ error }) => useRunRecovery(true, error, recover), { initialProps: { error: unreachable() } },
-  );
+  const { rerender, unmount } = renderHook(({ error }) => useRunRecovery(true, error, true, recover), {
+    initialProps: { error: unreachable() as { key: string } | null },
+  });
   act(() => vi.advanceTimersByTime(1000));
   expect(recover).toHaveBeenCalledTimes(1);
   rerender({ error: unreachable() });
@@ -37,23 +63,24 @@ it("backs off repeated network failures and stops after recovery or unmount", ()
   expect(recover).toHaveBeenCalledTimes(1);
   act(() => vi.advanceTimersByTime(1));
   expect(recover).toHaveBeenCalledTimes(2);
+  rerender({ error: null });
+  rerender({ error: unreachable() });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(recover).toHaveBeenCalledTimes(3);
   rerender({ error: unreachable() });
   unmount();
   act(() => vi.runOnlyPendingTimers());
-  expect(recover).toHaveBeenCalledTimes(2);
+  expect(recover).toHaveBeenCalledTimes(3);
 });
 
-it("waits while hidden, wakes on return, and leaves finished runs and application errors alone", () => {
+it("waits while hidden, wakes on return, and leaves finished runs and other failures alone", () => {
   const recover = vi.fn();
-  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  visibility.mockReturnValue("hidden");
   const { rerender } = renderHook(
-    ({ enabled, error }) => useRunRecovery(enabled, error, recover),
-    { initialProps: { enabled: true, error: { key: "errors.unreachable" } } },
+    ({ enabled, error, retryable }) => useRunRecovery(enabled, error, retryable, recover),
+    { initialProps: { enabled: true, error: { key: "errors.unreachable" }, retryable: true } },
   );
-  act(() => {
-    document.dispatchEvent(new Event("visibilitychange"));
-    vi.advanceTimersByTime(5000);
-  });
+  act(() => vi.advanceTimersByTime(5000));
   expect(recover).not.toHaveBeenCalled();
   visibility.mockReturnValue("visible");
   act(() => {
@@ -61,13 +88,16 @@ it("waits while hidden, wakes on return, and leaves finished runs and applicatio
     vi.runOnlyPendingTimers();
   });
   expect(recover).toHaveBeenCalledTimes(1);
-  rerender({ enabled: true, error: { key: "errors.requestFailed" } });
-  act(() => vi.advanceTimersByTime(60_000));
-  expect(recover).toHaveBeenCalledTimes(1);
-  rerender({ enabled: false, error: { key: "errors.unreachable" } });
+  rerender({ enabled: true, error: { key: "errors.notFound" }, retryable: false });
   act(() => {
-    window.dispatchEvent(new Event("online"));
-    document.dispatchEvent(new Event("visibilitychange"));
+    hideFor(1000);
+    vi.advanceTimersByTime(60_000);
+  });
+  expect(recover).toHaveBeenCalledTimes(1);
+  rerender({ enabled: false, error: { key: "errors.unreachable" }, retryable: true });
+  act(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    hideFor(SUSPEND_SUSPECT_MS);
     vi.advanceTimersByTime(60_000);
   });
   expect(recover).toHaveBeenCalledTimes(1);

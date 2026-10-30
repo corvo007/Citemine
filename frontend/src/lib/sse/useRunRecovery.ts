@@ -1,9 +1,30 @@
 import { useEffect, useRef } from "react";
 import type { UiMessage } from "@/lib/i18n/message";
 
-/** Recover an existing run through its GET observer; never retry its creating POST. */
-export function useRunRecovery(enabled: boolean, error: UiMessage | null, recover: () => void) {
+/** A page hidden this long may have been suspended, its stream dead without an error. */
+export const SUSPEND_SUSPECT_MS = 30_000;
+
+/**
+ * Recover an existing run through its GET observer; never retry its creating POST. A stream lost
+ * because the backend never answered is followed again with backoff and on return to the page or the
+ * network; other failures (a missing run, a refused request) wait for the page's Reconnect. A live
+ * stream is left alone unless the page may have been suspended: hidden for a long while, offline, or
+ * restored from the back/forward cache.
+ */
+export function useRunRecovery(
+  enabled: boolean,
+  error: UiMessage | null,
+  retryable: boolean,
+  recover: () => void,
+) {
   const attempts = useRef(0);
+  // The listeners stay attached for the run; they read the latest failure and recovery through refs.
+  const lost = useRef(false);
+  const recoverRef = useRef(recover);
+  useEffect(() => {
+    lost.current = error != null && retryable;
+    recoverRef.current = recover;
+  });
 
   useEffect(() => {
     if (!enabled) {
@@ -11,33 +32,58 @@ export function useRunRecovery(enabled: boolean, error: UiMessage | null, recove
       return;
     }
     let pending: ReturnType<typeof setTimeout> | undefined;
+    let hiddenAt = document.visibilityState === "hidden" ? Date.now() : null;
+    let suspect = false;
     const schedule = () => {
-      if (document.visibilityState === "hidden") return;
+      suspect = false;
       // Returning from suspension can emit pageshow, online and visibilitychange together.
       clearTimeout(pending);
-      pending = setTimeout(recover, 0);
+      pending = setTimeout(() => recoverRef.current(), 0);
     };
-    const pageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) schedule();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt ??= Date.now();
+        return;
+      }
+      if (hiddenAt != null && Date.now() - hiddenAt >= SUSPEND_SUSPECT_MS) suspect = true;
+      hiddenAt = null;
+      if (lost.current || suspect) schedule();
     };
-    document.addEventListener("visibilitychange", schedule);
-    window.addEventListener("online", schedule);
-    window.addEventListener("pageshow", pageShow);
+    const onOffline = () => {
+      suspect = true;
+    };
+    const onOnline = () => {
+      if (document.visibilityState !== "hidden" && (lost.current || suspect)) schedule();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      suspect = true;
+      if (document.visibilityState !== "hidden") schedule();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       clearTimeout(pending);
-      document.removeEventListener("visibilitychange", schedule);
-      window.removeEventListener("online", schedule);
-      window.removeEventListener("pageshow", pageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("pageshow", onPageShow);
     };
-  }, [enabled, recover]);
+  }, [enabled]);
 
   useEffect(() => {
-    // Authentication, missing runs and invalid data need their actual error shown.
-    if (!enabled || error == null || typeof error === "string" || error.key !== "errors.unreachable") return;
+    // A stream followed again starts its backoff afresh.
+    if (error == null) {
+      attempts.current = 0;
+      return;
+    }
+    if (!enabled || !retryable) return;
     const delay = Math.min(1000 * 2 ** Math.min(attempts.current++, 5), 30_000);
     const timer = setTimeout(() => {
-      if (document.visibilityState !== "hidden" && navigator.onLine !== false) recover();
+      if (document.visibilityState !== "hidden" && navigator.onLine !== false) recoverRef.current();
     }, delay);
     return () => clearTimeout(timer);
-  }, [enabled, error, recover]);
+  }, [enabled, error, retryable]);
 }

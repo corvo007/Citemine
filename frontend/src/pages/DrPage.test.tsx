@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DrPage } from "@/pages/DrPage";
 import { initialDrRunState, useDrStore } from "@/stores/drStore";
 import type { SseHandlers } from "@/lib/sse/stream";
+import type * as ApiClient from "@/lib/api/client";
 
 type ReconnectHandlers = SseHandlers;
 const setDrawerMock = vi.fn();
@@ -19,7 +20,8 @@ vi.mock("@/lib/sse/stream", () => ({
   streamQuery: vi.fn(),
 }));
 
-vi.mock("@/lib/api/client", () => ({
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
   api: {
     cancelQuery: vi.fn(),
     getQuery: vi.fn().mockResolvedValue({ question: "restored question", searchMode: "deep_research", status: "done" }),
@@ -121,9 +123,9 @@ describe("DR route replay", () => {
 
   it("offers to reconnect, not to resume, when only the stream failed", async () => {
     reconnectQueryMock.mockRejectedValueOnce(new Error("连不上 CiteMine 后端，它可能正在重启。"));
+    // Reconnecting asks for the run's snapshot, which replaces the page's state in one update.
     reconnectQueryMock.mockImplementationOnce(async (_queryId, _afterSeq, handlers) => {
-      handlers.onEvent({ type: "answer_delta", data: { text: "restored report", replay: true } });
-      handlers.onEvent({ type: "done", data: {} });
+      handlers.onReplay?.([{ type: "answer_delta", data: { text: "restored report" } }, { type: "done", data: {} }]);
     });
 
     render(

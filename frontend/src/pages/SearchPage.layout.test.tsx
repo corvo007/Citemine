@@ -3,6 +3,7 @@ import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchPage } from "@/pages/SearchPage";
 import { initialQueryRunState, useQueryStore } from "@/stores/queryStore";
+import type * as ApiClient from "@/lib/api/client";
 
 vi.mock("@/lib/demo", () => ({
   isDemoMode: () => false,
@@ -13,7 +14,8 @@ vi.mock("@/lib/sse/stream", () => ({
   streamQuery: vi.fn(),
 }));
 
-vi.mock("@/lib/api/client", () => ({
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
   api: {
     cancelQuery: vi.fn(),
     listLibraries: vi.fn().mockResolvedValue({ libraries: [], currentLibrary: "default" }),

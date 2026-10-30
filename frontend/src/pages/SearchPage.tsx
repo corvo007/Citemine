@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
 import { useRunRecovery } from "@/lib/sse/useRunRecovery";
+import { useRunStream } from "@/lib/sse/useRunStream";
 import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
@@ -21,7 +22,7 @@ import { CopyButton } from "@/features/export/CopyButton";
 import { stripLeadingTitle } from "@/lib/outline";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
-import { RunStatusPanel, formatElapsed } from "./search/run-status";
+import { RunEndNotice, RunStatusPanel, formatElapsed } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
 import { buildSearchExport } from "./search/export";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
@@ -48,7 +49,7 @@ export function SearchPage() {
   const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error, reset, applyEvent } =
     useQueryStore();
   const statusDetail = messageText(statusMessage);
-  const { connectionError, failConnection } = useQueryStore();
+  const { applyReplay, connectionError, connectionRetryable, failConnection } = useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
   const loadLibraries = useLibraryStore((state) => state.load);
   // Scope is chosen per search: every library by default, or one. Online papers need a home.
@@ -69,18 +70,10 @@ export function SearchPage() {
   const [focusCtx, setFocusCtx] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ contextId: string } | null>(null);
   const [filter, setFilter] = useState<EvidenceFilter>("all");
-  // Bumped by "Reconnect" to load the run again after its stream failed.
-  const [reconnects, setReconnects] = useState(0);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const streamRef = useRef<{ controller: AbortController; queryId: string | null; source: "run" | "reconnect" } | null>(
-    null,
-  );
   const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
-  // Set when the user clicks Cancel before the server queryId is known; the cancel is
-  // deferred until the first status event delivers the queryId so the backend task is stopped.
-  const pendingCancelRef = useRef(false);
 
   const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
   const [quote, setQuote] = useState<string | null>(null);
@@ -110,23 +103,27 @@ export function SearchPage() {
     demoTimers.current = [];
   }, []);
 
-  const stopStream = useCallback(() => {
-    streamRef.current?.controller.abort();
-    streamRef.current = null;
-    pendingCancelRef.current = false;
-    clearDemoTimers();
-  }, [clearDemoTimers]);
-
-  const ownsStream = useCallback(
-    (controller: AbortController) => streamRef.current?.controller === controller && !controller.signal.aborted,
-    [],
+  const applyStreamFailure = useCallback(
+    (err: unknown) => {
+      if (isAbortLike(err)) return;
+      failConnection(readError(err), err instanceof ApiError && err.unreachable);
+    },
+    [failConnection],
   );
+  const cancelRun = useCallback((id: string) => api.cancelQuery(id), []);
+  const {
+    open: openStream,
+    owns: ownsStream,
+    stop,
+    follow,
+    identify,
+    cancel,
+  } = useRunStream(applyStreamFailure, cancelRun);
 
-  const reconnectRun = useCallback(() => {
-    stopStream();
-    setReconnects((count) => count + 1);
-  }, [stopStream]);
-  useRunRecovery(!demo && routeQueryId != null && (!done || connectionError != null), connectionError, reconnectRun);
+  const stopStream = useCallback(() => {
+    stop();
+    clearDemoTimers();
+  }, [clearDemoTimers, stop]);
 
   const pushStatus = useCallback((detail: UiMessage) => {
     if (typeof detail === "string" && detail.trim().length === 0) return;
@@ -144,38 +141,44 @@ export function SearchPage() {
 
   const handleStreamEvent = useCallback(
     (event: { type: string; data: unknown }, controller?: AbortController) => {
-      if (controller != null && !ownsStream(controller)) return;
-      if (event.type === "progress") {
-        pushStatus(progressDetailMessage(asRecord(event.data)));
-      }
-      if (event.type === "status") {
-        const data = asRecord(event.data);
-        pushStatus(statusDetailMessage(data) ?? "");
-        if (typeof data.queryId === "string" && streamRef.current != null) {
-          streamRef.current.queryId = data.queryId;
-          if (pendingCancelRef.current) {
-            pendingCancelRef.current = false;
-            void api.cancelQuery(data.queryId).catch(() => undefined);
-            streamRef.current.controller.abort();
-            streamRef.current = null;
-            return;
-          }
-          if (streamRef.current.source === "run" && routeQueryId !== data.queryId) {
+      const data = asRecord(event.data);
+      if (controller != null) {
+        if (event.type !== "status" || typeof data.queryId !== "string") {
+          if (!ownsStream(controller)) return;
+        } else {
+          if (!identify(controller, data.queryId)) return;
+          if (openStream.current?.source === "run" && routeQueryId !== data.queryId) {
             navigate(`/search/${data.queryId}`, { replace: true });
           }
         }
       }
+      if (event.type === "progress") pushStatus(progressDetailMessage(data));
+      if (event.type === "status") pushStatus(statusDetailMessage(data) ?? "");
       applyEvent(event);
     },
-    [applyEvent, navigate, ownsStream, pushStatus, routeQueryId],
+    [applyEvent, identify, navigate, openStream, ownsStream, pushStatus, routeQueryId],
   );
 
-  const applyStreamFailure = useCallback(
-    (err: unknown) => {
-      if (isAbortLike(err)) return;
-      failConnection(readError(err));
-    },
-    [failConnection],
+  // Following the run again (its stream was lost) replaces its state in one update and keeps the
+  // view: the run log, the filter, the highlighted card and the elapsed time.
+  const recoverRun = useCallback(() => {
+    if (routeQueryId == null) return;
+    const id = routeQueryId;
+    follow("reconnect", id, (controller) =>
+      reconnectQuery(id, undefined, {
+        signal: controller.signal,
+        onEvent: (event) => handleStreamEvent(event, controller),
+        onReplay: (events) => {
+          if (ownsStream(controller)) applyReplay(events);
+        },
+      }),
+    );
+  }, [applyReplay, follow, handleStreamEvent, ownsStream, routeQueryId]);
+  useRunRecovery(
+    !demo && routeQueryId != null && (!done || connectionError != null),
+    connectionError,
+    connectionRetryable,
+    recoverRun,
   );
 
   // The base route is a fresh draft: /search/:id → /search keeps this component instance, so the
@@ -193,11 +196,8 @@ export function SearchPage() {
   }, [demo, reset, resetView, routeQueryId, stopStream]);
 
   useEffect(() => {
-    if (demo || routeQueryId == null || streamRef.current?.queryId === routeQueryId) return;
-    // A creating POST is not owned by this effect's cleanup; detach it before viewing another run.
-    stopStream();
-    const controller = new AbortController();
-    streamRef.current = { controller, queryId: routeQueryId, source: "reconnect" };
+    if (demo || routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
+    clearDemoTimers();
     reset();
     resetView();
     // A replayed run was not timed in this tab; the persisted duration (seconds) stands in for it.
@@ -224,24 +224,19 @@ export function SearchPage() {
         if (typeof query.duration === "number" && Number.isFinite(query.duration)) setElapsedMs(query.duration * 1000);
       })
       .catch(() => undefined);
-    void reconnectQuery(routeQueryId, undefined, {
-      signal: controller.signal,
-      onEvent: (event) => handleStreamEvent(event, controller),
-    })
-      .catch((err: unknown) => {
-        if (ownsStream(controller)) applyStreamFailure(err);
-      })
-      .finally(() => {
-        if (streamRef.current?.controller === controller) streamRef.current = null;
-      });
+    // Following another run replaces the open stream; a creating POST cancelled before its id
+    // arrived keeps running until then (useRunStream).
+    const controller = follow("reconnect", routeQueryId, (stream) =>
+      reconnectQuery(routeQueryId, undefined, {
+        signal: stream.signal,
+        onEvent: (event) => handleStreamEvent(event, stream),
+      }),
+    );
     return () => {
       cancelled = true;
-      controller.abort();
-      if (streamRef.current?.controller === controller) {
-        streamRef.current = null;
-      }
+      if (ownsStream(controller)) stop();
     };
-  }, [applyStreamFailure, demo, handleStreamEvent, ownsStream, reconnects, reset, resetView, routeQueryId, stopStream]);
+  }, [clearDemoTimers, demo, follow, handleStreamEvent, openStream, ownsStream, reset, resetView, routeQueryId, stop]);
 
   useEffect(() => stopStream, [stopStream]);
 
@@ -291,8 +286,6 @@ export function SearchPage() {
       return;
     }
 
-    const controller = new AbortController();
-    streamRef.current = { controller, queryId: null, source: "run" };
     const body: QueryRequest = {
       question: trimmed,
       searchMode,
@@ -301,24 +294,16 @@ export function SearchPage() {
       libraryId: scopeLibraryId,
       ingestLibraryId: needsIngestTarget && ingestLibraryId != null ? ingestLibraryId : undefined,
     };
-    void streamQuery(body, {
-      signal: controller.signal,
-      onEvent: (event) => handleStreamEvent(event, controller),
-    })
-      .catch((err: unknown) => {
-        if (ownsStream(controller)) applyStreamFailure(err);
-      })
-      .finally(() => {
-        if (streamRef.current?.controller === controller) streamRef.current = null;
-      });
+    follow("run", null, (controller) =>
+      streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
+    );
   }, [
-    applyStreamFailure,
     demo,
+    follow,
     handleStreamEvent,
     ingestLibraryId,
     isRunning,
     needsIngestTarget,
-    ownsStream,
     question,
     reset,
     resetView,
@@ -342,22 +327,15 @@ export function SearchPage() {
     followUps.clear();
     startedAtRef.current = Date.now();
     setElapsedMs(0);
-    const controller = new AbortController();
-    streamRef.current = { controller, queryId: id, source: "run" };
-    void regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) })
-      .catch((err: unknown) => {
-        if (ownsStream(controller)) applyStreamFailure(err);
-      })
-      .finally(() => {
-        if (streamRef.current?.controller === controller) streamRef.current = null;
-      });
+    follow("run", id, (controller) =>
+      regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
+    );
   }, [
-    applyStreamFailure,
     demo,
+    follow,
     followUps.clear,
     handleStreamEvent,
     isRunning,
-    ownsStream,
     reset,
     resetView,
     routeQueryId,
@@ -365,26 +343,17 @@ export function SearchPage() {
     stopStream,
   ]);
 
+  // A run cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelSearch = useCallback(() => {
-    const activeQueryId = queryId ?? streamRef.current?.queryId;
+    const activeQueryId = queryId ?? openStream.current?.queryId ?? null;
     clearDemoTimers();
-    if (activeQueryId == null && !demo && streamRef.current != null) {
-      // queryId not assigned yet — keep the stream open so the first status event delivers it,
-      // then cancel the backend task (see handleStreamEvent).
-      pendingCancelRef.current = true;
-    } else {
-      streamRef.current?.controller.abort();
-      streamRef.current = null;
-      if (activeQueryId != null && !demo) {
-        void api.cancelQuery(activeQueryId).catch((err) => failConnection(readError(err)));
-      }
-    }
+    if (!demo) cancel(activeQueryId)?.catch((err: unknown) => failConnection(readError(err), false));
     applyEvent({
       type: "status",
       data: { queryId: activeQueryId ?? undefined, step: "cancelled", cancelledByUser: true },
     });
     pushStatus({ key: "search.cancelledByUser" });
-  }, [applyEvent, clearDemoTimers, demo, failConnection, pushStatus, queryId]);
+  }, [applyEvent, cancel, clearDemoTimers, demo, failConnection, openStream, pushStatus, queryId]);
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
   const focusEvidence = useCallback((item: EvidenceEvent) => {
@@ -560,20 +529,17 @@ export function SearchPage() {
               <IdleState setQuestion={setQuestion} />
             ) : connectionError != null ? (
               <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>
-                <Button icon={RefreshCw} onClick={routeQueryId != null ? reconnectRun : runSearch}>
+                <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>
                   {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
                 </Button>
               </ErrorNotice>
             ) : done ? (
-              // Terminal with no answer (cancelled / errored / empty result): no spinner. For a
-              // cancel, prefer the reason carried in statusDetail ("Server restarted") over the generic label.
-              <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
-                <p>{cancelled ? statusDetail || t("search.cancelledByUser") : messageText(error ?? { key: "search.noAnswer" })}</p>
-                {!cancelled && error == null && <p className="mt-1 text-xs text-muted">{t("search.noAnswerHint")}</p>}
-                <Button icon={RefreshCw} onClick={regenerateAnswer} className="mt-3">
-                  {t("followUp.regenerate")}
-                </Button>
-              </div>
+              <RunEndNotice
+                cancelled={cancelled}
+                statusDetail={statusDetail}
+                error={error}
+                onRegenerate={regenerateAnswer}
+              />
             ) : (
               <div className="flex items-center gap-2 text-sm text-muted">
                 <Loader2 size={16} className="animate-spin" />

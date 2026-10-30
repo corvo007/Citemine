@@ -104,6 +104,8 @@ export interface DrRunState {
   error: UiMessage | null;
   /** This page lost the run's stream, or never got it; the run itself may be fine. */
   connectionError: UiMessage | null;
+  /** The backend never answered, so following the run can be tried again on its own. */
+  connectionRetryable: boolean;
 }
 
 export const initialDrRunState: DrRunState = {
@@ -125,6 +127,7 @@ export const initialDrRunState: DrRunState = {
   cancelled: false,
   error: null,
   connectionError: null,
+  connectionRetryable: false,
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
@@ -242,21 +245,25 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
 interface DrStore extends DrRunState {
   reset: () => void;
   applyEvent: (event: SseEnvelope) => void;
+  /**
+   * A snapshot is the run's whole state, so it replaces the current one in one update: a page loading
+   * the run again keeps showing it until then and never passes through an empty run.
+   */
   applyReplay: (events: readonly SseEnvelope[]) => void;
   clearPendingInteraction: () => void;
   markCancelled: () => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
-  failConnection: (message: UiMessage) => void;
+  failConnection: (message: UiMessage, retryable: boolean) => void;
 }
 
 export const useDrStore = create<DrStore>((set) => ({
   ...initialDrRunState,
   reset: () => set(initialDrRunState),
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
-  applyReplay: (events) => set((state) => events.reduce<DrRunState>(reduceDrEvent, state)),
+  applyReplay: (events) => set(events.reduce<DrRunState>(reduceDrEvent, initialDrRunState)),
   clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
   markCancelled: () => set({ cancelled: true, done: true }),
-  failConnection: (message) => set({ connectionError: message, done: true }),
+  failConnection: (message, retryable) => set({ connectionError: message, connectionRetryable: retryable, done: true }),
 }));
 
 function getRecord(value: unknown): Record<string, unknown> | null {

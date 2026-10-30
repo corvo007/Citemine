@@ -4,12 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DrPage } from "./DrPage";
 import { initialDrRunState, useDrStore } from "@/stores/drStore";
 import { reconnectQuery, streamQuery, type SseHandlers } from "@/lib/sse/stream";
-import { LocalizedError } from "@/lib/i18n/message";
-import { api } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
+import { SUSPEND_SUSPECT_MS } from "@/lib/sse/useRunRecovery";
+import type * as ApiClient from "@/lib/api/client";
 
 vi.mock("@/lib/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/lib/sse/stream", () => ({ reconnectQuery: vi.fn(), streamQuery: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ api: {
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()), api: {
   getQuery: vi.fn().mockResolvedValue({ question: "Recovery test", searchMode: "deep_research" }),
   listFollowUps: vi.fn().mockResolvedValue([]),
 } }));
@@ -35,25 +37,49 @@ function renderRun() {
   </Routes></MemoryRouter>);
 }
 
-it("aborts a silently suspended observer and loads the finished run on return without creating a task", async () => {
+it("replaces an observer silenced by a suspension in place, keeping the open tab", async () => {
   let previousSignal: AbortSignal | undefined;
+  const pending = (signal?: AbortSignal) =>
+    new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve()));
   vi.mocked(reconnectQuery).mockImplementationOnce((_id, _after, handlers) => {
     previousSignal = handlers.signal;
     handlers.onReplay?.([{ type: "dr_progress", data: { seq: 1, phase: "research" } }]);
-    return new Promise<void>((resolve) => handlers.signal?.addEventListener("abort", () => resolve()));
-  }).mockImplementationOnce(async (_id, _after, handlers) => {
-    handlers.onReplay?.([{ type: "answer", data: { text: "Recovered report" } }, { type: "done", data: {} }]);
+    return pending(handlers.signal);
+  }).mockImplementationOnce((_id, _after, handlers) => {
+    handlers.onReplay?.([
+      { type: "dr_progress", data: { seq: 1, phase: "research" } },
+      { type: "dr_progress", data: { seq: 2, phase: "writing" } },
+    ]);
+    return pending(handlers.signal);
   });
   renderRun();
   await waitFor(() => expect(reconnectQuery).toHaveBeenCalledTimes(1));
+  const notesTab = screen.getByRole("button", { name: /研究笔记|Research notes/ });
+  fireEvent.click(notesTab);
+  // A brief switch leaves the live stream alone; a long one may have suspended it.
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
-  await waitFor(() => expect(useDrStore.getState().report).toBe("Recovered report"));
+  clock.mockReturnValue(now + 1000);
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(reconnectQuery).toHaveBeenCalledTimes(1);
+  visibility.mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  clock.mockReturnValue(now + 1000 + SUSPEND_SUSPECT_MS);
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  clock.mockRestore();
+  await waitFor(() => expect(useDrStore.getState().timeline).toHaveLength(2));
   expect(previousSignal?.aborted).toBe(true);
   expect(streamQuery).not.toHaveBeenCalled();
+  expect(notesTab).toHaveAttribute("aria-pressed", "true");
 });
 
 it("automatically retries a dropped connection, restores the run and stops retrying when done", async () => {
-  vi.mocked(reconnectQuery).mockRejectedValueOnce(new LocalizedError({ key: "errors.unreachable" }))
+  vi.mocked(reconnectQuery).mockRejectedValueOnce(new ApiError(0, null))
     .mockImplementationOnce(async (_id, _after, handlers: SseHandlers) => {
       handlers.onReplay?.([{ type: "answer", data: { text: "Recovered after network loss" } }, { type: "done", data: {} }]);
     });
