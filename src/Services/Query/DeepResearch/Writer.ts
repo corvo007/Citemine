@@ -547,6 +547,13 @@ export async function runWriter(
       flag.startsWith("section_cross_reference_labels:"),
   );
   if (fatalFinalFlags.length > 0) {
+    // Later passes carry no code-level issues, so a resume that kept the pass state would restore
+    // these sections and fail the same way. Drop it: the resume's first pass then revises the kept
+    // sections with these findings, as a resume did before revision passes were checkpointed.
+    if (progress.revisionState != null) {
+      progress.revisionState = undefined;
+      saveCheckpoint(revisedSections);
+    }
     throw new Error(`Writer could not resolve evidence invariants: ${fatalFinalFlags.join("; ")}`);
   }
   if (progress.revisionComplete !== true) {
