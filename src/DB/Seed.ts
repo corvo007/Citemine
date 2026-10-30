@@ -371,26 +371,21 @@ function createTables(): void {
     )
   `);
 
-  // Migration: add embedded_with columns if missing
-  try {
-    sqlite.exec(`ALTER TABLE settings ADD COLUMN embedded_with_model TEXT`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    sqlite.exec(`ALTER TABLE settings ADD COLUMN embedded_with_dimensions INTEGER`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    sqlite.exec(`ALTER TABLE settings ADD COLUMN active_embedding_table TEXT DEFAULT 'embeddings'`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    sqlite.exec(`ALTER TABLE settings ADD COLUMN reindex_checkpoint TEXT`);
-  } catch {
-    /* already exists */
+  const settingsColumns = new Set(
+    z
+      .array(z.object({ name: z.string() }))
+      .parse(sqlite.prepare("PRAGMA table_info(settings)").all())
+      .map((c) => c.name),
+  );
+  const addedSettingsColumns: Array<[name: string, type: string]> = [
+    ["embedded_with_model", "TEXT"],
+    ["embedded_with_dimensions", "INTEGER"],
+    ["active_embedding_table", "TEXT DEFAULT 'embeddings'"],
+    ["reindex_checkpoint", "TEXT"],
+    ["applied_env", "TEXT"],
+  ];
+  for (const [name, type] of addedSettingsColumns) {
+    if (!settingsColumns.has(name)) sqlite.exec(`ALTER TABLE settings ADD COLUMN ${name} ${type}`);
   }
 
   // Drop legacy presets table if it exists (presets now live as files at ${DATA_DIR}/presets/)

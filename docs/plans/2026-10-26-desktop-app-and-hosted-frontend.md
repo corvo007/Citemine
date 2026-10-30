@@ -1,7 +1,7 @@
 # 桌面版（Electron 薄壳）与后端托管前端设计
 
 > 日期：2026-10-26
-> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做
+> 状态：阶段 0–1 于 10-27 完成；阶段 2 Electron 薄壳与安装包于 10-28 实现，macOS 验证见 `docs/reports/2026-10-28-electron-shell-validation.md`；跨平台首次安装实测和阶段 3 自动更新待做；10-31 修复版本身份与后端退出后的窗口恢复（§8）
 > 研究类型：验证型（"时机是否成熟"）+ 比较型（Electron / Tauri / 不加壳）
 > 前置：`docs/plans/2026-03-14-electron-architecture.md`（本文件取代其进程内方案）、`docs/plans/2026-04-09-distribution-design.md`（单守护进程 + 瘦客户端；§6.2 数据目录）、`docs/research/2026-04-01-single-executable-packaging.md`（SEA Session 3–5）、`docs/plans/2026-04-24-deployment-forms-and-defaults.md`
 
@@ -223,7 +223,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
   → requestSingleInstanceLock()（第二个实例只聚焦已有窗口）
   → execFile(<resources>/citemine/citemine, ["serve", "--daemon", "--json"], { windowsHide })
        └ SEA 内 ensureDaemon：校验服务 / 数据目录 / 版本 → 未运行则拉起 → 输出 {port, version, dataDir}
-       └ 版本错配时 POST /shutdown/idle；忙碌或不支持安全重启则报错，无任务时等待退出并重启
+       └ 双方都是发布版 SEA 且构建身份（版本 + 可执行文件哈希）不同时 POST /shutdown/idle；忙碌则报错，无任务时等待退出并重启。开发版或无构建 ID 的旧守护进程只在版本相同时复用，从不被停止（§8）
   → BrowserWindow.loadURL("http://127.0.0.1:<port>/")
        contextIsolation: true, sandbox: true, nodeIntegration: false；v1 无 preload
 ```
@@ -232,6 +232,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - 外链：`setWindowOpenHandler` / `will-navigate` 把非本源的 http(s) 链接（DOI、出版社页面）交给 `shell.openExternal`；本源 PDF / 文档在独立的隔离子窗口打开，保留主窗口。所有子窗口复用导航防护，不允许任意协议或 webview
 - 失败：SEA 退出码非 0 或端口被非 CiteMine 程序占用 → 原生对话框说明原因与日志位置（`<数据目录>/logs`）
 - 关窗：macOS 关窗留 Dock，`activate` 时重跑启动流程（守护进程可能已空闲退出）；Windows / Linux 关最后一个窗口即退出壳
+- 后端中途退出：本源主框架加载失败（`did-fail-load`）与系统唤醒（`powerMonitor` `resume`）时重跑启动流程；页面加载失败或守护进程是新拉起的才重新加载（§8.2）
 - 退出：不杀守护进程
 
 **打包（electron-builder）**：
@@ -284,3 +285,28 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - "守护进程生命周期 发心跳呗 这样下次打开如果不超过10分钟还能秒开 相当于preload"
 - "electron可以现在就做 一大把开发者没有开发者账号的"
 - "自动更新 好像也能做 毕竟我们是自行分发的"
+
+## 8. 2026-10-31 修订（代码审查）
+
+### 8.1 版本身份
+
+问题：`Lib/Version.ts` 写死 0.1.0，桌面 `package.json` 也是 0.1.0。桌面更新后，仍在运行的旧守护进程（退出壳不杀它）照样通过相等比较被复用、继续托管旧前端，§4.4 的按版本重启从未触发。
+
+- **semver 唯一来源是根 `package.json`**：tsconfig 别名 `@root/package.json` + JSON import，tsx 与 esbuild（ESM 与 SEA 的 CJS）都直接解析，不加 build.mjs define。OpenAPI 文档版本同源。桌面 `package.json` 的版本只供 electron-builder 与 `app.getVersion()`，preflight 校验它等于根版本、也等于 SEA `--version`。
+- **发布版构建 ID = SEA 可执行文件 SHA-256 前 12 位**：`node:sea` 的 `isSea()` 判定发布版；守护进程在监听前算好，更新替换磁盘文件后旧进程仍报告它启动时的构建。本机 122 MB 测试 SEA 启动连哈希约 0.1 s。tsx 开发版和仓库 `dist` / 便携包没有构建 ID（`/health` 的 `build: null`）。
+- **为什么这样选**：不能改 `build-sea.mjs` / `build.mjs`（数据目录改动并行进行）。构建期写戳文件，要么排在 build-sea 的 `--zip` 归档之后（归档里缺文件），要么写进仓库 `resources/`（开发版也会读到，把自己当成发布版）；只同步桌面版本号又区分不了同一 semver 的两次构建。哈希可执行文件不依赖构建脚本、不会忘记更新，并与实际运行的二进制一一对应。代价：桌面包内经 electron-builder 重新签名的 SEA 与独立 CLI 包哈希不同，同一构建的两份安装互相视为不同构建；只有桌面壳的 `serve --daemon --json` 会触发替换，且只在旧进程空闲时替换一次，不会来回切换。
+- **复用规则**（`Lib/Version.ts` `planDaemonReuse`，`DaemonClient.connectDaemon`）：双方都是发布版且身份不同 → `POST /shutdown/idle`，等健康检查失败且端口文件删除（数据库已关闭）后再拉起自带版本；有任务时 409，报错让用户先结束任务。任一方是开发版 → 只在版本相同时复用，从不停止开发版守护进程（原行为）。10-31 之前的守护进程没有 `build` 字段 → 发布版客户端既不复用也不停止，报错提示 `citemine stop`；这是从 10-28 版本升级时的一次性手动步骤。
+- **更旧的守护进程**：10-27 之前的 `/health` 只返回 `{status:"ok"}`，原先报"没有 CiteMine 身份"会误导用户；现在说明它很可能是旧版 CiteMine，并给出 `citemine stop`、`curl -X POST …/shutdown` 或结束进程三种停止方式。
+- `serve --daemon --json` 输出增加 `build` 与 `started`（本次调用是否拉起了守护进程）。
+- 未做：Windows 上运行中的 `citemine.exe` 被锁定，阶段 3 自动更新安装前需要先让旧守护进程退出，届时一起处理。
+
+### 8.2 窗口在后端退出后自动恢复
+
+问题：守护进程退出（空闲退出、崩溃、睡眠）后，壳没有 `did-fail-load` 处理、没有存活检查、不会重启，用户一直看到"无法访问"，只能退出重开。
+
+- `desktop/src/main.ts`：首次加载成功后，本源主框架的 `did-fail-load`（忽略 `ERR_ABORTED` 这类被新导航取代的加载）与 `powerMonitor` 的 `resume` 都重跑 `connectBackend()`（即 SEA 的 `serve --daemon --json`，需要时拉起或替换守护进程）。
+- 何时刷新：加载失败时重新加载失败的地址；唤醒时只有守护进程是本次新拉起的（`started`）才刷新，后端还在就不刷新，保留页面状态（流式进度由前端自己的挂起恢复处理）。守护进程换了端口时重建窗口，导航防护随之换源。
+- 并发触发合并成一次恢复，恢复中再次加载失败不会循环；失败弹窗提示「视图 → 重新加载」重试，不退出壳。首次启动失败仍按原逻辑弹窗退出。
+- 约束不变：壳不加载原生模块，退出壳不杀守护进程，单实例锁。没有另加轮询式存活检查：页面的 2 分钟心跳 + 上述两个事件已覆盖"窗口开着、后端没了"的场景。
+- 同批修复的守护进程侧根因见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`「2026-10-31」：睡眠醒来后空闲检查不再立即退出；缺失资源的 404 不再带长缓存头。
+- 验证：desktop typecheck / lint 通过；未打包运行真实应用（`yarn test:desktop` 需要先构建 SEA 与安装包），睡眠唤醒与杀掉后端后的恢复待本机实测。

@@ -12,13 +12,13 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 - 10-31 修正（用户 10-31：MCP 是开发模式，用项目目录；正式版用系统目录）：10-27 把仓库 `dist/` 也当成打包版，`.mcp.json` 拉起的 MCP 因而请求系统目录，与仓库 `data/` 上的守护进程不一致而启动失败，`yarn start` 则打开空库。现在 `scripts/build.mjs` 默认构建开发 bundle 到 `dist/`；`--release` 构建发行 bundle 到 `dist-release/`（`scripts/package.mjs` 与 Docker 使用），`build-sea.mjs` 同样标记为发行版，打包不再覆盖开发用的 `dist/`。
 - Windows 的实际 env-paths 路径为 `%LOCALAPPDATA%/citemine/Data`；macOS 为 `~/Library/Application Support/citemine`；Linux 为 `$XDG_DATA_HOME/citemine` 或 `~/.local/share/citemine`。
 - CLI、MCP 守护进程发现、数据库、日志、入库清理统一使用该入口。CLI `serve --data-dir` 在导入数据库前设置环境变量。直接调用 `startServer({dataDir})` 时，若与数据库初始化目录不一致则立即报错，避免数据分裂。
-- 守护进程默认空闲 600000 ms 后退出；`CITEMINE_IDLE_TIMEOUT` 为非负整数毫秒，`0` 禁用，非法值报错。显式 `idleTimeoutMs` 优先；前台 `serve` 与开发服务始终传 `0`。任务运行期间持续刷新活动时间，完成后留出空闲窗口。
+- 守护进程默认空闲 600000 ms 后退出；`CITEMINE_IDLE_TIMEOUT` 为非负整数毫秒，`0` 禁用，非法值报错。显式 `idleTimeoutMs` 优先；前台 `serve` 与开发服务始终传 `0`。任务运行期间持续刷新活动时间，完成后留出空闲窗口。系统睡眠期间进程不运行而墙钟照走：空闲检查比计划迟到超过一个检查间隔（且至少 10 s）即视为唤醒，重新开始空闲计时（`Lib/IdleClock.ts`）。
 - 不自动搬迁旧数据库。已有便携目录可继续通过 `CITEMINE_DATA_DIR` 指定。
 
 ## 托管与访问边界
 
 - `scripts/stage-frontend.mjs` 将已构建的 `frontend/dist` 复制进两种打包方式的 `resources/frontend`；缺少前端构建时报错。SEA CI 同步构建前端。
-- 同一后端提供静态文件及 SPA 回退；`/api` 与 `/api/*` 未命中保持 JSON 404；缺失 assets 也返回 404。哈希资源长缓存，页面不缓存。
+- 同一后端提供静态文件及 SPA 回退；`/api` 与 `/api/*` 未命中保持 JSON 404；缺失 assets 也返回 404。存在的哈希资源长缓存，页面与缺失资源的 404 都是 `no-cache`。
 - 页面每两分钟请求 `/health`，卸载清理定时器。健康检查包含 `status/service/version`，CLI / MCP 不再把任意 HTTP 200 当作 CiteMine。
 - 默认绑定 `127.0.0.1`；`CITEMINE_HOST=0.0.0.0` 用于容器。`CITEMINE_ALLOWED_HOSTS` 是逗号分隔的额外主机名，可带端口。默认允许 localhost / 127.0.0.1 / ::1。
 - 全局 Host / Origin 检查覆盖设置、上传、shutdown；跨站写入被拒绝，JSON 路由拒绝非 JSON Content-Type。连接器保留配对及 token + extension Origin 校验。
@@ -35,7 +35,12 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 
 「测试」使用当前表单值且不保存，分别检查本地 API 与 Debug Bridge。读取 API 未启用时测试失败；未填 token 时 Bridge 显示未配置。
 
-所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 写入配置，适用于容器部署。
+所有字段进入预设；应用预设时「保留凭据」保留当前 token。旧设置自动补默认值。`serve --config` 可包含 `zotero`，与 embedding / reranker 一样合并到当前设置，文件里未写的字段保留；启动环境变量 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 用于容器部署，只作初始值：
+
+- 空值或空白视为未设置，不覆盖、不报错。
+- 每次启动把变量与上次启动时的值比较（以 SHA-256 记在 `settings.applied_env`，token 不另存明文）。新设置或值改变时写入配置；未变时不动配置，界面「设置 → Zotero」的修改在重启后保留，直到环境变量本身改变。
+- 删除变量会清除记录，之后再设回同一值会重新写入；「重置设置」同样清除记录，下次启动重新写入。
+- 非空但非法的地址在启动时报错，错误信息指明变量名。
 
 Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通过现有 Debug Bridge 插件及 `extensions.zotero.debug-bridge.token`。容器修改地址不替代 Zotero 自身的网络监听限制，连接测试以实际可达结果为准。
 
@@ -53,9 +58,26 @@ docker compose down
 
 镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证 API v4，保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。Git LFS 模型未下载时立即报错。
 
-容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；未提供的 Zotero 环境变量不覆盖界面保存值。
+容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。
+
+> **端口只发布到 127.0.0.1。** 容器内必须监听 `0.0.0.0`，能否被局域网访问取决于端口映射。`docker run -p 3000:3000` 会发布到宿主机所有网卡，同一网络的任何人都能读 `GET /api/settings`（含 API key 明文）、调用写接口：Host / Origin 检查只防浏览器里的 DNS rebinding，直接发请求可以伪造 `Host: localhost`，而且服务没有登录鉴权。不用 Compose 时写成：
+>
+> ```sh
+> docker run -d --name citemine -p 127.0.0.1:3000:3000 -v citemine-data:/data citemine:local
+> ```
+>
+> 需要从其他设备访问时，用 SSH 隧道或自带鉴权的反向代理，不要直接发布端口；`CITEMINE_ALLOWED_HOSTS` 只放行主机名，不是访问控制。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；Zotero 两项按上文「只作初始值」规则写入，未提供或留空不覆盖界面保存值。
 
 宿主机 Zotero 需后端确实可达的地址；在 Docker Desktop 常用 `host.docker.internal`，其他引擎按其网络配置填写。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
+
+Linux 上换成绑定挂载前，先把宿主机目录交给容器用户（UID / GID 10001），否则容器写不进 `/data`、启动即失败；Docker Desktop（macOS / Windows）的文件共享会转换权限，一般不需要这一步：
+
+```sh
+mkdir -p ./citemine-data
+sudo chown -R 10001:10001 ./citemine-data
+# compose.yaml：volumes 改为 - ./citemine-data:/data
+# 或：docker run ... -v "$PWD/citemine-data:/data" citemine:local
+```
 
 验证命令：`docker compose config --quiet`、`docker build --platform linux/amd64 -t citemine:local .`、`node scripts/smoke-docker.mjs citemine:local`。Smoke 使用独立临时容器 / 卷，检查托管、API 边界、原生加载及重建后配置持久化，结束后清理自身测试资源。GitHub Actions 的 `docker-smoke` 工作流执行同样检查，不发布镜像。
 
@@ -102,3 +124,13 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 打包入口检测 Homebrew 等共享 libnode 的 Node，自动从 nodejs.org 下载同版本、同平台、同架构的独立运行时，校验 SHA-256 后缓存到 `node_modules/.cache/citemine-node`。可用 `CITEMINE_NODE_BINARY` 指定独立运行时；启动打包前检查平台、架构和原生模块 ABI 一致。
 
 本机验证：独立前端 / 后端及联合启动、自定义端口与健康检查代理、联合停止和端口冲突退出通过；后端独立构建与完整构建、`yarn start` 页面和 API 通过。Homebrew Node 自动获取独立 Node 24.22.0 后，两类完整归档均通过仓库外 CLI → HTTP → MCP 23 工具回环。前后端 typecheck、lint、112 项前端测试及脚本语法检查通过；Docker 命令转发和 Compose 配置通过，本次未重复构建镜像。
+
+## 2026-10-31：运行时与分发修复
+
+代码审查发现的问题，均已修复：
+
+- **Zotero 环境变量**：此前 `!= null` 把空字符串当作已设置，`.env` 中 `CITEMINE_ZOTERO_URL=` 让 Zod 校验失败、`serve` 退出、容器反复重启，`CITEMINE_BBT_TOKEN=` 每次启动清空界面保存的 token；设置了值时又每次启动覆盖界面修改，形成两个事实来源。现在空值等于未设置，并按「只作初始值」规则写入（见「Zotero 设置完整接入」）。CLI `zotero export` 读取 `CITEMINE_BBT_TOKEN` 的同一空值问题一并修正。
+- **`serve --config` 的 `zotero` 块**：此前直接替换整份 Zotero 设置，`{"zotero":{"baseUrl":…}}` 会清空 token 与路径映射；现在先与当前设置合并再校验。配置文件改为 Zod 解析，去掉 `as Record<string, unknown>`。
+- **睡眠后空闲退出**：空闲检查只比较 `Date.now()` 与最后一次请求，整夜睡眠后醒来约 30 s 内就退出，早于页面 120 s 的心跳，窗口开着守护进程却没了。现在检查迟到（挂起）计作活动并记 info 日志；超时与检查间隔数值不变，`0` 时不再创建空转计时器。
+- **缺失资源的缓存头**：缺失的 `/assets/x-hash.js` 返回 404 时带着一年的 `immutable` 缓存头，浏览器可能长期记住这个 404；现在只给实际存在的文件发长缓存头。
+- **Docker 文档补充**：未改 API。补充 `docker run -p 3000:3000` 会把含明文 key 的设置接口暴露给局域网的警告与 `-p 127.0.0.1:3000:3000` 写法；补充 Linux 绑定挂载前 `chown 10001:10001` 的步骤（原文只说换成绑定挂载，容器以 UID 10001 运行，直接换会写不进去）。

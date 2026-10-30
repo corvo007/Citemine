@@ -21,6 +21,8 @@ import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
+import { IdleClock } from "@/Lib/IdleClock";
+import { citemineBuildId } from "@/Lib/Version";
 import {
   getSettings,
   saveLlmProviders,
@@ -29,6 +31,7 @@ import {
   saveReranker,
   isReindexRequired,
   saveZotero,
+  applyStartupEnv,
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { disposeDocextIfLoaded } from "@/Lib/Docext";
@@ -61,6 +64,14 @@ export interface StartServerOpts {
   /** Enable pipeline tracing. Writes trace files to data/traces/. Default: env TRACE ?? false */
   trace?: boolean;
 }
+
+/** `serve --config` file: each present block is merged over the current settings, then validated. */
+const configFileSchema = z.object({
+  zotero: z.record(z.string(), z.unknown()).nullish(),
+  llmProviders: z.unknown(),
+  embedding: z.record(z.string(), z.unknown()).nullish(),
+  reranker: z.record(z.string(), z.unknown()).nullish(),
+});
 
 // ─── startServer ───
 
@@ -113,16 +124,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   });
 
   await initializeDatabase();
-  const zoteroUrl = process.env["CITEMINE_ZOTERO_URL"];
-  const bbtToken = process.env["CITEMINE_BBT_TOKEN"];
-  if (zoteroUrl != null || bbtToken != null) {
-    saveZotero(
-      zoteroConfigSchema.parse({
-        ...getSettings().zotero,
-        ...(zoteroUrl != null ? { baseUrl: zoteroUrl } : {}),
-        ...(bbtToken != null ? { bbtToken } : {}),
-      }),
-    );
+  const appliedEnv = applyStartupEnv(process.env);
+  if (appliedEnv.length > 0) {
+    log.info({ module: "Config" }, `${appliedEnv.join(", ")} changed since the last start → Zotero settings updated`);
   }
   registerAllProviders();
 
@@ -221,11 +225,12 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       log.error({ module: "Config" }, `Config file not found: ${opts.configPath}`);
     } else {
       try {
-        const configData = JSON.parse(readFileSync(opts.configPath, "utf8")) as Record<string, unknown>;
+        const configData = configFileSchema.parse(JSON.parse(readFileSync(opts.configPath, "utf8")));
         const s = getSettings();
 
         if (configData.zotero != null) {
-          saveZotero(zoteroConfigSchema.parse(configData.zotero));
+          saveZotero(zoteroConfigSchema.parse({ ...s.zotero, ...configData.zotero }));
+          log.info({ module: "Config" }, `Config applied: zotero`);
         }
 
         if (configData.llmProviders != null) {
@@ -233,15 +238,11 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
           log.info({ module: "Config" }, `Config applied: llmProviders`);
         }
         if (configData.embedding != null) {
-          saveEmbedding(
-            embeddingBodySchema.parse({ ...s.embedding, ...(configData.embedding as Record<string, unknown>) }),
-          );
+          saveEmbedding(embeddingBodySchema.parse({ ...s.embedding, ...configData.embedding }));
           log.info({ module: "Config" }, `Config applied: embedding`);
         }
         if (configData.reranker != null) {
-          saveReranker(
-            rerankerBodySchema.parse({ ...s.reranker, ...(configData.reranker as Record<string, unknown>) }),
-          );
+          saveReranker(rerankerBodySchema.parse({ ...s.reranker, ...configData.reranker }));
           log.info({ module: "Config" }, `Config applied: reranker`);
         }
       } catch (err) {
@@ -268,14 +269,16 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Idle timeout tracking ──
 
-  let lastActivity = Date.now();
+  const idle = new IdleClock(idleTimeoutMs);
   const wrappedFetch: typeof app.fetch = (req, env, ctx) => {
-    lastActivity = Date.now();
+    idle.touch();
     return app.fetch(req, env, ctx);
   };
 
   // ── Start HTTP server ──
 
+  // Fix the build identity before listening, so /health reports the executable this daemon started from.
+  await citemineBuildId();
   const server: ServerType = serve({ fetch: wrappedFetch, port, hostname });
   log.info(`Server running on http://${hostname}:${port}`);
 
@@ -298,22 +301,22 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── Idle timeout check ──
 
-  const idleTimer = setInterval(
-    () => {
-      if (idleTimeoutMs === 0) return;
-      const hasRunningTasks = getRunningTaskIds().size > 0;
-      if (hasRunningTasks) {
-        lastActivity = Date.now();
-        return;
-      }
-      if (Date.now() - lastActivity > idleTimeoutMs) {
-        log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
-        void shutdown();
-      }
-    },
-    idleTimeoutMs === 0 ? 30_000 : Math.min(30_000, Math.max(100, idleTimeoutMs)),
-  );
-  idleTimer.unref();
+  const idleTimer =
+    idleTimeoutMs === 0
+      ? undefined
+      : setInterval(() => {
+          const result = idle.check(getRunningTaskIds().size > 0);
+          if (result.action === "resumed") {
+            log.info(
+              { module: "Daemon" },
+              `Idle check ran ${Math.round(result.suspendedMs / 1000)} s late (system suspend) — idle timer restarted`,
+            );
+          } else if (result.action === "shutdown") {
+            log.info({ module: "Daemon" }, "Idle timeout reached — shutting down");
+            void shutdown();
+          }
+        }, idle.intervalMs);
+  idleTimer?.unref();
 
   // ── Graceful shutdown ──
 

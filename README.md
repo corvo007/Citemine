@@ -198,7 +198,9 @@ docker compose up -d --build
 
 访问 `http://127.0.0.1:3000`，在引导页填写 API Key。数据保存在命名卷中，`docker compose down` 停止服务并保留数据。镜像默认使用 CPU，端口只映射到本机。
 
-Zotero 的地址、Debug Bridge token、超时及附件目录映射可在「设置 → Zotero」填写。Docker 访问宿主机 Zotero 时，地址须能从容器到达，附件目录还需挂载并配置路径映射。详细配置见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
+> **注意**：不用 Compose、直接 `docker run` 时，端口要写成 `-p 127.0.0.1:3000:3000`。写成 `-p 3000:3000` 会发布到所有网卡，同一网络的人能读到设置接口里的 API key 明文（服务没有登录鉴权）。Linux 上把数据卷换成宿主机目录前，先执行 `sudo chown -R 10001:10001 <目录>`：容器以 UID 10001 运行，否则写不进数据目录。
+
+Zotero 的地址、Debug Bridge token、超时及附件目录映射可在「设置 → Zotero」填写。Docker 访问宿主机 Zotero 时，地址须能从容器到达，附件目录还需挂载并配置路径映射。`.env` 里的 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 只作初始值：留空等于未设置；值与上次启动不同时才写入设置，界面里的修改在重启后保留。详细配置见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
 
 ### 接入 Claude Code / Cursor（MCP）
 

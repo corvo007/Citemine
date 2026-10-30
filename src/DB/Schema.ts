@@ -276,6 +276,8 @@ export const settings = sqliteTable("settings", {
   embeddedWithDimensions: integer("embedded_with_dimensions"),
   activeEmbeddingTable: text("active_embedding_table").default("embeddings"),
   reindexCheckpoint: text("reindex_checkpoint"),
+  /** SHA-256 of the startup env values last written into `payload` (see applyStartupEnv). */
+  appliedEnv: text("applied_env"),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
 

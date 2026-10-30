@@ -23,7 +23,9 @@ import { invalidateProviders } from "@/Services/ProviderInstances";
 import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
-import { randomUUID } from "node:crypto";
+import { zoteroConfigSchema } from "@/Types/Zotero";
+import { z } from "zod";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { eq, and, sql } from "drizzle-orm";
@@ -208,14 +210,65 @@ function disableMissingCredentials(rs: StoredSettings): void {
 
 /** Reset settings to factory defaults (including credentials). Preserves papers, queries, libraries.
  * Credentials are intentionally cleared — user can `preset save` before reset to backup.
- * CITEMINE_API_KEY env var re-injects on next daemon startup. See architecture lesson #49. */
+ * CITEMINE_API_KEY and the applyStartupEnv variables re-inject on next daemon startup. See architecture lesson #49. */
 export function resetSettings(): StoredSettings {
   const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
   disableMissingCredentials(fresh);
-  const result = replaceSettings(fresh);
+  const result = db.transaction(() => {
+    const reset = replaceSettings(fresh);
+    db.update(settings).set({ appliedEnv: null }).where(eq(settings.id, 1)).run();
+    return reset;
+  });
   invalidateProviders();
   setContactEmail(result.contactEmail);
   return result;
+}
+
+// ─── Startup environment ───
+
+const STARTUP_ENV_NAMES = ["CITEMINE_ZOTERO_URL", "CITEMINE_BBT_TOKEN"] as const;
+type StartupEnvName = (typeof STARTUP_ENV_NAMES)[number];
+const appliedEnvSchema = z.partialRecord(z.enum(STARTUP_ENV_NAMES), z.string());
+
+/**
+ * Seed settings from deployment env vars (Docker `.env`) without making env a second source of
+ * truth. A variable is written into the settings only when its value differs from the one seen at
+ * the previous start, so edits in Settings → Zotero survive restarts until the env value itself
+ * changes. Empty or blank = unset; an unset variable is forgotten, so setting it again re-applies.
+ * Values are remembered as SHA-256 to keep the token out of a second column.
+ * Returns the variables that were applied.
+ */
+export function applyStartupEnv(env: NodeJS.ProcessEnv): StartupEnvName[] {
+  const row = db.select({ appliedEnv: settings.appliedEnv }).from(settings).where(eq(settings.id, 1)).get();
+  if (row == null) throw new InternalError("Settings not initialized — run seed first");
+  const previous = appliedEnvSchema.parse(row.appliedEnv == null ? {} : JSON.parse(row.appliedEnv));
+  const values: Partial<Record<StartupEnvName, string>> = {};
+  const seen: Partial<Record<StartupEnvName, string>> = {};
+  for (const name of STARTUP_ENV_NAMES) {
+    const value = env[name]?.trim();
+    if (value == null || value.length === 0) continue;
+    values[name] = value;
+    seen[name] = createHash("sha256").update(value).digest("hex");
+  }
+  if (STARTUP_ENV_NAMES.every((name) => seen[name] === previous[name])) return [];
+  const changed = STARTUP_ENV_NAMES.filter((name) => seen[name] != null && seen[name] !== previous[name]);
+  db.transaction(() => {
+    if (changed.length > 0) {
+      const { stored, version } = getStoredWithVersion();
+      const zotero = zoteroConfigSchema.safeParse({
+        ...stored.zotero,
+        ...(changed.includes("CITEMINE_ZOTERO_URL") ? { baseUrl: values.CITEMINE_ZOTERO_URL } : {}),
+        ...(changed.includes("CITEMINE_BBT_TOKEN") ? { bbtToken: values.CITEMINE_BBT_TOKEN } : {}),
+      });
+      if (!zotero.success) throw new Error(`Invalid ${changed.join(" / ")}:\n${z.prettifyError(zotero.error)}`);
+      replaceSettings(storedSettingsSchema.parse({ ...stored, zotero: zotero.data }), version);
+    }
+    db.update(settings)
+      .set({ appliedEnv: JSON.stringify(seen) })
+      .where(eq(settings.id, 1))
+      .run();
+  });
+  return changed;
 }
 
 // ─── Per-page save functions ───

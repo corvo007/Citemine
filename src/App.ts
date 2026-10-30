@@ -33,7 +33,7 @@ import { formatZodError } from "@/Lib/Validator";
 import { log } from "@/Lib/Logger";
 import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/LocalServerSecurity";
 import { frontendMiddleware } from "@/Lib/Frontend";
-import { CITEMINE_VERSION } from "@/Lib/Version";
+import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { resolveDataDir } from "@/Lib/Paths";
 
@@ -159,9 +159,16 @@ app.get(
   describeRoute({
     tags: ["System"],
     summary: "健康检查",
-    responses: { 200: { description: '{ status: "ok", service: "citemine", version }' } },
+    responses: { 200: { description: '{ status: "ok", service: "citemine", version, build, dataDir }' } },
   }),
-  (c) => c.json({ status: "ok", service: "citemine", version: CITEMINE_VERSION, dataDir: resolveDataDir() }),
+  async (c) =>
+    c.json({
+      status: "ok",
+      service: "citemine",
+      version: CITEMINE_VERSION,
+      build: await citemineBuildId(),
+      dataDir: resolveDataDir(),
+    }),
 );
 
 // Shutdown callback — injected by Daemon.ts via setShutdownCallback()
@@ -202,7 +209,7 @@ app.get(
       openapi: "3.1.0",
       info: {
         title: "CiteMine API",
-        version: "0.1.0",
+        version: CITEMINE_VERSION,
         description: "学术多模态证据搜索引擎 API",
       },
       servers: [{ url: "http://localhost:3000", description: "本地开发" }],
