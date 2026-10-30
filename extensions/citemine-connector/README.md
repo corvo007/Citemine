@@ -67,7 +67,7 @@ After changing `articleParser.mjs`, run `node scripts/build-connector.mjs` from 
 Run the regression suites with:
 
 ```sh
-node --experimental-test-module-mocks --import tsx --test scripts/test-browser-connector.ts scripts/test-connector-direct.mjs scripts/test-connector-session.mjs scripts/test-browser-pdf-dedup.ts scripts/test-body-presence.ts scripts/test-html-body.ts
+node --experimental-test-module-mocks --import tsx --test scripts/test-browser-connector.ts scripts/test-connector-direct.mjs scripts/test-connector-proxy.mjs scripts/test-connector-session.mjs scripts/test-browser-pdf-dedup.ts scripts/test-body-presence.ts scripts/test-html-body.ts
 ```
 
 The suites cover pairing/origin authorization, leases, cancellation, queue identity, upload/import lifecycle, proxy routing, DOI/body qualification, temporary-page cleanup, signed-link selection, scoped session headers, and HTML-to-PDF DOI deduplication. Successful direct-request tests reject tab/window use; ordering tests cover original-site failure before proxy fallback; ScienceDirect tests reject existing-tab enumeration and check owned-page cleanup. Controlled tests are separate from live acceptance in `docs/reports/2026-10-18-browser-connector-live-validation.md`.
