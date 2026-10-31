@@ -101,9 +101,24 @@ export class DomainEvidenceStore {
 
   private readonly evidence = new Map<string, DrDomainEvidence>();
   private readonly labelIdentities = new Map<string, DrugIdentity>();
+  /** Lowercased set id → the brand (else generic) name a candidate list showed for it. */
+  private readonly labelNames = new Map<string, string>();
 
   constructor(options: DomainEvidenceStoreOptions = {}) {
     this.requests = domainRequests(options, this.activity);
+  }
+
+  /**
+   * The drug a label set id stands for, to name it to a reader instead of the id: its frozen label's
+   * brand or generic name, the name a candidate list showed, or the name it was looked up by. Null for
+   * a set id this run has not seen.
+   */
+  labelDrugName(setId: string): string | null {
+    const key = setId.trim().toLowerCase();
+    const frozen = this.evidence.get(canonicalFdaLabelId(key));
+    const frozenName =
+      frozen?.kind === "fda_label" ? (frozen.snapshot.brandNames[0] ?? frozen.snapshot.genericNames[0]) : undefined;
+    return frozenName ?? this.labelNames.get(key) ?? this.labelIdentities.get(key)?.inputName ?? null;
   }
 
   async searchTrials(params: SearchTrialsBody, signal?: AbortSignal): Promise<DomainSearchResult> {
@@ -188,7 +203,11 @@ export class DomainEvidenceStore {
     }
 
     if (lookup.status === "candidates") {
-      for (const candidate of lookup.candidates) this.labelIdentities.set(candidate.setId.toLowerCase(), identity);
+      for (const candidate of lookup.candidates) {
+        this.labelIdentities.set(candidate.setId.toLowerCase(), identity);
+        const name = candidate.brandNames[0] ?? candidate.genericNames[0];
+        if (name != null) this.labelNames.set(candidate.setId.toLowerCase(), name);
+      }
       return { lookup, cacheHit };
     }
     if (lookup.status === "not_found") return { lookup, cacheHit };

@@ -184,7 +184,9 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     draft = "";
     const args = toolArgsSchema.parse(JSON.parse(jsonrepair(call.arguments)));
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
-    const subject = args.query ?? args.nctId ?? args.drugName ?? args.setId ?? args.id ?? (lookup || undefined);
+    // A label read by its set id is named by its drug: the id means nothing to the reader.
+    const label = args.setId != null ? (store.labelDrugName(args.setId) ?? args.setId) : undefined;
+    const subject = args.query ?? args.nctId ?? args.drugName ?? label ?? args.id ?? (lookup || undefined);
     write("status", {
       step: "tool",
       tool: call.name,
