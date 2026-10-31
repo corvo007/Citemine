@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -79,6 +80,11 @@ const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
   { labelKey: "settings.groupSystem", items: ["presets", "health"] },
 ];
 
+/** `?section=zotero` opens that section (links from the places that need a setting). */
+function isSection(value: string | null): value is Section {
+  return value != null && Object.hasOwn(NAV_ITEMS, value);
+}
+
 /** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */
 function isValidUrl(value: string): boolean {
   try {
@@ -92,7 +98,11 @@ function isValidUrl(value: string): boolean {
 export function SettingsPage() {
   const { t } = useTranslation();
   const { settings, loading, error, load } = useSettingsStore();
-  const [active, setActive] = useState<Section>("providers");
+  const [searchParams] = useSearchParams();
+  const [active, setActive] = useState<Section>(() => {
+    const requested = searchParams.get("section");
+    return isSection(requested) ? requested : "providers";
+  });
   const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
   const [selectedProviderIndex, setSelectedProviderIndex] = useState(0);
   const [roles, setRoles] = useState<LlmRoleAssignments | null>(null);

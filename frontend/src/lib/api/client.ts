@@ -1,6 +1,7 @@
 import { apiUrl } from "@/lib/api/base";
 import { isAbortLike } from "@/lib/errors";
 import { LocalizedError } from "@/lib/i18n/message";
+import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import type {
   ApiErrorPayload,
   CitationExportBody,
@@ -85,6 +86,17 @@ export const api = {
     apiFetch<ZoteroConfig>("/api/settings/zotero", { method: "POST", body: JSON.stringify(config) }),
   testZotero: (config: ZoteroConfig) =>
     apiFetch<ZoteroStatus>("/api/settings/zotero/test", { method: "POST", body: JSON.stringify(config) }),
+  /** The saved connection: is the local API answering, and the Debug Bridge (null: no token)? */
+  zoteroStatus: async () =>
+    zoteroStatusSchema.parse(
+      await apiFetch<unknown>("/api/zotero", { method: "POST", body: JSON.stringify({ action: "status" }) }),
+    ),
+  zoteroCollections: async () =>
+    zoteroCollectionInfoSchema
+      .array()
+      .parse(await apiFetch<unknown>("/api/zotero", { method: "POST", body: JSON.stringify({ action: "collections" }) })),
+  cancelZoteroTask: (taskId: string) =>
+    apiFetch<void>(`/api/zotero/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" }),
   saveLlmProviders: (providers: LlmProviderConfig[]) =>
     apiFetch<LlmProviderConfig[]>("/api/settings/providers", { method: "POST", body: JSON.stringify(providers) }),
   saveLlmRoles: (assignments: LlmRoleAssignments) =>

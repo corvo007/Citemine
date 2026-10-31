@@ -14,16 +14,16 @@ import type { SseEventType } from "@/types/api";
  * a recorded decision rather than an accidental drop. The companion test asserts every event routed
  * to a store is actually reduced (not a default no-op).
  */
-export type SseConsumer = "quick-search" | "deep-research" | "papers" | "follow-up";
+export type SseConsumer = "quick-search" | "deep-research" | "papers" | "follow-up" | "zotero";
 
 export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> = {
   // Transport-only: reconnectQuery dispatches the snapshot as one batch, never as a timeline row.
   query_snapshot: [],
   // Shared pipeline lifecycle
-  status: ["quick-search", "deep-research", "papers", "follow-up"],
-  progress: ["quick-search", "papers"],
-  error: ["quick-search", "deep-research", "papers", "follow-up"],
-  done: ["quick-search", "deep-research", "papers", "follow-up"],
+  status: ["quick-search", "deep-research", "papers", "follow-up", "zotero"],
+  progress: ["quick-search", "papers", "zotero"],
+  error: ["quick-search", "deep-research", "papers", "follow-up", "zotero"],
+  done: ["quick-search", "deep-research", "papers", "follow-up", "zotero"],
   // The run's generated name (quick search and Deep Research alike)
   title: ["quick-search", "deep-research"],
   // Quick search
@@ -55,9 +55,10 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   dr_revision_start: ["deep-research"],
   dr_revision_done: ["deep-research"],
   dr_critical_error: ["deep-research"],
+  // Zotero import / sync / export (features/zotero/task.ts)
+  zotero_result: ["zotero"],
   // Backend-only features with no frontend UI yet (CLI-driven). Recorded so a future UI knows
   // these events already exist and must be wired in.
-  zotero_result: [],
   reindex_result: [],
   // Persisted stage checkpoint used by DR resume; the backend filters it out of the replay stream.
   dr_checkpoint: [],

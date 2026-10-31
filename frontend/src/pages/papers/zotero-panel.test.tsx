@@ -1,0 +1,213 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { api, ApiError } from "@/lib/api/client";
+import { setLanguage } from "@/lib/i18n";
+import { reconnectZoteroTask, streamZoteroTask } from "@/lib/sse/stream";
+import type * as Stream from "@/lib/sse/stream";
+import { controlStream } from "@/test/streams";
+import type { LibrarySummary } from "@/types/api";
+import { ZOTERO_TASK_KEY, ZoteroPanel } from "./zotero-panel";
+
+vi.mock("@/lib/sse/stream", async (importOriginal) => ({
+  ...(await importOriginal<typeof Stream>()),
+  streamZoteroTask: vi.fn(),
+  reconnectZoteroTask: vi.fn(),
+}));
+
+const libraries: LibrarySummary[] = [
+  {
+    id: "lib-a",
+    displayName: "BNCT",
+    description: null,
+    origin: "user",
+    createdAt: null,
+    lastAccessedAt: "2026-10-31 01:00:00",
+    zoteroSyncVersion: 3607,
+    zoteroServerId: "srv-1",
+    zoteroCollectionKey: "COLA",
+    zoteroSyncedAt: "2026-10-30T08:00:00.000Z",
+    paperCount: 3,
+  },
+  {
+    id: "lib-b",
+    displayName: "掩味",
+    description: null,
+    origin: "user",
+    createdAt: null,
+    lastAccessedAt: "2026-10-30 01:00:00",
+    zoteroSyncVersion: null,
+    zoteroServerId: null,
+    zoteroCollectionKey: null,
+    zoteroSyncedAt: null,
+    paperCount: 0,
+  },
+];
+
+function renderPanel(onSettled = vi.fn(), libraryFilter: string | null = null) {
+  return render(
+    <MemoryRouter>
+      <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={onSettled} />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  setLanguage("zh");
+  localStorage.clear();
+  vi.mocked(streamZoteroTask).mockReset();
+  vi.mocked(reconnectZoteroTask).mockReset();
+  vi.spyOn(api, "zoteroCollections").mockResolvedValue([
+    { key: "COLA", name: "领域核心", parentKey: false, itemCount: 6 },
+    { key: "COLB", name: "处方优化", parentKey: "COLA", itemCount: 2 },
+  ]);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it("imports a chosen collection into a chosen library, shows its progress, stops it and summarizes", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  const cancel = vi.spyOn(api, "cancelZoteroTask").mockResolvedValue(undefined);
+  const stream = controlStream(vi.mocked(streamZoteroTask));
+  const onSettled = vi.fn();
+  renderPanel(onSettled);
+
+  expect(await screen.findByText("Zotero 已连接")).toBeInTheDocument();
+  expect(screen.getByText("Debug Bridge 可用")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "从 Zotero 导入" }));
+  const dialog = await screen.findByRole("dialog");
+  const start = within(dialog).getByRole("button", { name: "开始导入" });
+  // No collection is chosen for the user: the whole library is an explicit choice, not a default.
+  expect(start).toBeDisabled();
+  expect(await within(dialog).findByRole("option", { name: /处方优化 · 2/ })).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText("Zotero 集合"), { target: { value: "COLB" } });
+  fireEvent.change(within(dialog).getByLabelText("导入到"), { target: { value: "lib-b" } });
+  fireEvent.click(start);
+
+  expect(streamZoteroTask).toHaveBeenCalledWith(
+    { action: "import", libraryId: "lib-b", collectionKey: "COLB" },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "从 Zotero 导入" })).toBeDisabled();
+
+  stream.emit(
+    { type: "status", data: { step: "init", taskId: "zotero-import-1" } },
+    { type: "status", data: { step: "import", taskId: "zotero-import-1" } },
+    {
+      type: "progress",
+      data: { level: "stage", code: "zotero_items", message: "6 papers", metrics: { total: 6, pending: 5 } },
+    },
+    {
+      type: "progress",
+      data: { level: "paper", code: "zotero_no_pdf", message: "No PDF", paperTitle: "Paper without PDF" },
+    },
+  );
+  expect(screen.getByText("正在从 Zotero 导入…")).toBeInTheDocument();
+  expect(screen.getByText("Zotero 中有 6 条文献，5 条待导入")).toBeInTheDocument();
+  expect(screen.getByText("Paper without PDF: 没有 PDF 附件，已跳过")).toBeInTheDocument();
+  expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBe("zotero-import-1");
+
+  fireEvent.click(screen.getByRole("button", { name: "停止" }));
+  expect(cancel).toHaveBeenCalledWith("zotero-import-1");
+  expect(screen.getByRole("button", { name: "正在停止…" })).toBeDisabled();
+
+  // What the task did before it stopped still arrives, then its end.
+  stream.emit(
+    {
+      type: "zotero_result",
+      data: { imported: 2, alreadyPresent: 1, noPdf: 1, failed: 1, total: 5, otherTypes: 1 },
+    },
+    { type: "done", data: {} },
+  );
+  stream.finish();
+  expect(await screen.findByText("已停止。停止前的结果：")).toBeInTheDocument();
+  for (const text of ["导入 2 篇", "已存在 1 篇", "无 PDF 跳过 1 篇", "失败 1 篇"]) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+  }
+  expect(screen.getByText("另有 1 条非论文条目（专利、网页、笔记等）未导入。")).toBeInTheDocument();
+  expect(onSettled).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBeNull();
+  expect(screen.getByRole("button", { name: "从 Zotero 导入" })).toBeEnabled();
+});
+
+it("follows a task again after the page was left, and forgets one the backend no longer knows", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  localStorage.setItem(ZOTERO_TASK_KEY, "zotero-sync-9");
+  const stream = controlStream(vi.mocked(reconnectZoteroTask));
+  const view = renderPanel();
+
+  expect(reconnectZoteroTask).toHaveBeenCalledWith("zotero-sync-9", expect.anything());
+  expect(screen.getByText("正在恢复 Zotero 任务进度…")).toBeInTheDocument();
+  stream.emit(
+    { type: "status", data: { step: "sync", taskId: "zotero-sync-9", replay: true } },
+    {
+      type: "zotero_result",
+      data: { imported: 0, updated: 4, alreadyPresent: 0, noPdf: 0, failed: 0, total: 4, otherTypes: 0, replay: true },
+    },
+    { type: "done", data: {} },
+  );
+  stream.finish();
+  expect(await screen.findByText("同步完成")).toBeInTheDocument();
+  expect(screen.getByText("更新元数据 4 篇")).toBeInTheDocument();
+  expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBeNull();
+  view.unmount();
+
+  localStorage.setItem(ZOTERO_TASK_KEY, "zotero-import-old");
+  vi.mocked(reconnectZoteroTask).mockRejectedValueOnce(new ApiError(404, { error: "Task not found" }));
+  renderPanel();
+  await waitFor(() => expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBeNull());
+  expect(screen.queryByText("正在恢复 Zotero 任务进度…")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("shows where a library's sync stands and warns when it would follow another collection", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  controlStream(vi.mocked(streamZoteroTask));
+  renderPanel(vi.fn(), "lib-a");
+
+  fireEvent.click(await screen.findByRole("button", { name: "同步" }));
+  const dialog = await screen.findByRole("dialog");
+  const state = within(dialog).getByTestId("zotero-sync-state");
+  await waitFor(() => expect(state).toHaveTextContent(/上次同步：.+，集合：领域核心/));
+  const collection = within(dialog).getByLabelText("Zotero 集合");
+  expect(collection).toHaveValue("COLA");
+  expect(state).not.toHaveTextContent("与上次同步的集合不同");
+
+  fireEvent.change(collection, { target: { value: "COLB" } });
+  expect(state).toHaveTextContent("与上次同步的集合不同：这次会从头比对所选集合。");
+
+  // A library that never synced keeps the collection chosen so far.
+  fireEvent.change(within(dialog).getByLabelText("同步的库"), { target: { value: "lib-b" } });
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("这个库还没有与 Zotero 同步过。");
+  fireEvent.click(within(dialog).getByRole("button", { name: "开始同步" }));
+  expect(streamZoteroTask).toHaveBeenCalledWith(
+    { action: "sync", libraryId: "lib-b", collectionKey: "COLB" },
+    expect.anything(),
+  );
+});
+
+it("says when Zotero or the Debug Bridge is not available, with what to do and a link to Settings → Zotero", async () => {
+  const status = vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: false, bridgeAvailable: false });
+  renderPanel();
+
+  expect(await screen.findByText("未连接 Zotero")).toBeInTheDocument();
+  expect(screen.getByText(/允许此计算机上的其他应用程序与 Zotero 通信/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "设置 → Zotero" })).toHaveAttribute("href", "/settings?section=zotero");
+  // Without Zotero the bridge cannot answer either: one hint, not two.
+  expect(screen.queryByText(/debug-bridge 发布/)).not.toBeInTheDocument();
+
+  status.mockResolvedValue({ available: true, bridgeAvailable: false });
+  fireEvent.click(screen.getByRole("button", { name: "重新检查 Zotero" }));
+  expect(await screen.findByText("Debug Bridge 不可用")).toBeInTheDocument();
+  expect(screen.getByText("Zotero 已连接")).toBeInTheDocument();
+  expect(screen.getByText(/Better BibTeX 仓库的 debug-bridge 发布/)).toBeInTheDocument();
+
+  status.mockResolvedValue({ available: true, bridgeAvailable: null });
+  fireEvent.click(screen.getByRole("button", { name: "重新检查 Zotero" }));
+  expect(await screen.findByText("未填写 Debug Bridge token")).toBeInTheDocument();
+  expect(screen.getByText(/extensions\.zotero\.debug-bridge\.token 设一个随机长串/)).toBeInTheDocument();
+});
