@@ -12,6 +12,7 @@ export function paperToIngestionMetadata(paper: NormalizedPaper): IngestionMetad
     citationCount: paper.citationCount ?? undefined,
     isRetracted: paper.isRetracted || undefined,
     s2Id: paper.s2Id,
+    pdfUrl: paper.pdfUrl ?? undefined,
     landingPageUrl: paper.landingPageUrl ?? undefined,
     publisherDomain: paper.publisherDomain ?? undefined,
     volume: paper.volume ?? undefined,

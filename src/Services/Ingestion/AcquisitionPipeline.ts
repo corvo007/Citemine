@@ -349,7 +349,7 @@ async function processPaper(
             workId,
             pdfPath: dlResult.output.pdfPath,
             sourceMode: "online",
-            metadata: browserHtml ? metadata : { ...metadata, pdfUrl: savePath },
+            metadata,
           },
           fullText: browserHtml,
           fulltextSource: browserHtml ? "html_api" : "pdf_ocr",
